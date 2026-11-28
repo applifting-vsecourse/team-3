@@ -16,14 +16,17 @@ import { DEFAULT_PARTNER_RADIUS } from "@/features/partners/lib/partnersSearch"
  */
 export function PartnerFindButton({ viewerId }: { viewerId: string }) {
   const deck = useInfiniteQuery(partnerDeckQueryOptions(viewerId, DEFAULT_PARTNER_RADIUS))
-  const isProfileMissing = (deck.data?.pages[0]?.missing.length ?? 0) > 0
+  const missing = deck.data?.pages[0]?.missing ?? []
+  const isProfileMissing = missing.length > 0
+  // the profile's edit doesn't finish the onboarding: without it, the onboarding (review #479)
+  const fillIn = missing.includes("onboarding") ? ROUTES.onboarding : ROUTES.editProfile
   return (
     <Button
       asChild
       size="lg"
     >
       {isProfileMissing ? (
-        <Link to={ROUTES.editProfile}>
+        <Link to={fillIn}>
           <UserPen aria-hidden /> Doplnit profil
         </Link>
       ) : (

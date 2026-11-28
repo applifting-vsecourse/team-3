@@ -56,4 +56,15 @@ describe("PartnerFindButton under the empty friends (#474)", () => {
     )
     expect(screen.queryByRole("link", { name: "Najdi parťáka" })).not.toBeInTheDocument()
   })
+
+  // review #479: editing the profile doesn't finish the onboarding — a dead end
+  it("without the onboarding „Doplnit profil“ leads to the onboarding", async () => {
+    api.get.mockReturnValue(deck(["onboarding"]))
+    await show()
+
+    expect(await screen.findByRole("link", { name: "Doplnit profil" })).toHaveAttribute(
+      "href",
+      "/vitej",
+    )
+  })
 })

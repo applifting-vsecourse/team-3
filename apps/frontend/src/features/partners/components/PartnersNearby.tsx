@@ -5,7 +5,6 @@ import { ROUTES } from "@/app/routes"
 import { HomeSection } from "@/components/HomeSection/HomeSection"
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { inSentence } from "@/lib/inSentence"
 
 import { partnerHomeQueryOptions } from "@/features/partners/api/partnersQueryOptions"
@@ -32,7 +31,9 @@ export const partnerRowLine = (partner: Pick<Partner, "distanceBandKm" | "shared
 export function PartnersNearby({ viewerId }: { viewerId: string }) {
   const query = useQuery(partnerHomeQueryOptions(viewerId))
   const hide = useHidePartnersHome(viewerId)
-  if (query.isPending) return <PartnersNearbySkeleton />
+  // an optional section most people don't get: nothing while it loads, or the groups below
+  // would jump up when it turns out hidden (review #479)
+  if (query.isPending) return null
   // an extra section: an error must not take the rest of the page down
   if (!query.data?.isShown) return null
   return (
@@ -72,28 +73,5 @@ export function PartnersNearby({ viewerId }: { viewerId: string }) {
         ))}
       </ul>
     </HomeSection>
-  )
-}
-
-function PartnersNearbySkeleton() {
-  return (
-    <div
-      role="status"
-      aria-label="Načítám parťáky v okolí"
-      className="flex flex-col gap-4"
-    >
-      {[0, 1, 2].map((i) => (
-        <div
-          key={i}
-          className="flex items-center gap-3"
-        >
-          <Skeleton className="size-10 rounded-full" />
-          <div className="flex flex-col gap-2">
-            <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-4 w-48" />
-          </div>
-        </div>
-      ))}
-    </div>
   )
 }

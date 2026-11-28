@@ -91,7 +91,8 @@ describe("Parťáci v okolí on the landing page (#474)", () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it("loading: row skeletons; an error: no section, nothing to retry", async () => {
+  // review #479: most people don't get the section, a skeleton then vanished and the groups jumped
+  it("loading: nothing at all; an error: no section, nothing to retry", async () => {
     let fail: (error: Error) => void = vi.fn()
     api.get.mockReturnValue({
       json: () =>
@@ -101,7 +102,7 @@ describe("Parťáci v okolí on the landing page (#474)", () => {
     })
     const { container } = await show()
 
-    expect(screen.getByRole("status", { name: "Načítám parťáky v okolí" })).toBeInTheDocument()
+    expect(container).toBeEmptyDOMElement()
     fail(new Error("offline"))
     await waitFor(() => expect(container).toBeEmptyDOMElement())
   })
