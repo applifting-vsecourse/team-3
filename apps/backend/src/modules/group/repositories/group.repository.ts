@@ -300,6 +300,51 @@ export class GroupRepository {
   }
 
   /**
+   * The admin hands the group over (#466): the member becomes an admin and
+   * the giver a member, in one transaction under the group's lock, and only
+   * while both still are what the decision saw — false when either changed
+   * meanwhile (the member left, the giver was handed over already), and
+   * nothing is written then.
+   */
+  async transferAdmin(
+    groupId: string,
+    fromUserId: string,
+    toUserId: string,
+  ): Promise<boolean> {
+    return this.prisma
+      .$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
+        const promoted = await tx.groupMember.updateMany({
+          where: {
+            groupId,
+            userId: toUserId,
+            status: 'active',
+            role: 'member',
+          },
+          data: { role: 'admin' },
+        });
+        const stepped = await tx.groupMember.updateMany({
+          where: {
+            groupId,
+            userId: fromUserId,
+            status: 'active',
+            role: 'admin',
+          },
+          data: { role: 'member' },
+        });
+        if (promoted.count === 0 || stepped.count === 0) {
+          // undo both: a rejected transaction writes nothing
+          throw new AdminTransferConflict();
+        }
+        return true;
+      })
+      .catch((error: unknown) => {
+        if (error instanceof AdminTransferConflict) return false;
+        throw error;
+      });
+  }
+
+  /**
    * Leaving the group or withdrawing a request (US-17): the row goes, and in
    * the same transaction the places and requests on the group's upcoming
    * members-only events, which the user no longer sees (#266). Returns the
@@ -534,3 +579,6 @@ export class GroupRepository {
     ]);
   }
 }
+
+/** Rolls the hand-over back when either side changed meanwhile (#466). */
+class AdminTransferConflict extends Error {}

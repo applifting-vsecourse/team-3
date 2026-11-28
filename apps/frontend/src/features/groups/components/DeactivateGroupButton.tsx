@@ -61,6 +61,12 @@ export function DeactivateGroupButton({
             {groupName} zmizí z hledání a nikdo nový se nepřidá. Nadcházející akce skupiny se zruší.
             Členové i proběhlé akce zůstanou.
           </DialogDescription>
+          {/* #466: deactivating was the only way out for the last admin; keeping the group is
+              handing it over */}
+          <p className="text-sm text-muted-foreground">
+            Chceš skupinu jen opustit a zachovat? Předej správcovství některému členovi v seznamu
+            Členové a pak ze skupiny odejdi.
+          </p>
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild>

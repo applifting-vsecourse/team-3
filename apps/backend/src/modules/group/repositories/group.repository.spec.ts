@@ -30,6 +30,58 @@ describe('GroupRepository', () => {
     });
   });
 
+  describe('transferAdmin (#466)', () => {
+    const inTransaction = (
+      prisma: ReturnType<typeof mockDeep<PrismaService>>,
+    ): void => {
+      prisma.$transaction.mockImplementation((async (
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => run(prisma)) as never);
+    };
+
+    it('the member becomes an admin and the giver a member, under the group lock', async () => {
+      const prisma = mockDeep<PrismaService>();
+      inTransaction(prisma);
+      prisma.groupMember.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(
+        new GroupRepository(prisma).transferAdmin('g1', 'u-petra', 'u-jakub'),
+      ).resolves.toBe(true);
+
+      expect(prisma.$executeRaw).toHaveBeenCalled();
+      expect(prisma.groupMember.updateMany).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          userId: 'u-jakub',
+          status: 'active',
+          role: 'member',
+        },
+        data: { role: 'admin' },
+      });
+      expect(prisma.groupMember.updateMany).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          userId: 'u-petra',
+          status: 'active',
+          role: 'admin',
+        },
+        data: { role: 'member' },
+      });
+    });
+
+    it('either side changed meanwhile: false, the transaction rolls back', async () => {
+      const prisma = mockDeep<PrismaService>();
+      inTransaction(prisma);
+      prisma.groupMember.updateMany
+        .mockResolvedValueOnce({ count: 0 })
+        .mockResolvedValueOnce({ count: 1 });
+
+      await expect(
+        new GroupRepository(prisma).transferAdmin('g1', 'u-petra', 'u-jakub'),
+      ).resolves.toBe(false);
+    });
+  });
+
   describe('leaveGroup (#266)', () => {
     it("removes the membership and withdraws the places on the group's members-only events in one transaction", async () => {
       const prisma = mockDeep<PrismaService>();

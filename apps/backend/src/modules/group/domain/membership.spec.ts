@@ -1,4 +1,9 @@
-import { decideJoin, decideLeave, decideRequest } from './membership';
+import {
+  decideAdminTransfer,
+  decideJoin,
+  decideLeave,
+  decideRequest,
+} from './membership';
 
 const active = { status: 'active' as const };
 
@@ -97,5 +102,31 @@ describe('decideRequest', () => {
       kind: 'error',
       error: 'NOT_PENDING',
     });
+  });
+});
+
+// #466: whoever wants the group kept hands it over to a member, then may leave
+describe('decideAdminTransfer', () => {
+  it('an active member can take the group over', () => {
+    expect(
+      decideAdminTransfer({ role: 'member', status: 'active' }, false),
+    ).toEqual({ kind: 'ok' });
+  });
+
+  it('not a request, a block, an admin already, nobody, or oneself', () => {
+    const refused = { kind: 'error', error: 'NOT_ACTIVE_MEMBER' };
+    expect(
+      decideAdminTransfer({ role: 'member', status: 'pending' }, false),
+    ).toEqual(refused);
+    expect(
+      decideAdminTransfer({ role: 'member', status: 'blocked' }, false),
+    ).toEqual(refused);
+    expect(
+      decideAdminTransfer({ role: 'admin', status: 'active' }, false),
+    ).toEqual(refused);
+    expect(decideAdminTransfer(null, false)).toEqual(refused);
+    expect(
+      decideAdminTransfer({ role: 'admin', status: 'active' }, true),
+    ).toEqual(refused);
   });
 });
