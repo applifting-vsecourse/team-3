@@ -65,9 +65,11 @@ export function EmptyGroups({ search, catalog, isVisitor, onSearchChange }: Empt
           Zrušit typ aktivity
         </Button>
       ) : null}
+      {/* a button like the ones above (#469: ghost read as plain text, off their edge); the
+          main one when there is nothing to widen, as „Založit akci“ in EmptyEvents */}
       <Button
         asChild
-        variant="ghost"
+        variant={isEverywhere && !hasActivity ? "default" : "outline"}
         size="lg"
       >
         {isVisitor ? (

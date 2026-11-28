@@ -53,10 +53,13 @@ describe("EmptyGroups (Figma A-07e)", () => {
       />,
     )
 
-    expect(screen.getByRole("link", { name: "Založit skupinu" })).toHaveAttribute(
+    const link = screen.getByRole("link", { name: "Založit skupinu" })
+    expect(link).toHaveAttribute(
       "href",
       "/skupiny/nova?aktivita=komunitni-zahrada&lokalita=novy-bor",
     )
+    // a button like „Hledat v celém Česku“ above it, not text (#469)
+    expect(link).toHaveAttribute("data-variant", "outline")
   })
 
   it("a visitor signs up first and comes back to the filled-in form", async () => {
@@ -86,6 +89,10 @@ describe("EmptyGroups (Figma A-07e)", () => {
     )
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Založit skupinu" })).toBeInTheDocument()
+    // the one way on is the main button
+    expect(screen.getByRole("link", { name: "Založit skupinu" })).toHaveAttribute(
+      "data-variant",
+      "default",
+    )
   })
 })
