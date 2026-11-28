@@ -175,6 +175,14 @@
   );
 }
 
+/* DESIGN.md › Share sheet: the transparent „sticker“ image shown on a checkerboard, as image
+   editors show transparency. No bg- prefix (tailwind-merge, as the hatch). */
+@utility checkerboard {
+  background-color: var(--card);
+  background-image: repeating-conic-gradient(var(--muted) 0 25%, transparent 0 50%);
+  background-size: 24px 24px;
+}
+
 /* DESIGN.md › Layout: the dark green band and the header on it. Inside, the kit's hover surface
    and the focus ring switch to the band's tokens — the page's ring (dark green)
    would vanish on the band. tokens.test.ts checks on-hero against hero. */
