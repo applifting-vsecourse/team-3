@@ -17,6 +17,7 @@ import { EventCard } from "@/features/events/components/EventCard"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
 import { ReasonDialog } from "@/features/events/components/ReasonDialog"
 import { FriendshipAction } from "@/features/friends/components/FriendshipAction"
+import { notificationKeys } from "@/features/notifications/api/notificationsQueryOptions"
 import { publicProfileQueryOptions, publicUserKeys } from "@/features/users/api/publicProfile"
 import { PublicProfileView } from "@/features/users/components/PublicProfileView"
 
@@ -70,7 +71,11 @@ function PublicUserPage() {
                   signInFrom={redirectFrom(location)}
                   // the state and Kam jde change with the friendship
                   onChanged={() =>
-                    queryClient.invalidateQueries({ queryKey: publicUserKeys.person(userId) })
+                    Promise.all([
+                      queryClient.invalidateQueries({ queryKey: publicUserKeys.person(userId) }),
+                      // a decided request takes its upozornění along (#430)
+                      queryClient.invalidateQueries({ queryKey: notificationKeys.all() }),
+                    ])
                   }
                 />
                 {canBlock ? (

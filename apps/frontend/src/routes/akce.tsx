@@ -33,12 +33,15 @@ import {
   isAllEvents,
   localityCenter,
   PAST_TERM,
+  PICK_DESCRIPTION_SIGNED_IN,
+  PICK_DESCRIPTIONS,
   PICK_LABELS,
   pickPatch,
   PICKS,
   pickSearch,
   toMapArea,
   toOblast,
+  withPickFilters,
   withPicksOkoli,
   type EventsSearch,
   type QuickPick,
@@ -77,7 +80,10 @@ function EventsPage() {
   )
   // the filters as shown: the visitor's default locality (#55) when the URL has none, and the
   // okolí a quick pick turns on by itself, which the URL leaves out (#328)
-  const search = withPicksOkoli({ ...urlSearch, lokalita: shownLocality.slug }, now)
+  const search = withPicksOkoli(
+    withPickFilters({ ...urlSearch, lokalita: shownLocality.slug }, now),
+    now,
+  )
   const { events, catalog, isPending, error, retry } = useEvents(search, {
     // nothing for all of Czechia first while the default locality loads
     isEnabled: shownLocality.slug !== undefined,
@@ -179,6 +185,10 @@ function EventsPage() {
     ),
     { isEnabled: shownLocality.slug !== undefined },
   )
+  // nothing in any tab: every one would say „0“ while the list (EmptyEvents) and the landing page
+  // show the nearest events — the tabs then go without a count (#469). Only when all are 0:
+  // „Tady chybíš“ and „Kousek od tebe“ reach +10 km and may hold events the locality hasn't
+  const isLocalityEmpty = counts.length > 0 && counts.every((count) => count === 0)
   const activeTab = urlSearch.vyber ?? (isAllEvents(urlSearch) ? ALL_EVENTS_TAB : "")
   // a hand-changed filter, or a pick whose tab is not shown: no tab names the panel
   const hasActiveTrigger = tabs.some(({ pick }) => (pick ?? ALL_EVENTS_TAB) === activeTab)
@@ -255,7 +265,7 @@ function EventsPage() {
             variant="section"
             isMotifAboveTabs
             title={title}
-            description={
+            description={`${
               area
                 ? `${which} akce ve výřezu mapy${order}.`
                 : search.lokalita === ALL_LOCALITIES_SLUG
@@ -265,14 +275,23 @@ function EventsPage() {
                       `${which} akce v lokalitě ${locality.name}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
                     : // the line keeps its place until the catalog names the locality
                       " "
-            }
+            }${
+              // what the pick adds, so „Tady chybíš“ here and on the landing page read the same (QA-01)
+              urlSearch.vyber && hasActiveTrigger
+                ? ` ${PICK_DESCRIPTIONS[urlSearch.vyber]}${
+                    session.user && PICK_DESCRIPTION_SIGNED_IN[urlSearch.vyber]
+                      ? ` ${PICK_DESCRIPTION_SIGNED_IN[urlSearch.vyber]}`
+                      : ""
+                  }`
+                : ""
+            }`}
           >
             <BandTabs>
               {tabs.map(({ pick, label }, index) => (
                 <BandTabsItem
                   key={pick ?? ALL_EVENTS_TAB}
                   value={pick ?? ALL_EVENTS_TAB}
-                  count={counts[index]}
+                  count={isLocalityEmpty ? undefined : counts[index]}
                 >
                   {label}
                 </BandTabsItem>
@@ -287,7 +306,10 @@ function EventsPage() {
             asChild
             {...(hasActiveTrigger ? {} : { "aria-labelledby": undefined, "aria-label": title })}
           >
-            <div className="relative flex flex-1 flex-col overflow-hidden md:min-h-0 md:basis-0">
+            {/* clip, not hidden: a hidden overflow is still a scroll box, and focus moving to the
+                pulled-up list's handle scrolled it by the sheet's 32 px tail, half under the
+                tabs went the filters (QA-08) */}
+            <div className="relative flex flex-1 flex-col overflow-clip md:min-h-0 md:basis-0">
               <div
                 // on a phone it floats over the map's top: „Hledat v této oblasti“ goes under it
                 ref={overlayRef}
@@ -314,10 +336,9 @@ function EventsPage() {
                   localityDefault={localityDefault(shownLocality, clearLocality, pickLocality)}
                   isFloating={!isDesktop && !isListExpanded}
                   searchControl={isDesktop ? searchField() : undefined}
-                  // Chips scroll sideways on narrow screens without a visible scrollbar
-                  // (Figma A-02); a desktop scrollbar would also make the bar taller
-                  // and cover the top of the pulled-up list.
-                  className="[scrollbar-width:none] overflow-x-auto px-4 py-3 md:px-10 [&::-webkit-scrollbar]:hidden"
+                  // Chips scroll sideways on a phone without a visible scrollbar (Figma A-02);
+                  // on desktop they wrap instead, so nothing is cut off at ~1150 px (QA-07)
+                  className="[scrollbar-width:none] overflow-x-auto px-4 py-3 md:flex-wrap md:overflow-visible md:px-10 [&::-webkit-scrollbar]:hidden"
                 />
               </div>
 
