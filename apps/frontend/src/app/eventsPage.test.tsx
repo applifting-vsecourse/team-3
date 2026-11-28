@@ -69,6 +69,29 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+// #469: with nothing in the locality every tab said „0“, while the list and the landing page
+// show the nearest events
+describe("/akce: the quick picks' counts", () => {
+  it("show what each tab holds", async () => {
+    await renderEvents("/akce?lokalita=praha", [anEvent({ id: "e1" })], {
+      localities: [{ id: "l1", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }],
+    })
+
+    expect(await screen.findByRole("tab", { name: /^Všechny akce 1$/ })).toBeInTheDocument()
+  })
+
+  it("go without a count when the locality has no event at all", async () => {
+    await renderEvents("/akce?lokalita=praha", [], {
+      localities: [{ id: "l1", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }],
+    })
+
+    const all = await screen.findByRole("tab", { name: /^Všechny akce/ })
+    await screen.findByText(/žádná nadcházející akce není|neodpovídá filtrům/)
+    expect(all).toHaveAccessibleName("Všechny akce")
+    expect(screen.getByRole("tab", { name: /^Tady chybíš/ })).toHaveAccessibleName("Tady chybíš")
+  })
+})
+
 // #298: the list and the map are the quick picks' tab panel
 describe("/akce: the tabs' panel", () => {
   it("is what the active tab points at, and not a Tab stop of its own", async () => {
