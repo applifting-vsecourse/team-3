@@ -492,7 +492,9 @@ describe("EventForm", () => {
 
       expect(screen.queryByRole("checkbox", { name: /e-mail ke každé přihlášce/ })).toBeNull()
       expect(
-        screen.getByText("Každá žádost ti přijde do upozornění i e-mailem."),
+        screen.getByText(
+          "Každá žádost ti přijde do upozornění i e-mailem – čeká na tvé rozhodnutí, proto to vypnout nejde.",
+        ),
       ).toBeInTheDocument()
     })
 
@@ -514,6 +516,10 @@ describe("EventForm", () => {
       })
 
       expect(screen.queryByRole("checkbox", { name: /e-mail ke každé přihlášce/ })).toBeNull()
+      // QA-12: says whose it is rather than nothing
+      expect(
+        screen.getByText("E-maily o přihláškách a žádostech dostává jen organizátor akce."),
+      ).toBeInTheDocument()
       await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
 
       expect(onSubmit).toHaveBeenCalledOnce()
@@ -547,6 +553,50 @@ describe("EventForm", () => {
       expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ emailOnJoin: false }), {
         kind: "keep",
       })
+    })
+  })
+
+  // QA-12: the edit shows what is stored, in both ways of joining
+  describe("the e-mail when editing (QA-12)", () => {
+    const stored = (approvalMode: "open" | "approval", isEmailOn: boolean) => ({
+      title: "Deskovky po práci",
+      activityId: "a-deskove-hry",
+      localityId: "l-praha-8",
+      lat: 50.11,
+      lng: 14.47,
+      address: "Herna Karlín, Křižíkova 52, Praha 8",
+      startsAt: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+      minParticipants: 3,
+      maxParticipants: 6,
+      approvalMode,
+      emailOnJoin: isEmailOn,
+    })
+
+    it("an open event without the e-mail shows it off and can turn it on", async () => {
+      const { onSubmit } = renderForm({ mode: "edit", initialValues: stored("open", false) })
+
+      const email = screen.getByRole("checkbox", { name: "Posílat mi e-mail ke každé přihlášce" })
+      expect(email).not.toBeChecked()
+      await userEvent.click(email)
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ emailOnJoin: true }), {
+        kind: "keep",
+      })
+    })
+
+    it("an event with approval has no choice and says why; it saves no e-mail for sign-ups", async () => {
+      const { onSubmit } = renderForm({ mode: "edit", initialValues: stored("approval", false) })
+
+      expect(screen.queryByRole("checkbox", { name: /e-mail ke každé přihlášce/ })).toBeNull()
+      expect(screen.getByText(/čeká na tvé rozhodnutí, proto to vypnout nejde/)).toBeInTheDocument()
+      expect(screen.getByText("Způsob přihlašování po založení změnit nejde.")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ approvalMode: "approval", emailOnJoin: false }),
+        { kind: "keep" },
+      )
     })
   })
 

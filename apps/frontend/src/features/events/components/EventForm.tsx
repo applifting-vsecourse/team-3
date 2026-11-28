@@ -692,7 +692,12 @@ export function EventForm({
                       isDisabled={isEdit}
                     />
                   </FormControl>
-                  {!canSetEmailOnJoin ? null : field.value === "open" ? (
+                  {!canSetEmailOnJoin ? (
+                    // QA-12: a fellow group admin's edit says whose it is, not nothing
+                    <p className="text-sm text-muted-foreground">
+                      E-maily o přihláškách a žádostech dostává jen organizátor akce.
+                    </p>
+                  ) : field.value === "open" ? (
                     // Figma D-01e, D-02e (#86): after the cards, not between them — a checkbox
                     // inside the radiogroup would break its arrow keys and its ARIA children
                     <FormField
@@ -719,8 +724,11 @@ export function EventForm({
                       )}
                     />
                   ) : (
+                    // a request waits for the organizer, so it is e-mailed always
+                    // (NotificationService: request-received); QA-12 says why there is no choice
                     <p className="text-sm text-muted-foreground">
-                      Každá žádost ti přijde do upozornění i e-mailem.
+                      Každá žádost ti přijde do upozornění i e-mailem – čeká na tvé rozhodnutí,
+                      proto to vypnout nejde.
                     </p>
                   )}
                   {isEdit ? (
