@@ -32,12 +32,17 @@ export type InAppType =
 
 export type InAppTargetType = 'event' | 'group' | 'user';
 
-/** One upozornění as every recipient of it gets it: what it says and where it leads. */
+/**
+ * One upozornění as every recipient of it gets it: what it says and where it
+ * leads. `actorId`: the person its text names when it leads elsewhere (a
+ * request, a sign-up), so deleting their account deletes it too (B-080).
+ */
 export type InAppMessage = {
   type: InAppType;
   targetType: InAppTargetType;
   targetId: string;
   text: string;
+  actorId?: string;
 };
 
 const quoted = (title: string): string => `„${title}“`;
@@ -55,22 +60,36 @@ export const composeEventInApp = (
 ): InAppMessage => {
   const title = quoted(event.title);
   const name = person?.name ?? 'Někdo';
-  const about = (type: InAppType, text: string): InAppMessage => ({
+  const about = (
+    type: InAppType,
+    text: string,
+    actorId?: string,
+  ): InAppMessage => ({
     type,
     targetType: 'event',
     targetId: event.id,
     text,
+    ...(actorId ? { actorId } : {}),
   });
   switch (notification.type) {
     case 'request-received':
       return about(
         'request_received',
         `${name} se chce zúčastnit akce ${title}.`,
+        notification.applicantId,
       );
     case 'participant-joined':
-      return about('participant_joined', `${name} jde na akci ${title}.`);
+      return about(
+        'participant_joined',
+        `${name} jde na akci ${title}.`,
+        notification.participantId,
+      );
     case 'participant-left':
-      return about('participant_left', `${name} už na akci ${title} nejde.`);
+      return about(
+        'participant_left',
+        `${name} už na akci ${title} nejde.`,
+        notification.participantId,
+      );
     case 'request-decided':
       return notification.outcome === 'approved'
         ? about(
@@ -125,10 +144,13 @@ export const composeGroupRequestInApp = (
     text,
   });
   if (notification.type === 'group-join-request') {
-    return about(
-      'group_join_request',
-      `${person?.name ?? 'Někdo'} chce do skupiny ${name}.`,
-    );
+    return {
+      ...about(
+        'group_join_request',
+        `${person?.name ?? 'Někdo'} chce do skupiny ${name}.`,
+      ),
+      actorId: notification.applicantId,
+    };
   }
   return notification.outcome === 'approved'
     ? about(

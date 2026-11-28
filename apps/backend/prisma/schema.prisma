@@ -838,11 +838,15 @@ model Notification {
   targetType NotificationTargetType
   targetId   String
   text       String
+  /// Koho text jmenuje (žádost, přihlášení, odhlášení, žádost o vstup do skupiny);
+  /// smazání jeho účtu tyhle řádky smaže (B-080). Bez cizího klíče: účet se jen anonymizuje
+  actorId    String?
   createdAt  DateTime               @default(now())
   readAt     DateTime?
 
   @@index([userId, createdAt])
   @@index([userId, readAt])
+  @@index([actorId])
   @@map("notification")
 }
 

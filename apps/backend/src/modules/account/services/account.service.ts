@@ -159,11 +159,7 @@ export class AccountService {
       ORGANIZER_DELETED_CANCEL_REASON,
       now,
     );
-    const freed = await this.repository.deleteAccount(
-      userId,
-      account.email,
-      now,
-    );
+    const freed = await this.repository.deleteAccount(userId, now);
     // deleted meanwhile, e.g. in another tab: the session is gone either way
     if (freed === null) throw new UnauthorizedException();
     for (const eventId of freed) {

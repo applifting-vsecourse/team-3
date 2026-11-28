@@ -108,11 +108,7 @@ describe('AccountService.delete (B-080, #64)', () => {
       'Účet organizátora byl smazán.',
       now,
     );
-    expect(repository.deleteAccount).toHaveBeenCalledWith(
-      'u1',
-      'jana@example.com',
-      now,
-    );
+    expect(repository.deleteAccount).toHaveBeenCalledWith('u1', now);
     expect(order).toEqual(['cancel', 'anonymize']);
   });
 

@@ -227,11 +227,7 @@ export class AccountRepository {
    * up, for their organizers to hear of it; null when the account was deleted
    * meanwhile (a second click), and then nothing is written.
    */
-  async deleteAccount(
-    userId: string,
-    email: string,
-    now: Date,
-  ): Promise<string[] | null> {
+  async deleteAccount(userId: string, now: Date): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
       // first, under the row's lock: of two deletions at once one writes
       const { count } = await tx.user.updateMany({
@@ -258,26 +254,24 @@ export class AccountRepository {
       });
       await tx.userInterest.deleteMany({ where: { userId } });
       await tx.notification.deleteMany({ where: { userId } });
-      // the others' upozornění about the person (a friend request, an accepted
-      // one, a joined invitee): they carry the name and lead to a 404 profile
+      // the others' upozornění about the person, which carry the name: a friend
+      // request, an accepted one, a joined invitee (they lead to the profile)
+      // and a request, a sign-up or a leaving at an event, a request to join
+      // a group (`actorId`)
       await tx.notification.deleteMany({
-        where: { targetType: 'user', targetId: userId },
+        where: {
+          OR: [{ targetType: 'user', targetId: userId }, { actorId: userId }],
+        },
       });
       // the scheduled e-mails' log (#405): senders skip a deleted account anyway
       await tx.notificationLog.deleteMany({ where: { userId } });
       await tx.session.deleteMany({ where: { userId } });
       await tx.account.deleteMany({ where: { userId } });
-      // BetterAuth's links: a password reset keeps the user's id, an e-mail
-      // verification or change the address
-      await tx.verification.deleteMany({
-        where: {
-          OR: [
-            { value: userId },
-            { identifier: { contains: email } },
-            { value: { contains: email } },
-          ],
-        },
-      });
+      // BetterAuth's links: a password reset's row (`reset-password:<token>`)
+      // keeps exactly the user's id as its value; an e-mail verification or
+      // change is a signed token with no row. An exact match, so nobody
+      // else's link goes with it
+      await tx.verification.deleteMany({ where: { value: userId } });
       return freed.map(({ eventId }) => eventId);
     });
   }

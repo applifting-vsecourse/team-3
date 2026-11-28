@@ -20,7 +20,7 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
   });
 
   it('anonymizes the row once, only while it is not deleted yet', async () => {
-    await repository.deleteAccount('u1', 'jana@example.com', now);
+    await repository.deleteAccount('u1', now);
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
       where: { id: 'u1', deletedAt: null },
       data: expect.objectContaining({
@@ -36,9 +36,7 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
   });
 
   it('gives up places and requests on events not started yet, past ones stay', async () => {
-    await expect(
-      repository.deleteAccount('u1', 'jana@example.com', now),
-    ).resolves.toEqual(['e1']);
+    await expect(repository.deleteAccount('u1', now)).resolves.toEqual(['e1']);
     expect(prisma.participation.updateMany).toHaveBeenCalledWith({
       where: {
         userId: 'u1',
@@ -54,7 +52,7 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
   });
 
   it('makes signing in impossible and removes friendships, memberships and personal lists', async () => {
-    await repository.deleteAccount('u1', 'jana@example.com', now);
+    await repository.deleteAccount('u1', now);
     expect(prisma.session.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'u1' },
     });
@@ -77,7 +75,7 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
   });
 
   it("removes the Najdi parťáka traces, the others' upozornění about the person and the e-mail log", async () => {
-    await repository.deleteAccount('u1', 'jana@example.com', now);
+    await repository.deleteAccount('u1', now);
     expect(prisma.friendRequestLog.deleteMany).toHaveBeenCalledWith({
       where: { requesterId: 'u1' },
     });
@@ -85,18 +83,30 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
       where: { OR: [{ skipperId: 'u1' }, { skippedId: 'u1' }] },
     });
     expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
-      where: { targetType: 'user', targetId: 'u1' },
+      where: {
+        OR: [{ targetType: 'user', targetId: 'u1' }, { actorId: 'u1' }],
+      },
     });
     expect(prisma.notificationLog.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'u1' },
     });
   });
 
+  // a.b@x.cz must not take xa.b@x.cz's links with it: only the user's own id, exactly
+  it("removes only the person's own BetterAuth links, by the exact user id", async () => {
+    await repository.deleteAccount('u1', now);
+    expect(prisma.verification.deleteMany).toHaveBeenCalledTimes(1);
+    expect(prisma.verification.deleteMany).toHaveBeenCalledWith({
+      where: { value: 'u1' },
+    });
+    expect(
+      JSON.stringify(prisma.verification.deleteMany.mock.calls),
+    ).not.toContain('contains');
+  });
+
   it('writes nothing more when the account was deleted meanwhile', async () => {
     prisma.user.updateMany.mockResolvedValue({ count: 0 });
-    await expect(
-      repository.deleteAccount('u1', 'jana@example.com', now),
-    ).resolves.toBeNull();
+    await expect(repository.deleteAccount('u1', now)).resolves.toBeNull();
     expect(prisma.session.deleteMany).not.toHaveBeenCalled();
     expect(prisma.participation.updateMany).not.toHaveBeenCalled();
   });

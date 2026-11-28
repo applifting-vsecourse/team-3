@@ -89,11 +89,18 @@ describe('composeEventInApp', () => {
       'Akce „Deskovky ve středu“ byla zrušena.',
     ],
   ])('%j says one short line about the event', (notification, type, text) => {
+    // B-080: the rows that name somebody carry their id, for deleting their account
+    const named = [
+      'request_received',
+      'participant_joined',
+      'participant_left',
+    ].includes(type);
     expect(composeEventInApp(notification, event, jana)).toEqual({
       type,
       targetType: 'event',
       targetId: 'e1',
       text,
+      ...(named ? { actorId: 'u2' } : {}),
     });
   });
 
@@ -226,6 +233,8 @@ describe('composeGroupRequestInApp (#86)', () => {
         targetType: 'group',
         targetId: 'g1',
         text,
+        // B-080: a request names the applicant, deleting their account deletes it
+        ...(type === 'group_join_request' ? { actorId: 'u2' } : {}),
       });
       expect(
         composeGroupRequestMessage(
