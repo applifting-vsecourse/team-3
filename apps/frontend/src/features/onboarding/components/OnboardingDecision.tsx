@@ -12,6 +12,8 @@ type DecisionProps = {
   isSaving: boolean
   error?: string
   onSave: () => void
+  /** Saves the same way, then opens Najdi parťáka instead of the events (#84). */
+  onSaveForPartners?: () => void
   onClose: () => void
   onRestoreFocus: () => void
 }
@@ -22,6 +24,7 @@ export function OnboardingDecision({
   isSaving,
   error,
   onSave,
+  onSaveForPartners,
   onClose,
   onRestoreFocus,
 }: DecisionProps) {
@@ -112,23 +115,37 @@ export function OnboardingDecision({
               {error}
             </p>
           ) : null}
-          <Button
-            type="button"
-            className="min-h-11 whitespace-normal"
-            disabled={isSaving}
-            onClick={onSave}
-          >
-            {isSaving ? "Ukládám…" : "Uložit a ukázat akce"} <ArrowRight aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="link"
-            className="min-h-11 px-0"
-            disabled={isSaving}
-            onClick={onClose}
-          >
-            Zpět k výběru
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            <Button
+              type="button"
+              className="min-h-11 whitespace-normal"
+              disabled={isSaving}
+              onClick={onSave}
+            >
+              {isSaving ? "Ukládám…" : "Uložit a ukázat akce"} <ArrowRight aria-hidden />
+            </Button>
+            <Button
+              type="button"
+              variant="link"
+              className="min-h-11 px-0"
+              disabled={isSaving}
+              onClick={onClose}
+            >
+              Zpět k výběru
+            </Button>
+          </div>
+          {onSaveForPartners ? (
+            // #84: the second way on, under the buttons' row (#408)
+            <Button
+              type="button"
+              variant="link"
+              className="block min-h-11 px-0 text-left whitespace-normal"
+              disabled={isSaving}
+              onClick={onSaveForPartners}
+            >
+              Nebo se podívej, kdo z okolí má stejné koníčky
+            </Button>
+          ) : null}
         </div>
       </DialogContent>
     </Dialog>

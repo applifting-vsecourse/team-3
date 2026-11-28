@@ -23,10 +23,12 @@ export const publicEventSchema = z.object({
   organizer: z.object({ id: z.string(), name: z.string() }),
   group: z.object({ id: z.string(), name: z.string() }).nullable(),
   minParticipants: z.number(),
-  maxParticipants: z.number(),
+  maxParticipants: z.number().nullable(),
+  // `approval`: a request the organizer approves; the landing page asks instead of promising (QA-06)
+  approvalMode: z.enum(["open", "approval"]),
   approvedCount: z.number(),
   missingToMin: z.number(),
-  freeSpots: z.number(),
+  freeSpots: z.number().nullable(),
   isFull: z.boolean(),
   isPromoted: z.boolean(),
   // the start of the description for the map preview (#56); null without one
@@ -50,7 +52,6 @@ export type EventParticipant = z.infer<typeof eventParticipantSchema>
 /** GET /api/events/:id */
 export const eventDetailSchema = publicEventSchema.extend({
   description: z.string().nullable(),
-  approvalMode: z.enum(["open", "approval"]),
   /** The organizer's e-mail for each sign-up (#86): only for who manages the event, else null. */
   emailOnJoin: z.boolean().nullish(),
   /** `private`: through its link only; `members`: only the group's members (B-055). */
@@ -178,7 +179,8 @@ export type EventInput = {
   /** Optional (B-021); null clears it when editing. */
   endsAt: string | null
   minParticipants: number
-  maxParticipants: number
+  /** Null: no maximum (PO 26. 11.); when editing it removes the one there was. */
+  maxParticipants: number | null
   approvalMode: "open" | "approval"
   /** An e-mail to the organizer for each sign-up to an open event (#86); off by default. */
   emailOnJoin?: boolean

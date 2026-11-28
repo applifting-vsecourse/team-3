@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils"
 
 import { resolveActivities } from "@/features/onboarding/lib/activityScenes"
 import {
+  fillsSelection,
   INTEREST_GOAL,
   moveOnboarding,
   reviewOnboarding,
@@ -50,13 +51,19 @@ type Preferences = {
 }
 
 export type OnboardingResult = z.infer<typeof resultSchema>
+/** Where the saved wizard leads: the events, or Najdi parťáka (#84). */
+export type OnboardingNext = "events" | "partners"
 
 type FinishInput = Preferences | null
 
 type OnboardingWizardProps = {
   viewerId: string
   renderEventPreview?: (locality: Locality, categoryId: string) => ReactNode
-  onFinish: (result: OnboardingResult, hasSubmittedPreferences: boolean) => Promise<void>
+  onFinish: (
+    result: OnboardingResult,
+    hasSubmittedPreferences: boolean,
+    next: OnboardingNext,
+  ) => Promise<void>
 }
 
 const EMPTY_CATEGORIES: ActivityCategory[] = []
@@ -85,6 +92,7 @@ export function OnboardingWizard({
   const dialogContent = useRef<HTMLDivElement>(null)
   const restore = useRef<HTMLElement | null>(null)
   const requestPending = useRef(false)
+  const nextStop = useRef<OnboardingNext>("events")
   const localities = useQuery(localitiesQueryOptions())
   const estimate = useQuery(defaultLocalityQueryOptions(viewerId))
   const activities = useQuery(activityTreeQueryOptions())
@@ -114,7 +122,7 @@ export function OnboardingWizard({
           })
       return resultSchema.parse(await request.json())
     },
-    onSuccess: (result, input) => onFinish(result, input !== null),
+    onSuccess: (result, input) => onFinish(result, input !== null, nextStop.current),
     onSettled: () => {
       requestPending.current = false
     },
@@ -135,10 +143,11 @@ export function OnboardingWizard({
     return { homeLocalityId: flow.locality.id, interestIds: flow.interestIds }
   }
 
-  function submit(mode: "preferences" | "exit") {
+  function submit(mode: "preferences" | "exit", next: OnboardingNext = "events") {
     const input = mode === "exit" ? null : preferences()
     if (requestPending.current || input === undefined) return
     requestPending.current = true
+    nextStop.current = next
     finish.mutate(input)
   }
 
@@ -146,9 +155,16 @@ export function OnboardingWizard({
     if (finish.isPending || flow.overlay) return
     const index = flow.interestIds.length
     if (!flow.interestIds.includes(activity.id) && index < INTEREST_GOAL && target) {
-      const slot =
-        dialogContent.current?.querySelector<HTMLElement>(`[data-interest-slot="${index}"]`) ?? null
-      setFlight(photoFlight(activity.id, activity.slug, target, slot))
+      if (fillsSelection(flow, activity.id)) {
+        // The third pick opens the confirmation; focus returns to the card when it closes.
+        restore.current = target
+        setFlight(undefined)
+      } else {
+        const slot =
+          dialogContent.current?.querySelector<HTMLElement>(`[data-interest-slot="${index}"]`) ??
+          null
+        setFlight(photoFlight(activity.id, activity.slug, target, slot))
+      }
     }
     dispatch({ type: "toggle", interestId: activity.id })
   }
@@ -359,6 +375,7 @@ export function OnboardingWizard({
           isSaving={finish.isPending}
           error={errorMessage}
           onSave={() => submit("preferences")}
+          onSaveForPartners={() => submit("preferences", "partners")}
           onClose={dismissOverlay}
           onRestoreFocus={restoreFocus}
         />

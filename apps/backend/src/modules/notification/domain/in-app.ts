@@ -1,4 +1,4 @@
-import { whatChanged } from './messages';
+import { inviteJoinedText, whatChanged } from './messages';
 import {
   EventNotification,
   FriendNotification,
@@ -30,7 +30,8 @@ export type InAppType =
   | 'friend_request'
   | 'friend_accepted'
   | 'event_rated'
-  | 'participant_rated';
+  | 'participant_rated'
+  | 'friend_invite_joined';
 
 export type InAppTargetType = 'event' | 'group' | 'user';
 
@@ -144,26 +145,34 @@ export const composeGroupRequestInApp = (
 };
 
 /**
- * Friends (#307): a request names who asks, an acceptance who accepted;
- * both point at that person (`friend_request` leads to the requests).
+ * Friends (#307): a request names who asks, an acceptance who accepted, an
+ * invite (#406) who joined through it; all point at that person
+ * (`friend_request` leads to the requests).
  */
 export const composeFriendInApp = (
   notification: FriendNotification,
   person: { id: string; name: string },
 ): InAppMessage =>
-  notification.type === 'friend-request'
+  notification.type === 'friend-invite-joined'
     ? {
-        type: 'friend_request',
+        type: 'friend_invite_joined',
         targetType: 'user',
         targetId: person.id,
-        text: `${person.name} ti posílá žádost o přátelství.`,
+        text: inviteJoinedText(person.name, notification.befriended),
       }
-    : {
-        type: 'friend_accepted',
-        targetType: 'user',
-        targetId: person.id,
-        text: `${person.name} a ty jste teď přátelé.`,
-      };
+    : notification.type === 'friend-request'
+      ? {
+          type: 'friend_request',
+          targetType: 'user',
+          targetId: person.id,
+          text: `${person.name} ti posílá žádost o přátelství.`,
+        }
+      : {
+          type: 'friend_accepted',
+          targetType: 'user',
+          targetId: person.id,
+          text: `${person.name} a ty jste teď přátelé.`,
+        };
 
 /**
  * A new rating (PO 26. 11.: „Když mě někdo ohodnotil, nepřišla mi k tomu notifikace.“): the
@@ -215,6 +224,7 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'friend_request':
       return '/profil/pratele?tab=zadosti';
     case 'friend_accepted':
+    case 'friend_invite_joined':
       return `/uzivatele/${id}`;
     case 'event_rated':
       return `/akce/${id}/sprava`;

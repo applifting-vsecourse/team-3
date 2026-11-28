@@ -11,7 +11,7 @@ export type NotifiedEvent = {
   /** Why the organizer cancelled it; null when it isn't cancelled. */
   cancelReason: string | null;
   approvedCount: number;
-  maxParticipants: number;
+  maxParticipants: number | null;
   organizerId: string;
   /** The organizer wants an e-mail for each sign-up to the open event (#86). */
   emailOnJoin: boolean;
@@ -107,7 +107,17 @@ export type Notification =
   /** The organizer hears their event got a new rating (PO 26. 11.). */
   | { type: 'event-rated'; eventId: string }
   /** The participants hear the organizer rated them for the first time (PO 26. 11.). */
-  | { type: 'participant-rated'; eventId: string; participantIds: string[] };
+  | { type: 'participant-rated'; eventId: string; participantIds: string[] }
+  /**
+   * `fromId` signed up through the invite link of `toId` (#406), told once; `befriended`
+   * when they also took „Přidat do přátel“ in the onboarding.
+   */
+  | {
+      type: 'friend-invite-joined';
+      fromId: string;
+      toId: string;
+      befriended: boolean;
+    };
 
 /** What a group's admins and applicants hear about requests to join it (#86). */
 export type GroupRequestNotification = Extract<
@@ -124,10 +134,12 @@ export type RatingNotification = Extract<
   { type: 'event-rated' } | { type: 'participant-rated' }
 >;
 
-/** What friends hear about each other (#307, #86). */
+/** What friends hear about each other (#307, #86), and the inviter of a new user (#406). */
 export type FriendNotification = Extract<
   Notification,
-  { type: 'friend-request' } | { type: 'friend-accepted' }
+  | { type: 'friend-request' }
+  | { type: 'friend-accepted' }
+  | { type: 'friend-invite-joined' }
 >;
 
 /**
