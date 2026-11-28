@@ -41,7 +41,9 @@ const answer = (decision: ModerationDecision | null): void => {
  * Deactivating is not cancelling: the event leaves every list, its detail
  * is 404 for everyone but the superadmin, and it can be restored. Its
  * organizer hears why, in the centre and by e-mail; everyone with a place
- * or a request only that it is no longer available (#464). Only deactivating is written to the history (`hide_event`);
+ * or a request that it is no longer available, by e-mail too (#464).
+ * Restoring tells nobody (review #507). Only deactivating is written to the
+ * history (`hide_event`);
  * restoring marks that row as reverted.
  */
 @Injectable()

@@ -164,9 +164,7 @@ export class NotificationService {
     if (recipients.length === 0) return null;
     // a sign-up to an open event is e-mailed only to an organizer who asked for it (#86)
     const emailed =
-      (notification.type === 'participant-joined' && !event.emailOnJoin) ||
-      // the participants hear of a hidden event in the centre only (#464)
-      notification.type === 'event-hidden-participants'
+      notification.type === 'participant-joined' && !event.emailOnJoin
         ? []
         : recipients;
     return {

@@ -189,11 +189,11 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'event_cancelled':
     case 'event_message':
       return `/akce/${id}`;
-    // the detail is the superadmin's only now (#464)
+    // the event is the superadmin's only now, Moje included (#464, review #507)
     case 'event_hidden_organizer':
-      return '/moje/akce?tab=poradam';
+      return '/';
     case 'event_hidden':
-      return '/moje/akce';
+      return '/akce';
     case 'group_join_request':
       return `/skupiny/${id}/sprava`;
     case 'group_request_approved':
