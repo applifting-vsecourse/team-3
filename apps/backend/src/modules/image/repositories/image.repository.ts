@@ -25,6 +25,28 @@ export async function createImage(
   return created.key;
 }
 
+/**
+ * Copies a stored image to a new random key inside the caller's transaction
+ * and returns it; null when there is no such image. A profile photo whose
+ * audience narrows gets a new address this way (#64): whoever kept the old
+ * one is left with a 404 once the caller deletes it.
+ */
+export async function copyImage(
+  tx: Prisma.TransactionClient,
+  key: string,
+): Promise<string | null> {
+  const image = await tx.uploadedImage.findUnique({
+    where: { key },
+    select: { contentType: true, data: true, size: true, small: true },
+  });
+  if (!image) return null;
+  const created = await tx.uploadedImage.create({
+    data: image,
+    select: { key: true },
+  });
+  return created.key;
+}
+
 export async function deleteImage(
   tx: Prisma.TransactionClient,
   key: string,
@@ -36,7 +58,11 @@ export async function deleteImage(
 export class ImageRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** An uploaded image by its key, or its small variant for the cards; null when there is none. */
+  /**
+   * An uploaded image by its key, or its small variant for the cards; null
+   * when there is none. `profilePhoto`: it is someone's profile photo (#64),
+   * which only some may see, so no shared cache may keep it.
+   */
   async findImage(
     key: string,
     size: 'full' | 'small' = 'full',
@@ -47,10 +73,13 @@ export class ImageRepository {
         contentType: true,
         data: size === 'full',
         small: size === 'small',
+        user: { select: { id: true } },
       },
     });
     if (!image) return null;
     const data = size === 'small' ? image.small : image.data;
-    return data ? { contentType: image.contentType, data } : null;
+    return data
+      ? { contentType: image.contentType, data, profilePhoto: !!image.user }
+      : null;
   }
 }

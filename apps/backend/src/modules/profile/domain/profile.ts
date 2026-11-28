@@ -14,6 +14,19 @@ export const PROFILE_VISIBILITIES = [
   'nobody',
 ] as const;
 export type ProfileVisibility = (typeof PROFILE_VISIBILITIES)[number];
+
+/**
+ * True when `to` lets fewer people see than `from` (the circles are nested):
+ * then the photo gets a new address (#64), so whoever is left out can't keep
+ * loading it from the one they saw before.
+ */
+export function narrowsAudience(
+  from: ProfileVisibility,
+  to: ProfileVisibility,
+): boolean {
+  return PROFILE_VISIBILITIES.indexOf(to) > PROFILE_VISIBILITIES.indexOf(from);
+}
+
 export type ProfileVisibilitySettings = {
   photo: ProfileVisibility;
   bio: ProfileVisibility;

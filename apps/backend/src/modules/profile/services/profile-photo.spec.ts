@@ -180,4 +180,57 @@ describe('profile photos', () => {
       updatedAt: expect.any(Date),
     });
   });
+
+  // #64: whoever is left out can't keep loading the photo from its old URL
+  describe('a narrower photo audience', () => {
+    const withPhoto = (
+      photoVisibility: ProfileRow['photoVisibility'],
+    ): ProfileRow => ({ ...row, photoImageKey: 'old-key', photoVisibility });
+
+    it.each([
+      ['everyone', 'friends'],
+      ['friends', 'organizers'],
+      ['everyone', 'nobody'],
+    ] as const)('%s → %s moves the photo to a new key', async (from, to) => {
+      repository.get.mockResolvedValue(withPhoto(from));
+      await service.update(owner, { photoVisibility: to });
+      expect(repository.save).toHaveBeenCalledWith(
+        owner,
+        { photoVisibility: to, updatedAt: expect.any(Date) },
+        { rekeyPhoto: true },
+      );
+    });
+
+    it.each([
+      ['friends', 'everyone'],
+      ['friends', 'friends'],
+    ] as const)('%s → %s keeps the key', async (from, to) => {
+      repository.get.mockResolvedValue(withPhoto(from));
+      await service.update(owner, { photoVisibility: to });
+      expect(repository.save).toHaveBeenCalledWith(owner, {
+        photoVisibility: to,
+        updatedAt: expect.any(Date),
+      });
+    });
+
+    it('without a photo there is nothing to move', async () => {
+      await service.update(owner, { photoVisibility: 'nobody' });
+      expect(repository.save).toHaveBeenCalledWith(owner, {
+        photoVisibility: 'nobody',
+        updatedAt: expect.any(Date),
+      });
+    });
+
+    it('a new photo gets a new key anyway', async () => {
+      repository.get.mockResolvedValue(withPhoto('everyone'));
+      await service.update(
+        owner,
+        { photoVisibility: 'friends' },
+        { bytes: png },
+      );
+      expect(repository.save).toHaveBeenCalledWith(owner, expect.anything(), {
+        photo: expect.anything(),
+      });
+    });
+  });
 });

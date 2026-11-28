@@ -6,6 +6,7 @@ import {
 } from '@/modules/image/domain/uploaded-image';
 import { decideHomeChange } from '@/modules/profile/domain/home-change';
 import {
+  narrowsAudience,
   selfProfile,
   type OnboardingInput,
   type ProfileOverview,
@@ -122,8 +123,15 @@ export class ProfileService {
     if (Object.keys(data).length === 0 && image === undefined)
       throw new BadRequestException('Vyber aspoň jeden údaj ke změně.');
     data.updatedAt = new Date();
+    // fewer people may see the kept photo: it moves to a new key, the old URL stops working (#64)
+    const rekeyPhoto =
+      image === undefined &&
+      row.photoImageKey !== null &&
+      input.photoVisibility !== undefined &&
+      narrowsAudience(row.photoVisibility, input.photoVisibility);
     const options = {
       ...(image === undefined ? {} : { photo: image }),
+      ...(rekeyPhoto ? { rekeyPhoto } : {}),
       ...(expected ? { expected } : {}),
     };
     const saved =

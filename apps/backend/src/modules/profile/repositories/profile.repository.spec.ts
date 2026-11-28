@@ -175,6 +175,49 @@ describe('profile photo storage (#64)', () => {
     expect(prisma.uploadedImage.delete).not.toHaveBeenCalled();
   });
 
+  it('moves the kept photo to a new key and deletes the old one when asked to (#64)', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      photoImageKey: 'old-key',
+    } as never);
+    prisma.uploadedImage.findUnique.mockResolvedValue({
+      contentType: 'image/webp',
+      data: new Uint8Array([1]),
+      size: 1,
+      small: new Uint8Array([1]),
+    } as never);
+    await repository.save(
+      'owner',
+      { photoVisibility: 'friends' },
+      { rekeyPhoto: true },
+    );
+    expect(prisma.$executeRaw).toHaveBeenCalled();
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          photoVisibility: 'friends',
+          photo: { connect: { key: 'new-key' } },
+        },
+      }),
+    );
+    expect(prisma.uploadedImage.delete).toHaveBeenCalledWith({
+      where: { key: 'old-key' },
+    });
+  });
+
+  it('a photo removed meanwhile leaves nothing to move (#64)', async () => {
+    prisma.user.findUnique.mockResolvedValue({ photoImageKey: null } as never);
+    await repository.save(
+      'owner',
+      { photoVisibility: 'nobody' },
+      { rekeyPhoto: true },
+    );
+    expect(prisma.uploadedImage.create).not.toHaveBeenCalled();
+    expect(prisma.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { photoVisibility: 'nobody' } }),
+    );
+    expect(prisma.uploadedImage.delete).not.toHaveBeenCalled();
+  });
+
   it('saves the onboarding photo in the same transaction as the completion', async () => {
     prisma.user.findUnique.mockResolvedValue({ photoImageKey: null } as never);
     await repository.finishOnboarding('owner', {}, image);

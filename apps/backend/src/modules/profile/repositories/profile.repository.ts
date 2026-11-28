@@ -2,6 +2,7 @@ import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
 import type { NewImage } from '@/modules/image/domain/uploaded-image';
 import {
+  copyImage,
   createImage,
   deleteImage,
 } from '@/modules/image/repositories/image.repository';
@@ -52,6 +53,10 @@ export class ProfileRepository {
    * a group's (#77): the new one is created and the previous one deleted in
    * the same transaction, so a replaced photo leaves nothing behind.
    *
+   * `rekeyPhoto`: without a new photo, the kept one moves to a new key in the
+   * same transaction and the old key is deleted, so the URL the people who
+   * may no longer see it had stops working (#64, a narrower `photoVisibility`).
+   *
    * `expected`: the home-change counter as read before (#84). The write happens only while it
    * still holds (compare-and-set), so two requests at once can't both pass the daily limit;
    * null when another one got there first (a new photo then rolls back with the rest).
@@ -61,15 +66,29 @@ export class ProfileRepository {
     data: Prisma.UserUpdateInput,
     options: {
       photo?: NewImage | null;
+      rekeyPhoto?: boolean;
       expected?: Pick<
         Prisma.UserWhereInput,
         'homeLocalityChangeDay' | 'homeLocalityChangeCount'
       >;
     } = {},
   ): Promise<ProfileRow | null> {
-    const { photo, expected } = options;
+    const { photo, rekeyPhoto, expected } = options;
     const where = { id: userId, deletedAt: null, blockedAt: null, ...expected };
     try {
+      if (photo === undefined && rekeyPhoto) {
+        return await this.prisma.$transaction(async (tx) => {
+          const previous = await lockPhoto(tx, userId);
+          const key = previous ? await copyImage(tx, previous) : null;
+          const profile = await tx.user.update({
+            where,
+            data: { ...data, ...(key ? { photo: { connect: { key } } } : {}) },
+            select: profileSelect,
+          });
+          if (previous && key) await deleteImage(tx, previous);
+          return profile;
+        });
+      }
       if (photo === undefined) {
         return await this.prisma.user.update({
           where,
