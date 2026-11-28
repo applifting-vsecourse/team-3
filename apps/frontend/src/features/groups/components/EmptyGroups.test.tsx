@@ -124,6 +124,6 @@ describe("EmptyGroups (Figma A-07e)", () => {
 
     const section = screen.getByRole("region", { name: "Nejbližší skupiny" })
     expect(section).toHaveTextContent("Zahrádkáři Česká Lípa")
-    expect(section).toHaveTextContent("Česká Lípa · 12 km")
+    expect(section).toHaveTextContent("12 km od lokality Nový Bor")
   })
 })

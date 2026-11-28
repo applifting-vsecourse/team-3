@@ -50,6 +50,10 @@ export function EmptyGroups({
         .filter(Boolean)
         .join(" · ")
     : undefined
+  // the card names the group's locality; its line says how far from the chosen one (#469)
+  const filtersLocality = catalog
+    ? localityName(search.lokalita ?? ALL_LOCALITIES_SLUG, catalog.localities)
+    : ""
   const prefill = newGroupSearchFrom(search)
   const prefillQuery = new URLSearchParams(prefill).toString()
 
@@ -78,7 +82,7 @@ export function EmptyGroups({
               >
                 <GroupCard group={group} />
                 <p className="text-sm text-muted-foreground">
-                  {`${group.locality.name} · ${distanceKm.toLocaleString("cs", { maximumFractionDigits: distanceKm < 10 ? 1 : 0 })} km`}
+                  {`${distanceKm.toLocaleString("cs", { maximumFractionDigits: distanceKm < 10 ? 1 : 0 })} km od lokality ${filtersLocality}`}
                 </p>
               </li>
             ))}
