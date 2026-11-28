@@ -51,34 +51,56 @@ export class ProfileRepository {
    * the uploaded photo (#64). The photo is an `UploadedImage` as an event's or
    * a group's (#77): the new one is created and the previous one deleted in
    * the same transaction, so a replaced photo leaves nothing behind.
+   *
+   * `expected`: the home-change counter as read before (#84). The write happens only while it
+   * still holds (compare-and-set), so two requests at once can't both pass the daily limit;
+   * null when another one got there first (a new photo then rolls back with the rest).
    */
-  save(
+  async save(
     userId: string,
     data: Prisma.UserUpdateInput,
-    photo?: NewImage | null,
-  ): Promise<ProfileRow> {
-    const owner = { id: userId, deletedAt: null, blockedAt: null };
-    if (photo === undefined) {
-      return this.prisma.user.update({
-        where: owner,
-        data,
-        select: profileSelect,
+    options: {
+      photo?: NewImage | null;
+      expected?: Pick<
+        Prisma.UserWhereInput,
+        'homeLocalityChangeDay' | 'homeLocalityChangeCount'
+      >;
+    } = {},
+  ): Promise<ProfileRow | null> {
+    const { photo, expected } = options;
+    const where = { id: userId, deletedAt: null, blockedAt: null, ...expected };
+    try {
+      if (photo === undefined) {
+        return await this.prisma.user.update({
+          where,
+          data,
+          select: profileSelect,
+        });
+      }
+      return await this.prisma.$transaction(async (tx) => {
+        const previous = await lockPhoto(tx, userId);
+        const key = photo ? await createImage(tx, photo) : null;
+        const profile = await tx.user.update({
+          where,
+          data: {
+            ...data,
+            photo: key ? { connect: { key } } : { disconnect: true },
+          },
+          select: profileSelect,
+        });
+        if (previous) await deleteImage(tx, previous);
+        return profile;
       });
+    } catch (error) {
+      if (
+        expected &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2025'
+      ) {
+        return null;
+      }
+      throw error;
     }
-    return this.prisma.$transaction(async (tx) => {
-      const previous = await lockPhoto(tx, userId);
-      const key = photo ? await createImage(tx, photo) : null;
-      const profile = await tx.user.update({
-        where: owner,
-        data: {
-          ...data,
-          photo: key ? { connect: { key } } : { disconnect: true },
-        },
-        select: profileSelect,
-      });
-      if (previous) await deleteImage(tx, previous);
-      return profile;
-    });
   }
 
   async finishOnboarding(

@@ -71,7 +71,7 @@ export class ProfileController {
   @ApiResponse({ status: 200, type: SelfProfileResponseDto })
   @ApiOperation({
     summary:
-      'Update my name, bio, home locality, interests and who sees what (#178, #64)',
+      'Update my name, bio, home locality, interests, who sees what (#178, #64) and „Ukazovat mě v Najdi parťáka“ (#84)',
   })
   update(
     @User() user: Identity,

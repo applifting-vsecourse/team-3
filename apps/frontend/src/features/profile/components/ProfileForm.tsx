@@ -8,7 +8,7 @@ import { useSaveProfile } from "@/features/profile/hooks/useProfileMutations"
 import { ProfileEditor } from "./ProfileEditor"
 import { ProfileError, ProfileLoading } from "./ProfileState"
 
-/** Údaje on /profil/upravit (Figma B-06, B-06d): photo, name, bio, who sees what, home locality and interests. */
+/** Údaje on /profil/upravit (Figma B-06, B-06d): photo, name, bio, who sees what, home locality, interests and „Ukazovat mě v Najdi parťáka“ (#84). */
 function toSettings(profile: SelfProfile): ProfileInput {
   return {
     name: profile.name,
@@ -18,6 +18,7 @@ function toSettings(profile: SelfProfile): ProfileInput {
     photoVisibility: profile.visibility.photo,
     bioVisibility: profile.visibility.bio,
     pastEventsVisibility: profile.visibility.pastEvents,
+    partnerDiscoverable: profile.partnerDiscoverable,
   }
 }
 

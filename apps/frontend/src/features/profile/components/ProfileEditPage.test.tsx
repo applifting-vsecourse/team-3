@@ -20,6 +20,7 @@ const profile: SelfProfile = {
   bio: null,
   photoKey: null,
   visibility: { photo: "everyone", bio: "everyone", pastEvents: "friends" },
+  partnerDiscoverable: true,
   homeLocality: null,
   interests: [],
 }

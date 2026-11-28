@@ -176,8 +176,20 @@ const volejbal = {
   pendingRequests: 1,
 }
 
+// PO 26. 11.: „Vždy je pod slovem Moje nějaký vysvětlující text. Pod Moje nic není.“
+describe("Moje › Akce › Proběhlé: the band's line", () => {
+  it("says what the tab holds and until when to rate", async () => {
+    await renderMy("/moje/akce?tab=probehle", { attending: [], organizing: [] })
+
+    expect(
+      await screen.findByText("Akce, které už proběhly. Hodnotit můžeš do 14 dnů od konce."),
+    ).toBeInTheDocument()
+  })
+})
+
 describe("Moje: Akce and Skupiny (#304)", () => {
-  it("the band has both tabs with what they hold; an event in Přihlášen and Pořádám counts once", async () => {
+  // #469: a count on the band (Přihlášen ∪ Pořádám) matched no chip; the chips count what they list
+  it("the band has both tabs without a count; the chips under it carry the counts", async () => {
     await renderMy("/moje/akce", {
       attending: [going, noRequests],
       organizing: [noRequests],
@@ -185,8 +197,9 @@ describe("Moje: Akce and Skupiny (#304)", () => {
     })
 
     expect(await screen.findByRole("heading", { level: 1, name: "Moje" })).toBeInTheDocument()
-    expect(await tab(/^Akce 2$/)).toHaveAttribute("aria-selected", "true")
-    expect(await tab(/^Skupiny 2$/)).toHaveAttribute("aria-selected", "false")
+    expect(await tab(/^Akce$/)).toHaveAttribute("aria-selected", "true")
+    expect(await tab(/^Skupiny$/)).toHaveAttribute("aria-selected", "false")
+    expect(await tab(/^Přihlášen · 2$/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Založit akci" })).toHaveAttribute("href", "/akce/nova")
   })
 

@@ -22,6 +22,9 @@ const row = {
   photoVisibility: 'everyone',
   bioVisibility: 'everyone',
   pastEventsVisibility: 'friends',
+  partnerDiscoverable: false,
+  homeLocalityChangeDay: null,
+  homeLocalityChangeCount: 0,
   interests: [],
   homeLocality: null,
   accounts: [],
@@ -67,7 +70,8 @@ describe('profile photos', () => {
       { bytes: png },
     );
     expect(repository.save).toHaveBeenCalledTimes(1);
-    const [id, data, image] = repository.save.mock.calls[0];
+    const [id, data, options] = repository.save.mock.calls[0];
+    const image = options?.photo;
     expect(id).toBe(owner);
     expect(data).toMatchObject({ name: 'Anna Nová', bio: 'Pojďme ven.' });
     expect(data).not.toHaveProperty('image');
@@ -156,7 +160,7 @@ describe('profile photos', () => {
     expect(repository.save).toHaveBeenCalledWith(
       owner,
       { name: 'Anna Nová', updatedAt: expect.any(Date) },
-      null,
+      { photo: null },
     );
   });
 
@@ -165,7 +169,7 @@ describe('profile photos', () => {
     expect(repository.save).toHaveBeenCalledWith(
       owner,
       { updatedAt: expect.any(Date) },
-      null,
+      { photo: null },
     );
   });
 

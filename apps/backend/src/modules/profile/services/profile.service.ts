@@ -1,8 +1,10 @@
 import { Prisma } from '@/generated/prisma/client';
+import { pragueDayOf } from '@/modules/event/domain/prague-day';
 import {
   prepareImage,
   type NewImage,
 } from '@/modules/image/domain/uploaded-image';
+import { decideHomeChange } from '@/modules/profile/domain/home-change';
 import {
   selfProfile,
   type OnboardingInput,
@@ -15,7 +17,10 @@ import { ProfileRepository } from '@/modules/profile/repositories/profile.reposi
 import { nameProblem, trimName } from '@/shared/auth/domain/name-policy';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -55,6 +60,7 @@ export class ProfileService {
     userId: string,
     input: UpdateProfileInput,
     photo?: { bytes?: Uint8Array; remove?: boolean },
+    now: Date = new Date(),
   ): Promise<SelfProfile> {
     const row = await this.owner(userId);
     if (row.blockedAt)
@@ -63,8 +69,42 @@ export class ProfileService {
         message: 'Tvůj účet je zablokovaný.',
       });
     const data: Prisma.UserUpdateInput = {};
+    let expected:
+      | {
+          homeLocalityChangeDay: string | null;
+          homeLocalityChangeCount: number;
+        }
+      | undefined;
     if (input.name !== undefined) {
       data.name = this.validName(input.name);
+    }
+    // a different home: at most three a Prague day (#84, Najdi parťáka's distance bands)
+    if (
+      input.homeLocalityId !== undefined &&
+      input.homeLocalityId !== (row.homeLocality?.id ?? null)
+    ) {
+      const change = decideHomeChange(
+        { day: row.homeLocalityChangeDay, count: row.homeLocalityChangeCount },
+        pragueDayOf(now),
+      );
+      if (!change.ok)
+        throw new HttpException(
+          {
+            code: 'HOME_LOCALITY_CHANGE_LIMIT',
+            message:
+              'Domovské místo jde změnit nejvýš třikrát za den. Zkus to zítra.',
+          },
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      data.homeLocalityChangeDay = change.next.day;
+      data.homeLocalityChangeCount = change.next.count;
+      expected = {
+        homeLocalityChangeDay: row.homeLocalityChangeDay,
+        homeLocalityChangeCount: row.homeLocalityChangeCount,
+      };
+    }
+    if (input.partnerDiscoverable !== undefined) {
+      data.partnerDiscoverable = input.partnerDiscoverable;
     }
     Object.assign(data, await this.preferences(input), details(input));
     if (photo?.bytes && photo.remove) {
@@ -82,11 +122,21 @@ export class ProfileService {
     if (Object.keys(data).length === 0 && image === undefined)
       throw new BadRequestException('Vyber aspoň jeden údaj ke změně.');
     data.updatedAt = new Date();
-    return selfProfile(
-      image === undefined
-        ? await this.repository.save(userId, data)
-        : await this.repository.save(userId, data, image),
-    );
+    const options = {
+      ...(image === undefined ? {} : { photo: image }),
+      ...(expected ? { expected } : {}),
+    };
+    const saved =
+      Object.keys(options).length > 0
+        ? await this.repository.save(userId, data, options)
+        : await this.repository.save(userId, data);
+    // another change of home got there first: the limit is counted again on the next try
+    if (!saved)
+      throw new ConflictException({
+        code: 'HOME_LOCALITY_CHANGED_MEANWHILE',
+        message: 'Domovské místo se mezitím změnilo. Zkus to prosím znovu.',
+      });
+    return selfProfile(saved);
   }
 
   async finishOnboarding(

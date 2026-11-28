@@ -15,9 +15,11 @@ import { useSession } from "@/features/auth/hooks/useSession"
 import { safeRedirect } from "@/features/auth/lib/redirect"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { OnboardingEventPreview } from "@/features/events/components/OnboardingEventPreview"
+import { useOnboardingInvite } from "@/features/invites/hooks/useOnboardingInvite"
 import { OnboardingBioSuggestion } from "@/features/onboarding/components/OnboardingBioSuggestion"
 import {
   OnboardingWizard,
+  type OnboardingNext,
   type OnboardingResult,
 } from "@/features/onboarding/components/OnboardingWizard"
 import { profileKeys } from "@/features/profile/api/profileQueryOptions"
@@ -47,13 +49,17 @@ function OnboardingPage() {
   const { queryClient } = Route.useRouteContext()
   const navigate = Route.useNavigate()
   const [draft, setDraft] = useState<{ viewerId: string; profile: ProfileDraft }>()
+  // #406: „{jméno} tě sem zve“ once the wizard is saved, only with a valid invite
+  const invite = useOnboardingInvite(user?.id ?? "", from)
   if (!user) return null
   const viewerId = user.id
 
   const finish = async (
     { onboardingCompletedAt, localitySlug, hasInterests, displayName }: OnboardingResult,
     hasSubmittedPreferences: boolean,
+    next: OnboardingNext,
   ) => {
+    await invite.offer()
     const current = queryClient.getQueryData<Session>(authKeys.session())
     if (current?.user.id !== viewerId) return
     queryClient.setQueryData<Session>(authKeys.session(), () => ({
@@ -63,7 +69,10 @@ function OnboardingPage() {
     void queryClient.invalidateQueries({ queryKey: profileKeys.self(viewerId) })
     void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
 
-    if (hasSubmittedPreferences && localitySlug && hasInterests) {
+    if (hasSubmittedPreferences && next === "partners") {
+      // „Nebo se podívej, kdo z okolí má stejné koníčky“ (#84)
+      await navigate({ to: ROUTES.partners, replace: true })
+    } else if (hasSubmittedPreferences && localitySlug && hasInterests) {
       await navigate({
         to: ROUTES.events,
         search: { lokalita: localitySlug, vyber: "podle-zajmu" },
@@ -75,49 +84,52 @@ function OnboardingPage() {
   }
 
   return (
-    <OnboardingWizard
-      key={viewerId}
-      viewerId={viewerId}
-      renderEventPreview={(locality, categoryId) => (
-        <OnboardingEventPreview
-          key={categoryId}
-          locality={locality}
-          categoryId={categoryId}
-        />
-      )}
-      renderProfile={({
-        locality,
-        interestIds,
-        categories,
-        localities,
-        onBack,
-        onSkip,
-        onSave,
-      }) => (
-        <ProfileEditor
-          initial={{ name: user.name, bio: "", homeLocalityId: locality.id, interestIds }}
-          draft={draft?.viewerId === viewerId ? draft.profile : undefined}
-          categories={categories}
-          localities={localities}
-          onboarding={{
-            // the wizard takes one to three (#296)
-            minimumInterests: 1,
-            onBack: (profile) => {
-              setDraft({ viewerId, profile })
-              onBack()
-            },
-            onSkip,
-            renderBioSuggestion: (editor) => <OnboardingBioSuggestion {...editor} />,
-          }}
-          onSave={async (values, photo) => {
-            // A name carried over from sign-up should only be saved if the owner edited it.
-            const { name, ...preferences } = values
-            const payload = name === user.name ? preferences : { ...preferences, name }
-            await onSave(profileUpload(payload, photo))
-          }}
-        />
-      )}
-      onFinish={finish}
-    />
+    <>
+      <OnboardingWizard
+        key={viewerId}
+        viewerId={viewerId}
+        renderEventPreview={(locality, categoryId) => (
+          <OnboardingEventPreview
+            key={categoryId}
+            locality={locality}
+            categoryId={categoryId}
+          />
+        )}
+        renderProfile={({
+          locality,
+          interestIds,
+          categories,
+          localities,
+          onBack,
+          onSkip,
+          onSave,
+        }) => (
+          <ProfileEditor
+            initial={{ name: user.name, bio: "", homeLocalityId: locality.id, interestIds }}
+            draft={draft?.viewerId === viewerId ? draft.profile : undefined}
+            categories={categories}
+            localities={localities}
+            onboarding={{
+              // the wizard takes one to three (#296)
+              minimumInterests: 1,
+              onBack: (profile) => {
+                setDraft({ viewerId, profile })
+                onBack()
+              },
+              onSkip,
+              renderBioSuggestion: (editor) => <OnboardingBioSuggestion {...editor} />,
+            }}
+            onSave={async (values, photo) => {
+              // A name carried over from sign-up should only be saved if the owner edited it.
+              const { name, ...preferences } = values
+              const payload = name === user.name ? preferences : { ...preferences, name }
+              await onSave(profileUpload(payload, photo))
+            }}
+          />
+        )}
+        onFinish={finish}
+      />
+      {invite.step}
+    </>
   )
 }
