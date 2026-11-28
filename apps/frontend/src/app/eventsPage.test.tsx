@@ -80,7 +80,7 @@ describe("/akce: the quick picks' counts", () => {
     expect(await screen.findByRole("tab", { name: /^Všechny akce 1$/ })).toBeInTheDocument()
   })
 
-  it("go without a count when the locality has no event at all", async () => {
+  it("go without a count when no tab has an event, okolí included", async () => {
     await renderEvents("/akce?lokalita=praha", [], {
       localities: [{ id: "l1", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }],
     })
