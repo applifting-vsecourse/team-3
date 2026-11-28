@@ -76,6 +76,22 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     expect(prisma.verification.deleteMany).toHaveBeenCalled();
   });
 
+  it("removes the Najdi parťáka traces, the others' upozornění about the person and the e-mail log", async () => {
+    await repository.deleteAccount('u1', 'jana@example.com', now);
+    expect(prisma.friendRequestLog.deleteMany).toHaveBeenCalledWith({
+      where: { requesterId: 'u1' },
+    });
+    expect(prisma.partnerSkip.deleteMany).toHaveBeenCalledWith({
+      where: { OR: [{ skipperId: 'u1' }, { skippedId: 'u1' }] },
+    });
+    expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
+      where: { targetType: 'user', targetId: 'u1' },
+    });
+    expect(prisma.notificationLog.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+    });
+  });
+
   it('writes nothing more when the account was deleted meanwhile', async () => {
     prisma.user.updateMany.mockResolvedValue({ count: 0 });
     await expect(
@@ -112,6 +128,15 @@ describe('AccountRepository.exportRows (#64)', () => {
     expect(whereOf(prisma.report.findMany)).toEqual({ reporterId: 'u1' });
     expect(whereOf(prisma.friendship.findMany)).toEqual({
       OR: [{ requesterId: 'u1' }, { addresseeId: 'u1' }],
+    });
+    // whom I skipped, never who skipped me (#84)
+    expect(whereOf(prisma.partnerSkip.findMany)).toEqual({ skipperId: 'u1' });
+    expect(whereOf(prisma.friendRequestLog.findMany)).toEqual({
+      requesterId: 'u1',
+    });
+    expect(whereOf(prisma.notificationLog.findMany)).toEqual({
+      userId: 'u1',
+      sentAt: { not: null },
     });
   });
 });

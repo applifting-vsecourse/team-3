@@ -6,12 +6,15 @@ import {
 } from '@/modules/account/domain/account-deletion';
 import {
   exportAnnouncementSelect,
+  exportEmailLogSelect,
+  exportFriendRequestLogSelect,
   exportFriendshipSelect,
   exportMembershipSelect,
   exportMessageSelect,
   exportNotificationSelect,
   exportOrganizedEventSelect,
   exportParticipationSelect,
+  exportPartnerSkipSelect,
   exportPaymentSelect,
   exportProfileSelect,
   exportRatingGivenSelect,
@@ -116,6 +119,9 @@ export class AccountRepository {
       groupAnnouncements,
       payments,
       reports,
+      partnerSkips,
+      friendRequestsLogged,
+      emailsSent,
     ] = await Promise.all([
       this.prisma.participation.findMany({
         where: { userId },
@@ -173,6 +179,21 @@ export class AccountRepository {
         select: exportReportSelect,
         orderBy: { createdAt: 'asc' },
       }),
+      this.prisma.partnerSkip.findMany({
+        where: { skipperId: userId },
+        select: exportPartnerSkipSelect,
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.friendRequestLog.findMany({
+        where: { requesterId: userId },
+        select: exportFriendRequestLogSelect,
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.notificationLog.findMany({
+        where: { userId, sentAt: { not: null } },
+        select: exportEmailLogSelect,
+        orderBy: { sentAt: 'asc' },
+      }),
     ]);
     return {
       profile,
@@ -187,13 +208,18 @@ export class AccountRepository {
       groupAnnouncements,
       payments,
       reports,
+      partnerSkips,
+      friendRequestsLogged,
+      emailsSent,
     };
   }
 
   /**
    * Deletes the account in one transaction (B-080): gives up the places and
    * requests on events not started yet, leaves every group, ends the
-   * friendships and requests, removes the interests, the upozornění, the
+   * friendships and requests, removes the Najdi parťáka traces (request log,
+   * „Teď ne“ both ways), the interests, the upozornění (own ones and the
+   * others' ones about the person), the e-mail log, the
    * sessions and the sign-in accounts (so nobody can sign in, with a password
    * or Google), the person's pending verification links, and anonymizes the
    * row. Past participations, ratings, messages and payments stay, under
@@ -225,8 +251,20 @@ export class AccountRepository {
       await tx.friendship.deleteMany({
         where: { OR: [{ requesterId: userId }, { addresseeId: userId }] },
       });
+      // Najdi parťáka (#84): the request limit's log and the „Teď ne“ both ways
+      await tx.friendRequestLog.deleteMany({ where: { requesterId: userId } });
+      await tx.partnerSkip.deleteMany({
+        where: { OR: [{ skipperId: userId }, { skippedId: userId }] },
+      });
       await tx.userInterest.deleteMany({ where: { userId } });
       await tx.notification.deleteMany({ where: { userId } });
+      // the others' upozornění about the person (a friend request, an accepted
+      // one, a joined invitee): they carry the name and lead to a 404 profile
+      await tx.notification.deleteMany({
+        where: { targetType: 'user', targetId: userId },
+      });
+      // the scheduled e-mails' log (#405): senders skip a deleted account anyway
+      await tx.notificationLog.deleteMany({ where: { userId } });
       await tx.session.deleteMany({ where: { userId } });
       await tx.account.deleteMany({ where: { userId } });
       // BetterAuth's links: a password reset keeps the user's id, an e-mail

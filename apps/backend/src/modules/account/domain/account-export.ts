@@ -32,6 +32,11 @@ export const exportProfileSelect = {
   photoVisibility: true,
   bioVisibility: true,
   pastEventsVisibility: true,
+  partnerDiscoverable: true,
+  inviteCode: true,
+  invitedAt: true,
+  invitedBy: person,
+  _count: { select: { invitedUsers: true } },
   homeLocality: { select: { name: true } },
   interests: {
     select: { activity: { select: { name: true } } },
@@ -113,6 +118,24 @@ export const exportNotificationSelect = {
   readAt: true,
 } satisfies Prisma.NotificationSelect;
 
+/** „Teď ne“ in Najdi parťáka (#84): whom I skipped. Who skipped me is theirs, never told. */
+export const exportPartnerSkipSelect = {
+  createdAt: true,
+  skipped: person,
+} satisfies Prisma.PartnerSkipSelect;
+
+/** When I sent friend requests (the daily limit, #84); the log keeps no names. */
+export const exportFriendRequestLogSelect = {
+  createdAt: true,
+} satisfies Prisma.FriendRequestLogSelect;
+
+/** The e-mails the app sent me on its own: reminders, rating invitations (B-043, #405). */
+export const exportEmailLogSelect = {
+  type: true,
+  sentAt: true,
+  event: { select: { id: true, title: true } },
+} satisfies Prisma.NotificationLogSelect;
+
 export const exportMessageSelect = {
   subject: true,
   body: true,
@@ -167,6 +190,15 @@ export type AccountExportRows = {
   notifications: Prisma.NotificationGetPayload<{
     select: typeof exportNotificationSelect;
   }>[];
+  partnerSkips: Prisma.PartnerSkipGetPayload<{
+    select: typeof exportPartnerSkipSelect;
+  }>[];
+  friendRequestsLogged: Prisma.FriendRequestLogGetPayload<{
+    select: typeof exportFriendRequestLogSelect;
+  }>[];
+  emailsSent: Prisma.NotificationLogGetPayload<{
+    select: typeof exportEmailLogSelect;
+  }>[];
   eventMessages: Prisma.EventMessageGetPayload<{
     select: typeof exportMessageSelect;
   }>[];
@@ -209,6 +241,15 @@ export function toAccountExport(
         bio: profile.bioVisibility,
         pastEvents: profile.pastEventsVisibility,
       },
+      // „Ukazovat mě v Najdi parťáka“ (#84)
+      partnerDiscoverable: profile.partnerDiscoverable,
+      // Pozvánka od kamaráda (#406): my link's code, who invited me, how many I invited
+      invite: {
+        code: profile.inviteCode,
+        invitedBy: profile.invitedBy?.name ?? null,
+        invitedAt: profile.invitedAt,
+        invitedCount: profile._count.invitedUsers,
+      },
       // how one signs in, never the secrets of it
       signInMethods: profile.accounts.map((account) => ({
         provider:
@@ -245,12 +286,21 @@ export function toAccountExport(
       return {
         person: (sent ? row.addressee : row.requester).name,
         direction: sent ? 'sent' : 'received',
-        status: row.status,
+        // a quiet „no“ is the addressee's: the sender keeps seeing „Žádost odeslána“ (#307)
+        status: sent && row.status === 'rejected' ? 'pending' : row.status,
         createdAt: row.createdAt,
         acceptedAt: row.acceptedAt,
       };
     }),
     notifications: rows.notifications,
+    partnerSkips: rows.partnerSkips.map(({ skipped, createdAt }) => ({
+      person: skipped.name,
+      skippedAt: createdAt,
+    })),
+    friendRequestsSentAt: rows.friendRequestsLogged.map(
+      ({ createdAt }) => createdAt,
+    ),
+    emailsSent: rows.emailsSent,
     eventMessagesSent: rows.eventMessages,
     groupAnnouncementsSent: rows.groupAnnouncements,
     payments: rows.payments,

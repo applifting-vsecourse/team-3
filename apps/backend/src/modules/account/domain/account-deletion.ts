@@ -107,6 +107,7 @@ export function groupsRunAlone(
 /**
  * The account's row once deleted: the name others see, a freed e-mail, no
  * profile (bio, photo, username, home locality), nothing visible to anyone,
+ * not offered in Najdi parťáka, no invite link,
  * no admin role. `deletedAt` keeps it out of every list and the public
  * profile (404).
  */
@@ -122,6 +123,10 @@ export function anonymizedAccount(
   displayUsername: null;
   bio: null;
   homeLocalityId: null;
+  homeLocalityChangeDay: null;
+  homeLocalityChangeCount: 0;
+  partnerDiscoverable: false;
+  inviteCode: null;
   role: 'user';
   photoVisibility: 'nobody';
   bioVisibility: 'nobody';
@@ -138,6 +143,11 @@ export function anonymizedAccount(
     displayUsername: null,
     bio: null,
     homeLocalityId: null,
+    homeLocalityChangeDay: null,
+    homeLocalityChangeCount: 0,
+    // out of Najdi parťáka (#84), and the invite link (#406) stops working
+    partnerDiscoverable: false,
+    inviteCode: null,
     role: 'user',
     photoVisibility: 'nobody',
     bioVisibility: 'nobody',

@@ -1,5 +1,6 @@
 import {
   exportFriendshipSelect,
+  exportPartnerSkipSelect,
   exportProfileSelect,
   exportRatingReceivedSelect,
   toAccountExport,
@@ -27,6 +28,11 @@ const rows = (): AccountExportRows => ({
     photoVisibility: 'everyone',
     bioVisibility: 'everyone',
     pastEventsVisibility: 'nobody',
+    partnerDiscoverable: true,
+    inviteCode: 'kod123',
+    invitedAt: at,
+    invitedBy: { name: 'Petr' },
+    _count: { invitedUsers: 2 },
     homeLocality: { name: 'Praha 8' },
     interests: [{ activity: { name: 'Deskové hry' } }],
     accounts: [
@@ -101,6 +107,15 @@ const rows = (): AccountExportRows => ({
       readAt: null,
     },
   ],
+  partnerSkips: [{ createdAt: at, skipped: { name: 'Ondra' } }],
+  friendRequestsLogged: [{ createdAt: at }],
+  emailsSent: [
+    {
+      type: 'event-reminder',
+      sentAt: at,
+      event: { id: 'e1', title: 'Deskovky v Karlíně' },
+    },
+  ],
   eventMessages: [],
   groupAnnouncements: [],
   payments: [],
@@ -111,15 +126,18 @@ describe('account export (B-080, GDPR art. 20)', () => {
   it('has every part of the account, with a format and a date', () => {
     const data = toAccountExport('me', rows(), now);
     expect(Object.keys(data).sort()).toEqual([
+      'emailsSent',
       'eventMessagesSent',
       'exportedAt',
       'format',
+      'friendRequestsSentAt',
       'friendships',
       'groupAnnouncementsSent',
       'groupMemberships',
       'notifications',
       'organizedEvents',
       'participations',
+      'partnerSkips',
       'payments',
       'profile',
       'ratingsGiven',
@@ -137,6 +155,18 @@ describe('account export (B-080, GDPR art. 20)', () => {
         { provider: 'google', since: at },
       ],
     });
+    expect(data.profile).toMatchObject({
+      partnerDiscoverable: true,
+      invite: {
+        code: 'kod123',
+        invitedBy: 'Petr',
+        invitedAt: at,
+        invitedCount: 2,
+      },
+    });
+    expect(data.partnerSkips).toEqual([{ person: 'Ondra', skippedAt: at }]);
+    expect(data.friendRequestsSentAt).toEqual([at]);
+    expect(data.emailsSent).toHaveLength(1);
     expect(data.participations[0].ratingReceived).toMatchObject({ stars: 5 });
     expect(data.ratingsGiven[0]).toMatchObject({ removedByModeration: true });
     expect(data.ratingsReceivedAsOrganizer[0]).toMatchObject({
@@ -149,6 +179,18 @@ describe('account export (B-080, GDPR art. 20)', () => {
       expect.objectContaining({ person: 'Eva', direction: 'sent' }),
       expect.objectContaining({ person: 'Karel', direction: 'received' }),
     ]);
+  });
+
+  it("doesn't tell the sender that the addressee quietly said no (#307)", () => {
+    const data = rows();
+    data.friendships[0].status = 'rejected';
+    expect(toAccountExport('me', data, now).friendships[0].status).toBe(
+      'pending',
+    );
+    data.friendships[1].status = 'rejected';
+    expect(toAccountExport('me', data, now).friendships[1].status).toBe(
+      'rejected',
+    );
   });
 
   it("carries no other person's e-mail or id, and no sign-in secret", () => {
@@ -166,6 +208,10 @@ describe('account export (B-080, GDPR art. 20)', () => {
       select: { name: true },
     });
     expect(exportRatingReceivedSelect.user).toEqual({ select: { name: true } });
+    expect(exportPartnerSkipSelect.skipped).toEqual({
+      select: { name: true },
+    });
+    expect(exportProfileSelect.invitedBy).toEqual({ select: { name: true } });
     expect(exportProfileSelect.accounts).toEqual({
       select: { providerId: true, createdAt: true },
     });

@@ -112,6 +112,15 @@ describe('anonymizedAccount (B-080)', () => {
     expect(DELETED_USER_NAME).toBe('Smazaný uživatel');
   });
 
+  it('leaves Najdi parťáka and switches off the invite link (#84, #406)', () => {
+    expect(anonymizedAccount('u1', now)).toMatchObject({
+      partnerDiscoverable: false,
+      inviteCode: null,
+      homeLocalityChangeDay: null,
+      homeLocalityChangeCount: 0,
+    });
+  });
+
   it('frees the e-mail for a new sign-up with a unique, undeliverable address', () => {
     expect(deletedEmail('u1')).toBe('deleted-u1@deleted.invalid');
     expect(deletedEmail('u1')).not.toBe(deletedEmail('u2'));
