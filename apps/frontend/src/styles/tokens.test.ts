@@ -56,7 +56,8 @@ const TEXT_PAIRS: [string, string][] = [
   ["muted-foreground", "background"],
   ["muted-foreground", "card"],
   ["muted-foreground", "muted"], // „Plno“ badge
-  ["primary-foreground", "primary"], // „Chybí“ badge, primary buttons
+  ["primary-foreground", "primary"], // „Chybí“ badge, primary buttons on the band
+  ["button-primary-foreground", "button-primary"], // primary buttons on light surfaces (PO 26. 11.)
   ["secondary-foreground", "secondary"], // „Volná místa“, activity tile
   ["background", "foreground"], // selected chip, pin label
   ["destructive", "card"], // error alert
@@ -85,6 +86,8 @@ const EDGE_PAIRS: [string, string][] = [
   ["tile-border", "background"],
   ["primary-edge", "card"], // lime on a light surface
   ["primary-edge", "background"],
+  ["button-primary-edge", "card"], // the dark green primary button on a light surface (PO 26. 11.)
+  ["button-primary-edge", "background"],
   ["capacity-fill", "capacity-track"], // solid fill once the minimum is reached
   ["full", "card"], // full bar covers the whole track
   ["hero", "background"], // bottom edge of the band, „Jak to funguje“, „Nic pro tebe?“
@@ -222,5 +225,18 @@ describe("light mode only", () => {
       .map((tag) => /\bcontent=["']([^"']*)["']/i.exec(tag)?.[1]?.toLowerCase())
     expect(colors).toEqual([tokens.hero])
     expect(html).not.toMatch(/prefers-color-scheme/i)
+  })
+})
+
+// #447, review #471: the bounce is turned off for a trackpad or a mouse (a Mac, also in a narrow
+// window), never by width — a tablet's touch keeps pulling down to refresh
+describe("overscroll on desktop (#447)", () => {
+  it("is off under the fine-pointer query, not under a width", () => {
+    const rule =
+      /@media\s*\(hover:\s*hover\)\s*and\s*\(pointer:\s*fine\)\s*\{\s*html\s*\{\s*overscroll-behavior-y:\s*none;/
+    expect(css).toMatch(rule)
+    expect(css).not.toMatch(
+      /@media\s*\(min-width:\s*768px\)\s*\{\s*html\s*\{\s*overscroll-behavior-y/,
+    )
   })
 })

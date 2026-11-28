@@ -10,10 +10,6 @@ import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
-import { useSession } from "@/features/auth/hooks/useSession"
-import { useAttendingEvents, useOrganizingEvents } from "@/features/events/hooks/useMyEvents"
-import { useMyGroups } from "@/features/groups/hooks/useMyGroups"
-
 export type MySection = "akce" | "skupiny"
 
 type MyPageProps = {
@@ -29,16 +25,10 @@ type MyPageProps = {
 /**
  * „Moje“ (Figma C-01…C-05, #304): the events and the groups of the signed-in user in one
  * place. The band has the tabs Akce / Skupiny, each its own address (/moje/akce,
- * /moje/skupiny); the page under them has the chips. Both tabs count what they hold, so the
- * events and the groups are loaded on either.
+ * /moje/skupiny); the page under them has the chips, which count what they list.
  */
 export function MyPage({ section, description, create, children }: MyPageProps) {
   const navigate = useNavigate()
-  const { user } = useSession()
-  // the protected layout lets only a signed-in user in; the session is cached by then
-  const viewerId = user?.id ?? ""
-  const eventsCount = useMyEventsCount(viewerId)
-  const groups = useMyGroups(viewerId)
 
   return (
     <>
@@ -72,18 +62,10 @@ export function MyPage({ section, description, create, children }: MyPageProps) 
           }
         >
           <BandTabs>
-            <BandTabsItem
-              value="akce"
-              count={eventsCount}
-            >
-              Akce
-            </BandTabsItem>
-            <BandTabsItem
-              value="skupiny"
-              count={groups.groups?.length}
-            >
-              Skupiny
-            </BandTabsItem>
+            {/* no count on the band (#469): its union of Přihlášen and Pořádám matched no chip;
+                the chips under it count what they list */}
+            <BandTabsItem value="akce">Akce</BandTabsItem>
+            <BandTabsItem value="skupiny">Skupiny</BandTabsItem>
           </BandTabs>
         </PageBand>
         <TabsContent
@@ -99,18 +81,4 @@ export function MyPage({ section, description, create, children }: MyPageProps) 
       </Tabs>
     </>
   )
-}
-
-/**
- * The events on the tab Akce: those I go to or wait for and those I run, without the
- * cancelled ones — what Přihlášen and Pořádám count. An event in both counts once.
- */
-function useMyEventsCount(viewerId: string): number | undefined {
-  const attending = useAttendingEvents(viewerId)
-  const organizing = useOrganizingEvents(viewerId)
-  if (!attending.sections || !organizing.sections) return undefined
-  const { pending, approved } = attending.sections
-  return new Set(
-    [...pending, ...approved, ...organizing.sections.upcoming].map((event) => event.id),
-  ).size
 }
