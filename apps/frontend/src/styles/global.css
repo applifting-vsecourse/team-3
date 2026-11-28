@@ -16,6 +16,10 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-edge: var(--primary-edge);
+  --color-button-primary: var(--button-primary);
+  --color-button-primary-foreground: var(--button-primary-foreground);
+  --color-button-primary-edge: var(--button-primary-edge);
+  --color-button-primary-hover: var(--button-primary-hover);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-tile-border: var(--tile-border);
@@ -109,6 +113,12 @@
   --primary-foreground: #14201a;
   /* lime on cream or white is about 1.1:1, so lime on a light surface carries this outline */
   --primary-edge: var(--secondary-foreground);
+  /* PO 26. 11. („svítivě zelená tlačítka na bílém pozadí“): the primary button is dark green on
+     light surfaces, lime only on the dark band (the on-hero utility switches these) */
+  --button-primary: var(--hero);
+  --button-primary-foreground: var(--on-hero);
+  --button-primary-edge: var(--hero);
+  --button-primary-hover: var(--hero-pattern);
   --secondary: #e3f3cb;
   --secondary-foreground: #265212;
   --tile-border: #6f8a5a;
@@ -184,13 +194,13 @@
   --ring: var(--on-hero);
   --accent: var(--hero-pattern);
   --accent-foreground: var(--on-hero);
-}
-
-/* A sideways strip whose start sits beside something (the logo mark before „Pro tebe“): a tab
-   scrolled past the start fades out over the strip's start padding instead of being cut off
-   beside it (#298). A mask, not a colour — it works on any surface. */
-@utility fade-start {
-  mask-image: linear-gradient(to right, transparent, black calc(var(--spacing) * 3));
+  /* on the band the primary button is the brand's lime: it has the contrast there */
+  --button-primary: var(--primary);
+  --button-primary-foreground: var(--primary-foreground);
+  /* the dark edge stays: a band's floating button (a phone's „Založit skupinu“) lies over the
+     page, where lime alone is 1.1:1 */
+  --button-primary-edge: var(--primary-edge);
+  --button-primary-hover: color-mix(in srgb, var(--primary) 90%, var(--hero));
 }
 
 /* DESIGN.md › Type: Figma text styles, mobile first and the desktop size from md up. The display
@@ -337,6 +347,17 @@
   html {
     overflow-y: scroll;
   }
+  /* PO 26. 11. (#447, video): on a Mac, Chrome bounces the page past its end (the trackpad's
+     elastic overscroll) and afterwards the sticky header disappeared for a few seconds while the
+     page stood still. With a trackpad or a mouse the page doesn't bounce: no overscroll there.
+     Touch keeps it — pulling down to refresh is the bounce, on a tablet too; and a narrow Mac
+     window is still a Mac (review #471: the pointer, not the width, as FINE_POINTER_QUERY in
+     useMediaQuery.ts). To be confirmed on a Mac (nobody in the team has one). */
+  @media (hover: hover) and (pointer: fine) {
+    html {
+      overscroll-behavior-y: none;
+    }
+  }
   /* A Radix dialog, menu or select locks the page (react-remove-scroll-bar): it hides the body's
      overflow and pads the body by the scrollbar's width so nothing moves. With html scrolling
      itself the scrollbar stays, so that padding would only narrow the page and move the header
@@ -356,5 +377,22 @@
      dots and the shown password run right up to it (#298). */
   input::-ms-reveal {
     @apply ms-3;
+  }
+}
+
+/* Where toasts sit (PO 26. 11.), apart from the colour tokens above (tokens.test.ts reads those):
+   on a phone above the bottom navigation, and above a page's own bottom action too (the
+   detail's „Přijdu“ bar, the floating „Založit“), never over it. --toast-offset is the desktop
+   offset's bottom, which Sonner uses past 600 px: above the navigation while it shows. */
+:root {
+  /* the default; useToastClearance measures what the page marked data-toast-clear */
+  --toast-bottom: 80px;
+  --toast-offset: var(--toast-bottom);
+}
+
+/* from md the bottom navigation is gone: the desktop corner */
+@media (min-width: 768px) {
+  :root {
+    --toast-offset: 24px;
   }
 }

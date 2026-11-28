@@ -5,8 +5,12 @@ import { Button } from "@/components/ui/button"
 import { selectionLabel } from "@/lib/catalog/activitySelection"
 import { toActivitySelection, type Catalog } from "@/lib/catalog/catalogSearch"
 import { ALL_LOCALITIES_SLUG, localityName } from "@/lib/catalog/localityOptions"
+import { cn } from "@/lib/utils"
 
+import { GroupCard } from "@/features/groups/components/GroupCard"
+import { GROUP_GRID } from "@/features/groups/components/GroupList"
 import type { GroupsSearch } from "@/features/groups/lib/groupsSearch"
+import type { NearGroup } from "@/features/groups/lib/nearestGroups"
 import { newGroupSearchFrom } from "@/features/groups/lib/newGroupSearch"
 
 type EmptyGroupsProps = {
@@ -16,6 +20,8 @@ type EmptyGroupsProps = {
   isVisitor: boolean
   /** Changes some of the URL's filters, like the filter bar. */
   onSearchChange: (patch: Partial<GroupsSearch>) => void
+  /** The nearest groups with the same other filters (`nearestGroups`, #469); the page loads them. */
+  nearest?: NearGroup[]
 }
 
 /**
@@ -27,7 +33,13 @@ type EmptyGroupsProps = {
  * in the locative and the activity in the accusative, which the catalog doesn't have; the
  * filters are named as their chips name them instead.
  */
-export function EmptyGroups({ search, catalog, isVisitor, onSearchChange }: EmptyGroupsProps) {
+export function EmptyGroups({
+  search,
+  catalog,
+  isVisitor,
+  onSearchChange,
+  nearest = [],
+}: EmptyGroupsProps) {
   const isEverywhere = search.lokalita === ALL_LOCALITIES_SLUG
   const hasActivity = search.kategorie !== undefined || search.aktivita !== undefined
   const filters = catalog
@@ -38,6 +50,10 @@ export function EmptyGroups({ search, catalog, isVisitor, onSearchChange }: Empt
         .filter(Boolean)
         .join(" · ")
     : undefined
+  // the card names the group's locality; its line says how far from the chosen one (#469)
+  const filtersLocality = catalog
+    ? localityName(search.lokalita ?? ALL_LOCALITIES_SLUG, catalog.localities)
+    : ""
   const prefill = newGroupSearchFrom(search)
   const prefillQuery = new URLSearchParams(prefill).toString()
 
@@ -47,6 +63,32 @@ export function EmptyGroups({ search, catalog, isVisitor, onSearchChange }: Empt
         <p className="text-body">Žádná skupina zatím neodpovídá filtrům:</p>
         {filters ? <p className="text-sm font-semibold">{filters}</p> : null}
       </div>
+      {nearest.length > 0 ? (
+        <section
+          aria-labelledby="nearest-groups"
+          className="flex w-full flex-col gap-3 pt-2"
+        >
+          <h2
+            id="nearest-groups"
+            className="type-feature"
+          >
+            Nejbližší skupiny
+          </h2>
+          <ul className={cn(GROUP_GRID, "w-full")}>
+            {nearest.map(({ group, distanceKm }) => (
+              <li
+                key={group.id}
+                className="flex flex-col gap-1"
+              >
+                <GroupCard group={group} />
+                <p className="text-sm text-muted-foreground">
+                  {`${distanceKm.toLocaleString("cs", { maximumFractionDigits: distanceKm < 10 ? 1 : 0 })} km od lokality ${filtersLocality}`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {isEverywhere ? null : (
         <Button
           variant="outline"
@@ -65,9 +107,11 @@ export function EmptyGroups({ search, catalog, isVisitor, onSearchChange }: Empt
           Zrušit typ aktivity
         </Button>
       ) : null}
+      {/* a button like the ones above (#469: ghost read as plain text, off their edge); the
+          main one when there is nothing to widen, as „Založit akci“ in EmptyEvents */}
       <Button
         asChild
-        variant="ghost"
+        variant={isEverywhere && !hasActivity ? "default" : "outline"}
         size="lg"
       >
         {isVisitor ? (
