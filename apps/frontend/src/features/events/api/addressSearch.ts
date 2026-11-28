@@ -3,6 +3,7 @@ import { z } from "zod"
 
 import type { LatLng } from "@/components/map/LocationPicker"
 import type { Locality } from "@/lib/catalog/catalogSchemas"
+import { distanceKm } from "@/lib/distance"
 
 /**
  * Photon: an address search over OpenStreetMap data, public, no key, CORS `*`
@@ -122,13 +123,8 @@ const NEAREST_TOWN_KM = 20
 /** A catalog town of the address's name counts only this close to it. */
 const SAME_TOWN_KM = 25
 
-// equirectangular distance: plenty at the scale of Czechia
-export const distanceKm = (a: LatLng, b: LatLng): number => {
-  const toRad = Math.PI / 180
-  const x = (b.lng - a.lng) * toRad * Math.cos(((a.lat + b.lat) / 2) * toRad)
-  const y = (b.lat - a.lat) * toRad
-  return Math.hypot(x, y) * 6371
-}
+// shared with the groups' nearest (#469); re-exported for the event form
+export { distanceKm }
 
 export const nearestTown = (point: LatLng, localities: Locality[]): Locality | undefined => {
   let nearest: Locality | undefined

@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
-import { BackLink } from "@/components/BackLink/BackLink"
+import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { useCatalog } from "@/hooks/useCatalog"
 import { FORM, PAGE } from "@/lib/pageLayout"
@@ -44,15 +44,20 @@ function NewGroupEventPage() {
   return (
     <>
       <Seo title="Nová akce skupiny" />
+      {/* the same band as the other forms (Figma D-01g, #469): one bar on a phone */}
+      <PageBand
+        title="Nová akce skupiny"
+        description={group ? `Pořádá ji skupina ${group.name}.` : " "}
+        back={{
+          to: "/skupiny/$groupId",
+          params: { groupId },
+          fallbackLabel: "Skupina",
+          label: "Skupina",
+        }}
+        isCompactOnMobile
+      />
       <div className={cn(PAGE, "gap-4")}>
-        <BackLink
-          to="/skupiny/$groupId"
-          params={{ groupId }}
-          fallbackLabel="Skupina"
-          label="Skupina"
-        />
         <div className={FORM}>
-          <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">Nová akce skupiny</h1>
           {user && isAdmin ? (
             <EventOrganizerChoice
               viewerId={user.id}

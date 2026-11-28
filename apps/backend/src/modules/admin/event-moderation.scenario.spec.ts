@@ -50,13 +50,11 @@ const inMemory = (
     where: { id: string };
     data: Partial<EventRow>;
   }) => Promise.resolve(Object.assign(byId(where.id)!, data))) as never);
-  prisma.event.updateMany.mockImplementation((({
-    where,
-    data,
-  }: {
+  type ManyArgs = {
     where: { groupId?: string; status?: StatusWhere; startsAt?: { gt: Date } };
     data: Partial<EventRow>;
-  }) => {
+  };
+  const writeMany = ({ where, data }: ManyArgs): EventRow[] => {
     const hit = events.filter(
       (event) =>
         (where.groupId === undefined || event.groupId === where.groupId) &&
@@ -64,8 +62,13 @@ const inMemory = (
         (where.startsAt === undefined || event.startsAt > where.startsAt.gt),
     );
     hit.forEach((event) => Object.assign(event, data));
-    return Promise.resolve({ count: hit.length });
-  }) as never);
+    return hit;
+  };
+  prisma.event.updateMany.mockImplementation(((args: ManyArgs) =>
+    Promise.resolve({ count: writeMany(args).length })) as never);
+  // the group's deactivation reads and writes in one statement (#463, review #505)
+  prisma.event.updateManyAndReturn.mockImplementation(((args: ManyArgs) =>
+    Promise.resolve(writeMany(args).map(({ id }) => ({ id })))) as never);
   return prisma;
 };
 

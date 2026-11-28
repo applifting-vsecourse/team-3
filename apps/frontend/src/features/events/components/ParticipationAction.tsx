@@ -165,10 +165,9 @@ export function ParticipationAction({
             Přihlásit se na akci
           </Link>
         </Button>
-        {/* Figma A-05d; sign-up keeps the way back too (B-012) */}
-        <Note>
-          Přihlásit se na akci můžeš s účtem. Po přihlášení nebo registraci tě vrátíme sem.
-        </Note>
+        {/* Figma A-05d; sign-up keeps the way back too (B-012). One line: the button already
+            says an account is needed, and the phone's bar took ~180 px with two (#469) */}
+        <Note>Po přihlášení nebo registraci tě vrátíme sem.</Note>
       </Row>
     )
   }

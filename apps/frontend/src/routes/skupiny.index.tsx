@@ -6,6 +6,7 @@ import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
 import { localityDefault, useLocality } from "@/hooks/useLocality"
+import { ALL_LOCALITIES_SLUG } from "@/lib/catalog/localityOptions"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
@@ -19,6 +20,7 @@ import {
   hasActiveFilters,
   type GroupsSearch,
 } from "@/features/groups/lib/groupsSearch"
+import { nearestGroups } from "@/features/groups/lib/nearestGroups"
 
 export const Route = createFileRoute("/skupiny/")({
   component: GroupsPage,
@@ -49,6 +51,18 @@ function GroupsPage() {
     // nothing for all of Czechia first while the default locality loads
     isEnabled: shownLocality.slug !== undefined,
   })
+  // an empty locality is never an empty page (DESIGN.md, #299, #469): the whole country's groups
+  // with the same other filters, nearest first — fetched only once the locality has none
+  const isLocalityEmpty =
+    groups?.length === 0 && search.lokalita !== undefined && search.lokalita !== ALL_LOCALITIES_SLUG
+  const country = useGroups(
+    { ...search, lokalita: ALL_LOCALITIES_SLUG },
+    { isEnabled: isLocalityEmpty },
+  )
+  const nearest =
+    isLocalityEmpty && catalog && country.groups && search.lokalita
+      ? nearestGroups(country.groups, catalog.localities, search.lokalita)
+      : []
   // replace: changing a filter shouldn't fill the back button with filter states
   // a filter only, nothing remembered: e.g. „… v celém Česku“ from an empty list widens it
   // this once (review #274)
@@ -93,6 +107,7 @@ function GroupsPage() {
             catalog={catalog}
             isVisitor={!user}
             onSearchChange={setSearch}
+            nearest={nearest}
           />
         }
       />
