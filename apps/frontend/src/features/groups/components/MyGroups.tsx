@@ -43,8 +43,10 @@ export function MemberGroups({ groups: { sections, error, retry } }: { groups: M
         title="Čeká na schválení"
         groups={pending}
       />
+      {/* „Potvrzené“ as in Moje › Akce › Přihlášen: the chip „Jsem členem“ counts both
+          sections, a section of the same name made it look like it promised more (#469) */}
       <MyGroupsSection
-        title="Jsem členem"
+        title="Potvrzené"
         groups={joined}
       />
     </div>

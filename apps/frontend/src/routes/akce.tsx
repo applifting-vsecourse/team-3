@@ -185,6 +185,10 @@ function EventsPage() {
     ),
     { isEnabled: shownLocality.slug !== undefined },
   )
+  // nothing in any tab: every one would say „0“ while the list (EmptyEvents) and the landing page
+  // show the nearest events — the tabs then go without a count (#469). Only when all are 0:
+  // „Tady chybíš“ and „Kousek od tebe“ reach +10 km and may hold events the locality hasn't
+  const isLocalityEmpty = counts.length > 0 && counts.every((count) => count === 0)
   const activeTab = urlSearch.vyber ?? (isAllEvents(urlSearch) ? ALL_EVENTS_TAB : "")
   // a hand-changed filter, or a pick whose tab is not shown: no tab names the panel
   const hasActiveTrigger = tabs.some(({ pick }) => (pick ?? ALL_EVENTS_TAB) === activeTab)
@@ -287,7 +291,7 @@ function EventsPage() {
                 <BandTabsItem
                   key={pick ?? ALL_EVENTS_TAB}
                   value={pick ?? ALL_EVENTS_TAB}
-                  count={counts[index]}
+                  count={isLocalityEmpty ? undefined : counts[index]}
                 >
                   {label}
                 </BandTabsItem>
