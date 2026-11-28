@@ -471,8 +471,10 @@ export function ProfileEditor({
         <div
           className={cn(
             "flex flex-wrap items-center gap-2",
+            // sticky to the dialog's own bottom edge, past the scroll area's padding (py-5,
+            // sm:py-7): at bottom-0 it stopped above it and the fields showed below the bar
             onboarding &&
-              "sticky bottom-0 z-10 -mx-1 border-t border-card-border bg-background px-1 py-3",
+              "sticky -bottom-5 z-10 -mx-1 border-t border-card-border bg-background px-1 pt-3 pb-8 sm:-bottom-7 sm:pb-10",
           )}
         >
           {onboarding ? (
