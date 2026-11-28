@@ -152,8 +152,12 @@ export function PageBand({
 
   return (
     <div
+      // a phone's one bar (Figma Header/Sub, D-01, D-05, B-06, B-09): it takes the header's place
+      // as SubBar does — the header steps aside (`Header`) and the bar stays at the top (#469)
+      data-slot={isCompactOnMobile ? "sub-bar" : undefined}
       className={cn(
         "relative overflow-hidden border-b border-hero",
+        isCompactOnMobile && "max-md:sticky max-md:top-0 max-md:z-40",
         // a plain band on a phone is the page itself: its back link and focus ring are the
         // page's, not the band's cream on cream (#370)
         isPlainOnMobile ? "md:on-hero" : "on-hero",

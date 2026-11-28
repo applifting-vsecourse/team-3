@@ -188,7 +188,8 @@ describe("Moje › Akce › Proběhlé: the band's line", () => {
 })
 
 describe("Moje: Akce and Skupiny (#304)", () => {
-  it("the band has both tabs with what they hold; an event in Přihlášen and Pořádám counts once", async () => {
+  // #469: a count on the band (Přihlášen ∪ Pořádám) matched no chip; the chips count what they list
+  it("the band has both tabs without a count; the chips under it carry the counts", async () => {
     await renderMy("/moje/akce", {
       attending: [going, noRequests],
       organizing: [noRequests],
@@ -196,8 +197,9 @@ describe("Moje: Akce and Skupiny (#304)", () => {
     })
 
     expect(await screen.findByRole("heading", { level: 1, name: "Moje" })).toBeInTheDocument()
-    expect(await tab(/^Akce 2$/)).toHaveAttribute("aria-selected", "true")
-    expect(await tab(/^Skupiny 2$/)).toHaveAttribute("aria-selected", "false")
+    expect(await tab(/^Akce$/)).toHaveAttribute("aria-selected", "true")
+    expect(await tab(/^Skupiny$/)).toHaveAttribute("aria-selected", "false")
+    expect(await tab(/^Přihlášen · 2$/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Založit akci" })).toHaveAttribute("href", "/akce/nova")
   })
 
