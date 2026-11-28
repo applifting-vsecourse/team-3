@@ -155,6 +155,40 @@ export const composeMessage = (
           action: { label: 'Zobrazit akci', url: page },
         },
       };
+    case 'event-hidden':
+      return {
+        subject: `Akce skrytá správcem: ${event.title}`,
+        email: {
+          preview: `Akci ${title} skryl správce HobbyHubu.`,
+          heading: 'Akce je skrytá',
+          paragraphs: [
+            `Akci ${title}, která měla být ${when}, skryl správce HobbyHubu. Ostatní ji teď nevidí a přihlášení se dozvěděli, že už není dostupná.`,
+            'Když si myslíš, že jde o omyl, odpověz na tenhle e-mail.',
+          ],
+          details: [],
+          quote: { label: 'Důvod', text: notification.reason },
+          action: {
+            label: 'Moje akce',
+            url: new URL('/moje/akce?tab=poradam', frontendUrl).toString(),
+          },
+        },
+      };
+    // in the centre only (#464): the e-mail goes to the organizer alone
+    case 'event-hidden-participants':
+      return {
+        subject: `Akce už není dostupná: ${event.title}`,
+        email: {
+          preview: `Akce ${title} už není dostupná.`,
+          heading: 'Akce už není dostupná',
+          paragraphs: [`Akce ${title} už není dostupná.`],
+          details: [],
+          quote: null,
+          action: {
+            label: 'Najít jinou akci',
+            url: new URL('/akce', frontendUrl).toString(),
+          },
+        },
+      };
     case 'participant-joined':
       return {
         subject: `Nová přihláška: ${event.title}`,

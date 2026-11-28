@@ -164,7 +164,9 @@ export class NotificationService {
     if (recipients.length === 0) return null;
     // a sign-up to an open event is e-mailed only to an organizer who asked for it (#86)
     const emailed =
-      notification.type === 'participant-joined' && !event.emailOnJoin
+      (notification.type === 'participant-joined' && !event.emailOnJoin) ||
+      // the participants hear of a hidden event in the centre only (#464)
+      notification.type === 'event-hidden-participants'
         ? []
         : recipients;
     return {
@@ -335,8 +337,14 @@ export class NotificationService {
           ),
           person: null,
         };
+      case 'event-hidden':
+        return {
+          recipients: await this.repository.findRecipients([event.organizerId]),
+          person: null,
+        };
       case 'event-changed':
       case 'event-cancelled':
+      case 'event-hidden-participants':
         return {
           recipients: await this.repository.findAudience(
             event.id,

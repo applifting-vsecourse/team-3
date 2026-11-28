@@ -459,6 +459,32 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     expect(order).toEqual(['centre', 'mail', 'mail']);
   });
 
+  // #464: the organizer by e-mail with the reason, the participants in the centre only
+  it('a hidden event: the organizer gets the reason by e-mail, the participants only the centre', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([organizer]);
+    repository.findAudience.mockResolvedValue([jana, tomas]);
+
+    await service.deliver({
+      type: 'event-hidden',
+      eventId: 'e1',
+      reason: 'Podvodná akce',
+    });
+    expect(repository.findRecipients).toHaveBeenCalledWith(['u1']);
+    expect(sentTo(email)).toEqual([organizer.email]);
+    expect(email.sendEmail.mock.calls[0]![2]).toContain('Podvodná akce');
+
+    email.sendEmail.mockClear();
+    await service.deliver({ type: 'event-hidden-participants', eventId: 'e1' });
+    expect(email.sendEmail).not.toHaveBeenCalled();
+    expect(repository.createInApp).toHaveBeenLastCalledWith(['u2', 'u3'], {
+      type: 'event_hidden',
+      targetType: 'event',
+      targetId: 'e1',
+      text: 'Akce „Deskovky ve středu“ už není dostupná.',
+    });
+  });
+
   it('the organizer hears of a request with the applicant’s name', async () => {
     const { repository, service } = setup();
     repository.findRecipients.mockResolvedValue([organizer]);

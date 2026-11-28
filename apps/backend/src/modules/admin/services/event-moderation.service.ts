@@ -7,6 +7,7 @@ import {
   ReasonRefusal,
 } from '@/modules/admin/domain/event-moderation';
 import { EventModerationRepository } from '@/modules/admin/repositories/event-moderation.repository';
+import { NotificationService } from '@/modules/notification/services/notification.service';
 import {
   BadRequestException,
   ConflictException,
@@ -38,13 +39,17 @@ const answer = (decision: ModerationDecision | null): void => {
 /**
  * The superadmin deactivates an event and restores it (#308, B-063).
  * Deactivating is not cancelling: the event leaves every list, its detail
- * is 404 for everyone but the superadmin, nobody gets an e-mail, and it can
- * be restored. Only deactivating is written to the history (`hide_event`);
+ * is 404 for everyone but the superadmin, and it can be restored. Its
+ * organizer hears why, in the centre and by e-mail; everyone with a place
+ * or a request only that it is no longer available (#464). Only deactivating is written to the history (`hide_event`);
  * restoring marks that row as reverted.
  */
 @Injectable()
 export class EventModerationService {
-  constructor(private readonly repository: EventModerationRepository) {}
+  constructor(
+    private readonly repository: EventModerationRepository,
+    private readonly notifications: NotificationService,
+  ) {}
 
   async hideEvent(
     eventId: string,
@@ -67,6 +72,13 @@ export class EventModerationService {
         decideHide,
       ),
     );
+    // after the write that happened (answer throws otherwise)
+    this.notifications.notify({
+      type: 'event-hidden',
+      eventId,
+      reason: checked.reason,
+    });
+    this.notifications.notify({ type: 'event-hidden-participants', eventId });
   }
 
   async unhideEvent(
