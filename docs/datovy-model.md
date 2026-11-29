@@ -143,9 +143,9 @@ erDiagram
         string localityId FK "lokalita (Q14)"
         int minParticipants
         int maxParticipants "null = bez omezení (PO 26. 11.)"
-        int price "Kč"
-        event_level level "beginner / advanced / all"
-        string equipment
+        int priceCzk "Kč na osobu, 0 = zdarma, null = neuvedeno (sloupec price)"
+        event_level level "all / beginner / intermediate / advanced"
+        string whatToBring "co s sebou, max 200 znaků (sloupec equipment)"
         approval_mode approvalMode "open / approval"
         boolean emailOnJoin "e-mail organizátorovi ke každé přihlášce (#86)"
         event_visibility visibility "public / private / members"

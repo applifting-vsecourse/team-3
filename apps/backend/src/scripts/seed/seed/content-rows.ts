@@ -371,6 +371,7 @@ export function notificationMessage(
               notification.change === 'when' ? { from: when, to: when } : null,
             place:
               notification.change === 'place' ? { from: '', to: '' } : null,
+            price: null,
           },
         },
         eventOf(notification.eventKey),

@@ -1774,6 +1774,7 @@ describe('EventsService notifications (#177)', () => {
             to: { startsAt: newStart, endsAt: null },
           },
           place: null,
+          price: null,
         },
       });
     });
@@ -1800,8 +1801,36 @@ describe('EventsService notifications (#177)', () => {
             from: 'Herna Karlín, Křižíkova 52, Praha 8',
             to: 'Kavárna Louvre, Praha 1',
           },
+          price: null,
         },
       });
+    });
+
+    // #543: those signed up pay it; the level is who it suits, nobody's news
+    it('a new price tells them the old one and the new one', async () => {
+      const { repository, notifications, service } = setup();
+      repository.findEventDetail
+        .mockResolvedValueOnce(aDetail({ priceCzk: 0 }))
+        .mockResolvedValue(changed({ priceCzk: 150 }));
+
+      await service.updateEvent('e1', 'u1', { priceCzk: 150 }, now);
+
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'event-changed',
+        eventId: 'e1',
+        change: { when: null, place: null, price: { from: 0, to: 150 } },
+      });
+    });
+
+    it('a new level is nobody’s news', async () => {
+      const { repository, notifications, service } = setup();
+      repository.findEventDetail
+        .mockResolvedValueOnce(aDetail({ level: 'all' }))
+        .mockResolvedValue(changed({ level: 'advanced' }));
+
+      await service.updateEvent('e1', 'u1', { level: 'advanced' }, now);
+
+      expect(notifications.notify).not.toHaveBeenCalled();
     });
 
     it('a new title or a higher maximum is nobody’s news', async () => {
