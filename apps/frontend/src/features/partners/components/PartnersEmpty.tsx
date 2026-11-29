@@ -112,9 +112,10 @@ export function PartnersError({ onRetry }: { onRetry: () => void }) {
 }
 
 /**
- * „Ukazovat mě v Najdi parťáka“ is off (#84): on by default, so only who turned it off in the
- * profile (PO 29. 11.). As Bumble’s Snooze, who isn’t seen sees nobody either. One sentence and
- * the way back on, here, without a detour to the profile.
+ * „Ukazovat mě v Najdi parťáka“ is off (#84): on by default for new accounts (PO 29. 11.), so
+ * who turned it off, or an account from before #555 that kept its old false (the migration
+ * never switches anyone on). As Bumble’s Snooze, who isn’t seen sees nobody either. One
+ * sentence and the way back on, here, without a detour to the profile.
  */
 export function PartnersHidden({
   isPending,
