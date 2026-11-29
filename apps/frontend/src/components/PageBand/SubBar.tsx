@@ -30,7 +30,16 @@ export function SubBar({ back, label, action, isHeading = false }: SubBarProps) 
         isIconOnlyOnMobile
       />
       <Label className="min-w-0 flex-1 truncate text-sm font-semibold">{label}</Label>
-      {action}
+      {/* DESIGN.md: 40 × 40 px on a phone; the kit's `sm` button is 32 px, the bar (56 px) has
+          the room, so the action's own control grows to 40 without changing how it looks */}
+      {action ? (
+        <div
+          data-slot="sub-bar-action"
+          className="flex shrink-0 items-center [&_a]:min-h-10 [&_button]:min-h-10"
+        >
+          {action}
+        </div>
+      ) : null}
     </div>
   )
 }
