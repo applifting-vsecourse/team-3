@@ -825,6 +825,8 @@ enum NotificationType {
   group_admin_granted
   friend_request
   friend_accepted
+  event_rated
+  participant_rated
   friend_invite_joined
 
   @@map("notification_type")
