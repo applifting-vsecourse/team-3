@@ -72,6 +72,44 @@ describe('GroupsService', () => {
     });
   });
 
+  it('a visitor gets no membership and none is looked up (QA-05)', async () => {
+    const { repository, service } = setup();
+    repository.findActiveGroups.mockResolvedValue([aGroup('g1')]);
+
+    const [group] = await service.getActiveGroups({}, null);
+
+    expect(group).toEqual(aGroup('g1'));
+    expect(repository.findViewerMemberships).not.toHaveBeenCalled();
+  });
+
+  it('a signed-in viewer gets their own membership on each group, in one query (QA-05)', async () => {
+    const { repository, service } = setup();
+    repository.findActiveGroups.mockResolvedValue([
+      aGroup('g1'),
+      aGroup('g2'),
+      aGroup('g3'),
+    ]);
+    repository.findViewerMemberships.mockResolvedValue(
+      new Map([
+        ['g1', { role: 'admin', status: 'active' }],
+        ['g2', { role: 'member', status: 'pending' }],
+      ]),
+    );
+
+    const groups = await service.getActiveGroups({}, 'u9');
+
+    expect(groups.map((group) => group.viewerMembership)).toEqual([
+      { role: 'admin', status: 'active' },
+      { role: 'member', status: 'pending' },
+      null,
+    ]);
+    expect(repository.findViewerMemberships).toHaveBeenCalledTimes(1);
+    expect(repository.findViewerMemberships).toHaveBeenCalledWith(
+      ['g1', 'g2', 'g3'],
+      'u9',
+    );
+  });
+
   it('an unknown group is a 404', async () => {
     const { repository, service } = setup();
     repository.findGroupById.mockResolvedValue(null);
@@ -519,6 +557,75 @@ describe('GroupsService', () => {
         service.rejectRequest('g1', 'u-pavel', 'u-jakub'),
       ).rejects.toMatchObject(late);
       expect(notifications.notify).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('transferAdmin (#466)', () => {
+    it('an admin hands the group over to an active member', async () => {
+      const { repository, service, notifications } = setup();
+      repository.findGroupById.mockResolvedValue(aGroup('g1'));
+      repository.isActiveAdmin.mockResolvedValue(true);
+      repository.findMembership.mockResolvedValue({
+        role: 'member',
+        status: 'active',
+      });
+      repository.transferAdmin.mockResolvedValue(true);
+
+      await service.transferAdmin('g1', 'u-petra', 'u-jakub');
+
+      expect(repository.transferAdmin).toHaveBeenCalledWith(
+        'g1',
+        'u-petra',
+        'u-jakub',
+      );
+      // review #509: the new admin hears of it
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'group-request-decided',
+        groupId: 'g1',
+        userId: 'u-jakub',
+        outcome: 'admin',
+      });
+    });
+
+    it('anyone but an admin gets 403 and nothing is written', async () => {
+      const { repository, service } = setup();
+      repository.findGroupById.mockResolvedValue(aGroup('g1'));
+      repository.isActiveAdmin.mockResolvedValue(false);
+
+      await expect(
+        service.transferAdmin('g1', 'u-jakub', 'u-eva'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repository.transferAdmin).not.toHaveBeenCalled();
+    });
+
+    it('a request or someone outside is 409 NOT_ACTIVE_MEMBER, nothing written', async () => {
+      const { repository, service } = setup();
+      repository.findGroupById.mockResolvedValue(aGroup('g1'));
+      repository.isActiveAdmin.mockResolvedValue(true);
+      repository.findMembership.mockResolvedValue({
+        role: 'member',
+        status: 'pending',
+      });
+
+      await expect(
+        service.transferAdmin('g1', 'u-petra', 'u-eva'),
+      ).rejects.toMatchObject({ response: { code: 'NOT_ACTIVE_MEMBER' } });
+      expect(repository.transferAdmin).not.toHaveBeenCalled();
+    });
+
+    it('a member who left meanwhile: 409, as the write found nobody (S-3)', async () => {
+      const { repository, service } = setup();
+      repository.findGroupById.mockResolvedValue(aGroup('g1'));
+      repository.isActiveAdmin.mockResolvedValue(true);
+      repository.findMembership.mockResolvedValue({
+        role: 'member',
+        status: 'active',
+      });
+      repository.transferAdmin.mockResolvedValue(false);
+
+      await expect(
+        service.transferAdmin('g1', 'u-petra', 'u-jakub'),
+      ).rejects.toMatchObject({ response: { code: 'NOT_ACTIVE_MEMBER' } });
     });
   });
 

@@ -1417,6 +1417,7 @@ describe('EventsService.getGroupEvents (B-055)', () => {
     repository.findGroupEvents.mockImplementation(async ({ when }) => [
       { ...anEvent(when, 2), visibility: 'public' },
     ]);
+    repository.findViewerParticipations.mockResolvedValue(new Map());
     return {
       repository,
       service: new EventsService(repository, mock<NotificationService>()),
@@ -1457,10 +1458,30 @@ describe('EventsService.getGroupEvents (B-055)', () => {
     },
   );
 
+  it("adds the viewer's role to both sections in one query (QA-06)", async () => {
+    const { repository, service } = setup();
+    repository.findActiveGroupRole.mockResolvedValue('member');
+    repository.findViewerParticipations.mockResolvedValue(
+      new Map([['past', 'approved']]),
+    );
+
+    const result = await service.getGroupEvents('g1', 'u9', now);
+
+    expect(repository.findViewerParticipations).toHaveBeenCalledTimes(1);
+    expect(repository.findViewerParticipations).toHaveBeenCalledWith(
+      ['upcoming', 'past'],
+      'u9',
+    );
+    expect(result.upcoming[0]).toMatchObject({ viewerRole: null });
+    expect(result.past[0]).toMatchObject({ viewerRole: 'approved' });
+  });
+
   it('a visitor does not, and no membership is looked up', async () => {
     const { repository, service } = setup();
 
     await service.getGroupEvents('g1', null, now);
+
+    expect(repository.findViewerParticipations).not.toHaveBeenCalled();
 
     expect(repository.findActiveGroupRole).not.toHaveBeenCalled();
     expect(repository.findGroupEvents).toHaveBeenCalledWith(
@@ -2697,5 +2718,63 @@ describe('EventsService and the superadmin (#308)', () => {
         NotFoundException,
       );
     });
+  });
+});
+
+describe('EventsService.withViewerRoles (QA-06)', () => {
+  const setup = (): {
+    repository: MockProxy<EventRepository>;
+    service: EventsService;
+  } => {
+    const repository = mock<EventRepository>();
+    return {
+      repository,
+      service: new EventsService(repository, mock<NotificationService>()),
+    };
+  };
+
+  it('a visitor: the events as they are, nothing looked up', async () => {
+    const { repository, service } = setup();
+    const events = [anEvent('e1', 1)];
+
+    await expect(service.withViewerRoles(events, null)).resolves.toBe(events);
+    expect(repository.findViewerParticipations).not.toHaveBeenCalled();
+  });
+
+  it('no events: nothing looked up', async () => {
+    const { repository, service } = setup();
+
+    await expect(service.withViewerRoles([], 'u9')).resolves.toEqual([]);
+    expect(repository.findViewerParticipations).not.toHaveBeenCalled();
+  });
+
+  it('organizer from the event, places and requests from one query', async () => {
+    const { repository, service } = setup();
+    repository.findViewerParticipations.mockResolvedValue(
+      new Map([
+        ['e2', 'approved'],
+        ['e3', 'pending'],
+      ]),
+    );
+    const events = [
+      { ...anEvent('e1', 1), organizer: { id: 'u9', name: 'Já' } },
+      anEvent('e2', 1),
+      anEvent('e3', 1),
+      anEvent('e4', 1),
+    ];
+
+    const result = await service.withViewerRoles(events, 'u9');
+
+    expect(result.map((event) => event.viewerRole)).toEqual([
+      'organizer',
+      'approved',
+      'pending',
+      null,
+    ]);
+    expect(repository.findViewerParticipations).toHaveBeenCalledTimes(1);
+    expect(repository.findViewerParticipations).toHaveBeenCalledWith(
+      ['e1', 'e2', 'e3', 'e4'],
+      'u9',
+    );
   });
 });

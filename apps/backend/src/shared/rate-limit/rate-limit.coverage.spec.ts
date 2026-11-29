@@ -166,7 +166,9 @@ describe('rate limits on the API', () => {
 
   it('the public reads with organisers and admins are limited per IP (N-10)', () => {
     expect(publicReads.length).toBeGreaterThanOrEqual(7);
+    // the list reads the session for the viewer's role on each card (QA-06)
     expect(guardsOf(EventsController, 'list')).toEqual([
+      OptionalUserGuard,
       PublicReadThrottlerGuard,
     ]);
     expect(guardsOf(HomeController, 'events')).toEqual([
