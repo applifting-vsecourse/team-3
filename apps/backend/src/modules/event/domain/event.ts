@@ -85,6 +85,11 @@ export type PublicEvent = {
    * lists that know the session; absent or null for a visitor.
    */
   viewerRole?: ViewerRole | null;
+  /**
+   * „Od dobře hodnocených“ only (PO-04, #532): whose rating put the event there, the group's
+   * for a group's event (`ratingKeyOf`), so its card says why it is in the pick.
+   */
+  organizerRating?: RatingSummary;
 };
 
 /** An approved participant, as listed on the event detail. */
