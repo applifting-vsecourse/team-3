@@ -56,7 +56,7 @@ function EventDetailPage() {
     event !== undefined && isOutsideGroup(event, viewerId, organizerGroup?.viewerMembership)
   // the stars already given, so the detail doesn't ask to rate a rated event again (#528);
   // the rating page's own query, which saving a rating fills in
-  const { data: myRating } = useQuery({
+  const myRatingQuery = useQuery({
     ...myEventRatingQueryOptions(eventId, viewerId ?? ""),
     enabled: event !== undefined && canRateEvent(event, viewerId ?? null, new Date()),
   })
@@ -146,7 +146,11 @@ function EventDetailPage() {
                   viewer={session.user ? { id: session.user.id } : null}
                   signInFrom={signInFrom}
                   isPending={join.isPending || leave.isPending}
-                  myEventStars={myRating?.rating?.eventStars}
+                  myEventStars={
+                    myRatingQuery.isPending
+                      ? undefined
+                      : (myRatingQuery.data?.rating?.eventStars ?? null)
+                  }
                   outsideGroup={
                     isViewerOutsideGroup ? (
                       organizerGroup ? (

@@ -60,7 +60,8 @@ type ParticipationActionProps = {
   outsideGroup?: ReactNode
   /**
    * The stars the viewer gave this event (#528): rated, the rating page's link says so and
-   * steps back to a secondary button. Undefined while not rated, or not known yet.
+   * steps back to a secondary button; null when not rated. Undefined while it loads: no link
+   * yet, so a rated event doesn't flash „Ohodnotit akci“ first.
    */
   myEventStars?: number | null
   /** For tests; the event has started once `startsAt` is past it. */
@@ -105,10 +106,10 @@ export function ParticipationAction({
     return (
       <Row>
         {manage}
-        {canRate ? (
+        {canRate && myEventStars !== undefined ? (
           <RateLink
             eventId={event.id}
-            stars={myEventStars ?? null}
+            stars={myEventStars}
           />
         ) : null}
         <Alert variant="neutral">
