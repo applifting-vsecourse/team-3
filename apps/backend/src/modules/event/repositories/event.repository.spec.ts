@@ -541,6 +541,120 @@ describe('EventRepository: the waitlist (PO-08, #547)', () => {
   });
 });
 
+describe('EventRepository: the waitlist is told again once the event is full (review #550)', () => {
+  const setup = (
+    countsInOrder: number[],
+    maxParticipants: number | null = 6,
+  ): ReturnType<typeof mockDeep<PrismaService>> => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.$transaction.mockImplementation(((
+      run: (tx: PrismaService) => Promise<unknown>,
+    ) => run(prisma)) as never);
+    prisma.event.findUnique.mockResolvedValue({
+      status: 'published',
+      startsAt: new Date('2026-10-25T16:00:00.000Z'),
+      endsAt: null,
+      minParticipants: 1,
+      approvalMode: 'open',
+      maxParticipants,
+      organizerUserId: 'u1',
+      visibility: 'public',
+      groupId: null,
+    } as never);
+    prisma.participation.findUnique.mockResolvedValue(null);
+    prisma.participation.findMany.mockResolvedValue([
+      { userId: 'u5', status: 'pending' },
+    ] as never);
+    for (const count of countsInOrder) {
+      prisma.participation.count.mockResolvedValueOnce(count);
+    }
+    return prisma;
+  };
+  const rearmed = {
+    where: { eventId: 'e1', notifiedAt: { not: null } },
+    data: { notifiedAt: null },
+  };
+
+  it('a join taking the last place clears notifiedAt, in the same transaction', async () => {
+    const prisma = setup([5, 6]);
+    await new EventRepository(prisma).join('e1', 'u9', null, () => ({
+      ok: true,
+      status: 'approved',
+    }));
+    expect(prisma.eventWaitlist.updateMany).toHaveBeenCalledWith(rearmed);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('a join leaving a place free keeps it: the announced place is still there', async () => {
+    const prisma = setup([4, 5]);
+    await new EventRepository(prisma).join('e1', 'u9', null, () => ({
+      ok: true,
+      status: 'approved',
+    }));
+    expect(prisma.eventWaitlist.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('a request takes no place: nothing is cleared', async () => {
+    const prisma = setup([5]);
+    await new EventRepository(prisma).join('e1', 'u9', null, () => ({
+      ok: true,
+      status: 'pending',
+    }));
+    expect(prisma.eventWaitlist.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('an approval into the last place clears it', async () => {
+    const prisma = setup([5, 6]);
+    await new EventRepository(prisma).decideRequests(
+      'e1',
+      ['u5'],
+      'approved',
+      () => ({ ok: true }),
+      new Date('2026-10-24T08:00:00.000Z'),
+    );
+    expect(prisma.eventWaitlist.updateMany).toHaveBeenCalledWith(rearmed);
+  });
+
+  it('a rejection frees nothing and takes nothing: nothing is cleared', async () => {
+    const prisma = setup([5]);
+    await new EventRepository(prisma).decideRequests(
+      'e1',
+      ['u5'],
+      'rejected',
+      () => ({ ok: true }),
+      new Date('2026-10-24T08:00:00.000Z'),
+    );
+    expect(prisma.eventWaitlist.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('a maximum lowered to the places taken clears it', async () => {
+    const prisma = setup([5, 5], 5);
+    await new EventRepository(prisma).updateEvent('e1', () => ({
+      ok: true,
+      data: { maxParticipants: 5 },
+    }));
+    expect(prisma.eventWaitlist.updateMany).toHaveBeenCalledWith(rearmed);
+  });
+
+  it('a change without the maximum touches nothing', async () => {
+    const prisma = setup([5]);
+    await new EventRepository(prisma).updateEvent('e1', () => ({
+      ok: true,
+      data: { title: 'Deskovky' },
+    }));
+    expect(prisma.eventWaitlist.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('no maximum is never full', async () => {
+    const prisma = setup([5, 5], null);
+    await new EventRepository(prisma).updateEvent('e1', () => ({
+      ok: true,
+      data: { maxParticipants: null },
+    }));
+    expect(prisma.eventWaitlist.updateMany).not.toHaveBeenCalled();
+  });
+});
+
 describe('EventRepository.findPendingRequests', () => {
   it('returns each request with its message (#175)', async () => {
     const prisma = mockDeep<PrismaService>();

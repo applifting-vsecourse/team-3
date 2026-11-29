@@ -251,10 +251,14 @@ export function ParticipationAction({
       />
       {/* the place waited for is free (PO-08): „Přijdu“ takes it, or let go of the waiting */}
       {waitlist && event.isOnWaitlist && !event.isFull && event.myParticipation === null ? (
-        <LeaveWaitlistButton
-          isPending={isPending || waitlist.isPending}
-          onLeave={waitlist.onLeave}
-        />
+        <>
+          {/* ties „Přijdu“ to the upozornění that brought them here (review #550) */}
+          <Note>Uvolnilo se místo. Dostane ho, kdo se přihlásí první.</Note>
+          <LeaveWaitlistButton
+            isPending={isPending || waitlist.isPending}
+            onLeave={waitlist.onLeave}
+          />
+        </>
       ) : null}
       {myEvents}
     </Row>

@@ -87,32 +87,74 @@ export class NotificationRepository {
   }
 
   /**
-   * Everyone waiting for a place on the event who wasn't told of one since
-   * `cutoff` (PO-08, #547, review #550), the earliest first; only while it is
-   * published – a cancelled or deactivated one has no place to take. Marks
-   * them told at `now` with one conditional update first, so places freed one
-   * by one, even at the same moment, tell each of them once per cooldown.
+   * Claims everyone waiting for a place on the event who wasn't told of the
+   * current free place yet (PO-08, #547, review #550), the earliest first;
+   * only while it is published – a cancelled or deactivated one has no place
+   * to take. One conditional update marks them `notifiedAt = claimedAt`
+   * first, so places freed one by one, even at the same moment, tell each of
+   * them once; the mark stays until the event is full again
+   * (`EventRepository`) or the delivery fails (`releaseWaitlistClaim`).
    */
-  async claimWaitlist(
-    eventId: string,
-    now: Date,
-    cutoff: Date,
-  ): Promise<Recipient[]> {
+  async claimWaitlist(eventId: string, claimedAt: Date): Promise<Recipient[]> {
     await this.prisma.eventWaitlist.updateMany({
       where: {
         eventId,
         event: { status: 'published' },
         user: deliverable,
-        OR: [{ notifiedAt: null }, { notifiedAt: { lt: cutoff } }],
+        notifiedAt: null,
       },
-      data: { notifiedAt: now },
+      data: { notifiedAt: claimedAt },
     });
-    const entries = await this.prisma.eventWaitlist.findMany({
-      where: { eventId, notifiedAt: now, user: deliverable },
-      select: { user: { select: recipientSelect } },
-      orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+    try {
+      const entries = await this.prisma.eventWaitlist.findMany({
+        where: { eventId, notifiedAt: claimedAt, user: deliverable },
+        select: { user: { select: recipientSelect } },
+        orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+      });
+      return entries.map((entry) => entry.user);
+    } catch (error) {
+      // nobody was told: the next freed place is news to them
+      await this.releaseWaitlistClaim(eventId, claimedAt);
+      throw error;
+    }
+  }
+
+  /**
+   * Gives back a claim of `claimWaitlist` that wasn't delivered (review
+   * #550): only the mark of that very claim, for these users or all of it.
+   */
+  async releaseWaitlistClaim(
+    eventId: string,
+    claimedAt: Date,
+    userIds?: string[],
+  ): Promise<void> {
+    await this.prisma.eventWaitlist.updateMany({
+      where: {
+        eventId,
+        notifiedAt: claimedAt,
+        ...(userIds ? { userId: { in: userIds } } : {}),
+      },
+      data: { notifiedAt: null },
     });
-    return entries.map((entry) => entry.user);
+  }
+
+  /**
+   * Who waited for a place on a cancelled event (PO-08, review #550): they
+   * hear of the cancellation like the participants, and the waitlist is
+   * cleared in the same transaction – there is no place to wait for any more.
+   * Nothing while the event is not cancelled.
+   */
+  async takeCancelledWaitlist(eventId: string): Promise<Recipient[]> {
+    return this.prisma.$transaction(async (tx) => {
+      const cancelled = { eventId, event: { status: 'cancelled' as const } };
+      const entries = await tx.eventWaitlist.findMany({
+        where: { ...cancelled, user: deliverable },
+        select: { user: { select: recipientSelect } },
+        orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+      });
+      await tx.eventWaitlist.deleteMany({ where: cancelled });
+      return entries.map((entry) => entry.user);
+    });
   }
 
   /** What a group announcement's e-mail says (#194); null when it is gone. */

@@ -107,9 +107,8 @@ describe('NotificationRepository', () => {
 
   describe('claimWaitlist (PO-08, #547, review #550)', () => {
     const now = new Date('2026-11-29T10:00:00.000Z');
-    const cutoff = new Date('2026-11-29T09:30:00.000Z');
 
-    it('marks who waits on a published event and was not told since the cutoff, then gives them, the earliest first', async () => {
+    it('marks who waits on a published event and was not told of the free place yet, then gives them, the earliest first', async () => {
       const prisma = mockDeep<PrismaService>();
       const jana = { id: 'u2', name: 'Jana', email: 'jana@example.com' };
       prisma.eventWaitlist.findMany.mockResolvedValue([
@@ -117,18 +116,19 @@ describe('NotificationRepository', () => {
       ] as never);
 
       await expect(
-        new NotificationRepository(prisma).claimWaitlist('e1', now, cutoff),
+        new NotificationRepository(prisma).claimWaitlist('e1', now),
       ).resolves.toEqual([jana]);
+      // no time window: the mark is cleared once the event is full again
       expect(prisma.eventWaitlist.updateMany).toHaveBeenCalledWith({
         where: {
           eventId: 'e1',
           event: { status: 'published' },
           user: deliverable,
-          OR: [{ notifiedAt: null }, { notifiedAt: { lt: cutoff } }],
+          notifiedAt: null,
         },
         data: { notifiedAt: now },
       });
-      // only who this very delivery marked: one told a minute ago is not told again
+      // only who this very delivery marked
       expect(prisma.eventWaitlist.findMany).toHaveBeenCalledWith({
         where: { eventId: 'e1', notifiedAt: now, user: deliverable },
         select: { user: { select: { id: true, name: true, email: true } } },
@@ -139,6 +139,63 @@ describe('NotificationRepository', () => {
       ).toBeLessThan(prisma.eventWaitlist.findMany.mock.invocationCallOrder[0]);
       // waiting is not a participation: the participants are never asked
       expect(prisma.participation.findMany).not.toHaveBeenCalled();
+    });
+
+    it('the claimed can’t be read: the claim is given back', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.eventWaitlist.findMany.mockRejectedValue(new Error('db'));
+
+      await expect(
+        new NotificationRepository(prisma).claimWaitlist('e1', now),
+      ).rejects.toThrow('db');
+      expect(prisma.eventWaitlist.updateMany).toHaveBeenLastCalledWith({
+        where: { eventId: 'e1', notifiedAt: now },
+        data: { notifiedAt: null },
+      });
+    });
+
+    it('releaseWaitlistClaim gives back only the mark of that claim, for these users', async () => {
+      const prisma = mockDeep<PrismaService>();
+
+      await new NotificationRepository(prisma).releaseWaitlistClaim('e1', now, [
+        'u2',
+      ]);
+
+      expect(prisma.eventWaitlist.updateMany).toHaveBeenCalledWith({
+        where: { eventId: 'e1', notifiedAt: now, userId: { in: ['u2'] } },
+        data: { notifiedAt: null },
+      });
+    });
+  });
+
+  describe('takeCancelledWaitlist (PO-08, review #550)', () => {
+    it('reads who waited on the cancelled event and clears the waitlist, in one transaction', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.$transaction.mockImplementation(((
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => run(prisma)) as never);
+      const tomas = { id: 'u3', name: 'Tomáš', email: 'tomas@example.com' };
+      prisma.eventWaitlist.findMany.mockResolvedValue([
+        { user: tomas },
+      ] as never);
+
+      await expect(
+        new NotificationRepository(prisma).takeCancelledWaitlist('e1'),
+      ).resolves.toEqual([tomas]);
+      const cancelled = { eventId: 'e1', event: { status: 'cancelled' } };
+      expect(prisma.eventWaitlist.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { ...cancelled, user: deliverable },
+        }),
+      );
+      expect(prisma.eventWaitlist.deleteMany).toHaveBeenCalledWith({
+        where: cancelled,
+      });
+      expect(
+        prisma.eventWaitlist.findMany.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        prisma.eventWaitlist.deleteMany.mock.invocationCallOrder[0],
+      );
     });
   });
 

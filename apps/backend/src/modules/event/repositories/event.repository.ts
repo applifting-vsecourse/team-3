@@ -32,7 +32,7 @@ import {
   RequestsState,
 } from '@/modules/event/domain/participation';
 import { summarize } from '@/modules/event/domain/summary';
-import { WaitlistDecision } from '@/modules/event/domain/waitlist';
+import { isFull, WaitlistDecision } from '@/modules/event/domain/waitlist';
 import { NewImage } from '@/modules/image/domain/uploaded-image';
 import {
   createImage,
@@ -51,6 +51,32 @@ import { Injectable } from '@nestjs/common';
 import { buildGroupEventsWhere } from './group-events-where';
 import { buildMyEventsWhere } from './my-events-where';
 import { buildPublicEventsWhere } from './public-events-where';
+
+/**
+ * Clears the waitlist's `notifiedAt` once the event is full again (PO-08,
+ * review #550), in the transaction that took the last place or lowered the
+ * maximum: the place they were told of is gone, so the next freed one is
+ * news to all of them again. While the announced place stays free nothing
+ * changes, so places freed one by one tell each of them once.
+ */
+async function rearmWaitlistWhenFull(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+): Promise<void> {
+  const event = await tx.event.findUnique({
+    where: { id: eventId },
+    select: { maxParticipants: true },
+  });
+  if (!event) return;
+  const approvedCount = await tx.participation.count({
+    where: { eventId, status: 'approved' },
+  });
+  if (!isFull(approvedCount, event.maxParticipants)) return;
+  await tx.eventWaitlist.updateMany({
+    where: { eventId, notifiedAt: { not: null } },
+    data: { notifiedAt: null },
+  });
+}
 
 /**
  * Whether the user is an active member of the group, with their membership
@@ -576,6 +602,10 @@ export class EventRepository {
       });
       // a place or a request ends the waiting (PO-08, #547)
       await tx.eventWaitlist.deleteMany({ where: { eventId, userId } });
+      // the last place taken: the others wait for the next one (review #550)
+      if (decision.status === 'approved') {
+        await rearmWaitlistWhenFull(tx, eventId);
+      }
       return decision;
     });
   }
@@ -708,6 +738,8 @@ export class EventRepository {
           approvedAt: outcome === 'approved' ? now : null,
         },
       });
+      // approved into the last place: the waitlist waits for the next one (review #550)
+      if (outcome === 'approved') await rearmWaitlistWhenFull(tx, eventId);
       return decision;
     });
   }
@@ -741,6 +773,10 @@ export class EventRepository {
       const decision = decide({ ...event, approvedCount });
       if (!decision.ok) return decision;
       await tx.event.update({ where: { id }, data: decision.data });
+      // a lower maximum can fill the event: the waitlist waits for the next place (review #550)
+      if (decision.data.maxParticipants !== undefined) {
+        await rearmWaitlistWhenFull(tx, id);
+      }
       return decision;
     });
   }

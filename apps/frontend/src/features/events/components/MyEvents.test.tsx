@@ -124,13 +124,27 @@ describe("AttendingEvents", () => {
     expect(within(lezeni!).getByText("Čekám na místo", { selector: "span" })).toBeInTheDocument()
     expect(
       within(waiting).getByText(
-        "Akce jsou plné. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.",
+        "Akce je plná. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.",
       ),
     ).toBeInTheDocument()
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Potvrzené (1)",
       "Čekám na místo (1)",
     ])
+  })
+
+  it("a place freed on an event I wait for: the line doesn't claim it is full (review #550)", async () => {
+    attendingAnswers(
+      asJson([aMyEvent({ id: "e2", myParticipation: null, isOnWaitlist: true, isFull: false })]),
+    )
+
+    await renderWithQuery(<AttendingEvents viewerId="u1" />)
+
+    const waiting = await screen.findByRole("region", { name: "Čekám na místo (1)" })
+    expect(
+      within(waiting).getByText("Na akci se uvolnilo místo. Dostane ho, kdo se přihlásí první."),
+    ).toBeInTheDocument()
+    expect(within(waiting).queryByText(/plná/)).not.toBeInTheDocument()
   })
 
   it("leaves out a section with nothing in it", async () => {

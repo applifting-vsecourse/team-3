@@ -24,6 +24,7 @@ import {
   organizingRowTail,
   organizingStatus,
   pendingRequestsSummary,
+  waitlistNote,
 } from "@/features/events/lib/myEvents"
 import { canRateEvent, canRateParticipants } from "@/features/events/lib/rating"
 
@@ -85,8 +86,8 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
       {waitlisted.length > 0 ? (
         <AttendingSection
           title={`Čekám na místo (${waitlisted.length})`}
-          // PO-08 (#547): first come, first served – say so where the waiting is listed
-          note="Akce jsou plné. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první."
+          // PO-08 (#547): first come, first served – and „plné“ only while they are (review #550)
+          note={waitlistNote(waitlisted)}
           events={waitlisted}
         />
       ) : null}

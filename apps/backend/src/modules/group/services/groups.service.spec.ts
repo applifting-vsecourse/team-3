@@ -469,6 +469,36 @@ describe('GroupsService', () => {
         await expect(service.leave('g1', 'u-jakub')).resolves.toBeUndefined();
         expect(notifications.notify).toHaveBeenCalledWith(left('e2'));
       });
+
+      it('participant-left failing still tells the waitlist of the same event (review #550)', async () => {
+        const { repository, notifications, service } = asMember();
+        repository.leaveGroup.mockResolvedValue(['e1']);
+        notifications.notify.mockImplementationOnce(() => {
+          throw new Error('queue down');
+        });
+
+        await service.leave('g1', 'u-jakub');
+
+        expect(notifications.notify.mock.calls).toEqual([
+          [left('e1')],
+          [freed('e1')],
+        ]);
+      });
+
+      it('place-freed failing still tells the organizer of the next event', async () => {
+        const { repository, notifications, service } = asMember();
+        repository.leaveGroup.mockResolvedValue(['e1', 'e2']);
+        notifications.notify
+          .mockImplementationOnce(() => undefined)
+          .mockImplementationOnce(() => {
+            throw new Error('queue down');
+          });
+
+        await service.leave('g1', 'u-jakub');
+
+        expect(notifications.notify).toHaveBeenCalledWith(left('e2'));
+        expect(notifications.notify).toHaveBeenCalledWith(freed('e2'));
+      });
     });
   });
 

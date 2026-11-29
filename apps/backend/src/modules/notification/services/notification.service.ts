@@ -25,16 +25,20 @@ import {
   NotifiedEvent,
   Recipient,
 } from '@/modules/notification/domain/notification';
-import {
-  hasFreePlace,
-  placeFreedCutoff,
-} from '@/modules/notification/domain/place-freed';
+import { hasFreePlace } from '@/modules/notification/domain/place-freed';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { Config } from '@/shared/config/config.service';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
-/** Who gets the notification, and who it is about. */
-type Audience = { recipients: Recipient[]; person: { name: string } | null };
+/**
+ * Who gets the notification, and who it is about; `waitlistClaim` is when
+ * `claimWaitlist` marked the recipients of a freed place (review #550).
+ */
+type Audience = {
+  recipients: Recipient[];
+  person: { name: string } | null;
+  waitlistClaim?: Date;
+};
 
 /**
  * The e-mail and who it goes to, and the upozornění in the centre (#86) and
@@ -45,6 +49,7 @@ type Prepared = {
   message: ComposedMessage;
   inApp: InAppMessage;
   inAppRecipientIds: string[];
+  waitlistClaim?: Date;
 };
 
 /** What a log line names: ids only, never an address. */
@@ -128,8 +133,9 @@ export class NotificationService {
    * test (or a job) can wait for the result.
    */
   async deliver(notification: Notification): Promise<void> {
+    let prepared: Prepared | null = null;
     try {
-      const prepared =
+      prepared =
         notification.type === 'group-announcement'
           ? await this.prepareAnnouncement(notification.announcementId)
           : notification.type === 'event-message'
@@ -151,11 +157,67 @@ export class NotificationService {
       const html = await renderEmail(EventNotificationEmail, message.email);
       // one by one: the mail provider's rate limit counts, and nobody waits
       for (const recipient of recipients) {
-        await this.send(notification, recipient, message.subject, html);
+        const sent = await this.send(
+          notification,
+          recipient,
+          message.subject,
+          html,
+        );
+        // a freed place: claim → deliver → keep, or give the claim back (review #550)
+        if (!sent && prepared.waitlistClaim) {
+          await this.releaseWaitlistClaim(
+            notification,
+            prepared.waitlistClaim,
+            [recipient.id],
+          );
+        }
       }
     } catch (error) {
       this.logger.error(
         `Upozornění ${notification.type} (${aboutOf(notification)}) se nepodařilo připravit: ${describeError(error)}`,
+      );
+      // nothing was sent yet (each e-mail catches its own failure): give it all back
+      if (prepared?.waitlistClaim) {
+        await this.releaseWaitlistClaim(notification, prepared.waitlistClaim);
+      }
+    }
+  }
+
+  /**
+   * Who waited on a cancelled event (review #550); the participants hear of
+   * the cancellation even when the waitlist can't be read, so never throws.
+   */
+  private async cancelledWaitlist(eventId: string): Promise<Recipient[]> {
+    try {
+      return (await this.repository.takeCancelledWaitlist(eventId)) ?? [];
+    } catch (error) {
+      this.logger.warn(
+        `Zrušení akce ${eventId}: čekací listinu se nepodařilo přečíst: ${describeError(error)}`,
+      );
+      return [];
+    }
+  }
+
+  /**
+   * Gives back the claim of a freed place that didn't reach the user (review
+   * #550), so the next freed place tells them; there is no retry job, the
+   * next freed place is the retry. Never throws.
+   */
+  private async releaseWaitlistClaim(
+    notification: Notification,
+    claimedAt: Date,
+    userIds?: string[],
+  ): Promise<void> {
+    if (notification.type !== 'place-freed') return;
+    try {
+      await this.repository.releaseWaitlistClaim(
+        notification.eventId,
+        claimedAt,
+        userIds,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Uvolněné místo (${aboutOf(notification)}): nároky se nepodařilo vrátit: ${describeError(error)}`,
       );
     }
   }
@@ -195,7 +257,10 @@ export class NotificationService {
   ): Promise<Prepared | null> {
     const event = await this.repository.findEvent(notification.eventId);
     if (!event) return null;
-    const { recipients, person } = await this.audienceOf(notification, event);
+    const { recipients, person, waitlistClaim } = await this.audienceOf(
+      notification,
+      event,
+    );
     if (recipients.length === 0) return null;
     // a sign-up to an open event is e-mailed only to an organizer who asked for it (#86)
     const emailed =
@@ -211,6 +276,7 @@ export class NotificationService {
       }),
       inApp: composeEventInApp(notification, event, person),
       inAppRecipientIds: recipients.map(({ id }) => id),
+      waitlistClaim,
     };
   }
 
@@ -342,13 +408,15 @@ export class NotificationService {
     recipient: Recipient,
     subject: string,
     html: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       await this.email.sendEmail(recipient.email, subject, html);
+      return true;
     } catch (error) {
       this.logger.warn(
         `E-mail ${notification.type} (${aboutOf(notification)}) pro uživatele ${recipient.id} se nepodařilo odeslat: ${describeError(error)}`,
       );
+      return false;
     }
   }
 
@@ -376,22 +444,34 @@ export class NotificationService {
           person: null,
         };
       // PO-08 (#547): only while the place is still free – someone may have taken it
-      // meanwhile – and at most once per cooldown to each (review #550)
+      // meanwhile – and once per free place to each: told again only after the
+      // event was full in between (review #550)
       case 'place-freed': {
         const now = new Date();
+        if (!hasFreePlace(event, now)) return { recipients: [], person: null };
         return {
-          recipients: hasFreePlace(event, now)
-            ? await this.repository.claimWaitlist(
-                event.id,
-                now,
-                placeFreedCutoff(now),
-              )
-            : [],
+          recipients: await this.repository.claimWaitlist(event.id, now),
+          person: null,
+          waitlistClaim: now,
+        };
+      }
+      // „dáme ti vědět“ holds for a cancellation too: the waitlist hears of it
+      // and is cleared, nothing to wait for any more (PO-08, review #550)
+      case 'event-cancelled': {
+        const [audience, waiting] = await Promise.all([
+          this.repository.findAudience(event.id, event.organizerId),
+          this.cancelledWaitlist(event.id),
+        ]);
+        const known = new Set(audience.map(({ id }) => id));
+        return {
+          recipients: [
+            ...audience,
+            ...waiting.filter(({ id }) => !known.has(id)),
+          ],
           person: null,
         };
       }
       case 'event-changed':
-      case 'event-cancelled':
       case 'event-hidden-participants':
         return {
           recipients: await this.repository.findAudience(

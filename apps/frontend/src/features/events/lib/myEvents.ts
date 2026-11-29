@@ -42,14 +42,31 @@ export function attendingSections(events: MyEvent[]): {
 }
 
 /**
+ * The line under „Čekám na místo“ (PO-08, review #550): it claims the events are full only
+ * while they are – once a place is free, it says so, so nobody skips the detail thinking it is
+ * still full. First come, first served either way.
+ */
+export function waitlistNote(events: Pick<MyEvent, "isFull">[]): string {
+  const free = events.filter((event) => !event.isFull).length
+  if (free === 0) {
+    const full = events.length === 1 ? "Akce je plná" : "Akce jsou plné"
+    return `${full}. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.`
+  }
+  const where =
+    events.length === 1 ? "Na akci" : free === events.length ? "Na akcích" : "Na některé z akcí"
+  return `${where} se uvolnilo místo. Dostane ho, kdo se přihlásí první.`
+}
+
+/**
  * „Jdu“ / „Čeká na schválení“; a cancelled event says so instead (D-02a), one going on right
  * now „Probíhá“ (#272).
  */
 export function attendingStatus(event: MyEvent, now: Date = new Date()): BadgeStatus {
   if (event.status === "cancelled") return { kind: "cancelled" }
+  // started: nobody joins any more, so nobody waits either (review #550, DESIGN.md › Probíhá)
+  if (isEventInProgress(event, now)) return { kind: "in-progress" }
   // PO-08 (#547): no place, no request – waiting for a place on a full event
   if (event.myParticipation === null && event.isOnWaitlist) return { kind: "waitlisted" }
-  if (isEventInProgress(event, now)) return { kind: "in-progress" }
   return event.myParticipation === "pending" ? { kind: "pending" } : { kind: "going" }
 }
 

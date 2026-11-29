@@ -820,6 +820,7 @@ describe("ParticipationAction: waiting for a place", () => {
         onJoin={vi.fn()}
         onLeave={vi.fn()}
         waitlist={waitlist}
+        myEventStars={null}
         now={before}
       />,
     )
@@ -876,6 +877,7 @@ describe("ParticipationAction: waiting for a place", () => {
             },
             onLeave: vi.fn(),
           }}
+          myEventStars={null}
           now={before}
         />
       )
@@ -891,8 +893,18 @@ describe("ParticipationAction: waiting for a place", () => {
     const waitlist = await renderWaitlist({ isOnWaitlist: true })
 
     expect(screen.getByRole("button", { name: "Přijdu" })).toBeInTheDocument()
+    // review #550: why „Přijdu“ is suddenly there
+    expect(
+      screen.getByText("Uvolnilo se místo. Dostane ho, kdo se přihlásí první."),
+    ).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Nečekat na místo" }))
     expect(waitlist.onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it("not waiting: a free place says nothing about a freed one", async () => {
+    await renderWaitlist({ isOnWaitlist: false })
+
+    expect(screen.queryByText(/Uvolnilo se místo/)).not.toBeInTheDocument()
   })
 
   it("who manages the event raises the maximum instead: just „Plno“", async () => {

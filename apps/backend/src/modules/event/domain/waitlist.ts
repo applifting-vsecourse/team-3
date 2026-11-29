@@ -43,3 +43,16 @@ export function raisesMaximum(
   if (after === undefined || before === null) return false;
   return after === null || after > before;
 }
+
+/**
+ * Whether every place is taken (PO-08, review #550). When a join, an approval
+ * or a lower maximum makes the event full again, the place the waitlist was
+ * told of is gone: `notifiedAt` is cleared, so the next freed place is news
+ * to all of them again.
+ */
+export function isFull(
+  approvedCount: number,
+  maxParticipants: number | null,
+): boolean {
+  return maxParticipants !== null && approvedCount >= maxParticipants;
+}
