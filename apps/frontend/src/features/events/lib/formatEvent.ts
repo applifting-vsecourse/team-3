@@ -212,30 +212,19 @@ export function capacityStatus(event: PublicEvent): CapacityStatus {
 }
 
 /**
- * The row card's line on the group's page (A-08e) after the time: a members-only event says
- * so after its place; others keep the card's own „místo · městská část“.
- */
-export const groupEventTail = (event: GroupEvent): string | undefined =>
-  event.visibility === "members"
-    ? `${placeName(event.address)} · ${event.locality.name} · jen pro členy`
-    : undefined
-
-/**
  * A past event on the group's page (A-08e), who came: „sešlo se 6“,
  * „sešli se 3“, „sešel se 1“; below its minimum why it didn't take place
- * (#61): „do minima chyběli 2 lidé“; members-only says so as upcoming ones do.
+ * (#61): „do minima chyběli 2 lidé“. That it was members-only is the card's tag (QA-13).
  */
 export function pastEventFacts(event: GroupEvent): string {
-  // the people off the app came too (#556)
+  // the people off the app came too (#556); members-only is the card's tag (QA-13)
   const count = takenCount(event)
-  const came = !wasHeld(event)
-    ? inSentence(missedMinimumLabel(event))
-    : count === 1
-      ? "sešel se 1"
-      : count >= 2 && count <= 4
-        ? `sešli se ${count}`
-        : `sešlo se ${count}`
-  return event.visibility === "members" ? `${came} · jen pro členy` : came
+  if (!wasHeld(event)) return inSentence(missedMinimumLabel(event))
+  return count === 1
+    ? "sešel se 1"
+    : count >= 2 && count <= 4
+      ? `sešli se ${count}`
+      : `sešlo se ${count}`
 }
 
 /**

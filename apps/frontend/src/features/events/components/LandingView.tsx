@@ -33,7 +33,7 @@ import {
 } from "@/features/events/components/MissingOnePanel"
 import { NothingForYou } from "@/features/events/components/NothingForYou"
 import { PickedForYou, type QuickPick } from "@/features/events/components/PickedForYou"
-import type { Radius } from "@/features/events/lib/eventsSearch"
+import { pickSearch, type Radius } from "@/features/events/lib/eventsSearch"
 import { areaPhrase, isoDay, weekendDays, weekendLabel } from "@/features/events/lib/homeCopy"
 import { widenedOkoli } from "@/features/events/lib/widenedOkoli"
 
@@ -374,10 +374,13 @@ function sectionCopy({
       description: `Těmhle akcím ${area} ještě chybí lidi do minima.`,
       label: "Tady chybíš",
       pickDescription: `akce ${area}, kterým chybí lidi do minima. Akce, na které už jdeš, tu nejsou. Akce z panelu nahoře se tu neopakuje.`,
-      // the section's events: missing people, in its locality and okolí (#321), as the quick pick
-      // „Tady chybíš“ on /akce (QA-01); the filter no longer offers „chybi“, but the chip names it
-      // („Chybí lidé“)
-      more: events("missing", { obsazenost: "chybi" }),
+      // the quick pick „Tady chybíš“ itself (QA-03), in the section's locality and okolí (#321):
+      // the same rules as the section — without events one goes to or organizes — and its tab on.
+      // The bare filter „Chybí lidé“ (?obsazenost=chybi) would list those too
+      more: {
+        to: ROUTES.events,
+        search: pickSearch("tady-chybis", listSearch(home, localities, "missing"), now),
+      },
     },
     weekend: {
       heading: { before: "Tento ", keyword: "víkend" },

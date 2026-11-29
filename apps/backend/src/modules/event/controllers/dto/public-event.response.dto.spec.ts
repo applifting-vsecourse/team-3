@@ -54,4 +54,27 @@ describe('PublicEventResponseDto', () => {
       PublicEventResponseDto.fromDomain(anEvent()).activity,
     ).not.toHaveProperty('keywords');
   });
+
+  it('a visitor: no role and a public event (QA-06, QA-13)', () => {
+    expect(PublicEventResponseDto.fromDomain(anEvent())).toMatchObject({
+      viewerRole: null,
+      membersOnly: false,
+    });
+  });
+
+  it.each(['organizer', 'approved', 'pending'] as const)(
+    "sends the viewer's role %s (QA-06)",
+    (viewerRole) => {
+      expect(
+        PublicEventResponseDto.fromDomain(anEvent({ viewerRole })).viewerRole,
+      ).toBe(viewerRole);
+    },
+  );
+
+  it('says a members-only event is one (QA-13)', () => {
+    expect(
+      PublicEventResponseDto.fromDomain(anEvent({ membersOnly: true }))
+        .membersOnly,
+    ).toBe(true);
+  });
 });

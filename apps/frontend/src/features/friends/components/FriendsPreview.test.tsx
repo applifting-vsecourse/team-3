@@ -67,6 +67,14 @@ describe("„Lidé, které znám“ on Můj profil (Figma B-05f, #307)", () => {
     )
   })
 
+  // review #517 (Figma B-05f): the sent ones have their own link, so they aren't counted twice
+  it("„Všechny žádosti“ counts the incoming ones, „Odeslané žádosti“ the sent ones", async () => {
+    await show(lists({ incoming: [request(7), request(6), request(5)], outgoing: [request(4)] }))
+
+    expect(await screen.findByRole("link", { name: "Všechny žádosti (3)" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Odeslané žádosti (1)" })).toBeInTheDocument()
+  })
+
   it("two requests or fewer: no link to all of them", async () => {
     await show(lists({ incoming: [request(7), request(6)] }))
 
