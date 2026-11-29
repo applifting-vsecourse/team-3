@@ -9,8 +9,6 @@ import { myInviteQueryOptions } from "@/features/invites/api/invitesQueryOptions
 import { inviteShareText } from "@/features/invites/lib/invite"
 
 const LABEL = "Pozvi kamaráda"
-// BandButton's outline on the dark band, for ShareLinkButton, which renders the kit's Button
-const ON_BAND = "h-11 border-on-hero px-5 text-base font-semibold"
 
 /**
  * „Pozvi kamaráda“ in the band of Můj profil (#554, PO 29. 11.: „viditelně v mém profilu jako
@@ -58,17 +56,18 @@ export function InviteFriendButton({
     label: LABEL,
     variant: "outline",
     icon: Send,
+    button: BandButton,
   } as const
   return (
     <>
       <ShareLinkButton
         {...shared}
         shouldUseShareSheet
-        className={`${ON_BAND} md:hidden`}
+        className="md:hidden"
       />
       <ShareLinkButton
         {...shared}
-        className={`${ON_BAND} hidden md:inline-flex`}
+        className="hidden md:inline-flex"
       />
     </>
   )
