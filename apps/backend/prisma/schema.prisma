@@ -806,6 +806,9 @@ enum NotificationType {
   request_rejected
   event_changed
   event_cancelled
+  /// #464: superadmin akci deaktivoval (organizátor s důvodem, účastníci bez)
+  event_hidden
+  event_hidden_organizer
   event_message
   group_announcement
   group_join_request
@@ -857,11 +860,14 @@ model Notification {
 /// a skupiny, které sám vložil (`eventIds`, `groupIds`); co pod demo účty založili
 /// testeři, zůstane. Bez cizích klíčů: řádky mezitím mohl smazat někdo jiný.
 model SeedState {
-  key       String   @id
-  version   Int
-  eventIds  String[] @default([])
-  groupIds  String[] @default([])
-  appliedAt DateTime @default(now())
+  key             String   @id
+  version         Int
+  eventIds        String[] @default([])
+  groupIds        String[] @default([])
+  /// Přátelství a upozornění demo účtů, která vložil seed (#460): nemají vazbu na akci ani skupinu
+  friendshipIds   String[] @default([])
+  notificationIds String[] @default([])
+  appliedAt       DateTime @default(now())
 
   @@map("seed_state")
 }

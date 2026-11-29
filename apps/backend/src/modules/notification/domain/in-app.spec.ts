@@ -80,6 +80,16 @@ describe('composeEventInApp', () => {
       'Tvoje žádost o účast na akci „Deskovky ve středu“ nebyla přijata.',
     ],
     [
+      { type: 'event-hidden', eventId: 'e1', reason: 'Podvodná akce' },
+      'event_hidden_organizer',
+      'Akci „Deskovky ve středu“ skryl správce HobbyHubu. Důvod: Podvodná akce',
+    ],
+    [
+      { type: 'event-hidden-participants', eventId: 'e1' },
+      'event_hidden',
+      'Akce „Deskovky ve středu“ už není dostupná.',
+    ],
+    [
       { type: 'event-changed', eventId: 'e1', change: { when, place: null } },
       'event_changed',
       'U akce „Deskovky ve středu“ se změnil termín.',
