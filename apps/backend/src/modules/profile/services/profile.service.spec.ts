@@ -71,6 +71,28 @@ describe('ProfileService.finishOnboarding (#296)', () => {
     expect(repository.save).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])(
+    'saves the wizard’s Ukazovat mě v Najdi parťáka (%s) with the preferences, in the same write (PO 29. 11.)',
+    async (partnerDiscoverable) => {
+      await service.finishOnboarding('owner', {
+        ...localPreferences,
+        partnerDiscoverable,
+      });
+      expect(repository.finishOnboarding).toHaveBeenCalledTimes(1);
+      expect(repository.finishOnboarding).toHaveBeenCalledWith('owner', {
+        ...nestedPreferences,
+        partnerDiscoverable,
+      });
+    },
+  );
+
+  it('leaves Ukazovat mě as the profile has it when the wizard doesn’t send it', async () => {
+    await service.finishOnboarding('owner', localPreferences);
+    expect(repository.finishOnboarding.mock.calls[0]?.[1]).not.toHaveProperty(
+      'partnerDiscoverable',
+    );
+  });
+
   it('returns the previously saved values if the write had already completed', async () => {
     await expect(
       service.finishOnboarding('owner', {
@@ -183,6 +205,14 @@ describe('ProfileService (#178)', () => {
       partnerDiscoverable: false,
       updatedAt: expect.any(Date),
     });
+  });
+  it('Ukazovat mě is a value, not a toggle: the same request twice ends the same (#555)', async () => {
+    await service.update('owner', { partnerDiscoverable: false });
+    await service.update('owner', { partnerDiscoverable: false });
+    expect(repository.save).toHaveBeenCalledTimes(2);
+    for (const [, data] of repository.save.mock.calls) {
+      expect(data).toMatchObject({ partnerDiscoverable: false });
+    }
   });
   it('clears the locality and replaces interests in one nested update', async () => {
     await service.update('owner', { homeLocalityId: null, interestIds: [] });
