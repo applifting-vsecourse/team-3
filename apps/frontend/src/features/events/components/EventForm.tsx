@@ -692,20 +692,22 @@ export function EventForm({
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Lidé mimo aplikaci</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={EVENT_MAX_PARTICIPANTS}
-                        placeholder="0"
-                        // as wide as one of the fields above
-                        className="h-11 w-[calc(50%-0.375rem)]"
-                        {...field}
-                      />
-                    </FormControl>
+                    {/* the same grid as the two fields above, so it is as wide as one of them */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <FormControl>
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={EVENT_MAX_PARTICIPANTS}
+                          placeholder="0"
+                          className="h-11"
+                          {...field}
+                        />
+                      </FormControl>
+                    </div>
                     <FormDescription>
-                      Kdo jde a nepřihlásí se tu, třeba se domluvil přímo s tebou. Počítají se do
+                      Kdo jde a nepřihlásí se tu, třeba po domluvě přímo s tebou. Počítají se do
                       minima i maxima, jména ani hodnocení nemají.
                       {offAppPlacesLeft ? ` ${offAppPlacesLeft}` : null}
                     </FormDescription>
