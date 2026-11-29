@@ -19,6 +19,10 @@ ARG VITE_API_URL
 ARG VITE_BETTER_AUTH_URL
 ENV VITE_API_URL=$VITE_API_URL
 ENV VITE_BETTER_AUTH_URL=$VITE_BETTER_AUTH_URL
+# Tarify and topping (#354, #69), baked into the build like every VITE_ variable;
+# deploy.yml passes the same repo variable PREMIUM_ENABLED as to the backend.
+ARG VITE_PREMIUM_ENABLED="false"
+ENV VITE_PREMIUM_ENABLED=$VITE_PREMIUM_ENABLED
 
 RUN pnpm --filter frontend build
 

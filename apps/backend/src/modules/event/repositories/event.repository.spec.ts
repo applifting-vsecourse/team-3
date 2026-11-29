@@ -171,17 +171,46 @@ describe('EventRepository.countInterest', () => {
 });
 
 describe('EventRepository.cancelEvent', () => {
-  it('writes only an event that is still published and ahead, so two cancels write once', async () => {
+  const now = new Date('2026-10-24T08:00:00.000Z');
+  const setup = (count: number): ReturnType<typeof mockDeep<PrismaService>> => {
     const prisma = mockDeep<PrismaService>();
-    prisma.event.updateMany.mockResolvedValue({ count: 0 });
-    const now = new Date('2026-10-24T08:00:00.000Z');
+    prisma.$transaction.mockImplementation(((
+      run: (tx: PrismaService) => Promise<unknown>,
+    ) => run(prisma)) as never);
+    prisma.event.updateMany.mockResolvedValue({ count });
+    prisma.topping.updateMany.mockResolvedValue({ count: 1 });
+    return prisma;
+  };
+
+  it('writes only an event that is still published and ahead, so two cancels write once', async () => {
+    const prisma = setup(0);
 
     await expect(
       new EventRepository(prisma).cancelEvent('e1', 'Důvod', now),
     ).resolves.toBe(false);
     expect(prisma.event.updateMany).toHaveBeenCalledWith({
       where: { id: 'e1', status: 'published', startsAt: { gt: now } },
-      data: { status: 'cancelled', cancelReason: 'Důvod', cancelledAt: now },
+      data: {
+        status: 'cancelled',
+        cancelReason: 'Důvod',
+        cancelledAt: now,
+        promotedUntil: null,
+      },
+    });
+    // nothing cancelled, nothing given back
+    expect(prisma.topping.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('ends the topping and gives the running one back in the same transaction (#69)', async () => {
+    const prisma = setup(1);
+
+    await expect(
+      new EventRepository(prisma).cancelEvent('e1', 'Důvod', now),
+    ).resolves.toBe(true);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.topping.updateMany).toHaveBeenCalledWith({
+      where: { eventId: 'e1', refundedAt: null, endsAt: { gt: now } },
+      data: { refundedAt: now },
     });
   });
 });
@@ -947,6 +976,29 @@ describe('EventRepository – Proběhlé (#61)', () => {
         orderBy: [{ startsAt: order }, { id: order }],
       }),
     );
+  });
+
+  it('upcoming: also asks for the topped events of the same filters (#69); Proběhlé not', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.event.findMany.mockResolvedValue([]);
+    const repository = new EventRepository(prisma);
+
+    await repository.findPublicEvents({ filters: {}, now: at, limit: 10 });
+    expect(prisma.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [buildPublicEventsWhere({}, at), { promotedUntil: { gt: at } }],
+        },
+      }),
+    );
+
+    prisma.event.findMany.mockClear();
+    await repository.findPublicEvents({
+      filters: { past: true },
+      now: at,
+      limit: 10,
+    });
+    expect(prisma.event.findMany).toHaveBeenCalledTimes(1);
   });
 
   it('averages the event stars without deleted ratings', async () => {

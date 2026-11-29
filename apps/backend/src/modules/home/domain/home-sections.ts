@@ -5,6 +5,7 @@ import {
   startOfNextPragueDay,
   startOfPragueDay,
 } from '@/modules/event/domain/prague-day';
+import { promotedFirst } from '@/modules/event/domain/promoted';
 import { GroupSummary, RecruitingGroup } from '@/modules/group/domain/group';
 import { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { distanceKm } from '@/shared/geo/distance';
@@ -274,8 +275,9 @@ export const buildHomeEventSections = (
   const used = new Set<string>();
   const sections: HomeEventSection[] = [];
   for (const { key, limit, select } of selectors) {
-    const events = select(
-      candidates.filter((event) => !used.has(event.id)),
+    // topped events first in every section they belong to (#69), in the section's own order
+    const events = promotedFirst(
+      select(candidates.filter((event) => !used.has(event.id))),
     ).slice(0, limit);
     if (events.length === 0) continue;
     events.forEach((event) => used.add(event.id));

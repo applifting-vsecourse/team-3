@@ -31,12 +31,14 @@ import {
   ParticipationStatus,
   RequestsState,
 } from '@/modules/event/domain/participation';
+import { isPromotedAt, withPromoted } from '@/modules/event/domain/promoted';
 import { summarize } from '@/modules/event/domain/summary';
 import { NewImage } from '@/modules/image/domain/uploaded-image';
 import {
   createImage,
   deleteImage,
 } from '@/modules/image/repositories/image.repository';
+import { refundEventToppings } from '@/modules/premium/repositories/topping-refund';
 import {
   RatingSummary,
   summarizeTotals,
@@ -126,7 +128,7 @@ export const toPublicEvent = (
   maxParticipants: event.maxParticipants,
   approvalMode: event.approvalMode,
   capacity: computeCapacity(event, event._count.participations),
-  isPromoted: event.promotedUntil !== null && event.promotedUntil > now,
+  isPromoted: isPromotedAt(event, now),
   imageKey: event.imageKey,
 });
 
@@ -153,14 +155,32 @@ export class EventRepository {
   }): Promise<PublicEvent[]> {
     // soonest first; Proběhlé newest first (#61)
     const order = query.filters.past ? 'desc' : 'asc';
-    const events = await this.prisma.event.findMany({
-      where: buildPublicEventsWhere(query.filters, query.now),
-      include: publicEventInclude,
-      // id breaks ties so the cut-off at `limit` is stable
-      orderBy: [{ startsAt: order }, { id: order }],
-      take: query.limit,
-    });
-    return events.map((event) => toPublicEvent(event, query.now));
+    const where = buildPublicEventsWhere(query.filters, query.now);
+    const [events, promoted] = await Promise.all([
+      this.prisma.event.findMany({
+        where,
+        include: publicEventInclude,
+        // id breaks ties so the cut-off at `limit` is stable
+        orderBy: [{ startsAt: order }, { id: order }],
+        take: query.limit,
+      }),
+      // topped events go first (#69), also those the limit would cut off; a past one never is
+      query.filters.past
+        ? []
+        : this.prisma.event.findMany({
+            where: { AND: [where, { promotedUntil: { gt: query.now } }] },
+            include: publicEventInclude,
+            orderBy: [{ startsAt: order }, { id: order }],
+            take: query.limit,
+          }),
+    ]);
+    const toEvent = (event: PublicEventRow): PublicEvent =>
+      toPublicEvent(event, query.now);
+    return withPromoted(
+      events.map(toEvent),
+      promoted.map(toEvent),
+      query.limit,
+    );
   }
 
   /**
@@ -415,12 +435,25 @@ export class EventRepository {
    * reason the participants see. Conditional on it still being published and
    * ahead, so of two cancels at once only one writes; false when none did.
    */
+  /**
+   * Cancelling ends the event's topping (#69) and gives the running one back to its organizer,
+   * in the same transaction: either both happen or neither.
+   */
   async cancelEvent(id: string, reason: string, now: Date): Promise<boolean> {
-    const { count } = await this.prisma.event.updateMany({
-      where: { id, status: 'published', startsAt: { gt: now } },
-      data: { status: 'cancelled', cancelReason: reason, cancelledAt: now },
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.event.updateMany({
+        where: { id, status: 'published', startsAt: { gt: now } },
+        data: {
+          status: 'cancelled',
+          cancelReason: reason,
+          cancelledAt: now,
+          promotedUntil: null,
+        },
+      });
+      if (count !== 1) return false;
+      await refundEventToppings(tx, id, now);
+      return true;
     });
-    return count === 1;
   }
 
   /**

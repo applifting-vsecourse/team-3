@@ -1,0 +1,17 @@
+import type { Prisma } from '@/generated/prisma/client';
+
+/**
+ * Cancelling an event gives its running topping back (#69, PO 29. 11. proposal): the row is
+ * marked refunded, so it no longer counts against the month's 3 or the bought ones. One that
+ * already ran its course was used. Runs on the caller's transaction (`EventRepository`
+ * cancels and refunds at once), so it is a function, not a provider.
+ */
+export const refundEventToppings = (
+  tx: Prisma.TransactionClient,
+  eventId: string,
+  now: Date,
+): Promise<Prisma.BatchPayload> =>
+  tx.topping.updateMany({
+    where: { eventId, refundedAt: null, endsAt: { gt: now } },
+    data: { refundedAt: now },
+  });

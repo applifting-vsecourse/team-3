@@ -1,0 +1,229 @@
+import { PrismaService } from '@/core/prisma/prisma.service';
+import type { Prisma } from '@/generated/prisma/client';
+import {
+  planOf,
+  plusValidUntilAfterPayment,
+  pragueMonthOf,
+} from '@/modules/premium/domain/plan';
+import {
+  pickToppingSource,
+  toppingBalance,
+  toppingEndsAt,
+  toppingRefusal,
+  type ToppingEvent,
+  type ToppingRefusal,
+  type ToppingSource,
+} from '@/modules/premium/domain/topping';
+import { Injectable } from '@nestjs/common';
+
+type Db = Prisma.TransactionClient;
+
+export type ToppingCounts = {
+  usedFromPlanThisMonth: number;
+  purchasedPaid: number;
+  purchasedUsed: number;
+};
+
+export type PaymentRow = {
+  id: string;
+  userId: string;
+  type: 'subscription' | 'promotion';
+  eventId: string | null;
+  amount: number;
+  status: 'pending' | 'confirmed' | 'rejected';
+  createdAt: Date;
+  confirmedAt: Date | null;
+};
+
+const paymentSelect = {
+  id: true,
+  userId: true,
+  type: true,
+  eventId: true,
+  amount: true,
+  status: true,
+  createdAt: true,
+  confirmedAt: true,
+} satisfies Prisma.PaymentSelect;
+
+/** What confirming did: confirmed now, had been confirmed before (a retry), or no such payment. */
+export type ConfirmResult = 'confirmed' | 'already-confirmed' | 'not-found';
+
+export type TopResult =
+  | { ok: true; source: ToppingSource; endsAt: Date }
+  | { ok: false; refusal: ToppingRefusal | 'NO_TOPPINGS' | 'NOT_FOUND' };
+
+/**
+ * Plans, simulated payments and toppings (#354, #69). Every change of a user's balance runs in
+ * one transaction under a per-user advisory lock, so two tabs can't spend one topping twice or
+ * extend Plus by one payment twice; the event's row is locked too, so it can't be topped twice.
+ */
+@Injectable()
+export class PremiumRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Until when the user's Plus is paid; null when it never was. */
+  async plusValidUntil(
+    userId: string,
+    db: Db = this.prisma,
+  ): Promise<Date | null> {
+    const subscription = await db.subscription.findUnique({
+      where: { userId },
+      select: { validUntil: true },
+    });
+    return subscription?.validUntil ?? null;
+  }
+
+  /** The counts behind the balance (domain `toppingBalance`). */
+  async toppingCounts(
+    userId: string,
+    now: Date,
+    db: Db = this.prisma,
+  ): Promise<ToppingCounts> {
+    const [usedFromPlanThisMonth, purchasedPaid, purchasedUsed] =
+      await Promise.all([
+        db.topping.count({
+          where: {
+            userId,
+            source: 'plan',
+            period: pragueMonthOf(now),
+            refundedAt: null,
+          },
+        }),
+        db.payment.count({
+          where: { userId, type: 'promotion', status: 'confirmed' },
+        }),
+        db.topping.count({
+          where: { userId, source: 'purchased', refundedAt: null },
+        }),
+      ]);
+    return { usedFromPlanThisMonth, purchasedPaid, purchasedUsed };
+  }
+
+  /** The event as the topping's rules need it; null when it doesn't exist. */
+  async findToppingEvent(eventId: string): Promise<ToppingEvent | null> {
+    return this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: {
+        organizerUserId: true,
+        status: true,
+        startsAt: true,
+        promotedUntil: true,
+      },
+    });
+  }
+
+  createPayment(data: {
+    userId: string;
+    type: 'subscription' | 'promotion';
+    amount: number;
+    eventId: string | null;
+  }): Promise<PaymentRow> {
+    return this.prisma.payment.create({ data, select: paymentSelect });
+  }
+
+  /** The user's own payment; someone else's is as good as none. */
+  findPayment(id: string, userId: string): Promise<PaymentRow | null> {
+    return this.prisma.payment.findFirst({
+      where: { id, userId },
+      select: paymentSelect,
+    });
+  }
+
+  /**
+   * Confirms a pending payment and gives what it bought, once: the status changes only from
+   * pending, so a retry (a double click, a second tab, a lost answer) finds it confirmed and
+   * changes nothing. A month of Plus extends `validUntil`; a topping is counted from the
+   * confirmed payments (`toppingCounts`), so it needs no write of its own.
+   */
+  confirmPayment(
+    id: string,
+    userId: string,
+    now: Date,
+  ): Promise<ConfirmResult> {
+    return this.prisma.$transaction(async (db) => {
+      await this.lockUser(db, userId);
+      const { count } = await db.payment.updateMany({
+        where: { id, userId, status: 'pending' },
+        data: { status: 'confirmed', confirmedAt: now },
+      });
+      const payment = await db.payment.findFirst({
+        where: { id, userId },
+        select: { type: true, status: true },
+      });
+      if (!payment) return 'not-found';
+      if (count === 0) {
+        return payment.status === 'confirmed'
+          ? 'already-confirmed'
+          : 'not-found';
+      }
+      if (payment.type === 'subscription') {
+        const validUntil = plusValidUntilAfterPayment(
+          await this.plusValidUntil(userId, db),
+          now,
+        );
+        await db.subscription.upsert({
+          where: { userId },
+          create: { userId, validUntil },
+          update: { validUntil },
+        });
+      }
+      return 'confirmed';
+    });
+  }
+
+  /**
+   * Tops the event with one of the user's toppings: the event's row and the user's balance are
+   * locked, checked and written in one transaction. The plan's toppings go first.
+   */
+  topEvent(
+    eventId: string,
+    userId: string,
+    now: Date,
+    isPremiumEnabled: boolean,
+  ): Promise<TopResult> {
+    return this.prisma.$transaction(async (db) => {
+      await this.lockUser(db, userId);
+      const rows = await db.$queryRaw<ToppingEvent[]>`
+        SELECT "organizerUserId", "status"::text AS "status", "startsAt", "promotedUntil"
+        FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
+      const event = rows[0];
+      if (!event) return { ok: false, refusal: 'NOT_FOUND' };
+      const refusal = toppingRefusal(event, userId, now);
+      if (refusal) return { ok: false, refusal };
+      const plan = planOf(
+        await this.plusValidUntil(userId, db),
+        now,
+        isPremiumEnabled,
+      );
+      const source = pickToppingSource(
+        toppingBalance({
+          plan,
+          ...(await this.toppingCounts(userId, now, db)),
+        }),
+      );
+      if (!source) return { ok: false, refusal: 'NO_TOPPINGS' };
+      const endsAt = toppingEndsAt(now, event.startsAt);
+      await db.topping.create({
+        data: {
+          userId,
+          eventId,
+          source,
+          period: source === 'plan' ? pragueMonthOf(now) : null,
+          startsAt: now,
+          endsAt,
+        },
+      });
+      await db.event.update({
+        where: { id: eventId },
+        data: { promotedUntil: endsAt },
+      });
+      return { ok: true, source, endsAt };
+    });
+  }
+
+  /** One user's premium changes at a time, until the transaction ends. */
+  private async lockUser(db: Db, userId: string): Promise<void> {
+    await db.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${`premium:${userId}`}))`;
+  }
+}

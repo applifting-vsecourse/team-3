@@ -43,6 +43,7 @@ import {
   type ParticipationStatus,
 } from '@/modules/event/domain/participation';
 import { startOfPragueDayOf } from '@/modules/event/domain/prague-day';
+import { promotedFirst } from '@/modules/event/domain/promoted';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { NewImage, prepareImage } from '@/modules/image/domain/uploaded-image';
 import { summarizeChange } from '@/modules/notification/domain/event-change';
@@ -246,7 +247,8 @@ export class EventsService {
       : sort === 'distance'
         ? byDistance(matching)
         : matching;
-    return ordered.slice(0, limit).map(roundDistance);
+    // topped events stay on top whatever the order (#69); a past one is never topped
+    return promotedFirst(ordered).slice(0, limit).map(roundDistance);
   }
 
   /**

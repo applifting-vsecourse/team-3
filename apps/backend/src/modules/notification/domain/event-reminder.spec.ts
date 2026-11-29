@@ -211,16 +211,22 @@ describe('Czech wording', () => {
     });
   });
 
-  it('offers „Topovat akci“ only once topping is switched on', () => {
+  it('with the paid plan on offers „Topovat akci“: the detail with the dialog open (#69)', () => {
     const { email } = composeOrganizerOverview(
       reminderEvent(),
       before(23),
       'https://hobbyhub.test',
       true,
     );
-    expect(email.links?.map(({ label }) => label)).toEqual([
-      'Topovat akci',
-      'Zrušit akci',
+    expect(email.links).toEqual([
+      {
+        label: 'Topovat akci',
+        url: 'https://hobbyhub.test/akce/event-1?topovat=1',
+      },
+      {
+        label: 'Zrušit akci',
+        url: 'https://hobbyhub.test/akce/event-1/sprava',
+      },
     ]);
   });
 });

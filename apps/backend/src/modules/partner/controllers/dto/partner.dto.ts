@@ -115,7 +115,7 @@ class FriendRequestLimitDto implements FriendRequestLimit {
   @ApiProperty({
     enum: REQUEST_PLANS,
     description:
-      'The plan the limit comes from; free for everybody until the paid plan (B-071)',
+      'The plan the limit comes from: plus with a paid month of Plus (#354), else free; free for everybody while PREMIUM_ENABLED is off',
   })
   plan!: RequestPlan;
 }

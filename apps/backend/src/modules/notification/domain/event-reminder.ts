@@ -185,13 +185,15 @@ export function composeParticipantReminder(
 /**
  * The organizer's overview: how many are missing to the minimum, the link to
  * share (the event page, which has „Sdílet“), and the management page to
- * cancel. „Topovat“ (B-073, #69) only once topping exists (`TOPPING_ENABLED`).
+ * cancel. With the paid plan on (`PREMIUM_ENABLED`, #354) also „Topovat akci“
+ * (#69, PO 29. 11.): the event's detail with the topping dialog open
+ * (`?topovat=1`), where the organizer uses a topping or buys one.
  */
 export function composeOrganizerOverview(
   event: ReminderEvent,
   now: Date,
   frontendUrl: string,
-  toppingEnabled: boolean,
+  isPremiumEnabled: boolean,
 ): ComposedMessage {
   const missing = peopleCount(missingToMin(event));
   const title = `„${event.title}“`;
@@ -216,7 +218,14 @@ export function composeOrganizerOverview(
       quote: null,
       action: { label: 'Sdílet odkaz', url: eventUrl(frontendUrl, event.id) },
       links: [
-        ...(toppingEnabled ? [{ label: 'Topovat akci', url: management }] : []),
+        ...(isPremiumEnabled
+          ? [
+              {
+                label: 'Topovat akci',
+                url: eventUrl(frontendUrl, event.id, '?topovat=1'),
+              },
+            ]
+          : []),
         { label: 'Zrušit akci', url: management },
       ],
     },

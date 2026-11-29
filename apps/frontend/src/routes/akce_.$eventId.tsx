@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
+import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { EventActions } from "@/features/events/components/EventActions"
 import { EventDetailView, EVENTS_BACK } from "@/features/events/components/EventDetailView"
 import { EventMessages } from "@/features/events/components/EventMessages"
@@ -28,11 +29,15 @@ import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
+import { EventTopping } from "@/features/premium/components/EventTopping"
+import { eventDetailSearchSchema } from "@/features/premium/lib/premiumSearch"
 
 // `akce_`: not nested in /akce, whose page has no outlet. Public on purpose:
 // a shared link opens straight on the detail, without signing in (US-03).
 export const Route = createFileRoute("/akce_/$eventId")({
   component: EventDetailPage,
+  // ?topovat=1 opens the organizer's topping dialog (#69)
+  validateSearch: eventDetailSearchSchema,
 })
 
 function EventDetailPage() {
@@ -69,6 +74,8 @@ function EventDetailPage() {
   // taken from the location (or a <Navigate> rendered on every pass) kept
   // sending the visitor to a login of the login.
   const navigate = useNavigate()
+  const { topovat } = Route.useSearch()
+  const queryClient = useQueryClient()
   useEffect(() => {
     if (isSignInRequired) {
       void navigate({
@@ -185,35 +192,57 @@ function EventDetailPage() {
             }
             organizerActions={
               event ? (
-                <EventActions
-                  event={event}
-                  isCancelling={cancelEvent.isPending}
-                  onCancel={(reason) =>
-                    cancelEvent.mutateAsync(reason).then(
-                      () => toast.success("Akce je zrušená."),
-                      (cancelError: Error) => {
-                        toast.error(cancelError.message)
-                        throw cancelError
-                      },
-                    )
-                  }
-                  isModerating={hideEvent.isPending || unhideEvent.isPending}
-                  onHide={(reason) =>
-                    hideEvent.mutateAsync(reason).then(
-                      () => toast.success("Akce je deaktivovaná."),
-                      (hideError: Error) => {
-                        toast.error(hideError.message)
-                        throw hideError
-                      },
-                    )
-                  }
-                  onUnhide={() =>
-                    unhideEvent.mutate(undefined, {
-                      onSuccess: () => toast.success("Akce je zase zveřejněná."),
-                      onError: (unhideError) => toast.error(unhideError.message),
-                    })
-                  }
-                />
+                <>
+                  <EventActions
+                    event={event}
+                    isCancelling={cancelEvent.isPending}
+                    onCancel={(reason) =>
+                      cancelEvent.mutateAsync(reason).then(
+                        () => toast.success("Akce je zrušená."),
+                        (cancelError: Error) => {
+                          toast.error(cancelError.message)
+                          throw cancelError
+                        },
+                      )
+                    }
+                    isModerating={hideEvent.isPending || unhideEvent.isPending}
+                    onHide={(reason) =>
+                      hideEvent.mutateAsync(reason).then(
+                        () => toast.success("Akce je deaktivovaná."),
+                        (hideError: Error) => {
+                          toast.error(hideError.message)
+                          throw hideError
+                        },
+                      )
+                    }
+                    onUnhide={() =>
+                      unhideEvent.mutate(undefined, {
+                        onSuccess: () => toast.success("Akce je zase zveřejněná."),
+                        onError: (unhideError) => toast.error(unhideError.message),
+                      })
+                    }
+                  />
+                  <EventTopping
+                    event={event}
+                    viewerId={viewerId}
+                    isOpen={topovat === 1}
+                    // on top of the lists and the landing page now, and the detail's own flag
+                    onTopped={() => {
+                      void queryClient.invalidateQueries({
+                        queryKey: [...eventKeys.details(), eventId],
+                      })
+                      void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
+                    }}
+                    // the dialog's state lives in the URL: the e-mail and the payment open it
+                    onOpenChange={(isOpen) =>
+                      void navigate({
+                        to: ".",
+                        search: { topovat: isOpen ? 1 : undefined },
+                        replace: true,
+                      })
+                    }
+                  />
+                </>
               ) : null
             }
           />

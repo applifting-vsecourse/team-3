@@ -4,6 +4,7 @@ import { Users } from "lucide-react"
 import { ROUTES } from "@/app/routes"
 import { ActivityLine } from "@/components/ActivityLine/ActivityLine"
 import { CapacityBar } from "@/components/CapacityBar/CapacityBar"
+import { PromotedTag } from "@/components/PromotedTag/PromotedTag"
 import { StatusBadge, type BadgeStatus } from "@/components/StatusBadge/StatusBadge"
 import { occupancyBesideBadge, occupancyCount } from "@/lib/occupancy"
 import { cn } from "@/lib/utils"
@@ -150,6 +151,8 @@ export function EventCard({
             {event.title}
           </Link>
         </Title>
+        {/* a topped event says so, at the top of the card (#69); after the title in the DOM */}
+        {event.isPromoted && !isCancelled ? <PromotedTag className="order-first" /> : null}
         {/* above the title on screen, as the detail's band has it (#348); right after it in the
             DOM, so a screen reader hears the title first and the activity next (review #397) */}
         <ActivityLine

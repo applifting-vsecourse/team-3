@@ -1,0 +1,65 @@
+import { useRef } from "react"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+
+import { api } from "@/lib/api-client"
+
+import { premiumKeys } from "@/features/premium/api/premiumQueryOptions"
+import {
+  confirmedPaymentSchema,
+  paymentSchema,
+  toppedSchema,
+  type Product,
+} from "@/features/premium/api/premiumSchemas"
+
+export type CardInput = { cardNumber: string; expiry: string; cvc: string }
+
+/**
+ * „Zaplatit“ (#354): a pending payment on the first try, then the card. A declined card keeps
+ * the same payment, so trying another card never makes a second one; paying it again is safe
+ * (the API confirms once).
+ */
+export function usePay(
+  viewerId: string,
+  product: Product,
+  eventId: string | undefined,
+  /** The page refreshes what the plan changes elsewhere, e.g. Najdi parťáka's limit (#473). */
+  onPaid?: () => void,
+) {
+  const queryClient = useQueryClient()
+  const paymentId = useRef<string | undefined>(undefined)
+  return useMutation({
+    mutationFn: async (card: CardInput) => {
+      paymentId.current ??= paymentSchema.parse(
+        await api.post("payments", { json: { product, ...(eventId ? { eventId } : {}) } }).json(),
+      ).id
+      return confirmedPaymentSchema.parse(
+        await api
+          .post(`payments/${encodeURIComponent(paymentId.current)}/confirm`, { json: card })
+          .json(),
+      )
+    },
+    onSuccess: async (result) => {
+      queryClient.setQueryData(premiumKeys.status(viewerId), result.premium)
+      // the plan raises the friend-request limit (#473) and the dialog's balance
+      await queryClient.invalidateQueries({ queryKey: premiumKeys.all() })
+      onPaid?.()
+    },
+  })
+}
+
+/** „Potvrdit“ in the topping dialog (#69): the event goes on top, the lists change. */
+export function useTopEvent(
+  eventId: string,
+  /** The page refreshes the event and the lists, which belong to features/events. */
+  onTopped?: () => void,
+) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () =>
+      toppedSchema.parse(await api.post(`events/${encodeURIComponent(eventId)}/topping`).json()),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: premiumKeys.all() })
+      onTopped?.()
+    },
+  })
+}
