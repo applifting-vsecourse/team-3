@@ -117,7 +117,9 @@ describe("EventDetailView", () => {
       // takes no one more, so no promise there (#528)
       expect(
         screen.getByText(
-          "isFull" in capacity ? "Jména vidí přihlášení." : "Jména uvidíš, až se přihlásíš.",
+          "isFull" in capacity
+            ? "Jména vidí ti, kdo jdou."
+            : "Jména uvidíš, až se na akci přihlásíš.",
         ),
       ).toBeInTheDocument()
     },

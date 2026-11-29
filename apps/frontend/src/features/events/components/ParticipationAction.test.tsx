@@ -97,6 +97,7 @@ function Page({
       viewer={jakub}
       signInFrom="/akce/e1"
       isPending={isPending}
+      myEventStars={null}
       onJoin={send}
       onLeave={send}
       now={before}

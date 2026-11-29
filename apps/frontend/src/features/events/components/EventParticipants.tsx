@@ -71,8 +71,8 @@ export function EventParticipants({
             : isWaitingForApproval
               ? "Jména uvidíš, až tě organizátor schválí."
               : isFull
-                ? "Jména vidí přihlášení."
-                : "Jména uvidíš, až se přihlásíš."}
+                ? "Jména vidí ti, kdo jdou."
+                : "Jména uvidíš, až se na akci přihlásíš."}
         </p>
       ) : (
         <>

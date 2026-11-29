@@ -63,7 +63,7 @@ type ParticipationActionProps = {
    * steps back to a secondary button; null when not rated. Undefined while it loads: no link
    * yet, so a rated event doesn't flash „Ohodnotit akci“ first.
    */
-  myEventStars?: number | null
+  myEventStars: number | null | undefined
   /** For tests; the event has started once `startsAt` is past it. */
   now?: Date
 }
