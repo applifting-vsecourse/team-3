@@ -82,6 +82,10 @@ export function PageBand({
   const isDetail = variant === "detail"
   // a section's children are the tabs on the band's bottom edge (BandTabs)
   const hasTabs = isSection && children != null
+  // /akce (#420): an action beside the title and tabs under the lifted motif. It decides three
+  // things together (review #421): the big motif moves left of the button (xl), the line ends
+  // before its ring, and on a phone the button stays in the band and the corner motif steps aside
+  const isActionBesideLiftedMotif = action != null && hasTabs && isMotifAboveTabs
 
   const content = (
     <>
@@ -141,7 +145,7 @@ export function PageBand({
             (isSection || isDetail || isCompactOnMobile || isPlainOnMobile) && "hidden md:block",
             // the lifted motif moved left of the action (/akce): the line ends before its lime
             // ring, which never sits under text (review #421)
-            action != null && hasTabs && isMotifAboveTabs && "xl:max-w-2xl",
+            isActionBesideLiftedMotif && "xl:max-w-2xl",
           )}
         >
           {description}
@@ -182,7 +186,7 @@ export function PageBand({
       {isSection || isDetail ? (
         <LogoMotif
           isAboveTabs={hasTabs && isMotifAboveTabs}
-          hasAction={action != null}
+          isClearingAction={isActionBesideLiftedMotif}
         />
       ) : null}
       {/* a phone has the corner motif on the landing page too (Figma A-01 › Motiv loga (návrh 16)) */}
@@ -191,7 +195,7 @@ export function PageBand({
       {/* a section's band on a phone too (#298), above its tabs: the mark and the title are short */}
       {/* /akce keeps its action in the band on a phone too: there the corner's lime ring would sit
           behind the lime button (review #421); Moje's action floats on a phone, its motif stays */}
-      {isSection && !(action != null && hasTabs && isMotifAboveTabs) ? (
+      {isSection && !isActionBesideLiftedMotif ? (
         <CornerMotif
           isSection
           isAboveTabs={hasTabs}
@@ -366,16 +370,17 @@ function CornerMotif({
  */
 function LogoMotif({
   isAboveTabs = false,
-  hasAction = false,
+  isClearingAction = false,
 }: {
   isAboveTabs?: boolean
-  /** The band has its action on the right (/akce, #420). */
-  hasAction?: boolean
+  /**
+   * Lifted above the tabs with the band's action on the right (/akce, #420), the ring would run
+   * under the action beside the title (review #421): it moves left by the button's width and a
+   * gap, so it ends before „Založit akci“ (only the faint dots may reach the line under the
+   * title, as on the landing page).
+   */
+  isClearingAction?: boolean
 }) {
-  // lifted above the tabs the ring would run under the action beside the title (review #421):
-  // it moves left by the button's width and a gap, so it ends before „Založit akci“ (only the
-  // faint dots may reach the line under the title, as on the landing page)
-  const isClearingAction = isAboveTabs && hasAction
   return (
     <div
       aria-hidden="true"

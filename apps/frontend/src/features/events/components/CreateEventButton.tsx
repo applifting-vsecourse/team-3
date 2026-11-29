@@ -19,7 +19,7 @@ export function CreateEventButton() {
       className="h-10 max-md:w-10 max-md:px-0 md:h-11 md:px-6"
     >
       <Link to={ROUTES.newEvent}>
-        <Plus aria-hidden />
+        <Plus />
         <span className="max-md:sr-only">Založit akci</span>
       </Link>
     </Button>
