@@ -182,6 +182,20 @@ describe('RatingRepository (#66)', () => {
       );
     });
 
+    it('a change of an existing rating is not new: nobody is told (PO 26. 11.)', async () => {
+      const prisma = prismaWith({ rating: { ...input, updatedAt } });
+
+      await expect(
+        new RatingRepository(prisma).saveEventRating(
+          'e1',
+          'u-jakub',
+          { ...input, eventStars: 3 },
+          jest.fn().mockReturnValue({ ok: true }),
+        ),
+      ).resolves.toMatchObject({ ok: true, isNew: false });
+      expect(prisma.rating.upsert).toHaveBeenCalled();
+    });
+
     it.each(['hidden', 'deleted'])(
       'null for an event a superadmin %s, as read under the lock, and writes nothing',
       async (status) => {
