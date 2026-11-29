@@ -62,7 +62,9 @@ describe("attentionRows (PO-12, #536)", () => {
   it("48 h is the edge: later, or already started, it isn't urgent for the minimum", () => {
     const at = (startsAt: Date) => attentionRows([organized({ startsAt, ...short })], [], now)
     expect(at(hours(48))).toHaveLength(1)
+    expect(at(new Date(hours(48).getTime() + 60 * 1000))).toEqual([])
     expect(at(hours(49))).toEqual([])
+    expect(at(now)).toEqual([])
     expect(at(hours(-1))).toEqual([])
   })
 
