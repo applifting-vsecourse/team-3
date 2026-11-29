@@ -105,6 +105,31 @@ describe('NotificationRepository', () => {
     });
   });
 
+  describe('findWaitlist (PO-08, #547)', () => {
+    it('is everyone waiting on a published event, the earliest first, not blocked or deleted', async () => {
+      const prisma = mockDeep<PrismaService>();
+      const jana = { id: 'u2', name: 'Jana', email: 'jana@example.com' };
+      prisma.eventWaitlist.findMany.mockResolvedValue([
+        { user: jana },
+      ] as never);
+
+      await expect(
+        new NotificationRepository(prisma).findWaitlist('e1'),
+      ).resolves.toEqual([jana]);
+      expect(prisma.eventWaitlist.findMany).toHaveBeenCalledWith({
+        where: {
+          eventId: 'e1',
+          event: { status: 'published' },
+          user: deliverable,
+        },
+        select: { user: { select: { id: true, name: true, email: true } } },
+        orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+      });
+      // waiting is not a participation: the participants are never asked
+      expect(prisma.participation.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('findPersonName', () => {
     it('gives the name, or null for nobody', async () => {
       const prisma = mockDeep<PrismaService>();

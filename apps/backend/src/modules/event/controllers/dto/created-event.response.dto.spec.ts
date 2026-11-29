@@ -35,6 +35,7 @@ const created: EventDetailView = {
   cancelReason: null,
   participants: [],
   myParticipation: null,
+  isOnWaitlist: false,
   viewerSignedIn: true,
   canManage: true,
   canEdit: true,

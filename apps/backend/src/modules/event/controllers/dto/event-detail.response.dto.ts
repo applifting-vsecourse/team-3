@@ -70,6 +70,12 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
 
   @ApiProperty({
     description:
+      'Whether the signed-in user waits for a place on the full event (PO-08, #547); not a participation, it counts nowhere. False for a visitor',
+  })
+  isOnWaitlist!: boolean;
+
+  @ApiProperty({
+    description:
       'Whether the request came with a valid session. The app uses it to spot an expired session: participants is null for many signed-in users too (#174).',
   })
   viewerSignedIn!: boolean;
@@ -116,6 +122,7 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       cancelReason: event.cancelReason,
       participants: event.participants,
       myParticipation: event.myParticipation,
+      isOnWaitlist: event.isOnWaitlist,
       viewerSignedIn: event.viewerSignedIn,
       canManage: event.canManage,
       canEdit: event.canEdit,

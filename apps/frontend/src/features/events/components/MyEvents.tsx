@@ -46,7 +46,7 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   if (error) return <MyEventsError onRetry={retry} />
   if (isPending || !sections) return <MyEventsLoading />
 
-  const { pending, approved, cancelled } = sections
+  const { pending, approved, waitlisted, cancelled } = sections
   return (
     <div className="flex flex-col gap-6">
       {/* nothing to go to, even when cancelled events are left below (#183) */}
@@ -79,6 +79,14 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
         <AttendingSection
           title={`Potvrzené (${approved.length})`}
           events={approved}
+        />
+      ) : null}
+      {waitlisted.length > 0 ? (
+        <AttendingSection
+          title={`Čekám na místo (${waitlisted.length})`}
+          // PO-08 (#547): first come, first served – say so where the waiting is listed
+          note="Akce jsou plné. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první."
+          events={waitlisted}
         />
       ) : null}
       {groupsEvents.error ? (
@@ -115,9 +123,20 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   )
 }
 
-function AttendingSection({ title, events }: { title: string; events: MyEvent[] }) {
+function AttendingSection({
+  title,
+  note,
+  events,
+}: {
+  title: string
+  note?: string
+  events: MyEvent[]
+}) {
   return (
-    <EventsSection title={title}>
+    <EventsSection
+      title={title}
+      note={note}
+    >
       {events.map((event) => (
         <li key={event.id}>
           <EventCard

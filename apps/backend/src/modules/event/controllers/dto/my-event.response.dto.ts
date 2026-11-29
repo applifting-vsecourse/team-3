@@ -16,6 +16,12 @@ export class MyEventResponseDto extends PublicEventResponseDto {
   myParticipation!: 'approved' | 'pending' | null;
 
   @ApiProperty({
+    description:
+      'I wait for a place on the full event (PO-08, #547); only under `attending`, false elsewhere',
+  })
+  isOnWaitlist!: boolean;
+
+  @ApiProperty({
     type: Number,
     nullable: true,
     example: 2,
@@ -45,6 +51,7 @@ export class MyEventResponseDto extends PublicEventResponseDto {
       ...PublicEventResponseDto.fromDomain(event),
       status: event.status,
       myParticipation: event.myParticipation,
+      isOnWaitlist: event.isOnWaitlist,
       pendingRequests: event.pendingRequests,
       myEventStars: event.myEventStars,
       myRatingDeleted: event.myRatingDeleted,

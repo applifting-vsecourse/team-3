@@ -25,6 +25,7 @@ import {
   NotifiedEvent,
   Recipient,
 } from '@/modules/notification/domain/notification';
+import { hasFreePlace } from '@/modules/notification/domain/place-freed';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { Config } from '@/shared/config/config.service';
 import { Inject, Injectable, Logger } from '@nestjs/common';
@@ -340,6 +341,14 @@ export class NotificationService {
       case 'event-hidden':
         return {
           recipients: await this.repository.findRecipients([event.organizerId]),
+          person: null,
+        };
+      // PO-08 (#547): only while the place is still free – someone may have taken it meanwhile
+      case 'place-freed':
+        return {
+          recipients: hasFreePlace(event, new Date())
+            ? await this.repository.findWaitlist(event.id)
+            : [],
           person: null,
         };
       case 'event-changed':

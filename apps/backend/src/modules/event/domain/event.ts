@@ -123,6 +123,8 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   participants: EventParticipant[] | null;
   /** The signed-in viewer's own participation; null for a visitor or someone not in. */
   myParticipation: 'pending' | 'approved' | 'rejected' | 'removed' | null;
+  /** The viewer waits for a place on the full event (PO-08, #547); false for a visitor. */
+  isOnWaitlist: boolean;
   /**
    * Whether the server saw a signed-in viewer. Lets the app tell an expired
    * session from a signed-in user who just doesn't get the names (#174).
@@ -167,6 +169,8 @@ export type MyEvent = PublicEvent & {
   status: 'published' | 'cancelled';
   /** Only a place that is still on; withdrawn, rejected and removed aren't listed. */
   myParticipation: 'approved' | 'pending' | null;
+  /** I wait for a place (PO-08, #547): only under `attending`, false elsewhere. */
+  isOnWaitlist: boolean;
   /** Requests waiting for the organizer; null under `attending`, which isn't the user's business. */
   pendingRequests: number | null;
   /**

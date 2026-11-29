@@ -366,6 +366,11 @@ describe('GroupsService', () => {
         eventId,
         participantId: 'u-jakub',
       });
+      // PO-08 (#547): and whoever waits for a place hears it is free
+      const freed = (eventId: string): unknown => ({
+        type: 'place-freed',
+        eventId,
+      });
 
       it('one event: its organizer gets participant-left, as when leaving the event', async () => {
         const { repository, notifications, service } = asMember();
@@ -373,8 +378,10 @@ describe('GroupsService', () => {
 
         await service.leave('g1', 'u-jakub');
 
-        expect(notifications.notify).toHaveBeenCalledTimes(1);
-        expect(notifications.notify).toHaveBeenCalledWith(left('e1'));
+        expect(notifications.notify.mock.calls).toEqual([
+          [left('e1')],
+          [freed('e1')],
+        ]);
         // only once the transaction has committed
         expect(repository.leaveGroup.mock.invocationCallOrder[0]!).toBeLessThan(
           notifications.notify.mock.invocationCallOrder[0]!,
@@ -389,8 +396,11 @@ describe('GroupsService', () => {
 
         expect(notifications.notify.mock.calls).toEqual([
           [left('e1')],
+          [freed('e1')],
           [left('e2')],
+          [freed('e2')],
           [left('e3')],
+          [freed('e3')],
         ]);
       });
 

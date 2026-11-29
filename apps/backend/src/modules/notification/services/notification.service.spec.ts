@@ -486,6 +486,69 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     });
   });
 
+  describe('a freed place (PO-08, #547)', () => {
+    // the place must still be there when the upozornění goes out, so the event is ahead
+    const ahead: NotifiedEvent = {
+      ...event,
+      startsAt: new Date('2099-11-11T17:00:00.000Z'),
+      approvedCount: 5,
+    };
+
+    it('everyone on the waitlist hears of it, in the centre and by e-mail', async () => {
+      const { repository, email, service } = setup();
+      repository.findEvent.mockResolvedValue(ahead);
+      repository.findWaitlist.mockResolvedValue([jana, tomas]);
+
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      expect(repository.findWaitlist).toHaveBeenCalledWith('e1');
+      expect(repository.createInApp).toHaveBeenCalledWith(['u2', 'u3'], {
+        type: 'place_freed',
+        targetType: 'event',
+        targetId: 'e1',
+        text: 'Na akci „Deskovky ve středu“ se uvolnilo místo.',
+      });
+      expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+      // never the participants or the organizer: they have their place
+      expect(repository.findAudience).not.toHaveBeenCalled();
+    });
+
+    it('taken again before it went out: nobody is told, the waitlist is not even read', async () => {
+      const { repository, email, service } = setup();
+      repository.findEvent.mockResolvedValue({ ...ahead, approvedCount: 6 });
+      repository.findWaitlist.mockResolvedValue([jana]);
+
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      expect(repository.findWaitlist).not.toHaveBeenCalled();
+      expect(repository.createInApp).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('a started event: nothing to take any more', async () => {
+      const { repository, email, service } = setup();
+      // the shared fixture starts in the past
+      repository.findEvent.mockResolvedValue({ ...event, approvedCount: 5 });
+      repository.findWaitlist.mockResolvedValue([jana]);
+
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      expect(repository.createInApp).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('nobody waits: nothing is written', async () => {
+      const { repository, email, service } = setup();
+      repository.findEvent.mockResolvedValue(ahead);
+      repository.findWaitlist.mockResolvedValue([]);
+
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      expect(repository.createInApp).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+  });
+
   it('the organizer hears of a request with the applicant’s name', async () => {
     const { repository, service } = setup();
     repository.findRecipients.mockResolvedValue([organizer]);

@@ -43,6 +43,11 @@ import {
   type ParticipationStatus,
 } from '@/modules/event/domain/participation';
 import { startOfPragueDayOf } from '@/modules/event/domain/prague-day';
+import {
+  decideWaitlist,
+  raisesMaximum,
+  WaitlistRefusal,
+} from '@/modules/event/domain/waitlist';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { NewImage, prepareImage } from '@/modules/image/domain/uploaded-image';
 import { summarizeChange } from '@/modules/notification/domain/event-change';
@@ -90,6 +95,23 @@ const refused = (refusal: ParticipationRefusal): HttpException =>
         code: refusal,
         message: REFUSAL_MESSAGES[refusal],
       });
+
+const WAITLIST_REFUSAL_MESSAGES: Record<
+  Exclude<WaitlistRefusal, ParticipationRefusal>,
+  string
+> = {
+  NOT_FULL: 'Na akci je volné místo, přihlas se rovnou.',
+  ORGANIZER_WAITLIST:
+    'Na vlastní akci se na místo nečeká. Můžeš zvýšit maximum.',
+};
+
+const waitlistRefused = (refusal: WaitlistRefusal): HttpException =>
+  refusal === 'NOT_FULL' || refusal === 'ORGANIZER_WAITLIST'
+    ? new ConflictException({
+        code: refusal,
+        message: WAITLIST_REFUSAL_MESSAGES[refusal],
+      })
+    : refused(refusal);
 
 const updateRefused = (refusal: UpdateRefusal): HttpException => {
   switch (refusal.code) {
@@ -323,7 +345,7 @@ export class EventsService {
       now,
       { asModerator: true },
     );
-    const [participants, hiddenReason] = await Promise.all([
+    const [participants, hiddenReason, isOnWaitlist] = await Promise.all([
       canSeeParticipants(viewer)
         ? this.eventRepository.findApprovedParticipants(event.id)
         : null,
@@ -331,6 +353,7 @@ export class EventsService {
       isAdmin && event.status === 'hidden'
         ? this.eventRepository.findHideReason(event.id)
         : null,
+      viewerId ? this.eventRepository.isOnWaitlist(event.id, viewerId) : false,
     ]);
     // someone who withdrew is simply not in
     const mine = viewer?.participation ?? null;
@@ -340,6 +363,7 @@ export class EventsService {
       emailOnJoin: viewer?.isOrganizer ? event.emailOnJoin : null,
       participants,
       myParticipation,
+      isOnWaitlist,
       viewerSignedIn: viewer !== null,
       canManage: canManageEvent(viewer),
       canEdit: canManageEvent(viewer) || isAdmin,
@@ -527,6 +551,10 @@ export class EventsService {
         eventId: id,
         change,
       });
+    }
+    // but the waiting want to know a place is free (PO-08, #547)
+    if (raisesMaximum(event.maxParticipants, allowed.maxParticipants)) {
+      this.notifications.notify({ type: 'place-freed', eventId: id });
     }
     return updated;
   }
@@ -754,7 +782,45 @@ export class EventsService {
         eventId,
         participantId: userId,
       });
+      // whoever waits for a place hears it is free (PO-08, #547)
+      this.notifications.notify({ type: 'place-freed', eventId });
     }
+    return this.getEventDetail(eventId, userId, now);
+  }
+
+  /**
+   * Waits for a place on a full event (PO-08, #547): not a participation, it
+   * takes no place and counts nowhere. Allowed exactly when joining is
+   * refused only because the event is full (`decideWaitlist`); waiting again
+   * changes nothing. When a place frees up, everyone waiting hears of it and
+   * whoever joins first has it – by the usual rules, a request with approval.
+   * Returns the detail as the user now sees it.
+   */
+  async joinWaitlist(
+    eventId: string,
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<EventDetailView> {
+    // the same 404 and 403 MEMBERS_ONLY as joining: seeing an event lets nobody wait
+    await this.findVisibleEvent(eventId, userId, now);
+    const decision = await this.eventRepository.joinWaitlist(
+      eventId,
+      userId,
+      (state) => decideWaitlist(state, now),
+    );
+    if (!decision) throw new NotFoundException('Akce neexistuje.');
+    if (!decision.ok) throw waitlistRefused(decision.refusal);
+    return this.getEventDetail(eventId, userId, now);
+  }
+
+  /** Stops waiting for a place (PO-08); nothing happens when the user wasn't waiting. */
+  async leaveWaitlist(
+    eventId: string,
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<EventDetailView> {
+    await this.getEventDetail(eventId, userId, now); // 404 or MEMBERS_ONLY first
+    await this.eventRepository.leaveWaitlist(eventId, userId);
     return this.getEventDetail(eventId, userId, now);
   }
 

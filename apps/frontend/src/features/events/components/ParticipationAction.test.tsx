@@ -759,3 +759,119 @@ describe("ParticipationAction", () => {
     })
   })
 })
+
+// PO-08 (#547): a full event isn't a dead end
+describe("ParticipationAction: waiting for a place", () => {
+  const full = { isFull: true, freeSpots: 0, approvedCount: 12 }
+
+  const renderWaitlist = async (event: Partial<EventDetail>, viewer: Viewer | null = jakub) => {
+    const waitlist = {
+      isPending: false,
+      onJoin: vi.fn().mockResolvedValue(undefined),
+      onLeave: vi.fn().mockResolvedValue(undefined),
+    }
+    await renderWithRouter(
+      <ParticipationAction
+        event={anEventDetail(event)}
+        viewer={viewer}
+        signInFrom="/akce/e1"
+        isPending={false}
+        onJoin={vi.fn()}
+        onLeave={vi.fn()}
+        waitlist={waitlist}
+        now={before}
+      />,
+    )
+    return waitlist
+  }
+
+  it("a full event offers „Čekat na místo“ instead of a disabled „Plno“, similar events stay", async () => {
+    const waitlist = await renderWaitlist(full)
+
+    expect(screen.queryByRole("button", { name: "Plno" })).not.toBeInTheDocument()
+    expect(screen.getByText("Akce je plná. Až se místo uvolní, dáme ti vědět.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Podobné akce v okolí" })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Čekat na místo" }))
+    expect(waitlist.onJoin).toHaveBeenCalledTimes(1)
+  })
+
+  it("with approval too: waiting comes before the request", async () => {
+    await renderWaitlist({ ...full, approvalMode: "approval" })
+
+    expect(screen.getByRole("button", { name: "Čekat na místo" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Poslat žádost" })).not.toBeInTheDocument()
+  })
+
+  it("waiting: „Čekám na místo“, first come first served, and the way out", async () => {
+    const waitlist = await renderWaitlist({ ...full, isOnWaitlist: true })
+
+    expect(screen.getByText("Čekám na místo")).toBeInTheDocument()
+    expect(
+      screen.getByText("Až se místo uvolní, dáme ti vědět. Dostane ho, kdo se přihlásí první."),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Nečekat na místo" }))
+    expect(waitlist.onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it("after „Čekat na místo“ the focus goes to the new state, not to the page", async () => {
+    function Page() {
+      const [detail, setDetail] = useState(() => anEventDetail(full))
+      return (
+        <ParticipationAction
+          event={detail}
+          viewer={jakub}
+          signInFrom="/akce/e1"
+          isPending={false}
+          onJoin={vi.fn()}
+          onLeave={vi.fn()}
+          waitlist={{
+            isPending: false,
+            onJoin: () => {
+              setDetail({ ...detail, isOnWaitlist: true })
+              return Promise.resolve()
+            },
+            onLeave: vi.fn(),
+          }}
+          now={before}
+        />
+      )
+    }
+    await renderWithRouter(<Page />)
+
+    await userEvent.click(screen.getByRole("button", { name: "Čekat na místo" }))
+
+    await waitFor(() => expect(screen.getByText("Čekám na místo").closest("p")).toHaveFocus())
+  })
+
+  it("the place waited for is free: „Přijdu“ takes it, or let go of the waiting", async () => {
+    const waitlist = await renderWaitlist({ isOnWaitlist: true })
+
+    expect(screen.getByRole("button", { name: "Přijdu" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Nečekat na místo" }))
+    expect(waitlist.onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it("who manages the event raises the maximum instead: just „Plno“", async () => {
+    await renderWaitlist({ ...full, canManage: true }, organizer)
+
+    expect(screen.getByRole("button", { name: "Plno" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()
+  })
+
+  it("a visitor still sees „Plno“ and the sign-in, not a waitlist they can't join", async () => {
+    await renderWaitlist(full, null)
+
+    expect(screen.getByRole("button", { name: "Plno" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()
+  })
+
+  it("a place or a request wins over the waiting", async () => {
+    await renderWaitlist({ ...full, myParticipation: "approved", isOnWaitlist: false })
+
+    expect(screen.getByRole("button", { name: "Odhlásit se" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /na místo/ })).not.toBeInTheDocument()
+  })
+})

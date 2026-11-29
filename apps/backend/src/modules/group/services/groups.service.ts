@@ -237,6 +237,8 @@ export class GroupsService {
           eventId,
           participantId: userId,
         });
+        // the place is free for whoever waits for it (PO-08, #547)
+        this.notifications.notify({ type: 'place-freed', eventId });
       } catch (error) {
         this.logger.warn(
           `participant-left for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,

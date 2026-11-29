@@ -86,6 +86,20 @@ export class NotificationRepository {
     return participations.map((participation) => participation.user);
   }
 
+  /**
+   * Everyone waiting for a place on the event (PO-08, #547), the earliest
+   * first; only while it is published – a cancelled or deactivated one has
+   * no place to take.
+   */
+  async findWaitlist(eventId: string): Promise<Recipient[]> {
+    const entries = await this.prisma.eventWaitlist.findMany({
+      where: { eventId, event: { status: 'published' }, user: deliverable },
+      select: { user: { select: recipientSelect } },
+      orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+    });
+    return entries.map((entry) => entry.user);
+  }
+
   /** What a group announcement's e-mail says (#194); null when it is gone. */
   async findAnnouncement(id: string): Promise<NotifiedAnnouncement | null> {
     return this.prisma.groupAnnouncement.findUnique({

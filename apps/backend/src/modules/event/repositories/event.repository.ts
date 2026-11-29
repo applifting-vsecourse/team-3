@@ -32,6 +32,7 @@ import {
   RequestsState,
 } from '@/modules/event/domain/participation';
 import { summarize } from '@/modules/event/domain/summary';
+import { WaitlistDecision } from '@/modules/event/domain/waitlist';
 import { NewImage } from '@/modules/image/domain/uploaded-image';
 import {
   createImage,
@@ -227,6 +228,11 @@ export class EventRepository {
               : { userId },
           select: { userId: true, status: true },
         },
+        // Přihlášen only: whether I wait for a place (PO-08, #547)
+        waitlist: tab === 'attending' && {
+          where: { userId },
+          select: { userId: true },
+        },
         // Proběhlé only (#367): my own rating, a deleted one too – it can't be given again
         ratings: tab === 'past' && {
           where: { userId },
@@ -249,6 +255,7 @@ export class EventRepository {
         status: event.status === 'cancelled' ? 'cancelled' : 'published',
         myParticipation:
           mine === 'approved' || mine === 'pending' ? mine : null,
+        isOnWaitlist: (event.waitlist?.length ?? 0) > 0,
         pendingRequests:
           tab === 'organizing'
             ? event.participations.filter(
@@ -484,46 +491,9 @@ export class EventRepository {
     decide: (state: JoinState) => JoinDecision,
   ): Promise<JoinDecision | null> {
     return this.prisma.$transaction(async (tx) => {
-      // visibility and group don't change once the event exists (B-028)
-      const target = await tx.event.findUnique({
-        where: { id: eventId },
-        select: { visibility: true, groupId: true, organizerUserId: true },
-      });
-      if (!target) return null;
-      const isOutsideGroup =
-        target.visibility === 'members' &&
-        target.groupId !== null &&
-        target.organizerUserId !== userId &&
-        !(await hasActiveMembershipLocked(tx, target.groupId, userId));
-      await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
-      const event = await tx.event.findUnique({
-        where: { id: eventId },
-        select: {
-          status: true,
-          startsAt: true,
-          approvalMode: true,
-          maxParticipants: true,
-          organizerUserId: true,
-        },
-      });
-      if (!event) return null;
-      const [existing, approvedCount] = await Promise.all([
-        tx.participation.findUnique({
-          where: { eventId_userId: { eventId, userId } },
-          select: { status: true },
-        }),
-        tx.participation.count({ where: { eventId, status: 'approved' } }),
-      ]);
-      const decision = decide({
-        eventStatus: event.status,
-        startsAt: event.startsAt,
-        approvalMode: event.approvalMode,
-        maxParticipants: event.maxParticipants,
-        isOrganizer: event.organizerUserId === userId,
-        isOutsideGroup,
-        existingStatus: existing?.status ?? null,
-        approvedCount,
-      });
+      const state = await readJoinStateLocked(tx, eventId, userId);
+      if (!state) return null;
+      const decision = decide(state);
       if (!decision.ok) return decision;
 
       const approvedAt = decision.status === 'approved' ? new Date() : null;
@@ -540,8 +510,49 @@ export class EventRepository {
         create: { eventId, userId, ...data },
         update: data,
       });
+      // a place or a request ends the waiting (PO-08, #547)
+      await tx.eventWaitlist.deleteMany({ where: { eventId, userId } });
       return decision;
     });
+  }
+
+  /**
+   * Puts the user on the event's waitlist (PO-08, #547) under the same locks
+   * as joining, so `decide` sees what a join would: the event can't stop
+   * being full, or the user join, between the decision and the write. Waiting
+   * again changes nothing. Null when the event doesn't exist.
+   */
+  async joinWaitlist(
+    eventId: string,
+    userId: string,
+    decide: (state: JoinState) => WaitlistDecision,
+  ): Promise<WaitlistDecision | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const state = await readJoinStateLocked(tx, eventId, userId);
+      if (!state) return null;
+      const decision = decide(state);
+      if (!decision.ok) return decision;
+      await tx.eventWaitlist.upsert({
+        where: { eventId_userId: { eventId, userId } },
+        create: { eventId, userId },
+        update: {},
+      });
+      return decision;
+    });
+  }
+
+  /** Takes the user off the event's waitlist (PO-08); nothing when they aren't on it. */
+  async leaveWaitlist(eventId: string, userId: string): Promise<void> {
+    await this.prisma.eventWaitlist.deleteMany({ where: { eventId, userId } });
+  }
+
+  /** Whether the user waits for a place on the event (PO-08). */
+  async isOnWaitlist(eventId: string, userId: string): Promise<boolean> {
+    const entry = await this.prisma.eventWaitlist.findUnique({
+      where: { eventId_userId: { eventId, userId } },
+      select: { eventId: true },
+    });
+    return entry !== null;
   }
 
   /** Leaves an event or withdraws a request; the place is free again. */
@@ -778,4 +789,57 @@ export class EventRepository {
     });
     return member?.status === 'active' ? member.role : null;
   }
+}
+
+/**
+ * What joining and waiting decide on (B-031, PO-08), read inside the caller's
+ * transaction with the event's row locked. A members-only event checks the
+ * membership with its row locked (`FOR SHARE`) before the event (#266);
+ * see `EventRepository.join`. Null when the event doesn't exist.
+ */
+async function readJoinStateLocked(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+  userId: string,
+): Promise<JoinState | null> {
+  // visibility and group don't change once the event exists (B-028)
+  const target = await tx.event.findUnique({
+    where: { id: eventId },
+    select: { visibility: true, groupId: true, organizerUserId: true },
+  });
+  if (!target) return null;
+  const isOutsideGroup =
+    target.visibility === 'members' &&
+    target.groupId !== null &&
+    target.organizerUserId !== userId &&
+    !(await hasActiveMembershipLocked(tx, target.groupId, userId));
+  await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
+  const event = await tx.event.findUnique({
+    where: { id: eventId },
+    select: {
+      status: true,
+      startsAt: true,
+      approvalMode: true,
+      maxParticipants: true,
+      organizerUserId: true,
+    },
+  });
+  if (!event) return null;
+  const [existing, approvedCount] = await Promise.all([
+    tx.participation.findUnique({
+      where: { eventId_userId: { eventId, userId } },
+      select: { status: true },
+    }),
+    tx.participation.count({ where: { eventId, status: 'approved' } }),
+  ]);
+  return {
+    eventStatus: event.status,
+    startsAt: event.startsAt,
+    approvalMode: event.approvalMode,
+    maxParticipants: event.maxParticipants,
+    isOrganizer: event.organizerUserId === userId,
+    isOutsideGroup,
+    existingStatus: existing?.status ?? null,
+    approvedCount,
+  };
 }

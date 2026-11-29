@@ -23,6 +23,11 @@ import { happeningThanks, isMinimumReachedByLast } from "@/lib/occupancy"
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { HasPlace } from "@/features/events/components/HasPlace"
 import {
+  LeaveWaitlistButton,
+  WaitlistControl,
+  type WaitlistActions,
+} from "@/features/events/components/WaitlistControl"
+import {
   formatEventDay,
   formatRequestEventStart,
   isEventOver,
@@ -52,6 +57,11 @@ type ParticipationActionProps = {
   onJoin: (message?: string | null) => Promise<EventDetail>
   onLeave: () => Promise<unknown>
   /**
+   * Waiting for a place on a full event (PO-08, #547): „Čekat na místo“ instead of a disabled
+   * „Plno“ for a signed-in user who doesn't manage it. Without it a full event is just „Plno“.
+   */
+  waitlist?: WaitlistActions
+  /**
    * A members-only event seen from outside its group: only the superadmin
    * gets one (#308), and the API refuses their join (403 MEMBERS_ONLY). The
    * way into the group stands in for joining, as for anyone outside (A-05i,
@@ -78,6 +88,7 @@ export function ParticipationAction({
   isPending,
   onJoin,
   onLeave,
+  waitlist,
   outsideGroup,
   now = new Date(),
 }: ParticipationActionProps) {
@@ -218,12 +229,21 @@ export function ParticipationAction({
     <Row>
       {manage}
       <JoinControl
+        // who manages the event raises the maximum instead of waiting (PO-08)
+        waitlist={event.canManage ? undefined : waitlist}
         event={event}
         isOrganizer={isOrganizer}
         isPending={isPending}
         onJoin={onJoin}
         onLeave={onLeave}
       />
+      {/* the place waited for is free (PO-08): „Přijdu“ takes it, or let go of the waiting */}
+      {waitlist && event.isOnWaitlist && !event.isFull && event.myParticipation === null ? (
+        <LeaveWaitlistButton
+          isPending={isPending || waitlist.isPending}
+          onLeave={waitlist.onLeave}
+        />
+      ) : null}
       {myEvents}
     </Row>
   )
@@ -254,7 +274,7 @@ function MyEventsNote() {
 
 type JoinControlProps = Pick<
   ParticipationActionProps,
-  "event" | "isPending" | "onJoin" | "onLeave"
+  "event" | "isPending" | "onJoin" | "onLeave" | "waitlist"
 > & {
   isOrganizer: boolean
   /** „Přijdu“ beside „Spravovat akci“: outline, the primary button stays one (Figma A-05 · Stavy). */
@@ -264,6 +284,7 @@ type JoinControlProps = Pick<
 function JoinControl({
   event,
   isOrganizer,
+  waitlist,
   isPending,
   onJoin,
   onLeave,
@@ -406,7 +427,15 @@ function JoinControl({
   if (event.isFull) {
     return (
       <>
-        <FullButton />
+        {waitlist ? (
+          <WaitlistControl
+            event={event}
+            {...waitlist}
+            isPending={isPending || waitlist.isPending}
+          />
+        ) : (
+          <FullButton />
+        )}
         <SimilarEvents event={event} />
       </>
     )

@@ -19,19 +19,25 @@ import {
 
 /**
  * Přihlášen (C-01): requests waiting for approval on top, apart from the
- * places I have. A cancelled event is neither (#183): it goes to its own
- * section at the end, whether I had a place or only asked for one.
+ * places I have, then the full events I wait for a place at (PO-08, #547) –
+ * no place and no request, so neither of the two. A cancelled event is none
+ * of them (#183): it goes to its own section at the end, whether I had a place
+ * or only asked for one; one I only waited for has nothing left to wait for.
  */
 export function attendingSections(events: MyEvent[]): {
   pending: MyEvent[]
   approved: MyEvent[]
+  waitlisted: MyEvent[]
   cancelled: MyEvent[]
 } {
   const happening = events.filter((event) => event.status !== "cancelled")
   return {
     pending: happening.filter((event) => event.myParticipation === "pending"),
     approved: happening.filter((event) => event.myParticipation === "approved"),
-    cancelled: events.filter((event) => event.status === "cancelled"),
+    waitlisted: happening.filter((event) => event.myParticipation === null && event.isOnWaitlist),
+    cancelled: events.filter(
+      (event) => event.status === "cancelled" && event.myParticipation !== null,
+    ),
   }
 }
 
@@ -41,6 +47,8 @@ export function attendingSections(events: MyEvent[]): {
  */
 export function attendingStatus(event: MyEvent, now: Date = new Date()): BadgeStatus {
   if (event.status === "cancelled") return { kind: "cancelled" }
+  // PO-08 (#547): no place, no request – waiting for a place on a full event
+  if (event.myParticipation === null && event.isOnWaitlist) return { kind: "waitlisted" }
   if (isEventInProgress(event, now)) return { kind: "in-progress" }
   return event.myParticipation === "pending" ? { kind: "pending" } : { kind: "going" }
 }

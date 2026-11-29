@@ -15,17 +15,31 @@ const UPCOMING_NOT_HIDDEN: Prisma.EventWhereInput = {
 };
 
 describe('buildMyEventsWhere', () => {
-  it('attending: events where the user has a place or a waiting request', () => {
+  it('attending: events where the user has a place or a waiting request, or waits for a place (PO-08, #547)', () => {
     expect(buildMyEventsWhere('attending', 'u1', now)).toEqual({
       AND: [
         UPCOMING_NOT_HIDDEN,
         {
-          participations: {
-            some: { userId: 'u1', status: { in: ['approved', 'pending'] } },
-          },
+          OR: [
+            {
+              participations: {
+                some: {
+                  userId: 'u1',
+                  status: { in: ['approved', 'pending'] },
+                },
+              },
+            },
+            { waitlist: { some: { userId: 'u1' } } },
+          ],
         },
       ],
     });
+  });
+
+  it('past: waiting for a place is no history (PO-08)', () => {
+    expect(JSON.stringify(buildMyEventsWhere('past', 'u1', now))).not.toContain(
+      'waitlist',
+    );
   });
 
   it('organizing: events the user created, whether they joined them or not, and the events of groups they are an active admin of', () => {

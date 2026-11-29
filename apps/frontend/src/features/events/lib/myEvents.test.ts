@@ -27,6 +27,7 @@ describe("attendingSections", () => {
     expect(attendingSections([first, waiting, second])).toEqual({
       pending: [waiting],
       approved: [first, second],
+      waitlisted: [],
       cancelled: [],
     })
   })
@@ -43,7 +44,27 @@ describe("attendingSections", () => {
     expect(attendingSections([place, cancelledPlace, cancelledRequest])).toEqual({
       pending: [],
       approved: [place],
+      waitlisted: [],
       cancelled: [cancelledPlace, cancelledRequest],
+    })
+  })
+
+  // PO-08 (#547): waiting is neither a place nor a request
+  it("puts the events I wait for a place at apart; a cancelled one I only waited for is gone", () => {
+    const place = aMyEvent({ id: "e1" })
+    const waiting = aMyEvent({ id: "e2", myParticipation: null, isOnWaitlist: true })
+    const cancelledWaiting = aMyEvent({
+      id: "e3",
+      status: "cancelled",
+      myParticipation: null,
+      isOnWaitlist: true,
+    })
+
+    expect(attendingSections([place, waiting, cancelledWaiting])).toEqual({
+      pending: [],
+      approved: [place],
+      waitlisted: [waiting],
+      cancelled: [],
     })
   })
 })
@@ -81,6 +102,10 @@ describe("attendingStatus", () => {
   it("is „Jdu“ for a place and „Čeká na schválení“ for a request", () => {
     expect(attendingStatus(aMyEvent())).toEqual({ kind: "going" })
     expect(attendingStatus(aMyEvent({ myParticipation: "pending" }))).toEqual({ kind: "pending" })
+    // PO-08 (#547)
+    expect(attendingStatus(aMyEvent({ myParticipation: null, isOnWaitlist: true }))).toEqual({
+      kind: "waitlisted",
+    })
   })
 
   it("says „Zrušeno“ for a cancelled event, whatever my place", () => {
