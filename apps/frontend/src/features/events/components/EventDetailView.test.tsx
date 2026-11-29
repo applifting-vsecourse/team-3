@@ -122,8 +122,15 @@ describe("EventDetailView", () => {
       expect(screen.getByText(label)).toBeInTheDocument()
       expect(screen.getByRole("heading", { name: /^Kdo jde · \d+ z 12$/ })).toBeInTheDocument()
       expect(screen.queryByText("Jana Svobodová")).not.toBeInTheDocument()
-      // Figma A-05d: when the names show — signing in alone doesn't do it
-      expect(screen.getByText("Jména uvidíš, až budeš na akci.")).toBeInTheDocument()
+      // Figma A-05d: when the names show — signing in alone doesn't do it; a full event
+      // takes no one more, so no promise there (#528)
+      expect(
+        screen.getByText(
+          "isFull" in capacity
+            ? "Jména vidí ti, kdo jdou."
+            : "Jména uvidíš, až se na akci přihlásíš.",
+        ),
+      ).toBeInTheDocument()
     },
   )
 
