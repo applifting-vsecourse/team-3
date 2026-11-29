@@ -244,7 +244,7 @@ const splitWallTime = (iso: string | null | undefined): [string, string] => {
 // desktop the two columns of D-01d sit side by side: „Co a kdy“ | „Kde“.
 // The columns are `contents` on mobile, so `order` places their fields.
 const COLUMN = "contents md:flex md:flex-col md:gap-5"
-const COLUMN_HEADING = "hidden text-lg font-semibold tracking-tight md:block"
+const COLUMN_HEADING = "hidden type-card-heading md:block"
 
 type EventFormProps = {
   catalog: Catalog
@@ -1040,7 +1040,7 @@ export function EventForm({
             <div className="flex flex-col gap-1 md:col-span-2">
               <h2
                 id={practicalId}
-                className="text-lg font-semibold tracking-tight"
+                className="type-card-heading"
               >
                 Praktické údaje
               </h2>
