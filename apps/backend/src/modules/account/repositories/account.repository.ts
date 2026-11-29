@@ -23,6 +23,7 @@ import {
   exportReportSelect,
   type AccountExportRows,
 } from '@/modules/account/domain/account-export';
+import { deleteImage } from '@/modules/image/repositories/image.repository';
 import { Injectable } from '@nestjs/common';
 
 /** The places and requests a deleted account gives up: on events not started yet. */
@@ -238,12 +239,21 @@ export class AccountRepository {
    */
   async deleteAccount(userId: string, now: Date): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
-      // first, under the row's lock: of two deletions at once one writes
+      // first, under the row's lock: of two deletions at once one writes, and
+      // a photo uploaded meanwhile (#64) waits, so the one read here is the last
+      await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
+      const row = await tx.user.findUnique({
+        where: { id: userId },
+        select: { photoImageKey: true },
+      });
       const { count } = await tx.user.updateMany({
         where: { id: userId, deletedAt: null },
         data: anonymizedAccount(userId, now),
       });
       if (count === 0) return null;
+      // the profile photo (#64): the row let go of it above, the image goes too
+      const photoKey = row?.photoImageKey ?? null;
+      if (photoKey) await deleteImage(tx, photoKey);
       const freed = await tx.participation.findMany({
         where: { ...upcomingPlaces(userId, now), status: 'approved' },
         select: { eventId: true },

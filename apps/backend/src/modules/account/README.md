@@ -17,4 +17,4 @@ Smazání v tomto pořadí (selhání v půlce nechá účet, který to může z
 
 ## Pravidlo pro nová data
 
-Každá nová tabulka nebo sloupec s `userId` (nebo jiným odkazem na uživatele) patří do exportu (`domain/account-export.ts` + `exportRows`) i do mazání (`deleteAccount` / `anonymizedAccount`), včetně testů. Otevřené PR, které taková data přidávají a musí to po sloučení doplnit: #549 uložené akce, #550 čekací listina, #553 nastavení e-mailů, #513 fotka profilu (`photoImageKey` vynulovat a fotku smazat).
+Každá nová tabulka nebo sloupec s `userId` (nebo jiným odkazem na uživatele) patří do exportu (`domain/account-export.ts` + `exportRows`) i do mazání (`deleteAccount` / `anonymizedAccount`), včetně testů. Otevřené PR, které taková data přidávají a musí to po sloučení doplnit: #549 uložené akce, #550 čekací listina, #553 nastavení e-mailů.
