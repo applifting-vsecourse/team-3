@@ -69,7 +69,7 @@ export function InviteProfileWall({ code, inviter }: { code: string; inviter?: I
           data-testid="invite-wall"
           className="relative z-10 col-start-1 row-start-1 flex items-center justify-center"
         >
-          <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border border-card-border bg-card p-5 text-center">
+          <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border border-card-border bg-card/80 p-5 text-center">
             <PersonAvatar
               name={inviter.name}
               className="size-12"
