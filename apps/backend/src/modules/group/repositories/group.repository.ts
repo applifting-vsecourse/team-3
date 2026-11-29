@@ -234,6 +234,24 @@ export class GroupRepository {
     });
   }
 
+  /**
+   * The viewer's membership in each of the given groups (QA-05), in one query
+   * for the whole list: group id → membership. A group without one isn't there.
+   */
+  async findViewerMemberships(
+    groupIds: string[],
+    userId: string,
+  ): Promise<Map<string, Membership>> {
+    if (groupIds.length === 0) return new Map();
+    const rows = await this.prisma.groupMember.findMany({
+      where: { groupId: { in: groupIds }, userId },
+      select: { groupId: true, role: true, status: true },
+    });
+    return new Map(
+      rows.map(({ groupId, role, status }) => [groupId, { role, status }]),
+    );
+  }
+
   async findMembership(
     groupId: string,
     userId: string,
@@ -297,6 +315,64 @@ export class GroupRepository {
       data: { status: 'active' },
     });
     return count > 0;
+  }
+
+  /**
+   * The admin hands the group over (#466): the member becomes an admin and
+   * the giver a member, in one transaction under the group's lock, and only
+   * while both still are what the decision saw — false when either changed
+   * meanwhile (the member left, the giver was handed over already), and
+   * nothing is written then. The group's upcoming events the giver organizes
+   * pass to the new admin in the same transaction (review #509).
+   */
+  async transferAdmin(
+    groupId: string,
+    fromUserId: string,
+    toUserId: string,
+    at: Date = new Date(),
+  ): Promise<boolean> {
+    return this.prisma
+      .$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
+        const promoted = await tx.groupMember.updateMany({
+          where: {
+            groupId,
+            userId: toUserId,
+            status: 'active',
+            role: 'member',
+          },
+          data: { role: 'admin' },
+        });
+        const stepped = await tx.groupMember.updateMany({
+          where: {
+            groupId,
+            userId: fromUserId,
+            status: 'active',
+            role: 'admin',
+          },
+          data: { role: 'member' },
+        });
+        if (promoted.count === 0 || stepped.count === 0) {
+          // undo both: a rejected transaction writes nothing
+          throw new AdminTransferConflict();
+        }
+        // the group's upcoming events the giver runs go with the group (review #509): the
+        // new admin manages them and hears of their requests; the giver may then leave
+        await tx.event.updateMany({
+          where: {
+            groupId,
+            organizerUserId: fromUserId,
+            status: { in: ['published', 'hidden'] },
+            startsAt: { gt: at },
+          },
+          data: { organizerUserId: toUserId },
+        });
+        return true;
+      })
+      .catch((error: unknown) => {
+        if (error instanceof AdminTransferConflict) return false;
+        throw error;
+      });
   }
 
   /**
@@ -542,3 +618,6 @@ export class GroupRepository {
     ]);
   }
 }
+
+/** Rolls the hand-over back when either side changed meanwhile (#466). */
+class AdminTransferConflict extends Error {}

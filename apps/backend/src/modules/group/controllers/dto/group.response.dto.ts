@@ -98,6 +98,14 @@ export class GroupResponseDto {
   })
   imageKey!: string | null;
 
+  @ApiProperty({
+    type: ViewerMembershipDto,
+    nullable: true,
+    description:
+      "The signed-in viewer's own membership (QA-05: a card says „Jsi členem“, „Spravuješ“, „Čeká na schválení“); null for a visitor or a non-member",
+  })
+  viewerMembership!: ViewerMembershipDto | null;
+
   static fromDomain(group: GroupSummary): GroupResponseDto {
     return {
       id: group.id,
@@ -107,6 +115,7 @@ export class GroupResponseDto {
       locality: group.locality,
       memberCount: group.memberCount,
       imageKey: group.imageKey,
+      viewerMembership: group.viewerMembership ?? null,
     };
   }
 }
@@ -121,14 +130,6 @@ export class GroupDetailResponseDto extends GroupResponseDto {
   @ApiProperty({ type: [GroupAdminDto] })
   admins!: GroupAdminDto[];
 
-  @ApiProperty({
-    type: ViewerMembershipDto,
-    nullable: true,
-    description:
-      "The signed-in viewer's own membership; null for a visitor or a non-member",
-  })
-  viewerMembership!: ViewerMembershipDto | null;
-
   static fromDomain(group: GroupDetail): GroupDetailResponseDto {
     return {
       ...GroupResponseDto.fromDomain(group),
@@ -136,7 +137,6 @@ export class GroupDetailResponseDto extends GroupResponseDto {
       status: group.status,
       // only who they are and where their profile is, whatever the domain carries
       admins: group.admins.map(({ id, name }) => ({ id, name })),
-      viewerMembership: group.viewerMembership,
     };
   }
 }

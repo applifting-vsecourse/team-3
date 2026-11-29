@@ -6,7 +6,7 @@ updates:
       interval: weekly
     # Security fixes open their own PRs; routine bumps are grouped to keep the board readable.
     groups:
-      # NestJS packages only work on the same major, so they move together, majors included.
+      # NestJS packages only work on the same major, so they move together.
       nestjs:
         patterns: ['@nestjs/*']
       minor-and-patch:
@@ -18,6 +18,10 @@ updates:
       # In 0.x a minor is breaking (0.35 changed the typings); sharp is pinned for the Alpine binary, upgrade it by hand.
       - dependency-name: sharp
         update-types: [version-update:semver-minor]
+      # NestJS 12 is ESM-only while the backend and Jest run CommonJS: a planned migration of every @nestjs/*
+      # at once (#231), not a bump. Majors still came one package at a time and failed on their own.
+      - dependency-name: '@nestjs/*'
+        update-types: [version-update:semver-major]
     open-pull-requests-limit: 5
 
   - package-ecosystem: docker
