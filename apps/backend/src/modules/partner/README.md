@@ -54,10 +54,15 @@ Vzdálenost se počítá mezi středy domovských lokalit (města nebo městské
 
 ## Výchozí viditelnost a migrace (#555)
 
-PO 29. 11.: „kdybychom byli hodně opatrný, tak to bude znamenat, že to budou mít všichni vyplé a pak ta funkcionalita nebude fungovat“. Do té doby platilo výchozí `false` a volba se nikam neukládala, takže `false` znamenalo buď „nikdy nevybral“, nebo „zapnul a zase vypnul“. Migrace `20261130000000_partner_visible_default` proto:
+PO 29. 11.: „kdybychom byli hodně opatrný, tak to bude znamenat, že to budou mít všichni vyplé a pak ta funkcionalita nebude fungovat“. Migrace `20261130000000_partner_visible_default` proto jen nastaví výchozí hodnotu sloupce na `true`: **nové účty** jsou vidět hned, vypnout to jde v úpravě profilu nebo na konci onboardingu.
 
-- nastaví výchozí hodnotu sloupce na `true` (nové účty),
-- zapne každé `false`, které nemá vlastní řádek `partner_skip` jako `skipperId`. „Teď ne“ jde jen s viditelným profilem, takže takový řádek dokazuje, že člověk byl zapnutý a pak to vypnul. Takoví lidé zůstanou vypnutí. To, že někoho přeskočili jiní, nic neříká, a nepočítá se,
-- `true` nechá být a nikoho nevypíná.
+**Stávající účty si nechají svou hodnotu**, migrace nikoho nezapíná ani nevypíná. Od #472 (v mainu 28. 11. 22:29) platilo výchozí `false` a volba se nikam nezapisovala, takže `false` nejde rozlišit na „nikdy nevybral“ a „zapnul a zase vypnul“:
 
-Zbytkové riziko: kdo si to zapnul, nikoho nepřeskočil a pak to zase vypnul, bude po migraci vidět. Výchozí `false` platilo na produkci od 28. 11. 22:29 (sloučení #472), takže jde nejvýš o několik hodin. Ověřeno na PGlite (Postgres) po všech předchozích migracích. Pravidla hlídá `partner-visible-default.migration.spec.ts`.
+- `user` nemá čas změny volby, jen `updatedAt` celého řádku (mění ho i jméno, lokalita, zájmy);
+- žádná auditní tabulka ani log změn profilu (`NotificationLog`, `FriendRequestLog` a `ModerationAction` se jí netýkají);
+- onboarding se do #555 na viditelnost neptal;
+- řádek `partner_skip` („Teď ne“) není důkaz: „Vrátit“ ho smaže a `POST /api/partners/:id/skip` nekontroluje, že je přeskakující viditelný.
+
+Zapnout všechna `false` by mohlo znovu ukázat někoho, kdo se schoval; nechat je stát stojí jen menší balíček, dokud si člověk nedá „Ukázat mě“ (je na prázdné stránce Najdi parťáka i v profilu). Demo účty jsou vidět ze seedu (`ensureUser` při založení, `seed-content.ts` při každém seedu), ne z migrace.
+
+Ověřeno na PGlite (Postgres) po všech předchozích migracích: `false` zůstane `false` (i s vlastním „Teď ne“), `true` zůstane `true`, nový řádek bez hodnoty dostane `true`. Že migrace mění jen výchozí hodnotu, hlídá `partner-visible-default.migration.spec.ts`.
