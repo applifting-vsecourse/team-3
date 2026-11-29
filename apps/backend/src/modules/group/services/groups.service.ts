@@ -307,6 +307,13 @@ export class GroupsService {
     if (!(await this.groupRepository.transferAdmin(groupId, adminId, userId))) {
       throw MEMBERSHIP_ERRORS.NOT_ACTIVE_MEMBER();
     }
+    // the new admin hears of it (review #509), after the write
+    this.notifications.notify({
+      type: 'group-request-decided',
+      groupId,
+      userId,
+      outcome: 'admin',
+    });
   }
 
   /** Any admin rejects a pending request; it is removed, so the user can ask again. */

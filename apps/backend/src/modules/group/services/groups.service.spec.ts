@@ -524,7 +524,7 @@ describe('GroupsService', () => {
 
   describe('transferAdmin (#466)', () => {
     it('an admin hands the group over to an active member', async () => {
-      const { repository, service } = setup();
+      const { repository, service, notifications } = setup();
       repository.findGroupById.mockResolvedValue(aGroup('g1'));
       repository.isActiveAdmin.mockResolvedValue(true);
       repository.findMembership.mockResolvedValue({
@@ -540,6 +540,13 @@ describe('GroupsService', () => {
         'u-petra',
         'u-jakub',
       );
+      // review #509: the new admin hears of it
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'group-request-decided',
+        groupId: 'g1',
+        userId: 'u-jakub',
+        outcome: 'admin',
+      });
     });
 
     it('anyone but an admin gets 403 and nothing is written', async () => {

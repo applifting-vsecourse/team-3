@@ -98,6 +98,16 @@ describe('GroupRepository', () => {
         },
         data: { role: 'member' },
       });
+      // review #509: the giver's upcoming group events go to the new admin
+      expect(prisma.event.updateMany).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          organizerUserId: 'u-petra',
+          status: { in: ['published', 'hidden'] },
+          startsAt: { gt: expect.any(Date) },
+        },
+        data: { organizerUserId: 'u-jakub' },
+      });
     });
 
     it('either side changed meanwhile: false, the transaction rolls back', async () => {
@@ -110,6 +120,7 @@ describe('GroupRepository', () => {
       await expect(
         new GroupRepository(prisma).transferAdmin('g1', 'u-petra', 'u-jakub'),
       ).resolves.toBe(false);
+      expect(prisma.event.updateMany).not.toHaveBeenCalled();
     });
   });
 

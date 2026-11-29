@@ -43,7 +43,7 @@ export function TransferAdminDialog({
         <DialogHeader>
           <DialogTitle>Předat správcovství?</DialogTitle>
           <DialogDescription>
-            {`${memberName ?? ""} bude správce skupiny a ty běžný člen. Skupina i její akce zůstanou. Pak můžeš skupinu opustit. Vrátit to může jen nový správce.`}
+            {`${memberName ?? ""} bude správce skupiny a ty běžný člen. Skupina zůstane a nadcházející akce skupiny, které pořádáš, přejdou na nového správce. Pak můžeš skupinu opustit. Vrátit to může jen nový správce.`}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

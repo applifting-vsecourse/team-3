@@ -431,6 +431,21 @@ export const composeGroupRequestMessage = (
       },
     };
   }
+  if (notification.outcome === 'admin') {
+    return {
+      subject: `Jsi správce skupiny: ${group.name}`,
+      email: {
+        preview: `Jsi teď správce skupiny ${name}.`,
+        heading: 'Jsi správce skupiny',
+        paragraphs: [
+          `Skupinu ${name} ti předal její dosavadní správce. Teď vyřizuješ žádosti o členství, píšeš členům a zakládáš akce skupiny; její nadcházející akce, které pořádal, jsou teď tvoje.`,
+        ],
+        details: [],
+        quote: null,
+        action: { label: 'Správa skupiny', url: groupUrl('/sprava') },
+      },
+    };
+  }
   return notification.outcome === 'approved'
     ? {
         subject: `Jsi ve skupině: ${group.name}`,
