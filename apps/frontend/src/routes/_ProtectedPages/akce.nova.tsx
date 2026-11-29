@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
+import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
@@ -12,10 +12,14 @@ import { useSession } from "@/features/auth/hooks/useSession"
 import { announcePublished } from "@/features/events/components/announcePublished"
 import { EventForm } from "@/features/events/components/EventForm"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
+import { useEventCopy } from "@/features/events/hooks/useEventCopy"
+import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
 
 export const Route = createFileRoute("/_ProtectedPages/akce/nova")({
+  // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
+  validateSearch: eventCopySearchSchema,
   component: NewEventPage,
 })
 
@@ -35,6 +39,8 @@ function NewEventPage() {
   const shown = useLocality(undefined, isPending ? undefined : (user?.id ?? null))
   const shownLocality = catalog?.localities.find(({ slug }) => slug === shown.slug)
   const startLocality = shown.source === "ip" ? undefined : shownLocality
+  const { z: copyId } = Route.useSearch()
+  const copy = useEventCopy(copyId, isPending ? undefined : (user?.id ?? null), null)
 
   return (
     <>
@@ -53,21 +59,36 @@ function NewEventPage() {
               groupId={null}
             />
           ) : null}
-          {/* the form takes its starting values once: it waits for the locality to be known */}
-          {catalog && shown.slug !== undefined ? (
+          {copy.note ? <p className="text-sm text-muted-foreground">{copy.note}</p> : null}
+          {copy.groupToOpen ? (
+            // a group's event the viewer still runs: copied on the group's form (PO-11, #534)
+            <Navigate
+              to="/skupiny/$groupId/akce/nova"
+              params={{ groupId: copy.groupToOpen }}
+              search={{ z: copyId }}
+              replace
+            />
+          ) : null}
+          {/* the form takes its starting values once: it waits for the locality to be known,
+              and for the event it copies */}
+          {catalog && shown.slug !== undefined && !copy.isPending ? (
             <EventForm
               catalog={catalog}
-              initialValues={startLocality ? { localityId: startLocality.id } : undefined}
+              initialValues={
+                copy.values ?? (startLocality ? { localityId: startLocality.id } : undefined)
+              }
               initialMapCenter={shownLocality}
+              initialImageSrc={copy.imageSrc}
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}
-              onSubmit={(input, image) =>
+              onSubmit={async (input, image) => {
+                const photo = await copy.imageFor(image)
                 createEvent.mutate(
-                  { input, image: image.kind === "set" ? image.file : null },
+                  { input, image: photo.file },
                   {
                     onSuccess: ({ event, imageError }) => {
                       // the detail as before; the toast leads on to Moje akce › Pořádám (#188)
-                      announcePublished(imageError)
+                      announcePublished(imageError ?? photo.error)
                       // replace: „Zpět“ from the new event goes where the user came from, not to an empty form
                       void navigate({
                         to: ROUTES.eventDetail,
@@ -77,7 +98,7 @@ function NewEventPage() {
                     },
                   },
                 )
-              }
+              }}
             />
           ) : (
             <CatalogState queries={queries} />

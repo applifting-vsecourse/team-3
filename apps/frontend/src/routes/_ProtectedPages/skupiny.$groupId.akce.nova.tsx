@@ -12,6 +12,8 @@ import { useSession } from "@/features/auth/hooks/useSession"
 import { announcePublished } from "@/features/events/components/announcePublished"
 import { EventForm } from "@/features/events/components/EventForm"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
+import { useEventCopy } from "@/features/events/hooks/useEventCopy"
+import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
 import { CatalogState } from "@/features/groups/components/CatalogState"
@@ -19,6 +21,8 @@ import { EventOrganizerChoice } from "@/features/groups/components/EventOrganize
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
+  // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
+  validateSearch: eventCopySearchSchema,
   component: NewGroupEventPage,
 })
 
@@ -40,6 +44,8 @@ function NewGroupEventPage() {
   const group = groupQuery.data
   const isAdmin =
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
+  const { z: copyId } = Route.useSearch()
+  const copy = useEventCopy(copyId, viewerId, groupId)
 
   return (
     <>
@@ -64,26 +70,36 @@ function NewGroupEventPage() {
               groupId={groupId}
             />
           ) : null}
+          {copy.note && isAdmin && group?.status !== "inactive" ? (
+            <p className="text-sm text-muted-foreground">{copy.note}</p>
+          ) : null}
           {group?.status === "inactive" ? (
             <InactiveGroupNotice />
           ) : catalog && group && !isAdmin ? (
             <AdminOnlyNotice groupId={groupId} />
-          ) : catalog && group ? (
+          ) : catalog && group && !copy.isPending ? (
             <EventForm
               catalog={catalog}
               group={{ id: group.id, name: group.name }}
               // „Pořádá“ is the choice above (#438), not a second row in the form
               hasOrganizerChoice={Boolean(user)}
-              initialValues={{ activityId: group.activity.id, localityId: group.locality.id }}
+              // a copy keeps its place; the activity is always the group's (PO-11, #534)
+              initialValues={{
+                localityId: group.locality.id,
+                ...copy.values,
+                activityId: group.activity.id,
+              }}
+              initialImageSrc={copy.imageSrc}
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}
-              onSubmit={(input, image) =>
+              onSubmit={async (input, image) => {
+                const photo = await copy.imageFor(image)
                 createEvent.mutate(
-                  { input, image: image.kind === "set" ? image.file : null },
+                  { input, image: photo.file },
                   {
                     onSuccess: ({ event, imageError }) => {
                       // the detail as before; the toast leads on to Moje akce › Pořádám (#188)
-                      announcePublished(imageError)
+                      announcePublished(imageError ?? photo.error)
                       // replace: „Zpět“ from the new event goes back to the group, not to an empty form
                       void navigate({
                         to: ROUTES.eventDetail,
@@ -93,7 +109,7 @@ function NewGroupEventPage() {
                     },
                   },
                 )
-              }
+              }}
             />
           ) : (
             <CatalogState queries={[...queries, groupQuery]} />

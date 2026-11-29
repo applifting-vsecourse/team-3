@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { router } from "@/app/router"
 import { authKeys } from "@/lib/auth-keys"
 
+import { anEventDetail } from "@/features/events/test/anEvent"
+
 vi.mock("@/features/auth/lib/auth-client", () => ({
   authClient: { getSession: vi.fn().mockResolvedValue({ data: null, error: null }) },
 }))
@@ -24,14 +26,23 @@ const localities = [
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
 
-/** /akce/nova for a signed-in user; the catalog has Praha and Brno. */
-async function renderNewEvent(defaultLocality: unknown = { locality: null, source: "none" }) {
+/**
+ * /akce/nova for a signed-in user; the catalog has Praha and Brno. `api`: more answers by the
+ * path's end, e.g. the event a copy is made of.
+ */
+async function renderNewEvent(
+  defaultLocality: unknown = { locality: null, source: "none" },
+  { url = "/akce/nova", api = {} }: { url?: string; api?: Record<string, unknown> } = {},
+) {
   vi.stubGlobal(
     "fetch",
     vi.fn((input: RequestInfo | URL) => {
       const href = input instanceof Request ? input.url : String(input)
       if (/\/localities(\?|$)/.test(href)) return Promise.resolve(json(localities))
       if (href.includes("geo/locality")) return Promise.resolve(json(defaultLocality))
+      const path = new URL(href).pathname
+      const answer = Object.entries(api).find(([end]) => path.endsWith(end))
+      if (answer) return Promise.resolve(json(answer[1]))
       return Promise.resolve(json([]))
     }),
   )
@@ -40,7 +51,7 @@ async function renderNewEvent(defaultLocality: unknown = { locality: null, sourc
   const app = createRouter({
     ...router.options,
     context: { queryClient },
-    history: createMemoryHistory({ initialEntries: ["/akce/nova"] }),
+    history: createMemoryHistory({ initialEntries: [url] }),
   })
   await app.load()
   render(
@@ -83,5 +94,61 @@ describe("/akce/nova", () => {
       await screen.findByText("Lokalita pro vyhledávání se doplní podle adresy."),
     ).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Změnit lokalitu/ })).not.toBeInTheDocument()
+  })
+})
+
+// PO-11 (#534): „Zopakovat akci“ opens the form as a copy of the event, without its term
+describe("/akce/nova?z= (Zopakovat akci)", () => {
+  const copyOf = (event: ReturnType<typeof anEventDetail>) =>
+    renderNewEvent(undefined, { url: "/akce/nova?z=e1", api: { "/events/e1": event } })
+
+  it("starts as a copy of one's own event, with the term empty", async () => {
+    await copyOf(anEventDetail({ canManage: true, locality: { ...localities[1]!, id: "l-brno" } }))
+
+    expect(
+      await screen.findByText("Kopie akce „Language exchange: CZ/EN/ES“. Vyber nový termín."),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: /Název akce/ })).toHaveValue(
+      "Language exchange: CZ/EN/ES",
+    )
+    expect(screen.getByRole("textbox", { name: /Začátek/ })).toHaveValue("")
+  })
+
+  it("a group's event the viewer no longer runs becomes their own, and says so", async () => {
+    const event = anEventDetail({
+      canManage: true,
+      group: { id: "g1", name: "Tandem Praha" },
+      visibility: "members",
+    })
+    const group = {
+      id: "g1",
+      name: "Tandem Praha",
+      type: "public",
+      activity: event.activity,
+      locality: event.locality,
+      memberCount: 5,
+      description: null,
+      status: "active",
+      admins: [],
+      viewerMembership: { role: "member", status: "active" },
+    }
+    await renderNewEvent(undefined, {
+      url: "/akce/nova?z=e1",
+      api: { "/events/e1": event, "/groups/g1": group },
+    })
+
+    expect(
+      await screen.findByText(/Skupinu Tandem Praha už nespravuješ, kopie bude tvoje vlastní akce/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Nová akce" })).toBeInTheDocument()
+  })
+
+  it("copies only an event the viewer manages", async () => {
+    await copyOf(anEventDetail({ canManage: false }))
+
+    expect(
+      await screen.findByText("Zkopírovat jde jen akci, kterou pořádáš. Formulář je prázdný."),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("textbox", { name: /Název akce/ })).toHaveValue("")
   })
 })
