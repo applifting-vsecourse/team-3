@@ -1,4 +1,8 @@
 import { PublicEvent } from '@/modules/event/domain/event';
+import {
+  VIEWER_ROLES,
+  type ViewerRole,
+} from '@/modules/event/domain/event-viewer';
 import { ApiProperty } from '@nestjs/swagger';
 
 class EventRatingDto {
@@ -115,6 +119,12 @@ export class PublicEventResponseDto {
   })
   maxParticipants!: number | null;
 
+  @ApiProperty({
+    enum: ['open', 'approval'],
+    description: '`approval`: joining is a request the organizer approves',
+  })
+  approvalMode!: 'open' | 'approval';
+
   @ApiProperty({ example: 2, description: 'Approved participations' })
   approvedCount!: number;
 
@@ -170,6 +180,21 @@ export class PublicEventResponseDto {
   })
   rating!: EventRatingDto | null;
 
+  @ApiProperty({
+    description:
+      "members: only the group's members see it and join it (B-055); every card says so (QA-13)",
+  })
+  membersOnly!: boolean;
+
+  @ApiProperty({
+    enum: VIEWER_ROLES,
+    nullable: true,
+    description:
+      "The signed-in viewer's own role (QA-06), apart from the occupancy: organizer, an approved place, a waiting request. " +
+      "Null for a visitor and for anyone without one; set by the lists that read the session (GET /events, /home/events, a group's events).",
+  })
+  viewerRole!: ViewerRole | null;
+
   static fromDomain(event: PublicEvent): PublicEventResponseDto {
     return {
       id: event.id,
@@ -191,6 +216,7 @@ export class PublicEventResponseDto {
       group: event.group,
       minParticipants: event.minParticipants,
       maxParticipants: event.maxParticipants,
+      approvalMode: event.approvalMode,
       approvedCount: event.capacity.approvedCount,
       missingToMin: event.capacity.missingToMin,
       freeSpots: event.capacity.freeSpots,
@@ -200,6 +226,8 @@ export class PublicEventResponseDto {
       distanceKm: event.distanceKm,
       rating: event.rating ?? null,
       imageKey: event.imageKey,
+      membersOnly: event.membersOnly ?? false,
+      viewerRole: event.viewerRole ?? null,
     };
   }
 }

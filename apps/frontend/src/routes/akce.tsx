@@ -33,6 +33,8 @@ import {
   isAllEvents,
   localityCenter,
   PAST_TERM,
+  PICK_DESCRIPTION_SIGNED_IN,
+  PICK_DESCRIPTIONS,
   PICK_LABELS,
   pickPatch,
   PICKS,
@@ -110,6 +112,9 @@ function EventsPage() {
   const isPast = search.termin === PAST_TERM
   const which = isPast ? "Proběhlé" : "Nadcházející"
   const order = isPast ? ", od nejnovější" : ""
+  // the range the list really covers (QA-14): an okolí, also the one a pick turns on by itself,
+  // reaches past the locality, so the line says so rather than „v lokalitě X“ alone
+  const reach = search.okoli && locality ? ` a okolí do ${search.okoli} km` : ""
   // lowered sheet: what is below its edge is out of the Tab order
   const listInertAfter = isDesktop || isListExpanded ? undefined : panelSnap === "map" ? 0 : 1
 
@@ -183,6 +188,10 @@ function EventsPage() {
     ),
     { isEnabled: shownLocality.slug !== undefined },
   )
+  // nothing in any tab: every one would say „0“ while the list (EmptyEvents) and the landing page
+  // show the nearest events — the tabs then go without a count (#469). Only when all are 0:
+  // „Tady chybíš“ and „Kousek od tebe“ reach +10 km and may hold events the locality hasn't
+  const isLocalityEmpty = counts.length > 0 && counts.every((count) => count === 0)
   const activeTab = urlSearch.vyber ?? (isAllEvents(urlSearch) ? ALL_EVENTS_TAB : "")
   // a hand-changed filter, or a pick whose tab is not shown: no tab names the panel
   const hasActiveTrigger = tabs.some(({ pick }) => (pick ?? ALL_EVENTS_TAB) === activeTab)
@@ -259,24 +268,33 @@ function EventsPage() {
             variant="section"
             isMotifAboveTabs
             title={title}
-            description={
+            description={`${
               area
                 ? `${which} akce ve výřezu mapy${order}.`
                 : search.lokalita === ALL_LOCALITIES_SLUG
                   ? `${which} akce v celém Česku${order}.`
                   : locality
                     ? // a guess says where it comes from (Figma A-02d, #299)
-                      `${which} akce v lokalitě ${locality.name}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
+                      `${which} akce v lokalitě ${locality.name}${reach}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
                     : // the line keeps its place until the catalog names the locality
                       " "
-            }
+            }${
+              // what the pick adds, so „Tady chybíš“ here and on the landing page read the same (QA-01)
+              urlSearch.vyber && hasActiveTrigger
+                ? ` ${PICK_DESCRIPTIONS[urlSearch.vyber]}${
+                    session.user && PICK_DESCRIPTION_SIGNED_IN[urlSearch.vyber]
+                      ? ` ${PICK_DESCRIPTION_SIGNED_IN[urlSearch.vyber]}`
+                      : ""
+                  }`
+                : ""
+            }`}
           >
             <BandTabs>
               {tabs.map(({ pick, label }, index) => (
                 <BandTabsItem
                   key={pick ?? ALL_EVENTS_TAB}
                   value={pick ?? ALL_EVENTS_TAB}
-                  count={counts[index]}
+                  count={isLocalityEmpty ? undefined : counts[index]}
                 >
                   {label}
                 </BandTabsItem>

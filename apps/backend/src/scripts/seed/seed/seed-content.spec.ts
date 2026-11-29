@@ -30,6 +30,10 @@ jest.mock('./ensure-user', () => ({
 
 const accountIds = seedAccounts.map((a) => `u-${a.email}`);
 
+const petra = 'u-petra.novakova@example.com';
+const jakub = 'u-jakub.kral@example.com';
+const takenPairs = [{ pairKey: [petra, jakub].sort().join(':') }];
+
 const setup = (versions: {
   before: number | null;
   inTransaction: number | null;
@@ -55,6 +59,8 @@ const setup = (versions: {
           version,
           eventIds: ['seeded-e1', 'seeded-e2'],
           groupIds: ['seeded-g1'],
+          friendshipIds: ['seeded-f1'],
+          notificationIds: ['seeded-n1', 'seeded-n2'],
         };
   // the version before the transaction, then the one inside it
   let dataReads = 0;
@@ -77,6 +83,10 @@ const setup = (versions: {
   }) as never);
   prisma.event.deleteMany.mockResolvedValue({ count: 3 });
   prisma.group.deleteMany.mockResolvedValue({ count: 1 });
+  prisma.friendship.deleteMany.mockResolvedValue({ count: 2 });
+  prisma.notification.deleteMany.mockResolvedValue({ count: 4 });
+  // a tester befriended Petra and Jakub meanwhile (#460)
+  prisma.friendship.findMany.mockResolvedValue(takenPairs as never);
   prisma.event.updateMany.mockResolvedValue({ count: 0 });
   // data from before #181, found by their content
   prisma.event.findMany.mockResolvedValue([{ id: 'legacy-e1' }] as never);
@@ -231,6 +241,39 @@ describe('seedContent (#181)', () => {
     );
   });
 
+  it("replaces the seed's friendships and notifications, leaving a pair a tester befriended (#460)", async () => {
+    const prisma = setup({ before: 5, inTransaction: 5 });
+
+    await seedContent(prisma, mockDeep<BetterAuth>());
+
+    expect(prisma.friendship.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ['seeded-f1'] } },
+    });
+    expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ['seeded-n1', 'seeded-n2'] } },
+    });
+    const [{ data: friendships }] = prisma.friendship.createMany.mock
+      .calls[0] as unknown as [
+      { data: { id: string; pairKey: string; requesterId: string }[] },
+    ];
+    const [{ data: notifications }] = prisma.notification.createMany.mock
+      .calls[0] as unknown as [{ data: { id: string; userId: string }[] }];
+    expect(friendships.length).toBeGreaterThan(0);
+    expect(friendships.map((f) => f.pairKey)).not.toContain(
+      takenPairs[0].pairKey,
+    );
+    expect(friendships.some((f) => f.requesterId === jakub)).toBe(true);
+    expect(notifications.some((n) => n.userId === petra)).toBe(true);
+    expect(prisma.seedState.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({
+          friendshipIds: friendships.map((f) => f.id),
+          notificationIds: notifications.map((n) => n.id),
+        }),
+      }),
+    );
+  });
+
   it('puts the profiles of the seed accounts back as the data describe them', async () => {
     const prisma = setup({ before: 1, inTransaction: 1 });
 
@@ -245,6 +288,7 @@ describe('seedContent (#181)', () => {
         bio: first.bio,
         emailVerified: first.emailVerified,
         homeLocalityId: `l-${first.homeLocalitySlug}`,
+        partnerDiscoverable: true,
       },
     });
     // #236: the unverified ones (Eva…) are signed out, the rest stay signed in
@@ -362,6 +406,26 @@ describe('deleteSeedContent', () => {
     expect(prisma.group.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['g1'] } },
     });
+  });
+
+  it('removes the friendships and notifications it inserted, none when an older seed inserted none (#460)', async () => {
+    const prisma = setup({ before: null, inTransaction: null });
+
+    await deleteSeedContent(
+      prisma,
+      { ...seeded, friendshipIds: ['f1'], notificationIds: ['n1'] },
+      ['u1'],
+    );
+    await deleteSeedContent(prisma, seeded, ['u1']);
+
+    expect(prisma.friendship.deleteMany.mock.calls).toEqual([
+      [{ where: { id: { in: ['f1'] } } }],
+      [{ where: { id: { in: [] } } }],
+    ]);
+    expect(prisma.notification.deleteMany.mock.calls).toEqual([
+      [{ where: { id: { in: ['n1'] } } }],
+      [{ where: { id: { in: [] } } }],
+    ]);
   });
 
   // QA on staging creates events under demo accounts (migration 20261025190000)

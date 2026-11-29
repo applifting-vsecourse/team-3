@@ -10,7 +10,6 @@ import { BandActivity } from "@/components/PageBand/BandActivity"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { SubBar } from "@/components/PageBand/SubBar"
 import { Seo } from "@/components/Seo"
-import { ShareLinkButton } from "@/components/ShareLinkButton/ShareLinkButton"
 import { Button } from "@/components/ui/button"
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { PAGE } from "@/lib/pageLayout"
@@ -28,6 +27,7 @@ import { GroupCard } from "@/features/groups/components/GroupCard"
 import { GroupManagement } from "@/features/groups/components/GroupManagement"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 import { SendAnnouncementButton } from "@/features/groups/components/SendAnnouncementButton"
+import { ShareGroupInviteButton } from "@/features/groups/components/ShareGroupInviteButton"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
 import { groupBandLine } from "@/features/groups/lib/formatGroup"
 import { groupEmptySteps, groupNextStep } from "@/features/groups/lib/manageGroup"
@@ -60,6 +60,7 @@ function ManageGroupPage() {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const groupQuery = useQuery(groupQueryOptions(groupId, viewerId))
   const group = groupQuery.data
+  const isGroupPending = groupQuery.isPending
   const isAdmin =
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
   const openSavedGroup = useOpenSavedGroup()
@@ -86,6 +87,14 @@ function ManageGroupPage() {
   return (
     <>
       <Seo title="Správa skupiny" />
+      {/* PO 26. 11.: while loading a phone has the bar the page will have (no header jump) */}
+      {isGroupPending && !isDesktop && !isManaging ? (
+        <SubBar
+          back={back}
+          label="Správa skupiny"
+          isHeading
+        />
+      ) : null}
       {isManaging ? (
         isDesktop ? (
           <PageBand
@@ -105,7 +114,7 @@ function ManageGroupPage() {
         )
       ) : null}
       <div className={cn(PAGE, "gap-4")}>
-        {isManaging ? null : <BackLink {...back} />}
+        {isManaging || (isGroupPending && !isDesktop) ? null : <BackLink {...back} />}
         {group?.status === "inactive" ? (
           <InactiveGroupNotice />
         ) : group && !isAdmin ? (
@@ -121,13 +130,10 @@ function ManageGroupPage() {
                 <div className="flex flex-col gap-3">
                   <p>{nextStep.text}</p>
                   {nextStep.action === "invite" ? (
-                    <ShareLinkButton
+                    <ShareGroupInviteButton
                       path={groupPath(groupId)}
-                      title={group.name}
-                      label="Pozvat do skupiny"
+                      name={group.name}
                       variant="default"
-                      // a phone's share sheet; desktop copies the link
-                      shouldUseShareSheet={!isDesktop}
                       className="h-11 w-full"
                     />
                   ) : nextStep.action === "write" && viewerId ? (
@@ -172,11 +178,9 @@ function ManageGroupPage() {
               {/* until the members are here the primary button is unknown: no button appears
                   only to move away (review #382) */}
               {nextStep && nextStep.action !== "invite" ? (
-                <ShareLinkButton
+                <ShareGroupInviteButton
                   path={groupPath(groupId)}
-                  title={group.name}
-                  label="Pozvat do skupiny"
-                  shouldUseShareSheet={!isDesktop}
+                  name={group.name}
                   variant="outline"
                   className="h-11 w-full md:w-auto"
                 />

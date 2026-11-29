@@ -1,4 +1,9 @@
 import {
+  pragueDayOf,
+  startOfNextPragueDay,
+  startOfPragueDayOf,
+} from '@/modules/event/domain/prague-day';
+import {
   friendLists,
   type FriendLists,
 } from '@/modules/friendship/domain/friend-list';
@@ -10,12 +15,23 @@ import {
   type FriendshipRefusal,
   type FriendshipState,
 } from '@/modules/friendship/domain/friendship';
+import {
+  countMutualFriends,
+  shownMutualFriends,
+} from '@/modules/friendship/domain/mutual-friends';
+import {
+  DEFAULT_REQUEST_PLAN,
+  friendRequestLimit,
+  type FriendRequestLimit,
+} from '@/modules/friendship/domain/request-limit';
 import { FriendshipRepository } from '@/modules/friendship/repositories/friendship.repository';
+import { FriendRequestLimitRepository } from '@/modules/friendship/repositories/request-limit.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import {
   BadRequestException,
   ConflictException,
   HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -48,6 +64,20 @@ const REFUSALS: Record<FriendshipRefusal, () => HttpException> = {
     }),
 };
 
+/**
+ * 429 on `POST /api/friends/:userId`, on „Přidat“ in Najdi parťáka (#84) and on an invite's
+ * „Přidat do přátel“ that ends up an ordinary request (#406) alike.
+ */
+export const FRIEND_REQUEST_DAILY_LIMIT = 'FRIEND_REQUEST_DAILY_LIMIT';
+export const dailyLimit = (): HttpException =>
+  new HttpException(
+    {
+      code: FRIEND_REQUEST_DAILY_LIMIT,
+      message: 'Na dnešek máš přidáno dost. Další lidi můžeš přidat zítra.',
+    },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
+
 const userNotFound = (): HttpException =>
   new NotFoundException({
     code: 'USER_NOT_FOUND',
@@ -69,6 +99,7 @@ export class FriendshipService {
   constructor(
     private readonly repository: FriendshipRepository,
     private readonly notifications: NotificationService,
+    private readonly limits: FriendRequestLimitRepository,
   ) {}
 
   /** „Přidat do přátel“: a request, or accepting the other's (one row per pair). */
@@ -83,12 +114,21 @@ export class FriendshipService {
       const row = await this.repository.findPair(viewerId, otherId);
       const decision = decideRequest(row, viewerId, otherId);
       if (!decision.ok) throw REFUSALS[decision.refusal]();
-      const done =
-        decision.action === 'create'
-          ? await this.repository.create(viewerId, otherId)
-          : decision.action === 'accept'
-            ? await this.repository.accept(viewerId, otherId, now)
-            : await this.repository.resend(viewerId, otherId, now);
+      // a new request (also one sent again) only while today's limit lasts (#84); accepting always
+      let done: boolean;
+      if (decision.action === 'accept') {
+        done = await this.repository.accept(viewerId, otherId, now);
+      } else {
+        const written = await this.limits.limited(
+          viewerId,
+          otherId,
+          decision.action,
+          startOfPragueDayOf(now),
+          now,
+        );
+        if (written === 'limit') throw dailyLimit();
+        done = written === 'written';
+      }
       if (done) {
         // only the write that happened tells the other, after it is written (#86)
         this.notifications.notify({
@@ -102,6 +142,38 @@ export class FriendshipService {
     }
     // the state kept changing under us: answer with where it is now
     return this.state(viewerId, otherId);
+  }
+
+  /**
+   * „Dnes ještě 5 přidání“: where today's limit stands (#84) — left, of how many, until the
+   * next Prague midnight, on which plan (#473; everybody's `free` until B-071).
+   */
+  async requestLimit(
+    viewerId: string,
+    now: Date = new Date(),
+  ): Promise<FriendRequestLimit> {
+    return friendRequestLimit(
+      await this.limits.sentSince(viewerId, startOfPragueDayOf(now)),
+      DEFAULT_REQUEST_PLAN,
+      startOfNextPragueDay(pragueDayOf(now)),
+    );
+  }
+
+  /**
+   * Společní přátelé (#473) for each of `otherIds`: how many, null below two — never who.
+   */
+  async mutualFriendsCounts(
+    viewerId: string,
+    otherIds: readonly string[],
+  ): Promise<Map<string, number | null>> {
+    const { myFriendIds, pairs } = await this.repository.mutualFriendships(
+      viewerId,
+      otherIds,
+    );
+    const counts = countMutualFriends(myFriendIds, pairs, otherIds);
+    return new Map(
+      [...counts].map(([id, count]) => [id, shownMutualFriends(count)]),
+    );
   }
 
   /** „Odmítnout“: quietly, the other still sees „Žádost odeslána“. */

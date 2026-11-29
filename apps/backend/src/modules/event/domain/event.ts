@@ -2,6 +2,7 @@ import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { LatLng } from '@/shared/geo/distance';
 import { BoundingBox } from './bounding-box';
 import { Capacity, CapacityFilter } from './capacity';
+import type { ViewerRole } from './event-viewer';
 
 /** Filters of the public event list (B-023, sprint 2 version). */
 export type PublicEventFilters = {
@@ -67,6 +68,8 @@ export type PublicEvent = {
   group: { id: string; name: string } | null;
   minParticipants: number;
   maxParticipants: number | null;
+  /** `approval`: a request the organizer approves; the landing page asks, not promises (QA-06). */
+  approvalMode: 'open' | 'approval';
   capacity: Capacity;
   isPromoted: boolean;
   /** The organizer's own image (#77), served at `/api/images/:key`; null = the activity's photo. */
@@ -75,6 +78,13 @@ export type PublicEvent = {
   distanceKm: number | null;
   /** Proběhlé only (#61): the event's average rating, for its past card. */
   rating?: RatingSummary;
+  /** Only the group's members see it (B-055); every card says so (QA-13). */
+  membersOnly?: boolean;
+  /**
+   * The signed-in viewer's own role (QA-06), added by the service for the
+   * lists that know the session; absent or null for a visitor.
+   */
+  viewerRole?: ViewerRole | null;
 };
 
 /** An approved participant, as listed on the event detail. */

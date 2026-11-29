@@ -52,16 +52,32 @@ describe("public profile", () => {
     expect(name.closest(".on-hero")).not.toBeNull()
     expect(screen.getByRole("link", { name: "Všechny akce" })).toHaveAttribute("href", "/akce")
     expect(screen.getByText("Běh").closest(".on-hero")).not.toBeNull()
+    // no ratings at all: said once in the band, the empty rating sections left out (#528)
+    expect(screen.getByText("Zatím bez hodnocení")).toBeInTheDocument()
     expect(
-      screen.getByText("Jako účastník zatím bez hodnocení · Jako organizátor zatím bez hodnocení"),
-    ).toBeInTheDocument()
-    // two columns on desktop (DESIGN.md › Layout), each heading with one keyword
-    const participant = screen.getByRole("heading", { level: 2, name: "Jako účastník" })
-    expect(participant.closest('[class~="lg:grid-cols-2"]')).not.toBeNull()
-    expect(participant.querySelector(".highlight-keyword")).toHaveTextContent("účastník")
-    expect(screen.getByText("Zatím žádné hodnocení od organizátorů.")).toBeInTheDocument()
+      screen.queryAllByText(/zatím bez hodnocení/i).filter((text) => !text.closest("[hidden]")),
+    ).toHaveLength(1)
+    expect(screen.queryByText(/Zatím žádné hodnocení/)).not.toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Jako účastník" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Jako organizátor" })).not.toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Pořádané akce" })).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: /upravit|přihlásit/i })).not.toBeInTheDocument()
+  })
+  it("rated only as a participant: the organizer's empty section left out, the band says it once (#528)", async () => {
+    await renderWithRouter(
+      <PublicProfileView
+        profile={profile({ participantSummary: { average: 5, count: 1 } })}
+        onRetry={vi.fn()}
+        renderOrganizedEvent={card}
+        renderUpcomingEvent={upcomingCard}
+      />,
+    )
+
+    expect(
+      screen.getByText("Jako účastník ★ 5 (1 hodnocení) · Jako organizátor zatím bez hodnocení"),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 2, name: "Jako účastník" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Jako organizátor" })).not.toBeInTheDocument()
   })
   it("shows ratings and counts, links public references, renders comments as text and explains ratings left out from non-public events", async () => {
     await renderWithRouter(
@@ -109,11 +125,15 @@ describe("public profile", () => {
     )
     expect(screen.getByText("★ 4,5")).toBeInTheDocument()
     expect(screen.getByText("(2 hodnocení)")).toBeInTheDocument()
+    // two columns on desktop (DESIGN.md › Layout), each heading with one keyword
+    const participant = screen.getByRole("heading", { level: 2, name: "Jako účastník" })
+    expect(participant.closest('[class~="lg:grid-cols-2"]')).not.toBeNull()
+    expect(participant.querySelector(".highlight-keyword")).toHaveTextContent("účastník")
     // the band sums up both roles (DESIGN.md › Copy: an average always shows its count)
     expect(
       screen.getByText("Jako účastník ★ 4,5 (2 hodnocení) · Jako organizátor ★ 3,5 (1 hodnocení)"),
     ).toBeInTheDocument()
-    expect(screen.getByLabelText("5 z 5 hvězdiček")).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: "5 z 5 hvězd" })).toBeInTheDocument()
     expect(screen.getByText("<script>untrusted()</script>")).toBeInTheDocument()
     expect(document.querySelector("script")).toBeNull()
     expect(screen.getByRole("link", { name: "Petr" })).toHaveAttribute("href", "/uzivatele/host")
@@ -186,6 +206,7 @@ const anUpcomingEvent = (id: string, title: string): PublicUpcomingEvent => ({
   group: null,
   minParticipants: 6,
   maxParticipants: 12,
+  approvalMode: "open",
   approvedCount: 5,
   missingToMin: 1,
   freeSpots: 7,
@@ -249,7 +270,11 @@ describe("friends on the public profile (#307, Figma B-07f, B-07g)", () => {
   })
 
   it("the friendship's block tops the first column, Kam jde the second (Figma B-07fd)", async () => {
-    await show({ friendship: "none" })
+    await show({
+      friendship: "none",
+      participantSummary: { average: 4, count: 1 },
+      organizerSummary: { average: 5, count: 1 },
+    })
 
     const block = screen.getByRole("button", { name: "Přidat do přátel" })
     const participant = screen.getByRole("heading", { level: 2, name: "Jako účastník" })

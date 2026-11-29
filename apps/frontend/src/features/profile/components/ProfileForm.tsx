@@ -1,14 +1,16 @@
+import type { ReactNode } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useQuery } from "@tanstack/react-query"
 import { X } from "lucide-react"
 import { useForm } from "react-hook-form"
 
-import { ActivityCombobox } from "@/components/CatalogCombobox/ActivityCombobox"
 import { LocalityCombobox } from "@/components/CatalogCombobox/LocalityCombobox"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -17,6 +19,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { apiErrorCode } from "@/lib/api-client"
 import { activityTreeQueryOptions, localitiesQueryOptions } from "@/lib/catalog/catalogQueryOptions"
+import type { Activity, ActivityCategory } from "@/lib/catalog/catalogSchemas"
 
 import {
   profileInputSchema,
@@ -32,8 +35,22 @@ import { ProfileError, ProfileLoading } from "./ProfileState"
 const FIELD_OF_ERROR: Record<string, keyof ProfileInput> = {
   INVALID_NAME: "name",
   UNKNOWN_LOCALITY: "homeLocalityId",
+  // a new home at most three times a day (#84)
+  HOME_LOCALITY_CHANGE_LIMIT: "homeLocalityId",
   UNKNOWN_ACTIVITY: "interestIds",
 }
+/** What the interest picker gets: the catalog, what is picked and how to (un)pick one. */
+export type InterestChoice = {
+  categories: ActivityCategory[]
+  selected: string[]
+  /** While the profile saves. */
+  isDisabled: boolean
+  onToggle: (activity: Activity) => void
+}
+
+/** As many as the API takes (profileInputSchema). */
+const MAX_INTERESTS = 50
+
 const fieldOfError = (error: unknown) => {
   const code = apiErrorCode(error)
   return code ? FIELD_OF_ERROR[code] : undefined
@@ -43,9 +60,12 @@ const fieldOfError = (error: unknown) => {
 export function ProfileForm({
   profile,
   onSaved,
+  interestChoice,
 }: {
   profile: SelfProfile
   onSaved?: () => Promise<void>
+  /** The onboarding's picker by category (the route puts it in): PO 26. 11. */
+  interestChoice: (choice: InterestChoice) => ReactNode
 }) {
   const activities = useQuery(activityTreeQueryOptions())
   const localities = useQuery(localitiesQueryOptions())
@@ -56,6 +76,7 @@ export function ProfileForm({
       name: profile.name,
       homeLocalityId: profile.homeLocality?.id ?? null,
       interestIds: profile.interests.map((activity) => activity.id),
+      partnerDiscoverable: profile.partnerDiscoverable,
     },
   })
   if (activities.error || localities.error) {
@@ -79,6 +100,7 @@ export function ProfileForm({
         name: saved.name,
         homeLocalityId: saved.homeLocality?.id ?? null,
         interestIds: saved.interests.map((activity) => activity.id),
+        partnerDiscoverable: saved.partnerDiscoverable,
       })
     } catch (error) {
       const field = fieldOfError(error)
@@ -146,17 +168,8 @@ export function ProfileForm({
           name="interestIds"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Zájmy</FormLabel>
-              <FormControl>
-                <ActivityCombobox
-                  categories={categories}
-                  value=""
-                  disabled={field.value.length >= 50}
-                  onChange={(id) => {
-                    if (!field.value.includes(id)) field.onChange([...field.value, id])
-                  }}
-                />
-              </FormControl>
+              {/* the picker is no single control, so a heading names it, not a <label> */}
+              <p className="text-sm leading-none font-medium">Zájmy</p>
               {field.value.length ? (
                 <ul
                   className="flex flex-wrap gap-2"
@@ -191,7 +204,56 @@ export function ProfileForm({
               ) : (
                 <p className="text-sm text-muted-foreground">Vyber aktivity, které tě zajímají.</p>
               )}
+              {/* a pick over the limit does nothing, so say why — here by the picked ones, not under
+                  a picker several screens long (review #419) */}
+              {field.value.length >= MAX_INTERESTS ? (
+                <p
+                  role="status"
+                  className="text-sm text-muted-foreground"
+                >
+                  Víc než {MAX_INTERESTS} zájmů vybrat nejde. Některý odeber a pak přidej jiný.
+                </p>
+              ) : null}
+              {/* PO 26. 11.: the same choice by category and activity as in the onboarding;
+                  locked while saving, so no pick is lost when the saved profile comes back */}
+              {interestChoice({
+                categories,
+                selected: field.value,
+                isDisabled: save.isPending,
+                onToggle: (activity) =>
+                  field.onChange(
+                    field.value.includes(activity.id)
+                      ? field.value.filter((current) => current !== activity.id)
+                      : field.value.length < MAX_INTERESTS
+                        ? [...field.value, activity.id]
+                        : field.value,
+                  ),
+              })}
               <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="partnerDiscoverable"
+          render={({ field }) => (
+            <FormItem className="flex flex-row items-start gap-3">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={(checked) => field.onChange(checked === true)}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  className="mt-0.5"
+                />
+              </FormControl>
+              <div className="flex flex-col gap-1">
+                <FormLabel>Ukazovat mě v Najdi parťáka</FormLabel>
+                <FormDescription>
+                  Lidé z okolí se stejnými koníčky tě uvidí se jménem, zájmy a přibližnou
+                  vzdáleností.
+                </FormDescription>
+              </div>
             </FormItem>
           )}
         />

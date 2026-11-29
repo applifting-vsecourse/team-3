@@ -33,7 +33,7 @@ import {
 } from "@/features/events/components/MissingOnePanel"
 import { NothingForYou } from "@/features/events/components/NothingForYou"
 import { PickedForYou, type QuickPick } from "@/features/events/components/PickedForYou"
-import type { Radius } from "@/features/events/lib/eventsSearch"
+import { pickSearch, type Radius } from "@/features/events/lib/eventsSearch"
 import { areaPhrase, isoDay, weekendDays, weekendLabel } from "@/features/events/lib/homeCopy"
 import { widenedOkoli } from "@/features/events/lib/widenedOkoli"
 
@@ -69,6 +69,11 @@ type LandingViewProps = {
    * (the route passes it in). `lokalita` is the locality its „Všechny skupiny“ opens.
    */
   renderGroups?: (groups: unknown[], lokalita: string) => ReactNode
+  /**
+   * „Parťáci v okolí“ (#474), signed in only, after „Pro tebe“ and before the groups: the
+   * partners feature's section, passed in by the route. It decides itself whether it is there.
+   */
+  partnersSection?: ReactNode
   /** For the dates in the sections' lines; now by default. */
   now?: Date
   /**
@@ -103,6 +108,7 @@ export function LandingView({
   viewerId,
   localitySlug,
   renderGroups,
+  partnersSection,
   now = new Date(),
   localityControl,
 }: LandingViewProps) {
@@ -201,6 +207,7 @@ export function LandingView({
               localities={localities}
               now={now}
               renderGroups={renderGroups}
+              partnersSection={partnersSection}
             />
           ) : homeQuery.isError ? (
             isVisitor ? (
@@ -249,7 +256,9 @@ function Sections({
   localities,
   now,
   renderGroups,
-}: SectionsContext & Pick<LandingViewProps, "renderGroups"> & { isVisitor: boolean }) {
+  partnersSection,
+}: SectionsContext &
+  Pick<LandingViewProps, "renderGroups" | "partnersSection"> & { isVisitor: boolean }) {
   const copy = sectionCopy({ home, localities, now })
   const groups = home.sections.find(
     (section): section is HomeGroupsSection => section.key === "groups",
@@ -290,7 +299,10 @@ function Sections({
           {section("wellRated")}
         </>
       ) : (
-        <PickedForYou picks={picks} />
+        <>
+          <PickedForYou picks={picks} />
+          {partnersSection}
+        </>
       )}
       {groups?.groups.length && renderGroups ? renderGroups(groups.groups, lokalita) : null}
     </>
@@ -374,10 +386,13 @@ function sectionCopy({
       description: `Těmhle akcím ${area} ještě chybí lidi do minima.`,
       label: "Tady chybíš",
       pickDescription: `akce ${area}, kterým chybí lidi do minima. Akce, na které už jdeš, tu nejsou. Akce z panelu nahoře se tu neopakuje.`,
-      // the section's events: missing people, in its locality and okolí (#321). Not the quick pick
-      // „Tady chybíš“, which adds +10 km, one's interests and leaves out one's events (#305);
-      // the filter no longer offers „chybi“, but the chip names it („Chybí lidé“)
-      more: events("missing", { obsazenost: "chybi" }),
+      // the quick pick „Tady chybíš“ itself (QA-03), in the section's locality and okolí (#321):
+      // the same rules as the section — without events one goes to or organizes — and its tab on.
+      // The bare filter „Chybí lidé“ (?obsazenost=chybi) would list those too
+      more: {
+        to: ROUTES.events,
+        search: pickSearch("tady-chybis", listSearch(home, localities, "missing"), now),
+      },
     },
     weekend: {
       heading: { before: "Tento ", keyword: "víkend" },
@@ -417,9 +432,9 @@ function sectionCopy({
     },
     wellRated: {
       heading: { before: "Od dobře ", keyword: "hodnocených", after: " organizátorů" },
-      description: "Pořádají je lidi a skupiny s průměrem aspoň 4,5",
+      description: "Pořádají je lidi a skupiny s průměrem aspoň 4,5 z nejméně 3 hodnocení",
       label: "Od dobře hodnocených",
-      pickDescription: `pořádají je lidi a skupiny s průměrem aspoň 4,5 ${area}.`,
+      pickDescription: `pořádají je lidi a skupiny s průměrem aspoň 4,5 z nejméně 3 hodnocení, ${area}.`,
       more: events("wellRated"),
     },
   }

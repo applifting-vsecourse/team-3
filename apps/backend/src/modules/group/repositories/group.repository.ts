@@ -234,6 +234,24 @@ export class GroupRepository {
     });
   }
 
+  /**
+   * The viewer's membership in each of the given groups (QA-05), in one query
+   * for the whole list: group id → membership. A group without one isn't there.
+   */
+  async findViewerMemberships(
+    groupIds: string[],
+    userId: string,
+  ): Promise<Map<string, Membership>> {
+    if (groupIds.length === 0) return new Map();
+    const rows = await this.prisma.groupMember.findMany({
+      where: { groupId: { in: groupIds }, userId },
+      select: { groupId: true, role: true, status: true },
+    });
+    return new Map(
+      rows.map(({ groupId, role, status }) => [groupId, { role, status }]),
+    );
+  }
+
   async findMembership(
     groupId: string,
     userId: string,
@@ -300,6 +318,64 @@ export class GroupRepository {
   }
 
   /**
+   * The admin hands the group over (#466): the member becomes an admin and
+   * the giver a member, in one transaction under the group's lock, and only
+   * while both still are what the decision saw — false when either changed
+   * meanwhile (the member left, the giver was handed over already), and
+   * nothing is written then. The group's upcoming events the giver organizes
+   * pass to the new admin in the same transaction (review #509).
+   */
+  async transferAdmin(
+    groupId: string,
+    fromUserId: string,
+    toUserId: string,
+    at: Date = new Date(),
+  ): Promise<boolean> {
+    return this.prisma
+      .$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
+        const promoted = await tx.groupMember.updateMany({
+          where: {
+            groupId,
+            userId: toUserId,
+            status: 'active',
+            role: 'member',
+          },
+          data: { role: 'admin' },
+        });
+        const stepped = await tx.groupMember.updateMany({
+          where: {
+            groupId,
+            userId: fromUserId,
+            status: 'active',
+            role: 'admin',
+          },
+          data: { role: 'member' },
+        });
+        if (promoted.count === 0 || stepped.count === 0) {
+          // undo both: a rejected transaction writes nothing
+          throw new AdminTransferConflict();
+        }
+        // the group's upcoming events the giver runs go with the group (review #509): the
+        // new admin manages them and hears of their requests; the giver may then leave
+        await tx.event.updateMany({
+          where: {
+            groupId,
+            organizerUserId: fromUserId,
+            status: { in: ['published', 'hidden'] },
+            startsAt: { gt: at },
+          },
+          data: { organizerUserId: toUserId },
+        });
+        return true;
+      })
+      .catch((error: unknown) => {
+        if (error instanceof AdminTransferConflict) return false;
+        throw error;
+      });
+  }
+
+  /**
    * Leaving the group or withdrawing a request (US-17): the row goes, and in
    * the same transaction the places and requests on the group's upcoming
    * members-only events, which the user no longer sees (#266). Returns the
@@ -328,30 +404,38 @@ export class GroupRepository {
    * stay as they are, in the group's history. Upcoming events the superadmin
    * deactivated are cancelled too (#308, review #380): restoring one later
    * would publish an event of an inactive group, and a cancelled event can't
-   * be restored (409 EVENT_NOT_HIDDEN).
+   * be restored (409 EVENT_NOT_HIDDEN). Returns the published events it
+   * cancelled, so their people hear of it as of any cancel (#463).
    */
-  async deactivateGroup(id: string, at: Date): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.group.update({
+  async deactivateGroup(id: string, at: Date): Promise<string[]> {
+    return this.prisma.$transaction(async (tx) => {
+      const upcoming = { groupId: id, startsAt: { gt: at } };
+      const cancel = {
+        status: 'cancelled',
+        cancelReason: GROUP_INACTIVE_CANCEL_REASON,
+        cancelledAt: at,
+      } as const;
+      await tx.group.update({
         where: { id },
         data: { status: 'inactive', deactivatedAt: at },
-      }),
-      this.prisma.groupMember.deleteMany({
+      });
+      await tx.groupMember.deleteMany({
         where: { groupId: id, status: 'pending' },
-      }),
-      this.prisma.event.updateMany({
-        where: {
-          groupId: id,
-          status: { in: ['published', 'hidden'] },
-          startsAt: { gt: at },
-        },
-        data: {
-          status: 'cancelled',
-          cancelReason: GROUP_INACTIVE_CANCEL_REASON,
-          cancelledAt: at,
-        },
-      }),
-    ]);
+      });
+      // one statement reads and writes, so an event the organizer cancelled
+      // meanwhile is neither written nor reported twice (review #505)
+      const cancelled = await tx.event.updateManyAndReturn({
+        where: { ...upcoming, status: 'published' },
+        data: cancel,
+        select: { id: true },
+      });
+      // hidden by the superadmin: its page is the admin's only, nobody to tell
+      await tx.event.updateMany({
+        where: { ...upcoming, status: 'hidden' },
+        data: cancel,
+      });
+      return cancelled.map((event) => event.id);
+    });
   }
 
   /**
@@ -534,3 +618,6 @@ export class GroupRepository {
     ]);
   }
 }
+
+/** Rolls the hand-over back when either side changed meanwhile (#466). */
+class AdminTransferConflict extends Error {}

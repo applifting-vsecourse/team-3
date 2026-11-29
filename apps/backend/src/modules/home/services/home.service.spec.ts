@@ -59,6 +59,7 @@ const anEvent = (
   group: null,
   minParticipants: 4,
   maxParticipants: 10,
+  approvalMode: 'open',
   capacity: computeCapacity(
     { minParticipants: 4, maxParticipants: 10 },
     approved,
@@ -86,6 +87,8 @@ describe('HomeService', () => {
     homeRepository.findRatingSummaries.mockResolvedValue(new Map());
     eventsService = mock<EventsService>();
     eventsService.getPublicEvents.mockResolvedValue([]);
+    // the viewer's role is EventsService's (QA-06); here it passes the events through
+    eventsService.withViewerRoles.mockImplementation(async (events) => events);
     service = new HomeService(
       homeRepository,
       eventRepository,
@@ -482,6 +485,11 @@ describe('HomeService', () => {
         now,
       );
       expect(homeRepository.findRatingSummaries).not.toHaveBeenCalled();
+      // the role only for what is left after the pick and the cut (QA-06)
+      expect(eventsService.withViewerRoles).toHaveBeenCalledWith(
+        [expect.objectContaining({ id: 'volejbal' })],
+        'u-me',
+      );
     });
 
     it('keeps only the well rated, by the summaries of their organizers and groups', async () => {

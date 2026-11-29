@@ -5,9 +5,10 @@ import { ROUTES } from "@/app/routes"
 import { ActivityTag } from "@/components/ActivityTag/ActivityTag"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { PersonRow } from "@/components/PersonRow/PersonRow"
+import { StarsShown } from "@/components/RatingStars/StarsShown"
 import { Button } from "@/components/ui/button"
 import { PAGE } from "@/lib/pageLayout"
-import { formatAverage, ratingSummaryLabel } from "@/lib/ratingSummary"
+import { formatAverage, ratingRolesLabel } from "@/lib/ratingSummary"
 import { cn } from "@/lib/utils"
 
 import {
@@ -99,7 +100,10 @@ export function PublicProfileView({
       <PageBand
         title={<span className="break-words">{profile.name}</span>}
         back={BACK}
-        description={`Jako účastník ${ratingSummaryLabel(profile.participantSummary)} · Jako organizátor ${ratingSummaryLabel(profile.organizerSummary)}`}
+        description={ratingRolesLabel({
+          participant: profile.participantSummary,
+          organizer: profile.organizerSummary,
+        })}
       >
         <section
           aria-label="Zájmy"
@@ -124,6 +128,8 @@ export function PublicProfileView({
           {friendshipAction ? <div className="lg:max-w-105">{friendshipAction}</div> : null}
           <section
             className="flex min-w-0 flex-col gap-4"
+            // nothing to show yet: the band says „zatím bez hodnocení“ once (#528)
+            hidden={profile.participantSummary.count === 0}
             aria-labelledby="participant-ratings"
           >
             <h2
@@ -148,15 +154,9 @@ export function PublicProfileView({
                     ) : (
                       <p className="text-sm text-muted-foreground">Organizátor</p>
                     )}
-                    <p
-                      className="text-sm"
-                      aria-label={`${rating.stars} z 5 hvězdiček`}
-                    >
-                      <span aria-hidden="true">
-                        {"★".repeat(rating.stars)}
-                        {"☆".repeat(5 - rating.stars)}
-                      </span>
-                      <span className="ml-2 text-muted-foreground">{date(rating.createdAt)}</span>
+                    <p className="flex items-center gap-2 text-sm">
+                      <StarsShown stars={rating.stars} />
+                      <span className="text-muted-foreground">{date(rating.createdAt)}</span>
                     </p>
                     {rating.comment ? (
                       <p className="break-words whitespace-pre-line">{rating.comment}</p>
@@ -171,8 +171,6 @@ export function PublicProfileView({
                   </li>
                 ))}
               </ul>
-            ) : profile.participantSummary.count === 0 ? (
-              <p className="text-muted-foreground">Zatím žádné hodnocení od organizátorů.</p>
             ) : null}
             {profile.participantSummary.count > profile.participantRatings.length ? (
               <p className="text-sm text-muted-foreground">
@@ -188,6 +186,7 @@ export function PublicProfileView({
           />
           <section
             className="flex flex-col gap-4"
+            hidden={profile.organizerSummary.count === 0 && profile.eventSummary.count === 0}
             aria-labelledby="organizer-ratings"
           >
             <h2

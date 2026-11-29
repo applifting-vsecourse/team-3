@@ -21,7 +21,7 @@ const AREA = new RegExp(`^${NUMBER},${NUMBER},${NUMBER},${NUMBER}$`)
 /**
  * ?obsazenost= values; Czech in the URL like the other filters, English in the API. The bar offers
  * only „volna“, the toggle „Jen s volným místem“ (#305, Q9); „chybi“ stays for the quick pick
- * „Tady chybíš“, the links under the landing page's section of that name and links shared before.
+ * „Tady chybíš“, empty Moje akce and links shared before.
  */
 export const OCCUPANCY = ["volna", "chybi"] as const
 export type Occupancy = (typeof OCCUPANCY)[number]
@@ -53,6 +53,23 @@ export const PICK_LABELS: Record<QuickPick, string> = {
   "podle-zajmu": "Podle tvých zájmů",
   "kousek-od-tebe": "Kousek od tebe",
   "od-hodnocenych": "Od dobře hodnocených",
+}
+
+/**
+ * What a pick shows, as the sentence under the band of /akce says it (QA-01, QA-17): the same
+ * rules as the landing page's sections, so a tab of one name explains why its list differs.
+ */
+export const PICK_DESCRIPTIONS: Record<QuickPick, string> = {
+  "tady-chybis": "Chybí jim lidi do minima.",
+  "tento-vikend": "Jen akce o nejbližším víkendu.",
+  "podle-zajmu": "Aktivity z tvého profilu a z akcí, na které chodíš.",
+  "kousek-od-tebe": "Nejbližší ke středu lokality.",
+  "od-hodnocenych": "Pořádají je lidi a skupiny s průměrem aspoň 4,5 z nejméně 3 hodnocení.",
+}
+
+/** Only a signed-in viewer goes to events: this pick leaves those out (PICK_FLAGS › notJoined). */
+export const PICK_DESCRIPTION_SIGNED_IN: Partial<Record<QuickPick, string>> = {
+  "tady-chybis": "Akce, na které už jdeš, tu nejsou.",
 }
 
 /** ?razeni= (#57, Figma A-02j); without it soonest first, or nearest first with okolí. */
@@ -145,8 +162,10 @@ const PICK_FLAGS: Record<
   QuickPick,
   Partial<Record<"interests" | "wellRated" | "notJoined", true>>
 > = {
-  // Figma A-02d: chybí lidé + okolí + Moje zájmy, without events one already goes to
-  "tady-chybis": { interests: true, notJoined: true },
+  // chybí lidé + okolí, without events one already goes to: the same as „Tady chybíš“ on the
+  // landing page (QA-01). Figma A-02d added one's interests, so the two tabs of one name showed
+  // different events; the interests have their own pick, „Podle tvých zájmů“
+  "tady-chybis": { notJoined: true },
   "tento-vikend": {},
   "podle-zajmu": { interests: true },
   "kousek-od-tebe": {},

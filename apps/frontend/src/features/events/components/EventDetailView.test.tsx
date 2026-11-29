@@ -47,6 +47,15 @@ describe("EventDetailView", () => {
     expect(screen.getByText("Pá 23. 10. 2026 · 17:30")).toBeInTheDocument()
     expect(screen.getByText("Kavárna Pražírna, Dělnická 12, Praha 8")).toBeInTheDocument()
     expect(screen.getByLabelText("Místo akce na mapě")).toBeInTheDocument()
+    // #373: the place in a map app, for directions — not only OSM's licence link
+    expect(screen.getByRole("link", { name: /^Mapy\.com/ })).toHaveAttribute(
+      "href",
+      expect.stringContaining("mapy.com/fnc/v1/showmap"),
+    )
+    // a new tab, said as LegalLink says it (jsdom drops the space before the hidden text)
+    expect(
+      screen.getByRole("link", { name: /^Google Maps ?\(otevře se v novém panelu\)$/ }),
+    ).toHaveAttribute("target", "_blank")
     expect(screen.getByText("Bez schválení – kdo se přihlásí, je na akci")).toBeInTheDocument()
     // the organizer's name opens their public profile (#179)
     expect(screen.getByRole("link", { name: "Petra" })).toHaveAttribute("href", "/uzivatele/u1")
@@ -113,8 +122,15 @@ describe("EventDetailView", () => {
       expect(screen.getByText(label)).toBeInTheDocument()
       expect(screen.getByRole("heading", { name: /^Kdo jde · \d+ z 12$/ })).toBeInTheDocument()
       expect(screen.queryByText("Jana Svobodová")).not.toBeInTheDocument()
-      // Figma A-05d: when the names show — signing in alone doesn't do it
-      expect(screen.getByText("Jména uvidíš, až budeš na akci.")).toBeInTheDocument()
+      // Figma A-05d: when the names show — signing in alone doesn't do it; a full event
+      // takes no one more, so no promise there (#528)
+      expect(
+        screen.getByText(
+          "isFull" in capacity
+            ? "Jména vidí ti, kdo jdou."
+            : "Jména uvidíš, až se na akci přihlásíš.",
+        ),
+      ).toBeInTheDocument()
     },
   )
 
@@ -450,6 +466,32 @@ describe("EventDetailView", () => {
 
     expect(screen.getByLabelText("Načítám akci")).toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 1, name: "Detail akce" })).toBeInTheDocument()
+  })
+
+  // PO 26. 11. (the top bar „hiding“): the phone's bar is there from the start, so the header
+  // doesn't show while loading and then jump away once the event is here
+  it.each([
+    [false, true],
+    [true, false],
+  ])("while loading, desktop %s: the phone's bar %s", async (isDesktop, hasBar) => {
+    stubDesktop(isDesktop)
+    const { container } = await renderWithRouter(<EventDetailView isLoading />)
+
+    expect(Boolean(container.querySelector("[data-slot=sub-bar]"))).toBe(hasBar)
+    vi.unstubAllGlobals()
+  })
+
+  // review #448: when it fails or isn't there, a phone keeps the bar too, not the header
+  it.each([
+    ["an error", { error: new Error("500") }],
+    ["„not found“", { isNotFound: true }],
+  ])("on a phone %s keeps the bar, one way back", async (_state, props) => {
+    stubDesktop(false)
+    const { container } = await renderWithRouter(<EventDetailView {...props} />)
+
+    expect(container.querySelector("[data-slot=sub-bar]")).toBeInTheDocument()
+    expect(screen.getAllByRole("link", { name: /Akce|Zpět/ })).toHaveLength(1)
+    vi.unstubAllGlobals()
   })
 
   it("renders „not available“ with a way to the list (the 404 detection is in useEventDetail)", async () => {

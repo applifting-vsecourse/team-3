@@ -82,7 +82,7 @@ Rozhodnutí PO ze 4. 11. a pravidla týmu:
 - Hodnotit jde jen po skončení akce a do 14 dnů, do té doby jde hodnocení změnit. Hvězdičky 1–5 povinné, komentář nepovinný. Organizátor nehodnotí sám sebe. Smazané superadminem jde jen vrátit, ne dát znovu.
 - **Průměr** se ukazuje od prvního hodnocení i s počtem („★ 4,5 (6 hodnocení)“), bez hodnocení „zatím bez hodnocení“.
 - **Veřejný profil:** hodnocení jako organizátor, průměr jeho akcí, hodnocení jako účastník a historie pořádaných veřejných akcí, u každé počet lidí a průměr hodnocení akce. Akce skupin se počítají skupině a v historii osoby nejsou.
-- **Vstupy:** e-maily „Ohodnoť akci“ a „Ohodnoť účastníky“ (E-01 typy 11 a 12, večer po akci, B-043), karta „Ohodnotit“ v Moje › Akce › Proběhlé (do #367 v profilu; po ohodnocení karta ukáže „tvoje ★ N“ a uživatel se po uložení vrátí, odkud přišel, jinak na Proběhlé), tlačítko „Ohodnotit akci“ na detailu proběhlé akce (A-05h, jen schválený účastník). Účastník hodnotí na `/akce/:id/hodnoceni` (C-03), organizátor na `/akce/:id/hodnoceni-ucastniku` (D-05), kam vede „Ohodnotit účastníky“ ze správy akce a e-mail „Ohodnoť účastníky“; organizátora, který přijde na první adresu, stránka přesměruje.
+- **Vstupy:** e-maily „Ohodnoť akci“ a „Ohodnoť účastníky“ (E-01 typy 11 a 12, večer po akci, B-043), karta „Ohodnotit“ v Moje › Akce › Proběhlé (do #367 v profilu; po ohodnocení karta ukáže „tvoje ★ N“ a uživatel se po uložení vrátí, odkud přišel, jinak na Proběhlé), tlačítko „Ohodnotit akci“ na detailu proběhlé akce (A-05h, jen schválený účastník). Účastník hodnotí na `/akce/:id/hodnoceni` (C-03), organizátor na `/akce/:id/hodnoceni-ucastniku` (D-05), kam vede „Ohodnotit účastníky“ ze správy akce, z detailu proběhlé akce (A-05h, PO 26. 11., #434) a e-mail „Ohodnoť účastníky“; organizátora, který přijde na první adresu, stránka přesměruje.
 - Dávání hodnocení (#66) je ve sprintu 4 (P1); design je hotový.
 
 ## Hlas aplikace
@@ -95,6 +95,7 @@ Pravidla: tykání, bez rodu (aplikace pohlaví nezná – ani „organizátorka
 | Úvod – nadpis (přihlášený)          | Tady se na tebe čeká. (bez jména – 5. pád neumíme a 1. pád zní divně)                                                 |
 | Úvod – podnadpis                    | Volejbal, deskovky, běh… Najdi akci ve svém okolí, nebo založ vlastní a lidi se přidají.                              |
 | Úvod – panel „Teď chybí jeden“      | 5 z 10 už jde, do minima chybí 1. Přijď a hraje se. · Doplnit partu                                                   |
+| Úvod – panel, akce se schvalováním  | 5 z 10 už jde, do minima chybí 1. Když tě organizátor schválí, akce se koná. · Poslat žádost                          |
 | Úvod – panel bez akcí               | Všechny akce v okolí mají svoje minimum. Mrkni, kde jsou ještě volná místa.                                           |
 | Úvod – sekce skupin                 | Tyhle skupiny rozšiřují partu · Pravidelně se potkávají a hledají nové členy                                          |
 | Úvod – výzva dole                   | Nic pro tebe? Založ vlastní akci a lidi se přidají.                                                                   |

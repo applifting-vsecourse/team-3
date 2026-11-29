@@ -24,13 +24,23 @@ const json = (body: unknown) =>
 async function renderEvents(
   url: string,
   events: unknown[] = [],
-  { occupied = [], localities = [] }: { occupied?: unknown[]; localities?: unknown[] } = {},
+  {
+    occupied = [],
+    localities = [],
+    respond,
+  }: {
+    occupied?: unknown[]
+    localities?: unknown[]
+    /** The event list for a request's URL, in place of `events` and `occupied`. */
+    respond?: (href: string) => unknown[]
+  } = {},
 ) {
   vi.stubGlobal(
     "fetch",
     vi.fn((input: RequestInfo | URL) => {
       const href = input instanceof Request ? input.url : String(input)
       if (/\/events(\?|$)/.test(href)) {
+        if (respond) return Promise.resolve(json(respond(href)))
         return Promise.resolve(json(href.includes("capacity") ? occupied : events))
       }
       if (/\/localities(\?|$)/.test(href)) return Promise.resolve(json(localities))
@@ -67,6 +77,72 @@ beforeEach(() => stubMatchMedia(false))
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+// #469: with nothing in the locality every tab said „0“, while the list and the landing page
+// show the nearest events
+describe("/akce: the quick picks' counts", () => {
+  it("show what each tab holds", async () => {
+    await renderEvents("/akce?lokalita=praha", [anEvent({ id: "e1" })], {
+      localities: [{ id: "l1", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }],
+    })
+
+    expect(await screen.findByRole("tab", { name: /^Všechny akce 1$/ })).toBeInTheDocument()
+  })
+
+  it("go without a count when no tab has an event, okolí included", async () => {
+    await renderEvents("/akce?lokalita=praha", [], {
+      localities: [{ id: "l1", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }],
+    })
+
+    const all = await screen.findByRole("tab", { name: /^Všechny akce/ })
+    await screen.findByText(/žádná nadcházející akce není|neodpovídá filtrům/)
+    expect(all).toHaveAccessibleName("Všechny akce")
+    expect(screen.getByRole("tab", { name: /^Tady chybíš/ })).toHaveAccessibleName("Tady chybíš")
+  })
+})
+
+// QA-03: „Zobrazit všechny“ under the landing page's „Tady chybíš“ opens the pick itself, so the
+// list leaves out what one organizes or goes to, as the section does; the bare filter „Chybí lidé“
+// keeps them. The API decides (keepPicked, backend); here it answers as it would for a viewer
+// with one event of their own, one joined and one open.
+describe("/akce: the landing page's „Tady chybíš“ link", () => {
+  const praha = { id: "l1", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }
+  const own = anEvent({ id: "own", title: "Moje akce" })
+  const joined = anEvent({ id: "joined", title: "Akce, kam jdu" })
+  const open = anEvent({ id: "open", title: "Volná akce" })
+  const respond = (href: string) => {
+    const url = new URL(href)
+    if (url.searchParams.get("capacity") !== "missing") return []
+    return url.searchParams.get("notJoined") === "true" ? [open] : [own, joined, open]
+  }
+
+  it("is the pick: its tab is on and one's own and joined events are not listed", async () => {
+    await renderEvents("/akce?obsazenost=chybi&lokalita=praha&vyber=tady-chybis", [], {
+      localities: [praha],
+      respond,
+    })
+
+    const tab = await screen.findByRole("tab", { name: /^Tady chybíš/ })
+    expect(tab).toHaveAttribute("aria-selected", "true")
+    expect((await screen.findAllByRole("link", { name: "Volná akce" })).length).toBeGreaterThan(0)
+    expect(screen.queryByRole("link", { name: "Moje akce" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Akce, kam jdu" })).not.toBeInTheDocument()
+  })
+
+  it("the bare filter „Chybí lidé“ is no pick and lists them all", async () => {
+    await renderEvents("/akce?obsazenost=chybi&lokalita=praha", [], {
+      localities: [praha],
+      respond,
+    })
+
+    expect((await screen.findAllByRole("link", { name: "Moje akce" })).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole("link", { name: "Akce, kam jdu" }).length).toBeGreaterThan(0)
+    expect(screen.getByRole("tab", { name: /^Tady chybíš/ })).toHaveAttribute(
+      "aria-selected",
+      "false",
+    )
+  })
 })
 
 // #298: the list and the map are the quick picks' tab panel
@@ -189,6 +265,53 @@ describe("/akce: „Zrušit rychlý výběr“", () => {
 
     expect(app.state.location.search).toEqual({})
     expect(screen.queryByRole("button", { name: /Zrušit (vše|filtry)/ })).not.toBeInTheDocument()
+  })
+})
+
+// QA-01, QA-17: a tab says what it adds, so „Tady chybíš“ here and on the landing page read
+// the same and „Od dobře hodnocených“ names its rule
+describe("/akce: the pick's sentence under the band", () => {
+  it("names what the active pick shows, and goes with it", async () => {
+    stubMatchMedia(true)
+    await renderEvents("/akce")
+    await userEvent.click(await screen.findByRole("tab", { name: /^Tady chybíš/ }))
+    expect(await screen.findByText(/Chybí jim lidi do minima\./)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("tab", { name: /^Od dobře hodnocených/ }))
+    expect(
+      await screen.findByText(/s průměrem aspoň 4,5 z nejméně 3 hodnocení\./),
+    ).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("tab", { name: /^Všechny akce/ }))
+    expect(screen.queryByText(/Chybí jim lidi|z nejméně 3 hodnocení/)).not.toBeInTheDocument()
+  })
+})
+
+// QA-14: „Tady chybíš“ and „Kousek od tebe“ reach +10 km past the locality; the line said only
+// „v lokalitě X“
+describe("/akce: the band's line names the range the list covers", () => {
+  const praha = { id: "l1", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }
+
+  it.each([
+    ["/akce?lokalita=praha", "Nadcházející akce v lokalitě Praha."],
+    [
+      "/akce?lokalita=praha&vyber=tady-chybis",
+      "Nadcházející akce v lokalitě Praha a okolí do 10 km.",
+    ],
+    [
+      "/akce?lokalita=praha&vyber=kousek-od-tebe",
+      "Nadcházející akce v lokalitě Praha a okolí do 10 km.",
+    ],
+    ["/akce?lokalita=praha&okoli=%2250%22", "Nadcházející akce v lokalitě Praha a okolí do 50 km."],
+  ])("%s: „%s“", async (url, line) => {
+    stubMatchMedia(true)
+    await renderEvents(url, [], { localities: [praha] })
+
+    expect(
+      await screen.findByText((_, element) =>
+        element?.tagName === "P" ? element.textContent?.startsWith(line) === true : false,
+      ),
+    ).toBeInTheDocument()
   })
 })
 

@@ -33,11 +33,10 @@ describe("DeactivateGroupButton", () => {
     await userEvent.click(screen.getByRole("button", { name: "Deaktivovat skupinu" }))
 
     const dialog = await screen.findByRole("dialog", { name: "Deaktivovat skupinu?" })
-    expect(
-      within(dialog).getByText(
-        "Florbal Praha 9 – pokročilí zmizí z hledání a nikdo nový se nepřidá. Nadcházející akce skupiny se zruší. Členové i proběhlé akce zůstanou.",
-      ),
-    ).toBeInTheDocument()
+    // the whole description, the way to keep the group included (review #509: read on opening)
+    expect(dialog).toHaveAccessibleDescription(
+      "Florbal Praha 9 – pokročilí zmizí z hledání a nikdo nový se nepřidá. Nadcházející akce skupiny se zruší. Členové i proběhlé akce zůstanou. Chceš skupinu jen opustit a zachovat? Předej správcovství některému členovi v seznamu Členové a pak ze skupiny odejdi.",
+    )
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Zpět" }))
     expect(api.post).not.toHaveBeenCalled()
