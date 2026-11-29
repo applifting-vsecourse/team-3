@@ -364,6 +364,46 @@ describe("EventDetailView", () => {
     },
   )
 
+  describe("on the way there (PO-05)", () => {
+    it("offers the calendar and the place in a full map for an event ahead", async () => {
+      await renderWithRouter(<EventDetailView event={anEventDetail({ lat: 50.1, lng: 14.45 })} />)
+
+      expect(screen.getByRole("button", { name: "Přidat do kalendáře" })).toHaveAttribute(
+        "data-variant",
+        "outline",
+      )
+      expect(screen.getByRole("link", { name: /Otevřít v mapách/ })).toHaveAttribute(
+        "href",
+        "https://www.openstreetmap.org/?mlat=50.1&mlon=14.45#map=17/50.1/14.45",
+      )
+    })
+
+    it("who goes gets the calendar as the main button", async () => {
+      await renderWithRouter(
+        <EventDetailView event={anEventDetail({ myParticipation: "approved" })} />,
+      )
+
+      expect(screen.getByRole("button", { name: "Přidat do kalendáře" })).toHaveAttribute(
+        "data-variant",
+        "default",
+      )
+    })
+
+    it.each([
+      ["cancelled", { status: "cancelled" as const }, beforeStart],
+      ["over", {}, afterEnd],
+    ])("a %s event offers no calendar", async (_, overrides, now) => {
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail(overrides)}
+          now={now}
+        />,
+      )
+
+      expect(screen.queryByRole("button", { name: "Přidat do kalendáře" })).not.toBeInTheDocument()
+    })
+  })
+
   it("shows the organizer's actions the page passes in", async () => {
     await renderWithRouter(
       <EventDetailView
