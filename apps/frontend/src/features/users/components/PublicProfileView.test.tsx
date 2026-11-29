@@ -312,7 +312,8 @@ describe("a visitor through the person's invite (#554)", () => {
   })
 
   it("the wall takes the friendship block's place at the top, and Kam jde isn't repeated", async () => {
-    await show()
+    // rated, so the ratings' section shows (#528 hides it without any)
+    await show({ participantSummary: { average: 5, count: 1 } })
     const wall = screen.getByRole("region", { name: "Pozvánka" })
     expect(screen.queryByRole("button", { name: "Přidat do přátel" })).not.toBeInTheDocument()
     expect(screen.queryByText("Kam chodí, vidí jen přátelé.")).not.toBeInTheDocument()
