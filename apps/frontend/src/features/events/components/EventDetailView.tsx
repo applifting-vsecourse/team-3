@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { Ban, ExternalLink, EyeOff, RefreshCw } from "lucide-react"
+import { Ban, EyeOff, RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { ActivityPhoto } from "@/components/ActivityPhoto/ActivityPhoto"
@@ -28,7 +28,6 @@ import { AddToCalendar } from "@/features/events/components/AddToCalendar"
 import { EventFacts } from "@/features/events/components/EventFacts"
 import { EventParticipants } from "@/features/events/components/EventParticipants"
 import { toPin } from "@/features/events/components/EventsMap"
-import { openStreetMapUrl } from "@/features/events/lib/calendarExport"
 import { ShareEventButton } from "@/features/events/components/ShareEventButton"
 import {
   eventDateParts,
@@ -217,7 +216,6 @@ export function EventDetailView({
   ) : null
   const facts = <EventFacts event={event} />
   const map = (
-    <div className="flex flex-col gap-1">
     <div className="h-40 overflow-hidden rounded-lg border border-input">
       <MapView
         isStatic
@@ -233,22 +231,6 @@ export function EventDetailView({
           },
         ]}
       />
-    </div>
-      {/* PO-05: the point itself in a full map, for the way there (PR #416 brings Mapy.com and
-          Google Maps; this link gives way to it) */}
-      <a
-        href={openStreetMapUrl(event)}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex min-h-10 items-center gap-1 self-start text-sm font-medium underline underline-offset-4"
-      >
-        Otevřít v mapách
-        <ExternalLink
-          aria-hidden
-          className="size-4"
-        />
-        <span className="sr-only">(nové okno)</span>
-      </a>
     </div>
   )
   // PO-05: for a plan still ahead; who goes gets it as the panel's main button

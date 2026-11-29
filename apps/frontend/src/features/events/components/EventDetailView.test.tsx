@@ -365,16 +365,12 @@ describe("EventDetailView", () => {
   )
 
   describe("on the way there (PO-05)", () => {
-    it("offers the calendar and the place in a full map for an event ahead", async () => {
-      await renderWithRouter(<EventDetailView event={anEventDetail({ lat: 50.1, lng: 14.45 })} />)
+    it("offers the calendar for an event ahead", async () => {
+      await renderWithRouter(<EventDetailView event={anEventDetail()} />)
 
       expect(screen.getByRole("button", { name: "Přidat do kalendáře" })).toHaveAttribute(
         "data-variant",
         "outline",
-      )
-      expect(screen.getByRole("link", { name: /Otevřít v mapách/ })).toHaveAttribute(
-        "href",
-        "https://www.openstreetmap.org/?mlat=50.1&mlon=14.45#map=17/50.1/14.45",
       )
     })
 

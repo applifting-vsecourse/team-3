@@ -112,7 +112,7 @@ export function googleCalendarUrl(event: CalendarEvent): string {
 export function icsFileName(title: string): string {
   const slug = title
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .slice(0, 60)
@@ -132,9 +132,4 @@ export function downloadIcs(event: CalendarEvent): void {
   link.remove()
   // after the click has handed the file over
   setTimeout(() => URL.revokeObjectURL(href), 0)
-}
-
-/** The event's point in OpenStreetMap, zoomed in on the street (PO-05): the place, not the city. */
-export function openStreetMapUrl({ lat, lng }: { lat: number; lng: number }): string {
-  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`
 }

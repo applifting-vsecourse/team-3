@@ -47,7 +47,7 @@ export type DraftGroup = { activityId: string; localityId: string }
 /**
  * The draft fitted to the other organizer: everything stays but what belongs to a group — a
  * group's event has the group's activity, and who sees it is picked anew for each group. The
- * note says what stayed and what changed, in one line; null when nothing was typed.
+ * note says what stayed (if anything was typed) and what changed, in one line; null when neither.
  */
 export function fitCarriedDraft(
   values: EventFormValues,
@@ -71,6 +71,7 @@ export function fitCarriedDraft(
   if (visibility === "members") {
     changed.push(group ? "Kdo akci uvidí, vyber znovu." : "Akce bez skupiny je veřejná.")
   }
-  if (isDraftEmpty(values) && changed.length === 0) return { draft, note: null }
-  return { draft, note: ["Vyplněné údaje zůstaly.", ...changed].join(" ") }
+  // „zůstaly“ only when something was typed (review #521); otherwise just what changed
+  const said = isDraftEmpty(values) ? changed : ["Vyplněné údaje zůstaly.", ...changed]
+  return { draft, note: said.length > 0 ? said.join(" ") : null }
 }

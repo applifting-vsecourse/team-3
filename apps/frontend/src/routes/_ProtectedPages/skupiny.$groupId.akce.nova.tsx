@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { announcePublished } from "@/features/events/components/announcePublished"
+import { CarriedDraftNote } from "@/features/events/components/CarriedDraftNote"
 import { EventForm } from "@/features/events/components/EventForm"
 import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
@@ -83,14 +84,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               onSwitch={carryTo}
             />
           ) : null}
-          {fitted?.note && isAdmin && group?.status !== "inactive" ? (
-            <p
-              role="status"
-              className="text-sm text-muted-foreground"
-            >
-              {fitted.note}
-            </p>
-          ) : null}
+          <CarriedDraftNote note={isAdmin && group?.status !== "inactive" ? fitted?.note : null} />
           {group?.status === "inactive" ? (
             <InactiveGroupNotice />
           ) : catalog && group && !isAdmin ? (

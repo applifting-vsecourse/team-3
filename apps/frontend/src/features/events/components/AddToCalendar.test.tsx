@@ -10,8 +10,16 @@ const original = Object.getOwnPropertyDescriptors(URL)
 afterEach(() => {
   vi.restoreAllMocks()
   Object.defineProperties(URL, {
-    createObjectURL: original.createObjectURL ?? { value: undefined, configurable: true, writable: true },
-    revokeObjectURL: original.revokeObjectURL ?? { value: undefined, configurable: true, writable: true },
+    createObjectURL: original.createObjectURL ?? {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    },
+    revokeObjectURL: original.revokeObjectURL ?? {
+      value: undefined,
+      configurable: true,
+      writable: true,
+    },
   })
 })
 
@@ -42,10 +50,17 @@ describe("AddToCalendar (PO-05)", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Přidat do kalendáře" }))
 
-    const google = screen.getByRole("menuitem", { name: "Google Kalendář" })
-    expect(google).toHaveAttribute("href", expect.stringMatching(/^https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE&/))
+    const google = screen.getByRole("menuitem", {
+      name: "Google Kalendář (otevře se v novém panelu)",
+    })
+    expect(google).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^https:\/\/calendar\.google\.com\/calendar\/render\?action=TEMPLATE&/),
+    )
     expect(google).toHaveAttribute("target", "_blank")
-    expect(screen.getByText("Pozdější změny akce se do kalendáře samy nepromítnou.")).toBeInTheDocument()
+    expect(
+      screen.getByText("Pozdější změny akce se do kalendáře samy nepromítnou."),
+    ).toBeInTheDocument()
   })
 
   it("is the primary button for who goes, an outline one for anyone else", () => {

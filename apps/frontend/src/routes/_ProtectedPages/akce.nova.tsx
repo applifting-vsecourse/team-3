@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { announcePublished } from "@/features/events/components/announcePublished"
+import { CarriedDraftNote } from "@/features/events/components/CarriedDraftNote"
 import { EventForm } from "@/features/events/components/EventForm"
 import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
@@ -59,14 +60,7 @@ function NewEventPage() {
               onSwitch={carryTo}
             />
           ) : null}
-          {fitted?.note ? (
-            <p
-              role="status"
-              className="text-sm text-muted-foreground"
-            >
-              {fitted.note}
-            </p>
-          ) : null}
+          <CarriedDraftNote note={fitted?.note} />
           {/* the form takes its starting values once: it waits for the locality to be known */}
           {catalog && shown.slug !== undefined ? (
             <EventForm

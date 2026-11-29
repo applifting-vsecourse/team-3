@@ -83,7 +83,7 @@ export function AddToCalendar({ event, isProminent = false, className }: AddToCa
             rel="noopener noreferrer"
           >
             <ExternalLink aria-hidden />
-            Google Kalendář
+            Google Kalendář <span className="sr-only">(otevře se v novém panelu)</span>
           </a>
         </DropdownMenuItem>
         <DropdownMenuLabel className="text-caption font-normal text-muted-foreground">

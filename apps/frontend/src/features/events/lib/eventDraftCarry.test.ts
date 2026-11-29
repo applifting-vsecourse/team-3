@@ -124,4 +124,14 @@ describe("carrying a draft over „Pořádá“ (QA-11)", () => {
     expect(draft).not.toHaveProperty("localityId")
     expect(draft).not.toHaveProperty("activityId")
   })
+
+  // review #521: nothing typed, so nothing „zůstalo“ – only what changed is said
+  it("nothing typed but something changed: the note says only the change", () => {
+    expect(fitCarriedDraft({ ...empty, activityId: "a-florbal" }, group).note).toBe(
+      "Aktivita je teď podle skupiny.",
+    )
+    expect(fitCarriedDraft({ ...empty, visibility: "members" }, null).note).toBe(
+      "Akce bez skupiny je veřejná.",
+    )
+  })
 })
