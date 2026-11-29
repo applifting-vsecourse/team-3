@@ -49,6 +49,10 @@ const eventParticipantSchema = z.object({ id: z.string(), name: z.string() })
 
 export type EventParticipant = z.infer<typeof eventParticipantSchema>
 
+/** Who the event is for (#543), in the order the form offers them. */
+export const EVENT_LEVELS = ["all", "beginner", "intermediate", "advanced"] as const
+export type EventLevel = (typeof EVENT_LEVELS)[number]
+
 /** GET /api/events/:id */
 export const eventDetailSchema = publicEventSchema.extend({
   description: z.string().nullable(),
@@ -59,6 +63,11 @@ export const eventDetailSchema = publicEventSchema.extend({
   /** `hidden`: deactivated by the superadmin (#308); only the superadmin gets it, anyone else a 404. */
   status: z.enum(["published", "cancelled", "hidden"]),
   cancelReason: z.string().nullable(),
+  /** The practical facts (#543), each null when not given: CZK per person, 0 = free. */
+  priceCzk: z.number().int().nullish(),
+  level: z.enum(EVENT_LEVELS).nullish(),
+  /** „Co s sebou“ */
+  whatToBring: z.string().nullish(),
   /** Approved participants, only for those taking part (#174); null for anyone else, who gets only the occupancy. */
   participants: z.array(eventParticipantSchema).nullable(),
   /** The signed-in user's own participation; null for a visitor or someone not in. */
@@ -165,6 +174,8 @@ export const EVENT_TITLE_MAX_LENGTH = 120
 export const EVENT_DESCRIPTION_MAX_LENGTH = 2000
 export const EVENT_ADDRESS_MAX_LENGTH = 200
 export const EVENT_MAX_PARTICIPANTS = 500
+export const WHAT_TO_BRING_MAX_LENGTH = 200
+export const EVENT_MAX_PRICE_CZK = 100_000
 
 /** The body of POST /api/events. The organizer is the signed-in user, never sent. */
 export type EventInput = {
@@ -188,6 +199,11 @@ export type EventInput = {
   groupId?: string
   /** `members`: only the group's members see it and join it; only with `groupId`. */
   visibility?: "public" | "members"
+  /** CZK per person, 0 = free (#543); null = not given, when editing it clears the price. */
+  priceCzk?: number | null
+  level?: EventLevel | null
+  /** „Co s sebou“ (#543); null = not given. */
+  whatToBring?: string | null
 }
 
 /**

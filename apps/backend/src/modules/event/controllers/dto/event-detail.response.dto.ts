@@ -1,4 +1,8 @@
-import { EventDetailView } from '@/modules/event/domain/event';
+import {
+  EVENT_LEVELS,
+  EventDetailView,
+  EventLevel,
+} from '@/modules/event/domain/event';
 import { ApiProperty } from '@nestjs/swagger';
 import { PublicEventResponseDto } from './public-event.response.dto';
 
@@ -51,6 +55,28 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
     description: 'Set when the event is cancelled',
   })
   cancelReason!: string | null;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'CZK per person (#543); 0 = free, null = not given (show nothing, never „free“)',
+  })
+  priceCzk!: number | null;
+
+  @ApiProperty({
+    enum: EVENT_LEVELS,
+    nullable: true,
+    description: 'Who the event is for (#543); null = not given',
+  })
+  level!: EventLevel | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '„Co s sebou“ (#543); null = not given',
+  })
+  whatToBring!: string | null;
 
   @ApiProperty({
     type: [EventParticipantDto],
@@ -114,6 +140,9 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       visibility: event.visibility,
       status: event.status,
       cancelReason: event.cancelReason,
+      priceCzk: event.priceCzk,
+      level: event.level,
+      whatToBring: event.whatToBring,
       participants: event.participants,
       myParticipation: event.myParticipation,
       viewerSignedIn: event.viewerSignedIn,
