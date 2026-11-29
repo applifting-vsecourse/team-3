@@ -120,10 +120,12 @@ export class HomeService {
     const ratings = picks.wellRated
       ? await this.homeRepository.findRatingSummaries(ratingOwnersOf(events))
       : new Map();
-    return keepPicked(events, picks, viewer, ratings).slice(
+    const picked = keepPicked(events, picks, viewer, ratings).slice(
       0,
       options.limit ?? PUBLIC_EVENTS_LIMIT,
     );
+    // the viewer's own role on each card, as GET /events has it (QA-06)
+    return this.eventsService.withViewerRoles(picked, viewerId);
   }
 
   /**
