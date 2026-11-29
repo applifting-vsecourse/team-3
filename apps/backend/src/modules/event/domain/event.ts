@@ -136,6 +136,8 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   canModerate: boolean;
   /** Why it was deactivated; only for the superadmin, null for anyone else (#308, review #380). */
   hiddenReason: string | null;
+  /** The signed-in viewer saved the event for later (PO-07, #546); false for a visitor. */
+  saved: boolean;
 };
 
 /** The two sections of a group's page (B-055): Nadcházející and Proběhlé. */
@@ -151,13 +153,15 @@ export type GroupEvents = { upcoming: GroupEvent[]; past: GroupEvent[] };
  * Tabs of „Moje akce“ (B-035). Under `organizing` are the events of the groups
  * I'm an admin of too (B-055). `groups`: Moje › Akce › Z mých skupin (#304),
  * events of my groups I don't go to yet. `past`: Moje › Akce › Proběhlé
- * (#367), the history that used to be on the profile.
+ * (#367), the history that used to be on the profile. `saved`: Moje › Akce ›
+ * Uložené (PO-07, #546), events I bookmarked without taking a place.
  */
 export const MY_EVENTS_TABS = [
   'attending',
   'organizing',
   'groups',
   'past',
+  'saved',
 ] as const;
 export type MyEventsTab = (typeof MY_EVENTS_TABS)[number];
 

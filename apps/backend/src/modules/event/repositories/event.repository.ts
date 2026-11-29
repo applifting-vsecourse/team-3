@@ -453,6 +453,31 @@ export class EventRepository {
     return action?.reason ?? null;
   }
 
+  /** Whether the user saved the event for later (PO-07, #546). */
+  async isEventSaved(eventId: string, userId: string): Promise<boolean> {
+    const saved = await this.prisma.savedEvent.findUnique({
+      where: { userId_eventId: { userId, eventId } },
+      select: { createdAt: true },
+    });
+    return saved !== null;
+  }
+
+  /**
+   * Saves the event for the user; saving it again changes nothing (PUT, #546).
+   * ON CONFLICT DO NOTHING, so two clicks at once don't clash on the key.
+   */
+  async saveEvent(eventId: string, userId: string): Promise<void> {
+    await this.prisma.savedEvent.createMany({
+      data: [{ userId, eventId }],
+      skipDuplicates: true,
+    });
+  }
+
+  /** Forgets the saved event; one that wasn't saved is fine too (DELETE, #546). */
+  async unsaveEvent(eventId: string, userId: string): Promise<void> {
+    await this.prisma.savedEvent.deleteMany({ where: { userId, eventId } });
+  }
+
   async findParticipationStatus(
     eventId: string,
     userId: string,

@@ -284,6 +284,7 @@ model User {
 
   organizedEvents        Event[]             @relation("EventOrganizer")
   participations         Participation[]
+  savedEvents            SavedEvent[]
   groupMemberships       GroupMember[]
   ratings                Rating[]
   reports                Report[]            @relation("ReportReporter")
@@ -428,6 +429,7 @@ model Event {
   participantRatings ParticipantRating[]
   payments           Payment[]
   messages           EventMessage[]
+  savedBy            SavedEvent[]
   notifications      NotificationLog[]
 
   @@index([status, visibility, startsAt])
@@ -482,6 +484,19 @@ model Participation {
   @@unique([eventId, userId])
   @@index([userId])
   @@map("participation")
+}
+
+/// Uložená akce (PO-07, #546): záložka „na později“ bez závazku. Nezabírá místo, nepočítá se do kapacity ani minima a pořadatel ji nevidí.
+model SavedEvent {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, eventId])
+  @@index([eventId])
+  @@map("saved_event")
 }
 
 /// Zpráva organizátora všem schváleným účastníkům (B-042). Záznam slouží pro limit 10 zpráv na akci za den.

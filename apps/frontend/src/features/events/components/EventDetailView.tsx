@@ -28,6 +28,10 @@ import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { EventFacts } from "@/features/events/components/EventFacts"
 import { EventParticipants } from "@/features/events/components/EventParticipants"
 import { toPin } from "@/features/events/components/EventsMap"
+import {
+  SaveEventToggle,
+  type SaveEventToggleProps,
+} from "@/features/events/components/SaveEventToggle"
 import { ShareEventButton } from "@/features/events/components/ShareEventButton"
 import {
   eventDateParts,
@@ -64,6 +68,8 @@ type EventDetailViewProps = {
   viewerId?: string | null
   /** „Zprávy od organizátora“ between „O akci“ and „Kdo jde“ (#176, Figma A-05c); the page builds it. */
   messages?: ReactNode
+  /** „Uložit akci“ beside sharing (PO-07, #546), where the page offers it (`canSaveEvent`). */
+  save?: SaveEventToggleProps
 }
 
 /**
@@ -89,6 +95,7 @@ export function EventDetailView({
   organizerGroup,
   viewerId,
   messages,
+  save,
 }: EventDetailViewProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
 
@@ -342,10 +349,19 @@ export function EventDetailView({
               {facts}
               {map}
               {participation}
-              <ShareEventButton
-                event={event}
-                label="Sdílet odkaz"
-              />
+              <div className="flex gap-2">
+                <ShareEventButton
+                  event={event}
+                  label="Sdílet odkaz"
+                  className="flex-1"
+                />
+                {save ? (
+                  <SaveEventToggle
+                    {...save}
+                    placement="panel"
+                  />
+                ) : null}
+              </div>
               {organizerActions}
             </section>
           </article>
@@ -361,11 +377,19 @@ export function EventDetailView({
         back={EVENTS_BACK}
         label="Detail akce"
         action={
-          <ShareEventButton
-            event={event}
-            label="Sdílet"
-            shouldUseShareSheet
-          />
+          <>
+            {save ? (
+              <SaveEventToggle
+                {...save}
+                placement="bar"
+              />
+            ) : null}
+            <ShareEventButton
+              event={event}
+              label="Sdílet"
+              shouldUseShareSheet
+            />
+          </>
         }
       />
       {photo}

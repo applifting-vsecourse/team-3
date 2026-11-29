@@ -15,6 +15,7 @@ import {
   useGroupsEvents,
   useOrganizingEvents,
   usePastEvents,
+  useSavedEvents,
 } from "@/features/events/hooks/useMyEvents"
 import {
   attendingNumbers,
@@ -24,6 +25,7 @@ import {
   organizingRowTail,
   organizingStatus,
   pendingRequestsSummary,
+  savedStatus,
 } from "@/features/events/lib/myEvents"
 import { canRateEvent, canRateParticipants } from "@/features/events/lib/rating"
 
@@ -343,6 +345,55 @@ function OrganizingSection({ title, events }: { title: string; events: MyEvent[]
           />
         </li>
       ))}
+    </EventsSection>
+  )
+}
+
+/**
+ * Uložené (PO-07, #546): the events I saved for later, soonest first — a bookmark, not a place.
+ * A card opens the detail, where the event can be joined or taken out of Uložené. Past and
+ * cancelled events have left the list on the server; nothing to decide there any more.
+ */
+export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; now?: Date }) {
+  const { events, isPending, error, retry } = useSavedEvents(viewerId)
+  if (error) return <MyEventsError onRetry={retry} />
+  if (isPending || !events) return <MyEventsLoading />
+  if (events.length === 0) {
+    return (
+      // Hlas aplikace: what would be here, and how it gets here
+      <MyEventsEmpty>
+        <p>
+          Zatím nemáš nic uloženého. Akci, o které přemýšlíš, si ulož ikonou záložky na jejím
+          detailu – místo tím nezabereš.
+        </p>
+        <Button
+          asChild
+          variant="outline"
+        >
+          <Link to={ROUTES.events}>Projít akce</Link>
+        </Button>
+      </MyEventsEmpty>
+    )
+  }
+  return (
+    <EventsSection title={`Uložené (${events.length})`}>
+      {events.map((event) => {
+        const status = savedStatus(event, now)
+        return (
+          <li key={event.id}>
+            <EventCard
+              event={event}
+              variant="responsive"
+              isGroupShown
+              status={status}
+              // a badge that isn't the occupancy leaves „chybí N“ to the line (DESIGN.md)
+              numbers={status ? attendingNumbers(event, now) : undefined}
+              rowLead={status ? attendingRowLead(event, now) : undefined}
+              titleAs="h3"
+            />
+          </li>
+        )
+      })}
     </EventsSection>
   )
 }

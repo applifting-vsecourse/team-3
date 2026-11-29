@@ -40,6 +40,7 @@ const aView = (overrides: Partial<EventDetailView> = {}): EventDetailView => ({
   canEdit: false,
   canModerate: false,
   hiddenReason: null,
+  saved: false,
   ...overrides,
 });
 
@@ -79,6 +80,13 @@ describe('EventDetailResponseDto.fromDomain', () => {
     expect(
       EventDetailResponseDto.fromDomain(aView({ viewerSignedIn: true }))
         .viewerSignedIn,
+    ).toBe(true);
+  });
+
+  it('passes on whether the viewer saved the event (PO-07, #546)', () => {
+    expect(EventDetailResponseDto.fromDomain(aView()).saved).toBe(false);
+    expect(
+      EventDetailResponseDto.fromDomain(aView({ saved: true })).saved,
     ).toBe(true);
   });
 

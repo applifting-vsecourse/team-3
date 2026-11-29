@@ -28,6 +28,7 @@ type Answers = {
   attending?: unknown[]
   organizing?: unknown[] | Promise<unknown[]>
   groups?: unknown[] | "error"
+  saved?: unknown[]
 }
 
 /** Moje on `url` for a signed-in user, the API answering the events and the groups. */
@@ -41,6 +42,9 @@ async function renderMy(url: string, answers: Answers, seed?: (client: QueryClie
       }
       if (href.includes("me/events") && href.includes("tab=organizing")) {
         return json((await answers.organizing) ?? [])
+      }
+      if (href.includes("me/events") && href.includes("tab=saved")) {
+        return json(answers.saved ?? [])
       }
       if (href.includes("me/groups")) {
         return answers.groups === "error"
@@ -184,6 +188,37 @@ describe("Moje › Akce › Proběhlé: the band's line", () => {
     expect(
       await screen.findByText("Akce, které už proběhly. Hodnotit můžeš do 14 dnů od konce."),
     ).toBeInTheDocument()
+  })
+})
+
+// PO-07, #546: what I saved for later, beside Přihlášen, Pořádám and Proběhlé
+describe("Moje › Akce › Uložené", () => {
+  it("the chip counts the saved events and its tab lists them under its line", async () => {
+    await renderMy("/moje/akce?tab=ulozene", {
+      attending: [],
+      organizing: [],
+      saved: [aMyEvent({ id: "s1", title: "Lezení na Smíchově" })],
+    })
+
+    expect(await tab(/^Uložené · 1$/)).toHaveAttribute("aria-selected", "true")
+    expect(
+      screen.getByText("Akce uložené na později, od nejbližší. Místo tím nezabíráš."),
+    ).toBeInTheDocument()
+    expect(await screen.findByRole("link", { name: "Lezení na Smíchově" })).toHaveAttribute(
+      "href",
+      "/akce/s1",
+    )
+  })
+
+  it("is never the chip Moje opens on by itself", async () => {
+    await renderMy("/moje/akce", {
+      attending: [going],
+      organizing: [],
+      saved: [aMyEvent({ id: "s1" })],
+    })
+
+    expect(await tab(/^Přihlášen · 1$/)).toHaveAttribute("aria-selected", "true")
+    expect(await tab(/^Uložené · 1$/)).toHaveAttribute("aria-selected", "false")
   })
 })
 

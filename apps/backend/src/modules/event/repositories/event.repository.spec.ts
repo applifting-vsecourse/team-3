@@ -1080,3 +1080,44 @@ describe('EventRepository – Proběhlé (#61)', () => {
     });
   });
 });
+
+describe('EventRepository: saved events (PO-07, #546)', () => {
+  it('saving inserts once: a second save is skipped on the key, not an error', async () => {
+    const prisma = mockDeep<PrismaService>();
+
+    await new EventRepository(prisma).saveEvent('e1', 'u1');
+
+    expect(prisma.savedEvent.createMany).toHaveBeenCalledWith({
+      data: [{ userId: 'u1', eventId: 'e1' }],
+      skipDuplicates: true,
+    });
+  });
+
+  it('removing deletes just that user’s bookmark, none is fine too', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.savedEvent.deleteMany.mockResolvedValue({ count: 0 });
+
+    await new EventRepository(prisma).unsaveEvent('e1', 'u1');
+
+    expect(prisma.savedEvent.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', eventId: 'e1' },
+    });
+  });
+
+  it.each([
+    [{ createdAt: new Date() }, true],
+    [null, false],
+  ])('isEventSaved: %j → %s', async (row, expected) => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.savedEvent.findUnique.mockResolvedValue(row as never);
+
+    await expect(
+      new EventRepository(prisma).isEventSaved('e1', 'u1'),
+    ).resolves.toBe(expected);
+    expect(prisma.savedEvent.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId_eventId: { userId: 'u1', eventId: 'e1' } },
+      }),
+    );
+  });
+});

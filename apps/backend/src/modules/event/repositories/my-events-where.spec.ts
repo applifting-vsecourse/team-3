@@ -118,4 +118,24 @@ describe('buildMyEventsWhere › groups (Z mých skupin, #304)', () => {
       },
     });
   });
+
+  it('saved: bookmarked events that are published and not over, members-only only while the user still sees them (PO-07, #546)', () => {
+    expect(buildMyEventsWhere('saved', 'u1', now)).toEqual({
+      AND: [
+        // cancelled and past drop out: nothing left to decide
+        { status: 'published', ...eventNotOverWhere(now) },
+        { savedBy: { some: { userId: 'u1' } } },
+        {
+          OR: [
+            { visibility: { not: 'members' } },
+            { organizerUserId: 'u1' },
+            // as canView: any active member, the group's status doesn't count
+            {
+              group: { members: { some: { userId: 'u1', status: 'active' } } },
+            },
+          ],
+        },
+      ],
+    });
+  });
 });

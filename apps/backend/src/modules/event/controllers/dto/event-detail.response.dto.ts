@@ -100,6 +100,12 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
   })
   hiddenReason!: string | null;
 
+  @ApiProperty({
+    description:
+      'Whether the signed-in user saved the event for later (PO-07, #546): a bookmark, no place; false for a visitor',
+  })
+  saved!: boolean;
+
   static fromDomain(event: EventDetailView): EventDetailResponseDto {
     if (event.status === 'deleted') {
       // the service answers 404 for it; this guards the response shape
@@ -121,6 +127,7 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       canEdit: event.canEdit,
       canModerate: event.canModerate,
       hiddenReason: event.hiddenReason,
+      saved: event.saved,
     };
   }
 }
