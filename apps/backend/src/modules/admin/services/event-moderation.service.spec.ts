@@ -1,4 +1,5 @@
 import { EventModerationRepository } from '@/modules/admin/repositories/event-moderation.repository';
+import { NotificationService } from '@/modules/notification/services/notification.service';
 import {
   BadRequestException,
   ConflictException,
@@ -12,10 +13,16 @@ const now = new Date('2026-11-20T10:00:00.000Z');
 describe('EventModerationService (#308)', () => {
   const setup = (): {
     repository: ReturnType<typeof mock<EventModerationRepository>>;
+    notifications: ReturnType<typeof mock<NotificationService>>;
     service: EventModerationService;
   } => {
     const repository = mock<EventModerationRepository>();
-    return { repository, service: new EventModerationService(repository) };
+    const notifications = mock<NotificationService>();
+    return {
+      repository,
+      notifications,
+      service: new EventModerationService(repository, notifications),
+    };
   };
 
   it('deactivates with the reason and the admin', async () => {
@@ -31,6 +38,32 @@ describe('EventModerationService (#308)', () => {
       'Podvod',
       expect.any(Function),
     );
+  });
+
+  // #464: the organizer hears why, the participants only that it's gone
+  it('tells the organizer the reason and the participants that it is no longer available', async () => {
+    const { repository, notifications, service } = setup();
+    repository.hideEvent.mockResolvedValue({ ok: true });
+
+    await service.hideEvent('e1', 'admin1', '  Podvod  ');
+
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'event-hidden',
+      eventId: 'e1',
+      reason: 'Podvod',
+    });
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'event-hidden-participants',
+      eventId: 'e1',
+    });
+  });
+
+  it('a refused or unknown deactivation tells nobody', async () => {
+    const { repository, notifications, service } = setup();
+    repository.hideEvent.mockResolvedValue(null);
+
+    await expect(service.hideEvent('e1', 'admin1', 'Podvod')).rejects.toThrow();
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   it('restores', async () => {
