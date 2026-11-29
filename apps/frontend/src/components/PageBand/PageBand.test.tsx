@@ -112,6 +112,7 @@ describe("PageBand", () => {
         <PageBand
           variant="section"
           title="Od dobře hodnocených"
+          description="Akce s nejlepším hodnocením"
           isMotifAboveTabs
           action={<button type="button">Založit akci</button>}
         >
@@ -123,6 +124,8 @@ describe("PageBand", () => {
     )
 
     expect(motifBoxes(container)).toHaveLength(1)
+    // the line ends before the ring moved left of the button
+    expect(screen.getByText("Akce s nejlepším hodnocením")).toHaveClass("xl:max-w-2xl")
   })
 
   // review #368: an isolated band shut in Moje's floating „Založit akci“, and the cards scrolling

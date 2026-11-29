@@ -139,6 +139,9 @@ export function PageBand({
             isHero ? "type-lead" : "text-body md:type-intro",
             // a section band on a phone is just the title and its tabs (Figma A-02, A-07, C-01)
             (isSection || isDetail || isCompactOnMobile || isPlainOnMobile) && "hidden md:block",
+            // the lifted motif moved left of the action (/akce): the line ends before its lime
+            // ring, which never sits under text (review #421)
+            action != null && hasTabs && isMotifAboveTabs && "xl:max-w-2xl",
           )}
         >
           {description}
