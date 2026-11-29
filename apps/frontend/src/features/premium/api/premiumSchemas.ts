@@ -56,6 +56,7 @@ export const TOPPING_REFUSALS = [
   "NOT_ORGANIZER",
   "EVENT_NOT_PUBLISHED",
   "EVENT_STARTED",
+  "EVENT_NOT_PUBLIC",
   "ALREADY_PROMOTED",
 ] as const
 export type ToppingRefusal = (typeof TOPPING_REFUSALS)[number]

@@ -174,6 +174,18 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
     expect(within(dialog).queryByRole("button", { name: "Potvrdit" })).not.toBeInTheDocument()
   })
 
+  it("an event that isn't public (the API's EVENT_NOT_PUBLIC): why not, nothing to confirm or buy", async () => {
+    toppingAnswer = () => answer(state({ refusal: "EVENT_NOT_PUBLIC", endsAtIfToppedNow: null }))
+    await renderDialog({ isInitiallyOpen: true })
+
+    const dialog = await screen.findByRole("dialog", { name: "Topovat nejde" })
+    expect(dialog).toHaveAccessibleDescription(
+      "Topovat jde jen veřejnou akci, jiné se v seznamech neukazují.",
+    )
+    expect(within(dialog).queryByRole("button", { name: "Potvrdit" })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole("link", { name: /Koupit|Pořídit/ })).not.toBeInTheDocument()
+  })
+
   it("loading, then an error with a way to try again", async () => {
     let isFailing = true
     toppingAnswer = () =>

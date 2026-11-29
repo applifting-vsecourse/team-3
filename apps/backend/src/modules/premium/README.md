@@ -16,7 +16,7 @@ Zůstatek se nepočítá do sloupce, ale z řádků: z tarifu `3 − použitá t
 ## Pravidla (čisté funkce, každá s testem)
 
 - [`domain/plan.ts`](domain/plan.ts): ceny (`PRICES`: Plus 99 Kč/měsíc, topování 49 Kč — návrh pro PO), `planOf`, pražský měsíc (`pragueMonthOf`, `startOfNextPragueMonth`), prodloužení Plus (`plusValidUntilAfterPayment`, 31. 1. + měsíc = konec února), kdy se topování doplní (`nextRefillAt`: 1. den dalšího pražského měsíce, jen když Plus tehdy ještě platí).
-- [`domain/topping.ts`](domain/topping.ts): topování trvá 3 dny a nejdéle do začátku akce (`toppingEndsAt`), zůstatek (`toppingBalance`), nejdřív se bere z tarifu, protože propadá (`pickToppingSource`), a kdo smí topovat (`toppingRefusal`): jen organizátor (ne ostatní správci skupiny, topování platí jeden člověk ze svého tarifu), zveřejněná akce, která ještě nezačala a topovaná už není (`NOT_ORGANIZER`, `EVENT_NOT_PUBLISHED`, `EVENT_STARTED`, `ALREADY_PROMOTED`). Po skončení topování jde akci topovat znovu.
+- [`domain/topping.ts`](domain/topping.ts): topování trvá 3 dny a nejdéle do začátku akce (`toppingEndsAt`), zůstatek (`toppingBalance`), nejdřív se bere z tarifu, protože propadá (`pickToppingSource`), a kdo smí topovat (`toppingRefusal`): jen organizátor (ne ostatní správci skupiny, topování platí jeden člověk ze svého tarifu), zveřejněná veřejná akce, která ještě nezačala a topovaná už není (`NOT_ORGANIZER`, `EVENT_NOT_PUBLISHED`, `EVENT_STARTED`, `EVENT_NOT_PUBLIC`, `ALREADY_PROMOTED`). Akce jen pro členy nebo neveřejná se v seznamech neukazuje, topování by jí nic nepřineslo. Po skončení topování jde akci topovat znovu.
 - [`domain/card.ts`](domain/card.ts): simulovaná karta. Projde jen testovací karta Stripe `4242 4242 4242 4242`, `4000 0000 0000 0002` banka zamítne (`CARD_DECLINED`, 402), jakékoli jiné platné číslo je `TEST_CARD_ONLY` (400), aby nikdo do dema nezadával svou kartu. Dál Luhn, platnost `MM/RR` do konce měsíce, CVC 3–4 číslice.
 
 ## Souběh
@@ -25,7 +25,7 @@ Každá změna zůstatku běží v jedné transakci pod `pg_advisory_xact_lock(h
 
 - **Topování** zamkne uživatele, pak řádek akce (`SELECT … FOR UPDATE`), znovu ověří pravidla, spočítá zůstatek, zapíše `Topping` a `promotedUntil`. Dvě záložky tak jedno topování neutratí dvakrát a akci netopnou dvakrát.
 - **Potvrzení platby** je idempotentní: stav se mění jen z `pending` (`updateMany` s podmínkou), takže opakovaný požadavek (dvojklik, druhá záložka, ztracená odpověď) najde platbu potvrzenou, odpoví stejně a nic dalšího nedá. Plus se prodlouží ve stejné transakci.
-- **Zrušení akce** (`EventRepository.cancelEvent`) v jedné transakci zruší akci, smaže `promotedUntil` a vrátí běžící topování (`refundEventToppings`). Topování, které už doběhlo, se nevrací.
+- **Zrušení akce** (`EventRepository.cancelEvent`) v jedné transakci zruší akci, smaže `promotedUntil` a vrátí běžící topování (`refundEventToppings`). Topování, které už doběhlo, se nevrací. Stejně je vrátí deaktivace skupiny, která ruší všechny své nadcházející akce (`GroupRepository.deactivateGroup`, `refundGroupEventToppings`). Deaktivace akce superadminem topování nevrací ani nezastaví: po obnovení akce doběhne.
 
 ## API
 

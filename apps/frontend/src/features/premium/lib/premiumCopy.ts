@@ -33,12 +33,17 @@ export const formatToppingEnd = (date: Date): string => {
 export const formatPrice = (crowns: number): string => `${crowns.toLocaleString("cs-CZ")}\u00a0Kč`
 
 /**
- * Czech „z“ or „ze“ before a number, by how it is read: „ze 3“ (tří), „ze 4“, „ze 7“, „ze 17“,
- * „ze 30“…, but „z 2“, „z 5“, „z 20“.
+ * Czech „z“ or „ze“ before a number, by how it is read: „ze 2“ (dvou), „ze 3“ (tří), „ze 4“,
+ * „ze 6“ (šesti), „ze 7“, „ze 16“, „ze 30“, „ze 60“…, but „z 5“, „z 8“, „z 12“, „z 20“.
  */
 export const zOrZe = (count: number): string => {
-  const reading = count >= 20 && count < 100 ? Math.floor(count / 10) : count
-  return [3, 4, 7, 13, 14, 17].includes(reading) || count >= 100 ? "ze" : "z"
+  if (count >= 100) return "ze"
+  // from 20 up the tens are read first: „ze třiceti“, „ze šedesáti“, but „z dvaceti“
+  const isZe =
+    count >= 20
+      ? [3, 4, 6, 7].includes(Math.floor(count / 10))
+      : [2, 3, 4, 6, 7, 13, 14, 16, 17].includes(count)
+  return isZe ? "ze" : "z"
 }
 
 /**
@@ -58,16 +63,18 @@ export const toppingsLeftLabel = (total: number): string => {
   return `${total >= 2 && total <= 4 ? "Zbývají" : "Zbývá"} ${total} topování`
 }
 
+/** „1 dokoupené“, „2 dokoupená“, „5 dokoupených“. */
+const purchasedLabel = (count: number): string =>
+  `${count} ${count === 1 ? "dokoupené" : count <= 4 ? "dokoupená" : "dokoupených"}`
+
 /**
- * Where the toppings come from, after the count: „2 z Plus, 1 dokoupené“; the plan's refill
- * when there is one. Empty for none.
+ * Where the toppings come from, after the count: „2 z tarifu Plus, 1 dokoupené“. Empty for
+ * none.
  */
 export const toppingsDetail = (balance: ToppingBalance): string => {
   const parts = [
     balance.fromPlan > 0 ? `${balance.fromPlan} z tarifu Plus` : null,
-    balance.purchased > 0
-      ? `${balance.purchased} ${balance.purchased === 1 ? "dokoupené" : "dokoupená"}`
-      : null,
+    balance.purchased > 0 ? purchasedLabel(balance.purchased) : null,
   ].filter(Boolean)
   return parts.join(", ")
 }

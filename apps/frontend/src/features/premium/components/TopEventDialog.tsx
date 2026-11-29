@@ -178,7 +178,7 @@ function TopEventBody({
   )
 }
 
-/** Topped already, started or cancelled: why not, and the way out. */
+/** Topped already, started, not public or cancelled: why not, and the way out. */
 function Refused({ state }: { state: ToppingState }) {
   const { title, text } =
     state.refusal === "ALREADY_PROMOTED" && state.promotedUntil
@@ -188,7 +188,12 @@ function Refused({ state }: { state: ToppingState }) {
         }
       : state.refusal === "EVENT_STARTED"
         ? { title: "Topovat už nejde", text: "Akce už začala." }
-        : { title: "Topovat nejde", text: "Zrušenou akci topovat nejde." }
+        : state.refusal === "EVENT_NOT_PUBLIC"
+          ? {
+              title: "Topovat nejde",
+              text: "Topovat jde jen veřejnou akci, jiné se v seznamech neukazují.",
+            }
+          : { title: "Topovat nejde", text: "Zrušenou akci topovat nejde." }
   return (
     <>
       <DialogHeader>

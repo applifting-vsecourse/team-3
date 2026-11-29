@@ -15,3 +15,21 @@ export const refundEventToppings = (
     where: { eventId, refundedAt: null, endsAt: { gt: now } },
     data: { refundedAt: now },
   });
+
+/**
+ * The same for a group that is being deactivated: all its upcoming events are cancelled in
+ * one write (`GroupRepository.deactivateGroup`), so their running toppings go back at once.
+ */
+export const refundGroupEventToppings = (
+  tx: Prisma.TransactionClient,
+  groupId: string,
+  now: Date,
+): Promise<Prisma.BatchPayload> =>
+  tx.topping.updateMany({
+    where: {
+      event: { groupId, startsAt: { gt: now } },
+      refundedAt: null,
+      endsAt: { gt: now },
+    },
+    data: { refundedAt: now },
+  });

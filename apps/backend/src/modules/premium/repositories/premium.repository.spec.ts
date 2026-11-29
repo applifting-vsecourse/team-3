@@ -123,6 +123,38 @@ describe('PremiumRepository.topEvent (#69)', () => {
     expect(prisma.event.update).not.toHaveBeenCalled();
   });
 
+  it('two tabs, one bought topping, two events: the lock lets only one spend it', async () => {
+    const { prisma, repository } = setup();
+    withEvent(prisma, anEvent);
+    prisma.payment.count.mockResolvedValue(1);
+    let used = 0;
+    prisma.topping.count.mockImplementation((async () => used) as never);
+    prisma.topping.create.mockImplementation((async () => {
+      used += 1;
+    }) as never);
+    // the advisory lock: one transaction after the other, as Postgres runs them
+    let queue: Promise<unknown> = Promise.resolve();
+    prisma.$transaction.mockImplementation(((
+      run: (db: unknown) => Promise<unknown>,
+    ) => {
+      const result = queue.then(() => run(prisma));
+      queue = result.catch(() => undefined);
+      return result;
+    }) as never);
+
+    const results = await Promise.all([
+      repository.topEvent('e1', 'org', now, true),
+      repository.topEvent('e2', 'org', now, true),
+    ]);
+
+    expect(results).toEqual([
+      { ok: true, source: 'purchased', endsAt: inDays(3) },
+      { ok: false, refusal: 'NO_TOPPINGS' },
+    ]);
+    expect(prisma.topping.create).toHaveBeenCalledTimes(1);
+    expect(prisma.event.update).toHaveBeenCalledTimes(1);
+  });
+
   it('Plus paid but the paid plan switched off: its toppings are not there', async () => {
     const { prisma, repository } = setup();
     withEvent(prisma, anEvent);

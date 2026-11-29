@@ -283,6 +283,7 @@ describe('PremiumService topping (#69)', () => {
     ['NOT_ORGANIZER', 403],
     ['EVENT_STARTED', 409],
     ['EVENT_NOT_PUBLISHED', 409],
+    ['EVENT_NOT_PUBLIC', 409],
     ['ALREADY_PROMOTED', 409],
   ] as const)('%s → %s', async (refusal, status) => {
     const { repository, service } = setup();

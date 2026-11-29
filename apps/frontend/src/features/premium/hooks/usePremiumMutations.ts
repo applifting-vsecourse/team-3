@@ -28,6 +28,8 @@ export function usePay(
   const queryClient = useQueryClient()
   const paymentId = useRef<string | undefined>(undefined)
   return useMutation({
+    // the card is the mutation's variable: dropped from the cache as soon as the page is left
+    gcTime: 0,
     mutationFn: async (card: CardInput) => {
       paymentId.current ??= paymentSchema.parse(
         await api.post("payments", { json: { product, ...(eventId ? { eventId } : {}) } }).json(),
