@@ -235,7 +235,7 @@ describe("OrganizingEvents", () => {
     expect(screen.getByRole("region", { name: "Zrušené (1)" })).toHaveTextContent("Fotovycházka")
   })
 
-  it("sums up the waiting requests and opens each event's management", async () => {
+  it("opens each event's management and counts its requests on the card", async () => {
     get.mockReturnValue(
       asJson([
         organized({ id: "e1", title: "Deskovky", approvedCount: 4, pendingRequests: 2 }),
@@ -245,16 +245,7 @@ describe("OrganizingEvents", () => {
 
     await renderWithQuery(<OrganizingEvents viewerId="u1" />)
 
-    const summary = await screen.findByRole("status")
-    expect(summary).toHaveTextContent("2 žádosti čekají na schválení")
-    expect(summary).toHaveTextContent("Deskovky (2)")
-    // the event in the strip opens its management, requests first (#529)
-    expect(within(summary).getByRole("link", { name: "Deskovky" })).toHaveAttribute(
-      "href",
-      "/akce/e1/sprava",
-    )
-
-    const [deskovky, foto] = screen.getAllByRole("listitem")
+    const [deskovky, foto] = await screen.findAllByRole("listitem")
     expect(within(deskovky!).getByRole("link", { name: "Deskovky" })).toHaveAttribute(
       "href",
       "/akce/e1/sprava",
@@ -278,13 +269,36 @@ describe("OrganizingEvents", () => {
     expect(within(deskovky).queryByText(/chybí 1 ·/)).not.toBeInTheDocument()
   })
 
-  it("has no strip without requests", async () => {
-    get.mockReturnValue(asJson([organized({ title: "Deskovky" })]))
+  // „Vyžaduje pozornost“ is the page's (#536): it comes in once the events are, even with none
+  it.each([
+    ["with events", [organized({ title: "Deskovky" })]],
+    ["with none", []],
+  ])("shows the attention block above the list once the events are in (%s)", async (_, events) => {
+    get.mockReturnValue(asJson(events))
 
-    await renderWithQuery(<OrganizingEvents viewerId="u1" />)
+    await renderWithQuery(
+      <OrganizingEvents
+        viewerId="u1"
+        attention={<p>Vyžaduje pozornost</p>}
+      />,
+    )
 
-    expect(await screen.findByRole("link", { name: "Deskovky" })).toBeInTheDocument()
-    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+    expect(await screen.findByText("Vyžaduje pozornost")).toBeInTheDocument()
+  })
+
+  it("no attention block while loading or after an error", async () => {
+    get.mockReturnValue({ json: () => Promise.reject(new Error("500")) } as never)
+
+    await renderWithQuery(
+      <OrganizingEvents
+        viewerId="u1"
+        attention={<p>Vyžaduje pozornost</p>}
+      />,
+    )
+
+    expect(screen.queryByText("Vyžaduje pozornost")).not.toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: "Zkusit znovu" })).toBeInTheDocument()
+    expect(screen.queryByText("Vyžaduje pozornost")).not.toBeInTheDocument()
   })
 
   it("with nothing organized says so in one sentence", async () => {
