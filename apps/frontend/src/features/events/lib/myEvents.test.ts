@@ -49,15 +49,15 @@ describe("attendingSections", () => {
 })
 
 describe("attendingNumbers", () => {
-  it("the badge is „Jdu“, so below the minimum the line says how many are missing itself", () => {
+  it("„Jdu · chybí 1 do minima“ says it, so the line doesn't repeat „chybí 1“ (#533)", () => {
     expect(
       attendingNumbers(
         aMyEvent({ approvedCount: 8, minParticipants: 9, maxParticipants: 14, missingToMin: 1 }),
       ),
-    ).toBe("chybí 1 · 8 z 14 · min. 9")
+    ).toBe("8 z 14 · min. 9")
   })
 
-  it("the same for a request still waiting („Čeká na schválení“)", () => {
+  it("„Čeká na schválení“ isn't the occupancy: the line says how many are missing itself", () => {
     expect(
       attendingNumbers(aMyEvent({ myParticipation: "pending", approvedCount: 2, missingToMin: 2 })),
     ).toBe("chybí 2 · 2 z 12 · min. 4")
@@ -78,8 +78,15 @@ describe("attendingNumbers", () => {
 })
 
 describe("attendingStatus", () => {
+  it("„Jdu“ carries whether the event happens: how many are missing to the minimum (#533)", () => {
+    expect(attendingStatus(aMyEvent({ approvedCount: 2, missingToMin: 2 }))).toEqual({
+      kind: "going",
+      missing: 2,
+    })
+  })
+
   it("is „Jdu“ for a place and „Čeká na schválení“ for a request", () => {
-    expect(attendingStatus(aMyEvent())).toEqual({ kind: "going" })
+    expect(attendingStatus(aMyEvent())).toEqual({ kind: "going", missing: 0 })
     expect(attendingStatus(aMyEvent({ myParticipation: "pending" }))).toEqual({ kind: "pending" })
   })
 
@@ -152,9 +159,13 @@ describe("organizingNumbers", () => {
 
 // Figma C-01, C-02: the row card's line on a phone
 describe("row card lines", () => {
-  it("Přihlášen starts with how many are missing, as the badge is the user's place", () => {
-    expect(attendingRowLead(aMyEvent({ approvedCount: 3, missingToMin: 1 }))).toBe("chybí 1")
-    expect(attendingRowLead(aMyEvent())).toBeUndefined()
+  it("a request starts with how many are missing, as its badge is the user's place", () => {
+    expect(
+      attendingRowLead(aMyEvent({ myParticipation: "pending", approvedCount: 3, missingToMin: 1 })),
+    ).toBe("chybí 1")
+    expect(attendingRowLead(aMyEvent({ myParticipation: "pending" }))).toBeUndefined()
+    // „Jdu · chybí 1 do minima“ already says it (#533)
+    expect(attendingRowLead(aMyEvent({ approvedCount: 3, missingToMin: 1 }))).toBeUndefined()
     expect(attendingRowLead(aMyEvent({ status: "cancelled", missingToMin: 2 }))).toBeUndefined()
   })
 
@@ -317,6 +328,7 @@ describe("initialMyEventsTab (#188)", () => {
 describe("an event going on right now (#272, review #323)", () => {
   // 17:30 in Prague, no end: going on at 18:00, over at midnight
   const running = aMyEvent({ missingToMin: 1, approvedCount: 3 })
+  const runningRequest = aMyEvent({ myParticipation: "pending", missingToMin: 1, approvedCount: 3 })
   const at1800 = new Date("2026-10-23T16:00:00.000Z")
   const before = new Date("2026-10-23T08:00:00.000Z")
 
@@ -326,12 +338,12 @@ describe("an event going on right now (#272, review #323)", () => {
       kind: "in-progress",
     })
     expect(organizingStatus(running, at1800)).toEqual({ kind: "in-progress" })
-    expect(attendingStatus(running, before)).toEqual({ kind: "going" })
+    expect(attendingStatus(running, before)).toEqual({ kind: "going", missing: 1 })
   })
 
   it("no „chybí 1“: once it runs, nobody can join to fill it", () => {
-    expect(attendingRowLead(running, at1800)).toBeUndefined()
-    expect(attendingRowLead(running, before)).toBe("chybí 1")
+    expect(attendingRowLead(runningRequest, at1800)).toBeUndefined()
+    expect(attendingRowLead(runningRequest, before)).toBe("chybí 1")
     expect(attendingNumbers(running, at1800)).not.toMatch(/chybí/)
   })
 

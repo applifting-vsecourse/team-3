@@ -34,6 +34,7 @@ import {
   isEventOver,
   placeName,
 } from "@/features/events/lib/formatEvent"
+import { shareNudge } from "@/features/events/lib/shareNudge"
 
 export type EventBack = Omit<BackLinkProps, "isIconOnlyOnMobile">
 
@@ -139,6 +140,10 @@ export function EventDetailView({
   // says „Proběhlo“ instead (Figma A-05h)
   const isOver = isEventOver(event, now)
   const isHappening = !isCancelled && !isOver && event.missingToMin === 0
+  // a participant of an event short of its minimum: sharing is the next step (PO-06, #533), so
+  // the share button becomes the main one — in the panel on desktop, in the bar on a phone,
+  // which then drops the top bar's „Sdílet“ as the management does (#371)
+  const isShareNudged = shareNudge(event, now) !== null
   // Figma A-05d, A-05c: „Ne 25. 10. · 18:00 · Tělocvična ZŠ Na Pankráci · Praha 4 · do minima chybí 1“
   const line = [
     formatEventStart(event.startsAt),
@@ -305,6 +310,7 @@ export function EventDetailView({
               <ShareEventButton
                 event={event}
                 label="Sdílet odkaz"
+                variant={isShareNudged ? "default" : undefined}
               />
               {organizerActions}
             </section>
@@ -321,11 +327,13 @@ export function EventDetailView({
         back={EVENTS_BACK}
         label="Detail akce"
         action={
-          <ShareEventButton
-            event={event}
-            label="Sdílet"
-            shouldUseShareSheet
-          />
+          isShareNudged ? null : (
+            <ShareEventButton
+              event={event}
+              label="Sdílet"
+              shouldUseShareSheet
+            />
+          )
         }
       />
       {photo}
@@ -352,6 +360,15 @@ export function EventDetailView({
           className="sticky bottom-16 -mx-4 border-t border-border bg-background px-4 py-3 empty:hidden"
         >
           {participation}
+          {isShareNudged ? (
+            <ShareEventButton
+              event={event}
+              label="Sdílet odkaz"
+              shouldUseShareSheet
+              variant="default"
+              className="mt-3 w-full"
+            />
+          ) : null}
         </div>
       </article>
     </>

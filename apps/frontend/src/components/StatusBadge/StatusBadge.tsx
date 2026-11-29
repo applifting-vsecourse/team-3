@@ -13,8 +13,12 @@ export type CapacityStatus =
   // started and not over yet (#272): nobody joins or leaves any more, so no occupancy
   | { kind: "in-progress" }
 
-/** The user's own place, in „Moje akce“ (C-01): „Jdu“, „Čeká na schválení“. */
-export type ParticipationBadge = { kind: "going" } | { kind: "pending" }
+/**
+ * The user's own place, in „Moje akce“ (C-01) and the detail's action: „Čeká na schválení“, or
+ * „Jdu“ with whether the event happens (PO-06, #533) — `missing` to the minimum, 0 once reached;
+ * without it just „Jdu“, where the occupancy is said beside it.
+ */
+export type ParticipationBadge = { kind: "going"; missing?: number } | { kind: "pending" }
 
 export type BadgeStatus = CapacityStatus | ParticipationBadge
 
@@ -51,11 +55,18 @@ const label = (status: BadgeStatus): string => {
     case "in-progress":
       return "Probíhá"
     case "going":
-      return "Jdu"
+      return status.missing === undefined ? "Jdu" : goingLabel(status.missing)
     case "pending":
       return "Čeká na schválení"
   }
 }
+
+/**
+ * My place and whether the event happens, two states in one label (PO-06, #533): „Jdu · chybí 2
+ * do minima“ until the minimum is reached, then „Jdu · koná se“ — the rule of the „Koná se“ stamp.
+ */
+export const goingLabel = (missing: number): string =>
+  missing > 0 ? `Jdu · chybí ${missing} do minima` : "Jdu · koná se"
 
 /** Occupancy of an event, or the user's place in it (Figma: Status badge, DESIGN.md › HobbyHub components). */
 export function StatusBadge({ status, className }: { status: BadgeStatus; className?: string }) {

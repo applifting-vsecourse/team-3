@@ -28,6 +28,7 @@ import {
   isEventOver,
 } from "@/features/events/lib/formatEvent"
 import { canRateEvent } from "@/features/events/lib/rating"
+import { shareNudge } from "@/features/events/lib/shareNudge"
 
 // Signed in means verified (#236): an unverified e-mail can't sign in, and an
 // old session gets the API's 403 EMAIL_NOT_VERIFIED as the error message.
@@ -195,6 +196,7 @@ export function ParticipationAction({
             isPending={isPending}
             onJoin={onJoin}
             onLeave={onLeave}
+            now={now}
             isSecondary
           />
         </div>
@@ -212,6 +214,7 @@ export function ParticipationAction({
         isPending={isPending}
         onJoin={onJoin}
         onLeave={onLeave}
+        now={now}
       />
       {myEvents}
     </Row>
@@ -245,6 +248,7 @@ type JoinControlProps = Pick<
   ParticipationActionProps,
   "event" | "isPending" | "onJoin" | "onLeave"
 > & {
+  now: Date
   isOrganizer: boolean
   /** „Přijdu“ beside „Spravovat akci“: outline, the primary button stays one (Figma A-05 · Stavy). */
   isSecondary?: boolean
@@ -256,6 +260,7 @@ function JoinControl({
   isPending,
   onJoin,
   onLeave,
+  now,
   isSecondary = false,
 }: JoinControlProps) {
   // The control just used goes away with the change („Poslat žádost“ →
@@ -303,6 +308,9 @@ function JoinControl({
     case "approved": {
       // gone again once someone leaves and the minimum is missed
       const isThanks = hasReachedMinimum && event.missingToMin === 0
+      // below the minimum the next step is filling it (PO-06, #533): the page makes its share
+      // button the main one, this says why
+      const nudge = shareNudge(event, now)
       return (
         <>
           {/* focused from code only (after a change), as Status */}
@@ -318,17 +326,21 @@ function JoinControl({
                 line={
                   isThanks
                     ? happeningThanks(event)
-                    : // the organizer makes the changes, nobody needs to tell them
-                      isOrganizer
-                      ? undefined
-                      : changesLine
+                    : (nudge ??
+                      // the organizer makes the changes, nobody needs to tell them
+                      (isOrganizer ? undefined : changesLine))
                 }
                 isFillAnimated
               />
             ) : (
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                <StatusBadge status={{ kind: "going" }} />
-                {isOrganizer ? null : <span className="text-muted-foreground">{changesLine}</span>}
+                {/* my place and whether the event happens (PO-06, #533) */}
+                <StatusBadge status={{ kind: "going", missing: event.missingToMin }} />
+                {nudge ? (
+                  <span className="font-medium">{nudge}</span>
+                ) : isOrganizer ? null : (
+                  <span className="text-muted-foreground">{changesLine}</span>
+                )}
               </p>
             )}
           </div>
