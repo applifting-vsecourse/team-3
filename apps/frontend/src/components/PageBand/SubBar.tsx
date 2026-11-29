@@ -31,7 +31,8 @@ export function SubBar({ back, label, action, isHeading = false }: SubBarProps) 
       />
       <Label className="min-w-0 flex-1 truncate text-sm font-semibold">{label}</Label>
       {/* DESIGN.md: 40 × 40 px on a phone; the kit's `sm` button is 32 px, the bar (56 px) has
-          the room, so the action's own control grows to 40 without changing how it looks */}
+          the room, so the action's own control grows to 40 (at rest it looks the same; its hover and
+          focus highlight is 40 px tall) */}
       {action ? (
         <div
           data-slot="sub-bar-action"
