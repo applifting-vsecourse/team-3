@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   canOrganizeFor,
+  copiedPhotoType,
   eventCopyNote,
   eventCopySearchSchema,
   eventCopyValues,
@@ -85,15 +86,35 @@ describe("canOrganizeFor", () => {
 
 describe("eventCopyNote", () => {
   it("says whose copy it is and that the term is new", () => {
-    expect(eventCopyNote({ title: "Běh Stromovkou", group: null }, false)).toBe(
+    expect(eventCopyNote({ title: "Běh Stromovkou", group: null }, null)).toBe(
       "Kopie akce „Běh Stromovkou“. Vyber nový termín.",
     )
   })
 
-  it("says a group's event became one's own", () => {
-    expect(eventCopyNote({ title: "Běh Stromovkou", group: club }, true)).toBe(
-      "Kopie akce „Běh Stromovkou“. Vyber nový termín. Skupinu Běžci z Letné už nespravuješ, kopie bude tvoje vlastní akce.",
+  // review #539: a members-only event of the group becomes public as one's own
+  it("says a group's event became one's own, public event", () => {
+    expect(eventCopyNote({ title: "Běh Stromovkou", group: club }, "notAdmin")).toBe(
+      "Kopie akce „Běh Stromovkou“. Vyber nový termín. Skupinu Běžci z Letné už nespravuješ, kopie bude tvoje vlastní, veřejná akce.",
     )
+  })
+
+  it("tells a group that is no longer active apart", () => {
+    expect(eventCopyNote({ title: "Běh Stromovkou", group: club }, "inactive")).toBe(
+      "Kopie akce „Běh Stromovkou“. Vyber nový termín. Skupina Běžci z Letné už není aktivní, kopie bude tvoje vlastní, veřejná akce.",
+    )
+  })
+})
+
+describe("copiedPhotoType", () => {
+  it("keeps the type the photo was served with", () => {
+    expect(copiedPhotoType("image/png", "k1.webp")).toBe("image/png")
+  })
+
+  it("without one, takes it from the key's extension, else JPEG", () => {
+    expect(copiedPhotoType("", "events/k1.WEBP")).toBe("image/webp")
+    expect(copiedPhotoType("", "k1.png")).toBe("image/png")
+    expect(copiedPhotoType("", "k1")).toBe("image/jpeg")
+    expect(copiedPhotoType("", "k1.gif")).toBe("image/jpeg")
   })
 })
 

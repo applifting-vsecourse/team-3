@@ -42,6 +42,19 @@ function NewEventPage() {
   const { z: copyId } = Route.useSearch()
   const copy = useEventCopy(copyId, isPending ? undefined : (user?.id ?? null), null)
 
+  if (copy.groupToOpen) {
+    // a group's event the viewer still runs: copied on the group's form (PO-11, #534), with
+    // nothing of this page shown before
+    return (
+      <Navigate
+        to="/skupiny/$groupId/akce/nova"
+        params={{ groupId: copy.groupToOpen }}
+        search={{ z: copyId }}
+        replace
+      />
+    )
+  }
+
   return (
     <>
       <Seo title="Nová akce" />
@@ -60,15 +73,6 @@ function NewEventPage() {
             />
           ) : null}
           {copy.note ? <p className="text-sm text-muted-foreground">{copy.note}</p> : null}
-          {copy.groupToOpen ? (
-            // a group's event the viewer still runs: copied on the group's form (PO-11, #534)
-            <Navigate
-              to="/skupiny/$groupId/akce/nova"
-              params={{ groupId: copy.groupToOpen }}
-              search={{ z: copyId }}
-              replace
-            />
-          ) : null}
           {/* the form takes its starting values once: it waits for the locality to be known,
               and for the event it copies */}
           {catalog && shown.slug !== undefined && !copy.isPending ? (
@@ -81,23 +85,23 @@ function NewEventPage() {
               initialImageSrc={copy.imageSrc}
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}
+              // awaited to the end, the copied photo's download too: the form stays submitting,
+              // so a second click doesn't create the event twice
               onSubmit={async (input, image) => {
                 const photo = await copy.imageFor(image)
-                createEvent.mutate(
-                  { input, image: photo.file },
-                  {
-                    onSuccess: ({ event, imageError }) => {
-                      // the detail as before; the toast leads on to Moje akce › Pořádám (#188)
-                      announcePublished(imageError ?? photo.error)
-                      // replace: „Zpět“ from the new event goes where the user came from, not to an empty form
-                      void navigate({
-                        to: ROUTES.eventDetail,
-                        params: { eventId: event.id },
-                        replace: true,
-                      })
-                    },
-                  },
-                )
+                // a failure is the form's error (createEvent.error)
+                const created = await createEvent
+                  .mutateAsync({ input, image: photo.file })
+                  .catch(() => null)
+                if (!created) return
+                // the detail as before; the toast leads on to Moje akce › Pořádám (#188)
+                announcePublished(created.imageError ?? photo.error)
+                // replace: „Zpět“ from the new event goes where the user came from, not to an empty form
+                void navigate({
+                  to: ROUTES.eventDetail,
+                  params: { eventId: created.event.id },
+                  replace: true,
+                })
               }}
             />
           ) : (

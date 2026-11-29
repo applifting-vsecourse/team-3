@@ -92,23 +92,23 @@ function NewGroupEventPage() {
               initialImageSrc={copy.imageSrc}
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}
+              // awaited to the end, the copied photo's download too: the form stays submitting,
+              // so a second click doesn't create the event twice
               onSubmit={async (input, image) => {
                 const photo = await copy.imageFor(image)
-                createEvent.mutate(
-                  { input, image: photo.file },
-                  {
-                    onSuccess: ({ event, imageError }) => {
-                      // the detail as before; the toast leads on to Moje akce › Pořádám (#188)
-                      announcePublished(imageError ?? photo.error)
-                      // replace: „Zpět“ from the new event goes back to the group, not to an empty form
-                      void navigate({
-                        to: ROUTES.eventDetail,
-                        params: { eventId: event.id },
-                        replace: true,
-                      })
-                    },
-                  },
-                )
+                // a failure is the form's error (createEvent.error)
+                const created = await createEvent
+                  .mutateAsync({ input, image: photo.file })
+                  .catch(() => null)
+                if (!created) return
+                // the detail as before; the toast leads on to Moje akce › Pořádám (#188)
+                announcePublished(created.imageError ?? photo.error)
+                // replace: „Zpět“ from the new event goes back to the group, not to an empty form
+                void navigate({
+                  to: ROUTES.eventDetail,
+                  params: { eventId: created.event.id },
+                  replace: true,
+                })
               }}
             />
           ) : (

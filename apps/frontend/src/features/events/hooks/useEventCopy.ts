@@ -1,28 +1,33 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { api } from "@/lib/api-client"
+import { api, HTTPError } from "@/lib/api-client"
 import { imageUrl, type ImageChange } from "@/lib/image"
 
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import {
   canOrganizeFor,
+  copiedPhotoType,
   COPY_FAILED,
   COPY_REFUSED,
   copyGroupSchema,
   eventCopyNote,
   eventCopyValues,
+  type CopyFallback,
 } from "@/features/events/lib/eventCopy"
 
-const PHOTO_FAILED = "Fotku z původní akce se nepodařilo zkopírovat."
+export const PHOTO_FAILED = "Fotku z původní akce se nepodařilo zkopírovat."
 
-/** The old event's own photo as a file, to upload to the copy: the API keeps it per event. */
+/**
+ * The old event's own photo as a file, to upload to the copy: the API keeps it per event. Not
+ * under the events' key, so refreshing events doesn't download it again.
+ */
 const copiedPhotoQueryOptions = (imageKey: string) =>
   queryOptions({
-    queryKey: ["events", "copied-photo", imageKey] as const,
+    queryKey: ["copied-photo", imageKey] as const,
     queryFn: async () => {
       const blob = await api.get(`images/${encodeURIComponent(imageKey)}`).blob()
-      const extension = blob.type.split("/")[1] ?? "jpg"
-      return new File([blob], `foto.${extension}`, { type: blob.type })
+      const type = copiedPhotoType(blob.type, imageKey)
+      return new File([blob], `foto.${type.split("/")[1]}`, { type })
     },
     staleTime: Infinity,
   })
@@ -58,7 +63,12 @@ export function useEventCopy(
     sourceGroupId !== undefined && groupQuery.data && canOrganizeFor(groupQuery.data)
       ? sourceGroupId
       : undefined
-  const isOwnFallback = sourceGroupId !== undefined && isGroupKnown && groupToOpen === undefined
+  const fallback: CopyFallback | null =
+    sourceGroupId === undefined || !isGroupKnown || groupToOpen !== undefined
+      ? null
+      : groupQuery.data?.status === "inactive"
+        ? "inactive"
+        : "notAdmin"
   const copied = event && isGroupKnown && !groupToOpen ? event : undefined
   const imageKey = copied?.imageKey ?? null
   // fetched ahead, so „Zveřejnit“ doesn't wait for it
@@ -66,19 +76,27 @@ export function useEventCopy(
 
   // answered, whatever the answer: a members-only refusal is neither `event` nor `error`
   const isLoaded = !detail.isPending
-  const note = !copyId
-    ? null
-    : copied
-      ? eventCopyNote(copied, isOwnFallback)
-      : detail.event && !detail.event.canManage
-        ? COPY_REFUSED
-        : isLoaded && !detail.event
-          ? COPY_FAILED
-          : null
+  // not the viewer's to copy: one they can't manage, or the API's 401 / 403 / 404 for it
+  const isRefused =
+    (detail.event !== undefined && !detail.event.canManage) ||
+    detail.isNotFound ||
+    detail.isSignInRequired ||
+    detail.membersOnlyGroupId !== undefined ||
+    (detail.error instanceof HTTPError && detail.error.response.status === 403)
+  const isPending = Boolean(copyId) && (!isLoaded || !isGroupKnown || groupToOpen !== undefined)
+  // nothing until it is decided, so /akce/nova shows no note before handing on to the group's form
+  const note =
+    !copyId || isPending
+      ? null
+      : copied
+        ? eventCopyNote(copied, fallback)
+        : isRefused
+          ? COPY_REFUSED
+          : COPY_FAILED
 
   return {
     /** The form waits: it takes its starting values once. */
-    isPending: Boolean(copyId) && (!isLoaded || !isGroupKnown || groupToOpen !== undefined),
+    isPending,
     groupToOpen,
     values: copied ? eventCopyValues(copied, groupId) : undefined,
     imageSrc: imageKey ? imageUrl(imageKey) : null,

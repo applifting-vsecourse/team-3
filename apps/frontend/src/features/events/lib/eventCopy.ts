@@ -54,15 +54,45 @@ export function eventCopyValues(event: EventDetail, groupId: string | null): Par
   return values
 }
 
+/**
+ * Why a group's event is copied as one's own: the group is no longer running, or the viewer no
+ * longer runs it. Either way the copy is public — only a group's event can be members-only.
+ */
+export type CopyFallback = "inactive" | "notAdmin"
+
 /** The line above the copied form: whose copy it is, and that the term is new. */
-export function eventCopyNote(event: Pick<EventDetail, "title" | "group">, isOwnFallback: boolean) {
+export function eventCopyNote(
+  event: Pick<EventDetail, "title" | "group">,
+  fallback: CopyFallback | null,
+) {
   const lines = [`Kopie akce „${event.title}“. Vyber nový termín.`]
-  if (isOwnFallback && event.group) {
-    lines.push(`Skupinu ${event.group.name} už nespravuješ, kopie bude tvoje vlastní akce.`)
+  if (fallback && event.group) {
+    lines.push(
+      fallback === "inactive"
+        ? `Skupina ${event.group.name} už není aktivní, kopie bude tvoje vlastní, veřejná akce.`
+        : `Skupinu ${event.group.name} už nespravuješ, kopie bude tvoje vlastní, veřejná akce.`,
+    )
   }
   return lines.join(" ")
 }
 
 /** Why there is nothing to copy: an event the viewer can't manage, or one that didn't load. */
-export const COPY_REFUSED = "Zkopírovat jde jen akci, kterou pořádáš. Formulář je prázdný."
+export const COPY_REFUSED = "Zkopírovat jde jen akci, kterou spravuješ. Formulář je prázdný."
 export const COPY_FAILED = "Akci ke zkopírování se nepodařilo načíst. Formulář je prázdný."
+
+const EXTENSION_TYPES: Record<string, string> = {
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+}
+
+/**
+ * The copied photo's type: the one it was served with, else from its key's extension, else
+ * JPEG — the upload refuses a file without one.
+ */
+export function copiedPhotoType(servedType: string, imageKey: string): string {
+  if (servedType) return servedType
+  const extension = imageKey.includes(".") ? imageKey.split(".").pop()!.toLowerCase() : ""
+  return EXTENSION_TYPES[extension] ?? "image/jpeg"
+}

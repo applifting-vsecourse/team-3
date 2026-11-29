@@ -59,7 +59,13 @@ export function EventActions({
           </Link>
         </Button>
       ) : null}
-      {canRepeat ? <RepeatEventButton eventId={event.id} /> : null}
+      {canRepeat ? (
+        // DESIGN › Accessibility: a 40 px target on a phone
+        <RepeatEventButton
+          eventId={event.id}
+          className="min-h-10"
+        />
+      ) : null}
       {canCancelNow ? (
         <CancelEventDialog
           isPending={isCancelling}

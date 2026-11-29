@@ -299,6 +299,8 @@ export function EventForm({
   })
 
   const formRef = useRevealFormErrors(form, errorMessage)
+  // the page's request, or its own work before it (a copied photo's download, PO-11): one submit
+  const isBusy = isSubmitting || form.formState.isSubmitting
 
   const finishTime = (name: "start" | "end") => {
     const raw = form.getValues(name)
@@ -986,9 +988,9 @@ export function EventForm({
           size="lg"
           // D-01d: as wide as its label on desktop
           className="h-11 w-full md:w-auto md:self-start"
-          disabled={isSubmitting}
+          disabled={isBusy}
         >
-          {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : null}
+          {isBusy ? <Loader2 className="size-4 animate-spin" /> : null}
           {isEdit ? "Uložit změny" : "Zveřejnit akci"}
         </Button>
       </form>
