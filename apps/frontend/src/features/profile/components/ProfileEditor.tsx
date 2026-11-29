@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { apiErrorCode } from "@/lib/api-client"
-import type { ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
+import type { Activity, ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
 import { cn } from "@/lib/utils"
 import { NAME_MAX_LENGTH, nameProblem } from "@/lib/validation/name"
 
@@ -49,6 +49,18 @@ const FIELD_OF_ERROR: Partial<Record<string, keyof ProfileInput>> = {
   HOME_LOCALITY_CHANGE_LIMIT: "homeLocalityId",
   UNKNOWN_ACTIVITY: "interestIds",
 }
+
+/** What the interest picker gets: the catalog, what is picked and how to (un)pick one. */
+export type InterestChoice = {
+  categories: ActivityCategory[]
+  selected: string[]
+  /** While the profile saves. */
+  isDisabled: boolean
+  onToggle: (activity: Activity) => void
+}
+
+/** As many as the API takes (profileInputSchema). */
+const MAX_INTERESTS = 50
 
 /** Who sees it (B-014, #64); the circles are nested, the widest first. */
 export const VISIBILITY_LABEL: Record<ProfileVisibility, string> = {
@@ -87,6 +99,8 @@ export type ProfileEditorProps = {
   categories: ActivityCategory[]
   localities: Locality[]
   knownInterests?: { id: string; name: string }[]
+  /** The onboarding's picker by category in place of the search (PO 26. 11.); /profil/upravit puts it in. */
+  interestChoice?: (choice: InterestChoice) => ReactNode
   onSave: (
     settings: ProfileInput,
     photo?: PhotoChange,
@@ -139,6 +153,7 @@ export function ProfileEditor({
   categories,
   localities,
   knownInterests = [],
+  interestChoice,
   onSave,
   onboarding,
 }: ProfileEditorProps) {
@@ -377,17 +392,24 @@ export function ProfileEditor({
             name="interestIds"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Zájmy</FormLabel>
-                <FormControl>
-                  <ActivityCombobox
-                    categories={categories}
-                    value=""
-                    disabled={isBusy || field.value.length >= 50}
-                    onChange={(id) => {
-                      if (!field.value.includes(id)) field.onChange([...field.value, id])
-                    }}
-                  />
-                </FormControl>
+                {interestChoice ? (
+                  // the picker is no single control, so a heading names it, not a <label>
+                  <p className="text-sm leading-none font-medium">Zájmy</p>
+                ) : (
+                  <>
+                    <FormLabel>Zájmy</FormLabel>
+                    <FormControl>
+                      <ActivityCombobox
+                        categories={categories}
+                        value=""
+                        disabled={isBusy || field.value.length >= MAX_INTERESTS}
+                        onChange={(id) => {
+                          if (!field.value.includes(id)) field.onChange([...field.value, id])
+                        }}
+                      />
+                    </FormControl>
+                  </>
+                )}
                 {field.value.length ? (
                   <ul
                     className="flex flex-wrap gap-2"
@@ -421,6 +443,31 @@ export function ProfileEditor({
                     Vyber aktivity, které tě zajímají.
                   </p>
                 )}
+                {/* a pick over the limit does nothing, so say why — here by the picked ones, not under
+                    a picker several screens long (review #419) */}
+                {field.value.length >= MAX_INTERESTS ? (
+                  <p
+                    role="status"
+                    className="text-sm text-muted-foreground"
+                  >
+                    Víc než {MAX_INTERESTS} zájmů vybrat nejde. Některý odeber a pak přidej jiný.
+                  </p>
+                ) : null}
+                {/* PO 26. 11.: the same choice by category and activity as in the onboarding;
+                    locked while saving, so no pick is lost when the saved profile comes back */}
+                {interestChoice?.({
+                  categories,
+                  selected: field.value,
+                  isDisabled: isBusy,
+                  onToggle: (activity) =>
+                    field.onChange(
+                      field.value.includes(activity.id)
+                        ? field.value.filter((current) => current !== activity.id)
+                        : field.value.length < MAX_INTERESTS
+                          ? [...field.value, activity.id]
+                          : field.value,
+                    ),
+                })}
                 <FormMessage />
               </FormItem>
             )}

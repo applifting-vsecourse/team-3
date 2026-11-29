@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { activityTreeQueryOptions, localitiesQueryOptions } from "@/lib/catalog/catalogQueryOptions"
@@ -5,8 +6,10 @@ import { activityTreeQueryOptions, localitiesQueryOptions } from "@/lib/catalog/
 import type { ProfileInput, SelfProfile } from "@/features/profile/api/profileSchemas"
 import { useSaveProfile } from "@/features/profile/hooks/useProfileMutations"
 
-import { ProfileEditor } from "./ProfileEditor"
+import { ProfileEditor, type InterestChoice } from "./ProfileEditor"
 import { ProfileError, ProfileLoading } from "./ProfileState"
+
+export type { InterestChoice }
 
 /** Údaje on /profil/upravit (Figma B-06, B-06d): photo, name, bio, who sees what, home locality, interests and „Ukazovat mě v Najdi parťáka“ (#84). */
 function toSettings(profile: SelfProfile): ProfileInput {
@@ -25,9 +28,12 @@ function toSettings(profile: SelfProfile): ProfileInput {
 export function ProfileForm({
   profile,
   onSaved,
+  interestChoice,
 }: {
   profile: SelfProfile
   onSaved?: () => Promise<void>
+  /** The onboarding's picker by category (the route puts it in): PO 26. 11. */
+  interestChoice: (choice: InterestChoice) => ReactNode
 }) {
   const activities = useQuery(activityTreeQueryOptions())
   const localities = useQuery(localitiesQueryOptions())
@@ -51,6 +57,7 @@ export function ProfileForm({
       categories={activities.data}
       localities={localities.data}
       knownInterests={profile.interests}
+      interestChoice={interestChoice}
       onSave={async (settings, photo) => {
         const next = await save.mutateAsync(photo ? { settings, photo } : settings)
         return { settings: toSettings(next), photoKey: next.photoKey }
