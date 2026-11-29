@@ -8,6 +8,7 @@ import {
   MyEvent,
   MyEventsTab,
   NewEvent,
+  NextEvent,
   PublicEvent,
   PublicEventFilters,
   PublicEventSort,
@@ -23,6 +24,7 @@ import {
   MESSAGES_SHOWN,
   remainingMessages,
 } from '@/modules/event/domain/event-message';
+import { isEventOver } from '@/modules/event/domain/event-over';
 import { matchesSearch } from '@/modules/event/domain/event-search';
 import {
   decideUpdate,
@@ -35,6 +37,10 @@ import {
   viewerRoleOf,
 } from '@/modules/event/domain/event-viewer';
 import { rankByInterest } from '@/modules/event/domain/interest';
+import {
+  NextEventSource,
+  pickNextEvent,
+} from '@/modules/event/domain/next-event';
 import { canSeeParticipants } from '@/modules/event/domain/participant-visibility';
 import {
   decideJoin,
@@ -139,6 +145,8 @@ export const PUBLIC_EVENTS_LIMIT = 200;
 // match further in the future can be missed once there are more (BACKLOG B-023).
 export const SCAN_LIMIT = 2000;
 export const MY_EVENTS_LIMIT = 200;
+/** Bounds the one query of „Příště“ (#548); the groups and organizers of one's history have far fewer upcoming events. */
+export const NEXT_EVENT_SCAN_LIMIT = 500;
 
 /** Each event's exact distance from the point (#57); unchanged without a point. */
 const withDistance = (
@@ -261,12 +269,28 @@ export class EventsService {
     tab: MyEventsTab,
     now: Date = new Date(),
   ): Promise<MyEvent[]> {
-    return this.eventRepository.findMyEvents({
+    const events = await this.eventRepository.findMyEvents({
       tab,
       userId,
       now,
       limit: MY_EVENTS_LIMIT,
     });
+    if (tab !== 'past') return events;
+    // „Příště“ (#548) for the events I went to, not the ones I ran
+    const nextEvents = await this.findNextEvents(
+      events.filter(
+        (event) =>
+          event.status === 'published' &&
+          event.myParticipation === 'approved' &&
+          event.organizer.id !== userId,
+      ),
+      userId,
+      now,
+    );
+    return events.map((event) => ({
+      ...event,
+      nextEvent: nextEvents.get(event.id) ?? null,
+    }));
   }
 
   /**
@@ -357,13 +381,21 @@ export class EventsService {
       now,
       { asModerator: true },
     );
-    const [participants, hiddenReason] = await Promise.all([
+    const [participants, hiddenReason, nextEvents] = await Promise.all([
       canSeeParticipants(viewer)
         ? this.eventRepository.findApprovedParticipants(event.id)
         : null,
       // only the superadmin gets a deactivated event, and why (review #380)
       isAdmin && event.status === 'hidden'
         ? this.eventRepository.findHideReason(event.id)
+        : null,
+      // „Příště“ (#548): for who went to it, once it is over; not its organizer
+      viewerId &&
+      viewer?.participation === 'approved' &&
+      !viewer.isOrganizer &&
+      event.status === 'published' &&
+      isEventOver(event, now)
+        ? this.findNextEvents([event], viewerId, now)
         : null,
     ]);
     // someone who withdrew is simply not in
@@ -379,6 +411,7 @@ export class EventsService {
       canEdit: canManageEvent(viewer) || isAdmin,
       canModerate: isAdmin,
       hiddenReason,
+      nextEvent: nextEvents?.get(event.id) ?? null,
     };
   }
 
@@ -906,6 +939,36 @@ export class EventsService {
       message: 'Akce je jen pro členy skupiny.',
       groupId: event.group.id,
     });
+  }
+
+  /**
+   * „Příště“ (#548, PO-15) for each attended event that has one, by its id:
+   * one query for all of them (`findNextEventCandidates`), none without any.
+   */
+  private async findNextEvents(
+    events: PublicEvent[],
+    viewerId: string,
+    now: Date,
+  ): Promise<Map<string, NextEvent>> {
+    const result = new Map<string, NextEvent>();
+    if (events.length === 0) return result;
+    const sources: NextEventSource[] = events.map((event) => ({
+      id: event.id,
+      activityId: event.activity.id,
+      organizerId: event.organizer.id,
+      groupId: event.group?.id ?? null,
+    }));
+    const candidates = await this.eventRepository.findNextEventCandidates({
+      sources,
+      viewerId,
+      now,
+      limit: NEXT_EVENT_SCAN_LIMIT,
+    });
+    for (const source of sources) {
+      const next = pickNextEvent(source, candidates);
+      if (next) result.set(source.id, next);
+    }
+    return result;
   }
 
   private canView(event: EventDetail, viewer: EventViewer): boolean {

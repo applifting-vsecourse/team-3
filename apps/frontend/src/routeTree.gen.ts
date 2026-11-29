@@ -23,6 +23,7 @@ import { Route as TarifyRouteImport } from './routes/tarify'
 import { Route as ZapomenuteHesloRouteImport } from './routes/zapomenute-heslo'
 import { Route as ProtectedPagesPartaciRouteImport } from './routes/_ProtectedPages/partaci'
 import { Route as ProtectedPagesPlatbaRouteImport } from './routes/_ProtectedPages/platba'
+import { Route as ProtectedPagesSpravaRouteImport } from './routes/_ProtectedPages/sprava'
 import { Route as ProtectedPagesUpozorneniRouteImport } from './routes/_ProtectedPages/upozorneni'
 import { Route as ProtectedPagesVitejRouteImport } from './routes/_ProtectedPages/vitej'
 import { Route as AkceEventIdRouteImport } from './routes/akce_.$eventId'
@@ -113,6 +114,11 @@ const ProtectedPagesPartaciRoute = ProtectedPagesPartaciRouteImport.update({
 const ProtectedPagesPlatbaRoute = ProtectedPagesPlatbaRouteImport.update({
   id: '/platba',
   path: '/platba',
+  getParentRoute: () => ProtectedPagesRoute,
+} as any)
+const ProtectedPagesSpravaRoute = ProtectedPagesSpravaRouteImport.update({
+  id: '/sprava',
+  path: '/sprava',
   getParentRoute: () => ProtectedPagesRoute,
 } as any)
 const ProtectedPagesUpozorneniRoute =
@@ -253,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/zapomenute-heslo': typeof ZapomenuteHesloRoute
   '/partaci': typeof ProtectedPagesPartaciRoute
   '/platba': typeof ProtectedPagesPlatbaRoute
+  '/sprava': typeof ProtectedPagesSpravaRoute
   '/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/vitej': typeof ProtectedPagesVitejRoute
   '/akce/$eventId': typeof AkceEventIdRoute
@@ -290,6 +297,7 @@ export interface FileRoutesByTo {
   '/zapomenute-heslo': typeof ZapomenuteHesloRoute
   '/partaci': typeof ProtectedPagesPartaciRoute
   '/platba': typeof ProtectedPagesPlatbaRoute
+  '/sprava': typeof ProtectedPagesSpravaRoute
   '/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/vitej': typeof ProtectedPagesVitejRoute
   '/akce/$eventId': typeof AkceEventIdRoute
@@ -329,6 +337,7 @@ export interface FileRoutesById {
   '/zapomenute-heslo': typeof ZapomenuteHesloRoute
   '/_ProtectedPages/partaci': typeof ProtectedPagesPartaciRoute
   '/_ProtectedPages/platba': typeof ProtectedPagesPlatbaRoute
+  '/_ProtectedPages/sprava': typeof ProtectedPagesSpravaRoute
   '/_ProtectedPages/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/_ProtectedPages/vitej': typeof ProtectedPagesVitejRoute
   '/akce_/$eventId': typeof AkceEventIdRoute
@@ -368,6 +377,7 @@ export interface FileRouteTypes {
     | '/zapomenute-heslo'
     | '/partaci'
     | '/platba'
+    | '/sprava'
     | '/upozorneni'
     | '/vitej'
     | '/akce/$eventId'
@@ -405,6 +415,7 @@ export interface FileRouteTypes {
     | '/zapomenute-heslo'
     | '/partaci'
     | '/platba'
+    | '/sprava'
     | '/upozorneni'
     | '/vitej'
     | '/akce/$eventId'
@@ -443,6 +454,7 @@ export interface FileRouteTypes {
     | '/zapomenute-heslo'
     | '/_ProtectedPages/partaci'
     | '/_ProtectedPages/platba'
+    | '/_ProtectedPages/sprava'
     | '/_ProtectedPages/upozorneni'
     | '/_ProtectedPages/vitej'
     | '/akce_/$eventId'
@@ -585,6 +597,13 @@ declare module '@tanstack/react-router' {
       path: '/platba'
       fullPath: '/platba'
       preLoaderRoute: typeof ProtectedPagesPlatbaRouteImport
+      parentRoute: typeof ProtectedPagesRoute
+    }
+    '/_ProtectedPages/sprava': {
+      id: '/_ProtectedPages/sprava'
+      path: '/sprava'
+      fullPath: '/sprava'
+      preLoaderRoute: typeof ProtectedPagesSpravaRouteImport
       parentRoute: typeof ProtectedPagesRoute
     }
     '/_ProtectedPages/upozorneni': {
@@ -747,6 +766,7 @@ declare module '@tanstack/react-router' {
 interface ProtectedPagesRouteChildren {
   ProtectedPagesPartaciRoute: typeof ProtectedPagesPartaciRoute
   ProtectedPagesPlatbaRoute: typeof ProtectedPagesPlatbaRoute
+  ProtectedPagesSpravaRoute: typeof ProtectedPagesSpravaRoute
   ProtectedPagesUpozorneniRoute: typeof ProtectedPagesUpozorneniRoute
   ProtectedPagesVitejRoute: typeof ProtectedPagesVitejRoute
   ProtectedPagesAkceNovaRoute: typeof ProtectedPagesAkceNovaRoute
@@ -769,6 +789,7 @@ interface ProtectedPagesRouteChildren {
 const ProtectedPagesRouteChildren: ProtectedPagesRouteChildren = {
   ProtectedPagesPartaciRoute: ProtectedPagesPartaciRoute,
   ProtectedPagesPlatbaRoute: ProtectedPagesPlatbaRoute,
+  ProtectedPagesSpravaRoute: ProtectedPagesSpravaRoute,
   ProtectedPagesUpozorneniRoute: ProtectedPagesUpozorneniRoute,
   ProtectedPagesVitejRoute: ProtectedPagesVitejRoute,
   ProtectedPagesAkceNovaRoute: ProtectedPagesAkceNovaRoute,

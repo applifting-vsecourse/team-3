@@ -419,6 +419,39 @@ describe('buildHomeEventSections', () => {
     ]);
   });
 
+  // PO-04 (#532): the same pick looks the same here and on /akce
+  it('„Od dobře hodnocených“ carries the rating that chose each event, the other sections none', () => {
+    const events = [
+      anEvent('missing', { approved: 2 }),
+      anEvent('own', { organizerId: 'u-monika' }),
+      anEvent('of-group', { organizerId: 'u-x', groupId: 'g1' }),
+    ];
+    const ratings = new Map([
+      ['user:u-monika', { average: 4.6, count: 12 }],
+      ['group:g1', { average: 4.9, count: 40 }],
+    ]);
+
+    const sections = buildHomeEventSections(input({ events, ratings }));
+
+    const wellRated = sections.find((section) => section.key === 'wellRated');
+    expect(
+      wellRated?.events.map(({ id, organizerRating }) => ({
+        id,
+        organizerRating,
+      })),
+    ).toEqual([
+      { id: 'of-group', organizerRating: { average: 4.9, count: 40 } },
+      { id: 'own', organizerRating: { average: 4.6, count: 12 } },
+    ]);
+    for (const section of sections.filter(
+      (section) => section.key !== 'wellRated',
+    )) {
+      for (const event of section.events) {
+        expect(event.organizerRating).toBeUndefined();
+      }
+    }
+  });
+
   it('the visitor order of Figma A-01d', () => {
     const events = [
       anEvent('panel', { approved: 3 }),

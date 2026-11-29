@@ -107,16 +107,22 @@ export class ProfileService {
 
   async finishOnboarding(
     userId: string,
-    input?: { homeLocalityId: string; interestIds: string[] },
+    input?: {
+      homeLocalityId: string;
+      interestIds: string[];
+      /** The wizard's „Ukazovat mě v Najdi parťáka“ (PO 29. 11.); left out = unchanged. */
+      partnerDiscoverable?: boolean;
+    },
   ): Promise<{
     onboardingCompletedAt: Date;
     localitySlug: string | null;
     hasInterests: boolean;
   }> {
-    const saved = await this.repository.finishOnboarding(
-      userId,
-      input ? await this.preferences(input) : {},
-    );
+    const preferences = input ? await this.preferences(input) : {};
+    if (input?.partnerDiscoverable !== undefined) {
+      preferences.partnerDiscoverable = input.partnerDiscoverable;
+    }
+    const saved = await this.repository.finishOnboarding(userId, preferences);
     if (!saved?.onboardingCompletedAt) throw new UnauthorizedException();
     return {
       onboardingCompletedAt: saved.onboardingCompletedAt,

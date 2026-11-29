@@ -281,7 +281,18 @@ export const buildHomeEventSections = (
     ).slice(0, limit);
     if (events.length === 0) continue;
     events.forEach((event) => used.add(event.id));
-    sections.push({ key, events });
+    sections.push({
+      key,
+      // the card says why the event is there, as on /akce (PO-04, #532): the
+      // summary that chose it, no query more
+      events:
+        key === 'wellRated'
+          ? events.map((event) => ({
+              ...event,
+              organizerRating: ratings.get(ratingKeyOf(event)),
+            }))
+          : events,
+    });
   }
   return sections;
 };

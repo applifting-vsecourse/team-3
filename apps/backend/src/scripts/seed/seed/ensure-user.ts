@@ -92,7 +92,7 @@ export async function ensureUser(
       ageConfirmedAt: seededAt,
       termsAcceptedAt: seededAt,
       onboardingCompletedAt: seededAt,
-      // Najdi parťáka je jinak opt-in (#84): smyšlené demo účty se ukazují, ať je balíček v demu plný
+      // Najdi parťáka je zapnuté jako výchozí (#555); tady výslovně, ať je balíček v demu plný i po ručním vypnutí
       partnerDiscoverable: true,
     },
   });

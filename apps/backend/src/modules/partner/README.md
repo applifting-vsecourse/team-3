@@ -6,15 +6,24 @@ Balíček karet s lidmi z okolí, které baví to co mě. Na kartě jsou tlačí
 
 Pravidla jsou čisté funkce v [`domain/partner-suggestions.ts`](domain/partner-suggestions.ts) a každé má test.
 
-- **Kdo se může ukázat** (`partnerCandidatesWhere`): ověřený e-mail, není zablokovaný ani smazaný, má dokončený onboarding a zapnuté „Ukazovat mě v Najdi parťáka“ (`User.partnerDiscoverable`, výchozí `false`: ukáže se jen ten, kdo to sám zapne tlačítkem „Ukázat mě“ v Najdi parťáka nebo v úpravě profilu; ochrana soukromí už v návrhu, GDPR čl. 25). Má domovskou lokalitu v obdélníku okruhu a aspoň jeden zájem shodný se mnou. Nikdy já, přátelé ani nikdo, s kým mám řádek `Friendship` v jakémkoli stavu a směru. Výjimkou je jeho žádost, která ještě čeká na mě: „Přidat“ ji přijme, a to je shoda (vzájemný like jako Bumble nebo Tinder). Nikdo, koho jsem za posledních 90 dní přeskočil (`PARTNER_SKIP_DAYS`).
+- **Kdo se může ukázat** (`partnerCandidatesWhere`): ověřený e-mail, není zablokovaný ani smazaný, má dokončený onboarding a zapnuté „Ukazovat mě v Najdi parťáka“ (`User.partnerDiscoverable`, výchozí `true`, vypíná se přepínačem v úpravě profilu nebo na konci onboardingu, #555). Má domovskou lokalitu v obdélníku okruhu a aspoň jeden zájem shodný se mnou. Nikdy já, přátelé ani nikdo, s kým mám řádek `Friendship` v jakémkoli stavu a směru. Výjimkou je jeho žádost, která ještě čeká na mě: „Přidat“ ji přijme, a to je shoda (vzájemný like jako Bumble nebo Tinder). Nikdo, koho jsem za posledních 90 dní přeskočil (`PARTNER_SKIP_DAYS`).
 - **Okruh** (`PARTNER_RADII_KM`): 10, 25, nebo 50 km od středu mé domovské lokality, výchozí je 10. Databáze filtruje obdélník, `rankPartners` pak řeže podle **pásma** vzdálenosti (`distanceBand`, haversine z `shared/geo/distance.ts`), ne podle přesné vzdálenosti. Hranice okruhu tak nic neprozradí jemněji než pásmo na kartě.
-- **Já sám:** balíček vidím jen s dokončeným onboardingem, domovskou lokalitou a zájmy (`missing`: `onboarding`, `locality`, `interests`). Když mám „Ukazovat mě v Najdi parťáka“ vypnuté, nevidím nikoho ani já (`hidden`, vzájemnost jako Bumble Snooze).
-- **Pořadí** (`comparePartners`): nejdřív ti, kdo mi už poslali žádost (první swipy tak často končí shodou), pak víc společných zájmů, pak bližší pásmo vzdálenosti a nakonec `id`, aby se pořadí nemíchalo.
-- **Karta** (`PartnerSuggestion`): jen to, co ukazuje i veřejný profil (#179), tedy jméno a zájmy rozdělené na společné („Oba vás baví“) a ostatní. Dál `hasRequestedMe` („Posílá ti žádost“) a vzdálenost v **pásmu** (`distanceBand`: do 2 km, asi 5 / 10 / 25 km, do 50 km), zaokrouhlenou nahoru. Měří se mezi středy domovských lokalit, ne mezi místy, kde lidé bydlí. Nikdy e-mail, název lokality, souřadnice, fotka, „Kam jde“ ani společné proběhlé akce (o těch rozhodne PO).
+- **Já sám:** balíček vidím jen s dokončeným onboardingem, domovskou lokalitou a zájmy (`missing`: `onboarding`, `locality`, `interests`). Když mám „Ukazovat mě v Najdi parťáka“ vypnuté, nevidím nikoho ani já (`hidden`, vzájemnost jako Bumble Snooze). Při výchozím zapnutí se to týká jen toho, kdo si to vědomě vypnul, a přepínač to říká rovnou („Když to vypneš, neuvidíš tam nikoho ani ty.“).
+- **Pořadí** (`comparePartners`): nejdřív ti, s kým jsem byl na víc akcích (`sharedEventsCount`, #555), pak ti, kdo mi už poslali žádost (první swipy tak často končí shodou), pak víc společných zájmů, pak bližší pásmo vzdálenosti a nakonec `id`, aby se pořadí nemíchalo.
+- **Karta** (`PartnerSuggestion`): jen to, co ukazuje i veřejný profil (#179), tedy jméno a zájmy rozdělené na společné („Oba vás baví“) a ostatní. Dál `hasRequestedMe` („Posílá ti žádost“) a vzdálenost v **pásmu** (`distanceBand`: do 2 km, asi 5 / 10 / 25 km, do 50 km), zaokrouhlenou nahoru. Měří se mezi středy domovských lokalit, ne mezi místy, kde lidé bydlí. Dál `sharedEventsCount` („Společně na 2 akcích“, #555): kolik proběhlých akcí jsme spolu měli, jen počet, nikdy které. Nikdy e-mail, název lokality, souřadnice, fotka ani „Kam jde“.
+
+## Společné akce (#555)
+
+Rozhodnutí PO 29. 11. („byli jsme spolu na akcích zní jako super nápad“). Počítá se v `sharedEventsWhere` (čistá funkce s testem):
+
+- moje i jeho účast musí být `approved` (odhlášení, odmítnutí ani vyřazení se nepočítají),
+- akce je `published` (zrušená, skrytá ani smazaná se nepočítá) a už skončila (`eventOverWhere`, stejné pravidlo jako Proběhlé).
+
+Počty pro celý balíček dá jeden `participation.groupBy` podle `userId` (`PartnerRepository.sharedEventCounts`). Řadí se podle nich celý balíček, takže se musí spočítat pro všechny v obdélníku okruhu, ne jen pro stránku, a pořád je to jeden dotaz. Bez kandidátů se dotaz nepošle. Ven jde jen číslo, nikdy které akce: veřejný profil cizím lidem neukazuje, kam kdo chodí.
 
 ## Stránkování
 
-Balíček se při každém dotazu seřadí celý, všichni v obdélníku okruhu se společným zájmem. Omezení počtu před seřazením by vyřadilo i lidi, které pořadí dává dopředu, a stránkování by je pak už neukázalo. Vrací stránky po 20 (`PARTNER_PAGE_SIZE`) a `nextCursor`. Kurzor je místo poslední karty v pořadí, ne offset. Lidé, které mezitím přeskočím nebo přidám, z balíčku vypadnou, a offset by pak přeskočil stejný počet jiných. Kurzor obsahuje jen klíče pořadí, které jsou vidět i na kartě (žádost, počet společných zájmů, pásmo, id), takže nic neprozradí. Cizí nebo poškozený kurzor vrátí `400 INVALID_CURSOR`.
+Balíček se při každém dotazu seřadí celý, všichni v obdélníku okruhu se společným zájmem. Omezení počtu před seřazením by vyřadilo i lidi, které pořadí dává dopředu, a stránkování by je pak už neukázalo. Vrací stránky po 20 (`PARTNER_PAGE_SIZE`) a `nextCursor`. Kurzor je místo poslední karty v pořadí, ne offset. Lidé, které mezitím přeskočím nebo přidám, z balíčku vypadnou, a offset by pak přeskočil stejný počet jiných. Kurzor obsahuje jen klíče pořadí, které jsou vidět i na kartě (společné akce, žádost, počet společných zájmů, pásmo, id), takže nic neprozradí. Cizí nebo poškozený kurzor vrátí `400 INVALID_CURSOR`, stejně jako kurzor ze starší verze bez společných akcí. Týká se to jen karty otevřené přes nasazení: další načtení balíčku (TanStack refetch začíná od první stránky) dá kurzory nové.
 
 ## API
 
@@ -52,7 +61,22 @@ Vzdálenost se počítá mezi středy domovských lokalit (města nebo městské
 
 ## Na později
 
-- **C3:** kandidáti se načítají a řadí při každé stránce znovu. Pro malé okruhy to stačí. Při tisících lidí v okruhu by bylo lepší řadit v SQL, nebo kandidáty zastropovat až po řazení.
+- **C3:** kandidáti se načítají a řadí při každé stránce znovu, i s jedním dotazem na společné akce pro celý obdélník (`userId IN (…)`). Pro malé okruhy to stačí. Při tisících lidí v okruhu by bylo lepší řadit v SQL, nebo kandidáty zastropovat až po řazení.
 - **C4:** když se klíč pořadí člověka mezi stránkami změní (přidá si společný zájem, pošle mi žádost), může se posunout před kurzor a v tomhle průchodu se neukáže. Ukáže se při dalším otevření.
 - **U5:** chipy na kartě by šlo skládat z `ActivityTag` (dnes vlastní styl kvůli ikoně a tichým chipům).
-- **Otázky pro PO:** společné proběhlé akce v řazení a na kartě, vzájemná viditelnost (skrytý nevidí nikoho), lime razítka, limit 20 a 90 dní pro „Teď ne“.
+- **Otázky pro PO:** lime razítka. Limity (20 denně, 90 dní pro „Teď ne“) PO 29. 11. ponechal.
+
+## Výchozí viditelnost a migrace (#555)
+
+PO 29. 11.: „kdybychom byli hodně opatrný, tak to bude znamenat, že to budou mít všichni vyplé a pak ta funkcionalita nebude fungovat“. Migrace `20261130000000_partner_visible_default` proto jen nastaví výchozí hodnotu sloupce na `true`: **nové účty** jsou vidět hned, vypnout to jde v úpravě profilu nebo na konci onboardingu.
+
+**Stávající účty si nechají svou hodnotu**, migrace nikoho nezapíná ani nevypíná. Od #472 (v mainu 28. 11. 22:29) platilo výchozí `false` a volba se nikam nezapisovala, takže `false` nejde rozlišit na „nikdy nevybral“ a „zapnul a zase vypnul“:
+
+- `user` nemá čas změny volby, jen `updatedAt` celého řádku (mění ho i jméno, lokalita, zájmy);
+- žádná auditní tabulka ani log změn profilu (`NotificationLog`, `FriendRequestLog` a `ModerationAction` se jí netýkají);
+- onboarding se do #555 na viditelnost neptal;
+- řádek `partner_skip` („Teď ne“) není důkaz: „Vrátit“ ho smaže a `POST /api/partners/:id/skip` nekontroluje, že je přeskakující viditelný.
+
+Zapnout všechna `false` by mohlo znovu ukázat někoho, kdo se schoval; nechat je stát stojí jen menší balíček, dokud si člověk nedá „Ukázat mě“ (je na prázdné stránce Najdi parťáka i v profilu). Demo účty jsou vidět ze seedu (`ensureUser` při založení, `seed-content.ts` při každém seedu), ne z migrace.
+
+Ověřeno na PGlite (Postgres) po všech předchozích migracích: `false` zůstane `false` (i s vlastním „Teď ne“), `true` zůstane `true`, nový řádek bez hodnoty dostane `true`. Že migrace mění jen výchozí hodnotu, hlídá `partner-visible-default.migration.spec.ts`.
