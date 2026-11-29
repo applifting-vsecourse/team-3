@@ -17,3 +17,10 @@ Obojí běží pod zámkem řádku akce (jako přihlášení nebo úprava), odpo
 Deaktivovaná akce zmizí ze všech výpisů (`/akce`, mapa, úvodní stránka, Moje akce, profil, skupina, průměry hodnocení): ty berou jen `published` (a Moje akce i `cancelled`). Detail a všechno nad ním je pro každého kromě superadmina 404, i pro organizátora. Superadmin v detailu dostane i důvod deaktivace (`hiddenReason`, poslední nevrácený `hide_event`).
 
 Úprava akce superadminem nemá vlastní endpoint: superadmin smí `PATCH /api/events/:id` a obrázek akce jako organizátor, se stejnými pravidly (ne zrušenou, ne po začátku). Do historie se zatím zapisuje jen deaktivace (typ zásahu pro úpravu chybí, rozhodnutí k #308).
+
+## Nahlášení (#542, B-062)
+
+Běžný uživatel nahlásí akci nebo uživatele přes `POST /api/reports` (modul `report`, jen přihlášený s ověřeným e-mailem a potvrzeným věkem): `targetType` `event`|`user`, `targetId`, `reason` (`spam` = Spam nebo podvod, `inappropriate`, `dangerous`, `other`) a nepovinná poznámka `note` (oříznutá, max. 500 znaků). Organizátor svou akci nenahlásí (409 `OWN_EVENT`), nikdo sám sebe (409 `CANNOT_REPORT_SELF`); neznámá, deaktivovaná nebo smazaná akce a zablokovaný nebo smazaný uživatel je 404. Jedna otevřená nahláška od jednoho člověka na jeden cíl: druhá se pod zámkem řádku nahlašujícího nezapíše a odpověď je stejná 204, takže opakované odeslání nic nezdvojí. Nahlášený se nikde nedozví, kdo to byl.
+
+- `GET /api/admin/reports`: otevřená nahlášení, nejstarší nahoře, s názvem akce nebo jménem uživatele, důvodem, poznámkou a nahlašujícím (jediné místo, kde je vidět).
+- `POST /api/admin/reports/:id/resolve`: vyřešeno (`status = resolved`, `resolvedAt`, `resolvedById`); podruhé 409 `REPORT_NOT_OPEN`. Pak může stejný člověk nahlásit totéž znovu.

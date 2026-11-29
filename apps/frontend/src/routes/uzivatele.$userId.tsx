@@ -18,6 +18,8 @@ import { PastEventCard } from "@/features/events/components/PastEventCard"
 import { ReasonDialog } from "@/features/events/components/ReasonDialog"
 import { FriendshipAction } from "@/features/friends/components/FriendshipAction"
 import { notificationKeys } from "@/features/notifications/api/notificationsQueryOptions"
+import { ReportDialog } from "@/features/reports/components/ReportDialog"
+import { canReportUser } from "@/features/reports/lib/canReport"
 import { publicProfileQueryOptions, publicUserKeys } from "@/features/users/api/publicProfile"
 import { PublicProfileView } from "@/features/users/components/PublicProfileView"
 
@@ -106,6 +108,16 @@ function PublicUserPage() {
                   />
                 ) : null}
               </div>
+            ) : null
+          }
+          report={
+            // PO-17 (#542): signed in, not one's own profile
+            canReportUser(userId, session.user) ? (
+              <ReportDialog
+                targetType="user"
+                targetId={userId}
+                label="Nahlásit uživatele"
+              />
             ) : null
           }
           renderUpcomingEvent={(event) => (
