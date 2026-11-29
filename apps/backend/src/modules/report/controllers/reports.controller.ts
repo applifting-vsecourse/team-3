@@ -57,7 +57,7 @@ export class ReportsController {
   @ApiResponse({
     status: 404,
     description:
-      'Unknown, hidden or deleted event; unknown, blocked or deleted user',
+      'Unknown, hidden or deleted event, or a members-only one outside its group; unknown, blocked or deleted user',
   })
   @ApiResponse({
     status: 409,

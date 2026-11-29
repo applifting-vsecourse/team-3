@@ -83,6 +83,10 @@ describe("ReportDialog (#542)", () => {
     const thanks = await screen.findByRole("dialog", { name: "Nahlášení je odeslané" })
     expect(thanks).toHaveTextContent(REPORT_THANKS)
     expect(REPORT_THANKS).toBe("Díky, podíváme se na to. Nahlášený se nedozví, kdo to nahlásil.")
+    // the focused „Odeslat“ is gone; focus moves to the footer's „Zavřít“, not to the body
+    const focused = document.activeElement
+    expect(focused).toHaveTextContent("Zavřít")
+    expect(focused?.closest('[data-slot="dialog-footer"]')).not.toBeNull()
   })
 
   it("without a note it sends null", async () => {

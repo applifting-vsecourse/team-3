@@ -38,10 +38,26 @@ export class ReportRepository {
             id: report.targetId,
             status: { in: [...REPORTABLE_EVENT_STATUSES] },
           },
-          select: { organizerUserId: true },
+          select: { organizerUserId: true, visibility: true, groupId: true },
         });
         if (!event) return null;
         isOwnTarget = event.organizerUserId === reporterId;
+        // a members-only event outside the group is the same 404 as an unknown one: the
+        // reporter can't see what to report, and the answer mustn't confirm the id
+        if (event.visibility === 'members' && !isOwnTarget) {
+          const member = event.groupId
+            ? await tx.groupMember.findUnique({
+                where: {
+                  groupId_userId: {
+                    groupId: event.groupId,
+                    userId: reporterId,
+                  },
+                },
+                select: { status: true },
+              })
+            : null;
+          if (member?.status !== 'active') return null;
+        }
       } else {
         // a blocked or deleted account has no public profile (404)
         const user = await tx.user.findFirst({

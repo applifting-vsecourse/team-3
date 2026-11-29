@@ -249,8 +249,6 @@ function UpcomingEvents({
 }: {
   profile: PublicProfile
   renderUpcomingEvent: (event: PublicUpcomingEvent) => ReactNode
-  /** „Nahlásit uživatele“ (#542): quiet, under both columns; the route decides who gets it. */
-  report?: ReactNode
 }) {
   if (profile.friendship === "self") return null
   const events = profile.friendship === "friends" ? (profile.upcomingEvents ?? []) : null

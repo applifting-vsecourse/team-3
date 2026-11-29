@@ -106,7 +106,14 @@ export function ReportDialog({ targetType, targetId, label, className }: ReportD
             </DialogHeader>
             <DialogFooter>
               <DialogClose asChild>
-                <Button type="button">Zavřít</Button>
+                <Button
+                  type="button"
+                  // the form with the focused „Odeslat“ is gone: focus moves here, not to the body
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- replaces the focused button
+                  autoFocus
+                >
+                  Zavřít
+                </Button>
               </DialogClose>
             </DialogFooter>
           </>

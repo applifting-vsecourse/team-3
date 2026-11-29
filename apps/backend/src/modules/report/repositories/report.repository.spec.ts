@@ -103,6 +103,39 @@ describe('ReportRepository.create (#542)', () => {
     expect(prisma.report.create).not.toHaveBeenCalled();
   });
 
+  it('a members-only event is null outside the group, like an unknown one', async () => {
+    const { prisma, repository } = setup();
+    prisma.event.findFirst.mockResolvedValue({
+      organizerUserId: 'org',
+      visibility: 'members',
+      groupId: 'g1',
+    } as never);
+
+    prisma.groupMember.findUnique.mockResolvedValueOnce(null);
+    await expect(
+      repository.create('u1', eventReport, decideReport),
+    ).resolves.toBeNull();
+    prisma.groupMember.findUnique.mockResolvedValueOnce({
+      status: 'pending',
+    } as never);
+    await expect(
+      repository.create('u1', eventReport, decideReport),
+    ).resolves.toBeNull();
+    expect(prisma.groupMember.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { groupId_userId: { groupId: 'g1', userId: 'u1' } },
+      }),
+    );
+    expect(prisma.report.create).not.toHaveBeenCalled();
+
+    prisma.groupMember.findUnique.mockResolvedValueOnce({
+      status: 'active',
+    } as never);
+    await expect(
+      repository.create('u1', eventReport, decideReport),
+    ).resolves.toEqual({ ok: true, outcome: 'created' });
+  });
+
   it('reports a user with a public profile, not a blocked or deleted one', async () => {
     const { prisma, repository } = setup();
     prisma.user.findFirst.mockResolvedValueOnce({ id: 'u2' } as never);
