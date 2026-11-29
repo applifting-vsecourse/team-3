@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import { friendListsQueryOptions } from "@/features/friends/api/friendsQueryOptions"
 import { FriendRequestRow, FriendRow, ROWS } from "@/features/friends/components/FriendRows"
 import { FriendsError, NO_ONE_YET } from "@/features/friends/components/FriendsPage"
+import { pendingRequestCount } from "@/features/friends/lib/friends"
 
 /** How many of each the preview shows (Figma B-05f, B-05fd; decided 18. 11.). */
 const REQUESTS_SHOWN = 2
@@ -74,7 +75,8 @@ export function FriendsPreview({
           {lists.incoming.length > REQUESTS_SHOWN || lists.outgoing.length > 0 ? (
             <div className="flex flex-wrap gap-x-2">
               {lists.incoming.length > REQUESTS_SHOWN ? (
-                <MoreLink tab="zadosti">Všechny žádosti ({lists.incoming.length})</MoreLink>
+                // the tab's chip counts them all, sent ones too (QA-10)
+                <MoreLink tab="zadosti">Všechny žádosti ({pendingRequestCount(lists)})</MoreLink>
               ) : null}
               {lists.outgoing.length > 0 ? (
                 <MoreLink tab="zadosti">Odeslané žádosti ({lists.outgoing.length})</MoreLink>

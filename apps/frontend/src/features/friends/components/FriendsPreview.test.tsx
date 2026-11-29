@@ -67,6 +67,14 @@ describe("„Lidé, které znám“ on Můj profil (Figma B-05f, #307)", () => {
     )
   })
 
+  // QA-10: the same count as the chip „Žádosti“ on /profil/pratele, sent ones included
+  it("„Všechny žádosti“ counts the sent ones too, as the tab's chip", async () => {
+    await show(lists({ incoming: [request(7), request(6), request(5)], outgoing: [request(4)] }))
+
+    expect(await screen.findByRole("link", { name: "Všechny žádosti (4)" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Odeslané žádosti (1)" })).toBeInTheDocument()
+  })
+
   it("two requests or fewer: no link to all of them", async () => {
     await show(lists({ incoming: [request(7), request(6)] }))
 
