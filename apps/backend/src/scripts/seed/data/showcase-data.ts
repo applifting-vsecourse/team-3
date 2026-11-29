@@ -769,6 +769,20 @@ export const showcaseFriendships: SeedFriendship[] = [
     status: 'pending',
     daysAgo: 1,
   },
+  // Tomáš: Eliška Němcová má pak s Jakubem dva společné přátele (Petru a Tomáše) a
+  // karta v Najdi parťáka ukáže „2 společní přátelé“ (#477, review #510)
+  {
+    requesterKey: 'u14',
+    addresseeKey: 'spravce',
+    status: 'accepted',
+    daysAgo: 14,
+  },
+  {
+    requesterKey: 'spravce',
+    addresseeKey: 'u24',
+    status: 'accepted',
+    daysAgo: 10,
+  },
   // lidé mimo Prahu
   {
     requesterKey: MAREK,
