@@ -16,7 +16,6 @@ import {
   formatRequestEventStart,
   formatStartInSentence,
   formatUntilDay,
-  groupEventTail,
   isEventInProgress,
   isEventOver,
   pastEventCountLabel,
@@ -125,15 +124,6 @@ describe("the day inside a sentence (QA-16)", () => {
   })
 })
 
-describe("groupEventTail (#70)", () => {
-  it("a members-only event says so after its place, a public one keeps the card's line", () => {
-    expect(groupEventTail({ ...anEvent(), visibility: "members" })).toBe(
-      "Kavárna Pražírna · Praha 8 · jen pro členy",
-    )
-    expect(groupEventTail({ ...anEvent(), visibility: "public" })).toBeUndefined()
-  })
-})
-
 describe("pastEventFacts (#70)", () => {
   it.each([
     [6, "sešlo se 6"],
@@ -144,9 +134,9 @@ describe("pastEventFacts (#70)", () => {
     expect(pastEventFacts({ ...anEvent({ approvedCount }), visibility: "public" })).toBe(label)
   })
 
-  it("members-only says so", () => {
+  it("members-only is the card's tag, not the line (QA-13)", () => {
     expect(pastEventFacts({ ...anEvent({ approvedCount: 6 }), visibility: "members" })).toBe(
-      "sešlo se 6 · jen pro členy",
+      "sešlo se 6",
     )
   })
 

@@ -19,6 +19,7 @@ import {
   sortMyGroups,
 } from '@/modules/group/domain/group';
 import {
+  decideAdminTransfer,
   decideJoin,
   decideLeave,
   decideRequest,
@@ -59,6 +60,11 @@ const MEMBERSHIP_ERRORS: Record<MembershipError, () => HttpException> = {
     new ConflictException({
       code: 'LAST_ADMIN',
       message: 'Poslední správce nemůže ze skupiny odejít',
+    }),
+  NOT_ACTIVE_MEMBER: () =>
+    new ConflictException({
+      code: 'NOT_ACTIVE_MEMBER',
+      message: 'Správcovství jde předat jen členovi skupiny',
     }),
   NOT_PENDING: () =>
     new ConflictException({
@@ -104,12 +110,28 @@ export class GroupsService {
     private readonly notifications: NotificationService,
   ) {}
 
-  /** Active public and closed groups matching the filters, by name. */
-  async getActiveGroups(filters: GroupFilters): Promise<GroupSummary[]> {
-    return this.groupRepository.findActiveGroups({
+  /**
+   * Active public and closed groups matching the filters, by name. A signed-in
+   * viewer gets their own membership on each (QA-05), read in one query for
+   * the whole list.
+   */
+  async getActiveGroups(
+    filters: GroupFilters,
+    viewerId: string | null = null,
+  ): Promise<GroupSummary[]> {
+    const groups = await this.groupRepository.findActiveGroups({
       filters,
       limit: GROUPS_LIMIT,
     });
+    if (!viewerId || groups.length === 0) return groups;
+    const memberships = await this.groupRepository.findViewerMemberships(
+      groups.map((group) => group.id),
+      viewerId,
+    );
+    return groups.map((group) => ({
+      ...group,
+      viewerMembership: memberships.get(group.id) ?? null,
+    }));
   }
 
   /** `viewerId`: the signed-in viewer, whose own membership the page shows. */
@@ -275,6 +297,41 @@ export class GroupsService {
     });
   }
 
+  /**
+   * „Předat správcovství“ (#466): an admin makes an active member the group's
+   * admin and becomes a member — so whoever wants the group kept can hand it
+   * over and then leave. Only an admin of an active group (403 otherwise);
+   * 409 NOT_ACTIVE_MEMBER for anyone else, also when they left meanwhile.
+   */
+  async transferAdmin(
+    groupId: string,
+    adminId: string,
+    userId: string,
+  ): Promise<void> {
+    await this.getActiveGroup(groupId, adminId);
+    await this.assertAdmin(
+      groupId,
+      adminId,
+      'Správcovství může předat jen správce skupiny',
+    );
+    const decision = decideAdminTransfer(
+      await this.groupRepository.findMembership(groupId, userId),
+      userId === adminId,
+    );
+    if (decision.kind === 'error') throw MEMBERSHIP_ERRORS[decision.error]();
+    // either side may have changed since the check (S-3)
+    if (!(await this.groupRepository.transferAdmin(groupId, adminId, userId))) {
+      throw MEMBERSHIP_ERRORS.NOT_ACTIVE_MEMBER();
+    }
+    // the new admin hears of it (review #509), after the write
+    this.notifications.notify({
+      type: 'group-request-decided',
+      groupId,
+      userId,
+      outcome: 'admin',
+    });
+  }
+
   /** Any admin rejects a pending request; it is removed, so the user can ask again. */
   async rejectRequest(
     groupId: string,
@@ -299,7 +356,8 @@ export class GroupsService {
    * out of the list, nobody joins and its waiting requests are removed,
    * since nobody will decide them. Its upcoming events are cancelled with
    * the reason „Skupina už není aktivní“ (B-055); past ones and the members
-   * stay as history. It is final.
+   * stay as history. It is final. The people of each cancelled event hear of
+   * it as of any cancel, upozornění and e-mail with the reason (#463).
    */
   async deactivateGroup(groupId: string, userId: string): Promise<void> {
     await this.getActiveGroup(groupId);
@@ -308,7 +366,14 @@ export class GroupsService {
       userId,
       'Skupinu může deaktivovat jen její správce',
     );
-    await this.groupRepository.deactivateGroup(groupId, new Date());
+    const cancelled = await this.groupRepository.deactivateGroup(
+      groupId,
+      new Date(),
+    );
+    // after the write, as the organizer's cancel (#177): only what really changed
+    for (const eventId of cancelled) {
+      this.notifications.notify({ type: 'event-cancelled', eventId });
+    }
   }
 
   /**

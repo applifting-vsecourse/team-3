@@ -79,6 +79,16 @@ describe('composeEventInApp', () => {
       'Tvoje žádost o účast na akci „Deskovky ve středu“ nebyla přijata.',
     ],
     [
+      { type: 'event-hidden', eventId: 'e1', reason: 'Podvodná akce' },
+      'event_hidden_organizer',
+      'Akci „Deskovky ve středu“ skryl správce HobbyHubu. Důvod: Podvodná akce',
+    ],
+    [
+      { type: 'event-hidden-participants', eventId: 'e1' },
+      'event_hidden',
+      'Akce „Deskovky ve středu“ už není dostupná.',
+    ],
+    [
       { type: 'event-changed', eventId: 'e1', change: { when, place: null } },
       'event_changed',
       'U akce „Deskovky ve středu“ se změnil termín.',
@@ -218,6 +228,17 @@ describe('composeGroupRequestInApp (#86)', () => {
       'group_request_rejected',
       'Tvoje žádost o vstup do skupiny „Volejbal Pankrác“ nebyla přijata.',
     ],
+    // #466, review #509: the member the group was handed over to
+    [
+      {
+        type: 'group-request-decided',
+        groupId: 'g1',
+        userId: 'u2',
+        outcome: 'admin',
+      },
+      'group_admin_granted',
+      'Jsi teď správce skupiny „Volejbal Pankrác“.',
+    ],
   ])(
     '%j says one line about the group, the e-mail’s first',
     (notification, type, text) => {
@@ -318,6 +339,7 @@ describe('notificationPath', () => {
     ['event_cancelled', '/akce/e1'],
     ['event_message', '/akce/e1'],
     ['group_join_request', '/skupiny/e1/sprava'],
+    ['group_admin_granted', '/skupiny/e1/sprava'],
     ['group_request_approved', '/skupiny/e1'],
     ['group_request_rejected', '/skupiny/e1'],
     ['group_announcement', '/skupiny/e1'],

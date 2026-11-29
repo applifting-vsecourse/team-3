@@ -65,6 +65,26 @@ describe('composeMessage', () => {
     });
   });
 
+  // #464: the organizer's e-mail carries the reason and leads to their events (the detail is 404 now)
+  it('a hidden event tells its organizer why, without a link to the event it can no longer open', () => {
+    const message = composeMessage(
+      { type: 'event-hidden', eventId: 'e1', reason: 'Podvodná akce' },
+      context({ person: null }),
+    );
+
+    expect(message.subject).toBe('Akce skrytá správcem: Deskovky ve středu');
+    expect(message.email.quote).toEqual({
+      label: 'Důvod',
+      text: 'Podvodná akce',
+    });
+    // a reply goes to EMAIL_FROM, nobody's inbox (review #507)
+    expect(message.email.paragraphs.join(' ')).not.toContain('odpověz');
+    expect(message.email.action).toEqual({
+      label: 'Otevřít HobbyHub',
+      url: 'https://hobbyhub.example/',
+    });
+  });
+
   it('a rejected request says so without blaming anyone and points to the event', () => {
     const message = composeMessage(
       {
@@ -477,6 +497,28 @@ describe('composeGroupRequestMessage (#86)', () => {
       label: 'Vyřídit žádost',
       url: 'https://hobbyhub.example/skupiny/g1/sprava',
     });
+  });
+
+  // review #509: no gender for the previous admin (DESIGN.md › Copy)
+  it('the new admin hears the group is theirs, with no gender for the previous admin', () => {
+    const message = composeGroupRequestMessage(
+      {
+        type: 'group-request-decided',
+        groupId: 'g1',
+        userId: 'u2',
+        outcome: 'admin',
+      },
+      group,
+      null,
+      'https://hobbyhub.example/',
+    );
+    expect(message.subject).toBe('Jsi správce skupiny: Volejbal Pankrác');
+    const text = message.email.paragraphs.join(' ');
+    expect(text).toContain('Skupina „Volejbal Pankrác“ je teď tvoje.');
+    expect(text).not.toMatch(/předal|pořádal/);
+    expect(message.email.action.url).toBe(
+      'https://hobbyhub.example/skupiny/g1/sprava',
+    );
   });
 
   it('the applicant gets the decision with a link to the group', () => {
