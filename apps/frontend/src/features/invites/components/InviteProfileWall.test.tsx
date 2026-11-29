@@ -87,4 +87,18 @@ describe("the blurred „Kam jde“ behind an invite (#554)", () => {
     expect(screen.getByRole("status", { name: "Načítám pozvánku" })).toBeInTheDocument()
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
   })
+
+  // seen on the stack: `blur` makes the cards a stacking context painted over plain blocks, so
+  // the wall must be lifted above them or it reads blurred (jsdom paints nothing: the classes)
+  it("the wall sits above the blurred cards", async () => {
+    await renderWithRouter(
+      <InviteProfileWall
+        code={CODE}
+        inviter={inviter(2)}
+      />,
+    )
+
+    expect(screen.getByTestId("invite-wall")).toHaveClass("relative", "z-10")
+    expect(screen.getByTestId("invite-wall-placeholders")).toHaveClass("blur-sm")
+  })
 })

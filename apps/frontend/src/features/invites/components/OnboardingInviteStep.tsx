@@ -79,23 +79,26 @@ export function OnboardingInviteStep({
               {error}
             </p>
           ) : null}
-          <Button
-            type="button"
-            className="min-h-11 whitespace-normal"
-            disabled={isSaving}
-            onClick={onAccept}
-          >
-            <UserPlus aria-hidden /> {isSaving ? "Posílám…" : "Poslat žádost o přátelství"}
-          </Button>
-          <Button
-            type="button"
-            variant="link"
-            className="min-h-11 px-0"
-            disabled={isSaving}
-            onClick={onDecline}
-          >
-            Teď ne
-          </Button>
+          {/* the two answers side by side with a gap, stacked on a narrow phone */}
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-6">
+            <Button
+              type="button"
+              className="min-h-11 whitespace-normal"
+              disabled={isSaving}
+              onClick={onAccept}
+            >
+              <UserPlus aria-hidden /> {isSaving ? "Posílám…" : "Poslat žádost o přátelství"}
+            </Button>
+            <Button
+              type="button"
+              variant="link"
+              className="min-h-11 px-0"
+              disabled={isSaving}
+              onClick={onDecline}
+            >
+              Teď ne
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
