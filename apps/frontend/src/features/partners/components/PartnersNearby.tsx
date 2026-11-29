@@ -45,7 +45,8 @@ export function PartnersNearby({ viewerId }: { viewerId: string }) {
         <Button
           type="button"
           variant="ghost"
-          className="min-h-10 self-start"
+          // the text on the content edge, as „Zobrazit všechny“ (#529); the ghost padding stays the target
+          className="-ml-4 min-h-10 self-start"
           disabled={hide.isPending}
           onClick={() =>
             hide.mutate(undefined, {
@@ -54,7 +55,7 @@ export function PartnersNearby({ viewerId }: { viewerId: string }) {
             })
           }
         >
-          Skrýt
+          Skrýt parťáky
         </Button>
       }
     >

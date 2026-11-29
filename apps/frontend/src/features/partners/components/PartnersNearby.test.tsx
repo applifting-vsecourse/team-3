@@ -80,7 +80,7 @@ describe("Parťáci v okolí on the landing page (#474)", () => {
     expect(screen.queryByRole("button", { name: /Přidat/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("article")).not.toBeInTheDocument()
     expect(container.querySelector(".bg-card, .rounded-2xl")).toBeNull()
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Skrýt"])
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Skrýt parťáky"])
   })
 
   it("when the API says it isn't shown, it isn't in the page at all", async () => {
@@ -112,7 +112,7 @@ describe("Parťáci v okolí on the landing page (#474)", () => {
     api.post.mockResolvedValue({})
     const { container } = await show()
 
-    await userEvent.click(await screen.findByRole("button", { name: "Skrýt" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Skrýt parťáky" }))
 
     expect(api.post).toHaveBeenCalledWith("partners/home/hide")
     await waitFor(() => expect(container).toBeEmptyDOMElement())
@@ -127,7 +127,7 @@ describe("Parťáci v okolí on the landing page (#474)", () => {
     api.post.mockRejectedValue(new Error("offline"))
     await show()
 
-    await userEvent.click(await screen.findByRole("button", { name: "Skrýt" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Skrýt parťáky" }))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalled())
     expect(screen.getByRole("region", { name: "Parťáci v okolí" })).toBeInTheDocument()
