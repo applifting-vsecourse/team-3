@@ -160,6 +160,35 @@ export class NotificationService {
     }
   }
 
+  /**
+   * For a job that keeps its own send log (#465, review #506): like
+   * `deliver`, but it throws when the upozornění or an e-mail can't be
+   * written or sent, so the job can release its claim and retry; the e-mail
+   * goes last, so a return means the provider accepted it. `inApp: false`
+   * skips an upozornění an earlier attempt already wrote. False when there
+   * is nobody to tell (the event is gone, the recipient blocked or deleted).
+   */
+  async deliverOrThrow(
+    notification: EventNotification,
+    { inApp }: { inApp: boolean },
+  ): Promise<boolean> {
+    const prepared = await this.prepareEventNotification(notification);
+    if (!prepared) return false;
+    if (inApp) {
+      await this.repository.createInApp(
+        prepared.inAppRecipientIds,
+        prepared.inApp,
+      );
+    }
+    const { recipients, message } = prepared;
+    if (recipients.length === 0) return true;
+    const html = await renderEmail(EventNotificationEmail, message.email);
+    for (const recipient of recipients) {
+      await this.email.sendEmail(recipient.email, message.subject, html);
+    }
+    return true;
+  }
+
   /** Null when the event is gone or there is nobody to tell. */
   private async prepareEventNotification(
     notification: EventNotification,

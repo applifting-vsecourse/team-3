@@ -65,6 +65,30 @@ describe('composeMessage', () => {
     });
   });
 
+  // #465: the event started before the organizer decided; nobody to blame, a way on
+  it('a request left undecided at the start says it can no longer be decided and leads to other events', () => {
+    const message = composeMessage(
+      {
+        type: 'request-decided',
+        eventId: 'e1',
+        userIds: ['u2'],
+        outcome: 'expired',
+      },
+      context({ person: null }),
+    );
+
+    expect(message.subject).toBe(
+      'Žádost o účast už vyřídit nejde: Deskovky ve středu',
+    );
+    expect(message.email.paragraphs[0]).toBe(
+      'Akce „Deskovky ve středu“ začala dřív, než byla tvoje žádost vyřízená. Schválit ani zamítnout ji už nejde.',
+    );
+    expect(message.email.action).toEqual({
+      label: 'Najít jinou akci',
+      url: 'https://hobbyhub.example/akce',
+    });
+  });
+
   // #464: the organizer's e-mail carries the reason and leads to their events (the detail is 404 now)
   it('a hidden event tells its organizer why, without a link to the event it can no longer open', () => {
     const message = composeMessage(

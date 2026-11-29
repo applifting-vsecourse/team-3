@@ -68,6 +68,12 @@ type ParticipationActionProps = {
    * review #380); null while the group loads. Undefined for everyone else.
    */
   outsideGroup?: ReactNode
+  /**
+   * The stars the viewer gave this event (#528): rated, the rating page's link says so and
+   * steps back to a secondary button; null when not rated. Undefined while it loads: no link
+   * yet, so a rated event doesn't flash „Ohodnotit akci“ first.
+   */
+  myEventStars: number | null | undefined
   /** For tests; the event has started once `startsAt` is past it. */
   now?: Date
 }
@@ -90,6 +96,7 @@ export function ParticipationAction({
   onLeave,
   waitlist,
   outsideGroup,
+  myEventStars,
   now = new Date(),
 }: ParticipationActionProps) {
   const isOrganizer = viewer !== null && event.organizer.id === viewer.id
@@ -114,7 +121,12 @@ export function ParticipationAction({
       <Row>
         {canRateOthers ? <RateParticipantsLink eventId={event.id} /> : null}
         {manage}
-        {canRate ? <RateLink eventId={event.id} /> : null}
+        {canRate && myEventStars !== undefined ? (
+          <RateLink
+            eventId={event.id}
+            stars={myEventStars}
+          />
+        ) : null}
         <Alert variant="neutral">
           <Info />
           <AlertTitle>
@@ -596,18 +608,23 @@ function ManageLink({ eventId, isPrimary = false }: { eventId: string; isPrimary
   )
 }
 
-/** The past event's one primary action for who was there: the rating page (C-03, #66). */
-function RateLink({ eventId }: { eventId: string }) {
+/**
+ * The past event's one primary action for who was there: the rating page (C-03, #66). Once
+ * rated, the same page to change it, as a secondary button that says the stars given — the
+ * primary „Ohodnotit akci“ read as if the rating hadn't been saved (#528).
+ */
+function RateLink({ eventId, stars }: { eventId: string; stars: number | null }) {
   return (
     <Button
       asChild
+      variant={stars === null ? "default" : "outline"}
       size="lg"
     >
       <Link
         to={ROUTES.rateEvent}
         params={{ eventId }}
       >
-        Ohodnotit akci
+        {stars === null ? "Ohodnotit akci" : `Tvoje hodnocení ★ ${stars} · Upravit`}
       </Link>
     </Button>
   )

@@ -18,6 +18,8 @@ const organizer: Viewer = { id: "u1" } // the fixture's organizer
 
 type RenderOptions = {
   viewer?: Viewer | null
+  /** Undefined for „still loading“; left out, not rated (null). */
+  myEventStars?: number | null
   isPending?: boolean
   now?: Date
   outsideGroup?: ReactNode
@@ -26,6 +28,7 @@ type RenderOptions = {
 const renderAction = async (event: Partial<EventDetail> = {}, options: RenderOptions = {}) => {
   // a missing viewer is Jakub; an explicit null is a visitor
   const { viewer = jakub, isPending = false, now = before, outsideGroup } = options
+  const myEventStars = "myEventStars" in options ? options.myEventStars : null
   const onJoin = vi.fn().mockResolvedValue(anEventDetail({ ...event, myParticipation: "approved" }))
   const onLeave = vi.fn().mockResolvedValue(undefined)
   await renderWithRouter(
@@ -37,6 +40,7 @@ const renderAction = async (event: Partial<EventDetail> = {}, options: RenderOpt
       onJoin={onJoin}
       onLeave={onLeave}
       outsideGroup={outsideGroup}
+      myEventStars={myEventStars}
       now={now}
     />,
   )
@@ -93,6 +97,7 @@ function Page({
       viewer={jakub}
       signInFrom="/akce/e1"
       isPending={isPending}
+      myEventStars={null}
       onJoin={send}
       onLeave={send}
       now={before}
@@ -370,6 +375,42 @@ describe("ParticipationAction", () => {
     expect(screen.getByRole("link", { name: "Ohodnotit akci" })).toHaveAttribute(
       "href",
       "/akce/e1/hodnoceni",
+    )
+  })
+
+  it("over and already rated: the stars given and the way to change them, as a secondary button (#528)", async () => {
+    await renderAction(
+      { approvedCount: 8, missingToMin: 0, endsAt: afterNow, myParticipation: "approved" },
+      { now: new Date("2026-10-24T08:00:00.000Z"), myEventStars: 5 },
+    )
+
+    // the accessible name is the visible text
+    const link = screen.getByRole("link", { name: "Tvoje hodnocení ★ 5 · Upravit" })
+    expect(link).toHaveAttribute("href", "/akce/e1/hodnoceni")
+    expect(link).toHaveAttribute("data-variant", "outline")
+    expect(screen.queryByRole("link", { name: "Ohodnotit akci" })).not.toBeInTheDocument()
+  })
+
+  it("over, while the viewer's rating loads: no rating link yet, so a rated event doesn't flash „Ohodnotit akci“ (#528)", async () => {
+    await renderAction(
+      { approvedCount: 8, missingToMin: 0, endsAt: afterNow, myParticipation: "approved" },
+      { now: new Date("2026-10-24T08:00:00.000Z"), myEventStars: undefined },
+    )
+
+    expect(
+      screen.queryByRole("link", { name: /Ohodnotit akci|Tvoje hodnocení/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("over and not rated yet, „Ohodnotit akci“ is the primary button", async () => {
+    await renderAction(
+      { approvedCount: 8, missingToMin: 0, endsAt: afterNow, myParticipation: "approved" },
+      { now: new Date("2026-10-24T08:00:00.000Z"), myEventStars: null },
+    )
+
+    expect(screen.getByRole("link", { name: "Ohodnotit akci" })).toHaveAttribute(
+      "data-variant",
+      "default",
     )
   })
 

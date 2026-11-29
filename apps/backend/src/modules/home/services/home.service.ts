@@ -20,9 +20,11 @@ import {
   HomeEventSectionKey,
   HomeViewer,
   orderRecruitingGroups,
+  ratingKeyOf,
 } from '@/modules/home/domain/home-sections';
 import { keepPicked, PickFilters } from '@/modules/home/domain/picked-events';
 import { HomeRepository } from '@/modules/home/repositories/home.repository';
+import { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { LatLng } from '@/shared/geo/distance';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -117,15 +119,23 @@ export class HomeService {
           joinedEventIds: viewerData?.joinedEventIds ?? [],
         }
       : null;
-    const ratings = picks.wellRated
+    const ratings: Map<string, RatingSummary> = picks.wellRated
       ? await this.homeRepository.findRatingSummaries(ratingOwnersOf(events))
       : new Map();
     const picked = keepPicked(events, picks, viewer, ratings).slice(
       0,
       options.limit ?? PUBLIC_EVENTS_LIMIT,
     );
+    // the card says why the event is in the pick (PO-04, #532): the summaries
+    // loaded for the rule, no query more
+    const explained = picks.wellRated
+      ? picked.map((event) => ({
+          ...event,
+          organizerRating: ratings.get(ratingKeyOf(event)),
+        }))
+      : picked;
     // the viewer's own role on each card, as GET /events has it (QA-06)
-    return this.eventsService.withViewerRoles(picked, viewerId);
+    return this.eventsService.withViewerRoles(explained, viewerId);
   }
 
   /**

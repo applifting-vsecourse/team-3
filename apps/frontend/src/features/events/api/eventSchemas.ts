@@ -37,6 +37,9 @@ export const publicEventSchema = z.object({
   distanceKm: z.number().nullable(),
   // Proběhlé only (#61): the event's average rating for its past card; null otherwise
   rating: z.object({ average: z.number().nullable(), count: z.number() }).nullish(),
+  // „Od dobře hodnocených“ only (PO-04, #532): the organizer's rating, a group's event the
+  // group's — why the event is in the pick; null elsewhere
+  organizerRating: z.object({ average: z.number().nullable(), count: z.number() }).nullish(),
   // the organizer's own image (#77), at GET /api/images/:key; none = the activity's photo
   imageKey: z.string().nullish(),
   // only the group's members see it (B-055): every card says „Jen pro členy“ (QA-13)

@@ -79,6 +79,16 @@ describe('composeEventInApp', () => {
       'Tvoje žádost o účast na akci „Deskovky ve středu“ nebyla přijata.',
     ],
     [
+      {
+        type: 'request-decided',
+        eventId: 'e1',
+        userIds: ['u2'],
+        outcome: 'expired',
+      },
+      'request_expired',
+      'Akce „Deskovky ve středu“ začala dřív, než byla tvoje žádost vyřízená.',
+    ],
+    [
       { type: 'event-hidden', eventId: 'e1', reason: 'Podvodná akce' },
       'event_hidden_organizer',
       'Akci „Deskovky ve středu“ skryl správce HobbyHubu. Důvod: Podvodná akce',
@@ -104,11 +114,18 @@ describe('composeEventInApp', () => {
       'Akce „Deskovky ve středu“ byla zrušena.',
     ],
   ])('%j says one short line about the event', (notification, type, text) => {
+    // B-080: the rows that name somebody carry their id, for deleting their account
+    const named = [
+      'request_received',
+      'participant_joined',
+      'participant_left',
+    ].includes(type);
     expect(composeEventInApp(notification, event, jana)).toEqual({
       type,
       targetType: 'event',
       targetId: 'e1',
       text,
+      ...(named ? { actorId: 'u2' } : {}),
     });
   });
 
@@ -252,6 +269,8 @@ describe('composeGroupRequestInApp (#86)', () => {
         targetType: 'group',
         targetId: 'g1',
         text,
+        // B-080: a request names the applicant, deleting their account deletes it
+        ...(type === 'group_join_request' ? { actorId: 'u2' } : {}),
       });
       expect(
         composeGroupRequestMessage(
