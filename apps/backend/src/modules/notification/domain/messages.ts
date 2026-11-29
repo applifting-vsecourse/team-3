@@ -398,7 +398,10 @@ const composeInviteJoinedMessage = (
       // a link that got around: the way to stop it (#406 review)
       friendship === 'friends'
         ? 'Neznáš toho člověka? Odeber ho z přátel a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.'
-        : 'Neznáš toho člověka? Žádost od něj nepřijímej a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+        : friendship === 'requested'
+          ? 'Neznáš toho člověka? Žádost od něj nepřijímej a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.'
+          : // „Teď ne“: no request waits, so nothing to turn down
+            'Neznáš toho člověka? V Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
     ],
     details: [],
     quote: null,

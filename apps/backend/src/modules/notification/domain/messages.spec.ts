@@ -465,7 +465,10 @@ describe('composeFriendMessage (#307, #86)', () => {
     expect(message.email.paragraphs[0]).toBe(
       'Petr Malý je nově na HobbyHubu díky tvé pozvánce.',
     );
-    expect(message.email.paragraphs[2]).toContain('vytvoř nový odkaz');
+    // „Teď ne“: no request waits, so the e-mail doesn't talk about one
+    expect(message.email.paragraphs[2]).toBe(
+      'Neznáš toho člověka? V Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+    );
     expect(message.email.action).toEqual({
       label: 'Zobrazit profil',
       url: 'https://hobbyhub.example/uzivatele/u7',
