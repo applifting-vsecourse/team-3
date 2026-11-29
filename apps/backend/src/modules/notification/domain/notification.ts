@@ -115,14 +115,15 @@ export type Notification =
   /** The one asked accepted: `fromId` accepted the request of `toId`. */
   | { type: 'friend-accepted'; fromId: string; toId: string }
   /**
-   * `fromId` signed up through the invite link of `toId` (#406), told once; `befriended`
-   * when they also took „Přidat do přátel“ in the onboarding.
+   * `fromId` signed up through the invite link of `toId` (#406), told once. `friendship`
+   * (#554): `requested` when the onboarding's last step sent them a request, which waits for
+   * `toId`; `friends` when it accepted the request `toId` had sent first; null for „Teď ne“.
    */
   | {
       type: 'friend-invite-joined';
       fromId: string;
       toId: string;
-      befriended: boolean;
+      friendship: 'requested' | 'friends' | null;
     };
 
 /** What a group's admins and applicants hear about requests to join it (#86). */

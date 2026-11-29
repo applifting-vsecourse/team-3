@@ -5,6 +5,7 @@ import {
   INVITE_DAILY_LIMIT,
   inviteClaim,
   inviteCodeOf,
+  inviteJoinedFriendship,
   inviteLimitSince,
   isNewAccount,
 } from './invite';
@@ -75,9 +76,9 @@ describe('inviteClaim (#406)', () => {
   });
 });
 
-describe('decideInviteAccept (#406)', () => {
+describe('decideInviteAccept (#406, #554: a request, never friends at once)', () => {
   it('refuses one’s own invite', () => {
-    expect(decideInviteAccept(null, INVITER, INVITER, true)).toEqual({
+    expect(decideInviteAccept(null, INVITER, INVITER)).toEqual({
       ok: false,
       refusal: 'SELF',
     });
@@ -85,66 +86,58 @@ describe('decideInviteAccept (#406)', () => {
 
   it('already friends: nothing to write', () => {
     expect(
-      decideInviteAccept(row(INVITER, NEW, 'accepted'), NEW, INVITER, true),
+      decideInviteAccept(row(INVITER, NEW, 'accepted'), NEW, INVITER),
     ).toEqual({ ok: true, action: 'none', state: 'friends' });
   });
 
-  describe('invited', () => {
-    it('no row: friends at once', () => {
-      expect(decideInviteAccept(null, NEW, INVITER, true)).toEqual({
-        ok: true,
-        action: 'befriend',
-        state: 'friends',
-      });
-    });
-
-    it.each([
-      ['the inviter’s request', row(INVITER, NEW, 'pending')],
-      ['my request', row(NEW, INVITER, 'pending')],
-      ['the inviter’s request I rejected', row(INVITER, NEW, 'rejected')],
-    ])('%s becomes the friendship', (_, existing) => {
-      expect(decideInviteAccept(existing, NEW, INVITER, true)).toEqual({
-        ok: true,
-        action: 'promote',
-        state: 'friends',
-      });
+  it('no row: a request that waits for the inviter, not a friendship', () => {
+    expect(decideInviteAccept(null, NEW, INVITER)).toEqual({
+      ok: true,
+      action: 'request',
+      state: 'outgoing',
     });
   });
 
-  it('invited, but the inviter quietly rejected my request: it stays mine', () => {
+  it('the inviter already asks: accepting their request (both said yes)', () => {
     expect(
-      decideInviteAccept(row(NEW, INVITER, 'rejected'), NEW, INVITER, true),
-    ).toEqual({ ok: true, action: 'none', state: 'outgoing' });
+      decideInviteAccept(row(INVITER, NEW, 'pending'), NEW, INVITER),
+    ).toEqual({ ok: true, action: 'accept', state: 'friends' });
   });
 
-  describe('not invited: the ordinary „Přidat do přátel“', () => {
-    it('no row: a request', () => {
-      expect(decideInviteAccept(null, NEW, INVITER, false)).toEqual({
-        ok: true,
-        action: 'request',
-        state: 'outgoing',
-      });
-    });
-
-    it('the inviter already asks: accepting', () => {
-      expect(
-        decideInviteAccept(row(INVITER, NEW, 'pending'), NEW, INVITER, false),
-      ).toEqual({ ok: true, action: 'accept', state: 'friends' });
-    });
-
-    it('I rejected the inviter before: my own request', () => {
-      expect(
-        decideInviteAccept(row(INVITER, NEW, 'rejected'), NEW, INVITER, false),
-      ).toEqual({ ok: true, action: 'resend', state: 'outgoing' });
-    });
-
-    it.each(['pending', 'rejected'] as const)(
-      'my request waits (%s): nothing to write',
-      (status) => {
-        expect(
-          decideInviteAccept(row(NEW, INVITER, status), NEW, INVITER, false),
-        ).toEqual({ ok: true, action: 'none', state: 'outgoing' });
-      },
-    );
+  it('I rejected the inviter before: my own request', () => {
+    expect(
+      decideInviteAccept(row(INVITER, NEW, 'rejected'), NEW, INVITER),
+    ).toEqual({ ok: true, action: 'resend', state: 'outgoing' });
   });
+
+  it.each(['pending', 'rejected'] as const)(
+    'my request waits (%s): nothing to write, the inviter’s „no“ stands',
+    (status) => {
+      expect(
+        decideInviteAccept(row(NEW, INVITER, status), NEW, INVITER),
+      ).toEqual({ ok: true, action: 'none', state: 'outgoing' });
+    },
+  );
+});
+
+describe('inviteJoinedFriendship (#554)', () => {
+  it('a request written: it waits for the inviter', () => {
+    expect(inviteJoinedFriendship(true, 'outgoing')).toBe('requested');
+  });
+
+  it('the inviter’s own request accepted: friends', () => {
+    expect(inviteJoinedFriendship(true, 'friends')).toBe('friends');
+  });
+
+  it.each([
+    [false, 'none'],
+    [false, 'outgoing'],
+    [false, 'friends'],
+    [true, 'none'],
+  ] as const)(
+    'nothing written by this answer (%p, %p): just who joined',
+    (isRequested, state) => {
+      expect(inviteJoinedFriendship(isRequested, state)).toBeNull();
+    },
+  );
 });

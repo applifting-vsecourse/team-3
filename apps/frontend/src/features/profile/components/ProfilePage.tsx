@@ -31,10 +31,13 @@ import { ProfileError, ProfileLoading } from "./ProfileState"
 export function ProfilePage({
   viewerId,
   peopleContent,
+  bandActions,
 }: {
   viewerId: string
   /** „Lidé, které znám“, from the friends feature (the route puts it in, #307). */
   peopleContent?: ReactNode
+  /** Buttons in the band under the interests: „Pozvi kamaráda“ (#554), from the invites feature. */
+  bandActions?: ReactNode
 }) {
   const profile = useQuery(profileQueryOptions(viewerId))
   const overview = useQuery(profileOverviewQueryOptions(viewerId))
@@ -66,6 +69,7 @@ export function ProfilePage({
           <ProfileBand
             profile={profile.data}
             overview={overview.data}
+            actions={bandActions}
           />
           <div className={cn(PAGE, "gap-12 pb-24")}>
             {peopleContent}
@@ -88,14 +92,17 @@ export function ProfilePage({
 
 /**
  * The page band (DESIGN.md › Layout): avatar, name as the H1, home locality and rating as a
- * participant, interests, and „Upravit profil“ as the page's main action.
+ * participant, interests, and „Upravit profil“ as the page's main action. Under the interests
+ * the profile's other buttons (`actions`): „Pozvi kamaráda“ (#554), visible on a phone too.
  */
 function ProfileBand({
   profile,
   overview,
+  actions,
 }: {
   profile: SelfProfile
   overview: ProfileOverviewData
+  actions?: ReactNode
 }) {
   return (
     <PageBand
@@ -141,6 +148,7 @@ function ProfileBand({
           ))}
         </ul>
       ) : null}
+      {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}
     </PageBand>
   )
 }

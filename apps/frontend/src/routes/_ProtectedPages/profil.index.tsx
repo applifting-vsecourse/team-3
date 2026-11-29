@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { FriendsPreview } from "@/features/friends/components/FriendsPreview"
+import { InviteFriendButton } from "@/features/invites/components/InviteFriendButton"
 import { InviteFriendSection } from "@/features/invites/components/InviteFriendSection"
 import { notificationKeys } from "@/features/notifications/api/notificationsQueryOptions"
 import { PartnerEntry } from "@/features/partners/components/PartnerEntry"
@@ -20,9 +21,21 @@ function ProfileRoute() {
       key={user.id}
       viewerId={user.id}
       peopleContent={<People viewerId={user.id} />}
+      bandActions={<BandInvite viewerId={user.id} />}
     />
   ) : (
     <ProfileLoading />
+  )
+}
+
+/** „Pozvi kamaráda“ in the band (#554): the share message names my interests. */
+function BandInvite({ viewerId }: { viewerId: string }) {
+  const profile = useQuery(profileQueryOptions(viewerId))
+  return (
+    <InviteFriendButton
+      viewerId={viewerId}
+      interests={profile.data?.interests.map(({ name }) => name) ?? []}
+    />
   )
 }
 

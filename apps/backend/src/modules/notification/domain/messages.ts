@@ -314,7 +314,7 @@ export const composeFriendMessage = (
   frontendUrl: string,
 ): ComposedMessage =>
   notification.type === 'friend-invite-joined'
-    ? composeInviteJoinedMessage(notification.befriended, person, frontendUrl)
+    ? composeInviteJoinedMessage(notification.friendship, person, frontendUrl)
     : notification.type === 'friend-request'
       ? {
           subject: `Žádost o přátelství: ${person.name}`,
@@ -357,37 +357,53 @@ export const composeFriendMessage = (
           },
         };
 
-/** The first line of „joined through your invite“ (#406, brief §4), the upozornění word for word. */
-export const inviteJoinedText = (name: string, befriended: boolean): string =>
-  befriended
-    ? `${name} je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.`
-    : `${name} je nově na HobbyHubu díky tvé pozvánce.`;
+/**
+ * The first line of „joined through your invite“ (#406, #554), the upozornění word for word.
+ * Gender-neutral (DESIGN.md › Copy): „je nově“, never „se zaregistroval/a“.
+ */
+export const inviteJoinedText = (
+  name: string,
+  friendship: 'requested' | 'friends' | null,
+): string =>
+  friendship === 'requested'
+    ? `${name} je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.`
+    : friendship === 'friends'
+      ? `${name} je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.`
+      : `${name} je nově na HobbyHubu díky tvé pozvánce.`;
 
 /**
- * Somebody signed up through the inviter's link (#406): it leads to their profile. Without the
- * friendship it offers no „add“: they decided (brief §4).
+ * Somebody signed up through the inviter's link (#406): it leads to their profile, where a
+ * waiting request has „Přijmout žádost“ and „Odmítnout“ (#554) — the inviter sees who it is
+ * before deciding. Without a request it offers no „add“: they decided (brief §4).
  */
 const composeInviteJoinedMessage = (
-  befriended: boolean,
+  friendship: 'requested' | 'friends' | null,
   person: { id: string; name: string },
   frontendUrl: string,
 ): ComposedMessage => ({
-  subject: `${person.name} je na HobbyHubu díky tvé pozvánce`,
+  subject:
+    friendship === 'requested'
+      ? `${person.name} je na HobbyHubu díky tvé pozvánce a chce být v přátelích`
+      : `${person.name} je na HobbyHubu díky tvé pozvánce`,
   email: {
-    preview: inviteJoinedText(person.name, befriended),
+    preview: inviteJoinedText(person.name, friendship),
     heading: 'Pozvánka zabrala',
     paragraphs: [
-      inviteJoinedText(person.name, befriended),
-      befriended
-        ? 'Na profilu teď uvidíš, na které akce jde.'
-        : 'Díky, že HobbyHub posíláš dál.',
+      inviteJoinedText(person.name, friendship),
+      friendship === 'requested'
+        ? 'Když žádost přijmeš, uvidíte navzájem, na které akce jdete.'
+        : friendship === 'friends'
+          ? 'Na profilu teď uvidíš, na které akce jde.'
+          : 'Díky, že HobbyHub posíláš dál.',
       // a link that got around: the way to stop it (#406 review)
-      'Neznáš toho člověka? Odeber ho z přátel a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+      friendship === 'friends'
+        ? 'Neznáš toho člověka? Odeber ho z přátel a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.'
+        : 'Neznáš toho člověka? Žádost od něj nepřijímej a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
     ],
     details: [],
     quote: null,
     action: {
-      label: 'Zobrazit profil',
+      label: friendship === 'requested' ? 'Zobrazit žádost' : 'Zobrazit profil',
       url: new URL(
         `/uzivatele/${encodeURIComponent(person.id)}`,
         frontendUrl,

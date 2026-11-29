@@ -84,7 +84,7 @@ export class InvitesController {
   @UseGuards(InviteLookupThrottlerGuard)
   @ApiOperation({
     summary:
-      'Who invites: the public name and interests of the link’s owner, for the sign-up (#406)',
+      'Who invites: the public name and interests of the link’s owner and how many upcoming public events they go to (a number, no events), for the landing on their profile and the sign-up (#406, #554)',
   })
   @ApiResponse({ status: 200, type: InviterResponseDto })
   @ApiResponse({ status: 429, description: 'Too many lookups from one IP' })
@@ -103,7 +103,7 @@ export class InvitesController {
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiOperation({
     summary:
-      'The onboarding’s answer to the invite: friends at once for a newly invited user (#406)',
+      'The onboarding’s answer to the invite: a friend request the inviter accepts or rejects, never friends at once (#406, #554)',
   })
   @ApiResponse({ status: 200, type: InviteStateResponseDto })
   @ApiResponse({ status: 400, description: 'SELF or invalid body' })

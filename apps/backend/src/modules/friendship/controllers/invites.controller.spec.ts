@@ -25,13 +25,35 @@ describe('InvitesController (#406)', () => {
     expect(invites.mine).toHaveBeenCalledWith('u2');
   });
 
+  it('the public lookup answers exactly the inviter’s public fields and a count, no events (#554)', async () => {
+    const invites = mock<InviteService>();
+    invites.inviter.mockResolvedValue({
+      id: 'u1',
+      name: 'Tomáš Novák',
+      interests: ['Volejbal'],
+      upcomingEventsCount: 2,
+    });
+
+    const answer = await new InvitesController(invites).inviter(CODE);
+
+    expect(answer).toEqual({
+      id: 'u1',
+      name: 'Tomáš Novák',
+      interests: ['Volejbal'],
+      upcomingEventsCount: 2,
+    });
+    expect(JSON.stringify(answer)).not.toMatch(
+      /event"|title|startsAt|address/i,
+    );
+  });
+
   it('answers the invite for the session user with the state afterwards', async () => {
     const invites = mock<InviteService>();
-    invites.accept.mockResolvedValue('friends');
+    invites.accept.mockResolvedValue('outgoing');
 
     await expect(
       new InvitesController(invites).accept(CODE, { befriend: true }, user),
-    ).resolves.toEqual({ state: 'friends' });
+    ).resolves.toEqual({ state: 'outgoing' });
     expect(invites.accept).toHaveBeenCalledWith('u2', CODE, true);
   });
 });
