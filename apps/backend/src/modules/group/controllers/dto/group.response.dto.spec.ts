@@ -1,5 +1,5 @@
 import type { GroupDetail } from '@/modules/group/domain/group';
-import { GroupDetailResponseDto } from './group.response.dto';
+import { GroupDetailResponseDto, GroupResponseDto } from './group.response.dto';
 
 const group: GroupDetail = {
   id: 'g1',
@@ -37,5 +37,23 @@ describe('GroupDetailResponseDto.fromDomain', () => {
       { id: 'u1', name: 'Petra Nováková' },
       { id: 'u2', name: 'Jakub Král' },
     ]);
+  });
+});
+
+describe('GroupResponseDto.fromDomain (QA-05)', () => {
+  it('a visitor: no membership', () => {
+    expect(
+      GroupResponseDto.fromDomain({ ...group, viewerMembership: undefined })
+        .viewerMembership,
+    ).toBeNull();
+  });
+
+  it("sends the viewer's own membership on a list card", () => {
+    expect(
+      GroupResponseDto.fromDomain({
+        ...group,
+        viewerMembership: { role: 'member', status: 'active' },
+      }).viewerMembership,
+    ).toEqual({ role: 'member', status: 'active' });
   });
 });

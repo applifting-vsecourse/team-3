@@ -110,12 +110,28 @@ export class GroupsService {
     private readonly notifications: NotificationService,
   ) {}
 
-  /** Active public and closed groups matching the filters, by name. */
-  async getActiveGroups(filters: GroupFilters): Promise<GroupSummary[]> {
-    return this.groupRepository.findActiveGroups({
+  /**
+   * Active public and closed groups matching the filters, by name. A signed-in
+   * viewer gets their own membership on each (QA-05), read in one query for
+   * the whole list.
+   */
+  async getActiveGroups(
+    filters: GroupFilters,
+    viewerId: string | null = null,
+  ): Promise<GroupSummary[]> {
+    const groups = await this.groupRepository.findActiveGroups({
       filters,
       limit: GROUPS_LIMIT,
     });
+    if (!viewerId || groups.length === 0) return groups;
+    const memberships = await this.groupRepository.findViewerMemberships(
+      groups.map((group) => group.id),
+      viewerId,
+    );
+    return groups.map((group) => ({
+      ...group,
+      viewerMembership: memberships.get(group.id) ?? null,
+    }));
   }
 
   /** `viewerId`: the signed-in viewer, whose own membership the page shows. */
