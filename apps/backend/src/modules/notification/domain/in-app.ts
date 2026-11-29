@@ -30,7 +30,8 @@ export type InAppType =
   | 'group_request_rejected'
   | 'friend_request'
   | 'friend_accepted'
-  | 'friend_invite_joined';
+  | 'friend_invite_joined'
+  | 'participant_reminder';
 
 export type InAppTargetType = 'event' | 'group' | 'user';
 
@@ -197,6 +198,7 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'event_changed':
     case 'event_cancelled':
     case 'event_message':
+    case 'participant_reminder':
       return `/akce/${id}`;
     // the event is the superadmin's only now, Moje included (#464, review #507)
     case 'event_hidden_organizer':

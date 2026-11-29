@@ -4,6 +4,7 @@ import { EventNotificationEmail } from '@/core/email/templates/event-notificatio
 import {
   composeOrganizerOverview,
   composeParticipantReminder,
+  composeParticipantReminderInApp,
   EventReminder,
   eventReminderKey,
   eventReminders,
@@ -105,6 +106,15 @@ export class EventReminderService implements OnApplicationBootstrap {
         );
       if (!event || !current) {
         await this.repository.release(key, claimToken);
+        return;
+      }
+      if (current.kind === 'participant-in-app') {
+        await this.repository.createInApp(
+          current.userId,
+          composeParticipantReminderInApp(event, now),
+        );
+        accepted = true;
+        await this.repository.markSent(key, claimToken, new Date());
         return;
       }
       const message =

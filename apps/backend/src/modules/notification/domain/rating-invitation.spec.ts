@@ -114,6 +114,13 @@ describe('rating invitation recipients', () => {
     expect(ids(event)).toEqual(['organizer']);
   });
 
+  it('skips whoever switched off „Připomínky akcí“ (PO-13)', () => {
+    const event = invitationEvent();
+    event.participations[0].user.emailReminders = false;
+    event.organizer.emailReminders = false;
+    expect(ids(event)).toEqual(['bob']);
+  });
+
   it('a blocked organizer does not suppress participant invitations', () => {
     const event = invitationEvent();
     event.organizer.blockedAt = evening;

@@ -1,5 +1,7 @@
 import { pragueDayOf } from '@/modules/event/domain/prague-day';
+import { emailAllowed, EmailPreferences } from './email-preferences';
 import { formatRange, formatWhen } from './format-when';
+import { InAppMessage } from './in-app';
 import { ComposedMessage } from './messages';
 
 /**
@@ -15,7 +17,7 @@ export type ReminderRecipient = {
   emailVerified: boolean;
   blockedAt: Date | null;
   deletedAt: Date | null;
-};
+} & Partial<EmailPreferences>;
 
 export type ReminderEvent = {
   id: string;
@@ -27,11 +29,24 @@ export type ReminderEvent = {
   minParticipants: number;
   organizerUserId: string;
   organizer: ReminderRecipient;
-  /** Approved participations only; they are also the occupancy (B-020). */
-  participations: { user: ReminderRecipient }[];
+  /**
+   * Approved participations only; they are also the occupancy (B-020).
+   * `approvedAt` (else `createdAt`) is when the place was got.
+   */
+  participations: {
+    approvedAt: Date | null;
+    createdAt: Date;
+    user: ReminderRecipient;
+  }[];
 };
 
-export type ReminderKind = 'participant' | 'organizer-48h' | 'organizer-24h';
+/**
+ * `participant` is the e-mail, `participant-in-app` the upozornění in the
+ * centre (PO-13): two rows in the send log, so neither is ever repeated by a
+ * retry of the other.
+ */
+export type ReminderKind =
+  'participant' | 'participant-in-app' | 'organizer-48h' | 'organizer-24h';
 
 export type EventReminder = {
   kind: ReminderKind;
@@ -71,9 +86,28 @@ export const organizerOverviewDue = (
       ? 'organizer-24h'
       : null;
 
-/** Nobody blocked, deleted or with an unconfirmed address is written to. */
-const deliverable = (user: ReminderRecipient): boolean =>
-  user.emailVerified && user.blockedAt === null && user.deletedAt === null;
+const active = (user: ReminderRecipient): boolean =>
+  user.blockedAt === null && user.deletedAt === null;
+
+/**
+ * Nobody blocked, deleted or with an unconfirmed address is e-mailed, nor
+ * anyone who switched this group of e-mails off (PO-13).
+ */
+const deliverable = (user: ReminderRecipient, kind: ReminderKind): boolean =>
+  user.emailVerified &&
+  active(user) &&
+  emailAllowed(`event-reminder-${kind}`, user);
+
+/**
+ * Whoever got the place less than 24 hours before the start has just decided
+ * and needs no reminder (PO-13); also a place got during the window.
+ */
+const joinedEarlyEnough = (
+  participation: ReminderEvent['participations'][number],
+  startsAt: Date,
+): boolean =>
+  (participation.approvedAt ?? participation.createdAt).getTime() <=
+  startsAt.getTime() - PARTICIPANT_REMINDER_HOURS * HOUR;
 
 /** How many people are still needed to reach the minimum; 0 once reached. */
 export const missingToMin = (event: ReminderEvent): number =>
@@ -83,7 +117,9 @@ export const missingToMin = (event: ReminderEvent): number =>
  * Who gets what for this event right now. Only a published event; the
  * maximum plays no role (it may become optional, #425). The organizer gets
  * no participant reminder for their own event, only the overview, and only
- * while the minimum isn't reached.
+ * while the minimum isn't reached. A participant gets the upozornění in the
+ * centre whatever their e-mail settings (PO-13), the e-mail only when it may
+ * go to them.
  */
 export function eventReminders(
   event: ReminderEvent,
@@ -92,8 +128,21 @@ export function eventReminders(
   if (event.status !== 'published' || event.startsAt <= now) return [];
   const reminders: EventReminder[] = [];
   if (isDue(event.startsAt, PARTICIPANT_REMINDER_HOURS, now)) {
-    for (const { user } of event.participations) {
-      if (user.id !== event.organizerUserId && deliverable(user)) {
+    for (const participation of event.participations) {
+      const { user } = participation;
+      if (
+        user.id === event.organizerUserId ||
+        !active(user) ||
+        !joinedEarlyEnough(participation, event.startsAt)
+      ) {
+        continue;
+      }
+      reminders.push({
+        kind: 'participant-in-app',
+        userId: user.id,
+        email: user.email,
+      });
+      if (deliverable(user, 'participant')) {
         reminders.push({
           kind: 'participant',
           userId: user.id,
@@ -103,7 +152,11 @@ export function eventReminders(
     }
   }
   const overview = organizerOverviewDue(event.startsAt, now);
-  if (overview && missingToMin(event) > 0 && deliverable(event.organizer)) {
+  if (
+    overview &&
+    missingToMin(event) > 0 &&
+    deliverable(event.organizer, overview)
+  ) {
     reminders.push({
       kind: overview,
       userId: event.organizerUserId,
@@ -152,7 +205,35 @@ const eventUrl = (frontendUrl: string, eventId: string, tail = ''): string =>
 const capitalized = (text: string): string =>
   text.charAt(0).toUpperCase() + text.slice(1);
 
-/** The participant's reminder: subject „Zítra: {akce}“, when, where, the event page. */
+const startTime = new Intl.DateTimeFormat('cs-CZ', {
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'Europe/Prague',
+});
+
+/**
+ * „Zítra v 18:30: {akce} · {místo}“ (PO-13): the e-mail's subject and the
+ * upozornění in the centre. „Dnes“ for an event soon after midnight.
+ */
+export const participantReminderLine = (
+  event: Pick<ReminderEvent, 'title' | 'startsAt' | 'address'>,
+  now: Date,
+): string =>
+  `${capitalized(relativeDay(event.startsAt, now))} v ${startTime.format(event.startsAt)}: ${event.title} · ${event.address}`;
+
+/** The participant's reminder in the centre (PO-13); it leads to the event. */
+export const composeParticipantReminderInApp = (
+  event: Pick<ReminderEvent, 'id' | 'title' | 'startsAt' | 'address'>,
+  now: Date,
+): InAppMessage => ({
+  type: 'participant_reminder',
+  targetType: 'event',
+  targetId: event.id,
+  text: participantReminderLine(event, now),
+});
+
+/** The participant's reminder: subject „Zítra v 18:30: {akce} · {místo}“, when, where, the event page. */
 export function composeParticipantReminder(
   event: Pick<
     ReminderEvent,
@@ -164,7 +245,7 @@ export function composeParticipantReminder(
   const day = relativeDay(event.startsAt, now);
   const title = `„${event.title}“`;
   return {
-    subject: `${capitalized(day)}: ${event.title}`,
+    subject: participantReminderLine(event, now),
     email: {
       preview: `Akce ${title} je ${day}. Máš na ní místo.`,
       heading: `${capitalized(day)} je akce ${event.title}`,

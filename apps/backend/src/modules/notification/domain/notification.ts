@@ -1,5 +1,14 @@
-/** A person an e-mail goes to. */
-export type Recipient = { id: string; name: string; email: string };
+import type { EmailPreferences } from './email-preferences';
+
+/**
+ * A person an e-mail goes to. Their e-mail settings (PO-13) decide which
+ * e-mails go; a missing one is on.
+ */
+export type Recipient = {
+  id: string;
+  name: string;
+  email: string;
+} & Partial<EmailPreferences>;
 
 /** What the e-mails about an event need to know of it. */
 export type NotifiedEvent = {

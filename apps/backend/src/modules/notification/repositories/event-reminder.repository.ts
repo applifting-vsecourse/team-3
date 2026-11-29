@@ -7,6 +7,7 @@ import {
   REMINDER_GRACE_HOURS,
   ReminderEvent,
 } from '@/modules/notification/domain/event-reminder';
+import { InAppMessage } from '@/modules/notification/domain/in-app';
 import {
   claimLog,
   findUnavailableLogKeys,
@@ -23,6 +24,8 @@ const recipientSelect = {
   emailVerified: true,
   blockedAt: true,
   deletedAt: true,
+  // every reminder is in the group „Připomínky akcí“ (PO-13)
+  emailReminders: true,
 } as const;
 
 /** Starts whose e-mail sent `hours` before is due now (see `isDue`). */
@@ -80,7 +83,11 @@ export class EventReminderRepository {
         participations: {
           where: { status: 'approved' },
           orderBy: { id: 'asc' },
-          select: { user: { select: recipientSelect } },
+          select: {
+            approvedAt: true,
+            createdAt: true,
+            user: { select: recipientSelect },
+          },
         },
       },
     });
@@ -105,6 +112,11 @@ export class EventReminderRepository {
       },
       now,
     );
+  }
+
+  /** The participant's reminder in the centre (PO-13). */
+  async createInApp(userId: string, message: InAppMessage): Promise<void> {
+    await this.prisma.notification.create({ data: { userId, ...message } });
   }
 
   markSent(key: string, claimToken: string, now: Date): Promise<void> {

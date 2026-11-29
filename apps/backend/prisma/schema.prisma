@@ -280,6 +280,13 @@ model User {
   invitedById     String?
   invitedBy       User?     @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
   invitedAt       DateTime?
+
+  // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/upravit, výchozí zapnuto.
+  // Upozornění v centru zůstávají vždy; ověření e-mailu a heslo se nevypínají
+  emailReminders    Boolean @default(true)
+  emailEventUpdates Boolean @default(true)
+  emailRequests     Boolean @default(true)
+  emailMessages     Boolean @default(true)
   invitedUsers    User[]    @relation("UserInvitedBy")
 
   organizedEvents        Event[]             @relation("EventOrganizer")
@@ -817,6 +824,8 @@ enum NotificationType {
   friend_request
   friend_accepted
   friend_invite_joined
+  /// PO-13: připomínka účastníkovi den před akcí
+  participant_reminder
 
   @@map("notification_type")
 }

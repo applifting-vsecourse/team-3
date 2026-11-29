@@ -1,6 +1,7 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { emailAllowed } from '@/modules/notification/domain/email-preferences';
 import {
   composeAnnouncementInApp,
   composeEventInApp,
@@ -141,9 +142,13 @@ export class NotificationService {
       if (!prepared) return;
       // the centre first: it doesn't wait for the mail provider
       await this.store(notification, prepared);
-      if (prepared.recipients.length === 0) return;
+      // the e-mail settings (PO-13); the centre above gets everybody
+      const recipients = prepared.recipients.filter((recipient) =>
+        emailAllowed(notification.type, recipient),
+      );
+      if (recipients.length === 0) return;
 
-      const { recipients, message } = prepared;
+      const { message } = prepared;
       const html = await renderEmail(EventNotificationEmail, message.email);
       // one by one: the mail provider's rate limit counts, and nobody waits
       for (const recipient of recipients) {

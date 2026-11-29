@@ -54,6 +54,7 @@ describe('event reminder persistence', () => {
         emailVerified: true,
         blockedAt: true,
         deletedAt: true,
+        emailReminders: true,
       },
     };
     const { select } = prisma.event.findUnique.mock.calls[0][0];
@@ -65,7 +66,7 @@ describe('event reminder persistence', () => {
         participations: {
           where: { status: 'approved' },
           orderBy: { id: 'asc' },
-          select: { user: recipient },
+          select: { approvedAt: true, createdAt: true, user: recipient },
         },
       }),
     );

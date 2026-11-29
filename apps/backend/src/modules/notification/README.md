@@ -84,21 +84,35 @@ Testy pokrývají příjemce a výběr denní dávky s pevným časem, obě změ
 
 | Druh (`type` v logu)            | Příjemce                                         | Kdy                         | Podmínka                                      |
 | ------------------------------- | ------------------------------------------------ | --------------------------- | --------------------------------------------- |
-| `event-reminder-participant`    | schválení účastníci, ne organizátor              | 24 až 20 h před `startsAt`  | –                                             |
+| `event-reminder-participant`    | schválení účastníci, ne organizátor              | 24 až 20 h před `startsAt`  | místo mají aspoň 24 h před začátkem; zapnuté „Připomínky akcí“ (PO-13) |
+| `event-reminder-participant-in-app` | totéž do centra upozornění (`participant_reminder`), i s vypnutým e-mailem nebo neověřenou adresou | 24 až 20 h před `startsAt` | místo mají aspoň 24 h před začátkem (PO-13) |
 | `event-reminder-organizer-48h`  | zakladatel akce (`organizerUserId`, i u skupiny) | 48 až 44 h před `startsAt`  | schválených je méně než `minParticipants`     |
 | `event-reminder-organizer-24h`  | zakladatel akce                                  | 24 až 20 h před `startsAt`  | schválených je méně než `minParticipants`     |
 
 E-mail je splatný od své chvíle (24 nebo 48 h před začátkem) ještě 4 hodiny: to pokryje interval plánovače, opakování po chybě a krátký výpadek, ale připomínka nepřijde o půl dne později. Akce založená nebo přesunutá až po okně připomínku nedostane. Po nasazení dostanou připomínku akce, jejichž okno právě běží; starší okna se nedohánějí.
 
-- **Účastník:** předmět „Zítra: {akce}“ (podle pražského kalendáře, u akce brzy po půlnoci „Dnes: …“), termín, místo a tlačítko „Zobrazit akci“ na detail akce. Organizátor přihlášený na vlastní akci dostane jen přehled.
+- **Účastník:** předmět „Zítra v 18:30: {akce} · {místo}“ (podle pražského kalendáře, u akce brzy po půlnoci „Dnes v …“), termín, místo a tlačítko „Zobrazit akci“ na detail akce. Stejný řádek dostane do centra upozornění s proklikem na detail akce (PO-13). Kdo získal místo (`approvedAt`, jinak `createdAt`) méně než 24 h před začátkem, připomínku nedostane: právě se rozhodl. Organizátor přihlášený na vlastní akci dostane jen přehled.
 - **Organizátor:** „Do minima chybí 1 člověk / 2 lidé / 5 lidí“, obsazenost „2 z minima 4“, tlačítko „Sdílet odkaz“ na detail akce (tam je sdílení a odkaz jde zkopírovat i z e-mailu) a odkaz „Zrušit akci“ na správu akce. Při naplněném minimu nepřijde. „Topovat akci“ (B-073, #69) zatím neexistuje: odkaz na správu akce se přidá jen s `TOPPING_ENABLED=true` (výchozí `false`).
 - Maximum se nepoužívá (může být nepovinné, #425). Obsazenost počítá všechny schválené účasti jako `computeCapacity`.
-- Jen publikované akce, které ještě nezačaly; zrušené, skryté a smazané nic nedostanou. Zablokovaným, smazaným a uživatelům s neověřeným e-mailem se nepíše (do minima se ale počítají). Nastavení e-mailů ani odhlášení z nich aplikace zatím nemá.
+- Jen publikované akce, které ještě nezačaly; zrušené, skryté a smazané nic nedostanou. Zablokovaným, smazaným a uživatelům s neověřeným e-mailem se nepíše (do minima se ale počítají). Kdo si vypnul „Připomínky akcí“, e-mail nedostane, upozornění v centru ano (PO-13).
 - Klíč v logu je `event-reminder:<druh>:<eventId>:<userId>:<startsAt>`: každý e-mail odejde jednou i přes restarty a víc instancí, ale přesunutá akce připomene nový termín. Po rezervaci se akce načte znovu; zrušení, přesun, naplnění minima nebo zablokování během dávky e-mail zastaví.
 
-Omezení evidence (žádná společná transakce s transportem) platí stejně jako u výzvy k hodnocení. Do centra upozornění se připomínky nezapisují, jsou jen e-mailem.
+Omezení evidence (žádná společná transakce s transportem) platí stejně jako u výzvy k hodnocení. Do centra upozornění se zapisuje jen připomínka účastníkovi, pod vlastním klíčem v logu: opakování neodeslaného e-mailu ji nezapíše podruhé a vypnutý e-mail ji nezastaví. Přehled pro organizátora a výzva k hodnocení jsou jen e-mailem.
 
 Otevřené otázky: má organizátor dostat i připomínku účastníka, když je přihlášený na vlastní akci? Má připomínka účastníkovi zmínit, že do minima ještě chybí lidé? Kam přesně má vést „Topovat“, až #69 vznikne?
+
+## Nastavení e-mailů (PO-13)
+
+Uživatel si v `/profil/upravit` (sekce „E-maily“ ve sloupci Účet) vypne skupiny e-mailů; výchozí je vše zapnuté. Upozornění v centru chodí vždy, ověření e-mailu a heslo jdou mimo tento modul a nevypínají se. Uloženo jako čtyři sloupce na `User` (výchozí `true`), API `GET`/`PATCH /api/notifications/email-preferences` (jen vlastní, `PATCH` mění jen poslané vypínače).
+
+| Vypínač (sloupec)                                          | Druhy                                                                                                   |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Připomínky akcí (`emailReminders`)                          | `event-reminder-*` (účastník i přehled organizátora), `rating-invitation`                               |
+| Změny a zrušení akcí, na které jdu (`emailEventUpdates`)   | `event-changed`, `event-cancelled`, `event-hidden-participants`                                         |
+| Žádosti a přátelé (`emailRequests`)                        | `request-received`, `request-decided`, `participant-joined`, `participant-left`, `group-join-request`, `group-request-decided`, `friend-*` |
+| Zprávy organizátorů a oznámení skupin (`emailMessages`)    | `event-message`, `group-announcement`                                                                   |
+
+Přiřazení dělá čistá funkce `emailGroupOf` v `domain/email-preferences.ts`; `emailAllowed` ji `NotificationService`, `EventReminderService` i výzva k hodnocení volají před každým e-mailem. Druh, který v tabulce není (nový, např. `place-freed`), se posílá vždy, dokud ho někdo do skupiny nezařadí. Záměrně mimo skupiny je `event-hidden`: zpráva superadmina organizátorovi s důvodem deaktivace. `participant-joined` navíc dál potřebuje `emailOnJoin` u akce.
 
 ## Omezení okamžitých upozornění
 

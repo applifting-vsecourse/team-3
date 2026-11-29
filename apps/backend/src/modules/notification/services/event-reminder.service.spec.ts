@@ -16,6 +16,7 @@ jest.mock('@/core/email/render', () => ({
 const now = new Date('2026-11-27T18:00:00Z');
 const aliceKey =
   'event-reminder:participant:event-1:alice:2026-11-28T17:00:00.000Z';
+const subject = 'Zítra v 18:00: Večer u deskovek · Herna Karlín, Praha';
 const config = {
   frontendUrl: 'https://hobbyhub.test',
   toppingEnabled: false,
@@ -39,6 +40,7 @@ const setup = (): {
   repository.claim.mockResolvedValue('owner');
   repository.markSent.mockResolvedValue(undefined);
   repository.release.mockResolvedValue(undefined);
+  repository.createInApp.mockResolvedValue(undefined);
   email.sendEmail.mockResolvedValue(undefined);
   return { repository, email, service };
 };
@@ -65,27 +67,63 @@ describe('scheduled reminders before an event', () => {
     const { service, repository, email } = setup();
     await service.run();
     expect(email.sendEmail.mock.calls).toEqual([
-      [
-        'alice@example.test',
-        'Zítra: Večer u deskovek',
-        '<html>reminder</html>',
-      ],
-      ['bob@example.test', 'Zítra: Večer u deskovek', '<html>reminder</html>'],
+      ['alice@example.test', subject, '<html>reminder</html>'],
+      ['bob@example.test', subject, '<html>reminder</html>'],
       [
         'organizer@example.test',
         'Do minima chybí 2 lidé: Večer u deskovek',
         '<html>reminder</html>',
       ],
     ]);
-    expect(repository.markSent).toHaveBeenCalledTimes(3);
+    // and the two upozornění in the centre (PO-13)
+    expect(repository.markSent).toHaveBeenCalledTimes(5);
     expect(repository.markSent).toHaveBeenCalledWith(aliceKey, 'owner', now);
+  });
+
+  it('writes each participant the upozornění in the centre, leading to the event (PO-13)', async () => {
+    const { service, repository } = setup();
+    await service.run();
+    expect(repository.createInApp.mock.calls).toEqual([
+      [
+        'alice',
+        {
+          type: 'participant_reminder',
+          targetType: 'event',
+          targetId: 'event-1',
+          text: subject,
+        },
+      ],
+      ['bob', expect.objectContaining({ text: subject })],
+    ]);
+    expect(repository.markSent).toHaveBeenCalledWith(
+      'event-reminder:participant-in-app:event-1:alice:2026-11-28T17:00:00.000Z',
+      'owner',
+      now,
+    );
+  });
+
+  it('with „Připomínky akcí“ off the participant gets only the centre (PO-13)', async () => {
+    const { service, repository, email } = setup();
+    repository.findEvent.mockImplementation(() => {
+      const event = reminderEvent();
+      event.participations[0].user.emailReminders = false;
+      return Promise.resolve(event);
+    });
+    await service.run();
+    expect(recipients(email)).toEqual([
+      'bob@example.test',
+      'organizer@example.test',
+    ]);
+    expect(repository.createInApp.mock.calls.map(([userId]) => userId)).toEqual(
+      ['alice', 'bob'],
+    );
   });
 
   it('skips keys already sent or out of attempts before claiming', async () => {
     const { service, repository, email } = setup();
     repository.findUnavailableKeys.mockResolvedValue(new Set([aliceKey]));
     await service.run();
-    expect(repository.claim).toHaveBeenCalledTimes(2);
+    expect(repository.claim).toHaveBeenCalledTimes(4);
     expect(recipients(email)).toEqual([
       'bob@example.test',
       'organizer@example.test',
@@ -110,7 +148,8 @@ describe('scheduled reminders before an event', () => {
     await service.run();
     await restarted.run();
     expect(email.sendEmail).toHaveBeenCalledTimes(3);
-    expect(sent.size).toBe(3);
+    expect(repository.createInApp).toHaveBeenCalledTimes(2);
+    expect(sent.size).toBe(5);
   });
 
   it('a provider failure releases the claim, logs no address and retries next tick', async () => {
@@ -139,7 +178,9 @@ describe('scheduled reminders before an event', () => {
       'organizer@example.test',
       'alice@example.test',
     ]);
-    expect(sent.size).toBe(3);
+    // the retried e-mail doesn't write the upozornění again
+    expect(repository.createInApp).toHaveBeenCalledTimes(2);
+    expect(sent.size).toBe(5);
   });
 
   it('keeps the claim when the mail was accepted but recording it failed', async () => {
@@ -148,6 +189,25 @@ describe('scheduled reminders before an event', () => {
     await service.run();
     expect(email.sendEmail).toHaveBeenCalledTimes(3);
     expect(repository.release).not.toHaveBeenCalled();
+  });
+
+  it('keeps the claim when the upozornění was written but recording it failed', async () => {
+    const { service, repository } = setup();
+    repository.markSent.mockRejectedValueOnce(new Error('DB unavailable'));
+    await service.run();
+    expect(repository.createInApp).toHaveBeenCalledTimes(2);
+    expect(repository.release).not.toHaveBeenCalled();
+  });
+
+  it('a failed write to the centre releases the claim for the next tick', async () => {
+    const { service, repository, email } = setup();
+    repository.createInApp.mockRejectedValueOnce(new Error('DB unavailable'));
+    await service.run();
+    expect(repository.release).toHaveBeenCalledWith(
+      'event-reminder:participant-in-app:event-1:alice:2026-11-28T17:00:00.000Z',
+      'owner',
+    );
+    expect(email.sendEmail).toHaveBeenCalledTimes(3);
   });
 
   it('rechecks the event after claiming: a cancellation sends nothing', async () => {
@@ -159,7 +219,8 @@ describe('scheduled reminders before an event', () => {
     });
     await service.run();
     expect(email.sendEmail).not.toHaveBeenCalled();
-    expect(repository.release).toHaveBeenCalledTimes(3);
+    expect(repository.createInApp).not.toHaveBeenCalled();
+    expect(repository.release).toHaveBeenCalledTimes(5);
   });
 
   it('no overview when the minimum was reached meanwhile', async () => {

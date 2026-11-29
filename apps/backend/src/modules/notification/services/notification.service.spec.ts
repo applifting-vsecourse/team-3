@@ -743,6 +743,65 @@ describe('NotificationService.deliver: the centre (#86)', () => {
   });
 });
 
+describe('e-mail settings (PO-13)', () => {
+  it('a switched-off group gets no e-mail, but the upozornění in the centre stays', async () => {
+    const { repository, email, service } = setup();
+    repository.findAudience.mockResolvedValue([
+      { ...jana, emailEventUpdates: false },
+      { ...tomas, emailMessages: false },
+    ]);
+
+    await service.deliver({ type: 'event-cancelled', eventId: 'e1' });
+
+    expect(sentTo(email)).toEqual([tomas.email]);
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2', 'u3'],
+      expect.objectContaining({ type: 'event_cancelled' }),
+    );
+  });
+
+  it('nobody left to e-mail: still the centre, no rendering', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([
+      { ...jana, emailRequests: false },
+    ]);
+
+    await service.deliver({
+      type: 'request-decided',
+      eventId: 'e1',
+      userIds: ['u2'],
+      outcome: 'approved',
+    });
+
+    expect(email.sendEmail).not.toHaveBeenCalled();
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2'],
+      expect.objectContaining({ type: 'request_approved' }),
+    );
+  });
+
+  it('the superadmin’s notice to the organizer ignores the switches', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([
+      {
+        ...organizer,
+        emailReminders: false,
+        emailEventUpdates: false,
+        emailRequests: false,
+        emailMessages: false,
+      },
+    ]);
+
+    await service.deliver({
+      type: 'event-hidden',
+      eventId: 'e1',
+      reason: 'Spam',
+    });
+
+    expect(sentTo(email)).toEqual([organizer.email]);
+  });
+});
+
 describe('NotificationService.notify', () => {
   const flush = (): Promise<void> =>
     new Promise((resolve) => setImmediate(resolve));
