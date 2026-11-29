@@ -341,9 +341,12 @@ describe("/akce: „Hledat v této oblasti“ after the map is moved", () => {
 
 // PO 26. 11. (#420): a signed-in user founds an event from the list's band
 describe("/akce: „Založit akci“ in the band", () => {
-  // the band's row: the title and, beside it, the page's action
-  const bandRow = async () =>
-    (await screen.findByRole("heading", { level: 1 })).closest("div")!.parentElement!
+  // the band itself, wherever the title sits inside it (review #421)
+  const bandRow = async () => {
+    const band = (await screen.findByRole("heading", { level: 1 })).closest("[data-page-band]")
+    expect(band).not.toBeNull()
+    return band as HTMLElement
+  }
 
   afterEach(() => {
     vi.unstubAllGlobals()

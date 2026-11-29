@@ -21,8 +21,9 @@ type PageBandProps = {
   isMarkFull?: boolean
   /**
    * `section`: the tabs run under the big motif on desktop (/akce, six quick picks), so it
-   * rises from the tabs' top line instead of the band's bottom edge (#298). Not where the band
-   * has an action: lifted, the ring would reach it.
+   * rises from the tabs' top line instead of the band's bottom edge (#298). With an action
+   * beside the title too (/akce, #420), the lifted motif moves left of the button
+   * (`LogoMotif` › `hasAction`), so the ring never reaches it — keep both.
    */
   isMotifAboveTabs?: boolean
   /** `sub`, `detail`: where the arrow leads. */
@@ -157,6 +158,8 @@ export function PageBand({
 
   return (
     <div
+      // tests find the band by it, not by where the title sits in the DOM (review #421)
+      data-page-band=""
       // a phone's one bar (Figma Header/Sub, D-01, D-05, B-06, B-09): it takes the header's place
       // as SubBar does — the header steps aside (`Header`) and the bar stays at the top (#469)
       data-slot={isCompactOnMobile ? "sub-bar" : undefined}
@@ -183,7 +186,9 @@ export function PageBand({
       {/* the landing page keeps it until its big motif shows (lg), the detail until md (review #263) */}
       {isDetail || isHero ? <CornerMotif isUntilLg={isHero} /> : null}
       {/* a section's band on a phone too (#298), above its tabs: the mark and the title are short */}
-      {isSection ? (
+      {/* /akce keeps its action in the band on a phone too: there the corner's lime ring would sit
+          behind the lime button (review #421); Moje's action floats on a phone, its motif stays */}
+      {isSection && !(action != null && hasTabs && isMotifAboveTabs) ? (
         <CornerMotif
           isSection
           isAboveTabs={hasTabs}
