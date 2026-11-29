@@ -91,8 +91,8 @@ const buildSchema = (approvedCount: number) =>
         .trim()
         .min(1, "Vyplň název akce")
         .max(EVENT_TITLE_MAX_LENGTH, `Název může mít nejvýš ${EVENT_TITLE_MAX_LENGTH} znaků`),
-      activityId: z.string().min(1, "Akce potřebuje aktivitu"),
-      localityId: z.string().min(1, "Akce potřebuje lokalitu"),
+      activityId: z.string().min(1, "Vyber aktivitu"),
+      localityId: z.string().min(1, "Vyber lokalitu"),
       place: z.object({ lat: z.number(), lng: z.number() }).nullable(),
       address: z
         .string()

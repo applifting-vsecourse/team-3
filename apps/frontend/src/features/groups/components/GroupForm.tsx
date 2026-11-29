@@ -45,8 +45,8 @@ const schema = z.object({
     .trim()
     .min(1, "Vyplň název skupiny")
     .max(GROUP_NAME_MAX_LENGTH, `Název může mít nejvýš ${GROUP_NAME_MAX_LENGTH} znaků`),
-  activityId: z.string().min(1, "Skupina potřebuje právě jednu aktivitu"),
-  localityId: z.string().min(1, "Skupina potřebuje právě jednu lokalitu"),
+  activityId: z.string().min(1, "Vyber aktivitu"),
+  localityId: z.string().min(1, "Vyber lokalitu"),
   type: z.enum(GROUP_TYPES, { message: "Vyber typ skupiny" }),
   description: z
     .string()
