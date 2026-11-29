@@ -2,6 +2,7 @@ import type { ComponentProps } from "react"
 
 import { chip, chipDefault } from "@/components/FilterChip/FilterChip"
 import { TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { edgeFadeClass, useEdgeFade } from "@/lib/useEdgeFade"
 import { cn } from "@/lib/utils"
 
 // chipSelected behind data-[state=active], class for class (Tailwind generates only classes it
@@ -12,14 +13,20 @@ const chipActive =
 /**
  * Tabs inside a tab, drawn as filter chips (Figma Moje C-01, C-04: „Přihlášen · 4“ /
  * „Pořádám · 5“ under the band's Akce / Skupiny, #304). Built on the kit's Tabs, so the page
- * wraps the chips and their content in one `<Tabs>`; a phone scrolls them sideways.
+ * wraps the chips and their content in one `<Tabs>`; a phone scrolls them sideways, and the
+ * edge with more behind it fades out (QA-18) – with Uložené (#546) the fourth chip on Moje is
+ * off a 390 px screen and nothing else said it was there.
  */
 export function ChipTabs({ className, ...props }: ComponentProps<typeof TabsList>) {
+  const [stripRef, fade] = useEdgeFade<HTMLDivElement>()
   return (
     <TabsList
+      ref={stripRef}
+      data-fade={fade}
       className={cn(
         // the kit's grey track is not there: the chips stand on the page, as the filter chips
-        "w-full max-w-full [scrollbar-width:none] justify-start gap-2 overflow-x-auto rounded-none bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto [&::-webkit-scrollbar]:hidden",
+        "w-full max-w-full scroll-px-8 [scrollbar-width:none] justify-start gap-2 overflow-x-auto rounded-none bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto [&::-webkit-scrollbar]:hidden",
+        fade ? edgeFadeClass[fade] : undefined,
         className,
       )}
       {...props}
