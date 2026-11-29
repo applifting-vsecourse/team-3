@@ -37,9 +37,7 @@ export function isDraftEmpty(values: EventFormValues): boolean {
     values.maxParticipants,
   ]
   return (
-    typed.every((value) => !value?.trim()) &&
-    values.place === null &&
-    values.image.kind !== "file"
+    typed.every((value) => !value?.trim()) && values.place === null && values.image.kind !== "file"
   )
 }
 
@@ -62,7 +60,9 @@ export function fitCarriedDraft(
     if (activityId && activityId !== group.activityId) {
       changed.push("Aktivita je teď podle skupiny.")
     }
-    draft.localityId = localityId || group.localityId
+    // the locality follows a place already set (#417); without one the group's (review #521:
+    // the previous form always had a locality – its own group's – so it never gave way)
+    draft.localityId = values.address?.trim() && localityId ? localityId : group.localityId
   } else {
     // one's own event keeps the group's activity: it can be changed here
     if (activityId) draft.activityId = activityId
