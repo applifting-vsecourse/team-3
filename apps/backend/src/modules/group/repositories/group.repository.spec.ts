@@ -672,6 +672,28 @@ describe('GroupRepository: findActiveGroups in Czech order (#370)', () => {
     });
   });
 
+  it('the limit cuts the matching groups, not the candidates (#535)', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.group.findMany
+      .mockResolvedValueOnce([
+        { id: 'a', name: 'Aerobik Letná', description: null },
+        { id: 'b', name: 'Běžci Letná', description: null },
+        { id: 'v', name: 'Volejbal Vinohrady', description: null },
+      ] as never)
+      .mockResolvedValueOnce([row('v', 'Volejbal Vinohrady')] as never);
+
+    const groups = await new GroupRepository(prisma).findActiveGroups({
+      filters: { q: 'vinohrady' },
+      limit: 2,
+    });
+
+    // without the search first, the limit would keep „Aerobik“ and „Běžci“ and lose it
+    expect(groups.map(({ id }) => id)).toEqual(['v']);
+    expect(prisma.group.findMany.mock.calls[1]?.[0]?.where).toEqual({
+      id: { in: ['v'] },
+    });
+  });
+
   it('without a search it reads no descriptions', async () => {
     const prisma = mockDeep<PrismaService>();
     prisma.group.findMany.mockResolvedValueOnce([] as never);
