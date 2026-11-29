@@ -228,6 +228,7 @@ export class HomeService {
         viewer,
         now,
         random,
+        isWidened: true,
       });
       // also when nothing near can be joined: the page says so instead of a
       // neutral line over nothing (review #321)

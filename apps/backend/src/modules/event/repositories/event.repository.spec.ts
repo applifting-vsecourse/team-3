@@ -1024,27 +1024,33 @@ describe('EventRepository – Proběhlé (#61)', () => {
     );
   });
 
-  it('upcoming: also asks for the topped events of the same filters (#69); Proběhlé not', async () => {
+  it('upcoming in a locality: also asks for the topped events of the same filters (#69); Proběhlé and all of Czechia not', async () => {
     const prisma = mockDeep<PrismaService>();
     prisma.event.findMany.mockResolvedValue([]);
     const repository = new EventRepository(prisma);
+    const filters = { localityId: 'praha' };
 
-    await repository.findPublicEvents({ filters: {}, now: at, limit: 10 });
+    await repository.findPublicEvents({ filters, now: at, limit: 10 });
     expect(prisma.event.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          AND: [buildPublicEventsWhere({}, at), { promotedUntil: { gt: at } }],
+          AND: [
+            buildPublicEventsWhere(filters, at),
+            { promotedUntil: { gt: at } },
+          ],
         },
       }),
     );
 
-    prisma.event.findMany.mockClear();
-    await repository.findPublicEvents({
-      filters: { past: true },
-      now: at,
-      limit: 10,
-    });
-    expect(prisma.event.findMany).toHaveBeenCalledTimes(1);
+    for (const other of [{ ...filters, past: true }, {}]) {
+      prisma.event.findMany.mockClear();
+      await repository.findPublicEvents({
+        filters: other,
+        now: at,
+        limit: 10,
+      });
+      expect(prisma.event.findMany).toHaveBeenCalledTimes(1);
+    }
   });
 
   it('averages the event stars without deleted ratings', async () => {

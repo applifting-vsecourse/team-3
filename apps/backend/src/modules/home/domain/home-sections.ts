@@ -96,6 +96,11 @@ export type HomeEventsInput = {
   now: Date;
   /** [0, 1), for the random pick; replaceable in tests. */
   random?: () => number;
+  /**
+   * The events are the nearest ones anywhere, the locality had nothing to join (#299): topped
+   * ones don't go first then, a far one would push out the near ones (review #567).
+   */
+  isWidened?: boolean;
 };
 
 export type HomeEventSection = {
@@ -276,9 +281,11 @@ export const buildHomeEventSections = (
   const sections: HomeEventSection[] = [];
   for (const { key, limit, select } of selectors) {
     // topped events first in every section they belong to (#69), in the section's own order
-    const events = promotedFirst(
-      select(candidates.filter((event) => !used.has(event.id))),
-    ).slice(0, limit);
+    const chosen = select(candidates.filter((event) => !used.has(event.id)));
+    const events = (input.isWidened ? chosen : promotedFirst(chosen)).slice(
+      0,
+      limit,
+    );
     if (events.length === 0) continue;
     events.forEach((event) => used.add(event.id));
     sections.push({

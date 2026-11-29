@@ -1,4 +1,9 @@
-import { isPromotedAt, promotedFirst, withPromoted } from './promoted';
+import {
+  isPromotedAt,
+  isPromotingList,
+  promotedFirst,
+  withPromoted,
+} from './promoted';
 
 const now = new Date('2026-11-29T10:00:00.000Z');
 const later = new Date('2026-11-30T10:00:00.000Z');
@@ -50,7 +55,7 @@ describe('withPromoted', () => {
     const list = [ev('a'), ev('b', true), ev('c')];
     const promoted = [ev('b', true), ev('far', true)];
 
-    expect(withPromoted(list, promoted, 3).map((e) => e.id)).toEqual([
+    expect(withPromoted(list, promoted, 3, true).map((e) => e.id)).toEqual([
       'b',
       'far',
       'a',
@@ -58,8 +63,42 @@ describe('withPromoted', () => {
   });
 
   it('ignores a row that is no longer topped', () => {
-    expect(withPromoted([ev('a')], [ev('x')], 5).map((e) => e.id)).toEqual([
-      'a',
+    expect(
+      withPromoted([ev('a')], [ev('x')], 5, true).map((e) => e.id),
+    ).toEqual(['a']);
+  });
+});
+
+describe('withPromoted in a list without a place (review #567)', () => {
+  it('keeps the order: a topped event stays where it is and none is added', () => {
+    const nearest = [ev('8km'), ev('30km'), ev('212km', true)];
+    const promoted = [ev('212km', true), ev('300km', true)];
+
+    expect(withPromoted(nearest, promoted, 3, false).map((e) => e.id)).toEqual([
+      '8km',
+      '30km',
+      '212km',
     ]);
+  });
+});
+
+describe('isPromotingList', () => {
+  it.each([
+    ['a locality', { localityId: 'praha' }],
+    ['an okolí', { radiusKm: 10 }],
+    ['a map area', { bbox: { north: 50, south: 49, east: 15, west: 14 } }],
+  ])('promotes with %s', (_, filters) => {
+    expect(isPromotingList(filters)).toBe(true);
+  });
+
+  it.each([
+    ['all of Czechia', {}],
+    [
+      'all of Czechia by distance from a point (#299)',
+      { point: { lat: 49.2, lng: 16.6 } },
+    ],
+    ['Proběhlé', { localityId: 'praha', past: true }],
+  ])('not in %s', (_, filters) => {
+    expect(isPromotingList(filters)).toBe(false);
   });
 });

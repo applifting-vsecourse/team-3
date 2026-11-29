@@ -35,7 +35,11 @@ import {
   ParticipationStatus,
   RequestsState,
 } from '@/modules/event/domain/participation';
-import { isPromotedAt, withPromoted } from '@/modules/event/domain/promoted';
+import {
+  isPromotedAt,
+  isPromotingList,
+  withPromoted,
+} from '@/modules/event/domain/promoted';
 import { summarize } from '@/modules/event/domain/summary';
 import { NewImage } from '@/modules/image/domain/uploaded-image';
 import {
@@ -162,6 +166,7 @@ export class EventRepository {
     // soonest first; Proběhlé newest first (#61)
     const order = query.filters.past ? 'desc' : 'asc';
     const where = buildPublicEventsWhere(query.filters, query.now);
+    const isPromoting = isPromotingList(query.filters);
     const [events, promoted] = await Promise.all([
       this.prisma.event.findMany({
         where,
@@ -170,8 +175,9 @@ export class EventRepository {
         orderBy: [{ startsAt: order }, { id: order }],
         take: query.limit,
       }),
-      // topped events go first (#69), also those the limit would cut off; a past one never is
-      query.filters.past
+      // topped events go first (#69), also those the limit would cut off; only in a list with a
+      // place, never in Proběhlé
+      !isPromoting
         ? []
         : this.prisma.event.findMany({
             where: { AND: [where, { promotedUntil: { gt: query.now } }] },
@@ -186,6 +192,7 @@ export class EventRepository {
       events.map(toEvent),
       promoted.map(toEvent),
       query.limit,
+      isPromoting,
     );
   }
 
