@@ -85,6 +85,10 @@ describe('NotificationService.deliver', () => {
       const [, subject, html] = email.sendEmail.mock.calls[0]!;
       expect(subject).toBe('Máš místo na akci: Deskovky ve středu');
       expect(html).toContain(`${frontendUrl}/akce/e1`);
+      // „Nastavení e-mailů“ in the footer (PO-13, review #553)
+      expect(JSON.parse(html)).toMatchObject({
+        settingsUrl: `${frontendUrl}/profil/upravit`,
+      });
     });
 
     it('a rejected request: the applicants too, with the other subject', async () => {
@@ -858,6 +862,9 @@ describe('NotificationService.deliverOrThrow', () => {
       expect.objectContaining({ type: 'request_expired' }),
     );
     expect(sentTo(email)).toEqual([jana.email]);
+    expect(JSON.parse(email.sendEmail.mock.calls[0]![2])).toMatchObject({
+      settingsUrl: `${frontendUrl}/profil/upravit`,
+    });
     expect(repository.createInApp.mock.invocationCallOrder[0]).toBeLessThan(
       email.sendEmail.mock.invocationCallOrder[0]!,
     );
@@ -892,6 +899,22 @@ describe('NotificationService.deliverOrThrow', () => {
     await expect(
       service.deliverOrThrow(expired, { inApp: true }),
     ).rejects.toThrow('smtp');
+  });
+
+  it('„Žádosti a přátelé“ off: the upozornění, no e-mail, done', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([
+      { ...jana, emailRequests: false },
+    ]);
+
+    await expect(
+      service.deliverOrThrow(expired, { inApp: true }),
+    ).resolves.toBe(true);
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2'],
+      expect.objectContaining({ type: 'request_expired' }),
+    );
+    expect(email.sendEmail).not.toHaveBeenCalled();
   });
 
   it('nobody to tell: false, nothing written', async () => {

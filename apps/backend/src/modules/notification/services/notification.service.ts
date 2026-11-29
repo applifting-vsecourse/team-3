@@ -1,7 +1,10 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
-import { emailAllowed } from '@/modules/notification/domain/email-preferences';
+import {
+  emailAllowed,
+  emailSettingsUrl,
+} from '@/modules/notification/domain/email-preferences';
 import {
   composeAnnouncementInApp,
   composeEventInApp,
@@ -149,7 +152,10 @@ export class NotificationService {
       if (recipients.length === 0) return;
 
       const { message } = prepared;
-      const html = await renderEmail(EventNotificationEmail, message.email);
+      const html = await renderEmail(EventNotificationEmail, {
+        ...message.email,
+        settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+      });
       // one by one: the mail provider's rate limit counts, and nobody waits
       for (const recipient of recipients) {
         await this.send(notification, recipient, message.subject, html);
@@ -181,9 +187,16 @@ export class NotificationService {
         prepared.inApp,
       );
     }
-    const { recipients, message } = prepared;
+    const { message } = prepared;
+    // the e-mail settings (PO-13) count here too; the upozornění stays
+    const recipients = prepared.recipients.filter((recipient) =>
+      emailAllowed(notification.type, recipient),
+    );
     if (recipients.length === 0) return true;
-    const html = await renderEmail(EventNotificationEmail, message.email);
+    const html = await renderEmail(EventNotificationEmail, {
+      ...message.email,
+      settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+    });
     for (const recipient of recipients) {
       await this.email.sendEmail(recipient.email, message.subject, html);
     }

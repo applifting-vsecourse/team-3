@@ -30,6 +30,10 @@ const rows = (): AccountExportRows => ({
     bioVisibility: 'everyone',
     pastEventsVisibility: 'nobody',
     partnerDiscoverable: true,
+    emailReminders: false,
+    emailEventUpdates: true,
+    emailRequests: true,
+    emailMessages: false,
     inviteCode: 'kod123',
     invitedAt: at,
     invitedBy: { name: 'Petr' },
@@ -198,6 +202,24 @@ describe('account export (B-080, GDPR art. 20)', () => {
         removedByModeration: false,
       },
     ]);
+  });
+
+  // review #553: the e-mail settings are the person's own data too
+  it('has the e-mail settings (PO-13)', () => {
+    expect(toAccountExport('me', rows(), now).profile.emailPreferences).toEqual(
+      {
+        reminders: false,
+        eventUpdates: true,
+        requests: true,
+        messages: false,
+      },
+    );
+    expect(exportProfileSelect).toMatchObject({
+      emailReminders: true,
+      emailEventUpdates: true,
+      emailRequests: true,
+      emailMessages: true,
+    });
   });
 
   it('names the other person of a friendship and which way it went', () => {

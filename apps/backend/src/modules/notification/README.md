@@ -107,7 +107,7 @@ Rozhodnutí PO (29. 11., #552): organizátor dostane den před akcí připomínk
 
 ## Nastavení e-mailů (PO-13)
 
-Uživatel si v `/profil/upravit` (sekce „E-maily“ ve sloupci Účet) vypne skupiny e-mailů; výchozí je vše zapnuté. Upozornění v centru chodí vždy, ověření e-mailu a heslo jdou mimo tento modul a nevypínají se. Uloženo jako čtyři sloupce na `User` (výchozí `true`), API `GET`/`PATCH /api/notifications/email-preferences` (jen vlastní, `PATCH` mění jen poslané vypínače).
+Uživatel si v `/profil/upravit` (sekce „E-maily“ ve sloupci Účet) vypne skupiny e-mailů; výchozí je vše zapnuté. Upozornění v centru chodí vždy, ověření e-mailu a heslo jdou mimo tento modul a nevypínají se. Uloženo jako čtyři sloupce na `User` (výchozí `true`), API `GET`/`PATCH /api/notifications/email-preferences` (jen vlastní, `PATCH` mění jen poslané vypínače). Každý e-mail z tohoto modulu má v patičce odkaz „Nastavení e-mailů“ na `/profil/upravit` (`emailSettingsUrl`); ověřovací a heslový e-mail ho nemají. Sloupce jsou i v exportu dat (`profile.emailPreferences`).
 
 | Vypínač (sloupec)                                        | Druhy                                                                                                                                      |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -122,7 +122,7 @@ Přiřazení dělá čistá funkce `emailGroupOf` v `domain/email-preferences.ts
 
 Žádost, kterou organizátor nevyřídil do začátku akce, už vyřídit nejde (`EVENT_STARTED`). `ExpiredRequestService` běží stejným plánovačem jako výzva k hodnocení a připomínky (každých 15 minut a jednou po startu) a hledá čekající žádosti (`pending`) u publikovaných akcí, které začaly **za posledních 24 hodin** (`EXPIRED_REQUEST_LOOKBACK_MS`): to pokryje restart nebo výpadek, ale po nasazení nepřijde upozornění ke starým akcím.
 
-Žadatel dostane `request-decided` s `outcome: 'expired'`: upozornění v centru (`request_expired`, odkaz na detail akce) a e-mail „Žádost o účast už vyřídit nejde: {akce}“. Zablokovaným a smazaným se nepíše.
+Žadatel dostane `request-decided` s `outcome: 'expired'`: upozornění v centru (`request_expired`, odkaz na detail akce) a e-mail „Žádost o účast už vyřídit nejde: {akce}“ (jen se zapnutými „Žádostmi a přáteli“, upozornění v centru vždy). Zablokovaným a smazaným se nepíše.
 
 Jednou na žadatele a akci to hlídá stejný `NotificationLog` jako výše, klíč `request-expired:<eventId>:<userId>`: rezervace před odesláním, uvolnění při chybě (nejvýš tři pokusy), po přijetí e-mailu zůstane jako odeslané, takže to platí i přes restarty a víc instancí. Po rezervaci se znovu ověří, že žádost pořád čeká. Upozornění v centru se zapíše před e-mailem a při dalším pokusu se znovu nezapisuje, když už existuje. Omezení evidence (žádná společná transakce s transportem) platí stejně jako u výzvy k hodnocení.
 

@@ -33,6 +33,10 @@ export const exportProfileSelect = {
   bioVisibility: true,
   pastEventsVisibility: true,
   partnerDiscoverable: true,
+  emailReminders: true,
+  emailEventUpdates: true,
+  emailRequests: true,
+  emailMessages: true,
   inviteCode: true,
   invitedAt: true,
   invitedBy: person,
@@ -260,6 +264,13 @@ export function toAccountExport(
       },
       // „Ukazovat mě v Najdi parťáka“ (#84)
       partnerDiscoverable: profile.partnerDiscoverable,
+      // Nastavení e-mailů (PO-13, #552): which groups of e-mails I get
+      emailPreferences: {
+        reminders: profile.emailReminders,
+        eventUpdates: profile.emailEventUpdates,
+        requests: profile.emailRequests,
+        messages: profile.emailMessages,
+      },
       // Pozvánka od kamaráda (#406): my link's code, who invited me, how many I invited
       invite: {
         code: profile.inviteCode,

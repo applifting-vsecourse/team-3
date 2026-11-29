@@ -14,6 +14,8 @@ export interface EventNotificationEmailProps {
   action: { label: string; url: string };
   /** Further destinations under the button, as plain links (#405: „Zrušit akci“). */
   links?: { label: string; url: string }[];
+  /** „Nastavení e-mailů“ in the footer (PO-13); the services add it. */
+  settingsUrl?: string;
 }
 
 /**
@@ -29,8 +31,9 @@ export const EventNotificationEmail = ({
   quote,
   action,
   links = [],
+  settingsUrl,
 }: EventNotificationEmailProps): React.JSX.Element => (
-  <EmailLayout preview={preview}>
+  <EmailLayout preview={preview} settingsUrl={settingsUrl}>
     <Heading className="text-2xl font-bold text-[#14201a] m-0">
       {heading}
     </Heading>

@@ -63,6 +63,10 @@ const GROUP_OF: Record<string, EmailGroup> = {
 export const emailGroupOf = (type: string): EmailGroup | null =>
   Object.prototype.hasOwnProperty.call(GROUP_OF, type) ? GROUP_OF[type] : null;
 
+/** Where the switches are: „Nastavení e-mailů“ in a notification e-mail's footer. */
+export const emailSettingsUrl = (frontendUrl: string): string =>
+  new URL('/profil/upravit', frontendUrl).toString();
+
 /** Whether this e-mail may go to this user; a missing value means on. */
 export const emailAllowed = (
   type: string,

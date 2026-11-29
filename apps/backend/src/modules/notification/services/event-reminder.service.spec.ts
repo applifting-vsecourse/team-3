@@ -90,6 +90,19 @@ describe('scheduled reminders before an event', () => {
         '<html>reminder</html>',
       ],
     ]);
+    // „Nastavení e-mailů“ in the footer of each (PO-13, review #553)
+    expect(
+      jest
+        .mocked(renderEmail)
+        .mock.calls.slice(-3)
+        .map(([, props]) => props),
+    ).toEqual(
+      Array(3).fill(
+        expect.objectContaining({
+          settingsUrl: 'https://hobbyhub.test/profil/upravit',
+        }),
+      ),
+    );
     // and the three upozornění in the centre (PO-13, #552)
     expect(repository.markSent).toHaveBeenCalledTimes(6);
     expect(repository.markSent).toHaveBeenCalledWith(aliceKey, 'owner', now);

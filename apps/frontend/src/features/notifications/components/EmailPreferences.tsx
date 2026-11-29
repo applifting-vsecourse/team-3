@@ -99,8 +99,8 @@ function PreferenceRow({
   const id = useId()
   return (
     // the whole row is the target, 40 px high on a phone too (DESIGN.md › Accessibility): the
-    // label reaches the switch (padding, no gap), and the 32 × 18 px switch gets a transparent
-    // ::after 40 px high
+    // label reaches the switch (padding, no gap), and the kit's 44 × 24 px switch stretches its
+    // own target to 40 px with a transparent ::after
     <div className="flex min-h-10 items-center justify-between">
       <Label
         htmlFor={id}
@@ -112,7 +112,6 @@ function PreferenceRow({
         id={id}
         checked={isChecked}
         onCheckedChange={onChange}
-        className="relative after:absolute after:-inset-x-1 after:-inset-y-[11px]"
       />
     </div>
   )
