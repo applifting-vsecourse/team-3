@@ -52,7 +52,10 @@ describe("EventDetailView", () => {
       "href",
       expect.stringContaining("mapy.com/fnc/v1/showmap"),
     )
-    expect(screen.getByRole("link", { name: /^Google Maps/ })).toHaveAttribute("target", "_blank")
+    // a new tab, said as LegalLink says it (jsdom drops the space before the hidden text)
+    expect(
+      screen.getByRole("link", { name: /^Google Maps ?\(otevře se v novém panelu\)$/ }),
+    ).toHaveAttribute("target", "_blank")
     expect(screen.getByText("Bez schválení – kdo se přihlásí, je na akci")).toBeInTheDocument()
     // the organizer's name opens their public profile (#179)
     expect(screen.getByRole("link", { name: "Petra" })).toHaveAttribute("href", "/uzivatele/u1")

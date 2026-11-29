@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { Fragment, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 import { Ban, ExternalLink, EyeOff, RefreshCw } from "lucide-react"
 
@@ -238,23 +238,36 @@ export function EventDetailView({
       <p className="hidden text-sm text-muted-foreground pointer-coarse:block">
         Mapou pohneš dvěma prsty.
       </p>
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      {/* the links are 40 px high, a phone's touch target (DESIGN.md, review #416) */}
+      <p className="flex flex-wrap items-center gap-x-2 text-sm">
         <span className="text-muted-foreground">Otevřít v mapách:</span>
-        {mapAppLinks(event).map((app) => (
-          <a
-            key={app.label}
-            href={app.href}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 underline underline-offset-4"
-          >
-            {app.label}
-            <ExternalLink
-              aria-hidden
-              className="size-3.5"
-            />
-            <span className="sr-only"> (otevře se v novém okně)</span>
-          </a>
+        {mapAppLinks(event).map((app, index) => (
+          <Fragment key={app.label}>
+            {index > 0 ? (
+              <span
+                aria-hidden
+                className="text-muted-foreground"
+              >
+                ·
+              </span>
+            ) : null}
+            <a
+              href={app.href}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex min-h-10 items-center gap-1 underline underline-offset-4"
+            >
+              {/* one span, so the flex link keeps the space before the hidden text */}
+              <span>
+                {app.label}
+                <span className="sr-only"> (otevře se v novém panelu)</span>
+              </span>
+              <ExternalLink
+                aria-hidden
+                className="size-3.5"
+              />
+            </a>
+          </Fragment>
         ))}
       </p>
     </div>

@@ -389,6 +389,8 @@ describe("MapView isScrollSafe", () => {
     const map = made.at(-1)!
     expect(map.scrollWheelZoom.enabled()).toBe(false)
     expect(map.dragging.enabled()).toBe(true)
+    // arrows move the map and +/− zoom it once it has focus (review #416)
+    expect(map.keyboard.enabled()).toBe(true)
     expect(container.querySelector(".leaflet-control-zoom-in")).toHaveAttribute(
       "aria-label",
       "Přiblížit",
@@ -414,6 +416,7 @@ describe("MapView isScrollSafe", () => {
     const map = made.at(-1)!
     expect(map.dragging.enabled()).toBe(false)
     expect(map.touchZoom.enabled()).toBe(true)
+    expect(map.keyboard.enabled()).toBe(true)
     expect(map.scrollWheelZoom.enabled()).toBe(false)
     expect(container.querySelector(".leaflet-control-zoom-in")).toBeInTheDocument()
   })
