@@ -34,10 +34,7 @@ const setup = (): {
     invites,
     friendships,
     notifications,
-    {
-      frontendUrl: 'https://hobbyhub.test',
-      backendUrl: 'https://hobbyhub.test',
-    } as Config,
+    { frontendUrl: 'https://hobbyhub.test' } as Config,
     limits,
   );
   service.random = (size): Uint8Array => new Uint8Array(size).fill(1);

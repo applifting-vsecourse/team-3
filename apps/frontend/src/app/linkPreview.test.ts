@@ -39,3 +39,44 @@ describe("link preview tags in index.html (#475)", () => {
     expect(statSync(path).size).toBeLessThan(300 * 1024)
   })
 })
+
+// nginx.conf's two maps as nginx reads them (review #478): the crawler regex and the key that
+// sends to the preview. Not nginx itself – `nginx -t` and curl on staging check that.
+const nginxConf = readFileSync(resolve(process.cwd(), "nginx.conf"), "utf8")
+const botPattern = /map \$http_user_agent \$is_preview_bot \{[^}]*"~\*([^"]+)" 1;/.exec(
+  nginxConf,
+)?.[1]
+const toPreviewKey = /map "\$is_preview_bot:\$arg_z" \$invite_to_preview \{[^}]*"([^"]*)" 1;/.exec(
+  nginxConf,
+)?.[1]
+const goesToPreview = (userAgent: string, z = "") =>
+  `${new RegExp(botPattern ?? "(?!)", "i").test(userAgent) ? 1 : 0}:${z}` === toPreviewKey
+
+// real User-Agents: iMessage's and Viber's as their sources quote them
+const IMESSAGE =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_1) AppleWebKit/601.2.4 (KHTML, like Gecko) Version/9.0.1 Safari/601.2.4 facebookexternalhit/1.1 Facebot Twitterbot/1.0"
+const VIBER =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_11_4) AppleWebKit/537.36 (KHTML, like Gecko) QtWebEngine/5.6.0 Chrome/45.0.2454.101 Safari/537.36 Viber"
+const CHROME =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"
+
+describe("which invite links nginx sends to the preview (#475, review #478)", () => {
+  it("link-preview crawlers, Viber's too, go to the preview", () => {
+    expect(goesToPreview("facebookexternalhit/1.1")).toBe(true)
+    expect(goesToPreview("WhatsApp/2.23.20.0 A")).toBe(true)
+    expect(goesToPreview(IMESSAGE)).toBe(true)
+    expect(goesToPreview(VIBER)).toBe(true)
+  })
+
+  it("a person's browser and Apple's search crawler get the SPA", () => {
+    expect(goesToPreview(CHROME)).toBe(false)
+    expect(
+      goesToPreview("Mozilla/5.0 (compatible; Applebot/0.1; +http://www.apple.com/go/applebot)"),
+    ).toBe(false)
+  })
+
+  it("from the preview (z=nahled) no one is sent back: no loop", () => {
+    expect(goesToPreview(VIBER, "nahled")).toBe(false)
+    expect(goesToPreview("facebookexternalhit/1.1", "nahled")).toBe(false)
+  })
+})

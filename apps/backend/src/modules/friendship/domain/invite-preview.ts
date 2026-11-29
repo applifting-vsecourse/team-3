@@ -43,26 +43,29 @@ export type InvitePreviewInput = {
   code: string;
   /** The inviter's name, or null when the code leads to no one. */
   inviterName: string | null;
-  /** The configured origins, never the request's Host. */
+  /** The configured origin, never the request's Host. */
   frontendUrl: string;
-  backendUrl: string;
 };
 
 export const invitePreviewHtml = ({
   code,
   inviterName,
   frontendUrl,
-  backendUrl,
 }: InvitePreviewInput): string => {
   // a malformed code never goes back into the page: it leads to the home page instead
   const isWellFormed = INVITE_CODE_PATTERN.test(code);
-  const target = new URL(
+  // og:url is the invite link itself, what a person opens from the preview (Messenger may
+  // open og:url). nginx sends a crawler that comes there back here, whose og:url is the same,
+  // so the chain ends (developers.facebook.com/docs/sharing/webmasters/getting-started/versioned-link)
+  const canonical = new URL(
     isWellFormed ? `/pozvanka/${code}` : '/',
     frontendUrl,
   ).toString();
-  const self = isWellFormed
-    ? new URL(`/api/invites/${code}/preview`, backendUrl).toString()
-    : target;
+  // a person goes on with `z=nahled`, which nginx never sends back here: no loop between the
+  // invite and its preview, also for Viber's in-app browser, which says "Viber" as its crawler
+  const target = isWellFormed
+    ? new URL(`/pozvanka/${code}?z=nahled`, frontendUrl).toString()
+    : canonical;
   const image = new URL(INVITE_PREVIEW_IMAGE_PATH, frontendUrl).toString();
   const title = escapeHtml(
     invitePreviewTitle(isWellFormed ? inviterName : null),
@@ -82,7 +85,7 @@ export const invitePreviewHtml = ({
     <meta property="og:locale" content="cs_CZ" />
     <meta property="og:title" content="${title}" />
     <meta property="og:description" content="${description}" />
-    <meta property="og:url" content="${escapeHtml(self)}" />
+    <meta property="og:url" content="${escapeHtml(canonical)}" />
     <meta property="og:image" content="${escapeHtml(image)}" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />

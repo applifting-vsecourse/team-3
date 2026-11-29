@@ -5,10 +5,7 @@ import {
 } from './invite-preview';
 
 const CODE = 'q3Zr1hXkE0bLw9yT2vNcAa';
-const urls = {
-  frontendUrl: 'https://hobbyhub.test',
-  backendUrl: 'https://hobbyhub.test',
-};
+const urls = { frontendUrl: 'https://hobbyhub.test' };
 
 const metaOf = (html: string, property: string): string | undefined =>
   new RegExp(`<meta (?:property|name)="${property}" content="([^"]*)" />`).exec(
@@ -63,10 +60,9 @@ describe('invite link preview (#475)', () => {
     expect(invitePreviewTitle('   ')).toBe('Pozvánka na HobbyHub');
   });
 
-  it('has the description, an absolute image and its own address', () => {
+  it('has the description and an absolute image', () => {
     const html = invitePreviewHtml({
       frontendUrl: 'https://app.test',
-      backendUrl: 'https://api.test',
       code: CODE,
       inviterName: 'Petra',
     });
@@ -78,12 +74,21 @@ describe('invite link preview (#475)', () => {
     expect(metaOf(html, 'og:image:width')).toBe('1200');
     expect(metaOf(html, 'og:image:height')).toBe('630');
     expect(metaOf(html, 'twitter:card')).toBe('summary_large_image');
-    expect(metaOf(html, 'og:url')).toBe(
-      `https://api.test/api/invites/${CODE}/preview`,
-    );
   });
 
-  it('a person goes on to the invite in the SPA', () => {
+  it('og:url is the invite link itself, not the API preview (review #478)', () => {
+    const html = invitePreviewHtml({
+      frontendUrl: 'https://app.test',
+      code: CODE,
+      inviterName: 'Petra',
+    });
+
+    // a crawler that follows it gets this page again, with the same og:url: the chain ends
+    expect(metaOf(html, 'og:url')).toBe(`https://app.test/pozvanka/${CODE}`);
+    expect(html).not.toContain('/api/');
+  });
+
+  it('a person goes on to the invite with z=nahled, which nginx never sends back here (review #478)', () => {
     const html = invitePreviewHtml({
       ...urls,
       code: CODE,
@@ -91,10 +96,10 @@ describe('invite link preview (#475)', () => {
     });
 
     expect(html).toContain(
-      `<meta http-equiv="refresh" content="0;url=https://hobbyhub.test/pozvanka/${CODE}" />`,
+      `<meta http-equiv="refresh" content="0;url=https://hobbyhub.test/pozvanka/${CODE}?z=nahled" />`,
     );
     expect(html).toContain(
-      `<a href="https://hobbyhub.test/pozvanka/${CODE}">Pokračovat na HobbyHub</a>`,
+      `<a href="https://hobbyhub.test/pozvanka/${CODE}?z=nahled">Pokračovat na HobbyHub</a>`,
     );
   });
 

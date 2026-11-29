@@ -108,7 +108,6 @@ export class InviteService {
       code,
       inviterName: inviter?.name ?? null,
       frontendUrl: this.config.frontendUrl,
-      backendUrl: this.config.backendUrl,
     });
   }
 
