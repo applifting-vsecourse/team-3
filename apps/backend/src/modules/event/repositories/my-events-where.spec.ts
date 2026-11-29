@@ -29,7 +29,7 @@ describe('buildMyEventsWhere', () => {
                 },
               },
             },
-            { waitlist: { some: { userId: 'u1' } } },
+            { status: 'published', waitlist: { some: { userId: 'u1' } } },
           ],
         },
       ],

@@ -105,8 +105,11 @@ describe('NotificationRepository', () => {
     });
   });
 
-  describe('findWaitlist (PO-08, #547)', () => {
-    it('is everyone waiting on a published event, the earliest first, not blocked or deleted', async () => {
+  describe('claimWaitlist (PO-08, #547, review #550)', () => {
+    const now = new Date('2026-11-29T10:00:00.000Z');
+    const cutoff = new Date('2026-11-29T09:30:00.000Z');
+
+    it('marks who waits on a published event and was not told since the cutoff, then gives them, the earliest first', async () => {
       const prisma = mockDeep<PrismaService>();
       const jana = { id: 'u2', name: 'Jana', email: 'jana@example.com' };
       prisma.eventWaitlist.findMany.mockResolvedValue([
@@ -114,17 +117,26 @@ describe('NotificationRepository', () => {
       ] as never);
 
       await expect(
-        new NotificationRepository(prisma).findWaitlist('e1'),
+        new NotificationRepository(prisma).claimWaitlist('e1', now, cutoff),
       ).resolves.toEqual([jana]);
-      expect(prisma.eventWaitlist.findMany).toHaveBeenCalledWith({
+      expect(prisma.eventWaitlist.updateMany).toHaveBeenCalledWith({
         where: {
           eventId: 'e1',
           event: { status: 'published' },
           user: deliverable,
+          OR: [{ notifiedAt: null }, { notifiedAt: { lt: cutoff } }],
         },
+        data: { notifiedAt: now },
+      });
+      // only who this very delivery marked: one told a minute ago is not told again
+      expect(prisma.eventWaitlist.findMany).toHaveBeenCalledWith({
+        where: { eventId: 'e1', notifiedAt: now, user: deliverable },
         select: { user: { select: { id: true, name: true, email: true } } },
         orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
       });
+      expect(
+        prisma.eventWaitlist.updateMany.mock.invocationCallOrder[0],
+      ).toBeLessThan(prisma.eventWaitlist.findMany.mock.invocationCallOrder[0]);
       // waiting is not a participation: the participants are never asked
       expect(prisma.participation.findMany).not.toHaveBeenCalled();
     });

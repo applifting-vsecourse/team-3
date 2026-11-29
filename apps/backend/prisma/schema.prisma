@@ -489,13 +489,15 @@ model Participation {
 /// Čekací listina plné akce (PO-08, #547). Úmyslně mimo Participation: čekající
 /// není účastník a nesmí se dostat do žádného počtu, seznamu ani kapacity.
 /// Uvolněné místo se dozví všichni čekající, kdo se přihlásí první, má ho;
-/// přihlášením (i žádostí) záznam zmizí.
+/// přihlášením (i žádostí) záznam zmizí. `notifiedAt` = kdy mu naposledy přišlo
+/// „uvolnilo se místo“: víc než jedno za `PLACE_FREED_COOLDOWN_MS` nedostane.
 model EventWaitlist {
-  eventId   String
-  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  eventId    String
+  event      Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  notifiedAt DateTime?
 
   @@id([eventId, userId])
   @@index([userId])

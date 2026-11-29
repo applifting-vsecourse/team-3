@@ -8,6 +8,7 @@ CREATE TABLE "event_waitlist" (
     "eventId" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "notifiedAt" TIMESTAMP(3),
 
     CONSTRAINT "event_waitlist_pkey" PRIMARY KEY ("eventId","userId")
 );

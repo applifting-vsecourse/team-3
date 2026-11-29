@@ -97,7 +97,8 @@ export const buildMyEventsWhere = (
                   some: { userId, status: { in: ['approved', 'pending'] } },
                 },
               },
-              { waitlist: { some: { userId } } },
+              // a cancelled event has no place to wait for (review #550)
+              { status: 'published', waitlist: { some: { userId } } },
             ],
           }
         : { OR: organizedByWhere(userId) },

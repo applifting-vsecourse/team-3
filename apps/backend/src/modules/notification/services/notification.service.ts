@@ -25,7 +25,10 @@ import {
   NotifiedEvent,
   Recipient,
 } from '@/modules/notification/domain/notification';
-import { hasFreePlace } from '@/modules/notification/domain/place-freed';
+import {
+  hasFreePlace,
+  placeFreedCutoff,
+} from '@/modules/notification/domain/place-freed';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { Config } from '@/shared/config/config.service';
 import { Inject, Injectable, Logger } from '@nestjs/common';
@@ -343,14 +346,21 @@ export class NotificationService {
           recipients: await this.repository.findRecipients([event.organizerId]),
           person: null,
         };
-      // PO-08 (#547): only while the place is still free – someone may have taken it meanwhile
-      case 'place-freed':
+      // PO-08 (#547): only while the place is still free – someone may have taken it
+      // meanwhile – and at most once per cooldown to each (review #550)
+      case 'place-freed': {
+        const now = new Date();
         return {
-          recipients: hasFreePlace(event, new Date())
-            ? await this.repository.findWaitlist(event.id)
+          recipients: hasFreePlace(event, now)
+            ? await this.repository.claimWaitlist(
+                event.id,
+                now,
+                placeFreedCutoff(now),
+              )
             : [],
           person: null,
         };
+      }
       case 'event-changed':
       case 'event-cancelled':
       case 'event-hidden-participants':

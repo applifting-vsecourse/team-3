@@ -87,13 +87,28 @@ export class NotificationRepository {
   }
 
   /**
-   * Everyone waiting for a place on the event (PO-08, #547), the earliest
-   * first; only while it is published – a cancelled or deactivated one has
-   * no place to take.
+   * Everyone waiting for a place on the event who wasn't told of one since
+   * `cutoff` (PO-08, #547, review #550), the earliest first; only while it is
+   * published – a cancelled or deactivated one has no place to take. Marks
+   * them told at `now` with one conditional update first, so places freed one
+   * by one, even at the same moment, tell each of them once per cooldown.
    */
-  async findWaitlist(eventId: string): Promise<Recipient[]> {
+  async claimWaitlist(
+    eventId: string,
+    now: Date,
+    cutoff: Date,
+  ): Promise<Recipient[]> {
+    await this.prisma.eventWaitlist.updateMany({
+      where: {
+        eventId,
+        event: { status: 'published' },
+        user: deliverable,
+        OR: [{ notifiedAt: null }, { notifiedAt: { lt: cutoff } }],
+      },
+      data: { notifiedAt: now },
+    });
     const entries = await this.prisma.eventWaitlist.findMany({
-      where: { eventId, event: { status: 'published' }, user: deliverable },
+      where: { eventId, notifiedAt: now, user: deliverable },
       select: { user: { select: recipientSelect } },
       orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
     });

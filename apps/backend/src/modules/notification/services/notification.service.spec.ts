@@ -497,11 +497,14 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     it('everyone on the waitlist hears of it, in the centre and by e-mail', async () => {
       const { repository, email, service } = setup();
       repository.findEvent.mockResolvedValue(ahead);
-      repository.findWaitlist.mockResolvedValue([jana, tomas]);
+      repository.claimWaitlist.mockResolvedValue([jana, tomas]);
 
       await service.deliver({ type: 'place-freed', eventId: 'e1' });
 
-      expect(repository.findWaitlist).toHaveBeenCalledWith('e1');
+      // told at most once per half an hour (review #550)
+      const [eventId, at, cutoff] = repository.claimWaitlist.mock.calls[0];
+      expect(eventId).toBe('e1');
+      expect(at.getTime() - cutoff.getTime()).toBe(30 * 60 * 1000);
       expect(repository.createInApp).toHaveBeenCalledWith(['u2', 'u3'], {
         type: 'place_freed',
         targetType: 'event',
@@ -516,11 +519,11 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     it('taken again before it went out: nobody is told, the waitlist is not even read', async () => {
       const { repository, email, service } = setup();
       repository.findEvent.mockResolvedValue({ ...ahead, approvedCount: 6 });
-      repository.findWaitlist.mockResolvedValue([jana]);
+      repository.claimWaitlist.mockResolvedValue([jana]);
 
       await service.deliver({ type: 'place-freed', eventId: 'e1' });
 
-      expect(repository.findWaitlist).not.toHaveBeenCalled();
+      expect(repository.claimWaitlist).not.toHaveBeenCalled();
       expect(repository.createInApp).not.toHaveBeenCalled();
       expect(email.sendEmail).not.toHaveBeenCalled();
     });
@@ -529,7 +532,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       const { repository, email, service } = setup();
       // the shared fixture starts in the past
       repository.findEvent.mockResolvedValue({ ...event, approvedCount: 5 });
-      repository.findWaitlist.mockResolvedValue([jana]);
+      repository.claimWaitlist.mockResolvedValue([jana]);
 
       await service.deliver({ type: 'place-freed', eventId: 'e1' });
 
@@ -537,10 +540,10 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       expect(email.sendEmail).not.toHaveBeenCalled();
     });
 
-    it('nobody waits: nothing is written', async () => {
+    it('nobody waits, or all were told within the cooldown: nothing is written', async () => {
       const { repository, email, service } = setup();
       repository.findEvent.mockResolvedValue(ahead);
-      repository.findWaitlist.mockResolvedValue([]);
+      repository.claimWaitlist.mockResolvedValue([]);
 
       await service.deliver({ type: 'place-freed', eventId: 'e1' });
 
