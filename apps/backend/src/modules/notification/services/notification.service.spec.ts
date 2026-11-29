@@ -667,6 +667,19 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     );
   });
 
+  it('a rating of a blocked organizer tells nobody (review #433)', async () => {
+    const { repository, email, service } = setup();
+    repository.findEvent.mockResolvedValue(event);
+    // findRecipients leaves out the blocked and the deleted (`blockedAt`, `deletedAt`)
+    repository.findRecipients.mockResolvedValue([]);
+
+    await service.deliver({ type: 'event-rated', eventId: event.id });
+
+    expect(repository.findRecipients).toHaveBeenCalledWith([event.organizerId]);
+    expect(repository.createInApp).not.toHaveBeenCalled();
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
   it('a rating of an event that is gone tells nobody', async () => {
     const { repository, service } = setup();
     repository.findEvent.mockResolvedValue(null);
