@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
-import { BackLink } from "@/components/BackLink/BackLink"
+import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { useCatalog } from "@/hooks/useCatalog"
 import { FORM, PAGE } from "@/lib/pageLayout"
@@ -15,6 +15,7 @@ import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
 import { CatalogState } from "@/features/groups/components/CatalogState"
+import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
@@ -43,15 +44,26 @@ function NewGroupEventPage() {
   return (
     <>
       <Seo title="Nová akce skupiny" />
+      {/* the same band as the other forms (Figma D-01g, #469): one bar on a phone */}
+      <PageBand
+        title="Nová akce skupiny"
+        description={group ? `Pořádá ji skupina ${group.name}.` : " "}
+        back={{
+          to: "/skupiny/$groupId",
+          params: { groupId },
+          fallbackLabel: "Skupina",
+          label: "Skupina",
+        }}
+        isCompactOnMobile
+      />
       <div className={cn(PAGE, "gap-4")}>
-        <BackLink
-          to="/skupiny/$groupId"
-          params={{ groupId }}
-          fallbackLabel="Skupina"
-          label="Skupina"
-        />
         <div className={FORM}>
-          <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">Nová akce skupiny</h1>
+          {user && isAdmin ? (
+            <EventOrganizerChoice
+              viewerId={user.id}
+              groupId={groupId}
+            />
+          ) : null}
           {group?.status === "inactive" ? (
             <InactiveGroupNotice />
           ) : catalog && group && !isAdmin ? (
@@ -60,6 +72,8 @@ function NewGroupEventPage() {
             <EventForm
               catalog={catalog}
               group={{ id: group.id, name: group.name }}
+              // „Pořádá“ is the choice above (#438), not a second row in the form
+              hasOrganizerChoice={Boolean(user)}
               initialValues={{ activityId: group.activity.id, localityId: group.locality.id }}
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}

@@ -55,6 +55,23 @@ export const PICK_LABELS: Record<QuickPick, string> = {
   "od-hodnocenych": "Od dobře hodnocených",
 }
 
+/**
+ * What a pick shows, as the sentence under the band of /akce says it (QA-01, QA-17): the same
+ * rules as the landing page's sections, so a tab of one name explains why its list differs.
+ */
+export const PICK_DESCRIPTIONS: Record<QuickPick, string> = {
+  "tady-chybis": "Chybí jim lidi do minima.",
+  "tento-vikend": "Jen akce o nejbližším víkendu.",
+  "podle-zajmu": "Aktivity z tvého profilu a z akcí, na které chodíš.",
+  "kousek-od-tebe": "Nejbližší ke středu lokality.",
+  "od-hodnocenych": "Pořádají je lidi a skupiny s průměrem aspoň 4,5 z nejméně 3 hodnocení.",
+}
+
+/** Only a signed-in viewer goes to events: this pick leaves those out (PICK_FLAGS › notJoined). */
+export const PICK_DESCRIPTION_SIGNED_IN: Partial<Record<QuickPick, string>> = {
+  "tady-chybis": "Akce, na které už jdeš, tu nejsou.",
+}
+
 /** ?razeni= (#57, Figma A-02j); without it soonest first, or nearest first with okolí. */
 export const SORTS = ["termin", "vzdalenost"] as const
 export type Sort = (typeof SORTS)[number]
@@ -145,8 +162,10 @@ const PICK_FLAGS: Record<
   QuickPick,
   Partial<Record<"interests" | "wellRated" | "notJoined", true>>
 > = {
-  // Figma A-02d: chybí lidé + okolí + Moje zájmy, without events one already goes to
-  "tady-chybis": { interests: true, notJoined: true },
+  // chybí lidé + okolí, without events one already goes to: the same as „Tady chybíš“ on the
+  // landing page (QA-01). Figma A-02d added one's interests, so the two tabs of one name showed
+  // different events; the interests have their own pick, „Podle tvých zájmů“
+  "tady-chybis": { notJoined: true },
   "tento-vikend": {},
   "podle-zajmu": { interests: true },
   "kousek-od-tebe": {},
@@ -201,6 +220,21 @@ export function withPicksOkoli(search: EventsSearch, now: Date): EventsSearch {
   if (!search.vyber || search.okoli !== undefined) return search
   const { okoli } = pickPreset(search.vyber, undefined, now)
   return okoli ? { ...search, okoli } : search
+}
+
+/**
+ * A pick typed or shared as `?vyber=` alone applies as its tab does: the filters it sets fill in
+ * where the URL has none, so the tab's count and the list agree. A pick whose filters were changed
+ * has no `vyber` any more (pickPatch), so this only completes a URL, never overrides it. Its okolí
+ * stays with withPicksOkoli, out of the URL (#328).
+ */
+export function withPickFilters(search: EventsSearch, now: Date): EventsSearch {
+  if (!search.vyber) return search
+  const missing = Object.entries(pickPreset(search.vyber, undefined, now)).filter(
+    ([key]) => key !== "okoli" && search[key as keyof EventsSearch] === undefined,
+  )
+  // the filled ones last: a key the URL has as undefined (an invalid value) must not wipe them
+  return missing.length ? { ...search, ...Object.fromEntries(missing) } : search
 }
 
 /**

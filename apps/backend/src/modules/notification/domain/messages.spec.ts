@@ -65,6 +65,26 @@ describe('composeMessage', () => {
     });
   });
 
+  // #464: the organizer's e-mail carries the reason and leads to their events (the detail is 404 now)
+  it('a hidden event tells its organizer why, without a link to the event it can no longer open', () => {
+    const message = composeMessage(
+      { type: 'event-hidden', eventId: 'e1', reason: 'Podvodná akce' },
+      context({ person: null }),
+    );
+
+    expect(message.subject).toBe('Akce skrytá správcem: Deskovky ve středu');
+    expect(message.email.quote).toEqual({
+      label: 'Důvod',
+      text: 'Podvodná akce',
+    });
+    // a reply goes to EMAIL_FROM, nobody's inbox (review #507)
+    expect(message.email.paragraphs.join(' ')).not.toContain('odpověz');
+    expect(message.email.action).toEqual({
+      label: 'Otevřít HobbyHub',
+      url: 'https://hobbyhub.example/',
+    });
+  });
+
   it('a rejected request says so without blaming anyone and points to the event', () => {
     const message = composeMessage(
       {
@@ -424,6 +444,28 @@ describe('composeFriendMessage (#307, #86)', () => {
       'https://hobbyhub.example/',
     );
     expect(message.subject).toBe('Jste přátelé: Petr Malý');
+    expect(message.email.action).toEqual({
+      label: 'Zobrazit profil',
+      url: 'https://hobbyhub.example/uzivatele/u7',
+    });
+  });
+
+  it('joining through the invite leads to the newcomer’s profile, no „add“ (#406)', () => {
+    const message = composeFriendMessage(
+      {
+        type: 'friend-invite-joined',
+        fromId: 'u7',
+        toId: 'u1',
+        befriended: false,
+      },
+      petr,
+      'https://hobbyhub.example/',
+    );
+    expect(message.subject).toBe('Petr Malý je na HobbyHubu díky tvé pozvánce');
+    expect(message.email.paragraphs[0]).toBe(
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce.',
+    );
+    expect(message.email.paragraphs[2]).toContain('vytvoř nový odkaz');
     expect(message.email.action).toEqual({
       label: 'Zobrazit profil',
       url: 'https://hobbyhub.example/uzivatele/u7',

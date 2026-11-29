@@ -17,6 +17,7 @@ import {
   toEventFilters,
   toMapArea,
   toOblast,
+  withPickFilters,
   withPicksOkoli,
 } from "./eventsSearch"
 
@@ -392,10 +393,9 @@ describe("quick picks (#250)", () => {
   })
 
   it("asks for the personal parts of a pick", () => {
-    expect(toEventFilters({ vyber: "tady-chybis" }, catalog)).toMatchObject({
-      interests: true,
-      notJoined: true,
-    })
+    expect(toEventFilters({ vyber: "tady-chybis" }, catalog)).toMatchObject({ notJoined: true })
+    // as on the landing page (QA-01): one's interests are „Podle tvých zájmů“, not this tab
+    expect(toEventFilters({ vyber: "tady-chybis" }, catalog).interests).toBeUndefined()
     expect(toEventFilters({ vyber: "od-hodnocenych" }, catalog)).toMatchObject({ wellRated: true })
     expect(toEventFilters({ vyber: "tento-vikend" }, catalog).interests).toBeUndefined()
   })
@@ -481,5 +481,31 @@ describe("nearestFilters (#299)", () => {
     expect(
       nearestFilters({ lokalita: "praha-8", oblast: "14.3,50,14.6,50.15" }, catalog, 5),
     ).toBeUndefined()
+  })
+})
+
+// a shared or hand-typed ?vyber= alone: the tab said 3, the list showed all 25 (QA N1)
+describe("withPickFilters", () => {
+  const now = new Date("2026-11-25T10:00:00+01:00")
+
+  it("fills in what the pick sets where the URL has nothing, never its okolí", () => {
+    expect(withPickFilters({ vyber: "tady-chybis", lokalita: "brno" }, now)).toEqual({
+      vyber: "tady-chybis",
+      lokalita: "brno",
+      obsazenost: "chybi",
+    })
+    const weekend = withPickFilters({ vyber: "tento-vikend" }, now)
+    expect([weekend.od, weekend.do].every(Boolean)).toBe(true)
+  })
+
+  it("keeps what the URL has, and leaves a search without a pick as it is", () => {
+    const search = { vyber: "tady-chybis", obsazenost: "volna" } as const
+    expect(withPickFilters(search, now)).toBe(search)
+    // an invalid ?obsazenost= parses to undefined: still filled in (review)
+    expect(withPickFilters({ vyber: "tady-chybis", obsazenost: undefined }, now).obsazenost).toBe(
+      "chybi",
+    )
+    const plain = { lokalita: "brno" }
+    expect(withPickFilters(plain, now)).toBe(plain)
   })
 })

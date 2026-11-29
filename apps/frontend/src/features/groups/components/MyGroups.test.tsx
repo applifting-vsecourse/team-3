@@ -77,7 +77,7 @@ describe("MemberGroups – Moje › Skupiny › Jsem členem (Figma C-04, #304)"
     expect(within(pending).getByText("Čeká na schválení")).toBeInTheDocument()
     expect(within(pending).getByText("Neveřejná")).toBeInTheDocument()
 
-    const joined = screen.getByRole("region", { name: "Jsem členem (1)" })
+    const joined = screen.getByRole("region", { name: "Potvrzené (1)" })
     expect(within(joined).getByText("Běžci ze Stromovky")).toBeInTheDocument()
     expect(within(joined).getByRole("link", { name: /Běžci ze Stromovky/ })).toHaveAttribute(
       "href",
@@ -92,7 +92,7 @@ describe("MemberGroups – Moje › Skupiny › Jsem členem (Figma C-04, #304)"
     respond([petra[1]])
     await renderMember()
 
-    expect(await screen.findByRole("region", { name: "Jsem členem (1)" })).toBeInTheDocument()
+    expect(await screen.findByRole("region", { name: "Potvrzené (1)" })).toBeInTheDocument()
     expect(screen.queryByText(/Čeká na schválení/)).not.toBeInTheDocument()
   })
 

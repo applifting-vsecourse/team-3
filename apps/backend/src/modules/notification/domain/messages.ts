@@ -155,6 +155,43 @@ export const composeMessage = (
           action: { label: 'Zobrazit akci', url: page },
         },
       };
+    case 'event-hidden':
+      return {
+        subject: `Akce skrytá správcem: ${event.title}`,
+        email: {
+          preview: `Akci ${title} skryl správce HobbyHubu.`,
+          heading: 'Akce je skrytá',
+          paragraphs: [
+            `Akci ${title}, která měla být ${when}, skryl správce HobbyHubu. Ostatní ji teď nevidí a přihlášení se dozvěděli, že už není dostupná.`,
+          ],
+          details: [],
+          quote: { label: 'Důvod', text: notification.reason },
+          // the event is the superadmin's only now, also in Moje (review #507): no link to it
+          action: {
+            label: 'Otevřít HobbyHub',
+            url: new URL('/', frontendUrl).toString(),
+          },
+        },
+      };
+    // the participants by e-mail too, without the reason (review #507): as a cancel
+    case 'event-hidden-participants':
+      return {
+        subject: `Akce už není dostupná: ${event.title}`,
+        email: {
+          preview: `Akce ${title} už není dostupná.`,
+          heading: 'Akce už není dostupná',
+          paragraphs: [
+            `Akce ${title}, která měla být ${when}, už není dostupná.`,
+            'Na jiné akce se přihlásit můžeš.',
+          ],
+          details: [],
+          quote: null,
+          action: {
+            label: 'Najít jinou akci',
+            url: new URL('/akce', frontendUrl).toString(),
+          },
+        },
+      };
     case 'participant-joined':
       return {
         subject: `Nová přihláška: ${event.title}`,
@@ -166,7 +203,7 @@ export const composeMessage = (
             termin,
             {
               label: 'Přihlášených',
-              value: `${event.approvedCount} z ${event.maxParticipants}`,
+              value: approvedOfMax(event),
             },
           ],
           quote: null,
@@ -189,7 +226,7 @@ export const composeMessage = (
             termin,
             {
               label: 'Přihlášených',
-              value: `${event.approvedCount} z ${event.maxParticipants}`,
+              value: approvedOfMax(event),
             },
           ],
           quote: null,
@@ -276,44 +313,88 @@ export const composeFriendMessage = (
   person: { id: string; name: string },
   frontendUrl: string,
 ): ComposedMessage =>
-  notification.type === 'friend-request'
-    ? {
-        subject: `Žádost o přátelství: ${person.name}`,
-        email: {
-          preview: `${person.name} ti posílá žádost o přátelství.`,
-          heading: 'Nová žádost o přátelství',
-          paragraphs: [
-            `${person.name} ti posílá žádost o přátelství.`,
-            'Když ji přijmeš, uvidíte navzájem, na které akce jdete.',
-          ],
-          details: [],
-          quote: null,
-          action: {
-            label: 'Zobrazit žádost',
-            url: new URL('/profil/pratele?tab=zadosti', frontendUrl).toString(),
+  notification.type === 'friend-invite-joined'
+    ? composeInviteJoinedMessage(notification.befriended, person, frontendUrl)
+    : notification.type === 'friend-request'
+      ? {
+          subject: `Žádost o přátelství: ${person.name}`,
+          email: {
+            preview: `${person.name} ti posílá žádost o přátelství.`,
+            heading: 'Nová žádost o přátelství',
+            paragraphs: [
+              `${person.name} ti posílá žádost o přátelství.`,
+              'Když ji přijmeš, uvidíte navzájem, na které akce jdete.',
+            ],
+            details: [],
+            quote: null,
+            action: {
+              label: 'Zobrazit žádost',
+              url: new URL(
+                '/profil/pratele?tab=zadosti',
+                frontendUrl,
+              ).toString(),
+            },
           },
-        },
-      }
-    : {
-        subject: `Jste přátelé: ${person.name}`,
-        email: {
-          preview: `${person.name} a ty jste teď přátelé.`,
-          heading: 'Jste přátelé',
-          paragraphs: [
-            `${person.name} a ty jste teď přátelé.`,
-            'Na profilu teď uvidíš, na které akce jde.',
-          ],
-          details: [],
-          quote: null,
-          action: {
-            label: 'Zobrazit profil',
-            url: new URL(
-              `/uzivatele/${encodeURIComponent(person.id)}`,
-              frontendUrl,
-            ).toString(),
+        }
+      : {
+          subject: `Jste přátelé: ${person.name}`,
+          email: {
+            preview: `${person.name} a ty jste teď přátelé.`,
+            heading: 'Jste přátelé',
+            paragraphs: [
+              `${person.name} a ty jste teď přátelé.`,
+              'Na profilu teď uvidíš, na které akce jde.',
+            ],
+            details: [],
+            quote: null,
+            action: {
+              label: 'Zobrazit profil',
+              url: new URL(
+                `/uzivatele/${encodeURIComponent(person.id)}`,
+                frontendUrl,
+              ).toString(),
+            },
           },
-        },
-      };
+        };
+
+/** The first line of „joined through your invite“ (#406, brief §4), the upozornění word for word. */
+export const inviteJoinedText = (name: string, befriended: boolean): string =>
+  befriended
+    ? `${name} je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.`
+    : `${name} je nově na HobbyHubu díky tvé pozvánce.`;
+
+/**
+ * Somebody signed up through the inviter's link (#406): it leads to their profile. Without the
+ * friendship it offers no „add“: they decided (brief §4).
+ */
+const composeInviteJoinedMessage = (
+  befriended: boolean,
+  person: { id: string; name: string },
+  frontendUrl: string,
+): ComposedMessage => ({
+  subject: `${person.name} je na HobbyHubu díky tvé pozvánce`,
+  email: {
+    preview: inviteJoinedText(person.name, befriended),
+    heading: 'Pozvánka zabrala',
+    paragraphs: [
+      inviteJoinedText(person.name, befriended),
+      befriended
+        ? 'Na profilu teď uvidíš, na které akce jde.'
+        : 'Díky, že HobbyHub posíláš dál.',
+      // a link that got around: the way to stop it (#406 review)
+      'Neznáš toho člověka? Odeber ho z přátel a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+    ],
+    details: [],
+    quote: null,
+    action: {
+      label: 'Zobrazit profil',
+      url: new URL(
+        `/uzivatele/${encodeURIComponent(person.id)}`,
+        frontendUrl,
+      ).toString(),
+    },
+  },
+});
 
 /**
  * A request to join a group (#86): the admins get it with the applicant's
@@ -379,3 +460,13 @@ export const composeGroupRequestMessage = (
         },
       };
 };
+
+/** „5 z 12“, or just „5“ without a maximum (PO 26. 11.). */
+function approvedOfMax(event: {
+  approvedCount: number;
+  maxParticipants: number | null;
+}): string {
+  return event.maxParticipants === null
+    ? String(event.approvedCount)
+    : `${event.approvedCount} z ${event.maxParticipants}`;
+}

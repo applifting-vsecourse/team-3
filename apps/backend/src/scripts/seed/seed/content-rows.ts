@@ -1,4 +1,13 @@
 import { Prisma } from '@/generated/prisma/client';
+import { friendshipPairKey } from '@/modules/friendship/domain/friendship';
+import {
+  composeAnnouncementInApp,
+  composeEventInApp,
+  composeFriendInApp,
+  composeGroupRequestInApp,
+  InAppMessage,
+} from '@/modules/notification/domain/in-app';
+import type { NotifiedEvent } from '@/modules/notification/domain/notification';
 import {
   communityEvents,
   communityGroups,
@@ -14,9 +23,18 @@ import { groupAnnouncements } from '@/scripts/seed/data/group-announcements-data
 import { groupEvents } from '@/scripts/seed/data/group-events-data';
 import { generatedPastEvents } from '@/scripts/seed/data/past-data';
 import { pastEvents, toPastEventRow } from '@/scripts/seed/data/rating-data';
+import {
+  SeedNotification,
+  showcaseEvents,
+  showcaseFriendships,
+  showcaseGroups,
+  showcaseNotifications,
+  showcasePastEvents,
+  showcaseUsers,
+} from '@/scripts/seed/data/showcase-data';
 
-/** Účty seedu: demo #47 a komunita #150. Superadmin mezi nimi není. */
-export const seedAccounts = [...demoUsers, ...communityUsers];
+/** Účty seedu: demo #47, komunita #150 a lidé mimo Prahu #460. Superadmin mezi nimi není. */
+export const seedAccounts = [...demoUsers, ...communityUsers, ...showcaseUsers];
 
 /** Převod klíčů a slugů z dat na id v databázi; `newId` dává id nových řádků. */
 export type ContentRefs = {
@@ -35,6 +53,8 @@ export type ContentRows = {
   participations: Prisma.ParticipationCreateManyInput[];
   ratings: Prisma.RatingCreateManyInput[];
   participantRatings: Prisma.ParticipantRatingCreateManyInput[];
+  friendships: Prisma.FriendshipCreateManyInput[];
+  notifications: Prisma.NotificationCreateManyInput[];
 };
 
 /**
@@ -53,6 +73,8 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
     participations: [],
     ratings: [],
     participantRatings: [],
+    friendships: [],
+    notifications: [],
   };
 
   const groupIds = new Map<string, string>();
@@ -63,11 +85,18 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
     return id;
   };
 
-  for (const group of [...demoGroups, ...communityGroups].map((g) =>
-    toGroupRow(g, now),
-  )) {
+  // #460: what the notifications point at, by the data's keys
+  const events = new Map<string, { id: string; title: string }>();
+  const groups = new Map<string, { id: string; name: string }>();
+
+  for (const group of [
+    ...demoGroups,
+    ...communityGroups,
+    ...showcaseGroups,
+  ].map((g) => toGroupRow(g, now))) {
     const groupId = newId();
     groupIds.set(group.key, groupId);
+    groups.set(group.key, { id: groupId, name: group.name });
     rows.groups.push({
       id: groupId,
       name: group.name,
@@ -102,10 +131,14 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
     });
   }
 
-  for (const event of [...demoEvents, ...communityEvents, ...groupEvents].map(
-    (e) => toEventRow(e, now),
-  )) {
+  for (const event of [
+    ...demoEvents,
+    ...communityEvents,
+    ...groupEvents,
+    ...showcaseEvents,
+  ].map((e) => toEventRow(e, now))) {
     const eventId = newId();
+    events.set(event.key, { id: eventId, title: event.title });
     rows.events.push({
       id: eventId,
       title: event.title,
@@ -141,10 +174,13 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
     );
   }
 
-  for (const event of [...pastEvents, ...generatedPastEvents].map((e) =>
-    toPastEventRow(e, now),
-  )) {
+  for (const event of [
+    ...pastEvents,
+    ...generatedPastEvents,
+    ...showcasePastEvents,
+  ].map((e) => toPastEventRow(e, now))) {
     const eventId = newId();
+    events.set(event.key, { id: eventId, title: event.title });
     rows.events.push({
       id: eventId,
       title: event.title,
@@ -202,7 +238,178 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
     );
   }
 
+  // #460: friends of the demo accounts and their notifications
+  for (const friendship of showcaseFriendships) {
+    const requesterId = userId(friendship.requesterKey);
+    const addresseeId = userId(friendship.addresseeKey);
+    const createdAt = hoursBefore(now, friendship.daysAgo * 24);
+    rows.friendships.push({
+      id: newId(),
+      requesterId,
+      addresseeId,
+      pairKey: friendshipPairKey(requesterId, addresseeId),
+      status: friendship.status,
+      // accepted an hour after the request
+      acceptedAt:
+        friendship.status === 'accepted'
+          ? new Date(createdAt.getTime() + HOUR_IN_MS)
+          : null,
+      createdAt,
+      updatedAt: createdAt,
+    });
+  }
+
+  const known = <T>(map: Map<string, T>, key: string, label: string): T => {
+    const found = map.get(key);
+    if (!found) throw new Error(`Unknown ${label} ${key}`);
+    return found;
+  };
+  const person = (key: string): { id: string; name: string } => ({
+    id: userId(key),
+    name: known(accountNames, key, 'seed account'),
+  });
+  for (const notification of showcaseNotifications) {
+    const message = notificationMessage(notification, {
+      event: (key) => known(events, key, 'event'),
+      group: (key) => known(groups, key, 'group'),
+      person,
+    });
+    const createdAt = hoursBefore(now, notification.hoursAgo);
+    rows.notifications.push({
+      id: newId(),
+      userId: userId(notification.userKey),
+      ...message,
+      createdAt,
+      // read within the hour it came
+      readAt: notification.read
+        ? new Date(createdAt.getTime() + HOUR_IN_MS / 2)
+        : null,
+    });
+  }
+
   return rows;
+}
+
+const HOUR_IN_MS = 60 * 60 * 1000;
+const hoursBefore = (now: Date, hours: number): Date =>
+  new Date(now.getTime() - hours * HOUR_IN_MS);
+
+const accountNames = new Map(seedAccounts.map((a) => [a.key, a.name]));
+
+/**
+ * The upozornění as the app would have written it (#460): its text comes from
+ * the same functions in `in-app.ts`, so it reads as one the app sent. They
+ * read only the id and the title of an event, the rest is filled in to fit
+ * the type.
+ */
+export function notificationMessage(
+  notification: SeedNotification,
+  refs: {
+    event: (key: string) => { id: string; title: string };
+    group: (key: string) => { id: string; name: string };
+    person: (key: string) => { id: string; name: string };
+  },
+): InAppMessage {
+  const eventOf = (key: string): NotifiedEvent => ({
+    ...refs.event(key),
+    startsAt: new Date(0),
+    endsAt: null,
+    address: '',
+    cancelReason: null,
+    approvedCount: 0,
+    maxParticipants: null,
+    organizerId: '',
+    emailOnJoin: false,
+  });
+  switch (notification.type) {
+    case 'request_received':
+      return composeEventInApp(
+        {
+          type: 'request-received',
+          eventId: '',
+          applicantId: '',
+          message: null,
+        },
+        eventOf(notification.eventKey),
+        refs.person(notification.personKey),
+      );
+    case 'participant_joined':
+    case 'participant_left':
+      return composeEventInApp(
+        {
+          type:
+            notification.type === 'participant_joined'
+              ? 'participant-joined'
+              : 'participant-left',
+          eventId: '',
+          participantId: '',
+        },
+        eventOf(notification.eventKey),
+        refs.person(notification.personKey),
+      );
+    case 'request_approved':
+    case 'request_rejected':
+      return composeEventInApp(
+        {
+          type: 'request-decided',
+          eventId: '',
+          userIds: [],
+          outcome:
+            notification.type === 'request_approved' ? 'approved' : 'rejected',
+        },
+        eventOf(notification.eventKey),
+        null,
+      );
+    case 'event_changed': {
+      const when = { startsAt: new Date(0), endsAt: null };
+      return composeEventInApp(
+        {
+          type: 'event-changed',
+          eventId: '',
+          change: {
+            when:
+              notification.change === 'when' ? { from: when, to: when } : null,
+            place:
+              notification.change === 'place' ? { from: '', to: '' } : null,
+          },
+        },
+        eventOf(notification.eventKey),
+        null,
+      );
+    }
+    case 'group_announcement':
+      return composeAnnouncementInApp({
+        id: '',
+        subject: notification.subject,
+        body: '',
+        senderId: '',
+        group: refs.group(notification.groupKey),
+      });
+    case 'group_join_request':
+      return composeGroupRequestInApp(
+        {
+          type: 'group-join-request',
+          groupId: '',
+          applicantId: '',
+          message: null,
+        },
+        refs.group(notification.groupKey),
+        refs.person(notification.personKey),
+      );
+    case 'friend_request':
+    case 'friend_accepted':
+      return composeFriendInApp(
+        {
+          type:
+            notification.type === 'friend_request'
+              ? 'friend-request'
+              : 'friend-accepted',
+          fromId: '',
+          toId: '',
+        },
+        refs.person(notification.personKey),
+      );
+  }
 }
 
 /** Skupiny, které se v datech před #181 jmenovaly jinak (klíč → tehdejší název). */

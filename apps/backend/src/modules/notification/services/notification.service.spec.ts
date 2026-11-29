@@ -459,6 +459,33 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     expect(order).toEqual(['centre', 'mail', 'mail']);
   });
 
+  // #464: the organizer with the reason, the participants without it – both by e-mail too (review #507)
+  it('a hidden event: the organizer gets the reason by e-mail, the participants an e-mail without it', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([organizer]);
+    repository.findAudience.mockResolvedValue([jana, tomas]);
+
+    await service.deliver({
+      type: 'event-hidden',
+      eventId: 'e1',
+      reason: 'Podvodná akce',
+    });
+    expect(repository.findRecipients).toHaveBeenCalledWith(['u1']);
+    expect(sentTo(email)).toEqual([organizer.email]);
+    expect(email.sendEmail.mock.calls[0]![2]).toContain('Podvodná akce');
+
+    email.sendEmail.mockClear();
+    await service.deliver({ type: 'event-hidden-participants', eventId: 'e1' });
+    expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+    expect(email.sendEmail.mock.calls[0]![2]).not.toContain('Podvodná akce');
+    expect(repository.createInApp).toHaveBeenLastCalledWith(['u2', 'u3'], {
+      type: 'event_hidden',
+      targetType: 'event',
+      targetId: 'e1',
+      text: 'Akce „Deskovky ve středu“ už není dostupná.',
+    });
+  });
+
   it('the organizer hears of a request with the applicant’s name', async () => {
     const { repository, service } = setup();
     repository.findRecipients.mockResolvedValue([organizer]);
@@ -605,6 +632,28 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     expect(email.sendEmail.mock.calls[0]![1]).toBe(
       'Žádost o přátelství: Petra',
     );
+  });
+
+  it('joining through an invite: the inviter, by e-mail and in the centre (#406)', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([jana]);
+    repository.findPersonName.mockResolvedValue('Petra');
+
+    await service.deliver({
+      type: 'friend-invite-joined',
+      fromId: 'u1',
+      toId: 'u2',
+      befriended: true,
+    });
+
+    expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
+    expect(repository.createInApp).toHaveBeenCalledWith(['u2'], {
+      type: 'friend_invite_joined',
+      targetType: 'user',
+      targetId: 'u1',
+      text: 'Petra je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.',
+    });
+    expect(sentTo(email)).toEqual([jana.email]);
   });
 
   it('a friend who can’t be written to (blocked, deleted) gets nothing', async () => {

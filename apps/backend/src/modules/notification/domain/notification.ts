@@ -11,7 +11,7 @@ export type NotifiedEvent = {
   /** Why the organizer cancelled it; null when it isn't cancelled. */
   cancelReason: string | null;
   approvedCount: number;
-  maxParticipants: number;
+  maxParticipants: number | null;
   organizerId: string;
   /** The organizer wants an e-mail for each sign-up to the open event (#86). */
   emailOnJoin: boolean;
@@ -77,6 +77,13 @@ export type Notification =
   | { type: 'event-changed'; eventId: string; change: EventChange }
   /** Everyone with a place or a request hears the event is cancelled, and why. */
   | { type: 'event-cancelled'; eventId: string }
+  /**
+   * The superadmin deactivated the event (#464, B-063): its organizer hears
+   * why, by e-mail too; everyone with a place or a request only that it is
+   * no longer available — the reason is between the superadmin and them.
+   */
+  | { type: 'event-hidden'; eventId: string; reason: string }
+  | { type: 'event-hidden-participants'; eventId: string }
   /** The organizer hears somebody took a place in an open event (#86): in the centre always, by e-mail when they asked for it. */
   | { type: 'participant-joined'; eventId: string; participantId: string }
   /** The organizer hears a participant gave up their place. */
@@ -103,7 +110,17 @@ export type Notification =
   /** Somebody asks to be friends (#307, #86); a request sent again too. */
   | { type: 'friend-request'; fromId: string; toId: string }
   /** The one asked accepted: `fromId` accepted the request of `toId`. */
-  | { type: 'friend-accepted'; fromId: string; toId: string };
+  | { type: 'friend-accepted'; fromId: string; toId: string }
+  /**
+   * `fromId` signed up through the invite link of `toId` (#406), told once; `befriended`
+   * when they also took „Přidat do přátel“ in the onboarding.
+   */
+  | {
+      type: 'friend-invite-joined';
+      fromId: string;
+      toId: string;
+      befriended: boolean;
+    };
 
 /** What a group's admins and applicants hear about requests to join it (#86). */
 export type GroupRequestNotification = Extract<
@@ -114,10 +131,12 @@ export type GroupRequestNotification = Extract<
 /** What the e-mails about a request to join a group need to know of the group. */
 export type NotifiedGroup = { id: string; name: string };
 
-/** What friends hear about each other (#307, #86). */
+/** What friends hear about each other (#307, #86), and the inviter of a new user (#406). */
 export type FriendNotification = Extract<
   Notification,
-  { type: 'friend-request' } | { type: 'friend-accepted' }
+  | { type: 'friend-request' }
+  | { type: 'friend-accepted' }
+  | { type: 'friend-invite-joined' }
 >;
 
 /**

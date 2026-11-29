@@ -21,6 +21,10 @@ export const ROUTES = {
   // „Lidé, které znám“ (#307, Figma B-09): the whole list behind the profile's preview
   friends: "/profil/pratele",
   userProfile: "/uzivatele/$userId",
+  // Pozvánka od kamaráda (#406): a personal link; it only passes through to the sign-up
+  invite: "/pozvanka/$code",
+  // Najdi parťáka (#84): a deck of people nearby who like the same, linked from Můj profil
+  partners: "/partaci",
   // the centre of upozornění on a phone (#86, Figma C-07); on desktop the bell opens a panel
   notifications: "/upozorneni",
   login: "/login",
@@ -34,4 +38,6 @@ export const ROUTES = {
   // linked from the sign-up's consents (#153)
   terms: "/podminky",
   privacy: "/ochrana-osobnich-udaju",
+  // TODO(B-070): the plans page doesn't exist yet; linked only with VITE_PREMIUM_ENABLED (#473)
+  plans: "/tarify",
 } as const
