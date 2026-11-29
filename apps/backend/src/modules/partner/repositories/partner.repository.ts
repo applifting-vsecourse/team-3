@@ -1,7 +1,10 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import type { Prisma } from '@/generated/prisma/client';
 import type { PartnerHomeState } from '@/modules/partner/domain/partner-home';
-import type { PartnerCandidateRecord } from '@/modules/partner/domain/partner-suggestions';
+import {
+  sharedEventsWhere,
+  type PartnerCandidateRecord,
+} from '@/modules/partner/domain/partner-suggestions';
 import type { LatLng } from '@/shared/geo/distance';
 import { Injectable } from '@nestjs/common';
 
@@ -64,6 +67,25 @@ export class PartnerRepository {
       },
       orderBy: { id: 'asc' },
     });
+  }
+
+  /**
+   * „Společně na N akcích“ (PO 29. 11.) for all of `otherIds` in one grouped query, never one
+   * per card: candidate id → how many past events we both had an approved place at. Who has
+   * none isn't in the map. Only counts leave here, never which events.
+   */
+  async sharedEventCounts(
+    viewerId: string,
+    otherIds: readonly string[],
+    now: Date,
+  ): Promise<Map<string, number>> {
+    if (otherIds.length === 0) return new Map();
+    const rows = await this.prisma.participation.groupBy({
+      by: ['userId'],
+      where: sharedEventsWhere(viewerId, otherIds, now),
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.userId, row._count._all]));
   }
 
   /** Whether the person can be skipped: an account that isn't blocked or deleted. */
