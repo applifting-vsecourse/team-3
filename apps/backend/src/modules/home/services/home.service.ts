@@ -128,12 +128,14 @@ export class HomeService {
     );
     // the card says why the event is in the pick (PO-04, #532): the summaries
     // loaded for the rule, no query more
-    return picks.wellRated
+    const explained = picks.wellRated
       ? picked.map((event) => ({
           ...event,
           organizerRating: ratings.get(ratingKeyOf(event)),
         }))
       : picked;
+    // the viewer's own role on each card, as GET /events has it (QA-06)
+    return this.eventsService.withViewerRoles(explained, viewerId);
   }
 
   /**

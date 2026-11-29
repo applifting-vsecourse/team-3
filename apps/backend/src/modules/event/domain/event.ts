@@ -2,6 +2,7 @@ import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { LatLng } from '@/shared/geo/distance';
 import { BoundingBox } from './bounding-box';
 import { Capacity, CapacityFilter } from './capacity';
+import type { ViewerRole } from './event-viewer';
 
 /** Filters of the public event list (B-023, sprint 2 version). */
 export type PublicEventFilters = {
@@ -77,6 +78,13 @@ export type PublicEvent = {
   distanceKm: number | null;
   /** Proběhlé only (#61): the event's average rating, for its past card. */
   rating?: RatingSummary;
+  /** Only the group's members see it (B-055); every card says so (QA-13). */
+  membersOnly?: boolean;
+  /**
+   * The signed-in viewer's own role (QA-06), added by the service for the
+   * lists that know the session; absent or null for a visitor.
+   */
+  viewerRole?: ViewerRole | null;
   /**
    * „Od dobře hodnocených“ only (PO-04, #532): whose rating put the event there, the group's
    * for a group's event (`ratingKeyOf`), so its card says why it is in the pick.

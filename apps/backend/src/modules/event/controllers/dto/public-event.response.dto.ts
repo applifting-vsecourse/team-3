@@ -1,4 +1,8 @@
 import { PublicEvent } from '@/modules/event/domain/event';
+import {
+  VIEWER_ROLES,
+  type ViewerRole,
+} from '@/modules/event/domain/event-viewer';
 import { ApiProperty } from '@nestjs/swagger';
 
 class EventRatingDto {
@@ -177,6 +181,21 @@ export class PublicEventResponseDto {
   rating!: EventRatingDto | null;
 
   @ApiProperty({
+    description:
+      "members: only the group's members see it and join it (B-055); every card says so (QA-13)",
+  })
+  membersOnly!: boolean;
+
+  @ApiProperty({
+    enum: VIEWER_ROLES,
+    nullable: true,
+    description:
+      "The signed-in viewer's own role (QA-06), apart from the occupancy: organizer, an approved place, a waiting request. " +
+      "Null for a visitor and for anyone without one; set by the lists that read the session (GET /events, /home/events, a group's events).",
+  })
+  viewerRole!: ViewerRole | null;
+
+  @ApiProperty({
     type: EventRatingDto,
     nullable: true,
     description:
@@ -216,6 +235,8 @@ export class PublicEventResponseDto {
       rating: event.rating ?? null,
       organizerRating: event.organizerRating ?? null,
       imageKey: event.imageKey,
+      membersOnly: event.membersOnly ?? false,
+      viewerRole: event.viewerRole ?? null,
     };
   }
 }
