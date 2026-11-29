@@ -245,7 +245,24 @@ export function OrganizingEvents({ viewerId }: { viewerId: string }) {
             >
               <Info />
               <AlertTitle>{summary.title}</AlertTitle>
-              <AlertDescription>{summary.events}</AlertDescription>
+              <AlertDescription>
+                {/* each event opens its management, where the requests come first (#529) */}
+                <p>
+                  {summary.events.map((event, index) => (
+                    <span key={event.id}>
+                      {index > 0 ? ", " : null}
+                      <Link
+                        to={ROUTES.manageEvent}
+                        params={{ eventId: event.id }}
+                        className="font-medium underline underline-offset-4"
+                      >
+                        {event.title}
+                      </Link>
+                      {` (${event.requests})`}
+                    </span>
+                  ))}
+                </p>
+              </AlertDescription>
             </Alert>
           ) : null}
           <OrganizingSection

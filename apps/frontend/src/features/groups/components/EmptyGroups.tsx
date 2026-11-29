@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 
 import { GroupCard } from "@/features/groups/components/GroupCard"
 import { GROUP_GRID } from "@/features/groups/components/GroupList"
+import { groupFacts } from "@/features/groups/lib/formatGroup"
 import type { GroupsSearch } from "@/features/groups/lib/groupsSearch"
 import type { NearGroup } from "@/features/groups/lib/nearestGroups"
 import { newGroupSearchFrom } from "@/features/groups/lib/newGroupSearch"
@@ -76,14 +77,13 @@ export function EmptyGroups({
           </h2>
           <ul className={cn(GROUP_GRID, "w-full")}>
             {nearest.map(({ group, distanceKm }) => (
-              <li
-                key={group.id}
-                className="flex flex-col gap-1"
-              >
-                <GroupCard group={group} />
-                <p className="text-sm text-muted-foreground">
-                  {`${distanceKm.toLocaleString("cs", { maximumFractionDigits: distanceKm < 10 ? 1 : 0 })} km od lokality ${filtersLocality}`}
-                </p>
+              <li key={group.id}>
+                {/* the distance on the card's own line, first, so a phone doesn't cut it off
+                    and it can't be read as the next card's (#529) */}
+                <GroupCard
+                  group={group}
+                  facts={`${distanceKm.toLocaleString("cs", { maximumFractionDigits: distanceKm < 10 ? 1 : 0 })} km od lokality ${filtersLocality} · ${groupFacts(group)}`}
+                />
               </li>
             ))}
           </ul>

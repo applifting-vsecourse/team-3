@@ -248,6 +248,11 @@ describe("OrganizingEvents", () => {
     const summary = await screen.findByRole("status")
     expect(summary).toHaveTextContent("2 žádosti čekají na schválení")
     expect(summary).toHaveTextContent("Deskovky (2)")
+    // the event in the strip opens its management, requests first (#529)
+    expect(within(summary).getByRole("link", { name: "Deskovky" })).toHaveAttribute(
+      "href",
+      "/akce/e1/sprava",
+    )
 
     const [deskovky, foto] = screen.getAllByRole("listitem")
     expect(within(deskovky!).getByRole("link", { name: "Deskovky" })).toHaveAttribute(
