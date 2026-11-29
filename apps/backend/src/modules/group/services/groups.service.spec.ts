@@ -71,6 +71,44 @@ describe('GroupsService', () => {
     });
   });
 
+  it('a visitor gets no membership and none is looked up (QA-05)', async () => {
+    const { repository, service } = setup();
+    repository.findActiveGroups.mockResolvedValue([aGroup('g1')]);
+
+    const [group] = await service.getActiveGroups({}, null);
+
+    expect(group).toEqual(aGroup('g1'));
+    expect(repository.findViewerMemberships).not.toHaveBeenCalled();
+  });
+
+  it('a signed-in viewer gets their own membership on each group, in one query (QA-05)', async () => {
+    const { repository, service } = setup();
+    repository.findActiveGroups.mockResolvedValue([
+      aGroup('g1'),
+      aGroup('g2'),
+      aGroup('g3'),
+    ]);
+    repository.findViewerMemberships.mockResolvedValue(
+      new Map([
+        ['g1', { role: 'admin', status: 'active' }],
+        ['g2', { role: 'member', status: 'pending' }],
+      ]),
+    );
+
+    const groups = await service.getActiveGroups({}, 'u9');
+
+    expect(groups.map((group) => group.viewerMembership)).toEqual([
+      { role: 'admin', status: 'active' },
+      { role: 'member', status: 'pending' },
+      null,
+    ]);
+    expect(repository.findViewerMemberships).toHaveBeenCalledTimes(1);
+    expect(repository.findViewerMemberships).toHaveBeenCalledWith(
+      ['g1', 'g2', 'g3'],
+      'u9',
+    );
+  });
+
   it('an unknown group is a 404', async () => {
     const { repository, service } = setup();
     repository.findGroupById.mockResolvedValue(null);

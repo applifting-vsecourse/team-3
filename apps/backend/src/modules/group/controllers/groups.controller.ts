@@ -68,18 +68,26 @@ export class GroupsController {
   constructor(private readonly groupsService: GroupsService) {}
 
   @Get()
-  @UseGuards(PublicReadThrottlerGuard)
+  @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
+  @ApiCookieAuth()
   @ApiOperation({
-    summary: 'Active public and closed groups, by name, at most 200',
+    summary:
+      'Active public and closed groups, by name, at most 200; a signed-in viewer also gets their own membership on each (QA-05)',
   })
   @ApiResponse({ status: 200, type: [GroupResponseDto] })
   @ApiResponse({ status: 400, description: 'Invalid filter' })
-  async list(@Query() query: ListGroupsQueryDto): Promise<GroupResponseDto[]> {
-    const groups = await this.groupsService.getActiveGroups({
-      localityId: query.localityId,
-      activityIds: query.activityId,
-      categoryIds: query.categoryId,
-    });
+  async list(
+    @Query() query: ListGroupsQueryDto,
+    @OptionalUser() viewer: Identity | null,
+  ): Promise<GroupResponseDto[]> {
+    const groups = await this.groupsService.getActiveGroups(
+      {
+        localityId: query.localityId,
+        activityIds: query.activityId,
+        categoryIds: query.categoryId,
+      },
+      viewer?.id ?? null,
+    );
     return groups.map(GroupResponseDto.fromDomain);
   }
 
