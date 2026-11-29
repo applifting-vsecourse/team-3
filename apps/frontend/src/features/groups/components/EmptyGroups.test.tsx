@@ -53,10 +53,13 @@ describe("EmptyGroups (Figma A-07e)", () => {
       />,
     )
 
-    expect(screen.getByRole("link", { name: "Založit skupinu" })).toHaveAttribute(
+    const link = screen.getByRole("link", { name: "Založit skupinu" })
+    expect(link).toHaveAttribute(
       "href",
       "/skupiny/nova?aktivita=komunitni-zahrada&lokalita=novy-bor",
     )
+    // a button like „Hledat v celém Česku“ above it, not text (#469)
+    expect(link).toHaveAttribute("data-variant", "outline")
   })
 
   it("a visitor signs up first and comes back to the filled-in form", async () => {
@@ -86,6 +89,41 @@ describe("EmptyGroups (Figma A-07e)", () => {
     )
 
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Založit skupinu" })).toBeInTheDocument()
+    // the one way on is the main button
+    expect(screen.getByRole("link", { name: "Založit skupinu" })).toHaveAttribute(
+      "data-variant",
+      "default",
+    )
+  })
+
+  // #469: an empty locality is never an empty page, as /akce (#299)
+  it("lists the nearest groups with their locality and distance", async () => {
+    const group = {
+      id: "g1",
+      name: "Zahrádkáři Česká Lípa",
+      type: "public" as const,
+      activity: {
+        id: "a-zahrada",
+        slug: "komunitni-zahrada",
+        name: "Komunitní zahrada",
+        category: { id: "c-priroda", slug: "priroda", name: "Příroda", icon: "mountain" },
+      },
+      locality: { id: "l-lipa", slug: "ceska-lipa", name: "Česká Lípa" },
+      memberCount: 6,
+      imageKey: null,
+    }
+    await renderWithRouter(
+      <EmptyGroups
+        search={search}
+        catalog={catalog}
+        isVisitor={false}
+        onSearchChange={vi.fn()}
+        nearest={[{ group, distanceKm: 12.4 }]}
+      />,
+    )
+
+    const section = screen.getByRole("region", { name: "Nejbližší skupiny" })
+    expect(section).toHaveTextContent("Zahrádkáři Česká Lípa")
+    expect(section).toHaveTextContent("12 km od lokality Nový Bor")
   })
 })
