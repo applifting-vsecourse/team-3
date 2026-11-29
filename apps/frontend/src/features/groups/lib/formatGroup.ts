@@ -31,6 +31,15 @@ export const GROUP_TYPE_SHORT: Record<GroupType, string> = {
   closed: "Neveřejná – žádost o členství",
 }
 
+/**
+ * On a card of a group the viewer is in or asked to join (QA-05): just the type, the call to
+ * join is done.
+ */
+export const GROUP_TYPE_NAME: Record<GroupType, string> = {
+  public: "Veřejná",
+  closed: "Neveřejná",
+}
+
 /** On the group page and in the form (Figma A-08, D-06). */
 export const GROUP_TYPE_LONG: Record<GroupType, string> = {
   public: "Veřejná – kdokoli se přidá jedním klepnutím",
