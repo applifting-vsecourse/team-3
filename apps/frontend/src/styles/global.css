@@ -186,10 +186,15 @@
 }
 
 /* DESIGN.md › Share sheet: the transparent „sticker“ image shown on a checkerboard, as image
-   editors show transparency. No bg- prefix (tailwind-merge, as the hatch). */
+   editors show transparency. Dark (the band's green), as Strava's: the sticker's text is
+   light, made for a photo – on a light checkerboard it can't be read. No bg- prefix
+   (tailwind-merge, as the hatch). */
 @utility checkerboard {
-  background-color: var(--card);
-  background-image: repeating-conic-gradient(var(--muted) 0 25%, transparent 0 50%);
+  background-color: var(--hero);
+  background-image: repeating-conic-gradient(
+    color-mix(in oklch, var(--hero), var(--on-hero) 14%) 0 25%,
+    transparent 0 50%
+  );
   background-size: 24px 24px;
 }
 
