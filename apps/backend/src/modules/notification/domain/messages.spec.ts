@@ -65,6 +65,30 @@ describe('composeMessage', () => {
     });
   });
 
+  // #465: the event started before the organizer decided; nobody to blame, a way on
+  it('a request left undecided at the start says it can no longer be decided and leads to other events', () => {
+    const message = composeMessage(
+      {
+        type: 'request-decided',
+        eventId: 'e1',
+        userIds: ['u2'],
+        outcome: 'expired',
+      },
+      context({ person: null }),
+    );
+
+    expect(message.subject).toBe(
+      'Žádost o účast už vyřídit nejde: Deskovky ve středu',
+    );
+    expect(message.email.paragraphs[0]).toBe(
+      'Akce „Deskovky ve středu“ začala dřív, než byla tvoje žádost vyřízená. Schválit ani zamítnout ji už nejde.',
+    );
+    expect(message.email.action).toEqual({
+      label: 'Najít jinou akci',
+      url: 'https://hobbyhub.example/akce',
+    });
+  });
+
   // #464: the organizer's e-mail carries the reason and leads to their events (the detail is 404 now)
   it('a hidden event tells its organizer why, without a link to the event it can no longer open', () => {
     const message = composeMessage(
@@ -497,6 +521,28 @@ describe('composeGroupRequestMessage (#86)', () => {
       label: 'Vyřídit žádost',
       url: 'https://hobbyhub.example/skupiny/g1/sprava',
     });
+  });
+
+  // review #509: no gender for the previous admin (DESIGN.md › Copy)
+  it('the new admin hears the group is theirs, with no gender for the previous admin', () => {
+    const message = composeGroupRequestMessage(
+      {
+        type: 'group-request-decided',
+        groupId: 'g1',
+        userId: 'u2',
+        outcome: 'admin',
+      },
+      group,
+      null,
+      'https://hobbyhub.example/',
+    );
+    expect(message.subject).toBe('Jsi správce skupiny: Volejbal Pankrác');
+    const text = message.email.paragraphs.join(' ');
+    expect(text).toContain('Skupina „Volejbal Pankrác“ je teď tvoje.');
+    expect(text).not.toMatch(/předal|pořádal/);
+    expect(message.email.action.url).toBe(
+      'https://hobbyhub.example/skupiny/g1/sprava',
+    );
   });
 
   it('the applicant gets the decision with a link to the group', () => {

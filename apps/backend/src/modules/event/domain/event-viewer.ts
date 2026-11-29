@@ -34,3 +34,23 @@ export function canManageEvent(viewer: EventViewer): boolean {
   if (!viewer) return false;
   return viewer.isOrganizer || viewer.isGroupAdmin;
 }
+
+/**
+ * The signed-in viewer's own role on an event's card (QA-06), apart from its
+ * occupancy: „Pořádám“, „Jdu“, „Čekám na schválení“. A rejected or removed
+ * participation and no participation at all are nothing to show.
+ */
+export type ViewerRole = 'organizer' | 'approved' | 'pending';
+
+export const VIEWER_ROLES = ['organizer', 'approved', 'pending'] as const;
+
+export function viewerRoleOf(
+  isOrganizer: boolean,
+  participation: ParticipationStatus | null | undefined,
+): ViewerRole | null {
+  if (isOrganizer) return 'organizer';
+  if (participation === 'approved' || participation === 'pending') {
+    return participation;
+  }
+  return null;
+}

@@ -70,6 +70,41 @@ beforeEach(() => {
 })
 
 describe("GroupManagement", () => {
+  // #466: whoever wants the group kept hands it over to a member, then may leave
+  it("an admin hands the group over to a member after confirming", async () => {
+    const user = userEvent.setup()
+    await renderManagement()
+
+    // only members get the action, not the admin
+    expect(
+      screen.queryByRole("button", { name: "Předat správcovství: Tomáš Dvořák" }),
+    ).not.toBeInTheDocument()
+    await user.click(
+      await screen.findByRole("button", { name: "Předat správcovství: Ondřej Procházka" }),
+    )
+    const dialog = await screen.findByRole("dialog", { name: "Předat správcovství?" })
+    expect(dialog).toHaveTextContent("Ondřej Procházka bude správce skupiny a ty běžný člen.")
+    expect(api.post).not.toHaveBeenCalled()
+
+    await user.click(within(dialog).getByRole("button", { name: "Předat správcovství" }))
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("groups/g-florbal/members/u-ondrej/admin"),
+    )
+  })
+
+  it("„Ponechat“ hands nothing over", async () => {
+    const user = userEvent.setup()
+    await renderManagement()
+
+    await user.click(
+      await screen.findByRole("button", { name: "Předat správcovství: Ondřej Procházka" }),
+    )
+    await user.click(await screen.findByRole("button", { name: "Ponechat" }))
+
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
   it("a request shows the applicant's message in quotes under them (D-07, #175)", async () => {
     await renderManagement()
 
