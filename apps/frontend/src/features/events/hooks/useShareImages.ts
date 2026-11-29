@@ -1,36 +1,43 @@
 import { useEffect, useMemo, useState } from "react"
 
+import { categoryIconDataUrl } from "@/components/ActivityTile/categoryIconSvg"
 import { photoOf, type PhotoSource } from "@/lib/image"
 
 import {
-  loadPhoto,
+  loadImage,
+  loadMapSnippet,
+  readTheme,
   renderShareImage,
   SHARE_IMAGE_KINDS,
   SHARE_IMAGE_SIZE,
   type ShareImageKind,
 } from "@/features/events/lib/drawShareCard"
 import {
+  isMembersOnly,
   shareCardText,
+  shareImageAlt,
   shareImageFileName,
   type ShareableEvent,
 } from "@/features/events/lib/shareCard"
 
 export type ShareImage = {
   kind: ShareImageKind
-  /** „Příběh“, „Čtverec“, „Nálepka“ — the picker's caption and the file's name. */
+  /** „Nálepka“, „Story 9:16“, „Karta“ — the slide's caption and the file's name. */
   label: string
+  /** Every line the image shows, for a screen reader. */
+  alt: string
   /** The PNG, ready before any click: the Web Share API needs the click's activation. */
   file: File
-  /** An object URL of the file, for the preview. */
+  /** An object URL of the file, for the preview; revoked when the images go. */
   url: string
   width: number
   height: number
 }
 
 export const SHARE_IMAGE_LABEL: Record<ShareImageKind, string> = {
-  story: "Příběh",
-  square: "Čtverec",
   sticker: "Nálepka",
+  story: "Story 9:16",
+  card: "Karta",
 }
 
 /** The biggest picture the photo has (the library's 960 px rather than its 480 px `src`). */
@@ -46,7 +53,8 @@ function largestSource(photo: PhotoSource | undefined): string | undefined {
 /**
  * The event's share images, drawn once `isEnabled` (the sheet was opened) and kept after, so
  * reopening is instant. Undefined while drawing; an empty list where the browser can't draw
- * them — the sheet then offers the link alone.
+ * them — the sheet then offers the link alone. A members-only event shows only what its link
+ * shows outside the group: no own photo, no map, no time or place (`shareCardText`).
  */
 export function useShareImages(
   event: ShareableEvent,
@@ -54,9 +62,14 @@ export function useShareImages(
   isEnabled: boolean,
 ): ShareImage[] | undefined {
   const text = useMemo(() => shareCardText(event, link), [event, link])
-  const photoSrc = largestSource(photoOf(event))
+  const isHidden = isMembersOnly(event)
+  // the library's photo of the activity says nothing the link doesn't
+  const photoSrc = largestSource(
+    photoOf({ activity: event.activity, imageKey: isHidden ? null : event.imageKey }),
+  )
+  const place = isHidden ? null : { lat: event.lat, lng: event.lng }
   // the images change when what they show does, not with every refetch of the event
-  const key = `${JSON.stringify(text)}|${photoSrc ?? ""}`
+  const key = JSON.stringify([text, photoSrc, place])
   const [result, setResult] = useState<{ key: string; images: ShareImage[] }>()
 
   useEffect(() => {
@@ -64,16 +77,29 @@ export function useShareImages(
     let isCancelled = false
     const urls: string[] = []
     void (async () => {
-      const photo = await loadPhoto(photoSrc)
+      const iconColor = readTheme().palette.onHero
+      const [photo, map, icon] = await Promise.all([
+        loadImage(photoSrc),
+        place ? loadMapSnippet(place.lat, place.lng) : undefined,
+        loadImage(categoryIconDataUrl(text.activityIcon, iconColor, 256)),
+      ])
       const images: ShareImage[] = []
       for (const kind of SHARE_IMAGE_KINDS) {
-        const blob = await renderShareImage(kind, text, photo).catch(() => null)
+        if (isCancelled) return
+        const blob = await renderShareImage(kind, text, { photo, map, icon }).catch(() => null)
         if (!blob || isCancelled) continue
         const label = SHARE_IMAGE_LABEL[kind]
         const file = new File([blob], shareImageFileName(text.title, label), { type: "image/png" })
         const url = URL.createObjectURL(file)
         urls.push(url)
-        images.push({ kind, label, file, url, ...SHARE_IMAGE_SIZE[kind] })
+        images.push({
+          kind,
+          label,
+          alt: shareImageAlt(label, text),
+          file,
+          url,
+          ...SHARE_IMAGE_SIZE[kind],
+        })
       }
       if (!isCancelled) setResult({ key, images })
     })()
@@ -81,7 +107,7 @@ export function useShareImages(
       isCancelled = true
       for (const url of urls) URL.revokeObjectURL(url)
     }
-    // `key` stands for `text` and `photoSrc`
+    // `key` stands for `text`, `photoSrc` and `place`
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEnabled, key])
 

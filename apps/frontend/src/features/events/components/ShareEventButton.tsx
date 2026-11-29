@@ -46,8 +46,9 @@ export function eventDetailPath(eventId: string): string {
 const SHEET_TITLE = "Sdílet akci"
 
 /**
- * Shares the event's detail (Figma A-05, A-05d, D-03; DESIGN.md › Share sheet): a bottom sheet
- * on a phone, a dialog on desktop, with images of the event to post and the link to send.
+ * Shares the event's detail (Figma A-05, A-05d, D-03; DESIGN.md › Share sheet), as Strava shares
+ * an activity: a bottom sheet on a phone, a dialog on desktop, with the event's images to post
+ * (a transparent sticker, a 9:16 story, a card) and the link to send.
  * A shared link opens straight on the detail, even without an account (US-03). Built from the
  * event, not the page's URL — on the management that would send a page only the organizer can use.
  */
@@ -95,10 +96,10 @@ export function ShareEventButton({
         <DialogContent className="border-card-border sm:max-w-xl">
           <DialogHeader>
             <DialogTitle className="type-card-heading">{SHEET_TITLE}</DialogTitle>
-            <DialogDescription>Pošli partě odkaz, nebo obrázek akce do příběhu.</DialogDescription>
+            <DialogDescription>Pošli partě odkaz, nebo si stáhni obrázek akce.</DialogDescription>
           </DialogHeader>
           <ShareEventSheet
-            layout="dialog"
+            platform="desktop"
             {...content}
           />
         </DialogContent>
@@ -142,7 +143,7 @@ export function ShareEventButton({
         </DrawerHeader>
         <div className="min-h-0 overflow-y-auto px-4 pb-6">
           <ShareEventSheet
-            layout="sheet"
+            platform="mobile"
             {...content}
           />
         </div>

@@ -1,6 +1,5 @@
 import { inSentence } from "@/lib/inSentence"
 import {
-  freeSpotsLabel,
   missingLabel,
   occupancyCount,
   occupancyState,
@@ -8,36 +7,65 @@ import {
   type OccupancyState,
 } from "@/lib/occupancy"
 
-import { formatEventTime, placeName } from "@/features/events/lib/formatEvent"
+import { formatEventDay, formatEventStart, placeName } from "@/features/events/lib/formatEvent"
 
-/** What the share image of an event needs to know (the detail and the management have it). */
+/** What the share images of an event need to know (the detail and the management have it). */
 export type ShareableEvent = Occupancy & {
   id: string
   title: string
   startsAt: Date
   endsAt: Date | null
   address: string
-  activity: { slug: string; name: string }
+  lat: number
+  lng: number
+  activity: { slug: string; name: string; category: { icon: string } }
   locality: { name: string }
   imageKey?: string | null
+  /** `members`: only the group's members see the detail (B-055) — and so the images. */
+  visibility?: "public" | "private" | "members"
+  group?: { name: string } | null
 }
 
-/** The lines of the share image, top to bottom, and how full the event is (the pill's colour). */
+/** The big date tile of the story (DateTile's parts, with the month: a story outlives the week). */
+export type ShareDateTile = { weekday: string; date: string; time: string }
+
+/**
+ * The lines of the share images, top to bottom. A members-only event says only what its link
+ * shows to someone outside the group (A-05i): the activity, that it is for members, the group —
+ * so `when`, `date`, `occupancy` are null there and the images leave them out.
+ */
 export type ShareCardText = {
+  isMembersOnly: boolean
   activity: string
+  /** The category's icon (ActivityTile's key): „ball“, „route“… */
+  activityIcon: string
   title: string
-  when: string
-  place: string
-  occupancy: string
-  occupancyState: OccupancyState
+  /** „Ne 6. 12. · 18:00“ */
+  when: string | null
+  date: ShareDateTile | null
+  /** „Hala Pankrác · Praha 4“; the group's name for a members-only event. */
+  place: string | null
+  /** „8 z 12 · koná se“, „3 z 8 · chybí 2“ */
+  occupancy: string | null
+  occupancyState: OccupancyState | null
   appName: string
   /** The link without its scheme: „hobbyhub.cz/akce/abc“. */
   shortUrl: string
 }
 
+/** A label over a big value — Strava's stat (Distance / Elev Gain / Time). */
+export type ShareStat = { label: string; value: string }
+
+export const MEMBERS_ONLY_TITLE = "Akce jen pro členy skupiny"
+
+/** Only the group's members see the detail, so the images show no more than its link does. */
+export const isMembersOnly = (event: Pick<ShareableEvent, "visibility">): boolean =>
+  event.visibility === "members"
+
 /**
- * How full the event is on the image, the count first (Strava's stat line): „3 z 8 · chybí 1“,
- * „5 z 12 · 7 volných míst“, „8 z 8 · plno“. Built from `occupancy.ts`, as every occupancy is.
+ * How full the event is on the image, the count first (Strava's stat line): „3 z 8 · chybí 1“
+ * below the minimum, „8 z 12 · koná se“ once it is reached, „8 z 8 · plno“. From `occupancy.ts`,
+ * as every occupancy is.
  */
 export function shareOccupancy(occupancy: Occupancy): string {
   const count = occupancyCount(occupancy)
@@ -45,7 +73,7 @@ export function shareOccupancy(occupancy: Occupancy): string {
     case "missing":
       return `${count} · ${missingLabel(occupancy.missingToMin)}`
     case "free":
-      return `${count} · ${inSentence(freeSpotsLabel(occupancy.freeSpots))}`
+      return `${count} · koná se`
     case "full":
       return `${count} · plno`
   }
@@ -57,29 +85,76 @@ export const shortUrl = (url: string): string => {
   return `${host}${pathname}`.replace(/\/$/, "")
 }
 
-/** The text of the share image (DESIGN.md › Share sheet) — pure, so the canvas only draws it. */
+/** „Ne 6. 12. · 18:00“ → the tile's „Ne“ / „6. 12.“ / „18:00“. */
+export function shareDateTile(startsAt: Date): ShareDateTile {
+  const day = formatEventDay(startsAt)
+  const space = day.indexOf(" ")
+  const time = formatEventStart(startsAt).split(" · ").at(-1) ?? ""
+  return { weekday: day.slice(0, space), date: day.slice(space + 1), time }
+}
+
+/** The text of the share images (DESIGN.md › Share sheet) — pure, so the canvas only draws it. */
 export function shareCardText(event: ShareableEvent, url: string): ShareCardText {
-  const place = placeName(event.address)
-  return {
+  const common = {
     activity: event.activity.name,
-    title: event.title,
-    when: formatEventTime(event.startsAt, event.endsAt),
-    place: place === event.locality.name ? place : `${place} · ${event.locality.name}`,
-    occupancy: shareOccupancy(event),
-    occupancyState: occupancyState(event),
+    activityIcon: event.activity.category.icon,
     appName: "HobbyHub",
     shortUrl: shortUrl(url),
   }
+  if (isMembersOnly(event)) {
+    return {
+      ...common,
+      isMembersOnly: true,
+      title: MEMBERS_ONLY_TITLE,
+      when: null,
+      date: null,
+      place: event.group?.name ?? null,
+      occupancy: null,
+      occupancyState: null,
+    }
+  }
+  const place = placeName(event.address)
+  return {
+    ...common,
+    isMembersOnly: false,
+    title: event.title,
+    when: formatEventStart(event.startsAt),
+    date: shareDateTile(event.startsAt),
+    place: place === event.locality.name ? place : `${place} · ${event.locality.name}`,
+    occupancy: shareOccupancy(event),
+    occupancyState: occupancyState(event),
+  }
 }
 
-/** The message sent with the link (WhatsApp, e-mail, the phone's share sheet). */
-export const shareMessage = (text: Pick<ShareCardText, "title" | "when" | "place">): string =>
-  `${text.title} – ${inSentence(text.when)}, ${text.place}. Přidáš se?`
+/** The sticker's stats and the card's row: „Kdy“, „Kde“, „Parta“ — or just „Skupina“. */
+export function shareStats(text: ShareCardText): ShareStat[] {
+  if (text.isMembersOnly) return text.place ? [{ label: "Skupina", value: text.place }] : []
+  const stats: (ShareStat | null)[] = [
+    text.when ? { label: "Kdy", value: text.when } : null,
+    text.place ? { label: "Kde", value: text.place } : null,
+    text.occupancy ? { label: "Parta", value: text.occupancy } : null,
+  ]
+  return stats.filter((stat): stat is ShareStat => stat !== null)
+}
+
+/** The message sent with the link (WhatsApp, Messenger, SMS, e-mail, the system's sheet). */
+export function shareMessage(text: ShareCardText): string {
+  if (text.isMembersOnly) {
+    return `${text.title}${text.place ? ` ${text.place}` : ""}. Přidáš se?`
+  }
+  return `${text.title} – ${inSentence(text.when ?? "")}, ${text.place ?? ""}. Přidáš se?`
+}
+
+/** What a screen reader hears for an image: its name and every line it shows. */
+export function shareImageAlt(label: string, text: ShareCardText): string {
+  const lines = [text.activity, text.title, text.when, text.place, text.occupancy, text.shortUrl]
+  return `${label}: ${lines.filter(Boolean).join(", ")}`
+}
 
 /**
  * Breaks `text` into at most `maxLines` lines no wider than `maxWidth` by whole words, as
  * `measure` (the canvas's `measureText`) counts width; the last line ends with „…“ when the
- * text doesn't fit. A word wider than a line stays whole on its own line (the canvas clips it).
+ * text doesn't fit. A word wider than a line stays whole on its own line (the canvas squeezes it).
  */
 export function wrapLines(
   text: string,
@@ -125,7 +200,7 @@ function ellipsize(
   return `${result}…`
 }
 
-/** „hobbyhub-volejbal-na-pankraci-pribeh.png“ — readable in Downloads, no diacritics. */
+/** „hobbyhub-volejbal-na-pankraci-nalepka.png“ — readable in Downloads, no diacritics. */
 export function shareImageFileName(title: string, kindLabel: string): string {
   const slug = `${title} ${kindLabel}`
     .normalize("NFD")
