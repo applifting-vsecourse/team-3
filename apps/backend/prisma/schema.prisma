@@ -858,11 +858,14 @@ model Notification {
 /// a skupiny, které sám vložil (`eventIds`, `groupIds`); co pod demo účty založili
 /// testeři, zůstane. Bez cizích klíčů: řádky mezitím mohl smazat někdo jiný.
 model SeedState {
-  key       String   @id
-  version   Int
-  eventIds  String[] @default([])
-  groupIds  String[] @default([])
-  appliedAt DateTime @default(now())
+  key             String   @id
+  version         Int
+  eventIds        String[] @default([])
+  groupIds        String[] @default([])
+  /// Přátelství a upozornění demo účtů, která vložil seed (#460): nemají vazbu na akci ani skupinu
+  friendshipIds   String[] @default([])
+  notificationIds String[] @default([])
+  appliedAt       DateTime @default(now())
 
   @@map("seed_state")
 }
