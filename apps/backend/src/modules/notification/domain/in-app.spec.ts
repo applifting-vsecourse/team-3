@@ -339,6 +339,7 @@ describe('notificationPath', () => {
     ['event_cancelled', '/akce/e1'],
     ['event_message', '/akce/e1'],
     ['participant_reminder', '/akce/e1'],
+    ['organizer_reminder', '/akce/e1'],
     ['group_join_request', '/skupiny/e1/sprava'],
     ['group_admin_granted', '/skupiny/e1/sprava'],
     ['group_request_approved', '/skupiny/e1'],

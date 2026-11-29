@@ -31,6 +31,7 @@ export const DEFAULT_EMAIL_PREFERENCES: EmailPreferences = {
 const GROUP_OF: Record<string, EmailGroup> = {
   // scheduled (#405, #65): the types the send log stores
   'event-reminder-participant': 'emailReminders',
+  'event-reminder-organizer': 'emailReminders',
   'event-reminder-organizer-48h': 'emailReminders',
   'event-reminder-organizer-24h': 'emailReminders',
   'rating-invitation': 'emailReminders',

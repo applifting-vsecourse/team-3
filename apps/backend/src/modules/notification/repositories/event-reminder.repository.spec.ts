@@ -44,7 +44,7 @@ describe('event reminder persistence', () => {
     });
   });
 
-  it('reads approved participations with what decides deliverability, not the maximum', async () => {
+  it('reads approved participations with what decides deliverability', async () => {
     prisma.event.findUnique.mockResolvedValue(null);
     await repository.findEvent('event-1');
     const recipient = {
@@ -61,7 +61,10 @@ describe('event reminder persistence', () => {
     expect(select).toEqual(
       expect.objectContaining({
         status: true,
+        // members-only events invite no friend; the maximum only shows the occupancy (#552)
+        visibility: true,
         minParticipants: true,
+        maxParticipants: true,
         organizer: recipient,
         participations: {
           where: { status: 'approved' },
@@ -70,7 +73,6 @@ describe('event reminder persistence', () => {
         },
       }),
     );
-    expect(select).not.toHaveProperty('maxParticipants');
   });
 
   it('claims the reminder in the shared send log under its own key and type', async () => {

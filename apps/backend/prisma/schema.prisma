@@ -828,6 +828,8 @@ enum NotificationType {
   friend_invite_joined
   /// PO-13: připomínka účastníkovi den před akcí
   participant_reminder
+  /// #552: připomínka organizátorovi den před akcí („Zítra pořádáš“)
+  organizer_reminder
 
   @@map("notification_type")
 }

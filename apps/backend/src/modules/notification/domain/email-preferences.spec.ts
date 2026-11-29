@@ -27,6 +27,7 @@ const KNOWN_TYPES = [
 describe('which switch decides an e-mail (PO-13)', () => {
   it.each([
     ['event-reminder-participant', 'emailReminders'],
+    ['event-reminder-organizer', 'emailReminders'],
     ['event-reminder-organizer-48h', 'emailReminders'],
     ['event-reminder-organizer-24h', 'emailReminders'],
     ['rating-invitation', 'emailReminders'],
@@ -71,6 +72,7 @@ describe('which switch decides an e-mail (PO-13)', () => {
   it('an in-app type is not an e-mail type: the centre is never switched off', () => {
     for (const type of [
       'participant_reminder',
+      'organizer_reminder',
       'event_cancelled',
       'request_approved',
       'friend_request',

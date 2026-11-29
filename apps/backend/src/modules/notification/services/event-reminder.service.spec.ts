@@ -1,8 +1,15 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
-import { eventReminderKey } from '@/modules/notification/domain/event-reminder';
+import {
+  eventReminderKey,
+  ReminderEvent,
+} from '@/modules/notification/domain/event-reminder';
 import { EventReminderRepository } from '@/modules/notification/repositories/event-reminder.repository';
-import { reminderEvent } from '@/modules/notification/testing/event-reminder.fixture';
+import {
+  reminderEvent,
+  reminderParticipation,
+  reminderUser,
+} from '@/modules/notification/testing/event-reminder.fixture';
 import { Config } from '@/shared/config/config.service';
 import { Logger } from '@nestjs/common';
 import { mockDeep } from 'jest-mock-extended';
@@ -17,6 +24,14 @@ const now = new Date('2026-11-27T18:00:00Z');
 const aliceKey =
   'event-reminder:participant:event-1:alice:2026-11-28T17:00:00.000Z';
 const subject = 'Zítra v 18:00: Večer u deskovek · Herna Karlín, Praha';
+const inApp = `${subject}. Chceš na akci jít i s kamarádem? Pozvi ho.`;
+const organizerKey = (kind: string): string =>
+  `event-reminder:${kind}:event-1:organizer:2026-11-28T17:00:00.000Z`;
+/** The fixture with its minimum reached: the organizer's „Zítra pořádáš“ (#552). */
+const reached = (): ReminderEvent => ({
+  ...reminderEvent(),
+  minParticipants: 2,
+});
 const config = {
   frontendUrl: 'https://hobbyhub.test',
   toppingEnabled: false,
@@ -90,10 +105,10 @@ describe('scheduled reminders before an event', () => {
           type: 'participant_reminder',
           targetType: 'event',
           targetId: 'event-1',
-          text: subject,
+          text: inApp,
         },
       ],
-      ['bob', expect.objectContaining({ text: subject })],
+      ['bob', expect.objectContaining({ text: inApp })],
     ]);
     expect(repository.markSent).toHaveBeenCalledWith(
       'event-reminder:participant-in-app:event-1:alice:2026-11-28T17:00:00.000Z',
@@ -271,6 +286,189 @@ describe('scheduled reminders before an event', () => {
     await run;
     expect(repository.findEventIds).toHaveBeenCalledTimes(2); // one page + end
     expect(email.sendEmail).toHaveBeenCalledTimes(3);
+  });
+
+  describe("the organizer's „Zítra pořádáš“ (#552)", () => {
+    it('once the minimum is reached: the e-mail and the centre instead of the overview', async () => {
+      const { service, repository, email } = setup();
+      repository.findEvent.mockImplementation(() => Promise.resolve(reached()));
+      await service.run();
+      expect(email.sendEmail.mock.calls).toEqual([
+        ['alice@example.test', subject, '<html>reminder</html>'],
+        ['bob@example.test', subject, '<html>reminder</html>'],
+        [
+          'organizer@example.test',
+          'Zítra pořádáš: Večer u deskovek',
+          '<html>reminder</html>',
+        ],
+      ]);
+      expect(repository.createInApp).toHaveBeenCalledWith('organizer', {
+        type: 'organizer_reminder',
+        targetType: 'event',
+        targetId: 'event-1',
+        text: 'Zítra pořádáš: Večer u deskovek · v 18:00 · Herna Karlín, Praha · obsazenost 2 z 8',
+      });
+      expect(repository.markSent).toHaveBeenCalledWith(
+        organizerKey('organizer'),
+        'owner',
+        now,
+      );
+      expect(repository.markSent).toHaveBeenCalledWith(
+        organizerKey('organizer-in-app'),
+        'owner',
+        now,
+      );
+    });
+
+    it('below the minimum only the overview, no „Zítra pořádáš“', async () => {
+      const { service, repository, email } = setup();
+      await service.run();
+      expect(recipients(email)).toEqual([
+        'alice@example.test',
+        'bob@example.test',
+        'organizer@example.test',
+      ]);
+      expect(email.sendEmail.mock.calls[2][1]).toMatch(/^Do minima chybí/);
+      expect(
+        repository.createInApp.mock.calls.map(([userId]) => userId),
+      ).not.toContain('organizer');
+    });
+
+    it('not after the overview went, even when the minimum was reached since', async () => {
+      const { service, repository, email } = setup();
+      repository.findEvent.mockImplementation(() => Promise.resolve(reached()));
+      repository.findUnavailableKeys.mockResolvedValue(
+        new Set([organizerKey('organizer-24h')]),
+      );
+      await service.run();
+      expect(recipients(email)).toEqual([
+        'alice@example.test',
+        'bob@example.test',
+      ]);
+      expect(
+        repository.createInApp.mock.calls.map(([userId]) => userId),
+      ).toEqual(['alice', 'bob']);
+    });
+
+    it('no overview after „Zítra pořádáš“ went, even when somebody left since', async () => {
+      const { service, repository, email } = setup();
+      repository.findUnavailableKeys.mockResolvedValue(
+        new Set([organizerKey('organizer'), organizerKey('organizer-in-app')]),
+      );
+      await service.run();
+      expect(recipients(email)).not.toContain('organizer@example.test');
+    });
+
+    it('sends it once across runs and restarts', async () => {
+      const { service, repository, email } = setup();
+      repository.findEvent.mockImplementation(() => Promise.resolve(reached()));
+      const sent = new Set<string>();
+      repository.claim.mockImplementation((event, target) =>
+        Promise.resolve(
+          sent.has(eventReminderKey(event, target)) ? null : 'owner',
+        ),
+      );
+      repository.markSent.mockImplementation((key) => {
+        sent.add(key);
+        return Promise.resolve();
+      });
+      await service.run();
+      jest.setSystemTime(new Date(now.getTime() + 15 * 60_000));
+      await service.run();
+      await new EventReminderService(repository, email, config).run();
+      expect(
+        recipients(email).filter((to) => to === 'organizer@example.test'),
+      ).toHaveLength(1);
+      expect(
+        repository.createInApp.mock.calls.filter(
+          ([userId]) => userId === 'organizer',
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('a failed e-mail releases its claim; the centre is not written again', async () => {
+      const { service, repository, email } = setup();
+      repository.findEvent.mockImplementation(() => Promise.resolve(reached()));
+      email.sendEmail.mockImplementation((to) =>
+        to === 'organizer@example.test'
+          ? Promise.reject(new Error('provider down'))
+          : Promise.resolve(),
+      );
+      await service.run();
+      expect(repository.release).toHaveBeenCalledWith(
+        organizerKey('organizer'),
+        'owner',
+      );
+      expect(repository.markSent).toHaveBeenCalledWith(
+        organizerKey('organizer-in-app'),
+        'owner',
+        now,
+      );
+    });
+
+    it('with „Připomínky akcí“ off: only the centre', async () => {
+      const { service, repository, email } = setup();
+      repository.findEvent.mockImplementation(() => {
+        const event = reached();
+        event.organizer = { ...event.organizer, emailReminders: false };
+        return Promise.resolve(event);
+      });
+      await service.run();
+      expect(recipients(email)).not.toContain('organizer@example.test');
+      expect(repository.createInApp).toHaveBeenCalledWith(
+        'organizer',
+        expect.objectContaining({ type: 'organizer_reminder' }),
+      );
+    });
+
+    it('an organizer signed up for their own event gets only the organizer variant', async () => {
+      const { service, repository, email } = setup();
+      repository.findEvent.mockImplementation(() => {
+        const event = { ...reminderEvent(), minParticipants: 3 };
+        event.participations = [
+          ...event.participations,
+          reminderParticipation(reminderUser('organizer')),
+        ];
+        return Promise.resolve(event);
+      });
+      await service.run();
+      expect(
+        email.sendEmail.mock.calls
+          .filter(([to]) => to === 'organizer@example.test')
+          .map(([, subjectLine]) => subjectLine),
+      ).toEqual(['Zítra pořádáš: Večer u deskovek']);
+      expect(
+        repository.createInApp.mock.calls
+          .filter(([userId]) => userId === 'organizer')
+          .map(([, message]) => message.type),
+      ).toEqual(['organizer_reminder']);
+    });
+
+    it('a blocked organizer gets nothing', async () => {
+      const { service, repository, email } = setup();
+      repository.findEvent.mockImplementation(() => {
+        const event = reached();
+        event.organizer = { ...event.organizer, blockedAt: new Date() };
+        return Promise.resolve(event);
+      });
+      await service.run();
+      expect(recipients(email)).not.toContain('organizer@example.test');
+      expect(
+        repository.createInApp.mock.calls.map(([userId]) => userId),
+      ).not.toContain('organizer');
+    });
+  });
+
+  it("a members-only event's reminder invites no friend (#552)", async () => {
+    const { service, repository } = setup();
+    repository.findEvent.mockImplementation(() =>
+      Promise.resolve({ ...reminderEvent(), visibility: 'members' as const }),
+    );
+    await service.run();
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      'alice',
+      expect.objectContaining({ text: subject }),
+    );
   });
 
   it('scans past a full page instead of dropping later events', async () => {

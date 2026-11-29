@@ -77,7 +77,9 @@ export class EventReminderRepository {
         endsAt: true,
         address: true,
         status: true,
+        visibility: true,
         minParticipants: true,
+        maxParticipants: true,
         organizerUserId: true,
         organizer: { select: recipientSelect },
         participations: {
@@ -114,7 +116,7 @@ export class EventReminderRepository {
     );
   }
 
-  /** The participant's reminder in the centre (PO-13). */
+  /** The participant's or the organizer's reminder in the centre (PO-13, #552). */
   async createInApp(userId: string, message: InAppMessage): Promise<void> {
     await this.prisma.notification.create({ data: { userId, ...message } });
   }

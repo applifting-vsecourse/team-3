@@ -6,8 +6,9 @@ import { ComposedMessage } from './messages';
 
 /**
  * Scheduled e-mails before an event (#405, B-043): the participants'
- * reminder a day before, and the organizer's overview 48 and 24 hours before
- * while the event is short of its minimum. Pure: the repository supplies the
+ * reminder a day before, the organizer's „Zítra pořádáš“ a day before (#552),
+ * and the organizer's overview 48 and 24 hours before while the event is
+ * short of its minimum (instead of „Zítra pořádáš“ at 24 hours). Pure: the repository supplies the
  * event, the service decides nothing on its own.
  */
 
@@ -26,7 +27,11 @@ export type ReminderEvent = {
   endsAt: Date | null;
   address: string;
   status: 'published' | 'cancelled' | 'hidden' | 'deleted';
+  /** Members-only events are not shared, so their reminder invites nobody (#552). */
+  visibility: 'public' | 'private' | 'members';
   minParticipants: number;
+  /** null = no limit; only shown in the organizer's reminder (#552). */
+  maxParticipants: number | null;
   organizerUserId: string;
   organizer: ReminderRecipient;
   /**
@@ -43,10 +48,16 @@ export type ReminderEvent = {
 /**
  * `participant` is the e-mail, `participant-in-app` the upozornění in the
  * centre (PO-13): two rows in the send log, so neither is ever repeated by a
- * retry of the other.
+ * retry of the other. The same pair `organizer` / `organizer-in-app` is the
+ * organizer's „Zítra pořádáš“ (#552).
  */
 export type ReminderKind =
-  'participant' | 'participant-in-app' | 'organizer-48h' | 'organizer-24h';
+  | 'participant'
+  | 'participant-in-app'
+  | 'organizer'
+  | 'organizer-in-app'
+  | 'organizer-48h'
+  | 'organizer-24h';
 
 export type EventReminder = {
   kind: ReminderKind;
@@ -116,14 +127,20 @@ export const missingToMin = (event: ReminderEvent): number =>
 /**
  * Who gets what for this event right now. Only a published event; the
  * maximum plays no role (it may become optional, #425). The organizer gets
- * no participant reminder for their own event, only the overview, and only
- * while the minimum isn't reached. A participant gets the upozornění in the
- * centre whatever their e-mail settings (PO-13), the e-mail only when it may
- * go to them.
+ * no participant reminder for their own event, even when signed up for it
+ * (#552): a day before they get „Zítra pořádáš“ once the minimum is reached,
+ * else the overview instead. Whoever gets an upozornění in the centre gets it
+ * whatever their e-mail settings (PO-13), the e-mail only when it may go to
+ * them.
+ *
+ * `unavailable` are the event's send-log keys already sent or in progress:
+ * a day before the organizer gets either the overview or „Zítra pořádáš“,
+ * never both, even when the occupancy crosses the minimum in between (#552).
  */
 export function eventReminders(
   event: ReminderEvent,
   now: Date,
+  unavailable: ReadonlySet<string> = new Set(),
 ): EventReminder[] {
   if (event.status !== 'published' || event.startsAt <= now) return [];
   const reminders: EventReminder[] = [];
@@ -152,16 +169,42 @@ export function eventReminders(
     }
   }
   const overview = organizerOverviewDue(event.startsAt, now);
-  if (
-    overview &&
-    missingToMin(event) > 0 &&
-    deliverable(event.organizer, overview)
+  const organizer = event.organizer;
+  const done = (kind: ReminderKind): boolean =>
+    unavailable.has(
+      eventReminderKey(event, { kind, userId: event.organizerUserId }),
+    );
+  if (overview && missingToMin(event) > 0) {
+    if (
+      deliverable(organizer, overview) &&
+      !(
+        overview === 'organizer-24h' &&
+        (done('organizer') || done('organizer-in-app'))
+      )
+    ) {
+      reminders.push({
+        kind: overview,
+        userId: event.organizerUserId,
+        email: organizer.email,
+      });
+    }
+  } else if (
+    isDue(event.startsAt, PARTICIPANT_REMINDER_HOURS, now) &&
+    active(organizer) &&
+    !done('organizer-24h')
   ) {
     reminders.push({
-      kind: overview,
+      kind: 'organizer-in-app',
       userId: event.organizerUserId,
-      email: event.organizer.email,
+      email: organizer.email,
     });
+    if (deliverable(organizer, 'organizer')) {
+      reminders.push({
+        kind: 'organizer',
+        userId: event.organizerUserId,
+        email: organizer.email,
+      });
+    }
   }
   return reminders;
 }
@@ -222,22 +265,36 @@ export const participantReminderLine = (
 ): string =>
   `${capitalized(relativeDay(event.startsAt, now))} v ${startTime.format(event.startsAt)}: ${event.title} · ${event.address}`;
 
-/** The participant's reminder in the centre (PO-13); it leads to the event. */
+/** Under the participant's reminder, except for a members-only event (#552). */
+export const INVITE_FRIEND = 'Chceš na akci jít i s kamarádem? Pozvi ho.';
+
+const invitesFriend = (event: Pick<ReminderEvent, 'visibility'>): boolean =>
+  event.visibility !== 'members';
+
+/**
+ * The participant's reminder in the centre (PO-13); it leads to the event,
+ * whose detail has „Sdílet“ for the invitation (#552).
+ */
 export const composeParticipantReminderInApp = (
-  event: Pick<ReminderEvent, 'id' | 'title' | 'startsAt' | 'address'>,
+  event: Pick<
+    ReminderEvent,
+    'id' | 'title' | 'startsAt' | 'address' | 'visibility'
+  >,
   now: Date,
 ): InAppMessage => ({
   type: 'participant_reminder',
   targetType: 'event',
   targetId: event.id,
-  text: participantReminderLine(event, now),
+  text: invitesFriend(event)
+    ? `${participantReminderLine(event, now)}. ${INVITE_FRIEND}`
+    : participantReminderLine(event, now),
 });
 
 /** The participant's reminder: subject „Zítra v 18:30: {akce} · {místo}“, when, where, the event page. */
 export function composeParticipantReminder(
   event: Pick<
     ReminderEvent,
-    'id' | 'title' | 'startsAt' | 'endsAt' | 'address'
+    'id' | 'title' | 'startsAt' | 'endsAt' | 'address' | 'visibility'
   >,
   now: Date,
   frontendUrl: string,
@@ -259,6 +316,84 @@ export function composeParticipantReminder(
       ],
       quote: null,
       action: { label: 'Zobrazit akci', url: eventUrl(frontendUrl, event.id) },
+      // the link the detail's „Sdílet“ shares (#552)
+      links: invitesFriend(event)
+        ? [{ label: INVITE_FRIEND, url: eventUrl(frontendUrl, event.id) }]
+        : [],
+    },
+  };
+}
+
+/** „5 z 8“, or „5“ without a maximum: the approved, as in the overview. */
+export const occupancy = (
+  event: Pick<ReminderEvent, 'participations' | 'maxParticipants'>,
+): string =>
+  event.maxParticipants === null
+    ? `${event.participations.length}`
+    : `${event.participations.length} z ${event.maxParticipants}`;
+
+/**
+ * „Zítra pořádáš: {akce}“ (#552): the e-mail's subject and heading. „Dnes“
+ * for an event soon after midnight.
+ */
+export const organizerReminderLine = (
+  event: Pick<ReminderEvent, 'title' | 'startsAt'>,
+  now: Date,
+): string =>
+  `${capitalized(relativeDay(event.startsAt, now))} pořádáš: ${event.title}`;
+
+/** The organizer's reminder in the centre (#552); it leads to the event. */
+export const composeOrganizerReminderInApp = (
+  event: Pick<
+    ReminderEvent,
+    | 'id'
+    | 'title'
+    | 'startsAt'
+    | 'address'
+    | 'participations'
+    | 'maxParticipants'
+  >,
+  now: Date,
+): InAppMessage => ({
+  type: 'organizer_reminder',
+  targetType: 'event',
+  targetId: event.id,
+  text: `${organizerReminderLine(event, now)} · v ${startTime.format(event.startsAt)} · ${event.address} · obsazenost ${occupancy(event)}`,
+});
+
+/**
+ * The organizer's reminder a day before (#552), once the minimum is reached:
+ * when, where, how full, the event page and its management.
+ */
+export function composeOrganizerReminder(
+  event: ReminderEvent,
+  now: Date,
+  frontendUrl: string,
+): ComposedMessage {
+  const day = relativeDay(event.startsAt, now);
+  const title = `„${event.title}“`;
+  return {
+    subject: organizerReminderLine(event, now),
+    email: {
+      preview: `Akce ${title} je ${day} a pořádáš ji ty.`,
+      heading: organizerReminderLine(event, now),
+      paragraphs: [
+        `Připomínáme, že ${day} pořádáš akci ${title}.`,
+        'Kdyby se něco změnilo, napiš účastníkům ve správě akce, ať o tom vědí.',
+      ],
+      details: [
+        { label: 'Termín', value: formatRange(event.startsAt, event.endsAt) },
+        { label: 'Místo', value: event.address },
+        { label: 'Obsazenost', value: occupancy(event) },
+      ],
+      quote: null,
+      action: { label: 'Zobrazit akci', url: eventUrl(frontendUrl, event.id) },
+      links: [
+        {
+          label: 'Správa akce',
+          url: eventUrl(frontendUrl, event.id, '/sprava'),
+        },
+      ],
     },
   };
 }
