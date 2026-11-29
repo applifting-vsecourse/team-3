@@ -65,7 +65,12 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     // who I am sits in the dark band (DESIGN.md › Layout); the avatar is decoration
     expect(name.closest(".on-hero")).not.toBeNull()
     expect(screen.getByText("JN").closest("[aria-hidden='true']")).not.toBeNull()
-    expect(screen.getByText("Praha 7 · ★ 4,5 (6 hodnocení)")).toBeInTheDocument()
+    // which role the stars are for, as the public profile says it (#528)
+    expect(
+      screen.getByText(
+        "Praha 7 · Jako účastník ★ 4,5 (6 hodnocení) · Jako organizátor zatím bez hodnocení",
+      ),
+    ).toBeInTheDocument()
     expect(within(screen.getByRole("list", { name: "Zájmy" })).getByText("Běh")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Upravit profil" })).toHaveAttribute(
       "href",
@@ -142,7 +147,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     await show()
 
     await screen.findByRole("heading", { level: 1, name: "Jana Nová" })
-    expect(screen.getByText("Praha 7 · zatím bez hodnocení")).toBeInTheDocument()
+    expect(screen.getByText("Praha 7 · Zatím bez hodnocení")).toBeInTheDocument()
     expect(within(section("Jako účastník")).getByText("zatím bez hodnocení")).toBeInTheDocument()
     expect(within(section("Jako organizátor")).getByText("zatím bez hodnocení")).toBeInTheDocument()
   })

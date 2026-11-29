@@ -423,8 +423,18 @@ describe('HomeService', () => {
       groupIds: ['g1'],
     });
     expect(home.sections).toEqual([
-      { key: 'wellRated', events: [expect.objectContaining({ id: 'e3' })] },
+      {
+        key: 'wellRated',
+        // the card says why, from the same summaries (PO-04, #532)
+        events: [
+          expect.objectContaining({
+            id: 'e3',
+            organizerRating: { average: 4.8, count: 5 },
+          }),
+        ],
+      },
     ]);
+    expect(homeRepository.findRatingSummaries).toHaveBeenCalledTimes(1);
   });
 
   it('groups come last, ordered, without the time of their next event', async () => {
@@ -514,6 +524,57 @@ describe('HomeService', () => {
 
       expect(events.map((event) => event.id)).toEqual(['great']);
       expect(homeRepository.findViewer).not.toHaveBeenCalled();
+    });
+
+    // PO-04 (#532): the card says why the event is in the pick
+    it("gives the well rated the rating that put them there, the group's for a group event, from one query", async () => {
+      eventsService.getPublicEvents.mockResolvedValue([
+        anEvent('own', 1, { organizer: { id: 'u-great', name: 'A' } }),
+        anEvent('of-group', 1, {
+          organizer: { id: 'u-new', name: 'B' },
+          group: { id: 'g-1', name: 'Běžci' },
+        }),
+      ]);
+      homeRepository.findRatingSummaries.mockResolvedValue(
+        new Map([
+          ['user:u-great', { average: 4.6, count: 12 }],
+          ['group:g-1', { average: 4.9, count: 40 }],
+        ]),
+      );
+
+      const events = await service.getPickedEvents(
+        {},
+        {},
+        { wellRated: true },
+        null,
+        now,
+      );
+
+      expect(
+        events.map(({ id, organizerRating }) => ({ id, organizerRating })),
+      ).toEqual([
+        { id: 'own', organizerRating: { average: 4.6, count: 12 } },
+        { id: 'of-group', organizerRating: { average: 4.9, count: 40 } },
+      ]);
+      expect(homeRepository.findRatingSummaries).toHaveBeenCalledTimes(1);
+      expect(homeRepository.findRatingSummaries).toHaveBeenCalledWith({
+        userIds: ['u-great'],
+        groupIds: ['g-1'],
+      });
+    });
+
+    it('gives no rating to the other picks', async () => {
+      eventsService.getPublicEvents.mockResolvedValue([anEvent('e1', 1)]);
+
+      const events = await service.getPickedEvents(
+        {},
+        {},
+        { interests: true },
+        null,
+        now,
+      );
+
+      expect(events[0].organizerRating).toBeUndefined();
     });
   });
 });

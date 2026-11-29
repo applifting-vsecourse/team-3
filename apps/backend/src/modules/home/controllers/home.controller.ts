@@ -74,7 +74,8 @@ export class HomeController {
       'Events of a quick pick on /akce (#250): the filters and order of GET /events plus personal parts decided from the session',
     description:
       'The same rules as the landing page sections: `interests`, `wellRated` and `notJoined` as there. ' +
-      'For a visitor `interests` and `notJoined` keep everything. At most `limit` (200) after all filters.',
+      'For a visitor `interests` and `notJoined` keep everything. At most `limit` (200) after all filters. ' +
+      'With `wellRated` each event carries `organizerRating`, the summary that put it in the pick (PO-04, #532).',
   })
   @ApiResponse({ status: 200, type: [PublicEventResponseDto] })
   @ApiResponse({ status: 400, description: 'Invalid filter' })

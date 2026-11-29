@@ -285,6 +285,19 @@ describe("/akce: the pick's sentence under the band", () => {
     await userEvent.click(screen.getByRole("tab", { name: /^Všechny akce/ }))
     expect(screen.queryByText(/Chybí jim lidi|z nejméně 3 hodnocení/)).not.toBeInTheDocument()
   })
+
+  // PO-04 (#532): each card of the pick says whose rating put it there
+  it("„Od dobře hodnocených“: the cards carry the organizer's rating and its count", async () => {
+    stubMatchMedia(true)
+    await renderEvents("/akce?vyber=od-hodnocenych", [
+      anEvent({ id: "e1", title: "Deskovky", organizerRating: { average: 4.6, count: 12 } }),
+    ])
+
+    expect(
+      (await screen.findAllByText("Organizátor · ★ 4,6 (12 hodnocení)")).length,
+    ).toBeGreaterThan(0)
+    expect(screen.getByText(/Na kartě je vidět průměr i počet hodnocení\./)).toBeInTheDocument()
+  })
 })
 
 // QA-14: „Tady chybíš“ and „Kousek od tebe“ reach +10 km past the locality; the line said only
