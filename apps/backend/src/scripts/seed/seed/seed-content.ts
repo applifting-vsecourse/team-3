@@ -18,9 +18,10 @@ import {
  * Verze testovacích dat (#181). PR, který změní data v `data/`, číslo zvedne a staging
  * po deployi data vymění sám. 1 = data před #181 (bez verze v databázi), 2 = verze
  * dat a opravy z #167, 3 = krajská města, akce skupin a další proběhlé akce (#181),
- * 4 = komentáře k hodnocení účastníků (PO 4. 11.), 5 = oznámení skupin (#194).
+ * 4 = komentáře k hodnocení účastníků (PO 4. 11.), 5 = oznámení skupin (#194),
+ * 6 = lidé a akce mimo Prahu, přátelé a upozornění demo účtů (#460).
  */
-export const SEED_DATA_VERSION = 5;
+export const SEED_DATA_VERSION = 6;
 
 /** Řádek `SeedState` s verzí testovacích dat. */
 export const SEED_STATE_KEY = 'demo';
@@ -36,7 +37,8 @@ const CONTENT_SEED_LOCK = 4_702_026;
 
 /**
  * Obsah seedu: demo účty #47 a komunita #150, jejich skupiny, akce (i krajských
- * měst a skupin, #181), účasti a hodnocení (#180, #181). Řídí se verzí v `SeedState`:
+ * měst a skupin, #181), účasti a hodnocení (#180, #181), lidé mimo Prahu,
+ * přátelé a upozornění demo účtů (#460). Řídí se verzí v `SeedState`:
  *
  * - Účty se zakládají vždy, jen když ještě neexistují (ensureUser).
  * - Má-li databáze verzi SEED_DATA_VERSION, nic dalšího se neděje: další starty
@@ -45,7 +47,7 @@ const CONTENT_SEED_LOCK = 4_702_026;
  * - Jinak se v jedné transakci pod advisory lockem smažou akce a skupiny, které
  *   vložil předchozí seed (deleteSeedContent), profily seedových účtů se nastaví
  *   podle dat, všechno se vloží znovu s termíny relativními k teď a zapíše se
- *   nová verze i s id vložených akcí a skupin. Co testeři založili, i pod demo
+ *   nová verze i s id vložených akcí a skupin, přátelství a upozornění (#460). Co testeři založili, i pod demo
  *   účty (QA na stagingu), zůstane.
  * - Při nové verzi dostanou seedové účty zpět heslo `password` (#229): tester
  *   ho na stagingu mohl změnit a odkaz pro obnovu hesla v produkci do logu
@@ -151,7 +153,12 @@ export async function seedContent(
 
       // Data před #181 id svých řádků nemají: poznají se podle obsahu.
       const previous = state
-        ? { eventIds: state.eventIds, groupIds: state.groupIds }
+        ? {
+            eventIds: state.eventIds,
+            groupIds: state.groupIds,
+            friendshipIds: state.friendshipIds,
+            notificationIds: state.notificationIds,
+          }
         : await findLegacySeedContent(
             tx,
             legacySeedContentWhere({ userId, localityId }, accountIds),
@@ -165,6 +172,8 @@ export async function seedContent(
             bio: account.bio,
             emailVerified: account.emailVerified,
             homeLocalityId: localityId(account.homeLocalitySlug),
+            // #84 / #460: accounts from before Najdi parťáka are shown there too
+            partnerDiscoverable: true,
           },
         });
       }
@@ -198,11 +207,18 @@ export async function seedContent(
       await tx.participation.createMany({ data: rows.participations });
       await tx.rating.createMany({ data: rows.ratings });
       await tx.participantRating.createMany({ data: rows.participantRatings });
+      const friendships = await newFriendships(tx, rows.friendships);
+      await tx.friendship.createMany({ data: friendships });
+      await tx.notification.createMany({ data: rows.notifications });
 
       const inserted = {
         version: SEED_DATA_VERSION,
         eventIds: rows.events.map((event) => event.id!),
         groupIds: rows.groups.map((group) => group.id!),
+        friendshipIds: friendships.map((friendship) => friendship.id!),
+        notificationIds: rows.notifications.map(
+          (notification) => notification.id!,
+        ),
       };
       await tx.seedState.upsert({
         where: { key: SEED_STATE_KEY },
@@ -235,7 +251,8 @@ export async function seedContent(
   console.log(
     `Seed data v${current} → v${SEED_DATA_VERSION}: ${rows.groups.length} groups, ` +
       `${rows.events.length} events, ${rows.participations.length} participations, ` +
-      `${rows.ratings.length} ratings, ${rows.participantRatings.length} participant ratings ` +
+      `${rows.ratings.length} ratings, ${rows.participantRatings.length} participant ratings, ` +
+      `${rows.notifications.length} notifications ` +
       `(dates relative to ${now.toISOString()})`,
   );
 }
@@ -243,11 +260,37 @@ export async function seedContent(
 /** Řádek s verzí dat; `null`, když ho seed ještě nezapsal. */
 async function seedState(
   prisma: Pick<PrismaService, 'seedState'>,
-): Promise<{ version: number; eventIds: string[]; groupIds: string[] } | null> {
+): Promise<({ version: number } & Required<SeededIds>) | null> {
   return prisma.seedState.findUnique({ where: { key: SEED_STATE_KEY } });
 }
 
-export type SeededIds = { eventIds: string[]; groupIds: string[] };
+export type SeededIds = {
+  eventIds: string[];
+  groupIds: string[];
+  /** #460; seeds before it inserted none. */
+  friendshipIds?: string[];
+  notificationIds?: string[];
+};
+
+/**
+ * The seed's friendships (#460) but those whose pair already has one: a tester
+ * may have befriended two demo accounts meanwhile, and the pair is unique. That
+ * one stays the tester's, and the seed doesn't record it as its own.
+ */
+export async function newFriendships(
+  tx: Prisma.TransactionClient,
+  friendships: Prisma.FriendshipCreateManyInput[],
+): Promise<Prisma.FriendshipCreateManyInput[]> {
+  const taken = new Set(
+    (
+      await tx.friendship.findMany({
+        where: { pairKey: { in: friendships.map((f) => f.pairKey) } },
+        select: { pairKey: true },
+      })
+    ).map((f) => f.pairKey),
+  );
+  return friendships.filter((f) => !taken.has(f.pairKey));
+}
 
 /** Id akcí a skupin seedu v databázi z doby před #181 (legacySeedContentWhere). */
 export async function findLegacySeedContent(
@@ -301,6 +344,13 @@ export async function deleteSeedContent(
   const groups = await tx.group.deleteMany({
     where: { id: { in: seeded.groupIds } },
   });
+  // #460: no event nor group holds them, so they go by their ids
+  const friendships = await tx.friendship.deleteMany({
+    where: { id: { in: seeded.friendshipIds ?? [] } },
+  });
+  const notifications = await tx.notification.deleteMany({
+    where: { id: { in: seeded.notificationIds ?? [] } },
+  });
   await tx.uploadedImage.deleteMany({
     where: {
       key: {
@@ -311,7 +361,8 @@ export async function deleteSeedContent(
     },
   });
   console.log(
-    `Removed the previous seed data: ${events.count} events, ${groups.count} groups. ` +
+    `Removed the previous seed data: ${events.count} events, ${groups.count} groups, ` +
+      `${friendships.count} friendships, ${notifications.count} notifications. ` +
       `Kept ${kept} events that testers created under seed accounts; ` +
       `${detached.count} testers' events detached from the removed groups.`,
   );

@@ -44,10 +44,12 @@ export function ShareLinkButton({
     if (shouldUseShareSheet && typeof navigator.share === "function") {
       try {
         await navigator.share({ title, url, ...(text ? { text } : {}) })
-      } catch {
+        return
+      } catch (error) {
         // dismissing the share sheet is not an error worth a toast
+        if (error instanceof DOMException && error.name === "AbortError") return
+        // a sheet the browser refused (no permission, nothing to share to): the link is copied
       }
-      return
     }
     try {
       await navigator.clipboard.writeText(url)

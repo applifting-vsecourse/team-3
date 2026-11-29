@@ -21,7 +21,7 @@ const AREA = new RegExp(`^${NUMBER},${NUMBER},${NUMBER},${NUMBER}$`)
 /**
  * ?obsazenost= values; Czech in the URL like the other filters, English in the API. The bar offers
  * only „volna“, the toggle „Jen s volným místem“ (#305, Q9); „chybi“ stays for the quick pick
- * „Tady chybíš“, the links under the landing page's section of that name and links shared before.
+ * „Tady chybíš“, empty Moje akce and links shared before.
  */
 export const OCCUPANCY = ["volna", "chybi"] as const
 export type Occupancy = (typeof OCCUPANCY)[number]
@@ -64,7 +64,8 @@ export const PICK_DESCRIPTIONS: Record<QuickPick, string> = {
   "tento-vikend": "Jen akce o nejbližším víkendu.",
   "podle-zajmu": "Aktivity z tvého profilu a z akcí, na které chodíš.",
   "kousek-od-tebe": "Nejbližší ke středu lokality.",
-  "od-hodnocenych": "Pořádají je lidi a skupiny s průměrem aspoň 4,5 z nejméně 3 hodnocení.",
+  "od-hodnocenych":
+    "Pořádají je lidi a skupiny s průměrem aspoň 4,5 z nejméně 3 hodnocení. Na kartě je vidět průměr i počet hodnocení.",
 }
 
 /** Only a signed-in viewer goes to events: this pick leaves those out (PICK_FLAGS › notJoined). */

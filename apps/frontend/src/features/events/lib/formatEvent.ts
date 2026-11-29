@@ -212,29 +212,18 @@ export function capacityStatus(event: PublicEvent): CapacityStatus {
 }
 
 /**
- * The row card's line on the group's page (A-08e) after the time: a members-only event says
- * so after its place; others keep the card's own „místo · městská část“.
- */
-export const groupEventTail = (event: GroupEvent): string | undefined =>
-  event.visibility === "members"
-    ? `${placeName(event.address)} · ${event.locality.name} · jen pro členy`
-    : undefined
-
-/**
  * A past event on the group's page (A-08e), who came: „sešlo se 6“,
  * „sešli se 3“, „sešel se 1“; below its minimum why it didn't take place
- * (#61): „do minima chyběli 2 lidé“; members-only says so as upcoming ones do.
+ * (#61): „do minima chyběli 2 lidé“. That it was members-only is the card's tag (QA-13).
  */
 export function pastEventFacts(event: GroupEvent): string {
   const count = event.approvedCount
-  const came = !wasHeld(event)
-    ? inSentence(missedMinimumLabel(event))
-    : count === 1
-      ? "sešel se 1"
-      : count >= 2 && count <= 4
-        ? `sešli se ${count}`
-        : `sešlo se ${count}`
-  return event.visibility === "members" ? `${came} · jen pro členy` : came
+  if (!wasHeld(event)) return inSentence(missedMinimumLabel(event))
+  return count === 1
+    ? "sešel se 1"
+    : count >= 2 && count <= 4
+      ? `sešli se ${count}`
+      : `sešlo se ${count}`
 }
 
 /**
@@ -267,6 +256,20 @@ export function eventRatingLabel(
 ): string | undefined {
   if (!rating || rating.count === 0 || rating.average === null) return undefined
   return `★ ${rating.average.toLocaleString("cs-CZ", { maximumFractionDigits: 1 })} (${rating.count} hodnocení)`
+}
+
+/**
+ * Why an event is in „Od dobře hodnocených“ (PO-04, #532): whose rating it is and how many
+ * ratings make it, so 3 ratings don't read like 40 — „Organizátor · ★ 4,6 (12 hodnocení)“, a
+ * group's event „Skupina · …“ (its rating is the group's). Nothing without ratings.
+ */
+export function organizerRatingLabel(event: {
+  group: { id: string } | null
+  organizerRating?: { average: number | null; count: number } | null
+}): string | undefined {
+  const rating = eventRatingLabel(event.organizerRating)
+  if (!rating) return undefined
+  return `${event.group ? "Skupina" : "Organizátor"} · ${rating}`
 }
 
 /** "1 akce", "3 akce", "24 akcí"; "Víc než 200 akcí" at the API's limit (#57) */
