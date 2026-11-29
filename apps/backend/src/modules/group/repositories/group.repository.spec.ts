@@ -4,29 +4,123 @@ import { GroupRepository } from './group.repository';
 
 describe('GroupRepository', () => {
   describe('deactivateGroup (B-051, B-055)', () => {
-    it("cancels the group's upcoming events with the reason, the deactivated ones too (#308); past ones stay", async () => {
+    it("cancels the group's upcoming events with the reason, the deactivated ones too (#308); past ones stay; returns the published ones (#463)", async () => {
       const prisma = mockDeep<PrismaService>();
       const at = new Date('2026-11-07T10:00:00.000Z');
+      let inTransaction = false;
+      const written: string[] = [];
+      // the transaction client is the same mock
+      prisma.$transaction.mockImplementation((async (
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => {
+        inTransaction = true;
+        try {
+          return await run(prisma);
+        } finally {
+          inTransaction = false;
+        }
+      }) as never);
+      prisma.group.update.mockImplementation((() => {
+        if (inTransaction) written.push('group');
+        return Promise.resolve({});
+      }) as never);
+      prisma.event.updateManyAndReturn.mockImplementation((() => {
+        if (inTransaction) written.push('published');
+        return Promise.resolve([{ id: 'e1' }, { id: 'e2' }]);
+      }) as never);
+      prisma.event.updateMany.mockImplementation((() => {
+        if (inTransaction) written.push('hidden');
+        return Promise.resolve({ count: 1 });
+      }) as never);
 
-      await new GroupRepository(prisma).deactivateGroup('g1', at);
+      await expect(
+        new GroupRepository(prisma).deactivateGroup('g1', at),
+      ).resolves.toEqual(['e1', 'e2']);
 
+      const data = {
+        status: 'cancelled',
+        cancelReason: 'Skupina už není aktivní',
+        cancelledAt: at,
+      };
+      // read and written in one statement: one cancelled meanwhile isn't reported (review #505)
+      expect(prisma.event.updateManyAndReturn).toHaveBeenCalledWith({
+        where: { groupId: 'g1', startsAt: { gt: at }, status: 'published' },
+        data,
+        select: { id: true },
+      });
+      // hidden by the superadmin: cancelled too, nobody told (only the admin sees its page)
       expect(prisma.event.updateMany).toHaveBeenCalledWith({
-        where: {
-          groupId: 'g1',
-          status: { in: ['published', 'hidden'] },
-          startsAt: { gt: at },
-        },
-        data: {
-          status: 'cancelled',
-          cancelReason: 'Skupina už není aktivní',
-          cancelledAt: at,
-        },
+        where: { groupId: 'g1', startsAt: { gt: at }, status: 'hidden' },
+        data,
       });
       expect(prisma.group.update).toHaveBeenCalledWith({
         where: { id: 'g1' },
         data: { status: 'inactive', deactivatedAt: at },
       });
-      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(written).toEqual(['group', 'published', 'hidden']);
+    });
+  });
+
+  describe('transferAdmin (#466)', () => {
+    const inTransaction = (
+      prisma: ReturnType<typeof mockDeep<PrismaService>>,
+    ): void => {
+      prisma.$transaction.mockImplementation((async (
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => run(prisma)) as never);
+    };
+
+    it('the member becomes an admin and the giver a member, under the group lock', async () => {
+      const prisma = mockDeep<PrismaService>();
+      inTransaction(prisma);
+      prisma.groupMember.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(
+        new GroupRepository(prisma).transferAdmin('g1', 'u-petra', 'u-jakub'),
+      ).resolves.toBe(true);
+
+      expect(prisma.$executeRaw).toHaveBeenCalled();
+      expect(prisma.groupMember.updateMany).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          userId: 'u-jakub',
+          status: 'active',
+          role: 'member',
+        },
+        data: { role: 'admin' },
+      });
+      expect(prisma.groupMember.updateMany).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          userId: 'u-petra',
+          status: 'active',
+          role: 'admin',
+        },
+        data: { role: 'member' },
+      });
+      // review #509: the giver's upcoming group events go to the new admin
+      expect(prisma.event.updateMany).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          organizerUserId: 'u-petra',
+          status: { in: ['published', 'hidden'] },
+          startsAt: { gt: expect.any(Date) },
+        },
+        data: { organizerUserId: 'u-jakub' },
+      });
+    });
+
+    it('either side changed meanwhile: false, the transaction rolls back', async () => {
+      const prisma = mockDeep<PrismaService>();
+      inTransaction(prisma);
+      prisma.groupMember.updateMany
+        .mockResolvedValueOnce({ count: 0 })
+        .mockResolvedValueOnce({ count: 1 });
+
+      await expect(
+        new GroupRepository(prisma).transferAdmin('g1', 'u-petra', 'u-jakub'),
+      ).resolves.toBe(false);
+      expect(prisma.event.updateMany).not.toHaveBeenCalled();
     });
   });
 

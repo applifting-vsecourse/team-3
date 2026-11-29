@@ -21,11 +21,14 @@ export type InAppType =
   | 'request_rejected'
   | 'event_changed'
   | 'event_cancelled'
+  | 'event_hidden'
+  | 'event_hidden_organizer'
   | 'event_message'
   | 'group_announcement'
   | 'group_join_request'
   | 'group_request_approved'
   | 'group_request_rejected'
+  | 'group_admin_granted'
   | 'friend_request'
   | 'friend_accepted'
   | 'friend_invite_joined';
@@ -107,6 +110,13 @@ export const composeEventInApp = (
       );
     case 'event-cancelled':
       return about('event_cancelled', `Akce ${title} byla zrušena.`);
+    case 'event-hidden':
+      return about(
+        'event_hidden_organizer',
+        `Akci ${title} skryl správce HobbyHubu. Důvod: ${notification.reason}`,
+      );
+    case 'event-hidden-participants':
+      return about('event_hidden', `Akce ${title} už není dostupná.`);
   }
 };
 
@@ -151,6 +161,9 @@ export const composeGroupRequestInApp = (
       ),
       actorId: notification.applicantId,
     };
+  }
+  if (notification.outcome === 'admin') {
+    return about('group_admin_granted', `Jsi teď správce skupiny ${name}.`);
   }
   return notification.outcome === 'approved'
     ? about(
@@ -211,7 +224,13 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'event_cancelled':
     case 'event_message':
       return `/akce/${id}`;
+    // the event is the superadmin's only now, Moje included (#464, review #507)
+    case 'event_hidden_organizer':
+      return '/';
+    case 'event_hidden':
+      return '/akce';
     case 'group_join_request':
+    case 'group_admin_granted':
       return `/skupiny/${id}/sprava`;
     case 'group_request_approved':
     case 'group_request_rejected':
