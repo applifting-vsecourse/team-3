@@ -25,7 +25,12 @@ describe("EventCard", () => {
     // one colour grade for the whole library (Figma: saturation −14 %, contrast +10 %)
     expect(photo.querySelector("img")).toHaveClass("saturate-86", "contrast-110")
     expect(within(photo).getByText("23")).toHaveClass("type-date-s")
-    expect(screen.getByText("17:30 · Kavárna Pražírna · Praha 8")).toBeInTheDocument()
+    const line = screen.getByText(
+      (_, el) => el?.tagName === "SPAN" && el.textContent === "17:30 · Kavárna Pražírna · Praha 8",
+    )
+    // the time once for a screen reader: in the <time>, hidden in the line (QA-16)
+    expect(screen.getByText("Pá 23. 10. · 17:30")).toHaveClass("sr-only")
+    expect(within(line).getByText("17:30")).toHaveAttribute("aria-hidden", "true")
     // drawn only as the bar, but a screen reader gets the numbers (review #259)
     expect(screen.getByText("4 z 12 · min. 4")).toHaveClass("sr-only")
     expect(container.querySelector("[data-slot=capacity-track]")).toHaveClass("h-1.5")
@@ -50,10 +55,12 @@ describe("EventCard", () => {
       expect(track?.parentElement).toHaveClass("min-w-[min(4rem,100%)]")
       expect(track?.parentElement?.parentElement).toBe(badge.parentElement)
       expect(badge.parentElement).toHaveClass("flex-wrap")
-      expect(screen.getByText("17:30 · Kavárna Pražírna · Praha 8")).toHaveClass(
-        "min-w-0",
-        "line-clamp-2",
-      )
+      expect(
+        screen.getByText(
+          (_, el) =>
+            el?.tagName === "SPAN" && el.textContent === "17:30 · Kavárna Pražírna · Praha 8",
+        ),
+      ).toHaveClass("min-w-0", "line-clamp-2")
     },
   )
 

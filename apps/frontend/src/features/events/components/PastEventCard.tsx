@@ -8,12 +8,7 @@ import { gatheredLabel, missedMinimumLabel, wasHeld } from "@/lib/occupancy"
 
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
 import { EventPhoto } from "@/features/events/components/EventPhoto"
-import {
-  formatEventDay,
-  formatEventStart,
-  isEventOver,
-  placeName,
-} from "@/features/events/lib/formatEvent"
+import { formatEventDay, isEventOver, placeName } from "@/features/events/lib/formatEvent"
 
 /**
  * Where the user's rating of a past event stands (Figma Karta akce/Proběhlá řádek): given
@@ -73,9 +68,7 @@ export function PastEventCard({
   // over and below its minimum: „Nekonalo se“ and why, as its detail says (#61); nothing to
   // rate either. Before it ends it may still fill up (review #322)
   const isNotHeld = !isCancelled && !wasHeld(event) && isEventOver(event, now)
-  const line = [formatEventDay(event.startsAt), placeName(event.address), event.locality.name].join(
-    " · ",
-  )
+  const where = [placeName(event.address), event.locality.name].join(" · ")
   const attendance = [
     isCancelled
       ? "Akce se nekonala"
@@ -122,13 +115,11 @@ export function PastEventCard({
           activity={event.activity}
           className="order-first"
         />
-        <time
-          dateTime={event.startsAt.toISOString()}
-          className="sr-only"
-        >
-          {formatEventStart(event.startsAt)}
-        </time>
-        <p className="truncate text-caption text-muted-foreground">{line}</p>
+        {/* the day once, for the eye and a screen reader alike (QA-16) */}
+        <p className="truncate text-caption text-muted-foreground">
+          <time dateTime={event.startsAt.toISOString()}>{formatEventDay(event.startsAt)}</time>
+          {` · ${where}`}
+        </p>
         {/* wraps as whole parts: „Ohodnotit“ beside „Sešli se 4 lidé“ on a phone moves to the
             next line instead of breaking the count in two or cutting it off (#370) */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
