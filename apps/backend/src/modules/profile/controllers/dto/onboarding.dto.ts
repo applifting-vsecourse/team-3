@@ -1,12 +1,14 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsNotEmpty,
   IsString,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class CompleteOnboardingDto {
@@ -25,6 +27,15 @@ export class CompleteOnboardingDto {
   @IsNotEmpty({ each: true })
   @MaxLength(100, { each: true })
   interestIds!: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'Ukazovat mě v Najdi parťáka (PO 29. 11.): on by default; left out keeps what the profile has',
+  })
+  // null is refused, not taken for „left out“: only true or false is a choice
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  partnerDiscoverable?: boolean;
 }
 
 export class OnboardingResultDto {

@@ -84,6 +84,13 @@ class PartnerSuggestionDto implements PartnerSuggestion {
   })
   hasRequestedMe!: boolean;
   @ApiProperty({
+    minimum: 0,
+    example: 2,
+    description:
+      'Společně na N akcích: past published events where both had an approved place. Only how many, never which. The first sort key of the deck (PO 29. 11.).',
+  })
+  sharedEventsCount!: number;
+  @ApiProperty({
     type: Number,
     nullable: true,
     minimum: MUTUAL_FRIENDS_SHOWN_FROM,
@@ -120,7 +127,7 @@ class FriendRequestLimitDto implements FriendRequestLimit {
   plan!: RequestPlan;
 }
 
-/** One page of the deck (#84): who already asks me first, then the best fit. */
+/** One page of the deck (#84): who I was at the most events with first, then the best fit. */
 export class PartnerSuggestionsResponseDto implements PartnerSuggestions {
   @ApiProperty({
     type: [PartnerSuggestionDto],

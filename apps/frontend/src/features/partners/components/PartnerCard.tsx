@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { Check, UsersRound } from "lucide-react"
+import { CalendarCheck, Check, UsersRound } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { activityPhoto } from "@/assets/activity-photos"
@@ -12,6 +12,7 @@ import {
   CHIPS_SHOWN,
   distanceLabel,
   mutualFriendsLabel,
+  sharedEventsLabel,
 } from "@/features/partners/lib/partnerDeck"
 
 /**
@@ -19,7 +20,8 @@ import {
  * shadow at rest. The photo is one of the activities in common — the onboarding's photo cards —
  * picked by the person's id, so two volleyball players don't look alike; never the person's own
  * photo (the public profile shows none). On it the name, which
- * leads to their public profile, and the distance band; under it what we both like.
+ * leads to their public profile, and the distance band; under it how many past events we were at
+ * together and how many friends we share (counts only), then what we both like.
  */
 export function PartnerCard({
   partner,
@@ -86,6 +88,17 @@ export function PartnerCard({
         <p className="text-sm text-on-hero-muted">{distanceLabel(partner.distanceBandKm)}</p>
       </div>
       <div className="flex flex-col gap-3 p-5">
+        {/* the deck's first sort key on top, as „N mutual friends“ leads a Facebook suggestion;
+            only how many, never which events (PO 29. 11.) */}
+        {partner.sharedEventsCount > 0 ? (
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <CalendarCheck
+              aria-hidden
+              className="size-4 shrink-0"
+            />
+            {sharedEventsLabel(partner.sharedEventsCount)}
+          </p>
+        ) : null}
         {/* only how many, never who; the API sends null below two (#473) */}
         {partner.mutualFriendsCount !== null && partner.mutualFriendsCount >= 2 ? (
           <p className="flex items-center gap-2 text-sm">

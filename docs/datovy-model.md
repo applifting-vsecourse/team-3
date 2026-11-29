@@ -58,7 +58,7 @@ erDiagram
         profile_visibility photoVisibility
         profile_visibility bioVisibility
         profile_visibility pastEventsVisibility
-        boolean partnerDiscoverable "Najdi parťáka (#84)"
+        boolean partnerDiscoverable "Najdi parťáka (#84), výchozí true (#555)"
         string homeLocalityChangeDay "den poslední změny domova (#84)"
         int homeLocalityChangeCount "změny domova ten den, nejvýš 3"
         datetime ageConfirmedAt

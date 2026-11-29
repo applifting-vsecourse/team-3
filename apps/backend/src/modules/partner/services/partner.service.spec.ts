@@ -41,6 +41,7 @@ const setup = (): {
   const repository = mock<PartnerRepository>();
   repository.viewer.mockResolvedValue(viewer());
   repository.candidates.mockResolvedValue([]);
+  repository.sharedEventCounts.mockResolvedValue(new Map());
   repository.isAvailable.mockResolvedValue(true);
   const friendships = mock<FriendshipService>();
   friendships.request.mockResolvedValue('outgoing');
@@ -142,6 +143,53 @@ describe('PartnerService.suggestions (#84)', () => {
     ]);
   });
 
+  it('counts the shared events of the whole rectangle in one query and ranks by them first (PO 29. 11.)', async () => {
+    const { repository, service } = setup();
+    repository.candidates.mockResolvedValue(
+      Array.from({ length: 25 }, (_, index) =>
+        candidate(`p${String(index).padStart(2, '0')}`),
+      ),
+    );
+    // p24 would be on the second page by id; two events together put it on top
+    repository.sharedEventCounts.mockResolvedValue(
+      new Map([
+        ['p24', 2],
+        ['p10', 1],
+      ]),
+    );
+
+    const page = await service.suggestions('me', 10, undefined, now);
+
+    // one query for all 25, not one per card nor one per page
+    expect(repository.sharedEventCounts).toHaveBeenCalledTimes(1);
+    expect(repository.sharedEventCounts).toHaveBeenCalledWith(
+      'me',
+      expect.arrayContaining(['p00', 'p24']),
+      now,
+    );
+    expect(repository.sharedEventCounts.mock.calls[0][1]).toHaveLength(25);
+    expect(
+      page.items
+        .slice(0, 3)
+        .map(({ id, sharedEventsCount }) => [id, sharedEventsCount]),
+    ).toEqual([
+      ['p24', 2],
+      ['p10', 1],
+      ['p00', 0],
+    ]);
+    expect(page.items).toHaveLength(20);
+  });
+
+  it('nobody in the radius: an empty deck, the count isn’t asked for at all', async () => {
+    const { repository, service } = setup();
+
+    const page = await service.suggestions('me', 10, undefined, now);
+
+    expect(page).toMatchObject({ items: [], nextCursor: null, hidden: false });
+    // the repository answers an empty list without a query; the service still asks once
+    expect(repository.sharedEventCounts).toHaveBeenCalledWith('me', [], now);
+  });
+
   it('without a finished onboarding, a home locality or interests says what is missing and suggests nobody', async () => {
     const { repository, service } = setup();
     repository.viewer.mockResolvedValue(
@@ -156,6 +204,7 @@ describe('PartnerService.suggestions (#84)', () => {
       missing: ['onboarding', 'locality', 'interests'],
     });
     expect(repository.candidates).not.toHaveBeenCalled();
+    expect(repository.sharedEventCounts).not.toHaveBeenCalled();
   });
 
   it('hidden from the deck: sees nobody either, as Bumble’s Snooze', async () => {
@@ -166,7 +215,25 @@ describe('PartnerService.suggestions (#84)', () => {
 
     expect(page).toMatchObject({ items: [], hidden: true, missing: [] });
     expect(repository.candidates).not.toHaveBeenCalled();
+    expect(repository.sharedEventCounts).not.toHaveBeenCalled();
   });
+
+  it.each<[string, Partial<PartnerViewerRecord>, string[]]>([
+    ['only interests are missing', { interestIds: [] }, ['interests']],
+    ['only the home is missing', { home: null }, ['locality']],
+  ])(
+    '%s: says so and suggests nobody, the visibility still told',
+    async (_label, changes, missing) => {
+      const { repository, service } = setup();
+      repository.viewer.mockResolvedValue(viewer(changes));
+
+      const page = await service.suggestions('me', 10, undefined, now);
+
+      expect(page).toMatchObject({ items: [], missing, hidden: false });
+      expect(repository.candidates).not.toHaveBeenCalled();
+      expect(repository.sharedEventCounts).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses a cursor it did not give out', async () => {
     const { repository, service } = setup();

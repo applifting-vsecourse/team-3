@@ -261,9 +261,10 @@ model User {
   photoVisibility      ProfileVisibility @default(everyone)
   bioVisibility        ProfileVisibility @default(everyone)
   pastEventsVisibility ProfileVisibility @default(everyone)
-  // „Ukazovat mě v Najdi parťáka“ (#84): vypnuté = nikomu se nenabízím. Výchozí
-  // vypnuté: cizím lidem se ukáže jen ten, kdo to sám zapne (GDPR čl. 25)
-  partnerDiscoverable  Boolean           @default(false)
+  // „Ukazovat mě v Najdi parťáka“ (#84): vypnuté = nikomu se nenabízím a nikoho nevidím.
+  // Výchozí zapnuté, v profilu jde vypnout (PO 29. 11.: při výchozím vypnutí by to měli
+  // vypnuté všichni a funkce by nefungovala)
+  partnerDiscoverable  Boolean           @default(true)
 
   // Souhlasy (B-016), blokace superadminem (B-063), smazání účtu (B-080)
   ageConfirmedAt        DateTime?

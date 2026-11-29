@@ -48,6 +48,11 @@ export function PrivacyNotice() {
       <LegalSection title="Kdo je uvidí">
         <LegalList>
           <li>Tvoje jméno uvidí ostatní uživatelé u akcí a skupin, kterých se účastníš.</li>
+          <li>
+            V Najdi parťáka tě uvidí lidé z okolí se stejnými koníčky: jméno, zájmy, přibližnou
+            vzdálenost a počet společných proběhlých akcí, nikdy které. Je to zapnuté, vypnout to
+            jde v úpravě profilu.
+          </li>
           <li>E-mail ostatním uživatelům neukazujeme.</li>
           <li>Ke všem údajům má přístup tým projektu, který aplikaci spravuje.</li>
         </LegalList>
