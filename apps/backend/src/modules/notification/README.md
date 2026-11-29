@@ -12,7 +12,7 @@ this.notifications.notify({ type: 'event-cancelled', eventId });
 
 | Druh (`type`)           | Příjemci                                                                                                                                                                                | Vyvolá ho                                                                                                                                                         |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `request-decided`       | žadatelé, kterým organizátor žádost schválil/zamítl                                                                                                                                     | `EventsService.decideRequests`                                                                                                                                    |
+| `request-decided`       | žadatelé, kterým organizátor žádost schválil/zamítl; s `outcome: expired` žadatel, jehož žádost zůstala nevyřízená do začátku akce (#465)                                               | `EventsService.decideRequests`; `ExpiredRequestService` (plánovač, viz níže)                                                                                      |
 | `event-changed`         | schválení a čekající účastníci, ne organizátor                                                                                                                                          | `EventsService.updateEvent` (jen když se změnil termín nebo místo)                                                                                                |
 | `event-cancelled`       | schválení a čekající účastníci, ne organizátor; s důvodem                                                                                                                               | `EventsService.cancelEvent`                                                                                                                                       |
 | `event-hidden`          | organizátor, s důvodem, i e-mailem; `event-hidden-participants`: schválení a čekající účastníci v centru i e-mailem, bez důvodu (#464, review #507); obnovení akce neposílá nic – záměr | `EventModerationService.hideEvent` (superadmin akci deaktivoval)                                                                                                  |
@@ -118,6 +118,16 @@ Uživatel si v `/profil/upravit` (sekce „E-maily“ ve sloupci Účet) vypne s
 
 Přiřazení dělá čistá funkce `emailGroupOf` v `domain/email-preferences.ts`; `emailAllowed` ji `NotificationService`, `EventReminderService` i výzva k hodnocení volají před každým e-mailem. Druh, který v tabulce není (nový, např. `place-freed`), se posílá vždy, dokud ho někdo do skupiny nezařadí. Záměrně mimo skupiny je `event-hidden`: zpráva superadmina organizátorovi s důvodem deaktivace. `participant-joined` navíc dál potřebuje `emailOnJoin` u akce.
 
+## Nevyřízená žádost po začátku akce (#465)
+
+Žádost, kterou organizátor nevyřídil do začátku akce, už vyřídit nejde (`EVENT_STARTED`). `ExpiredRequestService` běží stejným plánovačem jako výzva k hodnocení a připomínky (každých 15 minut a jednou po startu) a hledá čekající žádosti (`pending`) u publikovaných akcí, které začaly **za posledních 24 hodin** (`EXPIRED_REQUEST_LOOKBACK_MS`): to pokryje restart nebo výpadek, ale po nasazení nepřijde upozornění ke starým akcím.
+
+Žadatel dostane `request-decided` s `outcome: 'expired'`: upozornění v centru (`request_expired`, odkaz na detail akce) a e-mail „Žádost o účast už vyřídit nejde: {akce}“. Zablokovaným a smazaným se nepíše.
+
+Jednou na žadatele a akci to hlídá stejný `NotificationLog` jako výše, klíč `request-expired:<eventId>:<userId>`: rezervace před odesláním, uvolnění při chybě (nejvýš tři pokusy), po přijetí e-mailu zůstane jako odeslané, takže to platí i přes restarty a víc instancí. Po rezervaci se znovu ověří, že žádost pořád čeká. Upozornění v centru se zapíše před e-mailem a při dalším pokusu se znovu nezapisuje, když už existuje. Omezení evidence (žádná společná transakce s transportem) platí stejně jako u výzvy k hodnocení.
+
+V Moje › Akce se čekající žádost po začátku akce už neukazuje (`buildMyEventsWhere`).
+
 ## Omezení okamžitých upozornění
 
-Okamžitá upozornění přes `NotificationService.notify` běží v paměti procesu: e-mail, který čeká při pádu nebo restartu backendu, se nedoručí a nezkouší se znovu. Evidence a opakování popsané výše se týkají výzvy k hodnocení a připomínek před akcí; nejsou obecnou frontou pro všechny e-maily.
+Okamžitá upozornění přes `NotificationService.notify` běží v paměti procesu: e-mail, který čeká při pádu nebo restartu backendu, se nedoručí a nezkouší se znovu. Evidence a opakování popsané výše se týkají výzvy k hodnocení, připomínek před akcí a nevyřízených žádostí; nejsou obecnou frontou pro všechny e-maily.
