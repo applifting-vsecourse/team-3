@@ -1,0 +1,8 @@
+320 od-hodnocenych: {"title":"Od dobře hodnocených","titleRight":240,"titleLines":2,"btnLeft":264,"btnW":40,"bandH":131,"overlap":false,"overflowX":false}
+320 podle-zajmu: {"title":"Podle tvých zájmů","titleRight":240,"titleLines":2,"btnLeft":264,"btnW":40,"bandH":131,"overlap":false,"overflowX":false}
+360 od-hodnocenych: {"title":"Od dobře hodnocených","titleRight":280,"titleLines":2,"btnLeft":304,"btnW":40,"bandH":131,"overlap":false,"overflowX":false}
+360 podle-zajmu: {"title":"Podle tvých zájmů","titleRight":280,"titleLines":2,"btnLeft":304,"btnW":40,"bandH":131,"overlap":false,"overflowX":false}
+390 od-hodnocenych: {"title":"Od dobře hodnocených","titleRight":310,"titleLines":2,"btnLeft":334,"btnW":40,"bandH":131,"overlap":false,"overflowX":false}
+390 podle-zajmu: {"title":"Podle tvých zájmů","titleRight":310,"titleLines":2,"btnLeft":334,"btnW":40,"bandH":131,"overlap":false,"overflowX":false}
+1280 od-hodnocenych: {"title":"Od dobře hodnocených","titleRight":608,"titleLines":1,"btnLeft":1116,"btnW":124,"bandH":212,"overlap":false,"overflowX":false}
+1280 podle-zajmu: {"title":"Podle tvých zájmů","titleRight":496,"titleLines":1,"btnLeft":1116,"btnW":124,"bandH":187,"overlap":false,"overflowX":false}
