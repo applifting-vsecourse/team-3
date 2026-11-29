@@ -3,8 +3,9 @@ import { EventModerationRepository } from '@/modules/admin/repositories/event-mo
 import { EventModerationService } from '@/modules/admin/services/event-moderation.service';
 import { GROUP_INACTIVE_CANCEL_REASON } from '@/modules/group/domain/group';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
+import { NotificationService } from '@/modules/notification/services/notification.service';
 import { ConflictException } from '@nestjs/common';
-import { mockDeep } from 'jest-mock-extended';
+import { mock, mockDeep } from 'jest-mock-extended';
 
 type Status = 'published' | 'cancelled' | 'hidden' | 'deleted';
 type EventRow = {
@@ -50,13 +51,11 @@ const inMemory = (
     where: { id: string };
     data: Partial<EventRow>;
   }) => Promise.resolve(Object.assign(byId(where.id)!, data))) as never);
-  prisma.event.updateMany.mockImplementation((({
-    where,
-    data,
-  }: {
+  type ManyArgs = {
     where: { groupId?: string; status?: StatusWhere; startsAt?: { gt: Date } };
     data: Partial<EventRow>;
-  }) => {
+  };
+  const writeMany = ({ where, data }: ManyArgs): EventRow[] => {
     const hit = events.filter(
       (event) =>
         (where.groupId === undefined || event.groupId === where.groupId) &&
@@ -64,8 +63,13 @@ const inMemory = (
         (where.startsAt === undefined || event.startsAt > where.startsAt.gt),
     );
     hit.forEach((event) => Object.assign(event, data));
-    return Promise.resolve({ count: hit.length });
-  }) as never);
+    return hit;
+  };
+  prisma.event.updateMany.mockImplementation(((args: ManyArgs) =>
+    Promise.resolve({ count: writeMany(args).length })) as never);
+  // the group's deactivation reads and writes in one statement (#463, review #505)
+  prisma.event.updateManyAndReturn.mockImplementation(((args: ManyArgs) =>
+    Promise.resolve(writeMany(args).map(({ id }) => ({ id })))) as never);
   return prisma;
 };
 
@@ -84,6 +88,7 @@ describe('a deactivated event of a group that is then deactivated (#308, review 
     const prisma = inMemory([event]);
     const moderation = new EventModerationService(
       new EventModerationRepository(prisma),
+      mock<NotificationService>(),
     );
 
     // the superadmin deactivates the event
