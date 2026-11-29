@@ -1,4 +1,4 @@
-import { NextEvent } from '@/modules/event/domain/next-event';
+import { NextEvent } from '@/modules/event/domain/event';
 import { ApiProperty } from '@nestjs/swagger';
 
 /** „Příště“ (#548, PO-15): the next date after an event the user attended. */

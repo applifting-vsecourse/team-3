@@ -2,7 +2,6 @@ import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { LatLng } from '@/shared/geo/distance';
 import { BoundingBox } from './bounding-box';
 import { Capacity, CapacityFilter } from './capacity';
-import { NextEvent } from './next-event';
 
 /** Filters of the public event list (B-023, sprint 2 version). */
 export type PublicEventFilters = {
@@ -188,6 +187,12 @@ export type MyEvent = PublicEvent & {
   /** „Příště“ (#548) under `past`, for the events I attended; null or missing otherwise. */
   nextEvent?: NextEvent | null;
 };
+
+/**
+ * „Příště“ (#548, PO-15): the next date after an event the viewer attended,
+ * so they come back. Only its id, title and start: the app links to it.
+ */
+export type NextEvent = { id: string; title: string; startsAt: Date };
 
 /** What the organizer fills in when creating an event (B-021). */
 export type NewEvent = {

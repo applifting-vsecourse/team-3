@@ -1,8 +1,4 @@
-/**
- * „Příště“ (#548, PO-15): the next date after an event the viewer attended,
- * so they come back. Only its id, title and start: the app links to it.
- */
-export type NextEvent = { id: string; title: string; startsAt: Date };
+import type { NextEvent } from './event';
 
 /** The attended event whose next date we look for. */
 export type NextEventSource = {

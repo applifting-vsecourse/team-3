@@ -8,6 +8,7 @@ import {
   MyEvent,
   MyEventsTab,
   NewEvent,
+  NextEvent,
   PublicEvent,
   PublicEventFilters,
   PublicEventSort,
@@ -36,7 +37,6 @@ import {
 } from '@/modules/event/domain/event-viewer';
 import { rankByInterest } from '@/modules/event/domain/interest';
 import {
-  NextEvent,
   NextEventSource,
   pickNextEvent,
 } from '@/modules/event/domain/next-event';
