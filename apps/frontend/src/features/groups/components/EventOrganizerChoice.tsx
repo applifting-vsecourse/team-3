@@ -87,7 +87,8 @@ export function EventOrganizerChoice({ viewerId, groupId, onSwitch }: EventOrgan
         ))}
       </ul>
       <p className="text-sm text-muted-foreground">
-        Akce skupiny může být veřejná, nebo jen pro členy. Po přepnutí vyplněné údaje zůstanou.
+        Akce skupiny může být veřejná, nebo jen pro členy. Po přepnutí vyplněné údaje zůstanou, jen
+        aktivita a „Kdo akci uvidí“ se můžou změnit podle pořadatele.
       </p>
     </nav>
   )

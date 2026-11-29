@@ -56,7 +56,12 @@ describe("EventOrganizerChoice", () => {
     const onSwitch = vi.fn()
     await show(null, onSwitch)
 
-    expect(screen.getByText(/Po přepnutí vyplněné údaje zůstanou/)).toBeInTheDocument()
+    // review #521: not all of it — the activity and who sees it follow the organizer
+    expect(
+      screen.getByText(
+        /Po přepnutí vyplněné údaje zůstanou, jen aktivita a „Kdo akci uvidí“ se můžou změnit/,
+      ),
+    ).toBeInTheDocument()
     // the current form is no switch; a new tab opens its own empty form
     fireEvent.click(screen.getByRole("link", { name: "Já" }))
     fireEvent.click(screen.getByRole("link", { name: "Florbal Letná" }), { ctrlKey: true })
