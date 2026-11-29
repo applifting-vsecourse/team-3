@@ -3,6 +3,7 @@ import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
 import {
   composeOrganizerOverview,
+  composeOrganizerOverviewInApp,
   composeOrganizerReminder,
   composeOrganizerReminderInApp,
   composeParticipantReminder,
@@ -111,15 +112,14 @@ export class EventReminderService implements OnApplicationBootstrap {
         await this.repository.release(key, claimToken);
         return;
       }
-      if (
-        current.kind === 'participant-in-app' ||
-        current.kind === 'organizer-in-app'
-      ) {
+      if (current.kind.endsWith('-in-app')) {
         await this.repository.createInApp(
           current.userId,
           current.kind === 'participant-in-app'
             ? composeParticipantReminderInApp(event, now)
-            : composeOrganizerReminderInApp(event, now),
+            : current.kind === 'organizer-in-app'
+              ? composeOrganizerReminderInApp(event, now)
+              : composeOrganizerOverviewInApp(event, now),
         );
         accepted = true;
         await this.repository.markSent(key, claimToken, new Date());

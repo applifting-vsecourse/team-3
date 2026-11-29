@@ -90,8 +90,8 @@ describe('scheduled reminders before an event', () => {
         '<html>reminder</html>',
       ],
     ]);
-    // and the two upozornění in the centre (PO-13)
-    expect(repository.markSent).toHaveBeenCalledTimes(5);
+    // and the three upozornění in the centre (PO-13, #552)
+    expect(repository.markSent).toHaveBeenCalledTimes(6);
     expect(repository.markSent).toHaveBeenCalledWith(aliceKey, 'owner', now);
   });
 
@@ -109,6 +109,16 @@ describe('scheduled reminders before an event', () => {
         },
       ],
       ['bob', expect.objectContaining({ text: inApp })],
+      // the overview below the minimum also goes to the centre (#552)
+      [
+        'organizer',
+        {
+          type: 'organizer_reminder',
+          targetType: 'event',
+          targetId: 'event-1',
+          text: 'Do minima chybí 2 lidé: Večer u deskovek · v 18:00 · Zítra',
+        },
+      ],
     ]);
     expect(repository.markSent).toHaveBeenCalledWith(
       'event-reminder:participant-in-app:event-1:alice:2026-11-28T17:00:00.000Z',
@@ -130,7 +140,7 @@ describe('scheduled reminders before an event', () => {
       'organizer@example.test',
     ]);
     expect(repository.createInApp.mock.calls.map(([userId]) => userId)).toEqual(
-      ['alice', 'bob'],
+      ['alice', 'bob', 'organizer'],
     );
   });
 
@@ -138,7 +148,7 @@ describe('scheduled reminders before an event', () => {
     const { service, repository, email } = setup();
     repository.findUnavailableKeys.mockResolvedValue(new Set([aliceKey]));
     await service.run();
-    expect(repository.claim).toHaveBeenCalledTimes(4);
+    expect(repository.claim).toHaveBeenCalledTimes(5);
     expect(recipients(email)).toEqual([
       'bob@example.test',
       'organizer@example.test',
@@ -163,8 +173,8 @@ describe('scheduled reminders before an event', () => {
     await service.run();
     await restarted.run();
     expect(email.sendEmail).toHaveBeenCalledTimes(3);
-    expect(repository.createInApp).toHaveBeenCalledTimes(2);
-    expect(sent.size).toBe(5);
+    expect(repository.createInApp).toHaveBeenCalledTimes(3);
+    expect(sent.size).toBe(6);
   });
 
   it('a provider failure releases the claim, logs no address and retries next tick', async () => {
@@ -194,8 +204,8 @@ describe('scheduled reminders before an event', () => {
       'alice@example.test',
     ]);
     // the retried e-mail doesn't write the upozornění again
-    expect(repository.createInApp).toHaveBeenCalledTimes(2);
-    expect(sent.size).toBe(5);
+    expect(repository.createInApp).toHaveBeenCalledTimes(3);
+    expect(sent.size).toBe(6);
   });
 
   it('keeps the claim when the mail was accepted but recording it failed', async () => {
@@ -210,7 +220,7 @@ describe('scheduled reminders before an event', () => {
     const { service, repository } = setup();
     repository.markSent.mockRejectedValueOnce(new Error('DB unavailable'));
     await service.run();
-    expect(repository.createInApp).toHaveBeenCalledTimes(2);
+    expect(repository.createInApp).toHaveBeenCalledTimes(3);
     expect(repository.release).not.toHaveBeenCalled();
   });
 
@@ -235,7 +245,7 @@ describe('scheduled reminders before an event', () => {
     await service.run();
     expect(email.sendEmail).not.toHaveBeenCalled();
     expect(repository.createInApp).not.toHaveBeenCalled();
-    expect(repository.release).toHaveBeenCalledTimes(5);
+    expect(repository.release).toHaveBeenCalledTimes(6);
   });
 
   it('no overview when the minimum was reached meanwhile', async () => {
@@ -288,6 +298,95 @@ describe('scheduled reminders before an event', () => {
     expect(email.sendEmail).toHaveBeenCalledTimes(3);
   });
 
+  describe('the overview below the minimum in the centre (#552)', () => {
+    const organizerTexts = (
+      repository: ReturnType<typeof mockDeep<EventReminderRepository>>,
+    ): string[] =>
+      repository.createInApp.mock.calls
+        .filter(([userId]) => userId === 'organizer')
+        .map(([, message]) => message.text);
+
+    it('with „Připomínky akcí“ off: only the centre', async () => {
+      const { service, repository, email } = setup();
+      repository.findEvent.mockImplementation(() => {
+        const event = reminderEvent();
+        event.organizer = { ...event.organizer, emailReminders: false };
+        return Promise.resolve(event);
+      });
+      await service.run();
+      expect(recipients(email)).not.toContain('organizer@example.test');
+      expect(organizerTexts(repository)).toEqual([
+        'Do minima chybí 2 lidé: Večer u deskovek · v 18:00 · Zítra',
+      ]);
+      expect(repository.markSent).toHaveBeenCalledWith(
+        organizerKey('organizer-24h-in-app'),
+        'owner',
+        now,
+      );
+    });
+
+    it('with an unverified address: only the centre', async () => {
+      const { service, repository, email } = setup();
+      repository.findEvent.mockImplementation(() => {
+        const event = reminderEvent();
+        event.organizer = { ...event.organizer, emailVerified: false };
+        return Promise.resolve(event);
+      });
+      await service.run();
+      expect(recipients(email)).not.toContain('organizer@example.test');
+      expect(organizerTexts(repository)).toHaveLength(1);
+    });
+
+    it('two days before: e-mail and centre, „za 2 dny“', async () => {
+      const { service, repository, email } = setup();
+      jest.setSystemTime(new Date('2026-11-26T18:00:00Z'));
+      await service.run();
+      expect(recipients(email)).toEqual(['organizer@example.test']);
+      expect(organizerTexts(repository)).toEqual([
+        'Do minima chybí 2 lidé: Večer u deskovek · v 18:00 · za 2 dny',
+      ]);
+    });
+
+    it('written once across runs and restarts, even when the e-mail keeps failing', async () => {
+      const { service, repository, email } = setup();
+      const sent = new Set<string>();
+      repository.claim.mockImplementation((event, target) =>
+        Promise.resolve(
+          sent.has(eventReminderKey(event, target)) ? null : 'owner',
+        ),
+      );
+      repository.markSent.mockImplementation((key) => {
+        sent.add(key);
+        return Promise.resolve();
+      });
+      email.sendEmail.mockImplementation((to) =>
+        to === 'organizer@example.test'
+          ? Promise.reject(new Error('provider down'))
+          : Promise.resolve(),
+      );
+      await service.run();
+      jest.setSystemTime(new Date(now.getTime() + 15 * 60_000));
+      await service.run();
+      await new EventReminderService(repository, email, config).run();
+      expect(organizerTexts(repository)).toHaveLength(1);
+      expect(repository.release).toHaveBeenCalledWith(
+        organizerKey('organizer-24h'),
+        'owner',
+      );
+    });
+
+    it('no „Zítra pořádáš“ after the overview went only to the centre', async () => {
+      const { service, repository, email } = setup();
+      repository.findEvent.mockImplementation(() => Promise.resolve(reached()));
+      repository.findUnavailableKeys.mockResolvedValue(
+        new Set([organizerKey('organizer-24h-in-app')]),
+      );
+      await service.run();
+      expect(recipients(email)).not.toContain('organizer@example.test');
+      expect(organizerTexts(repository)).toEqual([]);
+    });
+  });
+
   describe("the organizer's „Zítra pořádáš“ (#552)", () => {
     it('once the minimum is reached: the e-mail and the centre instead of the overview', async () => {
       const { service, repository, email } = setup();
@@ -330,8 +429,10 @@ describe('scheduled reminders before an event', () => {
       ]);
       expect(email.sendEmail.mock.calls[2][1]).toMatch(/^Do minima chybí/);
       expect(
-        repository.createInApp.mock.calls.map(([userId]) => userId),
-      ).not.toContain('organizer');
+        repository.createInApp.mock.calls
+          .filter(([userId]) => userId === 'organizer')
+          .map(([, message]) => message.text),
+      ).toEqual(['Do minima chybí 2 lidé: Večer u deskovek · v 18:00 · Zítra']);
     });
 
     it('not after the overview went, even when the minimum was reached since', async () => {

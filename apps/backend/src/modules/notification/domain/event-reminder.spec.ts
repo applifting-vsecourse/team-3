@@ -5,6 +5,7 @@ import {
 } from '@/modules/notification/testing/event-reminder.fixture';
 import {
   composeOrganizerOverview,
+  composeOrganizerOverviewInApp,
   composeOrganizerReminder,
   composeOrganizerReminderInApp,
   composeParticipantReminder,
@@ -52,12 +53,14 @@ describe('who gets a reminder', () => {
       'participant:alice',
       'participant-in-app:bob',
       'participant:bob',
+      'organizer-24h-in-app:organizer',
       'organizer-24h:organizer',
     ]);
   });
 
   it('two days before: only the organizer overview', () => {
     expect(sent(reminderEvent(), before(47))).toEqual([
+      'organizer-48h-in-app:organizer',
       'organizer-48h:organizer',
     ]);
   });
@@ -89,12 +92,19 @@ describe('who gets a reminder', () => {
     const kinds = sent(reminderEvent(), before(23)).filter((sentTo) =>
       sentTo.endsWith(':organizer'),
     );
-    expect(kinds).toEqual(['organizer-24h:organizer']);
+    expect(kinds).toEqual([
+      'organizer-24h-in-app:organizer',
+      'organizer-24h:organizer',
+    ]);
   });
 
   it('never both a day before, even when the occupancy crosses the minimum in between (#552)', () => {
     const key = (
-      kind: 'organizer' | 'organizer-in-app' | 'organizer-24h',
+      kind:
+        | 'organizer'
+        | 'organizer-in-app'
+        | 'organizer-24h'
+        | 'organizer-24h-in-app',
     ): string =>
       eventReminderKey(reminderEvent(), { kind, userId: 'organizer' });
     // the overview went, then the minimum was reached
@@ -102,28 +112,29 @@ describe('who gets a reminder', () => {
     expect(
       sent(reached, before(22)).filter((to) => to.endsWith(':organizer')),
     ).toHaveLength(2);
-    expect(
-      eventReminders(reached, before(22), new Set([key('organizer-24h')])).map(
-        ({ kind }) => kind,
-      ),
-    ).not.toContain('organizer');
-    expect(
-      eventReminders(reached, before(22), new Set([key('organizer-24h')])).map(
-        ({ kind }) => kind,
-      ),
-    ).not.toContain('organizer-in-app');
+    // the overview went (by e-mail or only to the centre), then the minimum was reached
+    for (const done of [key('organizer-24h'), key('organizer-24h-in-app')]) {
+      expect(
+        eventReminders(reached, before(22), new Set([done])).filter(
+          ({ userId }) => userId === 'organizer',
+        ),
+      ).toEqual([]);
+    }
     // „Zítra pořádáš“ went, then somebody left
     for (const done of [key('organizer'), key('organizer-in-app')]) {
       expect(
-        eventReminders(reminderEvent(), before(22), new Set([done])).map(
-          ({ kind }) => kind,
+        eventReminders(reminderEvent(), before(22), new Set([done])).filter(
+          ({ userId }) => userId === 'organizer',
         ),
-      ).not.toContain('organizer-24h');
+      ).toEqual([]);
     }
     // the 48-hour overview stays whatever happened a day before
     expect(
       eventReminders(reminderEvent(), before(47), new Set([key('organizer')])),
-    ).toEqual([expect.objectContaining({ kind: 'organizer-48h' })]);
+    ).toEqual([
+      expect.objectContaining({ kind: 'organizer-48h-in-app' }),
+      expect.objectContaining({ kind: 'organizer-48h' }),
+    ]);
   });
 
   it('a blocked or deleted organizer gets no „Zítra pořádáš“; an unverified address only the centre (#552)', () => {
@@ -203,6 +214,7 @@ describe('who gets a reminder', () => {
       'participant:alice',
       'participant-in-app:bob',
       'participant:bob',
+      'organizer-24h-in-app:organizer',
       'organizer-24h:organizer',
     ]);
   });
@@ -218,7 +230,7 @@ describe('who gets a reminder', () => {
 
   it('does not depend on the maximum', () => {
     const event = { ...reminderEvent(), maxParticipants: null };
-    expect(sent(event, before(23))).toHaveLength(5);
+    expect(sent(event, before(23))).toHaveLength(6);
   });
 
   it('skips who got the place less than 24 hours before the start (PO-13)', () => {
@@ -250,7 +262,7 @@ describe('who gets a reminder', () => {
     ]);
   });
 
-  it('with „Připomínky akcí“ off: the centre only, and no overview e-mail (PO-13)', () => {
+  it('with „Připomínky akcí“ off: the centre only, the overview too (PO-13, #552)', () => {
     const event = reminderEvent();
     event.participations[0].user.emailReminders = false;
     event.organizer.emailReminders = false;
@@ -258,8 +270,27 @@ describe('who gets a reminder', () => {
       'participant-in-app:alice',
       'participant-in-app:bob',
       'participant:bob',
+      'organizer-24h-in-app:organizer',
     ]);
-    expect(sent(event, before(47))).toEqual([]);
+    expect(sent(event, before(47))).toEqual(['organizer-48h-in-app:organizer']);
+  });
+
+  it('an organizer with an unverified address gets the overview only in the centre (#552)', () => {
+    const event = reminderEvent();
+    event.organizer = { ...event.organizer, emailVerified: false };
+    expect(sent(event, before(47))).toEqual(['organizer-48h-in-app:organizer']);
+    expect(
+      sent(event, before(23)).filter((to) => to.endsWith(':organizer')),
+    ).toEqual(['organizer-24h-in-app:organizer']);
+  });
+
+  it('a blocked or deleted organizer gets no overview, not even in the centre (#552)', () => {
+    for (const organizer of [
+      { ...reminderUser('organizer'), blockedAt: new Date() },
+      { ...reminderUser('organizer'), deletedAt: new Date() },
+    ]) {
+      expect(sent({ ...reminderEvent(), organizer }, before(47))).toEqual([]);
+    }
   });
 
   it('with „Připomínky akcí“ off the organizer gets „Zítra pořádáš“ only in the centre (#552)', () => {
@@ -447,6 +478,21 @@ describe('Czech wording', () => {
     expect(message.email.heading).toBe(heading);
     expect(message.subject).toBe(`${heading}: Večer u deskovek`);
     expect(message.email.paragraphs[0]).toContain('je pozítří');
+  });
+
+  it('the overview in the centre: what is missing, when, and the event (#552)', () => {
+    expect(composeOrganizerOverviewInApp(reminderEvent(), before(23))).toEqual({
+      type: 'organizer_reminder',
+      targetType: 'event',
+      targetId: 'event-1',
+      text: 'Do minima chybí 2 lidé: Večer u deskovek · v 18:00 · Zítra',
+    });
+    expect(
+      composeOrganizerOverviewInApp(
+        { ...reminderEvent(), minParticipants: 3 },
+        before(47),
+      ).text,
+    ).toBe('Do minima chybí 1 člověk: Večer u deskovek · v 18:00 · za 2 dny');
   });
 
   it('the overview offers sharing the event page and cancelling in its management', () => {

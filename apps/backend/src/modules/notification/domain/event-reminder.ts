@@ -49,7 +49,9 @@ export type ReminderEvent = {
  * `participant` is the e-mail, `participant-in-app` the upozornění in the
  * centre (PO-13): two rows in the send log, so neither is ever repeated by a
  * retry of the other. The same pair `organizer` / `organizer-in-app` is the
- * organizer's „Zítra pořádáš“ (#552).
+ * organizer's „Zítra pořádáš“ (#552), and `organizer-48h` / `organizer-48h-in-app`
+ * and `organizer-24h` / `organizer-24h-in-app` the overview below the
+ * minimum: the centre gets it whatever the e-mail switch (#552).
  */
 export type ReminderKind =
   | 'participant'
@@ -57,7 +59,9 @@ export type ReminderKind =
   | 'organizer'
   | 'organizer-in-app'
   | 'organizer-48h'
-  | 'organizer-24h';
+  | 'organizer-24h'
+  | 'organizer-48h-in-app'
+  | 'organizer-24h-in-app';
 
 export type EventReminder = {
   kind: ReminderKind;
@@ -176,22 +180,30 @@ export function eventReminders(
     );
   if (overview && missingToMin(event) > 0) {
     if (
-      deliverable(organizer, overview) &&
+      active(organizer) &&
       !(
         overview === 'organizer-24h' &&
         (done('organizer') || done('organizer-in-app'))
       )
     ) {
       reminders.push({
-        kind: overview,
+        kind: `${overview}-in-app`,
         userId: event.organizerUserId,
         email: organizer.email,
       });
+      if (deliverable(organizer, overview)) {
+        reminders.push({
+          kind: overview,
+          userId: event.organizerUserId,
+          email: organizer.email,
+        });
+      }
     }
   } else if (
     isDue(event.startsAt, PARTICIPANT_REMINDER_HOURS, now) &&
     active(organizer) &&
-    !done('organizer-24h')
+    !done('organizer-24h') &&
+    !done('organizer-24h-in-app')
   ) {
     reminders.push({
       kind: 'organizer-in-app',
@@ -360,6 +372,26 @@ export const composeOrganizerReminderInApp = (
   targetId: event.id,
   text: `${organizerReminderLine(event, now)} · v ${startTime.format(event.startsAt)} · ${event.address} · obsazenost ${occupancy(event)}`,
 });
+
+/**
+ * The overview below the minimum in the centre (#552), 48 and 24 hours
+ * before: „Do minima chybí 2 lidé: {akce} · v 18:00 · Zítra“. The same type
+ * as „Zítra pořádáš“: both are the organizer's reminder before the event and
+ * lead to it; only the text differs.
+ */
+export const composeOrganizerOverviewInApp = (
+  event: ReminderEvent,
+  now: Date,
+): InAppMessage => {
+  const day = relativeDay(event.startsAt, now);
+  const when = day === 'pozítří' ? 'za 2 dny' : capitalized(day);
+  return {
+    type: 'organizer_reminder',
+    targetType: 'event',
+    targetId: event.id,
+    text: `Do minima chybí ${peopleCount(missingToMin(event))}: ${event.title} · v ${startTime.format(event.startsAt)} · ${when}`,
+  };
+};
 
 /**
  * The organizer's reminder a day before (#552), once the minimum is reached:
