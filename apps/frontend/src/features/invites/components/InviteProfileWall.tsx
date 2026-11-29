@@ -63,7 +63,12 @@ export function InviteProfileWall({ code, inviter }: { code: string; inviter?: I
             ))}
           </ul>
         ) : null}
-        <div className="col-start-1 row-start-1 flex items-center justify-center">
+        {/* above the cards: `blur` makes them a stacking context, painted over plain blocks
+            that come after them – the wall would sit under the blur (seen on the stack) */}
+        <div
+          data-testid="invite-wall"
+          className="relative z-10 col-start-1 row-start-1 flex items-center justify-center"
+        >
           <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border border-card-border bg-card p-5 text-center">
             <PersonAvatar
               name={inviter.name}
