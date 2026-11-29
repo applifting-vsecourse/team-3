@@ -103,12 +103,15 @@ export type Notification =
       /** What the applicant wrote with the request (#175). */
       message: string | null;
     }
-  /** The applicant hears whether an admin let them in (#86). */
+  /**
+   * The applicant hears whether an admin let them in (#86); `admin`: a member
+   * hears the group was handed over to them (#466).
+   */
   | {
       type: 'group-request-decided';
       groupId: string;
       userId: string;
-      outcome: 'approved' | 'rejected';
+      outcome: 'approved' | 'rejected' | 'admin';
     }
   /** Somebody asks to be friends (#307, #86); a request sent again too. */
   | { type: 'friend-request'; fromId: string; toId: string }

@@ -29,6 +29,7 @@ export type InAppType =
   | 'group_join_request'
   | 'group_request_approved'
   | 'group_request_rejected'
+  | 'group_admin_granted'
   | 'friend_request'
   | 'friend_accepted'
   | 'friend_invite_joined';
@@ -145,6 +146,9 @@ export const composeGroupRequestInApp = (
       `${person?.name ?? 'Někdo'} chce do skupiny ${name}.`,
     );
   }
+  if (notification.outcome === 'admin') {
+    return about('group_admin_granted', `Jsi teď správce skupiny ${name}.`);
+  }
   return notification.outcome === 'approved'
     ? about(
         'group_request_approved',
@@ -211,6 +215,7 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'event_hidden':
       return '/akce';
     case 'group_join_request':
+    case 'group_admin_granted':
       return `/skupiny/${id}/sprava`;
     case 'group_request_approved':
     case 'group_request_rejected':
