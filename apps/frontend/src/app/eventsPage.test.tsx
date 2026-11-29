@@ -287,6 +287,34 @@ describe("/akce: the pick's sentence under the band", () => {
   })
 })
 
+// QA-14: „Tady chybíš“ and „Kousek od tebe“ reach +10 km past the locality; the line said only
+// „v lokalitě X“
+describe("/akce: the band's line names the range the list covers", () => {
+  const praha = { id: "l1", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }
+
+  it.each([
+    ["/akce?lokalita=praha", "Nadcházející akce v lokalitě Praha."],
+    [
+      "/akce?lokalita=praha&vyber=tady-chybis",
+      "Nadcházející akce v lokalitě Praha a okolí do 10 km.",
+    ],
+    [
+      "/akce?lokalita=praha&vyber=kousek-od-tebe",
+      "Nadcházející akce v lokalitě Praha a okolí do 10 km.",
+    ],
+    ["/akce?lokalita=praha&okoli=%2250%22", "Nadcházející akce v lokalitě Praha a okolí do 50 km."],
+  ])("%s: „%s“", async (url, line) => {
+    stubMatchMedia(true)
+    await renderEvents(url, [], { localities: [praha] })
+
+    expect(
+      await screen.findByText((_, element) =>
+        element?.tagName === "P" ? element.textContent?.startsWith(line) === true : false,
+      ),
+    ).toBeInTheDocument()
+  })
+})
+
 // #328: the okolí a pick turns on applies (the chip says so) but stays out of the URL, so the
 // URL tells it from one set by hand — +10 km included — which stays after the pick.
 describe("/akce: the okolí of „Tady chybíš“ (#328)", () => {
