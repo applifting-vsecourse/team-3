@@ -92,7 +92,11 @@ describe('FriendshipRepository (#307)', () => {
     });
     // PO 26. 11.: the request's upozornění goes with it
     expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
-      where: { userId: B, type: 'friend_request', targetId: A },
+      where: {
+        userId: B,
+        type: { in: ['friend_request', 'friend_invite_joined'] },
+        targetId: A,
+      },
     });
   });
 
@@ -119,7 +123,11 @@ describe('FriendshipRepository (#307)', () => {
 
     await expect(repository.reject(B, A)).resolves.toBe(true);
     expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
-      where: { userId: B, type: 'friend_request', targetId: A },
+      where: {
+        userId: B,
+        type: { in: ['friend_request', 'friend_invite_joined'] },
+        targetId: A,
+      },
     });
   });
 
@@ -129,7 +137,11 @@ describe('FriendshipRepository (#307)', () => {
 
     await repository.remove(A, B, 'cancel');
     expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
-      where: { userId: B, type: 'friend_request', targetId: A },
+      where: {
+        userId: B,
+        type: { in: ['friend_request', 'friend_invite_joined'] },
+        targetId: A,
+      },
     });
     prisma.notification.deleteMany.mockClear();
     await repository.remove(A, B, 'unfriend');
@@ -181,44 +193,6 @@ describe('FriendshipRepository (#307)', () => {
   it('lists the rows on either side', () => {
     expect(userFriendshipsWhere(A)).toEqual({
       OR: [{ requesterId: A }, { addresseeId: A }],
-    });
-  });
-
-  it('an invite makes the friendship at once (#406)', async () => {
-    const { prisma, repository } = setup();
-    const now = new Date('2026-11-23T10:00:00.000Z');
-
-    await expect(repository.createAccepted(A, B, now)).resolves.toBe(true);
-    expect(prisma.friendship.create).toHaveBeenCalledWith({
-      data: {
-        requesterId: A,
-        addresseeId: B,
-        pairKey: PAIR,
-        status: 'accepted',
-        acceptedAt: now,
-      },
-    });
-  });
-
-  it('an invite turns the row the rules saw into the friendship (#406)', async () => {
-    const { prisma, repository } = setup();
-    const now = new Date('2026-11-23T10:00:00.000Z');
-    prisma.friendship.updateMany.mockResolvedValue({ count: 0 });
-
-    await expect(
-      repository.promote(
-        { requesterId: B, addresseeId: A, status: 'rejected' },
-        now,
-      ),
-    ).resolves.toBe(false);
-    expect(prisma.friendship.updateMany).toHaveBeenCalledWith({
-      where: {
-        pairKey: PAIR,
-        requesterId: B,
-        addresseeId: A,
-        status: 'rejected',
-      },
-      data: { status: 'accepted', acceptedAt: now },
     });
   });
 });

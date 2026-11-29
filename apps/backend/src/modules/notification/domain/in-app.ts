@@ -164,7 +164,7 @@ export const composeFriendInApp = (
         type: 'friend_invite_joined',
         targetType: 'user',
         targetId: person.id,
-        text: inviteJoinedText(person.name, notification.befriended),
+        text: inviteJoinedText(person.name, notification.friendship),
       }
     : notification.type === 'friend-request'
       ? {

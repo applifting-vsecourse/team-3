@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useLocation } from "@tanstack/react-router"
+import { z } from "zod"
 
 import { AppHeader } from "@/app/AppHeader"
 import { Seo } from "@/components/Seo"
@@ -11,14 +12,26 @@ import { redirectFrom } from "@/features/auth/lib/redirect"
 import { EventCard } from "@/features/events/components/EventCard"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
 import { FriendshipAction } from "@/features/friends/components/FriendshipAction"
+import { inviterQueryOptions } from "@/features/invites/api/invitesQueryOptions"
+import { InviteProfileWall } from "@/features/invites/components/InviteProfileWall"
+import { isInviteCode } from "@/features/invites/lib/invite"
 import { notificationKeys } from "@/features/notifications/api/notificationsQueryOptions"
 import { publicProfileQueryOptions, publicUserKeys } from "@/features/users/api/publicProfile"
 import { PublicProfileView } from "@/features/users/components/PublicProfileView"
 
-export const Route = createFileRoute("/uzivatele/$userId")({ component: PublicUserPage })
+const publicUserSearchSchema = z.object({
+  // the invite this visitor came through (#554, from /pozvanka/{kód}); anything else is dropped
+  pozvanka: z.string().refine(isInviteCode).optional().catch(undefined),
+})
+
+export const Route = createFileRoute("/uzivatele/$userId")({
+  component: PublicUserPage,
+  validateSearch: publicUserSearchSchema,
+})
 
 function PublicUserPage() {
   const { userId } = Route.useParams()
+  const { pozvanka } = Route.useSearch()
   const session = useSession()
   const location = useLocation()
   const queryClient = useQueryClient()
@@ -31,6 +44,21 @@ function PublicUserPage() {
   })
   const isNotFound = query.error instanceof HTTPError && query.error.response.status === 404
   const profile = query.data
+  // a visitor through this person's own invite (#554): the blurred Kam jde with the way to sign
+  // up. Only once we know they're signed out; a signed-in viewer gets the ordinary profile
+  const isInvitedVisitor = Boolean(pozvanka) && !session.isPending && !session.user
+  const invite = useQuery({
+    ...inviterQueryOptions(pozvanka ?? ""),
+    enabled: isInvitedVisitor,
+  })
+  // only this person's own invite, and only while it leads to them: someone else's code, a
+  // replaced one (null) or a failed lookup leave the ordinary visitor's profile; while it
+  // loads, the wall's placeholder
+  const isWallShown =
+    isInvitedVisitor &&
+    !invite.isError &&
+    invite.data !== null &&
+    (invite.data === undefined || invite.data.id === userId)
   return (
     <>
       <Seo title={profile?.name ?? "Profil uživatele"} />
@@ -67,6 +95,14 @@ function PublicUserPage() {
                 }
               />
             ) : null
+          }
+          inviteWall={
+            isWallShown && pozvanka ? (
+              <InviteProfileWall
+                code={pozvanka}
+                inviter={invite.data ?? undefined}
+              />
+            ) : undefined
           }
           renderUpcomingEvent={(event) => (
             // Figma B-07f, B-07fd: the row card (Foto řádek) in its column, also on desktop — the

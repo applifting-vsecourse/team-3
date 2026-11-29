@@ -634,7 +634,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     );
   });
 
-  it('joining through an invite: the inviter, by e-mail and in the centre (#406)', async () => {
+  it('joining through an invite: the inviter, by e-mail and in the centre, with the request (#406, #554)', async () => {
     const { repository, email, service } = setup();
     repository.findRecipients.mockResolvedValue([jana]);
     repository.findPersonName.mockResolvedValue('Petra');
@@ -643,7 +643,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       type: 'friend-invite-joined',
       fromId: 'u1',
       toId: 'u2',
-      befriended: true,
+      friendship: 'requested',
     });
 
     expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
@@ -651,7 +651,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       type: 'friend_invite_joined',
       targetType: 'user',
       targetId: 'u1',
-      text: 'Petra je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.',
+      text: 'Petra je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.',
     });
     expect(sentTo(email)).toEqual([jana.email]);
   });

@@ -291,16 +291,23 @@ describe('composeFriendInApp (#307)', () => {
   });
 
   it.each([
-    [true, 'Petr Malý je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.'],
-    [false, 'Petr Malý je nově na HobbyHubu díky tvé pozvánce.'],
-  ])(
-    'joining through the invite (befriended: %p) names who joined (#406)',
-    (befriended, text) => {
+    [
+      'requested',
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.',
+    ],
+    [
+      'friends',
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.',
+    ],
+    [null, 'Petr Malý je nově na HobbyHubu díky tvé pozvánce.'],
+  ] as const)(
+    'joining through the invite (friendship: %p) names who joined in one notice (#406, #554)',
+    (friendship, text) => {
       const notification = {
         type: 'friend-invite-joined',
         fromId: 'u7',
         toId: 'u1',
-        befriended,
+        friendship,
       } as const;
       const inApp = composeFriendInApp(notification, petr);
       expect(inApp).toEqual({

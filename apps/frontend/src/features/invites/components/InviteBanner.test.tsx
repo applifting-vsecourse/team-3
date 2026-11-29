@@ -31,7 +31,12 @@ describe("InviteBanner on the sign-up (#406)", () => {
   it("shows who invites, from the code remembered in this browser", async () => {
     api.get.mockReturnValue({
       json: () =>
-        Promise.resolve({ id: "u1", name: "Tomáš Novák", interests: ["Volejbal", "Běh"] }),
+        Promise.resolve({
+          id: "u1",
+          name: "Tomáš Novák",
+          interests: ["Volejbal", "Běh"],
+          upcomingEventsCount: 2,
+        }),
     })
     rememberInvite(CODE)
 
@@ -39,7 +44,12 @@ describe("InviteBanner on the sign-up (#406)", () => {
 
     expect(await screen.findByText("Tomáš Novák tě zve na HobbyHub")).toBeInTheDocument()
     expect(screen.getByText("Volejbal, Běh")).toBeInTheDocument()
-    expect(screen.getByText("Po registraci budete rovnou přátelé.")).toBeInTheDocument()
+    // a request the inviter accepts, never friends at once (#554)
+    expect(
+      screen.getByText(
+        "Po registraci pošleš žádost o přátelství. Až ji přijme, uvidíte navzájem, kam chodíte.",
+      ),
+    ).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith(`invites/${CODE}`)
   })
 

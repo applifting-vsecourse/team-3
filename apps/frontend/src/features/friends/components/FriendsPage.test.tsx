@@ -136,7 +136,8 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
     expect(screen.getByRole("button", { name: "Poslat pozvánku" })).toBeInTheDocument()
     expect(
       screen.getByText(
-        "Přátelé vidí, na které akce jdeš, tak odkaz posílej jen lidem, které znáš.",
+        // a request the user decides on, not a friendship at once (#554)
+        "Kdo přijde přes odkaz, pošle ti žádost o přátelství. Přátelé vidí, na které akce jdeš, tak přijímej jen lidi, které znáš.",
       ),
     ).toHaveClass("text-caption", "text-muted-foreground")
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument()

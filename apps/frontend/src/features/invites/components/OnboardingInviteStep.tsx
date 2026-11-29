@@ -16,9 +16,10 @@ type OnboardingInviteStepProps = {
 }
 
 /**
- * „{jméno} tě sem zve“ (#406, brief §4): after the onboarding is saved, only with a valid
- * invite, in the window of „Máš vybráno!“ (the band on top, the card below). „Přidat do
- * přátel“ is the default; „Teď ne“ (or Escape) goes on without it.
+ * „{jméno} tě sem zve“ (#406, brief §4): the onboarding's last step, only with a valid invite,
+ * in the window of „Máš vybráno!“ (the band on top, the card below). „Poslat žádost“ is the
+ * default (#554, PO 29. 11.): a friend request the inviter accepts or rejects, never friends at
+ * once. „Teď ne“ (or Escape) goes on without it; the inviter still hears who joined.
  */
 export function OnboardingInviteStep({
   inviter,
@@ -66,7 +67,7 @@ export function OnboardingInviteStep({
             </h2>
           </DialogTitle>
           <DialogDescription className="text-on-hero-muted">
-            Přidej se k přátelům a uvidíte navzájem, kam chodíte.
+            Pošli žádost o přátelství. Až ji přijme, uvidíte navzájem, kam chodíte.
           </DialogDescription>
         </div>
         <div className="space-y-4 bg-card p-5 sm:p-6">
@@ -84,7 +85,7 @@ export function OnboardingInviteStep({
             disabled={isSaving}
             onClick={onAccept}
           >
-            <UserPlus aria-hidden /> {isSaving ? "Přidávám…" : "Přidat do přátel"}
+            <UserPlus aria-hidden /> {isSaving ? "Posílám…" : "Poslat žádost o přátelství"}
           </Button>
           <Button
             type="button"
