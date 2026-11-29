@@ -81,7 +81,7 @@ describe('composeMessage', () => {
       'Žádost o účast už vyřídit nejde: Deskovky ve středu',
     );
     expect(message.email.paragraphs[0]).toBe(
-      'Akce „Deskovky ve středu“ začala dřív, než organizátor tvou žádost vyřídil. Schválit ani zamítnout ji už nejde.',
+      'Akce „Deskovky ve středu“ začala dřív, než byla tvoje žádost vyřízená. Schválit ani zamítnout ji už nejde.',
     );
     expect(message.email.action).toEqual({
       label: 'Najít jinou akci',

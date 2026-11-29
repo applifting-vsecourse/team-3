@@ -84,7 +84,7 @@ export const composeEventInApp = (
         : notification.outcome === 'expired'
           ? about(
               'request_expired',
-              `Akce ${title} začala dřív, než organizátor tvou žádost vyřídil.`,
+              `Akce ${title} začala dřív, než byla tvoje žádost vyřízená.`,
             )
           : about(
               'request_rejected',

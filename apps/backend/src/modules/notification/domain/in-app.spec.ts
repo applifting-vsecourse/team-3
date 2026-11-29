@@ -86,7 +86,7 @@ describe('composeEventInApp', () => {
         outcome: 'expired',
       },
       'request_expired',
-      'Akce „Deskovky ve středu“ začala dřív, než organizátor tvou žádost vyřídil.',
+      'Akce „Deskovky ve středu“ začala dřív, než byla tvoje žádost vyřízená.',
     ],
     [
       { type: 'event-hidden', eventId: 'e1', reason: 'Podvodná akce' },

@@ -116,10 +116,10 @@ export const composeMessage = (
           ? {
               subject: `Žádost o účast už vyřídit nejde: ${event.title}`,
               email: {
-                preview: `Akce ${title} začala dřív, než organizátor tvou žádost vyřídil.`,
+                preview: `Akce ${title} začala dřív, než byla tvoje žádost vyřízená.`,
                 heading: 'Žádost zůstala nevyřízená',
                 paragraphs: [
-                  `Akce ${title} začala dřív, než organizátor tvou žádost vyřídil. Schválit ani zamítnout ji už nejde.`,
+                  `Akce ${title} začala dřív, než byla tvoje žádost vyřízená. Schválit ani zamítnout ji už nejde.`,
                   'Na jiné akce se přihlásit můžeš.',
                 ],
                 details: [],
