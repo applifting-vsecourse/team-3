@@ -89,6 +89,26 @@ describe('composeMessage', () => {
     });
   });
 
+  // #464: the organizer's e-mail carries the reason and leads to their events (the detail is 404 now)
+  it('a hidden event tells its organizer why, without a link to the event it can no longer open', () => {
+    const message = composeMessage(
+      { type: 'event-hidden', eventId: 'e1', reason: 'Podvodná akce' },
+      context({ person: null }),
+    );
+
+    expect(message.subject).toBe('Akce skrytá správcem: Deskovky ve středu');
+    expect(message.email.quote).toEqual({
+      label: 'Důvod',
+      text: 'Podvodná akce',
+    });
+    // a reply goes to EMAIL_FROM, nobody's inbox (review #507)
+    expect(message.email.paragraphs.join(' ')).not.toContain('odpověz');
+    expect(message.email.action).toEqual({
+      label: 'Otevřít HobbyHub',
+      url: 'https://hobbyhub.example/',
+    });
+  });
+
   it('a rejected request says so without blaming anyone and points to the event', () => {
     const message = composeMessage(
       {

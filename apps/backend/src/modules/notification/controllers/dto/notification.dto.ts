@@ -14,6 +14,8 @@ export const IN_APP_TYPES: InAppType[] = [
   'request_expired',
   'event_changed',
   'event_cancelled',
+  'event_hidden',
+  'event_hidden_organizer',
   'event_message',
   'group_announcement',
   'group_join_request',

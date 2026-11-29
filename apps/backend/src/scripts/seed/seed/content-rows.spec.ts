@@ -13,6 +13,13 @@ import { groupEvents } from '@/scripts/seed/data/group-events-data';
 import { generatedPastEvents } from '@/scripts/seed/data/past-data';
 import { pastEvents } from '@/scripts/seed/data/rating-data';
 import {
+  showcaseEvents,
+  showcaseFriendships,
+  showcaseGroups,
+  showcaseNotifications,
+  showcasePastEvents,
+} from '@/scripts/seed/data/showcase-data';
+import {
   buildContentRows,
   ContentRows,
   legacySeedContentWhere,
@@ -54,17 +61,61 @@ describe('buildContentRows', () => {
     const rows = build();
 
     expect(rows.groups).toHaveLength(
-      demoGroups.length + communityGroups.length,
+      demoGroups.length + communityGroups.length + showcaseGroups.length,
     );
     expect(rows.events).toHaveLength(
       demoEvents.length +
         communityEvents.length +
         groupEvents.length +
         pastEvents.length +
-        generatedPastEvents.length,
+        generatedPastEvents.length +
+        showcaseEvents.length +
+        showcasePastEvents.length,
     );
-    const ids = [...rows.groups, ...rows.events].map((row) => row.id);
+    expect(rows.friendships).toHaveLength(showcaseFriendships.length);
+    expect(rows.notifications).toHaveLength(showcaseNotifications.length);
+    const ids = [
+      ...rows.groups,
+      ...rows.events,
+      ...rows.friendships,
+      ...rows.notifications,
+    ].map((row) => row.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('writes the notifications as the app does, pointing at rows of the same build (#460)', () => {
+    const rows = build();
+    const targets = new Set([
+      ...rows.events.map((e) => e.id),
+      ...rows.groups.map((g) => g.id),
+      ...seedAccounts.map((a) => `u-${a.key}`),
+    ]);
+    const texts = rows.notifications.map((n) => n.text);
+
+    for (const notification of rows.notifications) {
+      expect(targets.has(notification.targetId)).toBe(true);
+      expect(new Date(notification.createdAt!).getTime()).toBeLessThan(
+        now.getTime(),
+      );
+    }
+    expect(texts).toContain('Lucie Svobodová ti posílá žádost o přátelství.');
+    expect(texts).toContain(
+      'Tvoje žádost o účast na akci „Deskovkový večer v Liberálu“ byla schválena.',
+    );
+    expect(texts).toContain(
+      'Nové oznámení ve skupině „Florbal Podvinný mlýn“: Změna šatny',
+    );
+    expect(rows.notifications.some((n) => n.readAt)).toBe(true);
+    expect(rows.notifications.some((n) => !n.readAt)).toBe(true);
+  });
+
+  it('keys each friendship by its pair, as the friendship module does (#460)', () => {
+    const rows = build();
+
+    for (const f of rows.friendships) {
+      expect(f.pairKey).toBe([f.requesterId, f.addresseeId].sort().join(':'));
+      expect(Boolean(f.acceptedAt)).toBe(f.status === 'accepted');
+    }
   });
 
   it("puts the groups' announcements in their groups, dated before the seed (#194)", () => {
@@ -136,7 +187,11 @@ describe('buildContentRows', () => {
 
   it("keeps the organizer's comments on participants (PO 4. 11.)", () => {
     const rows = build();
-    const comments = [...pastEvents, ...generatedPastEvents].flatMap((e) =>
+    const comments = [
+      ...pastEvents,
+      ...generatedPastEvents,
+      ...showcasePastEvents,
+    ].flatMap((e) =>
       e.participantRatings.flatMap((r) =>
         r.comment
           ? [{ participantId: `u-${r.userKey}`, comment: r.comment }]
