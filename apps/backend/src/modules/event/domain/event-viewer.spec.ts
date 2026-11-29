@@ -1,4 +1,4 @@
-import { canManageEvent, EventViewer } from './event-viewer';
+import { canManageEvent, EventViewer, viewerRoleOf } from './event-viewer';
 
 const viewer = (
   overrides: Partial<NonNullable<EventViewer>> = {},
@@ -31,5 +31,24 @@ describe('canManageEvent (B-055)', () => {
 
   it('an approved participant does not', () => {
     expect(canManageEvent(viewer({ participation: 'approved' }))).toBe(false);
+  });
+});
+
+describe('viewerRoleOf (QA-06)', () => {
+  it('the organizer is the organizer whatever their participation', () => {
+    expect(viewerRoleOf(true, null)).toBe('organizer');
+    expect(viewerRoleOf(true, 'approved')).toBe('organizer');
+  });
+
+  it('an approved place and a waiting request show', () => {
+    expect(viewerRoleOf(false, 'approved')).toBe('approved');
+    expect(viewerRoleOf(false, 'pending')).toBe('pending');
+  });
+
+  it('nothing, a rejected or a removed participation is no role', () => {
+    expect(viewerRoleOf(false, null)).toBeNull();
+    expect(viewerRoleOf(false, undefined)).toBeNull();
+    expect(viewerRoleOf(false, 'rejected')).toBeNull();
+    expect(viewerRoleOf(false, 'removed')).toBeNull();
   });
 });

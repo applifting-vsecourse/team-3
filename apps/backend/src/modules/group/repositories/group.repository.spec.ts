@@ -705,3 +705,39 @@ describe('GroupRepository: findActiveGroups in Czech order (#370)', () => {
     expect(prisma.group.findMany).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('GroupRepository.findViewerMemberships (QA-05)', () => {
+  it("reads the viewer's memberships of the whole list in one query, without the request message", async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.groupMember.findMany.mockResolvedValue([
+      { groupId: 'g1', role: 'admin', status: 'active' },
+      { groupId: 'g2', role: 'member', status: 'pending' },
+    ] as never);
+
+    const memberships = await new GroupRepository(prisma).findViewerMemberships(
+      ['g1', 'g2', 'g3'],
+      'u1',
+    );
+
+    expect(memberships).toEqual(
+      new Map([
+        ['g1', { role: 'admin', status: 'active' }],
+        ['g2', { role: 'member', status: 'pending' }],
+      ]),
+    );
+    expect(prisma.groupMember.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.groupMember.findMany).toHaveBeenCalledWith({
+      where: { groupId: { in: ['g1', 'g2', 'g3'] }, userId: 'u1' },
+      select: { groupId: true, role: true, status: true },
+    });
+  });
+
+  it('no groups, no query', async () => {
+    const prisma = mockDeep<PrismaService>();
+
+    await expect(
+      new GroupRepository(prisma).findViewerMemberships([], 'u1'),
+    ).resolves.toEqual(new Map());
+    expect(prisma.groupMember.findMany).not.toHaveBeenCalled();
+  });
+});

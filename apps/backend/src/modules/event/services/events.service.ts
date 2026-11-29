@@ -32,6 +32,7 @@ import {
 import {
   canManageEvent,
   EventViewer,
+  viewerRoleOf,
 } from '@/modules/event/domain/event-viewer';
 import { rankByInterest } from '@/modules/event/domain/interest';
 import { canSeeParticipants } from '@/modules/event/domain/participant-visibility';
@@ -273,6 +274,29 @@ export class EventsService {
    * for visitors too. Members-only events only for an active member or
    * admin; `viewerId` is the session's user.
    */
+  /**
+   * The signed-in viewer's own role on each event of a list (QA-06): who
+   * organizes it from the event, places and requests in one query for the
+   * whole list – never one per event. A visitor gets the events as they are.
+   */
+  async withViewerRoles<T extends PublicEvent>(
+    events: T[],
+    viewerId: string | null,
+  ): Promise<T[]> {
+    if (!viewerId || events.length === 0) return events;
+    const participations = await this.eventRepository.findViewerParticipations(
+      events.map((event) => event.id),
+      viewerId,
+    );
+    return events.map((event) => ({
+      ...event,
+      viewerRole: viewerRoleOf(
+        event.organizer.id === viewerId,
+        participations.get(event.id),
+      ),
+    }));
+  }
+
   async getGroupEvents(
     groupId: string,
     viewerId: string | null,
@@ -292,7 +316,15 @@ export class EventsService {
       this.eventRepository.findGroupEvents({ ...query, when: 'upcoming' }),
       this.eventRepository.findGroupEvents({ ...query, when: 'past' }),
     ]);
-    return { upcoming, past };
+    // one query for both sections
+    const withRoles = await this.withViewerRoles(
+      [...upcoming, ...past],
+      viewerId,
+    );
+    return {
+      upcoming: withRoles.slice(0, upcoming.length),
+      past: withRoles.slice(upcoming.length),
+    };
   }
 
   /**
@@ -479,6 +511,39 @@ export class EventsService {
       this.assertCancellable(await this.getEventDetail(id, userId, now), now);
     }
     return this.getEventDetail(id, userId, now);
+  }
+
+  /**
+   * Cancels every upcoming event the user organizes, when the account is
+   * deleted (B-080, #64). The same cancellation as `cancelEvent`: the
+   * participants of a published one hear of it with the reason (#177); one
+   * the superadmin deactivated is cancelled quietly, nobody could see it.
+   * Returns the ids of the events cancelled.
+   */
+  async cancelOrganizedEvents(
+    organizerId: string,
+    reason: string,
+    now: Date = new Date(),
+  ): Promise<string[]> {
+    const cancelled: string[] = [];
+    for (const event of await this.eventRepository.findUpcomingOrganized(
+      organizerId,
+      now,
+    )) {
+      if (event.status === 'hidden') {
+        if (await this.eventRepository.cancelHiddenEvent(event.id, reason, now))
+          cancelled.push(event.id);
+        continue;
+      }
+      if (await this.eventRepository.cancelEvent(event.id, reason, now)) {
+        this.notifications.notify({
+          type: 'event-cancelled',
+          eventId: event.id,
+        });
+        cancelled.push(event.id);
+      }
+    }
+    return cancelled;
   }
 
   /**

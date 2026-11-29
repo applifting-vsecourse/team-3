@@ -110,12 +110,28 @@ export class GroupsService {
     private readonly notifications: NotificationService,
   ) {}
 
-  /** Active public and closed groups matching the filters, by name. */
-  async getActiveGroups(filters: GroupFilters): Promise<GroupSummary[]> {
-    return this.groupRepository.findActiveGroups({
+  /**
+   * Active public and closed groups matching the filters, by name. A signed-in
+   * viewer gets their own membership on each (QA-05), read in one query for
+   * the whole list.
+   */
+  async getActiveGroups(
+    filters: GroupFilters,
+    viewerId: string | null = null,
+  ): Promise<GroupSummary[]> {
+    const groups = await this.groupRepository.findActiveGroups({
       filters,
       limit: GROUPS_LIMIT,
     });
+    if (!viewerId || groups.length === 0) return groups;
+    const memberships = await this.groupRepository.findViewerMemberships(
+      groups.map((group) => group.id),
+      viewerId,
+    );
+    return groups.map((group) => ({
+      ...group,
+      viewerMembership: memberships.get(group.id) ?? null,
+    }));
   }
 
   /** `viewerId`: the signed-in viewer, whose own membership the page shows. */
@@ -350,14 +366,22 @@ export class GroupsService {
       userId,
       'Skupinu může deaktivovat jen její správce',
     );
-    const cancelled = await this.groupRepository.deactivateGroup(
-      groupId,
-      new Date(),
-    );
+    await this.deactivateAndNotify(groupId, new Date());
+  }
+
+  /**
+   * The deactivation itself, without asking who does it: „Deaktivovat
+   * skupinu“ above and the deletion of the account of its only admin (#64,
+   * review #514) both go through here, so the people of each cancelled event
+   * hear of it the same way. Returns the events it cancelled.
+   */
+  async deactivateAndNotify(groupId: string, at: Date): Promise<string[]> {
+    const cancelled = await this.groupRepository.deactivateGroup(groupId, at);
     // after the write, as the organizer's cancel (#177): only what really changed
     for (const eventId of cancelled) {
       this.notifications.notify({ type: 'event-cancelled', eventId });
     }
+    return cancelled;
   }
 
   /**
