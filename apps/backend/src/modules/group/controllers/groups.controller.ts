@@ -300,6 +300,29 @@ export class GroupsController {
     await this.groupsService.approveRequest(id, user.id, userId);
   }
 
+  @Post(':id/members/:userId/admin')
+  @HttpCode(204)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Hand the group over (#466): the active member becomes an admin, the calling admin a member',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, description: 'Not an admin of the group' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'NOT_ACTIVE_MEMBER: not an active member (a request, a block, an admin already, oneself, or left meanwhile); GROUP_INACTIVE',
+  })
+  async transferAdmin(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @User() user: Identity,
+  ): Promise<void> {
+    await this.groupsService.transferAdmin(id, user.id, userId);
+  }
+
   @Post(':id/requests/:userId/reject')
   @HttpCode(204)
   @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
