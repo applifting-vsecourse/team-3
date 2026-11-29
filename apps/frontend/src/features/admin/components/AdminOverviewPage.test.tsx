@@ -47,7 +47,8 @@ const show = () =>
 beforeEach(() => {
   // the open reports have their own query (#542); here there are none
   api.get.mockReset().mockImplementation((path: string) => ({
-    json: () => Promise.resolve(path === "admin/reports" ? [] : overview),
+    json: () =>
+      Promise.resolve(path === "admin/reports" ? { reports: [], openCount: 0 } : overview),
   }))
   api.post.mockReset().mockResolvedValue(undefined)
 })
@@ -79,7 +80,7 @@ describe("AdminOverviewPage", () => {
     api.get.mockImplementation((path: string) => ({
       json: () =>
         path === "admin/reports"
-          ? Promise.resolve([])
+          ? Promise.resolve({ reports: [], openCount: 0 })
           : Promise.reject(new FakeHTTPError(403, "Nejdřív potvrď, že ti je alespoň 18 let.")),
     }))
     void show()

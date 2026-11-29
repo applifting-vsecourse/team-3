@@ -27,22 +27,27 @@ export const adminOverviewSchema = z.object({
 export type AdminOverview = z.infer<typeof adminOverviewSchema>
 
 /**
- * GET /api/admin/reports (#542): open reports, oldest first. `fraud` is the model's older reason
- * the dialog doesn't send; it reads as „Spam nebo podvod“.
+ * GET /api/admin/reports (#542): open reports, oldest first, at most 100 of them, and how many are
+ * open in all (`openCount`, review #545). `fraud` is the model's older reason the dialog doesn't
+ * send; it reads as „Spam nebo podvod“.
  */
-export const adminReportsSchema = z.array(
-  z.object({
-    id: z.string(),
-    targetType: reportTargetTypeSchema,
-    targetId: z.string(),
-    targetLabel: z.string().nullable(),
-    reason: z.union([reportReasonSchema, z.literal("fraud")]),
-    note: z.string().nullable(),
-    createdAt: z.coerce.date(),
-    reporter: z.object({ id: z.string(), name: z.string() }),
-  }),
-)
-export type AdminReport = z.infer<typeof adminReportsSchema>[number]
+const adminReportSchema = z.object({
+  id: z.string(),
+  targetType: reportTargetTypeSchema,
+  targetId: z.string(),
+  targetLabel: z.string().nullable(),
+  /** A user the superadmin blocked: the profile says „nenalezeno“, so the queue gives no link. */
+  targetBlocked: z.boolean(),
+  reason: z.union([reportReasonSchema, z.literal("fraud")]),
+  note: z.string().nullable(),
+  createdAt: z.coerce.date(),
+  reporter: z.object({ id: z.string(), name: z.string() }),
+})
+export const adminReportsSchema = z.object({
+  reports: z.array(adminReportSchema),
+  openCount: z.number(),
+})
+export type AdminReport = z.infer<typeof adminReportSchema>
 
 export const adminKeys = {
   all: () => ["admin"] as const,

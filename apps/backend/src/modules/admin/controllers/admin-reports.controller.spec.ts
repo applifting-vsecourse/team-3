@@ -25,11 +25,12 @@ describe('AdminReportsController (#542)', () => {
 
   it('lists the open reports', async () => {
     const reports = mock<ReportModerationService>();
-    reports.listOpen.mockResolvedValue([]);
+    reports.listOpen.mockResolvedValue({ reports: [], openCount: 0 });
 
-    await expect(new AdminReportsController(reports).list()).resolves.toEqual(
-      [],
-    );
+    await expect(new AdminReportsController(reports).list()).resolves.toEqual({
+      reports: [],
+      openCount: 0,
+    });
   });
 
   it('resolves as the signed-in admin', async () => {

@@ -27,9 +27,19 @@ const isRefused = (error: Error): error is HTTPError =>
 const reasonLabel = (reason: AdminReport["reason"]): string =>
   reason === "fraud" ? REPORT_REASON_LABELS.spam : REPORT_REASON_LABELS[reason]
 
-/** What was reported: the event's detail or the user's profile, or a line once it is gone. */
+/**
+ * What was reported: the event's detail or the user's profile, or a line once it is gone. A
+ * blocked user's profile is „nenalezeno“ (review #545): the name with „zablokovaný“, no link.
+ */
 function Target({ report }: { report: AdminReport }) {
   const kind = report.targetType === "event" ? "Akce" : "Uživatel"
+  if (report.targetBlocked && report.targetLabel !== null) {
+    return (
+      <p className="font-semibold">
+        {kind} · {report.targetLabel} · zablokovaný
+      </p>
+    )
+  }
   if (report.targetLabel === null) {
     return (
       <p className="font-semibold">
@@ -69,7 +79,7 @@ function Target({ report }: { report: AdminReport }) {
 export function AdminReports({ viewerId }: { viewerId: string }) {
   const query = useQuery(adminReportsQueryOptions(viewerId))
   const resolve = useResolveReport()
-  const reports = query.data
+  const reports = query.data?.reports
 
   return (
     <section
@@ -80,8 +90,13 @@ export function AdminReports({ viewerId }: { viewerId: string }) {
         id="admin-reports"
         className="type-card-heading"
       >
-        {reports ? `Nahlášení (${reports.length})` : "Nahlášení"}
+        {query.data ? `Nahlášení (${query.data.openCount})` : "Nahlášení"}
       </h2>
+      {query.data && query.data.openCount > query.data.reports.length ? (
+        <p className="text-sm text-muted-foreground">
+          Zobrazeno nejstarších {query.data.reports.length}. Další se ukážou, až tyhle vyřešíš.
+        </p>
+      ) : null}
       {query.error ? (
         <Alert variant="destructive">
           <AlertTitle>Nahlášení se nepodařilo načíst</AlertTitle>

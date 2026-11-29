@@ -1,4 +1,4 @@
-import { OpenReport } from '@/modules/admin/repositories/report-moderation.repository';
+import { OpenReportsQueue } from '@/modules/admin/repositories/report-moderation.repository';
 import { ReportModerationService } from '@/modules/admin/services/report-moderation.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -36,9 +36,9 @@ export class AdminReportsController {
   @Get()
   @ApiOperation({
     summary:
-      'Open reports of events and users, oldest first, with the reason, the note and the reporter',
+      'Open reports of events and users, oldest first (at most 100), with the reason, the note and the reporter; openCount counts all open ones',
   })
-  list(): Promise<OpenReport[]> {
+  list(): Promise<OpenReportsQueue> {
     return this.reports.listOpen();
   }
 

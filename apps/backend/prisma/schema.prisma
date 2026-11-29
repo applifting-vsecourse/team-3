@@ -657,7 +657,7 @@ model Report {
   targetType   ReportTargetType
   targetId     String
   reason       ReportReason
-  comment      String?          @db.Text
+  comment      String?          @db.VarChar(500)
   reporterId   String
   reporter     User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
   status       ReportStatus     @default(open)

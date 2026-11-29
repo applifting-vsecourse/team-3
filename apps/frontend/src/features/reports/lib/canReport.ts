@@ -1,11 +1,15 @@
 /**
- * Where „Nahlásit“ shows (#542): only to a signed-in viewer (the API takes reports from them
- * alone), never on what is one's own, and not to the superadmin, who acts on it directly.
+ * Where „Nahlásit“ shows (#542): only to a viewer the API takes reports from — signed in, with a
+ * verified e-mail and the age confirmed (VerifiedUserGuard, review #545) — never on what is one's
+ * own, and not to the superadmin, who acts on it directly.
  */
-type Viewer = { id: string; role?: string } | null | undefined
+type Viewer =
+  | { id: string; role?: string; emailVerified: boolean; ageConfirmedAt?: string | null }
+  | null
+  | undefined
 
-const isRegularViewer = (viewer: Viewer): viewer is { id: string; role?: string } =>
-  Boolean(viewer) && viewer?.role !== "admin"
+const isRegularViewer = (viewer: Viewer): viewer is NonNullable<Viewer> =>
+  Boolean(viewer?.emailVerified && viewer.ageConfirmedAt) && viewer?.role !== "admin"
 
 /** The event's detail: not for its organizer nor whoever manages it (a group's admins). */
 export const canReportEvent = (

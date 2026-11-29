@@ -25,6 +25,7 @@ const reports = [
     targetType: "event",
     targetId: "e1",
     targetLabel: "Volejbal na Ladronce",
+    targetBlocked: false,
     reason: "spam",
     note: "V popisu prodává permanentky.",
     createdAt: "2026-11-29T10:00:00Z",
@@ -35,6 +36,7 @@ const reports = [
     targetType: "user",
     targetId: "u9",
     targetLabel: "Spam Spamovič",
+    targetBlocked: false,
     reason: "dangerous",
     note: null,
     createdAt: "2026-11-29T11:00:00Z",
@@ -52,7 +54,9 @@ const show = () =>
   )
 
 beforeEach(() => {
-  api.get.mockReset().mockReturnValue({ json: () => Promise.resolve(reports) })
+  api.get
+    .mockReset()
+    .mockReturnValue({ json: () => Promise.resolve({ reports, openCount: reports.length }) })
   api.post.mockReset().mockResolvedValue(undefined)
 })
 
@@ -77,6 +81,29 @@ describe("AdminReports (#542)", () => {
     expect(api.get).toHaveBeenCalledWith("admin/reports")
   })
 
+  // review #545: the API lists the oldest 100, the heading counts all open ones
+  it("the heading says how many are open in all, not how many are listed", async () => {
+    api.get.mockReturnValue({ json: () => Promise.resolve({ reports, openCount: 150 }) })
+    await show()
+
+    const section = await screen.findByRole("region", { name: "Nahlášení (150)" })
+    expect(within(section).getAllByRole("listitem")).toHaveLength(2)
+    expect(section).toHaveTextContent("Zobrazeno nejstarších 2.")
+  })
+
+  // review #545: the blocked user's profile is „nenalezeno“, as a deleted account it is a line
+  it("a blocked user is named „zablokovaný“, without a link to the profile", async () => {
+    api.get.mockReturnValue({
+      json: () =>
+        Promise.resolve({ reports: [{ ...reports[1], targetBlocked: true }], openCount: 1 }),
+    })
+    await show()
+
+    const section = await screen.findByRole("region", { name: "Nahlášení (1)" })
+    expect(section).toHaveTextContent("Uživatel · Spam Spamovič · zablokovaný")
+    expect(within(section).queryByRole("link", { name: "Spam Spamovič" })).not.toBeInTheDocument()
+  })
+
   it("marks a report resolved", async () => {
     await show()
 
@@ -88,7 +115,7 @@ describe("AdminReports (#542)", () => {
   })
 
   it("empty: says where reports come from", async () => {
-    api.get.mockReturnValue({ json: () => Promise.resolve([]) })
+    api.get.mockReturnValue({ json: () => Promise.resolve({ reports: [], openCount: 0 }) })
     await show()
 
     expect(await screen.findByRole("region", { name: "Nahlášení (0)" })).toHaveTextContent(

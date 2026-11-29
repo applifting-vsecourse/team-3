@@ -1,5 +1,5 @@
 import {
-  OpenReport,
+  OpenReportsQueue,
   ReportModerationRepository,
 } from '@/modules/admin/repositories/report-moderation.repository';
 import {
@@ -13,7 +13,7 @@ import {
 export class ReportModerationService {
   constructor(private readonly repository: ReportModerationRepository) {}
 
-  listOpen(): Promise<OpenReport[]> {
+  listOpen(): Promise<OpenReportsQueue> {
     return this.repository.listOpen();
   }
 

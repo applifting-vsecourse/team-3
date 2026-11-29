@@ -24,6 +24,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form"
+import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -170,17 +171,17 @@ export function ReportDialog({ targetType, targetId, label, className }: ReportD
                         className="gap-1"
                       >
                         {reportReasonSchema.options.map((reason) => (
-                          <label
+                          <Label
                             key={reason}
                             htmlFor={`${id}-${reason}`}
-                            className="flex min-h-10 cursor-pointer items-center gap-3 text-sm"
+                            className="min-h-10 cursor-pointer gap-3 font-normal"
                           >
                             <RadioGroupItem
                               id={`${id}-${reason}`}
                               value={reason}
                             />
                             {REPORT_REASON_LABELS[reason]}
-                          </label>
+                          </Label>
                         ))}
                       </RadioGroup>
                     </FormControl>
