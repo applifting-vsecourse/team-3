@@ -1,0 +1,51 @@
+import { Check, Clock, Flag, Lock, Settings2, type LucideIcon } from "lucide-react"
+
+import { cn } from "@/lib/utils"
+
+/**
+ * What a card says besides the entity's public state (QA-05, QA-06, QA-13; DESIGN.md › Card
+ * tags): the signed-in viewer's own role in it, and who may see it. A waiting request for a
+ * group stays the „Čeká na schválení“ `StatusBadge` of Moje (Figma C-04).
+ */
+export type CardTagKind =
+  // the viewer and an event
+  | "organizer"
+  | "approved"
+  | "awaiting"
+  // the viewer and a group
+  | "admin"
+  | "member"
+  // visibility
+  | "members-only"
+
+const TAGS: Record<CardTagKind, { label: string; icon: LucideIcon }> = {
+  organizer: { label: "Pořádám", icon: Flag },
+  approved: { label: "Jdu", icon: Check },
+  awaiting: { label: "Čekám na schválení", icon: Clock },
+  admin: { label: "Spravuješ", icon: Settings2 },
+  member: { label: "Jsi členem", icon: Check },
+  "members-only": { label: "Jen pro členy", icon: Lock },
+}
+
+/**
+ * An outline pill with an icon: never filled, so it never reads as the occupancy's
+ * `StatusBadge` beside it.
+ */
+export function CardTag({ kind, className }: { kind: CardTagKind; className?: string }) {
+  const { label, icon: Icon } = TAGS[kind]
+  return (
+    <span
+      data-slot="card-tag"
+      className={cn(
+        "inline-flex min-h-6 max-w-full items-center gap-1 rounded-full border border-control-border px-2 py-0.5 text-xs leading-tight font-semibold text-foreground",
+        className,
+      )}
+    >
+      <Icon
+        aria-hidden
+        className="size-3.5 shrink-0"
+      />
+      {label}
+    </span>
+  )
+}

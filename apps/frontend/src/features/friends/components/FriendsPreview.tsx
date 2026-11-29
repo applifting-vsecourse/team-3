@@ -74,6 +74,7 @@ export function FriendsPreview({
           {lists.incoming.length > REQUESTS_SHOWN || lists.outgoing.length > 0 ? (
             <div className="flex flex-wrap gap-x-2">
               {lists.incoming.length > REQUESTS_SHOWN ? (
+                // incoming only: the sent ones have their own link beside it (Figma B-05f, review #517)
                 <MoreLink tab="zadosti">Všechny žádosti ({lists.incoming.length})</MoreLink>
               ) : null}
               {lists.outgoing.length > 0 ? (

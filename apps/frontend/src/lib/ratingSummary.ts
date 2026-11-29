@@ -13,3 +13,20 @@ export function ratingSummaryLabel({ average, count }: RatingSummary): string {
   if (average === null || count === 0) return "zatím bez hodnocení"
   return `★ ${formatAverage(average)} (${count} hodnocení)`
 }
+
+/**
+ * Someone's ratings by role, one line for a profile's band, the public one and one's own alike
+ * (#179, #528): „Jako účastník ★ 4,5 (6 hodnocení) · Jako organizátor zatím bez hodnocení“.
+ * With none at all just „Zatím bez hodnocení“, once, not once per role.
+ */
+export function ratingRolesLabel({
+  participant,
+  organizer,
+}: {
+  participant: RatingSummary
+  organizer: RatingSummary
+}): string {
+  const hasRatings = (summary: RatingSummary) => summary.average !== null && summary.count > 0
+  if (!hasRatings(participant) && !hasRatings(organizer)) return "Zatím bez hodnocení"
+  return `Jako účastník ${ratingSummaryLabel(participant)} · Jako organizátor ${ratingSummaryLabel(organizer)}`
+}

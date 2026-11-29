@@ -135,6 +135,15 @@ export const useDecideRequest = (groupId: string) =>
   )
 
 /**
+ * „Předat správcovství“ (#466): the member becomes the group's admin and the viewer a member,
+ * who may then leave. The group's detail (the viewer's role) and its members refetch.
+ */
+export const useTransferAdmin = (groupId: string) =>
+  useMembershipMutation(groupId, (userId: string) =>
+    api.post(`groups/${groupId}/members/${encodeURIComponent(userId)}/admin`),
+  )
+
+/**
  * „Deaktivovat skupinu“ (B-051): only an admin; the group becomes read-only
  * and its upcoming events are cancelled (#70), so every event query goes
  * stale too. `["events"]` is the events feature's `eventKeys.all()`, which a

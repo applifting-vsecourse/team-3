@@ -19,6 +19,7 @@ export type InAppType =
   | 'participant_left'
   | 'request_approved'
   | 'request_rejected'
+  | 'request_expired'
   | 'event_changed'
   | 'event_cancelled'
   | 'event_hidden'
@@ -28,18 +29,24 @@ export type InAppType =
   | 'group_join_request'
   | 'group_request_approved'
   | 'group_request_rejected'
+  | 'group_admin_granted'
   | 'friend_request'
   | 'friend_accepted'
   | 'friend_invite_joined';
 
 export type InAppTargetType = 'event' | 'group' | 'user';
 
-/** One upozornění as every recipient of it gets it: what it says and where it leads. */
+/**
+ * One upozornění as every recipient of it gets it: what it says and where it
+ * leads. `actorId`: the person its text names when it leads elsewhere (a
+ * request, a sign-up), so deleting their account deletes it too (B-080).
+ */
 export type InAppMessage = {
   type: InAppType;
   targetType: InAppTargetType;
   targetId: string;
   text: string;
+  actorId?: string;
 };
 
 const quoted = (title: string): string => `„${title}“`;
@@ -57,32 +64,51 @@ export const composeEventInApp = (
 ): InAppMessage => {
   const title = quoted(event.title);
   const name = person?.name ?? 'Někdo';
-  const about = (type: InAppType, text: string): InAppMessage => ({
+  const about = (
+    type: InAppType,
+    text: string,
+    actorId?: string,
+  ): InAppMessage => ({
     type,
     targetType: 'event',
     targetId: event.id,
     text,
+    ...(actorId ? { actorId } : {}),
   });
   switch (notification.type) {
     case 'request-received':
       return about(
         'request_received',
         `${name} se chce zúčastnit akce ${title}.`,
+        notification.applicantId,
       );
     case 'participant-joined':
-      return about('participant_joined', `${name} jde na akci ${title}.`);
+      return about(
+        'participant_joined',
+        `${name} jde na akci ${title}.`,
+        notification.participantId,
+      );
     case 'participant-left':
-      return about('participant_left', `${name} už na akci ${title} nejde.`);
+      return about(
+        'participant_left',
+        `${name} už na akci ${title} nejde.`,
+        notification.participantId,
+      );
     case 'request-decided':
       return notification.outcome === 'approved'
         ? about(
             'request_approved',
             `Tvoje žádost o účast na akci ${title} byla schválena.`,
           )
-        : about(
-            'request_rejected',
-            `Tvoje žádost o účast na akci ${title} nebyla přijata.`,
-          );
+        : notification.outcome === 'expired'
+          ? about(
+              'request_expired',
+              `Akce ${title} začala dřív, než byla tvoje žádost vyřízená.`,
+            )
+          : about(
+              'request_rejected',
+              `Tvoje žádost o účast na akci ${title} nebyla přijata.`,
+            );
     case 'event-changed':
       return about(
         'event_changed',
@@ -134,10 +160,16 @@ export const composeGroupRequestInApp = (
     text,
   });
   if (notification.type === 'group-join-request') {
-    return about(
-      'group_join_request',
-      `${person?.name ?? 'Někdo'} chce do skupiny ${name}.`,
-    );
+    return {
+      ...about(
+        'group_join_request',
+        `${person?.name ?? 'Někdo'} chce do skupiny ${name}.`,
+      ),
+      actorId: notification.applicantId,
+    };
+  }
+  if (notification.outcome === 'admin') {
+    return about('group_admin_granted', `Jsi teď správce skupiny ${name}.`);
   }
   return notification.outcome === 'approved'
     ? about(
@@ -194,6 +226,7 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
       return `/akce/${id}/sprava`;
     case 'request_approved':
     case 'request_rejected':
+    case 'request_expired':
     case 'event_changed':
     case 'event_cancelled':
     case 'event_message':
@@ -204,6 +237,7 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'event_hidden':
       return '/akce';
     case 'group_join_request':
+    case 'group_admin_granted':
       return `/skupiny/${id}/sprava`;
     case 'group_request_approved':
     case 'group_request_rejected':
