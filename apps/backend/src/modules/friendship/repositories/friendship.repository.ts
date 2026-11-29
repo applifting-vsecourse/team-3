@@ -6,6 +6,7 @@ import {
   type FriendshipRow,
 } from '@/modules/friendship/domain/friendship';
 import type { AcceptedPair } from '@/modules/friendship/domain/mutual-friends';
+import { INVITE_JOINED_REQUEST_ENDING } from '@/modules/notification/domain/messages';
 import { Injectable } from '@nestjs/common';
 
 const personSelect = {
@@ -213,11 +214,26 @@ export class FriendshipRepository {
   }
 }
 
-/** The upozornění that stand for a waiting request (#430, #554). */
-const REQUEST_NOTICE_TYPES = [
-  'friend_request',
-  'friend_invite_joined',
-] as const;
+/**
+ * The upozornění that stand for the request `requesterId` sent `addresseeId` (#430, #554): the
+ * ordinary „… ti posílá žádost o přátelství“, and the invite's notice only while it carries the
+ * request („… díky tvé pozvánce a posílá ti žádost“). „… je nově díky tvé pozvánce.“ after „Teď
+ * ne“, or „… Jste přátelé.“, say who joined and aren't the request's, so they stay (review #564).
+ */
+export const requestNoticeWhere = (
+  addresseeId: string,
+  requesterId: string,
+): Prisma.NotificationWhereInput => ({
+  userId: addresseeId,
+  targetId: requesterId,
+  OR: [
+    { type: 'friend_request' },
+    {
+      type: 'friend_invite_joined',
+      text: { endsWith: INVITE_JOINED_REQUEST_ENDING },
+    },
+  ],
+});
 
 /**
  * PO 26. 11.: „Jakub poslal žádost o přátelství, ale v žádostech ho nevidím.“ Once a request is
@@ -231,11 +247,6 @@ async function dropRequestNotice(
   requesterId: string,
 ): Promise<void> {
   await tx.notification.deleteMany({
-    where: {
-      userId: addresseeId,
-      // the invite's notice carries the newcomer's request too (#554): „… a posílá ti žádost“
-      type: { in: [...REQUEST_NOTICE_TYPES] },
-      targetId: requesterId,
-    },
+    where: requestNoticeWhere(addresseeId, requesterId),
   });
 }

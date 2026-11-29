@@ -1,9 +1,11 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import { inviteJoinedText } from '@/modules/notification/domain/messages';
 import { mockDeep, type DeepMockProxy } from 'jest-mock-extended';
 import {
   activeFriendsOfWhere,
   FriendshipRepository,
+  requestNoticeWhere,
   userFriendshipsWhere,
 } from './friendship.repository';
 
@@ -92,11 +94,7 @@ describe('FriendshipRepository (#307)', () => {
     });
     // PO 26. 11.: the request's upozornění goes with it
     expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
-      where: {
-        userId: B,
-        type: { in: ['friend_request', 'friend_invite_joined'] },
-        targetId: A,
-      },
+      where: requestNoticeWhere(B, A),
     });
   });
 
@@ -123,11 +121,7 @@ describe('FriendshipRepository (#307)', () => {
 
     await expect(repository.reject(B, A)).resolves.toBe(true);
     expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
-      where: {
-        userId: B,
-        type: { in: ['friend_request', 'friend_invite_joined'] },
-        targetId: A,
-      },
+      where: requestNoticeWhere(B, A),
     });
   });
 
@@ -137,11 +131,7 @@ describe('FriendshipRepository (#307)', () => {
 
     await repository.remove(A, B, 'cancel');
     expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
-      where: {
-        userId: B,
-        type: { in: ['friend_request', 'friend_invite_joined'] },
-        targetId: A,
-      },
+      where: requestNoticeWhere(B, A),
     });
     prisma.notification.deleteMany.mockClear();
     await repository.remove(A, B, 'unfriend');
@@ -261,5 +251,31 @@ describe('FriendshipRepository.mutualFriendships (#473)', () => {
 
     expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.friendship.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('requestNoticeWhere (review #564)', () => {
+  const where = requestNoticeWhere(B, A);
+  const [ordinary, invite] = where.OR as Prisma.NotificationWhereInput[];
+  // the row's text, matched the way Postgres `endsWith` does
+  const dropsInviteNotice = (text: string): boolean =>
+    invite.type === 'friend_invite_joined' &&
+    text.endsWith((invite.text as { endsWith: string }).endsWith);
+
+  it('the addressee’s upozornění about this requester only', () => {
+    expect(where).toMatchObject({ userId: B, targetId: A });
+  });
+
+  it('the ordinary request’s upozornění always', () => {
+    expect(ordinary).toEqual({ type: 'friend_request' });
+  });
+
+  it('the invite’s notice when it carries the request', () => {
+    expect(dropsInviteNotice(inviteJoinedText('Jana', 'requested'))).toBe(true);
+  });
+
+  it('never „je nově díky tvé pozvánce.“ after „Teď ne“, nor „Jste přátelé.“', () => {
+    expect(dropsInviteNotice(inviteJoinedText('Jana', null))).toBe(false);
+    expect(dropsInviteNotice(inviteJoinedText('Jana', 'friends'))).toBe(false);
   });
 });

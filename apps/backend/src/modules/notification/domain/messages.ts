@@ -376,6 +376,13 @@ export const composeFriendMessage = (
         };
 
 /**
+ * How the invite's notice ends when it carries the newcomer's request (#554). Only that notice
+ * goes away with the request once it's decided; „je nově … díky tvé pozvánce.“ alone stays
+ * (review #564), and the row has nothing else that tells them apart.
+ */
+export const INVITE_JOINED_REQUEST_ENDING = ' a posílá ti žádost o přátelství.';
+
+/**
  * The first line of „joined through your invite“ (#406, #554), the upozornění word for word.
  * Gender-neutral (DESIGN.md › Copy): „je nově“, never „se zaregistroval/a“.
  */
@@ -384,7 +391,7 @@ export const inviteJoinedText = (
   friendship: 'requested' | 'friends' | null,
 ): string =>
   friendship === 'requested'
-    ? `${name} je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.`
+    ? `${name} je nově na HobbyHubu díky tvé pozvánce${INVITE_JOINED_REQUEST_ENDING}`
     : friendship === 'friends'
       ? `${name} je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.`
       : `${name} je nově na HobbyHubu díky tvé pozvánce.`;
