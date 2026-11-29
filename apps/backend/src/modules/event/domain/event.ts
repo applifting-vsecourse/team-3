@@ -2,6 +2,7 @@ import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { LatLng } from '@/shared/geo/distance';
 import { BoundingBox } from './bounding-box';
 import { Capacity, CapacityFilter } from './capacity';
+import { NextEvent } from './next-event';
 
 /** Filters of the public event list (B-023, sprint 2 version). */
 export type PublicEventFilters = {
@@ -136,6 +137,11 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   canModerate: boolean;
   /** Why it was deactivated; only for the superadmin, null for anyone else (#308, review #380). */
   hiddenReason: string | null;
+  /**
+   * „Příště“ (#548): the next date of the event's group or organizer, only for who attended
+   * it once it is over (`pickNextEvent`); null or missing otherwise.
+   */
+  nextEvent?: NextEvent | null;
 };
 
 /** The two sections of a group's page (B-055): Nadcházející and Proběhlé. */
@@ -179,6 +185,8 @@ export type MyEvent = PublicEvent & {
    * restored, not given again (RATING_DELETED, #367). False under the other tabs.
    */
   myRatingDeleted: boolean;
+  /** „Příště“ (#548) under `past`, for the events I attended; null or missing otherwise. */
+  nextEvent?: NextEvent | null;
 };
 
 /** What the organizer fills in when creating an event (B-021). */

@@ -316,6 +316,7 @@ export function PastEvents({ viewerId, now = new Date() }: { viewerId: string; n
                 </Link>
               ) : undefined
             }
+            nextEvent={event.nextEvent}
             now={now}
           />
         </li>

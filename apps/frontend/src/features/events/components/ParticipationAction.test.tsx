@@ -361,6 +361,51 @@ describe("ParticipationAction", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 
+  it("over, who went to it sees „Příště“ with the next date before the similar events (#548)", async () => {
+    await renderAction(
+      {
+        approvedCount: 8,
+        missingToMin: 0,
+        endsAt: afterNow,
+        myParticipation: "approved",
+        // Sat 7. 11., 18:00 in Prague
+        nextEvent: {
+          id: "e9",
+          title: "Tandem v Karlíně",
+          startsAt: new Date("2026-11-07T17:00:00.000Z"),
+        },
+      },
+      { now: new Date("2026-10-24T08:00:00.000Z") },
+    )
+
+    expect(screen.getByText("Příště:").closest("p")).toHaveTextContent(
+      "Příště: So 7. 11. · 18:00 · Tandem v Karlíně",
+    )
+    const links = screen.getAllByRole("link").map((link) => link.textContent)
+    expect(links.indexOf("Tandem v Karlíně")).toBeLessThan(
+      links.indexOf("Podobné akce najdeš v Akcích"),
+    )
+    expect(screen.getByRole("link", { name: "Tandem v Karlíně" })).toHaveAttribute(
+      "href",
+      "/akce/e9",
+    )
+  })
+
+  it("over, nothing about the next date when the API has none (#548)", async () => {
+    await renderAction(
+      {
+        approvedCount: 8,
+        missingToMin: 0,
+        endsAt: afterNow,
+        myParticipation: "approved",
+        nextEvent: null,
+      },
+      { now: new Date("2026-10-24T08:00:00.000Z") },
+    )
+
+    expect(screen.queryByText("Příště:")).not.toBeInTheDocument()
+  })
+
   it("over, who had a place gets „Ohodnotit akci“ to the rating page (Figma C-03, #66)", async () => {
     await renderAction(
       { approvedCount: 8, missingToMin: 0, endsAt: afterNow, myParticipation: "approved" },
