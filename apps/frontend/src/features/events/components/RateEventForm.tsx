@@ -18,7 +18,6 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Textarea } from "@/components/ui/textarea"
-import { inSentence } from "@/lib/inSentence"
 import { cn } from "@/lib/utils"
 
 import {
@@ -29,7 +28,7 @@ import {
   type MyEventRating,
 } from "@/features/events/api/ratingSchemas"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
-import { formatEventDay } from "@/features/events/lib/formatEvent"
+import { formatUntilDay } from "@/features/events/lib/formatEvent"
 
 const STARS_MESSAGE = `Vyber 1 až ${RATING_STARS_MAX} hvězdiček`
 
@@ -251,11 +250,11 @@ function Question({
 
 /**
  * Under the button (Figma C-03): until when, with the day, in the words the rest of the page
- * uses — „Hodnotit jde 14 dní po akci, tedy do po 23. 11., a do té doby hodnocení změníš.“
+ * uses — „Hodnotit jde 14 dní po akci, tedy do pondělí 23. 11., a do té doby hodnocení změníš.“
  */
 export function ratingWindowNote(ratableUntil: Date, isGroupEvent: boolean): string {
-  const until = `Hodnotit jde ${RATING_WINDOW_DAYS} dní po akci, tedy do ${inSentence(
-    formatEventDay(ratableUntil),
+  const until = `Hodnotit jde ${RATING_WINDOW_DAYS} dní po akci, tedy ${formatUntilDay(
+    ratableUntil,
   )}, a do té doby hodnocení změníš.`
   return isGroupEvent ? `${until} U akce skupiny se hodnocení organizátora počítá skupině.` : until
 }

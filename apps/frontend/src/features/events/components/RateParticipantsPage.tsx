@@ -15,7 +15,6 @@ import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { apiErrorCode, HTTPError } from "@/lib/api-client"
-import { inSentence } from "@/lib/inSentence"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
@@ -31,7 +30,7 @@ import { PastEventCard } from "@/features/events/components/PastEventCard"
 import { RatingExplained } from "@/features/events/components/RatingExplained"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useRateParticipants } from "@/features/events/hooks/useRateParticipants"
-import { formatEventDay } from "@/features/events/lib/formatEvent"
+import { formatUntilDay } from "@/features/events/lib/formatEvent"
 import {
   effectiveStars,
   initialForm,
@@ -356,9 +355,9 @@ function RateParticipantsForm({
         Uložit hodnocení
       </Button>
       <p className="text-sm text-muted-foreground">
-        Hodnotit jde {RATING_WINDOW_DAYS} dní po akci, tedy do{" "}
-        {inSentence(formatEventDay(data.ratableUntil))}, a do té doby hodnocení změníš. Hodnocení i
-        s komentářem se ukáže na veřejném profilu účastníka; sebe organizátor nehodnotí.
+        Hodnotit jde {RATING_WINDOW_DAYS} dní po akci, tedy {formatUntilDay(data.ratableUntil)}, a
+        do té doby hodnocení změníš. Hodnocení i s komentářem se ukáže na veřejném profilu
+        účastníka; sebe organizátor nehodnotí.
         {isGroupEvent ? " Hodnocení dáváš za sebe, ne za skupinu." : null}
       </p>
     </form>

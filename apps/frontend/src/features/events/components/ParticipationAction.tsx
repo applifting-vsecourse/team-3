@@ -16,13 +16,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { inSentence } from "@/lib/inSentence"
 import { happeningThanks, isMinimumReachedByLast } from "@/lib/occupancy"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { HasPlace } from "@/features/events/components/HasPlace"
 import {
-  formatEventDay,
+  formatOnEventDay,
   formatRequestEventStart,
   isEventOver,
 } from "@/features/events/lib/formatEvent"
@@ -87,7 +86,7 @@ export function ParticipationAction({
   if (event.status === "hidden") return null
   if (isEventOver(event, now)) {
     // Figma A-05 · Stavy › Proběhlá akce; an event whose minimum never came didn't take place
-    const day = inSentence(formatEventDay(event.startsAt))
+    const day = formatOnEventDay(event.startsAt)
     const hasHappened = event.missingToMin === 0
     // who had a place rates the event and its organizer (Figma C-03, #66) – by the API's own
     // rules, so the button never leads to a page that refuses (review #315): not after the window
@@ -99,7 +98,7 @@ export function ParticipationAction({
         <Alert variant="neutral">
           <Info />
           <AlertTitle>
-            {hasHappened ? `Akce proběhla v ${day}` : `Akce se v ${day} nekonala`}
+            {hasHappened ? `Akce proběhla ${day}` : `Akce se ${day} nekonala`}
           </AlertTitle>
           {/* how it ended is in the panel above (Figma A-05h, #61): just the way on */}
           <AlertDescription>
