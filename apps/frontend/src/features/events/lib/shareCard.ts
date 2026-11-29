@@ -1,3 +1,4 @@
+import { inSentence } from "@/lib/inSentence"
 import {
   freeSpotsLabel,
   missingLabel,
@@ -6,7 +7,6 @@ import {
   type Occupancy,
   type OccupancyState,
 } from "@/lib/occupancy"
-import { inSentence } from "@/lib/inSentence"
 
 import { formatEventTime, placeName } from "@/features/events/lib/formatEvent"
 

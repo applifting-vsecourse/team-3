@@ -212,7 +212,13 @@ class CardPainter {
     }
 
     const activitySize = 44 * scale
-    line(text.activity, `600 ${activitySize}px ${fonts.sans}`, palette.onHeroMuted, activitySize, 28 * scale)
+    line(
+      text.activity,
+      `600 ${activitySize}px ${fonts.sans}`,
+      palette.onHeroMuted,
+      activitySize,
+      28 * scale,
+    )
 
     const titleSize = 104 * scale
     const titleFont = `800 ${titleSize}px ${fonts.heading}`
@@ -280,7 +286,12 @@ class CardPainter {
   /** Without a photo: the logo's motif, big, in `hero-pattern` with the lime ring (the band's). */
   private motif(box: { x: number; y: number; w: number; h: number }) {
     const size = Math.min(box.w, box.h) * 0.7
-    this.mark(box.x + (box.w - size) / 2, box.y + (box.h - size) / 2, size, this.palette.heroPattern)
+    this.mark(
+      box.x + (box.w - size) / 2,
+      box.y + (box.h - size) / 2,
+      size,
+      this.palette.heroPattern,
+    )
   }
 
   /** The mark and „HobbyHub“, centred on `centerY`. */

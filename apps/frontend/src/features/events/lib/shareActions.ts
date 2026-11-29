@@ -8,7 +8,9 @@ import { toast } from "sonner"
 export type ShareOutcome = "shared" | "cancelled" | "failed" | "unsupported"
 
 const isAbort = (error: unknown): boolean =>
-  error instanceof DOMException ? error.name === "AbortError" : (error as Error)?.name === "AbortError"
+  error instanceof DOMException
+    ? error.name === "AbortError"
+    : (error as Error)?.name === "AbortError"
 
 /** The phone's share sheet takes this file (an image to Instagram, WhatsApp, the gallery…). */
 export function canShareFiles(file: File): boolean {
