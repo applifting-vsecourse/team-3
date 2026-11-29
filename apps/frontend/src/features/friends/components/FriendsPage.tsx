@@ -17,13 +17,18 @@ import { cn } from "@/lib/utils"
 import { friendListsQueryOptions } from "@/features/friends/api/friendsQueryOptions"
 import type { FriendLists } from "@/features/friends/api/friendsSchemas"
 import { FriendRequestRow, FriendRow, ROWS } from "@/features/friends/components/FriendRows"
-import { initialFriendsTab, matchesName, type FriendsTab } from "@/features/friends/lib/friends"
+import {
+  initialFriendsTab,
+  matchesName,
+  pendingRequestCount,
+  type FriendsTab,
+} from "@/features/friends/lib/friends"
 
 export const NO_ONE_YET = "Zatím tu nikoho nemáš. Přátele si přidáš na jejich profilu."
 
 /**
  * /profil/pratele „Lidé, které znám“ (Figma B-09, B-09a, B-09b and desktops, #307): the chips
- * Přátelé · n / Žádosti · n (the requests waiting for me), each in the URL. Without `?tab` the
+ * Přátelé · n / Žádosti · n (every request waiting, received and sent, QA-10), each in the URL. Without `?tab` the
  * page picks once (`initialFriendsTab`), so a request answered here doesn't move the user. The
  * friends by name with a search that filters in the browser; the rows lead to the profiles,
  * where a friend is removed.
@@ -77,7 +82,7 @@ export function FriendsPage({
               </ChipTabsItem>
               <ChipTabsItem
                 value="zadosti"
-                count={lists.incoming.length}
+                count={pendingRequestCount(lists)}
               >
                 Žádosti
               </ChipTabsItem>
@@ -149,7 +154,7 @@ function Requests({
   lists: FriendLists
   onDecided?: () => Promise<unknown>
 }) {
-  if (lists.incoming.length + lists.outgoing.length === 0) {
+  if (pendingRequestCount(lists) === 0) {
     return <Empty>Žádné žádosti o přátelství.</Empty>
   }
   return (

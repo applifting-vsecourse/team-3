@@ -15,6 +15,13 @@ export type FriendsTab = NonNullable<z.infer<typeof friendsSearchSchema>["tab"]>
 export const initialFriendsTab = (lists: FriendLists): FriendsTab =>
   lists.incoming.length > 0 ? "zadosti" : "pratele"
 
+/**
+ * The requests the chip „Žádosti“ counts: every one waiting in its tab, received and sent (QA-10).
+ * Only the received ones read „Žádosti · 0“ above a sent request waiting there.
+ */
+export const pendingRequestCount = (lists: FriendLists): number =>
+  lists.incoming.length + lists.outgoing.length
+
 // „Novák“ finds „Nováková“, „cenek“ finds „Čeněk“: no case, no diacritics
 const fold = (text: string) =>
   text

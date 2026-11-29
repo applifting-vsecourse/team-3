@@ -91,6 +91,25 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
     )
   })
 
+  // QA-10: „Žádosti · 0“ above a sent request waiting in the tab
+  it.each([
+    ["none", 0, 0, "Žádosti · 0"],
+    ["one received", 1, 0, "Žádosti · 1"],
+    ["one sent", 0, 1, "Žádosti · 1"],
+    ["both", 2, 1, "Žádosti · 3"],
+  ])("the chip counts every request in its tab: %s", async (_, received, sent, name) => {
+    const requests = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        person: person(`${prefix}${i}`, `${prefix} ${i}`),
+        requestedAt: new Date("2026-11-17"),
+      }))
+    await show(
+      lists({ incoming: requests("prichozi", received), outgoing: requests("odeslana", sent) }),
+    )
+
+    expect(await screen.findByRole("tab", { name })).toBeInTheDocument()
+  })
+
   it("the chip in the URL wins and a click asks to change it", async () => {
     const onTabChange = vi.fn()
     await show(lists(), "zadosti", onTabChange)
