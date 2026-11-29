@@ -72,6 +72,44 @@ describe('GroupsService', () => {
     });
   });
 
+  it('a visitor gets no membership and none is looked up (QA-05)', async () => {
+    const { repository, service } = setup();
+    repository.findActiveGroups.mockResolvedValue([aGroup('g1')]);
+
+    const [group] = await service.getActiveGroups({}, null);
+
+    expect(group).toEqual(aGroup('g1'));
+    expect(repository.findViewerMemberships).not.toHaveBeenCalled();
+  });
+
+  it('a signed-in viewer gets their own membership on each group, in one query (QA-05)', async () => {
+    const { repository, service } = setup();
+    repository.findActiveGroups.mockResolvedValue([
+      aGroup('g1'),
+      aGroup('g2'),
+      aGroup('g3'),
+    ]);
+    repository.findViewerMemberships.mockResolvedValue(
+      new Map([
+        ['g1', { role: 'admin', status: 'active' }],
+        ['g2', { role: 'member', status: 'pending' }],
+      ]),
+    );
+
+    const groups = await service.getActiveGroups({}, 'u9');
+
+    expect(groups.map((group) => group.viewerMembership)).toEqual([
+      { role: 'admin', status: 'active' },
+      { role: 'member', status: 'pending' },
+      null,
+    ]);
+    expect(repository.findViewerMemberships).toHaveBeenCalledTimes(1);
+    expect(repository.findViewerMemberships).toHaveBeenCalledWith(
+      ['g1', 'g2', 'g3'],
+      'u9',
+    );
+  });
+
   it('an unknown group is a 404', async () => {
     const { repository, service } = setup();
     repository.findGroupById.mockResolvedValue(null);
@@ -635,6 +673,25 @@ describe('GroupsService', () => {
         service.deactivateGroup('g1', 'u-jakub'),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(repository.deactivateGroup).not.toHaveBeenCalled();
+    });
+
+    // the account deletion (#64, review #514) deactivates through it too
+    it('deactivateAndNotify tells the same people without an admin check', async () => {
+      const { repository, service, notifications } = setup();
+      const at = new Date('2026-11-29T10:00:00Z');
+      repository.deactivateGroup.mockResolvedValue(['e1']);
+
+      await expect(service.deactivateAndNotify('g1', at)).resolves.toEqual([
+        'e1',
+      ]);
+
+      expect(repository.isActiveAdmin).not.toHaveBeenCalled();
+      expect(repository.deactivateGroup).toHaveBeenCalledWith('g1', at);
+      expect(notifications.notify).toHaveBeenCalledTimes(1);
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'event-cancelled',
+        eventId: 'e1',
+      });
     });
 
     it('a deactivated group is read-only: 409 GROUP_INACTIVE, nothing is written', async () => {

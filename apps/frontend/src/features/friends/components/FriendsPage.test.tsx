@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -38,6 +39,7 @@ const show = (
   data: FriendLists,
   urlTab?: FriendsTab,
   onTabChange = vi.fn(),
+  emptyFriendsActions?: ReactNode,
   onRequestDecided?: () => Promise<unknown>,
 ) => {
   api.get.mockReturnValue(asJson(data))
@@ -49,6 +51,7 @@ const show = (
         viewerId="jakub"
         urlTab={urlTab}
         onTabChange={onTabChange}
+        emptyFriendsActions={emptyFriendsActions}
         onRequestDecided={onRequestDecided}
       />
     </QueryClientProvider>,
@@ -91,6 +94,25 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
     )
   })
 
+  // QA-10: „Žádosti · 0“ above a sent request waiting in the tab
+  it.each([
+    ["none", 0, 0, "Žádosti · 0"],
+    ["one received", 1, 0, "Žádosti · 1"],
+    ["one sent", 0, 1, "Žádosti · 1"],
+    ["both", 2, 1, "Žádosti · 3"],
+  ])("the chip counts every request in its tab: %s", async (_, received, sent, name) => {
+    const requests = (prefix: string, count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        person: person(`${prefix}${i}`, `${prefix} ${i}`),
+        requestedAt: new Date("2026-11-17"),
+      }))
+    await show(
+      lists({ incoming: requests("prichozi", received), outgoing: requests("odeslana", sent) }),
+    )
+
+    expect(await screen.findByRole("tab", { name })).toBeInTheDocument()
+  })
+
   it("the chip in the URL wins and a click asks to change it", async () => {
     const onTabChange = vi.fn()
     await show(lists(), "zadosti", onTabChange)
@@ -115,13 +137,39 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
     ).toBeInTheDocument()
   })
 
-  it("nobody yet: one sentence and no search", async () => {
-    await show(lists({ friends: [] }))
+  it("nobody yet: the sentence, the ways to friends the route passes in and the warning, no search (#474)", async () => {
+    await show(
+      lists({ friends: [] }),
+      undefined,
+      vi.fn(),
+      <>
+        <a href="/partaci">Najdi parťáka</a>
+        <button type="button">Poslat pozvánku</button>
+      </>,
+    )
 
     expect(
-      await screen.findByText("Zatím tu nikoho nemáš. Přátele si přidáš na jejich profilu."),
+      await screen.findByText("Zatím tu nikoho nemáš. Najdi parťáky z okolí, nebo pozvi kamaráda."),
     ).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Najdi parťáka" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Poslat pozvánku" })).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Přátelé vidí, na které akce jdeš, tak odkaz posílej jen lidem, které znáš.",
+      ),
+    ).toHaveClass("text-caption", "text-muted-foreground")
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument()
+  })
+
+  it("a search finding nobody has no way to new friends, only the sentence (#474)", async () => {
+    await show(lists(), undefined, vi.fn(), <button type="button">Poslat pozvánku</button>)
+
+    await userEvent.type(await screen.findByRole("searchbox"), "Radek")
+
+    expect(
+      screen.getByText("Nikoho takového mezi přáteli nemáš. Přátele si přidáš na jejich profilu."),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Poslat pozvánku" })).not.toBeInTheDocument()
   })
 
   it("Žádosti: waiting for me with Odmítnout / Přijmout, mine with Zrušit žádost", async () => {
@@ -170,6 +218,7 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
       }),
       "zadosti",
       vi.fn(),
+      undefined,
       onRequestDecided,
     )
 

@@ -234,6 +234,24 @@ export class GroupRepository {
     });
   }
 
+  /**
+   * The viewer's membership in each of the given groups (QA-05), in one query
+   * for the whole list: group id → membership. A group without one isn't there.
+   */
+  async findViewerMemberships(
+    groupIds: string[],
+    userId: string,
+  ): Promise<Map<string, Membership>> {
+    if (groupIds.length === 0) return new Map();
+    const rows = await this.prisma.groupMember.findMany({
+      where: { groupId: { in: groupIds }, userId },
+      select: { groupId: true, role: true, status: true },
+    });
+    return new Map(
+      rows.map(({ groupId, role, status }) => [groupId, { role, status }]),
+    );
+  }
+
   async findMembership(
     groupId: string,
     userId: string,
