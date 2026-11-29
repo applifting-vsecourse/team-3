@@ -1,4 +1,5 @@
 import { PrismaModule } from '@/core/prisma/prisma.module';
+import { NotificationModule } from '@/modules/notification/notification.module';
 import { AuthModule } from '@/shared/auth/auth.module';
 import { Module } from '@nestjs/common';
 import { AdminEventsController } from './controllers/admin-events.controller';
@@ -14,8 +15,9 @@ import { UserModerationService } from './services/user-moderation.service';
  * `AdminGuard`.
  */
 @Module({
-  // AuthModule and PrismaModule: AdminGuard reads the session and the role
-  imports: [PrismaModule, AuthModule],
+  // AuthModule and PrismaModule: AdminGuard reads the session and the role;
+  // NotificationModule: a deactivated event's people hear of it (#464)
+  imports: [PrismaModule, AuthModule, NotificationModule],
   controllers: [AdminEventsController, AdminUsersController],
   providers: [
     EventModerationService,
