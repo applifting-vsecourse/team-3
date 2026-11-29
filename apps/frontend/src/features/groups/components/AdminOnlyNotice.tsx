@@ -4,13 +4,16 @@ import { Button } from "@/components/ui/button"
 
 /**
  * Management and editing of a group are for its admins; the API answers 403 to anyone else as
- * well. The page keeps its name as the H1 and says why in a sentence, on the page, not in a
- * card (#529, as „Správa akce“ for someone who doesn't organize the event).
+ * well. It says why in a sentence, on the page, not in a card (#529). `title` is the page's
+ * H1 where nothing else names the page (the management has no band for a non-admin); editing
+ * and a new group event have their band's H1 already.
  */
-export function AdminOnlyNotice({ groupId }: { groupId: string }) {
+export function AdminOnlyNotice({ groupId, title }: { groupId: string; title?: string }) {
   return (
     <div className="flex flex-col items-start gap-4">
-      <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">Správa skupiny</h1>
+      {title ? (
+        <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">{title}</h1>
+      ) : null}
       <p className="text-body">Skupinu může spravovat jen její správce.</p>
       <Button
         asChild
