@@ -142,7 +142,10 @@ export class PublicEventResponseDto {
   @ApiProperty()
   isFull!: boolean;
 
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      'Topped (#69): published, topped until a moment ahead and not started yet. The card says „Topováno“; in a list with a place (localityId, radiusKm or bbox) it comes first.',
+  })
   isPromoted!: boolean;
 
   @ApiProperty({
