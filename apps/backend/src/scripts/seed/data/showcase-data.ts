@@ -783,6 +783,20 @@ export const showcaseFriendships: SeedFriendship[] = [
     status: 'accepted',
     daysAgo: 10,
   },
+  // Veronika Růžičková (u18) je v Jakubově balíčku Najdi parťáka hned nahoře; s Petrou a
+  // Tomášem má s ním dva společné přátele a karta ukáže „2 společní přátelé“ (#477, review #510)
+  {
+    requesterKey: 'u18',
+    addresseeKey: 'organizator',
+    status: 'accepted',
+    daysAgo: 16,
+  },
+  {
+    requesterKey: 'spravce',
+    addresseeKey: 'u18',
+    status: 'accepted',
+    daysAgo: 7,
+  },
   // lidé mimo Prahu
   {
     requesterKey: MAREK,
