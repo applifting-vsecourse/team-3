@@ -19,14 +19,15 @@ const { api } = vi.hoisted(() => ({
 vi.mock("@/lib/api-client", () => ({ api }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-// no `: Partner`: the rows don't read mutualFriendsCount (#473), the fixture fits with it or without it
-const partner = (id: string, name: string, changes: Partial<Partner> = {}) => ({
+// the rows don't read mutualFriendsCount (#473), but the schema needs it
+const partner = (id: string, name: string, changes: Partial<Partner> = {}): Partner => ({
   id,
   name,
   distanceBandKm: 5,
   sharedInterests: [{ id: "a1", name: "Volejbal", slug: "volejbal" }],
   otherInterests: [{ id: "a2", name: "Šachy", slug: "sachy" }],
   hasRequestedMe: false,
+  mutualFriendsCount: null,
   ...changes,
 })
 const people = [
@@ -80,7 +81,9 @@ describe("Parťáci v okolí on the landing page (#474)", () => {
     expect(screen.queryByRole("button", { name: /Přidat/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("article")).not.toBeInTheDocument()
     expect(container.querySelector(".bg-card, .rounded-2xl")).toBeNull()
-    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual(["Skrýt parťáky"])
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Skrýt parťáky",
+    ])
   })
 
   it("when the API says it isn't shown, it isn't in the page at all", async () => {

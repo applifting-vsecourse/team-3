@@ -17,7 +17,8 @@ const deck = (missing: string[]) => ({
       radiusKm: 10,
       missing,
       hidden: false,
-      requestsLeft: 20,
+      // the daily limit as #473 reports it
+      limit: { left: 20, perDay: 20, resetsAt: "2026-11-28T23:00:00.000Z", plan: "free" },
     }),
 })
 
