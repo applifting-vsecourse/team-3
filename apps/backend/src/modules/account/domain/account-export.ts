@@ -1,0 +1,335 @@
+import { Prisma } from '@/generated/prisma/client';
+
+/**
+ * „Stáhnout moje data“ (B-080, #64; GDPR art. 20: structured, machine-readable).
+ * Everything the app keeps about the person, and nothing about anyone else
+ * beyond what the app shows them anyway: other people appear by name only,
+ * never by e-mail or id. Explicit selects, never a spread: sign-in secrets
+ * (password hashes, tokens) and moderation notes can't leak in.
+ */
+
+export const ACCOUNT_EXPORT_VERSION = 1;
+
+/** Another person, as the app shows them: the name only. */
+const person = { select: { name: true } } as const;
+const eventRef = {
+  select: { id: true, title: true, startsAt: true },
+} as const;
+
+export const exportProfileSelect = {
+  id: true,
+  name: true,
+  email: true,
+  emailVerified: true,
+  username: true,
+  image: true,
+  bio: true,
+  role: true,
+  createdAt: true,
+  ageConfirmedAt: true,
+  termsAcceptedAt: true,
+  onboardingCompletedAt: true,
+  photoVisibility: true,
+  bioVisibility: true,
+  pastEventsVisibility: true,
+  partnerDiscoverable: true,
+  inviteCode: true,
+  invitedAt: true,
+  invitedBy: person,
+  _count: { select: { invitedUsers: true } },
+  homeLocality: { select: { name: true } },
+  interests: {
+    select: { activity: { select: { name: true } } },
+    orderBy: { activity: { name: 'asc' } },
+  },
+  accounts: { select: { providerId: true, createdAt: true } },
+  subscription: { select: { validUntil: true, createdAt: true } },
+} satisfies Prisma.UserSelect;
+
+export const exportParticipationSelect = {
+  status: true,
+  message: true,
+  approvedAt: true,
+  createdAt: true,
+  event: eventRef,
+  rating: { select: { stars: true, comment: true, createdAt: true } },
+} satisfies Prisma.ParticipationSelect;
+
+export const exportOrganizedEventSelect = {
+  id: true,
+  title: true,
+  description: true,
+  startsAt: true,
+  endsAt: true,
+  address: true,
+  minParticipants: true,
+  maxParticipants: true,
+  price: true,
+  approvalMode: true,
+  visibility: true,
+  status: true,
+  cancelReason: true,
+  createdAt: true,
+  activity: { select: { name: true } },
+  locality: { select: { name: true } },
+  group: { select: { name: true } },
+} satisfies Prisma.EventSelect;
+
+export const exportMembershipSelect = {
+  role: true,
+  status: true,
+  message: true,
+  createdAt: true,
+  group: { select: { id: true, name: true } },
+} satisfies Prisma.GroupMemberSelect;
+
+export const exportRatingGivenSelect = {
+  eventStars: true,
+  organizerStars: true,
+  comment: true,
+  createdAt: true,
+  deletedAt: true,
+  event: eventRef,
+} satisfies Prisma.RatingSelect;
+
+/** Ratings of the person's events: who gave them is shown in the app, so the name. */
+export const exportRatingReceivedSelect = {
+  eventStars: true,
+  organizerStars: true,
+  comment: true,
+  createdAt: true,
+  event: eventRef,
+  user: person,
+} satisfies Prisma.RatingSelect;
+
+/**
+ * Stars and comments the person gave the participants of their events as
+ * organizer (#180, review #514). ParticipantRating has no author column: the
+ * author is the event's organizer. The participant by name only.
+ */
+export const exportParticipantRatingGivenSelect = {
+  stars: true,
+  comment: true,
+  createdAt: true,
+  deletedAt: true,
+  event: eventRef,
+  participation: { select: { user: person } },
+} satisfies Prisma.ParticipantRatingSelect;
+
+export const exportFriendshipSelect = {
+  status: true,
+  createdAt: true,
+  acceptedAt: true,
+  requesterId: true,
+  requester: person,
+  addressee: person,
+} satisfies Prisma.FriendshipSelect;
+
+export const exportNotificationSelect = {
+  type: true,
+  text: true,
+  createdAt: true,
+  readAt: true,
+} satisfies Prisma.NotificationSelect;
+
+/** „Teď ne“ in Najdi parťáka (#84): whom I skipped. Who skipped me is theirs, never told. */
+export const exportPartnerSkipSelect = {
+  createdAt: true,
+  skipped: person,
+} satisfies Prisma.PartnerSkipSelect;
+
+/** When I sent friend requests (the daily limit, #84); the log keeps no names. */
+export const exportFriendRequestLogSelect = {
+  createdAt: true,
+} satisfies Prisma.FriendRequestLogSelect;
+
+/** The e-mails the app sent me on its own: reminders, rating invitations (B-043, #405). */
+export const exportEmailLogSelect = {
+  type: true,
+  sentAt: true,
+  event: { select: { id: true, title: true } },
+} satisfies Prisma.NotificationLogSelect;
+
+export const exportMessageSelect = {
+  subject: true,
+  body: true,
+  createdAt: true,
+  event: { select: { id: true, title: true } },
+} satisfies Prisma.EventMessageSelect;
+
+export const exportAnnouncementSelect = {
+  subject: true,
+  body: true,
+  createdAt: true,
+  group: { select: { id: true, name: true } },
+} satisfies Prisma.GroupAnnouncementSelect;
+
+export const exportPaymentSelect = {
+  type: true,
+  amount: true,
+  status: true,
+  createdAt: true,
+  confirmedAt: true,
+  event: { select: { id: true, title: true } },
+} satisfies Prisma.PaymentSelect;
+
+export const exportReportSelect = {
+  targetType: true,
+  reason: true,
+  comment: true,
+  status: true,
+  createdAt: true,
+} satisfies Prisma.ReportSelect;
+
+export type AccountExportRows = {
+  profile: Prisma.UserGetPayload<{ select: typeof exportProfileSelect }>;
+  participations: Prisma.ParticipationGetPayload<{
+    select: typeof exportParticipationSelect;
+  }>[];
+  organizedEvents: Prisma.EventGetPayload<{
+    select: typeof exportOrganizedEventSelect;
+  }>[];
+  groupMemberships: Prisma.GroupMemberGetPayload<{
+    select: typeof exportMembershipSelect;
+  }>[];
+  ratingsGiven: Prisma.RatingGetPayload<{
+    select: typeof exportRatingGivenSelect;
+  }>[];
+  ratingsReceivedAsOrganizer: Prisma.RatingGetPayload<{
+    select: typeof exportRatingReceivedSelect;
+  }>[];
+  participantRatingsGiven: Prisma.ParticipantRatingGetPayload<{
+    select: typeof exportParticipantRatingGivenSelect;
+  }>[];
+  friendships: Prisma.FriendshipGetPayload<{
+    select: typeof exportFriendshipSelect;
+  }>[];
+  notifications: Prisma.NotificationGetPayload<{
+    select: typeof exportNotificationSelect;
+  }>[];
+  partnerSkips: Prisma.PartnerSkipGetPayload<{
+    select: typeof exportPartnerSkipSelect;
+  }>[];
+  friendRequestsLogged: Prisma.FriendRequestLogGetPayload<{
+    select: typeof exportFriendRequestLogSelect;
+  }>[];
+  emailsSent: Prisma.NotificationLogGetPayload<{
+    select: typeof exportEmailLogSelect;
+  }>[];
+  eventMessages: Prisma.EventMessageGetPayload<{
+    select: typeof exportMessageSelect;
+  }>[];
+  groupAnnouncements: Prisma.GroupAnnouncementGetPayload<{
+    select: typeof exportAnnouncementSelect;
+  }>[];
+  payments: Prisma.PaymentGetPayload<{ select: typeof exportPaymentSelect }>[];
+  reports: Prisma.ReportGetPayload<{ select: typeof exportReportSelect }>[];
+};
+
+/** The file's content, as `GET /api/me/export` sends it. */
+// eslint-disable-next-line @typescript-eslint/explicit-function-return-type -- the shape is the projection below
+export function toAccountExport(
+  userId: string,
+  rows: AccountExportRows,
+  now: Date,
+) {
+  const { profile } = rows;
+  return {
+    format: 'hobbyhub-account-export',
+    version: ACCOUNT_EXPORT_VERSION,
+    exportedAt: now,
+    profile: {
+      id: profile.id,
+      name: profile.name,
+      email: profile.email,
+      emailVerified: profile.emailVerified,
+      username: profile.username,
+      image: profile.image,
+      bio: profile.bio,
+      role: profile.role,
+      createdAt: profile.createdAt,
+      ageConfirmedAt: profile.ageConfirmedAt,
+      termsAcceptedAt: profile.termsAcceptedAt,
+      onboardingCompletedAt: profile.onboardingCompletedAt,
+      homeLocality: profile.homeLocality?.name ?? null,
+      interests: profile.interests.map(({ activity }) => activity.name),
+      visibility: {
+        photo: profile.photoVisibility,
+        bio: profile.bioVisibility,
+        pastEvents: profile.pastEventsVisibility,
+      },
+      // „Ukazovat mě v Najdi parťáka“ (#84)
+      partnerDiscoverable: profile.partnerDiscoverable,
+      // Pozvánka od kamaráda (#406): my link's code, who invited me, how many I invited
+      invite: {
+        code: profile.inviteCode,
+        invitedBy: profile.invitedBy?.name ?? null,
+        invitedAt: profile.invitedAt,
+        invitedCount: profile._count.invitedUsers,
+      },
+      // how one signs in, never the secrets of it
+      signInMethods: profile.accounts.map((account) => ({
+        provider:
+          account.providerId === 'credential' ? 'password' : account.providerId,
+        since: account.createdAt,
+      })),
+      subscription: profile.subscription,
+    },
+    participations: rows.participations.map((row) => ({
+      event: row.event,
+      status: row.status,
+      message: row.message,
+      createdAt: row.createdAt,
+      approvedAt: row.approvedAt,
+      // how the organizer rated one as a participant (#180)
+      ratingReceived: row.rating,
+    })),
+    organizedEvents: rows.organizedEvents.map((event) => ({
+      ...event,
+      activity: event.activity.name,
+      locality: event.locality.name,
+      group: event.group?.name ?? null,
+    })),
+    groupMemberships: rows.groupMemberships,
+    ratingsGiven: rows.ratingsGiven.map(({ deletedAt, ...rating }) => ({
+      ...rating,
+      removedByModeration: deletedAt !== null,
+    })),
+    ratingsReceivedAsOrganizer: rows.ratingsReceivedAsOrganizer.map(
+      ({ user, ...rating }) => ({ ...rating, author: user.name }),
+    ),
+    participantRatingsGiven: rows.participantRatingsGiven.map(
+      ({ deletedAt, participation, ...rating }) => ({
+        ...rating,
+        participant: participation.user.name,
+        removedByModeration: deletedAt !== null,
+      }),
+    ),
+    friendships: rows.friendships.map((row) => {
+      const sent = row.requesterId === userId;
+      return {
+        person: (sent ? row.addressee : row.requester).name,
+        direction: sent ? 'sent' : 'received',
+        // a quiet „no“ is the addressee's: the sender keeps seeing „Žádost odeslána“ (#307)
+        status: sent && row.status === 'rejected' ? 'pending' : row.status,
+        createdAt: row.createdAt,
+        acceptedAt: row.acceptedAt,
+      };
+    }),
+    notifications: rows.notifications,
+    partnerSkips: rows.partnerSkips.map(({ skipped, createdAt }) => ({
+      person: skipped.name,
+      skippedAt: createdAt,
+    })),
+    friendRequestsSentAt: rows.friendRequestsLogged.map(
+      ({ createdAt }) => createdAt,
+    ),
+    emailsSent: rows.emailsSent,
+    eventMessagesSent: rows.eventMessages,
+    groupAnnouncementsSent: rows.groupAnnouncements,
+    payments: rows.payments,
+    reportsFiled: rows.reports,
+  };
+}
+
+export type AccountExport = ReturnType<typeof toAccountExport>;

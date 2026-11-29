@@ -136,6 +136,7 @@ const renderLanding = ({
         localitySlug={localitySlug}
         localityControl={localityControl}
         renderGroups={(groups) => <p>{groups.length} skupin z API</p>}
+        partnersSection={<p>Parťáci z partners</p>}
         // Sunday 8. 11. 2026, so „Tento víkend“ is just today
         now={new Date("2026-11-08T10:00:00.000Z")}
       />
@@ -193,11 +194,11 @@ describe("LandingView", () => {
         "/akce/Chybi2",
         "/akce/Chybi3",
       ])
-      // „Zobrazit všechny“ opens /akce with the same events, for all of Czechia (no locality):
-      // missing people, not the quick pick „Tady chybíš“ with its +10 km and interests (#305)
+      // „Zobrazit všechny“ opens the quick pick „Tady chybíš“ for all of Czechia (no locality):
+      // the section's rules, without one's own events — not the bare filter „Chybí lidé“ (QA-03)
       expect(within(section).getAllByRole("link", { name: /Zobrazit všechny/ })[0]).toHaveAttribute(
         "href",
-        "/akce?lokalita=cele-cesko&obsazenost=chybi",
+        "/akce?obsazenost=chybi&lokalita=cele-cesko&vyber=tady-chybis",
       )
     })
 
@@ -225,6 +226,13 @@ describe("LandingView", () => {
       await renderLanding()
 
       expect(await screen.findByText("1 skupin z API")).toBeInTheDocument()
+    })
+
+    it("a visitor has no „Parťáci v okolí“ (#474)", async () => {
+      await renderLanding()
+
+      await screen.findByText("1 skupin z API")
+      expect(screen.queryByText("Parťáci z partners")).not.toBeInTheDocument()
     })
 
     it("without a locality lets the API decide; with ?lokalita= asks for its id", async () => {
@@ -276,6 +284,24 @@ describe("LandingView", () => {
       expect(screen.getByRole("link", { name: "Moje akce" })).toHaveAttribute("href", "/moje/akce")
     })
 
+    it("„Parťáci v okolí“ come after „Pro tebe“ and before the groups (#474)", async () => {
+      home = {
+        ...signedInHome,
+        sections: [...signedInHome.sections, { key: "groups", groups: [group] }],
+      }
+      await renderLanding({ session: "signedIn" })
+
+      const picks = await screen.findByRole("heading", { name: "Pro tebe" })
+      const partners = screen.getByText("Parťáci z partners")
+      const groups = screen.getByText("1 skupin z API")
+      expect(
+        picks.compareDocumentPosition(partners) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(
+        partners.compareDocumentPosition(groups) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
+
     it("a tab shows its own events", async () => {
       const user = userEvent.setup()
       await renderLanding({ session: "signedIn" })
@@ -298,7 +324,7 @@ describe("LandingView", () => {
       await waitFor(() =>
         expect(within(panel).getAllByRole("link", { name: /Zobrazit všechny/ })[0]).toHaveAttribute(
           "href",
-          "/akce?lokalita=praha&obsazenost=chybi",
+          "/akce?obsazenost=chybi&lokalita=praha&vyber=tady-chybis",
         ),
       )
     })
@@ -461,7 +487,13 @@ describe("LandingView", () => {
           value.startsWith('"') ? JSON.parse(value) : value,
         ]),
       )
-      expect(search).toEqual({ lokalita: "praha-3", okoli: "25", obsazenost: "chybi" })
+      // the quick pick's tab, with the section's okolí (QA-03)
+      expect(search).toEqual({
+        lokalita: "praha-3",
+        okoli: "25",
+        obsazenost: "chybi",
+        vyber: "tady-chybis",
+      })
     })
 
     it("only full events or one's own there: never says the locality is empty (review #321)", async () => {

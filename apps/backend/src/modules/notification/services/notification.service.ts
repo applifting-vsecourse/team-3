@@ -38,10 +38,13 @@ type Audience = { recipients: Recipient[]; person: { name: string } | null };
  * The e-mail and who it goes to, and the upozornění in the centre (#86) and
  * who gets that: the same people, except where the e-mail goes to its author too.
  */
-type Prepared = {
+type Prepared = InAppOnly & {
   recipients: Recipient[];
-  /** Null for an upozornění without an e-mail (a rating). */
-  message: ComposedMessage | null;
+  message: ComposedMessage;
+};
+
+/** An upozornění that goes only to the centre, without an e-mail (a rating, #432). */
+type InAppOnly = {
   inApp: InAppMessage;
   inAppRecipientIds: string[];
 };
@@ -128,6 +131,14 @@ export class NotificationService {
    */
   async deliver(notification: Notification): Promise<void> {
     try {
+      if (
+        notification.type === 'event-rated' ||
+        notification.type === 'participant-rated'
+      ) {
+        const inAppOnly = await this.prepareRating(notification);
+        if (inAppOnly) await this.store(notification, inAppOnly);
+        return;
+      }
       const prepared =
         notification.type === 'group-announcement'
           ? await this.prepareAnnouncement(notification.announcementId)
@@ -140,16 +151,13 @@ export class NotificationService {
               : notification.type === 'group-join-request' ||
                   notification.type === 'group-request-decided'
                 ? await this.prepareGroupRequest(notification)
-                : notification.type === 'event-rated' ||
-                    notification.type === 'participant-rated'
-                  ? await this.prepareRating(notification)
-                  : await this.prepareEventNotification(notification);
+                : await this.prepareEventNotification(notification);
       if (!prepared) return;
       // the centre first: it doesn't wait for the mail provider
       await this.store(notification, prepared);
-      const { recipients, message } = prepared;
-      if (recipients.length === 0 || !message) return;
+      if (prepared.recipients.length === 0) return;
 
+      const { recipients, message } = prepared;
       const html = await renderEmail(EventNotificationEmail, message.email);
       // one by one: the mail provider's rate limit counts, and nobody waits
       for (const recipient of recipients) {
@@ -160,6 +168,35 @@ export class NotificationService {
         `Upozornění ${notification.type} (${aboutOf(notification)}) se nepodařilo připravit: ${describeError(error)}`,
       );
     }
+  }
+
+  /**
+   * For a job that keeps its own send log (#465, review #506): like
+   * `deliver`, but it throws when the upozornění or an e-mail can't be
+   * written or sent, so the job can release its claim and retry; the e-mail
+   * goes last, so a return means the provider accepted it. `inApp: false`
+   * skips an upozornění an earlier attempt already wrote. False when there
+   * is nobody to tell (the event is gone, the recipient blocked or deleted).
+   */
+  async deliverOrThrow(
+    notification: EventNotification,
+    { inApp }: { inApp: boolean },
+  ): Promise<boolean> {
+    const prepared = await this.prepareEventNotification(notification);
+    if (!prepared) return false;
+    if (inApp) {
+      await this.repository.createInApp(
+        prepared.inAppRecipientIds,
+        prepared.inApp,
+      );
+    }
+    const { recipients, message } = prepared;
+    if (recipients.length === 0) return true;
+    const html = await renderEmail(EventNotificationEmail, message.email);
+    for (const recipient of recipients) {
+      await this.email.sendEmail(recipient.email, message.subject, html);
+    }
+    return true;
   }
 
   /** Null when the event is gone or there is nobody to tell. */
@@ -302,7 +339,7 @@ export class NotificationService {
    */
   private async prepareRating(
     notification: RatingNotification,
-  ): Promise<Prepared | null> {
+  ): Promise<InAppOnly | null> {
     const event = await this.repository.findEvent(notification.eventId);
     if (!event) return null;
     const recipients = await this.repository.findRecipients(
@@ -312,8 +349,6 @@ export class NotificationService {
     );
     if (recipients.length === 0) return null;
     return {
-      recipients: [],
-      message: null,
       inApp: composeRatingInApp(notification, event),
       inAppRecipientIds: recipients.map(({ id }) => id),
     };
@@ -322,7 +357,7 @@ export class NotificationService {
   /** Writes the upozornění in the centre (#86); a failure is logged, the e-mails still go. */
   private async store(
     notification: Notification,
-    { inApp, inAppRecipientIds }: Prepared,
+    { inApp, inAppRecipientIds }: InAppOnly,
   ): Promise<void> {
     try {
       await this.repository.createInApp(inAppRecipientIds, inApp);
