@@ -65,22 +65,26 @@ export function RateParticipantsPage({ eventId, viewerId, onSaved }: RatePartici
   const detail = useEventDetail(eventId, viewerId)
   const query = useQuery(participantRatingsQueryOptions(eventId, viewerId))
   const event = detail.event
-  // someone who doesn't organize it (often from a link, without history) goes back to the
-  // event: its management would only stop them again (review #504)
-  const back =
-    apiErrorCode(query.error) === "NOT_ORGANIZER"
-      ? ({
-          to: ROUTES.eventDetail,
-          params: { eventId },
-          fallbackLabel: "Akce",
-          label: "Akce",
-        } as const)
-      : ({
-          to: ROUTES.manageEvent,
-          params: { eventId },
-          fallbackLabel: "Správa akce",
-          label: "Správa akce",
-        } as const)
+  // only the organizer goes back to the management; anyone else (often from a link, without
+  // history) to the event, which its management would only refuse (#451, review v #504). Decided
+  // from the detail's organizer, the API's own rule for NOT_ORGANIZER (who created it, not the
+  // group's other admins). Until the detail or the refusal is in, the arrow leads to the detail,
+  // which anyone here may open, so no one sees „Správa akce“ before a refusal
+  const isOrganizer =
+    apiErrorCode(query.error) !== "NOT_ORGANIZER" && event?.organizer.id === viewerId
+  const back = isOrganizer
+    ? ({
+        to: ROUTES.manageEvent,
+        params: { eventId },
+        fallbackLabel: "Správa akce",
+        label: "Správa akce",
+      } as const)
+    : ({
+        to: ROUTES.eventDetail,
+        params: { eventId },
+        fallbackLabel: "Detail akce",
+        label: "Detail akce",
+      } as const)
 
   return (
     <>

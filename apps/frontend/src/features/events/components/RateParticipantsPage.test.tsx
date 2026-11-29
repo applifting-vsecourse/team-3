@@ -99,6 +99,9 @@ const list = {
 
 let participants: unknown = list
 
+// an answer still on its way: the promise never settles
+const unanswered = () => ({ json: () => new Promise<never>(() => undefined) })
+
 beforeEach(() => {
   participants = list
   api.get.mockReset()
@@ -599,7 +602,7 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     )
   })
 
-  it("not the organizer: the band's arrow leads to the event, not to its management (review #504)", async () => {
+  it("not the organizer: the band's arrow leads to the event's detail, not to its management (#451, review v #504)", async () => {
     participants = new FakeHTTPError(403, {
       code: "NOT_ORGANIZER",
       message: "Účastníky hodnotí jen organizátor akce.",
@@ -608,8 +611,41 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
 
     await screen.findByText("Účastníky hodnotí jen organizátor akce")
     // management would only say „Akci spravuje jen její organizátor.“ and stop there
-    expect(screen.getByRole("link", { name: "Akce" })).toHaveAttribute("href", "/akce/e1")
+    expect(screen.getByRole("link", { name: "Detail akce" })).toHaveAttribute("href", "/akce/e1")
     expect(screen.queryByRole("link", { name: "Správa akce" })).not.toBeInTheDocument()
+  })
+
+  it("not the organizer: no „Správa akce“ while the refusal is on its way, the detail decides (#451)", async () => {
+    // the participants never answer: only the detail says who organizes it
+    api.get.mockImplementation((path: string) => {
+      if (path === "events/e1") {
+        return asJson({ ...detail, organizer: { id: "u-jana", name: "Jana Malá" } })
+      }
+      if (path === "events/e1/participant-ratings") return unanswered()
+      throw new Error(`unexpected ${path}`)
+    })
+    await renderPage(undefined, undefined, { isLoaded: false })
+
+    expect(await screen.findByText(/Volejbal na Letné/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Detail akce" })).toHaveAttribute("href", "/akce/e1")
+    expect(screen.queryByRole("link", { name: "Správa akce" })).not.toBeInTheDocument()
+  })
+
+  it("before anything has answered: the arrow leads to the detail, never to a refusal (#451)", async () => {
+    api.get.mockImplementation(unanswered)
+    await renderPage(undefined, undefined, { isLoaded: false })
+
+    expect(screen.getByRole("link", { name: "Detail akce" })).toHaveAttribute("href", "/akce/e1")
+    expect(screen.queryByRole("link", { name: "Správa akce" })).not.toBeInTheDocument()
+  })
+
+  it("the organizer: the arrow leads back to the management (#451)", async () => {
+    await renderPage()
+
+    expect(await screen.findByRole("link", { name: "Správa akce" })).toHaveAttribute(
+      "href",
+      "/akce/e1/sprava",
+    )
   })
 
   it("„Zkusit znovu“ reads again only what failed (review #322)", async () => {
