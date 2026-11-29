@@ -22,6 +22,10 @@ export type GroupFilters = {
   /** Activities and whole categories add up (OR). */
   activityIds?: string[];
   categoryIds?: string[];
+  /** Words in the name or the description, ignoring case and diacritics; all of them (#535). */
+  q?: string;
+  /** Only groups with an upcoming published event, members-only too (#535). */
+  upcoming?: boolean;
 };
 
 /** A group as listed on /skupiny. */

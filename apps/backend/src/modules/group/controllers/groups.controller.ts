@@ -79,6 +79,8 @@ export class GroupsController {
       localityId: query.localityId,
       activityIds: query.activityId,
       categoryIds: query.categoryId,
+      q: query.q,
+      upcoming: query.upcoming,
     });
     return groups.map(GroupResponseDto.fromDomain);
   }

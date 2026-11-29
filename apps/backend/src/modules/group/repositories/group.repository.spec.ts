@@ -641,4 +641,50 @@ describe('GroupRepository: findActiveGroups in Czech order (#370)', () => {
     ).resolves.toEqual([]);
     expect(prisma.group.findMany).toHaveBeenCalledTimes(1);
   });
+
+  it('the search (#535) keeps groups with every word in the name or the description', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.group.findMany
+      .mockResolvedValueOnce([
+        { id: 'v', name: 'Volejbal Sokol Vinohrady', description: null },
+        { id: 'd', name: 'Deskovky', description: 'Hrajeme na VINOHRADECH.' },
+        {
+          id: 'l',
+          name: 'Běžci z Letné',
+          description: 'Okruh Letenskou plání',
+        },
+      ] as never)
+      .mockResolvedValueOnce([
+        row('v', 'Volejbal Sokol Vinohrady'),
+        row('d', 'Deskovky'),
+      ] as never);
+
+    const groups = await new GroupRepository(prisma).findActiveGroups({
+      filters: { q: 'vinohrad' },
+      limit: 10,
+    });
+
+    expect(groups.map(({ id }) => id)).toEqual(['d', 'v']);
+    expect(prisma.group.findMany.mock.calls[0]?.[0]?.select).toEqual({
+      id: true,
+      name: true,
+      description: true,
+    });
+  });
+
+  it('without a search it reads no descriptions', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.group.findMany.mockResolvedValueOnce([] as never);
+
+    await new GroupRepository(prisma).findActiveGroups({
+      filters: { q: '  ' },
+      limit: 3,
+    });
+
+    expect(prisma.group.findMany.mock.calls[0]?.[0]?.select).toEqual({
+      id: true,
+      name: true,
+      description: false,
+    });
+  });
 });
