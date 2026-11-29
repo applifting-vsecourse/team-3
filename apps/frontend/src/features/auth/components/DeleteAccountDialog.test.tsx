@@ -54,8 +54,13 @@ describe("Smazat účet (#64, B-080)", () => {
     const groups = within(dialog).getByRole("list", { name: "Skupiny bez jiného správce" })
     expect(within(groups).getByRole("link", { name: "Běžci Letná" })).toHaveAttribute(
       "href",
-      "/skupiny/g1",
+      "/skupiny/g1/sprava",
     )
+    // the whole list is the dialog's description, read when it opens (review #514)
+    const description = within(dialog).getByText(/Smazání nejde vrátit/).parentElement
+    expect(dialog).toHaveAttribute("aria-describedby", description?.id)
+    expect(description).toHaveTextContent("Tvoje nadcházející akce se zruší (2)")
+    expect(description).toContainElement(groups)
   })
 
   it("asks for the password and sends it as typed", async () => {

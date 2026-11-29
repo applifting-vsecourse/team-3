@@ -637,6 +637,25 @@ describe('GroupsService', () => {
       expect(repository.deactivateGroup).not.toHaveBeenCalled();
     });
 
+    // the account deletion (#64, review #514) deactivates through it too
+    it('deactivateAndNotify tells the same people without an admin check', async () => {
+      const { repository, service, notifications } = setup();
+      const at = new Date('2026-11-29T10:00:00Z');
+      repository.deactivateGroup.mockResolvedValue(['e1']);
+
+      await expect(service.deactivateAndNotify('g1', at)).resolves.toEqual([
+        'e1',
+      ]);
+
+      expect(repository.isActiveAdmin).not.toHaveBeenCalled();
+      expect(repository.deactivateGroup).toHaveBeenCalledWith('g1', at);
+      expect(notifications.notify).toHaveBeenCalledTimes(1);
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'event-cancelled',
+        eventId: 'e1',
+      });
+    });
+
     it('a deactivated group is read-only: 409 GROUP_INACTIVE, nothing is written', async () => {
       const { repository, service } = setup();
       repository.findGroupById.mockResolvedValue({

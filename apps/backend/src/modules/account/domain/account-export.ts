@@ -102,6 +102,20 @@ export const exportRatingReceivedSelect = {
   user: person,
 } satisfies Prisma.RatingSelect;
 
+/**
+ * Stars and comments the person gave the participants of their events as
+ * organizer (#180, review #514). ParticipantRating has no author column: the
+ * author is the event's organizer. The participant by name only.
+ */
+export const exportParticipantRatingGivenSelect = {
+  stars: true,
+  comment: true,
+  createdAt: true,
+  deletedAt: true,
+  event: eventRef,
+  participation: { select: { user: person } },
+} satisfies Prisma.ParticipantRatingSelect;
+
 export const exportFriendshipSelect = {
   status: true,
   createdAt: true,
@@ -183,6 +197,9 @@ export type AccountExportRows = {
   }>[];
   ratingsReceivedAsOrganizer: Prisma.RatingGetPayload<{
     select: typeof exportRatingReceivedSelect;
+  }>[];
+  participantRatingsGiven: Prisma.ParticipantRatingGetPayload<{
+    select: typeof exportParticipantRatingGivenSelect;
   }>[];
   friendships: Prisma.FriendshipGetPayload<{
     select: typeof exportFriendshipSelect;
@@ -280,6 +297,13 @@ export function toAccountExport(
     })),
     ratingsReceivedAsOrganizer: rows.ratingsReceivedAsOrganizer.map(
       ({ user, ...rating }) => ({ ...rating, author: user.name }),
+    ),
+    participantRatingsGiven: rows.participantRatingsGiven.map(
+      ({ deletedAt, participation, ...rating }) => ({
+        ...rating,
+        participant: participation.user.name,
+        removedByModeration: deletedAt !== null,
+      }),
     ),
     friendships: rows.friendships.map((row) => {
       const sent = row.requesterId === userId;

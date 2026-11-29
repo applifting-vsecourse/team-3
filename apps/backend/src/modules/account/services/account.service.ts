@@ -11,7 +11,7 @@ import {
 } from '@/modules/account/domain/account-export';
 import { AccountRepository } from '@/modules/account/repositories/account.repository';
 import { EventsService } from '@/modules/event/services/events.service';
-import { GroupRepository } from '@/modules/group/repositories/group.repository';
+import { GroupsService } from '@/modules/group/services/groups.service';
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import {
   BetterAuth,
@@ -77,7 +77,7 @@ export class AccountService {
   constructor(
     private readonly repository: AccountRepository,
     private readonly events: EventsService,
-    private readonly groups: GroupRepository,
+    private readonly groups: GroupsService,
     private readonly notifications: NotificationService,
     @InjectBetterAuth private readonly betterAuth: BetterAuth,
   ) {}
@@ -108,10 +108,12 @@ export class AccountService {
    * Deletes the account (B-080) once the person proved it is them
    * (`decideConfirmation`). In this order, so a failure halfway leaves an
    * account that can try again, never a deleted one with live events:
-   * 1. the groups they run alone are deactivated (B-051: their upcoming
-   *    events are cancelled, waiting requests removed);
-   * 2. their upcoming events are cancelled with a reason, the participants
-   *    told as by „Zrušit akci“;
+   * 1. the groups they run alone are deactivated as by „Deaktivovat
+   *    skupinu“ (B-051: their upcoming events are cancelled, the
+   *    participants told, waiting requests removed);
+   * 2. their other upcoming events are cancelled with a reason, the
+   *    participants told as by „Zrušit akci“. Their events in the groups of
+   *    step 1 are cancelled already, so nobody hears of one twice;
    * 3. the account is anonymized and signed out everywhere, in one
    *    transaction (AccountRepository.deleteAccount);
    * 4. organizers of events they had a place at hear they left.
@@ -152,7 +154,7 @@ export class AccountService {
     for (const group of groupsRunAlone(
       await this.repository.findAdminMemberships(userId),
     )) {
-      await this.groups.deactivateGroup(group.id, now);
+      await this.groups.deactivateAndNotify(group.id, now);
     }
     await this.events.cancelOrganizedEvents(
       userId,

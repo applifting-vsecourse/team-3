@@ -5,7 +5,6 @@ import { Loader2, Trash2 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { ROUTES } from "@/app/routes"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -108,47 +107,59 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
           >
             <DialogHeader>
               <DialogTitle>Smazat účet?</DialogTitle>
-              <DialogDescription>
-                Smazání nejde vrátit. Jestli chceš svoje data mít, stáhni si je nejdřív.
+              {/* the whole „what happens“ is the description, so a screen reader reads it
+                  when the dialog opens (review #514) */}
+              <DialogDescription asChild>
+                <div className="flex flex-col gap-3 text-left text-foreground">
+                  <p className="text-muted-foreground">
+                    Smazání nejde vrátit. Jestli chceš svoje data mít, stáhni si je nejdřív.
+                  </p>
+                  <ul className="flex list-disc flex-col gap-1 pl-5">
+                    {summary.upcomingOrganizedCount > 0 ? (
+                      <li>
+                        Tvoje nadcházející akce se zruší ({summary.upcomingOrganizedCount}) a
+                        účastníkům přijde upozornění.
+                      </li>
+                    ) : null}
+                    <li>
+                      Z nadcházejících akcí se odhlásíš, ze skupin odejdeš a přátelství se zruší.
+                    </li>
+                    <li>
+                      U proběhlých akcí a hodnocení bude místo tvého jména „Smazaný uživatel“.
+                    </li>
+                    <li>
+                      Přihlásit se už nepůjde. Stejný e-mail můžeš později použít k nové registraci.
+                    </li>
+                  </ul>
+                  {summary.groupsRunAlone.length ? (
+                    <>
+                      <p>
+                        Tyhle skupiny nemají jiného správce. Ve správě skupiny předej správcovství
+                        některému členovi, jinak se skupina deaktivuje a její nadcházející akce se
+                        zruší:
+                      </p>
+                      <ul
+                        aria-label="Skupiny bez jiného správce"
+                        className="flex list-disc flex-col gap-1 pl-5"
+                      >
+                        {summary.groupsRunAlone.map((group) => (
+                          <li key={group.id}>
+                            {/* „Předat správcovství“ lives in the group's management (#509) */}
+                            <Link
+                              to="/skupiny/$groupId/sprava"
+                              params={{ groupId: group.id }}
+                              className="underline underline-offset-4"
+                            >
+                              {group.name}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : null}
+                </div>
               </DialogDescription>
             </DialogHeader>
-            <ul className="flex list-disc flex-col gap-1 pl-5 text-sm">
-              {summary.upcomingOrganizedCount > 0 ? (
-                <li>
-                  Tvoje nadcházející akce se zruší ({summary.upcomingOrganizedCount}) a účastníkům
-                  přijde upozornění.
-                </li>
-              ) : null}
-              <li>Z nadcházejících akcí se odhlásíš, ze skupin odejdeš a přátelství se zruší.</li>
-              <li>U proběhlých akcí a hodnocení bude místo tvého jména „Smazaný uživatel“.</li>
-              <li>
-                Přihlásit se už nepůjde. Stejný e-mail můžeš později použít k nové registraci.
-              </li>
-            </ul>
-            {summary.groupsRunAlone.length ? (
-              <div className="flex flex-col gap-2 text-sm">
-                <p>
-                  Tyhle skupiny nemají jiného správce. Předej správu, jinak se skupina deaktivuje a
-                  její nadcházející akce se zruší:
-                </p>
-                <ul
-                  aria-label="Skupiny bez jiného správce"
-                  className="flex list-disc flex-col gap-1 pl-5"
-                >
-                  {summary.groupsRunAlone.map((group) => (
-                    <li key={group.id}>
-                      <Link
-                        to={ROUTES.groupDetail}
-                        params={{ groupId: group.id }}
-                        className="underline underline-offset-4"
-                      >
-                        {group.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
             <FormField
               control={form.control}
               name="secret"

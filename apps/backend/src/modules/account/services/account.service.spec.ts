@@ -1,6 +1,8 @@
 import { AccountRepository } from '@/modules/account/repositories/account.repository';
+import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { EventsService } from '@/modules/event/services/events.service';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
+import { GroupsService } from '@/modules/group/services/groups.service';
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import { BetterAuth } from '@/shared/auth/providers/better-auth.provider';
 import {
@@ -35,7 +37,7 @@ const request = (sessionCreatedAt: Date = now) =>
 const setup = () => {
   const repository = mock<AccountRepository>();
   const events = mock<EventsService>();
-  const groups = mock<GroupRepository>();
+  const groups = mock<GroupsService>();
   const notifications = mock<NotificationService>();
   repository.findAccount.mockResolvedValue({
     email: 'jana@example.com',
@@ -131,8 +133,71 @@ describe('AccountService.delete (B-080, #64)', () => {
 
     await service.delete('u1', { password: 'Tajne123' }, request(), now);
 
-    expect(groups.deactivateGroup).toHaveBeenCalledTimes(1);
-    expect(groups.deactivateGroup).toHaveBeenCalledWith('alone', now);
+    expect(groups.deactivateAndNotify).toHaveBeenCalledTimes(1);
+    expect(groups.deactivateAndNotify).toHaveBeenCalledWith('alone', now);
+  });
+
+  // review #514: as „Deaktivovat skupinu“ (#505), and the person's own event
+  // in the group is cancelled by the deactivation, so it is told of once
+  it('tells the participants of every cancelled event exactly once', async () => {
+    const notifications = mock<NotificationService>();
+    // the events as the database has them: the group's „Běh“ is Jana's own
+    const status: Record<string, string> = {
+      'own-in-group': 'published',
+      'other-in-group': 'published',
+      'own-elsewhere': 'published',
+    };
+    const groupRepository = mock<GroupRepository>();
+    groupRepository.deactivateGroup.mockImplementation(async () => {
+      const cancelled = ['own-in-group', 'other-in-group'].filter(
+        (id) => status[id] === 'published',
+      );
+      for (const id of cancelled) status[id] = 'cancelled';
+      return cancelled;
+    });
+    const eventRepository = mock<EventRepository>();
+    eventRepository.findUpcomingOrganized.mockImplementation(async () =>
+      ['own-in-group', 'own-elsewhere']
+        .filter((id) => status[id] === 'published')
+        .map((id) => ({ id, status: 'published' as const })),
+    );
+    eventRepository.cancelEvent.mockImplementation(async (id) => {
+      if (status[id] !== 'published') return false;
+      status[id] = 'cancelled';
+      return true;
+    });
+    const repository = mock<AccountRepository>();
+    repository.findAccount.mockResolvedValue({
+      email: 'jana@example.com',
+      hasPassword: true,
+    });
+    repository.findAdminMemberships.mockResolvedValue([
+      {
+        groupId: 'g1',
+        groupName: 'Běžci',
+        groupStatus: 'active',
+        activeAdminCount: 1,
+      },
+    ]);
+    repository.deleteAccount.mockResolvedValue([]);
+    const service = new AccountService(
+      repository,
+      new EventsService(eventRepository, notifications),
+      new GroupsService(groupRepository, notifications),
+      notifications,
+      mock<BetterAuth>(),
+    );
+
+    await service.delete('u1', { password: 'Tajne123' }, request(), now);
+
+    const cancelledNotices = notifications.notify.mock.calls
+      .map(([notification]) => notification)
+      .filter((notification) => notification.type === 'event-cancelled');
+    expect(cancelledNotices).toEqual([
+      { type: 'event-cancelled', eventId: 'own-in-group' },
+      { type: 'event-cancelled', eventId: 'other-in-group' },
+      { type: 'event-cancelled', eventId: 'own-elsewhere' },
+    ]);
   });
 
   it('tells the organizers of the events where a place was given up', async () => {

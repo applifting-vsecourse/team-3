@@ -1,5 +1,6 @@
 import {
   exportFriendshipSelect,
+  exportParticipantRatingGivenSelect,
   exportPartnerSkipSelect,
   exportProfileSelect,
   exportRatingReceivedSelect,
@@ -81,6 +82,16 @@ const rows = (): AccountExportRows => ({
       user: { name: 'Petr' },
     },
   ],
+  participantRatingsGiven: [
+    {
+      stars: 4,
+      comment: 'Spolehlivý spoluhráč.',
+      createdAt: at,
+      deletedAt: null,
+      event,
+      participation: { user: { name: 'Ondra' } },
+    },
+  ],
   friendships: [
     {
       status: 'accepted',
@@ -136,6 +147,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
       'groupMemberships',
       'notifications',
       'organizedEvents',
+      'participantRatingsGiven',
       'participations',
       'partnerSkips',
       'payments',
@@ -174,6 +186,20 @@ describe('account export (B-080, GDPR art. 20)', () => {
     });
   });
 
+  // review #514: what the person wrote about the participants of their events
+  it('has the ratings given to participants as organizer, the participant by name', () => {
+    expect(toAccountExport('me', rows(), now).participantRatingsGiven).toEqual([
+      {
+        stars: 4,
+        comment: 'Spolehlivý spoluhráč.',
+        createdAt: at,
+        event,
+        participant: 'Ondra',
+        removedByModeration: false,
+      },
+    ]);
+  });
+
   it('names the other person of a friendship and which way it went', () => {
     expect(toAccountExport('me', rows(), now).friendships).toEqual([
       expect.objectContaining({ person: 'Eva', direction: 'sent' }),
@@ -208,6 +234,9 @@ describe('account export (B-080, GDPR art. 20)', () => {
       select: { name: true },
     });
     expect(exportRatingReceivedSelect.user).toEqual({ select: { name: true } });
+    expect(exportParticipantRatingGivenSelect.participation).toEqual({
+      select: { user: { select: { name: true } } },
+    });
     expect(exportPartnerSkipSelect.skipped).toEqual({
       select: { name: true },
     });

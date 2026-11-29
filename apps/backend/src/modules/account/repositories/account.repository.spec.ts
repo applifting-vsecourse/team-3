@@ -144,6 +144,10 @@ describe('AccountRepository.exportRows (#64)', () => {
     expect(whereOf(prisma.friendRequestLog.findMany)).toEqual({
       requesterId: 'u1',
     });
+    // the author of a participant's rating is the event's organizer (review #514)
+    expect(whereOf(prisma.participantRating.findMany)).toEqual({
+      event: { organizerUserId: 'u1' },
+    });
     expect(whereOf(prisma.notificationLog.findMany)).toEqual({
       userId: 'u1',
       sentAt: { not: null },

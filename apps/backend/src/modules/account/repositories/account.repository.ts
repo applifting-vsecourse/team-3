@@ -13,6 +13,7 @@ import {
   exportMessageSelect,
   exportNotificationSelect,
   exportOrganizedEventSelect,
+  exportParticipantRatingGivenSelect,
   exportParticipationSelect,
   exportPartnerSkipSelect,
   exportPaymentSelect,
@@ -113,6 +114,7 @@ export class AccountRepository {
       groupMemberships,
       ratingsGiven,
       ratingsReceivedAsOrganizer,
+      participantRatingsGiven,
       friendships,
       notifications,
       eventMessages,
@@ -147,6 +149,12 @@ export class AccountRepository {
       this.prisma.rating.findMany({
         where: { deletedAt: null, event: { organizerUserId: userId } },
         select: exportRatingReceivedSelect,
+        orderBy: { createdAt: 'asc' },
+      }),
+      // the author of a participant's rating is the event's organizer
+      this.prisma.participantRating.findMany({
+        where: { event: { organizerUserId: userId } },
+        select: exportParticipantRatingGivenSelect,
         orderBy: { createdAt: 'asc' },
       }),
       this.prisma.friendship.findMany({
@@ -202,6 +210,7 @@ export class AccountRepository {
       groupMemberships,
       ratingsGiven,
       ratingsReceivedAsOrganizer,
+      participantRatingsGiven,
       friendships,
       notifications,
       eventMessages,
