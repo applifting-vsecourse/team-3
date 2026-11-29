@@ -12,6 +12,8 @@ import {
   Patch,
   Post,
   UseGuards,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
@@ -73,6 +75,14 @@ export class NotificationsController {
 
   @Patch('email-preferences')
   @UseGuards(WriteThrottlerGuard)
+  // the app has no global pipe: without this the DTO would check nothing
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
   @ApiOperation({
     summary:
       'Switch groups of e-mails on or off (PO-13); the upozornění in the centre always stay',
