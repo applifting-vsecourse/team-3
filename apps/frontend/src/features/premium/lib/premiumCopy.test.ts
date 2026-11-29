@@ -53,7 +53,7 @@ describe("premium copy (#354, #69)", () => {
 
   it("prices and the end of a topping in Prague time", () => {
     expect(formatPrice(99)).toBe("99 Kč")
-    expect(formatToppingEnd(new Date("2026-12-06T17:00:00Z"))).toBe("ne 6. 12. 18:00")
+    expect(formatToppingEnd(new Date("2026-12-06T17:00:00Z"))).toBe("6. 12. v 18:00")
   })
 
   it("the URL's Czech product", () => {

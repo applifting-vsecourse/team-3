@@ -96,7 +96,7 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Topovat akci" }))
 
     const dialog = await screen.findByRole("dialog", { name: "Použít 1 ze 3 topování?" })
-    expect(dialog).toHaveAccessibleDescription(/^Akce bude nahoře do st 2\. 12\. 11:00\./)
+    expect(dialog).toHaveAccessibleDescription(/^Akce bude nahoře do 2\. 12\. v 11:00\./)
     expect(within(dialog).getByRole("button", { name: "Zrušit" })).toBeInTheDocument()
     // the kit's dialog keeps the focus inside
     expect(dialog.contains(document.activeElement)).toBe(true)
@@ -110,7 +110,7 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
 
     expect(api.post).toHaveBeenCalledWith("events/e1/topping")
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Akce je topovaná do st 2. 12. 11:00."),
+      expect(toast.success).toHaveBeenCalledWith("Akce je topovaná do 2. 12. v 11:00."),
     )
     expect(onChange).toHaveBeenLastCalledWith(false)
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
@@ -169,7 +169,7 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Akce je topovaná" })
     expect(dialog).toHaveAccessibleDescription(
-      "Je nahoře v seznamech do út 1. 12. 10:00. Pak ji můžeš topovat znovu.",
+      "Je nahoře v seznamech do 1. 12. v 10:00. Pak ji můžeš topovat znovu.",
     )
     expect(within(dialog).queryByRole("button", { name: "Potvrdit" })).not.toBeInTheDocument()
   })

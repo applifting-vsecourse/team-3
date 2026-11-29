@@ -9,9 +9,10 @@ const dayFormat = new Intl.DateTimeFormat("cs-CZ", {
   month: "numeric",
   year: "numeric",
 })
+// no weekday: after „do“ it would need the genitive („do středy“), and the short „po“ reads
+// as the preposition („do po 30. 11.“, as in #529)
 const dayTimeFormat = new Intl.DateTimeFormat("cs-CZ", {
   timeZone: PRAGUE_TZ,
-  weekday: "short",
   day: "numeric",
   month: "numeric",
   hour: "numeric",
@@ -21,8 +22,12 @@ const dayTimeFormat = new Intl.DateTimeFormat("cs-CZ", {
 /** „29. 12. 2026“ */
 export const formatPlanDay = (date: Date): string => dayFormat.format(date)
 
-/** „ne 6. 12. 18:00“: when a topping ends — to the hour, it can end at the event's start. */
-export const formatToppingEnd = (date: Date): string => dayTimeFormat.format(date).replace(",", "")
+/** „6. 12. v 18:00“: when a topping ends — to the hour, it can end at the event's start. */
+export const formatToppingEnd = (date: Date): string => {
+  const parts = dayTimeFormat.formatToParts(date)
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value
+  return `${get("day")}. ${get("month")}. v ${get("hour")}:${get("minute")}`
+}
 
 /** „99 Kč“ */
 export const formatPrice = (crowns: number): string => `${crowns.toLocaleString("cs-CZ")}\u00a0Kč`
@@ -43,7 +48,7 @@ export const zOrZe = (count: number): string => {
 export const toppingQuestion = (total: number): string =>
   total === 1 ? "Použít tvoje poslední topování?" : `Použít 1 ${zOrZe(total)} ${total} topování?`
 
-/** „Akce bude nahoře do ne 6. 12. 18:00.“ */
+/** „Akce bude nahoře do 6. 12. v 18:00.“ */
 export const toppingUntilSentence = (endsAt: Date): string =>
   `Akce bude nahoře do ${formatToppingEnd(endsAt)}.`
 
