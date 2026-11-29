@@ -20,6 +20,7 @@ const setup = (
   });
   repository.findToppingEvent.mockResolvedValue({
     organizerUserId: 'org',
+    visibility: 'public',
     status: 'published',
     startsAt: inDays(5),
     promotedUntil: null,
@@ -234,6 +235,7 @@ describe('PremiumService topping (#69)', () => {
     const { repository, service } = setup();
     repository.findToppingEvent.mockResolvedValue({
       organizerUserId: 'org',
+      visibility: 'public',
       status: 'published',
       startsAt: inDays(5),
       promotedUntil: inDays(2),

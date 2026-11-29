@@ -8,6 +8,7 @@ type EventToppingProps = {
     id: string
     organizer: { id: string }
     status: string
+    visibility: string
     startsAt: Date
     isPromoted: boolean
   }
@@ -42,6 +43,8 @@ export function EventTopping({
     viewerId != null &&
     event.organizer.id === viewerId &&
     event.status === "published" &&
+    // only a public event shows in the lists a topping lifts (the API refuses the rest)
+    event.visibility === "public" &&
     event.startsAt > now
   if (!canTop) return null
   return (

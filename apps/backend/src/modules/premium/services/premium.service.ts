@@ -99,6 +99,12 @@ export const toppingRefused = (
         code: refusal,
         message: 'Akce už začala, topovat ji nejde.',
       });
+    case 'EVENT_NOT_PUBLIC':
+      return new ConflictException({
+        code: refusal,
+        message:
+          'Topovat jde jen veřejnou akci, jiné se v seznamech neukazují.',
+      });
     case 'ALREADY_PROMOTED':
       return new ConflictException({
         code: refusal,

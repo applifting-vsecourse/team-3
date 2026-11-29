@@ -39,6 +39,7 @@ const withEvent = (
 
 const anEvent = {
   organizerUserId: 'org',
+  visibility: 'public',
   status: 'published',
   startsAt: inDays(5),
   promotedUntil: null,

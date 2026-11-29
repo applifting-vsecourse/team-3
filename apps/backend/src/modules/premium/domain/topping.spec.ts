@@ -73,6 +73,7 @@ describe('toppingRefusal', () => {
   const event: ToppingEvent = {
     organizerUserId: 'org',
     status: 'published',
+    visibility: 'public',
     startsAt: inDays(5),
     promotedUntil: null,
   };
@@ -80,6 +81,15 @@ describe('toppingRefusal', () => {
   it('the organizer may top a published event ahead', () => {
     expect(toppingRefusal(event, 'org', now)).toBeNull();
   });
+
+  it.each(['members', 'private'])(
+    'a %s event can not be topped: it never shows in the lists a topping lifts',
+    (visibility) => {
+      expect(toppingRefusal({ ...event, visibility }, 'org', now)).toBe(
+        'EVENT_NOT_PUBLIC',
+      );
+    },
+  );
 
   it('a topping that ended may be followed by another', () => {
     expect(

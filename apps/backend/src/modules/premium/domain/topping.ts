@@ -52,6 +52,7 @@ export const TOPPING_REFUSALS = [
   'NOT_ORGANIZER',
   'EVENT_NOT_PUBLISHED',
   'EVENT_STARTED',
+  'EVENT_NOT_PUBLIC',
   'ALREADY_PROMOTED',
 ] as const;
 export type ToppingRefusal = (typeof TOPPING_REFUSALS)[number];
@@ -59,14 +60,16 @@ export type ToppingRefusal = (typeof TOPPING_REFUSALS)[number];
 export type ToppingEvent = {
   organizerUserId: string;
   status: string;
+  visibility: string;
   startsAt: Date;
   promotedUntil: Date | null;
 };
 
 /**
  * Whether the user may top the event now: only its organizer (not a group's other admins —
- * the topping is paid from one person's plan), a published event that hasn't started and
- * isn't topped already. Null = may.
+ * the topping is paid from one person's plan), a published public event that hasn't started and
+ * isn't topped already. A members-only or link-only event never shows in the lists a topping
+ * lifts, so a paid topping would do nothing there. Null = may.
  */
 export const toppingRefusal = (
   event: ToppingEvent,
@@ -76,6 +79,7 @@ export const toppingRefusal = (
   if (event.organizerUserId !== userId) return 'NOT_ORGANIZER';
   if (event.status !== 'published') return 'EVENT_NOT_PUBLISHED';
   if (event.startsAt <= now) return 'EVENT_STARTED';
+  if (event.visibility !== 'public') return 'EVENT_NOT_PUBLIC';
   if (isPromotedAt(event, now)) return 'ALREADY_PROMOTED';
   return null;
 };

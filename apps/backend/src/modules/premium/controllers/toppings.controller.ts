@@ -60,7 +60,8 @@ export class ToppingsController {
   @ApiResponse({ status: 404, description: 'EVENT_NOT_FOUND' })
   @ApiResponse({
     status: 409,
-    description: 'EVENT_NOT_PUBLISHED, EVENT_STARTED or ALREADY_PROMOTED',
+    description:
+      'EVENT_NOT_PUBLISHED, EVENT_STARTED, EVENT_NOT_PUBLIC or ALREADY_PROMOTED',
   })
   top(
     @Param('eventId') eventId: string,

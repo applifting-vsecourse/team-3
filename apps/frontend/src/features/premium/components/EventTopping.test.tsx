@@ -11,6 +11,7 @@ const event = {
   id: "e1",
   organizer: { id: "org" },
   status: "published",
+  visibility: "public",
   startsAt: new Date("2026-10-23T15:30:00Z"),
   isPromoted: false,
 }
@@ -35,6 +36,16 @@ describe("EventTopping: who sees „Topovat akci“ (#69)", () => {
     renderTopping()
     expect(screen.getByRole("button", { name: "Topovat akci" })).toBeInTheDocument()
   })
+
+  it.each(["members", "private"])(
+    "a %s event has no „Topovat akci“: it never shows in the lists a topping lifts",
+    (visibility) => {
+      renderTopping({ event: { ...event, visibility } })
+      expect(
+        screen.queryByRole("button", { name: /Topovat akci|Topováno/ }),
+      ).not.toBeInTheDocument()
+    },
+  )
 
   it("a topped event says so on the button", () => {
     renderTopping({ event: { ...event, isPromoted: true } })

@@ -107,6 +107,7 @@ export class PremiumRepository {
       select: {
         organizerUserId: true,
         status: true,
+        visibility: true,
         startsAt: true,
         promotedUntil: true,
       },
@@ -185,7 +186,7 @@ export class PremiumRepository {
     return this.prisma.$transaction(async (db) => {
       await this.lockUser(db, userId);
       const rows = await db.$queryRaw<ToppingEvent[]>`
-        SELECT "organizerUserId", "status"::text AS "status", "startsAt", "promotedUntil"
+        SELECT "organizerUserId", "status"::text AS "status", "visibility"::text AS "visibility", "startsAt", "promotedUntil"
         FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
       const event = rows[0];
       if (!event) return { ok: false, refusal: 'NOT_FOUND' };
