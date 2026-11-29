@@ -6,7 +6,8 @@ export type MembershipError =
   | 'MEMBER_BLOCKED'
   | 'NOT_MEMBER'
   | 'LAST_ADMIN'
-  | 'NOT_PENDING';
+  | 'NOT_PENDING'
+  | 'NOT_ACTIVE_MEMBER';
 
 /**
  * Joining (US-17): a public group takes the user in at once, a closed one
@@ -52,6 +53,27 @@ export function decideLeave(
     return { kind: 'error', error: 'LAST_ADMIN' };
   }
   return { kind: 'delete' };
+}
+
+/**
+ * „Předat správcovství“ (#466): an admin hands the group over to an active
+ * member, who becomes its admin while the giver becomes a member — and may
+ * then leave, which the last admin can't (LAST_ADMIN). Only to someone in
+ * the group: not a request, a block, an admin already, or oneself.
+ */
+export function decideAdminTransfer(
+  target: Membership | null,
+  isSelf: boolean,
+): { kind: 'ok' } | { kind: 'error'; error: MembershipError } {
+  if (
+    isSelf ||
+    !target ||
+    target.status !== 'active' ||
+    target.role === 'admin'
+  ) {
+    return { kind: 'error', error: 'NOT_ACTIVE_MEMBER' };
+  }
+  return { kind: 'ok' };
 }
 
 /** An admin approves or rejects only a request that is still pending. */
