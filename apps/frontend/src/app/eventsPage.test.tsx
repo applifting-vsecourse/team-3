@@ -69,6 +69,29 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+// #469: with nothing in the locality every tab said „0“, while the list and the landing page
+// show the nearest events
+describe("/akce: the quick picks' counts", () => {
+  it("show what each tab holds", async () => {
+    await renderEvents("/akce?lokalita=praha", [anEvent({ id: "e1" })], {
+      localities: [{ id: "l1", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }],
+    })
+
+    expect(await screen.findByRole("tab", { name: /^Všechny akce 1$/ })).toBeInTheDocument()
+  })
+
+  it("go without a count when no tab has an event, okolí included", async () => {
+    await renderEvents("/akce?lokalita=praha", [], {
+      localities: [{ id: "l1", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }],
+    })
+
+    const all = await screen.findByRole("tab", { name: /^Všechny akce/ })
+    await screen.findByText(/žádná nadcházející akce není|neodpovídá filtrům/)
+    expect(all).toHaveAccessibleName("Všechny akce")
+    expect(screen.getByRole("tab", { name: /^Tady chybíš/ })).toHaveAccessibleName("Tady chybíš")
+  })
+})
+
 // #298: the list and the map are the quick picks' tab panel
 describe("/akce: the tabs' panel", () => {
   it("is what the active tab points at, and not a Tab stop of its own", async () => {
@@ -189,6 +212,25 @@ describe("/akce: „Zrušit rychlý výběr“", () => {
 
     expect(app.state.location.search).toEqual({})
     expect(screen.queryByRole("button", { name: /Zrušit (vše|filtry)/ })).not.toBeInTheDocument()
+  })
+})
+
+// QA-01, QA-17: a tab says what it adds, so „Tady chybíš“ here and on the landing page read
+// the same and „Od dobře hodnocených“ names its rule
+describe("/akce: the pick's sentence under the band", () => {
+  it("names what the active pick shows, and goes with it", async () => {
+    stubMatchMedia(true)
+    await renderEvents("/akce")
+    await userEvent.click(await screen.findByRole("tab", { name: /^Tady chybíš/ }))
+    expect(await screen.findByText(/Chybí jim lidi do minima\./)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("tab", { name: /^Od dobře hodnocených/ }))
+    expect(
+      await screen.findByText(/s průměrem aspoň 4,5 z nejméně 3 hodnocení\./),
+    ).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("tab", { name: /^Všechny akce/ }))
+    expect(screen.queryByText(/Chybí jim lidi|z nejméně 3 hodnocení/)).not.toBeInTheDocument()
   })
 })
 
