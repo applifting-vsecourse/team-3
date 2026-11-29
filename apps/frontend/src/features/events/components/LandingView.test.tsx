@@ -189,7 +189,11 @@ describe("LandingView", () => {
           {
             key: "wellRated",
             events: [
-              anEvent({ id: "r1", title: "Deskovky", organizerRating: { average: 4.6, count: 12 } }),
+              anEvent({
+                id: "r1",
+                title: "Deskovky",
+                organizerRating: { average: 4.6, count: 12 },
+              }),
             ],
           },
         ],
