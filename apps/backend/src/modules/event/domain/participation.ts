@@ -1,3 +1,5 @@
+import { wouldOverfill } from './capacity';
+
 /** Mirrors the Prisma enum, so the domain doesn't depend on the client. */
 export type ParticipationStatus =
   'pending' | 'approved' | 'rejected' | 'withdrawn' | 'removed';
@@ -30,6 +32,8 @@ export type JoinState = {
   /** The user's participation in this event, if any. */
   existingStatus: ParticipationStatus | null;
   approvedCount: number;
+  /** People going outside the app (#556): they take places too. */
+  offAppCount: number;
 };
 
 /**
@@ -84,11 +88,9 @@ export function decideJoin(state: JoinState, now: Date): JoinDecision {
     return { ok: false, refusal: 'PARTICIPATION_REFUSED' };
   }
   // a request takes no place, but a full event takes none either (B-031):
-  // the organizer couldn't approve it, and waiting lists are not in the MVP
-  if (
-    state.maxParticipants !== null &&
-    state.approvedCount >= state.maxParticipants
-  ) {
+  // the organizer couldn't approve it, and waiting lists are not in the MVP;
+  // the people off the app (#556) fill it as well
+  if (wouldOverfill(state.maxParticipants, state, 1)) {
     return { ok: false, refusal: 'EVENT_FULL' };
   }
   const status =
@@ -117,6 +119,8 @@ export type RequestsState = {
   /** Null: no maximum, never full. */
   maxParticipants: number | null;
   approvedCount: number;
+  /** People going outside the app (#556): they take places too. */
+  offAppCount: number;
   /** The participation of each user whose request is decided; null for none. */
   requestStatuses: (ParticipationStatus | null)[];
 };
@@ -142,8 +146,7 @@ export function decideRequests(
   }
   if (
     decision === 'approve' &&
-    state.maxParticipants !== null &&
-    state.approvedCount + state.requestStatuses.length > state.maxParticipants
+    wouldOverfill(state.maxParticipants, state, state.requestStatuses.length)
   ) {
     return { ok: false, refusal: 'EVENT_FULL' };
   }

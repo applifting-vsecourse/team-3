@@ -52,6 +52,7 @@ import { CLOCK_TIME_ERROR, normalizeClockTime } from "@/features/events/lib/cloc
 import { dateToDay, dayToDate } from "@/features/events/lib/dateRange"
 import { nextDayEndHint } from "@/features/events/lib/endHint"
 import { formatDay } from "@/features/events/lib/formatEvent"
+import { offAppPlacesLeftHint, offAppRoom } from "@/features/events/lib/offAppCount"
 import { eventTimes, toPragueWallTime } from "@/features/events/lib/pragueTime"
 
 const count = (name: string) =>
@@ -82,6 +83,17 @@ const clockTime = (requiredMessage?: string) =>
     })
     .transform((value) => normalizeClockTime(value) ?? "")
 
+/**
+ * People going outside the app (#556): optional, empty is 0. A whole number from 0; whether
+ * they fit the maximum the schema checks against the approved.
+ */
+const offAppCountField = z
+  .string()
+  .trim()
+  .regex(/^(-?\d+)?$/, "Zadej celé číslo")
+  .refine((value) => Number(value) >= 0, "Počet nemůže být záporný")
+  .refine((value) => Number(value) <= EVENT_MAX_PARTICIPANTS, `Nejvýš ${EVENT_MAX_PARTICIPANTS}`)
+
 /** `approvedCount`: when editing, the maximum can't go below the people already in (#41). */
 const buildSchema = (approvedCount: number) =>
   z
@@ -108,6 +120,8 @@ const buildSchema = (approvedCount: number) =>
       minParticipants: count("minimum"),
       /** Optional (PO 26. 11.): empty means no maximum. */
       maxParticipants: z.union([z.literal(""), count("maximum")]),
+      /** #556: optional, empty is 0. */
+      offAppCount: offAppCountField,
       approvalMode: z.enum(["open", "approval"]),
       /** #86: an e-mail for each sign-up; only for an open event. */
       emailOnJoin: z.boolean(),
@@ -160,6 +174,22 @@ const buildSchema = (approvedCount: number) =>
         path: ["maxParticipants"],
       },
     )
+    // #556: the approved and the people off the app together never above the maximum; the API
+    // says the same (capacityChangeProblem)
+    .superRefine((values, context) => {
+      const room = offAppRoom(values.maxParticipants, approvedCount)
+      if (room === null || Number(values.maxParticipants) < approvedCount) return
+      if (Number(values.offAppCount || 0) > room) {
+        context.addIssue({
+          code: "custom",
+          path: ["offAppCount"],
+          message:
+            room === 0
+              ? "Místa už zabrali přihlášení z aplikace, lidi mimo aplikaci přidat nejde"
+              : `Mimo aplikaci můžeš zadat nejvýš ${room}, víc míst akce nemá`,
+        })
+      }
+    })
 
 type FormValues = z.input<ReturnType<typeof buildSchema>>
 
@@ -290,6 +320,8 @@ export function EventForm({
       end: initialEnd,
       minParticipants: initialValues?.minParticipants?.toString() ?? "",
       maxParticipants: initialValues?.maxParticipants?.toString() ?? "",
+      // 0 stays empty: the placeholder says it
+      offAppCount: initialValues?.offAppCount ? initialValues.offAppCount.toString() : "",
       approvalMode: initialValues?.approvalMode ?? "open",
       emailOnJoin: initialValues?.emailOnJoin ?? false,
       visibility: initialValues?.visibility ?? "public",
@@ -313,6 +345,12 @@ export function EventForm({
 
   const localityId = useWatch({ control: form.control, name: "localityId" })
   const place = useWatch({ control: form.control, name: "place" })
+  const [watchedMax, watchedOffApp] = useWatch({
+    control: form.control,
+    name: ["maxParticipants", "offAppCount"],
+  })
+  // #556: what's left for sign-ups in the app once the people off the app are in
+  const offAppPlacesLeft = offAppPlacesLeftHint(watchedMax, watchedOffApp, approvedCount)
   const [watchedDay, watchedStart, watchedEnd] = useWatch({
     control: form.control,
     name: ["day", "start", "end"],
@@ -377,6 +415,8 @@ export function EventForm({
               // empty: no maximum; null also removes one when editing
               maxParticipants:
                 values.maxParticipants === "" ? null : Number(values.maxParticipants),
+              // #556: empty is nobody
+              offAppCount: values.offAppCount === "" ? 0 : Number(values.offAppCount),
               approvalMode: values.approvalMode,
               // an event with approval e-mails every request anyway (#177)
               ...(canSetEmailOnJoin
@@ -646,6 +686,33 @@ export function EventForm({
                   )}
                 />
               </div>
+              <FormField
+                control={form.control}
+                name="offAppCount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Lidé mimo aplikaci</FormLabel>
+                    <FormControl>
+                      <Input
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        max={EVENT_MAX_PARTICIPANTS}
+                        placeholder="0"
+                        // as wide as one of the fields above
+                        className="h-11 w-[calc(50%-0.375rem)]"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormDescription>
+                      Kdo jde a nepřihlásí se tu, třeba se domluvil přímo s tebou. Počítají se do
+                      minima i maxima, jména ani hodnocení nemají.
+                      {offAppPlacesLeft ? ` ${offAppPlacesLeft}` : null}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <p className="text-sm text-muted-foreground">
                 {isEdit
                   ? `Maximum nejde snížit pod počet přihlášených (${approvedCount}). Bez maxima se může přihlásit kdokoli.`

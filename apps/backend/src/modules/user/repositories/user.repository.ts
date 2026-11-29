@@ -135,6 +135,7 @@ export class UserRepository {
           organizerUserId: true,
           address: true,
           minParticipants: true,
+          offAppCount: true,
           locality: { select: { id: true, slug: true, name: true } },
           activity: {
             select: {

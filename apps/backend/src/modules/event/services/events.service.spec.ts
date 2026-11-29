@@ -58,7 +58,7 @@ const anEvent = (id: string, approvedCount: number): PublicEvent => ({
   maxParticipants: 6,
   approvalMode: 'open',
   capacity: computeCapacity(
-    { minParticipants: 3, maxParticipants: 6 },
+    { minParticipants: 3, maxParticipants: 6, offAppCount: 0 },
     approvedCount,
   ),
   isPromoted: false,
@@ -568,7 +568,7 @@ describe('EventsService.getEventDetail', () => {
       const { service } = setup(
         aDetail({
           capacity: computeCapacity(
-            { minParticipants: 3, maxParticipants: 6 },
+            { minParticipants: 3, maxParticipants: 6, offAppCount: 0 },
             6,
           ),
         }),
@@ -704,6 +704,7 @@ describe('EventsService.createEvent', () => {
     endsAt: null,
     minParticipants: 3,
     maxParticipants: 6,
+    offAppCount: 0,
     approvalMode: 'open',
     emailOnJoin: false,
     groupId: null,
@@ -1000,6 +1001,7 @@ describe('EventsService participation', () => {
         isOutsideGroup: false,
         existingStatus: null,
         approvedCount: 2,
+        offAppCount: 0,
       }),
     );
     repository.findParticipationStatus.mockResolvedValue('approved');
@@ -1099,6 +1101,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: detail.startsAt,
         endsAt: detail.endsAt,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1128,6 +1131,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1153,6 +1157,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1176,6 +1181,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1205,6 +1211,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1465,6 +1472,7 @@ describe('EventsService.decideRequests (#53)', () => {
           startsAt: detail.startsAt,
           maxParticipants: 6,
           approvedCount: 2,
+          offAppCount: 0,
           requestStatuses: userIds.map(() => 'pending'),
         }),
     );
@@ -1523,6 +1531,7 @@ describe('EventsService.decideRequests (#53)', () => {
           startsAt: aDetail().startsAt,
           maxParticipants: 6,
           approvedCount: 6,
+          offAppCount: 0,
           requestStatuses: userIds.map(() => 'pending'),
         }),
     );
@@ -1547,6 +1556,7 @@ describe('EventsService.decideRequests (#53)', () => {
           startsAt: aDetail().startsAt,
           maxParticipants: 6,
           approvedCount: 2,
+          offAppCount: 0,
           requestStatuses: ['withdrawn'],
         }),
     );
@@ -1591,6 +1601,7 @@ describe('EventsService notifications (#177)', () => {
     isOutsideGroup: false,
     existingStatus: null,
     approvedCount: 2,
+    offAppCount: 0,
   });
 
   const setup = (
@@ -1620,6 +1631,7 @@ describe('EventsService notifications (#177)', () => {
         startsAt: detail.startsAt,
         endsAt: detail.endsAt,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1631,6 +1643,7 @@ describe('EventsService notifications (#177)', () => {
           startsAt,
           maxParticipants: 6,
           approvedCount: 2,
+          offAppCount: 0,
           requestStatuses: userIds.map(() => 'pending'),
         }),
     );
@@ -1933,6 +1946,7 @@ describe('EventsService notifications (#177)', () => {
       address: 'Herna Karlín, Praha 8',
       cancelReason: 'Herna má zavřeno.',
       approvedCount: 2,
+      offAppCount: 0,
       maxParticipants: 6,
       organizerId: 'u1',
       emailOnJoin: false,
@@ -2433,6 +2447,7 @@ describe('EventsService and the superadmin (#308)', () => {
         startsAt: detail.startsAt,
         endsAt: detail.endsAt,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),

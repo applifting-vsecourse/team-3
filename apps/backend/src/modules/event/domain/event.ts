@@ -194,6 +194,11 @@ export type NewEvent = {
   endsAt: Date | null;
   minParticipants: number;
   maxParticipants: number | null;
+  /**
+   * People going outside the app (#556): they count to the minimum and the
+   * maximum, but have no names. Never more than the maximum.
+   */
+  offAppCount: number;
   approvalMode: 'open' | 'approval';
   /** An e-mail to the organizer for each sign-up to an open event (#86). */
   emailOnJoin: boolean;
@@ -217,6 +222,7 @@ export type EventChanges = Partial<
     | 'endsAt'
     | 'minParticipants'
     | 'maxParticipants'
+    | 'offAppCount'
     | 'emailOnJoin'
   >
 >;

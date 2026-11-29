@@ -24,7 +24,10 @@ const aView = (overrides: Partial<EventDetailView> = {}): EventDetailView => ({
   group: null,
   minParticipants: 3,
   maxParticipants: 6,
-  capacity: computeCapacity({ minParticipants: 3, maxParticipants: 6 }, 2),
+  capacity: computeCapacity(
+    { minParticipants: 3, maxParticipants: 6, offAppCount: 0 },
+    2,
+  ),
   isPromoted: false,
   imageKey: null,
   description: null,

@@ -22,6 +22,8 @@ export type InvitationEvent = {
   endsAt: Date | null;
   status: 'published' | 'cancelled' | 'hidden' | 'deleted';
   minParticipants: number;
+  /** People off the app (#556) count to the minimum, but get no invitation. */
+  offAppCount: number;
   organizerUserId: string;
   organizer: InvitationRecipient;
   participations: {

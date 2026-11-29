@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router"
 import { ROUTES } from "@/app/routes"
 import { ActivityLine } from "@/components/ActivityLine/ActivityLine"
 import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
-import { gatheredLabel, missedMinimumLabel, wasHeld } from "@/lib/occupancy"
+import { gatheredLabel, missedMinimumLabel, takenCount, wasHeld } from "@/lib/occupancy"
 
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
 import { EventPhoto } from "@/features/events/components/EventPhoto"
@@ -33,6 +33,8 @@ type PastEventCardProps = {
     | "activity"
     | "locality"
     | "approvedCount"
+    // the people off the app came too (#556): „Sešlo se“ counts them
+    | "offAppCount"
     // required, so no caller forgets it: above 0 it didn't take place, „Nekonalo se“ (#61,
     // review #323 — the public profile once sent none and said „Proběhlo“)
     | "missingToMin"
@@ -80,13 +82,10 @@ export function PastEventCard({
     isCancelled
       ? "Akce se nekonala"
       : isNotHeld
-        ? missedMinimumLabel({
-            approvedCount: event.approvedCount,
-            missingToMin: event.missingToMin,
-          })
+        ? missedMinimumLabel(event)
         : rating?.kind === "given"
-          ? [gatheredLabel(event.approvedCount), `tvoje ★ ${rating.stars}`]
-          : gatheredLabel(event.approvedCount),
+          ? [gatheredLabel(takenCount(event)), `tvoje ★ ${rating.stars}`]
+          : gatheredLabel(takenCount(event)),
     detail,
   ]
     .flat()

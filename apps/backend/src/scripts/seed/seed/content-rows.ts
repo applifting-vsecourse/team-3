@@ -317,6 +317,7 @@ export function notificationMessage(
     address: '',
     cancelReason: null,
     approvedCount: 0,
+    offAppCount: 0,
     maxParticipants: null,
     organizerId: '',
     emailOnJoin: false,

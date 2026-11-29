@@ -25,6 +25,7 @@ const event = (
   endsAt: null,
   address: 'Hala Strahov, Vaníčkova 2, Praha 6',
   minParticipants: 1,
+  offAppCount: 0,
   locality: { id: 'p6', slug: 'praha-6', name: 'Praha' },
   activity: {
     id: 'volejbal',

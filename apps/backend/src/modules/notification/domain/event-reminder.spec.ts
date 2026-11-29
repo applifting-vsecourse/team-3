@@ -50,6 +50,21 @@ describe('who gets a reminder', () => {
     ]);
   });
 
+  it('the people off the app (#556) count to the minimum: reached, no overview', () => {
+    // 2 approved + 2 off the app of a minimum of 4
+    expect(sent({ ...reminderEvent(), offAppCount: 2 }, before(23))).toEqual([
+      'participant:alice',
+      'participant:bob',
+    ]);
+    expect(sent({ ...reminderEvent(), offAppCount: 2 }, before(47))).toEqual(
+      [],
+    );
+    // 2 + 1 of 4: still short, the overview goes
+    expect(sent({ ...reminderEvent(), offAppCount: 1 }, before(47))).toEqual([
+      'organizer-48h:organizer',
+    ]);
+  });
+
   it('two days before: only the organizer overview', () => {
     expect(sent(reminderEvent(), before(47))).toEqual([
       'organizer-48h:organizer',
@@ -208,6 +223,20 @@ describe('Czech wording', () => {
     expect(email.details).toContainEqual({
       label: 'Obsazenost',
       value: '2 z minima 4',
+    });
+  });
+
+  it('the overview counts the people off the app (#556) and says how many they are', () => {
+    const { email, subject } = composeOrganizerOverview(
+      { ...reminderEvent(), minParticipants: 6, offAppCount: 1 },
+      before(23),
+      'https://hobbyhub.test',
+      false,
+    );
+    expect(subject).toBe('Do minima chybí 3 lidé: Večer u deskovek');
+    expect(email.details).toContainEqual({
+      label: 'Obsazenost',
+      value: '3 z minima 6 (1 mimo aplikaci)',
     });
   });
 

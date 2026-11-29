@@ -1,6 +1,6 @@
 import type { CapacityStatus } from "@/components/StatusBadge/StatusBadge"
 import { inSentence } from "@/lib/inSentence"
-import { missedMinimumLabel, wasHeld } from "@/lib/occupancy"
+import { missedMinimumLabel, takenCount, wasHeld } from "@/lib/occupancy"
 
 import {
   PUBLIC_EVENTS_LIMIT,
@@ -226,7 +226,8 @@ export const groupEventTail = (event: GroupEvent): string | undefined =>
  * (#61): „do minima chyběli 2 lidé“; members-only says so as upcoming ones do.
  */
 export function pastEventFacts(event: GroupEvent): string {
-  const count = event.approvedCount
+  // the people off the app came too (#556)
+  const count = takenCount(event)
   const came = !wasHeld(event)
     ? inSentence(missedMinimumLabel(event))
     : count === 1

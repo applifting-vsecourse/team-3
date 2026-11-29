@@ -134,6 +134,7 @@ The Figma page „Design system“ is the reference, and each component's descri
   - A count is approved participants of the maximum with the minimum: „5 z 12 · min. 6“ — never „5/12“, never free places as a fraction (Figma C-01d, C-02d).
   - **The line never repeats „chybí X“ where the badge beside it says „Chybí X“.** Where the badge is the user's place (Moje akce › Přihlášen: „Jdu“, „Čeká na schválení“), the line starts with it: „chybí 1 · 5 z 12 · min. 6“.
   - Pořádám adds the requests: „4 z 5 · min. 3 · 2 žádosti“. A cancelled event has only the count.
+  - People off the app (#556) are in every count; where a count shows they are said apart: „8 z 12, z toho 5 mimo aplikaci · min. 6“, and after the names in „Kdo jde“ „+5 mimo aplikaci“.
   - On the detail the bar's status „Chybí ještě 2“ / „4 volná místa“ / „Plno“ and the participants heading „Kdo jde · 4 z 5“. Czech plural forms everywhere: „1 volné místo“, „2 volná místa“, „5 volných míst“.
   - What sits on an event card around the badge (place, district) is the card's layout — Event card above (#248).
 - **Status badge** (Figma: Status badge) — `StatusBadge`: 24 px tall, `rounded-full border px-2 text-xs font-semibold`. The label always comes from the data (the Figma default text is a placeholder). On a narrow event card, move the capacity bar to the next line before wrapping the label. If the label alone is too wide, let it wrap and grow taller than 24 px. Keep distance visible on the place line, shortening the place text first.

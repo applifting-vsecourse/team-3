@@ -44,6 +44,20 @@ class MaxNotBelowMin implements ValidatorConstraintInterface {
   }
 }
 
+@ValidatorConstraint({ name: 'offAppWithinMax' })
+class OffAppWithinMax implements ValidatorConstraintInterface {
+  validate(offAppCount: number, args: ValidationArguments): boolean {
+    const { maxParticipants } = args.object as CreateEventDto;
+    return (
+      typeof maxParticipants !== 'number' || offAppCount <= maxParticipants
+    );
+  }
+
+  defaultMessage(): string {
+    return 'offAppCount must not be higher than maxParticipants';
+  }
+}
+
 @ValidatorConstraint({ name: 'endsAfterStart' })
 class EndsAfterStart implements ValidatorConstraintInterface {
   validate(endsAt: unknown, args: ValidationArguments): boolean {
@@ -166,6 +180,20 @@ export class CreateEventDto {
   @Max(EVENT_MAX_PARTICIPANTS)
   @Validate(MaxNotBelowMin)
   maxParticipants?: number | null;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    default: 0,
+    example: 3,
+    description:
+      'People going outside the app (#556): they count to min and max, so at most maxParticipants',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(EVENT_MAX_PARTICIPANTS)
+  @Validate(OffAppWithinMax)
+  offAppCount?: number;
 
   @ApiProperty({
     enum: APPROVAL_MODES,

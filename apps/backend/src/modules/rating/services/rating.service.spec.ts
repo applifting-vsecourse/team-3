@@ -45,6 +45,7 @@ const event: RatedEvent = {
   organizer: { id: 'u-petra', name: 'Petra Nováková' },
   group: null,
   approvedCount: 5,
+  offAppCount: 0,
   missingToMin: 0,
   imageKey: null,
 };
@@ -59,6 +60,7 @@ const snapshot = (
     endsAt,
     minParticipants: 4,
     approvedCount: 5,
+    offAppCount: 0,
     organizerUserId: 'u-petra',
     raterId: 'u-jakub',
     participationStatus: 'approved',

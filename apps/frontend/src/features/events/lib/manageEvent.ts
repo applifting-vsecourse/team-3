@@ -1,3 +1,5 @@
+import { takenCount } from "@/lib/occupancy"
+
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 
 /**
@@ -54,13 +56,13 @@ export function peopleLabel(count: number): string {
  * the steps of this event, from its own rules — how people join, its minimum, the rating after.
  */
 export function eventEmptySteps(
-  event: Pick<EventDetail, "approvalMode" | "missingToMin" | "approvedCount">,
+  event: Pick<EventDetail, "approvalMode" | "missingToMin" | "approvedCount" | "offAppCount">,
 ): string[] {
   // the organizer may already have a place (Q12): count who is still missing (review #382)
   const toMinimum =
     event.missingToMin <= 0
       ? "Minimum je splněné, akce se koná – u akce je „Koná se“."
-      : `Jakmile se přihlásí ${event.approvedCount > 0 ? "ještě " : ""}${peopleLabel(event.missingToMin)}, akce se koná – u akce se ukáže „Koná se“.`
+      : `Jakmile se přihlásí ${takenCount(event) > 0 ? "ještě " : ""}${peopleLabel(event.missingToMin)}, akce se koná – u akce se ukáže „Koná se“.`
   return [
     "Sdílej odkaz – v chatu party, ve skupině nebo na sítích.",
     event.approvalMode === "approval"

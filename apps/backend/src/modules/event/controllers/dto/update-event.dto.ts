@@ -42,7 +42,7 @@ const IsPartOfPlace = (): PropertyDecorator =>
  * PATCH /events/:id (B-028, #41): the fields the form lets the organizer
  * change. Not the activity nor the way of joining (design decision for
  * D-02): sending them is a 400 thanks to `forbidNonWhitelisted`. Rules that
- * need the stored event (max ≥ min, max ≥ approved, a future start) are the
+ * need the stored event (max ≥ min, max ≥ approved + off the app, a future start) are the
  * service's.
  */
 export class UpdateEventDto {
@@ -126,6 +126,17 @@ export class UpdateEventDto {
   @Min(1)
   @Max(EVENT_MAX_PARTICIPANTS)
   maxParticipants?: number | null;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    description:
+      'People going outside the app (#556); with the approved never above the maximum (the service checks it)',
+  })
+  @IsOptionalNotNull()
+  @IsInt()
+  @Min(0)
+  @Max(EVENT_MAX_PARTICIPANTS)
+  offAppCount?: number;
 
   @ApiPropertyOptional({
     description:

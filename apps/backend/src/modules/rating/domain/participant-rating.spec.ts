@@ -18,6 +18,7 @@ const state = (
   startsAt: yesterday,
   minParticipants: 4,
   approvedCount: 5,
+  offAppCount: 0,
   endsAt: null,
   organizerUserId: 'u-petra',
   raterId: 'u-petra',
@@ -134,6 +135,7 @@ describe('eventNotRatable (#66)', () => {
     endsAt: null,
     minParticipants: 4,
     approvedCount: 4,
+    offAppCount: 0,
   };
 
   it('null for an event that took place within 14 days', () => {
@@ -165,6 +167,13 @@ describe('eventNotRatable (#66)', () => {
     );
     // exactly the minimum took place
     expect(eventNotRatable({ ...event, approvedCount: 4 }, now)).toBeNull();
+    // the people off the app (#556) count: 1 in the app + 3 off it reach 4
+    expect(
+      eventNotRatable({ ...event, approvedCount: 1, offAppCount: 3 }, now),
+    ).toBeNull();
+    expect(
+      eventNotRatable({ ...event, approvedCount: 1, offAppCount: 2 }, now),
+    ).toBe('EVENT_NOT_HELD');
     // before it ends nobody can tell, so it is not over yet
     expect(
       eventNotRatable({ ...event, approvedCount: 0, startsAt: tomorrow }, now),
@@ -179,6 +188,7 @@ describe('decideParticipantRatings – several at once (#314)', () => {
     endsAt: null,
     minParticipants: 2,
     approvedCount: 3,
+    offAppCount: 0,
     organizerUserId: 'u-petra',
   };
   const approved = (participantId: string): RatedParticipantState => ({
@@ -264,6 +274,7 @@ describe('RATING_DELETED: a different order for the event and for participants (
     endsAt: null,
     minParticipants: 2,
     approvedCount: 3,
+    offAppCount: 0,
     organizerUserId: 'u-petra',
   };
 

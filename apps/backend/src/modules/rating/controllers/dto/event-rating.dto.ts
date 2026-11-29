@@ -154,6 +154,12 @@ export class RatedEventDto {
   approvedCount!: number;
   @ApiProperty({
     description:
+      'People who went outside the app (#556); they count to the minimum, nobody rates them',
+    example: 0,
+  })
+  offAppCount!: number;
+  @ApiProperty({
+    description:
       'How many were missing to the minimum; above 0 the event did not take place („Nekonalo se“)',
     example: 0,
   })
@@ -187,6 +193,7 @@ export class RatedEventDto {
         ? { id: event.group.id, name: event.group.name }
         : null,
       approvedCount: event.approvedCount,
+      offAppCount: event.offAppCount,
       missingToMin: event.missingToMin,
       imageKey: event.imageKey,
     };

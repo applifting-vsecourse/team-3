@@ -17,6 +17,7 @@ export const invitationEvent = (): InvitationEvent => ({
   startsAt: new Date('2026-11-17T16:00:00Z'),
   endsAt: new Date('2026-11-17T18:00:00Z'),
   minParticipants: 2,
+  offAppCount: 0,
   organizerUserId: 'organizer',
   organizer: user('organizer'),
   participations: [

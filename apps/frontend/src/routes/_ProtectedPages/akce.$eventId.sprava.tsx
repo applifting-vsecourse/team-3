@@ -222,6 +222,7 @@ function ManageEventPage() {
                   // the summary has no panel: the bar lies on the page (D-03, D-03d)
                   surface="background"
                   approvedCount={event.approvedCount}
+                  offAppCount={event.offAppCount}
                   minParticipants={event.minParticipants}
                   maxParticipants={event.maxParticipants}
                   missingToMin={event.missingToMin}

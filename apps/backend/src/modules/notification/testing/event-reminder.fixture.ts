@@ -20,6 +20,7 @@ export const reminderEvent = (): ReminderEvent => ({
   address: 'Herna Karlín, Praha',
   status: 'published',
   minParticipants: 4,
+  offAppCount: 0,
   organizerUserId: 'organizer',
   organizer: reminderUser('organizer'),
   participations: [

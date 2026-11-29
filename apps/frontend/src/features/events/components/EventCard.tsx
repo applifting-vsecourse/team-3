@@ -250,6 +250,7 @@ export function EventCard({
             <CapacityBar
               variant="compact"
               approvedCount={event.approvedCount}
+              offAppCount={event.offAppCount}
               minParticipants={event.minParticipants}
               maxParticipants={event.maxParticipants}
               missingToMin={event.missingToMin}

@@ -1,4 +1,5 @@
 import { EventNotificationEmailProps } from '@/core/email/templates/event-notification';
+import { Headcount, takenPlaces } from '@/modules/event/domain/capacity';
 import { formatRange } from './format-when';
 import {
   EventChange,
@@ -476,12 +477,19 @@ export const composeGroupRequestMessage = (
       };
 };
 
-/** „5 z 12“, or just „5“ without a maximum (PO 26. 11.). */
-function approvedOfMax(event: {
-  approvedCount: number;
-  maxParticipants: number | null;
-}): string {
-  return event.maxParticipants === null
-    ? String(event.approvedCount)
-    : `${event.approvedCount} z ${event.maxParticipants}`;
+/**
+ * „5 z 12“, or just „5“ without a maximum (PO 26. 11.). The people off the
+ * app (#556) take places too: „8 z 12, z toho 3 mimo aplikaci“.
+ */
+function approvedOfMax(
+  event: Headcount & { maxParticipants: number | null },
+): string {
+  const taken = takenPlaces(event);
+  const count =
+    event.maxParticipants === null
+      ? String(taken)
+      : `${taken} z ${event.maxParticipants}`;
+  return event.offAppCount > 0
+    ? `${count}, z toho ${event.offAppCount} mimo aplikaci`
+    : count;
 }

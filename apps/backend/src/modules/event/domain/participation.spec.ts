@@ -19,6 +19,7 @@ const state = (overrides: Partial<JoinState> = {}): JoinState => ({
   isOutsideGroup: false,
   existingStatus: null,
   approvedCount: 2,
+  offAppCount: 0,
   ...overrides,
 });
 
@@ -42,6 +43,35 @@ describe('decideJoin', () => {
       ok: false,
       refusal: 'EVENT_FULL',
     });
+  });
+
+  it('the people off the app (#556) take places: 3 approved + 2 off the app of 6 leave one', () => {
+    expect(
+      decideJoin(state({ approvedCount: 3, offAppCount: 2 }), now),
+    ).toMatchObject({ ok: true });
+    expect(
+      decideJoin(state({ approvedCount: 4, offAppCount: 2 }), now),
+    ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
+    // nobody in the app, the organizer's people fill it alone
+    expect(
+      decideJoin(state({ approvedCount: 0, offAppCount: 6 }), now),
+    ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
+    // a request to such an event is refused too (B-031)
+    expect(
+      decideJoin(
+        state({ approvalMode: 'approval', approvedCount: 0, offAppCount: 6 }),
+        now,
+      ),
+    ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
+  });
+
+  it('without a maximum the people off the app never fill it (#556)', () => {
+    expect(
+      decideJoin(
+        state({ maxParticipants: null, approvedCount: 10, offAppCount: 90 }),
+        now,
+      ),
+    ).toMatchObject({ ok: true });
   });
 
   it('not twice: an approved or pending participation refuses ALREADY_JOINED', () => {
@@ -162,6 +192,7 @@ describe('decideRequests (#53)', () => {
     startsAt: tomorrow,
     maxParticipants: 6,
     approvedCount: 4,
+    offAppCount: 0,
     requestStatuses: ['pending'],
     ...overrides,
   });
@@ -195,6 +226,26 @@ describe('decideRequests (#53)', () => {
     expect(
       decideRequests(requests({ approvedCount: 6 }), 'reject', now),
     ).toEqual({ ok: true });
+  });
+
+  it('the people off the app (#556) take places: approving counts them', () => {
+    // 4 approved + 1 off the app of 6: one place
+    expect(
+      decideRequests(requests({ offAppCount: 1 }), 'approve', now),
+    ).toEqual({ ok: true });
+    expect(
+      decideRequests(
+        requests({ offAppCount: 1, requestStatuses: ['pending', 'pending'] }),
+        'approve',
+        now,
+      ),
+    ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
+    expect(
+      decideRequests(requests({ offAppCount: 2 }), 'approve', now),
+    ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
+    expect(decideRequests(requests({ offAppCount: 2 }), 'reject', now)).toEqual(
+      { ok: true },
+    );
   });
 
   it('all or none: two requests for one free place approve none', () => {

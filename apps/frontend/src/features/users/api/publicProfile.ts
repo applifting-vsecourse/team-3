@@ -34,6 +34,8 @@ const upcomingEventSchema = z.object({
   maxParticipants: z.number().nullable(),
   approvalMode: z.enum(["open", "approval"]),
   approvedCount: z.number(),
+  // people going outside the app (#556): counted in the occupancy, no names
+  offAppCount: z.number().int().nonnegative().default(0),
   missingToMin: z.number(),
   freeSpots: z.number().nullable(),
   isFull: z.boolean(),
@@ -82,6 +84,8 @@ export const publicProfileSchema = person.extend({
         }),
       }),
       approvedCount: z.number().int().nonnegative(),
+      // went outside the app (#556): counted in „Sešlo se“, no names
+      offAppCount: z.number().int().nonnegative().default(0),
       // above 0 it didn't take place: „Nekonalo se“ on the card, as on its detail (review #323)
       missingToMin: z.number().int().nonnegative(),
       rating: summary,

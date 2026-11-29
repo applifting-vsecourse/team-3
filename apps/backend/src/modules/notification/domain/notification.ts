@@ -11,6 +11,8 @@ export type NotifiedEvent = {
   /** Why the organizer cancelled it; null when it isn't cancelled. */
   cancelReason: string | null;
   approvedCount: number;
+  /** People going outside the app (#556); they take places too. */
+  offAppCount: number;
   maxParticipants: number | null;
   organizerId: string;
   /** The organizer wants an e-mail for each sign-up to the open event (#86). */

@@ -90,6 +90,7 @@ export class RatingInvitationRepository {
         endsAt: true,
         status: true,
         minParticipants: true,
+        offAppCount: true,
         organizerUserId: true,
         organizer: { select: recipientSelect },
         participations: {

@@ -327,5 +327,6 @@ function ratableState(event: RatableEvent): RatableEventState {
     endsAt: event.endsAt,
     minParticipants: event.minParticipants,
     approvedCount: event.approvedCount,
+    offAppCount: event.offAppCount,
   };
 }

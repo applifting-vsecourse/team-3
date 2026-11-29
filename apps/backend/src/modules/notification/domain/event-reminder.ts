@@ -1,3 +1,8 @@
+import {
+  Headcount,
+  missingToMinimum,
+  takenPlaces,
+} from '@/modules/event/domain/capacity';
 import { pragueDayOf } from '@/modules/event/domain/prague-day';
 import { formatRange, formatWhen } from './format-when';
 import { ComposedMessage } from './messages';
@@ -25,9 +30,11 @@ export type ReminderEvent = {
   address: string;
   status: 'published' | 'cancelled' | 'hidden' | 'deleted';
   minParticipants: number;
+  /** People going outside the app (#556): with the approved they are the occupancy. */
+  offAppCount: number;
   organizerUserId: string;
   organizer: ReminderRecipient;
-  /** Approved participations only; they are also the occupancy (B-020). */
+  /** Approved participations only; they and `offAppCount` are the occupancy (B-020). */
   participations: { user: ReminderRecipient }[];
 };
 
@@ -77,7 +84,12 @@ const deliverable = (user: ReminderRecipient): boolean =>
 
 /** How many people are still needed to reach the minimum; 0 once reached. */
 export const missingToMin = (event: ReminderEvent): number =>
-  Math.max(0, event.minParticipants - event.participations.length);
+  missingToMinimum(event.minParticipants, headcount(event));
+
+const headcount = (event: ReminderEvent): Headcount => ({
+  approvedCount: event.participations.length,
+  offAppCount: event.offAppCount,
+});
 
 /**
  * Who gets what for this event right now. Only a published event; the
@@ -210,7 +222,7 @@ export function composeOrganizerOverview(
         { label: 'Termín', value: formatRange(event.startsAt, event.endsAt) },
         {
           label: 'Obsazenost',
-          value: `${event.participations.length} z minima ${event.minParticipants}`,
+          value: occupancyOfMin(event),
         },
       ],
       quote: null,
@@ -221,4 +233,12 @@ export function composeOrganizerOverview(
       ],
     },
   };
+}
+
+/** „3 z minima 6“, with the people off the app (#556): „5 z minima 6 (2 mimo aplikaci)“. */
+function occupancyOfMin(event: ReminderEvent): string {
+  const counts = headcount(event);
+  const offApp =
+    counts.offAppCount > 0 ? ` (${counts.offAppCount} mimo aplikaci)` : '';
+  return `${takenPlaces(counts)} z minima ${event.minParticipants}${offApp}`;
 }

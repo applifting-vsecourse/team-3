@@ -28,6 +28,7 @@ const anEvent = (overrides: Partial<RatableEvent> = {}): RatableEvent => ({
   organizerUserId: 'u-petra',
   minParticipants: 2,
   approvedCount: 4,
+  offAppCount: 0,
   ...overrides,
 });
 

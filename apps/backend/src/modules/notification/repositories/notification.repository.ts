@@ -29,6 +29,7 @@ export class NotificationRepository {
         address: true,
         cancelReason: true,
         maxParticipants: true,
+        offAppCount: true,
         organizerUserId: true,
         emailOnJoin: true,
         _count: {

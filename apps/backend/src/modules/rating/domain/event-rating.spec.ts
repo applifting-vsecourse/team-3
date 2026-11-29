@@ -18,6 +18,7 @@ const state = (
   endsAt: null,
   minParticipants: 4,
   approvedCount: 5,
+  offAppCount: 0,
   organizerUserId: 'u-petra',
   raterId: 'u-jakub',
   participationStatus: 'approved',

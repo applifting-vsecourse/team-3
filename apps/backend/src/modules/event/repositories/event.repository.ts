@@ -503,6 +503,7 @@ export class EventRepository {
           startsAt: true,
           approvalMode: true,
           maxParticipants: true,
+          offAppCount: true,
           organizerUserId: true,
         },
       });
@@ -523,6 +524,7 @@ export class EventRepository {
         isOutsideGroup,
         existingStatus: existing?.status ?? null,
         approvedCount,
+        offAppCount: event.offAppCount,
       });
       if (!decision.ok) return decision;
 
@@ -602,7 +604,12 @@ export class EventRepository {
       await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
       const event = await tx.event.findUnique({
         where: { id: eventId },
-        select: { status: true, startsAt: true, maxParticipants: true },
+        select: {
+          status: true,
+          startsAt: true,
+          maxParticipants: true,
+          offAppCount: true,
+        },
       });
       if (!event) return null;
       const [participations, approvedCount] = await Promise.all([
@@ -623,6 +630,7 @@ export class EventRepository {
         startsAt: event.startsAt,
         maxParticipants: event.maxParticipants,
         approvedCount,
+        offAppCount: event.offAppCount,
         requestStatuses: userIds.map((userId) => statusOf.get(userId) ?? null),
       });
       if (!decision.ok) return decision;
@@ -657,6 +665,7 @@ export class EventRepository {
           endsAt: true,
           minParticipants: true,
           maxParticipants: true,
+          offAppCount: true,
         },
       });
       if (!event) return null;
