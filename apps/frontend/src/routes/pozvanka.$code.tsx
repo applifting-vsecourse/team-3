@@ -15,9 +15,10 @@ import { InviteInvalid } from "@/features/invites/components/InviteInvalid"
 import { invitePath, isInviteCode, rememberInvite } from "@/features/invites/lib/invite"
 
 /**
- * A friend's invite link (#406, #554). The link people share and the one link previews know
- * (#475: nginx sends crawlers of `/pozvanka/{kód}` to the backend's OG page), so it stays —
- * but a visitor lands on the inviter's profile (PO 29. 11.), with the code in `?pozvanka=`
+ * A friend's invite link (#406, #554). The link people share, so it stays — and the one link
+ * previews will know once #478 is merged (#475: there nginx sends crawlers of `/pozvanka/{kód}`
+ * to the backend's OG page; on main nothing does yet). A visitor lands on the inviter's
+ * profile (PO 29. 11.), with the code in `?pozvanka=`
  * for the blurred „Kam jde“ and its way to the sign-up, and remembered in this browser.
  * A new account still in the onboarding gets its invite step; anyone else signed in lands on
  * the inviter's profile with the ordinary „Přidat do přátel“, the inviter on Můj profil.
