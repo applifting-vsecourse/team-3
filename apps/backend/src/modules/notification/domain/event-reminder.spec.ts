@@ -229,4 +229,39 @@ describe('Czech wording', () => {
       },
     ]);
   });
+
+  it.each([
+    ['members-only', { visibility: 'members' as const }],
+    ['link-only', { visibility: 'private' as const }],
+    ['already topped', { promotedUntil: new Date(start.getTime() - HOUR) }],
+  ])(
+    'with the paid plan on leaves „Topovat akci“ out for an event that can’t be topped: %s',
+    (_, change) => {
+      const { email } = composeOrganizerOverview(
+        { ...reminderEvent(), ...change },
+        before(47),
+        'https://hobbyhub.test',
+        true,
+      );
+      expect(email.links).toEqual([
+        {
+          label: 'Zrušit akci',
+          url: 'https://hobbyhub.test/akce/event-1/sprava',
+        },
+      ]);
+    },
+  );
+
+  it('offers „Topovat akci“ again once the earlier topping has ended', () => {
+    const { email } = composeOrganizerOverview(
+      { ...reminderEvent(), promotedUntil: before(48) },
+      before(47),
+      'https://hobbyhub.test',
+      true,
+    );
+    expect(email.links?.map((link) => link.label)).toEqual([
+      'Topovat akci',
+      'Zrušit akci',
+    ]);
+  });
 });
