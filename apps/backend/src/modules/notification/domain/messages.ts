@@ -155,6 +155,43 @@ export const composeMessage = (
           action: { label: 'Zobrazit akci', url: page },
         },
       };
+    case 'event-hidden':
+      return {
+        subject: `Akce skrytá správcem: ${event.title}`,
+        email: {
+          preview: `Akci ${title} skryl správce HobbyHubu.`,
+          heading: 'Akce je skrytá',
+          paragraphs: [
+            `Akci ${title}, která měla být ${when}, skryl správce HobbyHubu. Ostatní ji teď nevidí a přihlášení se dozvěděli, že už není dostupná.`,
+          ],
+          details: [],
+          quote: { label: 'Důvod', text: notification.reason },
+          // the event is the superadmin's only now, also in Moje (review #507): no link to it
+          action: {
+            label: 'Otevřít HobbyHub',
+            url: new URL('/', frontendUrl).toString(),
+          },
+        },
+      };
+    // the participants by e-mail too, without the reason (review #507): as a cancel
+    case 'event-hidden-participants':
+      return {
+        subject: `Akce už není dostupná: ${event.title}`,
+        email: {
+          preview: `Akce ${title} už není dostupná.`,
+          heading: 'Akce už není dostupná',
+          paragraphs: [
+            `Akce ${title}, která měla být ${when}, už není dostupná.`,
+            'Na jiné akce se přihlásit můžeš.',
+          ],
+          details: [],
+          quote: null,
+          action: {
+            label: 'Najít jinou akci',
+            url: new URL('/akce', frontendUrl).toString(),
+          },
+        },
+      };
     case 'participant-joined':
       return {
         subject: `Nová přihláška: ${event.title}`,
@@ -391,6 +428,21 @@ export const composeGroupRequestMessage = (
           ? { label: 'Zpráva k žádosti', text: notification.message }
           : null,
         action: { label: 'Vyřídit žádost', url: groupUrl('/sprava') },
+      },
+    };
+  }
+  if (notification.outcome === 'admin') {
+    return {
+      subject: `Jsi správce skupiny: ${group.name}`,
+      email: {
+        preview: `Jsi teď správce skupiny ${name}.`,
+        heading: 'Jsi správce skupiny',
+        paragraphs: [
+          `Skupina ${name} je teď tvoje. Vyřizuješ žádosti o členství, píšeš členům a zakládáš akce skupiny; přešly na tebe i nadcházející akce, které skupina měla.`,
+        ],
+        details: [],
+        quote: null,
+        action: { label: 'Správa skupiny', url: groupUrl('/sprava') },
       },
     };
   }
