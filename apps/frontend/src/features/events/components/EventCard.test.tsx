@@ -263,4 +263,25 @@ describe("EventCard", () => {
       ).toBeNull()
     },
   )
+
+  // PO-04 (#532): „Od dobře hodnocených“ says why the event is there
+  it.each(["row", "grid", "responsive"] as const)(
+    "%s: the organizer's rating with its count, when the API gives it",
+    async (variant) => {
+      await renderWithRouter(
+        <EventCard
+          event={{ ...anEvent(), organizerRating: { average: 4.6, count: 12 } }}
+          variant={variant}
+        />,
+      )
+
+      expect(screen.getByText("Organizátor · ★ 4,6 (12 hodnocení)")).toBeInTheDocument()
+    },
+  )
+
+  it("no rating line without it", async () => {
+    await renderWithRouter(<EventCard event={anEvent()} />)
+
+    expect(screen.queryByText(/hodnocení/)).not.toBeInTheDocument()
+  })
 })

@@ -64,7 +64,8 @@ export const PICK_DESCRIPTIONS: Record<QuickPick, string> = {
   "tento-vikend": "Jen akce o nejbližším víkendu.",
   "podle-zajmu": "Aktivity z tvého profilu a z akcí, na které chodíš.",
   "kousek-od-tebe": "Nejbližší ke středu lokality.",
-  "od-hodnocenych": "Pořádají je lidi a skupiny s průměrem aspoň 4,5 z nejméně 3 hodnocení.",
+  "od-hodnocenych":
+    "Pořádají je lidi a skupiny s průměrem aspoň 4,5 z nejméně 3 hodnocení. Na kartě je vidět průměr i počet hodnocení.",
 }
 
 /** Only a signed-in viewer goes to events: this pick leaves those out (PICK_FLAGS › notJoined). */

@@ -14,6 +14,7 @@ import {
   capacityStatus,
   eventDateParts,
   formatEventStart,
+  organizerRatingLabel,
   placeName,
 } from "@/features/events/lib/formatEvent"
 
@@ -93,6 +94,7 @@ export function EventCard({
   const isCancelled = event.status === "cancelled"
   const { time } = eventDateParts(event.startsAt)
   const place = placeName(event.address)
+  const organizerRating = organizerRatingLabel(event)
   const cardNumbers = numbers ?? (isCancelled ? occupancyCount(event) : occupancyBesideBadge(event))
   const distance =
     distanceKm === null || distanceKm === undefined
@@ -205,6 +207,17 @@ export function EventCard({
             {distance ? <Distance km={distance} /> : null}
           </p>
         )}
+        {/* only in „Od dobře hodnocených“, why the event is there (PO-04, #532) */}
+        {organizerRating ? (
+          <p
+            className={cn(
+              "text-caption font-medium text-secondary-foreground",
+              variant !== "row" && "md:text-sm",
+            )}
+          >
+            {organizerRating}
+          </p>
+        ) : null}
         <div
           className={
             {
