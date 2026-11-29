@@ -1,4 +1,4 @@
-import { peopleLabel } from "@/lib/occupancy"
+import { shareNudgeLabel } from "@/lib/occupancy"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 
@@ -17,5 +17,5 @@ export function shareNudge(
     event.myParticipation === "approved" &&
     event.missingToMin > 0 &&
     event.startsAt > now
-  return isFillable ? `Chybí ${peopleLabel(event.missingToMin)} – pošli odkaz kamarádům.` : null
+  return isFillable ? shareNudgeLabel(event.missingToMin) : null
 }

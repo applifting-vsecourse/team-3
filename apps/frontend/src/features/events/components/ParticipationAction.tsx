@@ -328,6 +328,8 @@ function JoinControl({
           <div
             ref={focusTarget}
             tabIndex={-1}
+            // the page's bar lays the state on a line of its own, the buttons under it (#538)
+            data-participation="state"
             className="rounded-lg outline-offset-4"
           >
             {/* PO 26. 11.: „Máš místo“ is the moment of joining, a flash — coming back to the
@@ -356,6 +358,8 @@ function JoinControl({
             )}
           </div>
           <ConfirmButton
+            // the page puts it after its main „Sdílet odkaz“ while that is the next step (#538)
+            data-participation="leave"
             label="Odhlásit se"
             title="Odhlásit se z akce?"
             description="Místo se uvolní pro další zájemce."
@@ -498,6 +502,8 @@ type ConfirmButtonProps = {
   isPending: boolean
   /** Resolves once done, and the dialog closes; rejects, and it stays open to try again. */
   onConfirm: () => Promise<unknown>
+  /** A hook for the page's layout (the phone's bar, the desktop panel). */
+  "data-participation"?: string
 }
 
 /**
@@ -515,6 +521,7 @@ function ConfirmButton({
   description,
   isPending,
   onConfirm,
+  "data-participation": participationSlot,
 }: ConfirmButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
   return (
@@ -526,6 +533,7 @@ function ConfirmButton({
         <Button
           variant={variant}
           size="lg"
+          data-participation={participationSlot}
           // a second confirmation while the first is on its way would only fail
           disabled={isPending}
         >

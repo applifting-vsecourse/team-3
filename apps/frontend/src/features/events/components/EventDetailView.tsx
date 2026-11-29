@@ -300,7 +300,11 @@ export function EventDetailView({
                 note last (A-05d, A-05ad): the action's column is laid into the panel's */}
             <section
               aria-label="Termín, místo a účast"
-              className="flex w-100 flex-col gap-4 rounded-2xl border border-card-border bg-card p-6 text-card-foreground [&_[data-slot=participation-note]]:order-last [&>[data-slot=participation]]:contents"
+              className={cn(
+                "flex w-100 flex-col gap-4 rounded-2xl border border-card-border bg-card p-6 text-card-foreground [&_[data-slot=participation-note]]:order-last [&>[data-slot=participation]]:contents",
+                // the main „Sdílet odkaz“ before the ghost „Odhlásit se“ (review #538)
+                isShareNudged && "[&_[data-participation=leave]]:order-last",
+              )}
             >
               {hiddenNotice}
               {capacity}
@@ -357,7 +361,14 @@ export function EventDetailView({
             scrolling; empty (a cancelled event for a visitor) it isn't drawn */}
         <div
           data-toast-clear
-          className="sticky bottom-16 -mx-4 border-t border-border bg-background px-4 py-3 empty:hidden"
+          className={cn(
+            "sticky bottom-16 -mx-4 border-t border-border bg-background px-4 py-3 empty:hidden",
+            // below the minimum (PO-06, #533, review #538): the state on its line, then one row —
+            // the main „Sdílet odkaz“ first, „Odhlásit se“ a ghost beside it — so the bar stays
+            // as short as the #469 bar with two lines, every target 40 px tall
+            isShareNudged &&
+              "flex flex-wrap items-center gap-x-2 gap-y-3 [&_[data-participation=leave]]:order-last [&_[data-participation=state]]:basis-full [&>[data-slot=participation]]:contents",
+          )}
         >
           {participation}
           {isShareNudged ? (
@@ -366,7 +377,7 @@ export function EventDetailView({
               label="Sdílet odkaz"
               shouldUseShareSheet
               variant="default"
-              className="mt-3 w-full"
+              className="flex-1"
             />
           ) : null}
         </div>

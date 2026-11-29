@@ -479,6 +479,20 @@ describe("EventDetailView", () => {
         expect(screen.queryByRole("button", { name: "Sdílet" })).not.toBeInTheDocument()
       })
 
+      // review #538: the main button before the ghost „Odhlásit se“, on one row under the state
+      it("phone: „Sdílet odkaz“ and „Odhlásit se“ share one row, the main one first", async () => {
+        await renderShort(false)
+
+        const bar = screen.getByRole("button", { name: "Sdílet odkaz" }).parentElement
+        expect(bar).toHaveClass(
+          "flex",
+          "flex-wrap",
+          "[&_[data-participation=leave]]:order-last",
+          "[&_[data-participation=state]]:basis-full",
+        )
+        expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toHaveClass("flex-1")
+      })
+
       it("once the minimum is reached, sharing is back as it was", async () => {
         await renderShort(false, { approvedCount: 4, missingToMin: 0 })
 

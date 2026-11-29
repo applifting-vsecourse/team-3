@@ -502,6 +502,13 @@ describe("ParticipationAction", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
   })
 
+  // review #538: Moje never lists one (GET /api/me/events, myEventSchema), and the detail neither
+  it("a deactivated event never says „Jdu · koná se“, even to who had a place", async () => {
+    await renderAction({ status: "hidden", myParticipation: "approved", missingToMin: 0 })
+
+    expect(screen.queryByText(/Jdu/)).not.toBeInTheDocument()
+  })
+
   it("the organizer still gets to the management page once the event is cancelled", async () => {
     await renderAction({ status: "cancelled", canManage: true }, { viewer: organizer })
 
@@ -578,6 +585,14 @@ describe("ParticipationAction", () => {
 
       expect(screen.getByText("Jdu · chybí 2 do minima")).toBeInTheDocument()
       expect(screen.getByText("Chybí 2 lidi – pošli odkaz kamarádům.")).toBeInTheDocument()
+      // the page's bar lays these out: the state on its line, „Odhlásit se“ after its share (#538)
+      expect(screen.getByRole("button", { name: "Odhlásit se" })).toHaveAttribute(
+        "data-participation",
+        "leave",
+      )
+      expect(
+        screen.getByText("Jdu · chybí 2 do minima").closest("[data-participation]"),
+      ).toHaveAttribute("data-participation", "state")
       // the next step stands in for where changes show, so the phone's bar stays short
       expect(screen.queryByText(/Změny akce uvidíš/)).not.toBeInTheDocument()
     })

@@ -81,6 +81,17 @@ export const occupancyBesideBadge = (occupancy: Occupancy): string =>
 export const missingLabel = (missingToMin: number): string => `chybí ${missingToMin}`
 
 /**
+ * My place and whether the event happens, two states in one badge (PO-06, #533): „Jdu · chybí 2
+ * do minima“ until the minimum is reached, then „Jdu · koná se“ — the rule of the „Koná se“ stamp.
+ */
+export const goingLabel = (missingToMin: number): string =>
+  missingToMin > 0 ? `Jdu · ${missingLabel(missingToMin)} do minima` : "Jdu · koná se"
+
+/** A participant's next step below the minimum (PO-06, #533): „Chybí 2 lidi – pošli odkaz kamarádům.“ */
+export const shareNudgeLabel = (missingToMin: number): string =>
+  `Chybí ${peopleLabel(missingToMin)} – pošli odkaz kamarádům.`
+
+/**
  * The occupancy in one line where no capacity badge says it (a card in
  * Přihlášen shows „Jdu“): „5 z 12 · min. 3“; below the minimum it starts with
  * how many are missing, „chybí 1 · 5 z 12 · min. 6“.

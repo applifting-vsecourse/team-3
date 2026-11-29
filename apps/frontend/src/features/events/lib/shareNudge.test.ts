@@ -12,14 +12,9 @@ const event = {
 }
 
 describe("shareNudge (PO-06, #533)", () => {
-  it("asks a participant to fill an event short of its minimum, in Czech plural forms", () => {
+  // the wording and its plural forms: occupancy.test.ts › shareNudgeLabel
+  it("asks a participant to fill an event short of its minimum", () => {
     expect(shareNudge(event, now)).toBe("Chybí 2 lidi – pošli odkaz kamarádům.")
-    expect(shareNudge({ ...event, missingToMin: 1 }, now)).toBe(
-      "Chybí 1 člověk – pošli odkaz kamarádům.",
-    )
-    expect(shareNudge({ ...event, missingToMin: 5 }, now)).toBe(
-      "Chybí 5 lidí – pošli odkaz kamarádům.",
-    )
   })
 
   it("says nothing once the minimum is reached", () => {

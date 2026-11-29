@@ -1,4 +1,4 @@
-import { freeSpotsLabel } from "@/lib/occupancy"
+import { freeSpotsLabel, goingLabel } from "@/lib/occupancy"
 import { cn } from "@/lib/utils"
 
 export type CapacityStatus =
@@ -60,13 +60,6 @@ const label = (status: BadgeStatus): string => {
       return "Čeká na schválení"
   }
 }
-
-/**
- * My place and whether the event happens, two states in one label (PO-06, #533): „Jdu · chybí 2
- * do minima“ until the minimum is reached, then „Jdu · koná se“ — the rule of the „Koná se“ stamp.
- */
-export const goingLabel = (missing: number): string =>
-  missing > 0 ? `Jdu · chybí ${missing} do minima` : "Jdu · koná se"
 
 /** Occupancy of an event, or the user's place in it (Figma: Status badge, DESIGN.md › HobbyHub components). */
 export function StatusBadge({ status, className }: { status: BadgeStatus; className?: string }) {
