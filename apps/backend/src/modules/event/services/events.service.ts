@@ -32,6 +32,7 @@ import {
 import {
   canManageEvent,
   EventViewer,
+  viewerRoleOf,
 } from '@/modules/event/domain/event-viewer';
 import { rankByInterest } from '@/modules/event/domain/interest';
 import { canSeeParticipants } from '@/modules/event/domain/participant-visibility';
@@ -293,6 +294,29 @@ export class EventsService {
    * for visitors too. Members-only events only for an active member or
    * admin; `viewerId` is the session's user.
    */
+  /**
+   * The signed-in viewer's own role on each event of a list (QA-06): who
+   * organizes it from the event, places and requests in one query for the
+   * whole list – never one per event. A visitor gets the events as they are.
+   */
+  async withViewerRoles<T extends PublicEvent>(
+    events: T[],
+    viewerId: string | null,
+  ): Promise<T[]> {
+    if (!viewerId || events.length === 0) return events;
+    const participations = await this.eventRepository.findViewerParticipations(
+      events.map((event) => event.id),
+      viewerId,
+    );
+    return events.map((event) => ({
+      ...event,
+      viewerRole: viewerRoleOf(
+        event.organizer.id === viewerId,
+        participations.get(event.id),
+      ),
+    }));
+  }
+
   async getGroupEvents(
     groupId: string,
     viewerId: string | null,
@@ -312,7 +336,15 @@ export class EventsService {
       this.eventRepository.findGroupEvents({ ...query, when: 'upcoming' }),
       this.eventRepository.findGroupEvents({ ...query, when: 'past' }),
     ]);
-    return { upcoming, past };
+    // one query for both sections
+    const withRoles = await this.withViewerRoles(
+      [...upcoming, ...past],
+      viewerId,
+    );
+    return {
+      upcoming: withRoles.slice(0, upcoming.length),
+      past: withRoles.slice(upcoming.length),
+    };
   }
 
   /**

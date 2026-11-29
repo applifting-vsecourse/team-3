@@ -521,6 +521,28 @@ describe('composeGroupRequestMessage (#86)', () => {
     });
   });
 
+  // review #509: no gender for the previous admin (DESIGN.md › Copy)
+  it('the new admin hears the group is theirs, with no gender for the previous admin', () => {
+    const message = composeGroupRequestMessage(
+      {
+        type: 'group-request-decided',
+        groupId: 'g1',
+        userId: 'u2',
+        outcome: 'admin',
+      },
+      group,
+      null,
+      'https://hobbyhub.example/',
+    );
+    expect(message.subject).toBe('Jsi správce skupiny: Volejbal Pankrác');
+    const text = message.email.paragraphs.join(' ');
+    expect(text).toContain('Skupina „Volejbal Pankrác“ je teď tvoje.');
+    expect(text).not.toMatch(/předal|pořádal/);
+    expect(message.email.action.url).toBe(
+      'https://hobbyhub.example/skupiny/g1/sprava',
+    );
+  });
+
   it('the applicant gets the decision with a link to the group', () => {
     const approved = composeGroupRequestMessage(
       {
