@@ -438,7 +438,7 @@ export const composeGroupRequestMessage = (
         preview: `Jsi teď správce skupiny ${name}.`,
         heading: 'Jsi správce skupiny',
         paragraphs: [
-          `Skupinu ${name} ti předal její dosavadní správce. Teď vyřizuješ žádosti o členství, píšeš členům a zakládáš akce skupiny; její nadcházející akce, které pořádal, jsou teď tvoje.`,
+          `Skupina ${name} je teď tvoje. Vyřizuješ žádosti o členství, píšeš členům a zakládáš akce skupiny; přešly na tebe i nadcházející akce, které skupina měla.`,
         ],
         details: [],
         quote: null,
