@@ -423,8 +423,18 @@ describe('HomeService', () => {
       groupIds: ['g1'],
     });
     expect(home.sections).toEqual([
-      { key: 'wellRated', events: [expect.objectContaining({ id: 'e3' })] },
+      {
+        key: 'wellRated',
+        // the card says why, from the same summaries (PO-04, #532)
+        events: [
+          expect.objectContaining({
+            id: 'e3',
+            organizerRating: { average: 4.8, count: 5 },
+          }),
+        ],
+      },
     ]);
+    expect(homeRepository.findRatingSummaries).toHaveBeenCalledTimes(1);
   });
 
   it('groups come last, ordered, without the time of their next event', async () => {

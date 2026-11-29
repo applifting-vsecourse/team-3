@@ -181,6 +181,27 @@ describe("LandingView", () => {
       ])
     })
 
+    // PO-04 (#532): the same pick looks the same here and on /akce (DESIGN.md › Quick picks)
+    it("„Od dobře hodnocených“ cards carry the rating that chose them", async () => {
+      home = {
+        ...visitorHome,
+        sections: [
+          {
+            key: "wellRated",
+            events: [
+              anEvent({ id: "r1", title: "Deskovky", organizerRating: { average: 4.6, count: 12 } }),
+            ],
+          },
+        ],
+      }
+      await renderLanding()
+
+      const section = (
+        await screen.findByRole("heading", { name: "Od dobře hodnocených organizátorů" })
+      ).closest("section")!
+      expect(within(section).getByText("Organizátor · ★ 4,6 (12 hodnocení)")).toBeInTheDocument()
+    })
+
     it("each section lists its events as links to their detail", async () => {
       await renderLanding()
 

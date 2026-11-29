@@ -215,17 +215,6 @@ export function EventCard({
             {distance ? <Distance km={distance} /> : null}
           </p>
         )}
-        {/* only in „Od dobře hodnocených“, why the event is there (PO-04, #532) */}
-        {organizerRating ? (
-          <p
-            className={cn(
-              "text-caption font-medium text-secondary-foreground",
-              variant !== "row" && "md:text-sm",
-            )}
-          >
-            {organizerRating}
-          </p>
-        ) : null}
         <div
           className={
             {
@@ -245,6 +234,18 @@ export function EventCard({
                 />
               ))}
             </span>
+          ) : null}
+          {/* only in „Od dobře hodnocených“, why the event is there (PO-04, #532): under the tags,
+              over the occupancy, so a grid's cards keep their footers aligned */}
+          {organizerRating ? (
+            <p
+              className={cn(
+                "basis-full text-caption font-medium text-muted-foreground",
+                variant !== "row" && "md:text-sm",
+              )}
+            >
+              {organizerRating}
+            </p>
           ) : null}
           <StatusBadge
             status={status ?? capacityStatus(event)}

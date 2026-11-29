@@ -199,7 +199,7 @@ export class PublicEventResponseDto {
     type: EventRatingDto,
     nullable: true,
     description:
-      "GET /home/events?wellRated=true only (PO-04, #532): the rating that put the event in the pick — the group's for a group event, otherwise the organizer's; otherwise null",
+      "„Od dobře hodnocených“ only (PO-04, #532) — GET /home/events?wellRated=true and the wellRated section of GET /home: the rating that put the event in the pick, the group's for a group event, otherwise the organizer's; otherwise null",
   })
   organizerRating!: EventRatingDto | null;
 
