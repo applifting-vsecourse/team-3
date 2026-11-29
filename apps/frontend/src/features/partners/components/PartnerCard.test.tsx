@@ -14,6 +14,7 @@ const partner = (changes: Partial<Partner> = {}): Partner => ({
   otherInterests: [],
   hasRequestedMe: false,
   mutualFriendsCount: null,
+  sharedEventsCount: 0,
   ...changes,
 })
 
@@ -49,5 +50,41 @@ describe("PartnerCard: společní přátelé (#473)", () => {
     const article = await card({ mutualFriendsCount: null })
 
     expect(within(article).queryByText(/společn\S* přátel/)).not.toBeInTheDocument()
+  })
+})
+
+describe("PartnerCard: společné akce (PO 29. 11.)", () => {
+  it.each([
+    [1, "Společně na 1 akci"],
+    [3, "Společně na 3 akcích"],
+    [7, "Společně na 7 akcích"],
+  ])("%i past events together read „%s“", async (count, label) => {
+    const article = await card({ sharedEventsCount: count })
+
+    expect(within(article).getByText(label)).toBeInTheDocument()
+  })
+
+  it("comes first in the body, before the mutual friends and the chips, its icon hidden", async () => {
+    const article = await card({ sharedEventsCount: 2, mutualFriendsCount: 3 })
+
+    const line = within(article).getByText("Společně na 2 akcích")
+    expect(line.tagName).toBe("P")
+    expect(line.querySelector("svg")).toHaveAttribute("aria-hidden", "true")
+    const friends = within(article).getByText("3 společní přátelé")
+    const heading = within(article).getByText("Oba vás baví")
+    expect(line.compareDocumentPosition(friends) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(line.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("nothing at zero: no „na 0 akcích“", async () => {
+    const article = await card({ sharedEventsCount: 0 })
+
+    expect(within(article).queryByText(/Společně na/)).not.toBeInTheDocument()
+  })
+
+  it("never names the events, only how many", async () => {
+    const article = await card({ sharedEventsCount: 2 })
+
+    expect(within(article).queryAllByRole("link")).toHaveLength(1) // the name only
   })
 })

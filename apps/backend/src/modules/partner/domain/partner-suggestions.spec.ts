@@ -5,6 +5,7 @@ import {
   partnerCandidatesWhere,
   partnerPage,
   rankPartners,
+  sharedEventsWhere,
   skipsSince,
   withMutualFriends,
   type PartnerCandidateRecord,
@@ -167,6 +168,7 @@ describe('rankPartners (#84)', () => {
       sharedInterests: [CHESS, VOLLEYBALL],
       otherInterests: [RUNNING],
       hasRequestedMe: false,
+      sharedEventsCount: 0,
     });
     expect(JSON.stringify(card)).not.toMatch(/lat|lng|email|locality/i);
   });
@@ -197,6 +199,86 @@ describe('rankPartners (#84)', () => {
       'e-mid-one',
     ]);
     expect(ranked[0].hasRequestedMe).toBe(true);
+  });
+
+  it('puts who I was at more events with before everything else, the request included (PO 29. 11.)', () => {
+    const ranked = rankPartners(
+      viewer,
+      [
+        person('a-asks-me', { sentFriendRequests: [{ id: 'f1' }] }),
+        person('b-one-event', {
+          homeLocality: BENESOV,
+          interests: [{ activity: VOLLEYBALL }],
+        }),
+        person('c-three-events', { homeLocality: ROZTOKY }),
+        person('d-two-shared', {
+          interests: [{ activity: VOLLEYBALL }, { activity: CHESS }],
+        }),
+      ],
+      50,
+      new Map([
+        ['b-one-event', 1],
+        ['c-three-events', 3],
+      ]),
+    );
+    expect(
+      ranked.map(({ id, sharedEventsCount }) => [id, sharedEventsCount]),
+    ).toEqual([
+      ['c-three-events', 3],
+      ['b-one-event', 1],
+      // with none, the order is as before: the request, then the interests
+      ['a-asks-me', 0],
+      ['d-two-shared', 0],
+    ]);
+  });
+
+  it('a count for someone outside the radius or without anything in common adds nobody', () => {
+    const ranked = rankPartners(
+      viewer,
+      [
+        person('far', { homeLocality: BRNO }),
+        person('runner', { interests: [{ activity: RUNNING }] }),
+      ],
+      50,
+      new Map([
+        ['far', 4],
+        ['runner', 2],
+      ]),
+    );
+    expect(ranked).toEqual([]);
+  });
+});
+
+describe('sharedEventsWhere (PO 29. 11.)', () => {
+  const where = sharedEventsWhere('me', ['p1', 'p2'], now);
+
+  it('counts the candidates’ approved places only', () => {
+    expect(where.userId).toEqual({ in: ['p1', 'p2'] });
+    expect(where.status).toBe('approved');
+  });
+
+  it('only at published events that are over, the same rule as Proběhlé', () => {
+    expect(where.event).toMatchObject({
+      status: 'published',
+      OR: [
+        { endsAt: { lte: now } },
+        // without an end: over once its Prague day has ended (23. 11. 00:00 CET)
+        {
+          endsAt: null,
+          startsAt: { lt: new Date('2026-11-22T23:00:00.000Z') },
+        },
+      ],
+    });
+  });
+
+  it('only where I had an approved place too', () => {
+    expect(where.event).toMatchObject({
+      participations: { some: { userId: 'me', status: 'approved' } },
+    });
+  });
+
+  it('never selects which events: the where is on participations, the count is all that leaves', () => {
+    expect(JSON.stringify(where)).not.toMatch(/title|address|lat|lng/);
   });
 });
 
@@ -236,6 +318,26 @@ describe('partnerPage (#84)', () => {
     expect(second.items.map(({ id }) => id)).toEqual(['p2', 'p3']);
   });
 
+  it('pages through the shared events too: the cursor carries the count', () => {
+    const withEvents = rankPartners(
+      viewer,
+      Array.from({ length: 4 }, (_, index) => person(`q${index}`)),
+      25,
+      new Map([
+        ['q3', 2],
+        ['q2', 1],
+      ]),
+    );
+    const first = partnerPage(withEvents, undefined, 2);
+    expect(first.items.map(({ id }) => id)).toEqual(['q3', 'q2']);
+    const second = partnerPage(
+      withEvents,
+      decodePartnerCursor(first.nextCursor ?? ''),
+      2,
+    );
+    expect(second.items.map(({ id }) => id)).toEqual(['q0', 'q1']);
+  });
+
   it('an exactly full last page has no next cursor', () => {
     expect(partnerPage(ranked, undefined, 5).nextCursor).toBeNull();
   });
@@ -247,6 +349,7 @@ describe('partner cursor (#84)', () => {
     const cursor = encodePartnerCursor(card);
     expect(cursor).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(decodePartnerCursor(cursor)).toEqual({
+      sharedEventsCount: 0,
       hasRequestedMe: false,
       sharedCount: 1,
       distanceBandKm: 2,
@@ -257,9 +360,14 @@ describe('partner cursor (#84)', () => {
   it.each([
     'not-a-cursor',
     Buffer.from('{"a":1}').toString('base64url'),
-    Buffer.from('[2,1,2,"x"]').toString('base64url'),
-    Buffer.from('[1,1.5,2,"x"]').toString('base64url'),
-    Buffer.from('[1,1,2,""]').toString('base64url'),
+    Buffer.from('[0,2,1,2,"x"]').toString('base64url'),
+    Buffer.from('[0,1,1.5,2,"x"]').toString('base64url'),
+    Buffer.from('[0,1,1,2,""]').toString('base64url'),
+    Buffer.from('[-1,1,1,2,"x"]').toString('base64url'),
+    Buffer.from('[1.5,1,1,2,"x"]').toString('base64url'),
+    Buffer.from('["2",1,1,2,"x"]').toString('base64url'),
+    // a cursor from before the shared events (PO 29. 11.): the deck starts again
+    Buffer.from('[1,1,2,"x"]').toString('base64url'),
   ])('refuses anything it did not give out (%s)', (value) => {
     expect(decodePartnerCursor(value)).toBeUndefined();
   });
