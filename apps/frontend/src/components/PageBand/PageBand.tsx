@@ -21,8 +21,9 @@ type PageBandProps = {
   isMarkFull?: boolean
   /**
    * `section`: the tabs run under the big motif on desktop (/akce, six quick picks), so it
-   * rises from the tabs' top line instead of the band's bottom edge (#298). Not where the band
-   * has an action: lifted, the ring would reach it.
+   * rises from the tabs' top line instead of the band's bottom edge (#298). With an action
+   * beside the title too (/akce, #420), the lifted motif moves left of the button
+   * (`LogoMotif` › `hasAction`), so the ring never reaches it — keep both.
    */
   isMotifAboveTabs?: boolean
   /** `sub`, `detail`: where the arrow leads. */
@@ -41,7 +42,11 @@ type PageBandProps = {
   eyebrow?: ReactNode
   /** Before the title where a section page has the logo mark, e.g. the avatar on /profil (#178). */
   leading?: ReactNode
-  /** The page's one main action, beside the title on desktop (Založit akci, Založit skupinu). */
+  /**
+   * The page's one main action, beside the title on desktop (Založit akci, Založit skupinu); a
+   * page whose phone layout has no room for a floating button keeps it in the band there too
+   * (/akce, #420).
+   */
   action?: ReactNode
   /** Tabs on the band's bottom edge (BandTabs), or what follows the title (the „Koná se“ stamp). */
   children?: ReactNode
@@ -77,6 +82,10 @@ export function PageBand({
   const isDetail = variant === "detail"
   // a section's children are the tabs on the band's bottom edge (BandTabs)
   const hasTabs = isSection && children != null
+  // /akce (#420): an action beside the title and tabs under the lifted motif. It decides three
+  // things together (review #421): the big motif moves left of the button (xl), the line ends
+  // before its ring, and on a phone the button stays in the band and the corner motif steps aside
+  const isActionBesideLiftedMotif = action != null && hasTabs && isMotifAboveTabs
 
   const content = (
     <>
@@ -122,8 +131,9 @@ export function PageBand({
             {title}
           </h1>
         </div>
-        {/* beside the title on desktop; on a phone the page's button floats above the
-              bottom navigation (DESIGN.md › Založit akci) */}
+        {/* beside the title; on a phone most pages float their button above the bottom
+              navigation instead and pass none here, /akce keeps it in the band (DESIGN.md ›
+              Založit akci) */}
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>
       {description ? (
@@ -133,6 +143,9 @@ export function PageBand({
             isHero ? "type-lead" : "text-body md:type-intro",
             // a section band on a phone is just the title and its tabs (Figma A-02, A-07, C-01)
             (isSection || isDetail || isCompactOnMobile || isPlainOnMobile) && "hidden md:block",
+            // the lifted motif moved left of the action (/akce): the line ends before its lime
+            // ring, which never sits under text (review #421)
+            isActionBesideLiftedMotif && "xl:max-w-2xl",
           )}
         >
           {description}
@@ -152,6 +165,8 @@ export function PageBand({
 
   return (
     <div
+      // tests find the band by it, not by where the title sits in the DOM (review #421)
+      data-page-band=""
       // a phone's one bar (Figma Header/Sub, D-01, D-05, B-06, B-09): it takes the header's place
       // as SubBar does — the header steps aside (`Header`) and the bar stays at the top (#469)
       data-slot={isCompactOnMobile ? "sub-bar" : undefined}
@@ -168,12 +183,19 @@ export function PageBand({
         isPlainOnMobile && "max-md:border-b-0",
       )}
     >
-      {isSection || isDetail ? <LogoMotif isAboveTabs={hasTabs && isMotifAboveTabs} /> : null}
+      {isSection || isDetail ? (
+        <LogoMotif
+          isAboveTabs={hasTabs && isMotifAboveTabs}
+          isClearingAction={isActionBesideLiftedMotif}
+        />
+      ) : null}
       {/* a phone has the corner motif on the landing page too (Figma A-01 › Motiv loga (návrh 16)) */}
       {/* the landing page keeps it until its big motif shows (lg), the detail until md (review #263) */}
       {isDetail || isHero ? <CornerMotif isUntilLg={isHero} /> : null}
       {/* a section's band on a phone too (#298), above its tabs: the mark and the title are short */}
-      {isSection ? (
+      {/* /akce keeps its action in the band on a phone too: there the corner's lime ring would sit
+          behind the lime button (review #421); Moje's action floats on a phone, its motif stays */}
+      {isSection && !isActionBesideLiftedMotif ? (
         <CornerMotif
           isSection
           isAboveTabs={hasTabs}
@@ -346,7 +368,19 @@ function CornerMotif({
  * the title, the line and the tabs as in Figma — narrower, the ring would run under the text.
  * Decoration — hidden from assistive tech.
  */
-function LogoMotif({ isAboveTabs = false }: { isAboveTabs?: boolean }) {
+function LogoMotif({
+  isAboveTabs = false,
+  isClearingAction = false,
+}: {
+  isAboveTabs?: boolean
+  /**
+   * Lifted above the tabs with the band's action on the right (/akce, #420), the ring would run
+   * under the action beside the title (review #421): it moves left by the button's width and a
+   * gap, so it ends before „Založit akci“ (only the faint dots may reach the line under the
+   * title, as on the landing page).
+   */
+  isClearingAction?: boolean
+}) {
   return (
     <div
       aria-hidden="true"
@@ -362,7 +396,7 @@ function LogoMotif({ isAboveTabs = false }: { isAboveTabs?: boolean }) {
         viewBox="0 -298 744 484"
         width={744}
         height={484}
-        className="absolute right-4 bottom-0"
+        className={cn("absolute bottom-0", isClearingAction ? "right-46" : "right-4")}
       >
         <circle
           cx="180"

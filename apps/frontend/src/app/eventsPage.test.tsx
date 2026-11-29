@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
-import { act, render, screen } from "@testing-library/react"
+import { act, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { Map as LeafletMap } from "leaflet"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
@@ -18,8 +18,8 @@ const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
 
 /**
- * /akce on `url` for a visitor; the event list holds `events`, or `occupied` with an occupancy
- * filter, the catalog `localities`.
+ * /akce on `url` for a visitor, or for `user` signed in; the event list holds `events`, or
+ * `occupied` with an occupancy filter, the catalog `localities`.
  */
 async function renderEvents(
   url: string,
@@ -27,10 +27,12 @@ async function renderEvents(
   {
     occupied = [],
     localities = [],
+    user = null,
     respond,
   }: {
     occupied?: unknown[]
     localities?: unknown[]
+    user?: Record<string, unknown> | null
     /** The event list for a request's URL, in place of `events` and `occupied`. */
     respond?: (href: string) => unknown[]
   } = {},
@@ -48,7 +50,7 @@ async function renderEvents(
     }),
   )
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  queryClient.setQueryData(authKeys.session(), null)
+  queryClient.setQueryData(authKeys.session(), user ? { user } : null)
   const app = createRouter({
     ...router.options,
     context: { queryClient },
@@ -426,5 +428,42 @@ describe("/akce: „Hledat v této oblasti“ after the map is moved", () => {
     const button = await renderAndMoveMap()
 
     expect(button.style.top).toBe("")
+  })
+})
+
+// PO 26. 11. (#420): a signed-in user founds an event from the list's band
+describe("/akce: „Založit akci“ in the band", () => {
+  // the band itself, wherever the title sits inside it (review #421)
+  const bandRow = async () => {
+    const band = (await screen.findByRole("heading", { level: 1 })).closest("[data-page-band]")
+    expect(band).not.toBeNull()
+    return band as HTMLElement
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("a signed-in user has it, leading to the form", async () => {
+    await renderEvents("/akce", [], {
+      user: {
+        id: "u1",
+        email: "petra@example.com",
+        name: "Petra Nováková",
+        emailVerified: true,
+        ageConfirmedAt: "2026-01-01T00:00:00.000Z",
+      },
+    })
+
+    expect(within(await bandRow()).getByRole("link", { name: "Založit akci" })).toHaveAttribute(
+      "href",
+      "/akce/nova",
+    )
+  })
+
+  it("a visitor doesn't", async () => {
+    await renderEvents("/akce")
+
+    expect(within(await bandRow()).queryByRole("link", { name: "Založit akci" })).toBeNull()
   })
 })
