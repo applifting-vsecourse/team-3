@@ -11,7 +11,9 @@ import { cn } from "@/lib/utils"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { announcePublished } from "@/features/events/components/announcePublished"
 import { EventForm } from "@/features/events/components/EventForm"
+import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
+import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
 
@@ -35,6 +37,9 @@ function NewEventPage() {
   const shown = useLocality(undefined, isPending ? undefined : (user?.id ?? null))
   const shownLocality = catalog?.localities.find(({ slug }) => slug === shown.slug)
   const startLocality = shown.source === "ip" ? undefined : shownLocality
+  // QA-11: what was typed in a group's form before „Pořádá: Já“
+  const { draftRef, carried, carryTo } = useCarriedEventDraft(null)
+  const fitted = carried ? fitCarriedDraft(carried, null) : undefined
 
   return (
     <>
@@ -51,7 +56,16 @@ function NewEventPage() {
             <EventOrganizerChoice
               viewerId={user.id}
               groupId={null}
+              onSwitch={carryTo}
             />
+          ) : null}
+          {fitted?.note ? (
+            <p
+              role="status"
+              className="text-sm text-muted-foreground"
+            >
+              {fitted.note}
+            </p>
           ) : null}
           {/* the form takes its starting values once: it waits for the locality to be known */}
           {catalog && shown.slug !== undefined ? (
@@ -59,6 +73,8 @@ function NewEventPage() {
               catalog={catalog}
               initialValues={startLocality ? { localityId: startLocality.id } : undefined}
               initialMapCenter={shownLocality}
+              draft={fitted?.draft}
+              draftRef={draftRef}
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}
               onSubmit={(input, image) =>

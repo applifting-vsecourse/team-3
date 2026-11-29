@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Catalog } from "@/lib/catalog/catalogSearch"
 
-import { EventForm } from "@/features/events/components/EventForm"
+import { EventForm, type EventFormValues } from "@/features/events/components/EventForm"
 import { CLOCK_TIME_ERROR } from "@/features/events/lib/clockTime"
 import { eventTimes, toPragueWallTime } from "@/features/events/lib/pragueTime"
 
@@ -553,6 +553,42 @@ describe("EventForm", () => {
       expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ emailOnJoin: false }), {
         kind: "keep",
       })
+    })
+  })
+
+  // QA-11: „Pořádá“ switched, the other form starts with what was typed
+  describe("a carried draft (QA-11)", () => {
+    it("starts with the carried values over the starting ones", () => {
+      renderForm({
+        initialValues: { activityId: "a-deskove-hry", localityId: "l-praha-8" },
+        draft: {
+          title: "Florbal na Letné",
+          description: "Hrajeme pro radost.",
+          start: "18:00",
+          end: "20:00",
+          minParticipants: "6",
+          maxParticipants: "12",
+          approvalMode: "approval",
+          localityId: "l-praha-9",
+        },
+      })
+
+      expect(screen.getByRole("textbox", { name: "Název akce *" })).toHaveValue("Florbal na Letné")
+      expect(screen.getByRole("textbox", { name: "Popis" })).toHaveValue("Hrajeme pro radost.")
+      expect(screen.getByDisplayValue("18:00")).toBeInTheDocument()
+      expect(screen.getByDisplayValue("20:00")).toBeInTheDocument()
+      expect(screen.getByDisplayValue("6")).toBeInTheDocument()
+      expect(screen.getByDisplayValue("12")).toBeInTheDocument()
+      expect(screen.getByRole("radio", { name: /Schvaluji přihlášky/ })).toBeChecked()
+    })
+
+    it("lets the page read what is typed", async () => {
+      const draftRef = { current: null as (() => EventFormValues) | null }
+      renderForm({ draftRef })
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Název akce *" }), "Volejbal")
+
+      expect(draftRef.current?.()).toMatchObject({ title: "Volejbal", approvalMode: "open" })
     })
   })
 

@@ -1,0 +1,76 @@
+import type { EventFormValues } from "@/features/events/components/EventForm"
+
+/**
+ * QA-11: „Pořádá: Já / skupina“ opens another form; what was typed comes along. Kept in memory
+ * only, for the one switch: never in the URL or the storage — a picked photo is a File, and a
+ * draft is nobody else's business. Gone on a reload, as any unsent form.
+ */
+
+/** The form a switch leads to: a group's id, or null for one's own event. */
+export type DraftTarget = string | null
+
+let carried: { target: DraftTarget; values: EventFormValues } | null = null
+
+export function carryEventDraft(target: DraftTarget, values: EventFormValues): void {
+  carried = { target, values }
+}
+
+/** The draft carried to this form, if any; it stays until `clearEventDraft` (StrictMode reads twice). */
+export function peekEventDraft(target: DraftTarget): EventFormValues | undefined {
+  return carried?.target === target ? carried.values : undefined
+}
+
+export function clearEventDraft(): void {
+  carried = null
+}
+
+/** Nothing typed yet: the starting activity, locality and way of joining don't count. */
+export function isDraftEmpty(values: EventFormValues): boolean {
+  const typed = [
+    values.title,
+    values.description,
+    values.address,
+    values.day,
+    values.start,
+    values.end,
+    values.minParticipants,
+    values.maxParticipants,
+  ]
+  return (
+    typed.every((value) => !value?.trim()) &&
+    values.place === null &&
+    values.image.kind !== "file"
+  )
+}
+
+/** The group the draft goes to: its activity is the event's, its locality the start. */
+export type DraftGroup = { activityId: string; localityId: string }
+
+/**
+ * The draft fitted to the other organizer: everything stays but what belongs to a group — a
+ * group's event has the group's activity, and who sees it is picked anew for each group. The
+ * note says what stayed and what changed, in one line; null when nothing was typed.
+ */
+export function fitCarriedDraft(
+  values: EventFormValues,
+  group: DraftGroup | null,
+): { draft: Partial<EventFormValues>; note: string | null } {
+  const { activityId, localityId, visibility, ...rest } = values
+  const draft: Partial<EventFormValues> = { ...rest }
+  const changed: string[] = []
+  if (group) {
+    if (activityId && activityId !== group.activityId) {
+      changed.push("Aktivita je teď podle skupiny.")
+    }
+    draft.localityId = localityId || group.localityId
+  } else {
+    // one's own event keeps the group's activity: it can be changed here
+    if (activityId) draft.activityId = activityId
+    if (localityId) draft.localityId = localityId
+  }
+  if (visibility === "members") {
+    changed.push(group ? "Kdo akci uvidí, vyber znovu." : "Akce bez skupiny je veřejná.")
+  }
+  if (isDraftEmpty(values) && changed.length === 0) return { draft, note: null }
+  return { draft, note: ["Vyplněné údaje zůstaly.", ...changed].join(" ") }
+}

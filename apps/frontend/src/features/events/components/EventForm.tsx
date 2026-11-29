@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type Ref } from "react"
+import { useEffect, useId, useMemo, useState, type Ref, type RefObject } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ChevronDown, Loader2, Users } from "lucide-react"
 import { cs } from "react-day-picker/locale"
@@ -163,6 +163,9 @@ const buildSchema = (approvedCount: number) =>
 
 type FormValues = z.input<ReturnType<typeof buildSchema>>
 
+/** What is typed in the form, as it is: switching „Pořádá“ carries it over (QA-11). */
+export type EventFormValues = FormValues
+
 type RadioCardOption<T extends string> = { value: T; title: string; hint: string }
 
 /** Figma D-01: Radio card; „Bez schválení“ is the default (PO 19. 10.) */
@@ -227,6 +230,13 @@ type EventFormProps = {
   hasOrganizerChoice?: boolean
   /** Prefilled values, e.g. when editing (#41). */
   initialValues?: Partial<EventInput>
+  /**
+   * What was typed in the form before „Pořádá“ switched (QA-11): over the starting values,
+   * already fitted to this organizer (`fitCarriedDraft`).
+   */
+  draft?: Partial<FormValues>
+  /** Lets the page read what is typed, to carry it to the other organizer's form (QA-11). */
+  draftRef?: RefObject<(() => FormValues) | null>
   /** Where the map starts before a locality is picked, e.g. a guess from the IP (QA-16, review #496). */
   initialMapCenter?: { lat: number; lng: number }
   /** The image the event already has (#77), when editing. */
@@ -249,6 +259,8 @@ export function EventForm({
   group,
   hasOrganizerChoice = false,
   initialValues,
+  draft,
+  draftRef,
   initialMapCenter,
   initialImageSrc,
   isSubmitting,
@@ -295,8 +307,17 @@ export function EventForm({
       visibility: initialValues?.visibility ?? "public",
       description: initialValues?.description ?? "",
       image: initialImageValue(initialImageSrc),
+      ...draft,
     },
   })
+
+  useEffect(() => {
+    if (!draftRef) return
+    draftRef.current = () => form.getValues()
+    return () => {
+      draftRef.current = null
+    }
+  }, [draftRef, form])
 
   const formRef = useRevealFormErrors(form, errorMessage)
 
@@ -334,7 +355,7 @@ export function EventForm({
 
   const location = useEventLocation({
     localities: catalog.localities,
-    initialAddress: initialValues?.address ?? "",
+    initialAddress: draft?.address ?? initialValues?.address ?? "",
     getValues: () => form.getValues(),
     setAddress: (value) =>
       form.setValue("address", value, {
