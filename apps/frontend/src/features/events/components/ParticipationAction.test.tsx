@@ -18,6 +18,8 @@ const organizer: Viewer = { id: "u1" } // the fixture's organizer
 
 type RenderOptions = {
   viewer?: Viewer | null
+  /** Undefined for „still loading“; left out, not rated (null). */
+  myEventStars?: number | null
   isPending?: boolean
   now?: Date
   outsideGroup?: ReactNode
@@ -26,6 +28,7 @@ type RenderOptions = {
 const renderAction = async (event: Partial<EventDetail> = {}, options: RenderOptions = {}) => {
   // a missing viewer is Jakub; an explicit null is a visitor
   const { viewer = jakub, isPending = false, now = before, outsideGroup } = options
+  const myEventStars = "myEventStars" in options ? options.myEventStars : null
   const onJoin = vi.fn().mockResolvedValue(anEventDetail({ ...event, myParticipation: "approved" }))
   const onLeave = vi.fn().mockResolvedValue(undefined)
   await renderWithRouter(
@@ -37,6 +40,7 @@ const renderAction = async (event: Partial<EventDetail> = {}, options: RenderOpt
       onJoin={onJoin}
       onLeave={onLeave}
       outsideGroup={outsideGroup}
+      myEventStars={myEventStars}
       now={now}
     />,
   )
@@ -93,6 +97,7 @@ function Page({
       viewer={jakub}
       signInFrom="/akce/e1"
       isPending={isPending}
+      myEventStars={null}
       onJoin={send}
       onLeave={send}
       now={before}
@@ -108,11 +113,12 @@ describe("ParticipationAction", () => {
     expect(onJoin).toHaveBeenCalledOnce()
   })
 
-  it("joined: „Máš místo“ and „Odhlásit se“, which asks before leaving", async () => {
+  it("joined before: „Jdu“ and „Odhlásit se“, which asks before leaving", async () => {
     const { onLeave } = await renderAction({ myParticipation: "approved" })
 
-    // Figma A-05 · Stavy: the Máš místo block instead of a bare „Jdu“
-    expect(screen.getByText("Máš místo. Parta je o jednoho větší.")).toBeInTheDocument()
+    // PO 26. 11.: „Máš místo“ is a flash at joining, not a block hanging at the event
+    expect(screen.getByText("Jdu")).toBeInTheDocument()
+    expect(screen.queryByText("Máš místo. Parta je o jednoho větší.")).not.toBeInTheDocument()
     // no e-mail comes with a change yet: say where it shows
     expect(screen.getByText("Změny akce uvidíš tady a v Mých akcích.")).toBeInTheDocument()
     // opening the page doesn't move the focus, only a change does
@@ -321,8 +327,27 @@ describe("ParticipationAction", () => {
       { now: new Date("2026-10-23T16:00:00.000Z") },
     )
 
-    expect(screen.getByText("Akce už začala. Máš na ní místo.")).toBeInTheDocument()
+    // PO 26. 11.: while it is on, when and where the rating comes
+    expect(
+      screen.getByText(
+        /^Akce právě probíhá a máš na ní místo\. Ohodnotit ji půjde tady na detailu po skončení, od /,
+      ),
+    ).toBeInTheDocument()
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  // PO 26. 11.: the organizer rates the participants from the detail, as participants rate here
+  it("once over, the organizer gets „Ohodnotit účastníky“ on the detail", async () => {
+    await renderAction(
+      { approvedCount: 8, missingToMin: 0, endsAt: afterNow, canManage: true },
+      { viewer: organizer, now: new Date("2026-10-24T08:00:00.000Z") },
+    )
+
+    expect(screen.getByRole("link", { name: "Ohodnotit účastníky" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("/hodnoceni-ucastniku"),
+    )
+    expect(screen.getByRole("link", { name: "Spravovat akci" })).toBeInTheDocument()
   })
 
   it("once over, it says when it was; how many came is in the panel above (Figma A-05h, #61)", async () => {
@@ -350,6 +375,42 @@ describe("ParticipationAction", () => {
     expect(screen.getByRole("link", { name: "Ohodnotit akci" })).toHaveAttribute(
       "href",
       "/akce/e1/hodnoceni",
+    )
+  })
+
+  it("over and already rated: the stars given and the way to change them, as a secondary button (#528)", async () => {
+    await renderAction(
+      { approvedCount: 8, missingToMin: 0, endsAt: afterNow, myParticipation: "approved" },
+      { now: new Date("2026-10-24T08:00:00.000Z"), myEventStars: 5 },
+    )
+
+    // the accessible name is the visible text
+    const link = screen.getByRole("link", { name: "Tvoje hodnocení ★ 5 · Upravit" })
+    expect(link).toHaveAttribute("href", "/akce/e1/hodnoceni")
+    expect(link).toHaveAttribute("data-variant", "outline")
+    expect(screen.queryByRole("link", { name: "Ohodnotit akci" })).not.toBeInTheDocument()
+  })
+
+  it("over, while the viewer's rating loads: no rating link yet, so a rated event doesn't flash „Ohodnotit akci“ (#528)", async () => {
+    await renderAction(
+      { approvedCount: 8, missingToMin: 0, endsAt: afterNow, myParticipation: "approved" },
+      { now: new Date("2026-10-24T08:00:00.000Z"), myEventStars: undefined },
+    )
+
+    expect(
+      screen.queryByRole("link", { name: /Ohodnotit akci|Tvoje hodnocení/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("over and not rated yet, „Ohodnotit akci“ is the primary button", async () => {
+    await renderAction(
+      { approvedCount: 8, missingToMin: 0, endsAt: afterNow, myParticipation: "approved" },
+      { now: new Date("2026-10-24T08:00:00.000Z"), myEventStars: null },
+    )
+
+    expect(screen.getByRole("link", { name: "Ohodnotit akci" })).toHaveAttribute(
+      "data-variant",
+      "default",
     )
   })
 
@@ -417,7 +478,11 @@ describe("ParticipationAction", () => {
       { now: new Date("2026-10-23T16:05:00.000Z") },
     )
 
-    expect(screen.getByText("Akce už začala. Máš na ní místo.")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Akce právě probíhá a máš na ní místo. Ohodnotit ji půjde tady na detailu po skončení dne akce.",
+      ),
+    ).toBeInTheDocument()
   })
 
   it("leaving in progress: „Odhlásit se“ can't be sent twice", async () => {
@@ -492,7 +557,11 @@ describe("ParticipationAction", () => {
     )
 
     expect(screen.getByRole("link", { name: "Spravovat akci" })).toBeInTheDocument()
-    expect(screen.getByText("Akce už začala.")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /^Akce právě probíhá\. Účastníky ohodnotíš tady na detailu po skončení, od /,
+      ),
+    ).toBeInTheDocument()
   })
 
   it("an admin of the event's group gets to the management too, and joins like anyone (#70)", async () => {
@@ -513,10 +582,9 @@ describe("ParticipationAction", () => {
     expect(screen.getByRole("button", { name: "Přijdu" })).toBeDisabled()
   })
 
-  it("once in, „Máš místo“ stands out and „Odhlásit se“ is quiet (ghost, not a bordered button)", async () => {
+  it("once in, „Odhlásit se“ is quiet (ghost, not a bordered button)", async () => {
     await renderAction({ approvalMode: "approval", myParticipation: "approved" })
 
-    expect(screen.getByText("Máš místo. Parta je o jednoho větší.")).toHaveClass("font-semibold")
     expect(screen.getByRole("button", { name: "Odhlásit se" })).toHaveAttribute(
       "data-variant",
       "ghost",
@@ -541,7 +609,7 @@ describe("ParticipationAction", () => {
   it("the organizer going to their own event isn't told where its changes show", async () => {
     await renderAction({ myParticipation: "approved" }, { viewer: organizer })
 
-    expect(screen.getByText("Máš místo. Parta je o jednoho větší.")).toBeInTheDocument()
+    expect(screen.getByText("Jdu")).toBeInTheDocument()
     expect(screen.queryByText(/Změny akce uvidíš/)).not.toBeInTheDocument()
   })
 

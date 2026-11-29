@@ -1,3 +1,4 @@
+import type { FriendRequestLimit } from '@/modules/friendship/domain/request-limit';
 import { FriendshipService } from '@/modules/friendship/services/friendship.service';
 import {
   decodePartnerCursor,
@@ -25,6 +26,13 @@ const viewer = (
   ...changes,
 });
 
+const limit = (left: number): FriendRequestLimit => ({
+  left,
+  perDay: 20,
+  resetsAt: '2026-11-23T23:00:00.000Z',
+  plan: 'free',
+});
+
 const setup = (): {
   repository: MockProxy<PartnerRepository>;
   friendships: MockProxy<FriendshipService>;
@@ -34,9 +42,15 @@ const setup = (): {
   repository.viewer.mockResolvedValue(viewer());
   repository.candidates.mockResolvedValue([]);
   repository.isAvailable.mockResolvedValue(true);
+  repository.homeState.mockResolvedValue({
+    visitedAt: null,
+    hiddenUntil: null,
+    friendsCount: 0,
+  });
   const friendships = mock<FriendshipService>();
   friendships.request.mockResolvedValue('outgoing');
-  friendships.requestsLeft.mockResolvedValue(20);
+  friendships.requestLimit.mockResolvedValue(limit(20));
+  friendships.mutualFriendsCounts.mockResolvedValue(new Map());
   return {
     repository,
     friendships,
@@ -75,7 +89,7 @@ describe('PartnerService.suggestions (#84)', () => {
       radiusKm: 10,
       missing: [],
       hidden: false,
-      requestsLeft: 20,
+      limit: limit(20),
     });
     expect(decodePartnerCursor(first.nextCursor ?? '')?.id).toBe('p19');
     expect(repository.candidates.mock.calls[0][0]).toBe('me');
@@ -99,14 +113,38 @@ describe('PartnerService.suggestions (#84)', () => {
     expect(second.nextCursor).toBeNull();
   });
 
-  it('says what is left of today’s requests, from the friendship module', async () => {
+  it('says where today’s limit stands, from the friendship module (#473)', async () => {
     const { friendships, service } = setup();
-    friendships.requestsLeft.mockResolvedValue(5);
+    friendships.requestLimit.mockResolvedValue(limit(5));
 
     const page = await service.suggestions('me', 10, undefined, now);
 
-    expect(page.requestsLeft).toBe(5);
-    expect(friendships.requestsLeft).toHaveBeenCalledWith('me', now);
+    expect(page.limit).toEqual(limit(5));
+    expect(friendships.requestLimit).toHaveBeenCalledWith('me', now);
+  });
+
+  it('gives the page’s cards their mutual friends, null where the module says so (#473)', async () => {
+    const { repository, friendships, service } = setup();
+    repository.candidates.mockResolvedValue([candidate('p1'), candidate('p2')]);
+    friendships.mutualFriendsCounts.mockResolvedValue(
+      new Map([
+        ['p1', 3],
+        ['p2', null],
+      ]),
+    );
+
+    const page = await service.suggestions('me', 10, undefined, now);
+
+    expect(friendships.mutualFriendsCounts).toHaveBeenCalledWith('me', [
+      'p1',
+      'p2',
+    ]);
+    expect(
+      page.items.map(({ id, mutualFriendsCount }) => [id, mutualFriendsCount]),
+    ).toEqual([
+      ['p1', 3],
+      ['p2', null],
+    ]);
   });
 
   it('without a finished onboarding, a home locality or interests says what is missing and suggests nobody', async () => {
@@ -157,11 +195,11 @@ describe('PartnerService.suggestions (#84)', () => {
 describe('PartnerService.request („Přidat“, #84)', () => {
   it('is the friendship request (with its notification) and says what is left of today', async () => {
     const { friendships, service } = setup();
-    friendships.requestsLeft.mockResolvedValue(15);
+    friendships.requestLimit.mockResolvedValue(limit(15));
 
     await expect(service.request('me', 'other', now)).resolves.toEqual({
       state: 'outgoing',
-      requestsLeft: 15,
+      limit: limit(15),
     });
     expect(friendships.request).toHaveBeenCalledWith('me', 'other', now);
   });
@@ -224,5 +262,89 @@ describe('PartnerService.skip and unskip („Teď ne“, „Vrátit“, #84)', (
     await service.unskip('me', 'other');
 
     expect(repository.unskip).toHaveBeenCalledWith('me', 'other');
+  });
+});
+
+describe('PartnerService home preview („Parťáci v okolí“, #474)', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('shows the first three of the 10 km deck', async () => {
+    const { repository, service } = setup();
+    repository.candidates.mockResolvedValue(
+      ['p1', 'p2', 'p3', 'p4'].map(candidate),
+    );
+
+    const preview = await service.homePreview('me', now);
+
+    expect(preview.isShown).toBe(true);
+    expect(preview.items.map(({ id }) => id)).toEqual(['p1', 'p2', 'p3']);
+  });
+
+  it('with two people nearby it isn’t shown', async () => {
+    const { repository, service } = setup();
+    repository.candidates.mockResolvedValue(['p1', 'p2'].map(candidate));
+
+    await expect(service.homePreview('me', now)).resolves.toEqual({
+      isShown: false,
+      items: [],
+    });
+  });
+
+  it('a profile without a locality, or hidden from the deck, gets no block', async () => {
+    const { repository, service } = setup();
+    repository.viewer.mockResolvedValue(viewer({ home: null }));
+    await expect(service.homePreview('me', now)).resolves.toMatchObject({
+      isShown: false,
+    });
+    repository.viewer.mockResolvedValue(viewer({ isDiscoverable: false }));
+    await expect(service.homePreview('me', now)).resolves.toMatchObject({
+      isShown: false,
+    });
+  });
+
+  it('within 7 days of a visit, under Skrýt or with 10 friends: not shown and no deck is built', async () => {
+    const { repository, service } = setup();
+    for (const state of [
+      {
+        visitedAt: new Date(now.getTime() - 3 * DAY),
+        hiddenUntil: null,
+        friendsCount: 0,
+      },
+      {
+        visitedAt: null,
+        hiddenUntil: new Date(now.getTime() + DAY),
+        friendsCount: 0,
+      },
+      { visitedAt: null, hiddenUntil: null, friendsCount: 10 },
+    ]) {
+      repository.homeState.mockResolvedValue(state);
+      await expect(service.homePreview('me', now)).resolves.toEqual({
+        isShown: false,
+        items: [],
+      });
+    }
+    expect(repository.viewer).not.toHaveBeenCalled();
+  });
+
+  it('a gone account gets USER_NOT_FOUND', async () => {
+    const { repository, service } = setup();
+    repository.homeState.mockResolvedValue(null);
+
+    await expect(code(service.homePreview('me', now))).resolves.toBe(
+      'USER_NOT_FOUND',
+    );
+  });
+
+  it('a visit is stored now, Skrýt for 30 days', async () => {
+    const { repository, service } = setup();
+
+    await service.recordVisit('me', now);
+    await service.hideHome('me', now);
+
+    expect(repository.recordVisit).toHaveBeenCalledWith('me', now);
+    expect(repository.hideHome).toHaveBeenCalledWith(
+      'me',
+      new Date(now.getTime() + 30 * DAY),
+    );
   });
 });

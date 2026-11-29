@@ -113,6 +113,9 @@ function EventsPage() {
   const isPast = search.termin === PAST_TERM
   const which = isPast ? "Proběhlé" : "Nadcházející"
   const order = isPast ? ", od nejnovější" : ""
+  // the range the list really covers (QA-14): an okolí, also the one a pick turns on by itself,
+  // reaches past the locality, so the line says so rather than „v lokalitě X“ alone
+  const reach = search.okoli && locality ? ` a okolí do ${search.okoli} km` : ""
   // lowered sheet: what is below its edge is out of the Tab order
   const listInertAfter = isDesktop || isListExpanded ? undefined : panelSnap === "map" ? 0 : 1
 
@@ -275,7 +278,7 @@ function EventsPage() {
                   ? `${which} akce v celém Česku${order}.`
                   : locality
                     ? // a guess says where it comes from (Figma A-02d, #299)
-                      `${which} akce v lokalitě ${locality.name}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
+                      `${which} akce v lokalitě ${locality.name}${reach}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
                     : // the line keeps its place until the catalog names the locality
                       " "
             }${

@@ -20,10 +20,24 @@ Balíček se při každém dotazu seřadí celý, všichni v obdélníku okruhu 
 
 Uživatel je vždy ze session, `:userId` je ten druhý. Všechny endpointy včetně čtení chtějí `VerifiedUserGuard`: balíček ukazuje jen ověřené lidi a zablokovaný účet nevidí nikoho.
 
-- `GET /api/partners/suggestions?radiusKm=10&cursor=…` vrací `{ items, nextCursor, radiusKm, missing, hidden, requestsLeft }`. `missing` říká, co chybí (`onboarding`, `locality`, `interests`). `hidden` je vypnuté „Ukazovat mě“. Dokud platí jedno nebo druhé, je balíček prázdný.
-- `POST /api/partners/:userId/request` je „Přidat“, tedy `FriendshipService.request` (#307) včetně upozornění a e-mailu (#86) a jeho denního limitu (viz [friendship README](../friendship/README.md) › Denní limit, `429 FRIEND_REQUEST_DAILY_LIMIT` stejně jako na `POST /api/friends/:userId`). Odpoví `{ state, requestsLeft }`, kde `state: friends` znamená „Je to shoda!“. Chyby friendship modulu (`SELF`, `USER_NOT_FOUND`, `ALREADY_*`, limit) projdou beze změny.
+- `GET /api/partners/suggestions?radiusKm=10&cursor=…` vrací `{ items, nextCursor, radiusKm, missing, hidden, limit }`, kde `limit` je `{ left, perDay, resetsAt, plan }` (#473, friendship README › Denní limit). Každá karta má `mutualFriendsCount`: kolik společných přátel, `null` pod 2, nikdy jména (friendship README › Společní přátelé). Podle počtu se neřadí, kurzor by ho musel nést. `missing` říká, co chybí (`onboarding`, `locality`, `interests`). `hidden` je vypnuté „Ukazovat mě“. Dokud platí jedno nebo druhé, je balíček prázdný.
+- `POST /api/partners/:userId/request` je „Přidat“, tedy `FriendshipService.request` (#307) včetně upozornění a e-mailu (#86) a jeho denního limitu (viz [friendship README](../friendship/README.md) › Denní limit, `429 FRIEND_REQUEST_DAILY_LIMIT` stejně jako na `POST /api/friends/:userId`). Odpoví `{ state, limit }`, kde `state: friends` znamená „Je to shoda!“. Chyby friendship modulu (`SELF`, `USER_NOT_FOUND`, `ALREADY_*`, limit) projdou beze změny.
 - `POST /api/partners/:userId/skip` je „Teď ne“. Uloží `PartnerSkip` (jeden řádek na směr dvojice, opakované přeskočení posune `createdAt`), odpoví `204`. Druhý se o přeskočení nikdy nedozví.
 - `DELETE /api/partners/:userId/skip` je „Vrátit“ a přeskočení smaže, `204` i tehdy, když nebylo co mazat. Aplikace vrací jen poslední „Teď ne“. „Přidat“ se nevrací: žádost už odešla s upozorněním a ruší se na profilu („Zrušit žádost“).
+
+## Parťáci v okolí na úvodní stránce (#474)
+
+Přihlášený uživatel vidí na úvodní stránce za „Pro tebe“ blok s prvními třemi lidmi z balíčku (okruh 10 km) jako řádky. Pravidla jsou čisté funkce v [`domain/partner-home.ts`](domain/partner-home.ts) a o tom, jestli se blok ukáže, rozhoduje API (`isShown`), ne frontend.
+
+- **Kdy:** profil je úplný (`missing` prázdné), „Ukazovat mě“ je zapnuté a v balíčku jsou aspoň 3 lidé (`PARTNER_HOME_SIZE`). Jinak blok vůbec není, prázdný stav na úvodní stránce by byl sekce kvůli sekci (DESIGN.md › Layout).
+- **Frekvenční strop na serveru** (`User.partnersVisitedAt`, `User.partnersHomeHiddenUntil`), ne v localStorage, aby platil na všech zařízeních: po návštěvě `/partaci` se blok 7 dní neukáže (`PARTNER_HOME_AFTER_VISIT_DAYS`), „Skrýt“ ho schová na 30 dní (`PARTNER_HOME_HIDE_DAYS`). S 10 a víc přáteli (`PARTNER_HOME_MAX_FRIENDS`) se neukáže vůbec, počítají se přijatá přátelství s účtem, který není zablokovaný ani smazaný. Strop se kontroluje dřív, než se balíček sestaví.
+- Bez upozornění, e-mailů a odznaků: EDPB 03/2022 považuje opakované výzvy („overloading“) za klamavý design.
+
+API (všechno s `VerifiedUserGuard`, zápisy i s `WriteThrottlerGuard`):
+
+- `GET /api/partners/home` vrací `{ isShown, items }`, `items` jsou karty jako v balíčku, nejvýš 3, a prázdné, když `isShown` je `false`.
+- `POST /api/partners/home/hide` je „Skrýt“, `204`. Opakované skrytí počítá 30 dní znovu.
+- `POST /api/partners/visit` zapíše návštěvu `/partaci` (frontend ho volá při otevření stránky), `204`.
 
 ## Proč takhle
 
