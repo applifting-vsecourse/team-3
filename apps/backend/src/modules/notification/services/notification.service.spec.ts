@@ -503,6 +503,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       targetType: 'event',
       targetId: 'e1',
       text: 'Jana Nováková se chce zúčastnit akce „Deskovky ve středu“.',
+      actorId: 'u2',
     });
   });
 
@@ -574,6 +575,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       targetType: 'group',
       targetId: 'g1',
       text: 'Jana Nováková chce do skupiny „Florbal“.',
+      actorId: 'u2',
     });
     expect(sentTo(email)).toEqual([organizer.email]);
   });
@@ -686,6 +688,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       targetType: 'event',
       targetId: 'e1',
       text: 'Jana Nováková jde na akci „Deskovky ve středu“.',
+      actorId: 'u2',
     });
     expect(email.sendEmail).not.toHaveBeenCalled();
   });
