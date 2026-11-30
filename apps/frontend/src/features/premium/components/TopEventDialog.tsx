@@ -30,6 +30,7 @@ import {
   formatToppingEnd,
   PRODUCT_SEARCH,
   refillSentence,
+  TOPPING_WHERE,
   toppingDaysLabel,
   toppingQuestion,
   toppingUntilSentence,
@@ -232,7 +233,7 @@ function Confirm({
       <DialogHeader>
         <DialogTitle>{toppingQuestion(total)}</DialogTitle>
         <DialogDescription>
-          {toppingUntilSentence(endsAt)} V seznamech a na úvodní stránce bude první, se štítkem
+          {toppingUntilSentence(endsAt)} Do té doby bude první {TOPPING_WHERE}, se štítkem
           „Topováno“.
         </DialogDescription>
       </DialogHeader>
@@ -291,7 +292,7 @@ function BuyTopping({ eventId, state }: { eventId: string; state: ToppingState }
         <DialogDescription>
           {hasPlus
             ? `Tento měsíc máš všechna topování z Plus použitá.${state.toppings.refillsAt ? ` ${refillSentence(state.toppings.refillsAt, perMonth)}` : ""} Další můžeš dokoupit.`
-            : `Topovaná akce je ${plans.data ? `${toppingDaysLabel(plans.data.toppingDays)} ` : ""}první v seznamech a na úvodní stránce, se štítkem „Topováno“. Plus má ${perMonth} topování každý měsíc, jedno jde dokoupit i bez něj.`}
+            : `Topovaná akce je ${plans.data ? `${toppingDaysLabel(plans.data.toppingDays)} ` : ""}první ${TOPPING_WHERE}, se štítkem „Topováno“. Plus má ${perMonth} topování každý měsíc, jedno jde dokoupit i bez něj.`}
         </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-3">

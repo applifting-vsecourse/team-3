@@ -58,6 +58,17 @@ export const toppingDaysLabel = (days: number): string =>
   `${days} ${days === 1 ? "den" : days >= 2 && days <= 4 ? "dny" : "dní"}`
 
 /**
+ * Where a topped event goes first (since 9f9d6c97): only a list narrowed to a place — the
+ * locality, its surroundings or a map area — and the home page with a locality. The same words
+ * on /tarify, /platba and in the dialog.
+ */
+export const TOPPING_WHERE = "v seznamu akcí ve své lokalitě a na úvodní stránce"
+
+/** „Akce bude 3 dny první v seznamu akcí ve své lokalitě a na úvodní stránce“ */
+export const toppingFirstSentence = (days: number): string =>
+  `Akce bude ${toppingDaysLabel(days)} první ${TOPPING_WHERE}`
+
+/**
  * What one more paid month of Plus does: from the payment, or — paid early — a month after the
  * running one ends, never from the payment (`plusValidUntilAfterPayment` on the server).
  */

@@ -173,7 +173,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     await renderPage()
     expect(
       await screen.findByText(
-        "Akce bude 3 dny první v seznamech a na úvodní stránce, nejdéle do začátku",
+        "Akce bude 3 dny první v seznamu akcí ve své lokalitě a na úvodní stránce, nejdéle do začátku",
       ),
     ).toBeVisible()
   })

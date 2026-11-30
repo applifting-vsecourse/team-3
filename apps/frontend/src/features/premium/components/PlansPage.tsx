@@ -22,6 +22,7 @@ import {
   formatPrice,
   PRODUCT_SEARCH,
   toppingDaysLabel,
+  toppingFirstSentence,
 } from "@/features/premium/lib/premiumCopy"
 
 type Row = { label: string; free: ReactNode; plus: ReactNode }
@@ -40,7 +41,7 @@ const rowsOf = (plans: Plans): Row[] => [
   { label: "Hledat akce a skupiny, chodit na ně", free: yes, plus: yes },
   { label: "Pořádat akce a zakládat skupiny", free: yes, plus: yes },
   {
-    label: `Topování akce (${toppingDaysLabel(plans.toppingDays)} první v seznamech)`,
+    label: `Topování akce (${toppingDaysLabel(plans.toppingDays)} první ve své lokalitě)`,
     free: `Dokoupíš po 1 za ${formatPrice(plans.prices.topping)}`,
     plus: `${plans.plusToppingsPerMonth} každý měsíc v ceně, další za ${formatPrice(plans.prices.topping)}`,
   },
@@ -56,7 +57,7 @@ const rowsOf = (plans: Plans): Row[] => [
 const questionsOf = (plans: Plans): { question: string; answer: string }[] => [
   {
     question: "Co topování udělá?",
-    answer: `Akce bude ${toppingDaysLabel(plans.toppingDays)} první v seznamu akcí ve své lokalitě a na úvodní stránce, nejdéle do svého začátku, se štítkem „Topováno“ a značkou na mapě. Topovat jde jen veřejnou akci.`,
+    answer: `${toppingFirstSentence(plans.toppingDays)}, nejdéle do svého začátku, se štítkem „Topováno“ a značkou na mapě. Topovat jde jen veřejnou akci.`,
   },
   {
     question: "Kdy se topování z Plus doplní?",

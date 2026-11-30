@@ -96,7 +96,9 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Topovat akci" }))
 
     const dialog = await screen.findByRole("dialog", { name: "Použít 1 ze 3 topování?" })
-    expect(dialog).toHaveAccessibleDescription(/^Akce bude nahoře do 2\. 12\. v 11:00\./)
+    expect(dialog).toHaveAccessibleDescription(
+      "Akce bude nahoře do 2. 12. v 11:00. Do té doby bude první v seznamu akcí ve své lokalitě a na úvodní stránce, se štítkem „Topováno“.",
+    )
     expect(within(dialog).getByRole("button", { name: "Zrušit" })).toBeInTheDocument()
     // the kit's dialog keeps the focus inside
     expect(dialog.contains(document.activeElement)).toBe(true)
@@ -144,7 +146,11 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
       "href",
       "/tarify",
     )
-    expect(within(dialog).getByText(/^Topovaná akce je 3 dny první/)).toBeVisible()
+    expect(
+      within(dialog).getByText(
+        /^Topovaná akce je 3 dny první v seznamu akcí ve své lokalitě a na úvodní stránce,/,
+      ),
+    ).toBeVisible()
   })
 
   it("the month's 3 used on Plus: only one topping to buy, and when the 3 come back", async () => {

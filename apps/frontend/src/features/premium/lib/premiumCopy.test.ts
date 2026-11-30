@@ -6,6 +6,7 @@ import {
   plusMonthSentence,
   productFromSearch,
   toppingDaysLabel,
+  toppingFirstSentence,
   toppingQuestion,
   toppingsDetail,
   toppingsLeftLabel,
@@ -76,7 +77,19 @@ describe("premium copy (#354, #69)", () => {
   it("how long a topping lasts: 1 den, 2–4 dny, 5 dní (review #567)", () => {
     expect(toppingDaysLabel(1)).toBe("1 den")
     expect(toppingDaysLabel(3)).toBe("3 dny")
+    expect(toppingDaysLabel(2)).toBe("2 dny")
+    expect(toppingDaysLabel(4)).toBe("4 dny")
     expect(toppingDaysLabel(5)).toBe("5 dní")
+  })
+
+  it("where a topped event is first: only in its locality, days from the plans (review #567)", () => {
+    expect(toppingFirstSentence(3)).toBe(
+      "Akce bude 3 dny první v seznamu akcí ve své lokalitě a na úvodní stránce",
+    )
+    expect(toppingFirstSentence(1)).toBe(
+      "Akce bude 1 den první v seznamu akcí ve své lokalitě a na úvodní stránce",
+    )
+    expect(toppingFirstSentence(7)).toMatch(/^Akce bude 7 dní první/)
   })
 
   it("a month of Plus paid early is added after the running one (review #567)", () => {

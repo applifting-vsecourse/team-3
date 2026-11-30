@@ -23,7 +23,7 @@ import {
   formatPrice,
   plusMonthSentence,
   PRODUCT_NAMES,
-  toppingDaysLabel,
+  toppingFirstSentence,
   toppingsLeftLabel,
 } from "@/features/premium/lib/premiumCopy"
 
@@ -135,7 +135,7 @@ function Summary({
           plusMonthSentence(plusValidUntil),
         ]
       : [
-          `Akce bude ${toppingDaysLabel(plans.toppingDays)} první v seznamech a na úvodní stránce, nejdéle do začátku`,
+          `${toppingFirstSentence(plans.toppingDays)}, nejdéle do začátku`,
           "Se štítkem „Topováno“ a označená na mapě",
           "Nepropadá: použiješ ho, kdy budeš chtít",
         ]
