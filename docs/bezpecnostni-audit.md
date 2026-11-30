@@ -102,6 +102,8 @@ V produkci se simulovaná schránka ani demo účty nezapnou samy. Demo účty m
 
 **Klíče na stagingu:** proměnné v Coolify nastavují vyučující, takže vlastní klíče (Google, Resend, SMTP) se na staging dostanou jen při sestavení image: GitHub secret, build-arg v `deploy.yml` a `ENV` v `Dockerfile.deploy`. Hodnoty pak jsou uvnitř image a přečte je každý, kdo k image má přístup. Proto pro staging použít samostatné klíče jen pro staging (u Resendu klíč jen s právem odesílat, u Googlu samostatného OAuth klienta), aby šly při úniku zneplatnit bez dopadu jinam. Klíče nepatří do repa, ani jako výchozí hodnota v `Dockerfile.deploy`.
 
+K image má přístup každý, kdo má přístupové údaje k registru. Ty má každý tým vlastní (`REGISTRY_USER`, `REGISTRY_PASSWORD`); vyučující 27. 11. potvrdil, že je to záměr a pro účely kurzu to stačí. Riziko je přijaté, ochranou zůstávají samostatné klíče jen pro staging.
+
 **Limity simulované schránky (#236)** platí, jen dokud je schránka zapnutá. Na stagingu je od #165 vypnutá, takže následující dvě slabiny se teď neprojeví:
 
 - Kdo pošle 20 pokusů se špatným heslem na cizí adresu, zamkne majiteli schránku na 10 minut. Úspěšný pokus počítadlo vynuluje, ale zamčenou schránku neotevře.
