@@ -37,7 +37,7 @@ class NotificationItemDto implements CentreItem {
   })
   text!: string;
   @ApiProperty({
-    example: '/akce/clx123/sprava',
+    example: '/akce/clx123#zadosti',
     description: 'Where a click leads in the frontend',
   })
   path!: string;

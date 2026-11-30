@@ -47,7 +47,7 @@ describe('rendered reminders before an event', () => {
     expect(html).toContain('Do minima chybí 2 lidé');
     expect(html).toContain('href="https://hobbyhub.test/akce/event-1"');
     expect(html).toContain('Sdílet odkaz');
-    expect(html).toContain('href="https://hobbyhub.test/akce/event-1/sprava"');
+    expect(html).toContain('href="https://hobbyhub.test/akce/event-1#sprava"');
     expect(html).toContain('Zrušit akci');
     expect(html).not.toContain('Topovat');
   });

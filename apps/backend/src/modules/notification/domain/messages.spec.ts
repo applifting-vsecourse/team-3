@@ -278,7 +278,7 @@ describe('composeMessage', () => {
     });
     expect(message.email.action).toEqual({
       label: 'Vyřídit žádost',
-      url: 'https://hobbyhub.example/akce/e1/sprava',
+      url: 'https://hobbyhub.example/akce/e1#zadosti',
     });
   });
 
@@ -311,9 +311,10 @@ describe('composeMessage', () => {
       label: 'Přihlášených',
       value: '3 z 6',
     });
-    expect(message.email.action.url).toBe(
-      'https://hobbyhub.example/akce/e1/sprava',
-    );
+    expect(message.email.action).toEqual({
+      label: 'Zobrazit účastníky',
+      url: 'https://hobbyhub.example/akce/e1#ucastnici',
+    });
   });
 
   it('every message links to the event, is Czech and says „ty“, and names no gender of the organizer', () => {

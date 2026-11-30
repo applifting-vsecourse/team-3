@@ -380,9 +380,10 @@ describe('composeRatingInApp', () => {
 
 describe('notificationPath', () => {
   it.each<[InAppType, string]>([
-    ['request_received', '/akce/e1/sprava'],
-    ['participant_joined', '/akce/e1/sprava'],
-    ['participant_left', '/akce/e1/sprava'],
+    // the detail's „Správa akce“, at the right list (#557)
+    ['request_received', '/akce/e1#zadosti'],
+    ['participant_joined', '/akce/e1#ucastnici'],
+    ['participant_left', '/akce/e1#ucastnici'],
     ['request_approved', '/akce/e1'],
     ['request_rejected', '/akce/e1'],
     ['event_changed', '/akce/e1'],
@@ -395,7 +396,7 @@ describe('notificationPath', () => {
     ['group_announcement', '/skupiny/e1'],
     ['friend_request', '/profil/pratele?tab=zadosti'],
     ['friend_accepted', '/uzivatele/e1'],
-    ['event_rated', '/akce/e1/sprava'],
+    ['event_rated', '/akce/e1#hodnoceni'],
     ['participant_rated', '/profil'],
     ['friend_invite_joined', '/uzivatele/e1'],
   ])('%s leads to %s', (type, path) => {

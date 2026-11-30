@@ -196,7 +196,8 @@ export function composeOrganizerOverview(
   const missing = peopleCount(missingToMin(event));
   const title = `„${event.title}“`;
   const day = relativeDay(event.startsAt, now);
-  const management = eventUrl(frontendUrl, event.id, '/sprava');
+  // the detail's „Správa akce“, where Zrušit akci is (#557)
+  const management = eventUrl(frontendUrl, event.id, '#sprava');
   return {
     subject: `Do minima chybí ${missing}: ${event.title}`,
     email: {

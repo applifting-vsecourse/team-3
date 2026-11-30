@@ -202,7 +202,7 @@ describe('Czech wording', () => {
     expect(email.links).toEqual([
       {
         label: 'Zrušit akci',
-        url: 'https://hobbyhub.test/akce/event-1/sprava',
+        url: 'https://hobbyhub.test/akce/event-1#sprava',
       },
     ]);
     expect(email.details).toContainEqual({
