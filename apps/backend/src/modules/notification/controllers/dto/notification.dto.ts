@@ -24,6 +24,8 @@ export const IN_APP_TYPES: InAppType[] = [
   'group_admin_granted',
   'friend_request',
   'friend_accepted',
+  'event_rated',
+  'participant_rated',
   'friend_invite_joined',
   'place_freed',
 ];

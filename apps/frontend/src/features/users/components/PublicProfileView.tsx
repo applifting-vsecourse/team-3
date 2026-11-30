@@ -40,6 +40,7 @@ export function PublicProfileView({
   renderOrganizedEvent,
   friendshipAction,
   renderUpcomingEvent,
+  report,
 }: {
   profile?: PublicProfile
   isLoading?: boolean
@@ -52,6 +53,8 @@ export function PublicProfileView({
   friendshipAction?: ReactNode
   /** An event of Kam jde as its card, from the events feature. */
   renderUpcomingEvent: (event: PublicUpcomingEvent) => ReactNode
+  /** „Nahlásit uživatele“ (#542): quiet, under both columns; the route decides who gets it. */
+  report?: ReactNode
 }) {
   if (isNotFound) {
     return (
@@ -233,6 +236,7 @@ export function PublicProfileView({
             </section>
           ) : null}
         </div>
+        {report ? <div className="lg:col-span-2">{report}</div> : null}
       </div>
     </>
   )

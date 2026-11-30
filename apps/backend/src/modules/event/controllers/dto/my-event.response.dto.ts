@@ -1,5 +1,6 @@
 import { MyEvent } from '@/modules/event/domain/event';
 import { ApiProperty } from '@nestjs/swagger';
+import { NextEventResponseDto } from './next-event.response.dto';
 import { PublicEventResponseDto } from './public-event.response.dto';
 
 /** An event in „Moje akce“ (B-035): the list's event and the user's place in it. */
@@ -46,6 +47,14 @@ export class MyEventResponseDto extends PublicEventResponseDto {
   })
   myRatingDeleted!: boolean;
 
+  @ApiProperty({
+    type: NextEventResponseDto,
+    nullable: true,
+    description:
+      '„Příště“ (#548): the next upcoming published event of the same group (a group event) or organizer, the same activity first, that the user may see; only for an approved participant of an event that is over, not its organizer. Null otherwise or when there is none.',
+  })
+  nextEvent!: NextEventResponseDto | null;
+
   static fromDomain(event: MyEvent): MyEventResponseDto {
     return {
       ...PublicEventResponseDto.fromDomain(event),
@@ -55,6 +64,7 @@ export class MyEventResponseDto extends PublicEventResponseDto {
       pendingRequests: event.pendingRequests,
       myEventStars: event.myEventStars,
       myRatingDeleted: event.myRatingDeleted,
+      nextEvent: NextEventResponseDto.fromDomain(event.nextEvent),
     };
   }
 }

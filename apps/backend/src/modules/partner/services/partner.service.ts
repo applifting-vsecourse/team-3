@@ -91,7 +91,19 @@ export class PartnerService {
       viewerId,
       partnerCandidatesWhere(viewerId, { home, interestIds }, radiusKm, now),
     );
-    const ranked = rankPartners({ home, interestIds }, candidates, radiusKm);
+    // one grouped query for everyone in the rectangle: the count is the first sort key, so the
+    // whole deck needs it before it can be ranked, not just the page
+    const sharedEvents = await this.repository.sharedEventCounts(
+      viewerId,
+      candidates.map(({ id }) => id),
+      now,
+    );
+    const ranked = rankPartners(
+      { home, interestIds },
+      candidates,
+      radiusKm,
+      sharedEvents,
+    );
     const page = partnerPage(ranked, after);
     // counted for the page's cards only: the order never depends on it (#473)
     const mutual = await this.friendships.mutualFriendsCounts(

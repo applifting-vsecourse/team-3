@@ -35,6 +35,8 @@ import { canRateEvent } from "@/features/events/lib/rating"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
+import { ReportDialog } from "@/features/reports/components/ReportDialog"
+import { canReportEvent } from "@/features/reports/lib/canReport"
 
 // `akce_`: not nested in /akce, whose page has no outlet. Public on purpose:
 // a shared link opens straight on the detail, without signing in (US-03).
@@ -137,6 +139,16 @@ function EventDetailPage() {
                       />
                     ) : undefined
                   }
+                />
+              ) : null
+            }
+            report={
+              // PO-17 (#542): not for the organizer nor who manages it, nor a visitor
+              event && canReportEvent(event, session.user) ? (
+                <ReportDialog
+                  targetType="event"
+                  targetId={event.id}
+                  label="Nahlásit akci"
                 />
               ) : null
             }

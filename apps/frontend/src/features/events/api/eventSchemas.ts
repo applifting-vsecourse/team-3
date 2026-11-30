@@ -56,6 +56,15 @@ const eventParticipantSchema = z.object({ id: z.string(), name: z.string() })
 
 export type EventParticipant = z.infer<typeof eventParticipantSchema>
 
+/** „Příště“ (#548, PO-15): the next date after an event the user attended. */
+export const nextEventSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  startsAt: z.coerce.date(),
+})
+
+export type NextEvent = z.infer<typeof nextEventSchema>
+
 /** GET /api/events/:id */
 export const eventDetailSchema = publicEventSchema.extend({
   description: z.string().nullable(),
@@ -82,6 +91,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   canModerate: z.boolean(),
   /** Why the superadmin deactivated it; only for the superadmin on a hidden event, null otherwise (#308). */
   hiddenReason: z.string().nullable(),
+  /** „Příště“ (#548): for who went to the event once it is over, else null. */
+  nextEvent: nextEventSchema.nullish(),
 })
 
 export type EventDetail = z.infer<typeof eventDetailSchema>
@@ -149,6 +160,8 @@ export const myEventSchema = publicEventSchema.extend({
   myEventStars: z.number().int().min(1).max(5).nullable(),
   /** Moderation deleted my rating: it can't be given again, so no „Ohodnotit“ (RATING_DELETED). */
   myRatingDeleted: z.boolean(),
+  /** „Příště“ (#548): under `past`, for the events I went to; else null. */
+  nextEvent: nextEventSchema.nullish(),
 })
 
 export const myEventsSchema = z.array(myEventSchema)

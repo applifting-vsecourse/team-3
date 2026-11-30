@@ -25,6 +25,10 @@ import {
 } from '@/modules/event/domain/event-update';
 import { INTEREST_STATUSES } from '@/modules/event/domain/interest';
 import {
+  NextEventCandidate,
+  NextEventSource,
+} from '@/modules/event/domain/next-event';
+import {
   JoinDecision,
   JoinState,
   ParticipationRefusal,
@@ -50,6 +54,7 @@ import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import { buildGroupEventsWhere } from './group-events-where';
 import { buildMyEventsWhere } from './my-events-where';
+import { buildNextEventsWhere } from './next-events-where';
 import { buildPublicEventsWhere } from './public-events-where';
 
 /**
@@ -888,6 +893,33 @@ export class EventRepository {
       select: { role: true, status: true },
     });
     return member?.status === 'active' ? member.role : null;
+  }
+
+  /**
+   * The upcoming events „Příště“ picks from (#548, `pickNextEvent`), soonest
+   * first: one query for every attended event at once, so Moje's Proběhlé
+   * has no query per card. `limit` only bounds it.
+   */
+  async findNextEventCandidates(query: {
+    sources: NextEventSource[];
+    viewerId: string;
+    now: Date;
+    limit: number;
+  }): Promise<NextEventCandidate[]> {
+    const { sources, viewerId, now } = query;
+    return this.prisma.event.findMany({
+      where: buildNextEventsWhere(sources, viewerId, now),
+      select: {
+        id: true,
+        title: true,
+        startsAt: true,
+        activityId: true,
+        organizerUserId: true,
+        groupId: true,
+      },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: query.limit,
+    });
   }
 }
 

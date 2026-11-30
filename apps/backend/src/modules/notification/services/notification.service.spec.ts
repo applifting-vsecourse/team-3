@@ -885,6 +885,61 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     );
   });
 
+  // PO 26. 11.: a new rating, in the centre only
+  it('a new rating of the event tells its organizer in the centre, by no e-mail', async () => {
+    const { repository, email, service } = setup();
+    repository.findEvent.mockResolvedValue(event);
+    repository.findRecipients.mockResolvedValue([jana]);
+
+    await service.deliver({ type: 'event-rated', eventId: event.id });
+
+    expect(repository.findRecipients).toHaveBeenCalledWith([event.organizerId]);
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      [jana.id],
+      expect.objectContaining({ type: 'event_rated', targetId: event.id }),
+    );
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('the rated participants hear of it', async () => {
+    const { repository, service } = setup();
+    repository.findEvent.mockResolvedValue(event);
+    repository.findRecipients.mockResolvedValue([jana]);
+
+    await service.deliver({
+      type: 'participant-rated',
+      eventId: event.id,
+      participantIds: [jana.id],
+    });
+    expect(repository.findRecipients).toHaveBeenCalledWith([jana.id]);
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      [jana.id],
+      expect.objectContaining({ type: 'participant_rated' }),
+    );
+  });
+
+  it('a rating of a blocked organizer tells nobody (review #433)', async () => {
+    const { repository, email, service } = setup();
+    repository.findEvent.mockResolvedValue(event);
+    // findRecipients leaves out the blocked and the deleted (`blockedAt`, `deletedAt`)
+    repository.findRecipients.mockResolvedValue([]);
+
+    await service.deliver({ type: 'event-rated', eventId: event.id });
+
+    expect(repository.findRecipients).toHaveBeenCalledWith([event.organizerId]);
+    expect(repository.createInApp).not.toHaveBeenCalled();
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('a rating of an event that is gone tells nobody', async () => {
+    const { repository, service } = setup();
+    repository.findEvent.mockResolvedValue(null);
+
+    await service.deliver({ type: 'event-rated', eventId: 'gone' });
+
+    expect(repository.createInApp).not.toHaveBeenCalled();
+  });
+
   it('joining through an invite: the inviter, by e-mail and in the centre (#406)', async () => {
     const { repository, email, service } = setup();
     repository.findRecipients.mockResolvedValue([jana]);

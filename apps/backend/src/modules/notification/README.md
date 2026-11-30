@@ -27,6 +27,8 @@ this.notifications.notify({ type: 'event-cancelled', eventId });
 | `friend-request`        | ten, koho žádám o přátelství (i při opakované žádosti)                                                                                                                                  | `FriendshipService.request` (#307, #86)                                                                                                                           |
 | `friend-accepted`       | ten, kdo o přátelství požádal                                                                                                                                                           | `FriendshipService.request` (přijetí, #307, #86)                                                                                                                  |
 | `friend-invite-joined`  | zvoucí, jednou za nového pozvaného (s přátelstvím, nebo bez)                                                                                                                            | `InviteService.accept` (#406)                                                                                                                                     |
+| `event-rated`           | organizátor hodnocené akce; jen v centru, bez e-mailu (`message: null`)                                                                                                                 | `RatingService` (někdo ohodnotil akci, PO 26. 11.)                                                                                                                |
+| `participant-rated`     | ohodnocení účastníci; jen v centru, bez e-mailu (`message: null`)                                                                                                                       | `RatingService` (organizátor ohodnotil účastníky, PO 26. 11.)                                                                                                     |
 
 Oznámení skupiny není o akci: e-mail má předmět „{skupina}: {předmět}“, nadpis a text jsou slova správce (odstavce podle prázdných řádků) a tlačítko „Stránka skupiny“ (Figma E-01, typ 8).
 
@@ -48,7 +50,7 @@ Zrušení akce (`event-cancelled`) dostanou i čekající a čekací listina se 
 
 1. Přidej variantu do `Notification` v `domain/notification.ts`.
 2. V `NotificationService.audienceOf` řekni, kdo ji dostane.
-3. V `domain/messages.ts` (`composeMessage`) řekni, co se v e-mailu píše. Šablona `EventNotificationEmail` (`core/email/templates/`) se pro všechny druhy sdílí, mění se jen text.
+3. V `domain/messages.ts` (`composeMessage`) řekni, co se v e-mailu píše. Druh jen do centra (bez e-mailu, jako hodnocení) vrátí z `prepare…` `message: null` a prázdné `recipients`, příjemce centra dá do `inAppRecipientIds`. Šablona `EventNotificationEmail` (`core/email/templates/`) se pro všechny druhy sdílí, mění se jen text.
 
 Druh s vlastním předmětem a textem od autora (zpráva organizátora `event-message`, oznámení skupiny `group-announcement`) nejde přes `composeMessage`: vyřaď ho z `EventNotification`, v `NotificationService.deliver` ho pošli do vlastní metody `prepare…` (najde záznam a příjemce v repozitáři) a e-mail mu poskládej vlastní funkcí v `domain/messages.ts` (`composeEventMessage`, `composeAnnouncement`).
 
@@ -60,7 +62,7 @@ Přes sdílený `EmailService` jako ověřovací e-maily: Resend nebo SMTP, kdy�
 
 ## Centrum upozornění v aplikaci (#86, B-044)
 
-Každá událost výše zapíše před odesláním e-mailů i upozornění do centra (tabulka `notification`): stejným příjemcům, s jednou výjimkou: oznámení skupiny do centra nedostane jeho autor, pro něj to není novinka (e-mail dostane dál). Krátká zpráva je první řádek e-mailu (náhled), skládá ji `domain/in-app.ts`; proklik podle druhu určí `notificationPath` (správa akce pro organizátora, detail akce, stránka nebo správa skupiny, žádosti o přátelství, profil). Zpráva se ukládá hotová, pozdější přejmenování akce ji nezmění. Když se zápis do centra nepovede, zaloguje se a e-maily odejdou dál. Druhy, texty a otevřené otázky: [`docs/navrh-upozorneni.md`](../../../../../docs/navrh-upozorneni.md).
+Každá událost výše zapíše před odesláním e-mailů i upozornění do centra (tabulka `notification`): stejným příjemcům, se dvěma výjimkami: oznámení skupiny do centra nedostane jeho autor, pro něj to není novinka (e-mail dostane dál); a hodnocení (`event-rated`, `participant-rated`) jde jen do centra, e-mail nemá. Krátká zpráva je první řádek e-mailu (náhled), skládá ji `domain/in-app.ts`; proklik podle druhu určí `notificationPath` (správa akce pro organizátora, detail akce, stránka nebo správa skupiny, žádosti o přátelství, profil). Zpráva se ukládá hotová, pozdější přejmenování akce ji nezmění. Když se zápis do centra nepovede, zaloguje se a e-maily odejdou dál. Druhy, texty a otevřené otázky: [`docs/navrh-upozorneni.md`](../../../../../docs/navrh-upozorneni.md).
 
 API (jen přihlášený, vždy jen vlastní upozornění: dotazy jsou omezené na uživatele ze session, cizí id vrátí 404 `NOTIFICATION_NOT_FOUND`, stejně jako neexistující):
 

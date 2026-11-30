@@ -22,6 +22,7 @@ import { happeningThanks, isMinimumReachedByLast } from "@/lib/occupancy"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { HasPlace } from "@/features/events/components/HasPlace"
+import { NextEventLine } from "@/features/events/components/NextEventLine"
 import {
   LeaveWaitlistButton,
   WaitlistControl,
@@ -132,8 +133,10 @@ export function ParticipationAction({
           <AlertTitle>
             {hasHappened ? `Akce proběhla v ${day}` : `Akce se v ${day} nekonala`}
           </AlertTitle>
-          {/* how it ended is in the panel above (Figma A-05h, #61): just the way on */}
+          {/* how it ended is in the panel above (Figma A-05h, #61): just the way on — first
+              the next date of its group or organizer for who went to it (#548) */}
           <AlertDescription>
+            <NextEventLine nextEvent={event.nextEvent} />
             <Link
               to={ROUTES.events}
               search={similarEventsSearch(event)}

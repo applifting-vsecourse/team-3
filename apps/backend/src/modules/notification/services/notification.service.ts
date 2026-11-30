@@ -7,6 +7,7 @@ import {
   composeEventMessageInApp,
   composeFriendInApp,
   composeGroupRequestInApp,
+  composeRatingInApp,
   InAppMessage,
 } from '@/modules/notification/domain/in-app';
 import {
@@ -23,6 +24,7 @@ import {
   GroupRequestNotification,
   Notification,
   NotifiedEvent,
+  RatingNotification,
   Recipient,
 } from '@/modules/notification/domain/notification';
 import { hasFreePlace } from '@/modules/notification/domain/place-freed';
@@ -44,9 +46,13 @@ type Audience = {
  * The e-mail and who it goes to, and the upozornění in the centre (#86) and
  * who gets that: the same people, except where the e-mail goes to its author too.
  */
-type Prepared = {
+type Prepared = InAppOnly & {
   recipients: Recipient[];
   message: ComposedMessage;
+};
+
+/** An upozornění that goes only to the centre, without an e-mail (a rating, #432). */
+type InAppOnly = {
   inApp: InAppMessage;
   inAppRecipientIds: string[];
   waitlistClaim?: Date;
@@ -135,6 +141,14 @@ export class NotificationService {
   async deliver(notification: Notification): Promise<void> {
     let prepared: Prepared | null = null;
     try {
+      if (
+        notification.type === 'event-rated' ||
+        notification.type === 'participant-rated'
+      ) {
+        const inAppOnly = await this.prepareRating(notification);
+        if (inAppOnly) await this.store(notification, inAppOnly);
+        return;
+      }
       prepared =
         notification.type === 'group-announcement'
           ? await this.prepareAnnouncement(notification.announcementId)
@@ -389,10 +403,31 @@ export class NotificationService {
     };
   }
 
+  /**
+   * A new rating (PO 26. 11.): the organizer of the rated event, or the rated participants,
+   * hear of it in the centre; no e-mail. Null when the event is gone or nobody can be told.
+   */
+  private async prepareRating(
+    notification: RatingNotification,
+  ): Promise<InAppOnly | null> {
+    const event = await this.repository.findEvent(notification.eventId);
+    if (!event) return null;
+    const recipients = await this.repository.findRecipients(
+      notification.type === 'event-rated'
+        ? [event.organizerId]
+        : notification.participantIds,
+    );
+    if (recipients.length === 0) return null;
+    return {
+      inApp: composeRatingInApp(notification, event),
+      inAppRecipientIds: recipients.map(({ id }) => id),
+    };
+  }
+
   /** Writes the upozornění in the centre (#86); a failure is logged, the e-mails still go. */
   private async store(
     notification: Notification,
-    { inApp, inAppRecipientIds }: Prepared,
+    { inApp, inAppRecipientIds }: InAppOnly,
   ): Promise<void> {
     try {
       await this.repository.createInApp(inAppRecipientIds, inApp);
