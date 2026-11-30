@@ -224,7 +224,7 @@ export const groupRecipes: GroupRecipe[] = [
   },
   {
     groupKey: 'kg-deskovky-vinohrady',
-    address: 'Vnitroblock, Tusarova, Praha 7',
+    address: 'Vnitroblock, Tusarova 31, Praha 7',
     titles: [
       'Deskoherní večer – rodinné hry',
       'Deskoherní večer jen pro členy – těžká eura',
@@ -260,7 +260,7 @@ export const groupRecipes: GroupRecipe[] = [
   },
   {
     groupKey: 'kg-lezci-smichov',
-    address: 'Lezecká stěna, Smíchov, Praha 5',
+    address: 'Lezecké centrum SmíchOFF, Dobříšská, Praha 5',
     titles: [
       'Lezení na Smíchově – boulder pro nové',
       'Lezení jen pro členy – lano a jištění',
@@ -279,11 +279,11 @@ export const groupRecipes: GroupRecipe[] = [
   },
   {
     groupKey: 'kg-hokej-praha',
-    address: 'Zimní stadion Nusle, Praha 4',
+    address: 'Zimní stadion Kobra, Braník, Praha 4',
     titles: [
-      'Hokej na Nuslích – volné bruslení a hra',
+      'Hokej na Kobře – volné bruslení a hra',
       'Hokej jen pro členy – zápas na celé hřiště',
-      'Hokej na Nuslích – ranní led',
+      'Hokej na Kobře – ranní led',
       'Hokej jen pro členy – trénink přihrávek',
     ],
     description:
