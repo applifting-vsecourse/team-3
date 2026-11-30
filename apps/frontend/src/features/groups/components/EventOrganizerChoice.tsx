@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react"
 import { Link } from "@tanstack/react-router"
 import { User, Users } from "lucide-react"
 
@@ -12,7 +13,15 @@ type EventOrganizerChoiceProps = {
   viewerId: string
   /** The group the form creates the event for; null for one's own event. */
   groupId: string | null
+  /**
+   * Before the other form opens (QA-11): the page carries what is typed over. Only for a plain
+   * click — a new tab or window opens its own empty form.
+   */
+  onSwitch?: (groupId: string | null) => void
 }
+
+const isPlainClick = (event: MouseEvent) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 
 /**
  * „Pořádá“ above the event form (PO 26. 11.: „Při vytváření akce nemůžu založit akci pod
@@ -27,8 +36,11 @@ type EventOrganizerChoiceProps = {
  */
 const chipClass = (isPicked: boolean) => cn(chip, "h-10", isPicked ? chipSelected : chipDefault)
 
-export function EventOrganizerChoice({ viewerId, groupId }: EventOrganizerChoiceProps) {
+export function EventOrganizerChoice({ viewerId, groupId, onSwitch }: EventOrganizerChoiceProps) {
   const { sections } = useMyGroups(viewerId)
+  const switchTo = (next: string | null) => (event: MouseEvent) => {
+    if (next !== groupId && isPlainClick(event)) onSwitch?.(next)
+  }
   const running = sections?.running ?? []
   if (running.length === 0) return null
   return (
@@ -46,6 +58,7 @@ export function EventOrganizerChoice({ viewerId, groupId }: EventOrganizerChoice
           >
             <Link
               to={ROUTES.newEvent}
+              onClick={switchTo(null)}
               aria-current={groupId === null ? "page" : undefined}
             >
               <User aria-hidden />
@@ -63,6 +76,7 @@ export function EventOrganizerChoice({ viewerId, groupId }: EventOrganizerChoice
               <Link
                 to="/skupiny/$groupId/akce/nova"
                 params={{ groupId: group.id }}
+                onClick={switchTo(group.id)}
                 aria-current={groupId === group.id ? "page" : undefined}
               >
                 <Users aria-hidden />
@@ -73,8 +87,8 @@ export function EventOrganizerChoice({ viewerId, groupId }: EventOrganizerChoice
         ))}
       </ul>
       <p className="text-sm text-muted-foreground">
-        Akce skupiny může být veřejná, nebo jen pro členy. Vyber jako první: přepnutí otevře prázdný
-        formulář.
+        Akce skupiny může být veřejná, nebo jen pro členy. Po přepnutí vyplněné údaje zůstanou, jen
+        aktivita a „Kdo akci uvidí“ se můžou změnit podle pořadatele.
       </p>
     </nav>
   )

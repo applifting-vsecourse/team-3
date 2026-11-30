@@ -14,9 +14,9 @@ import {
   formatEventTime,
   formatRequestEventStart,
   formatStartInSentence,
-  groupEventTail,
   isEventInProgress,
   isEventOver,
+  organizerRatingLabel,
   pastEventCountLabel,
   pastEventFacts,
   placeName,
@@ -103,15 +103,6 @@ describe("formatEventDay", () => {
   })
 })
 
-describe("groupEventTail (#70)", () => {
-  it("a members-only event says so after its place, a public one keeps the card's line", () => {
-    expect(groupEventTail({ ...anEvent(), visibility: "members" })).toBe(
-      "Kavárna Pražírna · Praha 8 · jen pro členy",
-    )
-    expect(groupEventTail({ ...anEvent(), visibility: "public" })).toBeUndefined()
-  })
-})
-
 describe("pastEventFacts (#70)", () => {
   it.each([
     [6, "sešlo se 6"],
@@ -122,9 +113,9 @@ describe("pastEventFacts (#70)", () => {
     expect(pastEventFacts({ ...anEvent({ approvedCount }), visibility: "public" })).toBe(label)
   })
 
-  it("members-only says so", () => {
+  it("members-only is the card's tag, not the line (QA-13)", () => {
     expect(pastEventFacts({ ...anEvent({ approvedCount: 6 }), visibility: "members" })).toBe(
-      "sešlo se 6 · jen pro členy",
+      "sešlo se 6",
     )
   })
 
@@ -155,6 +146,28 @@ describe("eventRatingLabel (#61)", () => {
     expect(eventRatingLabel({ average: 4.5, count: 3 })).toBe("★ 4,5 (3 hodnocení)")
     expect(eventRatingLabel({ average: null, count: 0 })).toBeUndefined()
     expect(eventRatingLabel(null)).toBeUndefined()
+  })
+})
+
+describe("organizerRatingLabel (PO-04, #532)", () => {
+  const rating = { average: 4.6, count: 12 }
+
+  it("names whose rating it is, with its count", () => {
+    expect(organizerRatingLabel({ group: null, organizerRating: rating })).toBe(
+      "Organizátor · ★ 4,6 (12 hodnocení)",
+    )
+    // a group's event is in the pick by the group's rating
+    expect(organizerRatingLabel({ group: { id: "g1" }, organizerRating: rating })).toBe(
+      "Skupina · ★ 4,6 (12 hodnocení)",
+    )
+  })
+
+  it("says nothing outside the pick or without ratings", () => {
+    expect(organizerRatingLabel({ group: null })).toBeUndefined()
+    expect(organizerRatingLabel({ group: null, organizerRating: null })).toBeUndefined()
+    expect(
+      organizerRatingLabel({ group: null, organizerRating: { average: null, count: 0 } }),
+    ).toBeUndefined()
   })
 })
 

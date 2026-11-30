@@ -61,6 +61,50 @@ describe('PartnerRepository (#84)', () => {
     expect(args?.take).toBeUndefined();
   });
 
+  it('counts the shared events of all candidates in one grouped query (PO 29. 11.)', async () => {
+    const { prisma, repository } = setup();
+    // groupBy's generic overloads are too deep for jest-mock-extended's types
+    const groupBy = prisma.participation.groupBy as unknown as jest.Mock;
+    groupBy.mockResolvedValue([
+      { userId: 'p1', _count: { _all: 2 } },
+      { userId: 'p3', _count: { _all: 1 } },
+    ]);
+
+    const counts = await repository.sharedEventCounts(
+      'me',
+      ['p1', 'p2', 'p3'],
+      now,
+    );
+
+    expect(counts).toEqual(
+      new Map([
+        ['p1', 2],
+        ['p3', 1],
+      ]),
+    );
+    expect(prisma.participation.groupBy).toHaveBeenCalledTimes(1);
+    const args = groupBy.mock.calls[0][0] as {
+      by: string[];
+      where: { userId: unknown };
+      _count: unknown;
+    };
+    expect(args.by).toEqual(['userId']);
+    expect(args.where.userId).toEqual({ in: ['p1', 'p2', 'p3'] });
+    expect(args._count).toEqual({ _all: true });
+    // only counts: nothing about the events is selected
+    expect(args).not.toHaveProperty('select');
+    expect(prisma.participation.findMany).not.toHaveBeenCalled();
+  });
+
+  it('no candidates, no query', async () => {
+    const { prisma, repository } = setup();
+
+    await expect(repository.sharedEventCounts('me', [], now)).resolves.toEqual(
+      new Map(),
+    );
+    expect(prisma.participation.groupBy).not.toHaveBeenCalled();
+  });
+
   it('a skip is one row per direction; skipping again starts the 90 days anew', async () => {
     const { prisma, repository } = setup();
 
@@ -93,5 +137,61 @@ describe('PartnerRepository (#84)', () => {
         where: { id: 'other', deletedAt: null, blockedAt: null },
       }),
     );
+  });
+
+  it('the home cap reads the visit, Skrýt and the friends that still have an account (#474)', async () => {
+    const { prisma, repository } = setup();
+    const visitedAt = new Date('2026-11-20T10:00:00.000Z');
+    prisma.user.findFirst.mockResolvedValue({
+      partnersVisitedAt: visitedAt,
+      partnersHomeHiddenUntil: null,
+    } as never);
+    prisma.friendship.count.mockResolvedValue(4);
+
+    await expect(repository.homeState('me')).resolves.toEqual({
+      visitedAt,
+      hiddenUntil: null,
+      friendsCount: 4,
+    });
+    expect(prisma.user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'me', deletedAt: null, blockedAt: null },
+      }),
+    );
+    const available = { deletedAt: null, blockedAt: null };
+    expect(prisma.friendship.count).toHaveBeenCalledWith({
+      where: {
+        status: 'accepted',
+        OR: [
+          { requesterId: 'me', addressee: available },
+          { addresseeId: 'me', requester: available },
+        ],
+      },
+    });
+  });
+
+  it('a gone account has no home cap', async () => {
+    const { prisma, repository } = setup();
+    prisma.user.findFirst.mockResolvedValue(null);
+
+    await expect(repository.homeState('me')).resolves.toBeNull();
+    expect(prisma.friendship.count).not.toHaveBeenCalled();
+  });
+
+  it('a visit to /partaci and Skrýt are stored on the user, not in the browser (#474)', async () => {
+    const { prisma, repository } = setup();
+    const until = new Date('2026-12-28T10:00:00.000Z');
+
+    await repository.recordVisit('me', now);
+    await repository.hideHome('me', until);
+
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'me' },
+      data: { partnersVisitedAt: now },
+    });
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: 'me' },
+      data: { partnersHomeHiddenUntil: until },
+    });
   });
 });

@@ -11,6 +11,7 @@ import {
   moveDeck,
   mutualFriendsLabel,
   requestsLeftLabel,
+  sharedEventsLabel,
   sharedInterestsLabel,
 } from "./partnerDeck"
 
@@ -22,6 +23,7 @@ const partner = (id: string, changes: Partial<Partner> = {}): Partner => ({
   otherInterests: [],
   hasRequestedMe: false,
   mutualFriendsCount: null,
+  sharedEventsCount: 0,
   ...changes,
 })
 const [a, b, c] = [partner("a"), partner("b"), partner("c")]
@@ -132,6 +134,25 @@ describe("what a card and the deck say (#84)", () => {
   it("reads the next one's mutual friends in the live region (#473)", () => {
     expect(announce("skip", a, partner("b", { mutualFriendsCount: 3 }))).toBe(
       "Přeskočeno. Další: Člověk b, asi 5 km, 1 společný zájem, 3 společní přátelé.",
+    )
+  })
+})
+
+describe("sharedEventsLabel (PO 29. 11.)", () => {
+  it.each([
+    [1, "Společně na 1 akci"],
+    [2, "Společně na 2 akcích"],
+    [4, "Společně na 4 akcích"],
+    [5, "Společně na 5 akcích"],
+    [11, "Společně na 11 akcích"],
+    [21, "Společně na 21 akcích"],
+  ])("%i → %s", (count, label) => {
+    expect(sharedEventsLabel(count)).toBe(label)
+  })
+
+  it("reads the next one's events together in the live region, before the interests", () => {
+    expect(announce("skip", a, partner("b", { sharedEventsCount: 2 }))).toBe(
+      "Přeskočeno. Další: Člověk b, asi 5 km, Společně na 2 akcích, 1 společný zájem.",
     )
   })
 })

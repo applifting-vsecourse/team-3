@@ -1,5 +1,6 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import {
+  EventNotification,
   Notification,
   NotifiedEvent,
   Recipient,
@@ -502,6 +503,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       targetType: 'event',
       targetId: 'e1',
       text: 'Jana Nováková se chce zúčastnit akce „Deskovky ve středu“.',
+      actorId: 'u2',
     });
   });
 
@@ -573,6 +575,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       targetType: 'group',
       targetId: 'g1',
       text: 'Jana Nováková chce do skupiny „Florbal“.',
+      actorId: 'u2',
     });
     expect(sentTo(email)).toEqual([organizer.email]);
   });
@@ -634,6 +637,61 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     );
   });
 
+  // PO 26. 11.: a new rating, in the centre only
+  it('a new rating of the event tells its organizer in the centre, by no e-mail', async () => {
+    const { repository, email, service } = setup();
+    repository.findEvent.mockResolvedValue(event);
+    repository.findRecipients.mockResolvedValue([jana]);
+
+    await service.deliver({ type: 'event-rated', eventId: event.id });
+
+    expect(repository.findRecipients).toHaveBeenCalledWith([event.organizerId]);
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      [jana.id],
+      expect.objectContaining({ type: 'event_rated', targetId: event.id }),
+    );
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('the rated participants hear of it', async () => {
+    const { repository, service } = setup();
+    repository.findEvent.mockResolvedValue(event);
+    repository.findRecipients.mockResolvedValue([jana]);
+
+    await service.deliver({
+      type: 'participant-rated',
+      eventId: event.id,
+      participantIds: [jana.id],
+    });
+    expect(repository.findRecipients).toHaveBeenCalledWith([jana.id]);
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      [jana.id],
+      expect.objectContaining({ type: 'participant_rated' }),
+    );
+  });
+
+  it('a rating of a blocked organizer tells nobody (review #433)', async () => {
+    const { repository, email, service } = setup();
+    repository.findEvent.mockResolvedValue(event);
+    // findRecipients leaves out the blocked and the deleted (`blockedAt`, `deletedAt`)
+    repository.findRecipients.mockResolvedValue([]);
+
+    await service.deliver({ type: 'event-rated', eventId: event.id });
+
+    expect(repository.findRecipients).toHaveBeenCalledWith([event.organizerId]);
+    expect(repository.createInApp).not.toHaveBeenCalled();
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('a rating of an event that is gone tells nobody', async () => {
+    const { repository, service } = setup();
+    repository.findEvent.mockResolvedValue(null);
+
+    await service.deliver({ type: 'event-rated', eventId: 'gone' });
+
+    expect(repository.createInApp).not.toHaveBeenCalled();
+  });
+
   it('joining through an invite: the inviter, by e-mail and in the centre (#406)', async () => {
     const { repository, email, service } = setup();
     repository.findRecipients.mockResolvedValue([jana]);
@@ -685,6 +743,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       targetType: 'event',
       targetId: 'e1',
       text: 'Jana Nováková jde na akci „Deskovky ve středu“.',
+      actorId: 'u2',
     });
     expect(email.sendEmail).not.toHaveBeenCalled();
   });
@@ -770,5 +829,74 @@ describe('NotificationService.notify', () => {
     await flush();
     expect(repository.findEvent).toHaveBeenCalledWith('e1');
     jest.restoreAllMocks();
+  });
+});
+
+// #465, review #506: for the job with its own send log, failures surface
+describe('NotificationService.deliverOrThrow', () => {
+  const expired: EventNotification = {
+    type: 'request-decided',
+    eventId: 'e1',
+    userIds: ['u2'],
+    outcome: 'expired',
+  };
+
+  it('writes the upozornění, then sends the e-mail', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([jana]);
+
+    await expect(
+      service.deliverOrThrow(expired, { inApp: true }),
+    ).resolves.toBe(true);
+
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2'],
+      expect.objectContaining({ type: 'request_expired' }),
+    );
+    expect(sentTo(email)).toEqual([jana.email]);
+    expect(repository.createInApp.mock.invocationCallOrder[0]).toBeLessThan(
+      email.sendEmail.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('inApp: false sends only the e-mail', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([jana]);
+
+    await service.deliverOrThrow(expired, { inApp: false });
+
+    expect(repository.createInApp).not.toHaveBeenCalled();
+    expect(sentTo(email)).toEqual([jana.email]);
+  });
+
+  it('a centre that can’t be written throws, and no e-mail goes', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([jana]);
+    repository.createInApp.mockRejectedValue(new Error('db down'));
+
+    await expect(
+      service.deliverOrThrow(expired, { inApp: true }),
+    ).rejects.toThrow('db down');
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('a failed e-mail throws', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([jana]);
+    email.sendEmail.mockRejectedValue(new Error('smtp'));
+
+    await expect(
+      service.deliverOrThrow(expired, { inApp: true }),
+    ).rejects.toThrow('smtp');
+  });
+
+  it('nobody to tell: false, nothing written', async () => {
+    const { repository, email, service } = setup();
+
+    await expect(
+      service.deliverOrThrow(expired, { inApp: true }),
+    ).resolves.toBe(false);
+    expect(repository.createInApp).not.toHaveBeenCalled();
+    expect(email.sendEmail).not.toHaveBeenCalled();
   });
 });
