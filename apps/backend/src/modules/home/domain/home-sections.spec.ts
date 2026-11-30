@@ -144,7 +144,28 @@ describe('buildHomeEventSections', () => {
     });
   });
 
-  it('a topped event goes first in the section it belongs to (#69)', () => {
+  it('a topped event goes first in the section it belongs to, on the page of a locality (#69)', () => {
+    const events = [
+      anEvent('weekend-sat', { startsAt: '2026-11-07T10:00:00.000Z' }),
+      {
+        ...anEvent('weekend-sun-topped', {
+          startsAt: '2026-11-08T10:00:00.000Z',
+        }),
+        isPromoted: true,
+      },
+    ];
+
+    const sections = buildHomeEventSections(
+      input({ events, isPromoting: true }),
+    );
+
+    expect(idsIn(sections, 'weekend')).toEqual([
+      'weekend-sun-topped',
+      'weekend-sat',
+    ]);
+  });
+
+  it('without a place — all of Czechia, or the nearest events of an empty locality — the order stays, topped or not (#299, review #567)', () => {
     const events = [
       anEvent('weekend-sat', { startsAt: '2026-11-07T10:00:00.000Z' }),
       {
@@ -156,25 +177,6 @@ describe('buildHomeEventSections', () => {
     ];
 
     const sections = buildHomeEventSections(input({ events }));
-
-    expect(idsIn(sections, 'weekend')).toEqual([
-      'weekend-sun-topped',
-      'weekend-sat',
-    ]);
-  });
-
-  it('the nearest events of an empty locality keep their order, topped or not (#299, review #567)', () => {
-    const events = [
-      anEvent('weekend-sat', { startsAt: '2026-11-07T10:00:00.000Z' }),
-      {
-        ...anEvent('weekend-sun-topped', {
-          startsAt: '2026-11-08T10:00:00.000Z',
-        }),
-        isPromoted: true,
-      },
-    ];
-
-    const sections = buildHomeEventSections(input({ events, isWidened: true }));
 
     expect(idsIn(sections, 'weekend')).toEqual([
       'weekend-sat',
