@@ -14,8 +14,8 @@ Kdo nález opraví, změní ve stejném PR i jeho stav v tomto reportu.
 
 ## Co ještě chybí
 
-- [ ] Ověřit `BETTER_AUTH_SECRET` a ostatní nastavení na stagingu, ověří Tomáš Klíma (viz [Ke kontrole na stagingu](#ke-kontrole-na-stagingu)).
-- [ ] Před vznikem administrace (B-063) nastavit na stagingu superadmina se silným heslem (viz [Ke kontrole na stagingu](#ke-kontrole-na-stagingu)). `deploy.yml` předává od #308 jen `SUPERADMIN_EMAIL`; hotovo, až bude variable nastavená, superadmin po nasazení existuje a nastaví si heslo přes „Zapomenuté heslo“.
+- [x] Ověřit `BETTER_AUTH_SECRET` a ostatní nastavení na stagingu: `BETTER_AUTH_SECRET` potvrdil vyučující 27. 11., proxy tým ověřil 30. 11. Přímý přístup k backendu, session neověřených uživatelů a uid nginx zůstávají neověřené, tým se dál neptá (viz [Kontrola na stagingu](#kontrola-na-stagingu)).
+- [ ] Před vznikem administrace (B-063) nastavit na stagingu superadmina se silným heslem (viz [Kontrola na stagingu](#kontrola-na-stagingu)). `deploy.yml` předává od #308 jen `SUPERADMIN_EMAIL`; hotovo, až bude variable nastavená, superadmin po nasazení existuje a nastaví si heslo přes „Zapomenuté heslo“.
 
 ## Jak audit proběhl
 
@@ -129,7 +129,7 @@ Zůstává:
 
 Veřejná čtení vracejí jména a id lidí: organizátora akce v `GET /api/events`, `GET /api/events/:id`, `GET /api/home`, `GET /api/home/events` a `GET /api/groups/:groupId/events`, správců skupiny v `GET /api/groups` a `GET /api/groups/:id`, a veřejný profil v `GET /api/users/:userId`. Od #230 mají všechna dohromady limit 600 požadavků za minutu. Nepřihlášený se počítá podle IP. Přihlášený se počítá podle účtu všude, kde se načítá session, tedy kromě seznamů `GET /api/events` a `GET /api/groups` (u nich by to byl dotaz do databáze navíc). Detail akce se totiž sám ptá každých 10 s a celá učebna na jedné IP by si jinak sdílela jedno počítadlo. Limit je velkorysý a hromadné stahování jen zpomalí. Test `rate-limit.coverage.spec.ts` hlídá, že nová veřejná cesta bez limitu neprojde, pokud není mezi vyjmenovanými cestami, které o lidech nic nevracejí (katalog, obrázky, stav aplikace).
 
-- IP je `request.ip` z Expressu. Za proxy na stagingu ji určuje `trust proxy` (`TRUST_PROXY_HOPS=1`, od #236) a limit tak spoléhá na stejné nastavení proxy jako limit simulované schránky (viz [Ke kontrole na stagingu](#ke-kontrole-na-stagingu)). Dokud to vyučující nepotvrdí, může se stát:
+- IP je `request.ip` z Expressu. Za proxy na stagingu ji určuje `trust proxy` (`TRUST_PROXY_HOPS=1`, od #236) a limit tak spoléhá na stejné nastavení proxy jako limit simulované schránky (viz [Kontrola na stagingu](#kontrola-na-stagingu)). Dokud to vyučující nepotvrdí, může se stát:
   - Proxy do `X-Forwarded-For` nepřidává adresu klienta: kdo hlavičku nepošle, má IP proxy, takže 600 požadavků za minutu si sdílejí všichni nepřihlášení a seznamy akcí a skupin všech návštěvníků. Kdo ji pošle sám, IP si zvolí a limit obejde.
   - Backend je dostupný přímo, mimo proxy: klient si IP podvrhne stejnou hlavičkou.
 - Zda jméno organizátora a správců ve veřejném API zůstává, rozhoduje PO (dotaz v #230).
@@ -144,7 +144,7 @@ Tým se rozhodl dokumentaci API na stagingu ponechat, proto ji `apps/backend/Doc
   - Neprivilegovaný proces může port 80 použít jen díky tomu, že Docker 20.10+ to v síťovém namespace kontejneru povolí (`net.ipv4.ip_unprivileged_port_start=0`).
   - Se `network_mode: host` nebo se starším runtime by nginx nenaběhl. V logu frontendu by bylo `bind() to 0.0.0.0:80 failed (13: Permission denied)`.
   - Běh bez roota je ověřený lokálně v #401: všechny procesy nginx běží pod uživatelem `nginx` (uid 101).
-  - Na stagingu je po nasazení #401 (23. 11.) ověřené jen to, že je dostupný a hlavičky zůstaly: úvodní stránka vrací 200 a bezpečnostní hlavičky z #216. Běh bez roota to nedokládá, stejnou verzi `nginx/1.30.6` a stejné hlavičky vracel i předchozí image. Potvrdit ho jde jen v Coolify (viz [Ke kontrole na stagingu](#ke-kontrole-na-stagingu)).
+  - Na stagingu je po nasazení #401 (23. 11.) ověřené jen to, že je dostupný a hlavičky zůstaly: úvodní stránka vrací 200 a bezpečnostní hlavičky z #216. Běh bez roota to nedokládá, stejnou verzi `nginx/1.30.6` a stejné hlavičky vracel i předchozí image. Potvrdit ho jde jen v Coolify, a to tým nechal neověřené (viz [Kontrola na stagingu](#kontrola-na-stagingu)).
   - Kdyby to po změně runtime selhalo, vrátit commit se změnou `apps/frontend/Dockerfile.deploy` z #401, workflow můžou zůstat.
 - **Image v registru přibývají:** každý push na `main` přidá dva image s tagem commitu a nikdo je nemaže.
   - Image backendu obsahuje klíče z build-args (viz [Klíče na stagingu](#zbývá-u-n-2-a-n-3)).
@@ -152,17 +152,22 @@ Tým se rozhodl dokumentaci API na stagingu ponechat, proto ji `apps/backend/Doc
   - Proto zůstává pravidlo: na stagingu jen klíče pro staging, po úniku je zneplatnit. Hodnota v image tím ztratí cenu.
   - Úklid starých tagů zatím nikdo neřeší.
 
-## Ke kontrole na stagingu
+## Kontrola na stagingu
 
-Z kódu nejde zjistit a tým nemá přístup do Coolify. Ověří to Tomáš Klíma:
+Z kódu to nejde zjistit a tým nemá přístup do Coolify. Na dotaz z 2. 11. odpověděl vyučující Tomáš Klíma 27. 11., část tým ověřil 30. 11. sám přes veřejnou adresu. Na zbylé body se tým rozhodl dál neptat (30. 11.), zůstávají neověřené.
 
-- `BETTER_AUTH_SECRET` nastavuje Coolify, nesmí mít hodnotu z `.env.example`.
-- Backend nesmí být dostupný přímo mimo proxy.
-- Proxy musí přepisovat hlavičku `X-Forwarded-For`, jinak nemusí správně fungovat rate limit přihlášení a limit veřejného čtení akcí a skupin (#230).
-- Před backendem je právě jedna proxy (`TRUST_PROXY_HOPS=1`). Při víc proxy by limit simulované schránky počítal adresu vnější proxy, ne klienta.
-- Po nasazení #236 nemá žádný uživatel s neověřeným e-mailem platnou session (migrace `20261107120000_end_unverified_sessions`). Dotaz musí vrátit 0: `SELECT count(*) FROM "session" s JOIN "user" u ON u."id" = s."userId" WHERE u."emailVerified" = false AND s."expiresAt" > now();`
-- `FRONTEND_URL` a `BACKEND_URL` musí odpovídat skutečným adresám, jinak ochrana z #140 odmítne všechny zápisy.
-- Frontend běží z image z #401 nebo novějšího a proces nginx má uid 101, ne 0 (N-13). Coolify stahuje `:latest`, takže v jeho nastavení je vidět jen tento tag: digest běžícího image porovnat s digestem odpovídajícího tagu commitu v registru.
+**Potvrzené:**
+
+- `BETTER_AUTH_SECRET` nemá hodnotu z `.env.example` (potvrdil vyučující 27. 11.).
+- Podvržená hlavička `X-Forwarded-For` přes veřejnou adresu nic nezmění (ověřeno 30. 11.). `GET /api/geo/locality` odhaduje lokalitu z IP: s hlavičkou s adresou z Brna i z Ostravy (obě jsou v tabulce IP adres) vrátil lokalitu podle skutečné IP volajícího. Proxy podle vyučujícího hlavičky nepřepisuje, adresu klienta ale přidává na konec, a ten záznam backend s `TRUST_PROXY_HOPS=1` bere. Rate limit přihlášení, limit veřejného čtení (#230) i limit simulované schránky tak přes proxy počítají skutečnou IP.
+- Před backendem je právě jedna proxy (`TRUST_PROXY_HOPS=1`). Plyne to ze stejného pokusu: při víc proxy by backend viděl adresu vnější proxy, a ta v tabulce IP adres není, takže by lokalitu z IP neodhadl.
+- `FRONTEND_URL` a `BACKEND_URL` odpovídají skutečným adresám, nepřímo: jinak by ochrana z #140 odmítla všechny zápisy, a zápisy na stagingu fungují (N-1, registrace v #165).
+
+**Neověřené:**
+
+- Backend není dostupný přímo mimo proxy. Odpověď vyučujícího „je to public“ to nerozhodla: může znamenat veřejnou doménu za proxy, nebo i přímý přístup. Kdyby byl backend dostupný přímo, klient si IP podvrhne hlavičkou `X-Forwarded-For` a obejde limity podle IP (přihlášení, veřejné čtení, simulovaná schránka).
+- Po nasazení #236 nemá žádný uživatel s neověřeným e-mailem platnou session (migrace `20261107120000_end_unverified_sessions`). Dotaz by musel vrátit 0: `SELECT count(*) FROM "session" s JOIN "user" u ON u."id" = s."userId" WHERE u."emailVerified" = false AND s."expiresAt" > now();`
+- Frontend běží z image z #401 nebo novějšího a proces nginx má uid 101, ne 0 (N-13). Coolify stahuje `:latest`, takže v jeho nastavení je vidět jen tento tag: digest běžícího image by se porovnal s digestem odpovídajícího tagu commitu v registru.
 
 **Superadmin:** do #308 na stagingu nebyl nastavený `SUPERADMIN_EMAIL` ani `SUPERADMIN_PASSWORD` (`deploy.yml` je nepředával a proměnné v Coolify nastavit nejde), takže se superadmin nezaložil (seed to hlásí v logu, ověřeno 2. 11.). Od #308 předává `deploy.yml` jen GitHub variable `SUPERADMIN_EMAIL` (build-arg). Heslo ani jeho hash v image nejsou (review #380): seed založí účet s ověřeným e-mailem a náhodným heslem, které nikde neuloží ani nezaloguje, a superadmin si heslo nastaví přes „Zapomenuté heslo“. Odkaz dojde jen majiteli schránky, proto to seed udělá jen se skutečným e-mailem (SMTP nebo Resend); se simulovanou schránkou superadmina nezaloží a vypíše proč. Existující účet se stejnou adresou, i běžný, nepovýší a heslo mu nemění; superadminovi heslo nemění ani při dalších startech. Zbývající riziko: kdo ovládne schránku `SUPERADMIN_EMAIL`, ovládne i superadmina, proto adresa jen pro tým, s dvoufázovým ověřením. Superadmin má od #308 práva navíc (deaktivace a úprava akcí).
 
