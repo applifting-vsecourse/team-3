@@ -78,9 +78,9 @@ const VENUES: Record<
       localitySlug: 'praha-4',
     },
     pingpong: {
-      name: 'Žižkov',
-      address: 'Herna stolního tenisu, Koněvova, Praha 3',
-      localitySlug: 'praha-3',
+      name: 'Strašnice',
+      address: 'Herna stolního tenisu, Krupská, Praha 10',
+      localitySlug: 'praha-10',
     },
   },
   brno: {
@@ -101,14 +101,14 @@ const VENUES: Record<
       address: 'Herní kavárna, Josefská, Brno',
     },
     pingpong: {
-      name: 'Žabovřesky',
-      address: 'Herna stolního tenisu, Horova, Brno',
+      name: 'Nový Lískovec',
+      address: 'Hala stolního tenisu, Petra Křivky, Brno',
     },
   },
   ostrava: {
     park: {
       name: 'Komenského sady',
-      address: 'Komenského sady, u Černé louky, Ostrava',
+      address: 'Komenského sady, u Nové radnice, Ostrava',
     },
     trip: {
       name: 'Landek a Hlučínské jezero',
@@ -137,7 +137,7 @@ const VENUES: Record<
     },
   },
   plzen: {
-    park: { name: 'Borský park', address: 'Borský park, u Lochotína, Plzeň' },
+    park: { name: 'Borský park', address: 'Borský park, Plzeň' },
     trip: {
       name: 'Radyně a Starý Plzenec',
       address: 'Nádraží Plzeň-Jižní Předměstí, Plzeň',
@@ -154,8 +154,8 @@ const VENUES: Record<
       address: 'Herní kavárna u náměstí Republiky, Plzeň',
     },
     pingpong: {
-      name: 'Bory',
-      address: 'Herna stolního tenisu, Klatovská, Plzeň',
+      name: 'Slovany',
+      address: 'Herna stolního tenisu, Klášterní, Plzeň',
     },
   },
   olomouc: {
@@ -169,7 +169,7 @@ const VENUES: Record<
     },
     hala: {
       name: 'Univerzitní hala',
-      address: 'Univerzitní sportovní hala, Olomouc',
+      address: 'Sportovní hala UP, U Sportovní haly 2, Olomouc',
     },
     hriste: {
       name: 'Andrův stadion',
@@ -185,8 +185,8 @@ const VENUES: Record<
       address: 'Herní kavárna, Ztracená, Olomouc',
     },
     pingpong: {
-      name: 'Neředín',
-      address: 'Herna stolního tenisu, Neředín, Olomouc',
+      name: 'Univerzitní hala',
+      address: 'Sportovní hala UP, U Sportovní haly 2, Olomouc',
     },
   },
   liberec: {
@@ -213,8 +213,8 @@ const VENUES: Record<
       address: 'Herní kavárna, Pražská, Liberec',
     },
     pingpong: {
-      name: 'Vesec',
-      address: 'Herna stolního tenisu, Vesec, Liberec',
+      name: 'hala TUL',
+      address: 'Sportovní hala TUL, Voroněžská, Liberec',
     },
   },
   'hradec-kralove': {
@@ -247,8 +247,8 @@ const VENUES: Record<
       address: 'Herní kavárna u Masarykova náměstí, Hradec Králové',
     },
     pingpong: {
-      name: 'Slezské Předměstí',
-      address: 'Herna stolního tenisu, Slezské Předměstí, Hradec Králové',
+      name: 'hala Třebeš',
+      address: 'Sportovní hala Třebeš, Hradec Králové',
     },
   },
   pardubice: {
@@ -264,7 +264,7 @@ const VENUES: Record<
     hriste: { name: 'Polabiny', address: 'Hřiště v Polabinách, Pardubice' },
     bazen: {
       name: 'Aquacentrum',
-      address: 'Plavecký bazén, Kotlářská, Pardubice',
+      address: 'Aquacentrum, Štolbova, Pardubice',
     },
     studio: {
       name: 'Pernštýnské náměstí',
@@ -275,8 +275,8 @@ const VENUES: Record<
       address: 'Herní kavárna, třída Míru, Pardubice',
     },
     pingpong: {
-      name: 'Dukla',
-      address: 'Herna stolního tenisu, Dukla, Pardubice',
+      name: 'hala Dašická',
+      address: 'Sportovní hala, Dašická, Pardubice',
     },
   },
   'ceske-budejovice': {
@@ -309,18 +309,18 @@ const VENUES: Record<
       address: 'Herní kavárna, Krajinská, České Budějovice',
     },
     pingpong: {
-      name: 'Rožnov',
-      address: 'Herna stolního tenisu, Rožnov, České Budějovice',
+      name: 'hala Sokol',
+      address: 'Sportovní hala Sokol, České Budějovice',
     },
   },
   'usti-nad-labem': {
     park: {
       name: 'Městské sady',
-      address: 'Městské sady, u Mírového náměstí, Ústí nad Labem',
+      address: 'Městské sady, Ústí nad Labem',
     },
     trip: {
       name: 'Střekov a Vrkoč',
-      address: 'Sraz u Střekovského mostu, Ústí nad Labem',
+      address: 'Sraz u Mariánského mostu, Ústí nad Labem',
     },
     hala: {
       name: 'hala Klíše',
@@ -340,8 +340,8 @@ const VENUES: Record<
       address: 'Herní kavárna, Hrnčířská, Ústí nad Labem',
     },
     pingpong: {
-      name: 'Bukov',
-      address: 'Herna stolního tenisu, Bukov, Ústí nad Labem',
+      name: 'hala Klíše',
+      address: 'Sportovní hala Klíše, Ústí nad Labem',
     },
   },
   zlin: {
@@ -351,8 +351,8 @@ const VENUES: Record<
       address: 'Autobusové nádraží Zlín, Zlín',
     },
     hala: {
-      name: 'Městská hala',
-      address: 'Městská sportovní hala, třída Tomáše Bati, Zlín',
+      name: 'hala Novesta',
+      address: 'Sportovní hala Novesta, U Zimního stadionu, Zlín',
     },
     hriste: { name: 'Vršava', address: 'Hřiště na Vršavě, Zlín' },
     bazen: {
@@ -365,8 +365,8 @@ const VENUES: Record<
     },
     kavarna: { name: 'Kvítková', address: 'Herní kavárna, Kvítková, Zlín' },
     pingpong: {
-      name: 'Malenovice',
-      address: 'Herna stolního tenisu, Malenovice, Zlín',
+      name: 'Podvesná',
+      address: 'Herna stolního tenisu, Podvesná, Zlín',
     },
   },
   jihlava: {
@@ -386,7 +386,7 @@ const VENUES: Record<
       name: 'Stadion v Jiráskově',
       address: 'Hřiště u stadionu, Jiráskova, Jihlava',
     },
-    bazen: { name: 'Evropská', address: 'Plavecký bazén, Evropská, Jihlava' },
+    bazen: { name: 'Tolstého', address: 'Krytý bazén, Tolstého 2, Jihlava' },
     studio: {
       name: 'Masarykovo náměstí',
       address: 'Jógové studio u Masarykova náměstí, Jihlava',
@@ -396,8 +396,8 @@ const VENUES: Record<
       address: 'Herní kavárna, Komenského, Jihlava',
     },
     pingpong: {
-      name: 'Horní Kosov',
-      address: 'Herna stolního tenisu, Horní Kosov, Jihlava',
+      name: 'Horácká aréna',
+      address: 'Sportovní hala u Horáckého zimního stadionu, Jihlava',
     },
   },
   'karlovy-vary': {
@@ -427,8 +427,8 @@ const VENUES: Record<
       address: 'Herní kavárna, Zeyerova, Karlovy Vary',
     },
     pingpong: {
-      name: 'Rybáře',
-      address: 'Herna stolního tenisu, Rybáře, Karlovy Vary',
+      name: 'KV Arena',
+      address: 'Sportovní hala KV Arena, Karlovy Vary',
     },
   },
 };
