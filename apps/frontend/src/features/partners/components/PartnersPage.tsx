@@ -19,10 +19,11 @@ import { sharedInterestsLabel } from "@/features/partners/lib/partnerDeck"
 import { PartnerDeck } from "./PartnerDeck"
 
 /**
- * /partaci, Najdi parťáka (#84): the band, the okolí, the deck on the left and on desktop what
- * this visit brought on the right — the new matches — with how it works, so no half of the
- * screen stays empty (DESIGN.md › Layout). On a phone only the deck, its buttons above the
- * bottom navigation.
+ * /partaci, Najdi parťáka (#84): the band, the okolí, and on desktop a narrow column on the
+ * left with what this visit brought — the new matches — and how it works, the deck in the
+ * middle of the rest, as Tinder's web app has it, so no half of the screen stays empty
+ * (DESIGN.md › Layout). On a phone only the deck, centred, its buttons above the bottom
+ * navigation. The page centres the deck; the deck doesn't place itself.
  */
 export function PartnersPage({
   viewerId,
