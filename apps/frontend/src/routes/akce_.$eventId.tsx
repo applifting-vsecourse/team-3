@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 
@@ -7,11 +7,14 @@ import { AppHeader } from "@/app/AppHeader"
 import { ROUTES } from "@/app/routes"
 import { BackLink } from "@/components/BackLink/BackLink"
 import { Seo } from "@/components/Seo"
+import { isPremiumEnabled } from "@/config/env"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
+import { eventKeys } from "@/features/events/api/eventsQueryOptions"
+import { homeKeys } from "@/features/events/api/homeQueryOptions"
 import { myEventRatingQueryOptions } from "@/features/events/api/ratingQueryOptions"
 import { EventActions } from "@/features/events/components/EventActions"
 import { EventDetailView, EVENTS_BACK } from "@/features/events/components/EventDetailView"
@@ -35,6 +38,8 @@ import { canRateEvent } from "@/features/events/lib/rating"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
+import { EventTopping } from "@/features/premium/components/EventTopping"
+import { eventDetailSearchSchema, toppingSignInFrom } from "@/features/premium/lib/premiumSearch"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
 import { canReportEvent } from "@/features/reports/lib/canReport"
 
@@ -42,6 +47,8 @@ import { canReportEvent } from "@/features/reports/lib/canReport"
 // a shared link opens straight on the detail, without signing in (US-03).
 export const Route = createFileRoute("/akce_/$eventId")({
   component: EventDetailPage,
+  // ?topovat=1 opens the organizer's topping dialog (#69)
+  validateSearch: eventDetailSearchSchema,
 })
 
 function EventDetailPage() {
@@ -87,15 +94,21 @@ function EventDetailPage() {
   // taken from the location (or a <Navigate> rendered on every pass) kept
   // sending the visitor to a login of the login.
   const navigate = useNavigate()
+  const { topovat } = Route.useSearch()
+  const queryClient = useQueryClient()
+  // The organizer's e-mail opens the topping dialog (?topovat=1, #69): a visitor signs in first
+  // and comes back to it (review #567).
+  const toppingFrom = toppingSignInFrom({ eventId, topovat, viewerId, isEnabled: isPremiumEnabled })
+  const signInTo = toppingFrom ?? (isSignInRequired ? `/akce/${encodeURIComponent(eventId)}` : null)
   useEffect(() => {
-    if (isSignInRequired) {
+    if (signInTo) {
       void navigate({
         to: ROUTES.login,
-        search: { from: `/akce/${encodeURIComponent(eventId)}` },
+        search: { from: signInTo },
         replace: true,
       })
     }
-  }, [isSignInRequired, navigate, eventId])
+  }, [signInTo, navigate])
 
   return (
     <>
@@ -238,35 +251,59 @@ function EventDetailPage() {
             }
             organizerActions={
               event ? (
-                <EventActions
-                  event={event}
-                  isCancelling={cancelEvent.isPending}
-                  onCancel={(reason) =>
-                    cancelEvent.mutateAsync(reason).then(
-                      () => toast.success("Akce je zrušená."),
-                      (cancelError: Error) => {
-                        toast.error(cancelError.message)
-                        throw cancelError
-                      },
-                    )
-                  }
-                  isModerating={hideEvent.isPending || unhideEvent.isPending}
-                  onHide={(reason) =>
-                    hideEvent.mutateAsync(reason).then(
-                      () => toast.success("Akce je deaktivovaná."),
-                      (hideError: Error) => {
-                        toast.error(hideError.message)
-                        throw hideError
-                      },
-                    )
-                  }
-                  onUnhide={() =>
-                    unhideEvent.mutate(undefined, {
-                      onSuccess: () => toast.success("Akce je zase zveřejněná."),
-                      onError: (unhideError) => toast.error(unhideError.message),
-                    })
-                  }
-                />
+                <>
+                  <EventActions
+                    event={event}
+                    isCancelling={cancelEvent.isPending}
+                    onCancel={(reason) =>
+                      cancelEvent.mutateAsync(reason).then(
+                        () => toast.success("Akce je zrušená."),
+                        (cancelError: Error) => {
+                          toast.error(cancelError.message)
+                          throw cancelError
+                        },
+                      )
+                    }
+                    isModerating={hideEvent.isPending || unhideEvent.isPending}
+                    onHide={(reason) =>
+                      hideEvent.mutateAsync(reason).then(
+                        () => toast.success("Akce je deaktivovaná."),
+                        (hideError: Error) => {
+                          toast.error(hideError.message)
+                          throw hideError
+                        },
+                      )
+                    }
+                    onUnhide={() =>
+                      unhideEvent.mutate(undefined, {
+                        onSuccess: () => toast.success("Akce je zase zveřejněná."),
+                        onError: (unhideError) => toast.error(unhideError.message),
+                      })
+                    }
+                  />
+                  <EventTopping
+                    event={event}
+                    viewerId={viewerId}
+                    isOpen={topovat === 1}
+                    // on top of the lists and the landing page now, and the detail's own flag
+                    onTopped={() => {
+                      void queryClient.invalidateQueries({
+                        queryKey: [...eventKeys.details(), eventId],
+                      })
+                      void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
+                      // named on its own, so the landing page stays fresh even if its key moves
+                      void queryClient.invalidateQueries({ queryKey: homeKeys.all() })
+                    }}
+                    // the dialog's state lives in the URL: the e-mail and the payment open it
+                    onOpenChange={(isOpen) =>
+                      void navigate({
+                        to: ".",
+                        search: { topovat: isOpen ? 1 : undefined },
+                        replace: true,
+                      })
+                    }
+                  />
+                </>
               ) : null
             }
           />

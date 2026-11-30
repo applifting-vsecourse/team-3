@@ -22,6 +22,7 @@ import {
 import { FriendRequestLimitRepository } from '@/modules/friendship/repositories/request-limit.repository';
 import { dailyLimit } from '@/modules/friendship/services/friendship.service';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PremiumService } from '@/modules/premium/services/premium.service';
 import { Config } from '@/shared/config/config.service';
 import {
   BadRequestException,
@@ -61,6 +62,7 @@ export class InviteService {
     private readonly notifications: NotificationService,
     private readonly config: Config,
     private readonly limits: FriendRequestLimitRepository,
+    private readonly premium: PremiumService,
   ) {}
 
   /** The CSPRNG; a test may put a fixed one in. */
@@ -276,6 +278,8 @@ export class InviteService {
       action === 'request' ? 'create' : 'resend',
       startOfPragueDayOf(now),
       now,
+      // the plan raises the limit (#473, #354)
+      await this.premium.planOf(inviteeId, now),
     );
     return written === 'limit' ? 'limit' : written === 'written';
   }

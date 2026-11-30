@@ -601,7 +601,10 @@ export function PartnerDeck({
             </Button>
           </div>
           {current && !canRequest ? (
-            <DailyLimitReached id={`${headingId}-limit`} />
+            <DailyLimitReached
+              id={`${headingId}-limit`}
+              plan={firstPage?.limit.plan ?? "free"}
+            />
           ) : requestsLeftLabel(left) ? (
             <p className="text-caption text-muted-foreground">{requestsLeftLabel(left)}</p>
           ) : null}

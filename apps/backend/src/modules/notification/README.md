@@ -104,14 +104,14 @@ Testy pokrývají příjemce a výběr denní dávky s pevným časem, obě změ
 E-mail je splatný od své chvíle (24 nebo 48 h před začátkem) ještě 4 hodiny: to pokryje interval plánovače, opakování po chybě a krátký výpadek, ale připomínka nepřijde o půl dne později. Akce založená nebo přesunutá až po okně připomínku nedostane. Po nasazení dostanou připomínku akce, jejichž okno právě běží; starší okna se nedohánějí.
 
 - **Účastník:** předmět „Zítra: {akce}“ (podle pražského kalendáře, u akce brzy po půlnoci „Dnes: …“), termín, místo a tlačítko „Zobrazit akci“ na detail akce. Organizátor přihlášený na vlastní akci dostane jen přehled.
-- **Organizátor:** „Do minima chybí 1 člověk / 2 lidé / 5 lidí“, obsazenost „2 z minima 4“, tlačítko „Sdílet odkaz“ na detail akce (tam je sdílení a odkaz jde zkopírovat i z e-mailu) a odkaz „Zrušit akci“ na správu akce. Při naplněném minimu nepřijde. „Topovat akci“ (B-073, #69) zatím neexistuje: odkaz na správu akce se přidá jen s `TOPPING_ENABLED=true` (výchozí `false`).
+- **Organizátor:** „Do minima chybí 1 člověk / 2 lidé / 5 lidí“, obsazenost „2 z minima 4“, tlačítko „Sdílet odkaz“ na detail akce (tam je sdílení a odkaz jde zkopírovat i z e-mailu) a odkaz „Zrušit akci“ na správu akce. Při naplněném minimu nepřijde. S `PREMIUM_ENABLED=true` má navíc odkaz „Topovat akci“ (#69) na detail akce s otevřeným dialogem topování (`/akce/:id?topovat=1`), jen když by akci šlo topovat (`toppingRefusal` z modulu `premium`: veřejná, ještě netopovaná); bez tarifů ho nemá.
 - Maximum se nepoužívá (může být nepovinné, #425). Obsazenost počítá všechny schválené účasti jako `computeCapacity`.
 - Jen publikované akce, které ještě nezačaly; zrušené, skryté a smazané nic nedostanou. Zablokovaným, smazaným a uživatelům s neověřeným e-mailem se nepíše (do minima se ale počítají). Nastavení e-mailů ani odhlášení z nich aplikace zatím nemá.
 - Klíč v logu je `event-reminder:<druh>:<eventId>:<userId>:<startsAt>`: každý e-mail odejde jednou i přes restarty a víc instancí, ale přesunutá akce připomene nový termín. Po rezervaci se akce načte znovu; zrušení, přesun, naplnění minima nebo zablokování během dávky e-mail zastaví.
 
 Omezení evidence (žádná společná transakce s transportem) platí stejně jako u výzvy k hodnocení. Do centra upozornění se připomínky nezapisují, jsou jen e-mailem.
 
-Otevřené otázky: má organizátor dostat i připomínku účastníka, když je přihlášený na vlastní akci? Má připomínka účastníkovi zmínit, že do minima ještě chybí lidé? Kam přesně má vést „Topovat“, až #69 vznikne?
+Otevřené otázky: má organizátor dostat i připomínku účastníka, když je přihlášený na vlastní akci? Má připomínka účastníkovi zmínit, že do minima ještě chybí lidé?
 
 ## Nevyřízená žádost po začátku akce (#465)
 

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 
 import { GroupCard } from "@/features/groups/components/GroupCard"
 import { GROUP_GRID } from "@/features/groups/components/GroupList"
+import { groupFacts } from "@/features/groups/lib/formatGroup"
 import type { GroupsSearch } from "@/features/groups/lib/groupsSearch"
 import type { NearGroup } from "@/features/groups/lib/nearestGroups"
 import { newGroupSearchFrom } from "@/features/groups/lib/newGroupSearch"
@@ -42,10 +43,14 @@ export function EmptyGroups({
 }: EmptyGroupsProps) {
   const isEverywhere = search.lokalita === ALL_LOCALITIES_SLUG
   const hasActivity = search.kategorie !== undefined || search.aktivita !== undefined
+  const isUpcomingOnly = search.akce !== undefined
   const filters = catalog
     ? [
+        // the searched text is a filter too, and the narrowest one, as on /akce (QA-12, #535)
+        search.q !== undefined && `„${search.q}“`,
         localityName(search.lokalita ?? ALL_LOCALITIES_SLUG, catalog.localities),
         selectionLabel(toActivitySelection(search), catalog.categories),
+        isUpcomingOnly && "Jen s nadcházející akcí",
       ]
         .filter(Boolean)
         .join(" · ")
@@ -76,18 +81,27 @@ export function EmptyGroups({
           </h2>
           <ul className={cn(GROUP_GRID, "w-full")}>
             {nearest.map(({ group, distanceKm }) => (
-              <li
-                key={group.id}
-                className="flex flex-col gap-1"
-              >
-                <GroupCard group={group} />
-                <p className="text-sm text-muted-foreground">
-                  {`${distanceKm.toLocaleString("cs", { maximumFractionDigits: distanceKm < 10 ? 1 : 0 })} km od lokality ${filtersLocality}`}
-                </p>
+              <li key={group.id}>
+                {/* the distance on the card's own line, first, so a phone doesn't cut it off
+                    and it can't be read as the next card's (#529) */}
+                <GroupCard
+                  group={group}
+                  facts={`${distanceKm.toLocaleString("cs", { maximumFractionDigits: distanceKm < 10 ? 1 : 0 })} km od lokality ${filtersLocality} · ${groupFacts(group)}`}
+                />
               </li>
             ))}
           </ul>
         </section>
+      ) : null}
+      {/* the searched text first: it is what the visitor typed last (QA-12, #535) */}
+      {search.q !== undefined ? (
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={() => onSearchChange({ q: undefined })}
+        >
+          Zrušit hledání
+        </Button>
       ) : null}
       {isEverywhere ? null : (
         <Button
@@ -107,11 +121,24 @@ export function EmptyGroups({
           Zrušit typ aktivity
         </Button>
       ) : null}
+      {isUpcomingOnly ? (
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={() => onSearchChange({ akce: undefined })}
+        >
+          Ukázat i skupiny bez akce
+        </Button>
+      ) : null}
       {/* a button like the ones above (#469: ghost read as plain text, off their edge); the
           main one when there is nothing to widen, as „Založit akci“ in EmptyEvents */}
       <Button
         asChild
-        variant={isEverywhere && !hasActivity ? "default" : "outline"}
+        variant={
+          isEverywhere && !hasActivity && search.q === undefined && !isUpcomingOnly
+            ? "default"
+            : "outline"
+        }
         size="lg"
       >
         {isVisitor ? (

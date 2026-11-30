@@ -147,16 +147,12 @@ export class Config {
   @IsIn(['', 'true', 'false'])
   readonly pwnedPasswordsCheck?: string;
 
-  // The paid plan (#473, B-071): off until the simulated payment (B-070) exists. While off,
-  // everybody's daily limit is the free one and nothing in the app mentions plans; the
-  // frontend has its own VITE_PREMIUM_ENABLED for the „Zobrazit tarify“ link.
+  // Tarify, the simulated payment and topping (#354, #69; modules/premium). Off, their API
+  // is 404, everybody is on Free (daily friend requests 20, #473), events can't be topped,
+  // topped ones don't count (isPromoted false, no reordering; promotedUntil stays, `toPublicEvent`)
+  // and the organizer's overview e-mail (#405) has no „Topovat akci“. The frontend has its own
+  // VITE_PREMIUM_ENABLED; keep the two the same.
   @Env('PREMIUM_ENABLED', { expose: true, defaultValue: false })
   @IsBoolean()
   readonly premiumEnabled!: boolean;
-
-  // Topping an event (B-073, #69) doesn't exist yet. Once it does, "true"
-  // adds „Topovat akci“ to the organizer's overview before an event (#405).
-  @Env('TOPPING_ENABLED', { expose: true, defaultValue: false })
-  @IsBoolean()
-  readonly toppingEnabled!: boolean;
 }

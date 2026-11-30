@@ -176,7 +176,8 @@ enum PaymentType {
   @@map("payment_type")
 }
 
-/// B-070: platbu potvrzuje jen superadmin.
+/// B-070. Simulovaná platba kartou (#354): pending → confirmed, když projde testovací
+/// karta; zamítnutá karta nechá platbu pending, ať jde zkusit jinou. `rejected` se nepoužívá.
 enum PaymentStatus {
   pending
   confirmed
@@ -311,6 +312,7 @@ model User {
   payments               Payment[]           @relation("PaymentPayer")
   confirmedPayments      Payment[]           @relation("PaymentConfirmer")
   subscription           Subscription?
+  toppings               Topping[]
   sentEventMessages      EventMessage[]
   sentAnnouncements      GroupAnnouncement[]
   notificationLogs       NotificationLog[]
@@ -435,7 +437,7 @@ model Event {
   status          EventStatus     @default(published)
   cancelReason    String?         @db.Text
   cancelledAt     DateTime?
-  /// Topování (B-073): po potvrzení platby = startsAt
+  /// Topování (#69): do kdy je akce nahoře, nejvýš 3 dny a nejdéle do startsAt; zrušení akce ho smaže
   promotedUntil   DateTime?
   /// Obrázek nahraný organizátorem (#77); bez něj fotka aktivity
   imageKey        String?         @unique
@@ -448,6 +450,7 @@ model Event {
   ratings            Rating[]
   participantRatings ParticipantRating[]
   payments           Payment[]
+  toppings           Topping[]
   messages           EventMessage[]
   notifications      NotificationLog[]
 
@@ -456,6 +459,7 @@ model Event {
   @@index([localityId])
   @@index([organizerUserId])
   @@index([groupId])
+  @@index([promotedUntil])
   @@map("event")
 }
 
@@ -731,7 +735,10 @@ model ModerationAction {
 // Monetizace (B-070 až B-073)
 // ---------------------------------------------------------------------------
 
-/// Simulovaná platba bez brány, potvrzuje ji superadmin. `eventId` jen u topování.
+/// Simulovaná platba bez brány (#354): `subscription` = měsíc tarifu Plus, `promotion` =
+/// jedno dokoupené topování (#69). Údaje z karty se nikdy neukládají, jen částka, typ a stav.
+/// `eventId` jen u topování: akce, ze které platba vyšla (návrat na její detail).
+/// `confirmedById` zůstává z návrhu B-070 (potvrzení superadminem); simulace ho nevyplňuje.
 model Payment {
   id            String        @id @default(cuid())
   userId        String
@@ -754,7 +761,7 @@ model Payment {
   @@map("payment")
 }
 
-/// Předplatné organizátora (B-071): potvrzená platba `subscription` prodlouží `validUntil` o měsíc.
+/// Tarif Plus (B-071, #354): potvrzená platba `subscription` prodlouží `validUntil` o kalendářní měsíc.
 model Subscription {
   id         String   @id @default(cuid())
   userId     String   @unique
@@ -764,6 +771,36 @@ model Subscription {
   updatedAt  DateTime @default(now()) @updatedAt
 
   @@map("subscription")
+}
+
+/// Odkud topování je (#69): z měsíčních 3 v tarifu Plus, nebo jednorázově dokoupené.
+enum ToppingSource {
+  plan
+  purchased
+
+  @@map("topping_source")
+}
+
+/// Jedno použité topování akce (#69). Z tarifu se počítá do kalendářního měsíce v Praze
+/// (`period` = „2026-11“), dokoupené proti potvrzeným platbám `promotion`. Zrušení akce
+/// běžící topování vrátí (`refundedAt`), takže se znovu nepočítá.
+model Topping {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId    String
+  event      Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  source     ToppingSource
+  /// „YYYY-MM“ pražského měsíce u topování z tarifu, jinak null
+  period     String?       @db.VarChar(7)
+  startsAt   DateTime
+  endsAt     DateTime
+  refundedAt DateTime?
+  createdAt  DateTime      @default(now())
+
+  @@index([userId, source, period])
+  @@index([eventId])
+  @@map("topping")
 }
 
 // ---------------------------------------------------------------------------

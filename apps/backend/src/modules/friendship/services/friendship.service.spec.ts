@@ -2,6 +2,7 @@ import type { FriendshipRow } from '@/modules/friendship/domain/friendship';
 import { FriendshipRepository } from '@/modules/friendship/repositories/friendship.repository';
 import { FriendRequestLimitRepository } from '@/modules/friendship/repositories/request-limit.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PremiumService } from '@/modules/premium/services/premium.service';
 import {
   BadRequestException,
   ConflictException,
@@ -27,6 +28,7 @@ const setup = (): {
   repository: MockProxy<FriendshipRepository>;
   notifications: MockProxy<NotificationService>;
   limits: MockProxy<FriendRequestLimitRepository>;
+  premium: MockProxy<PremiumService>;
   service: FriendshipService;
 } => {
   const repository = mock<FriendshipRepository>();
@@ -35,11 +37,14 @@ const setup = (): {
   const notifications = mock<NotificationService>();
   const limits = mock<FriendRequestLimitRepository>();
   limits.limited.mockResolvedValue('written');
+  const premium = mock<PremiumService>();
+  premium.planOf.mockResolvedValue('free');
   return {
     repository,
     notifications,
     limits,
-    service: new FriendshipService(repository, notifications, limits),
+    premium,
+    service: new FriendshipService(repository, notifications, limits, premium),
   };
 };
 
@@ -61,6 +66,7 @@ describe('FriendshipService.request („Přidat do přátel“, #307)', () => {
       'create',
       pragueMidnight,
       now,
+      'free',
     );
   });
 
@@ -84,6 +90,7 @@ describe('FriendshipService.request („Přidat do přátel“, #307)', () => {
       'resend',
       pragueMidnight,
       now,
+      'free',
     );
   });
 
@@ -146,6 +153,29 @@ describe('FriendshipService.request („Přidat do přátel“, #307)', () => {
       plan: 'free',
     });
     expect(limits.sentSince).toHaveBeenCalledWith(A, pragueMidnight);
+  });
+
+  it('Plus raises the limit to 50 a day, from the user’s real plan (#354, #473)', async () => {
+    const { limits, premium, service } = setup();
+    premium.planOf.mockResolvedValue('plus');
+    limits.sentSince.mockResolvedValue(25);
+
+    await expect(service.requestLimit(A, now)).resolves.toMatchObject({
+      left: 25,
+      perDay: 50,
+      plan: 'plus',
+    });
+    expect(premium.planOf).toHaveBeenCalledWith(A, now);
+
+    await service.request(A, B, now);
+    expect(limits.limited).toHaveBeenCalledWith(
+      A,
+      B,
+      'create',
+      pragueMidnight,
+      now,
+      'plus',
+    );
   });
 
   it('mutual friends: how many per person, null below two (#473)', async () => {
