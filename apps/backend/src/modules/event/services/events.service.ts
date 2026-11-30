@@ -14,6 +14,10 @@ import {
   PublicEventSort,
 } from '@/modules/event/domain/event';
 import {
+  EVENT_ID_PATTERN,
+  eventPreviewHtml,
+} from '@/modules/event/domain/event-link-preview';
+import {
   canReadMessages,
   canSendMessages,
   decideMessage,
@@ -411,6 +415,22 @@ export class EventsService {
       hiddenReason,
       nextEvent: nextEvents?.get(event.id) ?? null,
     };
+  }
+
+  /**
+   * The link preview's page for crawlers (#511): a public event's title, start, place,
+   * occupancy and photo; the site's generic preview for anything else (`eventPreviewHtml`).
+   * Looked up without a viewer: a crawler has no session, and what it gets is cached for others.
+   */
+  async getLinkPreview(
+    id: string,
+    frontendUrl: string,
+    now: Date = new Date(),
+  ): Promise<string> {
+    const event = EVENT_ID_PATTERN.test(id)
+      ? await this.eventRepository.findEventDetail(id, now)
+      : null;
+    return eventPreviewHtml({ id, event, frontendUrl, now });
   }
 
   /**
