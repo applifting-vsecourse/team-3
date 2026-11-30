@@ -24,6 +24,7 @@ export const exportProfileSelect = {
   username: true,
   image: true,
   bio: true,
+  photoImageKey: true,
   role: true,
   createdAt: true,
   ageConfirmedAt: true,
@@ -250,6 +251,10 @@ export function toAccountExport(
       username: profile.username,
       image: profile.image,
       bio: profile.bio,
+      // the uploaded profile photo (#64): where to download it while the account exists
+      photo: profile.photoImageKey
+        ? `/api/images/${profile.photoImageKey}`
+        : null,
       role: profile.role,
       createdAt: profile.createdAt,
       ageConfirmedAt: profile.ageConfirmedAt,

@@ -25,6 +25,10 @@ const profile = {
   email: "jana@example.com",
   emailVerified: true,
   hasPassword: true,
+  // #64: photo, bio and who sees them
+  bio: null,
+  photoKey: null,
+  visibility: { photo: "everyone", bio: "everyone", pastEvents: "friends" },
   homeLocality: locality,
   interests: [],
   partnerDiscoverable: true,

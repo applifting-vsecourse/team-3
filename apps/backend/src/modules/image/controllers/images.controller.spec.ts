@@ -17,6 +17,7 @@ describe('ImagesController (#77)', () => {
     service.findImage.mockResolvedValue({
       contentType: 'image/webp',
       data: Uint8Array.from([1, 2, 3]),
+      profilePhoto: false,
     });
     const response = aResponse();
 
@@ -51,6 +52,7 @@ describe('ImagesController (#77)', () => {
     service.findImage.mockResolvedValue({
       contentType: 'image/webp',
       data: Uint8Array.from([7]),
+      profilePhoto: false,
     });
     const response = aResponse();
 
@@ -59,4 +61,25 @@ describe('ImagesController (#77)', () => {
     expect(service.findImage).toHaveBeenCalledWith('k1', 'small');
     expect(response.send).toHaveBeenCalledWith(Buffer.from([7]));
   });
+
+  // #64: whom a profile photo is shown to can narrow; no cache may outlive that
+  it.each(['image', 'small'] as const)(
+    '%s of a profile photo is never cached',
+    async (route) => {
+      const service = mock<ImageRepository>();
+      service.findImage.mockResolvedValue({
+        contentType: 'image/webp',
+        data: Uint8Array.from([9]),
+        profilePhoto: true,
+      });
+      const response = aResponse();
+
+      await new ImagesController(service)[route]('photo-key', response);
+
+      expect(response.set).toHaveBeenCalledWith(
+        expect.objectContaining({ 'Cache-Control': 'private, no-store' }),
+      );
+      expect(response.send).toHaveBeenCalledWith(Buffer.from([9]));
+    },
+  );
 });

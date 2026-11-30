@@ -21,6 +21,7 @@ const rows = (): AccountExportRows => ({
     username: null,
     image: null,
     bio: 'Hraju deskovky.',
+    photoImageKey: 'photo-1',
     role: 'user',
     createdAt: at,
     ageConfirmedAt: at,
@@ -188,6 +189,33 @@ describe('account export (B-080, GDPR art. 20)', () => {
     expect(data.ratingsReceivedAsOrganizer[0]).toMatchObject({
       author: 'Petr',
     });
+  });
+
+  // #64: what the profile shows and to whom — bio, photo and who sees them
+  it('has the bio, the photo and who sees the photo, bio and visited events', () => {
+    const data = toAccountExport('me', rows(), now);
+    expect(data.profile).toMatchObject({
+      bio: 'Hraju deskovky.',
+      photo: '/api/images/photo-1',
+      visibility: { photo: 'everyone', bio: 'everyone', pastEvents: 'nobody' },
+    });
+    expect(exportProfileSelect).toMatchObject({
+      bio: true,
+      photoImageKey: true,
+      photoVisibility: true,
+      bioVisibility: true,
+      pastEventsVisibility: true,
+    });
+  });
+
+  it('says no photo when there is none', () => {
+    const base = rows();
+    const data = toAccountExport(
+      'me',
+      { ...base, profile: { ...base.profile, photoImageKey: null } },
+      now,
+    );
+    expect(data.profile.photo).toBeNull();
   });
 
   // review #514: what the person wrote about the participants of their events
