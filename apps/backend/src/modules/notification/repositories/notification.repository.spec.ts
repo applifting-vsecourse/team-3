@@ -152,7 +152,20 @@ describe('NotificationRepository', () => {
       // only who this very delivery marked
       expect(prisma.eventWaitlist.findMany).toHaveBeenCalledWith({
         where: { eventId: 'e1', notifiedAt: now, user: deliverable },
-        select: { user: { select: { id: true, name: true, email: true } } },
+        // the e-mail settings (PO-13) come with every recipient
+        select: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              emailReminders: true,
+              emailEventUpdates: true,
+              emailRequests: true,
+              emailMessages: true,
+            },
+          },
+        },
         orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
       });
       const lockAt = prisma.$queryRaw.mock.invocationCallOrder[0]!;

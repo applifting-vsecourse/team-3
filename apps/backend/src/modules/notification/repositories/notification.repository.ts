@@ -12,7 +12,16 @@ import { Injectable } from '@nestjs/common';
 
 // Nobody blocked (B-063) or deleted (B-080) is written to.
 const deliverable = { blockedAt: null, deletedAt: null } as const;
-const recipientSelect = { id: true, name: true, email: true } as const;
+// with the e-mail settings (PO-13), which NotificationService checks before each e-mail
+const recipientSelect = {
+  id: true,
+  name: true,
+  email: true,
+  emailReminders: true,
+  emailEventUpdates: true,
+  emailRequests: true,
+  emailMessages: true,
+} as const;
 
 @Injectable()
 export class NotificationRepository {

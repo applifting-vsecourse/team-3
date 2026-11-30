@@ -1,9 +1,14 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { emailSettingsUrl } from '@/modules/notification/domain/email-preferences';
 import {
   composeOrganizerOverview,
+  composeOrganizerOverviewInApp,
+  composeOrganizerReminder,
+  composeOrganizerReminderInApp,
   composeParticipantReminder,
+  composeParticipantReminderInApp,
   EventReminder,
   eventReminderKey,
   eventReminders,
@@ -21,8 +26,8 @@ import { Cron } from '@nestjs/schedule';
 
 /**
  * Reminders before an event (#405, B-043): the participants' a day before,
- * the organizer's overview 48 and 24 hours before while short of the
- * minimum. Same scheduler, send log and retries as the rating invitations.
+ * the organizer's „Zítra pořádáš“ a day before (#552), or the overview 48
+ * and 24 hours before while short of the minimum. Same scheduler, send log and retries as the rating invitations.
  */
 @Injectable()
 export class EventReminderService implements OnApplicationBootstrap {
@@ -59,12 +64,13 @@ export class EventReminderService implements OnApplicationBootstrap {
           try {
             const event = await this.repository.findEvent(id);
             if (!event) continue;
-            const reminders = eventReminders(event, now);
-            if (!reminders.length) continue;
+            if (!eventReminders(event, now).length) continue;
             const unavailable = await this.repository.findUnavailableKeys(
               id,
               now,
             );
+            // the overview or „Zítra pořádáš“, whichever went first (#552)
+            const reminders = eventReminders(event, now, unavailable);
             for (const reminder of reminders) {
               if (!unavailable.has(eventReminderKey(event, reminder))) {
                 await this.deliver(event, reminder);
@@ -107,16 +113,34 @@ export class EventReminderService implements OnApplicationBootstrap {
         await this.repository.release(key, claimToken);
         return;
       }
+      if (current.kind.endsWith('-in-app')) {
+        await this.repository.createInApp(
+          current.userId,
+          current.kind === 'participant-in-app'
+            ? composeParticipantReminderInApp(event, now)
+            : current.kind === 'organizer-in-app'
+              ? composeOrganizerReminderInApp(event, now)
+              : composeOrganizerOverviewInApp(event, now),
+        );
+        accepted = true;
+        await this.repository.markSent(key, claimToken, new Date());
+        return;
+      }
       const message =
         current.kind === 'participant'
           ? composeParticipantReminder(event, now, this.config.frontendUrl)
-          : composeOrganizerOverview(
-              event,
-              now,
-              this.config.frontendUrl,
-              this.config.premiumEnabled,
-            );
-      const html = await renderEmail(EventNotificationEmail, message.email);
+          : current.kind === 'organizer'
+            ? composeOrganizerReminder(event, now, this.config.frontendUrl)
+            : composeOrganizerOverview(
+                event,
+                now,
+                this.config.frontendUrl,
+                this.config.premiumEnabled,
+              );
+      const html = await renderEmail(EventNotificationEmail, {
+        ...message.email,
+        settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+      });
       await this.email.sendEmail(current.email, message.subject, html);
       accepted = true;
       await this.repository.markSent(key, claimToken, new Date());

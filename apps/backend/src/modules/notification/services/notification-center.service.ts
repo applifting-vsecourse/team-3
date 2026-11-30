@@ -1,4 +1,9 @@
 import {
+  DEFAULT_EMAIL_PREFERENCES,
+  EMAIL_GROUPS,
+  EmailPreferences,
+} from '@/modules/notification/domain/email-preferences';
+import {
   InAppType,
   notificationPath,
 } from '@/modules/notification/domain/in-app';
@@ -61,5 +66,27 @@ export class NotificationCenterService {
 
   markAllRead(userId: string, now: Date = new Date()): Promise<number> {
     return this.repository.markAllRead(userId, now);
+  }
+
+  /** The e-mail settings (PO-13), all on unless switched off. */
+  async emailPreferences(userId: string): Promise<EmailPreferences> {
+    return (
+      (await this.repository.findEmailPreferences(userId)) ?? {
+        ...DEFAULT_EMAIL_PREFERENCES,
+      }
+    );
+  }
+
+  /** Only the switches sent change; anything else in the body is ignored. */
+  updateEmailPreferences(
+    userId: string,
+    changes: Partial<EmailPreferences>,
+  ): Promise<EmailPreferences> {
+    const known = Object.fromEntries(
+      EMAIL_GROUPS.filter((group) => typeof changes[group] === 'boolean').map(
+        (group) => [group, changes[group]],
+      ),
+    ) as Partial<EmailPreferences>;
+    return this.repository.updateEmailPreferences(userId, known);
   }
 }

@@ -36,6 +36,8 @@ export type InAppType =
   | 'event_rated'
   | 'participant_rated'
   | 'friend_invite_joined'
+  | 'participant_reminder'
+  | 'organizer_reminder'
   | 'friend_invite_joined_request'
   | 'place_freed';
 
@@ -266,6 +268,8 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'event_changed':
     case 'event_cancelled':
     case 'event_message':
+    case 'participant_reminder':
+    case 'organizer_reminder':
     case 'place_freed':
       return `/akce/${id}`;
     // the event is the superadmin's only now, Moje included (#464, review #507)

@@ -2,6 +2,10 @@ import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
 import {
+  emailAllowed,
+  emailSettingsUrl,
+} from '@/modules/notification/domain/email-preferences';
+import {
   composeAnnouncementInApp,
   composeEventInApp,
   composeEventMessageInApp,
@@ -165,10 +169,17 @@ export class NotificationService {
       if (!prepared) return;
       // the centre first: it doesn't wait for the mail provider
       await this.store(notification, prepared);
-      if (prepared.recipients.length === 0) return;
+      // the e-mail settings (PO-13); the centre above gets everybody
+      const recipients = prepared.recipients.filter((recipient) =>
+        emailAllowed(notification.type, recipient),
+      );
+      if (recipients.length === 0) return;
 
-      const { recipients, message } = prepared;
-      const html = await renderEmail(EventNotificationEmail, message.email);
+      const { message } = prepared;
+      const html = await renderEmail(EventNotificationEmail, {
+        ...message.email,
+        settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+      });
       // one by one: the mail provider's rate limit counts, and nobody waits
       for (const recipient of recipients) {
         const sent = await this.send(
@@ -256,9 +267,16 @@ export class NotificationService {
         prepared.inApp,
       );
     }
-    const { recipients, message } = prepared;
+    const { message } = prepared;
+    // the e-mail settings (PO-13) count here too; the upozornění stays
+    const recipients = prepared.recipients.filter((recipient) =>
+      emailAllowed(notification.type, recipient),
+    );
     if (recipients.length === 0) return true;
-    const html = await renderEmail(EventNotificationEmail, message.email);
+    const html = await renderEmail(EventNotificationEmail, {
+      ...message.email,
+      settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+    });
     for (const recipient of recipients) {
       await this.email.sendEmail(recipient.email, message.subject, html);
     }

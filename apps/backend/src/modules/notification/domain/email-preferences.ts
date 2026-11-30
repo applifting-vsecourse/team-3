@@ -1,0 +1,77 @@
+/**
+ * E-mail settings (PO-13): one switch per group on /profil/upravit, all on by
+ * default. They decide only the e-mail; the upozornění in the centre always
+ * stays. Verification and password e-mails don't go through here at all.
+ */
+
+/** The switches, as the columns on `User` name them. */
+export const EMAIL_GROUPS = [
+  /** „Připomínky akcí“ */
+  'emailReminders',
+  /** „Změny a zrušení akcí, na které jdu“ */
+  'emailEventUpdates',
+  /** „Žádosti a přátelé“ */
+  'emailRequests',
+  /** „Zprávy organizátorů a oznámení skupin“ */
+  'emailMessages',
+] as const;
+
+export type EmailGroup = (typeof EMAIL_GROUPS)[number];
+
+export type EmailPreferences = Record<EmailGroup, boolean>;
+
+/** Everything on: a new account, and what a missing value means. */
+export const DEFAULT_EMAIL_PREFERENCES: EmailPreferences = {
+  emailReminders: true,
+  emailEventUpdates: true,
+  emailRequests: true,
+  emailMessages: true,
+};
+
+const GROUP_OF: Record<string, EmailGroup> = {
+  // scheduled (#405, #65): the types the send log stores
+  'event-reminder-participant': 'emailReminders',
+  'event-reminder-organizer': 'emailReminders',
+  'event-reminder-organizer-48h': 'emailReminders',
+  'event-reminder-organizer-24h': 'emailReminders',
+  'rating-invitation': 'emailReminders',
+  // what happened to an event I go to or wait for (#177, #464)
+  'event-changed': 'emailEventUpdates',
+  'event-cancelled': 'emailEventUpdates',
+  'event-hidden-participants': 'emailEventUpdates',
+  // requests, their answers and sign-ups to my events; friends (#86, #307, #406)
+  'request-received': 'emailRequests',
+  'request-decided': 'emailRequests',
+  'participant-joined': 'emailRequests',
+  'participant-left': 'emailRequests',
+  'group-join-request': 'emailRequests',
+  'group-request-decided': 'emailRequests',
+  'friend-request': 'emailRequests',
+  'friend-accepted': 'emailRequests',
+  'friend-invite-joined': 'emailRequests',
+  // somebody's own words (#176, #194)
+  'event-message': 'emailMessages',
+  'group-announcement': 'emailMessages',
+};
+
+/**
+ * Which switch decides this e-mail; null when none does. Unknown and new
+ * types (a kind added later, e.g. the waitlist's `place-freed`) get null and
+ * so are sent: a switch the user never saw must not silence them. So does
+ * `event-hidden`: the superadmin's word to the organizer, with the reason.
+ */
+export const emailGroupOf = (type: string): EmailGroup | null =>
+  Object.prototype.hasOwnProperty.call(GROUP_OF, type) ? GROUP_OF[type] : null;
+
+/** Where the switches are: „Nastavení e-mailů“ in a notification e-mail's footer. */
+export const emailSettingsUrl = (frontendUrl: string): string =>
+  new URL('/profil/upravit', frontendUrl).toString();
+
+/** Whether this e-mail may go to this user; a missing value means on. */
+export const emailAllowed = (
+  type: string,
+  preferences: Partial<EmailPreferences>,
+): boolean => {
+  const group = emailGroupOf(type);
+  return group === null || preferences[group] !== false;
+};

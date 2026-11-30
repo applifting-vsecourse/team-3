@@ -300,6 +300,13 @@ model User {
   invitedAt    DateTime?
   invitedUsers User[]    @relation("UserInvitedBy")
 
+  // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/upravit, výchozí zapnuto.
+  // Upozornění v centru zůstávají vždy; ověření e-mailu a heslo se nevypínají
+  emailReminders    Boolean @default(true)
+  emailEventUpdates Boolean @default(true)
+  emailRequests     Boolean @default(true)
+  emailMessages     Boolean @default(true)
+
   organizedEvents        Event[]             @relation("EventOrganizer")
   participations         Participation[]
   savedEvents            SavedEvent[]
@@ -919,6 +926,10 @@ enum NotificationType {
   participant_rated
   /// #406: někdo se zaregistroval přes pozvánku, bez žádosti o přátelství (po „Teď ne“, nebo už jsou přátelé)
   friend_invite_joined
+  /// PO-13: připomínka účastníkovi den před akcí
+  participant_reminder
+  /// #552: připomínka organizátorovi den před akcí („Zítra pořádáš“)
+  organizer_reminder
   /// #554: totéž se žádostí o přátelství, která čeká na zvoucího; s vyřízením žádosti zmizí jako `friend_request` (review #564)
   friend_invite_joined_request
   /// PO-08 (#547): čekajícím na plnou akci se uvolnilo místo
