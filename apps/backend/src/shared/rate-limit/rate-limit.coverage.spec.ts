@@ -193,5 +193,9 @@ describe('rate limits on the API', () => {
     expect(guardsOf(InvitesController, 'preview')).toEqual([
       PublicReadThrottlerGuard,
     ]);
+    // an event's link preview names a public event, for crawlers (#511)
+    expect(guardsOf(EventsController, 'preview')).toEqual([
+      PublicReadThrottlerGuard,
+    ]);
   });
 });

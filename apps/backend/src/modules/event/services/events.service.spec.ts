@@ -696,6 +696,65 @@ describe('EventsService.getEventDetail', () => {
   });
 });
 
+describe('EventsService.getLinkPreview (link preview, #511)', () => {
+  const ID = 'cmi4q2x7k0001s60h8d2b3f9z';
+  const setup = (
+    detail: EventDetail | null,
+  ): { repository: MockProxy<EventRepository>; service: EventsService } => {
+    const repository = mock<EventRepository>();
+    repository.findEventDetail.mockResolvedValue(detail);
+    return {
+      repository,
+      service: new EventsService(repository, mock<NotificationService>()),
+    };
+  };
+
+  it('a public event: its title and facts, looked up without a viewer', async () => {
+    const { repository, service } = setup(aDetail());
+
+    const html = await service.getLinkPreview(ID, 'https://hobbyhub.test', now);
+
+    expect(html).toContain('<meta property="og:title" content="Akce e1" />');
+    expect(html).toContain('Herna Karlín · Praha 8 · 2 z 6 · chybí 1');
+    expect(repository.findEventDetail).toHaveBeenCalledWith(ID, now);
+    expect(repository.findParticipationStatus).not.toHaveBeenCalled();
+  });
+
+  it.each(['private', 'members'] as const)(
+    'a %s event: the generic preview, no error',
+    async (visibility) => {
+      const { service } = setup(aDetail({ visibility }));
+
+      const html = await service.getLinkPreview(
+        ID,
+        'https://hobbyhub.test',
+        now,
+      );
+
+      expect(html).toContain('content="HobbyHub – akce a parťáci na koníčky"');
+      expect(html).not.toContain('Akce e1');
+      expect(html).not.toContain('Herna');
+    },
+  );
+
+  it('no such event: the generic preview, no error', async () => {
+    const { service } = setup(null);
+
+    await expect(
+      service.getLinkPreview(ID, 'https://hobbyhub.test', now),
+    ).resolves.toContain('content="HobbyHub – akce a parťáci na koníčky"');
+  });
+
+  it('a malformed id: the generic preview without a query', async () => {
+    const { repository, service } = setup(aDetail());
+
+    await expect(
+      service.getLinkPreview('nope', 'https://hobbyhub.test', now),
+    ).resolves.toContain('content="HobbyHub – akce a parťáci na koníčky"');
+    expect(repository.findEventDetail).not.toHaveBeenCalled();
+  });
+});
+
 describe('EventsService.createEvent', () => {
   const newEvent = (overrides: Partial<NewEvent> = {}): NewEvent => ({
     title: 'Deskovky po práci',

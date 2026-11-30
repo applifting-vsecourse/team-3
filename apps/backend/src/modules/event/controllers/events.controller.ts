@@ -22,6 +22,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   Patch,
@@ -36,6 +37,7 @@ import {
 import {
   ApiCookieAuth,
   ApiOperation,
+  ApiProduces,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -151,6 +153,26 @@ export class EventsController {
       user.id,
     );
     return CreatedEventResponseDto.fromCreated(event, this.config.frontendUrl);
+  }
+
+  @Get(':id/preview')
+  // crawlers of Meta and Apple come from many IPs and ask again per share: the generous
+  // public-read limit (600 a minute per IP), as the invite's preview (#475)
+  @UseGuards(PublicReadThrottlerGuard)
+  @Header('Content-Type', 'text/html; charset=utf-8')
+  // shorter than the invite's hour: the occupancy changes, and so may the visibility
+  @Header('Cache-Control', 'public, max-age=600')
+  @ApiOperation({
+    summary:
+      'Link preview of an event for WhatsApp, Messenger, iMessage… (Open Graph HTML, #511)',
+    description:
+      'nginx sends link-preview crawlers of /akce/:id here. A public event, published or cancelled, gets its title, start, place, occupancy and photo; a link-only or members-only event, a hidden, deleted or unknown one the site’s generic preview, also 200. A person is sent on to /akce/:id?z=nahled by a meta refresh.',
+  })
+  @ApiProduces('text/html')
+  @ApiResponse({ status: 200, description: 'The preview page' })
+  @ApiResponse({ status: 429, description: 'Too many requests from one IP' })
+  preview(@Param('id') id: string): Promise<string> {
+    return this.eventsService.getLinkPreview(id, this.config.frontendUrl);
   }
 
   // Keep below any fixed path like /events/facets, or `:id` would catch it.
