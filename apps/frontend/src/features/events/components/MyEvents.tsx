@@ -16,6 +16,7 @@ import {
   useOrganizingEvents,
   usePastEvents,
 } from "@/features/events/hooks/useMyEvents"
+import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import {
   attendingNumbers,
   attendingRowLead,
@@ -26,7 +27,6 @@ import {
   pendingRequestsSummary,
   waitlistNote,
 } from "@/features/events/lib/myEvents"
-import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import { canRateEvent, canRateParticipants } from "@/features/events/lib/rating"
 
 // Figma C-01d, C-02d: three columns on a wide desktop like Moje skupiny, one on mobile

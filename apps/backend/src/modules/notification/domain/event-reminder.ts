@@ -184,7 +184,7 @@ export function composeParticipantReminder(
 
 /**
  * The organizer's overview: how many are missing to the minimum, the link to
- * share (the event page, which has „Sdílet“), and the management page to
+ * share (the event page, which has „Sdílet“), and the detail again to
  * cancel. „Topovat“ (B-073, #69) only once topping exists (`TOPPING_ENABLED`).
  */
 export function composeOrganizerOverview(
@@ -196,8 +196,9 @@ export function composeOrganizerOverview(
   const missing = peopleCount(missingToMin(event));
   const title = `„${event.title}“`;
   const day = relativeDay(event.startsAt, now);
-  // the detail's „Správa akce“, where Zrušit akci is (#557)
-  const management = eventUrl(frontendUrl, event.id, '#sprava');
+  // Upravit and Zrušit akci are in the detail's action panel, not in its „Správa akce“
+  // section (#557), and the panel has no anchor: the detail itself
+  const detail = eventUrl(frontendUrl, event.id);
   return {
     subject: `Do minima chybí ${missing}: ${event.title}`,
     email: {
@@ -215,10 +216,18 @@ export function composeOrganizerOverview(
         },
       ],
       quote: null,
-      action: { label: 'Sdílet odkaz', url: eventUrl(frontendUrl, event.id) },
+      action: { label: 'Sdílet odkaz', url: detail },
       links: [
-        ...(toppingEnabled ? [{ label: 'Topovat akci', url: management }] : []),
-        { label: 'Zrušit akci', url: management },
+        // the detail opens the topping dialog on `?topovat=1` (#69)
+        ...(toppingEnabled
+          ? [
+              {
+                label: 'Topovat akci',
+                url: eventUrl(frontendUrl, event.id, '?topovat=1'),
+              },
+            ]
+          : []),
+        { label: 'Zrušit akci', url: detail },
       ],
     },
   };

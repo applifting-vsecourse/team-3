@@ -55,7 +55,7 @@ Dopady:
 
 - `/akce/:id/sprava` přesměruje na `/akce/:id#sprava`, kotvu ze starého odkazu (`#zadosti`, `#ucastnici`, `#hodnoceni`) zachová. Staré e-maily fungují.
 - Upozornění (`notificationPath`): nová žádost → `#zadosti`, přihlášení a odhlášení → `#ucastnici`, nové hodnocení → `#hodnoceni`.
-- E-maily: „Vyřídit žádost“ → `#zadosti`, přihláška a odhlášení „Zobrazit účastníky“ → `#ucastnici`, „Zrušit akci“ (a „Topovat akci“) v přehledu pro organizátora → `#sprava`.
+- E-maily: „Vyřídit žádost“ → `#zadosti`, přihláška a odhlášení „Zobrazit účastníky“ → `#ucastnici`, „Zrušit akci“ v přehledu pro organizátora → detail akce bez kotvy (Zrušit je v panelu akcí, ne v sekci Správa akce), „Topovat akci“ → `?topovat=1` (#69).
 - Moje › Pořádám: karta vede na detail. Zpět z úpravy akce a z hodnocení účastníků vede na detail.
 - Blok „Vyžaduje pozornost“ (#536, PR #541) zatím není v main: jeho odkazy musí vést na detail s kotvou. #371 a #453 je potřeba přehodnotit. Správa skupiny zůstává samostatná, PO mluvil jen o akci.
 
