@@ -34,6 +34,10 @@ export const exportProfileSelect = {
   bioVisibility: true,
   pastEventsVisibility: true,
   partnerDiscoverable: true,
+  emailReminders: true,
+  emailEventUpdates: true,
+  emailRequests: true,
+  emailMessages: true,
   inviteCode: true,
   invitedAt: true,
   invitedBy: person,
@@ -185,6 +189,12 @@ export const exportPaymentSelect = {
   event: { select: { id: true, title: true } },
 } satisfies Prisma.PaymentSelect;
 
+/** Uložené (#546): what I saved for later, and when; the organizer never sees it. */
+export const exportSavedEventSelect = {
+  createdAt: true,
+  event: { select: { id: true, title: true } },
+} satisfies Prisma.SavedEventSelect;
+
 export const exportReportSelect = {
   targetType: true,
   reason: true,
@@ -239,6 +249,9 @@ export type AccountExportRows = {
   }>[];
   payments: Prisma.PaymentGetPayload<{ select: typeof exportPaymentSelect }>[];
   reports: Prisma.ReportGetPayload<{ select: typeof exportReportSelect }>[];
+  savedEvents: Prisma.SavedEventGetPayload<{
+    select: typeof exportSavedEventSelect;
+  }>[];
 };
 
 /** The file's content, as `GET /api/me/export` sends it. */
@@ -279,6 +292,13 @@ export function toAccountExport(
       },
       // „Ukazovat mě v Najdi parťáka“ (#84)
       partnerDiscoverable: profile.partnerDiscoverable,
+      // Nastavení e-mailů (PO-13, #552): which groups of e-mails I get
+      emailPreferences: {
+        reminders: profile.emailReminders,
+        eventUpdates: profile.emailEventUpdates,
+        requests: profile.emailRequests,
+        messages: profile.emailMessages,
+      },
       // Pozvánka od kamaráda (#406): my link's code, who invited me, how many I invited
       invite: {
         code: profile.inviteCode,
@@ -354,6 +374,11 @@ export function toAccountExport(
     groupAnnouncementsSent: rows.groupAnnouncements,
     payments: rows.payments,
     reportsFiled: rows.reports,
+    savedEvents: rows.savedEvents.map(({ event, createdAt }) => ({
+      eventId: event.id,
+      title: event.title,
+      savedAt: createdAt,
+    })),
   };
 }
 

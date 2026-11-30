@@ -36,10 +36,12 @@ import {
   useLeaveWaitlist,
 } from "@/features/events/hooks/useParticipation"
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
+import { useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
 import { isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
 import { canRateEvent } from "@/features/events/lib/rating"
+import { canSaveEvent } from "@/features/events/lib/savedEvents"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
@@ -94,6 +96,8 @@ function EventDetailPage() {
   // the superadmin's interventions (#308)
   const hideEvent = useHideEvent(eventId, session.user?.id ?? "")
   const unhideEvent = useUnhideEvent(eventId, session.user?.id ?? "")
+  // „Uložit akci“ (PO-07, #546): a bookmark for later, no place
+  const saveEvent = useSaveEvent(eventId, session.user?.id ?? "")
 
   useRefreshExpiredSession(viewerId, event)
 
@@ -139,6 +143,29 @@ function EventDetailPage() {
             event={event}
             organizerGroup={organizerGroup ? <GroupOrganizer group={organizerGroup} /> : undefined}
             viewerId={viewerId}
+            save={
+              event &&
+              canSaveEvent(event, {
+                isSignedIn: Boolean(session.user),
+                isOutsideGroup: isViewerOutsideGroup,
+              })
+                ? {
+                    isSaved: event.saved,
+                    isPending: saveEvent.isPending,
+                    onSavedChange: (shouldSave) =>
+                      saveEvent.mutate(shouldSave, {
+                        onSuccess: (updated) =>
+                          updated.saved
+                            ? toast.success("Akce je uložená.", {
+                                description: "Najdeš ji v Moje › Akce › Uložené.",
+                              })
+                            : toast.success("Akce už není mezi uloženými."),
+                        // the API's 409 says why, in Czech (e.g. „Zrušenou akci uložit nejde.“)
+                        onError: (saveError) => toast.error(saveError.message),
+                      }),
+                  }
+                : undefined
+            }
             messages={
               // the organizer's messages go to whoever got the names of who is coming;
               // the API decides both (#174, #176)

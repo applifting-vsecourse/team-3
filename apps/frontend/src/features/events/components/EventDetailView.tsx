@@ -35,6 +35,10 @@ import { AddToCalendar } from "@/features/events/components/AddToCalendar"
 import { EventFacts } from "@/features/events/components/EventFacts"
 import { EventParticipants } from "@/features/events/components/EventParticipants"
 import { toPin } from "@/features/events/components/EventsMap"
+import {
+  SaveEventToggle,
+  type SaveEventToggleProps,
+} from "@/features/events/components/SaveEventToggle"
 import { ShareEventButton } from "@/features/events/components/ShareEventButton"
 import {
   eventDateParts,
@@ -72,6 +76,8 @@ type EventDetailViewProps = {
   viewerId?: string | null
   /** „Zprávy od organizátora“ between „O akci“ and „Kdo jde“ (#176, Figma A-05c); the page builds it. */
   messages?: ReactNode
+  /** „Uložit akci“ beside sharing (PO-07, #546), where the page offers it (`canSaveEvent`). */
+  save?: SaveEventToggleProps
   /** „Nahlásit akci“ (#542): quiet, at the very bottom of the content; the page decides who gets it. */
   report?: ReactNode
   /**
@@ -106,6 +112,7 @@ export function EventDetailView({
   organizerGroup,
   viewerId,
   messages,
+  save,
   report,
   management,
   isShareInAction = false,
@@ -385,13 +392,24 @@ export function EventDetailView({
               {map}
               {participation}
               {calendar}
-              {isShareInAction ? null : (
-                <ShareEventButton
-                  event={event}
-                  label="Sdílet odkaz"
-                  variant={isShareNudged ? "default" : undefined}
-                />
-              )}
+              {/* „Uložit akci“ beside „Sdílet odkaz“ (PO-07, #546); when the organizer's next step
+                  already shares the link (#557), the bookmark stays on its own */}
+              <div className="flex gap-2 empty:hidden">
+                {isShareInAction ? null : (
+                  <ShareEventButton
+                    event={event}
+                    label="Sdílet odkaz"
+                    variant={isShareNudged ? "default" : undefined}
+                    className="flex-1"
+                  />
+                )}
+                {save ? (
+                  <SaveEventToggle
+                    {...save}
+                    placement="panel"
+                  />
+                ) : null}
+              </div>
               {organizerActions}
             </section>
           </article>
@@ -407,13 +425,21 @@ export function EventDetailView({
         back={EVENTS_BACK}
         label="Detail akce"
         action={
-          isShareInAction || isShareNudged ? undefined : (
-            <ShareEventButton
-              event={event}
-              label="Sdílet"
-              isInBar
-            />
-          )
+          <>
+            {save ? (
+              <SaveEventToggle
+                {...save}
+                placement="bar"
+              />
+            ) : null}
+            {isShareInAction || isShareNudged ? null : (
+              <ShareEventButton
+                event={event}
+                label="Sdílet"
+                isInBar
+              />
+            )}
+          </>
         }
       />
       {photo}

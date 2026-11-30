@@ -3299,3 +3299,140 @@ describe('EventsService.withViewerRoles (QA-06)', () => {
     );
   });
 });
+
+describe('EventsService: saved events (PO-07, #546)', () => {
+  const setup = (
+    detail: EventDetail = aDetail(),
+  ): { repository: MockProxy<EventRepository>; service: EventsService } => {
+    const repository = mock<EventRepository>();
+    repository.findEventDetail.mockResolvedValue(detail);
+    repository.findParticipationStatus.mockResolvedValue(null);
+    repository.findActiveGroupRole.mockResolvedValue(null);
+    repository.isAdmin.mockResolvedValue(false);
+    repository.isEventSaved.mockResolvedValue(false);
+    return {
+      repository,
+      service: new EventsService(repository, mock<NotificationService>()),
+    };
+  };
+
+  it('the detail says whether the viewer saved the event', async () => {
+    const { repository, service } = setup();
+    repository.isEventSaved.mockResolvedValue(true);
+
+    await expect(
+      service.getEventDetail('e1', 'u9', now),
+    ).resolves.toMatchObject({ saved: true });
+    expect(repository.isEventSaved).toHaveBeenCalledWith('e1', 'u9');
+  });
+
+  it('a visitor has nothing saved and nothing is looked up', async () => {
+    const { repository, service } = setup();
+
+    await expect(
+      service.getEventDetail('e1', null, now),
+    ).resolves.toMatchObject({ saved: false });
+    expect(repository.isEventSaved).not.toHaveBeenCalled();
+  });
+
+  it('saves a visible upcoming event and returns the detail; no place is taken', async () => {
+    const { repository, service } = setup();
+    repository.isEventSaved.mockResolvedValue(true);
+
+    const result = await service.saveEvent('e1', 'u9', now);
+
+    expect(repository.saveEvent).toHaveBeenCalledWith('e1', 'u9');
+    expect(result.saved).toBe(true);
+    expect(result.myParticipation).toBeNull();
+    expect(result.capacity.approvedCount).toBe(2);
+    expect(repository.join).not.toHaveBeenCalled();
+  });
+
+  it('a members-only event outside the group is 403 MEMBERS_ONLY and is not saved', async () => {
+    const { repository, service } = setup(
+      groupEventDetail({ visibility: 'members' }),
+    );
+
+    await expect(service.saveEvent('e1', 'u9', now)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(repository.saveEvent).not.toHaveBeenCalled();
+  });
+
+  it('a member of the group may save a members-only event', async () => {
+    const { repository, service } = setup(
+      groupEventDetail({ visibility: 'members' }),
+    );
+    repository.findActiveGroupRole.mockResolvedValue('member');
+
+    await service.saveEvent('e1', 'u9', now);
+
+    expect(repository.saveEvent).toHaveBeenCalledWith('e1', 'u9');
+  });
+
+  it('a deactivated event is 404, for the superadmin too: seeing it grants nothing', async () => {
+    const { repository, service } = setup(aDetail({ status: 'hidden' }));
+    repository.isAdmin.mockResolvedValue(true);
+
+    await expect(service.saveEvent('e1', 'u9', now)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(repository.saveEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['cancelled', aDetail({ status: 'cancelled' }), 'EVENT_CANCELLED'],
+    [
+      'over',
+      aDetail({
+        startsAt: new Date('2026-10-22T16:00:00.000Z'),
+        endsAt: new Date('2026-10-22T18:00:00.000Z'),
+      }),
+      'EVENT_OVER',
+    ],
+  ])('a %s event is 409 and is not saved', async (_state, detail, code) => {
+    const { repository, service } = setup(detail);
+
+    const error = (await service
+      .saveEvent('e1', 'u9', now)
+      .catch((e: unknown) => e)) as ConflictException;
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect(error.getResponse()).toMatchObject({ code });
+    expect(repository.saveEvent).not.toHaveBeenCalled();
+  });
+
+  it('an event going on right now can still be saved', async () => {
+    const { repository, service } = setup(
+      aDetail({
+        startsAt: new Date('2026-10-23T07:00:00.000Z'),
+        endsAt: new Date('2026-10-23T10:00:00.000Z'),
+      }),
+    );
+
+    await service.saveEvent('e1', 'u9', now);
+
+    expect(repository.saveEvent).toHaveBeenCalledWith('e1', 'u9');
+  });
+
+  it('removing works whatever the event state and returns the detail', async () => {
+    const { repository, service } = setup(aDetail({ status: 'cancelled' }));
+
+    await expect(service.unsaveEvent('e1', 'u9', now)).resolves.toMatchObject({
+      saved: false,
+      status: 'cancelled',
+    });
+    expect(repository.unsaveEvent).toHaveBeenCalledWith('e1', 'u9');
+  });
+
+  it('removing from an event the user no longer sees still removes it, then 403', async () => {
+    const { repository, service } = setup(
+      groupEventDetail({ visibility: 'members' }),
+    );
+
+    await expect(service.unsaveEvent('e1', 'u9', now)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(repository.unsaveEvent).toHaveBeenCalledWith('e1', 'u9');
+  });
+});

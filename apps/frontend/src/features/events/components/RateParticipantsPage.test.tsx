@@ -79,6 +79,7 @@ const detail = {
   canEdit: true,
   canModerate: false,
   hiddenReason: null,
+  saved: false,
 }
 
 // GET /api/events/e1/participant-ratings (#66)

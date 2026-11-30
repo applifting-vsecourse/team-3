@@ -1,0 +1,33 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query"
+
+import { api } from "@/lib/api-client"
+
+import { eventDetailSchema, type EventDetail } from "@/features/events/api/eventSchemas"
+import { eventKeys } from "@/features/events/api/eventsQueryOptions"
+
+/**
+ * Saving an event for later and taking it back (PO-07, #546): PUT / DELETE
+ * /api/events/:id/saved, both idempotent. The answer is the detail as the user
+ * now sees it, so the button follows the server; Uložené in Moje refetches.
+ * Nothing else moves: saving takes no place and changes no list's occupancy.
+ */
+export function useSaveEvent(eventId: string, viewerId: string) {
+  const queryClient = useQueryClient()
+  const detailKey = eventKeys.detail(eventId, viewerId)
+  return useMutation({
+    mutationFn: async (shouldSave: boolean): Promise<EventDetail> => {
+      const path = `events/${encodeURIComponent(eventId)}/saved`
+      return eventDetailSchema.parse(await (shouldSave ? api.put(path) : api.delete(path)).json())
+    },
+    onSuccess: async (event) => {
+      // a waiting request refetches the detail every few seconds: an older answer mustn't win
+      await queryClient.cancelQueries({ queryKey: detailKey })
+      queryClient.setQueryData(detailKey, event)
+      void queryClient.invalidateQueries({ queryKey: eventKeys.mine("saved", viewerId) })
+    },
+    // e.g. cancelled meanwhile: the cached detail is out of date
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: detailKey })
+    },
+  })
+}

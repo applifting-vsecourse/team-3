@@ -516,7 +516,12 @@ describe('EventRepository.join', () => {
         .fn()
         .mockReturnValue({ ok: true, status: 'approved' });
 
-      await new EventRepository(prisma, premiumOn).join('e1', 'u9', null, decide);
+      await new EventRepository(prisma, premiumOn).join(
+        'e1',
+        'u9',
+        null,
+        decide,
+      );
 
       const lockAt = prisma.$executeRaw.mock.invocationCallOrder[0]!;
       // the second read of the event is the locked one
@@ -725,8 +730,10 @@ describe('EventRepository: the waitlist (PO-08, #547)', () => {
 
     const waiting = setup(4, 2).prisma;
     await expect(
-      new EventRepository(waiting, premiumOn).joinWaitlist('e1', 'u9', (state) =>
-        decideWaitlist(state, before),
+      new EventRepository(waiting, premiumOn).joinWaitlist(
+        'e1',
+        'u9',
+        (state) => decideWaitlist(state, before),
       ),
     ).resolves.toEqual({ ok: true });
     expect(waiting.eventWaitlist.upsert).toHaveBeenCalled();
@@ -1954,5 +1961,46 @@ describe('EventRepository.findViewerParticipations (QA-06)', () => {
       new EventRepository(prisma, premiumOn).findViewerParticipations([], 'u1'),
     ).resolves.toEqual(new Map());
     expect(prisma.participation.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('EventRepository: saved events (PO-07, #546)', () => {
+  it('saving inserts once: a second save is skipped on the key, not an error', async () => {
+    const prisma = mockDeep<PrismaService>();
+
+    await new EventRepository(prisma, premiumOn).saveEvent('e1', 'u1');
+
+    expect(prisma.savedEvent.createMany).toHaveBeenCalledWith({
+      data: [{ userId: 'u1', eventId: 'e1' }],
+      skipDuplicates: true,
+    });
+  });
+
+  it('removing deletes just that user’s bookmark, none is fine too', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.savedEvent.deleteMany.mockResolvedValue({ count: 0 });
+
+    await new EventRepository(prisma, premiumOn).unsaveEvent('e1', 'u1');
+
+    expect(prisma.savedEvent.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1', eventId: 'e1' },
+    });
+  });
+
+  it.each([
+    [{ createdAt: new Date() }, true],
+    [null, false],
+  ])('isEventSaved: %j → %s', async (row, expected) => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.savedEvent.findUnique.mockResolvedValue(row as never);
+
+    await expect(
+      new EventRepository(prisma, premiumOn).isEventSaved('e1', 'u1'),
+    ).resolves.toBe(expected);
+    expect(prisma.savedEvent.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId_eventId: { userId: 'u1', eventId: 'e1' } },
+      }),
+    );
   });
 });

@@ -102,6 +102,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   canModerate: z.boolean(),
   /** Why the superadmin deactivated it; only for the superadmin on a hidden event, null otherwise (#308). */
   hiddenReason: z.string().nullable(),
+  /** The signed-in user saved it for later (PO-07, #546): a bookmark, no place; false for a visitor. */
+  saved: z.boolean(),
   /** „Příště“ (#548): for who went to the event once it is over, else null. */
   nextEvent: nextEventSchema.nullish(),
 })
@@ -155,9 +157,10 @@ export const eventParticipantsSchema = z.object({
  * Tabs of „Moje akce“ in the API (B-035); `organizing` has the events of the
  * groups I run too (#70); `groups` the events of the groups I am a member of
  * where I don't go yet — Z mých skupin (#304); `past` the events that are over where I had an
- * approved place, the latest first — Proběhlé (#367).
+ * approved place, the latest first — Proběhlé (#367); `saved` the events I saved for later that
+ * are still ahead (or going on) and that I may see — Uložené (PO-07, #546).
  */
-export type MyEventsTab = "attending" | "organizing" | "groups" | "past"
+export type MyEventsTab = "attending" | "organizing" | "groups" | "past" | "saved"
 
 /** GET /api/me/events?tab= — an event with the user's place in it. */
 export const myEventSchema = publicEventSchema.extend({

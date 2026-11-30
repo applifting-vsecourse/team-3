@@ -27,6 +27,8 @@ export const IN_APP_TYPES: InAppType[] = [
   'event_rated',
   'participant_rated',
   'friend_invite_joined',
+  'participant_reminder',
+  'organizer_reminder',
   'friend_invite_joined_request',
   'place_freed',
 ];

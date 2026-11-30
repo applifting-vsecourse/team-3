@@ -5,6 +5,7 @@ import {
 } from '@/modules/event/domain/prague-day';
 import { eventNotRatable } from '@/modules/rating/domain/participant-rating';
 import { ratingDeadline } from '@/modules/rating/domain/rating-window';
+import { emailAllowed, EmailPreferences } from './email-preferences';
 import { formatRange } from './format-when';
 import { ComposedMessage } from './messages';
 
@@ -13,7 +14,7 @@ export type InvitationRecipient = {
   email: string;
   blockedAt: Date | null;
   deletedAt: Date | null;
-};
+} & Partial<EmailPreferences>;
 
 export type InvitationEvent = {
   id: string;
@@ -57,8 +58,11 @@ export function ratingInvitationEarliest(now: Date, activatedAt: Date): Date {
   );
 }
 
+/** Not blocked or deleted, and not with „Připomínky akcí“ off (PO-13). */
 const deliverable = (user: InvitationRecipient): boolean =>
-  user.blockedAt === null && user.deletedAt === null;
+  user.blockedAt === null &&
+  user.deletedAt === null &&
+  emailAllowed('rating-invitation', user);
 
 /** B-043 / E-01 types 11 and 12. The repository supplies approved
  * participations only; attendance and current group membership do not matter. */

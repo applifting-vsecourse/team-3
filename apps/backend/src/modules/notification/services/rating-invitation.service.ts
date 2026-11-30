@@ -1,6 +1,7 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { emailSettingsUrl } from '@/modules/notification/domain/email-preferences';
 import {
   composeRatingInvitation,
   RatingInvitation,
@@ -128,7 +129,10 @@ export class RatingInvitationService implements OnApplicationBootstrap {
         current.role,
         this.config.frontendUrl,
       );
-      const html = await renderEmail(EventNotificationEmail, message.email);
+      const html = await renderEmail(EventNotificationEmail, {
+        ...message.email,
+        settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+      });
       await this.email.sendEmail(current.email, message.subject, html);
       accepted = true;
       await this.repository.markSent(key, claimToken, new Date());

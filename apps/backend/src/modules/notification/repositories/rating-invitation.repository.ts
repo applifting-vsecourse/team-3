@@ -25,6 +25,8 @@ const recipientSelect = {
   email: true,
   blockedAt: true,
   deletedAt: true,
+  // „Připomínky akcí“ (PO-13)
+  emailReminders: true,
 } as const;
 
 /** Coarse SQL bounds, then the shared rating rules make the final decision.

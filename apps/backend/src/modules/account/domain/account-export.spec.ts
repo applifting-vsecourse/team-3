@@ -32,6 +32,10 @@ const rows = (): AccountExportRows => ({
     bioVisibility: 'everyone',
     pastEventsVisibility: 'nobody',
     partnerDiscoverable: true,
+    emailReminders: false,
+    emailEventUpdates: true,
+    emailRequests: true,
+    emailMessages: false,
     inviteCode: 'kod123',
     invitedAt: at,
     invitedBy: { name: 'Petr' },
@@ -140,6 +144,9 @@ const rows = (): AccountExportRows => ({
   groupAnnouncements: [],
   payments: [],
   reports: [],
+  savedEvents: [
+    { createdAt: at, event: { id: 'e9', title: 'Deskovky v klubovně' } },
+  ],
 });
 
 describe('account export (B-080, GDPR art. 20)', () => {
@@ -164,6 +171,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
       'ratingsGiven',
       'ratingsReceivedAsOrganizer',
       'reportsFiled',
+      'savedEvents',
       'version',
       'waitlist',
     ]);
@@ -203,6 +211,10 @@ describe('account export (B-080, GDPR art. 20)', () => {
     expect(data.ratingsReceivedAsOrganizer[0]).toMatchObject({
       author: 'Petr',
     });
+    // Uložené (#546, review #549)
+    expect(data.savedEvents).toEqual([
+      { eventId: 'e9', title: 'Deskovky v klubovně', savedAt: at },
+    ]);
   });
 
   // #64: what the profile shows and to whom — bio, photo and who sees them
@@ -292,6 +304,24 @@ describe('account export (B-080, GDPR art. 20)', () => {
         removedByModeration: false,
       },
     ]);
+  });
+
+  // review #553: the e-mail settings are the person's own data too
+  it('has the e-mail settings (PO-13)', () => {
+    expect(toAccountExport('me', rows(), now).profile.emailPreferences).toEqual(
+      {
+        reminders: false,
+        eventUpdates: true,
+        requests: true,
+        messages: false,
+      },
+    );
+    expect(exportProfileSelect).toMatchObject({
+      emailReminders: true,
+      emailEventUpdates: true,
+      emailRequests: true,
+      emailMessages: true,
+    });
   });
 
   it('names the other person of a friendship and which way it went', () => {
