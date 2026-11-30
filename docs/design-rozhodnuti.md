@@ -37,10 +37,27 @@ Tady jsou místa, kde se design vědomě liší od wireframů. Od 20. 10. jsou w
 | Ověření e-mailu                 | Po ověření „Vyplnit profil“                                        | Po registraci „Ověř si e-mail“ (B-01a), přihlásí až odkaz z e-mailu; výsledek ověření jako dialog (B-02d, #161)                          | PO 4. 11.: přihlášení jen s ověřeným e-mailem                                                                    |
 | Formulář akce (D-01, D-02)      | Cena, úroveň, viditelnost, plakát                                  | Bez nich; úprava nemění aktivitu ani způsob přihlašování                                                                                 | Mimo rozsah; změna způsobu přihlašování u čekajících žádostí není definovaná                                     |
 | Správa akce (D-03)              | Hromadné schválení, docházka, zvýraznění, zpráva všem              | Jednotlivé schválení, zpráva u žádosti, „Napsat účastníkům“                                                                              | Hromadné schválení #60 mimo sprint; zprávy #175, #176                                                            |
+| Správa akce v detailu (#557)    | Samostatná stránka „Správa akce“ (D-03, D-03d)                     | Žádná samostatná stránka: organizátor (i správce skupiny) má vše v detailu akce v sekci „Správa akce“ a hlavní krok v liště/panelu       | PO 29. 11.: klik na „Správa akce“ je navíc a chození mezi dvěma obrazovkami mate; Figma #458                     |
 | Moje akce (C-01, C-02)          | Záložky Přihlášen, Pořádám, Proběhlé                               | Přihlášen, Pořádám, Proběhlé (C-06, #367); zrušené akce ve vlastní sekci „Zrušené“. Ve sprintu 4 „Moje“ ukazuje akce i skupiny           | Proběhlé byly do #367 jen ve filtru /akce a v profilu; akce se nemaže (Q11); akce i skupiny PO 10. 11.           |
 | Hodnocení (C-03, D-05)          | —                                                                  | Účastník hodnotí akci a organizátora zvlášť; organizátor účastníky – „Všem stejně“ a pak jednotlivě                                      | PO 4. 11., #66                                                                                                   |
 | Veřejný profil (B-07)           | Jméno, fotka, bio                                                  | Jméno, zájmy, hodnocení jako organizátor a účastník, průměr akcí a historie pořádaných veřejných akcí                                    | PO 28. 10. a 4. 11.; fotka a bio #64                                                                             |
 | Deaktivace skupiny (D-07a)      | Nepovinný důvod                                                    | Bez důvodu; členům přijde e-mail                                                                                                         | Model skupiny pole pro důvod nemá (rozhodnuto 4. 11.); e-mail E-01 typ 10                                        |
+
+## Správa akce v detailu (#557)
+
+Zdroj: PO 29. 11. – „ta správa akce pro organizátora má teď za mě zbytečnej klik na ‚správa akce‘. Bohatě stačí aby vše bylo vidět v tom detailu akce a jen organizátor tam vidí více věcí nebo má butony navíc, abychom se vyhnuli kliknutí navíc a nebo UXově zmatenému chození mezi dvěma obrazovkami.“ Figma (mobil i desktop) doplní Verča v #458, pravidla pro kód jsou v [DESIGN.md](../DESIGN.md) › Management pages.
+
+- Ostatní vidí detail beze změny. Kdo akci spravuje (organizátor, u akce skupiny i její správci), má místo „Kdo jde“ sekci **Správa akce**: nadpis, věta „Jen pro pořadatele…“, další krok jednou větou, Žádosti a Účastníci (na telefonu záložky, na desktopu pod sebou), „Jak to půjde dál“, dokud nikdo nejde, a po akci hodnocení. Je to sekce stránky s linkou nad sebou, ne karta v kartě.
+- Hlavní tlačítko organizátora je tam, kde mají ostatní „Přijdu“ (panel na desktopu, lišta nad navigací na telefonu): čekající žádosti „Vyřídit žádosti (N)“, pod minimem a s volnými místy „Sdílet odkaz“, akce se koná a někdo jde „Napsat účastníkům“. „Přijdu“ zůstává vedle něj obrysové. Upravit a Zrušit akci zůstávají v panelu, „Napsat účastníkům“ u Zpráv.
+- Stavy: bez přihlášených „Jak to půjde dál“ a odkaz; čekající žádosti nahoře jako krok; pod minimem sdílení; naplněná psaní účastníkům; zrušená jen kdo byl přihlášený, bez žádostí a bez kroku; proběhlá „Ohodnotit účastníky“ v akci a hodnocení v sekci.
+
+Dopady:
+
+- `/akce/:id/sprava` přesměruje na `/akce/:id#sprava`, kotvu ze starého odkazu (`#zadosti`, `#ucastnici`, `#hodnoceni`) zachová. Staré e-maily fungují.
+- Upozornění (`notificationPath`): nová žádost → `#zadosti`, přihlášení a odhlášení → `#ucastnici`, nové hodnocení → `#hodnoceni`.
+- E-maily: „Vyřídit žádost“ → `#zadosti`, přihláška a odhlášení „Zobrazit účastníky“ → `#ucastnici`, „Zrušit akci“ (a „Topovat akci“) v přehledu pro organizátora → `#sprava`.
+- Moje › Pořádám: karta vede na detail. Zpět z úpravy akce a z hodnocení účastníků vede na detail.
+- Blok „Vyžaduje pozornost“ (#536, PR #541) zatím není v main: jeho odkazy musí vést na detail s kotvou. #371 a #453 je potřeba přehodnotit. Správa skupiny zůstává samostatná, PO mluvil jen o akci.
 
 ## Brand
 
