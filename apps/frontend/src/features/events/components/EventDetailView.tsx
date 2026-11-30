@@ -25,6 +25,7 @@ import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
+import { AddToCalendar } from "@/features/events/components/AddToCalendar"
 import { EventFacts } from "@/features/events/components/EventFacts"
 import { EventParticipants } from "@/features/events/components/EventParticipants"
 import { toPin } from "@/features/events/components/EventsMap"
@@ -272,6 +273,14 @@ export function EventDetailView({
       </p>
     </div>
   )
+  // PO-05: for a plan still ahead; who goes gets it as the panel's main button
+  const calendar =
+    !isCancelled && !isHidden && event.startsAt > now ? (
+      <AddToCalendar
+        event={event}
+        isProminent={event.myParticipation === "approved"}
+      />
+    ) : null
   const organizer = (
     <EventOrganizer
       event={event}
@@ -311,6 +320,7 @@ export function EventDetailView({
         isWaitingForApproval={event.myParticipation === "pending"}
         viewerId={viewerId}
         isClosed={isCancelled || isOver}
+        isFull={event.isFull}
         // a cancelled event never took place: no „Kdo byl“, it keeps who had signed up
         isOver={isOver && !isCancelled}
       />
@@ -342,6 +352,7 @@ export function EventDetailView({
               {facts}
               {map}
               {participation}
+              {calendar}
               <ShareEventButton
                 event={event}
                 label="Sdílet odkaz"
@@ -364,7 +375,7 @@ export function EventDetailView({
           <ShareEventButton
             event={event}
             label="Sdílet"
-            shouldUseShareSheet
+            isInBar
           />
         }
       />
@@ -379,6 +390,7 @@ export function EventDetailView({
           {capacity}
           {facts}
           {map}
+          {calendar}
           {organizerActions}
         </section>
         {about}

@@ -28,6 +28,8 @@ import {
   moveOnboarding,
   reviewOnboarding,
   startOnboarding,
+  withPartnerChoice,
+  type OnboardingPreferences,
 } from "@/features/onboarding/lib/onboardingFlow"
 
 import { InterestPicker } from "./InterestPicker"
@@ -46,10 +48,7 @@ const resultSchema = z.object({
   displayName: z.string().optional(),
 })
 
-type Preferences = {
-  homeLocalityId: string
-  interestIds: string[]
-}
+type Preferences = OnboardingPreferences
 
 export type OnboardingResult = z.infer<typeof resultSchema>
 /** Where the saved wizard leads: the events, or Najdi parťáka (#84). */
@@ -64,11 +63,21 @@ export type OnboardingProfileContext = {
   onBack: () => void
   onSkip: () => Promise<void>
   onSave: (profile: FormData) => Promise<void>
+  /**
+   * The decision's „Ukazovat mě v Najdi parťáka“, null until the switch was touched: the profile
+   * step sends it with the rest through `withPartnerChoice` (PO 29. 11.).
+   */
+  isPartnerVisibleChoice: boolean | null
 }
 
 type OnboardingWizardProps = {
   viewerId: string
   renderProfile: (context: OnboardingProfileContext) => ReactNode
+  /**
+   * The profile's „Ukazovat mě v Najdi parťáka“, once the route has it; on until then, as for
+   * every new account (PO 29. 11.).
+   */
+  isPartnerVisible?: boolean
   renderEventPreview?: (locality: Locality, categoryId: string) => ReactNode
   onFinish: (
     result: OnboardingResult,
@@ -96,6 +105,7 @@ const STAGE_COPY = {
 
 export function OnboardingWizard({
   viewerId,
+  isPartnerVisible = true,
   onFinish,
   renderEventPreview,
   renderProfile,
@@ -103,6 +113,8 @@ export function OnboardingWizard({
   const [flow, dispatch] = useReducer(moveOnboarding, undefined, startOnboarding)
   const [flight, setFlight] = useState<PhotoFlight>()
   const [isSavingPlace, setIsSavingPlace] = useState(false)
+  /** Null until the switch is touched: then the profile's value stands and isn't sent. */
+  const [isPartnerVisibleChoice, setIsPartnerVisibleChoice] = useState<boolean | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const dialogContent = useRef<HTMLDivElement>(null)
@@ -159,7 +171,10 @@ export function OnboardingWizard({
     if (!reviewOnboarding(flow) || !flow.locality || picked.length !== flow.interestIds.length) {
       return
     }
-    return { homeLocalityId: flow.locality.id, interestIds: flow.interestIds }
+    return withPartnerChoice(
+      { homeLocalityId: flow.locality.id, interestIds: flow.interestIds },
+      isPartnerVisibleChoice,
+    )
   }
 
   function submit(mode: "preferences" | "exit", next: OnboardingNext = "events") {
@@ -386,6 +401,7 @@ export function OnboardingWizard({
                       onBack={goBack}
                       onSkip={() => submitProfile(preferences())}
                       onSave={submitProfile}
+                      isPartnerVisibleChoice={isPartnerVisibleChoice}
                     />
                   ) : null}
                 </div>
@@ -420,6 +436,10 @@ export function OnboardingWizard({
             dispatch({ type: "profile" })
           }}
           onSaveForPartners={() => submit("preferences", "partners")}
+          partnerVisibility={{
+            isOn: isPartnerVisibleChoice ?? isPartnerVisible,
+            onChange: setIsPartnerVisibleChoice,
+          }}
           onClose={dismissOverlay}
           onRestoreFocus={restoreFocus}
         />

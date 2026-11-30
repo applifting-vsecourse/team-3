@@ -7,7 +7,6 @@ import { z } from "zod"
 import { ActivityCombobox } from "@/components/CatalogCombobox/ActivityCombobox"
 import { LocalityCombobox } from "@/components/CatalogCombobox/LocalityCombobox"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
 import {
   Form,
   FormControl,
@@ -472,32 +471,6 @@ export function ProfileEditor({
               </FormItem>
             )}
           />
-          {!onboarding && initial.partnerDiscoverable !== undefined ? (
-            <FormField
-              control={form.control}
-              name="partnerDiscoverable"
-              render={({ field }) => (
-                <FormItem className="flex flex-row items-start gap-3">
-                  <FormControl>
-                    <Checkbox
-                      checked={field.value}
-                      onCheckedChange={(checked) => field.onChange(checked === true)}
-                      onBlur={field.onBlur}
-                      ref={field.ref}
-                      className="mt-0.5"
-                    />
-                  </FormControl>
-                  <div className="flex flex-col gap-1">
-                    <FormLabel>Ukazovat mě v Najdi parťáka</FormLabel>
-                    <FormDescription>
-                      Lidé z okolí se stejnými koníčky tě uvidí se jménem, zájmy a přibližnou
-                      vzdáleností.
-                    </FormDescription>
-                  </div>
-                </FormItem>
-              )}
-            />
-          ) : null}
         </fieldset>
         {errorMessage ? (
           <p

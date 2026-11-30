@@ -62,6 +62,26 @@ describe('multipart profile metadata', () => {
     ).resolves.toMatchObject({ interestIds: ['hiking'] });
   });
 
+  // PO 29. 11.: the decision's switch goes with the „Představ se partě“ step too
+  it.each([true, false])(
+    'takes Ukazovat mě v Najdi parťáka (%s) with the onboarding profile step',
+    async (partnerDiscoverable) => {
+      await expect(
+        onboard.transform(
+          JSON.stringify({ ...baseline, bio: 'Ahoj.', partnerDiscoverable }),
+        ),
+      ).resolves.toMatchObject({ partnerDiscoverable });
+    },
+  );
+
+  it('refuses a null Ukazovat mě in the onboarding profile step', async () => {
+    await expect(
+      onboard.transform(
+        JSON.stringify({ ...baseline, partnerDiscoverable: null }),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('takes who sees the photo, bio and visited events with the photo (#64)', async () => {
     const visibility = {
       photoVisibility: 'friends',

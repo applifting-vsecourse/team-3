@@ -7,6 +7,7 @@ import {
   moveOnboarding,
   reviewOnboarding,
   startOnboarding,
+  withPartnerChoice,
   type OnboardingCommand,
   type OnboardingFlow,
 } from "./onboardingFlow"
@@ -158,5 +159,31 @@ describe("onboarding transitions", () => {
     const exiting = moveOnboarding(state, { type: "exit" })
     expect(exiting.overlay).toBe("exit")
     expect(moveOnboarding(exiting, { type: "back" })).toEqual(state)
+  })
+})
+
+describe("withPartnerChoice (PO 29. 11.)", () => {
+  const preferences = { homeLocalityId: "praha", interestIds: ["volejbal"] }
+
+  it("untouched, leaves Ukazovat mě out: the profile keeps what it has", () => {
+    expect(withPartnerChoice(preferences, null)).toEqual(preferences)
+    expect(withPartnerChoice(preferences, null)).not.toHaveProperty("partnerDiscoverable")
+  })
+
+  it.each([true, false])("touched, sends the choice (%s)", (isVisible) => {
+    expect(withPartnerChoice(preferences, isVisible)).toEqual({
+      ...preferences,
+      partnerDiscoverable: isVisible,
+    })
+  })
+
+  // #64: the „Představ se partě“ step saves its profile instead, the choice goes with it
+  it.each([true, false])("goes with the profile step's details too (%s)", (isVisible) => {
+    const profile = { ...preferences, bio: "Baví mě výlety.", photoVisibility: "friends" }
+    expect(withPartnerChoice(profile, isVisible)).toEqual({
+      ...profile,
+      partnerDiscoverable: isVisible,
+    })
+    expect(withPartnerChoice(profile, null)).toEqual(profile)
   })
 })

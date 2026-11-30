@@ -1,10 +1,24 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { router } from "@/app/router"
 import { authKeys } from "@/lib/auth-keys"
+
+// „Pořádá“ (QA-11): the user runs two groups
+vi.mock("@/features/groups/hooks/useMyGroups", () => ({
+  useMyGroups: () => ({
+    sections: {
+      running: [
+        { id: "g1", name: "Florbal Letná" },
+        { id: "g2", name: "Volejbal Stromovka" },
+      ],
+      pending: [],
+      joined: [],
+    },
+  }),
+}))
 
 vi.mock("@/features/auth/lib/auth-client", () => ({
   authClient: { getSession: vi.fn().mockResolvedValue({ data: null, error: null }) },
@@ -21,6 +35,23 @@ const localities = [
   { id: "l-praha", slug: "praha", name: "Praha", parentId: null, lat: 50.08, lng: 14.44 },
   { id: "l-brno", slug: "brno", name: "Brno", parentId: null, lat: 49.2, lng: 16.61 },
 ]
+const adminGroup = (id: string, name: string) => ({
+  id,
+  name,
+  type: "public",
+  activity: {
+    id: "a-florbal",
+    slug: "florbal",
+    name: "Florbal",
+    category: { id: "c-sport", slug: "sport", name: "Sport", icon: "ball" },
+  },
+  locality: { id: "l-praha", slug: "praha", name: "Praha" },
+  memberCount: 3,
+  description: null,
+  status: "active",
+  admins: [{ id: "u1", name: "Petra Nováková" }],
+  viewerMembership: { role: "admin", status: "active" },
+})
 const json = (body: unknown) =>
   new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
 
@@ -32,6 +63,12 @@ async function renderNewEvent(defaultLocality: unknown = { locality: null, sourc
       const href = input instanceof Request ? input.url : String(input)
       if (/\/localities(\?|$)/.test(href)) return Promise.resolve(json(localities))
       if (href.includes("geo/locality")) return Promise.resolve(json(defaultLocality))
+      if (href.endsWith("/groups/g1")) {
+        return Promise.resolve(json(adminGroup("g1", "Florbal Letná")))
+      }
+      if (href.endsWith("/groups/g2")) {
+        return Promise.resolve(json(adminGroup("g2", "Volejbal Stromovka")))
+      }
       return Promise.resolve(json([]))
     }),
   )
@@ -48,6 +85,7 @@ async function renderNewEvent(defaultLocality: unknown = { locality: null, sourc
       <RouterProvider router={app} />
     </QueryClientProvider>,
   )
+  return app
 }
 
 beforeEach(() =>
@@ -83,5 +121,32 @@ describe("/akce/nova", () => {
       await screen.findByText("Lokalita pro vyhledávání se doplní podle adresy."),
     ).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: /Změnit lokalitu/ })).not.toBeInTheDocument()
+  })
+})
+
+// QA-11 (review #521): the parts are tested alone; this is the path that joins them
+describe("„Pořádá“ switch", () => {
+  const title = () => screen.findByRole("textbox", { name: "Název akce *" })
+
+  it("carries what is typed to the group's form and on to another group's, read once", async () => {
+    const app = await renderNewEvent()
+    fireEvent.change(await title(), { target: { value: "Florbal na zkoušku" } })
+
+    fireEvent.click(await screen.findByRole("link", { name: "Florbal Letná" }))
+    expect(await screen.findByRole("heading", { name: "Nová akce skupiny" })).toBeInTheDocument()
+    expect(await title()).toHaveValue("Florbal na zkoušku")
+    expect(await screen.findByText(/Vyplněné údaje zůstaly/)).toBeInTheDocument()
+
+    // the same route, another group: without key={groupId} the form would stay as it was and
+    // not read the draft, without the carry it would open empty
+    fireEvent.change(await title(), { target: { value: "Florbal pro skupinu" } })
+    fireEvent.click(screen.getByRole("link", { name: "Volejbal Stromovka" }))
+    expect(await screen.findByText("Pořádá ji skupina Volejbal Stromovka.")).toBeInTheDocument()
+    expect(await title()).toHaveValue("Florbal pro skupinu")
+
+    // read once: the draft was this form's, going back opens the previous form empty
+    app.history.back()
+    expect(await screen.findByText("Pořádá ji skupina Florbal Letná.")).toBeInTheDocument()
+    expect(await title()).toHaveValue("")
   })
 })

@@ -47,8 +47,6 @@ export const profileInputSchema = z.object({
   pastEventsVisibility: profileVisibilitySchema.optional(),
   homeLocalityId: z.string().nullable(),
   interestIds: z.array(z.string()).max(50, "Vyber nejvýš 50 zájmů."),
-  // only in Můj profil: the onboarding step leaves it at the default (#84)
-  partnerDiscoverable: z.boolean().optional(),
 })
 export type ProfileInput = z.infer<typeof profileInputSchema>
 const ratingSchema = z.object({

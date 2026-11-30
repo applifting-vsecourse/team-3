@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { imageUrl } from "@/lib/image"
 import { initials } from "@/lib/initials"
 import { PAGE } from "@/lib/pageLayout"
-import { formatAverage, ratingSummaryLabel } from "@/lib/ratingSummary"
+import { formatAverage, ratingRolesLabel } from "@/lib/ratingSummary"
 import { cn } from "@/lib/utils"
 
 import {
@@ -110,7 +110,10 @@ export function PublicProfileView({
             photoKey={profile.photoKey}
           />
         }
-        description={`Jako účastník ${ratingSummaryLabel(profile.participantSummary)} · Jako organizátor ${ratingSummaryLabel(profile.organizerSummary)}`}
+        description={ratingRolesLabel({
+          participant: profile.participantSummary,
+          organizer: profile.organizerSummary,
+        })}
       >
         <section
           aria-label="Zájmy"
@@ -150,6 +153,8 @@ export function PublicProfileView({
           ) : null}
           <section
             className="flex min-w-0 flex-col gap-4"
+            // nothing to show yet: the band says „zatím bez hodnocení“ once (#528)
+            hidden={profile.participantSummary.count === 0}
             aria-labelledby="participant-ratings"
           >
             <h2
@@ -191,8 +196,6 @@ export function PublicProfileView({
                   </li>
                 ))}
               </ul>
-            ) : profile.participantSummary.count === 0 ? (
-              <p className="text-muted-foreground">Zatím žádné hodnocení od organizátorů.</p>
             ) : null}
             {profile.participantSummary.count > profile.participantRatings.length ? (
               <p className="text-sm text-muted-foreground">
@@ -230,6 +233,7 @@ export function PublicProfileView({
           />
           <section
             className="flex flex-col gap-4"
+            hidden={profile.organizerSummary.count === 0 && profile.eventSummary.count === 0}
             aria-labelledby="organizer-ratings"
           >
             <h2

@@ -23,3 +23,22 @@ export function useSaveProfile(viewerId: string, onSaved?: () => Promise<void>) 
     },
   })
 }
+
+/**
+ * „Ukazovat mě v Najdi parťáka“ (PO 29. 11.): a switch takes effect at once, so it saves on its
+ * own and never through „Uložit změny“ — the form keeps no copy that a later save would put back.
+ * It sends the value, not „toggle“, so a retry or a second tab can't flip it the wrong way.
+ */
+export function useSavePartnerVisibility(viewerId: string, onSaved?: () => Promise<void>) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (isDiscoverable: boolean) =>
+      profileSchema.parse(
+        await api.patch("me/profile", { json: { partnerDiscoverable: isDiscoverable } }).json(),
+      ),
+    onSuccess: async (profile) => {
+      queryClient.setQueryData(profileKeys.self(viewerId), profile)
+      await onSaved?.()
+    },
+  })
+}

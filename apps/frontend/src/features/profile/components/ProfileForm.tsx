@@ -11,7 +11,10 @@ import { ProfileError, ProfileLoading } from "./ProfileState"
 
 export type { InterestChoice }
 
-/** Údaje on /profil/upravit (Figma B-06, B-06d): photo, name, bio, who sees what, home locality, interests and „Ukazovat mě v Najdi parťáka“ (#84). */
+/**
+ * Údaje on /profil/upravit (Figma B-06, B-06d): photo, name, bio, who sees what, home locality
+ * and interests. „Ukazovat mě v Najdi parťáka“ isn't here: it saves on its own (PO 29. 11.).
+ */
 function toSettings(profile: SelfProfile): ProfileInput {
   return {
     name: profile.name,
@@ -21,7 +24,6 @@ function toSettings(profile: SelfProfile): ProfileInput {
     photoVisibility: profile.visibility.photo,
     bioVisibility: profile.visibility.bio,
     pastEventsVisibility: profile.visibility.pastEvents,
-    partnerDiscoverable: profile.partnerDiscoverable,
   }
 }
 

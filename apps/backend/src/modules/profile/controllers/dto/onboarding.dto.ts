@@ -4,10 +4,12 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsNotEmpty,
   IsOptional,
   IsString,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 import { BIO_MAX_LENGTH, UpdateProfileDto } from './update-profile.dto';
 
@@ -44,6 +46,15 @@ export class CompleteOnboardingDto {
   @IsOptional()
   @IsString()
   displayName?: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Ukazovat mě v Najdi parťáka (PO 29. 11.): on by default; left out keeps what the profile has',
+  })
+  // null is refused, not taken for „left out“: only true or false is a choice
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  partnerDiscoverable?: boolean;
 }
 
 export class OnboardingProfileDto extends OmitType(UpdateProfileDto, [

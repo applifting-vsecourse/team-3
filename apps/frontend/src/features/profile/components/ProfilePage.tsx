@@ -9,7 +9,7 @@ import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
 import { PAGE } from "@/lib/pageLayout"
-import { ratingSummaryLabel } from "@/lib/ratingSummary"
+import { ratingRolesLabel } from "@/lib/ratingSummary"
 import { cn } from "@/lib/utils"
 
 import {
@@ -104,8 +104,8 @@ export function ProfilePage({
 }
 
 /**
- * The page band (DESIGN.md › Layout): avatar, name as the H1, home locality and rating as a
- * participant, interests, and „Upravit profil“ as the page's main action.
+ * The page band (DESIGN.md › Layout): avatar, name as the H1, home locality and the ratings as
+ * a participant and as an organizer, interests, and „Upravit profil“ as the page's main action.
  */
 function ProfileBand({
   profile,
@@ -125,7 +125,8 @@ function ProfileBand({
           className="size-12 md:size-16"
         />
       }
-      description={`${profile.homeLocality?.name ?? "Bez domovské lokality"} · ${ratingSummaryLabel(overview.participantSummary)}`}
+      // the ratings by role, as the public profile says them (#528)
+      description={`${profile.homeLocality?.name ?? "Bez domovské lokality"} · ${ratingRolesLabel({ participant: overview.participantSummary, organizer: overview.organizerSummary })}`}
       action={
         <Button
           asChild

@@ -149,6 +149,7 @@ export class ProfileService {
 
   async finishOnboarding(
     userId: string,
+    /** Also the wizard's „Ukazovat mě v Najdi parťáka“ (PO 29. 11.); left out = unchanged. */
     input?: OnboardingInput,
     photo?: Uint8Array,
   ): Promise<{
@@ -165,6 +166,9 @@ export class ProfileService {
       // an empty bio in the first step leaves nothing to clear
       const { bio, ...rest } = details(input);
       Object.assign(preferences, rest, bio ? { bio } : {});
+    }
+    if (input?.partnerDiscoverable !== undefined) {
+      preferences.partnerDiscoverable = input.partnerDiscoverable;
     }
     const saved = photo
       ? await this.repository.finishOnboarding(

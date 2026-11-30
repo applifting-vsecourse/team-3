@@ -149,7 +149,7 @@ function ManageEventPage() {
                 <ShareEventButton
                   event={event}
                   label="Sdílet"
-                  shouldUseShareSheet
+                  isInBar
                 />
               ) : undefined
             }
@@ -255,8 +255,6 @@ function ManageEventPage() {
                       event={event}
                       label="Sdílet odkaz"
                       variant="default"
-                      // a phone's share sheet; desktop copies the link
-                      shouldUseShareSheet={!isDesktop}
                       className="h-11 w-full"
                     />
                   ) : viewerId ? (

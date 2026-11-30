@@ -61,6 +61,14 @@ describe("/profil/upravit (#178, Figma B-06)", () => {
     const details = await screen.findByRole("region", { name: "Údaje" })
     expect(await within(details).findByLabelText("Jméno")).toHaveValue("Jana Nová")
     expect(within(details).getByRole("button", { name: "Uložit změny" })).toBeInTheDocument()
+    // PO 29. 11.: under Údaje, its own switch that saves at once, after the form's button
+    const visibility = within(details).getByRole("switch", { name: "Ukazovat mě v Najdi parťáka" })
+    expect(visibility).toBeChecked()
+    expect(
+      within(details)
+        .getByRole("button", { name: "Uložit změny" })
+        .compareDocumentPosition(visibility) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
 
     const account = screen.getByRole("region", { name: "Účet" })
     expect(within(account).getByText("Účet pro jana@example.com")).toBeInTheDocument()

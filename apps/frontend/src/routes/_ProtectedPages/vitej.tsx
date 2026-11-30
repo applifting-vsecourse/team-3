@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { z } from "zod"
 
@@ -22,7 +23,8 @@ import {
   type OnboardingNext,
   type OnboardingResult,
 } from "@/features/onboarding/components/OnboardingWizard"
-import { profileKeys } from "@/features/profile/api/profileQueryOptions"
+import { withPartnerChoice } from "@/features/onboarding/lib/onboardingFlow"
+import { profileKeys, profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 import { profileUpload } from "@/features/profile/api/profileUpload"
 import { ProfileEditor, type ProfileDraft } from "@/features/profile/components/ProfileEditor"
 
@@ -51,6 +53,8 @@ function OnboardingPage() {
   const [draft, setDraft] = useState<{ viewerId: string; profile: ProfileDraft }>()
   // #406: „{jméno} tě sem zve“ once the wizard is saved, only with a valid invite
   const invite = useOnboardingInvite(user?.id ?? "", from)
+  // the wizard's „Ukazovat mě v Najdi parťáka“ starts from the profile (PO 29. 11.)
+  const ownProfile = useQuery({ ...profileQueryOptions(user?.id ?? ""), enabled: Boolean(user) })
   if (!user) return null
   const viewerId = user.id
 
@@ -88,6 +92,7 @@ function OnboardingPage() {
       <OnboardingWizard
         key={viewerId}
         viewerId={viewerId}
+        isPartnerVisible={ownProfile.data?.partnerDiscoverable}
         renderEventPreview={(locality, categoryId) => (
           <OnboardingEventPreview
             key={categoryId}
@@ -103,6 +108,7 @@ function OnboardingPage() {
           onBack,
           onSkip,
           onSave,
+          isPartnerVisibleChoice,
         }) => (
           <ProfileEditor
             initial={{ name: user.name, bio: "", homeLocalityId: locality.id, interestIds }}
@@ -123,7 +129,8 @@ function OnboardingPage() {
               // A name carried over from sign-up should only be saved if the owner edited it.
               const { name, ...preferences } = values
               const payload = name === user.name ? preferences : { ...preferences, name }
-              await onSave(profileUpload(payload, photo))
+              // the decision's „Ukazovat mě v Najdi parťáka“, only when it was touched (PO 29. 11.)
+              await onSave(profileUpload(withPartnerChoice(payload, isPartnerVisibleChoice), photo))
             }}
           />
         )}

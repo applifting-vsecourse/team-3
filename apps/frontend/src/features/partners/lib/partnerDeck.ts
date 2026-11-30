@@ -111,6 +111,15 @@ export function mutualFriendsLabel(count: number): string {
   return `${count} ${count >= 2 && count <= 4 ? "společní přátelé" : "společných přátel"}`
 }
 
+/**
+ * „Společně na 1 akci“, „Společně na 3 akcích“ (PO 29. 11.): the locative has one plural form,
+ * so only exactly 1 is singular (21 is „na 21 akcích“). Gender-neutral, unlike „Byli jste
+ * spolu“ (DESIGN.md › Copy). Nothing at zero: the card shows the line only from one.
+ */
+export function sharedEventsLabel(count: number): string {
+  return `Společně na ${count} ${plural(count, "akci", "akcích", "akcích")}`
+}
+
 /** „Dnes ještě 5 přidání.“ — only from five down, never at zero (then the button explains). */
 export function requestsLeftLabel(left: number): string | undefined {
   return left > 0 && left <= REQUESTS_LEFT_SHOWN ? `Dnes ještě ${left} přidání.` : undefined
@@ -122,12 +131,13 @@ export const DAILY_LIMIT_REACHED =
 /** Only with the paid plan on (#473, B-071). */
 export const PLUS_LIMIT_HINT = "S tarifem Plus jich přidáš až 50 denně."
 
-/** Who comes next, for the live region: name, distance, what we share, mutual friends. */
+/** Who comes next, for the live region: name, distance, events together, what we share, mutual friends. */
 const nextOne = (next: Partner | undefined) =>
   next
     ? ` Další: ${[
         next.name,
         distanceLabel(next.distanceBandKm),
+        ...(next.sharedEventsCount > 0 ? [sharedEventsLabel(next.sharedEventsCount)] : []),
         sharedInterestsLabel(next.sharedInterests.length),
         ...((next.mutualFriendsCount ?? 0) >= 2
           ? [mutualFriendsLabel(next.mutualFriendsCount ?? 0)]
