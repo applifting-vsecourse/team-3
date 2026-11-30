@@ -117,6 +117,34 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     ])
   })
 
+  it("„Pozvi kamaráda“ is one of the profile's buttons, in the band on a phone too (#554)", async () => {
+    respond(empty)
+    await renderWithRouter(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <ProfilePage
+          viewerId="owner"
+          bandActions={<button type="button">Pozvi kamaráda</button>}
+        />
+      </QueryClientProvider>,
+    )
+
+    await screen.findByRole("heading", { level: 1, name: "Jana Nová" })
+    const invite = screen.getByRole("button", { name: "Pozvi kamaráda" })
+    // in the dark band with the name, not tucked away under the people I know
+    expect(invite.closest(".on-hero")).not.toBeNull()
+    expect(invite.closest('[class~="md:hidden"], [class~="hidden"]')).toBeNull()
+    expect(screen.getByRole("link", { name: "Upravit profil" })).toBeInTheDocument()
+  })
+
+  it("without band actions the band has no empty row", async () => {
+    respond(empty)
+    await show()
+    await screen.findByRole("heading", { level: 1, name: "Jana Nová" })
+    expect(screen.queryByRole("button", { name: "Pozvi kamaráda" })).not.toBeInTheDocument()
+  })
+
   it("says there is no rating yet", async () => {
     respond(empty)
     await show()

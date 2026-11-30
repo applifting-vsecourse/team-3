@@ -100,4 +100,38 @@ describe("ManagementTabs (#371, #316)", () => {
       "hidden",
     )
   })
+
+  it("switches to a tab asked for later, also when the other one is open (#557)", async () => {
+    const tabs = [
+      { value: "requests", label: "Žádosti (1)", content: <p>Seznam žádostí</p> },
+      { value: "participants", label: "Účastníci (2)", content: <p>Seznam účastníků</p> },
+    ]
+    const { rerender } = render(
+      <ManagementTabs
+        tabs={tabs}
+        defaultValue="participants"
+      />,
+    )
+    expect(screen.getByRole("tab", { name: "Účastníci (2)" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    )
+
+    rerender(
+      <ManagementTabs
+        tabs={tabs}
+        defaultValue="requests"
+      />,
+    )
+    expect(screen.getByRole("tab", { name: "Žádosti (1)" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    )
+
+    await userEvent.click(screen.getByRole("tab", { name: "Účastníci (2)" }))
+    expect(screen.getByRole("tab", { name: "Účastníci (2)" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    )
+  })
 })

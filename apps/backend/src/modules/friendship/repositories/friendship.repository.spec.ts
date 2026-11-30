@@ -1,9 +1,14 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import {
+  composeFriendInApp,
+  type InAppMessage,
+} from '@/modules/notification/domain/in-app';
 import { mockDeep, type DeepMockProxy } from 'jest-mock-extended';
 import {
   activeFriendsOfWhere,
   FriendshipRepository,
+  requestNoticeWhere,
   userFriendshipsWhere,
 } from './friendship.repository';
 
@@ -92,7 +97,7 @@ describe('FriendshipRepository (#307)', () => {
     });
     // PO 26. 11.: the request's upozornění goes with it
     expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
-      where: { userId: B, type: 'friend_request', targetId: A },
+      where: requestNoticeWhere(B, A),
     });
   });
 
@@ -119,7 +124,7 @@ describe('FriendshipRepository (#307)', () => {
 
     await expect(repository.reject(B, A)).resolves.toBe(true);
     expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
-      where: { userId: B, type: 'friend_request', targetId: A },
+      where: requestNoticeWhere(B, A),
     });
   });
 
@@ -129,7 +134,7 @@ describe('FriendshipRepository (#307)', () => {
 
     await repository.remove(A, B, 'cancel');
     expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
-      where: { userId: B, type: 'friend_request', targetId: A },
+      where: requestNoticeWhere(B, A),
     });
     prisma.notification.deleteMany.mockClear();
     await repository.remove(A, B, 'unfriend');
@@ -181,44 +186,6 @@ describe('FriendshipRepository (#307)', () => {
   it('lists the rows on either side', () => {
     expect(userFriendshipsWhere(A)).toEqual({
       OR: [{ requesterId: A }, { addresseeId: A }],
-    });
-  });
-
-  it('an invite makes the friendship at once (#406)', async () => {
-    const { prisma, repository } = setup();
-    const now = new Date('2026-11-23T10:00:00.000Z');
-
-    await expect(repository.createAccepted(A, B, now)).resolves.toBe(true);
-    expect(prisma.friendship.create).toHaveBeenCalledWith({
-      data: {
-        requesterId: A,
-        addresseeId: B,
-        pairKey: PAIR,
-        status: 'accepted',
-        acceptedAt: now,
-      },
-    });
-  });
-
-  it('an invite turns the row the rules saw into the friendship (#406)', async () => {
-    const { prisma, repository } = setup();
-    const now = new Date('2026-11-23T10:00:00.000Z');
-    prisma.friendship.updateMany.mockResolvedValue({ count: 0 });
-
-    await expect(
-      repository.promote(
-        { requesterId: B, addresseeId: A, status: 'rejected' },
-        now,
-      ),
-    ).resolves.toBe(false);
-    expect(prisma.friendship.updateMany).toHaveBeenCalledWith({
-      where: {
-        pairKey: PAIR,
-        requesterId: B,
-        addresseeId: A,
-        status: 'rejected',
-      },
-      data: { status: 'accepted', acceptedAt: now },
     });
   });
 });
@@ -287,5 +254,54 @@ describe('FriendshipRepository.mutualFriendships (#473)', () => {
 
     expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
     expect(prisma.friendship.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('requestNoticeWhere (review #564)', () => {
+  const where = requestNoticeWhere(B, A);
+  // what the centre stores for the invite's notice (the type the code writes)
+  const inviteNotice = (
+    friendship: 'requested' | 'friends' | null,
+  ): InAppMessage =>
+    composeFriendInApp(
+      { type: 'friend-invite-joined', fromId: A, toId: B, friendship },
+      { id: A, name: 'Jana' },
+    );
+  // a row matches when its type is one of the request's, whatever its text says
+  const drops = (row: { type: string; text: string }): boolean =>
+    (where.type as { in: string[] }).in.includes(row.type);
+
+  it('the addressee’s upozornění about this requester only', () => {
+    expect(where).toMatchObject({ userId: B, targetId: A });
+  });
+
+  it('by type, never by text', () => {
+    expect(where).toEqual({
+      userId: B,
+      targetId: A,
+      type: { in: ['friend_request', 'friend_invite_joined_request'] },
+    });
+    expect(where).not.toHaveProperty('text');
+    expect(where).not.toHaveProperty('OR');
+  });
+
+  it('the ordinary request’s upozornění always', () => {
+    expect(
+      drops({
+        type: 'friend_request',
+        text: 'Jana ti posílá žádost o přátelství.',
+      }),
+    ).toBe(true);
+  });
+
+  it('the invite’s notice when it carries the request, even reworded later', () => {
+    const notice = inviteNotice('requested');
+    expect(notice.type).toBe('friend_invite_joined_request');
+    expect(drops({ ...notice, text: 'Jana je tu díky tobě.' })).toBe(true);
+  });
+
+  it('never „je nově díky tvé pozvánce.“ after „Teď ne“, nor „Jste přátelé.“', () => {
+    expect(drops(inviteNotice(null))).toBe(false);
+    expect(drops(inviteNotice('friends'))).toBe(false);
   });
 });

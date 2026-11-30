@@ -344,7 +344,7 @@ export function PastEvents({ viewerId, now = new Date() }: { viewerId: string; n
   )
 }
 
-/** A section of Pořádám, left out while empty (C-02); a card opens the event's management. */
+/** A section of Pořádám, left out while empty (C-02); a card opens the event's detail, where its management is (#557). */
 function OrganizingSection({ title, events }: { title: string; events: MyEvent[] }) {
   if (events.length === 0) return null
   return (
@@ -358,7 +358,6 @@ function OrganizingSection({ title, events }: { title: string; events: MyEvent[]
             status={organizingStatus(event)}
             numbers={organizingNumbers(event)}
             rowTail={organizingRowTail(event)}
-            linkTo="manage"
             titleAs="h3"
           />
         </li>

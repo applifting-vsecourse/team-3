@@ -18,6 +18,11 @@ import { homeKeys } from "@/features/events/api/homeQueryOptions"
 import { myEventRatingQueryOptions } from "@/features/events/api/ratingQueryOptions"
 import { EventActions } from "@/features/events/components/EventActions"
 import { EventDetailView, EVENTS_BACK } from "@/features/events/components/EventDetailView"
+import {
+  EventManagement,
+  OrganizerAction,
+  useEventManagement,
+} from "@/features/events/components/EventManagement"
 import { EventMessages } from "@/features/events/components/EventMessages"
 import { ParticipationAction } from "@/features/events/components/ParticipationAction"
 import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
@@ -58,8 +63,12 @@ function EventDetailPage() {
   const session = useSession()
   // a failed session check counts as a visitor: the detail is public
   const viewerId = session.isPending ? undefined : (session.user?.id ?? null)
+  // live for who manages it: new requests, and the capacity when someone joins or leaves (#53);
+  // the query refreshes only for them
   const { event, isPending, isNotFound, isSignInRequired, membersOnlyGroupId, error, retry } =
-    useEventDetail(eventId, viewerId)
+    useEventDetail(eventId, viewerId, { isLive: true })
+  // the organizer's „Správa akce“ is part of the detail (#557, PO 29. 11.)
+  const management = useEventManagement(eventId, event, viewerId)
   // a group's event shows the group's card and admins (A-05g); the group page is public
   const groupId = event?.group?.id
   const { data: organizerGroup } = useQuery({
@@ -166,9 +175,12 @@ function EventDetailPage() {
                   eventId={eventId}
                   viewerId={viewerId}
                   isOrganizer={event.organizer.id === viewerId}
-                  // PO 26. 11.: writing from the detail too, not only from the management
+                  // PO 26. 11.: writing from the detail too; not twice when writing is already
+                  // the organizer's next step in the action (#557)
                   writeAction={
-                    canWriteToParticipants(event, viewerId) && !isEventOver(event, new Date()) ? (
+                    canWriteToParticipants(event, viewerId) &&
+                    !isEventOver(event, new Date()) &&
+                    management.step?.action !== "write" ? (
                       <SendEventMessageButton
                         eventId={eventId}
                         viewerId={viewerId}
@@ -192,6 +204,16 @@ function EventDetailPage() {
                 />
               ) : null
             }
+            management={
+              event && viewerId && management.isManaging ? (
+                <EventManagement
+                  event={event}
+                  viewerId={viewerId}
+                  state={management}
+                />
+              ) : undefined
+            }
+            isShareInAction={management.step?.action === "share"}
             isLoading={isPending}
             isNotFound={isNotFound}
             error={error}
@@ -206,6 +228,16 @@ function EventDetailPage() {
                   viewer={session.user ? { id: session.user.id } : null}
                   signInFrom={signInFrom}
                   isPending={join.isPending || leave.isPending}
+                  organizerAction={
+                    // undefined without a next step: „Přijdu“ is then the action itself
+                    viewerId && management.step ? (
+                      <OrganizerAction
+                        event={event}
+                        viewerId={viewerId}
+                        state={management}
+                      />
+                    ) : undefined
+                  }
                   myEventStars={
                     myRatingQuery.isPending
                       ? undefined

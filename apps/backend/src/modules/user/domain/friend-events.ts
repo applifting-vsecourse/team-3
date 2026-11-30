@@ -18,15 +18,8 @@ export function friendUpcomingEventsWhere(
 ): Prisma.EventWhereInput {
   return {
     AND: [
-      { status: 'published', ...eventNotOverWhere(now) },
-      {
-        OR: [
-          { organizerUserId: personId },
-          {
-            participations: { some: { userId: personId, status: 'approved' } },
-          },
-        ],
-      },
+      upcomingWhere(now),
+      goesToWhere(personId),
       {
         OR: [
           { visibility: 'public' },
@@ -42,3 +35,29 @@ export function friendUpcomingEventsWhere(
     ],
   };
 }
+
+/**
+ * The blurred „Kam jde“ behind an invite (#554): the same events as a friend's „Kam jde“, but
+ * only public ones — the visitor is nobody's member. Only counted, never sent.
+ */
+export function publicUpcomingEventsWhere(
+  personId: string,
+  now: Date,
+): Prisma.EventWhereInput {
+  return {
+    AND: [upcomingWhere(now), goesToWhere(personId), { visibility: 'public' }],
+  };
+}
+
+const upcomingWhere = (now: Date): Prisma.EventWhereInput => ({
+  status: 'published',
+  ...eventNotOverWhere(now),
+});
+
+/** Where the person goes: what they organize, or where they have an approved place. */
+const goesToWhere = (personId: string): Prisma.EventWhereInput => ({
+  OR: [
+    { organizerUserId: personId },
+    { participations: { some: { userId: personId, status: 'approved' } } },
+  ],
+});

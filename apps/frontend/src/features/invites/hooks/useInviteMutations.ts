@@ -6,9 +6,11 @@ import { inviteKeys } from "@/features/invites/api/invitesQueryOptions"
 import { inviteAnswerSchema, myInviteSchema } from "@/features/invites/api/invitesSchemas"
 
 /**
- * The onboarding's answer to „{jméno} tě sem zve“ (#406): `shouldBefriend` = „Přidat do
- * přátel“, friends at once for a newly invited user; „Teď ne“ only lets the inviter know who
- * joined. The friends' lists are another feature's: they load afresh on the next visit.
+ * The onboarding's answer to „{jméno} tě sem zve“ (#554): `shouldBefriend` = „Poslat žádost“,
+ * an ordinary friend request the inviter accepts or rejects (PO 29. 11.), so it answers
+ * `outgoing`; `friends` only when the inviter had already asked first. „Teď ne“ sends nothing
+ * and only lets the inviter know who joined. The friends' lists are another feature's: they
+ * load afresh on the next visit.
  */
 export function useInviteAnswer(code: string) {
   return useMutation({

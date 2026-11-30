@@ -83,7 +83,7 @@ describe("EventMessages (#176)", () => {
     })
     renderSection({ isOrganizer: true })
 
-    expect(await screen.findByText(/přes „Napsat účastníkům“ ve správě akce/)).toBeInTheDocument()
+    expect(await screen.findByText(/přes „Napsat účastníkům“\.$/)).toBeInTheDocument()
   })
 
   // PO 26. 11.: a message stands out as a message, not as a description; writing from the detail

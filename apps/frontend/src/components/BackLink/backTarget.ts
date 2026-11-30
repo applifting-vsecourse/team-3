@@ -37,7 +37,6 @@ const LABELS: [RegExp, string][] = [
   [/^\/profil\/pratele\/?$/, "Lidé, které znám"],
   [/^\/upozorneni\/?$/, "Upozornění"],
   [/^\/partaci\/?$/, "Najdi parťáka"],
-  [/^\/akce\/[^/]+\/sprava\/?$/, "Správa akce"],
   [/^\/skupiny\/[^/]+\/sprava\/?$/, "Správa skupiny"],
   // after the fixed ones: „nova“ is a form, not a detail
   [/^\/akce\/(?!nova\/?$)[^/]+\/?$/, "Detail akce"],

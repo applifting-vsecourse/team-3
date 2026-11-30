@@ -49,7 +49,7 @@ describe('NotificationCenterService (#86)', () => {
           id: 'n2',
           type: 'request_received',
           text: 'Jana se chce zúčastnit akce „Deskovky“.',
-          path: '/akce/e1/sprava',
+          path: '/akce/e1#zadosti',
           createdAt,
           readAt: null,
         },

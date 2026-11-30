@@ -22,7 +22,8 @@ function RowText({ row }: { row: AttentionRow }) {
 /**
  * „Vyžaduje pozornost“ on Pořádám (PO-12, #536): the strip that used to sum up the requests
  * (#529), now with every reason to act — requests, an event short of its minimum within 48 h,
- * requests to join a group I run. Each row is one link to the management where it is decided.
+ * requests to join a group I run. Each row is one link to where it is decided: the event's
+ * detail at its requests or its management (#557), the group's management.
  * Nothing to do: nothing rendered. One banner on the page, no card in it (DESIGN.md › Layout).
  */
 export function OrganizerAttention({ rows }: { rows: AttentionRow[] }) {
@@ -42,8 +43,9 @@ export function OrganizerAttention({ rows }: { rows: AttentionRow[] }) {
             <li key={`${row.kind}-${row.id}`}>
               {row.kind === "event" ? (
                 <Link
-                  to={ROUTES.manageEvent}
+                  to={ROUTES.eventDetail}
                   params={{ eventId: row.id }}
+                  hash={row.anchor}
                   className={rowClass}
                 >
                   <RowText row={row} />
