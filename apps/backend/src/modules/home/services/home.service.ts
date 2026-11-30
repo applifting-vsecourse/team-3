@@ -3,6 +3,7 @@ import {
   PublicEventFilters,
   PublicEventSort,
 } from '@/modules/event/domain/event';
+import { isPromotingList } from '@/modules/event/domain/promoted';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import {
   EventsService,
@@ -206,6 +207,8 @@ export class HomeService {
       viewer,
       now,
       random,
+      // all of Czechia without a locality keeps its order, as /api/events does (review #567)
+      isPromoting: isPromotingList(filters),
     });
     // #299: a locality with nothing to join is no empty page — the nearest
     // events anywhere, by their distance from it. Nothing to join is not

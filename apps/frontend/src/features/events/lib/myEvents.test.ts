@@ -15,7 +15,8 @@ import {
   organizingRowTail,
   organizingSections,
   organizingStatus,
-  pendingRequestsSummary,
+  requestsToDecide,
+  waitlistNote,
 } from "./myEvents"
 
 describe("attendingSections", () => {
@@ -27,6 +28,7 @@ describe("attendingSections", () => {
     expect(attendingSections([first, waiting, second])).toEqual({
       pending: [waiting],
       approved: [first, second],
+      waitlisted: [],
       cancelled: [],
     })
   })
@@ -43,21 +45,41 @@ describe("attendingSections", () => {
     expect(attendingSections([place, cancelledPlace, cancelledRequest])).toEqual({
       pending: [],
       approved: [place],
+      waitlisted: [],
       cancelled: [cancelledPlace, cancelledRequest],
+    })
+  })
+
+  // PO-08 (#547): waiting is neither a place nor a request
+  it("puts the events I wait for a place at apart; a cancelled one I only waited for is gone", () => {
+    const place = aMyEvent({ id: "e1" })
+    const waiting = aMyEvent({ id: "e2", myParticipation: null, isOnWaitlist: true })
+    const cancelledWaiting = aMyEvent({
+      id: "e3",
+      status: "cancelled",
+      myParticipation: null,
+      isOnWaitlist: true,
+    })
+
+    expect(attendingSections([place, waiting, cancelledWaiting])).toEqual({
+      pending: [],
+      approved: [place],
+      waitlisted: [waiting],
+      cancelled: [],
     })
   })
 })
 
 describe("attendingNumbers", () => {
-  it("the badge is „Jdu“, so below the minimum the line says how many are missing itself", () => {
+  it("„Jdu · chybí 1 do minima“ says it, so the line doesn't repeat „chybí 1“ (#533)", () => {
     expect(
       attendingNumbers(
         aMyEvent({ approvedCount: 8, minParticipants: 9, maxParticipants: 14, missingToMin: 1 }),
       ),
-    ).toBe("chybí 1 · 8 z 14 · min. 9")
+    ).toBe("8 z 14 · min. 9")
   })
 
-  it("the same for a request still waiting („Čeká na schválení“)", () => {
+  it("„Čeká na schválení“ isn't the occupancy: the line says how many are missing itself", () => {
     expect(
       attendingNumbers(aMyEvent({ myParticipation: "pending", approvedCount: 2, missingToMin: 2 })),
     ).toBe("chybí 2 · 2 z 12 · min. 4")
@@ -78,9 +100,20 @@ describe("attendingNumbers", () => {
 })
 
 describe("attendingStatus", () => {
+  it("„Jdu“ carries whether the event happens: how many are missing to the minimum (#533)", () => {
+    expect(attendingStatus(aMyEvent({ approvedCount: 2, missingToMin: 2 }))).toEqual({
+      kind: "going",
+      missing: 2,
+    })
+  })
+
   it("is „Jdu“ for a place and „Čeká na schválení“ for a request", () => {
-    expect(attendingStatus(aMyEvent())).toEqual({ kind: "going" })
+    expect(attendingStatus(aMyEvent())).toEqual({ kind: "going", missing: 0 })
     expect(attendingStatus(aMyEvent({ myParticipation: "pending" }))).toEqual({ kind: "pending" })
+    // PO-08 (#547)
+    expect(attendingStatus(aMyEvent({ myParticipation: null, isOnWaitlist: true }))).toEqual({
+      kind: "waitlisted",
+    })
   })
 
   it("says „Zrušeno“ for a cancelled event, whatever my place", () => {
@@ -88,6 +121,32 @@ describe("attendingStatus", () => {
     expect(attendingStatus(aMyEvent({ status: "cancelled", myParticipation: "pending" }))).toEqual({
       kind: "cancelled",
     })
+  })
+})
+
+describe("waitlistNote (PO-08, review #550)", () => {
+  const full = aMyEvent({ isFull: true })
+  const free = aMyEvent({ isFull: false })
+
+  it("claims full only while every event is", () => {
+    expect(waitlistNote([full])).toBe(
+      "Akce je plná. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.",
+    )
+    expect(waitlistNote([full, full])).toBe(
+      "Akce jsou plné. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.",
+    )
+  })
+
+  it("a place already free says so instead", () => {
+    expect(waitlistNote([free])).toBe(
+      "Na akci se uvolnilo místo. Dostane ho, kdo se přihlásí první.",
+    )
+    expect(waitlistNote([free, free])).toBe(
+      "Na akcích se uvolnilo místo. Dostane ho, kdo se přihlásí první.",
+    )
+    expect(waitlistNote([full, free])).toBe(
+      "Na některé z akcí se uvolnilo místo. Dostane ho, kdo se přihlásí první.",
+    )
   })
 })
 
@@ -152,9 +211,13 @@ describe("organizingNumbers", () => {
 
 // Figma C-01, C-02: the row card's line on a phone
 describe("row card lines", () => {
-  it("Přihlášen starts with how many are missing, as the badge is the user's place", () => {
-    expect(attendingRowLead(aMyEvent({ approvedCount: 3, missingToMin: 1 }))).toBe("chybí 1")
-    expect(attendingRowLead(aMyEvent())).toBeUndefined()
+  it("a request starts with how many are missing, as its badge is the user's place", () => {
+    expect(
+      attendingRowLead(aMyEvent({ myParticipation: "pending", approvedCount: 3, missingToMin: 1 })),
+    ).toBe("chybí 1")
+    expect(attendingRowLead(aMyEvent({ myParticipation: "pending" }))).toBeUndefined()
+    // „Jdu · chybí 1 do minima“ already says it (#533)
+    expect(attendingRowLead(aMyEvent({ approvedCount: 3, missingToMin: 1 }))).toBeUndefined()
     expect(attendingRowLead(aMyEvent({ status: "cancelled", missingToMin: 2 }))).toBeUndefined()
   })
 
@@ -168,32 +231,11 @@ describe("row card lines", () => {
   })
 })
 
-describe("pendingRequestsSummary", () => {
-  it("adds up the requests and names the events they wait on", () => {
-    expect(
-      pendingRequestsSummary([
-        aMyEvent({ title: "Deskovky", pendingRequests: 2 }),
-        aMyEvent({ title: "Běh", pendingRequests: 0 }),
-        aMyEvent({ title: "Kooperativní deskovky", pendingRequests: 2 }),
-      ]),
-    ).toEqual({
-      title: "4 žádosti čekají na schválení",
-      events: "Deskovky (2), Kooperativní deskovky (2)",
-    })
-  })
-
-  it.each([
-    [1, "1 žádost čeká na schválení"],
-    [5, "5 žádostí čeká na schválení"],
-  ])("%i request(s) → %s", (count, title) => {
-    expect(pendingRequestsSummary([aMyEvent({ pendingRequests: count })])?.title).toBe(title)
-  })
-
-  it("is null without requests, cancelled events left out", () => {
-    expect(pendingRequestsSummary([aMyEvent({ pendingRequests: 0 })])).toBeNull()
-    expect(
-      pendingRequestsSummary([aMyEvent({ status: "cancelled", pendingRequests: 3 })]),
-    ).toBeNull()
+describe("requestsToDecide", () => {
+  it("counts the requests still to decide, none on a cancelled event", () => {
+    expect(requestsToDecide(aMyEvent({ pendingRequests: 2 }))).toBe(2)
+    expect(requestsToDecide(aMyEvent({ pendingRequests: null }))).toBe(0)
+    expect(requestsToDecide(aMyEvent({ status: "cancelled", pendingRequests: 3 }))).toBe(0)
   })
 })
 
@@ -317,6 +359,7 @@ describe("initialMyEventsTab (#188)", () => {
 describe("an event going on right now (#272, review #323)", () => {
   // 17:30 in Prague, no end: going on at 18:00, over at midnight
   const running = aMyEvent({ missingToMin: 1, approvedCount: 3 })
+  const runningRequest = aMyEvent({ myParticipation: "pending", missingToMin: 1, approvedCount: 3 })
   const at1800 = new Date("2026-10-23T16:00:00.000Z")
   const before = new Date("2026-10-23T08:00:00.000Z")
 
@@ -326,24 +369,31 @@ describe("an event going on right now (#272, review #323)", () => {
       kind: "in-progress",
     })
     expect(organizingStatus(running, at1800)).toEqual({ kind: "in-progress" })
-    expect(attendingStatus(running, before)).toEqual({ kind: "going" })
+    expect(attendingStatus(running, before)).toEqual({ kind: "going", missing: 1 })
+  })
+
+  it("waiting for a place at a started event is „Probíhá“, not „Čekám na místo“ (review #550)", () => {
+    const waiting = aMyEvent({ myParticipation: null, isOnWaitlist: true, isFull: true })
+
+    expect(attendingStatus(waiting, at1800)).toEqual({ kind: "in-progress" })
+    expect(attendingStatus(waiting, before)).toEqual({ kind: "waitlisted" })
   })
 
   it("no „chybí 1“: once it runs, nobody can join to fill it", () => {
-    expect(attendingRowLead(running, at1800)).toBeUndefined()
-    expect(attendingRowLead(running, before)).toBe("chybí 1")
+    expect(attendingRowLead(runningRequest, at1800)).toBeUndefined()
+    expect(attendingRowLead(runningRequest, before)).toBe("chybí 1")
     expect(attendingNumbers(running, at1800)).not.toMatch(/chybí/)
   })
 
   it("no requests to decide: the API refuses approving and declining once it runs", () => {
     const waiting = aMyEvent({ pendingRequests: 2, missingToMin: 1, approvedCount: 3 })
 
-    expect(pendingRequestsSummary([waiting], at1800)).toBeNull()
+    expect(requestsToDecide(waiting, at1800)).toBe(0)
     expect(organizingLine([waiting], at1800)).toBe("Akce, které pořádáš, od nejbližší.")
     expect(organizingRowTail(waiting, at1800)).toBeUndefined()
     expect(organizingNumbers(waiting, at1800)).not.toMatch(/žádost/)
     // before it starts they still wait
-    expect(pendingRequestsSummary([waiting], before)?.title).toBe("2 žádosti čekají na schválení")
+    expect(requestsToDecide(waiting, before)).toBe(2)
     expect(organizingRowTail(waiting, before)).toBe("2 žádosti čekají")
   })
 

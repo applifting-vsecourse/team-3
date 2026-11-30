@@ -23,11 +23,17 @@ import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { HasPlace } from "@/features/events/components/HasPlace"
 import { NextEventLine } from "@/features/events/components/NextEventLine"
 import {
+  LeaveWaitlistButton,
+  WaitlistControl,
+  type WaitlistActions,
+} from "@/features/events/components/WaitlistControl"
+import {
   formatOnEventDay,
   formatRequestEventStart,
   isEventOver,
 } from "@/features/events/lib/formatEvent"
 import { canRateEvent, canRateParticipants, ratingOpensPhrase } from "@/features/events/lib/rating"
+import { shareNudge } from "@/features/events/lib/shareNudge"
 
 // Signed in means verified (#236): an unverified e-mail can't sign in, and an
 // old session gets the API's 403 EMAIL_NOT_VERIFIED as the error message.
@@ -51,6 +57,11 @@ type ParticipationActionProps = {
    */
   onJoin: (message?: string | null) => Promise<EventDetail>
   onLeave: () => Promise<unknown>
+  /**
+   * Waiting for a place on a full event (PO-08, #547): „Čekat na místo“ instead of a disabled
+   * „Plno“ for a signed-in user who doesn't manage it. Without it a full event is just „Plno“.
+   */
+  waitlist?: WaitlistActions
   /**
    * A members-only event seen from outside its group: only the superadmin
    * gets one (#308), and the API refuses their join (403 MEMBERS_ONLY). The
@@ -84,6 +95,7 @@ export function ParticipationAction({
   isPending,
   onJoin,
   onLeave,
+  waitlist,
   outsideGroup,
   myEventStars,
   now = new Date(),
@@ -220,6 +232,7 @@ export function ParticipationAction({
             isPending={isPending}
             onJoin={onJoin}
             onLeave={onLeave}
+            now={now}
             isSecondary
           />
         </div>
@@ -232,12 +245,26 @@ export function ParticipationAction({
     <Row>
       {manage}
       <JoinControl
+        // who manages the event raises the maximum instead of waiting (PO-08)
+        waitlist={event.canManage ? undefined : waitlist}
         event={event}
         isOrganizer={isOrganizer}
         isPending={isPending}
         onJoin={onJoin}
         onLeave={onLeave}
+        now={now}
       />
+      {/* the place waited for is free (PO-08): „Přijdu“ takes it, or let go of the waiting */}
+      {waitlist && event.isOnWaitlist && !event.isFull && event.myParticipation === null ? (
+        <>
+          {/* ties „Přijdu“ to the upozornění that brought them here (review #550) */}
+          <Note>Uvolnilo se místo. Dostane ho, kdo se přihlásí první.</Note>
+          <LeaveWaitlistButton
+            isPending={isPending || waitlist.isPending}
+            onLeave={waitlist.onLeave}
+          />
+        </>
+      ) : null}
       {myEvents}
     </Row>
   )
@@ -268,8 +295,9 @@ function MyEventsNote() {
 
 type JoinControlProps = Pick<
   ParticipationActionProps,
-  "event" | "isPending" | "onJoin" | "onLeave"
+  "event" | "isPending" | "onJoin" | "onLeave" | "waitlist"
 > & {
+  now: Date
   isOrganizer: boolean
   /** „Přijdu“ beside „Spravovat akci“: outline, the primary button stays one (Figma A-05 · Stavy). */
   isSecondary?: boolean
@@ -278,9 +306,11 @@ type JoinControlProps = Pick<
 function JoinControl({
   event,
   isOrganizer,
+  waitlist,
   isPending,
   onJoin,
   onLeave,
+  now,
   isSecondary = false,
 }: JoinControlProps) {
   // The control just used goes away with the change („Poslat žádost“ →
@@ -328,12 +358,17 @@ function JoinControl({
     case "approved": {
       // gone again once someone leaves and the minimum is missed
       const isThanks = hasReachedMinimum && event.missingToMin === 0
+      // below the minimum the next step is filling it (PO-06, #533): the page makes its share
+      // button the main one, this says why
+      const nudge = shareNudge(event, now)
       return (
         <>
           {/* focused from code only (after a change), as Status */}
           <div
             ref={focusTarget}
             tabIndex={-1}
+            // the page's bar lays the state on a line of its own, the buttons under it (#538)
+            data-participation="state"
             className="rounded-lg outline-offset-4"
           >
             {/* PO 26. 11.: „Máš místo“ is the moment of joining, a flash — coming back to the
@@ -343,21 +378,27 @@ function JoinControl({
                 line={
                   isThanks
                     ? happeningThanks(event)
-                    : // the organizer makes the changes, nobody needs to tell them
-                      isOrganizer
-                      ? undefined
-                      : changesLine
+                    : (nudge ??
+                      // the organizer makes the changes, nobody needs to tell them
+                      (isOrganizer ? undefined : changesLine))
                 }
                 isFillAnimated
               />
             ) : (
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                <StatusBadge status={{ kind: "going" }} />
-                {isOrganizer ? null : <span className="text-muted-foreground">{changesLine}</span>}
+                {/* my place and whether the event happens (PO-06, #533) */}
+                <StatusBadge status={{ kind: "going", missing: event.missingToMin }} />
+                {nudge ? (
+                  <span className="font-medium">{nudge}</span>
+                ) : isOrganizer ? null : (
+                  <span className="text-muted-foreground">{changesLine}</span>
+                )}
               </p>
             )}
           </div>
           <ConfirmButton
+            // the page puts it after its main „Sdílet odkaz“ while that is the next step (#538)
+            data-participation="leave"
             label="Odhlásit se"
             title="Odhlásit se z akce?"
             description="Místo se uvolní pro další zájemce."
@@ -420,7 +461,15 @@ function JoinControl({
   if (event.isFull) {
     return (
       <>
-        <FullButton />
+        {waitlist ? (
+          <WaitlistControl
+            event={event}
+            {...waitlist}
+            isPending={isPending || waitlist.isPending}
+          />
+        ) : (
+          <FullButton />
+        )}
         <SimilarEvents event={event} />
       </>
     )
@@ -500,6 +549,8 @@ type ConfirmButtonProps = {
   isPending: boolean
   /** Resolves once done, and the dialog closes; rejects, and it stays open to try again. */
   onConfirm: () => Promise<unknown>
+  /** A hook for the page's layout (the phone's bar, the desktop panel). */
+  "data-participation"?: string
 }
 
 /**
@@ -517,6 +568,7 @@ function ConfirmButton({
   description,
   isPending,
   onConfirm,
+  "data-participation": participationSlot,
 }: ConfirmButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
   return (
@@ -528,6 +580,7 @@ function ConfirmButton({
         <Button
           variant={variant}
           size="lg"
+          data-participation={participationSlot}
           // a second confirmation while the first is on its way would only fail
           disabled={isPending}
         >

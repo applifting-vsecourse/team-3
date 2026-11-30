@@ -31,6 +31,8 @@ export const toSearchParams = (filters: GroupFilters): URLSearchParams => {
   if (filters.localityId) params.set("localityId", filters.localityId)
   for (const id of filters.activityIds) params.append("activityId", id)
   for (const id of filters.categoryIds) params.append("categoryId", id)
+  if (filters.q) params.set("q", filters.q)
+  if (filters.upcoming) params.set("upcoming", "true")
   return params
 }
 

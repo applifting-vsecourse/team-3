@@ -3,7 +3,9 @@ import { createFileRoute } from "@tanstack/react-router"
 import { ROUTES } from "@/app/routes"
 import { ChipTabs, ChipTabsItem } from "@/components/FilterChip/ChipTabs"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
+import { attentionRows } from "@/routes/_ProtectedPages/-moje/attentionRows"
 import { MyPage } from "@/routes/_ProtectedPages/-moje/MyPage"
+import { OrganizerAttention } from "@/routes/_ProtectedPages/-moje/OrganizerAttention"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { RATING_WINDOW_DAYS } from "@/features/events/api/ratingSchemas"
@@ -25,6 +27,7 @@ import {
   organizingLine,
   type MyEventsTabName,
 } from "@/features/events/lib/myEvents"
+import { useMyGroups } from "@/features/groups/hooks/useMyGroups"
 
 export const Route = createFileRoute("/_ProtectedPages/moje/akce")({
   component: MyEventsPage,
@@ -58,6 +61,14 @@ function MyEventsPage() {
   const organizingCount = organizing.sections?.upcoming.length
   // all of the history, cancelled events too: the chip counts what it lists (Figma C-06)
   const pastCount = usePastEvents(viewerId).events?.length
+  // the groups I run, for their requests in „Vyžaduje pozornost“ (#536); Moje › Skupiny's query,
+  // so it is usually cached. Until it answers the block waits, so it doesn't jump; if it fails,
+  // the events' rows are still worth showing.
+  const myGroups = useMyGroups(viewerId)
+  const attention =
+    organizing.events && !myGroups.isPending
+      ? attentionRows(organizing.events, myGroups.groups ?? [])
+      : []
   // ?tab, else Pořádám when requests wait or there is only something to run (#188)
   const tab = useMyEventsTab(search.tab, attending, organizing)
 
@@ -119,7 +130,10 @@ function MyEventsPage() {
               <AttendingEvents viewerId={user.id} />
             </TabsContent>
             <TabsContent value="poradam">
-              <OrganizingEvents viewerId={user.id} />
+              <OrganizingEvents
+                viewerId={user.id}
+                attention={<OrganizerAttention rows={attention} />}
+              />
             </TabsContent>
             <TabsContent value="probehle">
               <PastEvents viewerId={user.id} />

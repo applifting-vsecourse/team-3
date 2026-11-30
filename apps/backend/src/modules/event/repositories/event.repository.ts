@@ -35,12 +35,19 @@ import {
   ParticipationStatus,
   RequestsState,
 } from '@/modules/event/domain/participation';
+import {
+  isPromotedAt,
+  isPromotingList,
+  withPromoted,
+} from '@/modules/event/domain/promoted';
 import { summarize } from '@/modules/event/domain/summary';
+import { isFull, WaitlistDecision } from '@/modules/event/domain/waitlist';
 import { NewImage } from '@/modules/image/domain/uploaded-image';
 import {
   createImage,
   deleteImage,
 } from '@/modules/image/repositories/image.repository';
+import { refundEventToppings } from '@/modules/premium/repositories/topping-refund';
 import {
   RatingSummary,
   summarizeTotals,
@@ -49,12 +56,39 @@ import {
   isSuperadmin,
   SUPERADMIN_ACCOUNT_SELECT,
 } from '@/shared/auth/domain/superadmin';
+import { Config } from '@/shared/config/config.service';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import { buildGroupEventsWhere } from './group-events-where';
 import { buildMyEventsWhere } from './my-events-where';
 import { buildNextEventsWhere } from './next-events-where';
 import { buildPublicEventsWhere } from './public-events-where';
+
+/**
+ * Clears the waitlist's `notifiedAt` once the event is full again (PO-08,
+ * review #550), in the transaction that took the last place or lowered the
+ * maximum: the place they were told of is gone, so the next freed one is
+ * news to all of them again. While the announced place stays free nothing
+ * changes, so places freed one by one tell each of them once.
+ */
+async function rearmWaitlistWhenFull(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+): Promise<void> {
+  const event = await tx.event.findUnique({
+    where: { id: eventId },
+    select: { maxParticipants: true },
+  });
+  if (!event) return;
+  const approvedCount = await tx.participation.count({
+    where: { eventId, status: 'approved' },
+  });
+  if (!isFull(approvedCount, event.maxParticipants)) return;
+  await tx.eventWaitlist.updateMany({
+    where: { eventId, notifiedAt: { not: null } },
+    data: { notifiedAt: null },
+  });
+}
 
 /**
  * Whether the user is an active member of the group, with their membership
@@ -95,9 +129,16 @@ const messageSelect = {
   sender: { select: { id: true, name: true } },
 } satisfies Prisma.EventMessageSelect;
 
+/**
+ * An event as the cards show it. `premiumEnabled` (`PREMIUM_ENABLED`, #354) is the one gate of
+ * topping in what people see: off, no event is topped – no „Topováno“, nothing goes first
+ * (`promotedFirst`, `withPromoted` only move `isPromoted` ones) – while `promotedUntil` stays
+ * in the data and counts again once it is switched back on.
+ */
 export const toPublicEvent = (
   event: PublicEventRow,
   now: Date,
+  premiumEnabled: boolean,
 ): PublicEvent => ({
   id: event.id,
   title: event.title,
@@ -131,7 +172,7 @@ export const toPublicEvent = (
   maxParticipants: event.maxParticipants,
   approvalMode: event.approvalMode,
   capacity: computeCapacity(event, event._count.participations),
-  isPromoted: event.promotedUntil !== null && event.promotedUntil > now,
+  isPromoted: premiumEnabled && isPromotedAt(event, now),
   imageKey: event.imageKey,
   membersOnly: event.visibility === 'members',
 });
@@ -149,7 +190,10 @@ const myRating = (
 
 @Injectable()
 export class EventRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: Config,
+  ) {}
 
   /** Public upcoming events, soonest first, at most `limit`. */
   async findPublicEvents(query: {
@@ -159,14 +203,37 @@ export class EventRepository {
   }): Promise<PublicEvent[]> {
     // soonest first; Proběhlé newest first (#61)
     const order = query.filters.past ? 'desc' : 'asc';
-    const events = await this.prisma.event.findMany({
-      where: buildPublicEventsWhere(query.filters, query.now),
-      include: publicEventInclude,
-      // id breaks ties so the cut-off at `limit` is stable
-      orderBy: [{ startsAt: order }, { id: order }],
-      take: query.limit,
-    });
-    return events.map((event) => toPublicEvent(event, query.now));
+    const where = buildPublicEventsWhere(query.filters, query.now);
+    // off, nothing is topped (`toPublicEvent`), so there is nothing to look for
+    const isPromoting =
+      this.config.premiumEnabled && isPromotingList(query.filters);
+    const [events, promoted] = await Promise.all([
+      this.prisma.event.findMany({
+        where,
+        include: publicEventInclude,
+        // id breaks ties so the cut-off at `limit` is stable
+        orderBy: [{ startsAt: order }, { id: order }],
+        take: query.limit,
+      }),
+      // topped events go first (#69), also those the limit would cut off; only in a list with a
+      // place, never in Proběhlé
+      !isPromoting
+        ? []
+        : this.prisma.event.findMany({
+            where: { AND: [where, { promotedUntil: { gt: query.now } }] },
+            include: publicEventInclude,
+            orderBy: [{ startsAt: order }, { id: order }],
+            take: query.limit,
+          }),
+    ]);
+    const toEvent = (event: PublicEventRow): PublicEvent =>
+      toPublicEvent(event, query.now, this.config.premiumEnabled);
+    return withPromoted(
+      events.map(toEvent),
+      promoted.map(toEvent),
+      query.limit,
+      isPromoting,
+    );
   }
 
   /**
@@ -256,6 +323,11 @@ export class EventRepository {
               : { userId },
           select: { userId: true, status: true },
         },
+        // Přihlášen only: whether I wait for a place (PO-08, #547)
+        waitlist: tab === 'attending' && {
+          where: { userId },
+          select: { userId: true },
+        },
         // Proběhlé only (#367): my own rating, a deleted one too – it can't be given again
         ratings: tab === 'past' && {
           where: { userId },
@@ -273,11 +345,12 @@ export class EventRepository {
         (participation) => participation.userId === userId,
       )?.status;
       return {
-        ...toPublicEvent(event, now),
+        ...toPublicEvent(event, now, this.config.premiumEnabled),
         // the where lets through only these two
         status: event.status === 'cancelled' ? 'cancelled' : 'published',
         myParticipation:
           mine === 'approved' || mine === 'pending' ? mine : null,
+        isOnWaitlist: (event.waitlist?.length ?? 0) > 0,
         pendingRequests:
           tab === 'organizing'
             ? event.participations.filter(
@@ -309,7 +382,7 @@ export class EventRepository {
       take: query.limit,
     });
     return events.map((event) => ({
-      ...toPublicEvent(event, now),
+      ...toPublicEvent(event, now, this.config.premiumEnabled),
       // the group's events are public or members-only (createEvent)
       visibility: event.visibility === 'members' ? 'members' : 'public',
     }));
@@ -326,7 +399,7 @@ export class EventRepository {
     });
     if (!event) return null;
     return {
-      ...toPublicEvent(event, now),
+      ...toPublicEvent(event, now, this.config.premiumEnabled),
       description: event.description,
       approvalMode: event.approvalMode,
       emailOnJoin: event.emailOnJoin,
@@ -486,13 +559,24 @@ export class EventRepository {
    * Cancels the event (B-028): it is never deleted, only marked, with the
    * reason the participants see. Conditional on it still being published and
    * ahead, so of two cancels at once only one writes; false when none did.
+   * Cancelling ends the event's topping (#69) and gives the running one back to its organizer,
+   * in the same transaction: either both happen or neither.
    */
   async cancelEvent(id: string, reason: string, now: Date): Promise<boolean> {
-    const { count } = await this.prisma.event.updateMany({
-      where: { id, status: 'published', startsAt: { gt: now } },
-      data: { status: 'cancelled', cancelReason: reason, cancelledAt: now },
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.event.updateMany({
+        where: { id, status: 'published', startsAt: { gt: now } },
+        data: {
+          status: 'cancelled',
+          cancelReason: reason,
+          cancelledAt: now,
+          promotedUntil: null,
+        },
+      });
+      if (count !== 1) return false;
+      await refundEventToppings(tx, id, now);
+      return true;
     });
-    return count === 1;
   }
 
   /**
@@ -556,46 +640,9 @@ export class EventRepository {
     decide: (state: JoinState) => JoinDecision,
   ): Promise<JoinDecision | null> {
     return this.prisma.$transaction(async (tx) => {
-      // visibility and group don't change once the event exists (B-028)
-      const target = await tx.event.findUnique({
-        where: { id: eventId },
-        select: { visibility: true, groupId: true, organizerUserId: true },
-      });
-      if (!target) return null;
-      const isOutsideGroup =
-        target.visibility === 'members' &&
-        target.groupId !== null &&
-        target.organizerUserId !== userId &&
-        !(await hasActiveMembershipLocked(tx, target.groupId, userId));
-      await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
-      const event = await tx.event.findUnique({
-        where: { id: eventId },
-        select: {
-          status: true,
-          startsAt: true,
-          approvalMode: true,
-          maxParticipants: true,
-          organizerUserId: true,
-        },
-      });
-      if (!event) return null;
-      const [existing, approvedCount] = await Promise.all([
-        tx.participation.findUnique({
-          where: { eventId_userId: { eventId, userId } },
-          select: { status: true },
-        }),
-        tx.participation.count({ where: { eventId, status: 'approved' } }),
-      ]);
-      const decision = decide({
-        eventStatus: event.status,
-        startsAt: event.startsAt,
-        approvalMode: event.approvalMode,
-        maxParticipants: event.maxParticipants,
-        isOrganizer: event.organizerUserId === userId,
-        isOutsideGroup,
-        existingStatus: existing?.status ?? null,
-        approvedCount,
-      });
+      const state = await readJoinStateLocked(tx, eventId, userId);
+      if (!state) return null;
+      const decision = decide(state);
       if (!decision.ok) return decision;
 
       const approvedAt = decision.status === 'approved' ? new Date() : null;
@@ -612,8 +659,53 @@ export class EventRepository {
         create: { eventId, userId, ...data },
         update: data,
       });
+      // a place or a request ends the waiting (PO-08, #547)
+      await tx.eventWaitlist.deleteMany({ where: { eventId, userId } });
+      // the last place taken: the others wait for the next one (review #550)
+      if (decision.status === 'approved') {
+        await rearmWaitlistWhenFull(tx, eventId);
+      }
       return decision;
     });
+  }
+
+  /**
+   * Puts the user on the event's waitlist (PO-08, #547) under the same locks
+   * as joining, so `decide` sees what a join would: the event can't stop
+   * being full, or the user join, between the decision and the write. Waiting
+   * again changes nothing. Null when the event doesn't exist.
+   */
+  async joinWaitlist(
+    eventId: string,
+    userId: string,
+    decide: (state: JoinState) => WaitlistDecision,
+  ): Promise<WaitlistDecision | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const state = await readJoinStateLocked(tx, eventId, userId);
+      if (!state) return null;
+      const decision = decide(state);
+      if (!decision.ok) return decision;
+      await tx.eventWaitlist.upsert({
+        where: { eventId_userId: { eventId, userId } },
+        create: { eventId, userId },
+        update: {},
+      });
+      return decision;
+    });
+  }
+
+  /** Takes the user off the event's waitlist (PO-08); nothing when they aren't on it. */
+  async leaveWaitlist(eventId: string, userId: string): Promise<void> {
+    await this.prisma.eventWaitlist.deleteMany({ where: { eventId, userId } });
+  }
+
+  /** Whether the user waits for a place on the event (PO-08). */
+  async isOnWaitlist(eventId: string, userId: string): Promise<boolean> {
+    const entry = await this.prisma.eventWaitlist.findUnique({
+      where: { eventId_userId: { eventId, userId } },
+      select: { eventId: true },
+    });
+    return entry !== null;
   }
 
   /** Leaves an event or withdraws a request; the place is free again. */
@@ -705,6 +797,8 @@ export class EventRepository {
           approvedAt: outcome === 'approved' ? now : null,
         },
       });
+      // approved into the last place: the waitlist waits for the next one (review #550)
+      if (outcome === 'approved') await rearmWaitlistWhenFull(tx, eventId);
       return decision;
     });
   }
@@ -738,6 +832,10 @@ export class EventRepository {
       const decision = decide({ ...event, approvedCount });
       if (!decision.ok) return decision;
       await tx.event.update({ where: { id }, data: decision.data });
+      // a lower maximum can fill the event: the waitlist waits for the next place (review #550)
+      if (decision.data.maxParticipants !== undefined) {
+        await rearmWaitlistWhenFull(tx, id);
+      }
       return decision;
     });
   }
@@ -877,4 +975,57 @@ export class EventRepository {
       take: query.limit,
     });
   }
+}
+
+/**
+ * What joining and waiting decide on (B-031, PO-08), read inside the caller's
+ * transaction with the event's row locked. A members-only event checks the
+ * membership with its row locked (`FOR SHARE`) before the event (#266);
+ * see `EventRepository.join`. Null when the event doesn't exist.
+ */
+async function readJoinStateLocked(
+  tx: Prisma.TransactionClient,
+  eventId: string,
+  userId: string,
+): Promise<JoinState | null> {
+  // visibility and group don't change once the event exists (B-028)
+  const target = await tx.event.findUnique({
+    where: { id: eventId },
+    select: { visibility: true, groupId: true, organizerUserId: true },
+  });
+  if (!target) return null;
+  const isOutsideGroup =
+    target.visibility === 'members' &&
+    target.groupId !== null &&
+    target.organizerUserId !== userId &&
+    !(await hasActiveMembershipLocked(tx, target.groupId, userId));
+  await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
+  const event = await tx.event.findUnique({
+    where: { id: eventId },
+    select: {
+      status: true,
+      startsAt: true,
+      approvalMode: true,
+      maxParticipants: true,
+      organizerUserId: true,
+    },
+  });
+  if (!event) return null;
+  const [existing, approvedCount] = await Promise.all([
+    tx.participation.findUnique({
+      where: { eventId_userId: { eventId, userId } },
+      select: { status: true },
+    }),
+    tx.participation.count({ where: { eventId, status: 'approved' } }),
+  ]);
+  return {
+    eventStatus: event.status,
+    startsAt: event.startsAt,
+    approvalMode: event.approvalMode,
+    maxParticipants: event.maxParticipants,
+    isOrganizer: event.organizerUserId === userId,
+    isOutsideGroup,
+    existingStatus: existing?.status ?? null,
+    approvedCount,
+  };
 }

@@ -424,6 +424,61 @@ export class EventsController {
     );
   }
 
+  @Post(':id/waitlist')
+  @HttpCode(200)
+  @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Wait for a place on a full event (PO-08, #547): not a participation, it takes no place. When one frees up, everyone waiting is told and whoever joins first gets it. Waiting again changes nothing',
+  })
+  @ApiResponse({ status: 200, type: EventDetailResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'EMAIL_NOT_VERIFIED, USER_BLOCKED, or MEMBERS_ONLY (a members-only event, the caller is not a member)',
+  })
+  @ApiResponse({ status: 404, description: 'No such event for this user' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'NOT_FULL (join instead), ORGANIZER_WAITLIST, ALREADY_JOINED, EVENT_STARTED, EVENT_CANCELLED, EVENT_UNAVAILABLE or PARTICIPATION_REFUSED',
+  })
+  async joinWaitlist(
+    @Param('id') id: string,
+    @User() user: Identity,
+  ): Promise<EventDetailResponseDto> {
+    return EventDetailResponseDto.fromDomain(
+      await this.eventsService.joinWaitlist(id, user.id),
+    );
+  }
+
+  // Like leaving, only a session: nobody has to stay on a waitlist.
+  @Delete(':id/waitlist')
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Stop waiting for a place (PO-08, #547); nothing happens when the user was not waiting',
+  })
+  @ApiResponse({ status: 200, type: EventDetailResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'MEMBERS_ONLY (a members-only event, the caller is not a member)',
+  })
+  @ApiResponse({ status: 404, description: 'No such event for this user' })
+  async leaveWaitlist(
+    @Param('id') id: string,
+    @User() user: Identity,
+  ): Promise<EventDetailResponseDto> {
+    return EventDetailResponseDto.fromDomain(
+      await this.eventsService.leaveWaitlist(id, user.id),
+    );
+  }
+
   // Leaving needs only a session: someone who lost the verified state or got
   // blocked must still be able to free their place.
   @Delete(':id/participation')

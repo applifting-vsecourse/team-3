@@ -1,0 +1,31 @@
+# Tarify a topování: zapnutí a demo (#354, #69)
+
+Tarify Free a Plus, simulovaná platba kartou a topování akcí jsou za jedním přepínačem: `PREMIUM_ENABLED` v backendu a `VITE_PREMIUM_ENABLED` ve frontendu, oba vždy stejně. Pravidla a API popisuje [README modulu `premium`](../apps/backend/src/modules/premium/README.md).
+
+## Lokálně
+
+Zapnuté v `.env.example` obou aplikací (`true`), takže `pnpm dev` ho dá do nově vytvořených `.env`. Existující `apps/backend/.env` a `apps/frontend/.env` si uprav ručně:
+
+```
+# apps/backend/.env
+PREMIUM_ENABLED=true
+# apps/frontend/.env
+VITE_PREMIUM_ENABLED=true
+```
+
+Po změně je potřeba migrace `20261130140000_premium_toppings` (`pnpm backend prisma:migrations:run`, `pnpm dev` ji pustí sám) a restart obou serverů (Vite čte `VITE_` proměnné při startu).
+
+## Staging
+
+Na stagingu je vypnuté, dokud ho tým nezapne. Proměnné se do obrazů zapékají při buildu v `deploy.yml` (Coolify proměnné týmu měnit nejdou), takže stačí jedna proměnná repozitáře:
+
+1. GitHub › Settings › Secrets and variables › Actions › Variables › **New repository variable**: `PREMIUM_ENABLED` = `true`.
+2. Spustit workflow **Build & Deploy** (Actions › Build & Deploy › Run workflow), nebo počkat na další merge do `main`.
+
+Backend dostane `PREMIUM_ENABLED`, frontend `VITE_PREMIUM_ENABLED` ze stejné proměnné, takže se nerozjedou. Migrace proběhne při startu backendu (`migrate deploy`). Vypnutí: proměnnou smazat nebo dát `false` a nasadit znovu; zaplacené Plus a topování zůstanou v databázi, jen se neuplatní: všichni mají Free a žádná akce není „Topováno“ ani se v seznamech, na úvodní stránce a na mapě nepředřazuje (API vrací `isPromoted: false`). Po zapnutí topování, které ještě neuplynulo, zase platí.
+
+## Demo
+
+- **Platba je simulovaná, nic se neplatí.** Projde jen testovací karta `4242 4242 4242 4242`, platnost libovolná budoucí (např. `12/34`), CVC libovolné tři číslice. `4000 0000 0000 0002` banka zamítne. Jiné číslo aplikace odmítne, aby do dema nikdo nezadával svou kartu. Čísla jsou z dokumentace Stripe (https://docs.stripe.com/testing).
+- Údaje z karty se nikde neukládají ani nelogují; v databázi je jen platba (částka, typ, stav).
+- Průchod: Můj profil › Tarif › Zobrazit tarify › Pořídit Plus › zaplatit → v profilu Plus a 3 topování. Na detailu vlastní akce „Topovat akci“ › Potvrdit → akce je v seznamu Akce s lokalitou a na úvodní stránce té lokality první se štítkem „Topováno“. Bez topování dialog nabídne Plus nebo jedno topování; po zaplacení se vrátí na detail s otevřeným dialogem.
