@@ -409,7 +409,7 @@ export class EventsService {
       now,
       { asModerator: true },
     );
-    const [participants, hiddenReason, isOnWaitlist, nextEvents] =
+    const [participants, hiddenReason, saved, isOnWaitlist, nextEvents] =
       await Promise.all([
         canSeeParticipants(viewer)
           ? this.eventRepository.findApprovedParticipants(event.id)
@@ -418,6 +418,9 @@ export class EventsService {
         isAdmin && event.status === 'hidden'
           ? this.eventRepository.findHideReason(event.id)
           : null,
+        viewerId
+          ? this.eventRepository.isEventSaved(event.id, viewerId)
+          : false,
         viewerId
           ? this.eventRepository.isOnWaitlist(event.id, viewerId)
           : false,
@@ -444,6 +447,7 @@ export class EventsService {
       canEdit: canManageEvent(viewer) || isAdmin,
       canModerate: isAdmin,
       hiddenReason,
+      saved,
       nextEvent: nextEvents?.get(event.id) ?? null,
     };
   }
@@ -894,6 +898,51 @@ export class EventsService {
       // whoever waits for a place hears it is free (PO-08, #547)
       this.notifications.notify({ type: 'place-freed', eventId });
     }
+    return this.getEventDetail(eventId, userId, now);
+  }
+
+  /**
+   * Saves the event for later (PO-07, #546): a bookmark in Moje › Uložené,
+   * no place, not counted in the occupancy, and the organizer doesn't see it.
+   * Only an event the user may see (404, 403 MEMBERS_ONLY as the detail; not
+   * as the superadmin's read: seeing a hidden event grants nothing), and not
+   * a cancelled or past one: there's nothing left to come back to, and
+   * Uložené wouldn't list it. Saving again changes nothing.
+   */
+  async saveEvent(
+    eventId: string,
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<EventDetailView> {
+    const { event } = await this.findVisibleEvent(eventId, userId, now);
+    if (event.status === 'cancelled') {
+      throw new ConflictException({
+        code: 'EVENT_CANCELLED',
+        message: 'Zrušenou akci uložit nejde.',
+      });
+    }
+    if (isEventOver(event, now)) {
+      throw new ConflictException({
+        code: 'EVENT_OVER',
+        message: 'Proběhlou akci uložit nejde.',
+      });
+    }
+    await this.eventRepository.saveEvent(eventId, userId);
+    return this.getEventDetail(eventId, userId, now);
+  }
+
+  /**
+   * Forgets a saved event (#546), whatever its state: removing a bookmark is
+   * always fine, one that wasn't saved too. Then the detail as the user sees
+   * it – 404 or 403 for an event they can't see (any more), which still
+   * removes the bookmark.
+   */
+  async unsaveEvent(
+    eventId: string,
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<EventDetailView> {
+    await this.eventRepository.unsaveEvent(eventId, userId);
     return this.getEventDetail(eventId, userId, now);
   }
 

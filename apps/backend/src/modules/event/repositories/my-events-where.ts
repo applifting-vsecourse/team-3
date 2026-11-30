@@ -45,6 +45,12 @@ const organizedByWhere = (userId: string): Prisma.EventWhereInput[] => [
  * Akce se nekonala“, no rating). `groups` lists only events that haven't
  * started – one can't join once it runs – and no cancelled ones (there is
  * nothing to go to). Hidden and deleted never.
+ * - `saved` (Uložené, PO-07 #546): the events the user bookmarked, while they
+ *   are published and not over – a cancelled or past one has nothing left to
+ *   decide, so it drops out rather than lingering with a label. A
+ *   members-only one only while the user may still see it (`canView` of the
+ *   detail: the organizer or an active member of the group), so leaving the
+ *   group takes it away too.
  */
 export const buildMyEventsWhere = (
   tab: MyEventsTab,
@@ -61,6 +67,21 @@ export const buildMyEventsWhere = (
             // PO 26. 11.: an event I ran without joining it left Pořádám once over and
             // showed nowhere; it is my history too, as in Pořádám
             ...organizedByWhere(userId),
+          ],
+        },
+      ],
+    };
+  }
+  if (tab === 'saved') {
+    return {
+      AND: [
+        { status: 'published', ...eventNotOverWhere(now) },
+        { savedBy: { some: { userId } } },
+        {
+          OR: [
+            { visibility: { not: 'members' } },
+            { organizerUserId: userId },
+            { group: { members: { some: { userId, status: 'active' } } } },
           ],
         },
       ],

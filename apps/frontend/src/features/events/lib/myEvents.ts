@@ -99,11 +99,12 @@ export function attendingRowLead(event: MyEvent, now: Date = new Date()): string
 
 /**
  * The tab in the URL, as Figma names it: `?tab=prihlasen` is Přihlášen, `?tab=poradam`
- * Pořádám, `?tab=probehle` Proběhlé (#367). Without one (or with anything else) the page picks
- * the tab itself (#188) — never Proběhlé, which is only ever chosen.
+ * Pořádám, `?tab=probehle` Proběhlé (#367), `?tab=ulozene` Uložené (PO-07, #546). Without one
+ * (or with anything else) the page picks the tab itself (#188) — never Proběhlé nor Uložené,
+ * which are only ever chosen.
  */
 export const myEventsSearchSchema = z.object({
-  tab: z.enum(["prihlasen", "poradam", "probehle"]).optional().catch(undefined),
+  tab: z.enum(["prihlasen", "poradam", "probehle", "ulozene"]).optional().catch(undefined),
 })
 
 export type MyEventsSearch = z.infer<typeof myEventsSearchSchema>
@@ -194,4 +195,14 @@ export function organizingLine(events: MyEvent[] | undefined, now: Date = new Da
   const total = (events ?? []).reduce((sum, event) => sum + requestsToDecide(event, now), 0)
   if (total === 0) return line
   return `${line} Na schválení ${waitVerb(total)} ${requestCountLabel(total)}.`
+}
+
+/**
+ * Uložené (PO-07, #546): a saved event is not mine yet, so its card shows the occupancy like
+ * /akce (undefined: the card's own badge) — unless I have a place or a request there after all,
+ * then „Jdu“ / „Čeká na schválení“ as in Přihlášen, and „Probíhá“ while it runs (#272).
+ */
+export function savedStatus(event: MyEvent, now: Date = new Date()): BadgeStatus | undefined {
+  if (isEventInProgress(event, now)) return { kind: "in-progress" }
+  return event.myParticipation ? attendingStatus(event, now) : undefined
 }

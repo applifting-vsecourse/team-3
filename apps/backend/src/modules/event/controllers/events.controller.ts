@@ -506,6 +506,59 @@ export class EventsController {
     );
   }
 
+  // A bookmark, not a place (PO-07, #546): a session is enough, like leaving.
+  @Put(':id/saved')
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Save the event for later (PO-07, #546): listed in Moje › Uložené, takes no place, is not counted anywhere and the organizer does not see it. Saving again changes nothing',
+  })
+  @ApiResponse({ status: 200, type: EventDetailResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'MEMBERS_ONLY (a members-only event, the caller is not a member)',
+  })
+  @ApiResponse({ status: 404, description: 'No such event for this user' })
+  @ApiResponse({
+    status: 409,
+    description: 'EVENT_CANCELLED or EVENT_OVER: nothing to save it for',
+  })
+  async save(
+    @Param('id') id: string,
+    @User() user: Identity,
+  ): Promise<EventDetailResponseDto> {
+    return EventDetailResponseDto.fromDomain(
+      await this.eventsService.saveEvent(id, user.id),
+    );
+  }
+
+  @Delete(':id/saved')
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Remove the event from saved ones (#546); one that was not saved is fine too',
+  })
+  @ApiResponse({ status: 200, type: EventDetailResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'MEMBERS_ONLY: the bookmark is gone, but the caller no longer sees the event',
+  })
+  @ApiResponse({ status: 404, description: 'No such event for this user' })
+  async unsave(
+    @Param('id') id: string,
+    @User() user: Identity,
+  ): Promise<EventDetailResponseDto> {
+    return EventDetailResponseDto.fromDomain(
+      await this.eventsService.unsaveEvent(id, user.id),
+    );
+  }
+
   @Patch(':id')
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiCookieAuth()

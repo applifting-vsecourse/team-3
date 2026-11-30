@@ -143,6 +143,9 @@ const rows = (): AccountExportRows => ({
   groupAnnouncements: [],
   payments: [],
   reports: [],
+  savedEvents: [
+    { createdAt: at, event: { id: 'e9', title: 'Deskovky v klubovně' } },
+  ],
 });
 
 describe('account export (B-080, GDPR art. 20)', () => {
@@ -167,6 +170,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
       'ratingsGiven',
       'ratingsReceivedAsOrganizer',
       'reportsFiled',
+      'savedEvents',
       'version',
       'waitlist',
     ]);
@@ -206,6 +210,10 @@ describe('account export (B-080, GDPR art. 20)', () => {
     expect(data.ratingsReceivedAsOrganizer[0]).toMatchObject({
       author: 'Petr',
     });
+    // Uložené (#546, review #549)
+    expect(data.savedEvents).toEqual([
+      { eventId: 'e9', title: 'Deskovky v klubovně', savedAt: at },
+    ]);
   });
 
   // #64: what the profile shows and to whom — bio, photo and who sees them
