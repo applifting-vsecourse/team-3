@@ -20,7 +20,8 @@ const organizedByWhere = (userId: string): Prisma.EventWhereInput[] => [
  * Prisma `where` for a tab of „Moje akce“ (B-035). A pure function so the
  * sorting into tabs can be tested without a database (CI has none).
  * - `attending`: an approved place or a request still waiting, the user's own
- *   event too when they joined it (Q12);
+ *   event too when they joined it (Q12); a waiting request only until the
+ *   event starts, as it can't be decided after that (#465, review #506);
  * - `organizing`: the events the user created and the events of the groups
  *   they are an active admin of (B-055), as they manage those too;
  * - `groups` (Z mých skupin, #304): published events of the active groups the
@@ -111,9 +112,15 @@ export const buildMyEventsWhere = (
       { status: { in: ['published', 'cancelled'] }, ...eventNotOverWhere(now) },
       tab === 'attending'
         ? {
-            participations: {
-              some: { userId, status: { in: ['approved', 'pending'] } },
-            },
+            OR: [
+              { participations: { some: { userId, status: 'approved' } } },
+              // a request left waiting when the event started can't be decided any
+              // more (#465): it isn't „Čeká na schválení“, nor is it a place
+              {
+                startsAt: { gt: now },
+                participations: { some: { userId, status: 'pending' } },
+              },
+            ],
           }
         : { OR: organizedByWhere(userId) },
     ],

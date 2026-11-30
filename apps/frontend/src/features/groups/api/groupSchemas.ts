@@ -7,6 +7,12 @@ export type GroupType = (typeof GROUP_TYPES)[number]
 export const GROUP_NAME_MAX_LENGTH = 80
 export const GROUP_DESCRIPTION_MAX_LENGTH = 2000
 
+export const membershipSchema = z.object({
+  role: z.enum(["admin", "member"]),
+  // blocked: set by an admin (#63), the user can't join again
+  status: z.enum(["pending", "active", "blocked"]),
+})
+
 export const groupSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -27,15 +33,11 @@ export const groupSchema = z.object({
   memberCount: z.number(),
   // the admins' own photo (#77), at GET /api/images/:key; none = the activity's photo
   imageKey: z.string().nullish(),
+  // the signed-in viewer's own membership (QA-05): the card says „Jsi členem“, not „přidáš se“
+  viewerMembership: membershipSchema.nullish(),
 })
 
 export const groupsSchema = z.array(groupSchema)
-
-export const membershipSchema = z.object({
-  role: z.enum(["admin", "member"]),
-  // blocked: set by an admin (#63), the user can't join again
-  status: z.enum(["pending", "active", "blocked"]),
-})
 
 export const groupDetailSchema = groupSchema.extend({
   description: z.string().nullable(),

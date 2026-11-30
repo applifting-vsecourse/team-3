@@ -59,7 +59,11 @@ export function DeactivateGroupButton({
           <DialogDescription>
             {/* Figma D-07a; „a členům přijde e-mail“ waits for the e-mail service (#177) */}
             {groupName} zmizí z hledání a nikdo nový se nepřidá. Nadcházející akce skupiny se zruší.
-            Členové i proběhlé akce zůstanou.
+            Členové i proběhlé akce zůstanou.{" "}
+            {/* #466: keeping the group is handing it over; in the description, so a screen
+                reader reads it when the dialog opens (review #509) */}
+            Chceš skupinu jen opustit a zachovat? Předej správcovství některému členovi v seznamu
+            Členové a pak ze skupiny odejdi.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

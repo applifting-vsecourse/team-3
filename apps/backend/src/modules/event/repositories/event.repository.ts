@@ -25,6 +25,10 @@ import {
 } from '@/modules/event/domain/event-update';
 import { INTEREST_STATUSES } from '@/modules/event/domain/interest';
 import {
+  NextEventCandidate,
+  NextEventSource,
+} from '@/modules/event/domain/next-event';
+import {
   JoinDecision,
   JoinState,
   ParticipationRefusal,
@@ -49,6 +53,7 @@ import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import { buildGroupEventsWhere } from './group-events-where';
 import { buildMyEventsWhere } from './my-events-where';
+import { buildNextEventsWhere } from './next-events-where';
 import { buildPublicEventsWhere } from './public-events-where';
 
 /**
@@ -128,6 +133,7 @@ export const toPublicEvent = (
   capacity: computeCapacity(event, event._count.participations),
   isPromoted: event.promotedUntil !== null && event.promotedUntil > now,
   imageKey: event.imageKey,
+  membersOnly: event.visibility === 'members',
 });
 
 /**
@@ -161,6 +167,29 @@ export class EventRepository {
       take: query.limit,
     });
     return events.map((event) => toPublicEvent(event, query.now));
+  }
+
+  /**
+   * The viewer's own place or request in each of the given events (QA-06), in
+   * one query for the whole page: event id → `approved` or `pending`. An event
+   * without one isn't there.
+   */
+  async findViewerParticipations(
+    eventIds: string[],
+    userId: string,
+  ): Promise<Map<string, 'approved' | 'pending'>> {
+    if (eventIds.length === 0) return new Map();
+    const rows = await this.prisma.participation.findMany({
+      where: {
+        eventId: { in: eventIds },
+        userId,
+        status: { in: ['approved', 'pending'] },
+      },
+      select: { eventId: true, status: true },
+    });
+    return new Map(
+      rows.map((row) => [row.eventId, row.status as 'approved' | 'pending']),
+    );
   }
 
   /**
@@ -408,6 +437,46 @@ export class EventRepository {
       });
       return created.id;
     });
+  }
+
+  /**
+   * The organizer's events that have not started yet and could still be
+   * cancelled (#64): published ones, the ones that tell their participants,
+   * and the ones the superadmin deactivated, which nobody sees.
+   */
+  async findUpcomingOrganized(
+    organizerId: string,
+    now: Date,
+  ): Promise<{ id: string; status: 'published' | 'hidden' }[]> {
+    const events = await this.prisma.event.findMany({
+      where: {
+        organizerUserId: organizerId,
+        status: { in: ['published', 'hidden'] },
+        startsAt: { gt: now },
+      },
+      select: { id: true, status: true },
+      orderBy: { startsAt: 'asc' },
+    });
+    return events.map(({ id, status }) => ({
+      id,
+      status: status === 'hidden' ? 'hidden' : 'published',
+    }));
+  }
+
+  /**
+   * Cancels a deactivated event that hasn't started (#64): a superadmin
+   * restoring it later would publish an event of a deleted account.
+   */
+  async cancelHiddenEvent(
+    id: string,
+    reason: string,
+    now: Date,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.event.updateMany({
+      where: { id, status: 'hidden', startsAt: { gt: now } },
+      data: { status: 'cancelled', cancelReason: reason, cancelledAt: now },
+    });
+    return count === 1;
   }
 
   /**
@@ -802,5 +871,32 @@ export class EventRepository {
       select: { role: true, status: true },
     });
     return member?.status === 'active' ? member.role : null;
+  }
+
+  /**
+   * The upcoming events „Příště“ picks from (#548, `pickNextEvent`), soonest
+   * first: one query for every attended event at once, so Moje's Proběhlé
+   * has no query per card. `limit` only bounds it.
+   */
+  async findNextEventCandidates(query: {
+    sources: NextEventSource[];
+    viewerId: string;
+    now: Date;
+    limit: number;
+  }): Promise<NextEventCandidate[]> {
+    const { sources, viewerId, now } = query;
+    return this.prisma.event.findMany({
+      where: buildNextEventsWhere(sources, viewerId, now),
+      select: {
+        id: true,
+        title: true,
+        startsAt: true,
+        activityId: true,
+        organizerUserId: true,
+        groupId: true,
+      },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: query.limit,
+    });
   }
 }

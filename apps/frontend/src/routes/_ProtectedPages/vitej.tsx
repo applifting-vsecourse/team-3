@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { z } from "zod"
 
@@ -20,7 +21,7 @@ import {
   type OnboardingNext,
   type OnboardingResult,
 } from "@/features/onboarding/components/OnboardingWizard"
-import { profileKeys } from "@/features/profile/api/profileQueryOptions"
+import { profileKeys, profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 
 export const Route = createFileRoute("/_ProtectedPages/vitej")({
   validateSearch: z.object({ from: z.string().optional().catch(undefined) }),
@@ -46,6 +47,8 @@ function OnboardingPage() {
   const navigate = Route.useNavigate()
   // #406: „{jméno} tě sem zve“ once the wizard is saved, only with a valid invite
   const invite = useOnboardingInvite(user?.id ?? "", from)
+  // the wizard's „Ukazovat mě v Najdi parťáka“ starts from the profile (PO 29. 11.)
+  const profile = useQuery({ ...profileQueryOptions(user?.id ?? ""), enabled: Boolean(user) })
   if (!user) return null
   const viewerId = user.id
 
@@ -83,6 +86,7 @@ function OnboardingPage() {
       <OnboardingWizard
         key={viewerId}
         viewerId={viewerId}
+        isPartnerVisible={profile.data?.partnerDiscoverable}
         renderEventPreview={(locality, categoryId) => (
           <OnboardingEventPreview
             key={categoryId}

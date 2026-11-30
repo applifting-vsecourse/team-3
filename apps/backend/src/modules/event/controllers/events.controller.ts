@@ -74,7 +74,8 @@ export class EventsController {
   ) {}
 
   @Get()
-  @UseGuards(PublicReadThrottlerGuard)
+  @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
+  @ApiCookieAuth()
   @ApiOperation({
     summary:
       'Upcoming public events, soonest first or the most interest first (sort=popular), at most 200 (list, map and landing page); with past=true the events that are over, newest first (Proběhlé, #61)',
@@ -83,12 +84,18 @@ export class EventsController {
   @ApiResponse({ status: 400, description: 'Invalid filter' })
   async list(
     @Query() query: ListEventsQueryDto,
+    @OptionalUser() viewer: Identity | null,
   ): Promise<PublicEventResponseDto[]> {
     const events = await this.eventsService.getPublicEvents(
       toPublicEventFilters(query),
       { sort: query.sort, limit: query.limit },
     );
-    return events.map(PublicEventResponseDto.fromDomain);
+    // the session only adds the viewer's own role on each card (QA-06)
+    const withRoles = await this.eventsService.withViewerRoles(
+      events,
+      viewer?.id ?? null,
+    );
+    return withRoles.map(PublicEventResponseDto.fromDomain);
   }
 
   @Post()

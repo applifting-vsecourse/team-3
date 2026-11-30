@@ -15,14 +15,18 @@ const UPCOMING_NOT_HIDDEN: Prisma.EventWhereInput = {
 };
 
 describe('buildMyEventsWhere', () => {
-  it('attending: events where the user has a place or a waiting request', () => {
+  it('attending: events where the user has a place, or a waiting request until the event starts (#465)', () => {
     expect(buildMyEventsWhere('attending', 'u1', now)).toEqual({
       AND: [
         UPCOMING_NOT_HIDDEN,
         {
-          participations: {
-            some: { userId: 'u1', status: { in: ['approved', 'pending'] } },
-          },
+          OR: [
+            { participations: { some: { userId: 'u1', status: 'approved' } } },
+            {
+              startsAt: { gt: now },
+              participations: { some: { userId: 'u1', status: 'pending' } },
+            },
+          ],
         },
       ],
     });

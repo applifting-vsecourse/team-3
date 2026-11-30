@@ -25,6 +25,7 @@ import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
+import { AddToCalendar } from "@/features/events/components/AddToCalendar"
 import { EventFacts } from "@/features/events/components/EventFacts"
 import { EventParticipants } from "@/features/events/components/EventParticipants"
 import { toPin } from "@/features/events/components/EventsMap"
@@ -70,6 +71,8 @@ type EventDetailViewProps = {
   messages?: ReactNode
   /** „Uložit akci“ beside sharing (PO-07, #546), where the page offers it (`canSaveEvent`). */
   save?: SaveEventToggleProps
+  /** „Nahlásit akci“ (#542): quiet, at the very bottom of the content; the page decides who gets it. */
+  report?: ReactNode
 }
 
 /**
@@ -96,6 +99,7 @@ export function EventDetailView({
   viewerId,
   messages,
   save,
+  report,
 }: EventDetailViewProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
 
@@ -279,6 +283,14 @@ export function EventDetailView({
       </p>
     </div>
   )
+  // PO-05: for a plan still ahead; who goes gets it as the panel's main button
+  const calendar =
+    !isCancelled && !isHidden && event.startsAt > now ? (
+      <AddToCalendar
+        event={event}
+        isProminent={event.myParticipation === "approved"}
+      />
+    ) : null
   const organizer = (
     <EventOrganizer
       event={event}
@@ -318,6 +330,7 @@ export function EventDetailView({
         isWaitingForApproval={event.myParticipation === "pending"}
         viewerId={viewerId}
         isClosed={isCancelled || isOver}
+        isFull={event.isFull}
         // a cancelled event never took place: no „Kdo byl“, it keeps who had signed up
         isOver={isOver && !isCancelled}
       />
@@ -337,6 +350,7 @@ export function EventDetailView({
               {messages}
               {participants}
               {organizer}
+              {report}
             </div>
             {/* Figma: Panel akce — the buttons first, „Sdílet odkaz“ among them, the action's
                 note last (A-05d, A-05ad): the action's column is laid into the panel's */}
@@ -349,6 +363,7 @@ export function EventDetailView({
               {facts}
               {map}
               {participation}
+              {calendar}
               <div className="flex gap-2">
                 <ShareEventButton
                   event={event}
@@ -387,7 +402,7 @@ export function EventDetailView({
             <ShareEventButton
               event={event}
               label="Sdílet"
-              shouldUseShareSheet
+              isInBar
             />
           </>
         }
@@ -403,12 +418,14 @@ export function EventDetailView({
           {capacity}
           {facts}
           {map}
+          {calendar}
           {organizerActions}
         </section>
         {about}
         {messages}
         {participants}
         {organizer}
+        {report}
         {/* Figma: Lišta s akcí — above the bottom navigation, it stays while
             scrolling; empty (a cancelled event for a visitor) it isn't drawn */}
         <div

@@ -61,6 +61,69 @@ describe('GroupRepository', () => {
     });
   });
 
+  describe('transferAdmin (#466)', () => {
+    const inTransaction = (
+      prisma: ReturnType<typeof mockDeep<PrismaService>>,
+    ): void => {
+      prisma.$transaction.mockImplementation((async (
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => run(prisma)) as never);
+    };
+
+    it('the member becomes an admin and the giver a member, under the group lock', async () => {
+      const prisma = mockDeep<PrismaService>();
+      inTransaction(prisma);
+      prisma.groupMember.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(
+        new GroupRepository(prisma).transferAdmin('g1', 'u-petra', 'u-jakub'),
+      ).resolves.toBe(true);
+
+      expect(prisma.$executeRaw).toHaveBeenCalled();
+      expect(prisma.groupMember.updateMany).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          userId: 'u-jakub',
+          status: 'active',
+          role: 'member',
+        },
+        data: { role: 'admin' },
+      });
+      expect(prisma.groupMember.updateMany).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          userId: 'u-petra',
+          status: 'active',
+          role: 'admin',
+        },
+        data: { role: 'member' },
+      });
+      // review #509: the giver's upcoming group events go to the new admin
+      expect(prisma.event.updateMany).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          organizerUserId: 'u-petra',
+          status: { in: ['published', 'hidden'] },
+          startsAt: { gt: expect.any(Date) },
+        },
+        data: { organizerUserId: 'u-jakub' },
+      });
+    });
+
+    it('either side changed meanwhile: false, the transaction rolls back', async () => {
+      const prisma = mockDeep<PrismaService>();
+      inTransaction(prisma);
+      prisma.groupMember.updateMany
+        .mockResolvedValueOnce({ count: 0 })
+        .mockResolvedValueOnce({ count: 1 });
+
+      await expect(
+        new GroupRepository(prisma).transferAdmin('g1', 'u-petra', 'u-jakub'),
+      ).resolves.toBe(false);
+      expect(prisma.event.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('leaveGroup (#266)', () => {
     it("removes the membership and withdraws the places on the group's members-only events in one transaction", async () => {
       const prisma = mockDeep<PrismaService>();
@@ -640,5 +703,41 @@ describe('GroupRepository: findActiveGroups in Czech order (#370)', () => {
       new GroupRepository(prisma).findActiveGroups({ filters: {}, limit: 3 }),
     ).resolves.toEqual([]);
     expect(prisma.group.findMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('GroupRepository.findViewerMemberships (QA-05)', () => {
+  it("reads the viewer's memberships of the whole list in one query, without the request message", async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.groupMember.findMany.mockResolvedValue([
+      { groupId: 'g1', role: 'admin', status: 'active' },
+      { groupId: 'g2', role: 'member', status: 'pending' },
+    ] as never);
+
+    const memberships = await new GroupRepository(prisma).findViewerMemberships(
+      ['g1', 'g2', 'g3'],
+      'u1',
+    );
+
+    expect(memberships).toEqual(
+      new Map([
+        ['g1', { role: 'admin', status: 'active' }],
+        ['g2', { role: 'member', status: 'pending' }],
+      ]),
+    );
+    expect(prisma.groupMember.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.groupMember.findMany).toHaveBeenCalledWith({
+      where: { groupId: { in: ['g1', 'g2', 'g3'] }, userId: 'u1' },
+      select: { groupId: true, role: true, status: true },
+    });
+  });
+
+  it('no groups, no query', async () => {
+    const prisma = mockDeep<PrismaService>();
+
+    await expect(
+      new GroupRepository(prisma).findViewerMemberships([], 'u1'),
+    ).resolves.toEqual(new Map());
+    expect(prisma.groupMember.findMany).not.toHaveBeenCalled();
   });
 });

@@ -15,6 +15,7 @@ import { ALL_LOCALITIES_SLUG } from "@/lib/catalog/localityOptions"
 import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
+import { CreateEventButton } from "@/features/events/components/CreateEventButton"
 import { EmptyEvents } from "@/features/events/components/EmptyEvents"
 import { EventFilters } from "@/features/events/components/EventFilters"
 import { EventList } from "@/features/events/components/EventList"
@@ -112,6 +113,9 @@ function EventsPage() {
   const isPast = search.termin === PAST_TERM
   const which = isPast ? "Proběhlé" : "Nadcházející"
   const order = isPast ? ", od nejnovější" : ""
+  // the range the list really covers (QA-14): an okolí, also the one a pick turns on by itself,
+  // reaches past the locality, so the line says so rather than „v lokalitě X“ alone
+  const reach = search.okoli && locality ? ` a okolí do ${search.okoli} km` : ""
   // lowered sheet: what is below its edge is out of the Tab order
   const listInertAfter = isDesktop || isListExpanded ? undefined : panelSnap === "map" ? 0 : 1
 
@@ -265,6 +269,8 @@ function EventsPage() {
             variant="section"
             isMotifAboveTabs
             title={title}
+            // a signed-in user's way to found one, as „Založit skupinu“ on /skupiny (PO 26. 11.)
+            action={session.user ? <CreateEventButton /> : undefined}
             description={`${
               area
                 ? `${which} akce ve výřezu mapy${order}.`
@@ -272,7 +278,7 @@ function EventsPage() {
                   ? `${which} akce v celém Česku${order}.`
                   : locality
                     ? // a guess says where it comes from (Figma A-02d, #299)
-                      `${which} akce v lokalitě ${locality.name}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
+                      `${which} akce v lokalitě ${locality.name}${reach}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
                     : // the line keeps its place until the catalog names the locality
                       " "
             }${

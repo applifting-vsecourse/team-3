@@ -4,6 +4,7 @@ import { Users } from "lucide-react"
 import { ROUTES } from "@/app/routes"
 import { ActivityLine } from "@/components/ActivityLine/ActivityLine"
 import { CapacityBar } from "@/components/CapacityBar/CapacityBar"
+import { CardTag, type CardTagKind } from "@/components/CardTag/CardTag"
 import { StatusBadge, type BadgeStatus } from "@/components/StatusBadge/StatusBadge"
 import { occupancyBesideBadge, occupancyCount } from "@/lib/occupancy"
 import { cn } from "@/lib/utils"
@@ -14,6 +15,7 @@ import {
   capacityStatus,
   eventDateParts,
   formatEventStart,
+  organizerRatingLabel,
   placeName,
 } from "@/features/events/lib/formatEvent"
 
@@ -24,8 +26,14 @@ import {
  */
 export type EventCardVariant = "row" | "grid" | "responsive"
 
+type CardEvent = PublicEvent & {
+  status?: "published" | "cancelled" | "hidden"
+  /** A group's page and the detail carry it instead of `membersOnly`. */
+  visibility?: "public" | "private" | "members"
+}
+
 type EventCardProps = {
-  event: PublicEvent & { status?: "published" | "cancelled" | "hidden" }
+  event: CardEvent
   variant?: EventCardVariant
   /** Selected: its pin is highlighted on the map — a 2 px ring that doesn't change its size. */
   isHighlighted?: boolean
@@ -93,11 +101,13 @@ export function EventCard({
   const isCancelled = event.status === "cancelled"
   const { time } = eventDateParts(event.startsAt)
   const place = placeName(event.address)
+  const organizerRating = organizerRatingLabel(event)
   const cardNumbers = numbers ?? (isCancelled ? occupancyCount(event) : occupancyBesideBadge(event))
   const distance =
     distanceKm === null || distanceKm === undefined
       ? undefined
       : `${distanceKm.toLocaleString("cs", { maximumFractionDigits: 1 })} km`
+  const tags = eventCardTags(event, status)
   const rowLine = [rowLead, time, ...(rowTail ? [rowTail] : [place, event.locality.name])]
     .filter(Boolean)
     .join(" · ")
@@ -214,6 +224,29 @@ export function EventCard({
             }[variant]
           }
         >
+          {tags.length > 0 ? (
+            // a line of their own above the occupancy, so a phone's row card never squeezes the bar
+            <span className="flex basis-full flex-wrap gap-1.5">
+              {tags.map((tag) => (
+                <CardTag
+                  key={tag}
+                  kind={tag}
+                />
+              ))}
+            </span>
+          ) : null}
+          {/* only in „Od dobře hodnocených“, why the event is there (PO-04, #532): under the tags,
+              over the occupancy, so a grid's cards keep their footers aligned */}
+          {organizerRating ? (
+            <p
+              className={cn(
+                "basis-full text-caption font-medium text-muted-foreground",
+                variant !== "row" && "md:text-sm",
+              )}
+            >
+              {organizerRating}
+            </p>
+          ) : null}
           <StatusBadge
             status={status ?? capacityStatus(event)}
             className="h-auto min-h-6 max-w-full py-0.5 leading-tight wrap-anywhere whitespace-normal"
@@ -268,6 +301,29 @@ export function EventCard({
       </div>
     </article>
   )
+}
+
+const ROLE_TAGS: Record<NonNullable<PublicEvent["viewerRole"]>, CardTagKind> = {
+  organizer: "organizer",
+  approved: "approved",
+  pending: "awaiting",
+}
+
+/**
+ * The tags beside the occupancy (DESIGN.md › Card tags): the signed-in viewer's own role
+ * (QA-06) — not where the badge already is the user's place (Moje), nor once the event is over
+ * or cancelled — and „Jen pro členy“ on every members-only event (QA-13), from the data,
+ * never from its title.
+ */
+function eventCardTags(event: CardEvent, status?: BadgeStatus): CardTagKind[] {
+  const tags: CardTagKind[] = []
+  const role = event.viewerRole
+  const isRoleShown =
+    event.status !== "cancelled" &&
+    !["going", "pending", "cancelled", "past", "not-held"].includes(status?.kind ?? "")
+  if (role && isRoleShown) tags.push(ROLE_TAGS[role])
+  if (event.membersOnly || event.visibility === "members") tags.push("members-only")
+  return tags
 }
 
 /**

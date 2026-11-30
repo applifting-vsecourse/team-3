@@ -100,6 +100,9 @@ const list = {
 
 let participants: unknown = list
 
+// an answer still on its way: the promise never settles
+const unanswered = () => ({ json: () => new Promise<never>(() => undefined) })
+
 beforeEach(() => {
   participants = list
   api.get.mockReset()
@@ -580,6 +583,70 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
 
     expect(await screen.findByText("Účastníky hodnotí jen organizátor akce")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Zkusit znovu" })).not.toBeInTheDocument()
+  })
+
+  it("not the organizer: the refusal is said once, then the way to rate the event (#451)", async () => {
+    participants = new FakeHTTPError(403, {
+      code: "NOT_ORGANIZER",
+      message: "Účastníky hodnotí jen organizátor akce.",
+    })
+    await renderPage()
+
+    expect(await screen.findByText("Účastníky hodnotí jen organizátor akce")).toBeInTheDocument()
+    // not the API's message again under the title
+    expect(screen.queryByText("Účastníky hodnotí jen organizátor akce.")).not.toBeInTheDocument()
+    // true for anyone who isn't the organizer, a participant or not
+    expect(screen.getByText(/Akci a jejího organizátora hodnotí účastníci\./)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Ohodnotit akci" })).toHaveAttribute(
+      "href",
+      "/akce/e1/hodnoceni",
+    )
+  })
+
+  it("not the organizer: the band's arrow leads to the event's detail, not to its management (#451, review v #504)", async () => {
+    participants = new FakeHTTPError(403, {
+      code: "NOT_ORGANIZER",
+      message: "Účastníky hodnotí jen organizátor akce.",
+    })
+    await renderPage()
+
+    await screen.findByText("Účastníky hodnotí jen organizátor akce")
+    // management would only say „Akci spravuje jen její organizátor.“ and stop there
+    expect(screen.getByRole("link", { name: "Detail akce" })).toHaveAttribute("href", "/akce/e1")
+    expect(screen.queryByRole("link", { name: "Správa akce" })).not.toBeInTheDocument()
+  })
+
+  it("not the organizer: no „Správa akce“ while the refusal is on its way, the detail decides (#451)", async () => {
+    // the participants never answer: only the detail says who organizes it
+    api.get.mockImplementation((path: string) => {
+      if (path === "events/e1") {
+        return asJson({ ...detail, organizer: { id: "u-jana", name: "Jana Malá" } })
+      }
+      if (path === "events/e1/participant-ratings") return unanswered()
+      throw new Error(`unexpected ${path}`)
+    })
+    await renderPage(undefined, undefined, { isLoaded: false })
+
+    expect(await screen.findByText(/Volejbal na Letné/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Detail akce" })).toHaveAttribute("href", "/akce/e1")
+    expect(screen.queryByRole("link", { name: "Správa akce" })).not.toBeInTheDocument()
+  })
+
+  it("before anything has answered: the arrow leads to the detail, never to a refusal (#451)", async () => {
+    api.get.mockImplementation(unanswered)
+    await renderPage(undefined, undefined, { isLoaded: false })
+
+    expect(screen.getByRole("link", { name: "Detail akce" })).toHaveAttribute("href", "/akce/e1")
+    expect(screen.queryByRole("link", { name: "Správa akce" })).not.toBeInTheDocument()
+  })
+
+  it("the organizer: the arrow leads back to the management (#451)", async () => {
+    await renderPage()
+
+    expect(await screen.findByRole("link", { name: "Správa akce" })).toHaveAttribute(
+      "href",
+      "/akce/e1/sprava",
+    )
   })
 
   it("„Zkusit znovu“ reads again only what failed (review #322)", async () => {
