@@ -1,3 +1,4 @@
+import { LOGO_DOTS, LOGO_ON_HERO } from "@/components/Logo/logoGeometry"
 import { cn } from "@/lib/utils"
 
 type LogoMarkProps = {
@@ -9,12 +10,6 @@ type LogoMarkProps = {
   isFillAnimated?: boolean
   className?: string
 }
-
-const DOTS = [
-  [7, 7],
-  [21, 7],
-  [7, 21],
-] as const
 
 /**
  * The brand mark (Figma Logo/Mark, Logo/Mark/Plná parta): three dots and an empty ring —
@@ -35,23 +30,23 @@ export function LogoMark({
       aria-hidden="true"
       data-full={isFull || undefined}
     >
-      {DOTS.map(([cx, cy]) => (
+      {LOGO_DOTS.map(([cx, cy]) => (
         <circle
           key={`${cx}-${cy}`}
           cx={cx}
           cy={cy}
-          r={isOnHero ? 5 : 4.25}
+          r={isOnHero ? LOGO_ON_HERO.dotRadius : 4.25}
           className={isOnHero ? "fill-on-hero" : "fill-logo-dot stroke-logo-dot-stroke"}
           strokeWidth={isOnHero ? undefined : 1.5}
         />
       ))}
       {isOnHero ? (
         <circle
-          cx="21"
-          cy="21"
-          r={isFull ? 5 : 3.9}
+          cx={LOGO_ON_HERO.ring.cx}
+          cy={LOGO_ON_HERO.ring.cy}
+          r={isFull ? LOGO_ON_HERO.dotRadius : LOGO_ON_HERO.ring.r}
           className={isFull ? "fill-primary" : "fill-none stroke-primary"}
-          strokeWidth={isFull ? undefined : 2.2}
+          strokeWidth={isFull ? undefined : LOGO_ON_HERO.ring.strokeWidth}
         />
       ) : (
         <circle

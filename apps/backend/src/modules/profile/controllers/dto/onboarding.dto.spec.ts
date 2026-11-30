@@ -63,6 +63,24 @@ describe(CompleteOnboardingDto.name, () => {
     ).toHaveProperty(rule);
   });
 
+  it.each([true, false, undefined])(
+    'accepts Ukazovat mě v Najdi parťáka as %s (PO 29. 11.)',
+    async (partnerDiscoverable) => {
+      expect(await check({ ...preferences, partnerDiscoverable })).toEqual([]);
+    },
+  );
+
+  it.each([null, 'true', 1, {}])(
+    'refuses %p as Ukazovat mě: only true or false is a choice',
+    async (partnerDiscoverable) => {
+      const issues = await check({ ...preferences, partnerDiscoverable });
+      expect(
+        issues.find(({ property }) => property === 'partnerDiscoverable')
+          ?.constraints,
+      ).toHaveProperty('isBoolean');
+    },
+  );
+
   it.each([1, 2, 3])('accepts %i distinct activities', async (count) => {
     expect(
       await check({

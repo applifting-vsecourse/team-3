@@ -15,6 +15,7 @@ import {
   capacityStatus,
   eventDateParts,
   formatEventStart,
+  organizerRatingLabel,
   placeName,
 } from "@/features/events/lib/formatEvent"
 
@@ -100,6 +101,7 @@ export function EventCard({
   const isCancelled = event.status === "cancelled"
   const { time } = eventDateParts(event.startsAt)
   const place = placeName(event.address)
+  const organizerRating = organizerRatingLabel(event)
   const cardNumbers = numbers ?? (isCancelled ? occupancyCount(event) : occupancyBesideBadge(event))
   const distance =
     distanceKm === null || distanceKm === undefined
@@ -232,6 +234,18 @@ export function EventCard({
                 />
               ))}
             </span>
+          ) : null}
+          {/* only in „Od dobře hodnocených“, why the event is there (PO-04, #532): under the tags,
+              over the occupancy, so a grid's cards keep their footers aligned */}
+          {organizerRating ? (
+            <p
+              className={cn(
+                "basis-full text-caption font-medium text-muted-foreground",
+                variant !== "row" && "md:text-sm",
+              )}
+            >
+              {organizerRating}
+            </p>
           ) : null}
           <StatusBadge
             status={status ?? capacityStatus(event)}

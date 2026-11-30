@@ -6,8 +6,9 @@ import { ActivityLine } from "@/components/ActivityLine/ActivityLine"
 import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { gatheredLabel, missedMinimumLabel, wasHeld } from "@/lib/occupancy"
 
-import type { PublicEvent } from "@/features/events/api/eventSchemas"
+import type { NextEvent, PublicEvent } from "@/features/events/api/eventSchemas"
 import { EventPhoto } from "@/features/events/components/EventPhoto"
+import { NextEventLine } from "@/features/events/components/NextEventLine"
 import {
   formatEventDay,
   formatEventStart,
@@ -49,6 +50,8 @@ type PastEventCardProps = {
    * it, because a former member of a members-only event's group gets a 403 there (review #315).
    */
   isLinked?: boolean
+  /** „Příště“ (#548): the next date after an event the user went to (Moje › Proběhlé). */
+  nextEvent?: NextEvent | null
   now?: Date
 }
 
@@ -66,6 +69,7 @@ export function PastEventCard({
   detail,
   titleAs: Title = "h3",
   isLinked = true,
+  nextEvent,
   now = new Date(),
 }: PastEventCardProps) {
   // from the event, not the rating: a cancelled event never offers „Ohodnotit“
@@ -141,6 +145,10 @@ export function PastEventCard({
             <span className="relative ml-auto shrink-0 text-sm font-semibold">{rateAction}</span>
           ) : null}
         </div>
+        <NextEventLine
+          nextEvent={nextEvent}
+          className="truncate text-caption text-muted-foreground"
+        />
       </div>
     </article>
   )

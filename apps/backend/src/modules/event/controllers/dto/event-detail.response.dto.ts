@@ -4,6 +4,7 @@ import {
   EventLevel,
 } from '@/modules/event/domain/event';
 import { ApiProperty } from '@nestjs/swagger';
+import { NextEventResponseDto } from './next-event.response.dto';
 import { PublicEventResponseDto } from './public-event.response.dto';
 
 export class EventParticipantDto {
@@ -126,6 +127,14 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
   })
   hiddenReason!: string | null;
 
+  @ApiProperty({
+    type: NextEventResponseDto,
+    nullable: true,
+    description:
+      '„Příště“ (#548): the next upcoming published event of the same group (a group event) or organizer, the same activity first, that the user may see; only for an approved participant of an event that is over, not its organizer. Null otherwise or when there is none.',
+  })
+  nextEvent!: NextEventResponseDto | null;
+
   static fromDomain(event: EventDetailView): EventDetailResponseDto {
     if (event.status === 'deleted') {
       // the service answers 404 for it; this guards the response shape
@@ -150,6 +159,7 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       canEdit: event.canEdit,
       canModerate: event.canModerate,
       hiddenReason: event.hiddenReason,
+      nextEvent: NextEventResponseDto.fromDomain(event.nextEvent),
     };
   }
 }

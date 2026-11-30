@@ -22,6 +22,26 @@ export type OnboardingCommand =
   | { type: "exit" }
   | { type: "dismiss" }
 
+/** What the wizard saves (POST me/profile/onboarding). */
+export type OnboardingPreferences = {
+  homeLocalityId: string
+  interestIds: string[]
+  /** Only when the switch was touched: left out, the profile keeps what it has (PO 29. 11.). */
+  partnerDiscoverable?: boolean
+}
+
+/**
+ * „Ukazovat mě v Najdi parťáka“ goes with the preferences only once the switch was touched
+ * (`isVisible` not null). Untouched, the profile's value stands — on for a new account, and an
+ * earlier „off“ isn't overwritten by a switch the user never looked at.
+ */
+export function withPartnerChoice(
+  preferences: Omit<OnboardingPreferences, "partnerDiscoverable">,
+  isVisible: boolean | null,
+): OnboardingPreferences {
+  return isVisible === null ? preferences : { ...preferences, partnerDiscoverable: isVisible }
+}
+
 export function startOnboarding(): OnboardingFlow {
   return {
     stage: "locality",

@@ -185,6 +185,19 @@
   );
 }
 
+/* DESIGN.md › Share sheet: the transparent „sticker“ image shown on a checkerboard, as image
+   editors show transparency. Dark (the band's green), as Strava's: the sticker's text is
+   light, made for a photo – on a light checkerboard it can't be read. No bg- prefix
+   (tailwind-merge, as the hatch). */
+@utility checkerboard {
+  background-color: var(--hero);
+  background-image: repeating-conic-gradient(
+    color-mix(in oklch, var(--hero), var(--on-hero) 14%) 0 25%,
+    transparent 0 50%
+  );
+  background-size: 24px 24px;
+}
+
 /* DESIGN.md › Layout: the dark green band and the header on it. Inside, the kit's hover surface
    and the focus ring switch to the band's tokens — the page's ring (dark green)
    would vanish on the band. tokens.test.ts checks on-hero against hero. */

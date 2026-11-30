@@ -1,4 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
+import { eventOverWhere } from '@/modules/event/domain/event-over';
 import { boxAround, distanceKm, type LatLng } from '@/shared/geo/distance';
 import { compareCzech } from '@/shared/text/czech-order';
 
@@ -57,6 +58,12 @@ export type PartnerSuggestion = {
   otherInterests: PartnerActivity[];
   /** „Posílá ti žádost“: „Přidat“ accepts it, and that is the match. */
   hasRequestedMe: boolean;
+  /**
+   * „Společně na 2 akcích“ (PO 29. 11.): past published events where both of us had an
+   * approved place (`sharedEventsWhere`). Only how many, never which: the public profile
+   * doesn't tell strangers where someone goes. The deck's first sort key.
+   */
+  sharedEventsCount: number;
   /**
    * „3 společní přátelé“ (#473): only how many, never who; null below two, so a 1 never tells
    * whom someone is friends with. Not a sort key: the cursor would have to carry it.
@@ -126,11 +133,16 @@ export function distanceBand(km: number): PartnerDistanceBand | undefined {
 }
 
 /**
- * The deck's order: first who already asks me (the first swipes often end in a match), then
- * more activities in common, then the nearer band, then by id so it never shuffles. Each key is
- * on the card anyway, so the cursor built from them gives nothing away.
+ * The deck's order (PO 29. 11.): first who I have been at more events with — people I have
+ * already met, as Facebook's „People you may know“ ranks by what we share — then who already
+ * asks me (the first swipes often end in a match), then more activities in common, then the
+ * nearer band, then by id so it never shuffles. Each key is on the card anyway, so the cursor
+ * built from them gives nothing away.
  */
 export function comparePartners(a: PartnerSortKey, b: PartnerSortKey): number {
+  if (a.sharedEventsCount !== b.sharedEventsCount) {
+    return b.sharedEventsCount - a.sharedEventsCount;
+  }
   if (a.hasRequestedMe !== b.hasRequestedMe) return a.hasRequestedMe ? -1 : 1;
   if (a.sharedCount !== b.sharedCount) return b.sharedCount - a.sharedCount;
   if (a.distanceBandKm !== b.distanceBandKm) {
@@ -141,6 +153,7 @@ export function comparePartners(a: PartnerSortKey, b: PartnerSortKey): number {
 
 type PartnerSortKey = {
   id: string;
+  sharedEventsCount: number;
   hasRequestedMe: boolean;
   sharedCount: number;
   distanceBandKm: number;
@@ -148,6 +161,7 @@ type PartnerSortKey = {
 
 const sortKey = (partner: RankedPartner): PartnerSortKey => ({
   id: partner.id,
+  sharedEventsCount: partner.sharedEventsCount,
   hasRequestedMe: partner.hasRequestedMe,
   sharedCount: partner.sharedInterests.length,
   distanceBandKm: partner.distanceBandKm,
@@ -156,12 +170,14 @@ const sortKey = (partner: RankedPartner): PartnerSortKey => ({
 /**
  * The whole deck for the viewer, in order: people exactly within the radius (not just its
  * rectangle) who share at least one activity with the viewer. Someone with nothing in common
- * isn't a partner, however near.
+ * isn't a partner, however near. `sharedEvents` has the count of past events together for
+ * whoever has one (`sharedEventsWhere`); nobody missing from it means none.
  */
 export function rankPartners(
   viewer: PartnerViewer,
   candidates: readonly PartnerCandidateRecord[],
   radiusKm: number,
+  sharedEvents: ReadonlyMap<string, number> = new Map(),
 ): RankedPartner[] {
   const liked = new Set(viewer.interestIds);
   const ranked: RankedPartner[] = [];
@@ -183,6 +199,7 @@ export function rankPartners(
       sharedInterests,
       otherInterests: interests.filter(({ id }) => !liked.has(id)),
       hasRequestedMe: candidate.sentFriendRequests.length > 0,
+      sharedEventsCount: sharedEvents.get(candidate.id) ?? 0,
     });
   }
   return ranked.sort((a, b) => comparePartners(sortKey(a), sortKey(b)));
@@ -197,6 +214,7 @@ export function encodePartnerCursor(partner: RankedPartner): string {
   const key = sortKey(partner);
   return Buffer.from(
     JSON.stringify([
+      key.sharedEventsCount,
       key.hasRequestedMe ? 1 : 0,
       key.sharedCount,
       key.distanceBandKm,
@@ -211,11 +229,13 @@ export function decodePartnerCursor(value: string): PartnerSortKey | undefined {
     const parsed: unknown = JSON.parse(
       Buffer.from(value, 'base64url').toString('utf8'),
     );
-    if (!Array.isArray(parsed) || parsed.length !== 4) return undefined;
-    const [requested, sharedCount, band, id] = parsed as unknown[];
+    if (!Array.isArray(parsed) || parsed.length !== 5) return undefined;
+    const [sharedEventsCount, requested, sharedCount, band, id] =
+      parsed as unknown[];
     if (
+      !isCount(sharedEventsCount) ||
       (requested !== 0 && requested !== 1) ||
-      !Number.isInteger(sharedCount) ||
+      !isCount(sharedCount) ||
       !Number.isInteger(band) ||
       typeof id !== 'string' ||
       id.length === 0
@@ -223,8 +243,9 @@ export function decodePartnerCursor(value: string): PartnerSortKey | undefined {
       return undefined;
     }
     return {
+      sharedEventsCount,
       hasRequestedMe: requested === 1,
-      sharedCount: sharedCount as number,
+      sharedCount,
       distanceBandKm: band as number,
       id,
     };
@@ -232,6 +253,9 @@ export function decodePartnerCursor(value: string): PartnerSortKey | undefined {
     return undefined;
   }
 }
+
+const isCount = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0;
 
 export type PartnerPage<T extends RankedPartner = PartnerSuggestion> = {
   items: T[];
@@ -253,5 +277,28 @@ export function partnerPage<T extends RankedPartner>(
   return {
     items: page,
     nextCursor: rest.length > size && last ? encodePartnerCursor(last) : null,
+  };
+}
+
+/**
+ * „Společně na N akcích“ (PO 29. 11.) as a Prisma `where` on participations: the candidates'
+ * approved places at published events that are over (`eventOverWhere`, the rule of
+ * Proběhlé) where the viewer had an approved place too. Grouped by `userId` it gives every
+ * candidate's count in one query. Withdrawn, rejected or removed places don't count, nor
+ * cancelled, hidden or deleted events, nor events still to come.
+ */
+export function sharedEventsWhere(
+  viewerId: string,
+  otherIds: readonly string[],
+  now: Date,
+): Prisma.ParticipationWhereInput {
+  return {
+    userId: { in: [...otherIds] },
+    status: 'approved',
+    event: {
+      status: 'published',
+      ...eventOverWhere(now),
+      participations: { some: { userId: viewerId, status: 'approved' } },
+    },
   };
 }
