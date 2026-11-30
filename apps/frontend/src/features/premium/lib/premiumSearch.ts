@@ -19,3 +19,24 @@ export const eventDetailSearchSchema = z.object({
   topovat: z.literal(1).optional().catch(undefined),
 })
 export type EventDetailSearch = z.infer<typeof eventDetailSearchSchema>
+
+/**
+ * Where a visitor following the e-mail's `?topovat=1` signs in to (review #567): back to the
+ * same detail with the dialog asked for, which then opens for its organizer. Undefined while the
+ * session is unknown, for a signed-in viewer, without `?topovat=1` or with the paid plan off —
+ * the public detail then stays as it is.
+ */
+export const toppingSignInFrom = ({
+  eventId,
+  topovat,
+  viewerId,
+  isEnabled,
+}: {
+  eventId: string
+  topovat: EventDetailSearch["topovat"]
+  viewerId: string | null | undefined
+  isEnabled: boolean
+}): string | undefined =>
+  isEnabled && topovat === 1 && viewerId === null
+    ? `/akce/${encodeURIComponent(eventId)}?topovat=1`
+    : undefined

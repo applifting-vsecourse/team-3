@@ -7,6 +7,7 @@ import { AppHeader } from "@/app/AppHeader"
 import { ROUTES } from "@/app/routes"
 import { BackLink } from "@/components/BackLink/BackLink"
 import { Seo } from "@/components/Seo"
+import { isPremiumEnabled } from "@/config/env"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
@@ -32,7 +33,7 @@ import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
 import { EventTopping } from "@/features/premium/components/EventTopping"
-import { eventDetailSearchSchema } from "@/features/premium/lib/premiumSearch"
+import { eventDetailSearchSchema, toppingSignInFrom } from "@/features/premium/lib/premiumSearch"
 
 // `akce_`: not nested in /akce, whose page has no outlet. Public on purpose:
 // a shared link opens straight on the detail, without signing in (US-03).
@@ -84,15 +85,19 @@ function EventDetailPage() {
   const navigate = useNavigate()
   const { topovat } = Route.useSearch()
   const queryClient = useQueryClient()
+  // The organizer's e-mail opens the topping dialog (?topovat=1, #69): a visitor signs in first
+  // and comes back to it (review #567).
+  const toppingFrom = toppingSignInFrom({ eventId, topovat, viewerId, isEnabled: isPremiumEnabled })
+  const signInTo = toppingFrom ?? (isSignInRequired ? `/akce/${encodeURIComponent(eventId)}` : null)
   useEffect(() => {
-    if (isSignInRequired) {
+    if (signInTo) {
       void navigate({
         to: ROUTES.login,
-        search: { from: `/akce/${encodeURIComponent(eventId)}` },
+        search: { from: signInTo },
         replace: true,
       })
     }
-  }, [isSignInRequired, navigate, eventId])
+  }, [signInTo, navigate])
 
   return (
     <>
