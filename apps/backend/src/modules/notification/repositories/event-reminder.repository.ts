@@ -78,6 +78,7 @@ export class EventReminderRepository {
         address: true,
         status: true,
         visibility: true,
+        promotedUntil: true,
         minParticipants: true,
         maxParticipants: true,
         organizerUserId: true,

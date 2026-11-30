@@ -10,7 +10,7 @@
 export const REQUEST_PLANS = ['free', 'plus'] as const;
 export type RequestPlan = (typeof REQUEST_PLANS)[number];
 
-/** Everybody's plan until B-071 brings entitlements from the (simulated) payment. */
+/** The plan without a paid month of Plus, and everybody's while PREMIUM_ENABLED is off (#354). */
 export const DEFAULT_REQUEST_PLAN: RequestPlan = 'free';
 
 const REQUESTS_PER_DAY: Record<RequestPlan, number> = { free: 20, plus: 50 };

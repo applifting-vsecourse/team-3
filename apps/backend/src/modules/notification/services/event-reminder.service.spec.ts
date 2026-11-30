@@ -34,7 +34,7 @@ const reached = (): ReminderEvent => ({
 });
 const config = {
   frontendUrl: 'https://hobbyhub.test',
-  toppingEnabled: false,
+  premiumEnabled: false,
 } as Config;
 
 const setup = (): {

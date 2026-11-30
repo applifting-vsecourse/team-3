@@ -518,14 +518,55 @@ describe('Czech wording', () => {
     });
   });
 
-  it('offers „Topovat akci“ only once topping is switched on', () => {
+  it('with the paid plan on offers „Topovat akci“: the detail with the dialog open (#69)', () => {
     const { email } = composeOrganizerOverview(
       reminderEvent(),
       before(23),
       'https://hobbyhub.test',
       true,
     );
-    expect(email.links?.map(({ label }) => label)).toEqual([
+    expect(email.links).toEqual([
+      {
+        label: 'Topovat akci',
+        url: 'https://hobbyhub.test/akce/event-1?topovat=1',
+      },
+      {
+        label: 'Zrušit akci',
+        url: 'https://hobbyhub.test/akce/event-1/sprava',
+      },
+    ]);
+  });
+
+  it.each([
+    ['members-only', { visibility: 'members' as const }],
+    ['link-only', { visibility: 'private' as const }],
+    ['already topped', { promotedUntil: new Date(start.getTime() - HOUR) }],
+  ])(
+    'with the paid plan on leaves „Topovat akci“ out for an event that can’t be topped: %s',
+    (_, change) => {
+      const { email } = composeOrganizerOverview(
+        { ...reminderEvent(), ...change },
+        before(47),
+        'https://hobbyhub.test',
+        true,
+      );
+      expect(email.links).toEqual([
+        {
+          label: 'Zrušit akci',
+          url: 'https://hobbyhub.test/akce/event-1/sprava',
+        },
+      ]);
+    },
+  );
+
+  it('offers „Topovat akci“ again once the earlier topping has ended', () => {
+    const { email } = composeOrganizerOverview(
+      { ...reminderEvent(), promotedUntil: before(48) },
+      before(47),
+      'https://hobbyhub.test',
+      true,
+    );
+    expect(email.links?.map((link) => link.label)).toEqual([
       'Topovat akci',
       'Zrušit akci',
     ]);

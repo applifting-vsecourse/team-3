@@ -32,9 +32,21 @@ describe("groupsSearchSchema", () => {
         lokalita: "praha-9",
         aktivita: "florbal",
         obsazenost: "chybi",
-        q: "fotbal",
       }),
     ).toEqual({ lokalita: "praha-9", aktivita: "florbal", tab: undefined })
+  })
+
+  it("keeps the search trimmed and „Jen s nadcházející akcí“ (#535)", () => {
+    expect(groupsSearchSchema.parse({ q: "  Vinohrady ", akce: "nadchazejici" })).toMatchObject({
+      q: "Vinohrady",
+      akce: "nadchazejici",
+    })
+    // an empty search is no search; too long or an unknown value is dropped, not a 400
+    expect(groupsSearchSchema.parse({ q: "   ", akce: "ano" })).toMatchObject({
+      q: undefined,
+      akce: undefined,
+    })
+    expect(groupsSearchSchema.parse({ q: "x".repeat(101) }).q).toBeUndefined()
   })
 
   it("drops a malformed value instead of failing the page", () => {
@@ -64,6 +76,8 @@ describe("hasActiveFilters", () => {
     expect(hasActiveFilters({ lokalita: "praha" })).toBe(true)
     expect(hasActiveFilters({ lokalita: "praha-9" })).toBe(true)
     expect(hasActiveFilters({ aktivita: "florbal" })).toBe(true)
+    expect(hasActiveFilters({ q: "vinohrady" })).toBe(true)
+    expect(hasActiveFilters({ akce: "nadchazejici" })).toBe(true)
   })
 })
 
@@ -73,6 +87,15 @@ describe("toGroupFilters", () => {
       localityId: "l-praha-9",
       activityIds: ["a-florbal"],
       categoryIds: [],
+    })
+  })
+
+  it("passes the search and „Jen s nadcházející akcí“ on (#535)", () => {
+    expect(toGroupFilters({ q: "vinohrady", akce: "nadchazejici" }, catalog)).toEqual({
+      activityIds: [],
+      categoryIds: [],
+      q: "vinohrady",
+      upcoming: true,
     })
   })
 })
@@ -86,6 +109,17 @@ describe("toSearchParams", () => {
         categoryIds: ["c1"],
       }).toString(),
     ).toBe("localityId=l-praha&activityId=a1&activityId=a2&categoryId=c1")
+  })
+
+  it("sends the search and upcoming (#535)", () => {
+    expect(
+      toSearchParams({
+        activityIds: [],
+        categoryIds: [],
+        q: "vinohrady",
+        upcoming: true,
+      }).toString(),
+    ).toBe("q=vinohrady&upcoming=true")
   })
 
   it("sends nothing for empty filters", () => {

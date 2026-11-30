@@ -1,4 +1,4 @@
-import { freeSpotsLabel } from "@/lib/occupancy"
+import { freeSpotsLabel, goingLabel } from "@/lib/occupancy"
 import { cn } from "@/lib/utils"
 
 export type CapacityStatus =
@@ -13,8 +13,12 @@ export type CapacityStatus =
   // started and not over yet (#272): nobody joins or leaves any more, so no occupancy
   | { kind: "in-progress" }
 
-/** The user's own place, in „Moje akce“ (C-01): „Jdu“, „Čeká na schválení“. */
-export type ParticipationBadge = { kind: "going" } | { kind: "pending" }
+/**
+ * The user's own place, in „Moje akce“ (C-01) and the detail's action: „Čeká na schválení“, or
+ * „Jdu“ with whether the event happens (PO-06, #533) — `missing` to the minimum, 0 once reached;
+ * without it just „Jdu“, where the occupancy is said beside it.
+ */
+export type ParticipationBadge = { kind: "going"; missing?: number } | { kind: "pending" }
 
 /** No place yet: the user waits for one on a full event (PO-08, #547), „Čekám na místo“. */
 export type WaitlistBadge = { kind: "waitlisted" }
@@ -56,7 +60,7 @@ const label = (status: BadgeStatus): string => {
     case "in-progress":
       return "Probíhá"
     case "going":
-      return "Jdu"
+      return status.missing === undefined ? "Jdu" : goingLabel(status.missing)
     case "pending":
       return "Čeká na schválení"
     case "waitlisted":

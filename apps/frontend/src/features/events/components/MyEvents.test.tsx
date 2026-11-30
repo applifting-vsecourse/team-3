@@ -64,7 +64,7 @@ describe("AttendingEvents", () => {
 
     const confirmed = screen.getByRole("region", { name: "Potvrzené (1)" })
     const [florbal] = within(confirmed).getAllByRole("listitem")
-    expect(within(florbal!).getByText("Jdu")).toBeInTheDocument()
+    expect(within(florbal!).getByText("Jdu · koná se")).toBeInTheDocument()
 
     // a cancelled event is not a confirmed place (#183): its own section, last
     const cancelled = screen.getByRole("region", { name: "Zrušené (1)" })
@@ -80,7 +80,7 @@ describe("AttendingEvents", () => {
     expect(get).toHaveBeenCalledWith("me/events", { searchParams: { tab: "attending" } })
   })
 
-  it("says how many are missing in the line, as the badge is „Jdu“ (#189)", async () => {
+  it("tells my place from the event happening: „Jdu · chybí 1 do minima“ (PO-06, #533)", async () => {
     attendingAnswers(
       asJson([aMyEvent({ id: "e1", title: "Florbal", approvedCount: 3, missingToMin: 1 })]),
     )
@@ -90,8 +90,38 @@ describe("AttendingEvents", () => {
     const [florbal] = within(
       await screen.findByRole("region", { name: "Potvrzené (1)" }),
     ).getAllByRole("listitem")
-    expect(within(florbal!).getByText("Jdu")).toBeInTheDocument()
-    // the grid card's numbers (desktop) and the row card's line (phone), Figma C-01d / C-01
+    expect(within(florbal!).getByText("Jdu · chybí 1 do minima")).toBeInTheDocument()
+    // the badge says it, so the grid card's numbers (desktop) and the row card's line (phone)
+    // don't repeat it (DESIGN.md › Occupancy in words), Figma C-01d / C-01
+    expect(within(florbal!).getByText("3 z 12 · min. 4")).toBeInTheDocument()
+    // the day is a span of its own since QA-16 (#519): match the whole line
+    expect(
+      within(florbal!).getByText(
+        (_, el) =>
+          el?.tagName === "SPAN" && el.textContent === "17:30 · Kavárna Pražírna · Praha 8",
+      ),
+    ).toBeInTheDocument()
+    expect(within(florbal!).queryByText(/chybí 1 ·/)).not.toBeInTheDocument()
+  })
+
+  it("a request still says how many are missing in the line, as its badge is the place", async () => {
+    attendingAnswers(
+      asJson([
+        aMyEvent({
+          id: "e1",
+          title: "Florbal",
+          myParticipation: "pending",
+          approvedCount: 3,
+          missingToMin: 1,
+        }),
+      ]),
+    )
+
+    await renderWithQuery(<AttendingEvents viewerId="u1" />)
+
+    const [florbal] = within(
+      await screen.findByRole("region", { name: "Čeká na schválení (1)" }),
+    ).getAllByRole("listitem")
     expect(within(florbal!).getByText("chybí 1 · 3 z 12 · min. 4")).toBeInTheDocument()
     expect(
       within(florbal!).getByText(
@@ -223,7 +253,7 @@ describe("AttendingEvents", () => {
     )
     // the occupancy, not „Jdu“: it isn't mine yet
     expect(within(fromGroups).getByText("Chybí 2")).toBeInTheDocument()
-    expect(within(fromGroups).queryByText("Jdu")).not.toBeInTheDocument()
+    expect(within(fromGroups).queryByText(/^Jdu/)).not.toBeInTheDocument()
     expect(within(fromGroups).getByText("Běžci ze Stromovky")).toBeInTheDocument()
     // between Potvrzené and Zrušené
     const confirmed = screen.getByRole("region", { name: "Potvrzené (1)" })
@@ -289,7 +319,7 @@ describe("OrganizingEvents", () => {
     expect(screen.getByRole("region", { name: "Zrušené (1)" })).toHaveTextContent("Fotovycházka")
   })
 
-  it("sums up the waiting requests and opens each event's management", async () => {
+  it("opens each event's management and counts its requests on the card", async () => {
     get.mockReturnValue(
       asJson([
         organized({ id: "e1", title: "Deskovky", approvedCount: 4, pendingRequests: 2 }),
@@ -299,11 +329,7 @@ describe("OrganizingEvents", () => {
 
     await renderWithQuery(<OrganizingEvents viewerId="u1" />)
 
-    const summary = await screen.findByRole("status")
-    expect(summary).toHaveTextContent("2 žádosti čekají na schválení")
-    expect(summary).toHaveTextContent("Deskovky (2)")
-
-    const [deskovky, foto] = screen.getAllByRole("listitem")
+    const [deskovky, foto] = await screen.findAllByRole("listitem")
     expect(within(deskovky!).getByRole("link", { name: "Deskovky" })).toHaveAttribute(
       "href",
       "/akce/e1/sprava",
@@ -327,13 +353,36 @@ describe("OrganizingEvents", () => {
     expect(within(deskovky).queryByText(/chybí 1 ·/)).not.toBeInTheDocument()
   })
 
-  it("has no strip without requests", async () => {
-    get.mockReturnValue(asJson([organized({ title: "Deskovky" })]))
+  // „Vyžaduje pozornost“ is the page's (#536): it comes in once the events are, even with none
+  it.each([
+    ["with events", [organized({ title: "Deskovky" })]],
+    ["with none", []],
+  ])("shows the attention block above the list once the events are in (%s)", async (_, events) => {
+    get.mockReturnValue(asJson(events))
 
-    await renderWithQuery(<OrganizingEvents viewerId="u1" />)
+    await renderWithQuery(
+      <OrganizingEvents
+        viewerId="u1"
+        attention={<p>Vyžaduje pozornost</p>}
+      />,
+    )
 
-    expect(await screen.findByRole("link", { name: "Deskovky" })).toBeInTheDocument()
-    expect(screen.queryByRole("status")).not.toBeInTheDocument()
+    expect(await screen.findByText("Vyžaduje pozornost")).toBeInTheDocument()
+  })
+
+  it("no attention block while loading or after an error", async () => {
+    get.mockReturnValue({ json: () => Promise.reject(new Error("500")) } as never)
+
+    await renderWithQuery(
+      <OrganizingEvents
+        viewerId="u1"
+        attention={<p>Vyžaduje pozornost</p>}
+      />,
+    )
+
+    expect(screen.queryByText("Vyžaduje pozornost")).not.toBeInTheDocument()
+    expect(await screen.findByRole("button", { name: "Zkusit znovu" })).toBeInTheDocument()
+    expect(screen.queryByText("Vyžaduje pozornost")).not.toBeInTheDocument()
   })
 
   it("with nothing organized says so in one sentence", async () => {

@@ -71,7 +71,7 @@ export function GroupCard({
           className="size-18 shrink-0 rounded-xl object-cover contrast-110 saturate-86"
         />
       ) : (
-        <ActivityTile icon={group.activity.category.icon} />
+        <ActivityTile activity={group.activity} />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Title className="truncate type-card-heading">{group.name}</Title>

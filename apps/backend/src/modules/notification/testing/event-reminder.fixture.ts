@@ -29,6 +29,7 @@ export const reminderEvent = (): ReminderEvent => ({
   address: 'Herna Karlín, Praha',
   status: 'published',
   visibility: 'public',
+  promotedUntil: null,
   minParticipants: 4,
   maxParticipants: 8,
   organizerUserId: 'organizer',

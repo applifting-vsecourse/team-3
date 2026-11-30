@@ -60,6 +60,13 @@ export const exportParticipationSelect = {
   rating: { select: { stars: true, comment: true, createdAt: true } },
 } satisfies Prisma.ParticipationSelect;
 
+/** Čekací listina (#550): where I wait for a place, since when, and whether I was told one freed up. */
+export const exportWaitlistSelect = {
+  createdAt: true,
+  notifiedAt: true,
+  event: { select: { id: true, title: true } },
+} satisfies Prisma.EventWaitlistSelect;
+
 export const exportOrganizedEventSelect = {
   id: true,
   title: true,
@@ -193,6 +200,9 @@ export type AccountExportRows = {
   participations: Prisma.ParticipationGetPayload<{
     select: typeof exportParticipationSelect;
   }>[];
+  waitlist: Prisma.EventWaitlistGetPayload<{
+    select: typeof exportWaitlistSelect;
+  }>[];
   organizedEvents: Prisma.EventGetPayload<{
     select: typeof exportOrganizedEventSelect;
   }>[];
@@ -301,6 +311,12 @@ export function toAccountExport(
       approvedAt: row.approvedAt,
       // how the organizer rated one as a participant (#180)
       ratingReceived: row.rating,
+    })),
+    waitlist: rows.waitlist.map(({ event, createdAt, notifiedAt }) => ({
+      eventId: event.id,
+      title: event.title,
+      joinedAt: createdAt,
+      notifiedAt,
     })),
     organizedEvents: rows.organizedEvents.map((event) => ({
       ...event,
