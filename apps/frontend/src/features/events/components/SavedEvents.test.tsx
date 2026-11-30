@@ -56,8 +56,8 @@ describe("SavedEvents (Moje › Akce › Uložené, PO-07, #546)", () => {
     )
     // not mine yet: the card's own occupancy badge, as on /akce
     expect(within(lezeni!).getByText("Chybí 2")).toBeInTheDocument()
-    // a place taken after all says so
-    expect(within(florbal!).getByText("Jdu")).toBeInTheDocument()
+    // a place taken after all says so, with whether it happens (#538)
+    expect(within(florbal!).getByText("Jdu · koná se")).toBeInTheDocument()
     expect(get).toHaveBeenCalledWith("me/events", { searchParams: { tab: "saved" } })
   })
 

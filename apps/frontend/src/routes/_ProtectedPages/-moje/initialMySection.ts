@@ -1,5 +1,5 @@
 import type { MyEvent } from "@/features/events/api/eventSchemas"
-import { pendingRequestsSummary } from "@/features/events/lib/myEvents"
+import { requestsToDecide } from "@/features/events/lib/myEvents"
 import type { MyGroup } from "@/features/groups/api/groupSchemas"
 import { membershipRequestsSummary } from "@/features/groups/lib/myGroups"
 
@@ -15,6 +15,6 @@ export function initialMySection(
   organizing: MyEvent[] | undefined,
   groups: MyGroup[] | undefined,
 ): MySection {
-  if (organizing && pendingRequestsSummary(organizing)) return "akce"
+  if (organizing?.some((event) => requestsToDecide(event) > 0)) return "akce"
   return groups && membershipRequestsSummary(groups) ? "skupiny" : "akce"
 }

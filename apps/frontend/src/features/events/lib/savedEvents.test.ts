@@ -43,8 +43,10 @@ describe("savedStatus (PO-07, #546)", () => {
   })
 
   it("says „Jdu“ / „Čeká na schválení“ when I have a place or a request after all", () => {
+    // „Jdu · koná se“ / „Jdu · chybí N do minima“ as in Přihlášen (#538)
     expect(savedStatus(aMyEvent({ myParticipation: "approved" }), before)).toEqual({
       kind: "going",
+      missing: 0,
     })
     expect(savedStatus(aMyEvent({ myParticipation: "pending" }), before)).toEqual({
       kind: "pending",

@@ -14,7 +14,14 @@ describe("StatusBadge", () => {
     [{ kind: "cancelled" }, "Zrušeno", ["bg-foreground", "text-background"]],
     [{ kind: "past" }, "Proběhlo", ["text-muted-foreground", "border-control-border"]],
     [{ kind: "not-held" }, "Nekonalo se", ["text-muted-foreground", "border-control-border"]],
+    [{ kind: "going", missing: 0 }, "Jdu · koná se", ["bg-secondary", "border-tile-border"]],
     [{ kind: "going" }, "Jdu", ["bg-secondary", "border-tile-border"]],
+    // my place is not the event's confirmation (PO-06, #533)
+    [
+      { kind: "going", missing: 2 },
+      "Jdu · chybí 2 do minima",
+      ["bg-secondary", "border-tile-border"],
+    ],
     [{ kind: "pending" }, "Čeká na schválení", ["bg-badge-neutral", "border-control-border"]],
     // PO-08 (#547): no place yet, neutral as a request
     [{ kind: "waitlisted" }, "Čekám na místo", ["bg-badge-neutral", "border-control-border"]],
@@ -29,7 +36,8 @@ describe("StatusBadge", () => {
       <>
         <StatusBadge status={{ kind: "free", freeSpots: 2 }} />
         <StatusBadge status={{ kind: "full" }} />
-        <StatusBadge status={{ kind: "going" }} />
+        <StatusBadge status={{ kind: "going", missing: 0 }} />
+        <StatusBadge status={{ kind: "going", missing: 2 }} />
         <StatusBadge status={{ kind: "pending" }} />
       </>,
     )

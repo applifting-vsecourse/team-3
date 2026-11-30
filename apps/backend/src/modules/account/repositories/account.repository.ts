@@ -22,6 +22,7 @@ import {
   exportRatingReceivedSelect,
   exportReportSelect,
   exportSavedEventSelect,
+  exportWaitlistSelect,
   type AccountExportRows,
 } from '@/modules/account/domain/account-export';
 import { deleteImage } from '@/modules/image/repositories/image.repository';
@@ -112,6 +113,7 @@ export class AccountRepository {
     if (!profile) return null;
     const [
       participations,
+      waitlist,
       organizedEvents,
       groupMemberships,
       ratingsGiven,
@@ -131,6 +133,11 @@ export class AccountRepository {
       this.prisma.participation.findMany({
         where: { userId },
         select: exportParticipationSelect,
+        orderBy: { createdAt: 'asc' },
+      }),
+      this.prisma.eventWaitlist.findMany({
+        where: { userId },
+        select: exportWaitlistSelect,
         orderBy: { createdAt: 'asc' },
       }),
       this.prisma.event.findMany({
@@ -214,6 +221,7 @@ export class AccountRepository {
     return {
       profile,
       participations,
+      waitlist,
       organizedEvents,
       groupMemberships,
       ratingsGiven,
@@ -270,6 +278,8 @@ export class AccountRepository {
         where: upcomingPlaces(userId, now),
         data: { status: 'withdrawn', updatedAt: now },
       });
+      // čekací listina (#550): the row is only anonymized, so the cascade never fires
+      await tx.eventWaitlist.deleteMany({ where: { userId } });
       await tx.groupMember.deleteMany({ where: { userId } });
       await tx.friendship.deleteMany({
         where: { OR: [{ requesterId: userId }, { addresseeId: userId }] },

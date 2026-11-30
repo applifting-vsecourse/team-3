@@ -117,7 +117,7 @@ describe("ParticipationAction", () => {
     const { onLeave } = await renderAction({ myParticipation: "approved" })
 
     // PO 26. 11.: „Máš místo“ is a flash at joining, not a block hanging at the event
-    expect(screen.getByText("Jdu")).toBeInTheDocument()
+    expect(screen.getByText("Jdu · koná se")).toBeInTheDocument()
     expect(screen.queryByText("Máš místo. Parta je o jednoho větší.")).not.toBeInTheDocument()
     // no e-mail comes with a change yet: say where it shows
     expect(screen.getByText("Změny akce uvidíš tady a v Mých akcích.")).toBeInTheDocument()
@@ -588,6 +588,13 @@ describe("ParticipationAction", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
   })
 
+  // review #538: Moje never lists one (GET /api/me/events, myEventSchema), and the detail neither
+  it("a deactivated event never says „Jdu · koná se“, even to who had a place", async () => {
+    await renderAction({ status: "hidden", myParticipation: "approved", missingToMin: 0 })
+
+    expect(screen.queryByText(/Jdu/)).not.toBeInTheDocument()
+  })
+
   it("the organizer still gets to the management page once the event is cancelled", async () => {
     await renderAction({ status: "cancelled", canManage: true }, { viewer: organizer })
 
@@ -654,8 +661,54 @@ describe("ParticipationAction", () => {
   it("the organizer going to their own event isn't told where its changes show", async () => {
     await renderAction({ myParticipation: "approved" }, { viewer: organizer })
 
-    expect(screen.getByText("Jdu")).toBeInTheDocument()
+    expect(screen.getByText("Jdu · koná se")).toBeInTheDocument()
     expect(screen.queryByText(/Změny akce uvidíš/)).not.toBeInTheDocument()
+  })
+
+  describe("my place is not the event happening (PO-06, #533)", () => {
+    it("below the minimum: „Jdu · chybí 2 do minima“ and why to share it", async () => {
+      await renderAction({ myParticipation: "approved", approvedCount: 2, missingToMin: 2 })
+
+      expect(screen.getByText("Jdu · chybí 2 do minima")).toBeInTheDocument()
+      expect(screen.getByText("Chybí 2 lidi – pošli odkaz kamarádům.")).toBeInTheDocument()
+      // the page's bar lays these out: the state on its line, „Odhlásit se“ after its share (#538)
+      expect(screen.getByRole("button", { name: "Odhlásit se" })).toHaveAttribute(
+        "data-participation",
+        "leave",
+      )
+      expect(
+        screen.getByText("Jdu · chybí 2 do minima").closest("[data-participation]"),
+      ).toHaveAttribute("data-participation", "state")
+      // the next step stands in for where changes show, so the phone's bar stays short
+      expect(screen.queryByText(/Změny akce uvidíš/)).not.toBeInTheDocument()
+    })
+
+    it("right after joining an event still short, the flash asks to share too", async () => {
+      const request = aRequest()
+      await renderWithRouter(
+        <Page
+          event={{ approvedCount: 1, missingToMin: 3 }}
+          request={() => request.promise}
+          answer="approved"
+          numbersAfter={{ approvedCount: 2, missingToMin: 2 }}
+        />,
+      )
+
+      await userEvent.click(screen.getByRole("button", { name: "Přijdu" }))
+      await act(async () => {
+        request.resolve()
+        await request.promise
+      })
+
+      expect(await screen.findByText("Máš místo. Parta je o jednoho větší.")).toBeInTheDocument()
+      expect(screen.getByText("Chybí 2 lidi – pošli odkaz kamarádům.")).toBeInTheDocument()
+    })
+
+    it("a request is no place yet: no nudge", async () => {
+      await renderAction({ myParticipation: "pending", approvedCount: 2, missingToMin: 2 })
+
+      expect(screen.queryByText(/pošli odkaz/)).not.toBeInTheDocument()
+    })
   })
 
   describe("while the request is on its way (as „Zrušit akci?“)", () => {
