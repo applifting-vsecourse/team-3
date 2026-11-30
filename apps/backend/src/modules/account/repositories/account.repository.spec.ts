@@ -92,6 +92,14 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     });
   });
 
+  // the user row is only anonymized, so saved_event's onDelete: Cascade never fires (review #549)
+  it('removes the saved events (#546)', async () => {
+    await repository.deleteAccount('u1', now);
+    expect(prisma.savedEvent.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+    });
+  });
+
   // a.b@x.cz must not take xa.b@x.cz's links with it: only the user's own id, exactly
   it("removes only the person's own BetterAuth links, by the exact user id", async () => {
     await repository.deleteAccount('u1', now);
@@ -180,5 +188,6 @@ describe('AccountRepository.exportRows (#64)', () => {
       userId: 'u1',
       sentAt: { not: null },
     });
+    expect(whereOf(prisma.savedEvent.findMany)).toEqual({ userId: 'u1' });
   });
 });

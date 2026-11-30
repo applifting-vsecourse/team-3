@@ -176,6 +176,12 @@ export const exportPaymentSelect = {
   event: { select: { id: true, title: true } },
 } satisfies Prisma.PaymentSelect;
 
+/** Uložené (#546): what I saved for later, and when; the organizer never sees it. */
+export const exportSavedEventSelect = {
+  createdAt: true,
+  event: { select: { id: true, title: true } },
+} satisfies Prisma.SavedEventSelect;
+
 export const exportReportSelect = {
   targetType: true,
   reason: true,
@@ -227,6 +233,9 @@ export type AccountExportRows = {
   }>[];
   payments: Prisma.PaymentGetPayload<{ select: typeof exportPaymentSelect }>[];
   reports: Prisma.ReportGetPayload<{ select: typeof exportReportSelect }>[];
+  savedEvents: Prisma.SavedEventGetPayload<{
+    select: typeof exportSavedEventSelect;
+  }>[];
 };
 
 /** The file's content, as `GET /api/me/export` sends it. */
@@ -336,6 +345,11 @@ export function toAccountExport(
     groupAnnouncementsSent: rows.groupAnnouncements,
     payments: rows.payments,
     reportsFiled: rows.reports,
+    savedEvents: rows.savedEvents.map(({ event, createdAt }) => ({
+      eventId: event.id,
+      title: event.title,
+      savedAt: createdAt,
+    })),
   };
 }
 

@@ -21,6 +21,7 @@ import {
   exportRatingGivenSelect,
   exportRatingReceivedSelect,
   exportReportSelect,
+  exportSavedEventSelect,
   type AccountExportRows,
 } from '@/modules/account/domain/account-export';
 import { deleteImage } from '@/modules/image/repositories/image.repository';
@@ -125,6 +126,7 @@ export class AccountRepository {
       partnerSkips,
       friendRequestsLogged,
       emailsSent,
+      savedEvents,
     ] = await Promise.all([
       this.prisma.participation.findMany({
         where: { userId },
@@ -203,6 +205,11 @@ export class AccountRepository {
         select: exportEmailLogSelect,
         orderBy: { sentAt: 'asc' },
       }),
+      this.prisma.savedEvent.findMany({
+        where: { userId },
+        select: exportSavedEventSelect,
+        orderBy: { createdAt: 'asc' },
+      }),
     ]);
     return {
       profile,
@@ -221,6 +228,7 @@ export class AccountRepository {
       partnerSkips,
       friendRequestsLogged,
       emailsSent,
+      savedEvents,
     };
   }
 
@@ -228,7 +236,7 @@ export class AccountRepository {
    * Deletes the account in one transaction (B-080): gives up the places and
    * requests on events not started yet, leaves every group, ends the
    * friendships and requests, removes the Najdi parťáka traces (request log,
-   * „Teď ne“ both ways), the interests, the upozornění (own ones and the
+   * „Teď ne“ both ways), the interests, the saved events, the upozornění (own ones and the
    * others' ones about the person), the e-mail log, the
    * sessions and the sign-in accounts (so nobody can sign in, with a password
    * or Google), the person's pending verification links, and anonymizes the
@@ -272,6 +280,8 @@ export class AccountRepository {
         where: { OR: [{ skipperId: userId }, { skippedId: userId }] },
       });
       await tx.userInterest.deleteMany({ where: { userId } });
+      // Uložené (#546): the row is only anonymized, so the cascade never fires
+      await tx.savedEvent.deleteMany({ where: { userId } });
       await tx.notification.deleteMany({ where: { userId } });
       // the others' upozornění about the person, which carry the name: a friend
       // request, an accepted one, a joined invitee (they lead to the profile)
