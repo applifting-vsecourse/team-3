@@ -7,6 +7,22 @@ const HELD_STATUSES = ['approved', 'pending'] as const;
 const LEAVABLE_STATUSES = new Set<string>(['published', 'cancelled']);
 
 /**
+ * The events of `formerMemberEventsWhere` without the participation
+ * (PO-08, #547): a former member stops waiting for a place there too, and
+ * waiting is no participation.
+ */
+export const formerMemberWaitlistEventsWhere = (
+  groupId: string,
+  userId: string,
+  now: Date,
+): Prisma.EventWhereInput => ({
+  groupId,
+  visibility: 'members',
+  startsAt: { gt: now },
+  organizerUserId: { not: userId },
+});
+
+/**
  * Prisma `where` for the events of a group a former member can no longer
  * hold a place at (#266, variant A): members-only, not started yet, not
  * their own – an organizer still sees and runs their event (#62, #100). Any
@@ -20,10 +36,7 @@ export const formerMemberEventsWhere = (
   userId: string,
   now: Date,
 ): Prisma.EventWhereInput => ({
-  groupId,
-  visibility: 'members',
-  startsAt: { gt: now },
-  organizerUserId: { not: userId },
+  ...formerMemberWaitlistEventsWhere(groupId, userId, now),
   participations: { some: { userId, status: { in: [...HELD_STATUSES] } } },
 });
 
@@ -53,6 +66,13 @@ export async function withdrawFromMembersOnlyEvents(
   userId: string,
   now: Date,
 ): Promise<string[]> {
+  // waiting for a place there ends with the membership too (PO-08, #547)
+  await tx.eventWaitlist.deleteMany({
+    where: {
+      userId,
+      event: formerMemberWaitlistEventsWhere(groupId, userId, now),
+    },
+  });
   const events = await tx.event.findMany({
     where: formerMemberEventsWhere(groupId, userId, now),
     select: { id: true, status: true },

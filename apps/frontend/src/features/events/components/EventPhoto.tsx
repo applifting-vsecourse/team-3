@@ -78,7 +78,7 @@ export function EventPhoto({ event, variant }: EventPhotoProps) {
         />
       ) : (
         <ActivityTile
-          icon={event.activity.category.icon}
+          activity={event.activity}
           className={cn(
             "absolute right-2 bottom-2",
             {

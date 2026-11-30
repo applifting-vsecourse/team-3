@@ -1,4 +1,5 @@
 import type { ComponentType, SVGProps } from "react"
+import { Camera } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -23,21 +24,58 @@ const ICONS: Record<string, ComponentType<SVGProps<SVGSVGElement>>> = {
   message: MessageIcon,
   music: MusicIcon,
   users: UsersIcon,
+  // an activity's own, where the category's would mislead (ACTIVITY_ICONS)
+  camera: CameraIcon,
+}
+
+/** lucide's camera drawn as the Figma icons are: 28 px, stroke 1.8 at 28 (1.5 at lucide's 24). */
+function CameraIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Camera
+      size={28}
+      strokeWidth={1.5}
+      {...props}
+    />
+  )
+}
+
+/**
+ * Activities whose category icon doesn't fit them: Fotografie is in „Tvoření a hudba“ and got
+ * its note (#529). Keyed by the activity's slug; the value is a key of ICONS.
+ */
+const ACTIVITY_ICONS: Record<string, string> = {
+  fotografie: "camera",
+}
+
+type IconActivity = { slug: string; category: { icon: string } }
+
+/** The icon of an activity: its own if it has one, else its category's. */
+export function activityIcon(activity: IconActivity): string {
+  return ACTIVITY_ICONS[activity.slug] ?? activity.category.icon
 }
 
 type ActivityTileProps = {
-  /** Icon name of the activity's category. */
-  icon: string
   className?: string
   /** A smaller tile needs a smaller icon, e.g. `size-5` in a 32 px tile; 28 px by default. */
   iconClassName?: string
-}
+} & (
+  | {
+      /** Icon name of a category (the category filter, onboarding). */
+      icon: string
+      activity?: never
+    }
+  | {
+      /** An activity's tile: its own icon where it has one (`activityIcon`), else its category's. */
+      activity: IconActivity
+      icon?: never
+    }
+)
 
 /**
  * Category icon in place of an event photo (Figma: Activity tile): `secondary` with its
  * `tile-border` — the fill alone is 1.2:1 against the card (DESIGN.md › Colour).
  */
-export function ActivityTile({ icon, className, iconClassName }: ActivityTileProps) {
+export function ActivityTile({ icon, activity, className, iconClassName }: ActivityTileProps) {
   return (
     <div
       aria-hidden
@@ -47,7 +85,7 @@ export function ActivityTile({ icon, className, iconClassName }: ActivityTilePro
       )}
     >
       <CategoryIcon
-        icon={icon}
+        icon={activity ? activityIcon(activity) : icon}
         className={iconClassName}
       />
     </div>

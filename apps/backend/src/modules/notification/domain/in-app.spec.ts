@@ -100,6 +100,11 @@ describe('composeEventInApp', () => {
       'Akce „Deskovky ve středu“ už není dostupná.',
     ],
     [
+      { type: 'place-freed', eventId: 'e1' },
+      'place_freed',
+      'Na akci „Deskovky ve středu“ se uvolnilo místo.',
+    ],
+    [
       {
         type: 'event-changed',
         eventId: 'e1',
@@ -392,6 +397,7 @@ describe('notificationPath', () => {
     ['event_changed', '/akce/e1'],
     ['event_cancelled', '/akce/e1'],
     ['event_message', '/akce/e1'],
+    ['place_freed', '/akce/e1'],
     ['group_join_request', '/skupiny/e1/sprava'],
     ['group_admin_granted', '/skupiny/e1/sprava'],
     ['group_request_approved', '/skupiny/e1'],

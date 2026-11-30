@@ -18,6 +18,7 @@ import {
   orderGroupsByName,
   RecruitingGroup,
 } from '@/modules/group/domain/group';
+import { matchesGroupSearch } from '@/modules/group/domain/group-search';
 import {
   GroupMemberEntry,
   GroupMembers,
@@ -29,12 +30,12 @@ import {
 } from '@/modules/image/repositories/image.repository';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
-import { buildActiveGroupsWhere } from './active-groups-where';
-import { buildMyGroupsWhere } from './my-groups-where';
 import {
-  buildRecruitingGroupsWhere,
+  buildActiveGroupsWhere,
   upcomingGroupEventWhere,
-} from './recruiting-groups-where';
+} from './active-groups-where';
+import { buildMyGroupsWhere } from './my-groups-where';
+import { buildRecruitingGroupsWhere } from './recruiting-groups-where';
 
 const summaryInclude = {
   activity: { include: { category: true } },
@@ -102,11 +103,23 @@ export class GroupRepository {
     // query reads every matching group's id and name: fine for hundreds of
     // groups. If it ever isn't, give `Group.name` the ICU collation
     // `cs-CZ-x-icu` in a migration and go back to one query with orderBy + take.
+    // The search (#535) ignores diacritics, which the database can't: it reads
+    // the descriptions of the candidates too and keeps the matching ones.
+    const { q } = query.filters;
+    const isSearch = Boolean(q?.trim());
     const candidates = await this.prisma.group.findMany({
       where: buildActiveGroupsWhere(query.filters),
-      select: { id: true, name: true },
+      select: { id: true, name: true, description: isSearch },
     });
-    const ids = orderGroupsByName(candidates)
+    const matching = isSearch
+      ? candidates.filter((group) =>
+          matchesGroupSearch(
+            { name: group.name, description: group.description ?? null },
+            q!,
+          ),
+        )
+      : candidates;
+    const ids = orderGroupsByName(matching)
       .slice(0, query.limit)
       .map(({ id }) => id);
     if (!ids.length) return [];
