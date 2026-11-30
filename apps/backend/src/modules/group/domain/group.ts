@@ -44,6 +44,11 @@ export type GroupSummary = {
   memberCount: number;
   /** The admins' own photo (#77), served at `/api/images/:key`; null = the activity's photo. */
   imageKey: string | null;
+  /**
+   * The signed-in viewer's own membership (QA-05), so a card says „Jsi
+   * členem“ instead of inviting them in; absent or null for a visitor.
+   */
+  viewerMembership?: Membership | null;
 };
 
 /**

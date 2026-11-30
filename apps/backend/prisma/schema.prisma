@@ -132,11 +132,13 @@ enum ReportTargetType {
   @@map("report_target_type")
 }
 
-/// B-061
+/// B-061. „Nahlásit“ (#542) nabízí spam (Spam nebo podvod), inappropriate, dangerous
+/// (Nebezpečné chování) a other; `fraud` zůstává z původního modelu, formulář ho neposílá.
 enum ReportReason {
   spam
   fraud
   inappropriate
+  dangerous
   other
 
   @@map("report_reason")
@@ -261,9 +263,14 @@ model User {
   photoVisibility      ProfileVisibility @default(everyone)
   bioVisibility        ProfileVisibility @default(everyone)
   pastEventsVisibility ProfileVisibility @default(everyone)
-  // „Ukazovat mě v Najdi parťáka“ (#84): vypnuté = nikomu se nenabízím. Výchozí
-  // vypnuté: cizím lidem se ukáže jen ten, kdo to sám zapne (GDPR čl. 25)
-  partnerDiscoverable  Boolean           @default(false)
+  // „Ukazovat mě v Najdi parťáka“ (#84): vypnuté = nikomu se nenabízím a nikoho nevidím.
+  // Výchozí zapnuté, v profilu jde vypnout (PO 29. 11.: při výchozím vypnutí by to měli
+  // vypnuté všichni a funkce by nefungovala)
+  partnerDiscoverable  Boolean           @default(true)
+  // „Parťáci v okolí“ na úvodní stránce (#474): frekvenční strop na serveru, ne v prohlížeči.
+  // Návštěva /partaci blok schová na 7 dní, „Skrýt“ na 30 dní
+  partnersVisitedAt       DateTime?
+  partnersHomeHiddenUntil DateTime?
 
   // Souhlasy (B-016), blokace superadminem (B-063), smazání účtu (B-080)
   ageConfirmedAt        DateTime?
@@ -643,13 +650,15 @@ model ParticipantRating {
 }
 
 /// Nahlášení. Cíl je polymorfní (`targetType` + `targetId`), proto bez cizího klíče.
-/// `reporterId` nikdy nejde ven mimo admin API (B-061).
+/// `reporterId` nikdy nejde ven mimo admin API (B-061). `comment` je nepovinná poznámka
+/// (max. 500 znaků). Jedna otevřená nahláška od jednoho člověka na jeden cíl (#542) hlídá
+/// služba pod zámkem řádku nahlašujícího, druhá se nezaloží.
 model Report {
   id           String           @id @default(cuid())
   targetType   ReportTargetType
   targetId     String
   reason       ReportReason
-  comment      String?          @db.Text
+  comment      String?          @db.VarChar(500)
   reporterId   String
   reporter     User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
   status       ReportStatus     @default(open)
@@ -661,7 +670,7 @@ model Report {
 
   @@index([targetType, targetId])
   @@index([status])
-  @@index([reporterId])
+  @@index([reporterId, targetType, targetId])
   @@map("report")
 }
 
@@ -804,6 +813,8 @@ enum NotificationType {
   participant_left
   request_approved
   request_rejected
+  /// #465: akce začala dřív, než organizátor žádost vyřídil
+  request_expired
   event_changed
   event_cancelled
   /// #464: superadmin akci deaktivoval (organizátor s důvodem, účastníci bez)
@@ -814,8 +825,12 @@ enum NotificationType {
   group_join_request
   group_request_approved
   group_request_rejected
+  /// #466: člen dostal správcovství skupiny
+  group_admin_granted
   friend_request
   friend_accepted
+  event_rated
+  participant_rated
   friend_invite_joined
 
   @@map("notification_type")
@@ -841,11 +856,15 @@ model Notification {
   targetType NotificationTargetType
   targetId   String
   text       String
+  /// Koho text jmenuje (žádost, přihlášení, odhlášení, žádost o vstup do skupiny);
+  /// smazání jeho účtu tyhle řádky smaže (B-080). Bez cizího klíče: účet se jen anonymizuje
+  actorId    String?
   createdAt  DateTime               @default(now())
   readAt     DateTime?
 
   @@index([userId, createdAt])
   @@index([userId, readAt])
+  @@index([actorId])
   @@map("notification")
 }
 
