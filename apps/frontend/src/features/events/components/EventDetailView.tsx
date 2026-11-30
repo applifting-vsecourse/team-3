@@ -65,6 +65,8 @@ type EventDetailViewProps = {
   viewerId?: string | null
   /** „Zprávy od organizátora“ between „O akci“ and „Kdo jde“ (#176, Figma A-05c); the page builds it. */
   messages?: ReactNode
+  /** „Nahlásit akci“ (#542): quiet, at the very bottom of the content; the page decides who gets it. */
+  report?: ReactNode
 }
 
 /**
@@ -90,6 +92,7 @@ export function EventDetailView({
   organizerGroup,
   viewerId,
   messages,
+  report,
 }: EventDetailViewProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
 
@@ -340,6 +343,7 @@ export function EventDetailView({
               {messages}
               {participants}
               {organizer}
+              {report}
             </div>
             {/* Figma: Panel akce — the buttons first, „Sdílet odkaz“ among them, the action's
                 note last (A-05d, A-05ad): the action's column is laid into the panel's */}
@@ -397,6 +401,7 @@ export function EventDetailView({
         {messages}
         {participants}
         {organizer}
+        {report}
         {/* Figma: Lišta s akcí — above the bottom navigation, it stays while
             scrolling; empty (a cancelled event for a visitor) it isn't drawn */}
         <div

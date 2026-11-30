@@ -132,11 +132,13 @@ enum ReportTargetType {
   @@map("report_target_type")
 }
 
-/// B-061
+/// B-061. „Nahlásit“ (#542) nabízí spam (Spam nebo podvod), inappropriate, dangerous
+/// (Nebezpečné chování) a other; `fraud` zůstává z původního modelu, formulář ho neposílá.
 enum ReportReason {
   spam
   fraud
   inappropriate
+  dangerous
   other
 
   @@map("report_reason")
@@ -648,13 +650,15 @@ model ParticipantRating {
 }
 
 /// Nahlášení. Cíl je polymorfní (`targetType` + `targetId`), proto bez cizího klíče.
-/// `reporterId` nikdy nejde ven mimo admin API (B-061).
+/// `reporterId` nikdy nejde ven mimo admin API (B-061). `comment` je nepovinná poznámka
+/// (max. 500 znaků). Jedna otevřená nahláška od jednoho člověka na jeden cíl (#542) hlídá
+/// služba pod zámkem řádku nahlašujícího, druhá se nezaloží.
 model Report {
   id           String           @id @default(cuid())
   targetType   ReportTargetType
   targetId     String
   reason       ReportReason
-  comment      String?          @db.Text
+  comment      String?          @db.VarChar(500)
   reporterId   String
   reporter     User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
   status       ReportStatus     @default(open)
@@ -666,7 +670,7 @@ model Report {
 
   @@index([targetType, targetId])
   @@index([status])
-  @@index([reporterId])
+  @@index([reporterId, targetType, targetId])
   @@map("report")
 }
 
