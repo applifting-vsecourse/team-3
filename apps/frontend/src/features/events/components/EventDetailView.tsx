@@ -365,7 +365,7 @@ export function EventDetailView({
           <ShareEventButton
             event={event}
             label="Sdílet"
-            shouldUseShareSheet
+            isInBar
           />
         }
       />
