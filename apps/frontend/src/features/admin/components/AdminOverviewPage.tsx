@@ -13,6 +13,7 @@ import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import { adminOverviewQueryOptions } from "@/features/admin/api/adminApi"
+import { AdminReports } from "@/features/admin/components/AdminReports"
 import { useUnblockUser } from "@/features/admin/hooks/useModerateUser"
 
 const dateFormat = new Intl.DateTimeFormat("cs-CZ", {
@@ -28,7 +29,7 @@ const isRefused = (error: Error): error is HTTPError =>
 
 /**
  * „Správa HobbyHubu“ (PO 26. 11.: „Superadmin nemá nikde žádnou sekci v menu“): the
- * superadmin's own page, from the user menu. What is deactivated and who is blocked, with the
+ * superadmin's own page, from the user menu. The open reports (#542), what is deactivated and who is blocked, with the
  * reasons, and the way back: the detail of an event (Obnovit is there, #308) and „Odblokovat“.
  * Deactivating an event and blocking a user happen where the superadmin finds them: on the
  * event's detail and the user's profile.
@@ -43,9 +44,11 @@ export function AdminOverviewPage({ viewerId }: { viewerId: string }) {
       <PageBand
         variant="section"
         title="Správa HobbyHubu"
-        description="Deaktivované akce a zablokovaní uživatelé. Akci deaktivuješ na jejím detailu, uživatele zablokuješ na jeho profilu."
+        description="Nahlášení, deaktivované akce a zablokovaní uživatelé. Akci deaktivuješ na jejím detailu, uživatele zablokuješ na jeho profilu."
       />
       <div className={cn(PAGE, "gap-10")}>
+        {/* what waits for the superadmin first (#542); its own query, so it shows on its own */}
+        <AdminReports viewerId={viewerId} />
         {query.error ? (
           <Alert variant="destructive">
             <AlertTitle>Správu se nepodařilo načíst</AlertTitle>

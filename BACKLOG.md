@@ -843,7 +843,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
 
 > Sprint 5 (#67).
 
-- Model `Report`: `targetType` (`user` / `event` / `group` / `rating` / `participant_rating`), `targetId`, `reason` (`spam` / `fraud` / `inappropriate` / `other`), `comment?`, `reporterId`, `status` (`open` / `rejected` / `resolved`).
+- Model `Report`: `targetType` (`user` / `event` / `group` / `rating` / `participant_rating`), `targetId`, `reason` (`spam` / `fraud` / `inappropriate` / `dangerous` / `other`; `dangerous` přidalo #542), `comment?` (max. 500 znaků), `reporterId`, `status` (`open` / `rejected` / `resolved`).
 - `POST /api/reports` jen přihlášený. Nahlášení samo nic neskryje. Nahlášený se nedozví, kdo ho nahlásil (`reporterId` nikdy nejde ven mimo admin API).
 - FE: „Nahlásit“ (menu ⋯) u akce, profilu, skupiny a hodnocení, dialog s důvodem.
 - Hodnocení účastníka má vlastní typ `participant_rating` (PO 4. 11.): je s komentářem na veřejném profilu a `targetId` bez cizího klíče by z `rating` nepoznal tabulku. Hotové nejpozději s komentáři na profilu.
@@ -1088,6 +1088,6 @@ Dokud tým nebo PO nerozhodne jinak, agent použije výchozí volbu.
 
 ## Mimo MVP (agent nedělá)
 
-Chat a soukromé zprávy, QR docházka, evidence docházky (B-072, odložená), poloha zařízení (GPS), náhradníci, opakované akce, doporučení podle navštívených akcí (#72), kalendářní pohled, přidání do Google Kalendáře, akce z vnějších zdrojů, reklamy, prémium pro uživatele.
+Chat a soukromé zprávy, QR docházka, evidence docházky (B-072, odložená), poloha zařízení (GPS), náhradníci, opakované akce, doporučení podle navštívených akcí (#72), kalendářní pohled, akce z vnějších zdrojů, reklamy, prémium pro uživatele.
 
-Upozornění v aplikaci (centrum upozornění B-044, #86) a přátelé (B-017) se do scope dostaly na planningu sprintu 4 (PO 10. 11., `docs/zapis-planning-sprint4.md`). Oblíbené a podobné akce, Najdi parťáka (swipe), skupiny na mapě, tarify s paywallem, topování a propagace akce na planningu sprintu 5 (25. 11., `docs/zapis-planning-sprint5.md`, Fáze 7 a 9).
+Upozornění v aplikaci (centrum upozornění B-044, #86) a přátelé (B-017) se do scope dostaly na planningu sprintu 4 (PO 10. 11., `docs/zapis-planning-sprint4.md`). Oblíbené a podobné akce, Najdi parťáka (swipe), skupiny na mapě, tarify s paywallem, topování a propagace akce na planningu sprintu 5 (25. 11., `docs/zapis-planning-sprint5.md`, Fáze 7 a 9). Přidání do kalendáře (.ics a Google Kalendář) se do scope dostalo z produktového auditu 29. 11. (PO-05 v #515, issue #520); jako nová funkce ho PO schvaluje dodatečně, jak se tým domluvil.
