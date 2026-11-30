@@ -88,8 +88,8 @@ export function decideJoin(state: JoinState, now: Date): JoinDecision {
     return { ok: false, refusal: 'PARTICIPATION_REFUSED' };
   }
   // a request takes no place, but a full event takes none either (B-031):
-  // the organizer couldn't approve it, and waiting lists are not in the MVP;
-  // the people off the app (#556) fill it as well
+  // the organizer couldn't approve it; a full event has a waitlist instead
+  // (PO-08); the people off the app (#556) fill it as well
   if (wouldOverfill(state.maxParticipants, state, 1)) {
     return { ok: false, refusal: 'EVENT_FULL' };
   }

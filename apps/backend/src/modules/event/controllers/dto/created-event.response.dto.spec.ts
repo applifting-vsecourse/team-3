@@ -41,6 +41,7 @@ const created: EventDetailView = {
   whatToBring: null,
   participants: [],
   myParticipation: null,
+  isOnWaitlist: false,
   viewerSignedIn: true,
   canManage: true,
   canEdit: true,

@@ -35,6 +35,7 @@ const anEvent = (overrides: Partial<MyEvent> = {}): MyEvent => ({
   distanceKm: null,
   status: 'published',
   myParticipation: 'approved',
+  isOnWaitlist: false,
   pendingRequests: null,
   myEventStars: null,
   myRatingDeleted: false,

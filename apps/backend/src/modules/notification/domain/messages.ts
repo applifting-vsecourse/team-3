@@ -203,6 +203,22 @@ export const composeMessage = (
           action: { label: 'Zobrazit akci', url: page },
         },
       };
+    // PO-08 (#547): first come, first served – the e-mail says so, the place isn't held
+    case 'place-freed':
+      return {
+        subject: `Uvolnilo se místo: ${event.title}`,
+        email: {
+          preview: `Na akci ${title} se uvolnilo místo.`,
+          heading: 'Uvolnilo se místo',
+          paragraphs: [
+            `Na akci ${title}, která bude ${when}, se uvolnilo místo. Čekáš na něj, tak ti dáváme vědět.`,
+            'Místo dostane ten, kdo se přihlásí první – nikomu ho nedržíme.',
+          ],
+          details: [],
+          quote: null,
+          action: { label: 'Přihlásit se na akci', url: page },
+        },
+      };
     case 'event-hidden':
       return {
         subject: `Akce skrytá správcem: ${event.title}`,

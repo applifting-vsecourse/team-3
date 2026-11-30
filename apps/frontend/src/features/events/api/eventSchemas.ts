@@ -90,6 +90,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   participants: z.array(eventParticipantSchema).nullable(),
   /** The signed-in user's own participation; null for a visitor or someone not in. */
   myParticipation: z.enum(["pending", "approved", "rejected", "removed"]).nullable(),
+  /** The viewer waits for a place on the full event (PO-08, #547); not a participation. */
+  isOnWaitlist: z.boolean().default(false),
   /** Whether the API saw a valid session; false with a cached user = the session expired. */
   viewerSignedIn: z.boolean(),
   /** The organizer or, for a group's event, any of the group's admins (B-055). */
@@ -161,6 +163,8 @@ export type MyEventsTab = "attending" | "organizing" | "groups" | "past"
 export const myEventSchema = publicEventSchema.extend({
   status: z.enum(["published", "cancelled"]),
   myParticipation: z.enum(["approved", "pending"]).nullable(),
+  /** I wait for a place on the full event (PO-08, #547); only under `attending`. */
+  isOnWaitlist: z.boolean().default(false),
   /** Requests waiting for approval; only under `organizing`. */
   pendingRequests: z.number().nullable(),
   /** The stars I gave the event (#66); null while I haven't rated it — Proběhlé (#367). */

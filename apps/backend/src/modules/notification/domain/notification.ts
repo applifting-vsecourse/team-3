@@ -98,6 +98,12 @@ export type Notification =
   | { type: 'participant-joined'; eventId: string; participantId: string }
   /** The organizer hears a participant gave up their place. */
   | { type: 'participant-left'; eventId: string; participantId: string }
+  /**
+   * Everyone waiting for a place on the full event hears one is free (PO-08,
+   * #547): a participant left or the maximum went up. Whoever joins first
+   * has it; nothing is reserved, so the event is never overbooked.
+   */
+  | { type: 'place-freed'; eventId: string }
   /** Every active member of the group hears what its admin announced (#194). */
   | { type: 'group-announcement'; announcementId: string }
   /** Every approved participant hears what the organizer wrote them (#176). */
