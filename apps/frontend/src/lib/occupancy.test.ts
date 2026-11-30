@@ -17,6 +17,7 @@ import {
   occupancyStatus,
   occupancySummary,
   offAppExtra,
+  offAppOnlyClause,
   offAppShare,
   placesLeftLabel,
   takenCount,
@@ -244,6 +245,13 @@ describe("people off the app (#556)", () => {
     expect(offAppShare(0)).toBeNull()
     expect(offAppExtra(1)).toBe("+1 mimo aplikaci")
     expect(offAppExtra(0)).toBeNull()
+    expect(offAppOnlyClause(1)).toBe("mimo aplikaci jde 1 člověk")
+    expect(offAppOnlyClause(3)).toBe("mimo aplikaci jdou 3 lidi")
+    expect(offAppOnlyClause(5)).toBe("mimo aplikaci jde 5 lidí")
+    expect(offAppOnlyClause(1, true)).toBe("mimo aplikaci byl 1 člověk")
+    expect(offAppOnlyClause(2, true)).toBe("mimo aplikaci byli 2 lidi")
+    expect(offAppOnlyClause(5, true)).toBe("mimo aplikaci bylo 5 lidí")
+    expect(offAppOnlyClause(0)).toBeNull()
     expect(occupancyCountWithShare(occupancy(3, 6, 12, { offAppCount: 5 }))).toBe(
       "8 z 12, z toho 5 mimo aplikaci",
     )

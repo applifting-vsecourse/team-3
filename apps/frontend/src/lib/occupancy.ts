@@ -52,6 +52,26 @@ export const offAppShare = (offAppCount: number): string | null =>
 export const offAppExtra = (offAppCount: number): string | null =>
   offAppCount > 0 ? `+${offAppCount} mimo aplikaci` : null
 
+/**
+ * Only people off the app so far (#556), the second half of „Z aplikace zatím nikdo nejde, …“:
+ * „mimo aplikaci jde 5 lidí“ (`isPast`: „… bylo 5 lidí“), the verb agreeing with the count;
+ * null when there are none.
+ */
+export function offAppOnlyClause(offAppCount: number, isPast = false): string | null {
+  if (offAppCount <= 0) return null
+  const isFew = offAppCount >= 2 && offAppCount <= 4
+  const verb = isPast
+    ? offAppCount === 1
+      ? "byl"
+      : isFew
+        ? "byli"
+        : "bylo"
+    : isFew
+      ? "jdou"
+      : "jde"
+  return `mimo aplikaci ${verb} ${peopleLabel(offAppCount)}`
+}
+
 /** The count with its share off the app (#556): „8 z 12, z toho 5 mimo aplikaci“. */
 export const occupancyCountWithShare = (
   occupancy: Pick<Occupancy, "approvedCount" | "offAppCount" | "maxParticipants">,

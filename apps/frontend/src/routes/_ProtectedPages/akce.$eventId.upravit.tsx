@@ -16,6 +16,7 @@ import { EventForm } from "@/features/events/components/EventForm"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useLeaveEditForm } from "@/features/events/hooks/useLeaveEditForm"
 import { useUpdateEvent } from "@/features/events/hooks/useUpdateEvent"
+import { editFormValues } from "@/features/events/lib/editFormValues"
 import { editRefusal } from "@/features/events/lib/editRefusal"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 
@@ -93,23 +94,7 @@ function EditEventPage() {
               mode="edit"
               catalog={catalog}
               approvedCount={event.approvedCount}
-              initialValues={{
-                title: event.title,
-                description: event.description,
-                activityId: event.activity.id,
-                localityId: event.locality.id,
-                lat: event.lat,
-                lng: event.lng,
-                address: event.address,
-                startsAt: event.startsAt.toISOString(),
-                endsAt: event.endsAt?.toISOString() ?? null,
-                minParticipants: event.minParticipants,
-                maxParticipants: event.maxParticipants,
-                offAppCount: event.offAppCount,
-                approvalMode: event.approvalMode,
-                // only the organizer has it (#86): a fellow group admin's form leaves it out
-                emailOnJoin: event.emailOnJoin ?? undefined,
-              }}
+              initialValues={editFormValues(event)}
               initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
               isSubmitting={updateEvent.isPending}
               errorMessage={updateEvent.error?.message}

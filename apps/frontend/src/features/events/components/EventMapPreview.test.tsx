@@ -40,7 +40,9 @@ describe("EventMapPreview (#56)", () => {
 
     const preview = screen.getByRole("region", { name: "Náhled akce" })
     expect(within(preview).getByRole("link", { name: event.title })).toBeInTheDocument()
-    const line = within(preview).getByText(/^17:30 · /)
+    const line = within(preview).getByText(
+      (_, el) => el?.tagName === "SPAN" && (el.textContent ?? "").startsWith("17:30 · "),
+    )
     const summary = within(preview).getByText(event.summary!)
     // the time and the place first, the description after them, at most two lines
     expect(line.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

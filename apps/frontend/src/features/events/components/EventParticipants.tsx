@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
 import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
-import { occupancyCount, offAppExtra, takenCount } from "@/lib/occupancy"
+import { occupancyCount, offAppExtra, offAppOnlyClause, takenCount } from "@/lib/occupancy"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 
@@ -52,6 +52,8 @@ export function EventParticipants({
     person.id === viewerId ? "Ty" : person.name
   // why the count is more than the names (#556): they have none to show
   const extra = offAppExtra(offAppCount)
+  // nobody from the app yet: a whole clause, not „+5“ mid-sentence (review #566)
+  const offAppOnly = offAppOnlyClause(offAppCount, isClosed)
 
   return (
     <section className="flex flex-col gap-2">
@@ -65,9 +67,9 @@ export function EventParticipants({
       {/* nobody yet, whoever looks: no names to promise (review #269) */}
       {approvedCount === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {extra
+          {offAppOnly
             ? // only the organizer's people so far (#556): nobody from the app to name
-              `Z aplikace ${isClosed ? "nikdo nebyl" : "zatím nikdo nejde"}, ${extra}.`
+              `Z aplikace ${isClosed ? "nikdo nebyl" : "zatím nikdo nejde"}, ${offAppOnly}.`
             : isClosed
               ? "Nikdo se nepřihlásil."
               : "Zatím se nikdo nepřihlásil."}

@@ -44,6 +44,31 @@ export function formatEventDay(date: Date): string {
   return `${capitalize(weekday)} ${day}. ${month}.`
 }
 
+// The weekday as a sentence needs it (QA-16), never „v po 12. 10.“ or „do po 2. 11.“:
+// „v/ve“ + the locative, „do“ + the genitive.
+const WEEKDAY_IN_SENTENCE: Record<string, { on: string; until: string }> = {
+  po: { on: "v pondělí", until: "do pondělí" },
+  út: { on: "v úterý", until: "do úterý" },
+  st: { on: "ve středu", until: "do středy" },
+  čt: { on: "ve čtvrtek", until: "do čtvrtka" },
+  pá: { on: "v pátek", until: "do pátku" },
+  so: { on: "v sobotu", until: "do soboty" },
+  ne: { on: "v neděli", until: "do neděle" },
+}
+
+function dayInSentence(date: Date, preposition: "on" | "until"): string {
+  const { weekday, day, month } = startParts(date)
+  const words = WEEKDAY_IN_SENTENCE[weekday.toLocaleLowerCase("cs")]
+  const fallback = `${preposition === "on" ? "v" : "do"} ${weekday}`
+  return `${words?.[preposition] ?? fallback} ${day}. ${month}.`
+}
+
+/** „Akce proběhla v pondělí 12. 10.“, „ve středu 14. 10.“ */
+export const formatOnEventDay = (date: Date): string => dayInSentence(date, "on")
+
+/** „Hodnotit jde … do pondělí 2. 11.“, „do středy 4. 11.“ */
+export const formatUntilDay = (date: Date): string => dayInSentence(date, "until")
+
 /** "Pá 23. 10. · 17:30" */
 export function formatEventStart(date: Date): string {
   return `${formatEventDay(date)} · ${startParts(date).time}`

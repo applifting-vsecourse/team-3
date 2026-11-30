@@ -43,9 +43,11 @@ enum ProfileVisibility {
   @@map("profile_visibility")
 }
 
-/// B-020: úroveň akce (začátečník / pokročilý / všichni).
+/// B-020, #543: pro koho akce je – pro všechny, začátečníky, středně
+/// pokročilé, pokročilé. Neuvedená úroveň = null na akci.
 enum EventLevel {
   beginner
+  intermediate
   advanced
   all
 
@@ -418,10 +420,12 @@ model Event {
   /// Kolik lidí jde mimo aplikaci (#556): zadá je organizátor, počítají se do minima
   /// i maxima (schválení + mimo aplikaci ≤ maxParticipants), nemají jméno ani profil.
   offAppCount     Int             @default(0)
-  /// Kč, celé číslo
-  price           Int?
+  /// Praktické údaje (#543), vše nepovinné. Cena v Kč na osobu, celé číslo:
+  /// 0 = zdarma, null = neuvedeno (nikdy se neukáže jako „zdarma“).
+  priceCzk        Int?            @map("price")
   level           EventLevel?
-  equipment       String?
+  /// „Co s sebou“, nejvýš 200 znaků (hlídá DTO)
+  whatToBring     String?         @map("equipment")
   approvalMode    ApprovalMode    @default(open)
   /// Organizátor chce e-mail ke každé přihlášce na akci bez schvalování (#86);
   /// upozornění v centru dostane vždy, žádosti o účast chodí e-mailem vždy.

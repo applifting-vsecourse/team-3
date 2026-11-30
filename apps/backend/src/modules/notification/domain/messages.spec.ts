@@ -144,6 +144,7 @@ describe('composeMessage', () => {
             },
           },
           place: null,
+          price: null,
         },
       },
       context({ person: null }),
@@ -168,7 +169,11 @@ describe('composeMessage', () => {
       to: 'Kavárna Louvre, Praha 1',
     };
     const placeOnly = composeMessage(
-      { type: 'event-changed', eventId: 'e1', change: { when: null, place } },
+      {
+        type: 'event-changed',
+        eventId: 'e1',
+        change: { when: null, place, price: null },
+      },
       context({ person: null }),
     );
     const both = composeMessage(
@@ -184,6 +189,7 @@ describe('composeMessage', () => {
             },
           },
           place,
+          price: null,
         },
       },
       context({ person: null }),
@@ -208,6 +214,65 @@ describe('composeMessage', () => {
     ]);
   });
 
+  // #543: those signed up pay it, so a new price is their news
+  it('a new price tells the new and the old one; free and not given say so', () => {
+    const priced = (
+      from: number | null,
+      to: number | null,
+    ): ReturnType<typeof composeMessage> =>
+      composeMessage(
+        {
+          type: 'event-changed',
+          eventId: 'e1',
+          change: { when: null, place: null, price: { from, to } },
+        },
+        context({ person: null }),
+      );
+
+    expect(priced(0, 150).email.paragraphs[0]).toBe(
+      'U akce „Deskovky ve středu“ se změnila cena.',
+    );
+    expect(priced(0, 150).email.details).toEqual([
+      { label: 'Cena', value: '150 Kč na osobu (dříve zdarma)' },
+    ]);
+    expect(priced(null, 1200).email.details).toEqual([
+      { label: 'Cena', value: '1\u00a0200 Kč na osobu (dříve neuvedena)' },
+    ]);
+    expect(priced(80, 0).email.details).toEqual([
+      { label: 'Cena', value: 'Zdarma (dříve 80 Kč na osobu)' },
+    ]);
+  });
+
+  it('time, place and price together: one verb by the first noun, all three listed', () => {
+    const message = composeMessage(
+      {
+        type: 'event-changed',
+        eventId: 'e1',
+        change: {
+          when: {
+            from: { startsAt: event.startsAt, endsAt: null },
+            to: {
+              startsAt: new Date('2026-11-12T17:00:00.000Z'),
+              endsAt: null,
+            },
+          },
+          place: { from: 'A', to: 'B' },
+          price: { from: 100, to: 120 },
+        },
+      },
+      context({ person: null }),
+    );
+
+    expect(message.email.paragraphs[0]).toBe(
+      'U akce „Deskovky ve středu“ se změnil termín, místo i cena.',
+    );
+    expect(message.email.details.map(({ label }) => label)).toEqual([
+      'Nový termín',
+      'Nové místo',
+      'Cena',
+    ]);
+  });
+
   it('a moved pin with the same address says the position changed', () => {
     const message = composeMessage(
       {
@@ -216,6 +281,7 @@ describe('composeMessage', () => {
         change: {
           when: null,
           place: { from: event.address, to: event.address },
+          price: null,
         },
       },
       context({ person: null }),
@@ -360,7 +426,11 @@ describe('composeMessage', () => {
         {
           type: 'event-changed',
           eventId: 'e1',
-          change: { when: null, place: { from: 'A', to: 'B' } },
+          change: {
+            when: null,
+            place: { from: 'A', to: 'B' },
+            price: null,
+          },
         },
         context(),
       ),

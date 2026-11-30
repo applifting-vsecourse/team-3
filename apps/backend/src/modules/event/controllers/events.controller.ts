@@ -143,6 +143,10 @@ export class EventsController {
         emailOnJoin: body.emailOnJoin ?? false,
         groupId: body.groupId ?? null,
         visibility: body.visibility ?? 'public',
+        priceCzk: body.priceCzk ?? null,
+        level: body.level ?? null,
+        // an empty „Co s sebou“ is none (#543)
+        whatToBring: body.whatToBring || null,
       },
       user.id,
     );
@@ -483,6 +487,9 @@ export class EventsController {
         // an emptied description is no description
         description:
           body.description === undefined ? undefined : body.description || null,
+        // likewise an emptied „Co s sebou“ (#543); null clears it
+        whatToBring:
+          body.whatToBring === undefined ? undefined : body.whatToBring || null,
         startsAt: body.startsAt ? new Date(body.startsAt) : undefined,
         // null clears the end, a missing field keeps it
         endsAt:

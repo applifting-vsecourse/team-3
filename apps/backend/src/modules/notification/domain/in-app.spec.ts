@@ -101,7 +101,11 @@ describe('composeEventInApp', () => {
       'Akce „Deskovky ve středu“ už není dostupná.',
     ],
     [
-      { type: 'event-changed', eventId: 'e1', change: { when, place: null } },
+      {
+        type: 'event-changed',
+        eventId: 'e1',
+        change: { when, place: null, price: null },
+      },
       'event_changed',
       'U akce „Deskovky ve středu“ se změnil termín.',
     ],
@@ -151,7 +155,7 @@ describe('composeEventInApp', () => {
       {
         type: 'event-changed',
         eventId: 'e1',
-        change: { when, place: { from: 'A', to: 'B' } },
+        change: { when, place: { from: 'A', to: 'B' }, price: null },
       },
       { type: 'event-cancelled', eventId: 'e1' },
     ];

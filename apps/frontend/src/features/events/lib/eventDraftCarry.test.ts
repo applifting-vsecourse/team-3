@@ -8,6 +8,7 @@ import {
   fitCarriedDraft,
   isDraftEmpty,
   peekEventDraft,
+  peekEventDraftCopyId,
 } from "./eventDraftCarry"
 
 const empty: EventFormValues = {
@@ -25,6 +26,10 @@ const empty: EventFormValues = {
   approvalMode: "open",
   emailOnJoin: false,
   visibility: "public",
+  priceKind: "none",
+  price: "",
+  level: "none",
+  whatToBring: "",
   description: "",
   image: { kind: "none" },
 }
@@ -59,6 +64,16 @@ describe("carrying a draft over „Pořádá“ (QA-11)", () => {
     expect(peekEventDraft("g1")).toBe(typed)
     clearEventDraft()
     expect(peekEventDraft("g1")).toBeUndefined()
+  })
+
+  // #521 × #534: the copy's photo is only a preview in the draft, the next form downloads it
+  it("carries the event a copy was made of along with the draft", () => {
+    carryEventDraft("g1", typed, "e1")
+
+    expect(peekEventDraftCopyId(null)).toBeUndefined()
+    expect(peekEventDraftCopyId("g1")).toBe("e1")
+    carryEventDraft(null, typed)
+    expect(peekEventDraftCopyId(null)).toBeUndefined()
   })
 
   it("counts only what was typed, not the starting choices", () => {

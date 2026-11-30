@@ -21,6 +21,7 @@ import {
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_MAX_PARTICIPANTS,
   EVENT_TITLE_MAX_LENGTH,
+  EventPracticalInfoDto,
   ParsableDate,
 } from './create-event.dto';
 
@@ -41,11 +42,12 @@ const IsPartOfPlace = (): PropertyDecorator =>
 /**
  * PATCH /events/:id (B-028, #41): the fields the form lets the organizer
  * change. Not the activity nor the way of joining (design decision for
- * D-02): sending them is a 400 thanks to `forbidNonWhitelisted`. Rules that
- * need the stored event (max ≥ min, max ≥ approved + off the app, a future start) are the
- * service's.
+ * D-02): sending them is a 400 thanks to `forbidNonWhitelisted`. The
+ * practical facts (#543) come from `EventPracticalInfoDto`. Rules that
+ * need the stored event (max ≥ min, max ≥ approved + off the app, a
+ * future start) are the service's.
  */
-export class UpdateEventDto {
+export class UpdateEventDto extends EventPracticalInfoDto {
   @ApiPropertyOptional({ maxLength: EVENT_TITLE_MAX_LENGTH })
   @IsOptionalNotNull()
   @Transform(trim)

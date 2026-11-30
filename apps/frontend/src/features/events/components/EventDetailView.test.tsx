@@ -111,7 +111,7 @@ describe("EventDetailView", () => {
 
       expect(screen.getByRole("heading", { name: "Kdo jde · 2 z 12" })).toBeInTheDocument()
       expect(
-        screen.getByText("Z aplikace zatím nikdo nejde, +2 mimo aplikaci."),
+        screen.getByText("Z aplikace zatím nikdo nejde, mimo aplikaci jdou 2 lidi."),
       ).toBeInTheDocument()
       expect(screen.queryByText("Zatím se nikdo nepřihlásil.")).not.toBeInTheDocument()
     })
