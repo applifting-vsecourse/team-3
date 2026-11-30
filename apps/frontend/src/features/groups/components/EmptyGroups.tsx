@@ -43,10 +43,14 @@ export function EmptyGroups({
 }: EmptyGroupsProps) {
   const isEverywhere = search.lokalita === ALL_LOCALITIES_SLUG
   const hasActivity = search.kategorie !== undefined || search.aktivita !== undefined
+  const isUpcomingOnly = search.akce !== undefined
   const filters = catalog
     ? [
+        // the searched text is a filter too, and the narrowest one, as on /akce (QA-12, #535)
+        search.q !== undefined && `„${search.q}“`,
         localityName(search.lokalita ?? ALL_LOCALITIES_SLUG, catalog.localities),
         selectionLabel(toActivitySelection(search), catalog.categories),
+        isUpcomingOnly && "Jen s nadcházející akcí",
       ]
         .filter(Boolean)
         .join(" · ")
@@ -89,6 +93,16 @@ export function EmptyGroups({
           </ul>
         </section>
       ) : null}
+      {/* the searched text first: it is what the visitor typed last (QA-12, #535) */}
+      {search.q !== undefined ? (
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={() => onSearchChange({ q: undefined })}
+        >
+          Zrušit hledání
+        </Button>
+      ) : null}
       {isEverywhere ? null : (
         <Button
           variant="outline"
@@ -107,11 +121,24 @@ export function EmptyGroups({
           Zrušit typ aktivity
         </Button>
       ) : null}
+      {isUpcomingOnly ? (
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={() => onSearchChange({ akce: undefined })}
+        >
+          Ukázat i skupiny bez akce
+        </Button>
+      ) : null}
       {/* a button like the ones above (#469: ghost read as plain text, off their edge); the
           main one when there is nothing to widen, as „Založit akci“ in EmptyEvents */}
       <Button
         asChild
-        variant={isEverywhere && !hasActivity ? "default" : "outline"}
+        variant={
+          isEverywhere && !hasActivity && search.q === undefined && !isUpcomingOnly
+            ? "default"
+            : "outline"
+        }
         size="lg"
       >
         {isVisitor ? (
