@@ -28,6 +28,7 @@ import {
   createImage,
   deleteImage,
 } from '@/modules/image/repositories/image.repository';
+import { refundGroupEventToppings } from '@/modules/premium/repositories/topping-refund';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import {
@@ -427,6 +428,8 @@ export class GroupRepository {
         status: 'cancelled',
         cancelReason: GROUP_INACTIVE_CANCEL_REASON,
         cancelledAt: at,
+        // a cancelled event is no longer topped (#69), as in `EventRepository.cancelEvent`
+        promotedUntil: null,
       } as const;
       await tx.group.update({
         where: { id },
@@ -447,6 +450,8 @@ export class GroupRepository {
         where: { ...upcoming, status: 'hidden' },
         data: cancel,
       });
+      // their running toppings go back to the organizers, as with any cancel (#69)
+      await refundGroupEventToppings(tx, id, at);
       return cancelled.map((event) => event.id);
     });
   }

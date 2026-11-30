@@ -694,7 +694,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
 - **Připomínka účastníkům** den před akcí.
 - **Organizátorovi 48 a 24 h před akcí**, kolik lidí chybí do minima, s odkazy Sdílet / Topovat / Zrušit. Při naplněném minimu nepřijde.
 - **Výzva k hodnocení** (#65, sprint 4): denní dávka ve 21:00 v pražském čase, všem `approved` a zakladateli akce (odkaz na hodnocení z B-060). Účastníkům „Ohodnoť akci“, organizátorovi „Ohodnoť účastníky“ (E-01 typy 11 a 12). Akce skončené po večerní dávce nebo bez `endsAt` (konec pražského dne) přijdou na řadu další večer. Výzvy jen k akcím ukončeným od aktivace evidované migrací a za posledních 48 hodin. Neúspěšná odeslání se opakují nejvýše třikrát celkem na příjemce a akci, potvrzená odeslání se evidují v `NotificationLog`. Zrušené, skryté a smazané akce a akce pod minimem se neposílají; příjemci a omezení doručení v `modules/notification/README.md`. Připomínky před akcí a chybějící lidé jsou mimo sprint 4.
-- **Připomínky před akcí** (#405): účastníkům 24 až 20 h před začátkem, organizátorovi 48–44 a 24–20 h před začátkem jen pod minimem; stejný plánovač, `NotificationLog` a tři pokusy jako výzva k hodnocení. „Topovat“ jen s `TOPPING_ENABLED` (B-073 zatím není). Podrobnosti v `modules/notification/README.md`.
+- **Připomínky před akcí** (#405): účastníkům 24 až 20 h před začátkem, organizátorovi 48–44 a 24–20 h před začátkem jen pod minimem; stejný plánovač, `NotificationLog` a tři pokusy jako výzva k hodnocení. „Topovat akci“ jen s `PREMIUM_ENABLED` a jen u akce, kterou jde topovat (B-073). Podrobnosti v `modules/notification/README.md`.
 
 **Hotovo, když:**
 
@@ -917,6 +917,8 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
 - Za paywall navrhujeme (planning sprintu 5): zakládání privátních akcí ve skupinách (= „jen pro členy“, #70), hledání parťáka (B-092), propagaci akce (B-074) a topování akce (B-073).
 - Zamčená funkce ukáže, který tarif ji odemkne, s odkazem na tarify.
 - Paywall platí jen pro nově založené: akce jen pro členy, které skupiny založily dřív, zůstanou.
+- Tarif Plus obsahuje 3 topování měsíčně, nevyužitá se nepřevádějí; další topování jde dokoupit i bez Plus, stejnou simulovanou platbou (PO 29. 11.).
+- Kdo přijde na platbu z topování akce (B-073), vrátí se po „zaplacení“ na detail té akce s otevřeným dialogem a topování dokončí (PO 29. 11.).
 
 ---
 
@@ -930,10 +932,13 @@ Ve sprintu 5 se nedělá a zatím ani není placená funkce (#68, #82).
 
 `US-15` · FS · M · závisí na: B-071, B-025 · #69
 
-- Topování (vyšší pozice v seznamu) je za paywallem (B-071).
+- Topování (vyšší pozice v seznamu) je za paywallem (B-071): z 3 topování měsíčně v Plus, nebo dokoupené (PO 29. 11.).
+- „Topovat akci“ je v detailu akce, jen pro organizátora. Otevře dialog nad detailem: s topováním k dispozici „Použít 1 ze 3 topování? Akce bude nahoře do …“ Potvrdit / Zrušit; bez něj nabídne Plus nebo dokoupení jednoho topování a po „zaplacení“ se na dialog vrátí (PO 29. 11.).
+- Topování platí 3 dny, nejdéle do začátku akce (PO 29. 11. „omezený čas“, 3 dny návrh týmu v #69). Topovat jde jen veřejnou akci.
 - Topovaná akce: nahoře ve výpisu (v rámci filtrů), odlišená na mapě, štítek „Topováno“ v tlumeném stylu (ne jako reklama, ne `primary`). Topovaná akce je vždy označená, placené zvýhodnění neskrýváme (#354).
-- Topování končí začátkem nebo zrušením akce.
-- E-mail organizátorovi 48 a 24 h před akcí, kolik lidí chybí do minima, nabízí Sdílet / Topovat / Zrušit (#405).
+- Topování končí začátkem nebo zrušením akce; při zrušení se běžící topování vrátí (návrh týmu v #69). Topování z tarifu vrácené až v dalším měsíci (topováno 30. 11., zrušeno 1. 12.) se připíše k měsíci, kdy se vrátilo, tedy v prosinci jsou 4.
+- S vypnutým `PREMIUM_ENABLED` se topování neuplatní: žádná akce není „Topováno“ ani se nepředřazuje; `promotedUntil` v databázi zůstane a po zapnutí znovu platí, dokud neuplyne.
+- E-mail organizátorovi 48 a 24 h před akcí, kolik lidí chybí do minima, nabízí Sdílet / Topovat / Zrušit (#405); „Topovat akci“ vede na detail akce s otevřeným dialogem (PO 29. 11.).
 
 **Hotovo, když:**
 

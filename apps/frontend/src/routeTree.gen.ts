@@ -19,8 +19,10 @@ import { Route as OchranaOsobnichUdajuRouteImport } from './routes/ochrana-osobn
 import { Route as PodminkyRouteImport } from './routes/podminky'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as TarifyRouteImport } from './routes/tarify'
 import { Route as ZapomenuteHesloRouteImport } from './routes/zapomenute-heslo'
 import { Route as ProtectedPagesPartaciRouteImport } from './routes/_ProtectedPages/partaci'
+import { Route as ProtectedPagesPlatbaRouteImport } from './routes/_ProtectedPages/platba'
 import { Route as ProtectedPagesSpravaRouteImport } from './routes/_ProtectedPages/sprava'
 import { Route as ProtectedPagesUpozorneniRouteImport } from './routes/_ProtectedPages/upozorneni'
 import { Route as ProtectedPagesVitejRouteImport } from './routes/_ProtectedPages/vitej'
@@ -94,6 +96,11 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TarifyRoute = TarifyRouteImport.update({
+  id: '/tarify',
+  path: '/tarify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ZapomenuteHesloRoute = ZapomenuteHesloRouteImport.update({
   id: '/zapomenute-heslo',
   path: '/zapomenute-heslo',
@@ -102,6 +109,11 @@ const ZapomenuteHesloRoute = ZapomenuteHesloRouteImport.update({
 const ProtectedPagesPartaciRoute = ProtectedPagesPartaciRouteImport.update({
   id: '/partaci',
   path: '/partaci',
+  getParentRoute: () => ProtectedPagesRoute,
+} as any)
+const ProtectedPagesPlatbaRoute = ProtectedPagesPlatbaRouteImport.update({
+  id: '/platba',
+  path: '/platba',
   getParentRoute: () => ProtectedPagesRoute,
 } as any)
 const ProtectedPagesSpravaRoute = ProtectedPagesSpravaRouteImport.update({
@@ -243,8 +255,10 @@ export interface FileRoutesByFullPath {
   '/podminky': typeof PodminkyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/tarify': typeof TarifyRoute
   '/zapomenute-heslo': typeof ZapomenuteHesloRoute
   '/partaci': typeof ProtectedPagesPartaciRoute
+  '/platba': typeof ProtectedPagesPlatbaRoute
   '/sprava': typeof ProtectedPagesSpravaRoute
   '/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/vitej': typeof ProtectedPagesVitejRoute
@@ -279,8 +293,10 @@ export interface FileRoutesByTo {
   '/podminky': typeof PodminkyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/tarify': typeof TarifyRoute
   '/zapomenute-heslo': typeof ZapomenuteHesloRoute
   '/partaci': typeof ProtectedPagesPartaciRoute
+  '/platba': typeof ProtectedPagesPlatbaRoute
   '/sprava': typeof ProtectedPagesSpravaRoute
   '/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/vitej': typeof ProtectedPagesVitejRoute
@@ -317,8 +333,10 @@ export interface FileRoutesById {
   '/podminky': typeof PodminkyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/tarify': typeof TarifyRoute
   '/zapomenute-heslo': typeof ZapomenuteHesloRoute
   '/_ProtectedPages/partaci': typeof ProtectedPagesPartaciRoute
+  '/_ProtectedPages/platba': typeof ProtectedPagesPlatbaRoute
   '/_ProtectedPages/sprava': typeof ProtectedPagesSpravaRoute
   '/_ProtectedPages/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/_ProtectedPages/vitej': typeof ProtectedPagesVitejRoute
@@ -355,8 +373,10 @@ export interface FileRouteTypes {
     | '/podminky'
     | '/reset-password'
     | '/signup'
+    | '/tarify'
     | '/zapomenute-heslo'
     | '/partaci'
+    | '/platba'
     | '/sprava'
     | '/upozorneni'
     | '/vitej'
@@ -391,8 +411,10 @@ export interface FileRouteTypes {
     | '/podminky'
     | '/reset-password'
     | '/signup'
+    | '/tarify'
     | '/zapomenute-heslo'
     | '/partaci'
+    | '/platba'
     | '/sprava'
     | '/upozorneni'
     | '/vitej'
@@ -428,8 +450,10 @@ export interface FileRouteTypes {
     | '/podminky'
     | '/reset-password'
     | '/signup'
+    | '/tarify'
     | '/zapomenute-heslo'
     | '/_ProtectedPages/partaci'
+    | '/_ProtectedPages/platba'
     | '/_ProtectedPages/sprava'
     | '/_ProtectedPages/upozorneni'
     | '/_ProtectedPages/vitej'
@@ -466,6 +490,7 @@ export interface RootRouteChildren {
   PodminkyRoute: typeof PodminkyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
+  TarifyRoute: typeof TarifyRoute
   ZapomenuteHesloRoute: typeof ZapomenuteHesloRoute
   AkceEventIdRoute: typeof AkceEventIdRoute
   PozvankaCodeRoute: typeof PozvankaCodeRoute
@@ -546,6 +571,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tarify': {
+      id: '/tarify'
+      path: '/tarify'
+      fullPath: '/tarify'
+      preLoaderRoute: typeof TarifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/zapomenute-heslo': {
       id: '/zapomenute-heslo'
       path: '/zapomenute-heslo'
@@ -558,6 +590,13 @@ declare module '@tanstack/react-router' {
       path: '/partaci'
       fullPath: '/partaci'
       preLoaderRoute: typeof ProtectedPagesPartaciRouteImport
+      parentRoute: typeof ProtectedPagesRoute
+    }
+    '/_ProtectedPages/platba': {
+      id: '/_ProtectedPages/platba'
+      path: '/platba'
+      fullPath: '/platba'
+      preLoaderRoute: typeof ProtectedPagesPlatbaRouteImport
       parentRoute: typeof ProtectedPagesRoute
     }
     '/_ProtectedPages/sprava': {
@@ -726,6 +765,7 @@ declare module '@tanstack/react-router' {
 
 interface ProtectedPagesRouteChildren {
   ProtectedPagesPartaciRoute: typeof ProtectedPagesPartaciRoute
+  ProtectedPagesPlatbaRoute: typeof ProtectedPagesPlatbaRoute
   ProtectedPagesSpravaRoute: typeof ProtectedPagesSpravaRoute
   ProtectedPagesUpozorneniRoute: typeof ProtectedPagesUpozorneniRoute
   ProtectedPagesVitejRoute: typeof ProtectedPagesVitejRoute
@@ -748,6 +788,7 @@ interface ProtectedPagesRouteChildren {
 
 const ProtectedPagesRouteChildren: ProtectedPagesRouteChildren = {
   ProtectedPagesPartaciRoute: ProtectedPagesPartaciRoute,
+  ProtectedPagesPlatbaRoute: ProtectedPagesPlatbaRoute,
   ProtectedPagesSpravaRoute: ProtectedPagesSpravaRoute,
   ProtectedPagesUpozorneniRoute: ProtectedPagesUpozorneniRoute,
   ProtectedPagesVitejRoute: ProtectedPagesVitejRoute,
@@ -788,6 +829,7 @@ const rootRouteChildren: RootRouteChildren = {
   PodminkyRoute: PodminkyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
+  TarifyRoute: TarifyRoute,
   ZapomenuteHesloRoute: ZapomenuteHesloRoute,
   AkceEventIdRoute: AkceEventIdRoute,
   PozvankaCodeRoute: PozvankaCodeRoute,

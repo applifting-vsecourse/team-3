@@ -5,6 +5,7 @@ import {
   startOfNextPragueDay,
   startOfPragueDay,
 } from '@/modules/event/domain/prague-day';
+import { promotedFirst } from '@/modules/event/domain/promoted';
 import { GroupSummary, RecruitingGroup } from '@/modules/group/domain/group';
 import { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { distanceKm } from '@/shared/geo/distance';
@@ -95,6 +96,13 @@ export type HomeEventsInput = {
   now: Date;
   /** [0, 1), for the random pick; replaceable in tests. */
   random?: () => number;
+  /**
+   * Topped events go first in their sections (#69), as in a list with a place
+   * (`isPromotingList`): only the page of a locality. Not all of Czechia without one, nor the
+   * nearest events anywhere when the locality had nothing to join (#299): a far one would push
+   * out the near ones (review #567).
+   */
+  isPromoting?: boolean;
 };
 
 export type HomeEventSection = {
@@ -274,9 +282,12 @@ export const buildHomeEventSections = (
   const used = new Set<string>();
   const sections: HomeEventSection[] = [];
   for (const { key, limit, select } of selectors) {
-    const events = select(
-      candidates.filter((event) => !used.has(event.id)),
-    ).slice(0, limit);
+    // topped events first in every section they belong to (#69), in the section's own order
+    const chosen = select(candidates.filter((event) => !used.has(event.id)));
+    const events = (input.isPromoting ? promotedFirst(chosen) : chosen).slice(
+      0,
+      limit,
+    );
     if (events.length === 0) continue;
     events.forEach((event) => used.add(event.id));
     sections.push({

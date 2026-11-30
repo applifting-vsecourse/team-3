@@ -1,0 +1,239 @@
+import type { ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
+import { Check, RefreshCw } from "lucide-react"
+
+import { ROUTES } from "@/app/routes"
+import { PageBand } from "@/components/PageBand/PageBand"
+import { Seo } from "@/components/Seo"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { PAGE } from "@/lib/pageLayout"
+import { cn } from "@/lib/utils"
+
+import {
+  plansQueryOptions,
+  premiumStatusQueryOptions,
+} from "@/features/premium/api/premiumQueryOptions"
+import type { Plans } from "@/features/premium/api/premiumSchemas"
+import {
+  formatPlanDay,
+  formatPrice,
+  PRODUCT_SEARCH,
+  toppingDaysLabel,
+  toppingFirstSentence,
+} from "@/features/premium/lib/premiumCopy"
+
+type Row = { label: string; free: ReactNode; plus: ReactNode }
+
+const yes = (
+  <>
+    <Check
+      aria-hidden
+      className="size-4"
+    />
+    <span className="sr-only">Ano</span>
+  </>
+)
+
+const rowsOf = (plans: Plans): Row[] => [
+  { label: "Hledat akce a skupiny, chodit na ně", free: yes, plus: yes },
+  { label: "Pořádat akce a zakládat skupiny", free: yes, plus: yes },
+  {
+    label: `Topování akce (${toppingDaysLabel(plans.toppingDays)} první ve své lokalitě)`,
+    free: `Dokoupíš po 1 za ${formatPrice(plans.prices.topping)}`,
+    plus: `${plans.plusToppingsPerMonth} každý měsíc v ceně, další za ${formatPrice(plans.prices.topping)}`,
+  },
+  {
+    label: "Noví lidé denně v Najdi parťáka",
+    free: `${plans.friendRequestsPerDay.free}`,
+    plus: `${plans.friendRequestsPerDay.plus}`,
+  },
+  { label: "Cena", free: "Zdarma", plus: `${formatPrice(plans.prices.plus)} měsíčně` },
+]
+
+/** The questions a plan raises, answered beside the table on desktop (review #567). */
+const questionsOf = (plans: Plans): { question: string; answer: string }[] => [
+  {
+    question: "Co topování udělá?",
+    answer: `${toppingFirstSentence(plans.toppingDays)}, nejdéle do svého začátku, se štítkem „Topováno“ a značkou na mapě. Topovat jde jen veřejnou akci.`,
+  },
+  {
+    question: "Kdy se topování z Plus doplní?",
+    answer: `Prvního dne každého měsíce na ${plans.plusToppingsPerMonth}, dokud máš Plus. Nevyužitá se do dalšího měsíce nepřevádějí, dokoupená nepropadají.`,
+  },
+  {
+    question: "Co když topovanou akci zruším?",
+    answer: "Topování, které ještě běží, se ti vrátí.",
+  },
+  {
+    question: "Obnoví se Plus sám?",
+    answer:
+      "Ne. Platí měsíc od zaplacení. Když ho prodloužíš dřív, měsíc se přidá až za konec toho, který ti běží.",
+  },
+]
+
+/**
+ * /tarify (#354): Free and Plus side by side as one table, row by feature (Strava's „Free vs
+ * Subscription“ table), the price in the last row and the action under it. Plus is monthly and
+ * never renews by itself; a topping can be bought without it (PO 29. 11.). On desktop the
+ * questions it raises sit beside the table, so the page has no empty half (DESIGN.md › Layout).
+ */
+export function PlansPage({ viewerId }: { viewerId: string | null }) {
+  const plans = useQuery(plansQueryOptions())
+  const status = useQuery({
+    ...premiumStatusQueryOptions(viewerId ?? ""),
+    enabled: viewerId !== null,
+  })
+  const plusUntil = status.data?.plan === "plus" ? status.data.plusValidUntil : null
+
+  return (
+    <>
+      <Seo title="Tarify" />
+      <PageBand
+        title="Tarify"
+        description="Všechno podstatné je zdarma. Plus přidá topování akcí a víc lidí v Najdi parťáka."
+      />
+      <div className={cn(PAGE, "gap-8 pb-24")}>
+        {plans.isPending ? (
+          <div
+            aria-busy
+            aria-label="Načítám tarify"
+            className="flex flex-col gap-3"
+          >
+            {Array.from({ length: 6 }, (_, index) => (
+              <Skeleton
+                key={index}
+                className="h-10"
+              />
+            ))}
+          </div>
+        ) : plans.isError ? (
+          <Alert variant="destructive">
+            <AlertTitle>Tarify se nepodařilo načíst</AlertTitle>
+            <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+              <span>{plans.error.message}</span>
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => void plans.refetch()}
+              >
+                <RefreshCw aria-hidden />
+                Zkusit znovu
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : (
+          <div className="grid items-start gap-12 lg:grid-cols-3">
+            <div className="flex flex-col gap-8 lg:col-span-2">
+              <table className="w-full border-collapse text-left text-body">
+                <caption className="sr-only">Co obsahují tarify Free a Plus</caption>
+                <thead>
+                  <tr className="border-b border-border">
+                    <th
+                      scope="col"
+                      className="py-3 pr-4 font-normal text-muted-foreground"
+                    >
+                      <span className="sr-only">Funkce</span>
+                    </th>
+                    <th
+                      scope="col"
+                      className="w-1/4 py-3 pr-4 type-card-heading"
+                    >
+                      Free
+                    </th>
+                    <th
+                      scope="col"
+                      className="w-1/4 py-3 type-card-heading"
+                    >
+                      Plus
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rowsOf(plans.data).map((row) => (
+                    <tr
+                      key={row.label}
+                      className="border-b border-border align-top"
+                    >
+                      <th
+                        scope="row"
+                        className="py-3 pr-4 font-normal"
+                      >
+                        {row.label}
+                      </th>
+                      <td className="py-3 pr-4">
+                        <span className="inline-flex items-center gap-1">{row.free}</span>
+                      </td>
+                      <td className="py-3 font-semibold">
+                        <span className="inline-flex items-center gap-1">{row.plus}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="flex flex-col items-start gap-3">
+                {plusUntil ? (
+                  <p className="text-body">Plus máš do {formatPlanDay(plusUntil)}.</p>
+                ) : null}
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    asChild
+                    size="lg"
+                  >
+                    <Link
+                      to={ROUTES.payment}
+                      search={{ produkt: PRODUCT_SEARCH.plus }}
+                    >
+                      {plusUntil
+                        ? "Prodloužit Plus o měsíc"
+                        : `Pořídit Plus za ${formatPrice(plans.data.prices.plus)}`}
+                    </Link>
+                  </Button>
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="lg"
+                  >
+                    <Link
+                      to={ROUTES.payment}
+                      search={{ produkt: PRODUCT_SEARCH.topping }}
+                    >
+                      Koupit 1 topování za {formatPrice(plans.data.prices.topping)}
+                    </Link>
+                  </Button>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Platba je jen simulovaná, nic se neplatí. Topování použiješ v detailu své akce.
+                </p>
+              </div>
+            </div>
+            <section
+              aria-labelledby="plans-questions"
+              className="flex flex-col gap-4"
+            >
+              <h2
+                id="plans-questions"
+                className="type-card-heading"
+              >
+                Časté otázky
+              </h2>
+              <dl className="flex flex-col gap-4 text-body">
+                {questionsOf(plans.data).map(({ question, answer }) => (
+                  <div
+                    key={question}
+                    className="flex flex-col gap-1"
+                  >
+                    <dt className="font-semibold">{question}</dt>
+                    <dd className="text-muted-foreground">{answer}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          </div>
+        )}
+      </div>
+    </>
+  )
+}

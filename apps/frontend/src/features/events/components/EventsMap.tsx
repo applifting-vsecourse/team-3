@@ -5,9 +5,11 @@ import type { PublicEvent } from "@/features/events/api/eventSchemas"
 
 /** Figma: Popisek špendlíku — „Večerní běh Letnou · chybí 1“ */
 const pinLabel = (event: PublicEvent) => {
-  if (event.isFull) return `${event.title} · plno`
-  if (event.missingToMin > 0) return `${event.title} · ${missingLabel(event.missingToMin)}`
-  return event.title
+  // a topped event says so in its label too (#69)
+  const title = event.isPromoted ? `${event.title} · topováno` : event.title
+  if (event.isFull) return `${title} · plno`
+  if (event.missingToMin > 0) return `${title} · ${missingLabel(event.missingToMin)}`
+  return title
 }
 
 /**
@@ -31,6 +33,7 @@ export const toPin = (event: PublicEvent): MapPinData => ({
   // events that still miss people are the highlighted pins
   variant: event.isFull ? "full" : event.missingToMin > 0 ? "highlighted" : "default",
   label: pinLabel(event),
+  isPromoted: event.isPromoted,
 })
 
 type EventsMapProps = {

@@ -20,13 +20,13 @@ import {
   shownMutualFriends,
 } from '@/modules/friendship/domain/mutual-friends';
 import {
-  DEFAULT_REQUEST_PLAN,
   friendRequestLimit,
   type FriendRequestLimit,
 } from '@/modules/friendship/domain/request-limit';
 import { FriendshipRepository } from '@/modules/friendship/repositories/friendship.repository';
 import { FriendRequestLimitRepository } from '@/modules/friendship/repositories/request-limit.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PremiumService } from '@/modules/premium/services/premium.service';
 import {
   BadRequestException,
   ConflictException,
@@ -100,6 +100,7 @@ export class FriendshipService {
     private readonly repository: FriendshipRepository,
     private readonly notifications: NotificationService,
     private readonly limits: FriendRequestLimitRepository,
+    private readonly premium: PremiumService,
   ) {}
 
   /** „Přidat do přátel“: a request, or accepting the other's (one row per pair). */
@@ -125,6 +126,7 @@ export class FriendshipService {
           decision.action,
           startOfPragueDayOf(now),
           now,
+          await this.premium.planOf(viewerId, now),
         );
         if (written === 'limit') throw dailyLimit();
         done = written === 'written';
@@ -146,15 +148,20 @@ export class FriendshipService {
 
   /**
    * „Dnes ještě 5 přidání“: where today's limit stands (#84) — left, of how many, until the
-   * next Prague midnight, on which plan (#473; everybody's `free` until B-071).
+   * next Prague midnight, on which plan (#473: Plus 50, Free 20; Free for all while
+   * PREMIUM_ENABLED is off, #354).
    */
   async requestLimit(
     viewerId: string,
     now: Date = new Date(),
   ): Promise<FriendRequestLimit> {
+    const [sentToday, plan] = await Promise.all([
+      this.limits.sentSince(viewerId, startOfPragueDayOf(now)),
+      this.premium.planOf(viewerId, now),
+    ]);
     return friendRequestLimit(
-      await this.limits.sentSince(viewerId, startOfPragueDayOf(now)),
-      DEFAULT_REQUEST_PLAN,
+      sentToday,
+      plan,
       startOfNextPragueDay(pragueDayOf(now)),
     );
   }

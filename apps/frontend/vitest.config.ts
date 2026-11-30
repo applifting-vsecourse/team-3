@@ -11,5 +11,8 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     globals: true,
     exclude: [...configDefaults.exclude, "e2e/**"],
+    // .env.example switches the paid plan on for the demo (#354); tests stay on the default
+    // (off) whatever the local .env says, and a component that needs it on takes a prop
+    env: { VITE_PREMIUM_ENABLED: "false" },
   },
 })

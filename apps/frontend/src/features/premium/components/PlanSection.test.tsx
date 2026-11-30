@@ -1,0 +1,87 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { renderWithRouter } from "@/test/renderWithRouter"
+
+import { PlanSection } from "./PlanSection"
+
+const { api } = vi.hoisted(() => ({ api: { get: vi.fn() } }))
+vi.mock("@/lib/api-client", () => ({ api }))
+
+const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
+const plans = {
+  prices: { plus: 99, topping: 49 },
+  plusToppingsPerMonth: 3,
+  toppingDays: 3,
+  friendRequestsPerDay: { free: 20, plus: 50 },
+}
+let status: () => unknown
+beforeEach(() => {
+  api.get
+    .mockReset()
+    .mockImplementation((url: string) => (url === "plans" ? answer(plans) : status()))
+})
+
+const renderSection = () =>
+  renderWithRouter(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <PlanSection viewerId="u1" />
+    </QueryClientProvider>,
+  )
+
+describe("PlanSection in Můj profil (#354)", () => {
+  it("Plus: until when, the toppings left and when they refill", async () => {
+    status = () =>
+      answer({
+        plan: "plus",
+        plusValidUntil: "2026-12-29T10:00:00.000Z",
+        toppings: { fromPlan: 2, purchased: 1, total: 3, refillsAt: "2026-11-30T23:00:00.000Z" },
+      })
+    await renderSection()
+
+    expect(await screen.findByText("Plus do 29. 12. 2026")).toBeVisible()
+    expect(
+      screen.getByText(
+        "Zbývají 3 topování (2 z tarifu Plus, 1 dokoupené). Doplní se 1. 12. 2026 na 3.",
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole("link", { name: "Prodloužit Plus" })).toHaveAttribute(
+      "href",
+      "/platba?produkt=plus",
+    )
+  })
+
+  it("Free without toppings: what Plus adds and the way to the plans", async () => {
+    status = () =>
+      answer({
+        plan: "free",
+        plusValidUntil: null,
+        toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+      })
+    await renderSection()
+
+    expect(await screen.findByText("Free")).toBeVisible()
+    expect(screen.getByText("Žádné topování ti nezbývá.")).toBeVisible()
+    expect(screen.getByRole("link", { name: "Zobrazit tarify" })).toHaveAttribute("href", "/tarify")
+  })
+
+  it("loading, then an error with a retry", async () => {
+    status = () => ({ json: () => Promise.reject(new Error("Bez spojení.")) })
+    await renderSection()
+
+    expect(screen.getByLabelText("Načítám tarif")).toHaveAttribute("aria-busy", "true")
+    expect(await screen.findByText("Tarif se nepodařilo načíst.")).toBeVisible()
+    status = () =>
+      answer({
+        plan: "free",
+        plusValidUntil: null,
+        toppings: { fromPlan: 0, purchased: 1, total: 1, refillsAt: null },
+      })
+    await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
+    expect(await screen.findByText("Zbývá 1 topování (1 dokoupené).")).toBeVisible()
+  })
+})
