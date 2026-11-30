@@ -22,6 +22,8 @@ import { inviterQueryOptions } from "@/features/invites/api/invitesQueryOptions"
 import { InviteProfileWall } from "@/features/invites/components/InviteProfileWall"
 import { isInviteCode } from "@/features/invites/lib/invite"
 import { notificationKeys } from "@/features/notifications/api/notificationsQueryOptions"
+import { ReportDialog } from "@/features/reports/components/ReportDialog"
+import { canReportUser } from "@/features/reports/lib/canReport"
 import { publicProfileQueryOptions, publicUserKeys } from "@/features/users/api/publicProfile"
 import { PublicProfileView } from "@/features/users/components/PublicProfileView"
 
@@ -143,6 +145,16 @@ function PublicUserPage() {
                 inviter={invite.data ?? undefined}
               />
             ) : undefined
+          }
+          report={
+            // PO-17 (#542): signed in, not one's own profile
+            canReportUser(userId, session.user) ? (
+              <ReportDialog
+                targetType="user"
+                targetId={userId}
+                label="Nahlásit uživatele"
+              />
+            ) : null
           }
           renderUpcomingEvent={(event) => (
             // Figma B-07f, B-07fd: the row card (Foto řádek) in its column, also on desktop — the

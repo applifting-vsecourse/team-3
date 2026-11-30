@@ -45,7 +45,11 @@ const show = () =>
   )
 
 beforeEach(() => {
-  api.get.mockReset().mockReturnValue({ json: () => Promise.resolve(overview) })
+  // the open reports have their own query (#542); here there are none
+  api.get.mockReset().mockImplementation((path: string) => ({
+    json: () =>
+      Promise.resolve(path === "admin/reports" ? { reports: [], openCount: 0 } : overview),
+  }))
   api.post.mockReset().mockResolvedValue(undefined)
 })
 
@@ -73,10 +77,12 @@ describe("AdminOverviewPage", () => {
   })
 
   it("a refusal says the API's reason, not to check the connection (review #441)", async () => {
-    api.get.mockReturnValue({
+    api.get.mockImplementation((path: string) => ({
       json: () =>
-        Promise.reject(new FakeHTTPError(403, "Nejdřív potvrď, že ti je alespoň 18 let.")),
-    })
+        path === "admin/reports"
+          ? Promise.resolve({ reports: [], openCount: 0 })
+          : Promise.reject(new FakeHTTPError(403, "Nejdřív potvrď, že ti je alespoň 18 let.")),
+    }))
     void show()
 
     expect(await screen.findByText("Nejdřív potvrď, že ti je alespoň 18 let.")).toBeInTheDocument()

@@ -41,6 +41,7 @@ export function PublicProfileView({
   friendshipAction,
   renderUpcomingEvent,
   inviteWall,
+  report,
 }: {
   profile?: PublicProfile
   isLoading?: boolean
@@ -59,6 +60,8 @@ export function PublicProfileView({
    * a phone right under the band), and Kam jde below then isn't repeated.
    */
   inviteWall?: ReactNode
+  /** „Nahlásit uživatele“ (#542): quiet, under both columns; the route decides who gets it. */
+  report?: ReactNode
 }) {
   if (isNotFound) {
     return (
@@ -243,6 +246,7 @@ export function PublicProfileView({
             </section>
           ) : null}
         </div>
+        {report ? <div className="lg:col-span-2">{report}</div> : null}
       </div>
     </>
   )

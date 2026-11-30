@@ -380,6 +380,42 @@ describe("EventDetailView", () => {
     },
   )
 
+  describe("on the way there (PO-05)", () => {
+    it("offers the calendar for an event ahead", async () => {
+      await renderWithRouter(<EventDetailView event={anEventDetail()} />)
+
+      expect(screen.getByRole("button", { name: "Přidat do kalendáře" })).toHaveAttribute(
+        "data-variant",
+        "outline",
+      )
+    })
+
+    it("who goes gets the calendar as the main button", async () => {
+      await renderWithRouter(
+        <EventDetailView event={anEventDetail({ myParticipation: "approved" })} />,
+      )
+
+      expect(screen.getByRole("button", { name: "Přidat do kalendáře" })).toHaveAttribute(
+        "data-variant",
+        "default",
+      )
+    })
+
+    it.each([
+      ["cancelled", { status: "cancelled" as const }, beforeStart],
+      ["over", {}, afterEnd],
+    ])("a %s event offers no calendar", async (_, overrides, now) => {
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail(overrides)}
+          now={now}
+        />,
+      )
+
+      expect(screen.queryByRole("button", { name: "Přidat do kalendáře" })).not.toBeInTheDocument()
+    })
+  })
+
   it("shows the organizer's actions the page passes in", async () => {
     await renderWithRouter(
       <EventDetailView
