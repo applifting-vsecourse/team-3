@@ -255,6 +255,42 @@ describe('PremiumRepository.confirmPayment (#354)', () => {
   });
 });
 
+describe('PremiumRepository.toppingCounts – a topping given back next month', () => {
+  it('used 30. 11., the event cancelled 1. 12.: December gets it back', async () => {
+    const { prisma, repository } = setup();
+    const cancelled = new Date('2026-12-01T09:00:00.000Z');
+    prisma.topping.updateMany.mockResolvedValue({ count: 1 });
+
+    await refundEventToppings(prisma, 'e1', cancelled);
+    // topped 30. 11. 19:00 (period 2026-11, until 3. 12.): still running, so it is given back
+    expect(prisma.topping.updateMany).toHaveBeenCalledWith({
+      where: { eventId: 'e1', refundedAt: null, endsAt: { gt: cancelled } },
+      data: { refundedAt: cancelled },
+    });
+
+    // December: 3 used already, and the November one given back
+    prisma.topping.count
+      .mockResolvedValueOnce(3) // plan, this month
+      .mockResolvedValueOnce(0) // bought, used
+      .mockResolvedValueOnce(1); // plan of an earlier month, given back this month
+    await expect(
+      repository.toppingCounts('org', cancelled),
+    ).resolves.toMatchObject({
+      usedFromPlanThisMonth: 3,
+      creditedFromPlanThisMonth: 1,
+    });
+    expect(prisma.topping.count).toHaveBeenCalledWith({
+      where: {
+        userId: 'org',
+        source: 'plan',
+        period: { not: '2026-12' },
+        // Prague midnight of 1. 12.
+        refundedAt: { gte: new Date('2026-11-30T23:00:00.000Z') },
+      },
+    });
+  });
+});
+
 describe('refundEventToppings', () => {
   it('gives back only the running topping of the event', async () => {
     const { prisma } = setup();

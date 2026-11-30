@@ -48,6 +48,10 @@ export const planOf = (
 export const pragueMonthOf = (instant: Date): string =>
   pragueDayOf(instant).slice(0, 7);
 
+/** Prague midnight starting the instant's month. */
+export const startOfPragueMonth = (instant: Date): Date =>
+  startOfPragueDay(`${pragueMonthOf(instant)}-01`);
+
 /** Prague midnight starting the month after the instant's: when the plan's toppings refill. */
 export const startOfNextPragueMonth = (instant: Date): Date => {
   const [year, month] = pragueMonthOf(instant).split('-').map(Number);

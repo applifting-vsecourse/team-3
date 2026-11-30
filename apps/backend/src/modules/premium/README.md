@@ -13,6 +13,8 @@ Celé je to za přepínačem `PREMIUM_ENABLED` (frontend `VITE_PREMIUM_ENABLED`,
 
 Zůstatek se nepočítá do sloupce, ale z řádků: z tarifu `3 − použitá topování tohoto měsíce` (jen s platným Plus), dokoupená `potvrzené platby promotion − použitá dokoupená`. Vrácené (`refundedAt`) se nepočítají. Nevyužitá z tarifu se do dalšího měsíce nepřevádějí, dokoupená nepropadají.
 
+Topování z tarifu vrácené až v dalším měsíci (topováno 30. 11., akce zrušená 1. 12.) se připíše k měsíci, kdy se vrátilo: listopad už skončil, takže v prosinci je k dispozici o jedno víc (4). Počítá se to z řádků: topování z tarifu s jiným `period`, než je tento měsíc, a s `refundedAt` v tomto měsíci (`creditedFromPlanThisMonth`).
+
 ## Pravidla (čisté funkce, každá s testem)
 
 - [`domain/plan.ts`](domain/plan.ts): ceny (`PRICES`: Plus 99 Kč/měsíc, topování 49 Kč — návrh pro PO), `planOf`, pražský měsíc (`pragueMonthOf`, `startOfNextPragueMonth`), prodloužení Plus (`plusValidUntilAfterPayment`, 31. 1. + měsíc = konec února), kdy se topování doplní (`nextRefillAt`: 1. den dalšího pražského měsíce, jen když Plus tehdy ještě platí).

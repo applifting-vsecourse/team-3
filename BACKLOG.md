@@ -936,7 +936,7 @@ Ve sprintu 5 se nedělá a zatím ani není placená funkce (#68, #82).
 - „Topovat akci“ je v detailu akce, jen pro organizátora. Otevře dialog nad detailem: s topováním k dispozici „Použít 1 ze 3 topování? Akce bude nahoře do …“ Potvrdit / Zrušit; bez něj nabídne Plus nebo dokoupení jednoho topování a po „zaplacení“ se na dialog vrátí (PO 29. 11.).
 - Topování platí 3 dny, nejdéle do začátku akce (PO 29. 11. „omezený čas“, 3 dny návrh týmu v #69). Topovat jde jen veřejnou akci.
 - Topovaná akce: nahoře ve výpisu (v rámci filtrů), odlišená na mapě, štítek „Topováno“ v tlumeném stylu (ne jako reklama, ne `primary`). Topovaná akce je vždy označená, placené zvýhodnění neskrýváme (#354).
-- Topování končí začátkem nebo zrušením akce; při zrušení se běžící topování vrátí (návrh týmu v #69).
+- Topování končí začátkem nebo zrušením akce; při zrušení se běžící topování vrátí (návrh týmu v #69). Topování z tarifu vrácené až v dalším měsíci (topováno 30. 11., zrušeno 1. 12.) se připíše k měsíci, kdy se vrátilo, tedy v prosinci jsou 4.
 - S vypnutým `PREMIUM_ENABLED` se topování neuplatní: žádná akce není „Topováno“ ani se nepředřazuje; `promotedUntil` v databázi zůstane a po zapnutí znovu platí, dokud neuplyne.
 - E-mail organizátorovi 48 a 24 h před akcí, kolik lidí chybí do minima, nabízí Sdílet / Topovat / Zrušit (#405); „Topovat akci“ vede na detail akce s otevřeným dialogem (PO 29. 11.).
 

@@ -4,6 +4,7 @@ import {
   plusValidUntilAfterPayment,
   pragueMonthOf,
   startOfNextPragueMonth,
+  startOfPragueMonth,
 } from './plan';
 
 const at = (iso: string): Date => new Date(iso);
@@ -29,6 +30,15 @@ describe('Prague months', () => {
   it('the month is Prague’s: 30. 11. 23:30 UTC is already December there', () => {
     expect(pragueMonthOf(at('2026-11-30T22:59:00.000Z'))).toBe('2026-11');
     expect(pragueMonthOf(at('2026-11-30T23:00:00.000Z'))).toBe('2026-12');
+  });
+
+  it('the month starts at Prague midnight of the 1st', () => {
+    expect(startOfPragueMonth(at('2026-12-01T09:00:00.000Z'))).toEqual(
+      at('2026-11-30T23:00:00.000Z'),
+    );
+    expect(startOfPragueMonth(at('2026-06-10T12:00:00.000Z'))).toEqual(
+      at('2026-05-31T22:00:00.000Z'),
+    );
   });
 
   it('the refill is Prague midnight of the next month, also over the new year', () => {

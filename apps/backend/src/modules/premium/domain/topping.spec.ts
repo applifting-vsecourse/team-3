@@ -26,10 +26,23 @@ describe('toppingBalance', () => {
       toppingBalance({
         plan: 'plus',
         usedFromPlanThisMonth: 1,
+        creditedFromPlanThisMonth: 0,
         purchasedPaid: 2,
         purchasedUsed: 1,
       }),
     ).toEqual({ fromPlan: 2, purchased: 1, total: 3 });
+  });
+
+  it('Plus: a topping of November given back in December counts to December (4 there)', () => {
+    expect(
+      toppingBalance({
+        plan: 'plus',
+        usedFromPlanThisMonth: 3,
+        creditedFromPlanThisMonth: 1,
+        purchasedPaid: 0,
+        purchasedUsed: 0,
+      }),
+    ).toEqual({ fromPlan: 1, purchased: 0, total: 1 });
   });
 
   it('Free: only the bought ones', () => {
@@ -37,6 +50,7 @@ describe('toppingBalance', () => {
       toppingBalance({
         plan: 'free',
         usedFromPlanThisMonth: 0,
+        creditedFromPlanThisMonth: 0,
         purchasedPaid: 1,
         purchasedUsed: 0,
       }),
@@ -48,6 +62,7 @@ describe('toppingBalance', () => {
       toppingBalance({
         plan: 'plus',
         usedFromPlanThisMonth: 5,
+        creditedFromPlanThisMonth: 0,
         purchasedPaid: 0,
         purchasedUsed: 0,
       }),

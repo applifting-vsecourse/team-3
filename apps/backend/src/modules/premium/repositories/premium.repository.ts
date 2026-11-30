@@ -4,6 +4,7 @@ import {
   planOf,
   plusValidUntilAfterPayment,
   pragueMonthOf,
+  startOfPragueMonth,
 } from '@/modules/premium/domain/plan';
 import {
   pickToppingSource,
@@ -20,6 +21,8 @@ type Db = Prisma.TransactionClient;
 
 export type ToppingCounts = {
   usedFromPlanThisMonth: number;
+  /** Plan toppings of an earlier month given back this month (`toppingBalance`). */
+  creditedFromPlanThisMonth: number;
   purchasedPaid: number;
   purchasedUsed: number;
 };
@@ -80,24 +83,42 @@ export class PremiumRepository {
     now: Date,
     db: Db = this.prisma,
   ): Promise<ToppingCounts> {
-    const [usedFromPlanThisMonth, purchasedPaid, purchasedUsed] =
-      await Promise.all([
-        db.topping.count({
-          where: {
-            userId,
-            source: 'plan',
-            period: pragueMonthOf(now),
-            refundedAt: null,
-          },
-        }),
-        db.payment.count({
-          where: { userId, type: 'promotion', status: 'confirmed' },
-        }),
-        db.topping.count({
-          where: { userId, source: 'purchased', refundedAt: null },
-        }),
-      ]);
-    return { usedFromPlanThisMonth, purchasedPaid, purchasedUsed };
+    const month = pragueMonthOf(now);
+    const [
+      usedFromPlanThisMonth,
+      purchasedPaid,
+      purchasedUsed,
+      creditedFromPlanThisMonth,
+    ] = await Promise.all([
+      db.topping.count({
+        where: {
+          userId,
+          source: 'plan',
+          period: month,
+          refundedAt: null,
+        },
+      }),
+      db.payment.count({
+        where: { userId, type: 'promotion', status: 'confirmed' },
+      }),
+      db.topping.count({
+        where: { userId, source: 'purchased', refundedAt: null },
+      }),
+      db.topping.count({
+        where: {
+          userId,
+          source: 'plan',
+          period: { not: month },
+          refundedAt: { gte: startOfPragueMonth(now) },
+        },
+      }),
+    ]);
+    return {
+      usedFromPlanThisMonth,
+      creditedFromPlanThisMonth,
+      purchasedPaid,
+      purchasedUsed,
+    };
   }
 
   /** The event as the topping's rules need it; null when it doesn't exist. */

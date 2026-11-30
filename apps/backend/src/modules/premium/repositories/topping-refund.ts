@@ -2,8 +2,10 @@ import type { Prisma } from '@/generated/prisma/client';
 
 /**
  * Cancelling an event gives its running topping back (#69, PO 29. 11. proposal): the row is
- * marked refunded, so it no longer counts against the month's 3 or the bought ones. One that
- * already ran its course was used. Runs on the caller's transaction (`EventRepository`
+ * marked refunded, so it no longer counts against the month's 3 or the bought ones. A plan
+ * topping of a month that is already over (used 30. 11., cancelled 1. 12.) is added to the
+ * month of the refund instead (`PremiumRepository.toppingCounts`). One that already ran its
+ * course was used. Runs on the caller's transaction (`EventRepository`
  * cancels and refunds at once), so it is a function, not a provider.
  */
 export const refundEventToppings = (

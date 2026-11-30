@@ -15,6 +15,7 @@ const setup = (
   repository.plusValidUntil.mockResolvedValue(null);
   repository.toppingCounts.mockResolvedValue({
     usedFromPlanThisMonth: 0,
+    creditedFromPlanThisMonth: 0,
     purchasedPaid: 0,
     purchasedUsed: 0,
   });
@@ -63,6 +64,7 @@ describe('PremiumService.status (Můj profil, #354)', () => {
     repository.plusValidUntil.mockResolvedValue(inDays(20));
     repository.toppingCounts.mockResolvedValue({
       usedFromPlanThisMonth: 1,
+      creditedFromPlanThisMonth: 0,
       purchasedPaid: 1,
       purchasedUsed: 0,
     });

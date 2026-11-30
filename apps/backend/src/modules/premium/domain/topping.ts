@@ -17,7 +17,7 @@ export type ToppingSource = 'plan' | 'purchased';
 
 /** How many toppings the user has left, and from where. */
 export type ToppingBalance = {
-  /** Left of this month's 3 in Plus; 0 on Free. */
+  /** Left of this month's 3 in Plus (more with one given back from an earlier month); 0 on Free. */
   fromPlan: number;
   /** Bought one at a time and not used yet; they don't expire. */
   purchased: number;
@@ -27,16 +27,26 @@ export type ToppingBalance = {
 /**
  * The balance from the counts: this month's toppings from the plan that weren't given back,
  * the confirmed payments for a topping, and the bought ones used and not given back.
+ *
+ * A plan topping given back in a later month than it was used in (used 30. 11., the event
+ * cancelled 1. 12.) can't go back to its own month, that one is over: it is added to the
+ * month it was given back in (`creditedFromPlanThisMonth`), so December has 4.
  */
 export const toppingBalance = (counts: {
   plan: Plan;
   usedFromPlanThisMonth: number;
+  creditedFromPlanThisMonth: number;
   purchasedPaid: number;
   purchasedUsed: number;
 }): ToppingBalance => {
   const fromPlan =
     counts.plan === 'plus'
-      ? Math.max(0, PLUS_TOPPINGS_PER_MONTH - counts.usedFromPlanThisMonth)
+      ? Math.max(
+          0,
+          PLUS_TOPPINGS_PER_MONTH +
+            counts.creditedFromPlanThisMonth -
+            counts.usedFromPlanThisMonth,
+        )
       : 0;
   const purchased = Math.max(0, counts.purchasedPaid - counts.purchasedUsed);
   return { fromPlan, purchased, total: fromPlan + purchased };
