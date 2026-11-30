@@ -63,6 +63,22 @@ describe(CompleteOnboardingDto.name, () => {
     ).toHaveProperty(rule);
   });
 
+  it.each([
+    { label: 'no profile fields', profile: {} },
+    { label: 'an empty bio', profile: { bio: '' } },
+    {
+      label: 'a null bio and display name',
+      profile: { bio: null, displayName: null },
+    },
+    {
+      label: 'a name and a bio',
+      profile: { displayName: 'Jana Nová', bio: 'Baví mě výlety.' },
+    },
+    { label: 'a 500-character bio', profile: { bio: 'ž'.repeat(500) } },
+  ])('accepts three distinct activities and $label', async ({ profile }) => {
+    expect(await check({ ...preferences, ...profile })).toEqual([]);
+  });
+
   it.each([true, false, undefined])(
     'accepts Ukazovat mě v Najdi parťáka as %s (PO 29. 11.)',
     async (partnerDiscoverable) => {
@@ -100,7 +116,11 @@ describe(CompleteOnboardingDto.name, () => {
   });
 
   it.each([
-    { field: 'bio', value: 'Text', rule: 'whitelistValidation' },
+    { field: 'bio', value: 42, rule: 'isString' },
+    { field: 'bio', value: {}, rule: 'isString' },
+    { field: 'bio', value: 'ž'.repeat(501), rule: 'maxLength' },
+    { field: 'displayName', value: 42, rule: 'isString' },
+    { field: 'displayName', value: ['Jana Nová'], rule: 'isString' },
     { field: 'userId', value: 'another-account', rule: 'whitelistValidation' },
     { field: 'bioVisibility', value: 'everyone', rule: 'whitelistValidation' },
     {

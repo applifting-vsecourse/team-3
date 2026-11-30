@@ -99,5 +99,9 @@ export async function prepareImage(
   return { ok: true, image: { contentType: 'image/webp', ...resized } };
 }
 
-/** The image as the API serves it. */
-export type StoredImage = { contentType: string; data: Uint8Array };
+/** The image as the API serves it; `profilePhoto`: a user's photo (#64), not an event's or a group's. */
+export type StoredImage = {
+  contentType: string;
+  data: Uint8Array;
+  profilePhoto: boolean;
+};

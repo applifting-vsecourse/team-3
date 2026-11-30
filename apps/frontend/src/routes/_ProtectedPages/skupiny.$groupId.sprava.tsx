@@ -118,7 +118,10 @@ function ManageGroupPage() {
         {group?.status === "inactive" ? (
           <InactiveGroupNotice />
         ) : group && !isAdmin ? (
-          <AdminOnlyNotice groupId={groupId} />
+          <AdminOnlyNotice
+            groupId={groupId}
+            title="Správa skupiny"
+          />
         ) : group ? (
           // D-07d: the group as others see it and the next step on the left, requests and
           // members on the right; a phone stacks them, the group's actions at the bottom (D-07)

@@ -6,7 +6,12 @@ import { describe, expect, it, vi } from "vitest"
 import { api, HTTPError } from "@/lib/api-client"
 import type * as ApiClient from "@/lib/api-client"
 
-import { useJoinEvent, useLeaveEvent } from "@/features/events/hooks/useParticipation"
+import {
+  useJoinEvent,
+  useJoinWaitlist,
+  useLeaveEvent,
+  useLeaveWaitlist,
+} from "@/features/events/hooks/useParticipation"
 import { anEventDetail } from "@/features/events/test/anEvent"
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
@@ -70,5 +75,51 @@ describe("useLeaveEvent", () => {
         ?.myParticipation,
     ).toBeNull()
     unsubscribe()
+  })
+})
+
+// PO-08 (#547)
+describe("useJoinWaitlist / useLeaveWaitlist", () => {
+  const setup = () => {
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: 0 } } })
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    return { queryClient, wrapper }
+  }
+  const answer = (isOnWaitlist: boolean) =>
+    ({
+      json: () =>
+        Promise.resolve(JSON.parse(JSON.stringify(anEventDetail({ isFull: true, isOnWaitlist })))),
+    }) as never
+
+  it("waiting posts to the waitlist and the cached detail says so", async () => {
+    vi.mocked(api.post).mockReturnValue(answer(true))
+    const { queryClient, wrapper } = setup()
+    const { result } = renderHook(() => useJoinWaitlist("e1", "u9"), { wrapper })
+
+    act(() => result.current.mutate())
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(api.post).toHaveBeenCalledWith("events/e1/waitlist")
+    expect(
+      queryClient.getQueryData<{ isOnWaitlist: boolean }>(["events", "detail", "e1", "u9"])
+        ?.isOnWaitlist,
+    ).toBe(true)
+  })
+
+  it("leaving deletes the waitlist entry", async () => {
+    vi.mocked(api.delete).mockReturnValue(answer(false))
+    const { queryClient, wrapper } = setup()
+    const { result } = renderHook(() => useLeaveWaitlist("e1", "u9"), { wrapper })
+
+    act(() => result.current.mutate())
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(api.delete).toHaveBeenCalledWith("events/e1/waitlist")
+    expect(
+      queryClient.getQueryData<{ isOnWaitlist: boolean }>(["events", "detail", "e1", "u9"])
+        ?.isOnWaitlist,
+    ).toBe(false)
   })
 })

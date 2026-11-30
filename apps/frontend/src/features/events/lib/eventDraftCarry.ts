@@ -9,15 +9,28 @@ import type { EventFormValues } from "@/features/events/components/EventForm"
 /** The form a switch leads to: a group's id, or null for one's own event. */
 export type DraftTarget = string | null
 
-let carried: { target: DraftTarget; values: EventFormValues } | null = null
+let carried: { target: DraftTarget; values: EventFormValues; copyId?: string } | null = null
 
-export function carryEventDraft(target: DraftTarget, values: EventFormValues): void {
-  carried = { target, values }
+/**
+ * `copyId`: the event the draft is a copy of (PO-11, #534) — its photo is in the draft only as a
+ * preview, the next form downloads it again to upload it with the new event.
+ */
+export function carryEventDraft(
+  target: DraftTarget,
+  values: EventFormValues,
+  copyId?: string,
+): void {
+  carried = { target, values, copyId }
 }
 
 /** The draft carried to this form, if any; it stays until `clearEventDraft` (StrictMode reads twice). */
 export function peekEventDraft(target: DraftTarget): EventFormValues | undefined {
   return carried?.target === target ? carried.values : undefined
+}
+
+/** The event the draft carried to this form is a copy of, if any. */
+export function peekEventDraftCopyId(target: DraftTarget): string | undefined {
+  return carried?.target === target ? carried.copyId : undefined
 }
 
 export function clearEventDraft(): void {
@@ -35,6 +48,9 @@ export function isDraftEmpty(values: EventFormValues): boolean {
     values.end,
     values.minParticipants,
     values.maxParticipants,
+    // the practical details (#543)
+    values.price,
+    values.whatToBring,
   ]
   return (
     typed.every((value) => !value?.trim()) && values.place === null && values.image.kind !== "file"

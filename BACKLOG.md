@@ -274,12 +274,19 @@ Staging a CI/CD (F-59, F-60) už v repu jsou (`.github/workflows/ci.yml`, `deplo
 >
 > Přátelé (PO 10. 11.) jsou B-017, B-014 na ně navazuje: nastavení viditelnosti přijde po přátelství.
 
-- U každého z polí `photo`, `bio`, `pastEvents` volba: `everyone` / `organizers` (jen organizátoři akcí, na které se hlásím) / `nobody`. Výchozí `everyone`.
-- Filtrování dělá **backend** v `GET /api/users/:id`. Jméno vidí organizátor akce, na kterou se uživatel hlásí, vždy.
+> Přátelství už existuje (B-017), takže viditelnost má i okruh přátel (#64, PR #513).
+
+- U každého z polí `photo` (fotka), `bio` (O mně) a `pastEvents` (navštívené akce) volba v Upravit profil, okruhy jsou vnořené:
+  - `everyone` („Všichni“): kdokoli, i nepřihlášený,
+  - `friends` („Přátelé a organizátoři“): přátelé (B-017) a organizátoři akcí, na které se hlásím,
+  - `organizers` („Jen organizátoři“): jen organizátoři akcí, na které se hlásím (čekající nebo schválená přihláška),
+  - `nobody` („Jen já“): nikdo kromě mě.
+- Výchozí: fotka a bio `everyone`, navštívené akce `friends`. Navštívené akce dřív cizí neviděl nikdo (#179), proto se stávajícím účtům s `everyone` migrací přepnou na `friends`; kdo nastavení změnil, tomu zůstane.
+- Filtrování dělá **backend** v `GET /api/users/:id` (`canSee` v modulu `user`): pole, které návštěvník vidět nesmí, přijde jako `null`. Jméno je veřejné vždy, takže ho organizátor akce, na kterou se uživatel hlásí, vidí taky.
 
 **Hotovo, když:**
 
-- [ ] Testy: cizí návštěvník nevidí pole s `organizers`; organizátor akce s přihláškou ho vidí.
+- [x] Testy: cizí návštěvník nevidí pole s `organizers`; organizátor akce s přihláškou ho vidí; přítel vidí pole s `friends`, ale ne s `organizers`.
 
 ---
 
@@ -578,7 +585,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
   - neověřený: stav se odstraní (B-011 – neověřený se nepřihlásí, neověřené session se při nasazení smažou)
   - akce se schvalováním: „Poslat žádost“ (dialog s nepovinnou zprávou) → „Čeká na schválení“ + „Stáhnout žádost“
   - akce bez schvalování: „Přijdu“ → „Jdu“ + „Odhlásit se“
-  - plno: „Plno“ (disabled)
+  - plno: „Plno“ (disabled); od PO-08 (#547) dostane přihlášený uživatel místo toho „Čekat na místo“, „Plno“ zůstává návštěvníkovi a tomu, kdo akci spravuje
   - vlastní akce: „Spravovat akci“ a vedle něj „Přijdu“ / „Odhlásit se“ (organizátor se může přihlásit, nemusí)
 - Po akci invaliduj query detailu a „Mých akcí“.
 

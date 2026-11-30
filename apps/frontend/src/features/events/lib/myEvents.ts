@@ -19,20 +19,42 @@ import {
 
 /**
  * Přihlášen (C-01): requests waiting for approval on top, apart from the
- * places I have. A cancelled event is neither (#183): it goes to its own
- * section at the end, whether I had a place or only asked for one.
+ * places I have, then the full events I wait for a place at (PO-08, #547) –
+ * no place and no request, so neither of the two. A cancelled event is none
+ * of them (#183): it goes to its own section at the end, whether I had a place
+ * or only asked for one; one I only waited for has nothing left to wait for.
  */
 export function attendingSections(events: MyEvent[]): {
   pending: MyEvent[]
   approved: MyEvent[]
+  waitlisted: MyEvent[]
   cancelled: MyEvent[]
 } {
   const happening = events.filter((event) => event.status !== "cancelled")
   return {
     pending: happening.filter((event) => event.myParticipation === "pending"),
     approved: happening.filter((event) => event.myParticipation === "approved"),
-    cancelled: events.filter((event) => event.status === "cancelled"),
+    waitlisted: happening.filter((event) => event.myParticipation === null && event.isOnWaitlist),
+    cancelled: events.filter(
+      (event) => event.status === "cancelled" && event.myParticipation !== null,
+    ),
   }
+}
+
+/**
+ * The line under „Čekám na místo“ (PO-08, review #550): it claims the events are full only
+ * while they are – once a place is free, it says so, so nobody skips the detail thinking it is
+ * still full. First come, first served either way.
+ */
+export function waitlistNote(events: Pick<MyEvent, "isFull">[]): string {
+  const free = events.filter((event) => !event.isFull).length
+  if (free === 0) {
+    const full = events.length === 1 ? "Akce je plná" : "Akce jsou plné"
+    return `${full}. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.`
+  }
+  const where =
+    events.length === 1 ? "Na akci" : free === events.length ? "Na akcích" : "Na některé z akcí"
+  return `${where} se uvolnilo místo. Dostane ho, kdo se přihlásí první.`
 }
 
 /**
@@ -41,7 +63,10 @@ export function attendingSections(events: MyEvent[]): {
  */
 export function attendingStatus(event: MyEvent, now: Date = new Date()): BadgeStatus {
   if (event.status === "cancelled") return { kind: "cancelled" }
+  // started: nobody joins any more, so nobody waits either (review #550, DESIGN.md › Probíhá)
   if (isEventInProgress(event, now)) return { kind: "in-progress" }
+  // PO-08 (#547): no place, no request – waiting for a place on a full event
+  if (event.myParticipation === null && event.isOnWaitlist) return { kind: "waitlisted" }
   return event.myParticipation === "pending"
     ? { kind: "pending" }
     : { kind: "going", missing: event.missingToMin }
@@ -141,18 +166,23 @@ export function organizingRowTail(event: MyEvent, now: Date = new Date()): strin
 
 /**
  * The strip above Pořádám (C-02): „4 žádosti čekají na schválení“ and the
- * events they wait on, „Deskovky (2), Kooperativní deskovky (2)“. Null with none.
+ * events they wait on, „Deskovky (2), Kooperativní deskovky (2)“ — each a link to its
+ * management (#529), so the id goes along. Null with none.
  */
 export function pendingRequestsSummary(
   events: MyEvent[],
   now: Date = new Date(),
-): { title: string; events: string } | null {
+): { title: string; events: { id: string; title: string; requests: number }[] } | null {
   const waiting = events.filter((event) => waitingRequests(event, now) > 0)
   const total = waiting.reduce((sum, event) => sum + waitingRequests(event, now), 0)
   if (total === 0) return null
   return {
     title: `${requestsWaitingLabel(total)} na schválení`,
-    events: waiting.map((event) => `${event.title} (${waitingRequests(event, now)})`).join(", "),
+    events: waiting.map((event) => ({
+      id: event.id,
+      title: event.title,
+      requests: waitingRequests(event, now),
+    })),
   }
 }
 
