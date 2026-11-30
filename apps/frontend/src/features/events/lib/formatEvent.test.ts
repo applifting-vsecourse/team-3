@@ -16,6 +16,7 @@ import {
   formatStartInSentence,
   isEventInProgress,
   isEventOver,
+  organizerRatingLabel,
   pastEventCountLabel,
   pastEventFacts,
   placeName,
@@ -145,6 +146,28 @@ describe("eventRatingLabel (#61)", () => {
     expect(eventRatingLabel({ average: 4.5, count: 3 })).toBe("★ 4,5 (3 hodnocení)")
     expect(eventRatingLabel({ average: null, count: 0 })).toBeUndefined()
     expect(eventRatingLabel(null)).toBeUndefined()
+  })
+})
+
+describe("organizerRatingLabel (PO-04, #532)", () => {
+  const rating = { average: 4.6, count: 12 }
+
+  it("names whose rating it is, with its count", () => {
+    expect(organizerRatingLabel({ group: null, organizerRating: rating })).toBe(
+      "Organizátor · ★ 4,6 (12 hodnocení)",
+    )
+    // a group's event is in the pick by the group's rating
+    expect(organizerRatingLabel({ group: { id: "g1" }, organizerRating: rating })).toBe(
+      "Skupina · ★ 4,6 (12 hodnocení)",
+    )
+  })
+
+  it("says nothing outside the pick or without ratings", () => {
+    expect(organizerRatingLabel({ group: null })).toBeUndefined()
+    expect(organizerRatingLabel({ group: null, organizerRating: null })).toBeUndefined()
+    expect(
+      organizerRatingLabel({ group: null, organizerRating: { average: null, count: 0 } }),
+    ).toBeUndefined()
   })
 })
 

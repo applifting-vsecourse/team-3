@@ -28,6 +28,7 @@ const partner = (id: string, name: string, changes: Partial<Partner> = {}): Part
   otherInterests: [{ id: "a2", name: "Šachy", slug: "sachy" }],
   hasRequestedMe: false,
   mutualFriendsCount: null,
+  sharedEventsCount: 0,
   ...changes,
 })
 const people = [

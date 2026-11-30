@@ -163,6 +163,8 @@ describe('RatingRepository (#66)', () => {
         }),
         // and what the page shows of the event, from the same read
         event: ratedEvent,
+        // no rating before: a new one, the organizer hears of it (PO 26. 11.)
+        isNew: true,
       });
       expect(prisma.$executeRaw).toHaveBeenCalled();
       expect(decide).toHaveBeenCalledWith(
@@ -178,6 +180,20 @@ describe('RatingRepository (#66)', () => {
           update: input,
         }),
       );
+    });
+
+    it('a change of an existing rating is not new: nobody is told (PO 26. 11.)', async () => {
+      const prisma = prismaWith({ rating: { ...input, updatedAt } });
+
+      await expect(
+        new RatingRepository(prisma).saveEventRating(
+          'e1',
+          'u-jakub',
+          { ...input, eventStars: 3 },
+          jest.fn().mockReturnValue({ ok: true }),
+        ),
+      ).resolves.toMatchObject({ ok: true, isNew: false });
+      expect(prisma.rating.upsert).toHaveBeenCalled();
     });
 
     it.each(['hidden', 'deleted'])(
