@@ -16,6 +16,7 @@ import {
   organizingSections,
   organizingStatus,
   pendingRequestsSummary,
+  waitlistNote,
 } from "./myEvents"
 
 describe("attendingSections", () => {
@@ -27,6 +28,7 @@ describe("attendingSections", () => {
     expect(attendingSections([first, waiting, second])).toEqual({
       pending: [waiting],
       approved: [first, second],
+      waitlisted: [],
       cancelled: [],
     })
   })
@@ -43,7 +45,27 @@ describe("attendingSections", () => {
     expect(attendingSections([place, cancelledPlace, cancelledRequest])).toEqual({
       pending: [],
       approved: [place],
+      waitlisted: [],
       cancelled: [cancelledPlace, cancelledRequest],
+    })
+  })
+
+  // PO-08 (#547): waiting is neither a place nor a request
+  it("puts the events I wait for a place at apart; a cancelled one I only waited for is gone", () => {
+    const place = aMyEvent({ id: "e1" })
+    const waiting = aMyEvent({ id: "e2", myParticipation: null, isOnWaitlist: true })
+    const cancelledWaiting = aMyEvent({
+      id: "e3",
+      status: "cancelled",
+      myParticipation: null,
+      isOnWaitlist: true,
+    })
+
+    expect(attendingSections([place, waiting, cancelledWaiting])).toEqual({
+      pending: [],
+      approved: [place],
+      waitlisted: [waiting],
+      cancelled: [],
     })
   })
 })
@@ -81,6 +103,10 @@ describe("attendingStatus", () => {
   it("is „Jdu“ for a place and „Čeká na schválení“ for a request", () => {
     expect(attendingStatus(aMyEvent())).toEqual({ kind: "going" })
     expect(attendingStatus(aMyEvent({ myParticipation: "pending" }))).toEqual({ kind: "pending" })
+    // PO-08 (#547)
+    expect(attendingStatus(aMyEvent({ myParticipation: null, isOnWaitlist: true }))).toEqual({
+      kind: "waitlisted",
+    })
   })
 
   it("says „Zrušeno“ for a cancelled event, whatever my place", () => {
@@ -88,6 +114,32 @@ describe("attendingStatus", () => {
     expect(attendingStatus(aMyEvent({ status: "cancelled", myParticipation: "pending" }))).toEqual({
       kind: "cancelled",
     })
+  })
+})
+
+describe("waitlistNote (PO-08, review #550)", () => {
+  const full = aMyEvent({ isFull: true })
+  const free = aMyEvent({ isFull: false })
+
+  it("claims full only while every event is", () => {
+    expect(waitlistNote([full])).toBe(
+      "Akce je plná. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.",
+    )
+    expect(waitlistNote([full, full])).toBe(
+      "Akce jsou plné. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.",
+    )
+  })
+
+  it("a place already free says so instead", () => {
+    expect(waitlistNote([free])).toBe(
+      "Na akci se uvolnilo místo. Dostane ho, kdo se přihlásí první.",
+    )
+    expect(waitlistNote([free, free])).toBe(
+      "Na akcích se uvolnilo místo. Dostane ho, kdo se přihlásí první.",
+    )
+    expect(waitlistNote([full, free])).toBe(
+      "Na některé z akcí se uvolnilo místo. Dostane ho, kdo se přihlásí první.",
+    )
   })
 })
 
@@ -327,6 +379,13 @@ describe("an event going on right now (#272, review #323)", () => {
     })
     expect(organizingStatus(running, at1800)).toEqual({ kind: "in-progress" })
     expect(attendingStatus(running, before)).toEqual({ kind: "going" })
+  })
+
+  it("waiting for a place at a started event is „Probíhá“, not „Čekám na místo“ (review #550)", () => {
+    const waiting = aMyEvent({ myParticipation: null, isOnWaitlist: true, isFull: true })
+
+    expect(attendingStatus(waiting, at1800)).toEqual({ kind: "in-progress" })
+    expect(attendingStatus(waiting, before)).toEqual({ kind: "waitlisted" })
   })
 
   it("no „chybí 1“: once it runs, nobody can join to fill it", () => {
