@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { LocalityThrottlerGuard } from '@/modules/catalog/controllers/locality-throttler.guard';
 import { EventsController } from '@/modules/event/controllers/events.controller';
+import { InvitesController } from '@/modules/friendship/controllers/invites.controller';
 import { GroupsController } from '@/modules/group/controllers/groups.controller';
 import { HomeController } from '@/modules/home/controllers/home.controller';
 import { OptionalUserGuard } from '@/shared/auth/guards/optional-user.guard';
@@ -12,6 +13,8 @@ import {
   METHOD_METADATA,
 } from '@nestjs/common/constants';
 import {
+  AccountDeletionThrottlerGuard,
+  AccountExportThrottlerGuard,
   CreateThrottlerGuard,
   PublicReadThrottlerGuard,
   WriteThrottlerGuard,
@@ -25,6 +28,7 @@ jest.mock('@/shared/auth/utils/get-session-from-request', () => ({
 jest.mock('@/shared/auth/providers/better-auth.provider', () => ({
   InjectBetterAuth: (): void => undefined,
 }));
+jest.mock('@/shared/auth/utils/reauthentication', () => ({}));
 
 /** Every controller in the backend, so a new one can't be left out. */
 const CONTROLLERS: Type[] = (
@@ -79,6 +83,8 @@ const NO_PEOPLE = [
 
 const USER_THROTTLERS: unknown[] = [
   WriteThrottlerGuard,
+  AccountDeletionThrottlerGuard,
+  AccountExportThrottlerGuard,
   CreateThrottlerGuard,
   LocalityThrottlerGuard,
 ];
@@ -166,7 +172,9 @@ describe('rate limits on the API', () => {
 
   it('the public reads with organisers and admins are limited per IP (N-10)', () => {
     expect(publicReads.length).toBeGreaterThanOrEqual(7);
+    // the list reads the session for the viewer's role on each card (QA-06)
     expect(guardsOf(EventsController, 'list')).toEqual([
+      OptionalUserGuard,
       PublicReadThrottlerGuard,
     ]);
     expect(guardsOf(HomeController, 'events')).toEqual([
@@ -179,6 +187,10 @@ describe('rate limits on the API', () => {
     ]);
     expect(guardsOf(GroupsController, 'detail')).toEqual([
       OptionalUserGuard,
+      PublicReadThrottlerGuard,
+    ]);
+    // the invite's link preview names the inviter, for crawlers (#475)
+    expect(guardsOf(InvitesController, 'preview')).toEqual([
       PublicReadThrottlerGuard,
     ]);
   });

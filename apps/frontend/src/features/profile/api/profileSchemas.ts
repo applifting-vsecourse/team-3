@@ -19,7 +19,6 @@ export const profileInputSchema = z.object({
   name: nameSchema,
   homeLocalityId: z.string().nullable(),
   interestIds: z.array(z.string()).max(50, "Vyber nejvýš 50 zájmů."),
-  partnerDiscoverable: z.boolean(),
 })
 export type ProfileInput = z.infer<typeof profileInputSchema>
 const ratingSchema = z.object({

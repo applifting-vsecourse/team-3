@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 import type { SelfProfile } from "@/features/profile/api/profileSchemas"
 
+import { PartnerVisibilitySwitch } from "./PartnerVisibilitySwitch"
 import { ProfileForm, type InterestChoice } from "./ProfileForm"
 import { ProfileError, ProfileLoading } from "./ProfileState"
 
@@ -19,7 +20,7 @@ type ProfileEditPageProps = {
   accountContent: (profile: SelfProfile) => ReactNode
   /** Zájmy: the onboarding's picker by category (the route puts it in, PO 26. 11.). */
   interestChoice: (choice: InterestChoice) => ReactNode
-  /** After saving: what else shows the name or interests refreshes. */
+  /** After saving: what else shows the name, the interests or Najdi parťáka refreshes. */
   onSaved: () => Promise<void>
 }
 
@@ -56,6 +57,10 @@ export function ProfileEditPage({
                 profile={query.data}
                 onSaved={onSaved}
                 interestChoice={interestChoice}
+              />
+              <PartnerVisibilitySwitch
+                profile={query.data}
+                onSaved={onSaved}
               />
             </Column>
             <Column title="Účet">{accountContent(query.data)}</Column>

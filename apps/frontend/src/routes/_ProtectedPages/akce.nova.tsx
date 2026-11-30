@@ -10,10 +10,13 @@ import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { announcePublished } from "@/features/events/components/announcePublished"
+import { CarriedDraftNote } from "@/features/events/components/CarriedDraftNote"
 import { EventForm } from "@/features/events/components/EventForm"
+import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
 import { useEventCopy } from "@/features/events/hooks/useEventCopy"
 import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
+import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
 
@@ -39,6 +42,10 @@ function NewEventPage() {
   const shown = useLocality(undefined, isPending ? undefined : (user?.id ?? null))
   const shownLocality = catalog?.localities.find(({ slug }) => slug === shown.slug)
   const startLocality = shown.source === "ip" ? undefined : shownLocality
+  // QA-11: what was typed in a group's form before „Pořádá: Já“
+  const { draftRef, carried, carryTo } = useCarriedEventDraft(null)
+  const fitted = carried ? fitCarriedDraft(carried, null) : undefined
+
   const { z: copyId } = Route.useSearch()
   const copy = useEventCopy(copyId, isPending ? undefined : (user?.id ?? null), null)
 
@@ -70,8 +77,10 @@ function NewEventPage() {
             <EventOrganizerChoice
               viewerId={user.id}
               groupId={null}
+              onSwitch={carryTo}
             />
           ) : null}
+          <CarriedDraftNote note={fitted?.note} />
           {copy.note ? <p className="text-sm text-muted-foreground">{copy.note}</p> : null}
           {/* the form takes its starting values once: it waits for the locality to be known,
               and for the event it copies */}
@@ -82,6 +91,8 @@ function NewEventPage() {
                 copy.values ?? (startLocality ? { localityId: startLocality.id } : undefined)
               }
               initialMapCenter={shownLocality}
+              draft={fitted?.draft}
+              draftRef={draftRef}
               initialImageSrc={copy.imageSrc}
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}

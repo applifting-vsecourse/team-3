@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Check, RefreshCw, X } from "lucide-react"
+import { useNavigate } from "@tanstack/react-router"
+import { Check, Crown, RefreshCw, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { ManagementTabs } from "@/components/ManagementTabs/ManagementTabs"
@@ -14,7 +15,8 @@ import { cn } from "@/lib/utils"
 
 import type { GroupMemberEntry } from "@/features/groups/api/groupSchemas"
 import { groupMembersQueryOptions } from "@/features/groups/api/groupsQueryOptions"
-import { useDecideRequest } from "@/features/groups/hooks/useGroupMutations"
+import { TransferAdminDialog } from "@/features/groups/components/TransferAdminDialog"
+import { useDecideRequest, useTransferAdmin } from "@/features/groups/hooks/useGroupMutations"
 
 type GroupManagementProps = {
   groupId: string
@@ -154,7 +156,10 @@ function GroupLists({ groupId, requests, members, aloneNextStep }: GroupListsPro
                 >
                   {membersTitle}
                 </h2>
-                <MemberList members={members} />
+                <MemberList
+                  groupId={groupId}
+                  members={members}
+                />
               </section>
             ),
           },
@@ -278,21 +283,66 @@ function RequestList({ groupId, requests }: { groupId: string; requests: GroupMe
   )
 }
 
-function MemberList({ members }: { members: GroupMemberEntry[] }) {
+/**
+ * The active members; an admin hands the group over to a member here (#466): who wants the
+ * group kept passes it on and may then leave — the last admin can't. Afterwards the viewer is
+ * a member, so the management is no longer theirs: back to the group's page.
+ */
+function MemberList({ groupId, members }: { groupId: string; members: GroupMemberEntry[] }) {
+  const navigate = useNavigate()
+  const transfer = useTransferAdmin(groupId)
+  const [handingTo, setHandingTo] = useState<GroupMemberEntry | null>(null)
+  const confirm = () => {
+    if (!handingTo) return
+    const { userId, name } = handingTo
+    transfer.mutate(userId, {
+      onSuccess: () => {
+        setHandingTo(null)
+        toast.success(`Správcem skupiny je teď ${name}`)
+        void navigate({ to: "/skupiny/$groupId", params: { groupId }, replace: true })
+      },
+      // the API's message says why (they left meanwhile, the group is inactive)
+      onError: (error: Error) => toast.error(error.message),
+    })
+  }
   return (
-    <ul>
-      {members.map((member) => (
-        <li
-          key={member.userId}
-          className="border-b border-border py-3"
-        >
-          <PersonRow
-            name={member.name}
-            userId={member.userId}
-            description={member.role === "admin" ? "Správce skupiny" : "Člen skupiny"}
-          />
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul>
+        {members.map((member) => (
+          <li
+            key={member.userId}
+            className="border-b border-border py-3"
+          >
+            <PersonRow
+              name={member.name}
+              userId={member.userId}
+              description={member.role === "admin" ? "Správce skupiny" : "Člen skupiny"}
+              actions={
+                member.role === "member" ? (
+                  <Button
+                    variant="outline"
+                    size="lg"
+                    className="h-11"
+                    aria-label={`Předat správcovství: ${member.name}`}
+                    onClick={() => setHandingTo(member)}
+                  >
+                    <Crown />
+                    Předat správcovství
+                  </Button>
+                ) : undefined
+              }
+            />
+          </li>
+        ))}
+      </ul>
+      <TransferAdminDialog
+        memberName={handingTo?.name ?? null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setHandingTo(null)
+        }}
+        isPending={transfer.isPending}
+        onConfirm={confirm}
+      />
+    </>
   )
 }

@@ -10,10 +10,13 @@ import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { announcePublished } from "@/features/events/components/announcePublished"
+import { CarriedDraftNote } from "@/features/events/components/CarriedDraftNote"
 import { EventForm } from "@/features/events/components/EventForm"
+import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
 import { useEventCopy } from "@/features/events/hooks/useEventCopy"
 import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
+import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
 import { CatalogState } from "@/features/groups/components/CatalogState"
@@ -33,6 +36,16 @@ export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nov
  */
 function NewGroupEventPage() {
   const { groupId } = Route.useParams()
+  // another group's form is another form: it reads its own carried draft (QA-11)
+  return (
+    <NewGroupEventForm
+      key={groupId}
+      groupId={groupId}
+    />
+  )
+}
+
+function NewGroupEventForm({ groupId }: { groupId: string }) {
   const navigate = useNavigate()
   const session = useSession()
   const user = session.user
@@ -44,6 +57,13 @@ function NewGroupEventPage() {
   const group = groupQuery.data
   const isAdmin =
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
+  // QA-11: what was typed in the other form before „Pořádá“ switched to this group
+  const { draftRef, carried, carryTo } = useCarriedEventDraft(groupId)
+  const fitted =
+    carried && group
+      ? fitCarriedDraft(carried, { activityId: group.activity.id, localityId: group.locality.id })
+      : undefined
+
   const { z: copyId } = Route.useSearch()
   const copy = useEventCopy(copyId, viewerId, groupId)
 
@@ -68,8 +88,10 @@ function NewGroupEventPage() {
             <EventOrganizerChoice
               viewerId={user.id}
               groupId={groupId}
+              onSwitch={carryTo}
             />
           ) : null}
+          <CarriedDraftNote note={isAdmin && group?.status !== "inactive" ? fitted?.note : null} />
           {copy.note && isAdmin && group?.status !== "inactive" ? (
             <p className="text-sm text-muted-foreground">{copy.note}</p>
           ) : null}
@@ -89,6 +111,8 @@ function NewGroupEventPage() {
                 ...copy.values,
                 activityId: group.activity.id,
               }}
+              draft={fitted?.draft}
+              draftRef={draftRef}
               initialImageSrc={copy.imageSrc}
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}

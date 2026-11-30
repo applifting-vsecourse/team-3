@@ -37,8 +37,15 @@ export const publicEventSchema = z.object({
   distanceKm: z.number().nullable(),
   // Proběhlé only (#61): the event's average rating for its past card; null otherwise
   rating: z.object({ average: z.number().nullable(), count: z.number() }).nullish(),
+  // „Od dobře hodnocených“ only (PO-04, #532): the organizer's rating, a group's event the
+  // group's — why the event is in the pick; null elsewhere
+  organizerRating: z.object({ average: z.number().nullable(), count: z.number() }).nullish(),
   // the organizer's own image (#77), at GET /api/images/:key; none = the activity's photo
   imageKey: z.string().nullish(),
+  // only the group's members see it (B-055): every card says „Jen pro členy“ (QA-13)
+  membersOnly: z.boolean().optional(),
+  // the signed-in viewer's own role (QA-06): „Pořádám“, „Jdu“, „Čekám na schválení“; null for a visitor
+  viewerRole: z.enum(["organizer", "approved", "pending"]).nullish(),
 })
 
 export const publicEventsSchema = z.array(publicEventSchema)
@@ -48,6 +55,15 @@ export type PublicEvent = z.infer<typeof publicEventSchema>
 const eventParticipantSchema = z.object({ id: z.string(), name: z.string() })
 
 export type EventParticipant = z.infer<typeof eventParticipantSchema>
+
+/** „Příště“ (#548, PO-15): the next date after an event the user attended. */
+export const nextEventSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  startsAt: z.coerce.date(),
+})
+
+export type NextEvent = z.infer<typeof nextEventSchema>
 
 /** GET /api/events/:id */
 export const eventDetailSchema = publicEventSchema.extend({
@@ -73,6 +89,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   canModerate: z.boolean(),
   /** Why the superadmin deactivated it; only for the superadmin on a hidden event, null otherwise (#308). */
   hiddenReason: z.string().nullable(),
+  /** „Příště“ (#548): for who went to the event once it is over, else null. */
+  nextEvent: nextEventSchema.nullish(),
 })
 
 export type EventDetail = z.infer<typeof eventDetailSchema>
@@ -138,6 +156,8 @@ export const myEventSchema = publicEventSchema.extend({
   myEventStars: z.number().int().min(1).max(5).nullable(),
   /** Moderation deleted my rating: it can't be given again, so no „Ohodnotit“ (RATING_DELETED). */
   myRatingDeleted: z.boolean(),
+  /** „Příště“ (#548): under `past`, for the events I went to; else null. */
+  nextEvent: nextEventSchema.nullish(),
 })
 
 export const myEventsSchema = z.array(myEventSchema)
