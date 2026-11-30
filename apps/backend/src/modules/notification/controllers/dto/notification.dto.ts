@@ -29,6 +29,7 @@ export const IN_APP_TYPES: InAppType[] = [
   'friend_invite_joined',
   'participant_reminder',
   'organizer_reminder',
+  'place_freed',
 ];
 
 class NotificationItemDto implements CentreItem {

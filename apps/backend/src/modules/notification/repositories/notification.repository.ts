@@ -7,6 +7,7 @@ import {
   NotifiedGroup,
   Recipient,
 } from '@/modules/notification/domain/notification';
+import { hasFreePlace } from '@/modules/notification/domain/place-freed';
 import { Injectable } from '@nestjs/common';
 
 // Nobody blocked (B-063) or deleted (B-080) is written to.
@@ -93,6 +94,82 @@ export class NotificationRepository {
       orderBy: { id: 'asc' },
     });
     return participations.map((participation) => participation.user);
+  }
+
+  /**
+   * Claims everyone waiting for a place on the event who wasn't told of the
+   * current free place yet (PO-08, #547, review #550), the earliest first.
+   * Only when a place is really free at `claimedAt`: in one transaction the
+   * event row is locked `FOR SHARE` and the approved places recounted, so a
+   * join or an approval (they lock it `FOR UPDATE`) waits for the claim, or
+   * the claim waits for it and sees the event full – then nobody is marked
+   * or told. A cancelled or deactivated event has no place to take. The mark
+   * `notifiedAt = claimedAt` makes places freed one by one tell each of them
+   * once; it stays until the event is full again (`EventRepository`, in the
+   * transaction that took the last place) or the delivery fails
+   * (`releaseWaitlistClaim`).
+   */
+  async claimWaitlist(eventId: string, claimedAt: Date): Promise<Recipient[]> {
+    return this.prisma.$transaction(async (tx) => {
+      const [event] = await tx.$queryRaw<
+        { startsAt: Date; maxParticipants: number | null }[]
+      >`SELECT "startsAt", "maxParticipants" FROM "event"
+        WHERE "id" = ${eventId} AND "status" = 'published' FOR SHARE`;
+      if (!event) return [];
+      const approvedCount = await tx.participation.count({
+        where: { eventId, status: 'approved' },
+      });
+      if (!hasFreePlace({ ...event, approvedCount }, claimedAt)) return [];
+      await tx.eventWaitlist.updateMany({
+        where: { eventId, user: deliverable, notifiedAt: null },
+        data: { notifiedAt: claimedAt },
+      });
+      // a failure here rolls the marks back with the transaction
+      const entries = await tx.eventWaitlist.findMany({
+        where: { eventId, notifiedAt: claimedAt, user: deliverable },
+        select: { user: { select: recipientSelect } },
+        orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+      });
+      return entries.map((entry) => entry.user);
+    });
+  }
+
+  /**
+   * Gives back a claim of `claimWaitlist` that wasn't delivered (review
+   * #550): only the mark of that very claim, for these users or all of it.
+   */
+  async releaseWaitlistClaim(
+    eventId: string,
+    claimedAt: Date,
+    userIds?: string[],
+  ): Promise<void> {
+    await this.prisma.eventWaitlist.updateMany({
+      where: {
+        eventId,
+        notifiedAt: claimedAt,
+        ...(userIds ? { userId: { in: userIds } } : {}),
+      },
+      data: { notifiedAt: null },
+    });
+  }
+
+  /**
+   * Who waited for a place on a cancelled event (PO-08, review #550): they
+   * hear of the cancellation like the participants, and the waitlist is
+   * cleared in the same transaction – there is no place to wait for any more.
+   * Nothing while the event is not cancelled.
+   */
+  async takeCancelledWaitlist(eventId: string): Promise<Recipient[]> {
+    return this.prisma.$transaction(async (tx) => {
+      const cancelled = { eventId, event: { status: 'cancelled' as const } };
+      const entries = await tx.eventWaitlist.findMany({
+        where: { ...cancelled, user: deliverable },
+        select: { user: { select: recipientSelect } },
+        orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+      });
+      await tx.eventWaitlist.deleteMany({ where: cancelled });
+      return entries.map((entry) => entry.user);
+    });
   }
 
   /** What a group announcement's e-mail says (#194); null when it is gone. */

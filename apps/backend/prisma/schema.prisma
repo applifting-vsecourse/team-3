@@ -308,6 +308,7 @@ model User {
 
   organizedEvents        Event[]             @relation("EventOrganizer")
   participations         Participation[]
+  waitlists              EventWaitlist[]
   groupMemberships       GroupMember[]
   ratings                Rating[]
   reports                Report[]            @relation("ReportReporter")
@@ -450,6 +451,7 @@ model Event {
   updatedAt       DateTime        @default(now()) @updatedAt
 
   participations     Participation[]
+  waitlist           EventWaitlist[]
   ratings            Rating[]
   participantRatings ParticipantRating[]
   payments           Payment[]
@@ -509,6 +511,25 @@ model Participation {
   @@unique([eventId, userId])
   @@index([userId])
   @@map("participation")
+}
+
+/// Čekací listina plné akce (PO-08, #547). Úmyslně mimo Participation: čekající
+/// není účastník a nesmí se dostat do žádného počtu, seznamu ani kapacity.
+/// Uvolněné místo se dozví všichni čekající, kdo se přihlásí první, má ho;
+/// přihlášením (i žádostí) záznam zmizí. `notifiedAt` = kdy mu přišlo „uvolnilo se
+/// místo“ o právě volném místě: dokud je volné, druhé nedostane; jakmile je akce
+/// znovu plná, vynuluje se a další uvolněné místo mu přijde znovu (review #550).
+model EventWaitlist {
+  eventId    String
+  event      Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  notifiedAt DateTime?
+
+  @@id([eventId, userId])
+  @@index([userId])
+  @@map("event_waitlist")
 }
 
 /// Zpráva organizátora všem schváleným účastníkům (B-042). Záznam slouží pro limit 10 zpráv na akci za den.
@@ -856,6 +877,8 @@ enum NotificationType {
   participant_reminder
   /// #552: připomínka organizátorovi den před akcí („Zítra pořádáš“)
   organizer_reminder
+  /// PO-08 (#547): čekajícím na plnou akci se uvolnilo místo
+  place_freed
 
   @@map("notification_type")
 }

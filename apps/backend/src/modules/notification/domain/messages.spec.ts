@@ -314,6 +314,27 @@ describe('composeMessage', () => {
     expect(message.email.action.url).toBe('https://hobbyhub.example/akce/e1');
   });
 
+  // PO-08 (#547): first come, first served – the e-mail promises no reserved place
+  it('a freed place tells whoever waits, says nothing is held and leads to the event', () => {
+    const message = composeMessage(
+      { type: 'place-freed', eventId: 'e1' },
+      context({ person: null }),
+    );
+
+    expect(message.subject).toBe('Uvolnilo se místo: Deskovky ve středu');
+    expect(message.email.preview).toBe(
+      'Na akci „Deskovky ve středu“ se uvolnilo místo.',
+    );
+    expect(message.email.paragraphs).toEqual([
+      'Na akci „Deskovky ve středu“, která bude st 11. 11. 2026 v 18:00, se uvolnilo místo. Čekáš na něj, tak ti dáváme vědět.',
+      'Místo dostane ten, kdo se přihlásí první – nikomu ho nedržíme.',
+    ]);
+    expect(message.email.action).toEqual({
+      label: 'Přihlásit se na akci',
+      url: 'https://hobbyhub.example/akce/e1',
+    });
+  });
+
   it('a cancellation without a stored reason has no quote', () => {
     const message = composeMessage(
       { type: 'event-cancelled', eventId: 'e1' },
@@ -415,6 +436,7 @@ describe('composeMessage', () => {
         context(),
       ),
       composeMessage({ type: 'event-cancelled', eventId: 'e1' }, context()),
+      composeMessage({ type: 'place-freed', eventId: 'e1' }, context()),
       composeMessage(
         {
           type: 'request-received',

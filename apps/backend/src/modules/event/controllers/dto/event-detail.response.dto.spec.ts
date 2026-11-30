@@ -38,6 +38,7 @@ const aView = (overrides: Partial<EventDetailView> = {}): EventDetailView => ({
   whatToBring: null,
   participants: null,
   myParticipation: null,
+  isOnWaitlist: false,
   viewerSignedIn: false,
   canManage: false,
   canEdit: false,

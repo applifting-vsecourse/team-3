@@ -16,7 +16,10 @@ export type CapacityStatus =
 /** The user's own place, in „Moje akce“ (C-01): „Jdu“, „Čeká na schválení“. */
 export type ParticipationBadge = { kind: "going" } | { kind: "pending" }
 
-export type BadgeStatus = CapacityStatus | ParticipationBadge
+/** No place yet: the user waits for one on a full event (PO-08, #547), „Čekám na místo“. */
+export type WaitlistBadge = { kind: "waitlisted" }
+
+export type BadgeStatus = CapacityStatus | ParticipationBadge | WaitlistBadge
 
 // Figma Status badge: every fill carries its own edge, so the badge keeps 3:1 against
 // the card (DESIGN.md › Colour)
@@ -32,6 +35,8 @@ const STYLES: Record<BadgeStatus["kind"], string> = {
   // Figma draws these as the Volná and Plno variants with their own label
   going: "border-tile-border bg-secondary text-secondary-foreground",
   pending: "border-control-border bg-badge-neutral text-badge-neutral-foreground",
+  // no place yet, like a request: the neutral one (DESIGN.md › Status badge)
+  waitlisted: "border-control-border bg-badge-neutral text-badge-neutral-foreground",
 }
 
 const label = (status: BadgeStatus): string => {
@@ -54,6 +59,8 @@ const label = (status: BadgeStatus): string => {
       return "Jdu"
     case "pending":
       return "Čeká na schválení"
+    case "waitlisted":
+      return "Čekám na místo"
   }
 }
 
