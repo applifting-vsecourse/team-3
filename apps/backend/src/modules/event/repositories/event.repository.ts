@@ -56,6 +56,7 @@ import {
   isSuperadmin,
   SUPERADMIN_ACCOUNT_SELECT,
 } from '@/shared/auth/domain/superadmin';
+import { Config } from '@/shared/config/config.service';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import { buildGroupEventsWhere } from './group-events-where';
@@ -128,9 +129,16 @@ const messageSelect = {
   sender: { select: { id: true, name: true } },
 } satisfies Prisma.EventMessageSelect;
 
+/**
+ * An event as the cards show it. `premiumEnabled` (`PREMIUM_ENABLED`, #354) is the one gate of
+ * topping in what people see: off, no event is topped – no „Topováno“, nothing goes first
+ * (`promotedFirst`, `withPromoted` only move `isPromoted` ones) – while `promotedUntil` stays
+ * in the data and counts again once it is switched back on.
+ */
 export const toPublicEvent = (
   event: PublicEventRow,
   now: Date,
+  premiumEnabled: boolean,
 ): PublicEvent => ({
   id: event.id,
   title: event.title,
@@ -164,7 +172,7 @@ export const toPublicEvent = (
   maxParticipants: event.maxParticipants,
   approvalMode: event.approvalMode,
   capacity: computeCapacity(event, event._count.participations),
-  isPromoted: isPromotedAt(event, now),
+  isPromoted: premiumEnabled && isPromotedAt(event, now),
   imageKey: event.imageKey,
   membersOnly: event.visibility === 'members',
 });
@@ -182,7 +190,10 @@ const myRating = (
 
 @Injectable()
 export class EventRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: Config,
+  ) {}
 
   /** Public upcoming events, soonest first, at most `limit`. */
   async findPublicEvents(query: {
@@ -193,7 +204,9 @@ export class EventRepository {
     // soonest first; Proběhlé newest first (#61)
     const order = query.filters.past ? 'desc' : 'asc';
     const where = buildPublicEventsWhere(query.filters, query.now);
-    const isPromoting = isPromotingList(query.filters);
+    // off, nothing is topped (`toPublicEvent`), so there is nothing to look for
+    const isPromoting =
+      this.config.premiumEnabled && isPromotingList(query.filters);
     const [events, promoted] = await Promise.all([
       this.prisma.event.findMany({
         where,
@@ -214,7 +227,7 @@ export class EventRepository {
           }),
     ]);
     const toEvent = (event: PublicEventRow): PublicEvent =>
-      toPublicEvent(event, query.now);
+      toPublicEvent(event, query.now, this.config.premiumEnabled);
     return withPromoted(
       events.map(toEvent),
       promoted.map(toEvent),
@@ -332,7 +345,7 @@ export class EventRepository {
         (participation) => participation.userId === userId,
       )?.status;
       return {
-        ...toPublicEvent(event, now),
+        ...toPublicEvent(event, now, this.config.premiumEnabled),
         // the where lets through only these two
         status: event.status === 'cancelled' ? 'cancelled' : 'published',
         myParticipation:
@@ -369,7 +382,7 @@ export class EventRepository {
       take: query.limit,
     });
     return events.map((event) => ({
-      ...toPublicEvent(event, now),
+      ...toPublicEvent(event, now, this.config.premiumEnabled),
       // the group's events are public or members-only (createEvent)
       visibility: event.visibility === 'members' ? 'members' : 'public',
     }));
@@ -386,7 +399,7 @@ export class EventRepository {
     });
     if (!event) return null;
     return {
-      ...toPublicEvent(event, now),
+      ...toPublicEvent(event, now, this.config.premiumEnabled),
       description: event.description,
       approvalMode: event.approvalMode,
       emailOnJoin: event.emailOnJoin,

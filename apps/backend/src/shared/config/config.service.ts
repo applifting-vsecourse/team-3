@@ -148,8 +148,9 @@ export class Config {
   readonly pwnedPasswordsCheck?: string;
 
   // Tarify, the simulated payment and topping (#354, #69; modules/premium). Off, their API
-  // is 404, everybody is on Free (daily friend requests 20, #473), events can't be topped and
-  // the organizer's overview e-mail (#405) has no „Topovat akci“. The frontend has its own
+  // is 404, everybody is on Free (daily friend requests 20, #473), events can't be topped,
+  // topped ones don't count (isPromoted false, no reordering; promotedUntil stays, `toPublicEvent`)
+  // and the organizer's overview e-mail (#405) has no „Topovat akci“. The frontend has its own
   // VITE_PREMIUM_ENABLED; keep the two the same.
   @Env('PREMIUM_ENABLED', { expose: true, defaultValue: false })
   @IsBoolean()

@@ -2,7 +2,7 @@
 
 Monetizace podle rozhodnutí PO z 29. 11. (komentáře k #354 a #69): tarif Plus obsahuje 3 topování měsíčně, další jde dokoupit jednotlivě i bez Plus, obojí stejnou simulovanou platbou. Skutečná platební brána není a nic se neplatí.
 
-Celé je to za přepínačem `PREMIUM_ENABLED` (frontend `VITE_PREMIUM_ENABLED`, oba stejně). Vypnuté: API modulu je `404` (`PremiumEnabledGuard`), každý má `free`, akce nejde topovat a přehled organizátorovi (#405) nemá „Topovat akci“. Lokálně je zapnuté v `.env.example`, staging viz [`docs/tarify-a-topovani.md`](../../../../../docs/tarify-a-topovani.md).
+Celé je to za přepínačem `PREMIUM_ENABLED` (frontend `VITE_PREMIUM_ENABLED`, oba stejně). Vypnuté: API modulu je `404` (`PremiumEnabledGuard`), každý má `free`, akce nejde topovat a přehled organizátorovi (#405) nemá „Topovat akci“. Už topované akce se neuplatní: `isPromoted` je `false` a nic se nepředřazuje (jediné místo je `toPublicEvent` v `EventRepository`); data (`promotedUntil`, `Topping`) zůstanou a po zapnutí znovu platí. Lokálně je zapnuté v `.env.example`, staging viz [`docs/tarify-a-topovani.md`](../../../../../docs/tarify-a-topovani.md).
 
 ## Model
 

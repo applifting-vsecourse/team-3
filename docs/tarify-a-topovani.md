@@ -22,7 +22,7 @@ Na stagingu je vypnuté, dokud ho tým nezapne. Proměnné se do obrazů zapéka
 1. GitHub › Settings › Secrets and variables › Actions › Variables › **New repository variable**: `PREMIUM_ENABLED` = `true`.
 2. Spustit workflow **Build & Deploy** (Actions › Build & Deploy › Run workflow), nebo počkat na další merge do `main`.
 
-Backend dostane `PREMIUM_ENABLED`, frontend `VITE_PREMIUM_ENABLED` ze stejné proměnné, takže se nerozjedou. Migrace proběhne při startu backendu (`migrate deploy`). Vypnutí: proměnnou smazat nebo dát `false` a nasadit znovu; zaplacené Plus a topování zůstanou v databázi, jen se neuplatní.
+Backend dostane `PREMIUM_ENABLED`, frontend `VITE_PREMIUM_ENABLED` ze stejné proměnné, takže se nerozjedou. Migrace proběhne při startu backendu (`migrate deploy`). Vypnutí: proměnnou smazat nebo dát `false` a nasadit znovu; zaplacené Plus a topování zůstanou v databázi, jen se neuplatní: všichni mají Free a žádná akce není „Topováno“ ani se v seznamech, na úvodní stránce a na mapě nepředřazuje (API vrací `isPromoted: false`). Po zapnutí topování, které ještě neuplynulo, zase platí.
 
 ## Demo
 
