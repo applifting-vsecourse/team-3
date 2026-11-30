@@ -331,20 +331,31 @@ describe('composeFriendInApp (#307)', () => {
   });
 
   it.each([
-    [true, 'Petr Malý je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.'],
-    [false, 'Petr Malý je nově na HobbyHubu díky tvé pozvánce.'],
-  ])(
-    'joining through the invite (befriended: %p) names who joined (#406)',
-    (befriended, text) => {
+    [
+      'requested',
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.',
+    ],
+    [
+      'friends',
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.',
+    ],
+    [null, 'Petr Malý je nově na HobbyHubu díky tvé pozvánce.'],
+  ] as const)(
+    'joining through the invite (friendship: %p) names who joined in one notice (#406, #554)',
+    (friendship, text) => {
       const notification = {
         type: 'friend-invite-joined',
         fromId: 'u7',
         toId: 'u1',
-        befriended,
+        friendship,
       } as const;
       const inApp = composeFriendInApp(notification, petr);
       expect(inApp).toEqual({
-        type: 'friend_invite_joined',
+        // with the request its own type, so deciding it deletes the notice (review #564)
+        type:
+          friendship === 'requested'
+            ? 'friend_invite_joined_request'
+            : 'friend_invite_joined',
         targetType: 'user',
         targetId: 'u7',
         text,
@@ -409,6 +420,7 @@ describe('notificationPath', () => {
     ['event_rated', '/akce/e1#hodnoceni'],
     ['participant_rated', '/profil'],
     ['friend_invite_joined', '/uzivatele/e1'],
+    ['friend_invite_joined_request', '/uzivatele/e1'],
   ])('%s leads to %s', (type, path) => {
     expect(notificationPath(type, 'e1')).toBe(path);
   });

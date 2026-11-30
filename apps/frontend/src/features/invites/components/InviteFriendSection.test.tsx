@@ -66,6 +66,15 @@ describe("„Pozvi kamaráda“ on Můj profil (#406)", () => {
     })
   })
 
+  it("says the link opens my profile and brings a request I decide on, not a friend at once (#554)", async () => {
+    show()
+    expect(
+      await screen.findByText(
+        "Odkaz otevře tvůj profil. Kdo se přes něj zaregistruje, pošle ti žádost o přátelství a ty rozhodneš, jestli ji přijmeš. Přátelé vidí, na které akce jdeš.",
+      ),
+    ).toBeInTheDocument()
+  })
+
   it("says how many joined through it", async () => {
     show(3)
     expect(await screen.findByText("Přes tvůj odkaz se přidali 3 lidé.")).toBeInTheDocument()

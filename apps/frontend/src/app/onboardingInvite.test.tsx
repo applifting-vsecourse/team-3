@@ -59,9 +59,9 @@ const reply = (body: unknown) =>
 /** The API: who invites and the answer to it; every other page's request an empty list. */
 const fetchMock = vi.fn((input: Request | string) => {
   const url = typeof input === "string" ? input : input.url
-  if (url.endsWith(`/invites/${CODE}/accept`)) return reply({ state: "friends" })
+  if (url.endsWith(`/invites/${CODE}/accept`)) return reply({ state: "outgoing" })
   if (url.endsWith(`/invites/${CODE}`)) {
-    return reply({ id: "u9", name: "Tomáš Novák", interests: [] })
+    return reply({ id: "u9", name: "Tomáš Novák", interests: [], upcomingEventsCount: 1 })
   }
   return reply([])
 })
@@ -117,7 +117,7 @@ describe("the onboarding page (/vitej) and the invite (#406)", () => {
     expect(urls.some((url) => url.includes("invites"))).toBe(false)
   })
 
-  it("with a remembered invite: the step comes after saving, then the events", async () => {
+  it("with a remembered invite: the friend request is the last step after saving, then the events (#554)", async () => {
     rememberInvite(CODE)
     const app = await renderOnboarding()
 
@@ -128,9 +128,14 @@ describe("the onboarding page (/vitej) and the invite (#406)", () => {
     ).toBeInTheDocument()
     expect(app.state.location.pathname).toBe("/vitej")
 
-    await userEvent.click(screen.getByRole("button", { name: "Přidat do přátel" }))
+    await userEvent.click(screen.getByRole("button", { name: "Poslat žádost o přátelství" }))
 
     await waitFor(() => expect(app.state.location.pathname).toBe("/akce"))
+    expect(
+      fetchMock.mock.calls.some(([input]) =>
+        (typeof input === "string" ? input : input.url).endsWith(`/invites/${CODE}/accept`),
+      ),
+    ).toBe(true)
     expect(pendingInvite(undefined)).toBeNull()
   })
 })

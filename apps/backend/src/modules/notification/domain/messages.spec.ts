@@ -573,7 +573,7 @@ describe('composeFriendMessage (#307, #86)', () => {
         type: 'friend-invite-joined',
         fromId: 'u7',
         toId: 'u1',
-        befriended: false,
+        friendship: null,
       },
       petr,
       'https://hobbyhub.example/',
@@ -582,12 +582,96 @@ describe('composeFriendMessage (#307, #86)', () => {
     expect(message.email.paragraphs[0]).toBe(
       'Petr Malý je nově na HobbyHubu díky tvé pozvánce.',
     );
-    expect(message.email.paragraphs[2]).toContain('vytvoř nový odkaz');
+    // „Teď ne“: no request waits, so the e-mail doesn't talk about one
+    expect(message.email.paragraphs[2]).toBe(
+      'Neznáš toho člověka? V Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+    );
     expect(message.email.action).toEqual({
       label: 'Zobrazit profil',
       url: 'https://hobbyhub.example/uzivatele/u7',
     });
   });
+
+  it('joining with a request: one e-mail with the request, to the profile where it is decided (#554)', () => {
+    const message = composeFriendMessage(
+      {
+        type: 'friend-invite-joined',
+        fromId: 'u7',
+        toId: 'u1',
+        friendship: 'requested',
+      },
+      petr,
+      'https://hobbyhub.example/',
+    );
+    expect(message.subject).toBe(
+      'Petr Malý je na HobbyHubu díky tvé pozvánce a chce být v přátelích',
+    );
+    expect(message.email.paragraphs).toEqual([
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.',
+      'Když žádost přijmeš, uvidíte navzájem, na které akce jdete.',
+      'Neznáš toho člověka? Žádost nepřijímej a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+    ]);
+    expect(message.email.action).toEqual({
+      label: 'Zobrazit žádost',
+      url: 'https://hobbyhub.example/uzivatele/u7',
+    });
+  });
+
+  it('the newcomer accepted the inviter’s own request: friends, and how to undo it (#554)', () => {
+    const message = composeFriendMessage(
+      {
+        type: 'friend-invite-joined',
+        fromId: 'u7',
+        toId: 'u1',
+        friendship: 'friends',
+      },
+      petr,
+      'https://hobbyhub.example/',
+    );
+    expect(message.email.paragraphs[0]).toBe(
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.',
+    );
+    expect(message.email.paragraphs[2]).toBe(
+      'Neznáš toho člověka? Odeber tohoto člověka z přátel a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+    );
+  });
+
+  // DESIGN.md › Copy: the app doesn't know the newcomer's gender (review #564)
+  it.each(['requested', 'friends', null] as const)(
+    'the invite e-mail names no gender of the newcomer (%s)',
+    (friendship) => {
+      const message = composeFriendMessage(
+        { type: 'friend-invite-joined', fromId: 'u7', toId: 'u1', friendship },
+        petr,
+        'https://hobbyhub.example/',
+      );
+      const text = [
+        message.subject,
+        message.email.preview,
+        message.email.heading,
+        ...message.email.paragraphs,
+      ].join(' ');
+      const words = text.split(/[^\p{L}]+/u);
+      for (const pronoun of [
+        'ho',
+        'něj',
+        'něho',
+        'jemu',
+        'mu',
+        'jeho',
+        'on',
+        'ona',
+        'jí',
+        'její',
+      ]) {
+        expect(words).not.toContain(pronoun);
+      }
+      // nor a past tense about them („se zaregistroval/a“, „poslal/a“)
+      expect(text).not.toMatch(
+        /(registroval|poslal|přijal|přidal|připojil)a?\b/u,
+      );
+    },
+  );
 });
 
 describe('composeGroupRequestMessage (#86)', () => {

@@ -19,6 +19,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const CODE = "q3Zr1hXkE0bLw9yT2vNcAa"
 const FROM = `/pozvanka/${CODE}`
 const json = (data: unknown) => ({ json: () => Promise.resolve(data) })
+const tomas = { id: "u1", name: "Tomáš Novák", interests: [], upcomingEventsCount: 0 }
 
 /** The onboarding page in short: „Uložit“ waits for the invite step, then moves on. */
 function Onboarding({ viewerId, onDone }: { viewerId: string; onDone: () => void }) {
@@ -46,38 +47,90 @@ const show = (viewerId = "me") => {
   return onDone
 }
 
-describe("the onboarding's invite step (#406)", () => {
+describe("the onboarding's invite step (#406, #554)", () => {
   afterEach(() => {
     localStorage.clear()
     vi.clearAllMocks()
   })
 
-  it("„Přidat do přátel“: friends at once, a toast, then the onboarding goes on", async () => {
+  it("the last step sends a friend request that waits for the inviter, then goes on (#554)", async () => {
     const user = userEvent.setup()
-    api.get.mockReturnValue(json({ id: "u1", name: "Tomáš Novák", interests: [] }))
-    api.post.mockReturnValue(json({ state: "friends" }))
+    api.get.mockReturnValue(json(tomas))
+    api.post.mockReturnValue(json({ state: "outgoing" }))
     const onDone = show()
 
     await user.click(screen.getByRole("button", { name: "Uložit" }))
     expect(
       await screen.findByRole("heading", { name: "Tomáš Novák tě sem zve" }),
     ).toBeInTheDocument()
+    expect(
+      screen.getByText("Pošli žádost o přátelství. Až ji přijme, uvidíte navzájem, kam chodíte."),
+    ).toBeInTheDocument()
     expect(onDone).not.toHaveBeenCalled()
 
-    await user.click(screen.getByRole("button", { name: "Přidat do přátel" }))
+    await user.click(screen.getByRole("button", { name: "Poslat žádost o přátelství" }))
 
     await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(api.post).toHaveBeenCalledWith(`invites/${CODE}/accept`, {
       json: { befriend: true },
     })
-    expect(toast.success).toHaveBeenCalledWith("Tomáš Novák je teď mezi přáteli.")
+    expect(toast.success).toHaveBeenCalledWith("Žádost odeslána. Až ji přijme, uvidíš, kam chodí.")
     // answered: the browser forgets the remembered code
     expect(pendingInvite(undefined)).toBeNull()
   })
 
+  it("the inviter had asked first: accepting it makes friends, said so", async () => {
+    const user = userEvent.setup()
+    api.get.mockReturnValue(json(tomas))
+    api.post.mockReturnValue(json({ state: "friends" }))
+    const onDone = show()
+
+    await user.click(screen.getByRole("button", { name: "Uložit" }))
+    await user.click(await screen.findByRole("button", { name: "Poslat žádost o přátelství" }))
+
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(toast.success).toHaveBeenCalledWith("Tomáš Novák je teď mezi přáteli.")
+  })
+
+  it("while sending: one request only, the buttons wait (double submit)", async () => {
+    const user = userEvent.setup()
+    api.get.mockReturnValue(json(tomas))
+    api.post.mockReturnValue({ json: () => new Promise(vi.fn()) })
+    show()
+
+    await user.click(screen.getByRole("button", { name: "Uložit" }))
+    await user.click(await screen.findByRole("button", { name: "Poslat žádost o přátelství" }))
+
+    const sending = await screen.findByRole("button", { name: "Posílám…" })
+    expect(sending).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Teď ne" })).toBeDisabled()
+    await user.click(sending)
+    expect(api.post).toHaveBeenCalledTimes(1)
+  })
+
+  it("a failed request (the daily limit) says why and stays, „Teď ne“ still goes on", async () => {
+    const user = userEvent.setup()
+    api.get.mockReturnValue(json(tomas))
+    api.post.mockReturnValue({
+      json: () => Promise.reject(new Error("Dnešní limit žádostí je vyčerpaný.")),
+    })
+    const onDone = show()
+
+    await user.click(screen.getByRole("button", { name: "Uložit" }))
+    await user.click(await screen.findByRole("button", { name: "Poslat žádost o přátelství" }))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Dnešní limit žádostí je vyčerpaný.")
+    expect(onDone).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "Poslat žádost o přátelství" })).toBeEnabled()
+
+    api.post.mockReturnValue(json({ state: "none" }))
+    await user.click(screen.getByRole("button", { name: "Teď ne" }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+  })
+
   it("„Teď ne“: goes on at once, the inviter only hears who joined", async () => {
     const user = userEvent.setup()
-    api.get.mockReturnValue(json({ id: "u1", name: "Tomáš Novák", interests: [] }))
+    api.get.mockReturnValue(json(tomas))
     api.post.mockReturnValue(json({ state: "none" }))
     const onDone = show()
 
@@ -94,7 +147,7 @@ describe("the onboarding's invite step (#406)", () => {
 
   it("one's own link: no step", async () => {
     const user = userEvent.setup()
-    api.get.mockReturnValue(json({ id: "me", name: "Já", interests: [] }))
+    api.get.mockReturnValue(json({ ...tomas, id: "me", name: "Já" }))
     const onDone = show("me")
 
     await user.click(screen.getByRole("button", { name: "Uložit" }))

@@ -43,6 +43,7 @@ export function PublicProfileView({
   renderOrganizedEvent,
   friendshipAction,
   renderUpcomingEvent,
+  inviteWall,
   report,
 }: {
   profile?: PublicProfile
@@ -56,6 +57,12 @@ export function PublicProfileView({
   friendshipAction?: ReactNode
   /** An event of Kam jde as its card, from the events feature. */
   renderUpcomingEvent: (event: PublicUpcomingEvent) => ReactNode
+  /**
+   * A visitor who came through this person's invite (#554): the blurred „Kam jde“ with the way
+   * to sign up, from the invites feature. It takes the friendship block's place at the top (on
+   * a phone right under the band), and Kam jde below then isn't repeated.
+   */
+  inviteWall?: ReactNode
   /** „Nahlásit uživatele“ (#542): quiet, under both columns; the route decides who gets it. */
   report?: ReactNode
 }) {
@@ -138,7 +145,8 @@ export function PublicProfileView({
       {/* two columns on desktop, so no half of the screen stays empty (DESIGN.md › Layout) */}
       <div className={cn(PAGE, "grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16")}>
         <div className="flex min-w-0 flex-col gap-12">
-          {friendshipAction ? <div className="lg:max-w-105">{friendshipAction}</div> : null}
+          {inviteWall ??
+            (friendshipAction ? <div className="lg:max-w-105">{friendshipAction}</div> : null)}
           {profile.bio ? (
             <section
               className="flex min-w-0 flex-col gap-2"
@@ -230,10 +238,12 @@ export function PublicProfileView({
           ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-12">
-          <UpcomingEvents
-            profile={profile}
-            renderUpcomingEvent={renderUpcomingEvent}
-          />
+          {inviteWall ? null : (
+            <UpcomingEvents
+              profile={profile}
+              renderUpcomingEvent={renderUpcomingEvent}
+            />
+          )}
           <section
             className="flex flex-col gap-4"
             hidden={profile.organizerSummary.count === 0 && profile.eventSummary.count === 0}
