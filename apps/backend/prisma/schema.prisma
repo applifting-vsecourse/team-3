@@ -300,8 +300,16 @@ model User {
   invitedAt    DateTime?
   invitedUsers User[]    @relation("UserInvitedBy")
 
+  // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/upravit, výchozí zapnuto.
+  // Upozornění v centru zůstávají vždy; ověření e-mailu a heslo se nevypínají
+  emailReminders    Boolean @default(true)
+  emailEventUpdates Boolean @default(true)
+  emailRequests     Boolean @default(true)
+  emailMessages     Boolean @default(true)
+
   organizedEvents        Event[]             @relation("EventOrganizer")
   participations         Participation[]
+  savedEvents            SavedEvent[]
   waitlists              EventWaitlist[]
   groupMemberships       GroupMember[]
   ratings                Rating[]
@@ -402,7 +410,8 @@ model UserInterest {
 // ---------------------------------------------------------------------------
 
 /// Jeden model pro akce jednotlivců i skupin (`groupId`, B-055). Kapacitu (`approvedCount`,
-/// `missingToMin`, `freeSpots`, `isFull`) počítá doménová logika jen ze schválených účastí.
+/// `missingToMin`, `freeSpots`, `isFull`) počítá doménová logika ze schválených účastí
+/// a z lidí mimo aplikaci (`offAppCount`, #556).
 model Event {
   id              String          @id @default(cuid())
   title           String
@@ -419,6 +428,9 @@ model Event {
   minParticipants Int
   /// Bez maxima (null) = bez omezení počtu (PO 26. 11.)
   maxParticipants Int?
+  /// Kolik lidí jde mimo aplikaci (#556): zadá je organizátor, počítají se do minima
+  /// i maxima (schválení + mimo aplikaci ≤ maxParticipants), nemají jméno ani profil.
+  offAppCount     Int             @default(0)
   /// Praktické údaje (#543), vše nepovinné. Cena v Kč na osobu, celé číslo:
   /// 0 = zdarma, null = neuvedeno (nikdy se neukáže jako „zdarma“).
   priceCzk        Int?            @map("price")
@@ -452,6 +464,7 @@ model Event {
   payments           Payment[]
   toppings           Topping[]
   messages           EventMessage[]
+  savedBy            SavedEvent[]
   notifications      NotificationLog[]
 
   @@index([status, visibility, startsAt])
@@ -508,6 +521,19 @@ model Participation {
   @@unique([eventId, userId])
   @@index([userId])
   @@map("participation")
+}
+
+/// Uložená akce (PO-07, #546): záložka „na později“ bez závazku. Nezabírá místo, nepočítá se do kapacity ani minima a pořadatel ji nevidí.
+model SavedEvent {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, eventId])
+  @@index([eventId])
+  @@map("saved_event")
 }
 
 /// Čekací listina plné akce (PO-08, #547). Úmyslně mimo Participation: čekající
@@ -902,7 +928,14 @@ enum NotificationType {
   friend_accepted
   event_rated
   participant_rated
+  /// #406: někdo se zaregistroval přes pozvánku, bez žádosti o přátelství (po „Teď ne“, nebo už jsou přátelé)
   friend_invite_joined
+  /// PO-13: připomínka účastníkovi den před akcí
+  participant_reminder
+  /// #552: připomínka organizátorovi den před akcí („Zítra pořádáš“)
+  organizer_reminder
+  /// #554: totéž se žádostí o přátelství, která čeká na zvoucího; s vyřízením žádosti zmizí jako `friend_request` (review #564)
+  friend_invite_joined_request
   /// PO-08 (#547): čekajícím na plnou akci se uvolnilo místo
   place_freed
 

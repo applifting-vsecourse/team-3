@@ -19,7 +19,7 @@ const items = [
     id: "n2",
     type: "request_received",
     text: "Jana Nováková se chce zúčastnit akce „Deskovky ve středu“.",
-    path: "/akce/e1/sprava",
+    path: "/akce/e1#zadosti",
     createdAt: created,
     readAt: null,
   },
@@ -60,7 +60,7 @@ describe("NotificationList (#86, Figma C-07)", () => {
     expect(unread).toHaveAccessibleName(
       "Nepřečtené: Jana Nováková se chce zúčastnit akce „Deskovky ve středu“. před 5 min",
     )
-    expect(unread).toHaveAttribute("href", "/akce/e1/sprava")
+    expect(unread).toHaveAttribute("href", "/akce/e1#zadosti")
     expect(read).toHaveAccessibleName("Petr Malý ti posílá žádost o přátelství. před 5 min")
     expect(read).toHaveAttribute("href", "/profil/pratele?tab=zadosti")
     expect(api.get).toHaveBeenCalledWith("notifications")
@@ -75,7 +75,9 @@ describe("NotificationList (#86, Figma C-07)", () => {
 
     expect(api.post).toHaveBeenCalledWith("notifications/n2/read")
     expect(onNavigate).toHaveBeenCalledOnce()
-    await waitFor(() => expect(router.state.location.pathname).toBe("/akce/e1/sprava"))
+    // the requests in the detail's „Správa akce“ (#557)
+    await waitFor(() => expect(router.state.location.pathname).toBe("/akce/e1"))
+    expect(router.state.location.hash).toBe("zadosti")
   })
 
   it("opened in a new tab it is read too, and the browser keeps the link (review #398)", async () => {

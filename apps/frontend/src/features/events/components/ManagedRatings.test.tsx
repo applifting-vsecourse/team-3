@@ -43,6 +43,7 @@ const event = {
   minParticipants: 4,
   maxParticipants: 12,
   approvedCount: 5,
+  offAppCount: 0,
   missingToMin: 0,
   freeSpots: 7,
   isFull: false,
@@ -62,6 +63,7 @@ const event = {
   canEdit: true,
   canModerate: false,
   hiddenReason: null,
+  saved: false,
 } satisfies EventDetail
 
 const dayAfter = new Date("2026-11-02T10:00:00.000Z")

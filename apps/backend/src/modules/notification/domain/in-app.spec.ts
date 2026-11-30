@@ -27,6 +27,7 @@ const event: NotifiedEvent = {
   address: 'Herna Karlín, Křižíkova 52, Praha 8',
   cancelReason: null,
   approvedCount: 3,
+  offAppCount: 0,
   maxParticipants: 6,
   organizerId: 'u1',
   emailOnJoin: false,
@@ -331,20 +332,31 @@ describe('composeFriendInApp (#307)', () => {
   });
 
   it.each([
-    [true, 'Petr Malý je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.'],
-    [false, 'Petr Malý je nově na HobbyHubu díky tvé pozvánce.'],
-  ])(
-    'joining through the invite (befriended: %p) names who joined (#406)',
-    (befriended, text) => {
+    [
+      'requested',
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.',
+    ],
+    [
+      'friends',
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.',
+    ],
+    [null, 'Petr Malý je nově na HobbyHubu díky tvé pozvánce.'],
+  ] as const)(
+    'joining through the invite (friendship: %p) names who joined in one notice (#406, #554)',
+    (friendship, text) => {
       const notification = {
         type: 'friend-invite-joined',
         fromId: 'u7',
         toId: 'u1',
-        befriended,
+        friendship,
       } as const;
       const inApp = composeFriendInApp(notification, petr);
       expect(inApp).toEqual({
-        type: 'friend_invite_joined',
+        // with the request its own type, so deciding it deletes the notice (review #564)
+        type:
+          friendship === 'requested'
+            ? 'friend_invite_joined_request'
+            : 'friend_invite_joined',
         targetType: 'user',
         targetId: 'u7',
         text,
@@ -389,14 +401,17 @@ describe('composeRatingInApp', () => {
 
 describe('notificationPath', () => {
   it.each<[InAppType, string]>([
-    ['request_received', '/akce/e1/sprava'],
-    ['participant_joined', '/akce/e1/sprava'],
-    ['participant_left', '/akce/e1/sprava'],
+    // the detail's „Správa akce“, at the right list (#557)
+    ['request_received', '/akce/e1#zadosti'],
+    ['participant_joined', '/akce/e1#ucastnici'],
+    ['participant_left', '/akce/e1#ucastnici'],
     ['request_approved', '/akce/e1'],
     ['request_rejected', '/akce/e1'],
     ['event_changed', '/akce/e1'],
     ['event_cancelled', '/akce/e1'],
     ['event_message', '/akce/e1'],
+    ['participant_reminder', '/akce/e1'],
+    ['organizer_reminder', '/akce/e1'],
     ['place_freed', '/akce/e1'],
     ['group_join_request', '/skupiny/e1/sprava'],
     ['group_admin_granted', '/skupiny/e1/sprava'],
@@ -405,9 +420,10 @@ describe('notificationPath', () => {
     ['group_announcement', '/skupiny/e1'],
     ['friend_request', '/profil/pratele?tab=zadosti'],
     ['friend_accepted', '/uzivatele/e1'],
-    ['event_rated', '/akce/e1/sprava'],
+    ['event_rated', '/akce/e1#hodnoceni'],
     ['participant_rated', '/profil'],
     ['friend_invite_joined', '/uzivatele/e1'],
+    ['friend_invite_joined_request', '/uzivatele/e1'],
   ])('%s leads to %s', (type, path) => {
     expect(notificationPath(type, 'e1')).toBe(path);
   });

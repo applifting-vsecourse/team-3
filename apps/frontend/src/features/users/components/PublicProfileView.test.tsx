@@ -119,6 +119,7 @@ describe("public profile", () => {
                 category: { id: "sport", slug: "sport", name: "Sport", icon: "ball" },
               },
               approvedCount: 3,
+              offAppCount: 0,
               missingToMin: 0,
               rating: { average: 4, count: 1 },
             },
@@ -211,6 +212,7 @@ const anUpcomingEvent = (id: string, title: string): PublicUpcomingEvent => ({
   maxParticipants: 12,
   approvalMode: "open",
   approvedCount: 5,
+  offAppCount: 0,
   missingToMin: 1,
   freeSpots: 7,
   isFull: false,
@@ -291,6 +293,57 @@ describe("friends on the public profile (#307, Figma B-07f, B-07g)", () => {
   })
 })
 
+describe("a visitor through the person's invite (#554)", () => {
+  const show = (changes: Partial<PublicProfile> = {}) =>
+    renderWithRouter(
+      <PublicProfileView
+        profile={profile(changes)}
+        onRetry={vi.fn()}
+        renderOrganizedEvent={card}
+        renderUpcomingEvent={upcomingCard}
+        friendshipAction={<button type="button">Přidat do přátel</button>}
+        inviteWall={
+          <section aria-label="Pozvánka">
+            <p>Chceš vidět, na jaké akce Jana Svobodová chodí?</p>
+          </section>
+        }
+      />,
+    )
+
+  it("the header stays readable: name and interests in the band", async () => {
+    await show()
+    expect(screen.getByRole("heading", { level: 1, name: "Jana Svobodová" })).toBeInTheDocument()
+    expect(screen.getByText("Běh").closest(".on-hero")).not.toBeNull()
+  })
+
+  it("the wall takes the friendship block's place at the top, and Kam jde isn't repeated", async () => {
+    // rated, so the ratings' section shows (#528 hides it without any)
+    await show({ participantSummary: { average: 5, count: 1 } })
+    const wall = screen.getByRole("region", { name: "Pozvánka" })
+    expect(screen.queryByRole("button", { name: "Přidat do přátel" })).not.toBeInTheDocument()
+    expect(screen.queryByText("Kam chodí, vidí jen přátelé.")).not.toBeInTheDocument()
+    // first in the first column: on a phone right under the band
+    const participant = screen.getByRole("heading", { level: 2, name: "Jako účastník" })
+    expect(
+      wall.compareDocumentPosition(participant) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it("without the wall, the ordinary visitor's profile", async () => {
+    await renderWithRouter(
+      <PublicProfileView
+        profile={profile()}
+        onRetry={vi.fn()}
+        renderOrganizedEvent={card}
+        renderUpcomingEvent={upcomingCard}
+        friendshipAction={<button type="button">Přidat do přátel</button>}
+      />,
+    )
+    expect(screen.getByRole("button", { name: "Přidat do přátel" })).toBeInTheDocument()
+    expect(screen.getByText("Kam chodí, vidí jen přátelé.")).toBeInTheDocument()
+  })
+})
+
 describe("photo, bio and visited events (B-014, #64)", () => {
   const pastEvent = (id: string, title: string): PublicOrganizedEvent => ({
     id,
@@ -308,6 +361,7 @@ describe("photo, bio and visited events (B-014, #64)", () => {
       category: { id: "s", slug: "sport", name: "Sport", icon: "ball" },
     },
     approvedCount: 6,
+    offAppCount: 0,
     missingToMin: 0,
     rating: { average: null, count: 0 },
   })

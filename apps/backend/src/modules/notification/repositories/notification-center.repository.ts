@@ -1,4 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { EmailPreferences } from '@/modules/notification/domain/email-preferences';
 import { InAppType } from '@/modules/notification/domain/in-app';
 import { Injectable } from '@nestjs/common';
 
@@ -12,6 +13,13 @@ export type StoredNotification = {
   readAt: Date | null;
 };
 
+const emailPreferencesSelect = {
+  emailReminders: true,
+  emailEventUpdates: true,
+  emailRequests: true,
+  emailMessages: true,
+} as const satisfies Record<keyof EmailPreferences, true>;
+
 /**
  * The centre (#86): every query is scoped to its recipient, so nobody can
  * read or mark somebody else's upozornění, not even by guessing an id.
@@ -19,6 +27,26 @@ export type StoredNotification = {
 @Injectable()
 export class NotificationCenterRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** The e-mail settings (PO-13); null when the user is gone. */
+  findEmailPreferences(userId: string): Promise<EmailPreferences | null> {
+    return this.prisma.user.findUnique({
+      where: { id: userId },
+      select: emailPreferencesSelect,
+    });
+  }
+
+  /** Changes only the switches given, returns all of them. */
+  updateEmailPreferences(
+    userId: string,
+    changes: Partial<EmailPreferences>,
+  ): Promise<EmailPreferences> {
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: changes,
+      select: emailPreferencesSelect,
+    });
+  }
 
   /** The newest first (the id breaks a tie within one write). */
   list(userId: string, limit: number): Promise<StoredNotification[]> {

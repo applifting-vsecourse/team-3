@@ -218,9 +218,9 @@ describe("ShareEventButton on a phone", () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
-  it("copies the detail's link, from the management too, and says so", async () => {
+  it("copies the detail's link, from the management's anchor too, and says so", async () => {
     stubNavigator({})
-    window.history.pushState({}, "", "/akce/e1/sprava")
+    window.history.pushState({}, "", "/akce/e1#sprava")
     const { user, sheet } = await openSheet("Sdílet odkaz")
     const writeText = vi.fn().mockResolvedValue(undefined)
     // after setup(): user-event installs its own clipboard on the navigator

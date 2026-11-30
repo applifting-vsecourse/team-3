@@ -30,6 +30,7 @@ const event: NotifiedEvent = {
   address: 'Herna Karlín, Křižíkova 52, Praha 8',
   cancelReason: null,
   approvedCount: 3,
+  offAppCount: 0,
   maxParticipants: 6,
   organizerId: 'u1',
   emailOnJoin: false,
@@ -87,6 +88,10 @@ describe('NotificationService.deliver', () => {
       const [, subject, html] = email.sendEmail.mock.calls[0]!;
       expect(subject).toBe('Máš místo na akci: Deskovky ve středu');
       expect(html).toContain(`${frontendUrl}/akce/e1`);
+      // „Nastavení e-mailů“ in the footer (PO-13, review #553)
+      expect(JSON.parse(html)).toMatchObject({
+        settingsUrl: `${frontendUrl}/profil/upravit`,
+      });
     });
 
     it('a rejected request: the applicants too, with the other subject', async () => {
@@ -164,7 +169,7 @@ describe('NotificationService.deliver', () => {
       expect(subject).toBe('Nová žádost o účast: Deskovky ve středu');
       expect(html).toContain('Jana Nováková');
       expect(html).toContain('Hraju rád a pozvu kamaráda.');
-      expect(html).toContain(`${frontendUrl}/akce/e1/sprava`);
+      expect(html).toContain(`${frontendUrl}/akce/e1#zadosti`);
     });
 
     it('a participant leaving: only the organizer, with who is still in', async () => {
@@ -182,7 +187,7 @@ describe('NotificationService.deliver', () => {
       expect(subject).toBe('Odhlášení z akce: Deskovky ve středu');
       expect(html).toContain('Jana Nováková');
       expect(html).toContain('3 z 6');
-      expect(html).toContain(`${frontendUrl}/akce/e1/sprava`);
+      expect(html).toContain(`${frontendUrl}/akce/e1#ucastnici`);
     });
 
     it('the organizer hears nothing of what they did themselves', async () => {
@@ -981,7 +986,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     expect(repository.createInApp).not.toHaveBeenCalled();
   });
 
-  it('joining through an invite: the inviter, by e-mail and in the centre (#406)', async () => {
+  it('joining through an invite: the inviter, by e-mail and in the centre, with the request (#406, #554)', async () => {
     const { repository, email, service } = setup();
     repository.findRecipients.mockResolvedValue([jana]);
     repository.findPersonName.mockResolvedValue('Petra');
@@ -990,15 +995,15 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       type: 'friend-invite-joined',
       fromId: 'u1',
       toId: 'u2',
-      befriended: true,
+      friendship: 'requested',
     });
 
     expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
     expect(repository.createInApp).toHaveBeenCalledWith(['u2'], {
-      type: 'friend_invite_joined',
+      type: 'friend_invite_joined_request',
       targetType: 'user',
       targetId: 'u1',
-      text: 'Petra je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.',
+      text: 'Petra je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.',
     });
     expect(sentTo(email)).toEqual([jana.email]);
   });
@@ -1091,6 +1096,65 @@ describe('NotificationService.deliver: the centre (#86)', () => {
   });
 });
 
+describe('e-mail settings (PO-13)', () => {
+  it('a switched-off group gets no e-mail, but the upozornění in the centre stays', async () => {
+    const { repository, email, service } = setup();
+    repository.findAudience.mockResolvedValue([
+      { ...jana, emailEventUpdates: false },
+      { ...tomas, emailMessages: false },
+    ]);
+
+    await service.deliver({ type: 'event-cancelled', eventId: 'e1' });
+
+    expect(sentTo(email)).toEqual([tomas.email]);
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2', 'u3'],
+      expect.objectContaining({ type: 'event_cancelled' }),
+    );
+  });
+
+  it('nobody left to e-mail: still the centre, no rendering', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([
+      { ...jana, emailRequests: false },
+    ]);
+
+    await service.deliver({
+      type: 'request-decided',
+      eventId: 'e1',
+      userIds: ['u2'],
+      outcome: 'approved',
+    });
+
+    expect(email.sendEmail).not.toHaveBeenCalled();
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2'],
+      expect.objectContaining({ type: 'request_approved' }),
+    );
+  });
+
+  it('the superadmin’s notice to the organizer ignores the switches', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([
+      {
+        ...organizer,
+        emailReminders: false,
+        emailEventUpdates: false,
+        emailRequests: false,
+        emailMessages: false,
+      },
+    ]);
+
+    await service.deliver({
+      type: 'event-hidden',
+      eventId: 'e1',
+      reason: 'Spam',
+    });
+
+    expect(sentTo(email)).toEqual([organizer.email]);
+  });
+});
+
 describe('NotificationService.notify', () => {
   const flush = (): Promise<void> =>
     new Promise((resolve) => setImmediate(resolve));
@@ -1143,6 +1207,9 @@ describe('NotificationService.deliverOrThrow', () => {
       expect.objectContaining({ type: 'request_expired' }),
     );
     expect(sentTo(email)).toEqual([jana.email]);
+    expect(JSON.parse(email.sendEmail.mock.calls[0]![2])).toMatchObject({
+      settingsUrl: `${frontendUrl}/profil/upravit`,
+    });
     expect(repository.createInApp.mock.invocationCallOrder[0]).toBeLessThan(
       email.sendEmail.mock.invocationCallOrder[0]!,
     );
@@ -1177,6 +1244,22 @@ describe('NotificationService.deliverOrThrow', () => {
     await expect(
       service.deliverOrThrow(expired, { inApp: true }),
     ).rejects.toThrow('smtp');
+  });
+
+  it('„Žádosti a přátelé“ off: the upozornění, no e-mail, done', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([
+      { ...jana, emailRequests: false },
+    ]);
+
+    await expect(
+      service.deliverOrThrow(expired, { inApp: true }),
+    ).resolves.toBe(true);
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2'],
+      expect.objectContaining({ type: 'request_expired' }),
+    );
+    expect(email.sendEmail).not.toHaveBeenCalled();
   });
 
   it('nobody to tell: false, nothing written', async () => {

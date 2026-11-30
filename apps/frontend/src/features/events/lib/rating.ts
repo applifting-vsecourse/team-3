@@ -1,5 +1,5 @@
 import { inSentence } from "@/lib/inSentence"
-import { gatheredLabel, wasHeld } from "@/lib/occupancy"
+import { gatheredLabel, takenCount, wasHeld } from "@/lib/occupancy"
 
 import { RATING_WINDOW_DAYS } from "@/features/events/api/ratingSchemas"
 import {
@@ -92,6 +92,8 @@ type BandEvent = {
   address: string
   locality: { name: string }
   approvedCount: number
+  /** People who went outside the app (#556): they came too. */
+  offAppCount: number
 }
 
 /** The rating pages' band (Figma C-03d, D-05d): „Volejbal na Letné · Po 19. 10. · místo · sešlo se 5 lidí“. */
@@ -100,7 +102,7 @@ export function ratingBandLine(event: BandEvent): string {
     event.title,
     formatEventDay(event.startsAt),
     `${placeName(event.address)}, ${event.locality.name}`,
-    inSentence(gatheredLabel(event.approvedCount)),
+    inSentence(gatheredLabel(takenCount(event))),
   ].join(" · ")
 }
 

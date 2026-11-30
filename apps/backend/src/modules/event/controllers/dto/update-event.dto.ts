@@ -44,8 +44,8 @@ const IsPartOfPlace = (): PropertyDecorator =>
  * change. Not the activity nor the way of joining (design decision for
  * D-02): sending them is a 400 thanks to `forbidNonWhitelisted`. The
  * practical facts (#543) come from `EventPracticalInfoDto`. Rules that
- * need the stored event (max ≥ min, max ≥ approved, a future start) are the
- * service's.
+ * need the stored event (max ≥ min, max ≥ approved + off the app, a
+ * future start) are the service's.
  */
 export class UpdateEventDto extends EventPracticalInfoDto {
   @ApiPropertyOptional({ maxLength: EVENT_TITLE_MAX_LENGTH })
@@ -128,6 +128,17 @@ export class UpdateEventDto extends EventPracticalInfoDto {
   @Min(1)
   @Max(EVENT_MAX_PARTICIPANTS)
   maxParticipants?: number | null;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    description:
+      'People going outside the app (#556); with the approved never above the maximum (the service checks it)',
+  })
+  @IsOptionalNotNull()
+  @IsInt()
+  @Min(0)
+  @Max(EVENT_MAX_PARTICIPANTS)
+  offAppCount?: number;
 
   @ApiPropertyOptional({
     description:

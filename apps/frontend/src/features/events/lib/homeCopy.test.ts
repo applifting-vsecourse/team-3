@@ -61,11 +61,35 @@ describe("the panel's words", () => {
 
   it("the sentence has the numbers; nobody yet is said so", () => {
     expect(
-      missingNowSentence({ ...open, approvedCount: 5, maxParticipants: 10, missingToMin: 1 }),
+      missingNowSentence({
+        ...open,
+        approvedCount: 5,
+        offAppCount: 0,
+        maxParticipants: 10,
+        missingToMin: 1,
+      }),
     ).toBe("5 z 10 už jde, do minima chybí 1. Přijď a akce se koná.")
     expect(
-      missingNowSentence({ ...open, approvedCount: 0, maxParticipants: 8, missingToMin: 3 }),
+      missingNowSentence({
+        ...open,
+        approvedCount: 0,
+        offAppCount: 0,
+        maxParticipants: 8,
+        missingToMin: 3,
+      }),
     ).toBe("Zatím nikdo nejde, do minima chybí 3.")
+  })
+
+  it("counts the people off the app (#556): somebody goes, though nobody signed up here", () => {
+    expect(
+      missingNowSentence({
+        ...open,
+        approvedCount: 0,
+        offAppCount: 2,
+        maxParticipants: 8,
+        missingToMin: 1,
+      }),
+    ).toBe("2 z 8 už jde, do minima chybí 1. Přijď a akce se koná.")
   })
 })
 
@@ -76,6 +100,7 @@ describe("an event where the organizer approves", () => {
       missingNowSentence({
         approvalMode: "approval",
         approvedCount: 5,
+        offAppCount: 0,
         maxParticipants: 12,
         missingToMin: 1,
       }),

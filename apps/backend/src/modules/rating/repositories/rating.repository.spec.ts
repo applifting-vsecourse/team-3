@@ -17,6 +17,7 @@ const eventRow = {
   address: 'Sportovní areál Letná, Praha 7',
   organizerUserId: 'u-petra',
   minParticipants: 4,
+  offAppCount: 0,
   activity: {
     id: 'a1',
     slug: 'volejbal',
@@ -66,6 +67,7 @@ const ratedEvent = {
   organizer: { id: 'u-petra', name: 'Petra Nováková' },
   group: null,
   approvedCount: 5,
+  offAppCount: 0,
   // 5 came, the minimum is 4: it took place
   missingToMin: 0,
   // the card shows the organizer's own image (#77)
@@ -105,6 +107,7 @@ describe('RatingRepository (#66)', () => {
           organizerUserId: 'u-petra',
           minParticipants: 4,
           approvedCount: 5,
+          offAppCount: 0,
           raterId: 'u-jakub',
           participationStatus: 'approved',
           ratingDeleted: true,

@@ -1,5 +1,14 @@
-/** A person an e-mail goes to. */
-export type Recipient = { id: string; name: string; email: string };
+import type { EmailPreferences } from './email-preferences';
+
+/**
+ * A person an e-mail goes to. Their e-mail settings (PO-13) decide which
+ * e-mails go; a missing one is on.
+ */
+export type Recipient = {
+  id: string;
+  name: string;
+  email: string;
+} & Partial<EmailPreferences>;
 
 /** What the e-mails about an event need to know of it. */
 export type NotifiedEvent = {
@@ -11,6 +20,8 @@ export type NotifiedEvent = {
   /** Why the organizer cancelled it; null when it isn't cancelled. */
   cancelReason: string | null;
   approvedCount: number;
+  /** People going outside the app (#556); they take places too. */
+  offAppCount: number;
   maxParticipants: number | null;
   organizerId: string;
   /** The organizer wants an e-mail for each sign-up to the open event (#86). */
@@ -133,14 +144,15 @@ export type Notification =
   /** The participants hear the organizer rated them for the first time (PO 26. 11.). */
   | { type: 'participant-rated'; eventId: string; participantIds: string[] }
   /**
-   * `fromId` signed up through the invite link of `toId` (#406), told once; `befriended`
-   * when they also took „Přidat do přátel“ in the onboarding.
+   * `fromId` signed up through the invite link of `toId` (#406), told once. `friendship`
+   * (#554): `requested` when the onboarding's last step sent them a request, which waits for
+   * `toId`; `friends` when it accepted the request `toId` had sent first; null for „Teď ne“.
    */
   | {
       type: 'friend-invite-joined';
       fromId: string;
       toId: string;
-      befriended: boolean;
+      friendship: 'requested' | 'friends' | null;
     };
 
 /** What a group's admins and applicants hear about requests to join it (#86). */

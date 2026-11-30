@@ -38,9 +38,8 @@ function EditEventPage() {
   )
   const { catalog, queries } = useCatalog()
   const updateEvent = useUpdateEvent(eventId, session.user?.id ?? "")
-  // the superadmin edits without managing the event (#308): back to its detail, not Správa akce
-  const isManager = event?.canManage !== false
-  const leaveForm = useLeaveEditForm(eventId, { canManage: isManager })
+  // back to the detail, the organizer's management included (#557), the superadmin's too (#308)
+  const leaveForm = useLeaveEditForm(eventId)
 
   const refusal = event ? editRefusal(event) : null
 
@@ -50,21 +49,12 @@ function EditEventPage() {
       <PageBand
         title="Upravit akci"
         description={event?.title}
-        back={
-          isManager
-            ? {
-                to: ROUTES.manageEvent,
-                params: { eventId },
-                fallbackLabel: "Správa akce",
-                label: "Správa akce",
-              }
-            : {
-                to: ROUTES.eventDetail,
-                params: { eventId },
-                fallbackLabel: "Detail akce",
-                label: "Detail akce",
-              }
-        }
+        back={{
+          to: ROUTES.eventDetail,
+          params: { eventId },
+          fallbackLabel: "Detail akce",
+          label: "Detail akce",
+        }}
         isCompactOnMobile
       />
       <div className={cn(PAGE, "gap-4")}>
@@ -111,7 +101,7 @@ function EditEventPage() {
                         return
                       }
                       toast.success("Změny jsou uložené.")
-                      // the detail and Správa akce read the saved event from the cache
+                      // the detail reads the saved event from the cache
                       leaveForm()
                     },
                   },

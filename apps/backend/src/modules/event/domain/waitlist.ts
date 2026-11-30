@@ -1,3 +1,4 @@
+import { Headcount, wouldOverfill } from '@/modules/event/domain/capacity';
 import {
   decideJoin,
   JoinState,
@@ -52,14 +53,35 @@ export function raisesMaximum(
 }
 
 /**
- * Whether every place is taken (PO-08, review #550). When a join, an approval
- * or a lower maximum makes the event full again, the place the waitlist was
- * told of is gone: `notifiedAt` is cleared, so the next freed place is news
- * to all of them again.
+ * Whether a change of the event frees a place (PO-08): a higher or removed
+ * maximum, or fewer people off the app (#556) – the place is the same as one
+ * left by somebody who signed off. Unchanged values (undefined) free nothing.
+ */
+export function freesPlace(
+  before: { maxParticipants: number | null; offAppCount: number },
+  changes: { maxParticipants?: number | null; offAppCount?: number },
+): boolean {
+  if (raisesMaximum(before.maxParticipants, changes.maxParticipants)) {
+    return true;
+  }
+  // no maximum: never full, nobody waits
+  return (
+    before.maxParticipants !== null &&
+    changes.offAppCount !== undefined &&
+    changes.offAppCount < before.offAppCount
+  );
+}
+
+/**
+ * Whether every place is taken (PO-08, review #550): by the approved and by
+ * the people off the app (#556). When a join, an approval, a lower maximum or
+ * more people off the app make the event full again, the place the waitlist
+ * was told of is gone: `notifiedAt` is cleared, so the next freed place is
+ * news to all of them again.
  */
 export function isFull(
-  approvedCount: number,
+  headcount: Headcount,
   maxParticipants: number | null,
 ): boolean {
-  return maxParticipants !== null && approvedCount >= maxParticipants;
+  return wouldOverfill(maxParticipants, headcount, 1);
 }

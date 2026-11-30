@@ -60,7 +60,7 @@ const anEvent = (id: string, approvedCount: number): PublicEvent => ({
   maxParticipants: 6,
   approvalMode: 'open',
   capacity: computeCapacity(
-    { minParticipants: 3, maxParticipants: 6 },
+    { minParticipants: 3, maxParticipants: 6, offAppCount: 0 },
     approvedCount,
   ),
   isPromoted: false,
@@ -573,7 +573,7 @@ describe('EventsService.getEventDetail', () => {
       const { service } = setup(
         aDetail({
           capacity: computeCapacity(
-            { minParticipants: 3, maxParticipants: 6 },
+            { minParticipants: 3, maxParticipants: 6, offAppCount: 0 },
             6,
           ),
         }),
@@ -696,6 +696,65 @@ describe('EventsService.getEventDetail', () => {
   });
 });
 
+describe('EventsService.getLinkPreview (link preview, #511)', () => {
+  const ID = 'cmi4q2x7k0001s60h8d2b3f9z';
+  const setup = (
+    detail: EventDetail | null,
+  ): { repository: MockProxy<EventRepository>; service: EventsService } => {
+    const repository = mock<EventRepository>();
+    repository.findEventDetail.mockResolvedValue(detail);
+    return {
+      repository,
+      service: new EventsService(repository, mock<NotificationService>()),
+    };
+  };
+
+  it('a public event: its title and facts, looked up without a viewer', async () => {
+    const { repository, service } = setup(aDetail());
+
+    const html = await service.getLinkPreview(ID, 'https://hobbyhub.test', now);
+
+    expect(html).toContain('<meta property="og:title" content="Akce e1" />');
+    expect(html).toContain('Herna Karlín · Praha 8 · 2 z 6 · chybí 1');
+    expect(repository.findEventDetail).toHaveBeenCalledWith(ID, now);
+    expect(repository.findParticipationStatus).not.toHaveBeenCalled();
+  });
+
+  it.each(['private', 'members'] as const)(
+    'a %s event: the generic preview, no error',
+    async (visibility) => {
+      const { service } = setup(aDetail({ visibility }));
+
+      const html = await service.getLinkPreview(
+        ID,
+        'https://hobbyhub.test',
+        now,
+      );
+
+      expect(html).toContain('content="HobbyHub – akce a parťáci na koníčky"');
+      expect(html).not.toContain('Akce e1');
+      expect(html).not.toContain('Herna');
+    },
+  );
+
+  it('no such event: the generic preview, no error', async () => {
+    const { service } = setup(null);
+
+    await expect(
+      service.getLinkPreview(ID, 'https://hobbyhub.test', now),
+    ).resolves.toContain('content="HobbyHub – akce a parťáci na koníčky"');
+  });
+
+  it('a malformed id: the generic preview without a query', async () => {
+    const { repository, service } = setup(aDetail());
+
+    await expect(
+      service.getLinkPreview('nope', 'https://hobbyhub.test', now),
+    ).resolves.toContain('content="HobbyHub – akce a parťáci na koníčky"');
+    expect(repository.findEventDetail).not.toHaveBeenCalled();
+  });
+});
+
 describe('EventsService.createEvent', () => {
   const newEvent = (overrides: Partial<NewEvent> = {}): NewEvent => ({
     title: 'Deskovky po práci',
@@ -709,6 +768,7 @@ describe('EventsService.createEvent', () => {
     endsAt: null,
     minParticipants: 3,
     maxParticipants: 6,
+    offAppCount: 0,
     approvalMode: 'open',
     emailOnJoin: false,
     groupId: null,
@@ -1034,6 +1094,7 @@ describe('EventsService participation', () => {
         isOutsideGroup: false,
         existingStatus: null,
         approvedCount: 2,
+        offAppCount: 0,
       }),
     );
     repository.findParticipationStatus.mockResolvedValue('approved');
@@ -1133,6 +1194,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: detail.startsAt,
         endsAt: detail.endsAt,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1162,6 +1224,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1185,6 +1248,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1211,6 +1275,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1234,6 +1299,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1263,6 +1329,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1350,6 +1417,7 @@ describe('EventsService: the waitlist (PO-08, #547)', () => {
     isOutsideGroup: false,
     existingStatus: null,
     approvedCount: 6,
+    offAppCount: 0,
     ...overrides,
   });
 
@@ -1899,6 +1967,7 @@ describe('EventsService.decideRequests (#53)', () => {
           startsAt: detail.startsAt,
           maxParticipants: 6,
           approvedCount: 2,
+          offAppCount: 0,
           requestStatuses: userIds.map(() => 'pending'),
         }),
     );
@@ -1957,6 +2026,7 @@ describe('EventsService.decideRequests (#53)', () => {
           startsAt: aDetail().startsAt,
           maxParticipants: 6,
           approvedCount: 6,
+          offAppCount: 0,
           requestStatuses: userIds.map(() => 'pending'),
         }),
     );
@@ -1981,6 +2051,7 @@ describe('EventsService.decideRequests (#53)', () => {
           startsAt: aDetail().startsAt,
           maxParticipants: 6,
           approvedCount: 2,
+          offAppCount: 0,
           requestStatuses: ['withdrawn'],
         }),
     );
@@ -2025,6 +2096,7 @@ describe('EventsService notifications (#177)', () => {
     isOutsideGroup: false,
     existingStatus: null,
     approvedCount: 2,
+    offAppCount: 0,
   });
 
   const setup = (
@@ -2054,6 +2126,7 @@ describe('EventsService notifications (#177)', () => {
         startsAt: detail.startsAt,
         endsAt: detail.endsAt,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -2065,6 +2138,7 @@ describe('EventsService notifications (#177)', () => {
           startsAt,
           maxParticipants: 6,
           approvedCount: 2,
+          offAppCount: 0,
           requestStatuses: userIds.map(() => 'pending'),
         }),
     );
@@ -2283,6 +2357,34 @@ describe('EventsService notifications (#177)', () => {
       }
     });
 
+    // #556: a person off the app who doesn't come leaves a place like a sign-off
+    const withOffApp = (offAppCount: number): EventDetail =>
+      aDetail({ capacity: { ...aDetail().capacity, offAppCount } });
+
+    it('fewer people off the app tell the waitlist a place is free', async () => {
+      for (const offAppCount of [1, 0]) {
+        const { notifications, service } = setup(withOffApp(2));
+
+        await service.updateEvent('e1', 'u1', { offAppCount }, now);
+
+        expect(notifications.notify).toHaveBeenCalledTimes(1);
+        expect(notifications.notify).toHaveBeenCalledWith({
+          type: 'place-freed',
+          eventId: 'e1',
+        });
+      }
+    });
+
+    it('the same or more people off the app free nothing', async () => {
+      for (const offAppCount of [2, 3]) {
+        const { notifications, service } = setup(withOffApp(2));
+
+        await service.updateEvent('e1', 'u1', { offAppCount }, now);
+
+        expect(notifications.notify).not.toHaveBeenCalled();
+      }
+    });
+
     it('a refused change says nothing', async () => {
       const { notifications, service } = setup(
         aDetail({ status: 'cancelled' }),
@@ -2486,6 +2588,7 @@ describe('EventsService notifications (#177)', () => {
       address: 'Herna Karlín, Praha 8',
       cancelReason: 'Herna má zavřeno.',
       approvedCount: 2,
+      offAppCount: 0,
       maxParticipants: 6,
       organizerId: 'u1',
       emailOnJoin: false,
@@ -2986,6 +3089,7 @@ describe('EventsService and the superadmin (#308)', () => {
         startsAt: detail.startsAt,
         endsAt: detail.endsAt,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -3252,5 +3356,142 @@ describe('EventsService.withViewerRoles (QA-06)', () => {
       ['e1', 'e2', 'e3', 'e4'],
       'u9',
     );
+  });
+});
+
+describe('EventsService: saved events (PO-07, #546)', () => {
+  const setup = (
+    detail: EventDetail = aDetail(),
+  ): { repository: MockProxy<EventRepository>; service: EventsService } => {
+    const repository = mock<EventRepository>();
+    repository.findEventDetail.mockResolvedValue(detail);
+    repository.findParticipationStatus.mockResolvedValue(null);
+    repository.findActiveGroupRole.mockResolvedValue(null);
+    repository.isAdmin.mockResolvedValue(false);
+    repository.isEventSaved.mockResolvedValue(false);
+    return {
+      repository,
+      service: new EventsService(repository, mock<NotificationService>()),
+    };
+  };
+
+  it('the detail says whether the viewer saved the event', async () => {
+    const { repository, service } = setup();
+    repository.isEventSaved.mockResolvedValue(true);
+
+    await expect(
+      service.getEventDetail('e1', 'u9', now),
+    ).resolves.toMatchObject({ saved: true });
+    expect(repository.isEventSaved).toHaveBeenCalledWith('e1', 'u9');
+  });
+
+  it('a visitor has nothing saved and nothing is looked up', async () => {
+    const { repository, service } = setup();
+
+    await expect(
+      service.getEventDetail('e1', null, now),
+    ).resolves.toMatchObject({ saved: false });
+    expect(repository.isEventSaved).not.toHaveBeenCalled();
+  });
+
+  it('saves a visible upcoming event and returns the detail; no place is taken', async () => {
+    const { repository, service } = setup();
+    repository.isEventSaved.mockResolvedValue(true);
+
+    const result = await service.saveEvent('e1', 'u9', now);
+
+    expect(repository.saveEvent).toHaveBeenCalledWith('e1', 'u9');
+    expect(result.saved).toBe(true);
+    expect(result.myParticipation).toBeNull();
+    expect(result.capacity.approvedCount).toBe(2);
+    expect(repository.join).not.toHaveBeenCalled();
+  });
+
+  it('a members-only event outside the group is 403 MEMBERS_ONLY and is not saved', async () => {
+    const { repository, service } = setup(
+      groupEventDetail({ visibility: 'members' }),
+    );
+
+    await expect(service.saveEvent('e1', 'u9', now)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(repository.saveEvent).not.toHaveBeenCalled();
+  });
+
+  it('a member of the group may save a members-only event', async () => {
+    const { repository, service } = setup(
+      groupEventDetail({ visibility: 'members' }),
+    );
+    repository.findActiveGroupRole.mockResolvedValue('member');
+
+    await service.saveEvent('e1', 'u9', now);
+
+    expect(repository.saveEvent).toHaveBeenCalledWith('e1', 'u9');
+  });
+
+  it('a deactivated event is 404, for the superadmin too: seeing it grants nothing', async () => {
+    const { repository, service } = setup(aDetail({ status: 'hidden' }));
+    repository.isAdmin.mockResolvedValue(true);
+
+    await expect(service.saveEvent('e1', 'u9', now)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(repository.saveEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['cancelled', aDetail({ status: 'cancelled' }), 'EVENT_CANCELLED'],
+    [
+      'over',
+      aDetail({
+        startsAt: new Date('2026-10-22T16:00:00.000Z'),
+        endsAt: new Date('2026-10-22T18:00:00.000Z'),
+      }),
+      'EVENT_OVER',
+    ],
+  ])('a %s event is 409 and is not saved', async (_state, detail, code) => {
+    const { repository, service } = setup(detail);
+
+    const error = (await service
+      .saveEvent('e1', 'u9', now)
+      .catch((e: unknown) => e)) as ConflictException;
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect(error.getResponse()).toMatchObject({ code });
+    expect(repository.saveEvent).not.toHaveBeenCalled();
+  });
+
+  it('an event going on right now can still be saved', async () => {
+    const { repository, service } = setup(
+      aDetail({
+        startsAt: new Date('2026-10-23T07:00:00.000Z'),
+        endsAt: new Date('2026-10-23T10:00:00.000Z'),
+      }),
+    );
+
+    await service.saveEvent('e1', 'u9', now);
+
+    expect(repository.saveEvent).toHaveBeenCalledWith('e1', 'u9');
+  });
+
+  it('removing works whatever the event state and returns the detail', async () => {
+    const { repository, service } = setup(aDetail({ status: 'cancelled' }));
+
+    await expect(service.unsaveEvent('e1', 'u9', now)).resolves.toMatchObject({
+      saved: false,
+      status: 'cancelled',
+    });
+    expect(repository.unsaveEvent).toHaveBeenCalledWith('e1', 'u9');
+  });
+
+  it('removing from an event the user no longer sees still removes it, then 403', async () => {
+    const { repository, service } = setup(
+      groupEventDetail({ visibility: 'members' }),
+    );
+
+    await expect(service.unsaveEvent('e1', 'u9', now)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(repository.unsaveEvent).toHaveBeenCalledWith('e1', 'u9');
   });
 });

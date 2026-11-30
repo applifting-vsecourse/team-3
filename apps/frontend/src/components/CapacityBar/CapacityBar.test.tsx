@@ -177,4 +177,15 @@ describe("CapacityBar", () => {
     expect(fill).toHaveStyle({ width: "90%" })
     expect(screen.getByText("12 lidí")).toBeInTheDocument()
   })
+
+  it("people off the app (#556) fill the bar and the count, said apart", () => {
+    const { container } = render(<CapacityBar {...anOccupancy(3, 8, 10, { offAppCount: 5 })} />)
+
+    expect(screen.getByText("8 z 10, z toho 5 mimo aplikaci")).toBeInTheDocument()
+    expect(screen.getByText("2 volná místa")).toBeInTheDocument()
+    const fill = container.querySelector<HTMLElement>("[data-slot=capacity-fill]")
+    expect(fill?.style.width).toBe("80%")
+    // the minimum is reached with them: no hatch
+    expect(fill).toHaveClass("bg-capacity-fill")
+  })
 })

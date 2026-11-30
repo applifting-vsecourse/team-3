@@ -173,6 +173,8 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   canModerate: boolean;
   /** Why it was deactivated; only for the superadmin, null for anyone else (#308, review #380). */
   hiddenReason: string | null;
+  /** The signed-in viewer saved the event for later (PO-07, #546); false for a visitor. */
+  saved: boolean;
   /**
    * „Příště“ (#548): the next date of the event's group or organizer, only for who attended
    * it once it is over (`pickNextEvent`); null or missing otherwise.
@@ -193,13 +195,15 @@ export type GroupEvents = { upcoming: GroupEvent[]; past: GroupEvent[] };
  * Tabs of „Moje akce“ (B-035). Under `organizing` are the events of the groups
  * I'm an admin of too (B-055). `groups`: Moje › Akce › Z mých skupin (#304),
  * events of my groups I don't go to yet. `past`: Moje › Akce › Proběhlé
- * (#367), the history that used to be on the profile.
+ * (#367), the history that used to be on the profile. `saved`: Moje › Akce ›
+ * Uložené (PO-07, #546), events I bookmarked without taking a place.
  */
 export const MY_EVENTS_TABS = [
   'attending',
   'organizing',
   'groups',
   'past',
+  'saved',
 ] as const;
 export type MyEventsTab = (typeof MY_EVENTS_TABS)[number];
 
@@ -246,6 +250,11 @@ export type NewEvent = {
   endsAt: Date | null;
   minParticipants: number;
   maxParticipants: number | null;
+  /**
+   * People going outside the app (#556): they count to the minimum and the
+   * maximum, but have no names. Never more than the maximum.
+   */
+  offAppCount: number;
   approvalMode: 'open' | 'approval';
   /** An e-mail to the organizer for each sign-up to an open event (#86). */
   emailOnJoin: boolean;
@@ -269,6 +278,7 @@ export type EventChanges = Partial<
     | 'endsAt'
     | 'minParticipants'
     | 'maxParticipants'
+    | 'offAppCount'
     | 'emailOnJoin'
     | 'priceCzk'
     | 'level'

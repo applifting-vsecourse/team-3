@@ -87,6 +87,19 @@ describe('scheduled rating invitation delivery', () => {
       'bob@example.test',
       'organizer@example.test',
     ]);
+    // „Nastavení e-mailů“ in the footer (PO-13, review #553)
+    expect(
+      jest
+        .mocked(renderEmail)
+        .mock.calls.slice(-3)
+        .map(([, props]) => props),
+    ).toEqual(
+      Array(3).fill(
+        expect.objectContaining({
+          settingsUrl: 'https://hobbyhub.test/profil/upravit',
+        }),
+      ),
+    );
     expect(repository.markSent).toHaveBeenCalledTimes(3);
     expect(repository.markSent).toHaveBeenCalledWith(
       'rating-invitation:organizer:event-1:organizer',

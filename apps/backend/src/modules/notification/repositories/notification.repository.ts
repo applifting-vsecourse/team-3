@@ -12,7 +12,16 @@ import { Injectable } from '@nestjs/common';
 
 // Nobody blocked (B-063) or deleted (B-080) is written to.
 const deliverable = { blockedAt: null, deletedAt: null } as const;
-const recipientSelect = { id: true, name: true, email: true } as const;
+// with the e-mail settings (PO-13), which NotificationService checks before each e-mail
+const recipientSelect = {
+  id: true,
+  name: true,
+  email: true,
+  emailReminders: true,
+  emailEventUpdates: true,
+  emailRequests: true,
+  emailMessages: true,
+} as const;
 
 @Injectable()
 export class NotificationRepository {
@@ -30,6 +39,7 @@ export class NotificationRepository {
         address: true,
         cancelReason: true,
         maxParticipants: true,
+        offAppCount: true,
         organizerUserId: true,
         emailOnJoin: true,
         _count: {
@@ -91,7 +101,8 @@ export class NotificationRepository {
    * Claims everyone waiting for a place on the event who wasn't told of the
    * current free place yet (PO-08, #547, review #550), the earliest first.
    * Only when a place is really free at `claimedAt`: in one transaction the
-   * event row is locked `FOR SHARE` and the approved places recounted, so a
+   * event row is locked `FOR SHARE` and the places recounted (the approved and
+   * the people off the app, #556), so a
    * join or an approval (they lock it `FOR UPDATE`) waits for the claim, or
    * the claim waits for it and sees the event full – then nobody is marked
    * or told. A cancelled or deactivated event has no place to take. The mark
@@ -103,8 +114,12 @@ export class NotificationRepository {
   async claimWaitlist(eventId: string, claimedAt: Date): Promise<Recipient[]> {
     return this.prisma.$transaction(async (tx) => {
       const [event] = await tx.$queryRaw<
-        { startsAt: Date; maxParticipants: number | null }[]
-      >`SELECT "startsAt", "maxParticipants" FROM "event"
+        {
+          startsAt: Date;
+          maxParticipants: number | null;
+          offAppCount: number;
+        }[]
+      >`SELECT "startsAt", "maxParticipants", "offAppCount" FROM "event"
         WHERE "id" = ${eventId} AND "status" = 'published' FOR SHARE`;
       if (!event) return [];
       const approvedCount = await tx.participation.count({

@@ -29,7 +29,10 @@ const event = (
   minParticipants: 3,
   maxParticipants: 6,
   approvalMode: 'open',
-  capacity: computeCapacity({ minParticipants: 3, maxParticipants: 6 }, 1),
+  capacity: computeCapacity(
+    { minParticipants: 3, maxParticipants: 6, offAppCount: 0 },
+    1,
+  ),
   isPromoted: false,
   imageKey: null,
 });

@@ -25,6 +25,10 @@ describe("editFormValues", () => {
     })
   })
 
+  it("keeps the people off the app, so saving doesn't reset them (#556)", () => {
+    expect(editFormValues(anEventDetail({ offAppCount: 3 })).offAppCount).toBe(3)
+  })
+
   it("free is 0, not left out", () => {
     expect(editFormValues(anEventDetail({ priceCzk: 0 })).priceCzk).toBe(0)
   })

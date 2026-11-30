@@ -27,6 +27,8 @@ export const publicEventSchema = z.object({
   // `approval`: a request the organizer approves; the landing page asks instead of promising (QA-06)
   approvalMode: z.enum(["open", "approval"]),
   approvedCount: z.number(),
+  // people going outside the app (#556): counted in the occupancy, no names
+  offAppCount: z.number().int().nonnegative().default(0),
   missingToMin: z.number(),
   freeSpots: z.number().nullable(),
   isFull: z.boolean(),
@@ -100,6 +102,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   canModerate: z.boolean(),
   /** Why the superadmin deactivated it; only for the superadmin on a hidden event, null otherwise (#308). */
   hiddenReason: z.string().nullable(),
+  /** The signed-in user saved it for later (PO-07, #546): a bookmark, no place; false for a visitor. */
+  saved: z.boolean(),
   /** „Příště“ (#548): for who went to the event once it is over, else null. */
   nextEvent: nextEventSchema.nullish(),
 })
@@ -153,9 +157,10 @@ export const eventParticipantsSchema = z.object({
  * Tabs of „Moje akce“ in the API (B-035); `organizing` has the events of the
  * groups I run too (#70); `groups` the events of the groups I am a member of
  * where I don't go yet — Z mých skupin (#304); `past` the events that are over where I had an
- * approved place, the latest first — Proběhlé (#367).
+ * approved place, the latest first — Proběhlé (#367); `saved` the events I saved for later that
+ * are still ahead (or going on) and that I may see — Uložené (PO-07, #546).
  */
-export type MyEventsTab = "attending" | "organizing" | "groups" | "past"
+export type MyEventsTab = "attending" | "organizing" | "groups" | "past" | "saved"
 
 /** GET /api/me/events?tab= — an event with the user's place in it. */
 export const myEventSchema = publicEventSchema.extend({
@@ -217,6 +222,8 @@ export type EventInput = {
   /** Null: no maximum (PO 26. 11.); when editing it removes the one there was. */
   maxParticipants: number | null
   approvalMode: "open" | "approval"
+  /** People going outside the app (#556); 0 when left empty. With the approved never above the maximum. */
+  offAppCount?: number
   /** An e-mail to the organizer for each sign-up to an open event (#86); off by default. */
   emailOnJoin?: boolean
   /** A group's event (B-055), created by one of its admins; only when creating. */

@@ -1,4 +1,10 @@
-import { occupancyCount, occupancyState, occupancyStatus, type Occupancy } from "@/lib/occupancy"
+import {
+  occupancyCountWithShare,
+  occupancyState,
+  occupancyStatus,
+  takenCount,
+  type Occupancy,
+} from "@/lib/occupancy"
 import { cn } from "@/lib/utils"
 
 /** The counts for the bar's geometry; `missingToMin`, `freeSpots` and `isFull` as the API sends them. */
@@ -24,8 +30,8 @@ const percent = (part: number, whole: number) =>
   whole > 0 ? Math.min(100, Math.max(0, (part / whole) * 100)) : 0
 
 /**
- * The main brand element of an event (Figma: Capacity bar, DESIGN.md › Capacity bar): approved
- * of maximum as the fill, hatched until the minimum is reached; the minimum as a marker.
+ * The main brand element of an event (Figma: Capacity bar, DESIGN.md › Capacity bar): everyone
+ * who goes – approved and off the app (#556) – of maximum as the fill, hatched until the minimum is reached; the minimum as a marker.
  */
 export function CapacityBar({
   variant = "detail",
@@ -33,7 +39,9 @@ export function CapacityBar({
   className,
   ...occupancy
 }: CapacityBarProps) {
-  const { approvedCount, minParticipants, maxParticipants } = occupancy
+  const { minParticipants, maxParticipants } = occupancy
+  // the people off the app (#556) fill the bar too: it pictures everyone who goes
+  const taken = takenCount(occupancy)
   const state = occupancyState(occupancy)
   const isFull = state === "full"
   const isCompact = variant === "compact"
@@ -44,8 +52,8 @@ export function CapacityBar({
   const minPct = percent(minParticipants, whole)
   const fillPct =
     maxParticipants === null
-      ? Math.min(NO_MAX_FILL_CAP, percent(approvedCount, whole))
-      : percent(approvedCount, whole)
+      ? Math.min(NO_MAX_FILL_CAP, percent(taken, whole))
+      : percent(taken, whole)
 
   const track = (
     // the 1 px outline sits outside the track (a ring), so it never covers the hatch
@@ -106,7 +114,7 @@ export function CapacityBar({
           {occupancyStatus(occupancy)}
         </p>
         <p className="text-caption font-medium text-muted-foreground">
-          {occupancyCount(occupancy)}
+          {occupancyCountWithShare(occupancy)}
         </p>
       </div>
       {/* the texts around it say it all; the bar is the picture of them */}

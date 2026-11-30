@@ -1,5 +1,6 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import { publicUpcomingEventsWhere } from '@/modules/user/domain/friend-events';
 import { mockDeep, type DeepMockProxy } from 'jest-mock-extended';
 import { InviteRepository } from './invite.repository';
 
@@ -47,6 +48,28 @@ describe('InviteRepository (#406)', () => {
         },
       }),
     );
+  });
+
+  it('the inviter’s lookup selects no events: name and interests only (#554)', async () => {
+    const { prisma, repository } = setup();
+    prisma.user.findFirst.mockResolvedValue(null);
+
+    await repository.findInviter(CODE);
+
+    const { select } = prisma.user.findFirst.mock.calls[0]![0]!;
+    expect(Object.keys(select!).sort()).toEqual(['id', 'interests', 'name']);
+  });
+
+  it('counts at most 3 upcoming public events the inviter goes to, and loads none (#554)', async () => {
+    const { prisma, repository } = setup();
+    prisma.event.count.mockResolvedValue(3);
+
+    await expect(repository.countUpcomingEvents('u1', now)).resolves.toBe(3);
+    expect(prisma.event.count).toHaveBeenCalledWith({
+      where: publicUpcomingEventsWhere('u1', now),
+      take: 3,
+    });
+    expect(prisma.event.findMany).not.toHaveBeenCalled();
   });
 
   it('gives a code only to a user without one', async () => {

@@ -1,4 +1,4 @@
-import { occupancyCount } from "@/lib/occupancy"
+import { occupancyCount, takenCount } from "@/lib/occupancy"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -59,11 +59,12 @@ export const missingNowLabel = (missingToMin: number): string =>
  */
 export function missingNowSentence(event: {
   approvedCount: number
+  offAppCount: number
   maxParticipants: number | null
   missingToMin: number
   approvalMode: "open" | "approval"
 }): string {
-  const who = event.approvedCount === 0 ? "Zatím nikdo nejde" : `${occupancyCount(event)} už jde`
+  const who = takenCount(event) === 0 ? "Zatím nikdo nejde" : `${occupancyCount(event)} už jde`
   const last =
     event.missingToMin !== 1
       ? ""

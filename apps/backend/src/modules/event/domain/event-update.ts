@@ -18,6 +18,8 @@ export type UpdateState = {
   minParticipants: number;
   maxParticipants: number | null;
   approvedCount: number;
+  /** People going outside the app (#556). */
+  offAppCount: number;
 };
 
 export type UpdateDecision =
@@ -43,7 +45,7 @@ export const lifecycleRefusal = (
 /**
  * Whether the organizer's changes may be written, and what to write (B-028):
  * not to a cancelled or started event, and the maximum neither below the
- * minimum nor below the approved. An end the organizer sends (null clears it)
+ * minimum nor below the approved and the people off the app (#556). An end the organizer sends (null clears it)
  * must come after the start. Moving only the start moves the end with it,
  * keeping the duration, or a moved event could end before it starts.
  * The caller runs it under the event's lock, so the state is current.

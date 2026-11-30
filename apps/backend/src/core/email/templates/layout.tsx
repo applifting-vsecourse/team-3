@@ -4,6 +4,7 @@ import {
   Head,
   Hr,
   Html,
+  Link,
   Preview,
   Tailwind,
   Text,
@@ -15,6 +16,12 @@ export interface EmailLayoutProps {
   preview: string;
   /** Small print above the footer, e.g. „Tenhle e-mail ti nic neříká?“. */
   footnote?: string;
+  /**
+   * „Nastavení e-mailů“ in the footer (PO-13, review #553): only the
+   * notification e-mails, which can be switched off; never verification or
+   * password e-mails.
+   */
+  settingsUrl?: string;
   children: React.ReactNode;
 }
 
@@ -29,6 +36,7 @@ export interface EmailLayoutProps {
 export const EmailLayout = ({
   preview,
   footnote,
+  settingsUrl,
   children,
 }: EmailLayoutProps): React.JSX.Element => (
   <Html lang="cs">
@@ -48,6 +56,13 @@ export const EmailLayout = ({
           <Text className="text-[#505e56] text-xs m-0">
             Tenhle e-mail ti poslal HobbyHub.
           </Text>
+          {settingsUrl ? (
+            <Text className="text-xs mt-2 mb-0">
+              <Link href={settingsUrl} className="text-[#505e56] underline">
+                Nastavení e-mailů
+              </Link>
+            </Text>
+          ) : null}
         </Container>
       </Body>
     </Tailwind>

@@ -20,7 +20,13 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { photoOf } from "@/lib/image"
-import { gatheredLabel, missedMinimumLabel, occupancyInBand, wasHeld } from "@/lib/occupancy"
+import {
+  gatheredLabel,
+  missedMinimumLabel,
+  occupancyInBand,
+  takenCount,
+  wasHeld,
+} from "@/lib/occupancy"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
@@ -29,6 +35,10 @@ import { AddToCalendar } from "@/features/events/components/AddToCalendar"
 import { EventFacts } from "@/features/events/components/EventFacts"
 import { EventParticipants } from "@/features/events/components/EventParticipants"
 import { toPin } from "@/features/events/components/EventsMap"
+import {
+  SaveEventToggle,
+  type SaveEventToggleProps,
+} from "@/features/events/components/SaveEventToggle"
 import { ShareEventButton } from "@/features/events/components/ShareEventButton"
 import {
   eventDateParts,
@@ -66,8 +76,17 @@ type EventDetailViewProps = {
   viewerId?: string | null
   /** „Zprávy od organizátora“ between „O akci“ and „Kdo jde“ (#176, Figma A-05c); the page builds it. */
   messages?: ReactNode
+  /** „Uložit akci“ beside sharing (PO-07, #546), where the page offers it (`canSaveEvent`). */
+  save?: SaveEventToggleProps
   /** „Nahlásit akci“ (#542): quiet, at the very bottom of the content; the page decides who gets it. */
   report?: ReactNode
+  /**
+   * The organizer's „Správa akce“ (#557, PO 29. 11.): the requests, the participants and the
+   * ratings, in place of „Kdo jde“; only for who manages the event, the page builds it.
+   */
+  management?: ReactNode
+  /** The action already shares the link (the organizer's next step, #557): no second „Sdílet“. */
+  isShareInAction?: boolean
 }
 
 /**
@@ -93,7 +112,10 @@ export function EventDetailView({
   organizerGroup,
   viewerId,
   messages,
+  save,
   report,
+  management,
+  isShareInAction = false,
 }: EventDetailViewProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
 
@@ -191,7 +213,7 @@ export function EventDetailView({
     <div className="flex items-center gap-2">
       <StatusBadge status={{ kind: wasHeld(event) ? "past" : "not-held" }} />
       <span className="text-sm text-muted-foreground">
-        {wasHeld(event) ? gatheredLabel(event.approvedCount) : missedMinimumLabel(event)}
+        {wasHeld(event) ? gatheredLabel(takenCount(event)) : missedMinimumLabel(event)}
       </span>
     </div>
   ) : (
@@ -199,6 +221,7 @@ export function EventDetailView({
       // a phone has no panel: the bar lies on the page
       surface={isDesktop ? "card" : "background"}
       approvedCount={event.approvedCount}
+      offAppCount={event.offAppCount}
       minParticipants={event.minParticipants}
       maxParticipants={event.maxParticipants}
       missingToMin={event.missingToMin}
@@ -319,10 +342,13 @@ export function EventDetailView({
   )
   // a cancelled event still shows who was coming to those who get the names (#43, #183);
   // there is just nothing to promise about names to anyone else
+  // the organizer's own lists stand in for it (#557)
   const participants =
-    isCancelled && !event.participants ? null : (
+    management ??
+    (isCancelled && !event.participants ? null : (
       <EventParticipants
         approvedCount={event.approvedCount}
+        offAppCount={event.offAppCount}
         maxParticipants={event.maxParticipants}
         participants={event.participants}
         isWaitingForApproval={event.myParticipation === "pending"}
@@ -332,7 +358,7 @@ export function EventDetailView({
         // a cancelled event never took place: no „Kdo byl“, it keeps who had signed up
         isOver={isOver && !isCancelled}
       />
-    )
+    ))
 
   // Figma lays the two out differently (as the group page, A-08 / A-08d), so
   // each gets its own order rather than one order bent by the grid.
@@ -366,11 +392,24 @@ export function EventDetailView({
               {map}
               {participation}
               {calendar}
-              <ShareEventButton
-                event={event}
-                label="Sdílet odkaz"
-                variant={isShareNudged ? "default" : undefined}
-              />
+              {/* „Uložit akci“ beside „Sdílet odkaz“ (PO-07, #546); when the organizer's next step
+                  already shares the link (#557), the bookmark stays on its own */}
+              <div className="flex gap-2 empty:hidden">
+                {isShareInAction ? null : (
+                  <ShareEventButton
+                    event={event}
+                    label="Sdílet odkaz"
+                    variant={isShareNudged ? "default" : undefined}
+                    className="flex-1"
+                  />
+                )}
+                {save ? (
+                  <SaveEventToggle
+                    {...save}
+                    placement="panel"
+                  />
+                ) : null}
+              </div>
               {organizerActions}
             </section>
           </article>
@@ -386,13 +425,21 @@ export function EventDetailView({
         back={EVENTS_BACK}
         label="Detail akce"
         action={
-          isShareNudged ? null : (
-            <ShareEventButton
-              event={event}
-              label="Sdílet"
-              isInBar
-            />
-          )
+          <>
+            {save ? (
+              <SaveEventToggle
+                {...save}
+                placement="bar"
+              />
+            ) : null}
+            {isShareInAction || isShareNudged ? null : (
+              <ShareEventButton
+                event={event}
+                label="Sdílet"
+                isInBar
+              />
+            )}
+          </>
         }
       />
       {photo}

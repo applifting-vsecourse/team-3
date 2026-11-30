@@ -12,11 +12,17 @@ import {
   missingLabel,
   occupancyBesideBadge,
   occupancyCount,
+  occupancyCountWithShare,
   occupancyInBand,
   occupancyState,
   occupancyStatus,
   occupancySummary,
+  offAppExtra,
+  offAppOnlyClause,
+  offAppShare,
+  placesLeftLabel,
   shareNudgeLabel,
+  takenCount,
 } from "./occupancy"
 
 const occupancy = anOccupancy
@@ -178,9 +184,24 @@ describe("occupancyInBand", () => {
 
 describe("isMinimumReachedByLast", () => {
   it("only the place that makes the approved count equal the minimum", () => {
-    expect(isMinimumReachedByLast({ approvedCount: 4, minParticipants: 4 })).toBe(true)
-    expect(isMinimumReachedByLast({ approvedCount: 5, minParticipants: 4 })).toBe(false)
-    expect(isMinimumReachedByLast({ approvedCount: 3, minParticipants: 4 })).toBe(false)
+    expect(isMinimumReachedByLast({ approvedCount: 4, offAppCount: 0, minParticipants: 4 })).toBe(
+      true,
+    )
+    expect(isMinimumReachedByLast({ approvedCount: 5, offAppCount: 0, minParticipants: 4 })).toBe(
+      false,
+    )
+    expect(isMinimumReachedByLast({ approvedCount: 3, offAppCount: 0, minParticipants: 4 })).toBe(
+      false,
+    )
+  })
+
+  it("counts the people off the app (#556): 2 in the app + 2 off it reach a minimum of 4", () => {
+    expect(isMinimumReachedByLast({ approvedCount: 2, offAppCount: 2, minParticipants: 4 })).toBe(
+      true,
+    )
+    expect(isMinimumReachedByLast({ approvedCount: 4, offAppCount: 2, minParticipants: 4 })).toBe(
+      false,
+    )
   })
 })
 
@@ -190,7 +211,13 @@ describe("happeningThanks", () => {
     [3, 3, "Díky tobě se akce koná – sešli se 3 lidé, minimum je 3."],
     [1, 1, "Díky tobě se akce koná."],
   ])("%i of minimum %i: „%s“", (approvedCount, minParticipants, text) => {
-    expect(happeningThanks({ approvedCount, minParticipants })).toBe(text)
+    expect(happeningThanks({ approvedCount, offAppCount: 0, minParticipants })).toBe(text)
+  })
+
+  it("counts everyone who goes, the people off the app too (#556)", () => {
+    expect(happeningThanks({ approvedCount: 1, offAppCount: 5, minParticipants: 6 })).toBe(
+      "Díky tobě se akce koná – sešlo se 6 lidí, minimum je 6.",
+    )
   })
 })
 
@@ -211,6 +238,73 @@ describe("missedMinimumLabel (review #269)", () => {
     [2, 2, "Do minima chyběli 2 lidé"],
     [1, 5, "Do minima chybělo 5 lidí"],
   ])("%i přihlášených, chybí %i: „%s“", (approvedCount, missingToMin, label) => {
-    expect(missedMinimumLabel({ approvedCount, missingToMin })).toBe(label)
+    expect(missedMinimumLabel({ approvedCount, offAppCount: 0, missingToMin })).toBe(label)
+  })
+
+  it("only people off the app (#556) is not „nobody“", () => {
+    expect(missedMinimumLabel({ approvedCount: 0, offAppCount: 2, missingToMin: 2 })).toBe(
+      "Do minima chyběli 2 lidé",
+    )
+  })
+})
+
+describe("people off the app (#556)", () => {
+  it("takenCount adds the approved and the people off the app", () => {
+    expect(takenCount({ approvedCount: 3, offAppCount: 5 })).toBe(8)
+    expect(takenCount({ approvedCount: 0, offAppCount: 0 })).toBe(0)
+  })
+
+  it("the count includes them: 3 in the app + 5 off it of 12 is „8 z 12“", () => {
+    expect(occupancyCount(occupancy(3, 6, 12, { offAppCount: 5 }))).toBe("8 z 12")
+    expect(occupancyCount(occupancy(3, 6, null, { offAppCount: 5 }))).toBe("8 lidí")
+    expect(occupancyCount(occupancy(0, 2, null, { offAppCount: 1 }))).toBe("1 člověk")
+  })
+
+  it("says them apart, so the count and the names never seem to disagree", () => {
+    expect(offAppShare(5)).toBe("z toho 5 mimo aplikaci")
+    expect(offAppShare(0)).toBeNull()
+    expect(offAppExtra(1)).toBe("+1 mimo aplikaci")
+    expect(offAppExtra(0)).toBeNull()
+    expect(offAppOnlyClause(1)).toBe("mimo aplikaci jde 1 člověk")
+    expect(offAppOnlyClause(3)).toBe("mimo aplikaci jdou 3 lidi")
+    expect(offAppOnlyClause(5)).toBe("mimo aplikaci jde 5 lidí")
+    expect(offAppOnlyClause(1, true)).toBe("mimo aplikaci byl 1 člověk")
+    expect(offAppOnlyClause(2, true)).toBe("mimo aplikaci byli 2 lidi")
+    expect(offAppOnlyClause(5, true)).toBe("mimo aplikaci bylo 5 lidí")
+    expect(offAppOnlyClause(0)).toBeNull()
+    expect(occupancyCountWithShare(occupancy(3, 6, 12, { offAppCount: 5 }))).toBe(
+      "8 z 12, z toho 5 mimo aplikaci",
+    )
+    expect(occupancyCountWithShare(occupancy(3, 6, 12))).toBe("3 z 12")
+  })
+
+  it("next to the badge: the count, its share off the app and the minimum", () => {
+    expect(occupancyBesideBadge(occupancy(3, 6, 12, { offAppCount: 5 }))).toBe(
+      "8 z 12, z toho 5 mimo aplikaci · min. 6",
+    )
+  })
+
+  it("they reach the minimum and fill the maximum, as the API counts them", () => {
+    expect(occupancyState(occupancy(3, 6, 12, { offAppCount: 3 }))).toBe("free")
+    expect(occupancyState(occupancy(3, 6, 12, { offAppCount: 2 }))).toBe("missing")
+    expect(occupancyStatus(occupancy(3, 6, 12, { offAppCount: 2 }))).toBe("Chybí ještě 1")
+    expect(occupancyState(occupancy(7, 6, 12, { offAppCount: 5 }))).toBe("full")
+    expect(occupancyInBand(occupancy(3, 6, 10, { offAppCount: 4 }))).toBe(
+      "7 z 10, minimum je naplněné",
+    )
+  })
+})
+
+describe("placesLeftLabel (#556)", () => {
+  it.each([
+    [0, "Nezbývá žádné místo"],
+    [-2, "Nezbývá žádné místo"],
+    [1, "Zbývá 1 místo"],
+    [2, "Zbývají 2 místa"],
+    [4, "Zbývají 4 místa"],
+    [5, "Zbývá 5 míst"],
+    [21, "Zbývá 21 míst"],
+  ])("%i: „%s“", (count, label) => {
+    expect(placesLeftLabel(count)).toBe(label)
   })
 })

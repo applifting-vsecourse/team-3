@@ -1,6 +1,10 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
 import type { InviteeAccount } from '@/modules/friendship/domain/invite';
+import {
+  FRIEND_UPCOMING_TAKE,
+  publicUpcomingEventsWhere,
+} from '@/modules/user/domain/friend-events';
 import { Injectable } from '@nestjs/common';
 
 /**
@@ -50,6 +54,17 @@ export class InviteRepository {
           interests: user.interests.map(({ activity }) => activity.name),
         }
       : null;
+  }
+
+  /**
+   * How many upcoming public events the inviter goes to, at most as many as a friend's „Kam jde“
+   * shows (#554): only a number, the events themselves never leave the database for a visitor.
+   */
+  countUpcomingEvents(inviterId: string, now: Date): Promise<number> {
+    return this.prisma.event.count({
+      where: publicUpcomingEventsWhere(inviterId, now),
+      take: FRIEND_UPCOMING_TAKE,
+    });
   }
 
   async findCode(userId: string): Promise<string | null> {

@@ -49,7 +49,7 @@ describe('NotificationCenterService (#86)', () => {
           id: 'n2',
           type: 'request_received',
           text: 'Jana se chce zúčastnit akce „Deskovky“.',
-          path: '/akce/e1/sprava',
+          path: '/akce/e1#zadosti',
           createdAt,
           readAt: null,
         },
@@ -93,5 +93,41 @@ describe('NotificationCenterService (#86)', () => {
 
     await expect(service.markAllRead('u1')).resolves.toBe(3);
     expect(repository.markAllRead).toHaveBeenCalledWith('u1', expect.any(Date));
+  });
+});
+
+describe('e-mail settings (PO-13)', () => {
+  const all = {
+    emailReminders: true,
+    emailEventUpdates: true,
+    emailRequests: true,
+    emailMessages: true,
+  };
+
+  it('reads the user’s switches; all on when the user is gone', async () => {
+    const { repository, service } = setup();
+    repository.findEmailPreferences.mockResolvedValueOnce({
+      ...all,
+      emailRequests: false,
+    });
+    await expect(service.emailPreferences('u1')).resolves.toEqual({
+      ...all,
+      emailRequests: false,
+    });
+    repository.findEmailPreferences.mockResolvedValueOnce(null);
+    await expect(service.emailPreferences('u1')).resolves.toEqual(all);
+  });
+
+  it('changes only the switches sent, nothing else from the body', async () => {
+    const { repository, service } = setup();
+    repository.updateEmailPreferences.mockResolvedValue(all);
+    await service.updateEmailPreferences('u1', {
+      emailMessages: false,
+      emailReminders: undefined,
+      ...({ role: 'superadmin', emailVerified: true } as object),
+    });
+    expect(repository.updateEmailPreferences).toHaveBeenCalledWith('u1', {
+      emailMessages: false,
+    });
   });
 });

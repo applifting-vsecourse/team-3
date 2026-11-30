@@ -1,4 +1,4 @@
-import type { ComponentType } from "react"
+import type { ComponentProps, ComponentType } from "react"
 import { Share } from "lucide-react"
 import { toast } from "sonner"
 
@@ -23,6 +23,8 @@ type ShareLinkButtonProps = {
   variant?: "default" | "outline" | "ghost"
   icon?: ComponentType
   className?: string
+  /** The kit's Button by default; `BandButton` on a dark band, so its look stays in one place. */
+  button?: ComponentType<ComponentProps<typeof Button>>
 }
 
 /**
@@ -38,6 +40,7 @@ export function ShareLinkButton({
   variant,
   icon: Icon = Share,
   className,
+  button: ButtonComponent = Button,
 }: ShareLinkButtonProps) {
   const share = async () => {
     const url = absoluteLink(path)
@@ -61,7 +64,7 @@ export function ShareLinkButton({
 
   const isBarButton = shouldUseShareSheet && variant === undefined
   return (
-    <Button
+    <ButtonComponent
       variant={variant ?? (isBarButton ? "ghost" : "outline")}
       size={isBarButton ? "sm" : "lg"}
       className={className}
@@ -69,6 +72,6 @@ export function ShareLinkButton({
     >
       <Icon />
       {label}
-    </Button>
+    </ButtonComponent>
   )
 }

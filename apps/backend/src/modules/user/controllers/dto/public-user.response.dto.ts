@@ -64,6 +64,11 @@ class PublicOrganizedEventDto implements PublicOrganizedEvent {
   @ApiProperty({ minimum: 0 }) approvedCount!: number;
   @ApiProperty({
     minimum: 0,
+    description: 'People who went outside the app (#556); no names',
+  })
+  offAppCount!: number;
+  @ApiProperty({
+    minimum: 0,
     description:
       'How many were missing to the minimum; above 0 the event did not take place',
   })

@@ -79,6 +79,7 @@ const detail = {
   canEdit: true,
   canModerate: false,
   hiddenReason: null,
+  saved: false,
 }
 
 // GET /api/events/e1/participant-ratings (#66)
@@ -536,9 +537,9 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
 
     expect(await screen.findByText(title)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Uložit hodnocení" })).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Zpět na správu akce" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Zpět na akci" })).toHaveAttribute(
       "href",
-      "/akce/e1/sprava",
+      "/akce/e1#sprava",
     )
   })
 
@@ -639,13 +640,14 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     expect(screen.queryByRole("link", { name: "Správa akce" })).not.toBeInTheDocument()
   })
 
-  it("the organizer: the arrow leads back to the management (#451)", async () => {
+  it("the organizer: the arrow leads back to the detail, where the management is now (#557)", async () => {
     await renderPage()
 
-    expect(await screen.findByRole("link", { name: "Správa akce" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Detail akce" })).toHaveAttribute(
       "href",
-      "/akce/e1/sprava",
+      "/akce/e1",
     )
+    expect(screen.queryByRole("link", { name: "Správa akce" })).not.toBeInTheDocument()
   })
 
   it("„Zkusit znovu“ reads again only what failed (review #322)", async () => {
