@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -101,7 +101,9 @@ describe("Moje › Akce: the chip it opens on (#188, #304)", () => {
     answerOrganizing([withRequests, noRequests])
 
     expect(await tab(/Pořádám · 2/)).toHaveAttribute("aria-selected", "true")
-    expect(screen.getByRole("status")).toHaveTextContent("2 žádosti čekají na schválení")
+    expect(await screen.findByRole("region", { name: "Vyžaduje pozornost" })).toHaveTextContent(
+      "Deskovky – 2 žádosti čekají",
+    )
     expect(screen.queryByText("Florbal")).not.toBeInTheDocument()
   })
 
@@ -184,6 +186,40 @@ describe("Moje › Akce › Proběhlé: the band's line", () => {
     expect(
       await screen.findByText("Akce, které už proběhly. Hodnotit můžeš do 14 dnů od konce."),
     ).toBeInTheDocument()
+  })
+})
+
+describe("Moje › Akce › Pořádám: „Vyžaduje pozornost“ (PO-12, #536)", () => {
+  it("the events' requests to the detail's requests, the groups' to the group's management", async () => {
+    await renderMy("/moje/akce?tab=poradam", {
+      organizing: [withRequests, noRequests],
+      groups: [deskovky, volejbal],
+    })
+
+    const block = await screen.findByRole("region", { name: "Vyžaduje pozornost" })
+    expect(within(block).getByRole("link", { name: /^Deskovky/ })).toHaveAttribute(
+      "href",
+      "/akce/o1#zadosti",
+    )
+    expect(
+      within(block).getByRole("link", {
+        name: "Volejbal Praha 7 – po práci – 1 žádost o členství čeká",
+      }),
+    ).toHaveAttribute("href", "/skupiny/g-volejbal/sprava")
+  })
+
+  it("the events' rows stay when the groups fail to load", async () => {
+    await renderMy("/moje/akce?tab=poradam", { organizing: [withRequests], groups: "error" })
+
+    const block = await screen.findByRole("region", { name: "Vyžaduje pozornost" })
+    expect(within(block).getAllByRole("link")).toHaveLength(1)
+  })
+
+  it("no block when nothing needs the organizer", async () => {
+    await renderMy("/moje/akce?tab=poradam", { organizing: [noRequests], groups: [deskovky] })
+
+    expect(await screen.findByRole("link", { name: "Volejbal" })).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Vyžaduje pozornost" })).not.toBeInTheDocument()
   })
 })
 

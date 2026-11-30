@@ -36,6 +36,7 @@ import {
   isEventOver,
   placeName,
 } from "@/features/events/lib/formatEvent"
+import { shareNudge } from "@/features/events/lib/shareNudge"
 
 export type EventBack = Omit<BackLinkProps, "isIconOnlyOnMobile">
 
@@ -153,6 +154,10 @@ export function EventDetailView({
   // says „Proběhlo“ instead (Figma A-05h)
   const isOver = isEventOver(event, now)
   const isHappening = !isCancelled && !isOver && event.missingToMin === 0
+  // a participant of an event short of its minimum: sharing is the next step (PO-06, #533), so
+  // the share button becomes the main one — in the panel on desktop, in the bar on a phone,
+  // which then drops the top bar's „Sdílet“ as the management does (#371)
+  const isShareNudged = shareNudge(event, now) !== null
   // Figma A-05d, A-05c: „Ne 25. 10. · 18:00 · Tělocvična ZŠ Na Pankráci · Praha 4 · do minima chybí 1“
   const line = [
     formatEventStart(event.startsAt),
@@ -360,7 +365,11 @@ export function EventDetailView({
                 note last (A-05d, A-05ad): the action's column is laid into the panel's */}
             <section
               aria-label="Termín, místo a účast"
-              className="flex w-100 flex-col gap-4 rounded-2xl border border-card-border bg-card p-6 text-card-foreground [&_[data-slot=participation-note]]:order-last [&>[data-slot=participation]]:contents"
+              className={cn(
+                "flex w-100 flex-col gap-4 rounded-2xl border border-card-border bg-card p-6 text-card-foreground [&_[data-slot=participation-note]]:order-last [&>[data-slot=participation]]:contents",
+                // the main „Sdílet odkaz“ before the ghost „Odhlásit se“ (review #538)
+                isShareNudged && "[&_[data-participation=leave]]:order-last",
+              )}
             >
               {hiddenNotice}
               {capacity}
@@ -372,6 +381,7 @@ export function EventDetailView({
                 <ShareEventButton
                   event={event}
                   label="Sdílet odkaz"
+                  variant={isShareNudged ? "default" : undefined}
                 />
               )}
               {organizerActions}
@@ -389,7 +399,7 @@ export function EventDetailView({
         back={EVENTS_BACK}
         label="Detail akce"
         action={
-          isShareInAction ? undefined : (
+          isShareInAction || isShareNudged ? undefined : (
             <ShareEventButton
               event={event}
               label="Sdílet"
@@ -421,9 +431,24 @@ export function EventDetailView({
             scrolling; empty (a cancelled event for a visitor) it isn't drawn */}
         <div
           data-toast-clear
-          className="sticky bottom-16 -mx-4 border-t border-border bg-background px-4 py-3 empty:hidden"
+          className={cn(
+            "sticky bottom-16 -mx-4 border-t border-border bg-background px-4 py-3 empty:hidden",
+            // below the minimum (PO-06, #533, review #538): the state on its line, then one row —
+            // the main „Sdílet odkaz“ first, „Odhlásit se“ a ghost beside it — so the bar stays
+            // as short as the #469 bar with two lines, every target 40 px tall
+            isShareNudged &&
+              "flex flex-wrap items-center gap-x-2 gap-y-3 [&_[data-participation=leave]]:order-last [&_[data-participation=state]]:basis-full [&>[data-slot=participation]]:contents",
+          )}
         >
           {participation}
+          {isShareNudged ? (
+            <ShareEventButton
+              event={event}
+              label="Sdílet odkaz"
+              variant="default"
+              className="flex-1"
+            />
+          ) : null}
         </div>
       </article>
     </>
