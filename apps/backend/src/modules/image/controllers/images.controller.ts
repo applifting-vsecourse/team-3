@@ -9,8 +9,11 @@ import {
 import type { Response } from 'express';
 
 /**
- * The uploaded images of events and groups (#77). Public, as the cards that
- * show them: an `imageKey` is a random UUID, a new one for every upload.
+ * The uploaded images of events and groups (#77) and profile photos (#64).
+ * An `imageKey` is a random UUID, a new one for every upload. Event and group
+ * images are public as the cards that show them; a profile photo is seen only
+ * by whom `photoVisibility` lets, gets a new key when that narrows, and is
+ * never kept by a shared cache, so an old copy doesn't outlive the change.
  */
 @ApiTags('images')
 @Controller('images')
@@ -34,9 +37,10 @@ export class ImagesController {
 
   @Get(':key')
   @ApiOperation({
-    summary: "An event's or a group's own image by its `imageKey` (#77)",
+    summary:
+      "An event's or a group's own image by its `imageKey` (#77), or a profile photo (#64)",
     description:
-      'WebP, at most 1600 px wide. Cached for a year: a replaced image gets a new key, so a key never shows anything else.',
+      'WebP, at most 1600 px wide. Cached for a year: a replaced image gets a new key, so a key never shows anything else. A profile photo is never cached (`private, no-store`).',
   })
   @ApiProduces('image/webp', 'image/jpeg', 'image/png')
   @ApiResponse({ status: 200, description: 'The image' })
@@ -62,7 +66,9 @@ export class ImagesController {
         'Content-Type': image.contentType,
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'; sandbox",
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': image.profilePhoto
+          ? 'private, no-store'
+          : 'public, max-age=31536000, immutable',
         // helmet's same-origin would block the <img> wherever the app and the
         // API are two origins of one site (localhost:3050 and :4050)
         'Cross-Origin-Resource-Policy': 'same-site',
