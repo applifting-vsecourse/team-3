@@ -465,7 +465,7 @@ export function PartnerDeck({
       aria-labelledby={headingId}
       ref={attachKeys}
       aria-roledescription="balíček karet"
-      className="flex w-full max-w-100 flex-col gap-4"
+      className="mx-auto flex w-full max-w-100 flex-col gap-4"
     >
       <h2
         id={headingId}

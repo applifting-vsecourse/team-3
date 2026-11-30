@@ -85,18 +85,7 @@ export function PartnersPage({
           </ToggleGroup>
         </div>
 
-        <div className="grid gap-12 md:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
-          <PartnerDeck
-            // a new radius is a new deck: what this one did with its cards doesn't carry over
-            key={radiusKm}
-            viewerId={viewerId}
-            viewerName={viewerName}
-            radiusKm={radiusKm}
-            onWiden={onRadiusChange}
-            onFriendsChanged={onFriendsChanged}
-            onVisibilityChanged={onVisibilityChanged}
-            onMatch={(partner) => setMatches((previous) => [partner, ...previous])}
-          />
+        <div className="grid gap-12 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
           <aside className="flex flex-col gap-8 max-md:hidden">
             <section
               aria-labelledby={matchesHeadingId}
@@ -145,6 +134,21 @@ export function PartnersPage({
               </p>
             </section>
           </aside>
+          {/* the deck in the middle of what's left, as Tinder's web app: the column of matches on
+              the left, never a card glued to the left edge with an empty half beside it */}
+          <div className="flex justify-center">
+            <PartnerDeck
+              // a new radius is a new deck: what this one did with its cards doesn't carry over
+              key={radiusKm}
+              viewerId={viewerId}
+              viewerName={viewerName}
+              radiusKm={radiusKm}
+              onWiden={onRadiusChange}
+              onFriendsChanged={onFriendsChanged}
+              onVisibilityChanged={onVisibilityChanged}
+              onMatch={(partner) => setMatches((previous) => [partner, ...previous])}
+            />
+          </div>
         </div>
       </div>
     </>
