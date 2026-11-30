@@ -8,6 +8,7 @@ import { router } from "@/app/router"
 import { authKeys } from "@/lib/auth-keys"
 
 import { anEventDetail } from "@/features/events/test/anEvent"
+
 // „Pořádá“ (QA-11): the user runs two groups
 vi.mock("@/features/groups/hooks/useMyGroups", () => ({
   useMyGroups: () => ({
@@ -319,6 +320,23 @@ describe("/akce/nova?z= (Zopakovat akci)", () => {
         await screen.findByText(/Fotku z původní akce se nepodařilo zkopírovat/),
       ).toBeInTheDocument()
       expect(posts).toEqual(["POST event"])
+    })
+
+    // #521 × #534: the group's form has no `?z=`, the carried draft only shows the photo
+    it("a copy switched to a group's form still uploads the photo it shows", async () => {
+      const posts = await copyWithPhoto(() =>
+        Promise.resolve(new Response(new Blob(["x"], { type: "image/webp" }))),
+      )
+      await screen.findByRole("textbox", { name: /Název akce/ })
+
+      fireEvent.click(screen.getByRole("link", { name: "Florbal Letná" }))
+      expect(await screen.findByRole("heading", { name: "Nová akce skupiny" })).toBeInTheDocument()
+      await screen.findByRole("textbox", { name: /Název akce/ })
+      expect(document.querySelector('img[src$="/images/k1.webp"]')).not.toBeNull()
+      const ui = await pickTerm()
+      await ui.click(screen.getByRole("button", { name: "Zveřejnit akci" }))
+
+      await waitFor(() => expect(posts).toEqual(["POST event", "PUT image"]))
     })
   })
 })

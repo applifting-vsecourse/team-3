@@ -14,7 +14,7 @@ import { CarriedDraftNote } from "@/features/events/components/CarriedDraftNote"
 import { EventForm } from "@/features/events/components/EventForm"
 import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
-import { useEventCopy } from "@/features/events/hooks/useEventCopy"
+import { useCarriedCopyPhoto, useEventCopy } from "@/features/events/hooks/useEventCopy"
 import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
 import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
@@ -58,14 +58,17 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   const isAdmin =
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
   // QA-11: what was typed in the other form before „Pořádá“ switched to this group
-  const { draftRef, carried, carryTo } = useCarriedEventDraft(groupId)
+  const { z: copyId } = Route.useSearch()
+  const { draftRef, carried, carriedCopyId, carryTo } = useCarriedEventDraft(groupId, copyId)
   const fitted =
     carried && group
       ? fitCarriedDraft(carried, { activityId: group.activity.id, localityId: group.locality.id })
       : undefined
 
-  const { z: copyId } = Route.useSearch()
   const copy = useEventCopy(copyId, viewerId, groupId)
+  // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534)
+  const carriedPhoto = useCarriedCopyPhoto(copyId ? undefined : carriedCopyId, viewerId)
+  const photoSource = copyId ? copy : carriedPhoto
 
   return (
     <>
@@ -99,7 +102,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             <InactiveGroupNotice />
           ) : catalog && group && !isAdmin ? (
             <AdminOnlyNotice groupId={groupId} />
-          ) : catalog && group && !copy.isPending ? (
+          ) : catalog && group && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
               catalog={catalog}
               group={{ id: group.id, name: group.name }}
@@ -113,13 +116,13 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               }}
               draft={fitted?.draft}
               draftRef={draftRef}
-              initialImageSrc={copy.imageSrc}
+              initialImageSrc={photoSource.imageSrc}
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}
               // awaited to the end, the copied photo's download too: the form stays submitting,
               // so a second click doesn't create the event twice
               onSubmit={async (input, image) => {
-                const photo = await copy.imageFor(image)
+                const photo = await photoSource.imageFor(image)
                 // a failure is the form's error (createEvent.error)
                 const created = await createEvent
                   .mutateAsync({ input, image: photo.file })

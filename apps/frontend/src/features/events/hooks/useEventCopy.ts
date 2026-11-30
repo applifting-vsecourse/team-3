@@ -52,7 +52,6 @@ export function useEventCopy(
   viewerId: string | null | undefined,
   groupId: string | null,
 ) {
-  const queryClient = useQueryClient()
   const detail = useEventDetail(copyId ?? "", copyId ? viewerId : undefined)
   const event = copyId && detail.event?.canManage ? detail.event : undefined
   // on one's own form: may the copy stay the group's?
@@ -70,9 +69,7 @@ export function useEventCopy(
         ? "inactive"
         : "notAdmin"
   const copied = event && isGroupKnown && !groupToOpen ? event : undefined
-  const imageKey = copied?.imageKey ?? null
-  // fetched ahead, so „Zveřejnit“ doesn't wait for it
-  useQuery({ ...copiedPhotoQueryOptions(imageKey ?? ""), enabled: imageKey !== null })
+  const photo = useCopiedPhoto(copied?.imageKey ?? null)
 
   // answered, whatever the answer: a members-only refusal is neither `event` nor `error`
   const isLoaded = !detail.isPending
@@ -99,8 +96,35 @@ export function useEventCopy(
     isPending,
     groupToOpen,
     values: copied ? eventCopyValues(copied, groupId) : undefined,
-    imageSrc: imageKey ? imageUrl(imageKey) : null,
     note,
+    ...photo,
+  }
+}
+
+/**
+ * A copy's draft carried over by „Pořádá“ (#521 × #534): this form has no `?z=` (it would send
+ * /akce/nova straight back to the group's form), so the photo the draft shows is downloaded here
+ * again, from the event the draft was copied from. `isPending`: the form waits, as for a copy.
+ */
+export function useCarriedCopyPhoto(
+  copyId: string | undefined,
+  viewerId: string | null | undefined,
+) {
+  const detail = useEventDetail(copyId ?? "", copyId ? viewerId : undefined)
+  const event = copyId && detail.event?.canManage ? detail.event : undefined
+  return {
+    isPending: Boolean(copyId) && detail.isPending,
+    ...useCopiedPhoto(event?.imageKey ?? null),
+  }
+}
+
+/** The copied event's photo: the form's starting image, and the file to upload when it stays. */
+function useCopiedPhoto(imageKey: string | null) {
+  const queryClient = useQueryClient()
+  // fetched ahead, so „Zveřejnit“ doesn't wait for it
+  useQuery({ ...copiedPhotoQueryOptions(imageKey ?? ""), enabled: imageKey !== null })
+  return {
+    imageSrc: imageKey ? imageUrl(imageKey) : null,
     /** The file to upload after creating the event: the copied photo when the form kept it. */
     imageFor: async (image: ImageChange): Promise<{ file: File | null; error: string | null }> => {
       if (image.kind === "set") return { file: image.file, error: null }

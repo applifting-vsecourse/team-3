@@ -14,7 +14,7 @@ import { CarriedDraftNote } from "@/features/events/components/CarriedDraftNote"
 import { EventForm } from "@/features/events/components/EventForm"
 import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
-import { useEventCopy } from "@/features/events/hooks/useEventCopy"
+import { useCarriedCopyPhoto, useEventCopy } from "@/features/events/hooks/useEventCopy"
 import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
 import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
 import { CatalogState } from "@/features/groups/components/CatalogState"
@@ -43,11 +43,15 @@ function NewEventPage() {
   const shownLocality = catalog?.localities.find(({ slug }) => slug === shown.slug)
   const startLocality = shown.source === "ip" ? undefined : shownLocality
   // QA-11: what was typed in a group's form before „Pořádá: Já“
-  const { draftRef, carried, carryTo } = useCarriedEventDraft(null)
+  const { z: copyId } = Route.useSearch()
+  const { draftRef, carried, carriedCopyId, carryTo } = useCarriedEventDraft(null, copyId)
   const fitted = carried ? fitCarriedDraft(carried, null) : undefined
 
-  const { z: copyId } = Route.useSearch()
-  const copy = useEventCopy(copyId, isPending ? undefined : (user?.id ?? null), null)
+  const viewerId = isPending ? undefined : (user?.id ?? null)
+  const copy = useEventCopy(copyId, viewerId, null)
+  // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534)
+  const carriedPhoto = useCarriedCopyPhoto(copyId ? undefined : carriedCopyId, viewerId)
+  const photoSource = copyId ? copy : carriedPhoto
 
   if (copy.groupToOpen) {
     // a group's event the viewer still runs: copied on the group's form (PO-11, #534), with
@@ -84,7 +88,7 @@ function NewEventPage() {
           {copy.note ? <p className="text-sm text-muted-foreground">{copy.note}</p> : null}
           {/* the form takes its starting values once: it waits for the locality to be known,
               and for the event it copies */}
-          {catalog && shown.slug !== undefined && !copy.isPending ? (
+          {catalog && shown.slug !== undefined && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
               catalog={catalog}
               initialValues={
@@ -93,13 +97,13 @@ function NewEventPage() {
               initialMapCenter={shownLocality}
               draft={fitted?.draft}
               draftRef={draftRef}
-              initialImageSrc={copy.imageSrc}
+              initialImageSrc={photoSource.imageSrc}
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}
               // awaited to the end, the copied photo's download too: the form stays submitting,
               // so a second click doesn't create the event twice
               onSubmit={async (input, image) => {
-                const photo = await copy.imageFor(image)
+                const photo = await photoSource.imageFor(image)
                 // a failure is the form's error (createEvent.error)
                 const created = await createEvent
                   .mutateAsync({ input, image: photo.file })
