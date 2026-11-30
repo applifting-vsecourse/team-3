@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
+import { myEventRatingQueryOptions } from "@/features/events/api/ratingQueryOptions"
 import { EventActions } from "@/features/events/components/EventActions"
 import { EventDetailView, EVENTS_BACK } from "@/features/events/components/EventDetailView"
 import { EventMessages } from "@/features/events/components/EventMessages"
@@ -20,14 +21,22 @@ import { SendEventMessageButton } from "@/features/events/components/SendEventMe
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
-import { useJoinEvent, useLeaveEvent } from "@/features/events/hooks/useParticipation"
+import {
+  useJoinEvent,
+  useJoinWaitlist,
+  useLeaveEvent,
+  useLeaveWaitlist,
+} from "@/features/events/hooks/useParticipation"
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
 import { isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
+import { canRateEvent } from "@/features/events/lib/rating"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
+import { ReportDialog } from "@/features/reports/components/ReportDialog"
+import { canReportEvent } from "@/features/reports/lib/canReport"
 
 // `akce_`: not nested in /akce, whose page has no outlet. Public on purpose:
 // a shared link opens straight on the detail, without signing in (US-03).
@@ -52,9 +61,18 @@ function EventDetailPage() {
   // into the group instead of „Přijdu“, which the API refuses (review #380)
   const isViewerOutsideGroup =
     event !== undefined && isOutsideGroup(event, viewerId, organizerGroup?.viewerMembership)
+  // the stars already given, so the detail doesn't ask to rate a rated event again (#528);
+  // the rating page's own query, which saving a rating fills in
+  const myRatingQuery = useQuery({
+    ...myEventRatingQueryOptions(eventId, viewerId ?? ""),
+    enabled: event !== undefined && canRateEvent(event, viewerId ?? null, new Date()),
+  })
   const location = useLocation()
   const join = useJoinEvent(eventId, session.user?.id ?? "")
   const leave = useLeaveEvent(eventId, session.user?.id ?? "")
+  // PO-08 (#547): waiting for a place on a full event
+  const joinWaitlist = useJoinWaitlist(eventId, session.user?.id ?? "")
+  const leaveWaitlist = useLeaveWaitlist(eventId, session.user?.id ?? "")
   const signInFrom = redirectFrom(location)
   const cancelEvent = useCancelEvent(eventId, session.user?.id ?? "")
   // the superadmin's interventions (#308)
@@ -124,6 +142,16 @@ function EventDetailPage() {
                 />
               ) : null
             }
+            report={
+              // PO-17 (#542): not for the organizer nor who manages it, nor a visitor
+              event && canReportEvent(event, session.user) ? (
+                <ReportDialog
+                  targetType="event"
+                  targetId={event.id}
+                  label="Nahlásit akci"
+                />
+              ) : null
+            }
             isLoading={isPending}
             isNotFound={isNotFound}
             error={error}
@@ -138,6 +166,11 @@ function EventDetailPage() {
                   viewer={session.user ? { id: session.user.id } : null}
                   signInFrom={signInFrom}
                   isPending={join.isPending || leave.isPending}
+                  myEventStars={
+                    myRatingQuery.isPending
+                      ? undefined
+                      : (myRatingQuery.data?.rating?.eventStars ?? null)
+                  }
                   outsideGroup={
                     isViewerOutsideGroup ? (
                       organizerGroup ? (
@@ -166,6 +199,26 @@ function EventDetailPage() {
                       },
                     )
                   }
+                  waitlist={{
+                    isPending: joinWaitlist.isPending || leaveWaitlist.isPending,
+                    onJoin: () =>
+                      joinWaitlist.mutateAsync().then(
+                        () => toast.success("Čekáš na místo. Až se uvolní, dáme ti vědět."),
+                        // the API's 409 says why, e.g. „Na akci je volné místo, přihlas se rovnou.“
+                        (waitError: Error) => {
+                          toast.error(waitError.message)
+                          throw waitError
+                        },
+                      ),
+                    onLeave: () =>
+                      leaveWaitlist.mutateAsync().then(
+                        () => toast.success("Na místo už nečekáš."),
+                        (leaveWaitError: Error) => {
+                          toast.error(leaveWaitError.message)
+                          throw leaveWaitError
+                        },
+                      ),
+                  }}
                   onLeave={() => {
                     // a withdrawn request never had a place to give up
                     const isWithdrawingRequest = event.myParticipation === "pending"

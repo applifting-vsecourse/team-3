@@ -94,8 +94,61 @@ describe("AttendingEvents", () => {
     // the grid card's numbers (desktop) and the row card's line (phone), Figma C-01d / C-01
     expect(within(florbal!).getByText("chybí 1 · 3 z 12 · min. 4")).toBeInTheDocument()
     expect(
-      within(florbal!).getByText("chybí 1 · 17:30 · Kavárna Pražírna · Praha 8"),
+      within(florbal!).getByText(
+        (_, el) =>
+          el?.tagName === "SPAN" &&
+          el.textContent === "chybí 1 · 17:30 · Kavárna Pražírna · Praha 8",
+      ),
     ).toBeInTheDocument()
+  })
+
+  // PO-08 (#547)
+  it("lists the full events I wait for a place at, with „Čekám na místo“ and first come, first served", async () => {
+    attendingAnswers(
+      asJson([
+        aMyEvent({ id: "e1", title: "Florbal" }),
+        aMyEvent({
+          id: "e2",
+          title: "Lezení na Smíchově",
+          myParticipation: null,
+          isOnWaitlist: true,
+          isFull: true,
+        }),
+      ]),
+    )
+
+    await renderWithQuery(<AttendingEvents viewerId="u1" />)
+
+    const waiting = await screen.findByRole("region", { name: "Čekám na místo (1)" })
+    const [lezeni] = within(waiting).getAllByRole("listitem")
+    expect(within(lezeni!).getByRole("link", { name: "Lezení na Smíchově" })).toHaveAttribute(
+      "href",
+      "/akce/e2",
+    )
+    expect(within(lezeni!).getByText("Čekám na místo", { selector: "span" })).toBeInTheDocument()
+    expect(
+      within(waiting).getByText(
+        "Akce je plná. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.",
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Potvrzené (1)",
+      "Čekám na místo (1)",
+    ])
+  })
+
+  it("a place freed on an event I wait for: the line doesn't claim it is full (review #550)", async () => {
+    attendingAnswers(
+      asJson([aMyEvent({ id: "e2", myParticipation: null, isOnWaitlist: true, isFull: false })]),
+    )
+
+    await renderWithQuery(<AttendingEvents viewerId="u1" />)
+
+    const waiting = await screen.findByRole("region", { name: "Čekám na místo (1)" })
+    expect(
+      within(waiting).getByText("Na akci se uvolnilo místo. Dostane ho, kdo se přihlásí první."),
+    ).toBeInTheDocument()
+    expect(within(waiting).queryByText(/plná/)).not.toBeInTheDocument()
   })
 
   it("leaves out a section with nothing in it", async () => {
@@ -106,6 +159,7 @@ describe("AttendingEvents", () => {
     expect(await screen.findByRole("heading", { name: "Potvrzené (1)" })).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: /Čeká na schválení/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: /Zrušené/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: /Čekám na místo/ })).not.toBeInTheDocument()
   })
 
   it("says in one sentence that I go nowhere yet, with the way to the events", async () => {
@@ -347,6 +401,42 @@ describe("PastEvents (Figma C-06, #367)", () => {
       "/akce/e2",
     )
     expect(get).toHaveBeenCalledWith("me/events", { searchParams: { tab: "past" } })
+  })
+
+  it("„Příště“ on the card of an event I went to, with the date and a link; none without one (#548)", async () => {
+    get.mockReturnValue(
+      asJson([
+        aMyEvent({
+          id: "e2",
+          title: "Volejbal",
+          approvedCount: 5,
+          // Sat 7. 11., 18:00 in Prague
+          nextEvent: {
+            id: "e9",
+            title: "Volejbal v Riegrovkách",
+            startsAt: new Date("2026-11-07T17:00:00.000Z"),
+          },
+        }),
+        aMyEvent({ id: "e1", title: "Florbal", approvedCount: 7, nextEvent: null }),
+      ]),
+    )
+
+    await renderWithQuery(
+      <PastEvents
+        viewerId="u-jakub"
+        now={inWindow}
+      />,
+    )
+
+    const past = await screen.findByRole("region", { name: "Proběhlé (2)" })
+    const [volleyball, floorball] = within(past).getAllByRole("listitem")
+    expect(within(volleyball!).getByText("Příště:").closest("p")).toHaveTextContent(
+      "Příště: So 7. 11. · 18:00 · Volejbal v Riegrovkách",
+    )
+    expect(
+      within(volleyball!).getByRole("link", { name: "Volejbal v Riegrovkách" }),
+    ).toHaveAttribute("href", "/akce/e9")
+    expect(within(floorball!).queryByText("Příště:")).not.toBeInTheDocument()
   })
 
   it("„Ohodnotit“ leads to the rating page while it can be rated (#66), as Figma: no arrow", async () => {

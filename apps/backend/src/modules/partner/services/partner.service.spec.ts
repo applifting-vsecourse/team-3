@@ -41,7 +41,13 @@ const setup = (): {
   const repository = mock<PartnerRepository>();
   repository.viewer.mockResolvedValue(viewer());
   repository.candidates.mockResolvedValue([]);
+  repository.sharedEventCounts.mockResolvedValue(new Map());
   repository.isAvailable.mockResolvedValue(true);
+  repository.homeState.mockResolvedValue({
+    visitedAt: null,
+    hiddenUntil: null,
+    friendsCount: 0,
+  });
   const friendships = mock<FriendshipService>();
   friendships.request.mockResolvedValue('outgoing');
   friendships.requestLimit.mockResolvedValue(limit(20));
@@ -142,6 +148,53 @@ describe('PartnerService.suggestions (#84)', () => {
     ]);
   });
 
+  it('counts the shared events of the whole rectangle in one query and ranks by them first (PO 29. 11.)', async () => {
+    const { repository, service } = setup();
+    repository.candidates.mockResolvedValue(
+      Array.from({ length: 25 }, (_, index) =>
+        candidate(`p${String(index).padStart(2, '0')}`),
+      ),
+    );
+    // p24 would be on the second page by id; two events together put it on top
+    repository.sharedEventCounts.mockResolvedValue(
+      new Map([
+        ['p24', 2],
+        ['p10', 1],
+      ]),
+    );
+
+    const page = await service.suggestions('me', 10, undefined, now);
+
+    // one query for all 25, not one per card nor one per page
+    expect(repository.sharedEventCounts).toHaveBeenCalledTimes(1);
+    expect(repository.sharedEventCounts).toHaveBeenCalledWith(
+      'me',
+      expect.arrayContaining(['p00', 'p24']),
+      now,
+    );
+    expect(repository.sharedEventCounts.mock.calls[0][1]).toHaveLength(25);
+    expect(
+      page.items
+        .slice(0, 3)
+        .map(({ id, sharedEventsCount }) => [id, sharedEventsCount]),
+    ).toEqual([
+      ['p24', 2],
+      ['p10', 1],
+      ['p00', 0],
+    ]);
+    expect(page.items).toHaveLength(20);
+  });
+
+  it('nobody in the radius: an empty deck, the count isn’t asked for at all', async () => {
+    const { repository, service } = setup();
+
+    const page = await service.suggestions('me', 10, undefined, now);
+
+    expect(page).toMatchObject({ items: [], nextCursor: null, hidden: false });
+    // the repository answers an empty list without a query; the service still asks once
+    expect(repository.sharedEventCounts).toHaveBeenCalledWith('me', [], now);
+  });
+
   it('without a finished onboarding, a home locality or interests says what is missing and suggests nobody', async () => {
     const { repository, service } = setup();
     repository.viewer.mockResolvedValue(
@@ -156,6 +209,7 @@ describe('PartnerService.suggestions (#84)', () => {
       missing: ['onboarding', 'locality', 'interests'],
     });
     expect(repository.candidates).not.toHaveBeenCalled();
+    expect(repository.sharedEventCounts).not.toHaveBeenCalled();
   });
 
   it('hidden from the deck: sees nobody either, as Bumble’s Snooze', async () => {
@@ -166,7 +220,25 @@ describe('PartnerService.suggestions (#84)', () => {
 
     expect(page).toMatchObject({ items: [], hidden: true, missing: [] });
     expect(repository.candidates).not.toHaveBeenCalled();
+    expect(repository.sharedEventCounts).not.toHaveBeenCalled();
   });
+
+  it.each<[string, Partial<PartnerViewerRecord>, string[]]>([
+    ['only interests are missing', { interestIds: [] }, ['interests']],
+    ['only the home is missing', { home: null }, ['locality']],
+  ])(
+    '%s: says so and suggests nobody, the visibility still told',
+    async (_label, changes, missing) => {
+      const { repository, service } = setup();
+      repository.viewer.mockResolvedValue(viewer(changes));
+
+      const page = await service.suggestions('me', 10, undefined, now);
+
+      expect(page).toMatchObject({ items: [], missing, hidden: false });
+      expect(repository.candidates).not.toHaveBeenCalled();
+      expect(repository.sharedEventCounts).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses a cursor it did not give out', async () => {
     const { repository, service } = setup();
@@ -257,5 +329,89 @@ describe('PartnerService.skip and unskip („Teď ne“, „Vrátit“, #84)', (
     await service.unskip('me', 'other');
 
     expect(repository.unskip).toHaveBeenCalledWith('me', 'other');
+  });
+});
+
+describe('PartnerService home preview („Parťáci v okolí“, #474)', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('shows the first three of the 10 km deck', async () => {
+    const { repository, service } = setup();
+    repository.candidates.mockResolvedValue(
+      ['p1', 'p2', 'p3', 'p4'].map(candidate),
+    );
+
+    const preview = await service.homePreview('me', now);
+
+    expect(preview.isShown).toBe(true);
+    expect(preview.items.map(({ id }) => id)).toEqual(['p1', 'p2', 'p3']);
+  });
+
+  it('with two people nearby it isn’t shown', async () => {
+    const { repository, service } = setup();
+    repository.candidates.mockResolvedValue(['p1', 'p2'].map(candidate));
+
+    await expect(service.homePreview('me', now)).resolves.toEqual({
+      isShown: false,
+      items: [],
+    });
+  });
+
+  it('a profile without a locality, or hidden from the deck, gets no block', async () => {
+    const { repository, service } = setup();
+    repository.viewer.mockResolvedValue(viewer({ home: null }));
+    await expect(service.homePreview('me', now)).resolves.toMatchObject({
+      isShown: false,
+    });
+    repository.viewer.mockResolvedValue(viewer({ isDiscoverable: false }));
+    await expect(service.homePreview('me', now)).resolves.toMatchObject({
+      isShown: false,
+    });
+  });
+
+  it('within 7 days of a visit, under Skrýt or with 10 friends: not shown and no deck is built', async () => {
+    const { repository, service } = setup();
+    for (const state of [
+      {
+        visitedAt: new Date(now.getTime() - 3 * DAY),
+        hiddenUntil: null,
+        friendsCount: 0,
+      },
+      {
+        visitedAt: null,
+        hiddenUntil: new Date(now.getTime() + DAY),
+        friendsCount: 0,
+      },
+      { visitedAt: null, hiddenUntil: null, friendsCount: 10 },
+    ]) {
+      repository.homeState.mockResolvedValue(state);
+      await expect(service.homePreview('me', now)).resolves.toEqual({
+        isShown: false,
+        items: [],
+      });
+    }
+    expect(repository.viewer).not.toHaveBeenCalled();
+  });
+
+  it('a gone account gets USER_NOT_FOUND', async () => {
+    const { repository, service } = setup();
+    repository.homeState.mockResolvedValue(null);
+
+    await expect(code(service.homePreview('me', now))).resolves.toBe(
+      'USER_NOT_FOUND',
+    );
+  });
+
+  it('a visit is stored now, Skrýt for 30 days', async () => {
+    const { repository, service } = setup();
+
+    await service.recordVisit('me', now);
+    await service.hideHome('me', now);
+
+    expect(repository.recordVisit).toHaveBeenCalledWith('me', now);
+    expect(repository.hideHome).toHaveBeenCalledWith(
+      'me',
+      new Date(now.getTime() + 30 * DAY),
+    );
   });
 });

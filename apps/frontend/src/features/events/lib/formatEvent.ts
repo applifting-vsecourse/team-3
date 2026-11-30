@@ -44,6 +44,31 @@ export function formatEventDay(date: Date): string {
   return `${capitalize(weekday)} ${day}. ${month}.`
 }
 
+// The weekday as a sentence needs it (QA-16), never „v po 12. 10.“ or „do po 2. 11.“:
+// „v/ve“ + the locative, „do“ + the genitive.
+const WEEKDAY_IN_SENTENCE: Record<string, { on: string; until: string }> = {
+  po: { on: "v pondělí", until: "do pondělí" },
+  út: { on: "v úterý", until: "do úterý" },
+  st: { on: "ve středu", until: "do středy" },
+  čt: { on: "ve čtvrtek", until: "do čtvrtka" },
+  pá: { on: "v pátek", until: "do pátku" },
+  so: { on: "v sobotu", until: "do soboty" },
+  ne: { on: "v neděli", until: "do neděle" },
+}
+
+function dayInSentence(date: Date, preposition: "on" | "until"): string {
+  const { weekday, day, month } = startParts(date)
+  const words = WEEKDAY_IN_SENTENCE[weekday.toLocaleLowerCase("cs")]
+  const fallback = `${preposition === "on" ? "v" : "do"} ${weekday}`
+  return `${words?.[preposition] ?? fallback} ${day}. ${month}.`
+}
+
+/** „Akce proběhla v pondělí 12. 10.“, „ve středu 14. 10.“ */
+export const formatOnEventDay = (date: Date): string => dayInSentence(date, "on")
+
+/** „Hodnotit jde … do pondělí 2. 11.“, „do středy 4. 11.“ */
+export const formatUntilDay = (date: Date): string => dayInSentence(date, "until")
+
 /** "Pá 23. 10. · 17:30" */
 export function formatEventStart(date: Date): string {
   return `${formatEventDay(date)} · ${startParts(date).time}`
@@ -212,29 +237,18 @@ export function capacityStatus(event: PublicEvent): CapacityStatus {
 }
 
 /**
- * The row card's line on the group's page (A-08e) after the time: a members-only event says
- * so after its place; others keep the card's own „místo · městská část“.
- */
-export const groupEventTail = (event: GroupEvent): string | undefined =>
-  event.visibility === "members"
-    ? `${placeName(event.address)} · ${event.locality.name} · jen pro členy`
-    : undefined
-
-/**
  * A past event on the group's page (A-08e), who came: „sešlo se 6“,
  * „sešli se 3“, „sešel se 1“; below its minimum why it didn't take place
- * (#61): „do minima chyběli 2 lidé“; members-only says so as upcoming ones do.
+ * (#61): „do minima chyběli 2 lidé“. That it was members-only is the card's tag (QA-13).
  */
 export function pastEventFacts(event: GroupEvent): string {
   const count = event.approvedCount
-  const came = !wasHeld(event)
-    ? inSentence(missedMinimumLabel(event))
-    : count === 1
-      ? "sešel se 1"
-      : count >= 2 && count <= 4
-        ? `sešli se ${count}`
-        : `sešlo se ${count}`
-  return event.visibility === "members" ? `${came} · jen pro členy` : came
+  if (!wasHeld(event)) return inSentence(missedMinimumLabel(event))
+  return count === 1
+    ? "sešel se 1"
+    : count >= 2 && count <= 4
+      ? `sešli se ${count}`
+      : `sešlo se ${count}`
 }
 
 /**
@@ -267,6 +281,20 @@ export function eventRatingLabel(
 ): string | undefined {
   if (!rating || rating.count === 0 || rating.average === null) return undefined
   return `★ ${rating.average.toLocaleString("cs-CZ", { maximumFractionDigits: 1 })} (${rating.count} hodnocení)`
+}
+
+/**
+ * Why an event is in „Od dobře hodnocených“ (PO-04, #532): whose rating it is and how many
+ * ratings make it, so 3 ratings don't read like 40 — „Organizátor · ★ 4,6 (12 hodnocení)“, a
+ * group's event „Skupina · …“ (its rating is the group's). Nothing without ratings.
+ */
+export function organizerRatingLabel(event: {
+  group: { id: string } | null
+  organizerRating?: { average: number | null; count: number } | null
+}): string | undefined {
+  const rating = eventRatingLabel(event.organizerRating)
+  if (!rating) return undefined
+  return `${event.group ? "Skupina" : "Organizátor"} · ${rating}`
 }
 
 /** "1 akce", "3 akce", "24 akcí"; "Víc než 200 akcí" at the API's limit (#57) */

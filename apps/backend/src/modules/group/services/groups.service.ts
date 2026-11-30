@@ -19,6 +19,7 @@ import {
   sortMyGroups,
 } from '@/modules/group/domain/group';
 import {
+  decideAdminTransfer,
   decideJoin,
   decideLeave,
   decideRequest,
@@ -59,6 +60,11 @@ const MEMBERSHIP_ERRORS: Record<MembershipError, () => HttpException> = {
     new ConflictException({
       code: 'LAST_ADMIN',
       message: 'Poslední správce nemůže ze skupiny odejít',
+    }),
+  NOT_ACTIVE_MEMBER: () =>
+    new ConflictException({
+      code: 'NOT_ACTIVE_MEMBER',
+      message: 'Správcovství jde předat jen členovi skupiny',
     }),
   NOT_PENDING: () =>
     new ConflictException({
@@ -104,12 +110,28 @@ export class GroupsService {
     private readonly notifications: NotificationService,
   ) {}
 
-  /** Active public and closed groups matching the filters, by name. */
-  async getActiveGroups(filters: GroupFilters): Promise<GroupSummary[]> {
-    return this.groupRepository.findActiveGroups({
+  /**
+   * Active public and closed groups matching the filters, by name. A signed-in
+   * viewer gets their own membership on each (QA-05), read in one query for
+   * the whole list.
+   */
+  async getActiveGroups(
+    filters: GroupFilters,
+    viewerId: string | null = null,
+  ): Promise<GroupSummary[]> {
+    const groups = await this.groupRepository.findActiveGroups({
       filters,
       limit: GROUPS_LIMIT,
     });
+    if (!viewerId || groups.length === 0) return groups;
+    const memberships = await this.groupRepository.findViewerMemberships(
+      groups.map((group) => group.id),
+      viewerId,
+    );
+    return groups.map((group) => ({
+      ...group,
+      viewerMembership: memberships.get(group.id) ?? null,
+    }));
   }
 
   /** `viewerId`: the signed-in viewer, whose own membership the page shows. */
@@ -231,17 +253,31 @@ export class GroupsService {
     // after the commit, as leaving an event does (#398); the leave stands
     // whatever happens to the notification
     for (const eventId of freed) {
-      try {
-        this.notifications.notify({
+      // each on its own: one that can't be scheduled doesn't skip the other (review #550)
+      this.scheduleSafely(
+        {
           type: 'participant-left',
           eventId,
           participantId: userId,
-        });
-      } catch (error) {
-        this.logger.warn(
-          `participant-left for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
-        );
-      }
+        },
+        eventId,
+      );
+      // the place is free for whoever waits for it (PO-08, #547)
+      this.scheduleSafely({ type: 'place-freed', eventId }, eventId);
+    }
+  }
+
+  /** Schedules a notification after the commit; a failure is logged, never thrown. */
+  private scheduleSafely(
+    notification: Parameters<NotificationService['notify']>[0],
+    eventId: string,
+  ): void {
+    try {
+      this.notifications.notify(notification);
+    } catch (error) {
+      this.logger.warn(
+        `${notification.type} for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
+      );
     }
   }
 
@@ -272,6 +308,41 @@ export class GroupsService {
       groupId,
       userId,
       outcome: 'approved',
+    });
+  }
+
+  /**
+   * „Předat správcovství“ (#466): an admin makes an active member the group's
+   * admin and becomes a member — so whoever wants the group kept can hand it
+   * over and then leave. Only an admin of an active group (403 otherwise);
+   * 409 NOT_ACTIVE_MEMBER for anyone else, also when they left meanwhile.
+   */
+  async transferAdmin(
+    groupId: string,
+    adminId: string,
+    userId: string,
+  ): Promise<void> {
+    await this.getActiveGroup(groupId, adminId);
+    await this.assertAdmin(
+      groupId,
+      adminId,
+      'Správcovství může předat jen správce skupiny',
+    );
+    const decision = decideAdminTransfer(
+      await this.groupRepository.findMembership(groupId, userId),
+      userId === adminId,
+    );
+    if (decision.kind === 'error') throw MEMBERSHIP_ERRORS[decision.error]();
+    // either side may have changed since the check (S-3)
+    if (!(await this.groupRepository.transferAdmin(groupId, adminId, userId))) {
+      throw MEMBERSHIP_ERRORS.NOT_ACTIVE_MEMBER();
+    }
+    // the new admin hears of it (review #509), after the write
+    this.notifications.notify({
+      type: 'group-request-decided',
+      groupId,
+      userId,
+      outcome: 'admin',
     });
   }
 
@@ -309,14 +380,22 @@ export class GroupsService {
       userId,
       'Skupinu může deaktivovat jen její správce',
     );
-    const cancelled = await this.groupRepository.deactivateGroup(
-      groupId,
-      new Date(),
-    );
+    await this.deactivateAndNotify(groupId, new Date());
+  }
+
+  /**
+   * The deactivation itself, without asking who does it: „Deaktivovat
+   * skupinu“ above and the deletion of the account of its only admin (#64,
+   * review #514) both go through here, so the people of each cancelled event
+   * hear of it the same way. Returns the events it cancelled.
+   */
+  async deactivateAndNotify(groupId: string, at: Date): Promise<string[]> {
+    const cancelled = await this.groupRepository.deactivateGroup(groupId, at);
     // after the write, as the organizer's cancel (#177): only what really changed
     for (const eventId of cancelled) {
       this.notifications.notify({ type: 'event-cancelled', eventId });
     }
+    return cancelled;
   }
 
   /**

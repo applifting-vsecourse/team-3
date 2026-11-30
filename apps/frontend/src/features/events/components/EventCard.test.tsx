@@ -25,7 +25,12 @@ describe("EventCard", () => {
     // one colour grade for the whole library (Figma: saturation −14 %, contrast +10 %)
     expect(photo.querySelector("img")).toHaveClass("saturate-86", "contrast-110")
     expect(within(photo).getByText("23")).toHaveClass("type-date-s")
-    expect(screen.getByText("17:30 · Kavárna Pražírna · Praha 8")).toBeInTheDocument()
+    const line = screen.getByText(
+      (_, el) => el?.tagName === "SPAN" && el.textContent === "17:30 · Kavárna Pražírna · Praha 8",
+    )
+    // the time once for a screen reader: in the <time>, hidden in the line (QA-16)
+    expect(screen.getByText("Pá 23. 10. · 17:30")).toHaveClass("sr-only")
+    expect(within(line).getByText("17:30")).toHaveAttribute("aria-hidden", "true")
     // drawn only as the bar, but a screen reader gets the numbers (review #259)
     expect(screen.getByText("4 z 12 · min. 4")).toHaveClass("sr-only")
     expect(container.querySelector("[data-slot=capacity-track]")).toHaveClass("h-1.5")
@@ -50,10 +55,12 @@ describe("EventCard", () => {
       expect(track?.parentElement).toHaveClass("min-w-[min(4rem,100%)]")
       expect(track?.parentElement?.parentElement).toBe(badge.parentElement)
       expect(badge.parentElement).toHaveClass("flex-wrap")
-      expect(screen.getByText("17:30 · Kavárna Pražírna · Praha 8")).toHaveClass(
-        "min-w-0",
-        "line-clamp-2",
-      )
+      expect(
+        screen.getByText(
+          (_, el) =>
+            el?.tagName === "SPAN" && el.textContent === "17:30 · Kavárna Pražírna · Praha 8",
+        ),
+      ).toHaveClass("min-w-0", "line-clamp-2")
     },
   )
 
@@ -263,4 +270,120 @@ describe("EventCard", () => {
       ).toBeNull()
     },
   )
+
+  // QA-06: the viewer's own role beside the occupancy, never in its place
+  it.each([
+    ["organizer", "Pořádám"],
+    ["approved", "Jdu"],
+    ["pending", "Čekám na schválení"],
+  ] as const)("signed in as %s: „%s“ and the occupancy too", async (viewerRole, text) => {
+    await renderWithRouter(<EventCard event={anEvent({ viewerRole })} />)
+
+    expect(screen.getByText(text)).toHaveAttribute("data-slot", "card-tag")
+    expect(screen.getByText("8 volných míst")).toBeInTheDocument()
+  })
+
+  it.each([null, undefined])("signed out (%s): nothing personal", async (viewerRole) => {
+    const { container } = await renderWithRouter(<EventCard event={anEvent({ viewerRole })} />)
+
+    expect(container.querySelector("[data-slot=card-tag]")).toBeNull()
+  })
+
+  it("where the badge already is the user's place (Moje), no second „Jdu“", async () => {
+    await renderWithRouter(
+      <EventCard
+        event={anEvent({ viewerRole: "approved" })}
+        status={{ kind: "going" }}
+      />,
+    )
+
+    expect(screen.getAllByText("Jdu")).toHaveLength(1)
+  })
+
+  it("a past or cancelled event shows no role", async () => {
+    const { container } = await renderWithRouter(
+      <>
+        <EventCard
+          event={anEvent({ viewerRole: "approved" })}
+          status={{ kind: "past" }}
+        />
+        <EventCard event={{ ...anEvent({ viewerRole: "organizer" }), status: "cancelled" }} />
+      </>,
+    )
+
+    expect(container.querySelector("[data-slot=card-tag]")).toBeNull()
+  })
+
+  // QA-13: from the data, never from the title
+  it.each([
+    ["membersOnly", { membersOnly: true }],
+    ["visibility", { visibility: "members" as const }],
+  ])("members-only (%s): „Jen pro členy“ on every variant", async (_from, flag) => {
+    for (const variant of ["row", "grid", "responsive"] as const) {
+      const { unmount } = await renderWithRouter(
+        <EventCard
+          event={{ ...anEvent({ title: "Volejbal" }), ...flag }}
+          variant={variant}
+        />,
+      )
+      expect(screen.getByText("Jen pro členy")).toHaveAttribute("data-slot", "card-tag")
+      unmount()
+    }
+  })
+
+  it("a public event has no visibility tag", async () => {
+    await renderWithRouter(<EventCard event={anEvent({ membersOnly: false })} />)
+
+    expect(screen.queryByText("Jen pro členy")).toBeNull()
+  })
+
+  it("role and visibility together, on a line of their own before the occupancy", async () => {
+    await renderWithRouter(
+      <EventCard event={anEvent({ viewerRole: "pending", membersOnly: true })} />,
+    )
+
+    const line = screen.getByText("Čekám na schválení").parentElement!
+    expect(line).toHaveClass("basis-full")
+    expect(line).toHaveTextContent("Čekám na schváleníJen pro členy")
+  })
+
+  // PO-04 (#532): „Od dobře hodnocených“ says why the event is there
+  it.each(["row", "grid", "responsive"] as const)(
+    "%s: the organizer's rating with its count, when the API gives it",
+    async (variant) => {
+      await renderWithRouter(
+        <EventCard
+          event={{ ...anEvent(), organizerRating: { average: 4.6, count: 12 } }}
+          variant={variant}
+        />,
+      )
+
+      expect(screen.getByText("Organizátor · ★ 4,6 (12 hodnocení)")).toBeInTheDocument()
+    },
+  )
+
+  it("the rating line goes under the tags and over the occupancy", async () => {
+    await renderWithRouter(
+      <EventCard
+        event={{
+          ...anEvent({ viewerRole: "pending", membersOnly: true }),
+          organizerRating: { average: 4.6, count: 12 },
+        }}
+        variant="grid"
+      />,
+    )
+
+    const tags = screen.getByText("Čekám na schválení").parentElement!
+    const rating = screen.getByText("Organizátor · ★ 4,6 (12 hodnocení)")
+    const numbers = screen.getByText("8 volných míst")
+    expect(rating).toHaveClass("basis-full", "text-muted-foreground")
+    expect(tags.compareDocumentPosition(rating) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(rating.compareDocumentPosition(numbers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("no rating line without it", async () => {
+    await renderWithRouter(<EventCard event={anEvent()} />)
+
+    expect(screen.queryByText(/hodnocení/)).not.toBeInTheDocument()
+  })
 })

@@ -8,6 +8,7 @@ import {
   MyEvent,
   MyEventsTab,
   NewEvent,
+  NextEvent,
   PublicEvent,
   PublicEventFilters,
   PublicEventSort,
@@ -23,6 +24,7 @@ import {
   MESSAGES_SHOWN,
   remainingMessages,
 } from '@/modules/event/domain/event-message';
+import { isEventOver } from '@/modules/event/domain/event-over';
 import { matchesSearch } from '@/modules/event/domain/event-search';
 import {
   decideUpdate,
@@ -32,8 +34,13 @@ import {
 import {
   canManageEvent,
   EventViewer,
+  viewerRoleOf,
 } from '@/modules/event/domain/event-viewer';
 import { rankByInterest } from '@/modules/event/domain/interest';
+import {
+  NextEventSource,
+  pickNextEvent,
+} from '@/modules/event/domain/next-event';
 import { canSeeParticipants } from '@/modules/event/domain/participant-visibility';
 import {
   decideJoin,
@@ -43,6 +50,11 @@ import {
   type ParticipationStatus,
 } from '@/modules/event/domain/participation';
 import { startOfPragueDayOf } from '@/modules/event/domain/prague-day';
+import {
+  decideWaitlist,
+  raisesMaximum,
+  WaitlistRefusal,
+} from '@/modules/event/domain/waitlist';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { NewImage, prepareImage } from '@/modules/image/domain/uploaded-image';
 import { summarizeChange } from '@/modules/notification/domain/event-change';
@@ -91,6 +103,23 @@ const refused = (refusal: ParticipationRefusal): HttpException =>
         message: REFUSAL_MESSAGES[refusal],
       });
 
+const WAITLIST_REFUSAL_MESSAGES: Record<
+  Exclude<WaitlistRefusal, ParticipationRefusal>,
+  string
+> = {
+  NOT_FULL: 'Na akci je volné místo, přihlas se rovnou.',
+  ORGANIZER_WAITLIST:
+    'Na akci, kterou spravuješ, se na místo nečeká. Můžeš zvýšit maximum.',
+};
+
+const waitlistRefused = (refusal: WaitlistRefusal): HttpException =>
+  refusal === 'NOT_FULL' || refusal === 'ORGANIZER_WAITLIST'
+    ? new ConflictException({
+        code: refusal,
+        message: WAITLIST_REFUSAL_MESSAGES[refusal],
+      })
+    : refused(refusal);
+
 const updateRefused = (refusal: UpdateRefusal): HttpException => {
   switch (refusal.code) {
     case 'EVENT_CANCELLED':
@@ -137,6 +166,8 @@ export const PUBLIC_EVENTS_LIMIT = 200;
 // match further in the future can be missed once there are more (BACKLOG B-023).
 export const SCAN_LIMIT = 2000;
 export const MY_EVENTS_LIMIT = 200;
+/** Bounds the one query of „Příště“ (#548); the groups and organizers of one's history have far fewer upcoming events. */
+export const NEXT_EVENT_SCAN_LIMIT = 500;
 
 /** Each event's exact distance from the point (#57); unchanged without a point. */
 const withDistance = (
@@ -258,12 +289,28 @@ export class EventsService {
     tab: MyEventsTab,
     now: Date = new Date(),
   ): Promise<MyEvent[]> {
-    return this.eventRepository.findMyEvents({
+    const events = await this.eventRepository.findMyEvents({
       tab,
       userId,
       now,
       limit: MY_EVENTS_LIMIT,
     });
+    if (tab !== 'past') return events;
+    // „Příště“ (#548) for the events I went to, not the ones I ran
+    const nextEvents = await this.findNextEvents(
+      events.filter(
+        (event) =>
+          event.status === 'published' &&
+          event.myParticipation === 'approved' &&
+          event.organizer.id !== userId,
+      ),
+      userId,
+      now,
+    );
+    return events.map((event) => ({
+      ...event,
+      nextEvent: nextEvents.get(event.id) ?? null,
+    }));
   }
 
   /**
@@ -271,6 +318,29 @@ export class EventsService {
    * for visitors too. Members-only events only for an active member or
    * admin; `viewerId` is the session's user.
    */
+  /**
+   * The signed-in viewer's own role on each event of a list (QA-06): who
+   * organizes it from the event, places and requests in one query for the
+   * whole list – never one per event. A visitor gets the events as they are.
+   */
+  async withViewerRoles<T extends PublicEvent>(
+    events: T[],
+    viewerId: string | null,
+  ): Promise<T[]> {
+    if (!viewerId || events.length === 0) return events;
+    const participations = await this.eventRepository.findViewerParticipations(
+      events.map((event) => event.id),
+      viewerId,
+    );
+    return events.map((event) => ({
+      ...event,
+      viewerRole: viewerRoleOf(
+        event.organizer.id === viewerId,
+        participations.get(event.id),
+      ),
+    }));
+  }
+
   async getGroupEvents(
     groupId: string,
     viewerId: string | null,
@@ -290,7 +360,15 @@ export class EventsService {
       this.eventRepository.findGroupEvents({ ...query, when: 'upcoming' }),
       this.eventRepository.findGroupEvents({ ...query, when: 'past' }),
     ]);
-    return { upcoming, past };
+    // one query for both sections
+    const withRoles = await this.withViewerRoles(
+      [...upcoming, ...past],
+      viewerId,
+    );
+    return {
+      upcoming: withRoles.slice(0, upcoming.length),
+      past: withRoles.slice(upcoming.length),
+    };
   }
 
   /**
@@ -323,15 +401,27 @@ export class EventsService {
       now,
       { asModerator: true },
     );
-    const [participants, hiddenReason] = await Promise.all([
-      canSeeParticipants(viewer)
-        ? this.eventRepository.findApprovedParticipants(event.id)
-        : null,
-      // only the superadmin gets a deactivated event, and why (review #380)
-      isAdmin && event.status === 'hidden'
-        ? this.eventRepository.findHideReason(event.id)
-        : null,
-    ]);
+    const [participants, hiddenReason, isOnWaitlist, nextEvents] =
+      await Promise.all([
+        canSeeParticipants(viewer)
+          ? this.eventRepository.findApprovedParticipants(event.id)
+          : null,
+        // only the superadmin gets a deactivated event, and why (review #380)
+        isAdmin && event.status === 'hidden'
+          ? this.eventRepository.findHideReason(event.id)
+          : null,
+        viewerId
+          ? this.eventRepository.isOnWaitlist(event.id, viewerId)
+          : false,
+        // „Příště“ (#548): for who went to it, once it is over; not its organizer
+        viewerId &&
+        viewer?.participation === 'approved' &&
+        !viewer.isOrganizer &&
+        event.status === 'published' &&
+        isEventOver(event, now)
+          ? this.findNextEvents([event], viewerId, now)
+          : null,
+      ]);
     // someone who withdrew is simply not in
     const mine = viewer?.participation ?? null;
     const myParticipation = mine === 'withdrawn' ? null : mine;
@@ -340,11 +430,13 @@ export class EventsService {
       emailOnJoin: viewer?.isOrganizer ? event.emailOnJoin : null,
       participants,
       myParticipation,
+      isOnWaitlist,
       viewerSignedIn: viewer !== null,
       canManage: canManageEvent(viewer),
       canEdit: canManageEvent(viewer) || isAdmin,
       canModerate: isAdmin,
       hiddenReason,
+      nextEvent: nextEvents?.get(event.id) ?? null,
     };
   }
 
@@ -480,6 +572,39 @@ export class EventsService {
   }
 
   /**
+   * Cancels every upcoming event the user organizes, when the account is
+   * deleted (B-080, #64). The same cancellation as `cancelEvent`: the
+   * participants of a published one hear of it with the reason (#177); one
+   * the superadmin deactivated is cancelled quietly, nobody could see it.
+   * Returns the ids of the events cancelled.
+   */
+  async cancelOrganizedEvents(
+    organizerId: string,
+    reason: string,
+    now: Date = new Date(),
+  ): Promise<string[]> {
+    const cancelled: string[] = [];
+    for (const event of await this.eventRepository.findUpcomingOrganized(
+      organizerId,
+      now,
+    )) {
+      if (event.status === 'hidden') {
+        if (await this.eventRepository.cancelHiddenEvent(event.id, reason, now))
+          cancelled.push(event.id);
+        continue;
+      }
+      if (await this.eventRepository.cancelEvent(event.id, reason, now)) {
+        this.notifications.notify({
+          type: 'event-cancelled',
+          eventId: event.id,
+        });
+        cancelled.push(event.id);
+      }
+    }
+    return cancelled;
+  }
+
+  /**
    * The organizer changes the event (B-028, #41), until it starts. The
    * maximum can't go below the people who already have a place, and the end
    * moves with the start; the activity and the way of joining can't change
@@ -527,6 +652,10 @@ export class EventsService {
         eventId: id,
         change,
       });
+    }
+    // but the waiting want to know a place is free (PO-08, #547)
+    if (raisesMaximum(event.maxParticipants, allowed.maxParticipants)) {
+      this.notifications.notify({ type: 'place-freed', eventId: id });
     }
     return updated;
   }
@@ -754,7 +883,47 @@ export class EventsService {
         eventId,
         participantId: userId,
       });
+      // whoever waits for a place hears it is free (PO-08, #547)
+      this.notifications.notify({ type: 'place-freed', eventId });
     }
+    return this.getEventDetail(eventId, userId, now);
+  }
+
+  /**
+   * Waits for a place on a full event (PO-08, #547): not a participation, it
+   * takes no place and counts nowhere. Allowed exactly when joining is
+   * refused only because the event is full (`decideWaitlist`); waiting again
+   * changes nothing. When a place frees up, everyone waiting hears of it and
+   * whoever joins first has it – by the usual rules, a request with approval.
+   * Returns the detail as the user now sees it.
+   */
+  async joinWaitlist(
+    eventId: string,
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<EventDetailView> {
+    // the same 404 and 403 MEMBERS_ONLY as joining: seeing an event lets nobody wait
+    const { viewer } = await this.findVisibleEvent(eventId, userId, now);
+    // a group admin manages it like the organizer: raises the maximum (review #550)
+    const canManage = canManageEvent(viewer);
+    const decision = await this.eventRepository.joinWaitlist(
+      eventId,
+      userId,
+      (state) => decideWaitlist(state, now, canManage),
+    );
+    if (!decision) throw new NotFoundException('Akce neexistuje.');
+    if (!decision.ok) throw waitlistRefused(decision.refusal);
+    return this.getEventDetail(eventId, userId, now);
+  }
+
+  /** Stops waiting for a place (PO-08); nothing happens when the user wasn't waiting. */
+  async leaveWaitlist(
+    eventId: string,
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<EventDetailView> {
+    await this.getEventDetail(eventId, userId, now); // 404 or MEMBERS_ONLY first
+    await this.eventRepository.leaveWaitlist(eventId, userId);
     return this.getEventDetail(eventId, userId, now);
   }
 
@@ -839,6 +1008,36 @@ export class EventsService {
       message: 'Akce je jen pro členy skupiny.',
       groupId: event.group.id,
     });
+  }
+
+  /**
+   * „Příště“ (#548, PO-15) for each attended event that has one, by its id:
+   * one query for all of them (`findNextEventCandidates`), none without any.
+   */
+  private async findNextEvents(
+    events: PublicEvent[],
+    viewerId: string,
+    now: Date,
+  ): Promise<Map<string, NextEvent>> {
+    const result = new Map<string, NextEvent>();
+    if (events.length === 0) return result;
+    const sources: NextEventSource[] = events.map((event) => ({
+      id: event.id,
+      activityId: event.activity.id,
+      organizerId: event.organizer.id,
+      groupId: event.group?.id ?? null,
+    }));
+    const candidates = await this.eventRepository.findNextEventCandidates({
+      sources,
+      viewerId,
+      now,
+      limit: NEXT_EVENT_SCAN_LIMIT,
+    });
+    for (const source of sources) {
+      const next = pickNextEvent(source, candidates);
+      if (next) result.set(source.id, next);
+    }
+    return result;
   }
 
   private canView(event: EventDetail, viewer: EventViewer): boolean {

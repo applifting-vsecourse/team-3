@@ -6,14 +6,10 @@ import { ActivityLine } from "@/components/ActivityLine/ActivityLine"
 import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { gatheredLabel, missedMinimumLabel, wasHeld } from "@/lib/occupancy"
 
-import type { PublicEvent } from "@/features/events/api/eventSchemas"
+import type { NextEvent, PublicEvent } from "@/features/events/api/eventSchemas"
 import { EventPhoto } from "@/features/events/components/EventPhoto"
-import {
-  formatEventDay,
-  formatEventStart,
-  isEventOver,
-  placeName,
-} from "@/features/events/lib/formatEvent"
+import { NextEventLine } from "@/features/events/components/NextEventLine"
+import { formatEventDay, isEventOver, placeName } from "@/features/events/lib/formatEvent"
 
 /**
  * Where the user's rating of a past event stands (Figma Karta akce/Proběhlá řádek): given
@@ -49,6 +45,8 @@ type PastEventCardProps = {
    * it, because a former member of a members-only event's group gets a 403 there (review #315).
    */
   isLinked?: boolean
+  /** „Příště“ (#548): the next date after an event the user went to (Moje › Proběhlé). */
+  nextEvent?: NextEvent | null
   now?: Date
 }
 
@@ -66,6 +64,7 @@ export function PastEventCard({
   detail,
   titleAs: Title = "h3",
   isLinked = true,
+  nextEvent,
   now = new Date(),
 }: PastEventCardProps) {
   // from the event, not the rating: a cancelled event never offers „Ohodnotit“
@@ -73,9 +72,7 @@ export function PastEventCard({
   // over and below its minimum: „Nekonalo se“ and why, as its detail says (#61); nothing to
   // rate either. Before it ends it may still fill up (review #322)
   const isNotHeld = !isCancelled && !wasHeld(event) && isEventOver(event, now)
-  const line = [formatEventDay(event.startsAt), placeName(event.address), event.locality.name].join(
-    " · ",
-  )
+  const where = [placeName(event.address), event.locality.name].join(" · ")
   const attendance = [
     isCancelled
       ? "Akce se nekonala"
@@ -122,13 +119,11 @@ export function PastEventCard({
           activity={event.activity}
           className="order-first"
         />
-        <time
-          dateTime={event.startsAt.toISOString()}
-          className="sr-only"
-        >
-          {formatEventStart(event.startsAt)}
-        </time>
-        <p className="truncate text-caption text-muted-foreground">{line}</p>
+        {/* the day once, for the eye and a screen reader alike (QA-16) */}
+        <p className="truncate text-caption text-muted-foreground">
+          <time dateTime={event.startsAt.toISOString()}>{formatEventDay(event.startsAt)}</time>
+          {` · ${where}`}
+        </p>
         {/* wraps as whole parts: „Ohodnotit“ beside „Sešli se 4 lidé“ on a phone moves to the
             next line instead of breaking the count in two or cutting it off (#370) */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
@@ -141,6 +136,10 @@ export function PastEventCard({
             <span className="relative ml-auto shrink-0 text-sm font-semibold">{rateAction}</span>
           ) : null}
         </div>
+        <NextEventLine
+          nextEvent={nextEvent}
+          className="truncate text-caption text-muted-foreground"
+        />
       </div>
     </article>
   )

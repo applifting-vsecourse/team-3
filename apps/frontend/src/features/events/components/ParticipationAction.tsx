@@ -17,17 +17,22 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { inSentence } from "@/lib/inSentence"
 import { happeningThanks, isMinimumReachedByLast } from "@/lib/occupancy"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { HasPlace } from "@/features/events/components/HasPlace"
+import { NextEventLine } from "@/features/events/components/NextEventLine"
 import {
-  formatEventDay,
+  LeaveWaitlistButton,
+  WaitlistControl,
+  type WaitlistActions,
+} from "@/features/events/components/WaitlistControl"
+import {
+  formatOnEventDay,
   formatRequestEventStart,
   isEventOver,
 } from "@/features/events/lib/formatEvent"
-import { canRateEvent } from "@/features/events/lib/rating"
+import { canRateEvent, canRateParticipants, ratingOpensPhrase } from "@/features/events/lib/rating"
 
 // Signed in means verified (#236): an unverified e-mail can't sign in, and an
 // old session gets the API's 403 EMAIL_NOT_VERIFIED as the error message.
@@ -52,12 +57,23 @@ type ParticipationActionProps = {
   onJoin: (message?: string | null) => Promise<EventDetail>
   onLeave: () => Promise<unknown>
   /**
+   * Waiting for a place on a full event (PO-08, #547): „Čekat na místo“ instead of a disabled
+   * „Plno“ for a signed-in user who doesn't manage it. Without it a full event is just „Plno“.
+   */
+  waitlist?: WaitlistActions
+  /**
    * A members-only event seen from outside its group: only the superadmin
    * gets one (#308), and the API refuses their join (403 MEMBERS_ONLY). The
    * way into the group stands in for joining, as for anyone outside (A-05i,
    * review #380); null while the group loads. Undefined for everyone else.
    */
   outsideGroup?: ReactNode
+  /**
+   * The stars the viewer gave this event (#528): rated, the rating page's link says so and
+   * steps back to a secondary button; null when not rated. Undefined while it loads: no link
+   * yet, so a rated event doesn't flash „Ohodnotit akci“ first.
+   */
+  myEventStars: number | null | undefined
   /** For tests; the event has started once `startsAt` is past it. */
   now?: Date
 }
@@ -78,7 +94,9 @@ export function ParticipationAction({
   isPending,
   onJoin,
   onLeave,
+  waitlist,
   outsideGroup,
+  myEventStars,
   now = new Date(),
 }: ParticipationActionProps) {
   const isOrganizer = viewer !== null && event.organizer.id === viewer.id
@@ -91,22 +109,33 @@ export function ParticipationAction({
   if (event.status === "hidden") return null
   if (isEventOver(event, now)) {
     // Figma A-05 · Stavy › Proběhlá akce; an event whose minimum never came didn't take place
-    const day = inSentence(formatEventDay(event.startsAt))
+    const day = formatOnEventDay(event.startsAt)
     const hasHappened = event.missingToMin === 0
     // who had a place rates the event and its organizer (Figma C-03, #66) – by the API's own
     // rules, so the button never leads to a page that refuses (review #315): not after the window
     const canRate = canRateEvent(event, viewer?.id ?? null, now)
+    // PO 26. 11.: the organizer rates the participants from the detail too, as a participant
+    // rates the event here — not only from the management
+    const canRateOthers = canRateParticipants(event, viewer?.id ?? null, now)
     return (
       <Row>
+        {canRateOthers ? <RateParticipantsLink eventId={event.id} /> : null}
         {manage}
-        {canRate ? <RateLink eventId={event.id} /> : null}
+        {canRate && myEventStars !== undefined ? (
+          <RateLink
+            eventId={event.id}
+            stars={myEventStars}
+          />
+        ) : null}
         <Alert variant="neutral">
           <Info />
           <AlertTitle>
-            {hasHappened ? `Akce proběhla v ${day}` : `Akce se v ${day} nekonala`}
+            {hasHappened ? `Akce proběhla ${day}` : `Akce se ${day} nekonala`}
           </AlertTitle>
-          {/* how it ended is in the panel above (Figma A-05h, #61): just the way on */}
+          {/* how it ended is in the panel above (Figma A-05h, #61): just the way on — first
+              the next date of its group or organizer for who went to it (#548) */}
           <AlertDescription>
+            <NextEventLine nextEvent={event.nextEvent} />
             <Link
               to={ROUTES.events}
               search={similarEventsSearch(event)}
@@ -120,13 +149,20 @@ export function ParticipationAction({
     )
   }
   if (event.startsAt <= now) {
+    // PO 26. 11.: while it is on, say when and how the rating comes — for who will rate
+    const willBeRated = event.missingToMin === 0
+    const opens = ratingOpensPhrase(event)
     return (
       <Row>
         {manage}
         <Note>
-          {event.myParticipation === "approved"
-            ? "Akce už začala. Máš na ní místo."
-            : "Akce už začala."}
+          {isOrganizer && willBeRated
+            ? `Akce právě probíhá. Účastníky ohodnotíš tady na detailu ${opens}.`
+            : event.myParticipation === "approved"
+              ? willBeRated
+                ? `Akce právě probíhá a máš na ní místo. Ohodnotit ji půjde tady na detailu ${opens}.`
+                : "Akce už začala. Máš na ní místo."
+              : "Akce už začala."}
         </Note>
       </Row>
     )
@@ -207,12 +243,25 @@ export function ParticipationAction({
     <Row>
       {manage}
       <JoinControl
+        // who manages the event raises the maximum instead of waiting (PO-08)
+        waitlist={event.canManage ? undefined : waitlist}
         event={event}
         isOrganizer={isOrganizer}
         isPending={isPending}
         onJoin={onJoin}
         onLeave={onLeave}
       />
+      {/* the place waited for is free (PO-08): „Přijdu“ takes it, or let go of the waiting */}
+      {waitlist && event.isOnWaitlist && !event.isFull && event.myParticipation === null ? (
+        <>
+          {/* ties „Přijdu“ to the upozornění that brought them here (review #550) */}
+          <Note>Uvolnilo se místo. Dostane ho, kdo se přihlásí první.</Note>
+          <LeaveWaitlistButton
+            isPending={isPending || waitlist.isPending}
+            onLeave={waitlist.onLeave}
+          />
+        </>
+      ) : null}
       {myEvents}
     </Row>
   )
@@ -243,7 +292,7 @@ function MyEventsNote() {
 
 type JoinControlProps = Pick<
   ParticipationActionProps,
-  "event" | "isPending" | "onJoin" | "onLeave"
+  "event" | "isPending" | "onJoin" | "onLeave" | "waitlist"
 > & {
   isOrganizer: boolean
   /** „Přijdu“ beside „Spravovat akci“: outline, the primary button stays one (Figma A-05 · Stavy). */
@@ -253,6 +302,7 @@ type JoinControlProps = Pick<
 function JoinControl({
   event,
   isOrganizer,
+  waitlist,
   isPending,
   onJoin,
   onLeave,
@@ -395,7 +445,15 @@ function JoinControl({
   if (event.isFull) {
     return (
       <>
-        <FullButton />
+        {waitlist ? (
+          <WaitlistControl
+            event={event}
+            {...waitlist}
+            isPending={isPending || waitlist.isPending}
+          />
+        ) : (
+          <FullButton />
+        )}
         <SimilarEvents event={event} />
       </>
     )
@@ -556,18 +614,40 @@ function ManageLink({ eventId, isPrimary = false }: { eventId: string; isPrimary
   )
 }
 
-/** The past event's one primary action for who was there: the rating page (C-03, #66). */
-function RateLink({ eventId }: { eventId: string }) {
+/**
+ * The past event's one primary action for who was there: the rating page (C-03, #66). Once
+ * rated, the same page to change it, as a secondary button that says the stars given — the
+ * primary „Ohodnotit akci“ read as if the rating hadn't been saved (#528).
+ */
+function RateLink({ eventId, stars }: { eventId: string; stars: number | null }) {
   return (
     <Button
       asChild
+      variant={stars === null ? "default" : "outline"}
       size="lg"
     >
       <Link
         to={ROUTES.rateEvent}
         params={{ eventId }}
       >
-        Ohodnotit akci
+        {stars === null ? "Ohodnotit akci" : `Tvoje hodnocení ★ ${stars} · Upravit`}
+      </Link>
+    </Button>
+  )
+}
+
+/** The organizer's way to rate the participants, from the detail (D-05, PO 26. 11.). */
+function RateParticipantsLink({ eventId }: { eventId: string }) {
+  return (
+    <Button
+      asChild
+      size="lg"
+    >
+      <Link
+        to={ROUTES.rateParticipants}
+        params={{ eventId }}
+      >
+        Ohodnotit účastníky
       </Link>
     </Button>
   )

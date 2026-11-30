@@ -16,7 +16,12 @@ describe("EventList", () => {
     expect(screen.getByRole("heading", { name: "Language exchange: CZ/EN/ES" })).toBeInTheDocument()
     // the date tile is a picture; the date is said in full for a screen reader
     expect(screen.getByText("Pá 23. 10. · 17:30")).toHaveClass("sr-only")
-    expect(screen.getByText("17:30 · Kavárna Pražírna · Praha 8")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "SPAN" && el.textContent === "17:30 · Kavárna Pražírna · Praha 8",
+      ),
+    ).toBeInTheDocument()
     expect(screen.getByText("8 volných míst")).toBeInTheDocument()
     expect(container.querySelector("[data-slot=capacity-track]")).not.toBeNull()
   })

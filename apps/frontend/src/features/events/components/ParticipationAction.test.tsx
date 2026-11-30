@@ -18,6 +18,8 @@ const organizer: Viewer = { id: "u1" } // the fixture's organizer
 
 type RenderOptions = {
   viewer?: Viewer | null
+  /** Undefined for „still loading“; left out, not rated (null). */
+  myEventStars?: number | null
   isPending?: boolean
   now?: Date
   outsideGroup?: ReactNode
@@ -26,6 +28,7 @@ type RenderOptions = {
 const renderAction = async (event: Partial<EventDetail> = {}, options: RenderOptions = {}) => {
   // a missing viewer is Jakub; an explicit null is a visitor
   const { viewer = jakub, isPending = false, now = before, outsideGroup } = options
+  const myEventStars = "myEventStars" in options ? options.myEventStars : null
   const onJoin = vi.fn().mockResolvedValue(anEventDetail({ ...event, myParticipation: "approved" }))
   const onLeave = vi.fn().mockResolvedValue(undefined)
   await renderWithRouter(
@@ -37,6 +40,7 @@ const renderAction = async (event: Partial<EventDetail> = {}, options: RenderOpt
       onJoin={onJoin}
       onLeave={onLeave}
       outsideGroup={outsideGroup}
+      myEventStars={myEventStars}
       now={now}
     />,
   )
@@ -93,6 +97,7 @@ function Page({
       viewer={jakub}
       signInFrom="/akce/e1"
       isPending={isPending}
+      myEventStars={null}
       onJoin={send}
       onLeave={send}
       now={before}
@@ -322,8 +327,27 @@ describe("ParticipationAction", () => {
       { now: new Date("2026-10-23T16:00:00.000Z") },
     )
 
-    expect(screen.getByText("Akce už začala. Máš na ní místo.")).toBeInTheDocument()
+    // PO 26. 11.: while it is on, when and where the rating comes
+    expect(
+      screen.getByText(
+        /^Akce právě probíhá a máš na ní místo\. Ohodnotit ji půjde tady na detailu po skončení, od /,
+      ),
+    ).toBeInTheDocument()
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  // PO 26. 11.: the organizer rates the participants from the detail, as participants rate here
+  it("once over, the organizer gets „Ohodnotit účastníky“ on the detail", async () => {
+    await renderAction(
+      { approvedCount: 8, missingToMin: 0, endsAt: afterNow, canManage: true },
+      { viewer: organizer, now: new Date("2026-10-24T08:00:00.000Z") },
+    )
+
+    expect(screen.getByRole("link", { name: "Ohodnotit účastníky" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("/hodnoceni-ucastniku"),
+    )
+    expect(screen.getByRole("link", { name: "Spravovat akci" })).toBeInTheDocument()
   })
 
   it("once over, it says when it was; how many came is in the panel above (Figma A-05h, #61)", async () => {
@@ -332,7 +356,7 @@ describe("ParticipationAction", () => {
       { viewer: null, now: new Date("2026-10-24T08:00:00.000Z") },
     )
 
-    expect(screen.getByText("Akce proběhla v pá 23. 10.")).toBeInTheDocument()
+    expect(screen.getByText("Akce proběhla v pátek 23. 10.")).toBeInTheDocument()
     expect(screen.queryByText(/Sešlo se/)).not.toBeInTheDocument()
     // a way on, not just a sentence about it (review #269)
     expect(screen.getByRole("link", { name: "Podobné akce najdeš v Akcích" })).toHaveAttribute(
@@ -340,6 +364,51 @@ describe("ParticipationAction", () => {
       "/akce?lokalita=praha-8&aktivita=jazykovy-tandem",
     )
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("over, who went to it sees „Příště“ with the next date before the similar events (#548)", async () => {
+    await renderAction(
+      {
+        approvedCount: 8,
+        missingToMin: 0,
+        endsAt: afterNow,
+        myParticipation: "approved",
+        // Sat 7. 11., 18:00 in Prague
+        nextEvent: {
+          id: "e9",
+          title: "Tandem v Karlíně",
+          startsAt: new Date("2026-11-07T17:00:00.000Z"),
+        },
+      },
+      { now: new Date("2026-10-24T08:00:00.000Z") },
+    )
+
+    expect(screen.getByText("Příště:").closest("p")).toHaveTextContent(
+      "Příště: So 7. 11. · 18:00 · Tandem v Karlíně",
+    )
+    const links = screen.getAllByRole("link").map((link) => link.textContent)
+    expect(links.indexOf("Tandem v Karlíně")).toBeLessThan(
+      links.indexOf("Podobné akce najdeš v Akcích"),
+    )
+    expect(screen.getByRole("link", { name: "Tandem v Karlíně" })).toHaveAttribute(
+      "href",
+      "/akce/e9",
+    )
+  })
+
+  it("over, nothing about the next date when the API has none (#548)", async () => {
+    await renderAction(
+      {
+        approvedCount: 8,
+        missingToMin: 0,
+        endsAt: afterNow,
+        myParticipation: "approved",
+        nextEvent: null,
+      },
+      { now: new Date("2026-10-24T08:00:00.000Z") },
+    )
+
+    expect(screen.queryByText("Příště:")).not.toBeInTheDocument()
   })
 
   it("over, who had a place gets „Ohodnotit akci“ to the rating page (Figma C-03, #66)", async () => {
@@ -351,6 +420,42 @@ describe("ParticipationAction", () => {
     expect(screen.getByRole("link", { name: "Ohodnotit akci" })).toHaveAttribute(
       "href",
       "/akce/e1/hodnoceni",
+    )
+  })
+
+  it("over and already rated: the stars given and the way to change them, as a secondary button (#528)", async () => {
+    await renderAction(
+      { approvedCount: 8, missingToMin: 0, endsAt: afterNow, myParticipation: "approved" },
+      { now: new Date("2026-10-24T08:00:00.000Z"), myEventStars: 5 },
+    )
+
+    // the accessible name is the visible text
+    const link = screen.getByRole("link", { name: "Tvoje hodnocení ★ 5 · Upravit" })
+    expect(link).toHaveAttribute("href", "/akce/e1/hodnoceni")
+    expect(link).toHaveAttribute("data-variant", "outline")
+    expect(screen.queryByRole("link", { name: "Ohodnotit akci" })).not.toBeInTheDocument()
+  })
+
+  it("over, while the viewer's rating loads: no rating link yet, so a rated event doesn't flash „Ohodnotit akci“ (#528)", async () => {
+    await renderAction(
+      { approvedCount: 8, missingToMin: 0, endsAt: afterNow, myParticipation: "approved" },
+      { now: new Date("2026-10-24T08:00:00.000Z"), myEventStars: undefined },
+    )
+
+    expect(
+      screen.queryByRole("link", { name: /Ohodnotit akci|Tvoje hodnocení/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("over and not rated yet, „Ohodnotit akci“ is the primary button", async () => {
+    await renderAction(
+      { approvedCount: 8, missingToMin: 0, endsAt: afterNow, myParticipation: "approved" },
+      { now: new Date("2026-10-24T08:00:00.000Z"), myEventStars: null },
+    )
+
+    expect(screen.getByRole("link", { name: "Ohodnotit akci" })).toHaveAttribute(
+      "data-variant",
+      "default",
     )
   })
 
@@ -383,7 +488,7 @@ describe("ParticipationAction", () => {
     await renderAction(event, { now: new Date("2026-11-06T23:00:00.000Z") })
     expect(screen.queryByRole("link", { name: "Ohodnotit akci" })).not.toBeInTheDocument()
     // the past event still says how it went
-    expect(screen.getByText("Akce proběhla v pá 23. 10.")).toBeInTheDocument()
+    expect(screen.getByText("Akce proběhla v pátek 23. 10.")).toBeInTheDocument()
   })
 
   it("over without its minimum, a participant has nothing to rate: it didn't take place", async () => {
@@ -406,7 +511,7 @@ describe("ParticipationAction", () => {
         { viewer: null, now: new Date("2026-10-24T08:00:00.000Z") },
       )
 
-      expect(screen.getByText("Akce se v pá 23. 10. nekonala")).toBeInTheDocument()
+      expect(screen.getByText("Akce se v pátek 23. 10. nekonala")).toBeInTheDocument()
       expect(screen.getByRole("alert")).not.toHaveTextContent(line)
       expect(screen.getByRole("alert")).not.toHaveTextContent(/Sešl/)
     },
@@ -418,7 +523,11 @@ describe("ParticipationAction", () => {
       { now: new Date("2026-10-23T16:05:00.000Z") },
     )
 
-    expect(screen.getByText("Akce už začala. Máš na ní místo.")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        "Akce právě probíhá a máš na ní místo. Ohodnotit ji půjde tady na detailu po skončení dne akce.",
+      ),
+    ).toBeInTheDocument()
   })
 
   it("leaving in progress: „Odhlásit se“ can't be sent twice", async () => {
@@ -493,7 +602,11 @@ describe("ParticipationAction", () => {
     )
 
     expect(screen.getByRole("link", { name: "Spravovat akci" })).toBeInTheDocument()
-    expect(screen.getByText("Akce už začala.")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /^Akce právě probíhá\. Účastníky ohodnotíš tady na detailu po skončení, od /,
+      ),
+    ).toBeInTheDocument()
   })
 
   it("an admin of the event's group gets to the management too, and joins like anyone (#70)", async () => {
@@ -730,5 +843,133 @@ describe("ParticipationAction", () => {
       await waitFor(() => expect(screen.getByRole("button", { name: "Přijdu" })).toHaveFocus())
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     })
+  })
+})
+
+// PO-08 (#547): a full event isn't a dead end
+describe("ParticipationAction: waiting for a place", () => {
+  const full = { isFull: true, freeSpots: 0, approvedCount: 12 }
+
+  const renderWaitlist = async (event: Partial<EventDetail>, viewer: Viewer | null = jakub) => {
+    const waitlist = {
+      isPending: false,
+      onJoin: vi.fn().mockResolvedValue(undefined),
+      onLeave: vi.fn().mockResolvedValue(undefined),
+    }
+    await renderWithRouter(
+      <ParticipationAction
+        event={anEventDetail(event)}
+        viewer={viewer}
+        signInFrom="/akce/e1"
+        isPending={false}
+        onJoin={vi.fn()}
+        onLeave={vi.fn()}
+        waitlist={waitlist}
+        myEventStars={null}
+        now={before}
+      />,
+    )
+    return waitlist
+  }
+
+  it("a full event offers „Čekat na místo“ instead of a disabled „Plno“, similar events stay", async () => {
+    const waitlist = await renderWaitlist(full)
+
+    expect(screen.queryByRole("button", { name: "Plno" })).not.toBeInTheDocument()
+    expect(screen.getByText("Akce je plná. Až se místo uvolní, dáme ti vědět.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Podobné akce v okolí" })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Čekat na místo" }))
+    expect(waitlist.onJoin).toHaveBeenCalledTimes(1)
+  })
+
+  it("with approval too: waiting comes before the request", async () => {
+    await renderWaitlist({ ...full, approvalMode: "approval" })
+
+    expect(screen.getByRole("button", { name: "Čekat na místo" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Poslat žádost" })).not.toBeInTheDocument()
+  })
+
+  it("waiting: „Čekám na místo“, first come first served, and the way out", async () => {
+    const waitlist = await renderWaitlist({ ...full, isOnWaitlist: true })
+
+    expect(screen.getByText("Čekám na místo")).toBeInTheDocument()
+    expect(
+      screen.getByText("Až se místo uvolní, dáme ti vědět. Dostane ho, kdo se přihlásí první."),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Nečekat na místo" }))
+    expect(waitlist.onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it("after „Čekat na místo“ the focus goes to the new state, not to the page", async () => {
+    function Page() {
+      const [detail, setDetail] = useState(() => anEventDetail(full))
+      return (
+        <ParticipationAction
+          event={detail}
+          viewer={jakub}
+          signInFrom="/akce/e1"
+          isPending={false}
+          onJoin={vi.fn()}
+          onLeave={vi.fn()}
+          waitlist={{
+            isPending: false,
+            onJoin: () => {
+              setDetail({ ...detail, isOnWaitlist: true })
+              return Promise.resolve()
+            },
+            onLeave: vi.fn(),
+          }}
+          myEventStars={null}
+          now={before}
+        />
+      )
+    }
+    await renderWithRouter(<Page />)
+
+    await userEvent.click(screen.getByRole("button", { name: "Čekat na místo" }))
+
+    await waitFor(() => expect(screen.getByText("Čekám na místo").closest("p")).toHaveFocus())
+  })
+
+  it("the place waited for is free: „Přijdu“ takes it, or let go of the waiting", async () => {
+    const waitlist = await renderWaitlist({ isOnWaitlist: true })
+
+    expect(screen.getByRole("button", { name: "Přijdu" })).toBeInTheDocument()
+    // review #550: why „Přijdu“ is suddenly there
+    expect(
+      screen.getByText("Uvolnilo se místo. Dostane ho, kdo se přihlásí první."),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Nečekat na místo" }))
+    expect(waitlist.onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it("not waiting: a free place says nothing about a freed one", async () => {
+    await renderWaitlist({ isOnWaitlist: false })
+
+    expect(screen.queryByText(/Uvolnilo se místo/)).not.toBeInTheDocument()
+  })
+
+  it("who manages the event raises the maximum instead: just „Plno“", async () => {
+    await renderWaitlist({ ...full, canManage: true }, organizer)
+
+    expect(screen.getByRole("button", { name: "Plno" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()
+  })
+
+  it("a visitor still sees „Plno“ and the sign-in, not a waitlist they can't join", async () => {
+    await renderWaitlist(full, null)
+
+    expect(screen.getByRole("button", { name: "Plno" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()
+  })
+
+  it("a place or a request wins over the waiting", async () => {
+    await renderWaitlist({ ...full, myParticipation: "approved", isOnWaitlist: false })
+
+    expect(screen.getByRole("button", { name: "Odhlásit se" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /na místo/ })).not.toBeInTheDocument()
   })
 })

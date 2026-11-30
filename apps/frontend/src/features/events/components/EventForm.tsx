@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type Ref } from "react"
+import { useEffect, useId, useMemo, useState, type Ref, type RefObject } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ChevronDown, Loader2, Users } from "lucide-react"
 import { cs } from "react-day-picker/locale"
@@ -41,8 +41,11 @@ import { distanceKm } from "@/features/events/api/addressSearch"
 import {
   EVENT_ADDRESS_MAX_LENGTH,
   EVENT_DESCRIPTION_MAX_LENGTH,
+  EVENT_LEVELS,
   EVENT_MAX_PARTICIPANTS,
+  EVENT_MAX_PRICE_CZK,
   EVENT_TITLE_MAX_LENGTH,
+  WHAT_TO_BRING_MAX_LENGTH,
   type EventInput,
 } from "@/features/events/api/eventSchemas"
 import { AddressCombobox } from "@/features/events/components/AddressCombobox"
@@ -52,6 +55,7 @@ import { CLOCK_TIME_ERROR, normalizeClockTime } from "@/features/events/lib/cloc
 import { dateToDay, dayToDate } from "@/features/events/lib/dateRange"
 import { nextDayEndHint } from "@/features/events/lib/endHint"
 import { formatDay } from "@/features/events/lib/formatEvent"
+import { LEVEL_LABELS } from "@/features/events/lib/practicalInfo"
 import { eventTimes, toPragueWallTime } from "@/features/events/lib/pragueTime"
 
 const count = (name: string) =>
@@ -91,8 +95,8 @@ const buildSchema = (approvedCount: number) =>
         .trim()
         .min(1, "Vyplň název akce")
         .max(EVENT_TITLE_MAX_LENGTH, `Název může mít nejvýš ${EVENT_TITLE_MAX_LENGTH} znaků`),
-      activityId: z.string().min(1, "Akce potřebuje aktivitu"),
-      localityId: z.string().min(1, "Akce potřebuje lokalitu"),
+      activityId: z.string().min(1, "Vyber aktivitu"),
+      localityId: z.string().min(1, "Vyber lokalitu"),
       place: z.object({ lat: z.number(), lng: z.number() }).nullable(),
       address: z
         .string()
@@ -121,6 +125,27 @@ const buildSchema = (approvedCount: number) =>
         ),
       /** The event's own image (#77); a refused file never gets here (`onRefuse`). */
       image: z.custom<ImageFieldValue>(),
+      /** #543: not given, free, or a price per person in `price`. */
+      priceKind: z.enum(["none", "free", "paid"]),
+      price: z.string().trim(),
+      level: z.enum(["none", ...EVENT_LEVELS]),
+      whatToBring: z
+        .string()
+        .trim()
+        .max(WHAT_TO_BRING_MAX_LENGTH, `Nejvýš ${WHAT_TO_BRING_MAX_LENGTH} znaků`),
+    })
+    .superRefine((values, context) => {
+      if (values.priceKind !== "paid") return
+      const message = !values.price
+        ? "Vyplň cenu, nebo zvol „Zdarma“ či „Neuvádět“"
+        : !/^\d+$/.test(values.price)
+          ? "Zadej cenu celými korunami"
+          : Number(values.price) < 1
+            ? "Cena musí být aspoň 1 Kč, jinak zvol „Zdarma“"
+            : Number(values.price) > EVENT_MAX_PRICE_CZK
+              ? `Nejvýš ${EVENT_MAX_PRICE_CZK.toLocaleString("cs-CZ")} Kč`
+              : null
+      if (message) context.addIssue({ code: "custom", message, path: ["price"] })
     })
     .refine((values) => values.place !== null, {
       message: "Vyber místo na mapě",
@@ -163,6 +188,9 @@ const buildSchema = (approvedCount: number) =>
 
 type FormValues = z.input<ReturnType<typeof buildSchema>>
 
+/** What is typed in the form, as it is: switching „Pořádá“ carries it over (QA-11). */
+export type EventFormValues = FormValues
+
 type RadioCardOption<T extends string> = { value: T; title: string; hint: string }
 
 /** Figma D-01: Radio card; „Bez schválení“ is the default (PO 19. 10.) */
@@ -193,6 +221,21 @@ const VISIBILITY_OPTIONS: RadioCardOption<NonNullable<EventInput["visibility"]>>
   },
 ]
 
+/** #543: the price as the form asks for it — not given, free, or an amount. */
+const PRICE_OPTIONS = [
+  { value: "none", label: "Neuvádět" },
+  { value: "free", label: "Zdarma" },
+  { value: "paid", label: "Za poplatek" },
+] as const
+
+const LEVEL_OPTIONS = [
+  { value: "none", label: "Neuvádět" },
+  ...EVENT_LEVELS.map((level) => ({ value: level, label: LEVEL_LABELS[level] })),
+] as const
+
+const priceKindOf = (priceCzk: number | null | undefined): FormValues["priceKind"] =>
+  priceCzk === null || priceCzk === undefined ? "none" : priceCzk === 0 ? "free" : "paid"
+
 /** `YYYY-MM-DDTHH:mm` Prague wall time of an ISO instant, as the day and the time. */
 const splitWallTime = (iso: string | null | undefined): [string, string] => {
   if (!iso) return ["", ""]
@@ -204,7 +247,7 @@ const splitWallTime = (iso: string | null | undefined): [string, string] => {
 // desktop the two columns of D-01d sit side by side: „Co a kdy“ | „Kde“.
 // The columns are `contents` on mobile, so `order` places their fields.
 const COLUMN = "contents md:flex md:flex-col md:gap-5"
-const COLUMN_HEADING = "hidden text-lg font-semibold tracking-tight md:block"
+const COLUMN_HEADING = "hidden type-card-heading md:block"
 
 type EventFormProps = {
   catalog: Catalog
@@ -227,6 +270,13 @@ type EventFormProps = {
   hasOrganizerChoice?: boolean
   /** Prefilled values, e.g. when editing (#41). */
   initialValues?: Partial<EventInput>
+  /**
+   * What was typed in the form before „Pořádá“ switched (QA-11): over the starting values,
+   * already fitted to this organizer (`fitCarriedDraft`).
+   */
+  draft?: Partial<FormValues>
+  /** Lets the page read what is typed, to carry it to the other organizer's form (QA-11). */
+  draftRef?: RefObject<(() => FormValues) | null>
   /** Where the map starts before a locality is picked, e.g. a guess from the IP (QA-16, review #496). */
   initialMapCenter?: { lat: number; lng: number }
   /** The image the event already has (#77), when editing. */
@@ -249,6 +299,8 @@ export function EventForm({
   group,
   hasOrganizerChoice = false,
   initialValues,
+  draft,
+  draftRef,
   initialMapCenter,
   initialImageSrc,
   isSubmitting,
@@ -263,6 +315,7 @@ export function EventForm({
   const whatId = useId()
   const whereId = useId()
   const imageLabelId = useId()
+  const practicalId = useId()
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)
   const today = usePragueToday()
   const isEdit = mode === "edit"
@@ -293,12 +346,27 @@ export function EventForm({
       approvalMode: initialValues?.approvalMode ?? "open",
       emailOnJoin: initialValues?.emailOnJoin ?? false,
       visibility: initialValues?.visibility ?? "public",
+      priceKind: priceKindOf(initialValues?.priceCzk),
+      price: initialValues?.priceCzk ? initialValues.priceCzk.toString() : "",
+      level: initialValues?.level ?? "none",
+      whatToBring: initialValues?.whatToBring ?? "",
       description: initialValues?.description ?? "",
       image: initialImageValue(initialImageSrc),
+      ...draft,
     },
   })
 
+  useEffect(() => {
+    if (!draftRef) return
+    draftRef.current = () => form.getValues()
+    return () => {
+      draftRef.current = null
+    }
+  }, [draftRef, form])
+
   const formRef = useRevealFormErrors(form, errorMessage)
+  // the page's request, or its own work before it (a copied photo's download, PO-11): one submit
+  const isBusy = isSubmitting || form.formState.isSubmitting
 
   const finishTime = (name: "start" | "end") => {
     const raw = form.getValues(name)
@@ -318,6 +386,7 @@ export function EventForm({
     name: ["day", "start", "end"],
   })
   const endHint = nextDayEndHint(watchedDay, watchedStart, watchedEnd)
+  const priceKind = useWatch({ control: form.control, name: "priceKind" })
   const [didChangeLocality, setDidChangeLocality] = useState(false)
   const [isPickingLocality, setIsPickingLocality] = useState(false)
   const selectedLocality = catalog.localities.find((l) => l.id === localityId)
@@ -334,7 +403,7 @@ export function EventForm({
 
   const location = useEventLocation({
     localities: catalog.localities,
-    initialAddress: initialValues?.address ?? "",
+    initialAddress: draft?.address ?? initialValues?.address ?? "",
     getValues: () => form.getValues(),
     setAddress: (value) =>
       form.setValue("address", value, {
@@ -378,6 +447,15 @@ export function EventForm({
               maxParticipants:
                 values.maxParticipants === "" ? null : Number(values.maxParticipants),
               approvalMode: values.approvalMode,
+              // #543: null is „not given“ (and clears it when editing), never free
+              priceCzk:
+                values.priceKind === "free"
+                  ? 0
+                  : values.priceKind === "paid"
+                    ? Number(values.price)
+                    : null,
+              level: values.level === "none" ? null : values.level,
+              whatToBring: values.whatToBring.trim() || null,
               // an event with approval e-mails every request anyway (#177)
               ...(canSetEmailOnJoin
                 ? { emailOnJoin: values.approvalMode === "open" && values.emailOnJoin }
@@ -666,11 +744,8 @@ export function EventForm({
                       {...field}
                     />
                   </FormControl>
-                  {/* level, price and gear aren't fields yet: the description answers
-                      „is it for me?“ */}
-                  <FormDescription>
-                    Napiš, pro koho akce je, jaká úroveň stačí, kolik stojí a co si vzít s sebou.
-                  </FormDescription>
+                  {/* price, level and what to bring have their own fields below (#543) */}
+                  <FormDescription>Napiš, co tě na akci čeká a jak bude probíhat.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -692,7 +767,12 @@ export function EventForm({
                       isDisabled={isEdit}
                     />
                   </FormControl>
-                  {!canSetEmailOnJoin ? null : field.value === "open" ? (
+                  {!canSetEmailOnJoin ? (
+                    // QA-12: a fellow group admin's edit says whose it is, not nothing
+                    <p className="text-sm text-muted-foreground">
+                      E-maily o přihláškách a žádostech dostává jen organizátor akce.
+                    </p>
+                  ) : field.value === "open" ? (
                     // Figma D-01e, D-02e (#86): after the cards, not between them — a checkbox
                     // inside the radiogroup would break its arrow keys and its ARIA children
                     <FormField
@@ -719,8 +799,11 @@ export function EventForm({
                       )}
                     />
                   ) : (
+                    // a request waits for the organizer, so it is e-mailed always
+                    // (NotificationService: request-received); QA-12 says why there is no choice
                     <p className="text-sm text-muted-foreground">
-                      Každá žádost ti přijde do upozornění i e-mailem.
+                      Každá žádost ti přijde do upozornění i e-mailem – čeká na tvé rozhodnutí,
+                      proto to vypnout nejde.
                     </p>
                   )}
                   {isEdit ? (
@@ -979,6 +1062,109 @@ export function EventForm({
               }
             />
           </div>
+
+          {/* #543: optional, after both columns — on a phone after the last field */}
+          <section
+            aria-labelledby={practicalId}
+            className="order-13 flex flex-col gap-5 md:order-none md:col-span-2 md:grid md:grid-cols-2 md:gap-x-12"
+          >
+            <div className="flex flex-col gap-1 md:col-span-2">
+              <h2
+                id={practicalId}
+                className="type-card-heading"
+              >
+                Praktické údaje
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Nepovinné. Pomůžou lidem rozhodnout se, jestli je akce pro ně.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-5">
+              <FormField
+                control={form.control}
+                name="priceKind"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel id={`${practicalId}-price-label`}>Cena</FormLabel>
+                    <FormControl>
+                      <InlineRadios
+                        id={`${practicalId}-price`}
+                        ref={field.ref}
+                        options={PRICE_OPTIONS}
+                        value={field.value}
+                        onValueChange={(value) => {
+                          field.onChange(value)
+                          if (value !== "paid") form.clearErrors("price")
+                        }}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+              {priceKind === "paid" ? (
+                <FormField
+                  control={form.control}
+                  name="price"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Kč na osobu *</FormLabel>
+                      <FormControl>
+                        <Input
+                          inputMode="numeric"
+                          placeholder="např. 120"
+                          className="max-w-40"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Jen informace pro lidi, platí se mimo aplikaci.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : null}
+              <FormField
+                control={form.control}
+                name="level"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel id={`${practicalId}-level-label`}>Úroveň</FormLabel>
+                    <FormControl>
+                      <InlineRadios
+                        id={`${practicalId}-level`}
+                        ref={field.ref}
+                        options={LEVEL_OPTIONS}
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <FormField
+              control={form.control}
+              name="whatToBring"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Co s sebou</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="např. sálová obuv, pití"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Krátce, nejvýš {WHAT_TO_BRING_MAX_LENGTH} znaků.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </section>
         </div>
 
         <Button
@@ -986,9 +1172,9 @@ export function EventForm({
           size="lg"
           // D-01d: as wide as its label on desktop
           className="h-11 w-full md:w-auto md:self-start"
-          disabled={isSubmitting}
+          disabled={isBusy}
         >
-          {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : null}
+          {isBusy ? <Loader2 className="size-4 animate-spin" /> : null}
           {isEdit ? "Uložit změny" : "Zveřejnit akci"}
         </Button>
       </form>
@@ -1043,6 +1229,48 @@ function RadioCards<T extends string>({
             <span className="text-sm font-semibold">{option.title}</span>
             <span className="text-sm text-muted-foreground">{option.hint}</span>
           </span>
+        </label>
+      ))}
+    </RadioGroup>
+  )
+}
+
+type InlineRadiosProps<T extends string> = {
+  /** Its label is `${id}-label`, each option `${id}-${value}`. */
+  id: string
+  ref: Ref<HTMLDivElement>
+  options: readonly { value: T; label: string }[]
+  value: T
+  onValueChange: (value: T) => void
+}
+
+/** #543: a short single choice on one wrapping line; each option a 40 px target. */
+function InlineRadios<T extends string>({
+  id,
+  ref,
+  options,
+  value,
+  onValueChange,
+}: InlineRadiosProps<T>) {
+  return (
+    <RadioGroup
+      aria-labelledby={`${id}-label`}
+      ref={ref}
+      value={value}
+      onValueChange={(next) => onValueChange(next as T)}
+      className="flex flex-wrap gap-x-5 gap-y-0"
+    >
+      {options.map((option) => (
+        <label
+          key={option.value}
+          htmlFor={`${id}-${option.value}`}
+          className="flex min-h-10 cursor-pointer items-center gap-2 text-sm"
+        >
+          <RadioGroupItem
+            id={`${id}-${option.value}`}
+            value={option.value}
+          />
+          {option.label}
         </label>
       ))}
     </RadioGroup>

@@ -11,6 +11,7 @@ export const IN_APP_TYPES: InAppType[] = [
   'participant_left',
   'request_approved',
   'request_rejected',
+  'request_expired',
   'event_changed',
   'event_cancelled',
   'event_hidden',
@@ -20,9 +21,13 @@ export const IN_APP_TYPES: InAppType[] = [
   'group_join_request',
   'group_request_approved',
   'group_request_rejected',
+  'group_admin_granted',
   'friend_request',
   'friend_accepted',
+  'event_rated',
+  'participant_rated',
   'friend_invite_joined',
+  'place_freed',
 ];
 
 class NotificationItemDto implements CentreItem {

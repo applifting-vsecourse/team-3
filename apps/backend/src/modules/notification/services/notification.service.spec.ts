@@ -1,5 +1,7 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
+import * as messages from '@/modules/notification/domain/messages';
 import {
+  EventNotification,
   Notification,
   NotifiedEvent,
   Recipient,
@@ -54,6 +56,7 @@ const setup = (): {
   repository.findEvent.mockResolvedValue(event);
   repository.findRecipients.mockResolvedValue([]);
   repository.findAudience.mockResolvedValue([]);
+  repository.takeCancelledWaitlist.mockResolvedValue([]);
   repository.findPersonName.mockResolvedValue('Jana Nováková');
   const email = mock<EmailService>();
   email.sendEmail.mockResolvedValue(undefined);
@@ -110,7 +113,11 @@ describe('NotificationService.deliver', () => {
       await service.deliver({
         type: 'event-changed',
         eventId: 'e1',
-        change: { when: null, place: { from: 'Herna', to: 'Louvre' } },
+        change: {
+          when: null,
+          place: { from: 'Herna', to: 'Louvre' },
+          price: null,
+        },
       });
 
       expect(repository.findAudience).toHaveBeenCalledWith('e1', 'u1');
@@ -486,6 +493,289 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     });
   });
 
+  describe('a freed place (PO-08, #547)', () => {
+    // the place must still be there when the upozornění goes out, so the event is ahead
+    const ahead: NotifiedEvent = {
+      ...event,
+      startsAt: new Date('2099-11-11T17:00:00.000Z'),
+      approvedCount: 5,
+    };
+
+    it('everyone on the waitlist hears of it, in the centre and by e-mail', async () => {
+      const { repository, email, service } = setup();
+      repository.findEvent.mockResolvedValue(ahead);
+      repository.claimWaitlist.mockResolvedValue([jana, tomas]);
+
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      expect(repository.claimWaitlist).toHaveBeenCalledWith(
+        'e1',
+        expect.any(Date),
+      );
+      expect(repository.createInApp).toHaveBeenCalledWith(['u2', 'u3'], {
+        type: 'place_freed',
+        targetType: 'event',
+        targetId: 'e1',
+        text: 'Na akci „Deskovky ve středu“ se uvolnilo místo.',
+      });
+      expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+      // never the participants or the organizer: they have their place
+      expect(repository.findAudience).not.toHaveBeenCalled();
+    });
+
+    it('taken again before it went out: nobody is told, the waitlist is not even read', async () => {
+      const { repository, email, service } = setup();
+      repository.findEvent.mockResolvedValue({ ...ahead, approvedCount: 6 });
+      repository.claimWaitlist.mockResolvedValue([jana]);
+
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      expect(repository.claimWaitlist).not.toHaveBeenCalled();
+      expect(repository.createInApp).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('a started event: nothing to take any more', async () => {
+      const { repository, email, service } = setup();
+      // the shared fixture starts in the past
+      repository.findEvent.mockResolvedValue({ ...event, approvedCount: 5 });
+      repository.claimWaitlist.mockResolvedValue([jana]);
+
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      expect(repository.createInApp).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('nobody waits, or all were told of this free place already: nothing is written', async () => {
+      const { repository, email, service } = setup();
+      repository.findEvent.mockResolvedValue(ahead);
+      repository.claimWaitlist.mockResolvedValue([]);
+
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      expect(repository.createInApp).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a freed place is never missed, nor told twice (review #550)', () => {
+    const ahead: NotifiedEvent = {
+      ...event,
+      startsAt: new Date('2099-11-11T17:00:00.000Z'),
+      maxParticipants: 6,
+    };
+    /**
+     * The waitlist as the database keeps it: `claimWaitlist` marks who has
+     * `notifiedAt` null, `releaseWaitlistClaim` gives the mark back, and the
+     * event full again clears it (`EventRepository`, tested there).
+     */
+    const waitlist = (
+      repository: MockProxy<NotificationRepository>,
+      waiting: Recipient[],
+    ): { fillAgain: () => void } => {
+      const notifiedAt = new Map<string, Date | null>(
+        waiting.map(({ id }) => [id, null]),
+      );
+      repository.claimWaitlist.mockImplementation(async (_eventId, at) => {
+        const claimed = waiting.filter(({ id }) => notifiedAt.get(id) === null);
+        for (const { id } of claimed) notifiedAt.set(id, at);
+        return claimed;
+      });
+      repository.releaseWaitlistClaim.mockImplementation(
+        async (_eventId, at, userIds) => {
+          for (const [id, mark] of notifiedAt) {
+            if (
+              mark?.getTime() === at.getTime() &&
+              (!userIds || userIds.includes(id))
+            ) {
+              notifiedAt.set(id, null);
+            }
+          }
+        },
+      );
+      return {
+        fillAgain: (): void => {
+          for (const id of notifiedAt.keys()) notifiedAt.set(id, null);
+        },
+      };
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers({
+        doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+      });
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('10:00 told, 10:01 taken, 10:15 freed again → told again', async () => {
+      const { repository, email, service } = setup();
+      const { fillAgain } = waitlist(repository, [tomas]);
+
+      jest.setSystemTime(new Date('2026-11-29T10:00:00.000Z'));
+      repository.findEvent.mockResolvedValue({ ...ahead, approvedCount: 5 });
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+      expect(sentTo(email)).toEqual([tomas.email]);
+
+      // 10:01 somebody joins into it: full again, in the join's transaction
+      fillAgain();
+
+      jest.setSystemTime(new Date('2026-11-29T10:15:00.000Z'));
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+      expect(sentTo(email)).toEqual([tomas.email, tomas.email]);
+    });
+
+    it('places freed one by one while the first is still free: told once', async () => {
+      const { repository, email, service } = setup();
+      waitlist(repository, [jana, tomas]);
+      repository.findEvent.mockResolvedValue({ ...ahead, approvedCount: 5 });
+
+      jest.setSystemTime(new Date('2026-11-29T10:00:00.000Z'));
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+      repository.findEvent.mockResolvedValue({ ...ahead, approvedCount: 4 });
+      jest.setSystemTime(new Date('2026-11-29T11:30:00.000Z'));
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+      expect(repository.createInApp).toHaveBeenCalledTimes(1);
+    });
+
+    it('an e-mail that failed gives that claim back: the next freed place tells them', async () => {
+      const { repository, email, service } = setup();
+      waitlist(repository, [jana, tomas]);
+      repository.findEvent.mockResolvedValue({ ...ahead, approvedCount: 5 });
+      email.sendEmail.mockImplementation(async (to) => {
+        if (to === jana.email) throw new Error('provider down');
+      });
+
+      jest.setSystemTime(new Date('2026-11-29T10:00:00.000Z'));
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+      expect(repository.releaseWaitlistClaim).toHaveBeenCalledWith(
+        'e1',
+        new Date('2026-11-29T10:00:00.000Z'),
+        ['u2'],
+      );
+
+      email.sendEmail.mockResolvedValue(undefined);
+      email.sendEmail.mockClear();
+      jest.setSystemTime(new Date('2026-11-29T10:05:00.000Z'));
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+      // Tomáš got it the first time, Jana now
+      expect(sentTo(email)).toEqual([jana.email]);
+    });
+
+    it('a failure before any e-mail went gives the whole claim back', async () => {
+      const { repository, email, service } = setup();
+      waitlist(repository, [jana]);
+      repository.findEvent.mockResolvedValue({ ...ahead, approvedCount: 5 });
+      const render = jest.requireMock<{ renderEmail: jest.Mock }>(
+        '@/core/email/render',
+      ).renderEmail;
+      render.mockRejectedValueOnce(new Error('render failed'));
+
+      jest.setSystemTime(new Date('2026-11-29T10:00:00.000Z'));
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      expect(email.sendEmail).not.toHaveBeenCalled();
+      expect(repository.releaseWaitlistClaim).toHaveBeenCalledWith(
+        'e1',
+        new Date('2026-11-29T10:00:00.000Z'),
+        undefined,
+      );
+    });
+
+    it('a message that can’t be composed after the claim gives the claim back', async () => {
+      const { repository, email, service } = setup();
+      waitlist(repository, [jana]);
+      repository.findEvent.mockResolvedValue({ ...ahead, approvedCount: 5 });
+      const compose = jest
+        .spyOn(messages, 'composeMessage')
+        .mockImplementationOnce(() => {
+          throw new Error('compose failed');
+        });
+
+      jest.setSystemTime(new Date('2026-11-29T10:00:00.000Z'));
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+      compose.mockRestore();
+
+      expect(repository.createInApp).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+      expect(repository.releaseWaitlistClaim).toHaveBeenCalledWith(
+        'e1',
+        new Date('2026-11-29T10:00:00.000Z'),
+        undefined,
+      );
+
+      // the next freed place tells her
+      jest.setSystemTime(new Date('2026-11-29T10:05:00.000Z'));
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+      expect(sentTo(email)).toEqual([jana.email]);
+    });
+
+    it('other notifications never touch the waitlist claims', async () => {
+      const { repository, email, service } = setup();
+      repository.findAudience.mockResolvedValue([jana]);
+      email.sendEmail.mockRejectedValue(new Error('provider down'));
+
+      await service.deliver({
+        type: 'event-changed',
+        eventId: 'e1',
+        change: {
+          when: null,
+          place: { from: 'Herna', to: 'Louvre' },
+          price: null,
+        },
+      });
+
+      expect(repository.releaseWaitlistClaim).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a cancellation tells the waitlist too (PO-08, review #550)', () => {
+    it('participants and the waiting hear of it, each once', async () => {
+      const { repository, email, service } = setup();
+      repository.findAudience.mockResolvedValue([jana]);
+      repository.takeCancelledWaitlist.mockResolvedValue([tomas, jana]);
+
+      await service.deliver({ type: 'event-cancelled', eventId: 'e1' });
+
+      expect(repository.takeCancelledWaitlist).toHaveBeenCalledWith('e1');
+      expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+      expect(repository.createInApp).toHaveBeenCalledWith(
+        ['u2', 'u3'],
+        expect.objectContaining({ type: 'event_cancelled' }),
+      );
+    });
+
+    it('the waitlist unreadable: the participants are told anyway', async () => {
+      const { repository, email, service } = setup();
+      repository.findAudience.mockResolvedValue([jana]);
+      repository.takeCancelledWaitlist.mockRejectedValue(new Error('db'));
+
+      await service.deliver({ type: 'event-cancelled', eventId: 'e1' });
+
+      expect(sentTo(email)).toEqual([jana.email]);
+    });
+
+    it('a change of time or place is not for the waitlist', async () => {
+      const { repository, service } = setup();
+
+      await service.deliver({
+        type: 'event-changed',
+        eventId: 'e1',
+        change: {
+          when: null,
+          place: { from: 'Herna', to: 'Louvre' },
+          price: null,
+        },
+      });
+
+      expect(repository.takeCancelledWaitlist).not.toHaveBeenCalled();
+    });
+  });
+
   it('the organizer hears of a request with the applicant’s name', async () => {
     const { repository, service } = setup();
     repository.findRecipients.mockResolvedValue([organizer]);
@@ -502,6 +792,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       targetType: 'event',
       targetId: 'e1',
       text: 'Jana Nováková se chce zúčastnit akce „Deskovky ve středu“.',
+      actorId: 'u2',
     });
   });
 
@@ -573,6 +864,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       targetType: 'group',
       targetId: 'g1',
       text: 'Jana Nováková chce do skupiny „Florbal“.',
+      actorId: 'u2',
     });
     expect(sentTo(email)).toEqual([organizer.email]);
   });
@@ -634,6 +926,61 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     );
   });
 
+  // PO 26. 11.: a new rating, in the centre only
+  it('a new rating of the event tells its organizer in the centre, by no e-mail', async () => {
+    const { repository, email, service } = setup();
+    repository.findEvent.mockResolvedValue(event);
+    repository.findRecipients.mockResolvedValue([jana]);
+
+    await service.deliver({ type: 'event-rated', eventId: event.id });
+
+    expect(repository.findRecipients).toHaveBeenCalledWith([event.organizerId]);
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      [jana.id],
+      expect.objectContaining({ type: 'event_rated', targetId: event.id }),
+    );
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('the rated participants hear of it', async () => {
+    const { repository, service } = setup();
+    repository.findEvent.mockResolvedValue(event);
+    repository.findRecipients.mockResolvedValue([jana]);
+
+    await service.deliver({
+      type: 'participant-rated',
+      eventId: event.id,
+      participantIds: [jana.id],
+    });
+    expect(repository.findRecipients).toHaveBeenCalledWith([jana.id]);
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      [jana.id],
+      expect.objectContaining({ type: 'participant_rated' }),
+    );
+  });
+
+  it('a rating of a blocked organizer tells nobody (review #433)', async () => {
+    const { repository, email, service } = setup();
+    repository.findEvent.mockResolvedValue(event);
+    // findRecipients leaves out the blocked and the deleted (`blockedAt`, `deletedAt`)
+    repository.findRecipients.mockResolvedValue([]);
+
+    await service.deliver({ type: 'event-rated', eventId: event.id });
+
+    expect(repository.findRecipients).toHaveBeenCalledWith([event.organizerId]);
+    expect(repository.createInApp).not.toHaveBeenCalled();
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('a rating of an event that is gone tells nobody', async () => {
+    const { repository, service } = setup();
+    repository.findEvent.mockResolvedValue(null);
+
+    await service.deliver({ type: 'event-rated', eventId: 'gone' });
+
+    expect(repository.createInApp).not.toHaveBeenCalled();
+  });
+
   it('joining through an invite: the inviter, by e-mail and in the centre (#406)', async () => {
     const { repository, email, service } = setup();
     repository.findRecipients.mockResolvedValue([jana]);
@@ -685,6 +1032,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       targetType: 'event',
       targetId: 'e1',
       text: 'Jana Nováková jde na akci „Deskovky ve středu“.',
+      actorId: 'u2',
     });
     expect(email.sendEmail).not.toHaveBeenCalled();
   });
@@ -770,5 +1118,74 @@ describe('NotificationService.notify', () => {
     await flush();
     expect(repository.findEvent).toHaveBeenCalledWith('e1');
     jest.restoreAllMocks();
+  });
+});
+
+// #465, review #506: for the job with its own send log, failures surface
+describe('NotificationService.deliverOrThrow', () => {
+  const expired: EventNotification = {
+    type: 'request-decided',
+    eventId: 'e1',
+    userIds: ['u2'],
+    outcome: 'expired',
+  };
+
+  it('writes the upozornění, then sends the e-mail', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([jana]);
+
+    await expect(
+      service.deliverOrThrow(expired, { inApp: true }),
+    ).resolves.toBe(true);
+
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2'],
+      expect.objectContaining({ type: 'request_expired' }),
+    );
+    expect(sentTo(email)).toEqual([jana.email]);
+    expect(repository.createInApp.mock.invocationCallOrder[0]).toBeLessThan(
+      email.sendEmail.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('inApp: false sends only the e-mail', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([jana]);
+
+    await service.deliverOrThrow(expired, { inApp: false });
+
+    expect(repository.createInApp).not.toHaveBeenCalled();
+    expect(sentTo(email)).toEqual([jana.email]);
+  });
+
+  it('a centre that can’t be written throws, and no e-mail goes', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([jana]);
+    repository.createInApp.mockRejectedValue(new Error('db down'));
+
+    await expect(
+      service.deliverOrThrow(expired, { inApp: true }),
+    ).rejects.toThrow('db down');
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('a failed e-mail throws', async () => {
+    const { repository, email, service } = setup();
+    repository.findRecipients.mockResolvedValue([jana]);
+    email.sendEmail.mockRejectedValue(new Error('smtp'));
+
+    await expect(
+      service.deliverOrThrow(expired, { inApp: true }),
+    ).rejects.toThrow('smtp');
+  });
+
+  it('nobody to tell: false, nothing written', async () => {
+    const { repository, email, service } = setup();
+
+    await expect(
+      service.deliverOrThrow(expired, { inApp: true }),
+    ).resolves.toBe(false);
+    expect(repository.createInApp).not.toHaveBeenCalled();
+    expect(email.sendEmail).not.toHaveBeenCalled();
   });
 });

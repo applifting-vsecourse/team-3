@@ -3,6 +3,7 @@ import { MY_EVENTS_TABS } from '@/modules/event/domain/event';
 import { decideJoin } from '@/modules/event/domain/participation';
 import { mockDeep } from 'jest-mock-extended';
 import { EventRepository } from './event.repository';
+import { buildNextEventsWhere } from './next-events-where';
 import { buildPublicEventsWhere } from './public-events-where';
 
 describe('EventRepository', () => {
@@ -132,6 +133,34 @@ describe('EventRepository', () => {
   });
 });
 
+describe('EventRepository.findNextEventCandidates (#548)', () => {
+  it('one query with the where of buildNextEventsWhere, soonest first, bounded', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.event.findMany.mockResolvedValue([]);
+    const now = new Date('2026-11-29T08:00:00.000Z');
+    const sources = [
+      { id: 'p1', activityId: 'a1', organizerId: 'u-org', groupId: null },
+      { id: 'p2', activityId: 'a1', organizerId: 'u-adm', groupId: 'g1' },
+    ];
+
+    await new EventRepository(prisma).findNextEventCandidates({
+      sources,
+      viewerId: 'u1',
+      now,
+      limit: 50,
+    });
+
+    expect(prisma.event.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: buildNextEventsWhere(sources, 'u1', now),
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        take: 50,
+      }),
+    );
+  });
+});
+
 describe('EventRepository.countInterest', () => {
   const now = new Date('2026-10-26T08:00:00.000Z');
 
@@ -211,6 +240,9 @@ describe('EventRepository.createEvent (review #264)', () => {
     approvalMode: 'open' as const,
     emailOnJoin: false,
     visibility: 'public' as const,
+    priceCzk: null,
+    level: null,
+    whatToBring: null,
   };
 
   it("a group's event: locks the group, checks it is active, then writes", async () => {
@@ -245,6 +277,44 @@ describe('EventRepository.createEvent (review #264)', () => {
       ),
     ).resolves.toBeNull();
     expect(prisma.event.create).not.toHaveBeenCalled();
+  });
+
+  it('writes the practical facts as given, an unknown price as null (#543)', async () => {
+    const { prisma } = setup();
+
+    await new EventRepository(prisma).createEvent(
+      {
+        ...event,
+        groupId: null,
+        priceCzk: 0,
+        level: 'intermediate',
+        whatToBring: 'Sálová obuv',
+      },
+      'u1',
+    );
+    await new EventRepository(prisma).createEvent(
+      {
+        ...event,
+        groupId: null,
+        priceCzk: null,
+        level: null,
+        whatToBring: null,
+      },
+      'u1',
+    );
+
+    expect(prisma.event.create.mock.calls.map(([arg]) => arg.data)).toEqual([
+      expect.objectContaining({
+        priceCzk: 0,
+        level: 'intermediate',
+        whatToBring: 'Sálová obuv',
+      }),
+      expect.objectContaining({
+        priceCzk: null,
+        level: null,
+        whatToBring: null,
+      }),
+    ]);
   });
 
   it("a person's own event locks nothing", async () => {
@@ -415,6 +485,246 @@ describe('EventRepository.join', () => {
   });
 });
 
+describe('EventRepository: the waitlist (PO-08, #547)', () => {
+  const setup = (
+    approvedCount: number,
+  ): { prisma: ReturnType<typeof mockDeep<PrismaService>> } => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.$transaction.mockImplementation(((
+      run: (tx: PrismaService) => Promise<unknown>,
+    ) => run(prisma)) as never);
+    prisma.event.findUnique.mockResolvedValue({
+      status: 'published',
+      startsAt: new Date('2026-10-25T16:00:00.000Z'),
+      approvalMode: 'open',
+      maxParticipants: 6,
+      organizerUserId: 'u1',
+    } as never);
+    prisma.participation.findUnique.mockResolvedValue(null);
+    prisma.participation.count.mockResolvedValue(approvedCount);
+    return { prisma };
+  };
+
+  it('joining at once or by a request ends the waiting, in the same transaction', async () => {
+    for (const status of ['approved', 'pending'] as const) {
+      const { prisma } = setup(5);
+      await new EventRepository(prisma).join('e1', 'u9', null, () => ({
+        ok: true,
+        status,
+      }));
+      expect(prisma.eventWaitlist.deleteMany).toHaveBeenCalledWith({
+        where: { eventId: 'e1', userId: 'u9' },
+      });
+      expect(
+        prisma.participation.upsert.mock.invocationCallOrder[0]!,
+      ).toBeLessThan(
+        prisma.eventWaitlist.deleteMany.mock.invocationCallOrder[0]!,
+      );
+    }
+  });
+
+  it('a refused join keeps the waiting', async () => {
+    const { prisma } = setup(6);
+    await new EventRepository(prisma).join('e1', 'u9', null, () => ({
+      ok: false,
+      refusal: 'EVENT_FULL',
+    }));
+    expect(prisma.eventWaitlist.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('waiting decides under the same lock and on the same state as joining', async () => {
+    const { prisma } = setup(6);
+    const decide = jest.fn().mockReturnValue({ ok: true });
+
+    await expect(
+      new EventRepository(prisma).joinWaitlist('e1', 'u9', decide),
+    ).resolves.toEqual({ ok: true });
+
+    expect(prisma.$executeRaw.mock.invocationCallOrder[0]!).toBeLessThan(
+      prisma.participation.count.mock.invocationCallOrder[0]!,
+    );
+    expect(decide).toHaveBeenCalledWith(
+      expect.objectContaining({
+        approvedCount: 6,
+        maxParticipants: 6,
+        isOrganizer: false,
+        existingStatus: null,
+      }),
+    );
+    expect(prisma.eventWaitlist.upsert).toHaveBeenCalledWith({
+      where: { eventId_userId: { eventId: 'e1', userId: 'u9' } },
+      create: { eventId: 'e1', userId: 'u9' },
+      update: {},
+    });
+  });
+
+  it('waiting is never a participation: nothing is written there', async () => {
+    const { prisma } = setup(6);
+    await new EventRepository(prisma).joinWaitlist('e1', 'u9', () => ({
+      ok: true,
+    }));
+    expect(prisma.participation.upsert).not.toHaveBeenCalled();
+    expect(prisma.participation.create).not.toHaveBeenCalled();
+    expect(prisma.participation.update).not.toHaveBeenCalled();
+    expect(prisma.participation.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('a refusal writes nothing', async () => {
+    const { prisma } = setup(5);
+    await expect(
+      new EventRepository(prisma).joinWaitlist('e1', 'u9', () => ({
+        ok: false,
+        refusal: 'NOT_FULL',
+      })),
+    ).resolves.toEqual({ ok: false, refusal: 'NOT_FULL' });
+    expect(prisma.eventWaitlist.upsert).not.toHaveBeenCalled();
+  });
+
+  it('no such event → null', async () => {
+    const { prisma } = setup(0);
+    prisma.event.findUnique.mockReset();
+    prisma.event.findUnique.mockResolvedValue(null);
+    await expect(
+      new EventRepository(prisma).joinWaitlist('e1', 'u9', () => ({
+        ok: true,
+      })),
+    ).resolves.toBeNull();
+  });
+
+  it('leaving the waitlist deletes only that entry', async () => {
+    const prisma = mockDeep<PrismaService>();
+    await new EventRepository(prisma).leaveWaitlist('e1', 'u9');
+    expect(prisma.eventWaitlist.deleteMany).toHaveBeenCalledWith({
+      where: { eventId: 'e1', userId: 'u9' },
+    });
+  });
+
+  it('isOnWaitlist reads the entry', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.eventWaitlist.findUnique.mockResolvedValueOnce({
+      eventId: 'e1',
+    } as never);
+    const repository = new EventRepository(prisma);
+    await expect(repository.isOnWaitlist('e1', 'u9')).resolves.toBe(true);
+    prisma.eventWaitlist.findUnique.mockResolvedValueOnce(null);
+    await expect(repository.isOnWaitlist('e1', 'u9')).resolves.toBe(false);
+  });
+});
+
+describe('EventRepository: the waitlist is told again once the event is full (review #550)', () => {
+  const setup = (
+    countsInOrder: number[],
+    maxParticipants: number | null = 6,
+  ): ReturnType<typeof mockDeep<PrismaService>> => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.$transaction.mockImplementation(((
+      run: (tx: PrismaService) => Promise<unknown>,
+    ) => run(prisma)) as never);
+    prisma.event.findUnique.mockResolvedValue({
+      status: 'published',
+      startsAt: new Date('2026-10-25T16:00:00.000Z'),
+      endsAt: null,
+      minParticipants: 1,
+      approvalMode: 'open',
+      maxParticipants,
+      organizerUserId: 'u1',
+      visibility: 'public',
+      groupId: null,
+    } as never);
+    prisma.participation.findUnique.mockResolvedValue(null);
+    prisma.participation.findMany.mockResolvedValue([
+      { userId: 'u5', status: 'pending' },
+    ] as never);
+    for (const count of countsInOrder) {
+      prisma.participation.count.mockResolvedValueOnce(count);
+    }
+    return prisma;
+  };
+  const rearmed = {
+    where: { eventId: 'e1', notifiedAt: { not: null } },
+    data: { notifiedAt: null },
+  };
+
+  it('a join taking the last place clears notifiedAt, in the same transaction', async () => {
+    const prisma = setup([5, 6]);
+    await new EventRepository(prisma).join('e1', 'u9', null, () => ({
+      ok: true,
+      status: 'approved',
+    }));
+    expect(prisma.eventWaitlist.updateMany).toHaveBeenCalledWith(rearmed);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('a join leaving a place free keeps it: the announced place is still there', async () => {
+    const prisma = setup([4, 5]);
+    await new EventRepository(prisma).join('e1', 'u9', null, () => ({
+      ok: true,
+      status: 'approved',
+    }));
+    expect(prisma.eventWaitlist.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('a request takes no place: nothing is cleared', async () => {
+    const prisma = setup([5]);
+    await new EventRepository(prisma).join('e1', 'u9', null, () => ({
+      ok: true,
+      status: 'pending',
+    }));
+    expect(prisma.eventWaitlist.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('an approval into the last place clears it', async () => {
+    const prisma = setup([5, 6]);
+    await new EventRepository(prisma).decideRequests(
+      'e1',
+      ['u5'],
+      'approved',
+      () => ({ ok: true }),
+      new Date('2026-10-24T08:00:00.000Z'),
+    );
+    expect(prisma.eventWaitlist.updateMany).toHaveBeenCalledWith(rearmed);
+  });
+
+  it('a rejection frees nothing and takes nothing: nothing is cleared', async () => {
+    const prisma = setup([5]);
+    await new EventRepository(prisma).decideRequests(
+      'e1',
+      ['u5'],
+      'rejected',
+      () => ({ ok: true }),
+      new Date('2026-10-24T08:00:00.000Z'),
+    );
+    expect(prisma.eventWaitlist.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('a maximum lowered to the places taken clears it', async () => {
+    const prisma = setup([5, 5], 5);
+    await new EventRepository(prisma).updateEvent('e1', () => ({
+      ok: true,
+      data: { maxParticipants: 5 },
+    }));
+    expect(prisma.eventWaitlist.updateMany).toHaveBeenCalledWith(rearmed);
+  });
+
+  it('a change without the maximum touches nothing', async () => {
+    const prisma = setup([5]);
+    await new EventRepository(prisma).updateEvent('e1', () => ({
+      ok: true,
+      data: { title: 'Deskovky' },
+    }));
+    expect(prisma.eventWaitlist.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('no maximum is never full', async () => {
+    const prisma = setup([5, 5], null);
+    await new EventRepository(prisma).updateEvent('e1', () => ({
+      ok: true,
+      data: { maxParticipants: null },
+    }));
+    expect(prisma.eventWaitlist.updateMany).not.toHaveBeenCalled();
+  });
+});
+
 describe('EventRepository.findPendingRequests', () => {
   it('returns each request with its message (#175)', async () => {
     const prisma = mockDeep<PrismaService>();
@@ -433,6 +743,53 @@ describe('EventRepository.findPendingRequests', () => {
     expect(prisma.participation.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { eventId: 'e1', status: 'pending' } }),
     );
+  });
+});
+
+describe('EventRepository.findEventDetail (#543)', () => {
+  it('reads the practical facts with the detail', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.event.findUnique.mockResolvedValue({
+      id: 'e1',
+      title: 'Florbal',
+      description: null,
+      startsAt: new Date('2026-11-20T18:00:00.000Z'),
+      endsAt: null,
+      address: 'Hala',
+      lat: 50.11,
+      lng: 14.5,
+      activity: {
+        id: 'a1',
+        slug: 'florbal',
+        name: 'Florbal',
+        keywords: [],
+        category: { id: 'c1', slug: 'sport', name: 'Sport', icon: 'ball' },
+      },
+      locality: { id: 'l1', slug: 'praha-9', name: 'Praha 9' },
+      organizer: { id: 'u1', name: 'Petra' },
+      group: null,
+      minParticipants: 4,
+      maxParticipants: 10,
+      approvalMode: 'open',
+      emailOnJoin: false,
+      visibility: 'public',
+      status: 'published',
+      cancelReason: null,
+      promotedUntil: null,
+      imageKey: null,
+      priceCzk: 0,
+      level: 'all',
+      whatToBring: 'Hokejka',
+      _count: { participations: 2 },
+    } as never);
+
+    await expect(
+      new EventRepository(prisma).findEventDetail('e1', new Date()),
+    ).resolves.toMatchObject({
+      priceCzk: 0,
+      level: 'all',
+      whatToBring: 'Hokejka',
+    });
   });
 });
 
@@ -523,6 +880,48 @@ describe('EventRepository.findMyEvents', () => {
     ratings,
   });
 
+  it('attending: an event I wait for a place at is listed with it (PO-08, #547)', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.event.findMany.mockResolvedValue([
+      { ...aRow([]), waitlist: [{ userId: 'u1' }] },
+    ] as never);
+
+    const [event] = await new EventRepository(prisma).findMyEvents({
+      tab: 'attending',
+      userId: 'u1',
+      now,
+      limit: 200,
+    });
+
+    expect(event).toMatchObject({ myParticipation: null, isOnWaitlist: true });
+    expect(prisma.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          waitlist: { where: { userId: 'u1' }, select: { userId: true } },
+        }),
+      }),
+    );
+  });
+
+  it('organizing: the waitlist is not loaded, nobody waits there', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.event.findMany.mockResolvedValue([aRow([])] as never);
+
+    const [event] = await new EventRepository(prisma).findMyEvents({
+      tab: 'organizing',
+      userId: 'u1',
+      now,
+      limit: 200,
+    });
+
+    expect(event!.isOnWaitlist).toBe(false);
+    expect(prisma.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({ waitlist: false }),
+      }),
+    );
+  });
+
   it('attending: loads only the user’s own participation and its status', async () => {
     const prisma = mockDeep<PrismaService>();
     prisma.event.findMany.mockResolvedValue([
@@ -555,6 +954,23 @@ describe('EventRepository.findMyEvents', () => {
         take: 200,
       }),
     );
+  });
+
+  it('a members-only event says so on its card (QA-13)', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.event.findMany.mockResolvedValue([
+      { ...aRow([]), visibility: 'members' },
+      { ...aRow([]), id: 'e2', visibility: 'public' },
+    ] as never);
+
+    const events = await new EventRepository(prisma).findMyEvents({
+      tab: 'groups',
+      userId: 'u1',
+      now,
+      limit: 200,
+    });
+
+    expect(events.map((event) => event.membersOnly)).toEqual([true, false]);
   });
 
   it('organizing: counts the waiting requests, the organizer’s own place apart', async () => {
@@ -1078,5 +1494,45 @@ describe('EventRepository – Proběhlé (#61)', () => {
         new EventRepository(prisma).replaceImage('e1', null, () => null),
       ).resolves.toBeNull();
     });
+  });
+});
+
+describe('EventRepository.findViewerParticipations (QA-06)', () => {
+  it("reads the viewer's places and requests of the whole page in one query", async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.participation.findMany.mockResolvedValue([
+      { eventId: 'e1', status: 'approved' },
+      { eventId: 'e2', status: 'pending' },
+    ] as never);
+
+    const roles = await new EventRepository(prisma).findViewerParticipations(
+      ['e1', 'e2', 'e3'],
+      'u1',
+    );
+
+    expect(roles).toEqual(
+      new Map([
+        ['e1', 'approved'],
+        ['e2', 'pending'],
+      ]),
+    );
+    expect(prisma.participation.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.participation.findMany).toHaveBeenCalledWith({
+      where: {
+        eventId: { in: ['e1', 'e2', 'e3'] },
+        userId: 'u1',
+        status: { in: ['approved', 'pending'] },
+      },
+      select: { eventId: true, status: true },
+    });
+  });
+
+  it('no events, no query', async () => {
+    const prisma = mockDeep<PrismaService>();
+
+    await expect(
+      new EventRepository(prisma).findViewerParticipations([], 'u1'),
+    ).resolves.toEqual(new Map());
+    expect(prisma.participation.findMany).not.toHaveBeenCalled();
   });
 });

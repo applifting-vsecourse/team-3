@@ -23,6 +23,7 @@ import {
   organizingNumbers,
   organizingRowTail,
   organizingStatus,
+  waitlistNote,
 } from "@/features/events/lib/myEvents"
 import { canRateEvent, canRateParticipants } from "@/features/events/lib/rating"
 
@@ -45,7 +46,7 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   if (error) return <MyEventsError onRetry={retry} />
   if (isPending || !sections) return <MyEventsLoading />
 
-  const { pending, approved, cancelled } = sections
+  const { pending, approved, waitlisted, cancelled } = sections
   return (
     <div className="flex flex-col gap-6">
       {/* nothing to go to, even when cancelled events are left below (#183) */}
@@ -59,8 +60,9 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
           >
             <Link
               to={ROUTES.events}
-              // like „Zobrazit všechny“ under „Tady chybíš“: where people are missing, in one's
-              // locality; the chip names it „Chybí lidé“ though the filter no longer offers it (#305)
+              // where people are missing, in one's locality; the chip names it „Chybí lidé“ though
+              // the filter no longer offers it (#305). One goes nowhere yet, so no pick is needed
+              // to leave out one's events (QA-03)
               search={{ obsazenost: "chybi" }}
             >
               Projít akce
@@ -78,6 +80,14 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
         <AttendingSection
           title={`Potvrzené (${approved.length})`}
           events={approved}
+        />
+      ) : null}
+      {waitlisted.length > 0 ? (
+        <AttendingSection
+          title={`Čekám na místo (${waitlisted.length})`}
+          // PO-08 (#547): first come, first served – and „plné“ only while they are (review #550)
+          note={waitlistNote(waitlisted)}
+          events={waitlisted}
         />
       ) : null}
       {groupsEvents.error ? (
@@ -114,9 +124,20 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   )
 }
 
-function AttendingSection({ title, events }: { title: string; events: MyEvent[] }) {
+function AttendingSection({
+  title,
+  note,
+  events,
+}: {
+  title: string
+  note?: string
+  events: MyEvent[]
+}) {
   return (
-    <EventsSection title={title}>
+    <EventsSection
+      title={title}
+      note={note}
+    >
       {events.map((event) => (
         <li key={event.id}>
           <EventCard
@@ -312,6 +333,7 @@ export function PastEvents({ viewerId, now = new Date() }: { viewerId: string; n
                 </Link>
               ) : undefined
             }
+            nextEvent={event.nextEvent}
             now={now}
           />
         </li>

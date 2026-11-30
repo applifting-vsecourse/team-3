@@ -37,8 +37,15 @@ export const publicEventSchema = z.object({
   distanceKm: z.number().nullable(),
   // Proběhlé only (#61): the event's average rating for its past card; null otherwise
   rating: z.object({ average: z.number().nullable(), count: z.number() }).nullish(),
+  // „Od dobře hodnocených“ only (PO-04, #532): the organizer's rating, a group's event the
+  // group's — why the event is in the pick; null elsewhere
+  organizerRating: z.object({ average: z.number().nullable(), count: z.number() }).nullish(),
   // the organizer's own image (#77), at GET /api/images/:key; none = the activity's photo
   imageKey: z.string().nullish(),
+  // only the group's members see it (B-055): every card says „Jen pro členy“ (QA-13)
+  membersOnly: z.boolean().optional(),
+  // the signed-in viewer's own role (QA-06): „Pořádám“, „Jdu“, „Čekám na schválení“; null for a visitor
+  viewerRole: z.enum(["organizer", "approved", "pending"]).nullish(),
 })
 
 export const publicEventsSchema = z.array(publicEventSchema)
@@ -48,6 +55,19 @@ export type PublicEvent = z.infer<typeof publicEventSchema>
 const eventParticipantSchema = z.object({ id: z.string(), name: z.string() })
 
 export type EventParticipant = z.infer<typeof eventParticipantSchema>
+
+/** Who the event is for (#543), in the order the form offers them. */
+export const EVENT_LEVELS = ["all", "beginner", "intermediate", "advanced"] as const
+export type EventLevel = (typeof EVENT_LEVELS)[number]
+
+/** „Příště“ (#548, PO-15): the next date after an event the user attended. */
+export const nextEventSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  startsAt: z.coerce.date(),
+})
+
+export type NextEvent = z.infer<typeof nextEventSchema>
 
 /** GET /api/events/:id */
 export const eventDetailSchema = publicEventSchema.extend({
@@ -59,10 +79,17 @@ export const eventDetailSchema = publicEventSchema.extend({
   /** `hidden`: deactivated by the superadmin (#308); only the superadmin gets it, anyone else a 404. */
   status: z.enum(["published", "cancelled", "hidden"]),
   cancelReason: z.string().nullable(),
+  /** The practical facts (#543), each null when not given: CZK per person, 0 = free. */
+  priceCzk: z.number().int().nullish(),
+  level: z.enum(EVENT_LEVELS).nullish(),
+  /** „Co s sebou“ */
+  whatToBring: z.string().nullish(),
   /** Approved participants, only for those taking part (#174); null for anyone else, who gets only the occupancy. */
   participants: z.array(eventParticipantSchema).nullable(),
   /** The signed-in user's own participation; null for a visitor or someone not in. */
   myParticipation: z.enum(["pending", "approved", "rejected", "removed"]).nullable(),
+  /** The viewer waits for a place on the full event (PO-08, #547); not a participation. */
+  isOnWaitlist: z.boolean().default(false),
   /** Whether the API saw a valid session; false with a cached user = the session expired. */
   viewerSignedIn: z.boolean(),
   /** The organizer or, for a group's event, any of the group's admins (B-055). */
@@ -73,6 +100,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   canModerate: z.boolean(),
   /** Why the superadmin deactivated it; only for the superadmin on a hidden event, null otherwise (#308). */
   hiddenReason: z.string().nullable(),
+  /** „Příště“ (#548): for who went to the event once it is over, else null. */
+  nextEvent: nextEventSchema.nullish(),
 })
 
 export type EventDetail = z.infer<typeof eventDetailSchema>
@@ -132,12 +161,16 @@ export type MyEventsTab = "attending" | "organizing" | "groups" | "past"
 export const myEventSchema = publicEventSchema.extend({
   status: z.enum(["published", "cancelled"]),
   myParticipation: z.enum(["approved", "pending"]).nullable(),
+  /** I wait for a place on the full event (PO-08, #547); only under `attending`. */
+  isOnWaitlist: z.boolean().default(false),
   /** Requests waiting for approval; only under `organizing`. */
   pendingRequests: z.number().nullable(),
   /** The stars I gave the event (#66); null while I haven't rated it — Proběhlé (#367). */
   myEventStars: z.number().int().min(1).max(5).nullable(),
   /** Moderation deleted my rating: it can't be given again, so no „Ohodnotit“ (RATING_DELETED). */
   myRatingDeleted: z.boolean(),
+  /** „Příště“ (#548): under `past`, for the events I went to; else null. */
+  nextEvent: nextEventSchema.nullish(),
 })
 
 export const myEventsSchema = z.array(myEventSchema)
@@ -165,6 +198,8 @@ export const EVENT_TITLE_MAX_LENGTH = 120
 export const EVENT_DESCRIPTION_MAX_LENGTH = 2000
 export const EVENT_ADDRESS_MAX_LENGTH = 200
 export const EVENT_MAX_PARTICIPANTS = 500
+export const WHAT_TO_BRING_MAX_LENGTH = 200
+export const EVENT_MAX_PRICE_CZK = 100_000
 
 /** The body of POST /api/events. The organizer is the signed-in user, never sent. */
 export type EventInput = {
@@ -188,6 +223,11 @@ export type EventInput = {
   groupId?: string
   /** `members`: only the group's members see it and join it; only with `groupId`. */
   visibility?: "public" | "members"
+  /** CZK per person, 0 = free (#543); null = not given, when editing it clears the price. */
+  priceCzk?: number | null
+  level?: EventLevel | null
+  /** „Co s sebou“ (#543); null = not given. */
+  whatToBring?: string | null
 }
 
 /**

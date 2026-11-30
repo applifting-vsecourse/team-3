@@ -10,22 +10,25 @@ this.notifications.notify({ type: 'event-cancelled', eventId });
 
 ## Kdo co dostane
 
-| Druh (`type`)           | Příjemci                                                  | Vyvolá ho                                                          |
-| ----------------------- | --------------------------------------------------------- | ------------------------------------------------------------------ |
-| `request-decided`       | žadatelé, kterým organizátor žádost schválil/zamítl       | `EventsService.decideRequests`                                     |
-| `event-changed`         | schválení a čekající účastníci, ne organizátor            | `EventsService.updateEvent` (jen když se změnil termín nebo místo) |
-| `event-cancelled`       | schválení a čekající účastníci, ne organizátor; s důvodem | `EventsService.cancelEvent`                                        |
-| `event-hidden`          | organizátor, s důvodem, i e-mailem; `event-hidden-participants`: schválení a čekající účastníci v centru i e-mailem, bez důvodu (#464, review #507); obnovení akce neposílá nic – záměr | `EventModerationService.hideEvent` (superadmin akci deaktivoval) |
-| `request-received`      | organizátor; se zprávou žadatele (#175)                   | `EventsService.join` (žádost čeká na schválení)                    |
-| `participant-joined` | organizátor: v centru vždy, e-mailem jen když si u akce zapnul `emailOnJoin` (při založení i v úpravě) | `EventsService.join` (místo hned, akce bez schvalování, #86) |
-| `participant-left`      | organizátor                                               | `EventsService.leave` (odhlásil se schválený účastník); `GroupsService.leave` po odchodu ze skupiny, za každou akci jen pro členy, kde měl schválené místo (#266) |
-| `group-announcement`    | všichni aktivní členové skupiny, správci i autor          | `GroupsService.sendAnnouncement` (#194)                            |
-| `event-message`         | schválení účastníci, ne organizátor                       | `EventsService.sendMessage` (#176)                                 |
-| `group-join-request`    | aktivní správci skupiny, ne žadatel; se zprávou žadatele  | `GroupsService.join` (žádost do uzavřené skupiny, #86)             |
-| `group-request-decided` | žadatel, kterému správce žádost o vstup schválil/zamítl   | `GroupsService.approveRequest`, `rejectRequest` (#86)              |
-| `friend-request`        | ten, koho žádám o přátelství (i při opakované žádosti)    | `FriendshipService.request` (#307, #86)                            |
-| `friend-accepted`       | ten, kdo o přátelství požádal                             | `FriendshipService.request` (přijetí, #307, #86)                   |
-| `friend-invite-joined`  | zvoucí, jednou za nového pozvaného (s přátelstvím, nebo bez) | `InviteService.accept` (#406)                                  |
+| Druh (`type`)           | Příjemci                                                                                                                                                                                | Vyvolá ho                                                                                                                                                         |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `request-decided`       | žadatelé, kterým organizátor žádost schválil/zamítl; s `outcome: expired` žadatel, jehož žádost zůstala nevyřízená do začátku akce (#465)                                               | `EventsService.decideRequests`; `ExpiredRequestService` (plánovač, viz níže)                                                                                      |
+| `event-changed`         | schválení a čekající účastníci, ne organizátor                                                                                                                                          | `EventsService.updateEvent` (jen když se změnil termín, místo nebo cena; úroveň ne, #543)                                                                         |
+| `event-cancelled`       | schválení a čekající účastníci, ne organizátor, a čekací listina, která se tím smaže (PO-08, review #550); s důvodem                                                                    | `EventsService.cancelEvent`                                                                                                                                       |
+| `event-hidden`          | organizátor, s důvodem, i e-mailem; `event-hidden-participants`: schválení a čekající účastníci v centru i e-mailem, bez důvodu (#464, review #507); obnovení akce neposílá nic – záměr | `EventModerationService.hideEvent` (superadmin akci deaktivoval)                                                                                                  |
+| `request-received`      | organizátor; se zprávou žadatele (#175)                                                                                                                                                 | `EventsService.join` (žádost čeká na schválení)                                                                                                                   |
+| `participant-joined`    | organizátor: v centru vždy, e-mailem jen když si u akce zapnul `emailOnJoin` (při založení i v úpravě)                                                                                  | `EventsService.join` (místo hned, akce bez schvalování, #86)                                                                                                      |
+| `participant-left`      | organizátor                                                                                                                                                                             | `EventsService.leave` (odhlásil se schválený účastník); `GroupsService.leave` po odchodu ze skupiny, za každou akci jen pro členy, kde měl schválené místo (#266) |
+| `place-freed`           | všichni na čekací listině akce, v centru i e-mailem; jen dokud je místo opravdu volné a akce nezačala; každému jednou za volné místo (viz níže, PO-08, #547)                            | `EventsService.leave` (odhlásil se schválený účastník), `EventsService.updateEvent` (vyšší nebo žádné maximum), `GroupsService.leave` (místo bývalého člena)      |
+| `group-announcement`    | všichni aktivní členové skupiny, správci i autor                                                                                                                                        | `GroupsService.sendAnnouncement` (#194)                                                                                                                           |
+| `event-message`         | schválení účastníci, ne organizátor                                                                                                                                                     | `EventsService.sendMessage` (#176)                                                                                                                                |
+| `group-join-request`    | aktivní správci skupiny, ne žadatel; se zprávou žadatele                                                                                                                                | `GroupsService.join` (žádost do uzavřené skupiny, #86)                                                                                                            |
+| `group-request-decided` | žadatel, kterému správce žádost o vstup schválil/zamítl                                                                                                                                 | `GroupsService.approveRequest`, `rejectRequest` (#86)                                                                                                             |
+| `friend-request`        | ten, koho žádám o přátelství (i při opakované žádosti)                                                                                                                                  | `FriendshipService.request` (#307, #86)                                                                                                                           |
+| `friend-accepted`       | ten, kdo o přátelství požádal                                                                                                                                                           | `FriendshipService.request` (přijetí, #307, #86)                                                                                                                  |
+| `friend-invite-joined`  | zvoucí, jednou za nového pozvaného (s přátelstvím, nebo bez)                                                                                                                            | `InviteService.accept` (#406)                                                                                                                                     |
+| `event-rated`           | organizátor hodnocené akce; jen v centru, bez e-mailu (`message: null`)                                                                                                                 | `RatingService` (někdo ohodnotil akci, PO 26. 11.)                                                                                                                |
+| `participant-rated`     | ohodnocení účastníci; jen v centru, bez e-mailu (`message: null`)                                                                                                                       | `RatingService` (organizátor ohodnotil účastníky, PO 26. 11.)                                                                                                     |
 
 Oznámení skupiny není o akci: e-mail má předmět „{skupina}: {předmět}“, nadpis a text jsou slova správce (odstavce podle prázdných řádků) a tlačítko „Stránka skupiny“ (Figma E-01, typ 8).
 
@@ -33,11 +36,21 @@ Zpráva organizátora (#176) je jako oznámení skupiny jeho vlastními slovy: p
 
 Nikdo nedostane e-mail o tom, co udělal sám, s výjimkou oznámení skupiny: Figma D-08 slibuje e-mail všem aktivním členům a autor tak vidí, co členům přišlo. Zablokovaní (`blockedAt`) a smazaní (`deletedAt`) uživatelé e-mail nedostanou. Organizátor se o stažení čekající žádosti nedozví: žádost mu jen zmizí ze seznamu.
 
+## Uvolněné místo: jednou za volné místo, nikdy ne zmeškané (PO-08, review #550)
+
+Čekací listina má u každého `notifiedAt`. Rozhodnutí z review #550 místo dřívějšího 30minutového cooldownu:
+
+- `place-freed` pošle upozornění jen těm, kdo mají `notifiedAt` prázdné, a jen když je místo opravdu volné, akce je zveřejněná a nezačala. `claimWaitlist` to rozhoduje v jedné transakci: zamkne řádek akce `FOR SHARE`, znovu spočítá schválená místa a teprve když je místo volné, nastaví čekajícím `notifiedAt` (nárok). Přihlášení a schválení zamykají akci `FOR UPDATE`, takže buď počkají na nárok (a pak akci zaplní a nárok vynulují), nebo nárok počká na ně a uvidí akci plnou – pak nikoho neoznačí ani neupozorní. Víc míst uvolněných po sobě, i ve stejnou chvíli, je pro každého jedno upozornění.
+- Jakmile je akce znovu plná (přihlášení nebo schválení vezme poslední místo, organizátor sníží maximum), `EventRepository` ve stejné transakci `notifiedAt` celé čekací listině vynuluje. Místo, o kterém se dozvěděli, je pryč, takže další uvolněné místo jim přijde znovu. Příklad: Tomáš dostane upozornění v 10:00, v 10:01 místo někdo obsadí, v 10:15 se uvolní další, Tomáš ho dostane.
+- Nárok → doručení → ponechání. Když e-mail neodejde, nárok se tomu uživateli vrátí (`releaseWaitlistClaim`), když selže už příprava (i poskládání zprávy po nároku), vrátí se celý. Plánovač, který by to zkusil znovu, tu není: zopakuje to až další uvolněné místo. Upozornění v centru se samo za doručení nepočítá, rozhoduje e-mail.
+
+Zrušení akce (`event-cancelled`) dostanou i čekající a čekací listina se při tom smaže, není na co čekat.
+
 ## Jak přidat další druh
 
 1. Přidej variantu do `Notification` v `domain/notification.ts`.
 2. V `NotificationService.audienceOf` řekni, kdo ji dostane.
-3. V `domain/messages.ts` (`composeMessage`) řekni, co se v e-mailu píše. Šablona `EventNotificationEmail` (`core/email/templates/`) se pro všechny druhy sdílí, mění se jen text.
+3. V `domain/messages.ts` (`composeMessage`) řekni, co se v e-mailu píše. Druh jen do centra (bez e-mailu, jako hodnocení) vrátí z `prepare…` `message: null` a prázdné `recipients`, příjemce centra dá do `inAppRecipientIds`. Šablona `EventNotificationEmail` (`core/email/templates/`) se pro všechny druhy sdílí, mění se jen text.
 
 Druh s vlastním předmětem a textem od autora (zpráva organizátora `event-message`, oznámení skupiny `group-announcement`) nejde přes `composeMessage`: vyřaď ho z `EventNotification`, v `NotificationService.deliver` ho pošli do vlastní metody `prepare…` (najde záznam a příjemce v repozitáři) a e-mail mu poskládej vlastní funkcí v `domain/messages.ts` (`composeEventMessage`, `composeAnnouncement`).
 
@@ -49,7 +62,7 @@ Přes sdílený `EmailService` jako ověřovací e-maily: Resend nebo SMTP, kdy�
 
 ## Centrum upozornění v aplikaci (#86, B-044)
 
-Každá událost výše zapíše před odesláním e-mailů i upozornění do centra (tabulka `notification`): stejným příjemcům, s jednou výjimkou: oznámení skupiny do centra nedostane jeho autor, pro něj to není novinka (e-mail dostane dál). Krátká zpráva je první řádek e-mailu (náhled), skládá ji `domain/in-app.ts`; proklik podle druhu určí `notificationPath` (správa akce pro organizátora, detail akce, stránka nebo správa skupiny, žádosti o přátelství, profil). Zpráva se ukládá hotová, pozdější přejmenování akce ji nezmění. Když se zápis do centra nepovede, zaloguje se a e-maily odejdou dál. Druhy, texty a otevřené otázky: [`docs/navrh-upozorneni.md`](../../../../../docs/navrh-upozorneni.md).
+Každá událost výše zapíše před odesláním e-mailů i upozornění do centra (tabulka `notification`): stejným příjemcům, se dvěma výjimkami: oznámení skupiny do centra nedostane jeho autor, pro něj to není novinka (e-mail dostane dál); a hodnocení (`event-rated`, `participant-rated`) jde jen do centra, e-mail nemá. Krátká zpráva je první řádek e-mailu (náhled), skládá ji `domain/in-app.ts`; proklik podle druhu určí `notificationPath` (správa akce pro organizátora, detail akce, stránka nebo správa skupiny, žádosti o přátelství, profil). Zpráva se ukládá hotová, pozdější přejmenování akce ji nezmění. Když se zápis do centra nepovede, zaloguje se a e-maily odejdou dál. Druhy, texty a otevřené otázky: [`docs/navrh-upozorneni.md`](../../../../../docs/navrh-upozorneni.md).
 
 API (jen přihlášený, vždy jen vlastní upozornění: dotazy jsou omezené na uživatele ze session, cizí id vrátí 404 `NOTIFICATION_NOT_FOUND`, stejně jako neexistující):
 
@@ -82,11 +95,11 @@ Testy pokrývají příjemce a výběr denní dávky s pevným časem, obě změ
 
 `EventReminderService` běží stejným plánovačem jako výzva k hodnocení (každých 15 minut a jednou po startu) a používá stejný `NotificationLog`, rezervace a nejvýš tři pokusy (`repositories/notification-log.ts`, sdílené s výzvou k hodnocení). Kdo co dostane, rozhoduje čistá funkce `eventReminders` v `domain/event-reminder.ts`:
 
-| Druh (`type` v logu)            | Příjemce                                         | Kdy                         | Podmínka                                      |
-| ------------------------------- | ------------------------------------------------ | --------------------------- | --------------------------------------------- |
-| `event-reminder-participant`    | schválení účastníci, ne organizátor              | 24 až 20 h před `startsAt`  | –                                             |
-| `event-reminder-organizer-48h`  | zakladatel akce (`organizerUserId`, i u skupiny) | 48 až 44 h před `startsAt`  | schválených je méně než `minParticipants`     |
-| `event-reminder-organizer-24h`  | zakladatel akce                                  | 24 až 20 h před `startsAt`  | schválených je méně než `minParticipants`     |
+| Druh (`type` v logu)           | Příjemce                                         | Kdy                        | Podmínka                                  |
+| ------------------------------ | ------------------------------------------------ | -------------------------- | ----------------------------------------- |
+| `event-reminder-participant`   | schválení účastníci, ne organizátor              | 24 až 20 h před `startsAt` | –                                         |
+| `event-reminder-organizer-48h` | zakladatel akce (`organizerUserId`, i u skupiny) | 48 až 44 h před `startsAt` | schválených je méně než `minParticipants` |
+| `event-reminder-organizer-24h` | zakladatel akce                                  | 24 až 20 h před `startsAt` | schválených je méně než `minParticipants` |
 
 E-mail je splatný od své chvíle (24 nebo 48 h před začátkem) ještě 4 hodiny: to pokryje interval plánovače, opakování po chybě a krátký výpadek, ale připomínka nepřijde o půl dne později. Akce založená nebo přesunutá až po okně připomínku nedostane. Po nasazení dostanou připomínku akce, jejichž okno právě běží; starší okna se nedohánějí.
 
@@ -100,6 +113,16 @@ Omezení evidence (žádná společná transakce s transportem) platí stejně j
 
 Otevřené otázky: má organizátor dostat i připomínku účastníka, když je přihlášený na vlastní akci? Má připomínka účastníkovi zmínit, že do minima ještě chybí lidé? Kam přesně má vést „Topovat“, až #69 vznikne?
 
+## Nevyřízená žádost po začátku akce (#465)
+
+Žádost, kterou organizátor nevyřídil do začátku akce, už vyřídit nejde (`EVENT_STARTED`). `ExpiredRequestService` běží stejným plánovačem jako výzva k hodnocení a připomínky (každých 15 minut a jednou po startu) a hledá čekající žádosti (`pending`) u publikovaných akcí, které začaly **za posledních 24 hodin** (`EXPIRED_REQUEST_LOOKBACK_MS`): to pokryje restart nebo výpadek, ale po nasazení nepřijde upozornění ke starým akcím.
+
+Žadatel dostane `request-decided` s `outcome: 'expired'`: upozornění v centru (`request_expired`, odkaz na detail akce) a e-mail „Žádost o účast už vyřídit nejde: {akce}“. Zablokovaným a smazaným se nepíše.
+
+Jednou na žadatele a akci to hlídá stejný `NotificationLog` jako výše, klíč `request-expired:<eventId>:<userId>`: rezervace před odesláním, uvolnění při chybě (nejvýš tři pokusy), po přijetí e-mailu zůstane jako odeslané, takže to platí i přes restarty a víc instancí. Po rezervaci se znovu ověří, že žádost pořád čeká. Upozornění v centru se zapíše před e-mailem a při dalším pokusu se znovu nezapisuje, když už existuje. Omezení evidence (žádná společná transakce s transportem) platí stejně jako u výzvy k hodnocení.
+
+V Moje › Akce se čekající žádost po začátku akce už neukazuje (`buildMyEventsWhere`).
+
 ## Omezení okamžitých upozornění
 
-Okamžitá upozornění přes `NotificationService.notify` běží v paměti procesu: e-mail, který čeká při pádu nebo restartu backendu, se nedoručí a nezkouší se znovu. Evidence a opakování popsané výše se týkají výzvy k hodnocení a připomínek před akcí; nejsou obecnou frontou pro všechny e-maily.
+Okamžitá upozornění přes `NotificationService.notify` běží v paměti procesu: e-mail, který čeká při pádu nebo restartu backendu, se nedoručí a nezkouší se znovu. Evidence a opakování popsané výše se týkají výzvy k hodnocení, připomínek před akcí a nevyřízených žádostí; nejsou obecnou frontou pro všechny e-maily.

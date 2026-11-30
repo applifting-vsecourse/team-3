@@ -25,6 +25,7 @@ import { EventCard } from "@/features/events/components/EventCard"
 import { ManagedParticipants } from "@/features/events/components/ManagedParticipants"
 import { ManagedRatings } from "@/features/events/components/ManagedRatings"
 import { ManagedRequests } from "@/features/events/components/ManagedRequests"
+import { RepeatEventButton } from "@/features/events/components/RepeatEventButton"
 import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
 import { eventDetailPath, ShareEventButton } from "@/features/events/components/ShareEventButton"
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
@@ -149,7 +150,7 @@ function ManageEventPage() {
                 <ShareEventButton
                   event={event}
                   label="Sdílet"
-                  shouldUseShareSheet
+                  isInBar
                 />
               ) : undefined
             }
@@ -255,8 +256,6 @@ function ManageEventPage() {
                       event={event}
                       label="Sdílet odkaz"
                       variant="default"
-                      // a phone's share sheet; desktop copies the link
-                      shouldUseShareSheet={!isDesktop}
                       className="h-11 w-full"
                     />
                   ) : viewerId ? (
@@ -325,6 +324,13 @@ function ManageEventPage() {
                   />
                 ) : null}
               </div>
+              {/* PO-11 (#534): a new event from this one, a past or cancelled one too; on its own
+                  row, so Zrušit stays the last of the event's own actions (#453) */}
+              <RepeatEventButton
+                eventId={eventId}
+                size="lg"
+                className="h-11 w-full md:w-fit"
+              />
               {/* D-05 and what the participants said (B-060, #66) */}
               <ManagedRatings
                 event={event}

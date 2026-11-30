@@ -6,32 +6,32 @@ Schéma vzniklo v rámci #47 (testovací data), protože bez něj nešla data na
 
 ## Přehled tabulek
 
-| Model               | Tabulka              | K čemu je                                                                                                                | Úkol                | Sprint 2 |
-| ------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------- | -------- |
-| `User`              | `user`               | Účet (BetterAuth) a profil: bio, domovská lokalita, viditelnost údajů, souhlasy, blokace                                 | B-003, B-013, B-014 | ano      |
-| `UserInterest`      | `user_interest`      | Zájmy v profilu, vazba M:N uživatel × aktivita                                                                           | B-003               | ano      |
-| `ActivityCategory`  | `activity_category`  | Kategorie aktivit (první úroveň)                                                                                         | B-002               | ano      |
-| `Activity`          | `activity`           | Aktivita (druhá úroveň) s klíčovými slovy pro hledání                                                                    | B-002               | ano      |
-| `Locality`          | `locality`           | Město nebo městská část se souřadnicemi středu                                                                           | B-002               | ano      |
-| `Event`             | `event`              | Akce jednotlivce i skupiny                                                                                               | B-020               | ano      |
-| `UploadedImage`     | `uploaded_image`     | Obrázek akce nebo fotka skupiny nahraná jako soubor (v databázi, viz [Obrázky akcí a skupin](#obrázky-akcí-a-skupin-77)) | #77                 | ne       |
-| `Participation`     | `participation`      | Přihláška na akci a její stav, docházka                                                                                  | B-030, B-072        | ano      |
-| `Group`             | `group`              | Skupina (veřejná / neveřejná, aktivní / deaktivovaná)                                                                    | B-050               | ano      |
-| `GroupMember`       | `group_member`       | Členství a role ve skupině                                                                                               | B-050               | ano      |
-| `EventMessage`      | `event_message`      | Zpráva organizátora účastníkům (limit 10 za den)                                                                         | B-042               | ne       |
-| `GroupAnnouncement` | `group_announcement` | Oznámení správce členům skupiny (limit 10 za den na skupinu)                                                             | #194                | ne       |
-| `Friendship`        | `friendship`         | Přátelství: jedna žádost na dvojici lidí a její stav (viz [Přátelé](#přátelé-307))                                       | B-017, #307         | ne       |
-| `PartnerSkip`       | `partner_skip`       | „Teď ne“ v Najdi parťáka: koho jsem přeskočil (viz [Najdi parťáka](#najdi-parťáka-84))                                   | #84                 | ne       |
-| `FriendRequestLog`  | `friend_request_log` | Kdy kdo poslal žádost o přátelství, pro denní limit (viz [Najdi parťáka](#najdi-parťáka-84))                             | #84                 | ne       |
-| `Notification`      | `notification`       | Upozornění v centru (zvonek), nepřečtené mají `readAt` prázdné (viz [Upozornění](#upozornění-86))                        | B-044, #86          | ne       |
-| `NotificationLog`   | `notification_log`   | Záznam o odeslaném plánovaném e-mailu, aby nepřišel dvakrát                                                              | B-043               | ne       |
-| `Rating`            | `rating`             | Hodnocení akce a organizátora od účastníka                                                                               | B-060               | ne       |
-| `ParticipantRating` | `participant_rating` | Hodnocení účastníka organizátorem akce                                                                                   | B-060, #180         | ne       |
-| `Report`            | `report`             | Nahlášení uživatele, akce, skupiny nebo hodnocení                                                                        | B-061               | ne       |
-| `ModerationAction`  | `moderation_action`  | Zásah superadmina a jeho vrácení                                                                                         | B-063               | ne       |
-| `Payment`           | `payment`            | Simulovaná platba (předplatné, topování)                                                                                 | B-070               | ne       |
-| `Subscription`      | `subscription`       | Předplatné organizátora (evidence docházky)                                                                              | B-071               | ne       |
-| `SeedState`         | `seed_state`         | Verze testovacích dat v databázi, podle ní seed pozná, že má data vyměnit                                                | #181                | –        |
+| Model               | Tabulka              | K čemu je                                                                                                                                       | Úkol                | Sprint 2 |
+| ------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | -------- |
+| `User`              | `user`               | Účet (BetterAuth) a profil: bio, domovská lokalita, viditelnost údajů, souhlasy, blokace                                                        | B-003, B-013, B-014 | ano      |
+| `UserInterest`      | `user_interest`      | Zájmy v profilu, vazba M:N uživatel × aktivita                                                                                                  | B-003               | ano      |
+| `ActivityCategory`  | `activity_category`  | Kategorie aktivit (první úroveň)                                                                                                                | B-002               | ano      |
+| `Activity`          | `activity`           | Aktivita (druhá úroveň) s klíčovými slovy pro hledání                                                                                           | B-002               | ano      |
+| `Locality`          | `locality`           | Město nebo městská část se souřadnicemi středu                                                                                                  | B-002               | ano      |
+| `Event`             | `event`              | Akce jednotlivce i skupiny                                                                                                                      | B-020               | ano      |
+| `UploadedImage`     | `uploaded_image`     | Obrázek akce, fotka skupiny nebo profilová fotka (#64) nahraná jako soubor (v databázi, viz [Obrázky akcí a skupin](#obrázky-akcí-a-skupin-77)) | #77                 | ne       |
+| `Participation`     | `participation`      | Přihláška na akci a její stav, docházka                                                                                                         | B-030, B-072        | ano      |
+| `Group`             | `group`              | Skupina (veřejná / neveřejná, aktivní / deaktivovaná)                                                                                           | B-050               | ano      |
+| `GroupMember`       | `group_member`       | Členství a role ve skupině                                                                                                                      | B-050               | ano      |
+| `EventMessage`      | `event_message`      | Zpráva organizátora účastníkům (limit 10 za den)                                                                                                | B-042               | ne       |
+| `GroupAnnouncement` | `group_announcement` | Oznámení správce členům skupiny (limit 10 za den na skupinu)                                                                                    | #194                | ne       |
+| `Friendship`        | `friendship`         | Přátelství: jedna žádost na dvojici lidí a její stav (viz [Přátelé](#přátelé-307))                                                              | B-017, #307         | ne       |
+| `PartnerSkip`       | `partner_skip`       | „Teď ne“ v Najdi parťáka: koho jsem přeskočil (viz [Najdi parťáka](#najdi-parťáka-84))                                                          | #84                 | ne       |
+| `FriendRequestLog`  | `friend_request_log` | Kdy kdo poslal žádost o přátelství, pro denní limit (viz [Najdi parťáka](#najdi-parťáka-84))                                                    | #84                 | ne       |
+| `Notification`      | `notification`       | Upozornění v centru (zvonek), nepřečtené mají `readAt` prázdné (viz [Upozornění](#upozornění-86))                                               | B-044, #86          | ne       |
+| `NotificationLog`   | `notification_log`   | Záznam o odeslaném plánovaném e-mailu, aby nepřišel dvakrát                                                                                     | B-043               | ne       |
+| `Rating`            | `rating`             | Hodnocení akce a organizátora od účastníka                                                                                                      | B-060               | ne       |
+| `ParticipantRating` | `participant_rating` | Hodnocení účastníka organizátorem akce                                                                                                          | B-060, #180         | ne       |
+| `Report`            | `report`             | Nahlášení uživatele, akce, skupiny nebo hodnocení                                                                                               | B-061               | ne       |
+| `ModerationAction`  | `moderation_action`  | Zásah superadmina a jeho vrácení                                                                                                                | B-063               | ne       |
+| `Payment`           | `payment`            | Simulovaná platba (předplatné, topování)                                                                                                        | B-070               | ne       |
+| `Subscription`      | `subscription`       | Předplatné organizátora (evidence docházky)                                                                                                     | B-071               | ne       |
+| `SeedState`         | `seed_state`         | Verze testovacích dat v databázi, podle ní seed pozná, že má data vyměnit                                                                       | #181                | –        |
 
 Tabulky `session`, `account` a `verification` spravuje BetterAuth (přihlášení, ověření e-mailu, obnova hesla).
 
@@ -55,10 +55,13 @@ erDiagram
         string username UK
         string bio "max 500 znaků"
         string homeLocalityId FK
+        string photoImageKey FK "nahraná fotka (#64)"
         profile_visibility photoVisibility
         profile_visibility bioVisibility
         profile_visibility pastEventsVisibility
-        boolean partnerDiscoverable "Najdi parťáka (#84)"
+        boolean partnerDiscoverable "Najdi parťáka (#84), výchozí true (#555)"
+        datetime partnersVisitedAt "poslední návštěva /partaci (#474)"
+        datetime partnersHomeHiddenUntil "Skrýt Parťáky v okolí do (#474)"
         string homeLocalityChangeDay "den poslední změny domova (#84)"
         int homeLocalityChangeCount "změny domova ten den, nejvýš 3"
         datetime ageConfirmedAt
@@ -101,7 +104,7 @@ erDiagram
 
 ### Najdi parťáka (#84)
 
-`PartnerSkip` je jedno „Teď ne“: `skipperId` přeskočil `skippedId`, jeden řádek na směr dvojice (unikátní `(skipperId, skippedId)`), `createdAt` je poslední přeskočení. Člověk se mi 90 dní neukáže, na žádném zařízení; „Vrátit“ řádek smaže. Druhý se o přeskočení nikdy nedozví. „Přidat“ je žádost o přátelství (`Friendship`), vlastní tabulku nemá. `User.partnerDiscoverable` („Ukazovat mě v Najdi parťáka“, výchozí `false`, zapne ho tlačítko „Ukázat mě“) vypne, že se nabízím ostatním, a zároveň tím sám nikoho nevidím. `homeLocalityChangeDay` a `homeLocalityChangeCount` omezují změnu domovské lokality na tři za pražský den, aby se z pásem vzdálenosti nedala přesouváním domova dopočítat poloha. Denní limit 20 nových žádostí o přátelství je v modulu friendship a počítá se z `FriendRequestLog` (jen kdo a kdy odeslal), protože zrušená žádost smaže řádek `Friendship` i své upozornění. Pravidla a API v [`modules/partner/README.md`](../apps/backend/src/modules/partner/README.md).
+`PartnerSkip` je jedno „Teď ne“: `skipperId` přeskočil `skippedId`, jeden řádek na směr dvojice (unikátní `(skipperId, skippedId)`), `createdAt` je poslední přeskočení. Člověk se mi 90 dní neukáže, na žádném zařízení; „Vrátit“ řádek smaže. Druhý se o přeskočení nikdy nedozví. „Přidat“ je žádost o přátelství (`Friendship`), vlastní tabulku nemá. `User.partnerDiscoverable` („Ukazovat mě v Najdi parťáka“, výchozí `true` pro nové účty od #555, stávající si nechaly svou hodnotu; zapne ho i tlačítko „Ukázat mě“) vypne, že se nabízím ostatním, a zároveň tím sám nikoho nevidím. `homeLocalityChangeDay` a `homeLocalityChangeCount` omezují změnu domovské lokality na tři za pražský den, aby se z pásem vzdálenosti nedala přesouváním domova dopočítat poloha. `partnersVisitedAt` a `partnersHomeHiddenUntil` jsou frekvenční strop bloku „Parťáci v okolí“ na úvodní stránce (#474): po návštěvě `/partaci` se 7 dní neukáže, po „Skrýt“ 30 dní. Je na serveru, takže platí na všech zařízeních. Denní limit 20 nových žádostí o přátelství je v modulu friendship a počítá se z `FriendRequestLog` (jen kdo a kdy odeslal), protože zrušená žádost smaže řádek `Friendship` i své upozornění. Pravidla a API v [`modules/partner/README.md`](../apps/backend/src/modules/partner/README.md).
 
 ### Upozornění (#86)
 
@@ -128,6 +131,7 @@ erDiagram
     Event |o--o{ NotificationLog : "e-maily"
     UploadedImage |o--o| Event : "obrázek (#77)"
     UploadedImage |o--o| Group : "fotka (#77)"
+    UploadedImage |o--o| User : "profilová fotka (#64)"
     User |o--o{ NotificationLog : "příjemce"
 
     Event {
@@ -143,9 +147,9 @@ erDiagram
         string localityId FK "lokalita (Q14)"
         int minParticipants
         int maxParticipants "null = bez omezení (PO 26. 11.)"
-        int price "Kč"
-        event_level level "beginner / advanced / all"
-        string equipment
+        int priceCzk "Kč na osobu, 0 = zdarma, null = neuvedeno (sloupec price)"
+        event_level level "all / beginner / intermediate / advanced"
+        string whatToBring "co s sebou, max 200 znaků (sloupec equipment)"
         approval_mode approvalMode "open / approval"
         boolean emailOnJoin "e-mail organizátorovi ke každé přihlášce (#86)"
         event_visibility visibility "public / private / members"
@@ -264,8 +268,8 @@ erDiagram
         string id PK
         report_target_type targetType "user / event / group / rating / participant_rating"
         string targetId "bez cizího klíče"
-        report_reason reason "spam / fraud / inappropriate / other"
-        string comment
+        report_reason reason "spam / fraud / inappropriate / dangerous / other"
+        string comment "nepovinná poznámka, max. 500 znaků"
         string reporterId FK
         report_status status "open / rejected / resolved"
         string resolvedById FK
@@ -319,27 +323,27 @@ Databáze vynucuje cizí klíče, unikátnost a enumy, k tomu `CHECK` na hvězdi
 - **Hodnocení akce a organizátora (`Rating`) 1–5 hvězd** a jen po skončení akce, kde byl uživatel schválený, ne organizátor (ten, kdo akci založil; ostatní správci skupiny hodnotí akci skupiny jako každý účastník, #313) a ne u zrušené akce ani u akce, která nedosáhla minima (nekonala se, `EVENT_NOT_HELD`, #314); do 14 kalendářních dní od konce akce v pražském čase, do té doby jde změnit (B-060, #66, review #313). Členství ve skupině akce už podmínkou není. Hodnocení smazané superadminem jde jen vrátit, ne dát znovu. Čistá funkce `decideEventRating` v [`modules/rating/domain/event-rating.ts`](../apps/backend/src/modules/rating/domain/event-rating.ts).
 - **Hodnocení účastníka (`ParticipantRating`, #180):** jen organizátor akce, jen `approved` účastníka, jen po skončení akce (`endsAt`, když chybí, `startsAt`) a do 14 kalendářních dní od něj v pražském čase (#66, review #313), ne zrušené, ne akce pod minimem (`EVENT_NOT_HELD`, #314) a ne sám sebe; hodnocení smazané superadminem jde jen vrátit, ne dát znovu (#66). Čistá funkce `decideParticipantRating` v [`modules/rating/domain/participant-rating.ts`](../apps/backend/src/modules/rating/domain/participant-rating.ts). Jedno na účastníka a akci a hvězdičky 1–5 hlídá databáze. Nepovinný komentář (PO 4. 11.) je na veřejném profilu hodnoceného, proto jde nahlásit (`participant_rating` v `report_target_type`); max. `RATING_COMMENT_MAX_LENGTH` (500) znaků, stejně jako u `Rating`, hlídá aplikace (#66) i databáze (`VarChar(500)` v obou tabulkách, review #313).
 - **Průměrné hodnocení v profilu (#178, #179):** jako organizátor z `Rating.organizerStars`, jako účastník z `ParticipantRating.stars`; zaokrouhlené na jedno desetinné místo, vždy s počtem, bez hodnocení `null`. Smazaná hodnocení se nepočítají, akce skupin se osobě jako organizátorovi nepočítají. Čisté funkce v [`modules/rating/domain/rating-summary.ts`](../apps/backend/src/modules/rating/domain/rating-summary.ts).
-- **Poslední správce skupiny** se nemůže vzdát role ani odejít (B-054).
+- **Poslední správce skupiny** se nemůže vzdát role ani odejít (B-054). Kdo chce skupinu zachovat, předá správcovství aktivnímu členovi (`POST /api/groups/:id/members/:userId/admin`, #466): člen se stane správcem a předávající členem v jedné transakci pod zámkem skupiny, pak může odejít.
 - **Přátelé (#307):** ne sám sobě, ne zablokovanému ani smazanému účtu; vzájemná žádost je přijetí; odmítnout jde jen žádost, která čeká na mě, zrušit jen vlastní žádost (i odmítnutou) nebo přátelství. Čisté funkce v [`modules/friendship/domain/friendship.ts`](../apps/backend/src/modules/friendship/domain/friendship.ts). Jednu dvojici hlídá databáze (`pairKey`).
 - **Akce se fyzicky nemaže** (Q11): zrušení = `status = cancelled` (e-mail účastníkům, nejde vrátit), zásah superadmina = `hidden` (deaktivace, jde vrátit) / `deleted`. Skupina se jen deaktivuje (B-051).
-- **Nahlášení** odkazuje na cíl přes `targetType` + `targetId` bez cizího klíče, existenci cíle ověřuje backend.
+- **Nahlášení** odkazuje na cíl přes `targetType` + `targetId` bez cizího klíče, existenci cíle ověřuje backend. Od #542 jde nahlásit akci a uživatele; dialog nabízí `spam` (Spam nebo podvod), `inappropriate`, `dangerous` (Nebezpečné chování) a `other`, `fraud` zůstává z původního modelu a dialog ho neposílá. Jednu otevřenou nahlášku od jednoho člověka na jeden cíl hlídá služba pod zámkem řádku nahlašujícího, s indexem `(reporterId, targetType, targetId)`; další indexy `(targetType, targetId)` a `(status)` pro frontu. Poznámka `comment` max. 500 znaků hlídá aplikace i databáze (`VarChar(500)`, review #545).
 
 ## Rozhodnutí nad rámec popisu v backlogu
 
 Backlog popisuje modely v bodech. Tyto věci v něm výslovně nejsou a schéma je doplňuje:
 
-| Co                                                                                                                                        | Proč                                                                                                                                                                          |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Participation.approvedAt`                                                                                                                | Design D-03 řadí účastníky „podle data schválení“, `updatedAt` se mění i při jiných změnách                                                                                   |
-| `photoVisibility`, `bioVisibility`, `pastEventsVisibility`                                                                                | B-014 je chce, v seznamu polí B-003 chybí. Fotka profilu je existující pole `image` z BetterAuth                                                                              |
-| `UserInterest` jako vlastní tabulka                                                                                                       | B-003 chce M:N vazbu; vlastní tabulka má čitelný název a jde do ní přidat sloupec                                                                                             |
-| `EventMessage`                                                                                                                            | B-042 omezuje počet zpráv na 10 za den, bez záznamu o odeslání to nejde spočítat                                                                                              |
-| `NotificationLog`                                                                                                                         | B-043 chce „záznam o odeslání, aby po restartu nepřišel e-mail dvakrát“                                                                                                       |
-| `Rating.deletedAt`, `ParticipantRating.deletedAt`, `ModerationAction.revertedAt`                                                          | B-063: smazání hodnocení musí jít vrátit, proto se hodnocení jen označí                                                                                                       |
-| `ParticipantRating` jako vlastní tabulka se složeným cizím klíčem `(eventId, participantId)` na účast                                     | Stejný tvar jako `Rating`, přihlašování (`participation`) se nemění; databáze zaručí, že hodnocený byl na akci přihlášený. Bez `raterId`: hodnotí jen organizátor akce (#180) |
-| `CHECK` na `participant_rating.stars` a `rating.eventStars` / `rating.organizerStars`                                                     | Hvězdičky hlídá i databáze, u obou hodnocení stejně (`Rating` od review #313)                                                                                                 |
-| `Report.resolvedById`, `resolvedAt`                                                                                                       | Historie v administraci (B-062, B-063) potřebuje vědět, kdo a kdy nahlášení vyřídil                                                                                           |
-| Uživatel s pořádanými akcemi nebo platbami a skupina s akcemi nejdou smazat (`RESTRICT`), přihlášky a členství se mažou s akcí / skupinou | Akce a platby jsou historie. Smazání účtu (B-080) uživatele anonymizuje, nemaže                                                                                               |
+| Co                                                                                                                                        | Proč                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Participation.approvedAt`                                                                                                                | Design D-03 řadí účastníky „podle data schválení“, `updatedAt` se mění i při jiných změnách                                                                                                                                          |
+| `photoVisibility`, `bioVisibility`, `pastEventsVisibility`                                                                                | B-014 je chce, v seznamu polí B-003 chybí. Hodnoty `everyone` / `friends` (přátelé a organizátoři mých akcí, #64) / `organizers` / `nobody`. Nahraná fotka je `photoImageKey` → `uploaded_image` (#64), `image` je URL od BetterAuth |
+| `UserInterest` jako vlastní tabulka                                                                                                       | B-003 chce M:N vazbu; vlastní tabulka má čitelný název a jde do ní přidat sloupec                                                                                                                                                    |
+| `EventMessage`                                                                                                                            | B-042 omezuje počet zpráv na 10 za den, bez záznamu o odeslání to nejde spočítat                                                                                                                                                     |
+| `NotificationLog`                                                                                                                         | B-043 chce „záznam o odeslání, aby po restartu nepřišel e-mail dvakrát“                                                                                                                                                              |
+| `Rating.deletedAt`, `ParticipantRating.deletedAt`, `ModerationAction.revertedAt`                                                          | B-063: smazání hodnocení musí jít vrátit, proto se hodnocení jen označí                                                                                                                                                              |
+| `ParticipantRating` jako vlastní tabulka se složeným cizím klíčem `(eventId, participantId)` na účast                                     | Stejný tvar jako `Rating`, přihlašování (`participation`) se nemění; databáze zaručí, že hodnocený byl na akci přihlášený. Bez `raterId`: hodnotí jen organizátor akce (#180)                                                        |
+| `CHECK` na `participant_rating.stars` a `rating.eventStars` / `rating.organizerStars`                                                     | Hvězdičky hlídá i databáze, u obou hodnocení stejně (`Rating` od review #313)                                                                                                                                                        |
+| `Report.resolvedById`, `resolvedAt`                                                                                                       | Historie v administraci (B-062, B-063) potřebuje vědět, kdo a kdy nahlášení vyřídil                                                                                                                                                  |
+| Uživatel s pořádanými akcemi nebo platbami a skupina s akcemi nejdou smazat (`RESTRICT`), přihlášky a členství se mažou s akcí / skupinou | Akce a platby jsou historie. Smazání účtu (B-080) uživatele anonymizuje, nemaže                                                                                                                                                      |
 
 ## Co se seeduje
 

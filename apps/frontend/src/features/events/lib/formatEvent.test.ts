@@ -12,11 +12,13 @@ import {
   formatEventDay,
   formatEventStart,
   formatEventTime,
+  formatOnEventDay,
   formatRequestEventStart,
   formatStartInSentence,
-  groupEventTail,
+  formatUntilDay,
   isEventInProgress,
   isEventOver,
+  organizerRatingLabel,
   pastEventCountLabel,
   pastEventFacts,
   placeName,
@@ -103,12 +105,23 @@ describe("formatEventDay", () => {
   })
 })
 
-describe("groupEventTail (#70)", () => {
-  it("a members-only event says so after its place, a public one keeps the card's line", () => {
-    expect(groupEventTail({ ...anEvent(), visibility: "members" })).toBe(
-      "Kavárna Pražírna · Praha 8 · jen pro členy",
-    )
-    expect(groupEventTail({ ...anEvent(), visibility: "public" })).toBeUndefined()
+describe("the day inside a sentence (QA-16)", () => {
+  it.each([
+    ["2026-10-19", "v pondělí 19. 10.", "do pondělí 19. 10."],
+    ["2026-10-20", "v úterý 20. 10.", "do úterý 20. 10."],
+    ["2026-10-21", "ve středu 21. 10.", "do středy 21. 10."],
+    ["2026-10-22", "ve čtvrtek 22. 10.", "do čtvrtka 22. 10."],
+    ["2026-10-23", "v pátek 23. 10.", "do pátku 23. 10."],
+    ["2026-10-24", "v sobotu 24. 10.", "do soboty 24. 10."],
+    ["2026-10-25", "v neděli 25. 10.", "do neděle 25. 10."],
+  ])("%s → „%s“, „%s“", (day, on, until) => {
+    const date = new Date(`${day}T16:00:00.000Z`)
+    expect(formatOnEventDay(date)).toBe(on)
+    expect(formatUntilDay(date)).toBe(until)
+  })
+
+  it("takes the day in Prague: 23:30 UTC on Sunday is already Monday", () => {
+    expect(formatOnEventDay(new Date("2026-10-25T23:30:00.000Z"))).toBe("v pondělí 26. 10.")
   })
 })
 
@@ -122,9 +135,9 @@ describe("pastEventFacts (#70)", () => {
     expect(pastEventFacts({ ...anEvent({ approvedCount }), visibility: "public" })).toBe(label)
   })
 
-  it("members-only says so", () => {
+  it("members-only is the card's tag, not the line (QA-13)", () => {
     expect(pastEventFacts({ ...anEvent({ approvedCount: 6 }), visibility: "members" })).toBe(
-      "sešlo se 6 · jen pro členy",
+      "sešlo se 6",
     )
   })
 
@@ -155,6 +168,28 @@ describe("eventRatingLabel (#61)", () => {
     expect(eventRatingLabel({ average: 4.5, count: 3 })).toBe("★ 4,5 (3 hodnocení)")
     expect(eventRatingLabel({ average: null, count: 0 })).toBeUndefined()
     expect(eventRatingLabel(null)).toBeUndefined()
+  })
+})
+
+describe("organizerRatingLabel (PO-04, #532)", () => {
+  const rating = { average: 4.6, count: 12 }
+
+  it("names whose rating it is, with its count", () => {
+    expect(organizerRatingLabel({ group: null, organizerRating: rating })).toBe(
+      "Organizátor · ★ 4,6 (12 hodnocení)",
+    )
+    // a group's event is in the pick by the group's rating
+    expect(organizerRatingLabel({ group: { id: "g1" }, organizerRating: rating })).toBe(
+      "Skupina · ★ 4,6 (12 hodnocení)",
+    )
+  })
+
+  it("says nothing outside the pick or without ratings", () => {
+    expect(organizerRatingLabel({ group: null })).toBeUndefined()
+    expect(organizerRatingLabel({ group: null, organizerRating: null })).toBeUndefined()
+    expect(
+      organizerRatingLabel({ group: null, organizerRating: { average: null, count: 0 } }),
+    ).toBeUndefined()
   })
 })
 

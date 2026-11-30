@@ -15,17 +15,43 @@ const UPCOMING_NOT_HIDDEN: Prisma.EventWhereInput = {
 };
 
 describe('buildMyEventsWhere', () => {
-  it('attending: events where the user has a place or a waiting request', () => {
+  it('attending: a place, a waiting request or a waitlist entry – the last two only until the event starts (#465, PO-08 #547)', () => {
     expect(buildMyEventsWhere('attending', 'u1', now)).toEqual({
       AND: [
         UPCOMING_NOT_HIDDEN,
         {
-          participations: {
-            some: { userId: 'u1', status: { in: ['approved', 'pending'] } },
-          },
+          OR: [
+            { participations: { some: { userId: 'u1', status: 'approved' } } },
+            {
+              startsAt: { gt: now },
+              participations: { some: { userId: 'u1', status: 'pending' } },
+            },
+            {
+              status: 'published',
+              startsAt: { gt: now },
+              waitlist: { some: { userId: 'u1' } },
+            },
+          ],
         },
       ],
     });
+  });
+
+  it('attending: a started event is no longer one to wait for a place at (review #550)', () => {
+    const where = buildMyEventsWhere('attending', 'u1', now) as {
+      AND: [unknown, { OR: Prisma.EventWhereInput[] }];
+    };
+    const waitBranch = where.AND[1].OR.find((branch) => 'waitlist' in branch);
+    expect(waitBranch).toMatchObject({
+      status: 'published',
+      startsAt: { gt: now },
+    });
+  });
+
+  it('past: waiting for a place is no history (PO-08)', () => {
+    expect(JSON.stringify(buildMyEventsWhere('past', 'u1', now))).not.toContain(
+      'waitlist',
+    );
   });
 
   it('organizing: events the user created, whether they joined them or not, and the events of groups they are an active admin of', () => {

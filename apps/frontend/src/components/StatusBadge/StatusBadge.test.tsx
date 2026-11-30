@@ -16,6 +16,8 @@ describe("StatusBadge", () => {
     [{ kind: "not-held" }, "Nekonalo se", ["text-muted-foreground", "border-control-border"]],
     [{ kind: "going" }, "Jdu", ["bg-secondary", "border-tile-border"]],
     [{ kind: "pending" }, "Čeká na schválení", ["bg-badge-neutral", "border-control-border"]],
+    // PO-08 (#547): no place yet, neutral as a request
+    [{ kind: "waitlisted" }, "Čekám na místo", ["bg-badge-neutral", "border-control-border"]],
   ])("%o reads „%s“", (status, text, classes) => {
     render(<StatusBadge status={status} />)
 

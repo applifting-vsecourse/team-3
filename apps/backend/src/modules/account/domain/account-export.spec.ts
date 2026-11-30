@@ -1,0 +1,276 @@
+import {
+  exportFriendshipSelect,
+  exportParticipantRatingGivenSelect,
+  exportPartnerSkipSelect,
+  exportProfileSelect,
+  exportRatingReceivedSelect,
+  toAccountExport,
+  type AccountExportRows,
+} from './account-export';
+
+const now = new Date('2026-11-23T12:00:00Z');
+const at = new Date('2026-10-01T10:00:00Z');
+const event = { id: 'e1', title: 'Deskovky v Karlíně', startsAt: at };
+
+const rows = (): AccountExportRows => ({
+  profile: {
+    id: 'me',
+    name: 'Jana Nová',
+    email: 'jana@example.com',
+    emailVerified: true,
+    username: null,
+    image: null,
+    bio: 'Hraju deskovky.',
+    photoImageKey: 'photo-1',
+    role: 'user',
+    createdAt: at,
+    ageConfirmedAt: at,
+    termsAcceptedAt: at,
+    onboardingCompletedAt: null,
+    photoVisibility: 'everyone',
+    bioVisibility: 'everyone',
+    pastEventsVisibility: 'nobody',
+    partnerDiscoverable: true,
+    inviteCode: 'kod123',
+    invitedAt: at,
+    invitedBy: { name: 'Petr' },
+    _count: { invitedUsers: 2 },
+    homeLocality: { name: 'Praha 8' },
+    interests: [{ activity: { name: 'Deskové hry' } }],
+    accounts: [
+      { providerId: 'credential', createdAt: at },
+      { providerId: 'google', createdAt: at },
+    ],
+    subscription: null,
+  },
+  participations: [
+    {
+      status: 'approved',
+      message: 'Beru Carcassonne.',
+      approvedAt: at,
+      createdAt: at,
+      event,
+      rating: { stars: 5, comment: 'Super parťák.', createdAt: at },
+    },
+  ],
+  organizedEvents: [],
+  groupMemberships: [
+    {
+      role: 'admin',
+      status: 'active',
+      message: null,
+      createdAt: at,
+      group: { id: 'g1', name: 'Běžci' },
+    },
+  ],
+  ratingsGiven: [
+    {
+      eventStars: 4,
+      organizerStars: 5,
+      comment: null,
+      createdAt: at,
+      deletedAt: at,
+      event,
+    },
+  ],
+  ratingsReceivedAsOrganizer: [
+    {
+      eventStars: 5,
+      organizerStars: 5,
+      comment: 'Díky!',
+      createdAt: at,
+      event,
+      user: { name: 'Petr' },
+    },
+  ],
+  participantRatingsGiven: [
+    {
+      stars: 4,
+      comment: 'Spolehlivý spoluhráč.',
+      createdAt: at,
+      deletedAt: null,
+      event,
+      participation: { user: { name: 'Ondra' } },
+    },
+  ],
+  friendships: [
+    {
+      status: 'accepted',
+      createdAt: at,
+      acceptedAt: at,
+      requesterId: 'me',
+      requester: { name: 'Jana Nová' },
+      addressee: { name: 'Eva' },
+    },
+    {
+      status: 'pending',
+      createdAt: at,
+      acceptedAt: null,
+      requesterId: 'other',
+      requester: { name: 'Karel' },
+      addressee: { name: 'Jana Nová' },
+    },
+  ],
+  notifications: [
+    {
+      type: 'friend_request',
+      text: 'Karel ti poslal žádost.',
+      createdAt: at,
+      readAt: null,
+    },
+  ],
+  partnerSkips: [{ createdAt: at, skipped: { name: 'Ondra' } }],
+  friendRequestsLogged: [{ createdAt: at }],
+  emailsSent: [
+    {
+      type: 'event-reminder',
+      sentAt: at,
+      event: { id: 'e1', title: 'Deskovky v Karlíně' },
+    },
+  ],
+  eventMessages: [],
+  groupAnnouncements: [],
+  payments: [],
+  reports: [],
+});
+
+describe('account export (B-080, GDPR art. 20)', () => {
+  it('has every part of the account, with a format and a date', () => {
+    const data = toAccountExport('me', rows(), now);
+    expect(Object.keys(data).sort()).toEqual([
+      'emailsSent',
+      'eventMessagesSent',
+      'exportedAt',
+      'format',
+      'friendRequestsSentAt',
+      'friendships',
+      'groupAnnouncementsSent',
+      'groupMemberships',
+      'notifications',
+      'organizedEvents',
+      'participantRatingsGiven',
+      'participations',
+      'partnerSkips',
+      'payments',
+      'profile',
+      'ratingsGiven',
+      'ratingsReceivedAsOrganizer',
+      'reportsFiled',
+      'version',
+    ]);
+    expect(data.exportedAt).toBe(now);
+    expect(data.profile).toMatchObject({
+      email: 'jana@example.com',
+      homeLocality: 'Praha 8',
+      interests: ['Deskové hry'],
+      signInMethods: [
+        { provider: 'password', since: at },
+        { provider: 'google', since: at },
+      ],
+    });
+    expect(data.profile).toMatchObject({
+      partnerDiscoverable: true,
+      invite: {
+        code: 'kod123',
+        invitedBy: 'Petr',
+        invitedAt: at,
+        invitedCount: 2,
+      },
+    });
+    expect(data.partnerSkips).toEqual([{ person: 'Ondra', skippedAt: at }]);
+    expect(data.friendRequestsSentAt).toEqual([at]);
+    expect(data.emailsSent).toHaveLength(1);
+    expect(data.participations[0].ratingReceived).toMatchObject({ stars: 5 });
+    expect(data.ratingsGiven[0]).toMatchObject({ removedByModeration: true });
+    expect(data.ratingsReceivedAsOrganizer[0]).toMatchObject({
+      author: 'Petr',
+    });
+  });
+
+  // #64: what the profile shows and to whom — bio, photo and who sees them
+  it('has the bio, the photo and who sees the photo, bio and visited events', () => {
+    const data = toAccountExport('me', rows(), now);
+    expect(data.profile).toMatchObject({
+      bio: 'Hraju deskovky.',
+      photo: '/api/images/photo-1',
+      visibility: { photo: 'everyone', bio: 'everyone', pastEvents: 'nobody' },
+    });
+    expect(exportProfileSelect).toMatchObject({
+      bio: true,
+      photoImageKey: true,
+      photoVisibility: true,
+      bioVisibility: true,
+      pastEventsVisibility: true,
+    });
+  });
+
+  it('says no photo when there is none', () => {
+    const base = rows();
+    const data = toAccountExport(
+      'me',
+      { ...base, profile: { ...base.profile, photoImageKey: null } },
+      now,
+    );
+    expect(data.profile.photo).toBeNull();
+  });
+
+  // review #514: what the person wrote about the participants of their events
+  it('has the ratings given to participants as organizer, the participant by name', () => {
+    expect(toAccountExport('me', rows(), now).participantRatingsGiven).toEqual([
+      {
+        stars: 4,
+        comment: 'Spolehlivý spoluhráč.',
+        createdAt: at,
+        event,
+        participant: 'Ondra',
+        removedByModeration: false,
+      },
+    ]);
+  });
+
+  it('names the other person of a friendship and which way it went', () => {
+    expect(toAccountExport('me', rows(), now).friendships).toEqual([
+      expect.objectContaining({ person: 'Eva', direction: 'sent' }),
+      expect.objectContaining({ person: 'Karel', direction: 'received' }),
+    ]);
+  });
+
+  it("doesn't tell the sender that the addressee quietly said no (#307)", () => {
+    const data = rows();
+    data.friendships[0].status = 'rejected';
+    expect(toAccountExport('me', data, now).friendships[0].status).toBe(
+      'pending',
+    );
+    data.friendships[1].status = 'rejected';
+    expect(toAccountExport('me', data, now).friendships[1].status).toBe(
+      'rejected',
+    );
+  });
+
+  it("carries no other person's e-mail or id, and no sign-in secret", () => {
+    const text = JSON.stringify(toAccountExport('me', rows(), now));
+    expect(text).not.toContain('requesterId');
+    expect(text).not.toContain('other');
+    expect(text.match(/@/g)).toEqual(['@']); // only the person's own address
+  });
+
+  it('selects other people by name only and no secrets from the sign-in accounts', () => {
+    expect(exportFriendshipSelect.requester).toEqual({
+      select: { name: true },
+    });
+    expect(exportFriendshipSelect.addressee).toEqual({
+      select: { name: true },
+    });
+    expect(exportRatingReceivedSelect.user).toEqual({ select: { name: true } });
+    expect(exportParticipantRatingGivenSelect.participation).toEqual({
+      select: { user: { select: { name: true } } },
+    });
+    expect(exportPartnerSkipSelect.skipped).toEqual({
+      select: { name: true },
+    });
+    expect(exportProfileSelect.invitedBy).toEqual({ select: { name: true } });
+    expect(exportProfileSelect.accounts).toEqual({
+      select: { providerId: true, createdAt: true },
+    });
+  });
+});

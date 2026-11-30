@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Catalog } from "@/lib/catalog/catalogSearch"
 
-import { EventForm } from "@/features/events/components/EventForm"
+import { EventForm, type EventFormValues } from "@/features/events/components/EventForm"
 import { CLOCK_TIME_ERROR } from "@/features/events/lib/clockTime"
 import { eventTimes, toPragueWallTime } from "@/features/events/lib/pragueTime"
 
@@ -458,15 +458,21 @@ describe("EventForm", () => {
 
     for (const message of [
       "Vyplň název akce",
-      "Akce potřebuje aktivitu",
-      "Akce potřebuje lokalitu",
+      "Vyber aktivitu",
+      "Vyber lokalitu",
       "Vyber místo na mapě",
       "Vyplň adresu",
       "Akce potřebuje datum",
       "Vyplň začátek",
       "Vyplň minimum",
     ]) {
-      expect(await screen.findByText(message)).toBeInTheDocument()
+      // „Vyber aktivitu/lokalitu“ is the field's placeholder too (QA-16): the message is one more
+      expect((await screen.findAllByText(message)).at(-1)).toBeInTheDocument()
+    }
+    for (const message of ["Vyber aktivitu", "Vyber lokalitu"]) {
+      expect(
+        screen.getByText(message, { selector: "[data-slot=form-message]" }),
+      ).toBeInTheDocument()
     }
     // PO 26. 11.: the maximum is optional
     expect(screen.queryByText("Vyplň maximum")).not.toBeInTheDocument()
@@ -492,7 +498,9 @@ describe("EventForm", () => {
 
       expect(screen.queryByRole("checkbox", { name: /e-mail ke každé přihlášce/ })).toBeNull()
       expect(
-        screen.getByText("Každá žádost ti přijde do upozornění i e-mailem."),
+        screen.getByText(
+          "Každá žádost ti přijde do upozornění i e-mailem – čeká na tvé rozhodnutí, proto to vypnout nejde.",
+        ),
       ).toBeInTheDocument()
     })
 
@@ -514,6 +522,10 @@ describe("EventForm", () => {
       })
 
       expect(screen.queryByRole("checkbox", { name: /e-mail ke každé přihlášce/ })).toBeNull()
+      // QA-12: says whose it is rather than nothing
+      expect(
+        screen.getByText("E-maily o přihláškách a žádostech dostává jen organizátor akce."),
+      ).toBeInTheDocument()
       await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
 
       expect(onSubmit).toHaveBeenCalledOnce()
@@ -547,6 +559,86 @@ describe("EventForm", () => {
       expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ emailOnJoin: false }), {
         kind: "keep",
       })
+    })
+  })
+
+  // QA-11: „Pořádá“ switched, the other form starts with what was typed
+  describe("a carried draft (QA-11)", () => {
+    it("starts with the carried values over the starting ones", () => {
+      renderForm({
+        initialValues: { activityId: "a-deskove-hry", localityId: "l-praha-8" },
+        draft: {
+          title: "Florbal na Letné",
+          description: "Hrajeme pro radost.",
+          start: "18:00",
+          end: "20:00",
+          minParticipants: "6",
+          maxParticipants: "12",
+          approvalMode: "approval",
+          localityId: "l-praha-9",
+        },
+      })
+
+      expect(screen.getByRole("textbox", { name: "Název akce *" })).toHaveValue("Florbal na Letné")
+      expect(screen.getByRole("textbox", { name: "Popis" })).toHaveValue("Hrajeme pro radost.")
+      expect(screen.getByDisplayValue("18:00")).toBeInTheDocument()
+      expect(screen.getByDisplayValue("20:00")).toBeInTheDocument()
+      expect(screen.getByDisplayValue("6")).toBeInTheDocument()
+      expect(screen.getByDisplayValue("12")).toBeInTheDocument()
+      expect(screen.getByRole("radio", { name: /Schvaluji přihlášky/ })).toBeChecked()
+    })
+
+    it("lets the page read what is typed", async () => {
+      const draftRef = { current: null as (() => EventFormValues) | null }
+      renderForm({ draftRef })
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Název akce *" }), "Volejbal")
+
+      expect(draftRef.current?.()).toMatchObject({ title: "Volejbal", approvalMode: "open" })
+    })
+  })
+
+  // QA-12: the edit shows what is stored, in both ways of joining
+  describe("the e-mail when editing (QA-12)", () => {
+    const stored = (approvalMode: "open" | "approval", isEmailOn: boolean) => ({
+      title: "Deskovky po práci",
+      activityId: "a-deskove-hry",
+      localityId: "l-praha-8",
+      lat: 50.11,
+      lng: 14.47,
+      address: "Herna Karlín, Křižíkova 52, Praha 8",
+      startsAt: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+      minParticipants: 3,
+      maxParticipants: 6,
+      approvalMode,
+      emailOnJoin: isEmailOn,
+    })
+
+    it("an open event without the e-mail shows it off and can turn it on", async () => {
+      const { onSubmit } = renderForm({ mode: "edit", initialValues: stored("open", false) })
+
+      const email = screen.getByRole("checkbox", { name: "Posílat mi e-mail ke každé přihlášce" })
+      expect(email).not.toBeChecked()
+      await userEvent.click(email)
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+
+      expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ emailOnJoin: true }), {
+        kind: "keep",
+      })
+    })
+
+    it("an event with approval has no choice and says why; it saves no e-mail for sign-ups", async () => {
+      const { onSubmit } = renderForm({ mode: "edit", initialValues: stored("approval", false) })
+
+      expect(screen.queryByRole("checkbox", { name: /e-mail ke každé přihlášce/ })).toBeNull()
+      expect(screen.getByText(/čeká na tvé rozhodnutí, proto to vypnout nejde/)).toBeInTheDocument()
+      expect(screen.getByText("Způsob přihlašování po založení změnit nejde.")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ approvalMode: "approval", emailOnJoin: false }),
+        { kind: "keep" },
+      )
     })
   })
 
@@ -828,12 +920,139 @@ describe("EventForm", () => {
     expect(await screen.findByText("Konec musí být jiný než začátek")).toBeInTheDocument()
   })
 
-  it("the description says what makes an event worth joining (level, price, gear aren't fields)", () => {
+  it("the description says what the event is like; price, level and gear have fields (#543)", () => {
     renderForm()
 
     expect(screen.getByLabelText("Popis")).toHaveAccessibleDescription(
-      "Napiš, pro koho akce je, jaká úroveň stačí, kolik stojí a co si vzít s sebou.",
+      "Napiš, co tě na akci čeká a jak bude probíhat.",
     )
+  })
+
+  describe("practical facts (#543)", () => {
+    const renderValidForm = (
+      practical: { priceCzk?: number | null; level?: "beginner" | null; whatToBring?: string } = {},
+      mode: "create" | "edit" = "create",
+    ) => {
+      const day = toPragueWallTime(new Date(Date.now() + 3 * 86_400_000)).split("T")[0]!
+      const result = renderForm({
+        mode,
+        initialValues: {
+          title: "Florbal",
+          activityId: "a-deskove-hry",
+          localityId: "l-praha-8",
+          address: "Hala",
+          lat: 50.11,
+          lng: 14.47,
+          startsAt: eventTimes(day, "18:00", "").startsAt.toISOString(),
+          minParticipants: 4,
+          maxParticipants: 10,
+          ...practical,
+        },
+      })
+      const form = screen.getByLabelText("Začátek *").closest("form")!
+      return { ...result, form }
+    }
+    const price = () => screen.getByRole("radiogroup", { name: "Cena" })
+    const level = () => screen.getByRole("radiogroup", { name: "Úroveň" })
+
+    it("are an optional section; left alone, nothing is sent as given — never free", async () => {
+      const { form, onSubmit } = renderValidForm()
+
+      expect(screen.getByRole("region", { name: "Praktické údaje" })).toBeInTheDocument()
+      expect(within(price()).getByRole("radio", { name: "Neuvádět" })).toBeChecked()
+      expect(within(level()).getByRole("radio", { name: "Neuvádět" })).toBeChecked()
+      expect(screen.queryByLabelText("Kč na osobu *")).not.toBeInTheDocument()
+
+      fireEvent.submit(form)
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+      expect(onSubmit.mock.lastCall?.[0]).toMatchObject({
+        priceCzk: null,
+        level: null,
+        whatToBring: null,
+      })
+    })
+
+    it("free is 0; a price, the level and what to bring are sent as picked", async () => {
+      const { form, onSubmit } = renderValidForm()
+
+      await userEvent.click(within(price()).getByRole("radio", { name: "Zdarma" }))
+      fireEvent.submit(form)
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+      expect(onSubmit.mock.lastCall?.[0]).toMatchObject({ priceCzk: 0 })
+
+      await userEvent.click(within(price()).getByRole("radio", { name: "Za poplatek" }))
+      await userEvent.type(screen.getByLabelText("Kč na osobu *"), "120")
+      await userEvent.click(within(level()).getByRole("radio", { name: "Středně pokročilí" }))
+      await userEvent.type(screen.getByLabelText("Co s sebou"), "  Sálová obuv  ")
+      fireEvent.submit(form)
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
+      expect(onSubmit.mock.lastCall?.[0]).toMatchObject({
+        priceCzk: 120,
+        level: "intermediate",
+        whatToBring: "Sálová obuv",
+      })
+    })
+
+    it("a fee needs a whole amount from 1 Kč", async () => {
+      const { form, onSubmit } = renderValidForm()
+
+      await userEvent.click(within(price()).getByRole("radio", { name: "Za poplatek" }))
+      fireEvent.submit(form)
+      expect(
+        await screen.findByText("Vyplň cenu, nebo zvol „Zdarma“ či „Neuvádět“"),
+      ).toBeInTheDocument()
+
+      await userEvent.type(screen.getByLabelText("Kč na osobu *"), "12,5")
+      fireEvent.submit(form)
+      expect(await screen.findByText("Zadej cenu celými korunami")).toBeInTheDocument()
+
+      await userEvent.clear(screen.getByLabelText("Kč na osobu *"))
+      await userEvent.type(screen.getByLabelText("Kč na osobu *"), "0")
+      fireEvent.submit(form)
+      expect(
+        await screen.findByText("Cena musí být aspoň 1 Kč, jinak zvol „Zdarma“"),
+      ).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("what to bring is at most 200 characters", async () => {
+      const { form, onSubmit } = renderValidForm()
+
+      fireEvent.change(screen.getByLabelText("Co s sebou"), { target: { value: "x".repeat(201) } })
+      fireEvent.submit(form)
+
+      expect(await screen.findByText("Nejvýš 200 znaků")).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("editing shows what is stored and can clear it", async () => {
+      const { form, onSubmit } = renderValidForm(
+        { priceCzk: 150, level: "beginner", whatToBring: "Pití" },
+        "edit",
+      )
+
+      expect(within(price()).getByRole("radio", { name: "Za poplatek" })).toBeChecked()
+      expect(screen.getByLabelText("Kč na osobu *")).toHaveValue("150")
+      expect(within(level()).getByRole("radio", { name: "Začátečníci" })).toBeChecked()
+      expect(screen.getByLabelText("Co s sebou")).toHaveValue("Pití")
+
+      await userEvent.click(within(price()).getByRole("radio", { name: "Neuvádět" }))
+      await userEvent.click(within(level()).getByRole("radio", { name: "Neuvádět" }))
+      await userEvent.clear(screen.getByLabelText("Co s sebou"))
+      fireEvent.submit(form)
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+      expect(onSubmit.mock.lastCall?.[0]).toMatchObject({
+        priceCzk: null,
+        level: null,
+        whatToBring: null,
+      })
+    })
+
+    it("a stored free price shows as „Zdarma“", () => {
+      renderValidForm({ priceCzk: 0 }, "edit")
+
+      expect(within(price()).getByRole("radio", { name: "Zdarma" })).toBeChecked()
+    })
   })
 
   it("shows the server's answer and disables the button while saving", () => {

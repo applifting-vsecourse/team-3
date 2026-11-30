@@ -2,6 +2,7 @@ import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { LatLng } from '@/shared/geo/distance';
 import { BoundingBox } from './bounding-box';
 import { Capacity, CapacityFilter } from './capacity';
+import type { ViewerRole } from './event-viewer';
 
 /** Filters of the public event list (B-023, sprint 2 version). */
 export type PublicEventFilters = {
@@ -77,6 +78,18 @@ export type PublicEvent = {
   distanceKm: number | null;
   /** Proběhlé only (#61): the event's average rating, for its past card. */
   rating?: RatingSummary;
+  /** Only the group's members see it (B-055); every card says so (QA-13). */
+  membersOnly?: boolean;
+  /**
+   * The signed-in viewer's own role (QA-06), added by the service for the
+   * lists that know the session; absent or null for a visitor.
+   */
+  viewerRole?: ViewerRole | null;
+  /**
+   * „Od dobře hodnocených“ only (PO-04, #532): whose rating put the event there, the group's
+   * for a group's event (`ratingKeyOf`), so its card says why it is in the pick.
+   */
+  organizerRating?: RatingSummary;
 };
 
 /** An approved participant, as listed on the event detail. */
@@ -99,18 +112,40 @@ export type EventManagementView = {
   requests: EventRequest[];
 };
 
-/** An event on its detail page (B-026). */
-export type EventDetail = PublicEvent & {
-  description: string | null;
-  approvalMode: 'open' | 'approval';
-  /** The organizer's e-mail for each sign-up to an open event (#86); the API shows it only to who manages it. */
-  emailOnJoin: boolean;
-  /** `private` = reachable through its link only; `members` = the group's members only. */
-  visibility: 'public' | 'private' | 'members';
-  /** `deleted` never leaves the service (404), `hidden` only to the superadmin (#308). */
-  status: 'published' | 'cancelled' | 'hidden' | 'deleted';
-  cancelReason: string | null;
+/** Who the event is for (#543): everyone, beginners, intermediate, advanced. */
+export const EVENT_LEVELS = [
+  'all',
+  'beginner',
+  'intermediate',
+  'advanced',
+] as const;
+export type EventLevel = (typeof EVENT_LEVELS)[number];
+
+/**
+ * The practical facts of an event (#543), each optional: null = not given,
+ * never shown. A price of 0 is free; an unknown price is null, never „free“.
+ */
+export type EventPracticalInfo = {
+  /** CZK per person, a whole number; 0 = free. */
+  priceCzk: number | null;
+  level: EventLevel | null;
+  /** „Co s sebou“, at most `WHAT_TO_BRING_MAX_LENGTH` characters. */
+  whatToBring: string | null;
 };
+
+/** An event on its detail page (B-026). */
+export type EventDetail = PublicEvent &
+  EventPracticalInfo & {
+    description: string | null;
+    approvalMode: 'open' | 'approval';
+    /** The organizer's e-mail for each sign-up to an open event (#86); the API shows it only to who manages it. */
+    emailOnJoin: boolean;
+    /** `private` = reachable through its link only; `members` = the group's members only. */
+    visibility: 'public' | 'private' | 'members';
+    /** `deleted` never leaves the service (404), `hidden` only to the superadmin (#308). */
+    status: 'published' | 'cancelled' | 'hidden' | 'deleted';
+    cancelReason: string | null;
+  };
 
 /** The detail and, for those taking part, who is coming (#174, `canSeeParticipants`). */
 export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
@@ -123,6 +158,8 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   participants: EventParticipant[] | null;
   /** The signed-in viewer's own participation; null for a visitor or someone not in. */
   myParticipation: 'pending' | 'approved' | 'rejected' | 'removed' | null;
+  /** The viewer waits for a place on the full event (PO-08, #547); false for a visitor. */
+  isOnWaitlist: boolean;
   /**
    * Whether the server saw a signed-in viewer. Lets the app tell an expired
    * session from a signed-in user who just doesn't get the names (#174).
@@ -136,6 +173,11 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   canModerate: boolean;
   /** Why it was deactivated; only for the superadmin, null for anyone else (#308, review #380). */
   hiddenReason: string | null;
+  /**
+   * „Příště“ (#548): the next date of the event's group or organizer, only for who attended
+   * it once it is over (`pickNextEvent`); null or missing otherwise.
+   */
+  nextEvent?: NextEvent | null;
 };
 
 /** The two sections of a group's page (B-055): Nadcházející and Proběhlé. */
@@ -167,6 +209,8 @@ export type MyEvent = PublicEvent & {
   status: 'published' | 'cancelled';
   /** Only a place that is still on; withdrawn, rejected and removed aren't listed. */
   myParticipation: 'approved' | 'pending' | null;
+  /** I wait for a place (PO-08, #547): only under `attending`, false elsewhere. */
+  isOnWaitlist: boolean;
   /** Requests waiting for the organizer; null under `attending`, which isn't the user's business. */
   pendingRequests: number | null;
   /**
@@ -179,7 +223,15 @@ export type MyEvent = PublicEvent & {
    * restored, not given again (RATING_DELETED, #367). False under the other tabs.
    */
   myRatingDeleted: boolean;
+  /** „Příště“ (#548) under `past`, for the events I attended; null or missing otherwise. */
+  nextEvent?: NextEvent | null;
 };
+
+/**
+ * „Příště“ (#548, PO-15): the next date after an event the viewer attended,
+ * so they come back. Only its id, title and start: the app links to it.
+ */
+export type NextEvent = { id: string; title: string; startsAt: Date };
 
 /** What the organizer fills in when creating an event (B-021). */
 export type NewEvent = {
@@ -201,7 +253,7 @@ export type NewEvent = {
   groupId: string | null;
   /** `members` only for a group's event. */
   visibility: 'public' | 'members';
-};
+} & EventPracticalInfo;
 
 /** What the organizer may change on an event (B-028, #41): not the activity nor the way of joining. */
 export type EventChanges = Partial<
@@ -218,5 +270,8 @@ export type EventChanges = Partial<
     | 'minParticipants'
     | 'maxParticipants'
     | 'emailOnJoin'
+    | 'priceCzk'
+    | 'level'
+    | 'whatToBring'
   >
 >;

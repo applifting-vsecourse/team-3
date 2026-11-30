@@ -7,6 +7,7 @@ import {
   moveOnboarding,
   reviewOnboarding,
   startOnboarding,
+  withPartnerChoice,
   type OnboardingCommand,
   type OnboardingFlow,
 } from "./onboardingFlow"
@@ -125,13 +126,64 @@ describe("onboarding transitions", () => {
     expect(moveOnboarding(dismissed, take("tennis"))).toBe(dismissed)
   })
 
+  it("requires the decision to start editing optional profile fields", () => {
+    const state = moveOnboarding(withThree(), { type: "dismiss" })
+    expect(moveOnboarding(state, { type: "profile" })).toBe(state)
+  })
+
+  it("offers the optional profile with one pick too", () => {
+    const one = moveOnboarding(follow(place(prague), take("hike")), { type: "review" })
+    expect(moveOnboarding(one, { type: "profile" }).stage).toBe("profile")
+  })
+
+  it("preserves picks across Back and reopening the profile", () => {
+    const original = withThree()
+    const commands: OnboardingCommand[] = [
+      { type: "profile" },
+      { type: "back" },
+      { type: "review" },
+      { type: "profile" },
+    ]
+    const result = commands.reduce(moveOnboarding, original)
+    expect(result.stage).toBe("profile")
+    expect(result.overlay).toBeNull()
+    expect(result.interestIds).toEqual(original.interestIds)
+  })
+
   it.each<OnboardingFlow>([
     startOnboarding(),
     follow(place(prague), take("hike")),
     moveOnboarding(withThree(), { type: "dismiss" }),
+    moveOnboarding(withThree(), { type: "profile" }),
   ])("backs out of exit confirmation without mutating the draft in $stage", (state) => {
     const exiting = moveOnboarding(state, { type: "exit" })
     expect(exiting.overlay).toBe("exit")
     expect(moveOnboarding(exiting, { type: "back" })).toEqual(state)
+  })
+})
+
+describe("withPartnerChoice (PO 29. 11.)", () => {
+  const preferences = { homeLocalityId: "praha", interestIds: ["volejbal"] }
+
+  it("untouched, leaves Ukazovat mě out: the profile keeps what it has", () => {
+    expect(withPartnerChoice(preferences, null)).toEqual(preferences)
+    expect(withPartnerChoice(preferences, null)).not.toHaveProperty("partnerDiscoverable")
+  })
+
+  it.each([true, false])("touched, sends the choice (%s)", (isVisible) => {
+    expect(withPartnerChoice(preferences, isVisible)).toEqual({
+      ...preferences,
+      partnerDiscoverable: isVisible,
+    })
+  })
+
+  // #64: the „Představ se partě“ step saves its profile instead, the choice goes with it
+  it.each([true, false])("goes with the profile step's details too (%s)", (isVisible) => {
+    const profile = { ...preferences, bio: "Baví mě výlety.", photoVisibility: "friends" }
+    expect(withPartnerChoice(profile, isVisible)).toEqual({
+      ...profile,
+      partnerDiscoverable: isVisible,
+    })
+    expect(withPartnerChoice(profile, null)).toEqual(profile)
   })
 })

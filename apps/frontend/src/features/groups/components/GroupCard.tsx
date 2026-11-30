@@ -2,15 +2,16 @@ import { Link } from "@tanstack/react-router"
 import { Lock, Users } from "lucide-react"
 
 import { ActivityTile } from "@/components/ActivityTile/ActivityTile"
+import { CardTag } from "@/components/CardTag/CardTag"
 import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { photoOf } from "@/lib/image"
 
 import type { Group } from "@/features/groups/api/groupSchemas"
-import { GROUP_TYPE_SHORT, groupFacts } from "@/features/groups/lib/formatGroup"
+import { GROUP_TYPE_NAME, GROUP_TYPE_SHORT, groupFacts } from "@/features/groups/lib/formatGroup"
 
 type GroupCardProps = {
   group: Group
-  /** The type line. */
+  /** The type line; by default the type with the way in, or just the type once the viewer is in. */
   typeLabel?: string
   /** Instead of „Florbal · Praha 9 · 8 členů“, e.g. the requests to decide in Spravuju. */
   facts?: string
@@ -23,17 +24,32 @@ type GroupCardProps = {
 }
 
 /**
+ * The signed-in viewer in the group, from `viewerMembership` (QA-05): `admin`, `member`,
+ * `pending`; null for a visitor, a non-member and a blocked user.
+ */
+function viewerInGroup(group: Group): "admin" | "member" | "pending" | null {
+  const membership = group.viewerMembership
+  if (!membership || membership.status === "blocked") return null
+  if (membership.status === "pending") return "pending"
+  return membership.role
+}
+
+/**
  * A group in the list (Figma: Group card/List, A-07, A-01d); the whole card is a link. It shows
  * its activity's photo (one per activity from the library); without one, the Activity tile.
+ * A group the viewer is in says so — „Spravuješ“, „Jsi členem“, „Čeká na schválení“ — and keeps
+ * only its type, never the call to join (QA-05).
  */
 export function GroupCard({
   group,
-  typeLabel = GROUP_TYPE_SHORT[group.type],
+  typeLabel,
   facts,
   isRequestPending = false,
   linkTo = "page",
   titleAs: Title = "h2",
 }: GroupCardProps) {
+  const viewer = isRequestPending ? "pending" : viewerInGroup(group)
+  const type = typeLabel ?? (viewer ? GROUP_TYPE_NAME : GROUP_TYPE_SHORT)[group.type]
   const TypeIcon = group.type === "closed" ? Lock : Users
   // its own photo (#77), or the activity's
   const photo = photoOf(group)
@@ -61,13 +77,19 @@ export function GroupCard({
         <Title className="truncate type-card-heading">{group.name}</Title>
         <p className="truncate text-sm text-muted-foreground">{facts ?? groupFacts(group)}</p>
         <div className="flex min-w-0 items-center gap-2">
-          {isRequestPending ? <StatusBadge status={{ kind: "pending" }} /> : null}
+          {viewer === "pending" ? <StatusBadge status={{ kind: "pending" }} /> : null}
+          {viewer === "admin" || viewer === "member" ? (
+            <CardTag
+              kind={viewer}
+              className="shrink-0"
+            />
+          ) : null}
           <p className="flex min-w-0 items-center gap-1.5 text-caption font-medium text-muted-foreground">
             <TypeIcon
               aria-hidden
               className="size-4 shrink-0"
             />
-            <span className="truncate">{typeLabel}</span>
+            <span className="truncate">{type}</span>
           </p>
         </div>
       </div>
