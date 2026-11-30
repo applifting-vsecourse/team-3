@@ -429,6 +429,9 @@ const aDetail = (overrides: Partial<EventDetail> = {}): EventDetail => ({
   visibility: 'public',
   status: 'published',
   cancelReason: null,
+  priceCzk: null,
+  level: null,
+  whatToBring: null,
   ...overrides,
 });
 
@@ -710,6 +713,9 @@ describe('EventsService.createEvent', () => {
     emailOnJoin: false,
     groupId: null,
     visibility: 'public',
+    priceCzk: null,
+    level: null,
+    whatToBring: null,
     ...overrides,
   });
 
@@ -731,6 +737,32 @@ describe('EventsService.createEvent', () => {
       service: new EventsService(repository, mock<NotificationService>()),
     };
   };
+
+  it('passes the practical facts to the repository and returns them in the detail (#543)', async () => {
+    const { repository, service } = setup();
+    repository.findEventDetail.mockResolvedValue(
+      aDetail({
+        id: 'e-new',
+        priceCzk: 0,
+        level: 'beginner',
+        whatToBring: 'Pití',
+      }),
+    );
+    const event = newEvent({
+      priceCzk: 0,
+      level: 'beginner',
+      whatToBring: 'Pití',
+    });
+
+    const result = await service.createEvent(event, 'u1', now);
+
+    expect(repository.createEvent).toHaveBeenCalledWith(event, 'u1');
+    expect(result).toMatchObject({
+      priceCzk: 0,
+      level: 'beginner',
+      whatToBring: 'Pití',
+    });
+  });
 
   it('creates the event with the signed-in user as organizer and returns its detail', async () => {
     const { repository, service } = setup();
@@ -1136,6 +1168,30 @@ describe('EventsService.updateEvent', () => {
     ).toEqual({ ok: true, data: changes });
   });
 
+  it('the practical facts change and clear like any field, and are nobody’s news (#543)', async () => {
+    const { repository, notifications, service } = setup();
+    const changes = {
+      priceCzk: 150,
+      level: 'advanced',
+      whatToBring: null,
+    } as const;
+
+    await service.updateEvent('e1', 'u1', changes, now);
+
+    const decide = repository.updateEvent.mock.calls[0]![1];
+    expect(
+      decide({
+        status: 'published',
+        startsAt: aDetail().startsAt,
+        endsAt: null,
+        approvedCount: 2,
+        minParticipants: 3,
+        maxParticipants: 6,
+      }),
+    ).toEqual({ ok: true, data: changes });
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
   it('the e-mail for each sign-up: the organizer sees and changes it, another admin neither (#86)', async () => {
     const organizer = setup(groupEventDetail({ emailOnJoin: true }));
     expect(
@@ -1282,6 +1338,166 @@ const requests = [
     message: 'Hraju rád, přijdu včas.',
   },
 ];
+
+describe('EventsService: the waitlist (PO-08, #547)', () => {
+  const startsAt = new Date(now.getTime() + 86_400_000);
+  const fullState = (overrides: Partial<JoinState> = {}): JoinState => ({
+    eventStatus: 'published',
+    startsAt,
+    approvalMode: 'open',
+    maxParticipants: 6,
+    isOrganizer: false,
+    isOutsideGroup: false,
+    existingStatus: null,
+    approvedCount: 6,
+    ...overrides,
+  });
+
+  const setup = (): {
+    repository: MockProxy<EventRepository>;
+    notifications: MockProxy<NotificationService>;
+    service: EventsService;
+  } => {
+    const repository = mock<EventRepository>();
+    repository.findEventDetail.mockResolvedValue(aDetail());
+    repository.findApprovedParticipants.mockResolvedValue(participants);
+    repository.findParticipationStatus.mockResolvedValue(null);
+    repository.isAdmin.mockResolvedValue(false);
+    repository.isOnWaitlist.mockResolvedValue(false);
+    const notifications = mock<NotificationService>();
+    return {
+      repository,
+      notifications,
+      service: new EventsService(repository, notifications),
+    };
+  };
+
+  it('the detail says whether the viewer waits; a visitor never does', async () => {
+    const { repository, service } = setup();
+    repository.isOnWaitlist.mockResolvedValue(true);
+
+    await expect(
+      service.getEventDetail('e1', 'u9', now),
+    ).resolves.toMatchObject({ isOnWaitlist: true, myParticipation: null });
+    expect(repository.isOnWaitlist).toHaveBeenCalledWith('e1', 'u9');
+
+    repository.isOnWaitlist.mockClear();
+    await expect(
+      service.getEventDetail('e1', null, now),
+    ).resolves.toMatchObject({ isOnWaitlist: false });
+    expect(repository.isOnWaitlist).not.toHaveBeenCalled();
+  });
+
+  it('waiting on a full event: decided by the rules on the state read under the lock', async () => {
+    const { repository, service } = setup();
+    repository.joinWaitlist.mockImplementation(async (_e, _u, decide) =>
+      decide(fullState()),
+    );
+    repository.isOnWaitlist.mockResolvedValue(true);
+
+    await expect(service.joinWaitlist('e1', 'u9', now)).resolves.toMatchObject({
+      isOnWaitlist: true,
+    });
+    expect(repository.joinWaitlist).toHaveBeenCalledWith(
+      'e1',
+      'u9',
+      expect.any(Function),
+    );
+  });
+
+  it('waiting takes no place: it is not a join, nobody is told', async () => {
+    const { repository, notifications, service } = setup();
+    repository.joinWaitlist.mockImplementation(async (_e, _u, decide) =>
+      decide(fullState()),
+    );
+
+    await service.joinWaitlist('e1', 'u9', now);
+
+    expect(repository.join).not.toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      { approvedCount: 5 },
+      'NOT_FULL',
+      'Na akci je volné místo, přihlas se rovnou.',
+    ],
+    [
+      { isOrganizer: true },
+      'ORGANIZER_WAITLIST',
+      'Na akci, kterou spravuješ, se na místo nečeká. Můžeš zvýšit maximum.',
+    ],
+    [
+      { existingStatus: 'approved' as const },
+      'ALREADY_JOINED',
+      'Na akci už máš místo nebo žádost.',
+    ],
+    [
+      { existingStatus: 'rejected' as const },
+      'PARTICIPATION_REFUSED',
+      'Na akci se už přihlásit nemůžeš.',
+    ],
+  ])('a refusal is 409 with its code: %j', async (state, code, message) => {
+    const { repository, service } = setup();
+    repository.joinWaitlist.mockImplementation(async (_e, _u, decide) =>
+      decide(fullState(state)),
+    );
+
+    const error = await service.joinWaitlist('e1', 'u9', now).catch((e) => e);
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toEqual({
+      code,
+      message,
+    });
+  });
+
+  it('an admin of the group manages the event: refused like the organizer (review #550)', async () => {
+    const { repository, service } = setup();
+    repository.findEventDetail.mockResolvedValue(groupEventDetail());
+    repository.findActiveGroupRole.mockResolvedValue('admin');
+    repository.joinWaitlist.mockImplementation(async (_e, _u, decide) =>
+      decide(fullState()),
+    );
+
+    const error = await service.joinWaitlist('e1', 'u9', now).catch((e) => e);
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'ORGANIZER_WAITLIST',
+    });
+  });
+
+  it('outside the group of a members-only event it is the 403 of joining', async () => {
+    const { repository, service } = setup();
+    repository.joinWaitlist.mockImplementation(async (_e, _u, decide) =>
+      decide(fullState({ isOutsideGroup: true })),
+    );
+
+    await expect(service.joinWaitlist('e1', 'u9', now)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('an event gone meanwhile is 404', async () => {
+    const { repository, service } = setup();
+    repository.joinWaitlist.mockResolvedValue(null);
+
+    await expect(service.joinWaitlist('e1', 'u9', now)).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('leaving the waitlist deletes the entry and answers with the detail', async () => {
+    const { repository, service } = setup();
+
+    await expect(service.leaveWaitlist('e1', 'u9', now)).resolves.toMatchObject(
+      { id: 'e1', isOnWaitlist: false },
+    );
+    expect(repository.leaveWaitlist).toHaveBeenCalledWith('e1', 'u9');
+  });
+});
 
 describe('EventsService.getParticipants', () => {
   const setup = (
@@ -1444,6 +1660,7 @@ describe('EventsService.getMyEvents', () => {
         ...anEvent('e1', 2),
         status: 'published' as const,
         myParticipation: 'pending' as const,
+        isOnWaitlist: false,
         pendingRequests: null,
         myEventStars: null,
         myRatingDeleted: false,
@@ -1594,6 +1811,7 @@ describe('EventsService „Příště“ (#548, PO-15)', () => {
       ...anEvent(id, 4),
       status: 'published',
       myParticipation: 'approved',
+      isOnWaitlist: false,
       pendingRequests: null,
       myEventStars: null,
       myRatingDeleted: false,
@@ -1963,6 +2181,7 @@ describe('EventsService notifications (#177)', () => {
             to: { startsAt: newStart, endsAt: null },
           },
           place: null,
+          price: null,
         },
       });
     });
@@ -1989,8 +2208,36 @@ describe('EventsService notifications (#177)', () => {
             from: 'Herna Karlín, Křižíkova 52, Praha 8',
             to: 'Kavárna Louvre, Praha 1',
           },
+          price: null,
         },
       });
+    });
+
+    // #543: those signed up pay it; the level is who it suits, nobody's news
+    it('a new price tells them the old one and the new one', async () => {
+      const { repository, notifications, service } = setup();
+      repository.findEventDetail
+        .mockResolvedValueOnce(aDetail({ priceCzk: 0 }))
+        .mockResolvedValue(changed({ priceCzk: 150 }));
+
+      await service.updateEvent('e1', 'u1', { priceCzk: 150 }, now);
+
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'event-changed',
+        eventId: 'e1',
+        change: { when: null, place: null, price: { from: 0, to: 150 } },
+      });
+    });
+
+    it('a new level is nobody’s news', async () => {
+      const { repository, notifications, service } = setup();
+      repository.findEventDetail
+        .mockResolvedValueOnce(aDetail({ level: 'all' }))
+        .mockResolvedValue(changed({ level: 'advanced' }));
+
+      await service.updateEvent('e1', 'u1', { level: 'advanced' }, now);
+
+      expect(notifications.notify).not.toHaveBeenCalled();
     });
 
     it('a new title or a higher maximum is nobody’s news', async () => {
@@ -2006,7 +2253,34 @@ describe('EventsService notifications (#177)', () => {
         now,
       );
 
-      expect(notifications.notify).not.toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'event-changed' }),
+      );
+    });
+
+    // PO-08 (#547): except to whoever waits for a place
+    it('a higher maximum, or none, tells the waitlist a place is free', async () => {
+      for (const maxParticipants of [8, null]) {
+        const { notifications, service } = setup();
+
+        await service.updateEvent('e1', 'u1', { maxParticipants }, now);
+
+        expect(notifications.notify).toHaveBeenCalledTimes(1);
+        expect(notifications.notify).toHaveBeenCalledWith({
+          type: 'place-freed',
+          eventId: 'e1',
+        });
+      }
+    });
+
+    it('the same or a lower maximum frees nothing', async () => {
+      for (const maxParticipants of [6, 4]) {
+        const { notifications, service } = setup();
+
+        await service.updateEvent('e1', 'u1', { maxParticipants }, now);
+
+        expect(notifications.notify).not.toHaveBeenCalled();
+      }
     });
 
     it('a refused change says nothing', async () => {
@@ -2145,6 +2419,19 @@ describe('EventsService notifications (#177)', () => {
         type: 'participant-left',
         eventId: 'e1',
         participantId: 'u9',
+      });
+    });
+
+    // PO-08 (#547): first come, first served – everyone waiting hears of it
+    it('a participant leaving tells the waitlist a place is free', async () => {
+      const { repository, notifications, service } = setup();
+      leavingFrom(repository, 'approved');
+
+      await service.leave('e1', 'u9', now);
+
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'place-freed',
+        eventId: 'e1',
       });
     });
 

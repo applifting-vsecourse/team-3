@@ -33,6 +33,34 @@ describe('CreateEventDto', () => {
     expect(invalid({ ...valid, groupId: '' })).toEqual(['groupId']);
   });
 
+  it('the practical facts are optional: a whole price from 0, a known level, a short „Co s sebou“ (#543)', () => {
+    expect(
+      invalid({
+        ...valid,
+        priceCzk: 120,
+        level: 'intermediate',
+        whatToBring: 'Sálová obuv',
+      }),
+    ).toEqual([]);
+    expect(invalid({ ...valid, priceCzk: 0 })).toEqual([]);
+    expect(
+      invalid({ ...valid, priceCzk: null, level: null, whatToBring: null }),
+    ).toEqual([]);
+    expect(invalid({ ...valid, priceCzk: -1 })).toEqual(['priceCzk']);
+    expect(invalid({ ...valid, priceCzk: 12.5 })).toEqual(['priceCzk']);
+    expect(invalid({ ...valid, priceCzk: '120' })).toEqual(['priceCzk']);
+    expect(invalid({ ...valid, priceCzk: 100_001 })).toEqual(['priceCzk']);
+    expect(invalid({ ...valid, level: 'expert' })).toEqual(['level']);
+    expect(invalid({ ...valid, whatToBring: 'x'.repeat(200) })).toEqual([]);
+    expect(invalid({ ...valid, whatToBring: 'x'.repeat(201) })).toEqual([
+      'whatToBring',
+    ]);
+    // trimmed before counting
+    expect(invalid({ ...valid, whatToBring: ` ${'x'.repeat(200)} ` })).toEqual(
+      [],
+    );
+  });
+
   it('accepts a complete event; the description and the end are optional', () => {
     expect(invalid(valid)).toEqual([]);
   });

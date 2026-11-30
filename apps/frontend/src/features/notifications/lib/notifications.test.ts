@@ -28,8 +28,12 @@ describe("notificationTime (#86, Figma C-07)", () => {
     expect(notificationTime(new Date("2026-11-21T21:00:00.000Z"), justAfterMidnight)).toBe("včera")
   })
 
-  it("older ones say the day", () => {
-    expect(notificationTime(new Date("2026-11-20T10:00:00.000Z"), now)).toBe("pá 20. 11.")
+  it("older ones say the day, the weekday in full (#529: „po 23. 11.“ read as „after“)", () => {
+    expect(notificationTime(new Date("2026-11-20T10:00:00.000Z"), now)).toBe("pátek 20. 11.")
+    // the Prague day: 23:30 UTC on Sunday is already Monday
+    expect(
+      notificationTime(new Date("2026-11-15T23:30:00.000Z"), new Date("2026-11-22T13:00:00.000Z")),
+    ).toBe("pondělí 16. 11.")
   })
 })
 
