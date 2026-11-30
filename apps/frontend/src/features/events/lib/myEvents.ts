@@ -58,8 +58,8 @@ export function waitlistNote(events: Pick<MyEvent, "isFull">[]): string {
 }
 
 /**
- * „Jdu“ / „Čeká na schválení“; a cancelled event says so instead (D-02a), one going on right
- * now „Probíhá“ (#272).
+ * „Jdu · chybí 2 do minima“ / „Jdu · koná se“ (PO-06, #533) / „Čeká na schválení“; a cancelled
+ * event says so instead (D-02a), one going on right now „Probíhá“ (#272).
  */
 export function attendingStatus(event: MyEvent, now: Date = new Date()): BadgeStatus {
   if (event.status === "cancelled") return { kind: "cancelled" }
@@ -67,24 +67,32 @@ export function attendingStatus(event: MyEvent, now: Date = new Date()): BadgeSt
   if (isEventInProgress(event, now)) return { kind: "in-progress" }
   // PO-08 (#547): no place, no request – waiting for a place on a full event
   if (event.myParticipation === null && event.isOnWaitlist) return { kind: "waitlisted" }
-  return event.myParticipation === "pending" ? { kind: "pending" } : { kind: "going" }
+  return event.myParticipation === "pending"
+    ? { kind: "pending" }
+    : { kind: "going", missing: event.missingToMin }
 }
 
 /**
- * The numbers on a grid card in Přihlášen (Figma C-01d). Its badge is the user's place
- * („Jdu“, „Čeká na schválení“), not the occupancy, so they say how many are missing
- * themselves: „chybí 1 · 8 z 14 · min. 9“, else „5 z 5 · min. 3“; cancelled, just the count.
+ * The numbers on a grid card in Přihlášen (Figma C-01d). „Čeká na schválení“ isn't the
+ * occupancy, so beside it they say how many are missing themselves: „chybí 1 · 8 z 14 · min. 9“.
+ * „Jdu · chybí 1 do minima“ already says it (#533), so beside it just „8 z 14 · min. 9“;
+ * cancelled, just the count.
  */
 export function attendingNumbers(event: MyEvent, now: Date = new Date()): string {
-  return event.status === "cancelled" || isEventInProgress(event, now)
-    ? occupancyCount(event)
-    : occupancySummary(event)
+  if (event.status === "cancelled" || isEventInProgress(event, now)) return occupancyCount(event)
+  return event.myParticipation === "pending" ? occupancySummary(event) : occupancyBesideBadge(event)
 }
 
-/** A row card in Přihlášen starts its line with how many are missing: „chybí 1 · 18:00 · …“ (C-01). */
+/**
+ * A row card under „Čeká na schválení“ starts its line with how many are missing: „chybí 1 ·
+ * 18:00 · …“ (C-01). Under „Jdu · chybí 1 do minima“ (#533) the badge says it, the line doesn't.
+ */
 export function attendingRowLead(event: MyEvent, now: Date = new Date()): string | undefined {
   // once it runs, nobody can join to fill it: no „chybí 1“
-  return event.status !== "cancelled" && event.missingToMin > 0 && !isEventInProgress(event, now)
+  return event.status !== "cancelled" &&
+    event.myParticipation === "pending" &&
+    event.missingToMin > 0 &&
+    !isEventInProgress(event, now)
     ? missingLabel(event.missingToMin)
     : undefined
 }
