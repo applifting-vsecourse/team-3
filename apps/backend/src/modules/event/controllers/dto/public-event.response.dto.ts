@@ -125,10 +125,24 @@ export class PublicEventResponseDto {
   })
   approvalMode!: 'open' | 'approval';
 
-  @ApiProperty({ example: 2, description: 'Approved participations' })
+  @ApiProperty({
+    example: 2,
+    description: 'Approved participations – the people on the list',
+  })
   approvedCount!: number;
 
-  @ApiProperty({ example: 1, description: 'People still needed to reach min' })
+  @ApiProperty({
+    example: 0,
+    minimum: 0,
+    description:
+      'People going outside the app (#556), entered by the organizer; they count to min and max',
+  })
+  offAppCount!: number;
+
+  @ApiProperty({
+    example: 1,
+    description: 'People still needed to reach min, the off-app ones counted',
+  })
   missingToMin!: number;
 
   @ApiProperty({
@@ -229,6 +243,7 @@ export class PublicEventResponseDto {
       maxParticipants: event.maxParticipants,
       approvalMode: event.approvalMode,
       approvedCount: event.capacity.approvedCount,
+      offAppCount: event.capacity.offAppCount,
       missingToMin: event.capacity.missingToMin,
       freeSpots: event.capacity.freeSpots,
       isFull: event.capacity.isFull,

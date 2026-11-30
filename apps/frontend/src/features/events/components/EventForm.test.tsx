@@ -784,6 +784,72 @@ describe("EventForm", () => {
   })
 
   // QA-11: an end before the start is the next day, and the form says so
+  describe("people off the app (#556)", () => {
+    const offApp = () => screen.getByLabelText("Lidé mimo aplikaci")
+
+    it("is optional: empty, „0“ as the placeholder, and sent as 0", async () => {
+      const { onSubmit } = renderTimedForm()
+
+      expect(offApp()).toHaveValue(null)
+      expect(offApp()).toHaveAttribute("placeholder", "0")
+      expect(screen.getByText(/Počítají se do minima i maxima/)).toBeInTheDocument()
+      await submit()
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+      expect(onSubmit.mock.calls[0]![0]).toMatchObject({ offAppCount: 0 })
+    })
+
+    it("says how many places stay for sign-ups as it is typed, and sends the number", async () => {
+      const { onSubmit } = renderTimedForm() // maximum 6
+
+      expect(screen.getByText(/Pro přihlášky z aplikace zbývá 6 míst\./)).toBeInTheDocument()
+      await userEvent.type(offApp(), "3")
+      expect(screen.getByText(/Pro přihlášky z aplikace zbývají 3 místa\./)).toBeInTheDocument()
+      await submit()
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+      expect(onSubmit.mock.calls[0]![0]).toMatchObject({ offAppCount: 3, maxParticipants: 6 })
+    })
+
+    it("more than the maximum can't be saved; the form says how many fit", async () => {
+      const { onSubmit } = renderTimedForm()
+
+      await userEvent.type(offApp(), "7")
+      await submit()
+
+      expect(
+        await screen.findByText("Mimo aplikaci můžeš zadat nejvýš 6, víc míst akce nemá"),
+      ).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("a negative or a decimal number is refused", async () => {
+      const { onSubmit } = renderTimedForm()
+
+      await userEvent.type(offApp(), "-2")
+      await submit()
+      expect(await screen.findByText("Počet nemůže být záporný")).toBeInTheDocument()
+
+      await userEvent.clear(offApp())
+      await userEvent.type(offApp(), "1.5")
+      await submit()
+      expect(await screen.findByText("Zadej celé číslo")).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("without a maximum any number fits and no places are counted", async () => {
+      const { onSubmit } = renderTimedForm()
+
+      await userEvent.clear(screen.getByLabelText("Maximum"))
+      await userEvent.type(offApp(), "40")
+      expect(screen.queryByText(/Pro přihlášky z aplikace/)).not.toBeInTheDocument()
+      await submit()
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+      expect(onSubmit.mock.calls[0]![0]).toMatchObject({ offAppCount: 40, maxParticipants: null })
+    })
+  })
+
   it("an end before the start: „Končí následující den“ under Konec", async () => {
     renderForm()
 
@@ -1405,6 +1471,75 @@ describe("EventForm", () => {
         await screen.findByText("Maximum nejde snížit pod počet přihlášených (4)"),
       ).toBeInTheDocument()
       expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("people off the app (#556): prefilled, they fit next to the approved only", async () => {
+      const { onSubmit } = renderForm({
+        mode: "edit",
+        initialValues: { ...existing, offAppCount: 1 },
+        approvedCount: 4,
+      })
+      const offApp = screen.getByLabelText("Lidé mimo aplikaci")
+
+      expect(offApp).toHaveValue(1)
+      expect(screen.getByText(/Pro přihlášky z aplikace zbývá 1 místo\./)).toBeInTheDocument()
+      await userEvent.clear(offApp)
+      await userEvent.type(offApp, "3")
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+      expect(
+        await screen.findByText("Mimo aplikaci můžeš zadat nejvýš 2, víc míst akce nemá"),
+      ).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+
+      await userEvent.clear(offApp)
+      await userEvent.type(offApp, "2")
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ offAppCount: 2 }), {
+          kind: "keep",
+        }),
+      )
+    })
+
+    it("people off the app (#556, review #566): a lowered maximum says it on the maximum, as the API", async () => {
+      const { onSubmit } = renderForm({
+        mode: "edit",
+        initialValues: { ...existing, offAppCount: 2 },
+        approvedCount: 3,
+      })
+
+      expect(
+        screen.getByText(
+          "Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni). Bez maxima se může přihlásit kdokoli.",
+        ),
+      ).toBeInTheDocument()
+      await userEvent.clear(screen.getByLabelText("Maximum"))
+      await userEvent.type(screen.getByLabelText("Maximum"), "4")
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+
+      const error = await screen.findByText(
+        "Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni)",
+      )
+      expect(screen.getByLabelText("Maximum")).toHaveAttribute("aria-invalid", "true")
+      expect(error).toBeInTheDocument()
+      expect(screen.getByLabelText("Maximum")).toHaveAccessibleDescription(
+        /Maximum nejde snížit pod počet lidí, kteří jdou \(5: 3 z aplikace a 2 mimo ni\)/,
+      )
+      expect(screen.getByLabelText("Lidé mimo aplikaci")).toHaveAttribute("aria-invalid", "false")
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("people off the app (#556): when the approved filled the event, none can be added", async () => {
+      renderForm({ mode: "edit", initialValues: existing, approvedCount: 6 })
+
+      await userEvent.type(screen.getByLabelText("Lidé mimo aplikaci"), "1")
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+
+      expect(
+        await screen.findByText(
+          "Místa už zabrali přihlášení z aplikace, lidi mimo aplikaci přidat nejde",
+        ),
+      ).toBeInTheDocument()
     })
 
     it("saves the changed values", async () => {

@@ -54,7 +54,7 @@ const anEvent = (id: string, spec: EventSpec = {}): PublicEvent => {
     approvalMode: 'open',
     // at the minimum by default, so it misses nobody
     capacity: computeCapacity(
-      { minParticipants: min, maxParticipants: max },
+      { minParticipants: min, maxParticipants: max, offAppCount: 0 },
       spec.approved ?? min,
     ),
     isPromoted: false,

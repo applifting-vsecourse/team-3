@@ -716,6 +716,19 @@ describe("ParticipationAction", () => {
       expect(screen.getByText("Chybí 2 lidi – pošli odkaz kamarádům.")).toBeInTheDocument()
     })
 
+    // #556: the API's missingToMin counts the people outside the app too
+    it("people outside the app fill the minimum: „Jdu · koná se“, no nudge", async () => {
+      await renderAction({
+        myParticipation: "approved",
+        approvedCount: 2,
+        offAppCount: 2,
+        missingToMin: 0,
+      })
+
+      expect(screen.getByText("Jdu · koná se")).toBeInTheDocument()
+      expect(screen.queryByText(/pošli odkaz/)).not.toBeInTheDocument()
+    })
+
     // the organizer signed up for their own event: their next step is the one „Sdílet odkaz“
     it("who manages it gets their action, not the nudge beside it", async () => {
       await renderAction(

@@ -10,6 +10,7 @@ const aState = (overrides: Partial<UpdateState> = {}): UpdateState => ({
   minParticipants: 3,
   maxParticipants: 6,
   approvedCount: 2,
+  offAppCount: 0,
   ...overrides,
 });
 
@@ -79,6 +80,41 @@ describe('decideUpdate', () => {
         code: 'INVALID_CAPACITY',
         problem: 'Maximum nejde snížit pod počet přihlášených (5).',
       },
+    });
+  });
+
+  describe('people off the app (#556)', () => {
+    // 2 approved of 6
+    it('as many as fit next to the approved are written', () => {
+      expect(decideUpdate(aState(), { offAppCount: 4 }, now)).toEqual({
+        ok: true,
+        data: { offAppCount: 4 },
+      });
+    });
+
+    it('more is refused with how many fit', () => {
+      expect(decideUpdate(aState(), { offAppCount: 5 }, now)).toEqual({
+        ok: false,
+        refusal: {
+          code: 'INVALID_CAPACITY',
+          problem: 'Mimo aplikaci můžeš zadat nejvýš 4, víc míst akce nemá.',
+        },
+      });
+    });
+
+    it('the stored ones keep the maximum from going below everyone who goes', () => {
+      expect(
+        decideUpdate(aState({ offAppCount: 3 }), { maxParticipants: 4 }, now),
+      ).toMatchObject({ ok: false, refusal: { code: 'INVALID_CAPACITY' } });
+      expect(
+        decideUpdate(aState({ offAppCount: 3 }), { maxParticipants: 5 }, now),
+      ).toMatchObject({ ok: true });
+    });
+
+    it('a cancelled or started event takes no change of them either', () => {
+      expect(
+        decideUpdate(aState({ status: 'cancelled' }), { offAppCount: 1 }, now),
+      ).toEqual({ ok: false, refusal: { code: 'EVENT_CANCELLED' } });
     });
   });
 

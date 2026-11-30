@@ -22,6 +22,7 @@ const empty: EventFormValues = {
   end: "",
   minParticipants: "",
   maxParticipants: "",
+  offAppCount: "",
   approvalMode: "open",
   emailOnJoin: false,
   visibility: "public",

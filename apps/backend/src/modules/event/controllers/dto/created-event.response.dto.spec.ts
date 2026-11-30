@@ -24,7 +24,10 @@ const created: EventDetailView = {
   group: null,
   minParticipants: 3,
   maxParticipants: 6,
-  capacity: computeCapacity({ minParticipants: 3, maxParticipants: 6 }, 0),
+  capacity: computeCapacity(
+    { minParticipants: 3, maxParticipants: 6, offAppCount: 0 },
+    0,
+  ),
   isPromoted: false,
   imageKey: null,
   description: null,

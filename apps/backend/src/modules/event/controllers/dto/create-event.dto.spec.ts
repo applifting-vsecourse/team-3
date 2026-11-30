@@ -65,6 +65,31 @@ describe('CreateEventDto', () => {
     expect(invalid(valid)).toEqual([]);
   });
 
+  describe('people off the app (#556)', () => {
+    it('are optional, a whole number from 0', () => {
+      expect(invalid({ ...valid, offAppCount: 0 })).toEqual([]);
+      expect(invalid({ ...valid, offAppCount: 4 })).toEqual([]);
+      expect(invalid({ ...valid, offAppCount: -1 })).toEqual(['offAppCount']);
+      expect(invalid({ ...valid, offAppCount: 1.5 })).toEqual(['offAppCount']);
+      expect(invalid({ ...valid, offAppCount: '3' })).toEqual(['offAppCount']);
+      expect(invalid({ ...valid, offAppCount: null })).toEqual([]);
+    });
+
+    it('fill at most the maximum: nobody from the app has joined yet', () => {
+      expect(invalid({ ...valid, offAppCount: 6 })).toEqual([]);
+      expect(invalid({ ...valid, offAppCount: 7 })).toEqual(['offAppCount']);
+    });
+
+    it('without a maximum only the overall cap holds', () => {
+      const noMax = { ...valid, maxParticipants: undefined };
+      expect(invalid({ ...noMax, offAppCount: 40 })).toEqual([]);
+      expect(
+        invalid({ ...noMax, maxParticipants: null, offAppCount: 500 }),
+      ).toEqual([]);
+      expect(invalid({ ...noMax, offAppCount: 501 })).toEqual(['offAppCount']);
+    });
+  });
+
   it('an e-mail for each sign-up is an optional yes or no (#86)', () => {
     expect(invalid({ ...valid, emailOnJoin: true })).toEqual([]);
     expect(invalid({ ...valid, emailOnJoin: false })).toEqual([]);

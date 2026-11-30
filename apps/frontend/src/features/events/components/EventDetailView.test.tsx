@@ -73,6 +73,57 @@ describe("EventDetailView", () => {
     expectValidDescriptionList(screen.getByText("Kdy").closest("dl")!)
   })
 
+  describe("people off the app (#556)", () => {
+    // 4 names on the list, the organizer counts 5 more of 12; the API's capacity counts them
+    const withOffApp = (overrides = {}) =>
+      anEventDetail({ offAppCount: 5, missingToMin: 0, freeSpots: 3, ...overrides })
+
+    it("the count includes them, and the bar and the list say why it is more than the names", async () => {
+      await renderWithRouter(<EventDetailView event={withOffApp()} />)
+
+      expect(screen.getByText("9 z 12, z toho 5 mimo aplikaci")).toBeInTheDocument()
+      expect(screen.getByText("3 volná místa")).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: "Kdo jde · 9 z 12" })).toBeInTheDocument()
+      // the names stay the people in the app; the rest have none
+      expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(4)
+      expect(screen.getByText("+5 mimo aplikaci")).toBeInTheDocument()
+    })
+
+    it("without the names the count still says them apart", async () => {
+      await renderWithRouter(<EventDetailView event={withOffApp({ participants: null })} />)
+
+      expect(screen.getByRole("heading", { name: "Kdo jde · 9 z 12" })).toBeInTheDocument()
+      expect(screen.getByText("9 z 12, z toho 5 mimo aplikaci")).toBeInTheDocument()
+    })
+
+    it("only the organizer's people so far: nobody from the app to name", async () => {
+      await renderWithRouter(
+        <EventDetailView
+          event={withOffApp({
+            approvedCount: 0,
+            offAppCount: 2,
+            missingToMin: 2,
+            freeSpots: 10,
+            participants: [],
+          })}
+        />,
+      )
+
+      expect(screen.getByRole("heading", { name: "Kdo jde · 2 z 12" })).toBeInTheDocument()
+      expect(
+        screen.getByText("Z aplikace zatím nikdo nejde, mimo aplikaci jdou 2 lidi."),
+      ).toBeInTheDocument()
+      expect(screen.queryByText("Zatím se nikdo nepřihlásil.")).not.toBeInTheDocument()
+    })
+
+    it("a past event says everyone who came", async () => {
+      vi.setSystemTime(afterEnd)
+      await renderWithRouter(<EventDetailView event={withOffApp({ approvedCount: 1 })} />)
+
+      expect(screen.getByText("Sešlo se 6 lidí")).toBeInTheDocument()
+    })
+  })
+
   it("the organizer's own image is the detail's photo (#77)", async () => {
     const { container } = await renderWithRouter(
       <EventDetailView event={anEventDetail({ imageKey: "k-plakat" })} />,

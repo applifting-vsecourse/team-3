@@ -410,7 +410,8 @@ model UserInterest {
 // ---------------------------------------------------------------------------
 
 /// Jeden model pro akce jednotlivců i skupin (`groupId`, B-055). Kapacitu (`approvedCount`,
-/// `missingToMin`, `freeSpots`, `isFull`) počítá doménová logika jen ze schválených účastí.
+/// `missingToMin`, `freeSpots`, `isFull`) počítá doménová logika ze schválených účastí
+/// a z lidí mimo aplikaci (`offAppCount`, #556).
 model Event {
   id              String          @id @default(cuid())
   title           String
@@ -427,6 +428,9 @@ model Event {
   minParticipants Int
   /// Bez maxima (null) = bez omezení počtu (PO 26. 11.)
   maxParticipants Int?
+  /// Kolik lidí jde mimo aplikaci (#556): zadá je organizátor, počítají se do minima
+  /// i maxima (schválení + mimo aplikaci ≤ maxParticipants), nemají jméno ani profil.
+  offAppCount     Int             @default(0)
   /// Praktické údaje (#543), vše nepovinné. Cena v Kč na osobu, celé číslo:
   /// 0 = zdarma, null = neuvedeno (nikdy se neukáže jako „zdarma“).
   priceCzk        Int?            @map("price")

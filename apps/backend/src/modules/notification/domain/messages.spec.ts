@@ -16,6 +16,7 @@ const event: NotifiedEvent = {
   address: 'Herna Karlín, Křižíkova 52, Praha 8',
   cancelReason: null,
   approvedCount: 3,
+  offAppCount: 0,
   maxParticipants: 6,
   organizerId: 'u1',
   emailOnJoin: false,
@@ -401,6 +402,25 @@ describe('composeMessage', () => {
     expect(message.email.action).toEqual({
       label: 'Zobrazit účastníky',
       url: 'https://hobbyhub.example/akce/e1#ucastnici',
+    });
+  });
+
+  it('the people off the app (#556) take places in the count, and the e-mail says how many', () => {
+    const message = composeMessage(
+      { type: 'participant-left', eventId: 'e1', participantId: 'u2' },
+      context({ event: { ...event, offAppCount: 2 } }),
+    );
+    expect(message.email.details).toContainEqual({
+      label: 'Přihlášených',
+      value: '5 z 6, z toho 2 mimo aplikaci',
+    });
+    const noMax = composeMessage(
+      { type: 'participant-left', eventId: 'e1', participantId: 'u2' },
+      context({ event: { ...event, offAppCount: 2, maxParticipants: null } }),
+    );
+    expect(noMax.email.details).toContainEqual({
+      label: 'Přihlášených',
+      value: '5, z toho 2 mimo aplikaci',
     });
   });
 

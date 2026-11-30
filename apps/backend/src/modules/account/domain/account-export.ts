@@ -76,6 +76,8 @@ export const exportOrganizedEventSelect = {
   address: true,
   minParticipants: true,
   maxParticipants: true,
+  // people going outside the app (#556), entered by the organizer
+  offAppCount: true,
   priceCzk: true,
   level: true,
   whatToBring: true,

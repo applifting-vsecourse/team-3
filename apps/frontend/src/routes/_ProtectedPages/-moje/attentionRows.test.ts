@@ -69,6 +69,19 @@ describe("attentionRows (PO-12, #536)", () => {
     ])
   })
 
+  // #556: the API's missingToMin (missingToMinimum) counts the people outside the app too
+  it("people outside the app count to the minimum", () => {
+    const filled = organized({ approvedCount: 2, offAppCount: 2, missingToMin: 0 })
+    expect(attentionRows([filled], [], now)).toEqual([])
+
+    const [still] = attentionRows(
+      [organized({ title: "Běh", approvedCount: 2, offAppCount: 1, missingToMin: 1 })],
+      [],
+      now,
+    )
+    expect(still).toMatchObject({ reason: "zítra v 17:30, do minima chybí 1" })
+  })
+
   it("48 h is the edge: later, or already started, it isn't urgent for the minimum", () => {
     const at = (startsAt: Date) => attentionRows([organized({ startsAt, ...short })], [], now)
     expect(at(hours(48))).toHaveLength(1)

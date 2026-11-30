@@ -31,6 +31,7 @@ export const reminderEvent = (): ReminderEvent => ({
   visibility: 'public',
   promotedUntil: null,
   minParticipants: 4,
+  offAppCount: 0,
   maxParticipants: 8,
   organizerUserId: 'organizer',
   organizer: reminderUser('organizer'),

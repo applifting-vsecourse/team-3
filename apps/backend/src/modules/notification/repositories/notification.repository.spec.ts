@@ -110,7 +110,11 @@ describe('NotificationRepository', () => {
 
     /** A transaction that runs on the same mock, the event row as `FOR SHARE` reads it. */
     const setup = (
-      event: { startsAt: Date; maxParticipants: number | null } | null,
+      event: {
+        startsAt: Date;
+        maxParticipants: number | null;
+        offAppCount: number;
+      } | null,
       approvedCount: number,
     ): DeepMockProxy<PrismaService> => {
       const prisma = mockDeep<PrismaService>();
@@ -124,6 +128,7 @@ describe('NotificationRepository', () => {
     const ahead = {
       startsAt: new Date('2026-12-05T17:00:00.000Z'),
       maxParticipants: 6,
+      offAppCount: 0,
     };
 
     it('a place really free: marks who waits and was not told of it yet, then gives them, the earliest first – all under the event’s lock', async () => {
@@ -141,6 +146,8 @@ describe('NotificationRepository', () => {
       const text = (sql as unknown as string[]).join('?');
       expect(text).toContain('"status" = \'published\'');
       expect(text).toContain('FOR SHARE');
+      // the people off the app take places too (#556)
+      expect(text).toContain('"offAppCount"');
       expect(prisma.participation.count).toHaveBeenCalledWith({
         where: { eventId: 'e1', status: 'approved' },
       });
@@ -191,6 +198,28 @@ describe('NotificationRepository', () => {
       expect(prisma.eventWaitlist.findMany).not.toHaveBeenCalled();
     });
 
+    it('full only because of the people off the app (#556): nobody is marked or told', async () => {
+      const prisma = setup({ ...ahead, offAppCount: 2 }, 4);
+
+      await expect(
+        new NotificationRepository(prisma).claimWaitlist('e1', now),
+      ).resolves.toEqual([]);
+      expect(prisma.eventWaitlist.updateMany).not.toHaveBeenCalled();
+      expect(prisma.eventWaitlist.findMany).not.toHaveBeenCalled();
+    });
+
+    it('fewer people off the app leave a place: the waitlist is told (#556)', async () => {
+      const prisma = setup({ ...ahead, offAppCount: 1 }, 4);
+      const jana = { id: 'u2', name: 'Jana', email: 'jana@example.com' };
+      prisma.eventWaitlist.findMany.mockResolvedValue([
+        { user: jana },
+      ] as never);
+
+      await expect(
+        new NotificationRepository(prisma).claimWaitlist('e1', now),
+      ).resolves.toEqual([jana]);
+    });
+
     it('full at one claim, a place free at a later one: the later one tells them', async () => {
       const prisma = setup(ahead, 6);
       const jana = { id: 'u2', name: 'Jana', email: 'jana@example.com' };
@@ -222,7 +251,11 @@ describe('NotificationRepository', () => {
       expect(notPublished.eventWaitlist.updateMany).not.toHaveBeenCalled();
 
       const started = setup(
-        { startsAt: new Date('2026-11-29T09:00:00.000Z'), maxParticipants: 6 },
+        {
+          startsAt: new Date('2026-11-29T09:00:00.000Z'),
+          maxParticipants: 6,
+          offAppCount: 0,
+        },
         1,
       );
       await expect(

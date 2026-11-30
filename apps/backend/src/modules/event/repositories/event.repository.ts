@@ -77,13 +77,21 @@ async function rearmWaitlistWhenFull(
 ): Promise<void> {
   const event = await tx.event.findUnique({
     where: { id: eventId },
-    select: { maxParticipants: true },
+    select: { maxParticipants: true, offAppCount: true },
   });
   if (!event) return;
   const approvedCount = await tx.participation.count({
     where: { eventId, status: 'approved' },
   });
-  if (!isFull(approvedCount, event.maxParticipants)) return;
+  // the people off the app (#556) take places like the approved
+  if (
+    !isFull(
+      { approvedCount, offAppCount: event.offAppCount },
+      event.maxParticipants,
+    )
+  ) {
+    return;
+  }
   await tx.eventWaitlist.updateMany({
     where: { eventId, notifiedAt: { not: null } },
     data: { notifiedAt: null },
@@ -791,7 +799,12 @@ export class EventRepository {
       await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
       const event = await tx.event.findUnique({
         where: { id: eventId },
-        select: { status: true, startsAt: true, maxParticipants: true },
+        select: {
+          status: true,
+          startsAt: true,
+          maxParticipants: true,
+          offAppCount: true,
+        },
       });
       if (!event) return null;
       const [participations, approvedCount] = await Promise.all([
@@ -812,6 +825,7 @@ export class EventRepository {
         startsAt: event.startsAt,
         maxParticipants: event.maxParticipants,
         approvedCount,
+        offAppCount: event.offAppCount,
         requestStatuses: userIds.map((userId) => statusOf.get(userId) ?? null),
       });
       if (!decision.ok) return decision;
@@ -848,6 +862,7 @@ export class EventRepository {
           endsAt: true,
           minParticipants: true,
           maxParticipants: true,
+          offAppCount: true,
         },
       });
       if (!event) return null;
@@ -857,8 +872,12 @@ export class EventRepository {
       const decision = decide({ ...event, approvedCount });
       if (!decision.ok) return decision;
       await tx.event.update({ where: { id }, data: decision.data });
-      // a lower maximum can fill the event: the waitlist waits for the next place (review #550)
-      if (decision.data.maxParticipants !== undefined) {
+      // a lower maximum or more people off the app (#556) can fill the event:
+      // the waitlist waits for the next place (review #550)
+      if (
+        decision.data.maxParticipants !== undefined ||
+        decision.data.offAppCount !== undefined
+      ) {
         await rearmWaitlistWhenFull(tx, id);
       }
       return decision;
@@ -1032,6 +1051,7 @@ async function readJoinStateLocked(
       startsAt: true,
       approvalMode: true,
       maxParticipants: true,
+      offAppCount: true,
       organizerUserId: true,
     },
   });
@@ -1052,5 +1072,7 @@ async function readJoinStateLocked(
     isOutsideGroup,
     existingStatus: existing?.status ?? null,
     approvedCount,
+    // the people off the app take places too (#556): full is full for the waitlist as well
+    offAppCount: event.offAppCount,
   };
 }

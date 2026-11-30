@@ -60,7 +60,7 @@ import {
 } from '@/modules/event/domain/promoted';
 import {
   decideWaitlist,
-  raisesMaximum,
+  freesPlace,
   WaitlistRefusal,
 } from '@/modules/event/domain/waitlist';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
@@ -685,8 +685,17 @@ export class EventsService {
         change,
       });
     }
-    // but the waiting want to know a place is free (PO-08, #547)
-    if (raisesMaximum(event.maxParticipants, allowed.maxParticipants)) {
+    // but the waiting want to know a place is free (PO-08, #547): a higher
+    // maximum, or fewer people off the app (#556)
+    if (
+      freesPlace(
+        {
+          maxParticipants: event.maxParticipants,
+          offAppCount: event.capacity.offAppCount,
+        },
+        allowed,
+      )
+    ) {
       this.notifications.notify({ type: 'place-freed', eventId: id });
     }
     return updated;

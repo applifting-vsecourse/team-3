@@ -12,6 +12,7 @@
  */
 import { formatShortStart } from '@/modules/notification/domain/format-when';
 import { escapeHtml } from '@/shared/text/escape-html';
+import { takenPlaces } from './capacity';
 import type { EventDetail } from './event';
 import { isEventOver } from './event-over';
 
@@ -67,11 +68,13 @@ const peopleLabel = (count: number): string => {
 export const previewOccupancy = (
   event: Pick<EventPreviewFacts, 'capacity' | 'maxParticipants'>,
 ): string => {
-  const { approvedCount, missingToMin, isFull } = event.capacity;
+  const { missingToMin, isFull } = event.capacity;
+  // people outside the app (#556) hold places too, as on the detail and the share images
+  const taken = takenPlaces(event.capacity);
   const count =
     event.maxParticipants === null
-      ? peopleLabel(approvedCount)
-      : `${approvedCount} z ${event.maxParticipants}`;
+      ? peopleLabel(taken)
+      : `${taken} z ${event.maxParticipants}`;
   if (missingToMin > 0) return `${count} · chybí ${missingToMin}`;
   return `${count} · ${isFull ? 'plno' : 'koná se'}`;
 };

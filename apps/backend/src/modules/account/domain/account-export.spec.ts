@@ -1,5 +1,6 @@
 import {
   exportFriendshipSelect,
+  exportOrganizedEventSelect,
   exportParticipantRatingGivenSelect,
   exportPartnerSkipSelect,
   exportProfileSelect,
@@ -231,6 +232,54 @@ describe('account export (B-080, GDPR art. 20)', () => {
       bioVisibility: true,
       pastEventsVisibility: true,
     });
+  });
+
+  // #556, review #566: the people off the app next to the limits and the practical info (#543)
+  it('has the organized events with the people off the app and the practical info', () => {
+    expect(exportOrganizedEventSelect).toMatchObject({
+      minParticipants: true,
+      maxParticipants: true,
+      offAppCount: true,
+      priceCzk: true,
+      level: true,
+      whatToBring: true,
+    });
+    const organized = {
+      id: 'e2',
+      title: 'Volejbal na Ládví',
+      description: null,
+      startsAt: at,
+      endsAt: null,
+      address: 'Ládví 1, Praha 8',
+      minParticipants: 4,
+      maxParticipants: 12,
+      offAppCount: 3,
+      priceCzk: 80,
+      level: 'beginner',
+      whatToBring: 'Pití',
+      approvalMode: 'open',
+      visibility: 'public',
+      status: 'published',
+      cancelReason: null,
+      createdAt: at,
+      activity: { name: 'Volejbal' },
+      locality: { name: 'Praha 8' },
+      group: null,
+    } satisfies AccountExportRows['organizedEvents'][number];
+    const data = toAccountExport(
+      'me',
+      { ...rows(), organizedEvents: [organized] },
+      now,
+    );
+    expect(data.organizedEvents).toEqual([
+      expect.objectContaining({
+        offAppCount: 3,
+        maxParticipants: 12,
+        priceCzk: 80,
+        activity: 'Volejbal',
+        group: null,
+      }),
+    ]);
   });
 
   it('says no photo when there is none', () => {

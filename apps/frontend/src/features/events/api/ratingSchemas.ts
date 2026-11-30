@@ -45,6 +45,8 @@ const ratedEventSchema = z.object({
   /** For an event of a group the organizer stars count to the group. */
   group: z.object({ id: z.string(), name: z.string() }).nullable(),
   approvedCount: z.number(),
+  // people going outside the app (#556): counted in the occupancy, no names
+  offAppCount: z.number().int().nonnegative().default(0),
   // above 0 it didn't take place: the card says „Nekonalo se“ (review #323)
   missingToMin: z.number(),
   // the organizer's own image (#77) for the card; none = the activity's photo

@@ -20,7 +20,13 @@ const event = (
   endsAt: null,
   address: 'Mírové náměstí 12, Ústí nad Orlicí',
   locality: { id: 'l1', slug: 'usti-nad-orlici', name: 'Ústí nad Orlicí' },
-  capacity: { approvedCount: 4, missingToMin: 2, freeSpots: 8, isFull: false },
+  capacity: {
+    approvedCount: 4,
+    offAppCount: 0,
+    missingToMin: 2,
+    freeSpots: 8,
+    isFull: false,
+  },
   maxParticipants: 12,
   imageKey: null,
   visibility: 'public',
@@ -202,6 +208,22 @@ describe('event link preview (#511)', () => {
 });
 
 describe('previewOccupancy (#511)', () => {
+  it('counts the people outside the app (#556) as the detail does', () => {
+    expect(
+      previewOccupancy(
+        event({
+          capacity: {
+            approvedCount: 3,
+            offAppCount: 2,
+            missingToMin: 0,
+            freeSpots: 7,
+            isFull: false,
+          },
+        }),
+      ),
+    ).toBe('5 z 12 · koná se');
+  });
+
   it('as the share images write it', () => {
     expect(previewOccupancy(event())).toBe('4 z 12 · chybí 2');
     expect(
@@ -209,6 +231,7 @@ describe('previewOccupancy (#511)', () => {
         event({
           capacity: {
             approvedCount: 8,
+            offAppCount: 0,
             missingToMin: 0,
             freeSpots: 4,
             isFull: false,
@@ -222,6 +245,7 @@ describe('previewOccupancy (#511)', () => {
           maxParticipants: 8,
           capacity: {
             approvedCount: 8,
+            offAppCount: 0,
             missingToMin: 0,
             freeSpots: 0,
             isFull: true,
@@ -238,6 +262,7 @@ describe('previewOccupancy (#511)', () => {
           maxParticipants: null,
           capacity: {
             approvedCount: 3,
+            offAppCount: 0,
             missingToMin: 0,
             freeSpots: null,
             isFull: false,

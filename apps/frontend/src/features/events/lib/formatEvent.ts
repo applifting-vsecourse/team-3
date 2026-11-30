@@ -1,6 +1,6 @@
 import type { CapacityStatus } from "@/components/StatusBadge/StatusBadge"
 import { inSentence } from "@/lib/inSentence"
-import { missedMinimumLabel, wasHeld } from "@/lib/occupancy"
+import { missedMinimumLabel, takenCount, wasHeld } from "@/lib/occupancy"
 
 import {
   PUBLIC_EVENTS_LIMIT,
@@ -242,7 +242,8 @@ export function capacityStatus(event: PublicEvent): CapacityStatus {
  * (#61): „do minima chyběli 2 lidé“. That it was members-only is the card's tag (QA-13).
  */
 export function pastEventFacts(event: GroupEvent): string {
-  const count = event.approvedCount
+  // the people off the app came too (#556); members-only is the card's tag (QA-13)
+  const count = takenCount(event)
   if (!wasHeld(event)) return inSentence(missedMinimumLabel(event))
   return count === 1
     ? "sešel se 1"

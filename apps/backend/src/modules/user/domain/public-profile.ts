@@ -1,4 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
+import { missingToMinimum } from '@/modules/event/domain/capacity';
 import { eventOverWhere, isEventOver } from '@/modules/event/domain/event-over';
 import type { ProfileVisibility } from '@/modules/profile/domain/profile';
 import {
@@ -62,6 +63,7 @@ export type PublicEventRecord = EventBoundary & {
   locality: PublicPlace;
   activity: PublicActivity;
   minParticipants: number;
+  offAppCount: number;
   _count: { participations: number };
 };
 /** An event the person went to (#64): a public one of someone else's, with its ratings' event stars. */
@@ -88,6 +90,8 @@ export type PublicOrganizedEvent = {
   locality: PublicPlace;
   activity: PublicActivity;
   approvedCount: number;
+  /** People who went outside the app (#556); they count to the minimum. */
+  offAppCount: number;
   /** Above 0 it didn't take place: the card says „Nekonalo se“, as its detail (review #323). */
   missingToMin: number;
   rating: RatingSummary;
@@ -202,10 +206,11 @@ function pastEventCard(
       },
     },
     approvedCount: event._count.participations,
-    missingToMin: Math.max(
-      0,
-      event.minParticipants - event._count.participations,
-    ),
+    offAppCount: event.offAppCount,
+    missingToMin: missingToMinimum(event.minParticipants, {
+      approvedCount: event._count.participations,
+      offAppCount: event.offAppCount,
+    }),
     rating: summarizeStars(eventStars),
   };
 }

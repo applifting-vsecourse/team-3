@@ -140,6 +140,7 @@ export class EventsController {
         endsAt: body.endsAt ? new Date(body.endsAt) : null,
         minParticipants: body.minParticipants,
         maxParticipants: body.maxParticipants ?? null,
+        offAppCount: body.offAppCount ?? 0,
         approvalMode: body.approvalMode,
         emailOnJoin: body.emailOnJoin ?? false,
         groupId: body.groupId ?? null,

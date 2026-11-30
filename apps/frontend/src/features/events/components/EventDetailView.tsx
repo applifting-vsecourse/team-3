@@ -20,7 +20,13 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { photoOf } from "@/lib/image"
-import { gatheredLabel, missedMinimumLabel, occupancyInBand, wasHeld } from "@/lib/occupancy"
+import {
+  gatheredLabel,
+  missedMinimumLabel,
+  occupancyInBand,
+  takenCount,
+  wasHeld,
+} from "@/lib/occupancy"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
@@ -207,7 +213,7 @@ export function EventDetailView({
     <div className="flex items-center gap-2">
       <StatusBadge status={{ kind: wasHeld(event) ? "past" : "not-held" }} />
       <span className="text-sm text-muted-foreground">
-        {wasHeld(event) ? gatheredLabel(event.approvedCount) : missedMinimumLabel(event)}
+        {wasHeld(event) ? gatheredLabel(takenCount(event)) : missedMinimumLabel(event)}
       </span>
     </div>
   ) : (
@@ -215,6 +221,7 @@ export function EventDetailView({
       // a phone has no panel: the bar lies on the page
       surface={isDesktop ? "card" : "background"}
       approvedCount={event.approvedCount}
+      offAppCount={event.offAppCount}
       minParticipants={event.minParticipants}
       maxParticipants={event.maxParticipants}
       missingToMin={event.missingToMin}
@@ -341,6 +348,7 @@ export function EventDetailView({
     (isCancelled && !event.participants ? null : (
       <EventParticipants
         approvedCount={event.approvedCount}
+        offAppCount={event.offAppCount}
         maxParticipants={event.maxParticipants}
         participants={event.participants}
         isWaitingForApproval={event.myParticipation === "pending"}

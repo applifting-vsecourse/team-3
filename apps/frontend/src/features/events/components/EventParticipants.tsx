@@ -2,13 +2,15 @@ import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
 import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
-import { occupancyCount } from "@/lib/occupancy"
+import { occupancyCount, offAppExtra, offAppOnlyClause, takenCount } from "@/lib/occupancy"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 
 type EventParticipantsProps = {
   approvedCount: number
-  /** „Kdo jde · 4 z 5“ — approved of the maximum, as everywhere else (#189). */
+  /** People going outside the app (#556): in the count, and „+5 mimo aplikaci“ after the names. */
+  offAppCount: number
+  /** „Kdo jde · 4 z 5“ — everyone who goes of the maximum, as everywhere else (#189). */
   maxParticipants: number | null
   /** Who gets them is the backend's `canSeeParticipants`; without them only the count shows. */
   participants: EventDetail["participants"]
@@ -31,6 +33,7 @@ type EventParticipantsProps = {
  */
 export function EventParticipants({
   approvedCount,
+  offAppCount,
   maxParticipants,
   participants,
   isWaitingForApproval = false,
@@ -47,6 +50,10 @@ export function EventParticipants({
     : null
   const nameOf = (person: { id: string; name: string }) =>
     person.id === viewerId ? "Ty" : person.name
+  // why the count is more than the names (#556): they have none to show
+  const extra = offAppExtra(offAppCount)
+  // nobody from the app yet: a whole clause, not „+5“ mid-sentence (review #566)
+  const offAppOnly = offAppOnlyClause(offAppCount, isClosed)
 
   return (
     <section className="flex flex-col gap-2">
@@ -54,13 +61,18 @@ export function EventParticipants({
           reads as signing in; „Kdo jde“ matches the viewer's „Jdu“ */}
       <h2 className="type-card-heading">
         {isOver
-          ? `Kdo byl · ${approvedCount}`
-          : `Kdo jde · ${occupancyCount({ approvedCount, maxParticipants })}`}
+          ? `Kdo byl · ${takenCount({ approvedCount, offAppCount })}`
+          : `Kdo jde · ${occupancyCount({ approvedCount, offAppCount, maxParticipants })}`}
       </h2>
       {/* nobody yet, whoever looks: no names to promise (review #269) */}
       {approvedCount === 0 ? (
         <p className="text-sm text-muted-foreground">
-          {isClosed ? "Nikdo se nepřihlásil." : "Zatím se nikdo nepřihlásil."}
+          {offAppOnly
+            ? // only the organizer's people so far (#556): nobody from the app to name
+              `Z aplikace ${isClosed ? "nikdo nebyl" : "zatím nikdo nejde"}, ${offAppOnly}.`
+            : isClosed
+              ? "Nikdo se nepřihlásil."
+              : "Zatím se nikdo nepřihlásil."}
         </p>
       ) : !people ? (
         // Figma A-05d adds „Do minima chybí jeden.“; the bar and the band already say it.
@@ -101,6 +113,7 @@ export function EventParticipants({
           >
             {people.map(nameOf).join(", ")}
           </p>
+          {extra ? <p className="text-sm text-muted-foreground">{extra}</p> : null}
         </>
       )}
     </section>

@@ -24,6 +24,7 @@ export const anEvent = (overrides: Partial<PublicEvent> = {}): PublicEvent => ({
   maxParticipants: 12,
   approvalMode: "open",
   approvedCount: 4,
+  offAppCount: 0,
   missingToMin: 0,
   freeSpots: 8,
   isFull: false,

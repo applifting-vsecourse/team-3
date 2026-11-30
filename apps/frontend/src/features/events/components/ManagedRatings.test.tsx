@@ -43,6 +43,7 @@ const event = {
   minParticipants: 4,
   maxParticipants: 12,
   approvedCount: 5,
+  offAppCount: 0,
   missingToMin: 0,
   freeSpots: 7,
   isFull: false,

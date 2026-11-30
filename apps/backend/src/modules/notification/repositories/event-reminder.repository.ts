@@ -80,6 +80,7 @@ export class EventReminderRepository {
         visibility: true,
         promotedUntil: true,
         minParticipants: true,
+        offAppCount: true,
         maxParticipants: true,
         organizerUserId: true,
         organizer: { select: recipientSelect },

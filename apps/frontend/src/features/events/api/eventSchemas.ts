@@ -27,6 +27,8 @@ export const publicEventSchema = z.object({
   // `approval`: a request the organizer approves; the landing page asks instead of promising (QA-06)
   approvalMode: z.enum(["open", "approval"]),
   approvedCount: z.number(),
+  // people going outside the app (#556): counted in the occupancy, no names
+  offAppCount: z.number().int().nonnegative().default(0),
   missingToMin: z.number(),
   freeSpots: z.number().nullable(),
   isFull: z.boolean(),
@@ -220,6 +222,8 @@ export type EventInput = {
   /** Null: no maximum (PO 26. 11.); when editing it removes the one there was. */
   maxParticipants: number | null
   approvalMode: "open" | "approval"
+  /** People going outside the app (#556); 0 when left empty. With the approved never above the maximum. */
+  offAppCount?: number
   /** An e-mail to the organizer for each sign-up to an open event (#86); off by default. */
   emailOnJoin?: boolean
   /** A group's event (B-055), created by one of its admins; only when creating. */

@@ -1,5 +1,6 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import { missingToMinimum } from '@/modules/event/domain/capacity';
 import { EventViewer } from '@/modules/event/domain/event-viewer';
 import {
   publicEventInclude,
@@ -48,6 +49,8 @@ export type RatableEvent = {
   /** Below its minimum it didn't take place (EVENT_NOT_HELD). */
   minParticipants: number;
   approvedCount: number;
+  /** People off the app (#556): they count to the minimum, nobody rates them. */
+  offAppCount: number;
 };
 
 /** An approved participant with the organizer's rating of them. */
@@ -69,6 +72,7 @@ const ratedEventSelect = {
   endsAt: true,
   organizerUserId: true,
   minParticipants: true,
+  offAppCount: true,
   _count: {
     select: { participations: { where: { status: 'approved' } } },
   },
@@ -340,6 +344,7 @@ async function readSnapshot(
       endsAt: event.endsAt,
       minParticipants: event.minParticipants,
       approvedCount: event._count.participations,
+      offAppCount: event.offAppCount,
       organizerUserId: event.organizerUserId,
       raterId: userId,
       participationStatus: participation?.status ?? null,
@@ -411,9 +416,10 @@ function toRatedEvent(event: PublicEventRow): RatedEvent {
     group: event.group,
     imageKey: event.imageKey,
     approvedCount: event._count.participations,
-    missingToMin: Math.max(
-      0,
-      event.minParticipants - event._count.participations,
-    ),
+    offAppCount: event.offAppCount,
+    missingToMin: missingToMinimum(event.minParticipants, {
+      approvedCount: event._count.participations,
+      offAppCount: event.offAppCount,
+    }),
   };
 }

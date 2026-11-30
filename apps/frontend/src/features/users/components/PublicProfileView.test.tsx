@@ -119,6 +119,7 @@ describe("public profile", () => {
                 category: { id: "sport", slug: "sport", name: "Sport", icon: "ball" },
               },
               approvedCount: 3,
+              offAppCount: 0,
               missingToMin: 0,
               rating: { average: 4, count: 1 },
             },
@@ -211,6 +212,7 @@ const anUpcomingEvent = (id: string, title: string): PublicUpcomingEvent => ({
   maxParticipants: 12,
   approvalMode: "open",
   approvedCount: 5,
+  offAppCount: 0,
   missingToMin: 1,
   freeSpots: 7,
   isFull: false,
@@ -359,6 +361,7 @@ describe("photo, bio and visited events (B-014, #64)", () => {
       category: { id: "s", slug: "sport", name: "Sport", icon: "ball" },
     },
     approvedCount: 6,
+    offAppCount: 0,
     missingToMin: 0,
     rating: { average: null, count: 0 },
   })

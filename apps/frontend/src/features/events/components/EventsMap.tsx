@@ -1,5 +1,5 @@
 import { MapView, type MapArea, type MapCenter, type MapPinData } from "@/components/map/MapView"
-import { gatheredLabel, missingLabel, wasHeld } from "@/lib/occupancy"
+import { gatheredLabel, missingLabel, takenCount, wasHeld } from "@/lib/occupancy"
 
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
 
@@ -22,7 +22,7 @@ export const toPastPin = (event: PublicEvent): MapPinData => ({
   lng: event.lng,
   variant: "past",
   label: wasHeld(event)
-    ? `${event.title} · proběhlo · ${gatheredLabel(event.approvedCount).toLocaleLowerCase("cs")}`
+    ? `${event.title} · proběhlo · ${gatheredLabel(takenCount(event)).toLocaleLowerCase("cs")}`
     : `${event.title} · nekonalo se`,
 })
 

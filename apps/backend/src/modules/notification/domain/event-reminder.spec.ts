@@ -13,6 +13,7 @@ import {
   eventReminderKey,
   eventReminders,
   isDue,
+  occupancy,
   organizerOverviewDue,
   peopleCount,
   relativeDay,
@@ -55,6 +56,27 @@ describe('who gets a reminder', () => {
       'participant:bob',
       'organizer-24h-in-app:organizer',
       'organizer-24h:organizer',
+    ]);
+  });
+
+  it('the people off the app (#556) count to the minimum: reached, no overview', () => {
+    // 2 approved + 2 off the app of a minimum of 4
+    // reached: the participants' reminders and the organizer's „Zítra pořádáš“ (#552)
+    expect(sent({ ...reminderEvent(), offAppCount: 2 }, before(23))).toEqual([
+      'participant-in-app:alice',
+      'participant:alice',
+      'participant-in-app:bob',
+      'participant:bob',
+      'organizer-in-app:organizer',
+      'organizer:organizer',
+    ]);
+    expect(sent({ ...reminderEvent(), offAppCount: 2 }, before(47))).toEqual(
+      [],
+    );
+    // 2 + 1 of 4: still short, the overview goes
+    expect(sent({ ...reminderEvent(), offAppCount: 1 }, before(47))).toEqual([
+      'organizer-48h-in-app:organizer',
+      'organizer-48h:organizer',
     ]);
   });
 
@@ -516,6 +538,28 @@ describe('Czech wording', () => {
     expect(email.details).toContainEqual({
       label: 'Obsazenost',
       value: '2 z minima 4',
+    });
+  });
+
+  it('„Zítra pořádáš“ counts the people off the app (#556) in the occupancy', () => {
+    // 2 approved + 2 off the app of a maximum of 8, as the detail says
+    expect(occupancy({ ...reminderEvent(), offAppCount: 2 })).toBe('4 z 8');
+    expect(
+      occupancy({ ...reminderEvent(), offAppCount: 2, maxParticipants: null }),
+    ).toBe('4');
+  });
+
+  it('the overview counts the people off the app (#556) and says how many they are', () => {
+    const { email, subject } = composeOrganizerOverview(
+      { ...reminderEvent(), minParticipants: 6, offAppCount: 1 },
+      before(23),
+      'https://hobbyhub.test',
+      false,
+    );
+    expect(subject).toBe('Do minima chybí 3 lidé: Večer u deskovek');
+    expect(email.details).toContainEqual({
+      label: 'Obsazenost',
+      value: '3 z minima 6 (1 mimo aplikaci)',
     });
   });
 

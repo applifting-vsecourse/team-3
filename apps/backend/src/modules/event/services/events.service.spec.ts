@@ -60,7 +60,7 @@ const anEvent = (id: string, approvedCount: number): PublicEvent => ({
   maxParticipants: 6,
   approvalMode: 'open',
   capacity: computeCapacity(
-    { minParticipants: 3, maxParticipants: 6 },
+    { minParticipants: 3, maxParticipants: 6, offAppCount: 0 },
     approvedCount,
   ),
   isPromoted: false,
@@ -573,7 +573,7 @@ describe('EventsService.getEventDetail', () => {
       const { service } = setup(
         aDetail({
           capacity: computeCapacity(
-            { minParticipants: 3, maxParticipants: 6 },
+            { minParticipants: 3, maxParticipants: 6, offAppCount: 0 },
             6,
           ),
         }),
@@ -768,6 +768,7 @@ describe('EventsService.createEvent', () => {
     endsAt: null,
     minParticipants: 3,
     maxParticipants: 6,
+    offAppCount: 0,
     approvalMode: 'open',
     emailOnJoin: false,
     groupId: null,
@@ -1093,6 +1094,7 @@ describe('EventsService participation', () => {
         isOutsideGroup: false,
         existingStatus: null,
         approvedCount: 2,
+        offAppCount: 0,
       }),
     );
     repository.findParticipationStatus.mockResolvedValue('approved');
@@ -1192,6 +1194,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: detail.startsAt,
         endsAt: detail.endsAt,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1221,6 +1224,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1244,6 +1248,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1270,6 +1275,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1293,6 +1299,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1322,6 +1329,7 @@ describe('EventsService.updateEvent', () => {
         startsAt: aDetail().startsAt,
         endsAt: null,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -1409,6 +1417,7 @@ describe('EventsService: the waitlist (PO-08, #547)', () => {
     isOutsideGroup: false,
     existingStatus: null,
     approvedCount: 6,
+    offAppCount: 0,
     ...overrides,
   });
 
@@ -1958,6 +1967,7 @@ describe('EventsService.decideRequests (#53)', () => {
           startsAt: detail.startsAt,
           maxParticipants: 6,
           approvedCount: 2,
+          offAppCount: 0,
           requestStatuses: userIds.map(() => 'pending'),
         }),
     );
@@ -2016,6 +2026,7 @@ describe('EventsService.decideRequests (#53)', () => {
           startsAt: aDetail().startsAt,
           maxParticipants: 6,
           approvedCount: 6,
+          offAppCount: 0,
           requestStatuses: userIds.map(() => 'pending'),
         }),
     );
@@ -2040,6 +2051,7 @@ describe('EventsService.decideRequests (#53)', () => {
           startsAt: aDetail().startsAt,
           maxParticipants: 6,
           approvedCount: 2,
+          offAppCount: 0,
           requestStatuses: ['withdrawn'],
         }),
     );
@@ -2084,6 +2096,7 @@ describe('EventsService notifications (#177)', () => {
     isOutsideGroup: false,
     existingStatus: null,
     approvedCount: 2,
+    offAppCount: 0,
   });
 
   const setup = (
@@ -2113,6 +2126,7 @@ describe('EventsService notifications (#177)', () => {
         startsAt: detail.startsAt,
         endsAt: detail.endsAt,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
@@ -2124,6 +2138,7 @@ describe('EventsService notifications (#177)', () => {
           startsAt,
           maxParticipants: 6,
           approvedCount: 2,
+          offAppCount: 0,
           requestStatuses: userIds.map(() => 'pending'),
         }),
     );
@@ -2342,6 +2357,34 @@ describe('EventsService notifications (#177)', () => {
       }
     });
 
+    // #556: a person off the app who doesn't come leaves a place like a sign-off
+    const withOffApp = (offAppCount: number): EventDetail =>
+      aDetail({ capacity: { ...aDetail().capacity, offAppCount } });
+
+    it('fewer people off the app tell the waitlist a place is free', async () => {
+      for (const offAppCount of [1, 0]) {
+        const { notifications, service } = setup(withOffApp(2));
+
+        await service.updateEvent('e1', 'u1', { offAppCount }, now);
+
+        expect(notifications.notify).toHaveBeenCalledTimes(1);
+        expect(notifications.notify).toHaveBeenCalledWith({
+          type: 'place-freed',
+          eventId: 'e1',
+        });
+      }
+    });
+
+    it('the same or more people off the app free nothing', async () => {
+      for (const offAppCount of [2, 3]) {
+        const { notifications, service } = setup(withOffApp(2));
+
+        await service.updateEvent('e1', 'u1', { offAppCount }, now);
+
+        expect(notifications.notify).not.toHaveBeenCalled();
+      }
+    });
+
     it('a refused change says nothing', async () => {
       const { notifications, service } = setup(
         aDetail({ status: 'cancelled' }),
@@ -2545,6 +2588,7 @@ describe('EventsService notifications (#177)', () => {
       address: 'Herna Karlín, Praha 8',
       cancelReason: 'Herna má zavřeno.',
       approvedCount: 2,
+      offAppCount: 0,
       maxParticipants: 6,
       organizerId: 'u1',
       emailOnJoin: false,
@@ -3045,6 +3089,7 @@ describe('EventsService and the superadmin (#308)', () => {
         startsAt: detail.startsAt,
         endsAt: detail.endsAt,
         approvedCount: 2,
+        offAppCount: 0,
         minParticipants: 3,
         maxParticipants: 6,
       }),
