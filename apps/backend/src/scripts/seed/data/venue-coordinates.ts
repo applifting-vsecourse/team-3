@@ -394,6 +394,7 @@ export const VENUE_COORDINATES: Record<string, { lat: number; lng: number }> = {
     lng: 14.47779,
   },
   'Tělocvična gymnázia, Komenského 89, Písek': { lat: 49.30671, lng: 14.15204 },
+  // GPS from the school's own website (#385), not Nominatim: keep it when re-checking against OSM
   'Tělocvična gymnázia, T. G. Masaryka 106, Ústí nad Orlicí': {
     lat: 49.971691,
     lng: 16.396996,
