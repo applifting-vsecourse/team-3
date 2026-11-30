@@ -1426,7 +1426,7 @@ describe('EventsService: the waitlist (PO-08, #547)', () => {
     [
       { isOrganizer: true },
       'ORGANIZER_WAITLIST',
-      'Na vlastní akci se na místo nečeká. Můžeš zvýšit maximum.',
+      'Na akci, kterou spravuješ, se na místo nečeká. Můžeš zvýšit maximum.',
     ],
     [
       { existingStatus: 'approved' as const },
@@ -1450,6 +1450,22 @@ describe('EventsService: the waitlist (PO-08, #547)', () => {
     expect((error as ConflictException).getResponse()).toEqual({
       code,
       message,
+    });
+  });
+
+  it('an admin of the group manages the event: refused like the organizer (review #550)', async () => {
+    const { repository, service } = setup();
+    repository.findEventDetail.mockResolvedValue(groupEventDetail());
+    repository.findActiveGroupRole.mockResolvedValue('admin');
+    repository.joinWaitlist.mockImplementation(async (_e, _u, decide) =>
+      decide(fullState()),
+    );
+
+    const error = await service.joinWaitlist('e1', 'u9', now).catch((e) => e);
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'ORGANIZER_WAITLIST',
     });
   });
 

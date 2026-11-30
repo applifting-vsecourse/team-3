@@ -9,7 +9,7 @@ export type WaitlistRefusal =
   | Exclude<ParticipationRefusal, 'EVENT_FULL'>
   /** There is a place: join instead of waiting. */
   | 'NOT_FULL'
-  /** The organizer doesn't wait for their own event: they can raise the maximum. */
+  /** Who manages the event (organizer, group admin) doesn't wait: they can raise the maximum. */
   | 'ORGANIZER_WAITLIST';
 
 export type WaitlistDecision =
@@ -21,11 +21,18 @@ export type WaitlistDecision =
  * checks holds here too – not on a cancelled, deactivated or started event,
  * not twice, not after being rejected or removed, not outside the group of a
  * members-only event – and an event with a free place is joined, not waited
- * for. The organizer manages the maximum instead. Waiting takes no place and
- * counts nowhere: it is a separate table, not a participation.
+ * for. Who manages the event – the organizer, or an admin of its group
+ * (`canManage`, review #550) – raises the maximum instead. Waiting takes no
+ * place and counts nowhere: it is a separate table, not a participation.
  */
-export function decideWaitlist(state: JoinState, now: Date): WaitlistDecision {
-  if (state.isOrganizer) return { ok: false, refusal: 'ORGANIZER_WAITLIST' };
+export function decideWaitlist(
+  state: JoinState,
+  now: Date,
+  canManage = false,
+): WaitlistDecision {
+  if (state.isOrganizer || canManage) {
+    return { ok: false, refusal: 'ORGANIZER_WAITLIST' };
+  }
   const join = decideJoin(state, now);
   if (join.ok) return { ok: false, refusal: 'NOT_FULL' };
   if (join.refusal === 'EVENT_FULL') return { ok: true };

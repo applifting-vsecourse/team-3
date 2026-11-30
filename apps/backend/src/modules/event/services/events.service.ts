@@ -109,7 +109,7 @@ const WAITLIST_REFUSAL_MESSAGES: Record<
 > = {
   NOT_FULL: 'Na akci je volné místo, přihlas se rovnou.',
   ORGANIZER_WAITLIST:
-    'Na vlastní akci se na místo nečeká. Můžeš zvýšit maximum.',
+    'Na akci, kterou spravuješ, se na místo nečeká. Můžeš zvýšit maximum.',
 };
 
 const waitlistRefused = (refusal: WaitlistRefusal): HttpException =>
@@ -903,11 +903,13 @@ export class EventsService {
     now: Date = new Date(),
   ): Promise<EventDetailView> {
     // the same 404 and 403 MEMBERS_ONLY as joining: seeing an event lets nobody wait
-    await this.findVisibleEvent(eventId, userId, now);
+    const { viewer } = await this.findVisibleEvent(eventId, userId, now);
+    // a group admin manages it like the organizer: raises the maximum (review #550)
+    const canManage = canManageEvent(viewer);
     const decision = await this.eventRepository.joinWaitlist(
       eventId,
       userId,
-      (state) => decideWaitlist(state, now),
+      (state) => decideWaitlist(state, now, canManage),
     );
     if (!decision) throw new NotFoundException('Akce neexistuje.');
     if (!decision.ok) throw waitlistRefused(decision.refusal);

@@ -50,6 +50,13 @@ describe('decideWaitlist (PO-08, #547)', () => {
     });
   });
 
+  it('a group admin manages it too: refused the same way (review #550)', () => {
+    expect(decideWaitlist(full(), now, true)).toEqual({
+      ok: false,
+      refusal: 'ORGANIZER_WAITLIST',
+    });
+  });
+
   it.each([
     [{ existingStatus: 'approved' as const }, 'ALREADY_JOINED'],
     [{ existingStatus: 'pending' as const }, 'ALREADY_JOINED'],
