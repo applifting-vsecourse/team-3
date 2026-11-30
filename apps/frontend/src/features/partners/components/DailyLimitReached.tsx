@@ -8,7 +8,7 @@ import { DAILY_LIMIT_REACHED, PLUS_LIMIT_HINT } from "@/features/partners/lib/pa
  * Today's „Přidat“ is used up (#473, research › Limit): one quiet sentence under the buttons,
  * which „Přidat“ points at through `aria-describedby`. The card, „Teď ne“ and „Vrátit“ stay.
  * Only with the paid plan on a second sentence and a link (never primary: lime stays „Přidat“);
- * no countdown, no blinking, no dialog opening by itself. Who already has Plus gets no shouldUpsell.
+ * no countdown, no blinking, no dialog opening by itself. Who already has Plus gets no upsell.
  */
 export function DailyLimitReached({
   id,

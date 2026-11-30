@@ -513,8 +513,6 @@ export class EventRepository {
    * Cancels the event (B-028): it is never deleted, only marked, with the
    * reason the participants see. Conditional on it still being published and
    * ahead, so of two cancels at once only one writes; false when none did.
-   */
-  /**
    * Cancelling ends the event's topping (#69) and gives the running one back to its organizer,
    * in the same transaction: either both happen or neither.
    */

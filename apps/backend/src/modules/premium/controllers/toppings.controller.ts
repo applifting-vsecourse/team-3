@@ -1,3 +1,4 @@
+import { TOPPING_DAYS } from '@/modules/premium/domain/topping';
 import { PremiumService } from '@/modules/premium/services/premium.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -50,8 +51,7 @@ export class ToppingsController {
   @HttpCode(200)
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiOperation({
-    summary:
-      'Top the event with one topping (the plan’s first): on top for 3 days, at most until it starts',
+    summary: `Top the event with one topping (the plan’s first): on top for ${TOPPING_DAYS} days, at most until it starts, in the lists with a place and on the home page of a locality`,
   })
   @ApiResponse({ status: 200, type: ToppedResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })

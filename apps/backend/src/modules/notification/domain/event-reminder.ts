@@ -226,6 +226,8 @@ export function composeOrganizerOverview(
       ],
       quote: null,
       action: { label: 'Sdílet odkaz', url: eventUrl(frontendUrl, event.id) },
+      // #568 and #553 change these links too: whoever merges second keeps „Topovat akci“, and
+      // it stays `?topovat=1` (the dialog), not `#sprava` like the management links of #568
       links: [
         ...(offersTopping
           ? [
