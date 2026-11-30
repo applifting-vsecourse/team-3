@@ -1,6 +1,9 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
-import { inviteJoinedText } from '@/modules/notification/domain/messages';
+import {
+  composeFriendInApp,
+  type InAppMessage,
+} from '@/modules/notification/domain/in-app';
 import { mockDeep, type DeepMockProxy } from 'jest-mock-extended';
 import {
   activeFriendsOfWhere,
@@ -256,26 +259,49 @@ describe('FriendshipRepository.mutualFriendships (#473)', () => {
 
 describe('requestNoticeWhere (review #564)', () => {
   const where = requestNoticeWhere(B, A);
-  const [ordinary, invite] = where.OR as Prisma.NotificationWhereInput[];
-  // the row's text, matched the way Postgres `endsWith` does
-  const dropsInviteNotice = (text: string): boolean =>
-    invite.type === 'friend_invite_joined' &&
-    text.endsWith((invite.text as { endsWith: string }).endsWith);
+  // what the centre stores for the invite's notice (the type the code writes)
+  const inviteNotice = (
+    friendship: 'requested' | 'friends' | null,
+  ): InAppMessage =>
+    composeFriendInApp(
+      { type: 'friend-invite-joined', fromId: A, toId: B, friendship },
+      { id: A, name: 'Jana' },
+    );
+  // a row matches when its type is one of the request's, whatever its text says
+  const drops = (row: { type: string; text: string }): boolean =>
+    (where.type as { in: string[] }).in.includes(row.type);
 
   it('the addressee’s upozornění about this requester only', () => {
     expect(where).toMatchObject({ userId: B, targetId: A });
   });
 
-  it('the ordinary request’s upozornění always', () => {
-    expect(ordinary).toEqual({ type: 'friend_request' });
+  it('by type, never by text', () => {
+    expect(where).toEqual({
+      userId: B,
+      targetId: A,
+      type: { in: ['friend_request', 'friend_invite_joined_request'] },
+    });
+    expect(where).not.toHaveProperty('text');
+    expect(where).not.toHaveProperty('OR');
   });
 
-  it('the invite’s notice when it carries the request', () => {
-    expect(dropsInviteNotice(inviteJoinedText('Jana', 'requested'))).toBe(true);
+  it('the ordinary request’s upozornění always', () => {
+    expect(
+      drops({
+        type: 'friend_request',
+        text: 'Jana ti posílá žádost o přátelství.',
+      }),
+    ).toBe(true);
+  });
+
+  it('the invite’s notice when it carries the request, even reworded later', () => {
+    const notice = inviteNotice('requested');
+    expect(notice.type).toBe('friend_invite_joined_request');
+    expect(drops({ ...notice, text: 'Jana je tu díky tobě.' })).toBe(true);
   });
 
   it('never „je nově díky tvé pozvánce.“ after „Teď ne“, nor „Jste přátelé.“', () => {
-    expect(dropsInviteNotice(inviteJoinedText('Jana', null))).toBe(false);
-    expect(dropsInviteNotice(inviteJoinedText('Jana', 'friends'))).toBe(false);
+    expect(drops(inviteNotice(null))).toBe(false);
+    expect(drops(inviteNotice('friends'))).toBe(false);
   });
 });

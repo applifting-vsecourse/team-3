@@ -342,7 +342,11 @@ describe('composeFriendInApp (#307)', () => {
       } as const;
       const inApp = composeFriendInApp(notification, petr);
       expect(inApp).toEqual({
-        type: 'friend_invite_joined',
+        // with the request its own type, so deciding it deletes the notice (review #564)
+        type:
+          friendship === 'requested'
+            ? 'friend_invite_joined_request'
+            : 'friend_invite_joined',
         targetType: 'user',
         targetId: 'u7',
         text,
@@ -405,6 +409,7 @@ describe('notificationPath', () => {
     ['event_rated', '/akce/e1/sprava'],
     ['participant_rated', '/profil'],
     ['friend_invite_joined', '/uzivatele/e1'],
+    ['friend_invite_joined_request', '/uzivatele/e1'],
   ])('%s leads to %s', (type, path) => {
     expect(notificationPath(type, 'e1')).toBe(path);
   });

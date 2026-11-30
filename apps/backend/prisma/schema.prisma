@@ -827,7 +827,10 @@ enum NotificationType {
   friend_accepted
   event_rated
   participant_rated
+  /// #406: někdo se zaregistroval přes pozvánku, bez žádosti o přátelství (po „Teď ne“, nebo už jsou přátelé)
   friend_invite_joined
+  /// #554: totéž se žádostí o přátelství, která čeká na zvoucího; s vyřízením žádosti zmizí jako `friend_request` (review #564)
+  friend_invite_joined_request
 
   @@map("notification_type")
 }

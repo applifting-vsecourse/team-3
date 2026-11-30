@@ -25,7 +25,7 @@ export function InviteInvalid({
     <main className="flex-1">
       <PageBand
         title="Pozvánka už neplatí"
-        description="Odkaz je neplatný, nebo ho mezitím nahradil nový. Popros o aktuální odkaz toho, kdo ti ho poslal."
+        description="Odkaz je neplatný, nebo ho mezitím nahradil nový. Popros o aktuální odkaz toho, od koho ho máš."
       >
         <div className="flex flex-wrap gap-3 pt-1">
           {isVisitor ? (

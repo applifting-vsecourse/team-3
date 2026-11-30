@@ -14,7 +14,7 @@ describe("„Pozvánka už neplatí“ (#554)", () => {
     ).toBeInTheDocument()
     expect(
       screen.getByText(
-        "Odkaz je neplatný, nebo ho mezitím nahradil nový. Popros o aktuální odkaz toho, kdo ti ho poslal.",
+        "Odkaz je neplatný, nebo ho mezitím nahradil nový. Popros o aktuální odkaz toho, od koho ho máš.",
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Zaregistrovat se" })).toHaveAttribute(

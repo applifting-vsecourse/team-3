@@ -1,12 +1,11 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
-import { Prisma } from '@/generated/prisma/client';
+import { Prisma, type NotificationType } from '@/generated/prisma/client';
 import type { FriendshipRecord } from '@/modules/friendship/domain/friend-list';
 import {
   friendshipPairKey,
   type FriendshipRow,
 } from '@/modules/friendship/domain/friendship';
 import type { AcceptedPair } from '@/modules/friendship/domain/mutual-friends';
-import { INVITE_JOINED_REQUEST_ENDING } from '@/modules/notification/domain/messages';
 import { Injectable } from '@nestjs/common';
 
 const personSelect = {
@@ -216,23 +215,24 @@ export class FriendshipRepository {
 
 /**
  * The upozornění that stand for the request `requesterId` sent `addresseeId` (#430, #554): the
- * ordinary „… ti posílá žádost o přátelství“, and the invite's notice only while it carries the
- * request („… díky tvé pozvánce a posílá ti žádost“). „… je nově díky tvé pozvánce.“ after „Teď
- * ne“, or „… Jste přátelé.“, say who joined and aren't the request's, so they stay (review #564).
+ * ordinary `friend_request` („… ti posílá žádost o přátelství“) and the invite's notice that
+ * carries the request, `friend_invite_joined_request`. `friend_invite_joined` („… je nově díky
+ * tvé pozvánce.“ after „Teď ne“, or „… Jste přátelé.“) says who joined and isn't the request's,
+ * so it stays. By type, never by text: a reworded sentence can't leave a stale notice behind
+ * (review #564).
  */
+export const REQUEST_NOTICE_TYPES = [
+  'friend_request',
+  'friend_invite_joined_request',
+] as const satisfies readonly NotificationType[];
+
 export const requestNoticeWhere = (
   addresseeId: string,
   requesterId: string,
 ): Prisma.NotificationWhereInput => ({
   userId: addresseeId,
   targetId: requesterId,
-  OR: [
-    { type: 'friend_request' },
-    {
-      type: 'friend_invite_joined',
-      text: { endsWith: INVITE_JOINED_REQUEST_ENDING },
-    },
-  ],
+  type: { in: [...REQUEST_NOTICE_TYPES] },
 });
 
 /**

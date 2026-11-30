@@ -516,7 +516,7 @@ describe('composeFriendMessage (#307, #86)', () => {
     expect(message.email.paragraphs).toEqual([
       'Petr Malý je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.',
       'Když žádost přijmeš, uvidíte navzájem, na které akce jdete.',
-      'Neznáš toho člověka? Žádost od něj nepřijímej a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+      'Neznáš toho člověka? Žádost nepřijímej a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
     ]);
     expect(message.email.action).toEqual({
       label: 'Zobrazit žádost',
@@ -538,8 +538,47 @@ describe('composeFriendMessage (#307, #86)', () => {
     expect(message.email.paragraphs[0]).toBe(
       'Petr Malý je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.',
     );
-    expect(message.email.paragraphs[2]).toContain('Odeber ho z přátel');
+    expect(message.email.paragraphs[2]).toBe(
+      'Neznáš toho člověka? Odeber tohoto člověka z přátel a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+    );
   });
+
+  // DESIGN.md › Copy: the app doesn't know the newcomer's gender (review #564)
+  it.each(['requested', 'friends', null] as const)(
+    'the invite e-mail names no gender of the newcomer (%s)',
+    (friendship) => {
+      const message = composeFriendMessage(
+        { type: 'friend-invite-joined', fromId: 'u7', toId: 'u1', friendship },
+        petr,
+        'https://hobbyhub.example/',
+      );
+      const text = [
+        message.subject,
+        message.email.preview,
+        message.email.heading,
+        ...message.email.paragraphs,
+      ].join(' ');
+      const words = text.split(/[^\p{L}]+/u);
+      for (const pronoun of [
+        'ho',
+        'něj',
+        'něho',
+        'jemu',
+        'mu',
+        'jeho',
+        'on',
+        'ona',
+        'jí',
+        'její',
+      ]) {
+        expect(words).not.toContain(pronoun);
+      }
+      // nor a past tense about them („se zaregistroval/a“, „poslal/a“)
+      expect(text).not.toMatch(
+        /(registroval|poslal|přijal|přidal|připojil)a?\b/u,
+      );
+    },
+  );
 });
 
 describe('composeGroupRequestMessage (#86)', () => {

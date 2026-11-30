@@ -16,8 +16,8 @@ import { invitePath, isInviteCode, rememberInvite } from "@/features/invites/lib
 
 /**
  * A friend's invite link (#406, #554). The link people share, so it stays — and the one link
- * previews will know once #478 is merged (#475: there nginx sends crawlers of `/pozvanka/{kód}`
- * to the backend's OG page; on main nothing does yet). A visitor lands on the inviter's
+ * previews know (#475, #478): nginx sends crawlers of `/pozvanka/{kód}` to the backend's OG
+ * page (`GET /api/invites/:code/preview`), people get this route. A visitor lands on the inviter's
  * profile (PO 29. 11.), with the code in `?pozvanka=`
  * for the blurred „Kam jde“ and its way to the sign-up, and remembered in this browser.
  * A new account still in the onboarding gets its invite step; anyone else signed in lands on

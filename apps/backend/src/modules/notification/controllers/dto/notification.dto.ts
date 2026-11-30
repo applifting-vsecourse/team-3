@@ -27,6 +27,7 @@ export const IN_APP_TYPES: InAppType[] = [
   'event_rated',
   'participant_rated',
   'friend_invite_joined',
+  'friend_invite_joined_request',
 ];
 
 class NotificationItemDto implements CentreItem {

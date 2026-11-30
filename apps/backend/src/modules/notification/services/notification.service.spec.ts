@@ -706,7 +706,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
 
     expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
     expect(repository.createInApp).toHaveBeenCalledWith(['u2'], {
-      type: 'friend_invite_joined',
+      type: 'friend_invite_joined_request',
       targetType: 'user',
       targetId: 'u1',
       text: 'Petra je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.',

@@ -376,13 +376,6 @@ export const composeFriendMessage = (
         };
 
 /**
- * How the invite's notice ends when it carries the newcomer's request (#554). Only that notice
- * goes away with the request once it's decided; „je nově … díky tvé pozvánce.“ alone stays
- * (review #564), and the row has nothing else that tells them apart.
- */
-export const INVITE_JOINED_REQUEST_ENDING = ' a posílá ti žádost o přátelství.';
-
-/**
  * The first line of „joined through your invite“ (#406, #554), the upozornění word for word.
  * Gender-neutral (DESIGN.md › Copy): „je nově“, never „se zaregistroval/a“.
  */
@@ -391,7 +384,7 @@ export const inviteJoinedText = (
   friendship: 'requested' | 'friends' | null,
 ): string =>
   friendship === 'requested'
-    ? `${name} je nově na HobbyHubu díky tvé pozvánce${INVITE_JOINED_REQUEST_ENDING}`
+    ? `${name} je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.`
     : friendship === 'friends'
       ? `${name} je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.`
       : `${name} je nově na HobbyHubu díky tvé pozvánce.`;
@@ -420,11 +413,12 @@ const composeInviteJoinedMessage = (
         : friendship === 'friends'
           ? 'Na profilu teď uvidíš, na které akce jde.'
           : 'Díky, že HobbyHub posíláš dál.',
-      // a link that got around: the way to stop it (#406 review)
+      // a link that got around: the way to stop it (#406 review); no „ho“, „od něj“ about the
+      // newcomer (DESIGN.md › Copy, review #564)
       friendship === 'friends'
-        ? 'Neznáš toho člověka? Odeber ho z přátel a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.'
+        ? 'Neznáš toho člověka? Odeber tohoto člověka z přátel a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.'
         : friendship === 'requested'
-          ? 'Neznáš toho člověka? Žádost od něj nepřijímej a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.'
+          ? 'Neznáš toho člověka? Žádost nepřijímej a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.'
           : // „Teď ne“: no request waits, so nothing to turn down
             'Neznáš toho člověka? V Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
     ],
