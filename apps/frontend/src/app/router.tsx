@@ -40,7 +40,7 @@ export const router = createRouter({
 
 // the back link names the page it returns to (BackLink, N9)
 router.subscribe("onResolved", ({ toLocation }) =>
-  rememberHistoryEntry(toLocation.state.__TSR_index, toLocation.pathname),
+  rememberHistoryEntry(toLocation.state.__TSR_index, toLocation.pathname, toLocation.href),
 )
 
 declare module "@tanstack/react-router" {

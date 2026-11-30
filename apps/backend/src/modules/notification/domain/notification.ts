@@ -55,6 +55,11 @@ export type EventWhen = { startsAt: Date; endsAt: Date | null };
 export type EventChange = {
   when: { from: EventWhen; to: EventWhen } | null;
   place: { from: string; to: string } | null;
+  /**
+   * CZK per person (#543): 0 = free, null = not given. Those signed up pay it,
+   * so it is their news like the time and the place; the level is not.
+   */
+  price: { from: number | null; to: number | null } | null;
 };
 
 /**

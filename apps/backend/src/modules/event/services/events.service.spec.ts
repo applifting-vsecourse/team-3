@@ -429,6 +429,9 @@ const aDetail = (overrides: Partial<EventDetail> = {}): EventDetail => ({
   visibility: 'public',
   status: 'published',
   cancelReason: null,
+  priceCzk: null,
+  level: null,
+  whatToBring: null,
   ...overrides,
 });
 
@@ -710,6 +713,9 @@ describe('EventsService.createEvent', () => {
     emailOnJoin: false,
     groupId: null,
     visibility: 'public',
+    priceCzk: null,
+    level: null,
+    whatToBring: null,
     ...overrides,
   });
 
@@ -731,6 +737,32 @@ describe('EventsService.createEvent', () => {
       service: new EventsService(repository, mock<NotificationService>()),
     };
   };
+
+  it('passes the practical facts to the repository and returns them in the detail (#543)', async () => {
+    const { repository, service } = setup();
+    repository.findEventDetail.mockResolvedValue(
+      aDetail({
+        id: 'e-new',
+        priceCzk: 0,
+        level: 'beginner',
+        whatToBring: 'Pití',
+      }),
+    );
+    const event = newEvent({
+      priceCzk: 0,
+      level: 'beginner',
+      whatToBring: 'Pití',
+    });
+
+    const result = await service.createEvent(event, 'u1', now);
+
+    expect(repository.createEvent).toHaveBeenCalledWith(event, 'u1');
+    expect(result).toMatchObject({
+      priceCzk: 0,
+      level: 'beginner',
+      whatToBring: 'Pití',
+    });
+  });
 
   it('creates the event with the signed-in user as organizer and returns its detail', async () => {
     const { repository, service } = setup();
@@ -1134,6 +1166,30 @@ describe('EventsService.updateEvent', () => {
         maxParticipants: 6,
       }),
     ).toEqual({ ok: true, data: changes });
+  });
+
+  it('the practical facts change and clear like any field, and are nobody’s news (#543)', async () => {
+    const { repository, notifications, service } = setup();
+    const changes = {
+      priceCzk: 150,
+      level: 'advanced',
+      whatToBring: null,
+    } as const;
+
+    await service.updateEvent('e1', 'u1', changes, now);
+
+    const decide = repository.updateEvent.mock.calls[0]![1];
+    expect(
+      decide({
+        status: 'published',
+        startsAt: aDetail().startsAt,
+        endsAt: null,
+        approvedCount: 2,
+        minParticipants: 3,
+        maxParticipants: 6,
+      }),
+    ).toEqual({ ok: true, data: changes });
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   it('the e-mail for each sign-up: the organizer sees and changes it, another admin neither (#86)', async () => {
@@ -1963,6 +2019,7 @@ describe('EventsService notifications (#177)', () => {
             to: { startsAt: newStart, endsAt: null },
           },
           place: null,
+          price: null,
         },
       });
     });
@@ -1989,8 +2046,36 @@ describe('EventsService notifications (#177)', () => {
             from: 'Herna Karlín, Křižíkova 52, Praha 8',
             to: 'Kavárna Louvre, Praha 1',
           },
+          price: null,
         },
       });
+    });
+
+    // #543: those signed up pay it; the level is who it suits, nobody's news
+    it('a new price tells them the old one and the new one', async () => {
+      const { repository, notifications, service } = setup();
+      repository.findEventDetail
+        .mockResolvedValueOnce(aDetail({ priceCzk: 0 }))
+        .mockResolvedValue(changed({ priceCzk: 150 }));
+
+      await service.updateEvent('e1', 'u1', { priceCzk: 150 }, now);
+
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'event-changed',
+        eventId: 'e1',
+        change: { when: null, place: null, price: { from: 0, to: 150 } },
+      });
+    });
+
+    it('a new level is nobody’s news', async () => {
+      const { repository, notifications, service } = setup();
+      repository.findEventDetail
+        .mockResolvedValueOnce(aDetail({ level: 'all' }))
+        .mockResolvedValue(changed({ level: 'advanced' }));
+
+      await service.updateEvent('e1', 'u1', { level: 'advanced' }, now);
+
+      expect(notifications.notify).not.toHaveBeenCalled();
     });
 
     it('a new title or a higher maximum is nobody’s news', async () => {

@@ -356,7 +356,7 @@ describe("ParticipationAction", () => {
       { viewer: null, now: new Date("2026-10-24T08:00:00.000Z") },
     )
 
-    expect(screen.getByText("Akce proběhla v pá 23. 10.")).toBeInTheDocument()
+    expect(screen.getByText("Akce proběhla v pátek 23. 10.")).toBeInTheDocument()
     expect(screen.queryByText(/Sešlo se/)).not.toBeInTheDocument()
     // a way on, not just a sentence about it (review #269)
     expect(screen.getByRole("link", { name: "Podobné akce najdeš v Akcích" })).toHaveAttribute(
@@ -488,7 +488,7 @@ describe("ParticipationAction", () => {
     await renderAction(event, { now: new Date("2026-11-06T23:00:00.000Z") })
     expect(screen.queryByRole("link", { name: "Ohodnotit akci" })).not.toBeInTheDocument()
     // the past event still says how it went
-    expect(screen.getByText("Akce proběhla v pá 23. 10.")).toBeInTheDocument()
+    expect(screen.getByText("Akce proběhla v pátek 23. 10.")).toBeInTheDocument()
   })
 
   it("over without its minimum, a participant has nothing to rate: it didn't take place", async () => {
@@ -511,7 +511,7 @@ describe("ParticipationAction", () => {
         { viewer: null, now: new Date("2026-10-24T08:00:00.000Z") },
       )
 
-      expect(screen.getByText("Akce se v pá 23. 10. nekonala")).toBeInTheDocument()
+      expect(screen.getByText("Akce se v pátek 23. 10. nekonala")).toBeInTheDocument()
       expect(screen.getByRole("alert")).not.toHaveTextContent(line)
       expect(screen.getByRole("alert")).not.toHaveTextContent(/Sešl/)
     },

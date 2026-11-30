@@ -33,6 +33,9 @@ const aView = (overrides: Partial<EventDetailView> = {}): EventDetailView => ({
   visibility: 'private',
   status: 'published',
   cancelReason: null,
+  priceCzk: null,
+  level: null,
+  whatToBring: null,
   participants: null,
   myParticipation: null,
   viewerSignedIn: false,
@@ -108,6 +111,19 @@ describe('EventDetailResponseDto.fromDomain', () => {
     expect(
       EventDetailResponseDto.fromDomain(aView({ status: 'hidden' })).status,
     ).toBe('hidden');
+  });
+
+  it('passes the practical facts on as stored: free is 0, unknown stays null (#543)', () => {
+    expect(
+      EventDetailResponseDto.fromDomain(
+        aView({ priceCzk: 0, level: 'beginner', whatToBring: 'Pití' }),
+      ),
+    ).toMatchObject({ priceCzk: 0, level: 'beginner', whatToBring: 'Pití' });
+    expect(EventDetailResponseDto.fromDomain(aView())).toMatchObject({
+      priceCzk: null,
+      level: null,
+      whatToBring: null,
+    });
   });
 
   it('refuses a deleted event, which must have been 404', () => {

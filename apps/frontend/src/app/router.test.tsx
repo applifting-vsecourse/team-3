@@ -332,8 +332,9 @@ describe("router", () => {
       await app.navigate({ to: "/login", search: { from: "/akce?lokalita=praha-8" } })
 
       await screen.findByRole("heading", { name: "Přihlášení" })
-      // this test's router doesn't remember the pages (app/router.ts does), so „Zpět“ here
-      await userEvent.click(within(screen.getByRole("main")).getByRole("link", { name: "Zpět" }))
+      // this test's router doesn't remember the pages (app/router.ts does): the link leads to
+      // `from` and says where (QA-02)
+      await userEvent.click(within(screen.getByRole("main")).getByRole("link", { name: "Akce" }))
 
       expect(app.state.location.href).toBe("/akce?lokalita=praha-8")
     })
