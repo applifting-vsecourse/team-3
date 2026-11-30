@@ -24,6 +24,10 @@ const empty: EventFormValues = {
   approvalMode: "open",
   emailOnJoin: false,
   visibility: "public",
+  priceKind: "none",
+  price: "",
+  level: "none",
+  whatToBring: "",
   description: "",
   image: { kind: "none" },
 }

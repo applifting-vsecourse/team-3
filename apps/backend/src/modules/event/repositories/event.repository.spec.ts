@@ -240,6 +240,9 @@ describe('EventRepository.createEvent (review #264)', () => {
     approvalMode: 'open' as const,
     emailOnJoin: false,
     visibility: 'public' as const,
+    priceCzk: null,
+    level: null,
+    whatToBring: null,
   };
 
   it("a group's event: locks the group, checks it is active, then writes", async () => {
@@ -274,6 +277,44 @@ describe('EventRepository.createEvent (review #264)', () => {
       ),
     ).resolves.toBeNull();
     expect(prisma.event.create).not.toHaveBeenCalled();
+  });
+
+  it('writes the practical facts as given, an unknown price as null (#543)', async () => {
+    const { prisma } = setup();
+
+    await new EventRepository(prisma).createEvent(
+      {
+        ...event,
+        groupId: null,
+        priceCzk: 0,
+        level: 'intermediate',
+        whatToBring: 'Sálová obuv',
+      },
+      'u1',
+    );
+    await new EventRepository(prisma).createEvent(
+      {
+        ...event,
+        groupId: null,
+        priceCzk: null,
+        level: null,
+        whatToBring: null,
+      },
+      'u1',
+    );
+
+    expect(prisma.event.create.mock.calls.map(([arg]) => arg.data)).toEqual([
+      expect.objectContaining({
+        priceCzk: 0,
+        level: 'intermediate',
+        whatToBring: 'Sálová obuv',
+      }),
+      expect.objectContaining({
+        priceCzk: null,
+        level: null,
+        whatToBring: null,
+      }),
+    ]);
   });
 
   it("a person's own event locks nothing", async () => {
@@ -462,6 +503,53 @@ describe('EventRepository.findPendingRequests', () => {
     expect(prisma.participation.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { eventId: 'e1', status: 'pending' } }),
     );
+  });
+});
+
+describe('EventRepository.findEventDetail (#543)', () => {
+  it('reads the practical facts with the detail', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.event.findUnique.mockResolvedValue({
+      id: 'e1',
+      title: 'Florbal',
+      description: null,
+      startsAt: new Date('2026-11-20T18:00:00.000Z'),
+      endsAt: null,
+      address: 'Hala',
+      lat: 50.11,
+      lng: 14.5,
+      activity: {
+        id: 'a1',
+        slug: 'florbal',
+        name: 'Florbal',
+        keywords: [],
+        category: { id: 'c1', slug: 'sport', name: 'Sport', icon: 'ball' },
+      },
+      locality: { id: 'l1', slug: 'praha-9', name: 'Praha 9' },
+      organizer: { id: 'u1', name: 'Petra' },
+      group: null,
+      minParticipants: 4,
+      maxParticipants: 10,
+      approvalMode: 'open',
+      emailOnJoin: false,
+      visibility: 'public',
+      status: 'published',
+      cancelReason: null,
+      promotedUntil: null,
+      imageKey: null,
+      priceCzk: 0,
+      level: 'all',
+      whatToBring: 'Hokejka',
+      _count: { participations: 2 },
+    } as never);
+
+    await expect(
+      new EventRepository(prisma).findEventDetail('e1', new Date()),
+    ).resolves.toMatchObject({
+      priceCzk: 0,
+      level: 'all',
+      whatToBring: 'Hokejka',
+    });
   });
 });
 

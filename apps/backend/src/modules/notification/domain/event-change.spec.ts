@@ -7,6 +7,7 @@ const before: EventSnapshot = {
   lat: 50.0928,
   lng: 14.4508,
   locality: { id: 'l-praha-8' },
+  priceCzk: 100,
 };
 
 describe('summarizeChange', () => {
@@ -30,6 +31,7 @@ describe('summarizeChange', () => {
         to: { startsAt, endsAt: null },
       },
       place: null,
+      price: null,
     });
   });
 
@@ -51,6 +53,7 @@ describe('summarizeChange', () => {
     ).toEqual({
       when: null,
       place: { from: before.address, to: 'Louvre, Praha 1' },
+      price: null,
     });
   });
 
@@ -74,5 +77,22 @@ describe('summarizeChange', () => {
 
     expect(change?.when).not.toBeNull();
     expect(change?.place).not.toBeNull();
+  });
+
+  // #543: those signed up pay it
+  it('a new, removed or first given price is a change of the price only', () => {
+    expect(summarizeChange(before, { ...before, priceCzk: 150 })).toEqual({
+      when: null,
+      place: null,
+      price: { from: 100, to: 150 },
+    });
+    expect(
+      summarizeChange(before, { ...before, priceCzk: null })?.price,
+    ).toEqual({ from: 100, to: null });
+    expect(
+      summarizeChange({ ...before, priceCzk: null }, { ...before, priceCzk: 0 })
+        ?.price,
+    ).toEqual({ from: null, to: 0 });
+    expect(summarizeChange(before, { ...before, priceCzk: 100 })).toBeNull();
   });
 });

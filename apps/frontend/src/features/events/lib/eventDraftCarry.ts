@@ -35,6 +35,9 @@ export function isDraftEmpty(values: EventFormValues): boolean {
     values.end,
     values.minParticipants,
     values.maxParticipants,
+    // the practical details (#543)
+    values.price,
+    values.whatToBring,
   ]
   return (
     typed.every((value) => !value?.trim()) && values.place === null && values.image.kind !== "file"
