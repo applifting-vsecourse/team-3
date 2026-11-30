@@ -111,7 +111,11 @@ describe('NotificationService.deliver', () => {
       await service.deliver({
         type: 'event-changed',
         eventId: 'e1',
-        change: { when: null, place: { from: 'Herna', to: 'Louvre' } },
+        change: {
+          when: null,
+          place: { from: 'Herna', to: 'Louvre' },
+          price: null,
+        },
       });
 
       expect(repository.findAudience).toHaveBeenCalledWith('e1', 'u1');
