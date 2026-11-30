@@ -62,7 +62,6 @@ describe("backLabel", () => {
     ["/skupiny", "Skupiny"],
     ["/skupiny/g1", "Skupina"],
     ["/akce/e1", "Detail akce"],
-    ["/akce/e1/sprava", "Správa akce"],
     ["/skupiny/g1/sprava", "Správa skupiny"],
     ["/profil", "Profil"],
   ])("%s → „%s“", (pathname, label) => {

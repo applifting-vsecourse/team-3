@@ -32,6 +32,7 @@ import { RatingExplained } from "@/features/events/components/RatingExplained"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useRateParticipants } from "@/features/events/hooks/useRateParticipants"
 import { formatEventDay } from "@/features/events/lib/formatEvent"
+import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import {
   effectiveStars,
   initialForm,
@@ -65,26 +66,13 @@ export function RateParticipantsPage({ eventId, viewerId, onSaved }: RatePartici
   const detail = useEventDetail(eventId, viewerId)
   const query = useQuery(participantRatingsQueryOptions(eventId, viewerId))
   const event = detail.event
-  // only the organizer goes back to the management; anyone else (often from a link, without
-  // history) to the event, which its management would only refuse (#451, review v #504). Decided
-  // from the detail's organizer, the API's own rule for NOT_ORGANIZER (who created it, not the
-  // group's other admins). Until the detail or the refusal is in, the arrow leads to the detail,
-  // which anyone here may open, so no one sees „Správa akce“ before a refusal
-  const isOrganizer =
-    apiErrorCode(query.error) !== "NOT_ORGANIZER" && event?.organizer.id === viewerId
-  const back = isOrganizer
-    ? ({
-        to: ROUTES.manageEvent,
-        params: { eventId },
-        fallbackLabel: "Správa akce",
-        label: "Správa akce",
-      } as const)
-    : ({
-        to: ROUTES.eventDetail,
-        params: { eventId },
-        fallbackLabel: "Detail akce",
-        label: "Detail akce",
-      } as const)
+  // back to the event's detail, for anyone: the organizer's management is part of it (#557)
+  const back = {
+    to: ROUTES.eventDetail,
+    params: { eventId },
+    fallbackLabel: "Detail akce",
+    label: "Detail akce",
+  } as const
 
   return (
     <>
@@ -144,11 +132,12 @@ export function RateParticipantsPage({ eventId, viewerId, onSaved }: RatePartici
           <RatingExplained title="Není koho hodnotit">
             Na akci kromě tebe nikdo nebyl.{" "}
             <Link
-              to={ROUTES.manageEvent}
+              to={ROUTES.eventDetail}
               params={{ eventId }}
+              hash={MANAGEMENT_ANCHORS.section}
               className="font-medium underline underline-offset-4"
             >
-              Zpět na správu akce
+              Zpět na akci
             </Link>
           </RatingExplained>
         ) : (
@@ -518,11 +507,12 @@ function NotRatable({
           </p>
           <p className="pt-1">
             <Link
-              to={ROUTES.manageEvent}
+              to={ROUTES.eventDetail}
               params={{ eventId: event.id }}
+              hash={MANAGEMENT_ANCHORS.section}
               className="font-medium underline underline-offset-4"
             >
-              Zpět na správu akce
+              Zpět na akci
             </Link>
           </p>
         </AlertDescription>

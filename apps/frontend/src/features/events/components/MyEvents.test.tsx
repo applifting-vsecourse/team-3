@@ -252,7 +252,7 @@ describe("OrganizingEvents", () => {
     const [deskovky, foto] = screen.getAllByRole("listitem")
     expect(within(deskovky!).getByRole("link", { name: "Deskovky" })).toHaveAttribute(
       "href",
-      "/akce/e1/sprava",
+      "/akce/e1",
     )
     expect(within(deskovky!).getByText("4 z 12 · min. 4 · 2 žádosti")).toBeInTheDocument()
     expect(within(foto!).getByText("Zrušeno")).toBeInTheDocument()
