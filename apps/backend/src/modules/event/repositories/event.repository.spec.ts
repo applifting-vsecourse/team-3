@@ -1736,7 +1736,7 @@ describe('EventRepository: saved events (PO-07, #546)', () => {
   it('saving inserts once: a second save is skipped on the key, not an error', async () => {
     const prisma = mockDeep<PrismaService>();
 
-    await new EventRepository(prisma).saveEvent('e1', 'u1');
+    await new EventRepository(prisma, premiumOn).saveEvent('e1', 'u1');
 
     expect(prisma.savedEvent.createMany).toHaveBeenCalledWith({
       data: [{ userId: 'u1', eventId: 'e1' }],
@@ -1748,7 +1748,7 @@ describe('EventRepository: saved events (PO-07, #546)', () => {
     const prisma = mockDeep<PrismaService>();
     prisma.savedEvent.deleteMany.mockResolvedValue({ count: 0 });
 
-    await new EventRepository(prisma).unsaveEvent('e1', 'u1');
+    await new EventRepository(prisma, premiumOn).unsaveEvent('e1', 'u1');
 
     expect(prisma.savedEvent.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'u1', eventId: 'e1' },
@@ -1763,7 +1763,7 @@ describe('EventRepository: saved events (PO-07, #546)', () => {
     prisma.savedEvent.findUnique.mockResolvedValue(row as never);
 
     await expect(
-      new EventRepository(prisma).isEventSaved('e1', 'u1'),
+      new EventRepository(prisma, premiumOn).isEventSaved('e1', 'u1'),
     ).resolves.toBe(expected);
     expect(prisma.savedEvent.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
