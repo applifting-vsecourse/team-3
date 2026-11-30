@@ -51,6 +51,14 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     expect(prisma.participation.deleteMany).not.toHaveBeenCalled();
   });
 
+  // the user row is only anonymized, so event_waitlist's onDelete: Cascade never fires (#547)
+  it('removes the waitlist places (#550)', async () => {
+    await repository.deleteAccount('u1', now);
+    expect(prisma.eventWaitlist.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+    });
+  });
+
   it('makes signing in impossible and removes friendships, memberships and personal lists', async () => {
     await repository.deleteAccount('u1', now);
     expect(prisma.session.deleteMany).toHaveBeenCalledWith({
@@ -159,6 +167,7 @@ describe('AccountRepository.exportRows (#64)', () => {
     const whereOf = (fn: { mock: { calls: unknown[][] } }) =>
       (fn.mock.calls[0][0] as { where: unknown }).where;
     expect(whereOf(prisma.participation.findMany)).toEqual({ userId: 'u1' });
+    expect(whereOf(prisma.eventWaitlist.findMany)).toEqual({ userId: 'u1' });
     expect(whereOf(prisma.event.findMany)).toEqual({ organizerUserId: 'u1' });
     expect(whereOf(prisma.groupMember.findMany)).toEqual({ userId: 'u1' });
     expect(whereOf(prisma.notification.findMany)).toEqual({ userId: 'u1' });
