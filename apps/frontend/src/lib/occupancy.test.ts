@@ -5,6 +5,7 @@ import { anOccupancy } from "@/test/anOccupancy"
 import {
   freeSpotsLabel,
   gatheredLabel,
+  goingLabel,
   happeningThanks,
   isMinimumReachedByLast,
   missedMinimumLabel,
@@ -20,6 +21,7 @@ import {
   offAppOnlyClause,
   offAppShare,
   placesLeftLabel,
+  shareNudgeLabel,
   takenCount,
 } from "./occupancy"
 
@@ -125,6 +127,24 @@ describe("occupancyBesideBadge", () => {
 describe("missingLabel", () => {
   it("says how many are missing, inside a line", () => {
     expect(missingLabel(1)).toBe("chybí 1")
+  })
+})
+
+// PO-06 (#533): my place is not the event's confirmation
+describe("goingLabel", () => {
+  it("says how many are missing to the minimum, then that the event happens", () => {
+    expect(goingLabel(2)).toBe("Jdu · chybí 2 do minima")
+    expect(goingLabel(0)).toBe("Jdu · koná se")
+  })
+})
+
+describe("shareNudgeLabel", () => {
+  it("asks to fill the event, in Czech plural forms", () => {
+    expect([1, 2, 5].map(shareNudgeLabel)).toEqual([
+      "Chybí 1 člověk – pošli odkaz kamarádům.",
+      "Chybí 2 lidi – pošli odkaz kamarádům.",
+      "Chybí 5 lidí – pošli odkaz kamarádům.",
+    ])
   })
 })
 

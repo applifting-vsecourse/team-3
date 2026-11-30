@@ -1,15 +1,16 @@
 import { useState } from "react"
 
 import { ActivityFilter } from "@/components/ActivityFilter/ActivityFilter"
-import { FilterChip } from "@/components/FilterChip/FilterChip"
+import { FilterChip, FilterToggleChip } from "@/components/FilterChip/FilterChip"
 import { LocalityFilter, type LocalityDefault } from "@/components/LocalityFilter/LocalityFilter"
+import { SearchField } from "@/components/SearchField/SearchField"
 import { Button } from "@/components/ui/button"
 import type { ActivitySelection } from "@/lib/catalog/activitySelection"
 import { toActivitySearch, toActivitySelection, type Catalog } from "@/lib/catalog/catalogSearch"
 
 import { useGroups } from "@/features/groups/hooks/useGroups"
 import { showGroupsLabel } from "@/features/groups/lib/formatGroup"
-import type { GroupsSearch } from "@/features/groups/lib/groupsSearch"
+import { UPCOMING, type GroupsSearch } from "@/features/groups/lib/groupsSearch"
 
 type GroupFiltersProps = {
   /** The URL's filters with the shown locality in `lokalita`, the visitor's default included. */
@@ -24,7 +25,11 @@ type GroupFiltersProps = {
   localityDefault?: LocalityDefault
 }
 
-/** The filter chips of /skupiny (Figma A-07): activity and locality, like on /akce. */
+/**
+ * The filter bar of /skupiny (Figma A-07): activity and locality like on /akce, „Jen s
+ * nadcházející akcí“ and „Hledat skupinu“ (#535) — on a phone the search's own line above the
+ * chips, on desktop a pill at the bar's right end, as /akce's search.
+ */
 export function GroupFilters({
   search,
   catalog,
@@ -39,6 +44,12 @@ export function GroupFilters({
       aria-label="Filtry"
       className="flex flex-wrap items-center gap-2"
     >
+      <SearchField
+        label="Hledat skupinu"
+        value={search.q}
+        onChange={(q) => onChange({ q })}
+        className="w-full md:order-last md:ml-auto md:w-72"
+      />
       {catalog ? (
         <>
           <GroupActivityFilter
@@ -65,6 +76,13 @@ export function GroupFilters({
           <FilterChip disabled>Lokalita</FilterChip>
         </>
       )}
+      {/* a toggle keeps its name in both states, like „Jen s volným místem“ on /akce (#331) */}
+      <FilterToggleChip
+        pressed={search.akce === UPCOMING}
+        onPressedChange={(isPressed) => onChange({ akce: isPressed ? UPCOMING : undefined })}
+      >
+        Jen s nadcházející akcí
+      </FilterToggleChip>
       {onClearAll ? (
         <Button
           variant="ghost"

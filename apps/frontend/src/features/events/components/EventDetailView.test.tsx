@@ -546,6 +546,63 @@ describe("EventDetailView", () => {
       // sharing is in the bar at the top on a phone (Header/Sub), not in the panel
       expect(within(panel).queryByRole("button", { name: /Sdílet/ })).not.toBeInTheDocument()
     })
+
+    // PO-06 (#533): a participant of an event short of its minimum fills it by sharing
+    describe("a participant of an event short of its minimum", () => {
+      const renderShort = async (isDesktop: boolean, event = {}) => {
+        stubDesktop(isDesktop)
+        await renderWithRouter(
+          <EventDetailView
+            event={anEventDetail({
+              approvedCount: 2,
+              missingToMin: 2,
+              myParticipation: "approved",
+              ...event,
+            })}
+            participation={<button type="button">Odhlásit se</button>}
+          />,
+        )
+      }
+
+      it("desktop: the panel's „Sdílet odkaz“ is the main button", async () => {
+        await renderShort(true)
+
+        expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toHaveAttribute(
+          "data-variant",
+          "default",
+        )
+      })
+
+      it("phone: sharing moves from the top bar into the action bar, once", async () => {
+        await renderShort(false)
+
+        const share = screen.getByRole("button", { name: "Sdílet odkaz" })
+        expect(share).toHaveAttribute("data-variant", "default")
+        expect(share.parentElement).toHaveClass("sticky", "bottom-16")
+        expect(screen.queryByRole("button", { name: "Sdílet" })).not.toBeInTheDocument()
+      })
+
+      // review #538: the main button before the ghost „Odhlásit se“, on one row under the state
+      it("phone: „Sdílet odkaz“ and „Odhlásit se“ share one row, the main one first", async () => {
+        await renderShort(false)
+
+        const bar = screen.getByRole("button", { name: "Sdílet odkaz" }).parentElement
+        expect(bar).toHaveClass(
+          "flex",
+          "flex-wrap",
+          "[&_[data-participation=leave]]:order-last",
+          "[&_[data-participation=state]]:basis-full",
+        )
+        expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toHaveClass("flex-1")
+      })
+
+      it("once the minimum is reached, sharing is back as it was", async () => {
+        await renderShort(false, { approvedCount: 4, missingToMin: 0 })
+
+        expect(screen.getByRole("button", { name: "Sdílet" })).toBeInTheDocument()
+        expect(screen.queryByRole("button", { name: "Sdílet odkaz" })).not.toBeInTheDocument()
+      })
+    })
   })
 
   it("shows a skeleton while loading", async () => {
