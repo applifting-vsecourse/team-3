@@ -53,6 +53,13 @@ const rows = (): AccountExportRows => ({
       rating: { stars: 5, comment: 'Super parťák.', createdAt: at },
     },
   ],
+  waitlist: [
+    {
+      createdAt: at,
+      notifiedAt: null,
+      event: { id: 'e7', title: 'Volejbal na Štvanici' },
+    },
+  ],
   organizedEvents: [],
   groupMemberships: [
     {
@@ -157,6 +164,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
       'ratingsReceivedAsOrganizer',
       'reportsFiled',
       'version',
+      'waitlist',
     ]);
     expect(data.exportedAt).toBe(now);
     expect(data.profile).toMatchObject({
@@ -181,6 +189,15 @@ describe('account export (B-080, GDPR art. 20)', () => {
     expect(data.friendRequestsSentAt).toEqual([at]);
     expect(data.emailsSent).toHaveLength(1);
     expect(data.participations[0].ratingReceived).toMatchObject({ stars: 5 });
+    // čekací listina (#550, #547)
+    expect(data.waitlist).toEqual([
+      {
+        eventId: 'e7',
+        title: 'Volejbal na Štvanici',
+        joinedAt: at,
+        notifiedAt: null,
+      },
+    ]);
     expect(data.ratingsGiven[0]).toMatchObject({ removedByModeration: true });
     expect(data.ratingsReceivedAsOrganizer[0]).toMatchObject({
       author: 'Petr',
