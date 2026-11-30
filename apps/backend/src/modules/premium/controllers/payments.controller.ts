@@ -1,3 +1,4 @@
+import { PRICES } from '@/modules/premium/domain/plan';
 import { PremiumService } from '@/modules/premium/services/premium.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -50,8 +51,7 @@ export class PaymentsController {
   @Post()
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiOperation({
-    summary:
-      'A pending payment for a month of Plus (99 Kč) or one topping (49 Kč); the price is the server’s',
+    summary: `A pending payment for a month of Plus (${PRICES.plus} Kč) or one topping (${PRICES.topping} Kč); the price is the server’s`,
   })
   @ApiResponse({ status: 201, type: PaymentResponseDto })
   @ApiResponse({ status: 400, description: 'Validation' })
