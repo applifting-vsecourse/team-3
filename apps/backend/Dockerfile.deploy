@@ -71,6 +71,11 @@ ENV CI_COMMIT_SHA=$CI_COMMIT_SHA
 # SIMULATED_INBOX=false in deploy.yml turns it off. Delete for real production.
 ARG SIMULATED_INBOX="true"
 ENV SIMULATED_INBOX=$SIMULATED_INBOX
+# Tarify, the simulated payment and topping (#354, #69): the repo variable
+# PREMIUM_ENABLED=true in deploy.yml switches them on (docs/tarify-a-topovani.md),
+# the frontend's VITE_PREMIUM_ENABLED from the same variable. Off by default.
+ARG PREMIUM_ENABLED="false"
+ENV PREMIUM_ENABLED=$PREMIUM_ENABLED
 # Coolify's proxy is the one hop in front: request.ip is the client's, as the
 # simulated inbox's limit per IP needs (#236). Check if the setup changes.
 ENV TRUST_PROXY_HOPS=1

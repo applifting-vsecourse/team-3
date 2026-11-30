@@ -29,8 +29,9 @@ Schéma vzniklo v rámci #47 (testovací data), protože bez něj nešla data na
 | `ParticipantRating` | `participant_rating` | Hodnocení účastníka organizátorem akce                                                                                                          | B-060, #180         | ne       |
 | `Report`            | `report`             | Nahlášení uživatele, akce, skupiny nebo hodnocení                                                                                               | B-061               | ne       |
 | `ModerationAction`  | `moderation_action`  | Zásah superadmina a jeho vrácení                                                                                                                | B-063               | ne       |
-| `Payment`           | `payment`            | Simulovaná platba (předplatné, topování)                                                                                                        | B-070               | ne       |
-| `Subscription`      | `subscription`       | Předplatné organizátora (evidence docházky)                                                                                                     | B-071               | ne       |
+| `Payment`           | `payment`            | Simulovaná platba kartou: měsíc tarifu Plus nebo jedno dokoupené topování (#354)                                                                | B-070, #354         | ne       |
+| `Subscription`      | `subscription`       | Tarif Plus: do kdy je zaplacený (`validUntil`, #354)                                                                                            | B-071, #354         | ne       |
+| `Topping`           | `topping`            | Jedno použité topování akce: z tarifu Plus (3 za měsíc), nebo dokoupené (enum `topping_source`, #69)                                            | B-073, #69          | ne       |
 | `SeedState`         | `seed_state`         | Verze testovacích dat v databázi, podle ní seed pozná, že má data vyměnit                                                                       | #181                | –        |
 
 Tabulky `session`, `account` a `verification` spravuje BetterAuth (přihlášení, ověření e-mailu, obnova hesla).
@@ -104,7 +105,7 @@ erDiagram
 
 ### Najdi parťáka (#84)
 
-`PartnerSkip` je jedno „Teď ne“: `skipperId` přeskočil `skippedId`, jeden řádek na směr dvojice (unikátní `(skipperId, skippedId)`), `createdAt` je poslední přeskočení. Člověk se mi 90 dní neukáže, na žádném zařízení; „Vrátit“ řádek smaže. Druhý se o přeskočení nikdy nedozví. „Přidat“ je žádost o přátelství (`Friendship`), vlastní tabulku nemá. `User.partnerDiscoverable` („Ukazovat mě v Najdi parťáka“, výchozí `true` pro nové účty od #555, stávající si nechaly svou hodnotu; zapne ho i tlačítko „Ukázat mě“) vypne, že se nabízím ostatním, a zároveň tím sám nikoho nevidím. `homeLocalityChangeDay` a `homeLocalityChangeCount` omezují změnu domovské lokality na tři za pražský den, aby se z pásem vzdálenosti nedala přesouváním domova dopočítat poloha. `partnersVisitedAt` a `partnersHomeHiddenUntil` jsou frekvenční strop bloku „Parťáci v okolí“ na úvodní stránce (#474): po návštěvě `/partaci` se 7 dní neukáže, po „Skrýt“ 30 dní. Je na serveru, takže platí na všech zařízeních. Denní limit 20 nových žádostí o přátelství je v modulu friendship a počítá se z `FriendRequestLog` (jen kdo a kdy odeslal), protože zrušená žádost smaže řádek `Friendship` i své upozornění. Pravidla a API v [`modules/partner/README.md`](../apps/backend/src/modules/partner/README.md).
+`PartnerSkip` je jedno „Teď ne“: `skipperId` přeskočil `skippedId`, jeden řádek na směr dvojice (unikátní `(skipperId, skippedId)`), `createdAt` je poslední přeskočení. Člověk se mi 90 dní neukáže, na žádném zařízení; „Vrátit“ řádek smaže. Druhý se o přeskočení nikdy nedozví. „Přidat“ je žádost o přátelství (`Friendship`), vlastní tabulku nemá. `User.partnerDiscoverable` („Ukazovat mě v Najdi parťáka“, výchozí `true` pro nové účty od #555, stávající si nechaly svou hodnotu; zapne ho i tlačítko „Ukázat mě“) vypne, že se nabízím ostatním, a zároveň tím sám nikoho nevidím. `homeLocalityChangeDay` a `homeLocalityChangeCount` omezují změnu domovské lokality na tři za pražský den, aby se z pásem vzdálenosti nedala přesouváním domova dopočítat poloha. `partnersVisitedAt` a `partnersHomeHiddenUntil` jsou frekvenční strop bloku „Parťáci v okolí“ na úvodní stránce (#474): po návštěvě `/partaci` se 7 dní neukáže, po „Skrýt“ 30 dní. Je na serveru, takže platí na všech zařízeních. Denní limit nových žádostí o přátelství (20, s tarifem Plus 50, #473, #354) je v modulu friendship a počítá se z `FriendRequestLog` (jen kdo a kdy odeslal), protože zrušená žádost smaže řádek `Friendship` i své upozornění. Pravidla a API v [`modules/partner/README.md`](../apps/backend/src/modules/partner/README.md).
 
 ### Upozornění (#86)
 
@@ -158,7 +159,7 @@ erDiagram
         event_status status "published / cancelled / hidden / deleted"
         string cancelReason
         datetime cancelledAt
-        datetime promotedUntil "topování"
+        datetime promotedUntil "topování do, nejvýš 3 dny"
         string imageKey FK "vlastní obrázek (#77)"
     }
     UploadedImage {
@@ -245,7 +246,9 @@ erDiagram
     User ||--o{ Payment : "platí"
     User |o--o{ Payment : "potvrdil"
     Event |o--o{ Payment : "topování"
-    User ||--o| Subscription : "předplatné"
+    User ||--o| Subscription : "tarif Plus"
+    User ||--o{ Topping : "topuje"
+    Event ||--o{ Topping : "topování"
 
     Rating {
         string id PK
@@ -291,14 +294,24 @@ erDiagram
         payment_type type "subscription / promotion"
         string eventId FK "jen u topování"
         int amount "Kč"
-        payment_status status "pending / confirmed / rejected"
-        string confirmedById FK
+        payment_status status "pending / confirmed, rejected se nepoužívá"
+        string confirmedById FK "z návrhu B-070, simulace ho nevyplňuje"
         datetime confirmedAt
     }
     Subscription {
         string id PK
         string userId FK, UK
-        datetime validUntil
+        datetime validUntil "do kdy je Plus zaplacený"
+    }
+    Topping {
+        string id PK
+        string userId FK
+        string eventId FK
+        topping_source source "plan / purchased"
+        string period "YYYY-MM pražského měsíce, jen u plan"
+        datetime startsAt
+        datetime endsAt "nejvýš 3 dny, nejdéle do začátku akce"
+        datetime refundedAt "vráceno při zrušení akce"
     }
 ```
 

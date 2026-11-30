@@ -114,7 +114,7 @@ export class EventReminderService implements OnApplicationBootstrap {
               event,
               now,
               this.config.frontendUrl,
-              this.config.toppingEnabled,
+              this.config.premiumEnabled,
             );
       const html = await renderEmail(EventNotificationEmail, message.email);
       await this.email.sendEmail(current.email, message.subject, html);

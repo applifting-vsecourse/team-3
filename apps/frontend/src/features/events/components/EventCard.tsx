@@ -168,6 +168,13 @@ export function EventCard({
             {event.title}
           </Link>
         </Title>
+        {/* a topped event says so, at the top of the card (#69); after the title in the DOM */}
+        {event.isPromoted && !isCancelled ? (
+          <CardTag
+            kind="promoted"
+            className="order-first w-fit"
+          />
+        ) : null}
         {/* above the title on screen, as the detail's band has it (#348); right after it in the
             DOM, so a screen reader hears the title first and the activity next (review #397) */}
         <ActivityLine

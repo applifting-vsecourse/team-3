@@ -18,7 +18,7 @@ const aliceKey =
   'event-reminder:participant:event-1:alice:2026-11-28T17:00:00.000Z';
 const config = {
   frontendUrl: 'https://hobbyhub.test',
-  toppingEnabled: false,
+  premiumEnabled: false,
 } as Config;
 
 const setup = (): {

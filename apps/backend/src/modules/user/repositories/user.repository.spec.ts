@@ -1,11 +1,14 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { eventOverWhere } from '@/modules/event/domain/event-over';
+import { Config } from '@/shared/config/config.service';
 import { mockDeep } from 'jest-mock-extended';
 import { UserRepository } from './user.repository';
 
 describe('public profile database predicates (#179)', () => {
   const prisma = mockDeep<PrismaService>();
-  const repository = new UserRepository(prisma);
+  const repository = new UserRepository(prisma, {
+    premiumEnabled: true,
+  } as Config);
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.user.findFirst.mockResolvedValue(null);
