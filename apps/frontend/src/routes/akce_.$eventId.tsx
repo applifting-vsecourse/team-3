@@ -26,7 +26,12 @@ import { SendEventMessageButton } from "@/features/events/components/SendEventMe
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
-import { useJoinEvent, useLeaveEvent } from "@/features/events/hooks/useParticipation"
+import {
+  useJoinEvent,
+  useJoinWaitlist,
+  useLeaveEvent,
+  useLeaveWaitlist,
+} from "@/features/events/hooks/useParticipation"
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
 import { isEventOver } from "@/features/events/lib/formatEvent"
@@ -74,6 +79,9 @@ function EventDetailPage() {
   const location = useLocation()
   const join = useJoinEvent(eventId, session.user?.id ?? "")
   const leave = useLeaveEvent(eventId, session.user?.id ?? "")
+  // PO-08 (#547): waiting for a place on a full event
+  const joinWaitlist = useJoinWaitlist(eventId, session.user?.id ?? "")
+  const leaveWaitlist = useLeaveWaitlist(eventId, session.user?.id ?? "")
   const signInFrom = redirectFrom(location)
   const cancelEvent = useCancelEvent(eventId, session.user?.id ?? "")
   // the superadmin's interventions (#308)
@@ -223,6 +231,26 @@ function EventDetailPage() {
                       },
                     )
                   }
+                  waitlist={{
+                    isPending: joinWaitlist.isPending || leaveWaitlist.isPending,
+                    onJoin: () =>
+                      joinWaitlist.mutateAsync().then(
+                        () => toast.success("Čekáš na místo. Až se uvolní, dáme ti vědět."),
+                        // the API's 409 says why, e.g. „Na akci je volné místo, přihlas se rovnou.“
+                        (waitError: Error) => {
+                          toast.error(waitError.message)
+                          throw waitError
+                        },
+                      ),
+                    onLeave: () =>
+                      leaveWaitlist.mutateAsync().then(
+                        () => toast.success("Na místo už nečekáš."),
+                        (leaveWaitError: Error) => {
+                          toast.error(leaveWaitError.message)
+                          throw leaveWaitError
+                        },
+                      ),
+                  }}
                   onLeave={() => {
                     // a withdrawn request never had a place to give up
                     const isWithdrawingRequest = event.myParticipation === "pending"

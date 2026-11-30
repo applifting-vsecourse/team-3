@@ -48,16 +48,45 @@ const changeDetails = (
         : { label: 'Nové místo', value: `${to} (dříve ${from})` },
     );
   }
+  if (change.price) {
+    details.push({
+      label: 'Cena',
+      value: `${capitalized(priceText(change.price.to))} (dříve ${priceText(change.price.from)})`,
+    });
+  }
   return details;
 };
 
-// the verb agrees with the first noun: „změnil termín“, but „změnilo místo“
-export const whatChanged = (change: EventChange): string =>
-  change.when && change.place
-    ? 'se změnil termín i místo'
-    : change.when
-      ? 'se změnil termín'
-      : 'se změnilo místo';
+const czk = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 0 });
+
+/** As the detail says it (#543): 0 is free, null was never given. */
+const priceText = (priceCzk: number | null): string =>
+  priceCzk === null
+    ? 'neuvedena'
+    : priceCzk === 0
+      ? 'zdarma'
+      : `${czk.format(priceCzk)} Kč na osobu`;
+
+const capitalized = (text: string): string =>
+  text.charAt(0).toLocaleUpperCase('cs') + text.slice(1);
+
+// the verb agrees with the first noun: „změnil termín“, „změnilo místo“,
+// „změnila cena“; „se změnil termín, místo i cena“
+export const whatChanged = (change: EventChange): string => {
+  const nouns = [
+    change.when ? 'termín' : null,
+    change.place ? 'místo' : null,
+    change.price ? 'cena' : null,
+  ].filter((noun): noun is string => noun !== null);
+  const verb = { termín: 'změnil', místo: 'změnilo', cena: 'změnila' }[
+    nouns[0] as 'termín' | 'místo' | 'cena'
+  ];
+  const list =
+    nouns.length > 1
+      ? `${nouns.slice(0, -1).join(', ')} i ${nouns[nouns.length - 1]}`
+      : nouns[0];
+  return `se ${verb} ${list}`;
+};
 
 /**
  * What every e-mail about an event says (#177). Czech and „ty“ like the app
@@ -172,6 +201,22 @@ export const composeMessage = (
             ? { label: 'Důvod zrušení', text: event.cancelReason }
             : null,
           action: { label: 'Zobrazit akci', url: page },
+        },
+      };
+    // PO-08 (#547): first come, first served – the e-mail says so, the place isn't held
+    case 'place-freed':
+      return {
+        subject: `Uvolnilo se místo: ${event.title}`,
+        email: {
+          preview: `Na akci ${title} se uvolnilo místo.`,
+          heading: 'Uvolnilo se místo',
+          paragraphs: [
+            `Na akci ${title}, která bude ${when}, se uvolnilo místo. Čekáš na něj, tak ti dáváme vědět.`,
+            'Místo dostane ten, kdo se přihlásí první – nikomu ho nedržíme.',
+          ],
+          details: [],
+          quote: null,
+          action: { label: 'Přihlásit se na akci', url: page },
         },
       };
     case 'event-hidden':

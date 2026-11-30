@@ -46,6 +46,11 @@ export type EventWhen = { startsAt: Date; endsAt: Date | null };
 export type EventChange = {
   when: { from: EventWhen; to: EventWhen } | null;
   place: { from: string; to: string } | null;
+  /**
+   * CZK per person (#543): 0 = free, null = not given. Those signed up pay it,
+   * so it is their news like the time and the place; the level is not.
+   */
+  price: { from: number | null; to: number | null } | null;
 };
 
 /**
@@ -91,6 +96,12 @@ export type Notification =
   | { type: 'participant-joined'; eventId: string; participantId: string }
   /** The organizer hears a participant gave up their place. */
   | { type: 'participant-left'; eventId: string; participantId: string }
+  /**
+   * Everyone waiting for a place on the full event hears one is free (PO-08,
+   * #547): a participant left or the maximum went up. Whoever joins first
+   * has it; nothing is reserved, so the event is never overbooked.
+   */
+  | { type: 'place-freed'; eventId: string }
   /** Every active member of the group hears what its admin announced (#194). */
   | { type: 'group-announcement'; announcementId: string }
   /** Every approved participant hears what the organizer wrote them (#176). */

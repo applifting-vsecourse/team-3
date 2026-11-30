@@ -24,7 +24,9 @@ import {
   organizingRowTail,
   organizingStatus,
   pendingRequestsSummary,
+  waitlistNote,
 } from "@/features/events/lib/myEvents"
+import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import { canRateEvent, canRateParticipants } from "@/features/events/lib/rating"
 
 // Figma C-01d, C-02d: three columns on a wide desktop like Moje skupiny, one on mobile
@@ -46,7 +48,7 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   if (error) return <MyEventsError onRetry={retry} />
   if (isPending || !sections) return <MyEventsLoading />
 
-  const { pending, approved, cancelled } = sections
+  const { pending, approved, waitlisted, cancelled } = sections
   return (
     <div className="flex flex-col gap-6">
       {/* nothing to go to, even when cancelled events are left below (#183) */}
@@ -80,6 +82,14 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
         <AttendingSection
           title={`Potvrzené (${approved.length})`}
           events={approved}
+        />
+      ) : null}
+      {waitlisted.length > 0 ? (
+        <AttendingSection
+          title={`Čekám na místo (${waitlisted.length})`}
+          // PO-08 (#547): first come, first served – and „plné“ only while they are (review #550)
+          note={waitlistNote(waitlisted)}
+          events={waitlisted}
         />
       ) : null}
       {groupsEvents.error ? (
@@ -116,9 +126,20 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   )
 }
 
-function AttendingSection({ title, events }: { title: string; events: MyEvent[] }) {
+function AttendingSection({
+  title,
+  note,
+  events,
+}: {
+  title: string
+  note?: string
+  events: MyEvent[]
+}) {
   return (
-    <EventsSection title={title}>
+    <EventsSection
+      title={title}
+      note={note}
+    >
       {events.map((event) => (
         <li key={event.id}>
           <EventCard
@@ -246,7 +267,26 @@ export function OrganizingEvents({ viewerId }: { viewerId: string }) {
             >
               <Info />
               <AlertTitle>{summary.title}</AlertTitle>
-              <AlertDescription>{summary.events}</AlertDescription>
+              <AlertDescription>
+                {/* each event opens its detail at the requests (#529; the management is part of
+                    the detail since #557) */}
+                <p>
+                  {summary.events.map((event, index) => (
+                    <span key={event.id}>
+                      {index > 0 ? ", " : null}
+                      <Link
+                        to={ROUTES.eventDetail}
+                        params={{ eventId: event.id }}
+                        hash={MANAGEMENT_ANCHORS.requests}
+                        className="font-medium underline underline-offset-4"
+                      >
+                        {event.title}
+                      </Link>
+                      {` (${event.requests})`}
+                    </span>
+                  ))}
+                </p>
+              </AlertDescription>
             </Alert>
           ) : null}
           <OrganizingSection

@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react"
+import { screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
@@ -24,10 +25,47 @@ describe("BackLink (N9, #187)", () => {
     expect(screen.getByRole("link", { name: "Moje akce" })).toBeInTheDocument()
   })
 
-  it("says „Zpět“ where the page it returns to isn't known (after a reload)", async () => {
+  it("leads where its name says — the previous page with its filters (QA-02)", async () => {
+    rememberHistoryEntry(0, "/akce", "/akce?lokalita=praha-8")
+    await renderWithRouter(back, { url: "/akce/e1", previous: ["/akce?lokalita=praha-8"] })
+
+    expect(screen.getByRole("link", { name: "Akce" })).toHaveAttribute(
+      "href",
+      "/akce?lokalita=praha-8",
+    )
+  })
+
+  it("Úvod leads to Úvod, not to the list (QA-02)", async () => {
+    rememberHistoryEntry(0, "/")
+    await renderWithRouter(back, { url: "/akce/e1", previous: ["/"] })
+
+    expect(screen.getByRole("link", { name: "Úvod" })).toHaveAttribute("href", "/")
+  })
+
+  it("a page without a name says „Zpět“ and still leads there", async () => {
+    rememberHistoryEntry(0, "/akce/nova")
+    await renderWithRouter(back, { url: "/akce/e1", previous: ["/akce/nova"] })
+
+    expect(screen.getByRole("link", { name: "Zpět" })).toHaveAttribute("href", "/akce/nova")
+  })
+
+  it("a click goes back in the history", async () => {
+    rememberHistoryEntry(0, "/akce", "/akce?lokalita=praha-8")
+    const { router } = await renderWithRouter(back, {
+      url: "/akce/e1",
+      previous: ["/akce?lokalita=praha-8"],
+    })
+
+    await userEvent.click(screen.getByRole("link", { name: "Akce" }))
+
+    await waitFor(() => expect(router.state.location.href).toBe("/akce?lokalita=praha-8"))
+    expect(router.history.length).toBe(2)
+  })
+
+  it("falls back to `to` where the previous page isn't known (after a reload)", async () => {
     await renderWithRouter(back, { url: "/akce/e1", previous: ["/moje/akce"] })
 
-    expect(screen.getByRole("link", { name: "Zpět" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Akce" })).toHaveAttribute("href", "/akce")
   })
 
   it("without history (a shared link) leads to `to`, named by `label`", async () => {
@@ -64,6 +102,8 @@ describe("backLabel", () => {
     ["/akce/e1", "Detail akce"],
     ["/skupiny/g1/sprava", "Správa skupiny"],
     ["/profil", "Profil"],
+    ["/profil/pratele", "Lidé, které znám"],
+    ["/upozorneni", "Upozornění"],
   ])("%s → „%s“", (pathname, label) => {
     expect(backLabel(pathname)).toBe(label)
   })

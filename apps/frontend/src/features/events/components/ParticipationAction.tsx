@@ -17,14 +17,18 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { inSentence } from "@/lib/inSentence"
 import { happeningThanks, isMinimumReachedByLast } from "@/lib/occupancy"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { HasPlace } from "@/features/events/components/HasPlace"
 import { NextEventLine } from "@/features/events/components/NextEventLine"
 import {
-  formatEventDay,
+  LeaveWaitlistButton,
+  WaitlistControl,
+  type WaitlistActions,
+} from "@/features/events/components/WaitlistControl"
+import {
+  formatOnEventDay,
   formatRequestEventStart,
   isEventOver,
 } from "@/features/events/lib/formatEvent"
@@ -59,6 +63,11 @@ type ParticipationActionProps = {
    */
   organizerAction?: ReactNode
   /**
+   * Waiting for a place on a full event (PO-08, #547): „Čekat na místo“ instead of a disabled
+   * „Plno“ for a signed-in user who doesn't manage it. Without it a full event is just „Plno“.
+   */
+  waitlist?: WaitlistActions
+  /**
    * A members-only event seen from outside its group: only the superadmin
    * gets one (#308), and the API refuses their join (403 MEMBERS_ONLY). The
    * way into the group stands in for joining, as for anyone outside (A-05i,
@@ -91,6 +100,7 @@ export function ParticipationAction({
   isPending,
   onJoin,
   onLeave,
+  waitlist,
   outsideGroup,
   myEventStars,
   organizerAction,
@@ -106,7 +116,7 @@ export function ParticipationAction({
   if (event.status === "hidden") return null
   if (isEventOver(event, now)) {
     // Figma A-05 · Stavy › Proběhlá akce; an event whose minimum never came didn't take place
-    const day = inSentence(formatEventDay(event.startsAt))
+    const day = formatOnEventDay(event.startsAt)
     const hasHappened = event.missingToMin === 0
     // who had a place rates the event and its organizer (Figma C-03, #66) – by the API's own
     // rules, so the button never leads to a page that refuses (review #315): not after the window
@@ -127,7 +137,7 @@ export function ParticipationAction({
         <Alert variant="neutral">
           <Info />
           <AlertTitle>
-            {hasHappened ? `Akce proběhla v ${day}` : `Akce se v ${day} nekonala`}
+            {hasHappened ? `Akce proběhla ${day}` : `Akce se ${day} nekonala`}
           </AlertTitle>
           {/* how it ended is in the panel above (Figma A-05h, #61): just the way on — first
               the next date of its group or organizer for who went to it (#548) */}
@@ -237,12 +247,25 @@ export function ParticipationAction({
     <Row>
       {manage}
       <JoinControl
+        // who manages the event raises the maximum instead of waiting (PO-08)
+        waitlist={event.canManage ? undefined : waitlist}
         event={event}
         isOrganizer={isOrganizer}
         isPending={isPending}
         onJoin={onJoin}
         onLeave={onLeave}
       />
+      {/* the place waited for is free (PO-08): „Přijdu“ takes it, or let go of the waiting */}
+      {waitlist && event.isOnWaitlist && !event.isFull && event.myParticipation === null ? (
+        <>
+          {/* ties „Přijdu“ to the upozornění that brought them here (review #550) */}
+          <Note>Uvolnilo se místo. Dostane ho, kdo se přihlásí první.</Note>
+          <LeaveWaitlistButton
+            isPending={isPending || waitlist.isPending}
+            onLeave={waitlist.onLeave}
+          />
+        </>
+      ) : null}
       {myEvents}
     </Row>
   )
@@ -273,7 +296,7 @@ function MyEventsNote() {
 
 type JoinControlProps = Pick<
   ParticipationActionProps,
-  "event" | "isPending" | "onJoin" | "onLeave"
+  "event" | "isPending" | "onJoin" | "onLeave" | "waitlist"
 > & {
   isOrganizer: boolean
   /** „Přijdu“ beside the organizer's next step (#557): outline, the primary button stays one (Figma A-05 · Stavy). */
@@ -283,6 +306,7 @@ type JoinControlProps = Pick<
 function JoinControl({
   event,
   isOrganizer,
+  waitlist,
   isPending,
   onJoin,
   onLeave,
@@ -425,7 +449,15 @@ function JoinControl({
   if (event.isFull) {
     return (
       <>
-        <FullButton />
+        {waitlist ? (
+          <WaitlistControl
+            event={event}
+            {...waitlist}
+            isPending={isPending || waitlist.isPending}
+          />
+        ) : (
+          <FullButton />
+        )}
         <SimilarEvents event={event} />
       </>
     )

@@ -585,7 +585,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
   - neověřený: stav se odstraní (B-011 – neověřený se nepřihlásí, neověřené session se při nasazení smažou)
   - akce se schvalováním: „Poslat žádost“ (dialog s nepovinnou zprávou) → „Čeká na schválení“ + „Stáhnout žádost“
   - akce bez schvalování: „Přijdu“ → „Jdu“ + „Odhlásit se“
-  - plno: „Plno“ (disabled)
+  - plno: „Plno“ (disabled); od PO-08 (#547) dostane přihlášený uživatel místo toho „Čekat na místo“, „Plno“ zůstává návštěvníkovi a tomu, kdo akci spravuje
   - vlastní akce: „Spravovat akci“ a vedle něj „Přijdu“ / „Odhlásit se“ (organizátor se může přihlásit, nemusí)
 - Po akci invaliduj query detailu a „Mých akcí“.
 
