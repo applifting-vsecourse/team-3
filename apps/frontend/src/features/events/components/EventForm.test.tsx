@@ -1521,8 +1521,9 @@ describe("EventForm", () => {
         "Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni)",
       )
       expect(screen.getByLabelText("Maximum")).toHaveAttribute("aria-invalid", "true")
+      expect(error).toBeInTheDocument()
       expect(screen.getByLabelText("Maximum")).toHaveAccessibleDescription(
-        expect.stringContaining(error.textContent),
+        /Maximum nejde snížit pod počet lidí, kteří jdou \(5: 3 z aplikace a 2 mimo ni\)/,
       )
       expect(screen.getByLabelText("Lidé mimo aplikaci")).toHaveAttribute("aria-invalid", "false")
       expect(onSubmit).not.toHaveBeenCalled()
