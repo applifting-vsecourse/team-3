@@ -51,8 +51,6 @@ type EventCardProps = {
   rowLead?: string
   /** The row card's line ends with it instead of the place, e.g. „2 žádosti čekají“ (C-02). */
   rowTail?: string
-  /** The organizer goes to the event's management (C-02), everyone else to its detail. */
-  linkTo?: "detail" | "manage"
   /** h3 under a section heading. */
   titleAs?: "h2" | "h3"
   /** The management's card leaves the occupancy to the big bar under it (Figma D-03). */
@@ -91,7 +89,6 @@ export function EventCard({
   numbers,
   rowLead,
   rowTail,
-  linkTo = "detail",
   titleAs: Title = "h2",
   hasBar = true,
   summary,
@@ -164,7 +161,7 @@ export function EventCard({
           )}
         >
           <Link
-            to={linkTo === "manage" ? ROUTES.manageEvent : ROUTES.eventDetail}
+            to={ROUTES.eventDetail}
             params={{ eventId: event.id }}
             className="outline-none after:absolute after:inset-0 after:rounded-2xl"
           >

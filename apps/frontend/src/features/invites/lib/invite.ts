@@ -64,7 +64,7 @@ export const pendingInvite = (from: string | undefined, now = Date.now()): strin
   return inviteCodeFromPath(from) ?? fresh?.code ?? null
 }
 
-/** „Přidat do přátel“ or „Teď ne“ (or no such invite): the browser forgets the code. */
+/** „Poslat žádost o přátelství“ or „Teď ne“ (or no such invite): the browser forgets the code. */
 export const answerInvite = () => {
   write(null)
 }

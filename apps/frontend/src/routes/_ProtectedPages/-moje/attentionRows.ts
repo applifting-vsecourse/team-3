@@ -3,6 +3,7 @@ import { requestCountLabel, requestsWaitingLabel, waitVerb } from "@/lib/request
 
 import type { MyEvent } from "@/features/events/api/eventSchemas"
 import { formatStartInSentence } from "@/features/events/lib/formatEvent"
+import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import { requestsToDecide } from "@/features/events/lib/myEvents"
 import type { MyGroup } from "@/features/groups/api/groupSchemas"
 import { myGroupsSections } from "@/features/groups/lib/myGroups"
@@ -21,6 +22,11 @@ export type AttentionRow = {
   /** „2 žádosti čekají“, „zítra v 18:00, do minima chybí 2“, „1 žádost o členství čeká“ */
   reason: string
   hint?: string
+  /**
+   * Where on the event's detail the row leads (#557: the management is part of the detail):
+   * the requests when some wait, otherwise the management's top. None for a group.
+   */
+  anchor?: (typeof MANAGEMENT_ANCHORS)["requests" | "section"]
 }
 
 /** Starts within 48 h, hasn't started yet and is still below its minimum. */
@@ -49,6 +55,7 @@ function eventRow(event: MyEvent, now: Date): AttentionRow | undefined {
     id: event.id,
     title: event.title,
     reason: reasons.join(" · "),
+    anchor: requests > 0 ? MANAGEMENT_ANCHORS.requests : MANAGEMENT_ANCHORS.section,
     // the requests can fill it: deciding them is the step, not sharing (D-03's „Sdílet odkaz“)
     ...(isShort && requests < event.missingToMin ? { hint: "Pošli odkaz partě." } : {}),
   }

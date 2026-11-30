@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { eventEmptySteps, eventNextStep, peopleLabel, showsRequests } from "./manageEvent"
+import {
+  eventEmptySteps,
+  eventNextStep,
+  organizerStep,
+  peopleLabel,
+  showsRequests,
+} from "./manageEvent"
 
 describe("showsRequests", () => {
   it("shows them at an event with approval", () => {
@@ -130,5 +136,40 @@ describe("eventEmptySteps (#371)", () => {
         offAppCount: 0,
       })[1],
     ).toBe("Kdo se přihlásí, objeví se v Žádostech. Schválíš ho, nebo zamítneš.")
+  })
+})
+
+describe("organizerStep (#557)", () => {
+  const now = new Date("2026-11-19T10:00:00Z")
+  const upcoming = {
+    approvalMode: "approval" as const,
+    status: "published" as const,
+    startsAt: new Date("2026-11-28T17:00:00Z"),
+    missingToMin: 2,
+    isFull: false,
+  }
+
+  it("puts waiting requests first, before sharing", () => {
+    expect(organizerStep(upcoming, 2, 0, true, now)).toEqual({
+      action: "requests",
+      text: "2 žádosti čekají na tvoje rozhodnutí.",
+    })
+  })
+
+  it("without requests it is the management's own next step", () => {
+    expect(organizerStep(upcoming, 0, 0, true, now)).toEqual(eventNextStep(upcoming, 0, true, now))
+    expect(organizerStep(upcoming, undefined, 0, true, now)?.action).toBe("share")
+  })
+
+  it("requests that can't be decided any more are no step: started or cancelled", () => {
+    const started = { ...upcoming, startsAt: new Date("2026-11-19T09:00:00Z") }
+    expect(organizerStep(started, 3, 0, true, now)).toBeNull()
+    expect(organizerStep({ ...upcoming, status: "cancelled" }, 3, 0, true, now)).toBeNull()
+  })
+
+  it("an open event has no requests to decide", () => {
+    expect(organizerStep({ ...upcoming, approvalMode: "open" }, 3, 0, true, now)?.action).toBe(
+      "share",
+    )
   })
 })

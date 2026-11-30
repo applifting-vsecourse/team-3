@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { startOfPragueDayOf } from '@/modules/event/domain/prague-day';
 import {
   friendshipState,
-  type FriendshipRow,
   type FriendshipState,
 } from '@/modules/friendship/domain/friendship';
 import {
@@ -11,6 +10,7 @@ import {
   INVITE_CODE_PATTERN,
   inviteClaim,
   inviteCodeOf,
+  inviteJoinedFriendship,
   inviteLimitSince,
 } from '@/modules/friendship/domain/invite';
 import { invitePreviewHtml } from '@/modules/friendship/domain/invite-preview';
@@ -34,22 +34,25 @@ import {
 
 export type MyInvite = { code: string; url: string; joinedCount: number };
 
+/** Who invites, as the public lookup answers (#554): `Inviter` and a count, no events. */
+export type InviterView = Inviter & { upcomingEventsCount: number };
+
 const inviteNotFound = (): HttpException =>
   new NotFoundException({
     code: 'INVITE_NOT_FOUND',
     message: 'Pozvánka neplatí.',
   });
 
-type WriteAction = 'befriend' | 'promote' | 'accept' | 'request' | 'resend';
+type WriteAction = 'accept' | 'request' | 'resend';
 
 /**
- * Pozvánka od kamaráda (#406). My link, who a code belongs to, and answering the invite in the
- * onboarding. An invalid code and a blocked or deleted inviter are one and the same 404, so the
- * public lookup says nothing about accounts beyond what a public profile shows anyway.
+ * Pozvánka od kamaráda (#406, #554). My link, who a code belongs to, and answering the invite
+ * in the onboarding. An invalid code and a blocked or deleted inviter are one and the same 404,
+ * so the public lookup says nothing about accounts beyond what a public profile shows anyway.
  *
- * Notifications (#86): a newly invited user tells the inviter once
- * (`friend-invite-joined`, with or without the friendship); a friendship made later from the
- * invite tells them like an acceptance, an ordinary request like a request.
+ * Notifications (#86): a newly invited user tells the inviter once (`friend-invite-joined`,
+ * with the request when it sent one); any later answer is an ordinary request and tells them
+ * like one, or like an acceptance when the inviter asked first.
  */
 @Injectable()
 export class InviteService {
@@ -89,12 +92,21 @@ export class InviteService {
     throw new InternalServerErrorException('Odkaz se nepodařilo vytvořit.');
   }
 
-  /** The inviter's public name and interests for „{jméno} tě zve na HobbyHub“, or 404. */
-  async inviter(code: string): Promise<Inviter> {
-    if (!INVITE_CODE_PATTERN.test(code)) throw inviteNotFound();
-    const inviter = await this.invites.findInviter(code);
-    if (!inviter) throw inviteNotFound();
-    return inviter;
+  /**
+   * Who invites, for the landing on their profile, the sign-up's banner and the onboarding
+   * (#406, #554): their public name and interests, and how many upcoming public events they go
+   * to (at most 3) for the blurred „Kam jde“ — a number only, never the events: a visitor
+   * isn't their friend. 404 for any code that leads to no one.
+   */
+  async inviter(code: string, now: Date = new Date()): Promise<InviterView> {
+    const inviter = await this.findInviter(code);
+    return {
+      ...inviter,
+      upcomingEventsCount: await this.invites.countUpcomingEvents(
+        inviter.id,
+        now,
+      ),
+    };
   }
 
   /**
@@ -114,10 +126,12 @@ export class InviteService {
   }
 
   /**
-   * The onboarding's answer to „{jméno} tě sem zve“: `befriend` = „Přidat do přátel“, else
-   * „Teď ne“. A new account becomes the inviter's invitee once (`inviteClaim`) and, with
-   * `befriend` in that same answer, their friend at once; otherwise „Přidat do přátel“ is an
-   * ordinary request (`decideInviteAccept`). Answers how the invitee stands to the inviter afterwards.
+   * The onboarding's answer to „{jméno} tě sem zve“ (#554): `befriend` = „Poslat žádost“, else
+   * „Teď ne“. „Poslat žádost“ is always an ordinary friend request that the inviter accepts or
+   * rejects (`decideInviteAccept`); the invite only decides who hears what. A new account becomes
+   * the inviter's invitee once (`inviteClaim`), and the inviter then gets one notice that says
+   * who joined and that their request waits (`friend-invite-joined`) instead of the request's
+   * own. Answers how the invitee stands to the inviter afterwards.
    */
   async accept(
     inviteeId: string,
@@ -125,7 +139,7 @@ export class InviteService {
     befriend: boolean,
     now: Date = new Date(),
   ): Promise<FriendshipState> {
-    const inviter = await this.inviter(code);
+    const inviter = await this.findInviter(code);
     if (inviter.id === inviteeId)
       throw new BadRequestException({
         code: 'SELF',
@@ -142,12 +156,9 @@ export class InviteService {
     const isNewlyClaimed =
       inviteClaim(account, joinedToday, now) === 'claim' &&
       (await this.invites.claim(inviteeId, inviter.id, now));
-    // friends at once only in the answer that claims the invite: asking again later (after the
-    // inviter's „Odebrat z přátel“, say) is an ordinary request
-    const isInvited = isNewlyClaimed;
 
     const outcome = befriend
-      ? await this.befriend(inviteeId, inviter.id, isInvited, now)
+      ? await this.befriend(inviteeId, inviter.id, now)
       : {
           state: await this.stateOf(inviteeId, inviter.id),
           written: null,
@@ -155,18 +166,20 @@ export class InviteService {
         };
 
     if (isNewlyClaimed) {
+      // one notice for the inviter: who joined, and the request with it when there is one
       this.notifications.notify({
         type: 'friend-invite-joined',
         fromId: inviteeId,
         toId: inviter.id,
-        befriended: outcome.state === 'friends',
+        friendship: inviteJoinedFriendship(
+          outcome.written !== null,
+          outcome.state,
+        ),
       });
     } else if (outcome.written) {
       this.notifications.notify({
         type:
-          outcome.written === 'request' || outcome.written === 'resend'
-            ? 'friend-request'
-            : 'friend-accepted',
+          outcome.written === 'accept' ? 'friend-accepted' : 'friend-request',
         fromId: inviteeId,
         toId: inviter.id,
       });
@@ -176,11 +189,18 @@ export class InviteService {
     return outcome.state;
   }
 
-  /** „Přidat do přátel“: writes what the rules decided, once more from a fresh read if it raced. */
+  /** The owner of a code that leads to someone, or the one 404. */
+  private async findInviter(code: string): Promise<Inviter> {
+    if (!INVITE_CODE_PATTERN.test(code)) throw inviteNotFound();
+    const inviter = await this.invites.findInviter(code);
+    if (!inviter) throw inviteNotFound();
+    return inviter;
+  }
+
+  /** „Poslat žádost“: writes what the rules decided, once more from a fresh read if it raced. */
   private async befriend(
     inviteeId: string,
     inviterId: string,
-    isInvited: boolean,
     now: Date,
   ): Promise<{
     state: FriendshipState;
@@ -189,7 +209,7 @@ export class InviteService {
   }> {
     for (let attempt = 0; attempt < 2; attempt++) {
       const row = await this.friendships.findPair(inviteeId, inviterId);
-      const decision = decideInviteAccept(row, inviteeId, inviterId, isInvited);
+      const decision = decideInviteAccept(row, inviteeId, inviterId);
       if (!decision.ok || decision.action === 'none')
         return {
           state: decision.ok ? decision.state : 'self',
@@ -198,7 +218,6 @@ export class InviteService {
         };
       const result = await this.write(
         decision.action,
-        row,
         inviteeId,
         inviterId,
         now,
@@ -237,25 +256,14 @@ export class InviteService {
 
   private write(
     action: WriteAction,
-    row: FriendshipRow | null,
     inviteeId: string,
     inviterId: string,
     now: Date,
   ): Promise<boolean | 'limit'> {
-    switch (action) {
-      case 'befriend':
-        return this.friendships.createAccepted(inviterId, inviteeId, now);
-      case 'promote':
-        return row
-          ? this.friendships.promote(row, now)
-          : Promise.resolve(false);
-      case 'accept':
-        return this.friendships.accept(inviteeId, inviterId, now);
-      case 'request':
-      case 'resend':
-        // a request (also one sent again) goes through the one daily limit (#84)
-        return this.limited(action, inviteeId, inviterId, now);
-    }
+    if (action === 'accept')
+      return this.friendships.accept(inviteeId, inviterId, now);
+    // a request (also one sent again) goes through the one daily limit (#84)
+    return this.limited(action, inviteeId, inviterId, now);
   }
 
   private async limited(

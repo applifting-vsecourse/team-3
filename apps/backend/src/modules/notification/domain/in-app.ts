@@ -36,6 +36,7 @@ export type InAppType =
   | 'event_rated'
   | 'participant_rated'
   | 'friend_invite_joined'
+  | 'friend_invite_joined_request'
   | 'place_freed';
 
 export type InAppTargetType = 'event' | 'group' | 'user';
@@ -199,10 +200,14 @@ export const composeFriendInApp = (
 ): InAppMessage =>
   notification.type === 'friend-invite-joined'
     ? {
-        type: 'friend_invite_joined',
+        // its own type while it carries the request: it goes away with it (#430, review #564)
+        type:
+          notification.friendship === 'requested'
+            ? 'friend_invite_joined_request'
+            : 'friend_invite_joined',
         targetType: 'user',
         targetId: person.id,
-        text: inviteJoinedText(person.name, notification.befriended),
+        text: inviteJoinedText(person.name, notification.friendship),
       }
     : notification.type === 'friend-request'
       ? {
@@ -243,16 +248,18 @@ export const composeRatingInApp = (
 
 /**
  * Where a click on the upozornění leads, in the frontend. The organizer's
- * kinds lead to the event's management, where the request or the list is;
+ * kinds lead to the event's detail, to the anchor of its „Správa akce“ where
+ * the request or the list is (#557: no separate management page);
  * a group admin's to the group's; friends to the requests or the friend.
  */
 export const notificationPath = (type: InAppType, targetId: string): string => {
   const id = encodeURIComponent(targetId);
   switch (type) {
     case 'request_received':
+      return `/akce/${id}#zadosti`;
     case 'participant_joined':
     case 'participant_left':
-      return `/akce/${id}/sprava`;
+      return `/akce/${id}#ucastnici`;
     case 'request_approved':
     case 'request_rejected':
     case 'request_expired':
@@ -277,9 +284,10 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
       return '/profil/pratele?tab=zadosti';
     case 'friend_accepted':
     case 'friend_invite_joined':
+    case 'friend_invite_joined_request':
       return `/uzivatele/${id}`;
     case 'event_rated':
-      return `/akce/${id}/sprava`;
+      return `/akce/${id}#hodnoceni`;
     case 'participant_rated':
       return '/profil';
   }

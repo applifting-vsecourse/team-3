@@ -1,0 +1,192 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { screen } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+
+import { api } from "@/lib/api-client"
+import type * as ApiClient from "@/lib/api-client"
+import { renderWithRouter } from "@/test/renderWithRouter"
+
+import type { EventDetail } from "@/features/events/api/eventSchemas"
+import {
+  EventManagement,
+  OrganizerAction,
+  useEventManagement,
+} from "@/features/events/components/EventManagement"
+import { anEventDetail } from "@/features/events/test/anEvent"
+
+vi.mock("@/lib/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiClient>()),
+  api: { get: vi.fn(), post: vi.fn() },
+}))
+const get = vi.mocked(api.get)
+
+// what the API sends: dates as ISO strings
+const asJson = (body: unknown) =>
+  ({ json: () => Promise.resolve(JSON.parse(JSON.stringify(body))) }) as never
+
+// the fixture starts Fri 23. 10. 2026 17:30 Prague time
+const now = new Date("2026-10-20T08:00:00.000Z")
+const organizer = "u1"
+
+type Lists = { participants: { id: string; name: string }[]; requests?: unknown[] }
+
+const answer = (lists: Lists) =>
+  get.mockImplementation(((path: string) => {
+    if (path === "events/e1/participants") return asJson({ requests: [], ...lists })
+    if (path.startsWith("events/e1/messages")) return asJson({ messages: [], total: 0 })
+    throw new Error(`unexpected ${path}`)
+  }) as never)
+
+/** The detail page's wiring: the state once, the section and the action from it. */
+function OrganizerParts({ event, viewerId }: { event: EventDetail; viewerId: string | null }) {
+  const state = useEventManagement(event.id, event, viewerId, now)
+  if (!state.isManaging || !viewerId) return <p>Bez správy</p>
+  return (
+    <>
+      <OrganizerAction
+        event={event}
+        viewerId={viewerId}
+        state={state}
+      />
+      <EventManagement
+        event={event}
+        viewerId={viewerId}
+        state={state}
+        now={now}
+      />
+    </>
+  )
+}
+
+const renderParts = (event: EventDetail, viewerId: string | null = organizer, url = "/akce/e1") =>
+  renderWithRouter(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: 0 } } })}>
+      <OrganizerParts
+        event={event}
+        viewerId={viewerId}
+      />
+    </QueryClientProvider>,
+    { url },
+  )
+
+describe("the organizer's part of the detail (#557)", () => {
+  beforeEach(() => {
+    get.mockReset()
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("someone else gets none of it, and the lists aren't even asked for", async () => {
+    await renderParts(anEventDetail({ canManage: false }), "u9")
+
+    expect(screen.getByText("Bez správy")).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Správa akce" })).toBeNull()
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it("the organizer: a section of its own, said to be just theirs", async () => {
+    answer({ participants: [{ id: "u2", name: "Jana Svobodová" }] })
+    await renderParts(anEventDetail({ canManage: true }))
+
+    const heading = screen.getByRole("heading", { name: "Správa akce" })
+    expect(heading.closest("section")).toHaveAttribute("id", "sprava")
+    expect(
+      screen.getByText("Jen pro pořadatele: tuhle část vidíš jen ty, ostatní ne."),
+    ).toBeInTheDocument()
+    expect(await screen.findByText("Jana Svobodová")).toBeInTheDocument()
+    expect(document.getElementById("ucastnici")).not.toBeNull()
+  })
+
+  it("a group admin is told the other admins see it too", async () => {
+    answer({ participants: [] })
+    await renderParts(
+      anEventDetail({ canManage: true, group: { id: "g1", name: "Deskovkáři" } }),
+      "u9",
+    )
+
+    expect(
+      screen.getByText(
+        "Jen pro pořadatele: tuhle část vidíš ty a další správci skupiny, ostatní ne.",
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it("waiting requests come first: the sentence, the action leads down to them", async () => {
+    answer({
+      participants: [{ id: "u2", name: "Jana Svobodová" }],
+      requests: [
+        { id: "u7", name: "Karel Novák", requestedAt: now, message: "Beru i míč." },
+        { id: "u8", name: "Eva Malá", requestedAt: now, message: null },
+      ],
+    })
+    await renderParts(anEventDetail({ canManage: true, approvalMode: "approval" }))
+
+    expect(await screen.findByText("2 žádosti čekají na tvoje rozhodnutí.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Vyřídit žádosti (2)" })).toHaveAttribute(
+      "href",
+      "#zadosti",
+    )
+    expect(screen.getByText("Karel Novák")).toBeInTheDocument()
+    expect(screen.getByText(/Beru i míč\./)).toBeInTheDocument()
+    expect(document.getElementById("zadosti")).not.toBeNull()
+  })
+
+  it("under the minimum: share the link", async () => {
+    answer({ participants: [{ id: "u2", name: "Jana Svobodová" }] })
+    await renderParts(anEventDetail({ canManage: true, approvedCount: 1, missingToMin: 3 }))
+
+    expect(screen.getByText("Do minima chybí 3. Pošli odkaz partě.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
+  })
+
+  it("nobody in yet: what comes next instead of an empty list", async () => {
+    answer({ participants: [] })
+    await renderParts(anEventDetail({ canManage: true, approvedCount: 0, missingToMin: 4 }))
+
+    expect(await screen.findByText("Až se někdo přihlásí, uvidíš ho tady.")).toBeInTheDocument()
+    expect(screen.getByText(/Sdílej odkaz – v chatu party/)).toBeInTheDocument()
+  })
+
+  it("full and happening: write to who is coming", async () => {
+    answer({
+      participants: [
+        { id: "u2", name: "Jana Svobodová" },
+        { id: "u3", name: "Tomáš Dvořák" },
+      ],
+    })
+    await renderParts(
+      anEventDetail({ canManage: true, isFull: true, freeSpots: 0, maxParticipants: 4 }),
+    )
+
+    expect(
+      await screen.findByText("Akce se koná. Napiš účastníkům, co si vzít a kde se sejdete."),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /Napsat účastníkům/ })).toBeInTheDocument()
+  })
+
+  it("cancelled: who was coming, read-only — no step, no requests", async () => {
+    answer({ participants: [{ id: "u2", name: "Jana Svobodová" }] })
+    await renderParts(
+      anEventDetail({ canManage: true, approvalMode: "approval", status: "cancelled" }),
+    )
+
+    expect(await screen.findByText("Jana Svobodová")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: /Vyřídit žádosti/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Sdílet odkaz" })).toBeNull()
+    expect(document.getElementById("zadosti")).toBeNull()
+  })
+
+  it("an old link's anchor scrolls to its list once it's there", async () => {
+    answer({ participants: [{ id: "u2", name: "Jana Svobodová" }] })
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
+    await renderParts(anEventDetail({ canManage: true }), organizer, "/akce/e1#ucastnici")
+
+    expect(scrollIntoView).toHaveBeenCalled()
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(document.getElementById("ucastnici"))
+  })
+})

@@ -74,6 +74,13 @@ type EventDetailViewProps = {
   messages?: ReactNode
   /** „Nahlásit akci“ (#542): quiet, at the very bottom of the content; the page decides who gets it. */
   report?: ReactNode
+  /**
+   * The organizer's „Správa akce“ (#557, PO 29. 11.): the requests, the participants and the
+   * ratings, in place of „Kdo jde“; only for who manages the event, the page builds it.
+   */
+  management?: ReactNode
+  /** The action already shares the link (the organizer's next step, #557): no second „Sdílet“. */
+  isShareInAction?: boolean
 }
 
 /**
@@ -100,6 +107,8 @@ export function EventDetailView({
   viewerId,
   messages,
   report,
+  management,
+  isShareInAction = false,
 }: EventDetailViewProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
 
@@ -326,8 +335,10 @@ export function EventDetailView({
   )
   // a cancelled event still shows who was coming to those who get the names (#43, #183);
   // there is just nothing to promise about names to anyone else
+  // the organizer's own lists stand in for it (#557)
   const participants =
-    isCancelled && !event.participants ? null : (
+    management ??
+    (isCancelled && !event.participants ? null : (
       <EventParticipants
         approvedCount={event.approvedCount}
         offAppCount={event.offAppCount}
@@ -340,7 +351,7 @@ export function EventDetailView({
         // a cancelled event never took place: no „Kdo byl“, it keeps who had signed up
         isOver={isOver && !isCancelled}
       />
-    )
+    ))
 
   // Figma lays the two out differently (as the group page, A-08 / A-08d), so
   // each gets its own order rather than one order bent by the grid.
@@ -374,11 +385,13 @@ export function EventDetailView({
               {map}
               {participation}
               {calendar}
-              <ShareEventButton
-                event={event}
-                label="Sdílet odkaz"
-                variant={isShareNudged ? "default" : undefined}
-              />
+              {isShareInAction ? null : (
+                <ShareEventButton
+                  event={event}
+                  label="Sdílet odkaz"
+                  variant={isShareNudged ? "default" : undefined}
+                />
+              )}
               {organizerActions}
             </section>
           </article>
@@ -394,7 +407,7 @@ export function EventDetailView({
         back={EVENTS_BACK}
         label="Detail akce"
         action={
-          isShareNudged ? null : (
+          isShareInAction || isShareNudged ? undefined : (
             <ShareEventButton
               event={event}
               label="Sdílet"

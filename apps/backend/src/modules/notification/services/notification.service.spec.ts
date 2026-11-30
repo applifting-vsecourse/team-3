@@ -165,7 +165,7 @@ describe('NotificationService.deliver', () => {
       expect(subject).toBe('Nová žádost o účast: Deskovky ve středu');
       expect(html).toContain('Jana Nováková');
       expect(html).toContain('Hraju rád a pozvu kamaráda.');
-      expect(html).toContain(`${frontendUrl}/akce/e1/sprava`);
+      expect(html).toContain(`${frontendUrl}/akce/e1#zadosti`);
     });
 
     it('a participant leaving: only the organizer, with who is still in', async () => {
@@ -183,7 +183,7 @@ describe('NotificationService.deliver', () => {
       expect(subject).toBe('Odhlášení z akce: Deskovky ve středu');
       expect(html).toContain('Jana Nováková');
       expect(html).toContain('3 z 6');
-      expect(html).toContain(`${frontendUrl}/akce/e1/sprava`);
+      expect(html).toContain(`${frontendUrl}/akce/e1#ucastnici`);
     });
 
     it('the organizer hears nothing of what they did themselves', async () => {
@@ -982,7 +982,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     expect(repository.createInApp).not.toHaveBeenCalled();
   });
 
-  it('joining through an invite: the inviter, by e-mail and in the centre (#406)', async () => {
+  it('joining through an invite: the inviter, by e-mail and in the centre, with the request (#406, #554)', async () => {
     const { repository, email, service } = setup();
     repository.findRecipients.mockResolvedValue([jana]);
     repository.findPersonName.mockResolvedValue('Petra');
@@ -991,15 +991,15 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       type: 'friend-invite-joined',
       fromId: 'u1',
       toId: 'u2',
-      befriended: true,
+      friendship: 'requested',
     });
 
     expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
     expect(repository.createInApp).toHaveBeenCalledWith(['u2'], {
-      type: 'friend_invite_joined',
+      type: 'friend_invite_joined_request',
       targetType: 'user',
       targetId: 'u1',
-      text: 'Petra je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.',
+      text: 'Petra je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.',
     });
     expect(sentTo(email)).toEqual([jana.email]);
   });
