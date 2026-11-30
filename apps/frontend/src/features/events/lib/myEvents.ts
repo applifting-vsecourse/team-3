@@ -109,6 +109,13 @@ export const myEventsSearchSchema = z.object({
 export type MyEventsSearch = z.infer<typeof myEventsSearchSchema>
 export type MyEventsTabName = NonNullable<MyEventsSearch["tab"]>
 
+/**
+ * Requests the organizer can still decide: none on a cancelled event, and none once it runs —
+ * the API refuses approving and declining then (EVENT_STARTED, review #323).
+ */
+export const requestsToDecide = (event: MyEvent, now: Date = new Date()): number =>
+  event.status === "cancelled" || isEventInProgress(event, now) ? 0 : (event.pendingRequests ?? 0)
+
 /** A tab's events as far as they are known: still loading, or loaded (`events`), or failed. */
 type TabData = { events?: MyEvent[]; isPending: boolean }
 
@@ -123,7 +130,7 @@ export function initialMyEventsTab(
   attending: TabData,
   organizing: TabData,
 ): MyEventsTabName | undefined {
-  if (organizing.events && pendingRequestsSummary(organizing.events)) return "poradam"
+  if (organizing.events?.some((event) => requestsToDecide(event) > 0)) return "poradam"
   if (attending.isPending || organizing.isPending) return undefined
   const going = attending.events && attendingSections(attending.events)
   const isAttendingNothing =
@@ -132,13 +139,6 @@ export function initialMyEventsTab(
     organizing.events !== undefined && organizingSections(organizing.events).upcoming.length > 0
   return isAttendingNothing && isOrganizingSomething ? "poradam" : "prihlasen"
 }
-
-/**
- * Requests the organizer can still decide: none on a cancelled event, and none once it runs —
- * the API refuses approving and declining then (EVENT_STARTED, review #323).
- */
-const waitingRequests = (event: MyEvent, now: Date): number =>
-  event.status === "cancelled" || isEventInProgress(event, now) ? 0 : (event.pendingRequests ?? 0)
 
 /** Pořádám (C-02): the occupancy, „Zrušeno“ for a cancelled event, „Probíhá“ while it runs (#272). */
 export function organizingStatus(event: MyEvent, now: Date = new Date()): BadgeStatus {
@@ -153,37 +153,15 @@ export function organizingStatus(event: MyEvent, now: Date = new Date()): BadgeS
  */
 export function organizingNumbers(event: MyEvent, now: Date = new Date()): string {
   if (event.status === "cancelled") return occupancyCount(event)
-  const requests = waitingRequests(event, now)
+  const requests = requestsToDecide(event, now)
   const occupancy = occupancyBesideBadge(event)
   return requests > 0 ? `${occupancy} · ${requestCountLabel(requests)}` : occupancy
 }
 
 /** A row card in Pořádám ends with the requests instead of the place: „18:00 · 2 žádosti čekají“ (C-02). */
 export function organizingRowTail(event: MyEvent, now: Date = new Date()): string | undefined {
-  const requests = waitingRequests(event, now)
+  const requests = requestsToDecide(event, now)
   return requests > 0 ? requestsWaitingLabel(requests) : undefined
-}
-
-/**
- * The strip above Pořádám (C-02): „4 žádosti čekají na schválení“ and the
- * events they wait on, „Deskovky (2), Kooperativní deskovky (2)“ — each a link to its
- * management (#529), so the id goes along. Null with none.
- */
-export function pendingRequestsSummary(
-  events: MyEvent[],
-  now: Date = new Date(),
-): { title: string; events: { id: string; title: string; requests: number }[] } | null {
-  const waiting = events.filter((event) => waitingRequests(event, now) > 0)
-  const total = waiting.reduce((sum, event) => sum + waitingRequests(event, now), 0)
-  if (total === 0) return null
-  return {
-    title: `${requestsWaitingLabel(total)} na schválení`,
-    events: waiting.map((event) => ({
-      id: event.id,
-      title: event.title,
-      requests: waitingRequests(event, now),
-    })),
-  }
 }
 
 /** Pořádám (C-02, decided 4. 11.): Nadcházející, then Zrušené, each soonest first as the API sends them. */
@@ -213,7 +191,7 @@ export function attendingLine(events: MyEvent[] | undefined, now: Date): string 
 /** The band's line in Pořádám (Figma C-02d): „… Na schválení čekají 4 žádosti.“ when any wait. */
 export function organizingLine(events: MyEvent[] | undefined, now: Date = new Date()): string {
   const line = "Akce, které pořádáš, od nejbližší."
-  const total = (events ?? []).reduce((sum, event) => sum + waitingRequests(event, now), 0)
+  const total = (events ?? []).reduce((sum, event) => sum + requestsToDecide(event, now), 0)
   if (total === 0) return line
   return `${line} Na schválení ${waitVerb(total)} ${requestCountLabel(total)}.`
 }

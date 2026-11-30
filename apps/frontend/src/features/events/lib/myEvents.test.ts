@@ -15,7 +15,7 @@ import {
   organizingRowTail,
   organizingSections,
   organizingStatus,
-  pendingRequestsSummary,
+  requestsToDecide,
   waitlistNote,
 } from "./myEvents"
 
@@ -231,35 +231,11 @@ describe("row card lines", () => {
   })
 })
 
-describe("pendingRequestsSummary", () => {
-  it("adds up the requests and names the events they wait on", () => {
-    expect(
-      pendingRequestsSummary([
-        aMyEvent({ id: "e1", title: "Deskovky", pendingRequests: 2 }),
-        aMyEvent({ id: "e2", title: "Běh", pendingRequests: 0 }),
-        aMyEvent({ id: "e3", title: "Kooperativní deskovky", pendingRequests: 2 }),
-      ]),
-    ).toEqual({
-      title: "4 žádosti čekají na schválení",
-      events: [
-        { id: "e1", title: "Deskovky", requests: 2 },
-        { id: "e3", title: "Kooperativní deskovky", requests: 2 },
-      ],
-    })
-  })
-
-  it.each([
-    [1, "1 žádost čeká na schválení"],
-    [5, "5 žádostí čeká na schválení"],
-  ])("%i request(s) → %s", (count, title) => {
-    expect(pendingRequestsSummary([aMyEvent({ pendingRequests: count })])?.title).toBe(title)
-  })
-
-  it("is null without requests, cancelled events left out", () => {
-    expect(pendingRequestsSummary([aMyEvent({ pendingRequests: 0 })])).toBeNull()
-    expect(
-      pendingRequestsSummary([aMyEvent({ status: "cancelled", pendingRequests: 3 })]),
-    ).toBeNull()
+describe("requestsToDecide", () => {
+  it("counts the requests still to decide, none on a cancelled event", () => {
+    expect(requestsToDecide(aMyEvent({ pendingRequests: 2 }))).toBe(2)
+    expect(requestsToDecide(aMyEvent({ pendingRequests: null }))).toBe(0)
+    expect(requestsToDecide(aMyEvent({ status: "cancelled", pendingRequests: 3 }))).toBe(0)
   })
 })
 
@@ -412,12 +388,12 @@ describe("an event going on right now (#272, review #323)", () => {
   it("no requests to decide: the API refuses approving and declining once it runs", () => {
     const waiting = aMyEvent({ pendingRequests: 2, missingToMin: 1, approvedCount: 3 })
 
-    expect(pendingRequestsSummary([waiting], at1800)).toBeNull()
+    expect(requestsToDecide(waiting, at1800)).toBe(0)
     expect(organizingLine([waiting], at1800)).toBe("Akce, které pořádáš, od nejbližší.")
     expect(organizingRowTail(waiting, at1800)).toBeUndefined()
     expect(organizingNumbers(waiting, at1800)).not.toMatch(/žádost/)
     // before it starts they still wait
-    expect(pendingRequestsSummary([waiting], before)?.title).toBe("2 žádosti čekají na schválení")
+    expect(requestsToDecide(waiting, before)).toBe(2)
     expect(organizingRowTail(waiting, before)).toBe("2 žádosti čekají")
   })
 
