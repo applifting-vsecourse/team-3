@@ -940,8 +940,6 @@ export type CommunityEventPlan = {
   activitySlug: DemoActivitySlug;
   localitySlug: string;
   address: string;
-  /** Doložený bod místa konání, pokud ho známe. */
-  venueCoordinates?: Pick<DemoEvent, 'lat' | 'lng'>;
   /** Za kolik dní po seedu, místní čas. */
   days: number;
   time: string;
@@ -1069,7 +1067,7 @@ const handWrittenEventPlans: CommunityEventPlan[] = [
       'Naučím vás navázat se, jistit a slanit, pak lezeme jednodušší cesty na laně. Pro úplné začátečníky od 15 let. Vstup a půjčení vybavení 250 Kč, platí se na recepci.',
     activitySlug: 'lezeni',
     localitySlug: 'praha-5',
-    address: 'Lezecké centrum SmíchOFF, Radlická, Praha 5',
+    address: 'Lezecké centrum SmíchOFF, Dobříšská, Praha 5',
     days: 5,
     time: '18:00',
     durationMinutes: 120,
@@ -1527,7 +1525,7 @@ const handWrittenEventPlans: CommunityEventPlan[] = [
       'Krátký výlet na nejznámější ostravskou haldu s výhledem na Beskydy. Zvládnou ho i děti a senioři. Zdarma, teplé pití s sebou, nahoře fouká.',
     activitySlug: 'turistika',
     localitySlug: 'ostrava',
-    address: 'Parkoviště pod haldou Ema, Slezská Ostrava',
+    address: 'Halda Ema, Slezská Ostrava',
     days: 5,
     time: '14:00',
     durationMinutes: 150,
@@ -1993,8 +1991,6 @@ const handWrittenEventPlans: CommunityEventPlan[] = [
     activitySlug: 'stolni-tenis',
     localitySlug: 'usti-nad-orlici',
     address: 'Tělocvična gymnázia, T. G. Masaryka 106, Ústí nad Orlicí',
-    // GPS areálu z kontaktů školy: https://old.gymuo.cz/stranka%3Dkontakty/
-    venueCoordinates: { lat: 49.971691, lng: 16.396996 },
     days: 19,
     time: '18:00',
     durationMinutes: 120,
@@ -2174,7 +2170,7 @@ const handWrittenEventPlans: CommunityEventPlan[] = [
       'Hodina v bazénu před prací, každý svým tempem. Pro plavce, kteří uplavou aspoň 500 m. Vstup 90 Kč.',
     activitySlug: 'plavani',
     localitySlug: 'jihlava',
-    address: 'Krytý bazén Evžena Rošického, Tolstého, Jihlava',
+    address: 'Krytý bazén, Tolstého 2, Jihlava',
     days: 4,
     time: '06:30',
     durationMinutes: 60,
@@ -2333,7 +2329,7 @@ const handWrittenEventPlans: CommunityEventPlan[] = [
       'Základní kroky, otočky a první figury ve dvojici. Pro úplné začátečníky, partnera mít nemusíte. Lekce 120 Kč.',
     activitySlug: 'tanec',
     localitySlug: 'mlada-boleslav',
-    address: 'Dům kultury, Mladá Boleslav',
+    address: 'Kulturní dům, Dukelská, Mladá Boleslav',
     days: 14,
     time: '19:00',
     durationMinutes: 90,
@@ -2355,7 +2351,7 @@ const handWrittenEventPlans: CommunityEventPlan[] = [
       'Okruh kolem nejstarší přehrady ve střední Evropě, kolem 5 km. Pro začátečníky i pokročilé. Zdarma.',
     activitySlug: 'beh',
     localitySlug: 'tabor',
-    address: 'Rybník Jordán, u hráze, Tábor',
+    address: 'Rybník Jordán, Tábor',
     days: 3,
     time: '17:30',
     durationMinutes: 60,
@@ -2510,7 +2506,7 @@ const handWrittenEventPlans: CommunityEventPlan[] = [
       'Uklízíme listí a odpadky v Městských sadech spolu s místní školou. Pro rodiny, seniory i studenty. Zdarma, hrabla a pytle zajistí město.',
     activitySlug: 'uklid-prirody',
     localitySlug: 'opava',
-    address: 'Městské sady, u Slezského divadla, Opava',
+    address: 'Městské sady, Opava',
     days: 12,
     time: '09:00',
     durationMinutes: 180,
@@ -2648,7 +2644,7 @@ const handWrittenEventPlans: CommunityEventPlan[] = [
       'Ranní lov na plavanou pod jezem, rybářský lístek je nutný. Kdo začíná, ukážu mu montáž.',
     activitySlug: 'rybareni',
     localitySlug: 'ceske-budejovice',
-    address: 'Jez Dlouhá louka, České Budějovice',
+    address: 'Jiráskův jez, České Budějovice',
     days: 22,
     time: '06:00',
     durationMinutes: 240,
@@ -3070,7 +3066,7 @@ const buildEvents = (plans: CommunityEventPlan[]): CommunityEvent[] => {
       durationMinutes: plan.durationMinutes,
       address: plan.address,
       localitySlug: plan.localitySlug,
-      ...(plan.venueCoordinates ?? venuePoint(plan.address, plan.localitySlug)),
+      ...venuePoint(plan.address, plan.localitySlug),
       minParticipants: plan.min,
       maxParticipants: plan.max,
       price: plan.price,

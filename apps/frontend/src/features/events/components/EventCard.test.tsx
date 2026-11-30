@@ -157,7 +157,7 @@ describe("EventCard", () => {
       <EventCard
         event={anEvent({ approvedCount: 3, minParticipants: 4, missingToMin: 1 })}
         variant="responsive"
-        status={{ kind: "going" }}
+        status={{ kind: "pending" }}
         rowLead="chybí 1"
         numbers="chybí 1 · 3 z 12 · min. 4"
       />,

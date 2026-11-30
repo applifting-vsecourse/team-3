@@ -1,8 +1,8 @@
-import { CategoryIcon } from "@/components/ActivityTile/ActivityTile"
+import { activityIcon, CategoryIcon } from "@/components/ActivityTile/ActivityTile"
 import { cn } from "@/lib/utils"
 
 type ActivityLineProps = {
-  activity: { name: string; category: { icon: string } }
+  activity: { slug: string; name: string; category: { icon: string } }
   className?: string
 }
 
@@ -20,7 +20,7 @@ export function ActivityLine({ activity, className }: ActivityLineProps) {
       )}
     >
       <CategoryIcon
-        icon={activity.category.icon}
+        icon={activityIcon(activity)}
         className="size-4 shrink-0"
       />
       <span className="sr-only">Aktivita: </span>

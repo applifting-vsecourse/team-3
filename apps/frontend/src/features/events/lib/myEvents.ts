@@ -19,47 +19,80 @@ import {
 
 /**
  * Přihlášen (C-01): requests waiting for approval on top, apart from the
- * places I have. A cancelled event is neither (#183): it goes to its own
- * section at the end, whether I had a place or only asked for one.
+ * places I have, then the full events I wait for a place at (PO-08, #547) –
+ * no place and no request, so neither of the two. A cancelled event is none
+ * of them (#183): it goes to its own section at the end, whether I had a place
+ * or only asked for one; one I only waited for has nothing left to wait for.
  */
 export function attendingSections(events: MyEvent[]): {
   pending: MyEvent[]
   approved: MyEvent[]
+  waitlisted: MyEvent[]
   cancelled: MyEvent[]
 } {
   const happening = events.filter((event) => event.status !== "cancelled")
   return {
     pending: happening.filter((event) => event.myParticipation === "pending"),
     approved: happening.filter((event) => event.myParticipation === "approved"),
-    cancelled: events.filter((event) => event.status === "cancelled"),
+    waitlisted: happening.filter((event) => event.myParticipation === null && event.isOnWaitlist),
+    cancelled: events.filter(
+      (event) => event.status === "cancelled" && event.myParticipation !== null,
+    ),
   }
 }
 
 /**
- * „Jdu“ / „Čeká na schválení“; a cancelled event says so instead (D-02a), one going on right
- * now „Probíhá“ (#272).
+ * The line under „Čekám na místo“ (PO-08, review #550): it claims the events are full only
+ * while they are – once a place is free, it says so, so nobody skips the detail thinking it is
+ * still full. First come, first served either way.
  */
-export function attendingStatus(event: MyEvent, now: Date = new Date()): BadgeStatus {
-  if (event.status === "cancelled") return { kind: "cancelled" }
-  if (isEventInProgress(event, now)) return { kind: "in-progress" }
-  return event.myParticipation === "pending" ? { kind: "pending" } : { kind: "going" }
+export function waitlistNote(events: Pick<MyEvent, "isFull">[]): string {
+  const free = events.filter((event) => !event.isFull).length
+  if (free === 0) {
+    const full = events.length === 1 ? "Akce je plná" : "Akce jsou plné"
+    return `${full}. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.`
+  }
+  const where =
+    events.length === 1 ? "Na akci" : free === events.length ? "Na akcích" : "Na některé z akcí"
+  return `${where} se uvolnilo místo. Dostane ho, kdo se přihlásí první.`
 }
 
 /**
- * The numbers on a grid card in Přihlášen (Figma C-01d). Its badge is the user's place
- * („Jdu“, „Čeká na schválení“), not the occupancy, so they say how many are missing
- * themselves: „chybí 1 · 8 z 14 · min. 9“, else „5 z 5 · min. 3“; cancelled, just the count.
+ * „Jdu · chybí 2 do minima“ / „Jdu · koná se“ (PO-06, #533) / „Čeká na schválení“; a cancelled
+ * event says so instead (D-02a), one going on right now „Probíhá“ (#272).
  */
-export function attendingNumbers(event: MyEvent, now: Date = new Date()): string {
-  return event.status === "cancelled" || isEventInProgress(event, now)
-    ? occupancyCount(event)
-    : occupancySummary(event)
+export function attendingStatus(event: MyEvent, now: Date = new Date()): BadgeStatus {
+  if (event.status === "cancelled") return { kind: "cancelled" }
+  // started: nobody joins any more, so nobody waits either (review #550, DESIGN.md › Probíhá)
+  if (isEventInProgress(event, now)) return { kind: "in-progress" }
+  // PO-08 (#547): no place, no request – waiting for a place on a full event
+  if (event.myParticipation === null && event.isOnWaitlist) return { kind: "waitlisted" }
+  return event.myParticipation === "pending"
+    ? { kind: "pending" }
+    : { kind: "going", missing: event.missingToMin }
 }
 
-/** A row card in Přihlášen starts its line with how many are missing: „chybí 1 · 18:00 · …“ (C-01). */
+/**
+ * The numbers on a grid card in Přihlášen (Figma C-01d). „Čeká na schválení“ isn't the
+ * occupancy, so beside it they say how many are missing themselves: „chybí 1 · 8 z 14 · min. 9“.
+ * „Jdu · chybí 1 do minima“ already says it (#533), so beside it just „8 z 14 · min. 9“;
+ * cancelled, just the count.
+ */
+export function attendingNumbers(event: MyEvent, now: Date = new Date()): string {
+  if (event.status === "cancelled" || isEventInProgress(event, now)) return occupancyCount(event)
+  return event.myParticipation === "pending" ? occupancySummary(event) : occupancyBesideBadge(event)
+}
+
+/**
+ * A row card under „Čeká na schválení“ starts its line with how many are missing: „chybí 1 ·
+ * 18:00 · …“ (C-01). Under „Jdu · chybí 1 do minima“ (#533) the badge says it, the line doesn't.
+ */
 export function attendingRowLead(event: MyEvent, now: Date = new Date()): string | undefined {
   // once it runs, nobody can join to fill it: no „chybí 1“
-  return event.status !== "cancelled" && event.missingToMin > 0 && !isEventInProgress(event, now)
+  return event.status !== "cancelled" &&
+    event.myParticipation === "pending" &&
+    event.missingToMin > 0 &&
+    !isEventInProgress(event, now)
     ? missingLabel(event.missingToMin)
     : undefined
 }
@@ -76,6 +109,13 @@ export const myEventsSearchSchema = z.object({
 export type MyEventsSearch = z.infer<typeof myEventsSearchSchema>
 export type MyEventsTabName = NonNullable<MyEventsSearch["tab"]>
 
+/**
+ * Requests the organizer can still decide: none on a cancelled event, and none once it runs —
+ * the API refuses approving and declining then (EVENT_STARTED, review #323).
+ */
+export const requestsToDecide = (event: MyEvent, now: Date = new Date()): number =>
+  event.status === "cancelled" || isEventInProgress(event, now) ? 0 : (event.pendingRequests ?? 0)
+
 /** A tab's events as far as they are known: still loading, or loaded (`events`), or failed. */
 type TabData = { events?: MyEvent[]; isPending: boolean }
 
@@ -90,7 +130,7 @@ export function initialMyEventsTab(
   attending: TabData,
   organizing: TabData,
 ): MyEventsTabName | undefined {
-  if (organizing.events && pendingRequestsSummary(organizing.events)) return "poradam"
+  if (organizing.events?.some((event) => requestsToDecide(event) > 0)) return "poradam"
   if (attending.isPending || organizing.isPending) return undefined
   const going = attending.events && attendingSections(attending.events)
   const isAttendingNothing =
@@ -99,13 +139,6 @@ export function initialMyEventsTab(
     organizing.events !== undefined && organizingSections(organizing.events).upcoming.length > 0
   return isAttendingNothing && isOrganizingSomething ? "poradam" : "prihlasen"
 }
-
-/**
- * Requests the organizer can still decide: none on a cancelled event, and none once it runs —
- * the API refuses approving and declining then (EVENT_STARTED, review #323).
- */
-const waitingRequests = (event: MyEvent, now: Date): number =>
-  event.status === "cancelled" || isEventInProgress(event, now) ? 0 : (event.pendingRequests ?? 0)
 
 /** Pořádám (C-02): the occupancy, „Zrušeno“ for a cancelled event, „Probíhá“ while it runs (#272). */
 export function organizingStatus(event: MyEvent, now: Date = new Date()): BadgeStatus {
@@ -120,32 +153,15 @@ export function organizingStatus(event: MyEvent, now: Date = new Date()): BadgeS
  */
 export function organizingNumbers(event: MyEvent, now: Date = new Date()): string {
   if (event.status === "cancelled") return occupancyCount(event)
-  const requests = waitingRequests(event, now)
+  const requests = requestsToDecide(event, now)
   const occupancy = occupancyBesideBadge(event)
   return requests > 0 ? `${occupancy} · ${requestCountLabel(requests)}` : occupancy
 }
 
 /** A row card in Pořádám ends with the requests instead of the place: „18:00 · 2 žádosti čekají“ (C-02). */
 export function organizingRowTail(event: MyEvent, now: Date = new Date()): string | undefined {
-  const requests = waitingRequests(event, now)
+  const requests = requestsToDecide(event, now)
   return requests > 0 ? requestsWaitingLabel(requests) : undefined
-}
-
-/**
- * The strip above Pořádám (C-02): „4 žádosti čekají na schválení“ and the
- * events they wait on, „Deskovky (2), Kooperativní deskovky (2)“. Null with none.
- */
-export function pendingRequestsSummary(
-  events: MyEvent[],
-  now: Date = new Date(),
-): { title: string; events: string } | null {
-  const waiting = events.filter((event) => waitingRequests(event, now) > 0)
-  const total = waiting.reduce((sum, event) => sum + waitingRequests(event, now), 0)
-  if (total === 0) return null
-  return {
-    title: `${requestsWaitingLabel(total)} na schválení`,
-    events: waiting.map((event) => `${event.title} (${waitingRequests(event, now)})`).join(", "),
-  }
 }
 
 /** Pořádám (C-02, decided 4. 11.): Nadcházející, then Zrušené, each soonest first as the API sends them. */
@@ -175,7 +191,7 @@ export function attendingLine(events: MyEvent[] | undefined, now: Date): string 
 /** The band's line in Pořádám (Figma C-02d): „… Na schválení čekají 4 žádosti.“ when any wait. */
 export function organizingLine(events: MyEvent[] | undefined, now: Date = new Date()): string {
   const line = "Akce, které pořádáš, od nejbližší."
-  const total = (events ?? []).reduce((sum, event) => sum + waitingRequests(event, now), 0)
+  const total = (events ?? []).reduce((sum, event) => sum + requestsToDecide(event, now), 0)
   if (total === 0) return line
   return `${line} Na schválení ${waitVerb(total)} ${requestCountLabel(total)}.`
 }

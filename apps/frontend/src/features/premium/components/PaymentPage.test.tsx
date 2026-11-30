@@ -1,0 +1,233 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { renderWithRouter } from "@/test/renderWithRouter"
+
+import { PaymentPage } from "./PaymentPage"
+
+const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn() } }))
+vi.mock("@/lib/api-client", () => ({
+  api,
+  apiErrorCode: (error: unknown) => (error as { code?: string }).code,
+}))
+
+const plans = {
+  prices: { plus: 99, topping: 49 },
+  plusToppingsPerMonth: 3,
+  toppingDays: 3,
+  friendRequestsPerDay: { free: 20, plus: 50 },
+}
+const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
+const refusal = (code: string, message: string) => ({
+  json: () => Promise.reject(Object.assign(new Error(message), { code })),
+})
+const payment = (status: "pending" | "confirmed", product = "topping") => ({
+  id: "p1",
+  product,
+  amount: product === "plus" ? 99 : 49,
+  status,
+  eventId: "e1",
+  createdAt: "2026-11-29T10:00:00.000Z",
+  confirmedAt: status === "confirmed" ? "2026-11-29T10:00:00.000Z" : null,
+})
+const paid = (product = "topping") =>
+  answer({
+    payment: payment("confirmed", product),
+    premium: {
+      plan: product === "plus" ? "plus" : "free",
+      plusValidUntil: product === "plus" ? "2026-12-29T10:00:00.000Z" : null,
+      toppings: {
+        fromPlan: product === "plus" ? 3 : 0,
+        purchased: product === "plus" ? 0 : 1,
+        total: product === "plus" ? 3 : 1,
+        refillsAt: null,
+      },
+    },
+  })
+
+const freeStatus = {
+  plan: "free",
+  plusValidUntil: null,
+  toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+}
+
+let confirm: () => unknown
+let status: unknown
+beforeEach(() => {
+  confirm = () => paid()
+  status = freeStatus
+  api.get
+    .mockReset()
+    .mockImplementation((url: string) => answer(url === "premium/me" ? status : plans))
+  api.post
+    .mockReset()
+    .mockImplementation((url: string) =>
+      url === "payments" ? answer(payment("pending")) : confirm(),
+    )
+})
+
+const renderPage = (props: { product?: "plus" | "topping"; eventId?: string } = {}) =>
+  renderWithRouter(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <PaymentPage
+        viewerId="org"
+        product={props.product ?? "topping"}
+        eventId={"eventId" in props ? props.eventId : "e1"}
+      />
+    </QueryClientProvider>,
+  )
+
+const fillCard = async (cardNumber = "4242424242424242", expiry = "1234", cvc = "123") => {
+  await userEvent.type(await screen.findByLabelText("Číslo karty *"), cardNumber)
+  await userEvent.type(screen.getByLabelText("Platnost *"), expiry)
+  await userEvent.type(screen.getByLabelText("CVC *"), cvc)
+}
+
+describe("PaymentPage: the simulated payment (#354)", () => {
+  it("says clearly that nothing is paid, with the test cards; the card fields keep no autocomplete", async () => {
+    await renderPage()
+
+    expect(
+      await screen.findByText("Toto je simulovaná platba, nic se neplatí."),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Karta 4000 0000 0000 0002 ukáže zamítnutou platbu/)).toBeVisible()
+    for (const label of ["Číslo karty *", "Platnost *", "CVC *"]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute("autocomplete", "off")
+      expect(screen.getByLabelText(label)).toHaveAttribute("inputmode", "numeric")
+    }
+    expect(screen.getByRole("button", { name: "Zaplatit 49 Kč" })).toBeInTheDocument()
+  })
+
+  it("formats the number and the expiry while typing", async () => {
+    await renderPage()
+    await fillCard()
+
+    expect(screen.getByLabelText("Číslo karty *")).toHaveValue("4242 4242 4242 4242")
+    expect(screen.getByLabelText("Platnost *")).toHaveValue("12/34")
+  })
+
+  it("checks the card before sending it", async () => {
+    await renderPage()
+    await fillCard("4242424242424241", "1026", "12")
+    await userEvent.click(screen.getByRole("button", { name: /^Zaplatit/ }))
+
+    expect(await screen.findByText("Číslo karty není platné")).toBeVisible()
+    expect(screen.getByText("Karta už neplatí")).toBeVisible()
+    expect(screen.getByText("CVC má 3 nebo 4 číslice")).toBeVisible()
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it("pays for one topping and returns to the event with the dialog open", async () => {
+    await renderPage()
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 49 Kč" }))
+
+    const heading = await screen.findByRole("heading", { name: "Zaplaceno" })
+    expect(heading).toHaveFocus()
+    expect(api.post).toHaveBeenCalledWith("payments", {
+      json: { product: "topping", eventId: "e1" },
+    })
+    expect(api.post).toHaveBeenCalledWith("payments/p1/confirm", {
+      json: { cardNumber: "4242 4242 4242 4242", expiry: "12/34", cvc: "123" },
+    })
+    expect(screen.getByText("Zbývá 1 topování.")).toBeVisible()
+    expect(screen.getByRole("link", { name: "Dokončit topování" })).toHaveAttribute(
+      "href",
+      "/akce/e1?topovat=1",
+    )
+  })
+
+  it("Plus without an event: until when, and back to the profile", async () => {
+    confirm = () => paid("plus")
+    await renderPage({ product: "plus", eventId: undefined })
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99 Kč" }))
+
+    expect(await screen.findByText("Plus máš do 29. 12. 2026. Zbývají 3 topování.")).toBeVisible()
+    expect(screen.getByRole("link", { name: "Zpět na profil" })).toHaveAttribute("href", "/profil")
+    expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
+  })
+
+  it("Plus for a month from paying, or paid early a month after the running one (review #567)", async () => {
+    await renderPage({ product: "plus", eventId: undefined })
+    expect(await screen.findByText("Platí měsíc od zaplacení, sám se neobnoví")).toBeVisible()
+  })
+
+  it("Plus still running: the month is added after it ends", async () => {
+    status = {
+      ...freeStatus,
+      plan: "plus",
+      plusValidUntil: "2026-12-29T10:00:00.000Z",
+    }
+    await renderPage({ product: "plus", eventId: undefined })
+    expect(
+      await screen.findByText("Prodlouží Plus o měsíc po 29. 12. 2026, sám se neobnoví"),
+    ).toBeVisible()
+  })
+
+  it("a topping lasts as long as the API says, in Czech", async () => {
+    await renderPage()
+    expect(
+      await screen.findByText(
+        "Akce bude 3 dny první v seznamu akcí ve své lokalitě a na úvodní stránce, nejdéle do začátku",
+      ),
+    ).toBeVisible()
+  })
+
+  it("a declined card: the reason above the form, and another card pays the same payment", async () => {
+    confirm = () => refusal("CARD_DECLINED", "Banka platbu zamítla. Zkus jinou kartu.")
+    await renderPage()
+    await fillCard("4000000000000002")
+    await userEvent.click(screen.getByRole("button", { name: /^Zaplatit/ }))
+
+    const alert = await screen.findByText("Banka platbu zamítla. Zkus jinou kartu.")
+    expect(within(alert.closest("[role=alert]")!).getByText("Platba neprošla")).toBeVisible()
+
+    confirm = () => paid()
+    const number = screen.getByLabelText("Číslo karty *")
+    await userEvent.clear(number)
+    await userEvent.type(number, "4242424242424242")
+    await userEvent.click(screen.getByRole("button", { name: /^Zaplatit/ }))
+
+    expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toBeVisible()
+    // one payment: the second try confirms the first
+    expect(api.post.mock.calls.filter(([url]) => url === "payments")).toHaveLength(1)
+  })
+
+  it("a real card number: the API's word at the field", async () => {
+    confirm = () =>
+      refusal(
+        "TEST_CARD_ONLY",
+        "Platba je jen simulovaná: projde testovací karta 4242 4242 4242 4242.",
+      )
+    await renderPage()
+    await fillCard("5555555555554444")
+    await userEvent.click(screen.getByRole("button", { name: /^Zaplatit/ }))
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("Číslo karty *")).toHaveAttribute("aria-invalid", "true"),
+    )
+    expect(
+      screen.getByText("Platba je jen simulovaná: projde testovací karta 4242 4242 4242 4242."),
+    ).toBeVisible()
+  })
+
+  it("the plans failing to load: the error and a way to try again", async () => {
+    let isOffline = true
+    api.get.mockImplementation((url: string) => {
+      if (url !== "plans") return answer(status)
+      if (!isOffline) return answer(plans)
+      isOffline = false
+      return { json: () => Promise.reject(new Error("Bez spojení.")) }
+    })
+    await renderPage()
+
+    expect(await screen.findByText("Platbu se nepodařilo načíst")).toBeVisible()
+    await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
+    expect(await screen.findByLabelText("Číslo karty *")).toBeVisible()
+  })
+})

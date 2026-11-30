@@ -1,15 +1,8 @@
 import { Prisma } from '@/generated/prisma/client';
-import { buildActiveGroupsWhere } from './active-groups-where';
-
-/**
- * Where the next event of a group is looked for: published and not started.
- * Any visibility, members-only too: a group that meets only for its members
- * still meets (PO 4. 11.). Only the order uses it, its time never leaves.
- */
-export const upcomingGroupEventWhere = (now: Date): Prisma.EventWhereInput => ({
-  status: 'published',
-  startsAt: { gt: now },
-});
+import {
+  buildActiveGroupsWhere,
+  upcomingGroupEventWhere,
+} from './active-groups-where';
 
 /**
  * Prisma `where` for „Tyhle skupiny rozšiřují partu“ on the landing page

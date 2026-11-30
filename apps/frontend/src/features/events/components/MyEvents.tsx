@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { Info, RefreshCw } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -23,7 +23,7 @@ import {
   organizingNumbers,
   organizingRowTail,
   organizingStatus,
-  pendingRequestsSummary,
+  waitlistNote,
 } from "@/features/events/lib/myEvents"
 import { canRateEvent, canRateParticipants } from "@/features/events/lib/rating"
 
@@ -46,7 +46,7 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   if (error) return <MyEventsError onRetry={retry} />
   if (isPending || !sections) return <MyEventsLoading />
 
-  const { pending, approved, cancelled } = sections
+  const { pending, approved, waitlisted, cancelled } = sections
   return (
     <div className="flex flex-col gap-6">
       {/* nothing to go to, even when cancelled events are left below (#183) */}
@@ -80,6 +80,14 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
         <AttendingSection
           title={`Potvrzené (${approved.length})`}
           events={approved}
+        />
+      ) : null}
+      {waitlisted.length > 0 ? (
+        <AttendingSection
+          title={`Čekám na místo (${waitlisted.length})`}
+          // PO-08 (#547): first come, first served – and „plné“ only while they are (review #550)
+          note={waitlistNote(waitlisted)}
+          events={waitlisted}
         />
       ) : null}
       {groupsEvents.error ? (
@@ -116,9 +124,20 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   )
 }
 
-function AttendingSection({ title, events }: { title: string; events: MyEvent[] }) {
+function AttendingSection({
+  title,
+  note,
+  events,
+}: {
+  title: string
+  note?: string
+  events: MyEvent[]
+}) {
   return (
-    <EventsSection title={title}>
+    <EventsSection
+      title={title}
+      note={note}
+    >
       {events.map((event) => (
         <li key={event.id}>
           <EventCard
@@ -218,16 +237,23 @@ function MyEventsEmpty({ children }: { children: ReactNode }) {
 
 /**
  * Pořádám (Figma C-02): the events I created and those of the groups I run
- * (#70), soonest first — Nadcházející, then Zrušené (decided 4. 11.). The
- * strip on top sums up the requests to decide; a card opens the event's
- * management. „Založit akci“ is the page's, in both tabs.
+ * (#70), soonest first — Nadcházející, then Zrušené (decided 4. 11.). A
+ * card opens the event's management; what needs the organizer is the page's
+ * „Vyžaduje pozornost“ above (#536), with the groups' requests too. „Založit akci“ is the page's, in both tabs.
  */
-export function OrganizingEvents({ viewerId }: { viewerId: string }) {
+export function OrganizingEvents({
+  viewerId,
+  attention,
+}: {
+  viewerId: string
+  /** „Vyžaduje pozornost“ (#536), shown once the events are in, above them or the empty state. */
+  attention?: ReactNode
+}) {
   const { events, sections, isPending, error, retry } = useOrganizingEvents(viewerId)
-  const summary = events ? pendingRequestsSummary(events) : null
 
   return (
     <div className="flex flex-col gap-6">
+      {events && !error ? attention : null}
       {error ? (
         <MyEventsError onRetry={retry} />
       ) : isPending || !events || !sections ? (
@@ -239,16 +265,6 @@ export function OrganizingEvents({ viewerId }: { viewerId: string }) {
         </MyEventsEmpty>
       ) : (
         <>
-          {summary ? (
-            <Alert
-              variant="info"
-              role="status"
-            >
-              <Info />
-              <AlertTitle>{summary.title}</AlertTitle>
-              <AlertDescription>{summary.events}</AlertDescription>
-            </Alert>
-          ) : null}
           <OrganizingSection
             title="Nadcházející"
             events={sections.upcoming}

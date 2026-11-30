@@ -67,11 +67,23 @@ const SELECTED_OUTLINE = [
 ].join(" ")
 
 /**
+ * A topped event's mark (#69): a small `foreground` disc with an arrow up on the pin's top right,
+ * edged by the background so it stands out on any tile. Quiet — the colour keeps saying the
+ * pin's state; the mark only adds that it is topped (DESIGN.md › Map pin).
+ */
+const PROMOTED_MARK =
+  '<span class="absolute top-0 right-0 flex size-4 items-center justify-center rounded-full border-2 border-background bg-foreground text-background"><svg width="8" height="8" viewBox="0 0 8 8" fill="none" aria-hidden="true"><path d="M4 7V1M1.5 3.5 4 1l2.5 2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
+
+/**
  * HTML for a Leaflet divIcon. `label` (Figma: Popisek špendlíku) is shown
  * above the pin while its event card is hovered or the pin is selected
- * (`isSelected`, #56: the one bigger pin, its preview open).
+ * (`isSelected`, #56: the one bigger pin, its preview open). `isPromoted`: the topped mark.
  */
-export function pinHtml(variant: PinVariant, label?: string, { isSelected = false } = {}): string {
+export function pinHtml(
+  variant: PinVariant,
+  label?: string,
+  { isSelected = false, isPromoted = false } = {},
+): string {
   // above the grown pin, not into it
   const tipOffset = isSelected ? Math.round(PIN.height * (SELECTED_SCALE - 1)) + 4 : 4
   const tip = label
@@ -82,7 +94,8 @@ export function pinHtml(variant: PinVariant, label?: string, { isSelected = fals
     ? `<span class="block origin-bottom" style="transform:scale(${SELECTED_SCALE});filter:${SELECTED_OUTLINE}">${SVG[variant]}</span>`
     : SVG[variant]
   // the pin stands on the bottom centre of its 40 × 40 box
-  return `<span class="pointer-events-none relative flex items-end justify-center" style="width:${PIN_BOX.width}px;height:${PIN_BOX.height}px">${tip}${svg}</span>`
+  const mark = isPromoted ? PROMOTED_MARK : ""
+  return `<span class="pointer-events-none relative flex items-end justify-center" style="width:${PIN_BOX.width}px;height:${PIN_BOX.height}px">${tip}${svg}${mark}</span>`
 }
 
 /** Figma: Map cluster — 44 px, the count on `foreground`, a `background` edge. */
