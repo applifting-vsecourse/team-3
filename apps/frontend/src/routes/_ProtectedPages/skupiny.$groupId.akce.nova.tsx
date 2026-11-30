@@ -14,6 +14,8 @@ import { CarriedDraftNote } from "@/features/events/components/CarriedDraftNote"
 import { EventForm } from "@/features/events/components/EventForm"
 import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
+import { useCarriedCopyPhoto, useEventCopy } from "@/features/events/hooks/useEventCopy"
+import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
 import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
@@ -22,6 +24,8 @@ import { EventOrganizerChoice } from "@/features/groups/components/EventOrganize
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
+  // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
+  validateSearch: eventCopySearchSchema,
   component: NewGroupEventPage,
 })
 
@@ -54,11 +58,17 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   const isAdmin =
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
   // QA-11: what was typed in the other form before „Pořádá“ switched to this group
-  const { draftRef, carried, carryTo } = useCarriedEventDraft(groupId)
+  const { z: copyId } = Route.useSearch()
+  const { draftRef, carried, carriedCopyId, carryTo } = useCarriedEventDraft(groupId, copyId)
   const fitted =
     carried && group
       ? fitCarriedDraft(carried, { activityId: group.activity.id, localityId: group.locality.id })
       : undefined
+
+  const copy = useEventCopy(copyId, viewerId, groupId)
+  // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534)
+  const carriedPhoto = useCarriedCopyPhoto(copyId ? undefined : carriedCopyId, viewerId)
+  const photoSource = copyId ? copy : carriedPhoto
 
   return (
     <>
@@ -85,38 +95,48 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             />
           ) : null}
           <CarriedDraftNote note={isAdmin && group?.status !== "inactive" ? fitted?.note : null} />
+          {copy.note && isAdmin && group?.status !== "inactive" ? (
+            <p className="text-sm text-muted-foreground">{copy.note}</p>
+          ) : null}
           {group?.status === "inactive" ? (
             <InactiveGroupNotice />
           ) : catalog && group && !isAdmin ? (
             <AdminOnlyNotice groupId={groupId} />
-          ) : catalog && group ? (
+          ) : catalog && group && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
               catalog={catalog}
               group={{ id: group.id, name: group.name }}
               // „Pořádá“ is the choice above (#438), not a second row in the form
               hasOrganizerChoice={Boolean(user)}
-              initialValues={{ activityId: group.activity.id, localityId: group.locality.id }}
+              // a copy keeps its place; the activity is always the group's (PO-11, #534)
+              initialValues={{
+                localityId: group.locality.id,
+                ...copy.values,
+                activityId: group.activity.id,
+              }}
               draft={fitted?.draft}
               draftRef={draftRef}
+              initialImageSrc={photoSource.imageSrc}
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}
-              onSubmit={(input, image) =>
-                createEvent.mutate(
-                  { input, image: image.kind === "set" ? image.file : null },
-                  {
-                    onSuccess: ({ event, imageError }) => {
-                      // the detail as before; the toast leads on to Moje akce › Pořádám (#188)
-                      announcePublished(imageError)
-                      // replace: „Zpět“ from the new event goes back to the group, not to an empty form
-                      void navigate({
-                        to: ROUTES.eventDetail,
-                        params: { eventId: event.id },
-                        replace: true,
-                      })
-                    },
-                  },
-                )
-              }
+              // awaited to the end, the copied photo's download too: the form stays submitting,
+              // so a second click doesn't create the event twice
+              onSubmit={async (input, image) => {
+                const photo = await photoSource.imageFor(image)
+                // a failure is the form's error (createEvent.error)
+                const created = await createEvent
+                  .mutateAsync({ input, image: photo.file })
+                  .catch(() => null)
+                if (!created) return
+                // the detail as before; the toast leads on to Moje akce › Pořádám (#188)
+                announcePublished(created.imageError ?? photo.error)
+                // replace: „Zpět“ from the new event goes back to the group, not to an empty form
+                void navigate({
+                  to: ROUTES.eventDetail,
+                  params: { eventId: created.event.id },
+                  replace: true,
+                })
+              }}
             />
           ) : (
             <CatalogState queries={[...queries, groupQuery]} />

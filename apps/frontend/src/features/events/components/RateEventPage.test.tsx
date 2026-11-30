@@ -142,7 +142,7 @@ describe("/akce/:id/hodnoceni for a participant (Figma C-03, #66)", () => {
     expect(screen.getByRole("button", { name: "Odeslat hodnocení" })).toBeInTheDocument()
     expect(
       screen.getByText(
-        "Hodnotit jde 14 dní po akci, tedy do po 2. 11., a do té doby hodnocení změníš.",
+        "Hodnotit jde 14 dní po akci, tedy do pondělí 2. 11., a do té doby hodnocení změníš.",
       ),
     ).toBeInTheDocument()
   })

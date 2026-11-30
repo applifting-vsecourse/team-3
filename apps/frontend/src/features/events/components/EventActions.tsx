@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { CancelEventDialog } from "@/features/events/components/CancelEventDialog"
 import { HideEventDialog } from "@/features/events/components/HideEventDialog"
+import { RepeatEventButton } from "@/features/events/components/RepeatEventButton"
 import { editRefusal } from "@/features/events/lib/editRefusal"
 
 type EventActionsProps = {
@@ -24,8 +25,8 @@ type EventActionsProps = {
  * What the viewer may do with the event on its detail, under the panel's
  * buttons: „Upravit“ for whoever may edit it (#41, the superadmin too, #308),
  * „Zrušit akci“ for who manages it (#52), and for the superadmin
- * „Deaktivovat“, or „Obnovit“ on a deactivated event (#308). Nothing for
- * anyone else.
+ * „Deaktivovat“, or „Obnovit“ on a deactivated event (#308). Who manages it
+ * may „Zopakovat akci“ (PO-11, #534), a past one too. Nothing for anyone else.
  */
 export function EventActions({
   event,
@@ -40,7 +41,8 @@ export function EventActions({
   const canCancelNow = event.canManage && canEditNow
   const canHide = event.canModerate && event.status === "published"
   const canUnhide = event.canModerate && event.status === "hidden"
-  if (!canEditNow && !canCancelNow && !canHide && !canUnhide) return null
+  const canRepeat = event.canManage && event.status !== "hidden"
+  if (!canEditNow && !canCancelNow && !canHide && !canUnhide && !canRepeat) return null
 
   return (
     <div className="flex flex-wrap gap-3">
@@ -56,6 +58,13 @@ export function EventActions({
             Upravit
           </Link>
         </Button>
+      ) : null}
+      {canRepeat ? (
+        // DESIGN › Accessibility: a 40 px target on a phone
+        <RepeatEventButton
+          eventId={event.id}
+          className="min-h-10"
+        />
       ) : null}
       {canCancelNow ? (
         <CancelEventDialog

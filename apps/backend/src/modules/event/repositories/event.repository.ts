@@ -360,6 +360,9 @@ export class EventRepository {
       visibility: event.visibility,
       status: event.status,
       cancelReason: event.cancelReason,
+      priceCzk: event.priceCzk,
+      level: event.level,
+      whatToBring: event.whatToBring,
     };
   }
 

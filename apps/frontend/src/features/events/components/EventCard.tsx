@@ -1,3 +1,4 @@
+import { Fragment } from "react"
 import { Link } from "@tanstack/react-router"
 import { Users } from "lucide-react"
 
@@ -108,9 +109,19 @@ export function EventCard({
       ? undefined
       : `${distanceKm.toLocaleString("cs", { maximumFractionDigits: 1 })} km`
   const tags = eventCardTags(event, status)
-  const rowLine = [rowLead, time, ...(rowTail ? [rowTail] : [place, event.locality.name])]
-    .filter(Boolean)
-    .join(" · ")
+  // the time is in the <time> above for a screen reader: here only for the eye (QA-16)
+  const rowLine = [
+    { text: rowLead },
+    { text: time, isVisualOnly: true },
+    ...(rowTail ? [{ text: rowTail }] : [{ text: place }, { text: event.locality.name }]),
+  ]
+    .filter((part) => Boolean(part.text))
+    .map((part, index) => (
+      <Fragment key={index}>
+        {index > 0 ? " · " : null}
+        {part.isVisualOnly ? <span aria-hidden>{part.text}</span> : part.text}
+      </Fragment>
+    ))
 
   return (
     <article

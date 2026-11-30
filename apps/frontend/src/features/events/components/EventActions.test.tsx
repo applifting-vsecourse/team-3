@@ -48,6 +48,26 @@ describe("EventActions", () => {
     expect(buttonNames()).toEqual(["Zrušit akci"])
   })
 
+  it("the organizer repeats the event, a past one too (PO-11)", async () => {
+    await renderActions({
+      canManage: true,
+      canEdit: true,
+      startsAt: new Date("2026-10-01T15:30:00.000Z"),
+    })
+
+    expect(screen.queryByRole("link", { name: "Upravit" })).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Zopakovat akci" })).toHaveAttribute(
+      "href",
+      "/akce/nova?z=e1",
+    )
+  })
+
+  it("nobody repeats an event they don't manage", async () => {
+    await renderActions({ canEdit: true, canModerate: true })
+
+    expect(screen.queryByRole("link", { name: "Zopakovat akci" })).not.toBeInTheDocument()
+  })
+
   describe("the superadmin (#308)", () => {
     const admin = { canEdit: true, canModerate: true }
 
