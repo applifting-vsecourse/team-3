@@ -283,6 +283,20 @@ export function eventRatingLabel(
   return `★ ${rating.average.toLocaleString("cs-CZ", { maximumFractionDigits: 1 })} (${rating.count} hodnocení)`
 }
 
+/**
+ * Why an event is in „Od dobře hodnocených“ (PO-04, #532): whose rating it is and how many
+ * ratings make it, so 3 ratings don't read like 40 — „Organizátor · ★ 4,6 (12 hodnocení)“, a
+ * group's event „Skupina · …“ (its rating is the group's). Nothing without ratings.
+ */
+export function organizerRatingLabel(event: {
+  group: { id: string } | null
+  organizerRating?: { average: number | null; count: number } | null
+}): string | undefined {
+  const rating = eventRatingLabel(event.organizerRating)
+  if (!rating) return undefined
+  return `${event.group ? "Skupina" : "Organizátor"} · ${rating}`
+}
+
 /** "1 akce", "3 akce", "24 akcí"; "Víc než 200 akcí" at the API's limit (#57) */
 export function eventCountLabel(count: number): string {
   if (count >= PUBLIC_EVENTS_LIMIT) return `Víc než ${PUBLIC_EVENTS_LIMIT} akcí`

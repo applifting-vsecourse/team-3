@@ -334,6 +334,42 @@ describe("PastEvents (Figma C-06, #367)", () => {
     expect(get).toHaveBeenCalledWith("me/events", { searchParams: { tab: "past" } })
   })
 
+  it("„Příště“ on the card of an event I went to, with the date and a link; none without one (#548)", async () => {
+    get.mockReturnValue(
+      asJson([
+        aMyEvent({
+          id: "e2",
+          title: "Volejbal",
+          approvedCount: 5,
+          // Sat 7. 11., 18:00 in Prague
+          nextEvent: {
+            id: "e9",
+            title: "Volejbal v Riegrovkách",
+            startsAt: new Date("2026-11-07T17:00:00.000Z"),
+          },
+        }),
+        aMyEvent({ id: "e1", title: "Florbal", approvedCount: 7, nextEvent: null }),
+      ]),
+    )
+
+    await renderWithQuery(
+      <PastEvents
+        viewerId="u-jakub"
+        now={inWindow}
+      />,
+    )
+
+    const past = await screen.findByRole("region", { name: "Proběhlé (2)" })
+    const [volleyball, floorball] = within(past).getAllByRole("listitem")
+    expect(within(volleyball!).getByText("Příště:").closest("p")).toHaveTextContent(
+      "Příště: So 7. 11. · 18:00 · Volejbal v Riegrovkách",
+    )
+    expect(
+      within(volleyball!).getByRole("link", { name: "Volejbal v Riegrovkách" }),
+    ).toHaveAttribute("href", "/akce/e9")
+    expect(within(floorball!).queryByText("Příště:")).not.toBeInTheDocument()
+  })
+
   it("„Ohodnotit“ leads to the rating page while it can be rated (#66), as Figma: no arrow", async () => {
     get.mockReturnValue(asJson([aMyEvent({ id: "e7", title: "Florbal", approvedCount: 5 })]))
 

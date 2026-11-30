@@ -346,4 +346,44 @@ describe("EventCard", () => {
     expect(line).toHaveClass("basis-full")
     expect(line).toHaveTextContent("Čekám na schváleníJen pro členy")
   })
+
+  // PO-04 (#532): „Od dobře hodnocených“ says why the event is there
+  it.each(["row", "grid", "responsive"] as const)(
+    "%s: the organizer's rating with its count, when the API gives it",
+    async (variant) => {
+      await renderWithRouter(
+        <EventCard
+          event={{ ...anEvent(), organizerRating: { average: 4.6, count: 12 } }}
+          variant={variant}
+        />,
+      )
+
+      expect(screen.getByText("Organizátor · ★ 4,6 (12 hodnocení)")).toBeInTheDocument()
+    },
+  )
+
+  it("the rating line goes under the tags and over the occupancy", async () => {
+    await renderWithRouter(
+      <EventCard
+        event={{
+          ...anEvent({ viewerRole: "pending", membersOnly: true }),
+          organizerRating: { average: 4.6, count: 12 },
+        }}
+        variant="grid"
+      />,
+    )
+
+    const tags = screen.getByText("Čekám na schválení").parentElement!
+    const rating = screen.getByText("Organizátor · ★ 4,6 (12 hodnocení)")
+    const numbers = screen.getByText("8 volných míst")
+    expect(rating).toHaveClass("basis-full", "text-muted-foreground")
+    expect(tags.compareDocumentPosition(rating) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(rating.compareDocumentPosition(numbers) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("no rating line without it", async () => {
+    await renderWithRouter(<EventCard event={anEvent()} />)
+
+    expect(screen.queryByText(/hodnocení/)).not.toBeInTheDocument()
+  })
 })

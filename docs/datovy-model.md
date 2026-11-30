@@ -58,7 +58,9 @@ erDiagram
         profile_visibility photoVisibility
         profile_visibility bioVisibility
         profile_visibility pastEventsVisibility
-        boolean partnerDiscoverable "Najdi parťáka (#84)"
+        boolean partnerDiscoverable "Najdi parťáka (#84), výchozí true (#555)"
+        datetime partnersVisitedAt "poslední návštěva /partaci (#474)"
+        datetime partnersHomeHiddenUntil "Skrýt Parťáky v okolí do (#474)"
         string homeLocalityChangeDay "den poslední změny domova (#84)"
         int homeLocalityChangeCount "změny domova ten den, nejvýš 3"
         datetime ageConfirmedAt
@@ -101,7 +103,7 @@ erDiagram
 
 ### Najdi parťáka (#84)
 
-`PartnerSkip` je jedno „Teď ne“: `skipperId` přeskočil `skippedId`, jeden řádek na směr dvojice (unikátní `(skipperId, skippedId)`), `createdAt` je poslední přeskočení. Člověk se mi 90 dní neukáže, na žádném zařízení; „Vrátit“ řádek smaže. Druhý se o přeskočení nikdy nedozví. „Přidat“ je žádost o přátelství (`Friendship`), vlastní tabulku nemá. `User.partnerDiscoverable` („Ukazovat mě v Najdi parťáka“, výchozí `false`, zapne ho tlačítko „Ukázat mě“) vypne, že se nabízím ostatním, a zároveň tím sám nikoho nevidím. `homeLocalityChangeDay` a `homeLocalityChangeCount` omezují změnu domovské lokality na tři za pražský den, aby se z pásem vzdálenosti nedala přesouváním domova dopočítat poloha. Denní limit 20 nových žádostí o přátelství je v modulu friendship a počítá se z `FriendRequestLog` (jen kdo a kdy odeslal), protože zrušená žádost smaže řádek `Friendship` i své upozornění. Pravidla a API v [`modules/partner/README.md`](../apps/backend/src/modules/partner/README.md).
+`PartnerSkip` je jedno „Teď ne“: `skipperId` přeskočil `skippedId`, jeden řádek na směr dvojice (unikátní `(skipperId, skippedId)`), `createdAt` je poslední přeskočení. Člověk se mi 90 dní neukáže, na žádném zařízení; „Vrátit“ řádek smaže. Druhý se o přeskočení nikdy nedozví. „Přidat“ je žádost o přátelství (`Friendship`), vlastní tabulku nemá. `User.partnerDiscoverable` („Ukazovat mě v Najdi parťáka“, výchozí `true` pro nové účty od #555, stávající si nechaly svou hodnotu; zapne ho i tlačítko „Ukázat mě“) vypne, že se nabízím ostatním, a zároveň tím sám nikoho nevidím. `homeLocalityChangeDay` a `homeLocalityChangeCount` omezují změnu domovské lokality na tři za pražský den, aby se z pásem vzdálenosti nedala přesouváním domova dopočítat poloha. `partnersVisitedAt` a `partnersHomeHiddenUntil` jsou frekvenční strop bloku „Parťáci v okolí“ na úvodní stránce (#474): po návštěvě `/partaci` se 7 dní neukáže, po „Skrýt“ 30 dní. Je na serveru, takže platí na všech zařízeních. Denní limit 20 nových žádostí o přátelství je v modulu friendship a počítá se z `FriendRequestLog` (jen kdo a kdy odeslal), protože zrušená žádost smaže řádek `Friendship` i své upozornění. Pravidla a API v [`modules/partner/README.md`](../apps/backend/src/modules/partner/README.md).
 
 ### Upozornění (#86)
 
@@ -264,8 +266,8 @@ erDiagram
         string id PK
         report_target_type targetType "user / event / group / rating / participant_rating"
         string targetId "bez cizího klíče"
-        report_reason reason "spam / fraud / inappropriate / other"
-        string comment
+        report_reason reason "spam / fraud / inappropriate / dangerous / other"
+        string comment "nepovinná poznámka, max. 500 znaků"
         string reporterId FK
         report_status status "open / rejected / resolved"
         string resolvedById FK
@@ -322,7 +324,7 @@ Databáze vynucuje cizí klíče, unikátnost a enumy, k tomu `CHECK` na hvězdi
 - **Poslední správce skupiny** se nemůže vzdát role ani odejít (B-054). Kdo chce skupinu zachovat, předá správcovství aktivnímu členovi (`POST /api/groups/:id/members/:userId/admin`, #466): člen se stane správcem a předávající členem v jedné transakci pod zámkem skupiny, pak může odejít.
 - **Přátelé (#307):** ne sám sobě, ne zablokovanému ani smazanému účtu; vzájemná žádost je přijetí; odmítnout jde jen žádost, která čeká na mě, zrušit jen vlastní žádost (i odmítnutou) nebo přátelství. Čisté funkce v [`modules/friendship/domain/friendship.ts`](../apps/backend/src/modules/friendship/domain/friendship.ts). Jednu dvojici hlídá databáze (`pairKey`).
 - **Akce se fyzicky nemaže** (Q11): zrušení = `status = cancelled` (e-mail účastníkům, nejde vrátit), zásah superadmina = `hidden` (deaktivace, jde vrátit) / `deleted`. Skupina se jen deaktivuje (B-051).
-- **Nahlášení** odkazuje na cíl přes `targetType` + `targetId` bez cizího klíče, existenci cíle ověřuje backend.
+- **Nahlášení** odkazuje na cíl přes `targetType` + `targetId` bez cizího klíče, existenci cíle ověřuje backend. Od #542 jde nahlásit akci a uživatele; dialog nabízí `spam` (Spam nebo podvod), `inappropriate`, `dangerous` (Nebezpečné chování) a `other`, `fraud` zůstává z původního modelu a dialog ho neposílá. Jednu otevřenou nahlášku od jednoho člověka na jeden cíl hlídá služba pod zámkem řádku nahlašujícího, s indexem `(reporterId, targetType, targetId)`; další indexy `(targetType, targetId)` a `(status)` pro frontu. Poznámka `comment` max. 500 znaků hlídá aplikace i databáze (`VarChar(500)`, review #545).
 
 ## Rozhodnutí nad rámec popisu v backlogu
 

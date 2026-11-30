@@ -4,6 +4,7 @@ import {
   composeEventMessageInApp,
   composeFriendInApp,
   composeGroupRequestInApp,
+  composeRatingInApp,
   InAppType,
   notificationPath,
 } from './in-app';
@@ -79,6 +80,16 @@ describe('composeEventInApp', () => {
       'Tvoje žádost o účast na akci „Deskovky ve středu“ nebyla přijata.',
     ],
     [
+      {
+        type: 'request-decided',
+        eventId: 'e1',
+        userIds: ['u2'],
+        outcome: 'expired',
+      },
+      'request_expired',
+      'Akce „Deskovky ve středu“ začala dřív, než byla tvoje žádost vyřízená.',
+    ],
+    [
       { type: 'event-hidden', eventId: 'e1', reason: 'Podvodná akce' },
       'event_hidden_organizer',
       'Akci „Deskovky ve středu“ skryl správce HobbyHubu. Důvod: Podvodná akce',
@@ -99,11 +110,18 @@ describe('composeEventInApp', () => {
       'Akce „Deskovky ve středu“ byla zrušena.',
     ],
   ])('%j says one short line about the event', (notification, type, text) => {
+    // B-080: the rows that name somebody carry their id, for deleting their account
+    const named = [
+      'request_received',
+      'participant_joined',
+      'participant_left',
+    ].includes(type);
     expect(composeEventInApp(notification, event, jana)).toEqual({
       type,
       targetType: 'event',
       targetId: 'e1',
       text,
+      ...(named ? { actorId: 'u2' } : {}),
     });
   });
 
@@ -247,6 +265,8 @@ describe('composeGroupRequestInApp (#86)', () => {
         targetType: 'group',
         targetId: 'g1',
         text,
+        // B-080: a request names the applicant, deleting their account deletes it
+        ...(type === 'group_join_request' ? { actorId: 'u2' } : {}),
       });
       expect(
         composeGroupRequestMessage(
@@ -328,6 +348,36 @@ describe('composeFriendInApp (#307)', () => {
   );
 });
 
+// PO 26. 11.: „Když mě někdo ohodnotil, nepřišla mi k tomu notifikace.“
+describe('composeRatingInApp', () => {
+  const rated = { id: 'e1', title: 'Florbal' };
+
+  it('the organizer hears the event got a rating, without who gave it', () => {
+    expect(
+      composeRatingInApp({ type: 'event-rated', eventId: 'e1' }, rated),
+    ).toEqual({
+      type: 'event_rated',
+      targetType: 'event',
+      targetId: 'e1',
+      text: 'Tvoje akce „Florbal“ má nové hodnocení.',
+    });
+  });
+
+  it('a participant hears the organizer rated them', () => {
+    expect(
+      composeRatingInApp(
+        { type: 'participant-rated', eventId: 'e1', participantIds: ['u1'] },
+        rated,
+      ),
+    ).toEqual({
+      type: 'participant_rated',
+      targetType: 'event',
+      targetId: 'e1',
+      text: 'Máš nové hodnocení od organizátora akce „Florbal“.',
+    });
+  });
+});
+
 describe('notificationPath', () => {
   it.each<[InAppType, string]>([
     ['request_received', '/akce/e1/sprava'],
@@ -345,6 +395,8 @@ describe('notificationPath', () => {
     ['group_announcement', '/skupiny/e1'],
     ['friend_request', '/profil/pratele?tab=zadosti'],
     ['friend_accepted', '/uzivatele/e1'],
+    ['event_rated', '/akce/e1/sprava'],
+    ['participant_rated', '/profil'],
     ['friend_invite_joined', '/uzivatele/e1'],
   ])('%s leads to %s', (type, path) => {
     expect(notificationPath(type, 'e1')).toBe(path);

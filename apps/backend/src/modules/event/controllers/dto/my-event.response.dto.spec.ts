@@ -51,4 +51,14 @@ describe('MyEventResponseDto (B-035, #367)', () => {
   it('null while I have not rated it: the card offers „Ohodnotit“', () => {
     expect(MyEventResponseDto.fromDomain(anEvent()).myEventStars).toBeNull();
   });
+
+  it('„Příště“ (#548): the next date with its id, title and start, null without one', () => {
+    const startsAt = new Date('2026-11-07T16:00:00.000Z');
+    expect(
+      MyEventResponseDto.fromDomain(
+        anEvent({ nextEvent: { id: 'e2', title: 'Deskovky 2', startsAt } }),
+      ).nextEvent,
+    ).toEqual({ id: 'e2', title: 'Deskovky 2', startsAt });
+    expect(MyEventResponseDto.fromDomain(anEvent()).nextEvent).toBeNull();
+  });
 });

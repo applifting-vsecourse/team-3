@@ -21,6 +21,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as ZapomenuteHesloRouteImport } from './routes/zapomenute-heslo'
 import { Route as ProtectedPagesPartaciRouteImport } from './routes/_ProtectedPages/partaci'
+import { Route as ProtectedPagesSpravaRouteImport } from './routes/_ProtectedPages/sprava'
 import { Route as ProtectedPagesUpozorneniRouteImport } from './routes/_ProtectedPages/upozorneni'
 import { Route as ProtectedPagesVitejRouteImport } from './routes/_ProtectedPages/vitej'
 import { Route as AkceEventIdRouteImport } from './routes/akce_.$eventId'
@@ -101,6 +102,11 @@ const ZapomenuteHesloRoute = ZapomenuteHesloRouteImport.update({
 const ProtectedPagesPartaciRoute = ProtectedPagesPartaciRouteImport.update({
   id: '/partaci',
   path: '/partaci',
+  getParentRoute: () => ProtectedPagesRoute,
+} as any)
+const ProtectedPagesSpravaRoute = ProtectedPagesSpravaRouteImport.update({
+  id: '/sprava',
+  path: '/sprava',
   getParentRoute: () => ProtectedPagesRoute,
 } as any)
 const ProtectedPagesUpozorneniRoute =
@@ -239,6 +245,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/zapomenute-heslo': typeof ZapomenuteHesloRoute
   '/partaci': typeof ProtectedPagesPartaciRoute
+  '/sprava': typeof ProtectedPagesSpravaRoute
   '/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/vitej': typeof ProtectedPagesVitejRoute
   '/akce/$eventId': typeof AkceEventIdRoute
@@ -274,6 +281,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/zapomenute-heslo': typeof ZapomenuteHesloRoute
   '/partaci': typeof ProtectedPagesPartaciRoute
+  '/sprava': typeof ProtectedPagesSpravaRoute
   '/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/vitej': typeof ProtectedPagesVitejRoute
   '/akce/$eventId': typeof AkceEventIdRoute
@@ -311,6 +319,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/zapomenute-heslo': typeof ZapomenuteHesloRoute
   '/_ProtectedPages/partaci': typeof ProtectedPagesPartaciRoute
+  '/_ProtectedPages/sprava': typeof ProtectedPagesSpravaRoute
   '/_ProtectedPages/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/_ProtectedPages/vitej': typeof ProtectedPagesVitejRoute
   '/akce_/$eventId': typeof AkceEventIdRoute
@@ -348,6 +357,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/zapomenute-heslo'
     | '/partaci'
+    | '/sprava'
     | '/upozorneni'
     | '/vitej'
     | '/akce/$eventId'
@@ -383,6 +393,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/zapomenute-heslo'
     | '/partaci'
+    | '/sprava'
     | '/upozorneni'
     | '/vitej'
     | '/akce/$eventId'
@@ -419,6 +430,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/zapomenute-heslo'
     | '/_ProtectedPages/partaci'
+    | '/_ProtectedPages/sprava'
     | '/_ProtectedPages/upozorneni'
     | '/_ProtectedPages/vitej'
     | '/akce_/$eventId'
@@ -546,6 +558,13 @@ declare module '@tanstack/react-router' {
       path: '/partaci'
       fullPath: '/partaci'
       preLoaderRoute: typeof ProtectedPagesPartaciRouteImport
+      parentRoute: typeof ProtectedPagesRoute
+    }
+    '/_ProtectedPages/sprava': {
+      id: '/_ProtectedPages/sprava'
+      path: '/sprava'
+      fullPath: '/sprava'
+      preLoaderRoute: typeof ProtectedPagesSpravaRouteImport
       parentRoute: typeof ProtectedPagesRoute
     }
     '/_ProtectedPages/upozorneni': {
@@ -707,6 +726,7 @@ declare module '@tanstack/react-router' {
 
 interface ProtectedPagesRouteChildren {
   ProtectedPagesPartaciRoute: typeof ProtectedPagesPartaciRoute
+  ProtectedPagesSpravaRoute: typeof ProtectedPagesSpravaRoute
   ProtectedPagesUpozorneniRoute: typeof ProtectedPagesUpozorneniRoute
   ProtectedPagesVitejRoute: typeof ProtectedPagesVitejRoute
   ProtectedPagesAkceNovaRoute: typeof ProtectedPagesAkceNovaRoute
@@ -728,6 +748,7 @@ interface ProtectedPagesRouteChildren {
 
 const ProtectedPagesRouteChildren: ProtectedPagesRouteChildren = {
   ProtectedPagesPartaciRoute: ProtectedPagesPartaciRoute,
+  ProtectedPagesSpravaRoute: ProtectedPagesSpravaRoute,
   ProtectedPagesUpozorneniRoute: ProtectedPagesUpozorneniRoute,
   ProtectedPagesVitejRoute: ProtectedPagesVitejRoute,
   ProtectedPagesAkceNovaRoute: ProtectedPagesAkceNovaRoute,

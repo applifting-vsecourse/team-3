@@ -66,12 +66,15 @@ export type Notification =
       /** What the applicant wrote with the request (#175). */
       message: string | null;
     }
-  /** The applicants hear whether their requests were approved or rejected. */
+  /**
+   * The applicants hear whether their requests were approved or rejected — or
+   * that the event started before the organizer decided them (#465).
+   */
   | {
       type: 'request-decided';
       eventId: string;
       userIds: string[];
-      outcome: 'approved' | 'rejected';
+      outcome: 'approved' | 'rejected' | 'expired';
     }
   /** Everyone with a place or a request hears the time or the place changed. */
   | { type: 'event-changed'; eventId: string; change: EventChange }
@@ -114,6 +117,10 @@ export type Notification =
   | { type: 'friend-request'; fromId: string; toId: string }
   /** The one asked accepted: `fromId` accepted the request of `toId`. */
   | { type: 'friend-accepted'; fromId: string; toId: string }
+  /** The organizer hears their event got a new rating (PO 26. 11.). */
+  | { type: 'event-rated'; eventId: string }
+  /** The participants hear the organizer rated them for the first time (PO 26. 11.). */
+  | { type: 'participant-rated'; eventId: string; participantIds: string[] }
   /**
    * `fromId` signed up through the invite link of `toId` (#406), told once; `befriended`
    * when they also took „Přidat do přátel“ in the onboarding.
@@ -134,6 +141,12 @@ export type GroupRequestNotification = Extract<
 /** What the e-mails about a request to join a group need to know of the group. */
 export type NotifiedGroup = { id: string; name: string };
 
+/** Ratings (PO 26. 11.): in the centre only, no e-mail. */
+export type RatingNotification = Extract<
+  Notification,
+  { type: 'event-rated' } | { type: 'participant-rated' }
+>;
+
 /** What friends hear about each other (#307, #86), and the inviter of a new user (#406). */
 export type FriendNotification = Extract<
   Notification,
@@ -153,6 +166,7 @@ export type EventNotification = Exclude<
   | { type: 'event-message' }
   | GroupRequestNotification
   | FriendNotification
+  | RatingNotification
 >;
 
 export type NotificationType = Notification['type'];

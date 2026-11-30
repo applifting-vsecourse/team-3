@@ -7,6 +7,7 @@ import {
   composeEventMessageInApp,
   composeFriendInApp,
   composeGroupRequestInApp,
+  composeRatingInApp,
   InAppMessage,
 } from '@/modules/notification/domain/in-app';
 import {
@@ -23,6 +24,7 @@ import {
   GroupRequestNotification,
   Notification,
   NotifiedEvent,
+  RatingNotification,
   Recipient,
 } from '@/modules/notification/domain/notification';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
@@ -36,9 +38,13 @@ type Audience = { recipients: Recipient[]; person: { name: string } | null };
  * The e-mail and who it goes to, and the upozornění in the centre (#86) and
  * who gets that: the same people, except where the e-mail goes to its author too.
  */
-type Prepared = {
+type Prepared = InAppOnly & {
   recipients: Recipient[];
   message: ComposedMessage;
+};
+
+/** An upozornění that goes only to the centre, without an e-mail (a rating, #432). */
+type InAppOnly = {
   inApp: InAppMessage;
   inAppRecipientIds: string[];
 };
@@ -125,6 +131,14 @@ export class NotificationService {
    */
   async deliver(notification: Notification): Promise<void> {
     try {
+      if (
+        notification.type === 'event-rated' ||
+        notification.type === 'participant-rated'
+      ) {
+        const inAppOnly = await this.prepareRating(notification);
+        if (inAppOnly) await this.store(notification, inAppOnly);
+        return;
+      }
       const prepared =
         notification.type === 'group-announcement'
           ? await this.prepareAnnouncement(notification.announcementId)
@@ -154,6 +168,35 @@ export class NotificationService {
         `Upozornění ${notification.type} (${aboutOf(notification)}) se nepodařilo připravit: ${describeError(error)}`,
       );
     }
+  }
+
+  /**
+   * For a job that keeps its own send log (#465, review #506): like
+   * `deliver`, but it throws when the upozornění or an e-mail can't be
+   * written or sent, so the job can release its claim and retry; the e-mail
+   * goes last, so a return means the provider accepted it. `inApp: false`
+   * skips an upozornění an earlier attempt already wrote. False when there
+   * is nobody to tell (the event is gone, the recipient blocked or deleted).
+   */
+  async deliverOrThrow(
+    notification: EventNotification,
+    { inApp }: { inApp: boolean },
+  ): Promise<boolean> {
+    const prepared = await this.prepareEventNotification(notification);
+    if (!prepared) return false;
+    if (inApp) {
+      await this.repository.createInApp(
+        prepared.inAppRecipientIds,
+        prepared.inApp,
+      );
+    }
+    const { recipients, message } = prepared;
+    if (recipients.length === 0) return true;
+    const html = await renderEmail(EventNotificationEmail, message.email);
+    for (const recipient of recipients) {
+      await this.email.sendEmail(recipient.email, message.subject, html);
+    }
+    return true;
   }
 
   /** Null when the event is gone or there is nobody to tell. */
@@ -290,10 +333,31 @@ export class NotificationService {
     };
   }
 
+  /**
+   * A new rating (PO 26. 11.): the organizer of the rated event, or the rated participants,
+   * hear of it in the centre; no e-mail. Null when the event is gone or nobody can be told.
+   */
+  private async prepareRating(
+    notification: RatingNotification,
+  ): Promise<InAppOnly | null> {
+    const event = await this.repository.findEvent(notification.eventId);
+    if (!event) return null;
+    const recipients = await this.repository.findRecipients(
+      notification.type === 'event-rated'
+        ? [event.organizerId]
+        : notification.participantIds,
+    );
+    if (recipients.length === 0) return null;
+    return {
+      inApp: composeRatingInApp(notification, event),
+      inAppRecipientIds: recipients.map(({ id }) => id),
+    };
+  }
+
   /** Writes the upozornění in the centre (#86); a failure is logged, the e-mails still go. */
   private async store(
     notification: Notification,
-    { inApp, inAppRecipientIds }: Prepared,
+    { inApp, inAppRecipientIds }: InAppOnly,
   ): Promise<void> {
     try {
       await this.repository.createInApp(inAppRecipientIds, inApp);

@@ -2,6 +2,7 @@ import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { computeCapacity } from '@/modules/event/domain/capacity';
 import {
   EventDetail,
+  MyEvent,
   NewEvent,
   PublicEvent,
 } from '@/modules/event/domain/event';
@@ -25,6 +26,7 @@ import {
   EventsService,
   GROUP_EVENTS_LIMIT,
   MY_EVENTS_LIMIT,
+  NEXT_EVENT_SCAN_LIMIT,
   PUBLIC_EVENTS_LIMIT,
   SCAN_LIMIT,
 } from './events.service';
@@ -1465,6 +1467,199 @@ describe('EventsService.getMyEvents', () => {
   });
 });
 
+describe('EventsService „Příště“ (#548, PO-15)', () => {
+  // the day after aDetail's event (24. 10.): it is over
+  const later = new Date('2026-10-26T08:00:00.000Z');
+  const nextStart = new Date('2026-11-07T16:00:00.000Z');
+  const candidates = [
+    {
+      id: 'e-beh',
+      title: 'Běh',
+      startsAt: new Date('2026-11-01T16:00:00.000Z'),
+      activityId: 'a-beh',
+      organizerUserId: 'u1',
+      groupId: null,
+    },
+    {
+      id: 'e2',
+      title: 'Deskovky znovu',
+      startsAt: nextStart,
+      activityId: 'a-deskove-hry',
+      organizerUserId: 'u1',
+      groupId: null,
+    },
+  ];
+
+  describe('the detail', () => {
+    const setup = (
+      detail: EventDetail,
+      participation: 'approved' | 'pending' | null,
+    ): { repository: MockProxy<EventRepository>; service: EventsService } => {
+      const repository = mock<EventRepository>();
+      repository.findEventDetail.mockResolvedValue(detail);
+      repository.findApprovedParticipants.mockResolvedValue(participants);
+      repository.findParticipationStatus.mockResolvedValue(participation);
+      repository.findActiveGroupRole.mockResolvedValue(null);
+      repository.isAdmin.mockResolvedValue(false);
+      repository.findNextEventCandidates.mockResolvedValue(candidates);
+      return {
+        repository,
+        service: new EventsService(repository, mock<NotificationService>()),
+      };
+    };
+
+    it('who went to it gets the next date of its organizer, the same activity first, in one query', async () => {
+      const { repository, service } = setup(aDetail(), 'approved');
+
+      const result = await service.getEventDetail('e1', 'u9', later);
+
+      expect(result.nextEvent).toEqual({
+        id: 'e2',
+        title: 'Deskovky znovu',
+        startsAt: nextStart,
+      });
+      expect(repository.findNextEventCandidates).toHaveBeenCalledTimes(1);
+      expect(repository.findNextEventCandidates).toHaveBeenCalledWith({
+        sources: [
+          {
+            id: 'e1',
+            activityId: 'a-deskove-hry',
+            organizerId: 'u1',
+            groupId: null,
+          },
+        ],
+        viewerId: 'u9',
+        now: later,
+        limit: NEXT_EVENT_SCAN_LIMIT,
+      });
+    });
+
+    it('a group event looks in its group', async () => {
+      const { repository, service } = setup(groupEventDetail(), 'approved');
+
+      const result = await service.getEventDetail('e1', 'u9', later);
+
+      // the candidates above have no group
+      expect(result.nextEvent).toBeNull();
+      expect(
+        repository.findNextEventCandidates.mock.calls[0][0].sources[0].groupId,
+      ).toBe('g1');
+    });
+
+    it('none when nothing comes next', async () => {
+      const { repository, service } = setup(aDetail(), 'approved');
+      repository.findNextEventCandidates.mockResolvedValue([]);
+
+      const result = await service.getEventDetail('e1', 'u9', later);
+
+      expect(result.nextEvent).toBeNull();
+    });
+
+    it.each([
+      ['an upcoming event', aDetail(), 'approved', 'u9', now],
+      ['a waiting request', aDetail(), 'pending', 'u9', later],
+      ['someone not in', aDetail(), null, 'u9', later],
+      ['its organizer', aDetail(), 'approved', 'u1', later],
+      [
+        'a cancelled event',
+        aDetail({ status: 'cancelled' }),
+        'approved',
+        'u9',
+        later,
+      ],
+    ] as const)(
+      'nothing and no query for %s',
+      async (_, detail, mine, viewerId, at) => {
+        const { repository, service } = setup(detail, mine);
+
+        const result = await service.getEventDetail('e1', viewerId, at);
+
+        expect(result.nextEvent).toBeNull();
+        expect(repository.findNextEventCandidates).not.toHaveBeenCalled();
+      },
+    );
+
+    it('nothing and no query for a visitor', async () => {
+      const { repository, service } = setup(aDetail(), null);
+
+      const result = await service.getEventDetail('e1', null, later);
+
+      expect(result.nextEvent).toBeNull();
+      expect(repository.findNextEventCandidates).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Moje › Proběhlé', () => {
+    const past = (id: string, overrides: Partial<MyEvent> = {}): MyEvent => ({
+      ...anEvent(id, 4),
+      status: 'published',
+      myParticipation: 'approved',
+      pendingRequests: null,
+      myEventStars: null,
+      myRatingDeleted: false,
+      ...overrides,
+    });
+
+    it('one query for every event I went to; the ones I ran or that were cancelled get none', async () => {
+      const repository = mock<EventRepository>();
+      repository.findMyEvents.mockResolvedValue([
+        past('went'),
+        past('ran', { organizer: { id: 'u9', name: 'Já' } }),
+        past('cancelled', { status: 'cancelled' }),
+        past('ran-without-place', { myParticipation: null }),
+      ]);
+      repository.findNextEventCandidates.mockResolvedValue(candidates);
+
+      const result = await new EventsService(
+        repository,
+        mock<NotificationService>(),
+      ).getMyEvents('u9', 'past', later);
+
+      expect(repository.findNextEventCandidates).toHaveBeenCalledTimes(1);
+      expect(
+        repository.findNextEventCandidates.mock.calls[0][0].sources.map(
+          (source) => source.id,
+        ),
+      ).toEqual(['went']);
+      expect(
+        result.map((event) => [event.id, event.nextEvent?.id ?? null]),
+      ).toEqual([
+        ['went', 'e2'],
+        ['ran', null],
+        ['cancelled', null],
+        ['ran-without-place', null],
+      ]);
+    });
+
+    it('no query when I went to none of them', async () => {
+      const repository = mock<EventRepository>();
+      repository.findMyEvents.mockResolvedValue([
+        past('ran', { organizer: { id: 'u9', name: 'Já' } }),
+      ]);
+
+      const result = await new EventsService(
+        repository,
+        mock<NotificationService>(),
+      ).getMyEvents('u9', 'past', later);
+
+      expect(result[0].nextEvent).toBeNull();
+      expect(repository.findNextEventCandidates).not.toHaveBeenCalled();
+    });
+
+    it('the other tabs ask for nothing', async () => {
+      const repository = mock<EventRepository>();
+      repository.findMyEvents.mockResolvedValue([past('upcoming')]);
+
+      await new EventsService(
+        repository,
+        mock<NotificationService>(),
+      ).getMyEvents('u9', 'attending', later);
+
+      expect(repository.findNextEventCandidates).not.toHaveBeenCalled();
+    });
+  });
+});
+
 describe('EventsService.decideRequests (#53)', () => {
   const setup = (
     detail: EventDetail = aDetail({ approvalMode: 'approval' }),
@@ -1693,6 +1888,56 @@ describe('EventsService notifications (#177)', () => {
 
       expect(lost.notifications.notify).not.toHaveBeenCalled();
       expect(stranger.notifications.notify).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('cancelling the events of a deleted account (B-080, #64)', () => {
+    it('cancels every upcoming one with the reason and tells the participants like a cancel does', async () => {
+      const { repository, notifications, service } = setup();
+      repository.findUpcomingOrganized.mockResolvedValue([
+        { id: 'e1', status: 'published' },
+        { id: 'e2', status: 'published' },
+      ]);
+
+      await expect(
+        service.cancelOrganizedEvents(
+          'u1',
+          'Účet organizátora byl smazán.',
+          now,
+        ),
+      ).resolves.toEqual(['e1', 'e2']);
+
+      expect(repository.findUpcomingOrganized).toHaveBeenCalledWith('u1', now);
+      expect(repository.cancelEvent).toHaveBeenCalledWith(
+        'e1',
+        'Účet organizátora byl smazán.',
+        now,
+      );
+      expect(notifications.notify.mock.calls).toEqual([
+        [{ type: 'event-cancelled', eventId: 'e1' }],
+        [{ type: 'event-cancelled', eventId: 'e2' }],
+      ]);
+    });
+
+    it('cancels a deactivated one quietly and skips one cancelled meanwhile', async () => {
+      const { repository, notifications, service } = setup();
+      repository.findUpcomingOrganized.mockResolvedValue([
+        { id: 'hidden', status: 'hidden' },
+        { id: 'gone', status: 'published' },
+      ]);
+      repository.cancelHiddenEvent.mockResolvedValue(true);
+      repository.cancelEvent.mockResolvedValue(false);
+
+      await expect(
+        service.cancelOrganizedEvents('u1', 'Důvod', now),
+      ).resolves.toEqual(['hidden']);
+
+      expect(repository.cancelHiddenEvent).toHaveBeenCalledWith(
+        'hidden',
+        'Důvod',
+        now,
+      );
+      expect(notifications.notify).not.toHaveBeenCalled();
     });
   });
 

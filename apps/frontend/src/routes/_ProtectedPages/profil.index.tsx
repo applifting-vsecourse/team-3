@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
+import { AccountSection } from "@/features/auth/components/AccountSection"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { FriendsPreview } from "@/features/friends/components/FriendsPreview"
 import { InviteFriendSection } from "@/features/invites/components/InviteFriendSection"
@@ -20,6 +21,7 @@ function ProfileRoute() {
       key={user.id}
       viewerId={user.id}
       peopleContent={<People viewerId={user.id} />}
+      accountContent={<AccountSection viewerId={user.id} />}
     />
   ) : (
     <ProfileLoading />

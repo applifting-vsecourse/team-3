@@ -25,6 +25,10 @@ import {
 } from '@/modules/event/domain/event-update';
 import { INTEREST_STATUSES } from '@/modules/event/domain/interest';
 import {
+  NextEventCandidate,
+  NextEventSource,
+} from '@/modules/event/domain/next-event';
+import {
   JoinDecision,
   JoinState,
   ParticipationRefusal,
@@ -49,6 +53,7 @@ import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import { buildGroupEventsWhere } from './group-events-where';
 import { buildMyEventsWhere } from './my-events-where';
+import { buildNextEventsWhere } from './next-events-where';
 import { buildPublicEventsWhere } from './public-events-where';
 
 /**
@@ -435,6 +440,46 @@ export class EventRepository {
   }
 
   /**
+   * The organizer's events that have not started yet and could still be
+   * cancelled (#64): published ones, the ones that tell their participants,
+   * and the ones the superadmin deactivated, which nobody sees.
+   */
+  async findUpcomingOrganized(
+    organizerId: string,
+    now: Date,
+  ): Promise<{ id: string; status: 'published' | 'hidden' }[]> {
+    const events = await this.prisma.event.findMany({
+      where: {
+        organizerUserId: organizerId,
+        status: { in: ['published', 'hidden'] },
+        startsAt: { gt: now },
+      },
+      select: { id: true, status: true },
+      orderBy: { startsAt: 'asc' },
+    });
+    return events.map(({ id, status }) => ({
+      id,
+      status: status === 'hidden' ? 'hidden' : 'published',
+    }));
+  }
+
+  /**
+   * Cancels a deactivated event that hasn't started (#64): a superadmin
+   * restoring it later would publish an event of a deleted account.
+   */
+  async cancelHiddenEvent(
+    id: string,
+    reason: string,
+    now: Date,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.event.updateMany({
+      where: { id, status: 'hidden', startsAt: { gt: now } },
+      data: { status: 'cancelled', cancelReason: reason, cancelledAt: now },
+    });
+    return count === 1;
+  }
+
+  /**
    * Cancels the event (B-028): it is never deleted, only marked, with the
    * reason the participants see. Conditional on it still being published and
    * ahead, so of two cancels at once only one writes; false when none did.
@@ -801,5 +846,32 @@ export class EventRepository {
       select: { role: true, status: true },
     });
     return member?.status === 'active' ? member.role : null;
+  }
+
+  /**
+   * The upcoming events „Příště“ picks from (#548, `pickNextEvent`), soonest
+   * first: one query for every attended event at once, so Moje's Proběhlé
+   * has no query per card. `limit` only bounds it.
+   */
+  async findNextEventCandidates(query: {
+    sources: NextEventSource[];
+    viewerId: string;
+    now: Date;
+    limit: number;
+  }): Promise<NextEventCandidate[]> {
+    const { sources, viewerId, now } = query;
+    return this.prisma.event.findMany({
+      where: buildNextEventsWhere(sources, viewerId, now),
+      select: {
+        id: true,
+        title: true,
+        startsAt: true,
+        activityId: true,
+        organizerUserId: true,
+        groupId: true,
+      },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: query.limit,
+    });
   }
 }
