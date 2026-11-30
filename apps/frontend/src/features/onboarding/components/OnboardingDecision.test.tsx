@@ -20,6 +20,7 @@ describe("OnboardingDecision", () => {
         }}
         isSaving={false}
         onSave={vi.fn()}
+        onProfile={vi.fn()}
         onClose={vi.fn()}
         onRestoreFocus={vi.fn()}
       />,
@@ -30,6 +31,28 @@ describe("OnboardingDecision", () => {
     expect(heading).not.toHaveClass("text-lg")
     expect(heading).not.toHaveClass("font-semibold")
     expect(heading).not.toHaveClass("leading-none")
+  })
+
+  // #64: besides saving, the confirmation offers the optional „Představ se partě“ step
+  it("offers the optional profile step next to saving", async () => {
+    const onProfile = vi.fn()
+    const onSave = vi.fn()
+    render(
+      <OnboardingDecision
+        interests={[{ id: "volleyball", slug: "volejbal", name: "Volejbal", keywords: [] }]}
+        locality={{ id: "p", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }}
+        isSaving={false}
+        onSave={onSave}
+        onProfile={onProfile}
+        onClose={vi.fn()}
+        onRestoreFocus={vi.fn()}
+      />,
+    )
+
+    await userEvent.click(screen.getByRole("button", { name: "Povědět něco o sobě" }))
+    expect(onProfile).toHaveBeenCalledOnce()
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "Uložit a ukázat akce" })).toBeInTheDocument()
   })
 
   it("offers Najdi parťáka as a second way out, which saves the same choice (#84)", async () => {
@@ -49,6 +72,7 @@ describe("OnboardingDecision", () => {
         isSaving={false}
         onSave={onSave}
         onSaveForPartners={onSaveForPartners}
+        onProfile={vi.fn()}
         onClose={vi.fn()}
         onRestoreFocus={vi.fn()}
       />,
@@ -79,6 +103,7 @@ describe("OnboardingDecision", () => {
         }}
         isSaving={false}
         onSave={vi.fn()}
+        onProfile={vi.fn()}
         partnerVisibility={{ isOn: true, onChange }}
         onClose={vi.fn()}
         onRestoreFocus={vi.fn()}
@@ -113,6 +138,7 @@ describe("OnboardingDecision", () => {
         }}
         isSaving
         onSave={vi.fn()}
+        onProfile={vi.fn()}
         partnerVisibility={{ isOn: false, onChange: vi.fn() }}
         onClose={vi.fn()}
         onRestoreFocus={vi.fn()}
@@ -138,6 +164,7 @@ describe("OnboardingDecision", () => {
         }}
         isSaving={false}
         onSave={vi.fn()}
+        onProfile={vi.fn()}
         onClose={vi.fn()}
         onRestoreFocus={vi.fn()}
       />,

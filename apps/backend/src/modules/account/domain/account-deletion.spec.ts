@@ -105,6 +105,7 @@ describe('anonymizedAccount (B-080)', () => {
       username: null,
       displayUsername: null,
       bio: null,
+      photoImageKey: null,
       homeLocalityId: null,
       role: 'user',
       deletedAt: now,
