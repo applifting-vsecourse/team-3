@@ -1,6 +1,6 @@
 # Bezpečnostní audit HobbyHubu
 
-Analýza vychází z `main` (`1f264ab`), stav oprav k 23. 11. 2026 (`main` `1a38f75`). Issue: #172. Zveřejnění reportu i s otevřenými nálezy schválil PO 3. 11.
+Analýza vychází z `main` (`1f264ab`), stav oprav k 23. 11. 2026 (`main` `1a38f75`), kontrola stagingu k 30. 11. 2026. Issue: #172. Zveřejnění reportu i s otevřenými nálezy schválil PO 3. 11.
 
 Kdo nález opraví, změní ve stejném PR i jeho stav v tomto reportu.
 
