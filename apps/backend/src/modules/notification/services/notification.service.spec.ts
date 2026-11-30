@@ -1,4 +1,5 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
+import * as messages from '@/modules/notification/domain/messages';
 import {
   EventNotification,
   Notification,
@@ -685,6 +686,34 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       );
     });
 
+    it('a message that can’t be composed after the claim gives the claim back', async () => {
+      const { repository, email, service } = setup();
+      waitlist(repository, [jana]);
+      repository.findEvent.mockResolvedValue({ ...ahead, approvedCount: 5 });
+      const compose = jest
+        .spyOn(messages, 'composeMessage')
+        .mockImplementationOnce(() => {
+          throw new Error('compose failed');
+        });
+
+      jest.setSystemTime(new Date('2026-11-29T10:00:00.000Z'));
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+      compose.mockRestore();
+
+      expect(repository.createInApp).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+      expect(repository.releaseWaitlistClaim).toHaveBeenCalledWith(
+        'e1',
+        new Date('2026-11-29T10:00:00.000Z'),
+        undefined,
+      );
+
+      // the next freed place tells her
+      jest.setSystemTime(new Date('2026-11-29T10:05:00.000Z'));
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+      expect(sentTo(email)).toEqual([jana.email]);
+    });
+
     it('other notifications never touch the waitlist claims', async () => {
       const { repository, email, service } = setup();
       repository.findAudience.mockResolvedValue([jana]);
@@ -693,7 +722,11 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       await service.deliver({
         type: 'event-changed',
         eventId: 'e1',
-        change: { when: null, place: { from: 'Herna', to: 'Louvre' } },
+        change: {
+          when: null,
+          place: { from: 'Herna', to: 'Louvre' },
+          price: null,
+        },
       });
 
       expect(repository.releaseWaitlistClaim).not.toHaveBeenCalled();
@@ -732,7 +765,11 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       await service.deliver({
         type: 'event-changed',
         eventId: 'e1',
-        change: { when: null, place: { from: 'Herna', to: 'Louvre' } },
+        change: {
+          when: null,
+          place: { from: 'Herna', to: 'Louvre' },
+          price: null,
+        },
       });
 
       expect(repository.takeCancelledWaitlist).not.toHaveBeenCalled();

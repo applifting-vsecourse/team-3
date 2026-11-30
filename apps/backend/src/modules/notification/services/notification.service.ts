@@ -281,17 +281,25 @@ export class NotificationService {
       notification.type === 'participant-joined' && !event.emailOnJoin
         ? []
         : recipients;
-    return {
-      recipients: emailed,
-      message: composeMessage(notification, {
-        event,
-        person,
-        frontendUrl: this.config.frontendUrl,
-      }),
-      inApp: composeEventInApp(notification, event, person),
-      inAppRecipientIds: recipients.map(({ id }) => id),
-      waitlistClaim,
-    };
+    try {
+      return {
+        recipients: emailed,
+        message: composeMessage(notification, {
+          event,
+          person,
+          frontendUrl: this.config.frontendUrl,
+        }),
+        inApp: composeEventInApp(notification, event, person),
+        inAppRecipientIds: recipients.map(({ id }) => id),
+        waitlistClaim,
+      };
+    } catch (error) {
+      // claimed but nothing to deliver: `deliver` never sees the claim, give it back here (review #550)
+      if (waitlistClaim) {
+        await this.releaseWaitlistClaim(notification, waitlistClaim);
+      }
+      throw error;
+    }
   }
 
   /**
@@ -480,7 +488,8 @@ export class NotificationService {
         };
       // PO-08 (#547): only while the place is still free – someone may have taken it
       // meanwhile – and once per free place to each: told again only after the
-      // event was full in between (review #550)
+      // event was full in between (review #550). The count read above is just a
+      // shortcut; `claimWaitlist` recounts under a lock and claims only a real place.
       case 'place-freed': {
         const now = new Date();
         if (!hasFreePlace(event, now)) return { recipients: [], person: null };

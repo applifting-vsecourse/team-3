@@ -40,9 +40,9 @@ Nikdo nedostane e-mail o tom, co udělal sám, s výjimkou oznámení skupiny: F
 
 Čekací listina má u každého `notifiedAt`. Rozhodnutí z review #550 místo dřívějšího 30minutového cooldownu:
 
-- `place-freed` pošle upozornění jen těm, kdo mají `notifiedAt` prázdné, a jen dokud je místo opravdu volné a akce nezačala. Při doručení jim `notifiedAt` nastaví (nárok), takže víc míst uvolněných po sobě, i ve stejnou chvíli, je pro každého jedno upozornění.
+- `place-freed` pošle upozornění jen těm, kdo mají `notifiedAt` prázdné, a jen když je místo opravdu volné, akce je zveřejněná a nezačala. `claimWaitlist` to rozhoduje v jedné transakci: zamkne řádek akce `FOR SHARE`, znovu spočítá schválená místa a teprve když je místo volné, nastaví čekajícím `notifiedAt` (nárok). Přihlášení a schválení zamykají akci `FOR UPDATE`, takže buď počkají na nárok (a pak akci zaplní a nárok vynulují), nebo nárok počká na ně a uvidí akci plnou – pak nikoho neoznačí ani neupozorní. Víc míst uvolněných po sobě, i ve stejnou chvíli, je pro každého jedno upozornění.
 - Jakmile je akce znovu plná (přihlášení nebo schválení vezme poslední místo, organizátor sníží maximum), `EventRepository` ve stejné transakci `notifiedAt` celé čekací listině vynuluje. Místo, o kterém se dozvěděli, je pryč, takže další uvolněné místo jim přijde znovu. Příklad: Tomáš dostane upozornění v 10:00, v 10:01 místo někdo obsadí, v 10:15 se uvolní další, Tomáš ho dostane.
-- Nárok → doručení → ponechání. Když e-mail neodejde, nárok se tomu uživateli vrátí (`releaseWaitlistClaim`), když selže už příprava, vrátí se celý. Plánovač, který by to zkusil znovu, tu není: zopakuje to až další uvolněné místo. Upozornění v centru se samo za doručení nepočítá, rozhoduje e-mail.
+- Nárok → doručení → ponechání. Když e-mail neodejde, nárok se tomu uživateli vrátí (`releaseWaitlistClaim`), když selže už příprava (i poskládání zprávy po nároku), vrátí se celý. Plánovač, který by to zkusil znovu, tu není: zopakuje to až další uvolněné místo. Upozornění v centru se samo za doručení nepočítá, rozhoduje e-mail.
 
 Zrušení akce (`event-cancelled`) dostanou i čekající a čekací listina se při tom smaže, není na co čekat.
 

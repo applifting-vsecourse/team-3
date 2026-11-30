@@ -7,6 +7,7 @@ import {
   NotifiedGroup,
   Recipient,
 } from '@/modules/notification/domain/notification';
+import { hasFreePlace } from '@/modules/notification/domain/place-freed';
 import { Injectable } from '@nestjs/common';
 
 // Nobody blocked (B-063) or deleted (B-080) is written to.
@@ -88,35 +89,40 @@ export class NotificationRepository {
 
   /**
    * Claims everyone waiting for a place on the event who wasn't told of the
-   * current free place yet (PO-08, #547, review #550), the earliest first;
-   * only while it is published – a cancelled or deactivated one has no place
-   * to take. One conditional update marks them `notifiedAt = claimedAt`
-   * first, so places freed one by one, even at the same moment, tell each of
-   * them once; the mark stays until the event is full again
-   * (`EventRepository`) or the delivery fails (`releaseWaitlistClaim`).
+   * current free place yet (PO-08, #547, review #550), the earliest first.
+   * Only when a place is really free at `claimedAt`: in one transaction the
+   * event row is locked `FOR SHARE` and the approved places recounted, so a
+   * join or an approval (they lock it `FOR UPDATE`) waits for the claim, or
+   * the claim waits for it and sees the event full – then nobody is marked
+   * or told. A cancelled or deactivated event has no place to take. The mark
+   * `notifiedAt = claimedAt` makes places freed one by one tell each of them
+   * once; it stays until the event is full again (`EventRepository`, in the
+   * transaction that took the last place) or the delivery fails
+   * (`releaseWaitlistClaim`).
    */
   async claimWaitlist(eventId: string, claimedAt: Date): Promise<Recipient[]> {
-    await this.prisma.eventWaitlist.updateMany({
-      where: {
-        eventId,
-        event: { status: 'published' },
-        user: deliverable,
-        notifiedAt: null,
-      },
-      data: { notifiedAt: claimedAt },
-    });
-    try {
-      const entries = await this.prisma.eventWaitlist.findMany({
+    return this.prisma.$transaction(async (tx) => {
+      const [event] = await tx.$queryRaw<
+        { startsAt: Date; maxParticipants: number | null }[]
+      >`SELECT "startsAt", "maxParticipants" FROM "event"
+        WHERE "id" = ${eventId} AND "status" = 'published' FOR SHARE`;
+      if (!event) return [];
+      const approvedCount = await tx.participation.count({
+        where: { eventId, status: 'approved' },
+      });
+      if (!hasFreePlace({ ...event, approvedCount }, claimedAt)) return [];
+      await tx.eventWaitlist.updateMany({
+        where: { eventId, user: deliverable, notifiedAt: null },
+        data: { notifiedAt: claimedAt },
+      });
+      // a failure here rolls the marks back with the transaction
+      const entries = await tx.eventWaitlist.findMany({
         where: { eventId, notifiedAt: claimedAt, user: deliverable },
         select: { user: { select: recipientSelect } },
         orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
       });
       return entries.map((entry) => entry.user);
-    } catch (error) {
-      // nobody was told: the next freed place is news to them
-      await this.releaseWaitlistClaim(eventId, claimedAt);
-      throw error;
-    }
+    });
   }
 
   /**
