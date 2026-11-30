@@ -65,6 +65,8 @@ export function useEventManagement(
  * desktop panel and the phone's bar above the navigation. Waiting requests lead down to them,
  * otherwise the management's next step — share the link, or write to who is coming (#371).
  */
+// flex-auto, not flex-1: beside „Přijdu“ it takes the row, in the phone bar's column (with
+// „Jdu“ and „Odhlásit se“) a zero basis would squash the button to a sliver
 export function OrganizerAction({
   event,
   viewerId,
@@ -82,7 +84,7 @@ export function OrganizerAction({
       <Button
         asChild
         size="lg"
-        className="flex-1"
+        className="flex-auto"
       >
         <a href={`#${MANAGEMENT_ANCHORS.requests}`}>Vyřídit žádosti ({count})</a>
       </Button>
@@ -94,7 +96,7 @@ export function OrganizerAction({
         event={event}
         label="Sdílet odkaz"
         variant="default"
-        className="flex-1"
+        className="flex-auto"
       />
     )
   }
@@ -104,7 +106,7 @@ export function OrganizerAction({
       viewerId={viewerId}
       recipientCount={state.recipientCount}
       variant="default"
-      className="flex-1"
+      className="flex-auto"
     />
   )
 }
