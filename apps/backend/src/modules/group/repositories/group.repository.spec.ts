@@ -41,6 +41,7 @@ describe('GroupRepository', () => {
         status: 'cancelled',
         cancelReason: 'Skupina už není aktivní',
         cancelledAt: at,
+        promotedUntil: null,
       };
       // read and written in one statement: one cancelled meanwhile isn't reported (review #505)
       expect(prisma.event.updateManyAndReturn).toHaveBeenCalledWith({
@@ -58,6 +59,15 @@ describe('GroupRepository', () => {
         data: { status: 'inactive', deactivatedAt: at },
       });
       expect(written).toEqual(['group', 'published', 'hidden']);
+      // the cancelled events' running toppings go back (#69), in the same transaction
+      expect(prisma.topping.updateMany).toHaveBeenCalledWith({
+        where: {
+          event: { groupId: 'g1', startsAt: { gt: at } },
+          refundedAt: null,
+          endsAt: { gt: at },
+        },
+        data: { refundedAt: at },
+      });
     });
   });
 
