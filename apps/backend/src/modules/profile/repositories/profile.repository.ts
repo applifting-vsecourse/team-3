@@ -1,5 +1,11 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import type { NewImage } from '@/modules/image/domain/uploaded-image';
+import {
+  copyImage,
+  createImage,
+  deleteImage,
+} from '@/modules/image/repositories/image.repository';
 import {
   PROFILE_OVERVIEW_TAKE,
   profileSelect,
@@ -11,10 +17,24 @@ import { Injectable } from '@nestjs/common';
 
 const onboardingSelect = {
   onboardingCompletedAt: true,
+  name: true,
   homeLocality: { select: { slug: true } },
   _count: { select: { interests: true } },
 } satisfies Prisma.UserSelect;
 type OnboardingRow = Prisma.UserGetPayload<{ select: typeof onboardingSelect }>;
+
+/** Locks the user's row (a concurrent upload waits) and returns the photo it has now. */
+async function lockPhoto(
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<string | null> {
+  await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
+  const user = await tx.user.findUnique({
+    where: { id: userId },
+    select: { photoImageKey: true },
+  });
+  return user?.photoImageKey ?? null;
+}
 
 @Injectable()
 export class ProfileRepository {
@@ -28,23 +48,67 @@ export class ProfileRepository {
   }
 
   /**
+   * Saves the profile; with `photo` also sets (a new image) or removes (null)
+   * the uploaded photo (#64). The photo is an `UploadedImage` as an event's or
+   * a group's (#77): the new one is created and the previous one deleted in
+   * the same transaction, so a replaced photo leaves nothing behind.
+   *
+   * `rekeyPhoto`: without a new photo, the kept one moves to a new key in the
+   * same transaction and the old key is deleted, so the URL the people who
+   * may no longer see it had stops working (#64, a narrower `photoVisibility`).
+   *
    * `expected`: the home-change counter as read before (#84). The write happens only while it
    * still holds (compare-and-set), so two requests at once can't both pass the daily limit;
-   * null when another one got there first.
+   * null when another one got there first (a new photo then rolls back with the rest).
    */
   async save(
     userId: string,
     data: Prisma.UserUpdateInput,
-    expected?: Pick<
-      Prisma.UserWhereInput,
-      'homeLocalityChangeDay' | 'homeLocalityChangeCount'
-    >,
+    options: {
+      photo?: NewImage | null;
+      rekeyPhoto?: boolean;
+      expected?: Pick<
+        Prisma.UserWhereInput,
+        'homeLocalityChangeDay' | 'homeLocalityChangeCount'
+      >;
+    } = {},
   ): Promise<ProfileRow | null> {
+    const { photo, rekeyPhoto, expected } = options;
+    const where = { id: userId, deletedAt: null, blockedAt: null, ...expected };
     try {
-      return await this.prisma.user.update({
-        where: { id: userId, deletedAt: null, blockedAt: null, ...expected },
-        data,
-        select: profileSelect,
+      if (photo === undefined && rekeyPhoto) {
+        return await this.prisma.$transaction(async (tx) => {
+          const previous = await lockPhoto(tx, userId);
+          const key = previous ? await copyImage(tx, previous) : null;
+          const profile = await tx.user.update({
+            where,
+            data: { ...data, ...(key ? { photo: { connect: { key } } } : {}) },
+            select: profileSelect,
+          });
+          if (previous && key) await deleteImage(tx, previous);
+          return profile;
+        });
+      }
+      if (photo === undefined) {
+        return await this.prisma.user.update({
+          where,
+          data,
+          select: profileSelect,
+        });
+      }
+      return await this.prisma.$transaction(async (tx) => {
+        const previous = await lockPhoto(tx, userId);
+        const key = photo ? await createImage(tx, photo) : null;
+        const profile = await tx.user.update({
+          where,
+          data: {
+            ...data,
+            photo: key ? { connect: { key } } : { disconnect: true },
+          },
+          select: profileSelect,
+        });
+        if (previous) await deleteImage(tx, previous);
+        return profile;
       });
     } catch (error) {
       if (
@@ -61,20 +125,29 @@ export class ProfileRepository {
   async finishOnboarding(
     userId: string,
     preferences: Prisma.UserUpdateInput,
+    photo?: NewImage,
   ): Promise<OnboardingRow | null> {
     const owner = { id: userId, deletedAt: null, blockedAt: null };
     const completedAt = new Date();
     try {
       // The profile and completion marker are written together. A retry or
-      // another tab cannot replace the preferences after the first success.
-      return await this.prisma.user.update({
-        where: { ...owner, onboardingCompletedAt: null },
-        data: {
-          ...preferences,
-          onboardingCompletedAt: completedAt,
-          updatedAt: completedAt,
-        },
-        select: onboardingSelect,
+      // another tab cannot replace the preferences after the first success;
+      // its photo then rolls back with the rest (#64).
+      return await this.prisma.$transaction(async (tx) => {
+        const previous = photo ? await lockPhoto(tx, userId) : null;
+        const key = photo ? await createImage(tx, photo) : null;
+        const saved = await tx.user.update({
+          where: { ...owner, onboardingCompletedAt: null },
+          data: {
+            ...preferences,
+            ...(key ? { photo: { connect: { key } } } : {}),
+            onboardingCompletedAt: completedAt,
+            updatedAt: completedAt,
+          },
+          select: onboardingSelect,
+        });
+        if (previous) await deleteImage(tx, previous);
+        return saved;
       });
     } catch (error) {
       if (

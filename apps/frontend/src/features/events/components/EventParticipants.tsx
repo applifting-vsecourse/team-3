@@ -20,6 +20,8 @@ type EventParticipantsProps = {
   viewerId?: string | null
   /** Over (or cancelled): nobody can join any more, so no promise of the names (#370). */
   isClosed?: boolean
+  /** Full: nobody can sign up any more, so the names are for those in, not a promise (#528). */
+  isFull?: boolean
   /** Over: who came, in the past tense, without the maximum nobody can fill any more (QA-13). */
   isOver?: boolean
 }
@@ -37,6 +39,7 @@ export function EventParticipants({
   isWaitingForApproval = false,
   viewerId,
   isClosed = false,
+  isFull = false,
   isOver = false,
 }: EventParticipantsProps) {
   const people = participants
@@ -77,7 +80,9 @@ export function EventParticipants({
             ? "Jména vidí ti, kdo byli na akci."
             : isWaitingForApproval
               ? "Jména uvidíš, až tě organizátor schválí."
-              : "Jména uvidíš, až budeš na akci."}
+              : isFull
+                ? "Jména vidí ti, kdo jdou."
+                : "Jména uvidíš, až se na akci přihlásíš."}
         </p>
       ) : (
         <>

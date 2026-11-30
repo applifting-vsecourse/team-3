@@ -209,6 +209,14 @@ export class PublicEventResponseDto {
   })
   viewerRole!: ViewerRole | null;
 
+  @ApiProperty({
+    type: EventRatingDto,
+    nullable: true,
+    description:
+      "„Od dobře hodnocených“ only (PO-04, #532) — GET /home/events?wellRated=true and the wellRated section of GET /home: the rating that put the event in the pick, the group's for a group event, otherwise the organizer's; otherwise null",
+  })
+  organizerRating!: EventRatingDto | null;
+
   static fromDomain(event: PublicEvent): PublicEventResponseDto {
     return {
       id: event.id,
@@ -240,6 +248,7 @@ export class PublicEventResponseDto {
       summary: event.summary,
       distanceKm: event.distanceKm,
       rating: event.rating ?? null,
+      organizerRating: event.organizerRating ?? null,
       imageKey: event.imageKey,
       membersOnly: event.membersOnly ?? false,
       viewerRole: event.viewerRole ?? null,

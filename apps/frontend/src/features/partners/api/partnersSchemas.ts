@@ -18,6 +18,11 @@ export const partnerSchema = z.object({
   otherInterests: z.array(activitySchema),
   /** „Posílá ti žádost“: „Přidat“ is then the match. */
   hasRequestedMe: z.boolean(),
+  /**
+   * „Společně na 2 akcích“ (PO 29. 11.): past events where we both had a place. Only how many,
+   * never which; the deck is ordered by it first.
+   */
+  sharedEventsCount: z.number().int().nonnegative(),
   /** „3 společní přátelé“: only how many, null below two (#473). Never who. */
   mutualFriendsCount: z.number().int().nonnegative().nullable(),
 })
@@ -54,3 +59,13 @@ export const partnerRequestSchema = z.object({
   limit: requestLimitSchema,
 })
 export type PartnerRequestResult = z.infer<typeof partnerRequestSchema>
+
+/**
+ * GET /api/partners/home: „Parťáci v okolí“ on the landing page (#474). The API decides whether
+ * it shows (profile complete, visible, 3 people, the frequency cap); `items` are empty otherwise.
+ */
+export const partnerHomeSchema = z.object({
+  isShown: z.boolean(),
+  items: z.array(partnerSchema),
+})
+export type PartnerHome = z.infer<typeof partnerHomeSchema>

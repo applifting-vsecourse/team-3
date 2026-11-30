@@ -32,6 +32,9 @@ const profile: SelfProfile = {
   email: "jana@example.com",
   emailVerified: true,
   hasPassword: true,
+  bio: null,
+  photoKey: null,
+  visibility: { photo: "everyone", bio: "everyone", pastEvents: "friends" },
   partnerDiscoverable: true,
   homeLocality: locality,
   interests: [{ id: "running", name: "Běh" }],
@@ -93,15 +96,17 @@ describe("profile editing (#178)", () => {
       name: "Jana Nová",
       homeLocalityId: null,
       interestIds: [],
-      partnerDiscoverable: true,
     })
   })
-  it("switches off „Ukazovat mě v Najdi parťáka“ (#84)", async () => {
+  // PO 29. 11.: the switch saves on its own (PartnerVisibilitySwitch); a form save that carried
+  // a stale copy would put back what the switch just changed
+  it("never sends „Ukazovat mě v Najdi parťáka“ with Uložit změny", async () => {
     const user = userEvent.setup()
-    show()
-    await user.click(screen.getByRole("checkbox", { name: "Ukazovat mě v Najdi parťáka" }))
+    show({ ...profile, partnerDiscoverable: false })
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ partnerDiscoverable: false }))
+    expect(save).toHaveBeenCalledOnce()
+    expect(save.mock.calls[0]?.[0]).not.toHaveProperty("partnerDiscoverable")
   })
   // PO 26. 11.: the onboarding's picker by category (the route's; InterestPicker has its tests)
   it("picks and unpicks interests in the picker it is given", async () => {
@@ -116,7 +121,6 @@ describe("profile editing (#178)", () => {
       name: "Jana Nová",
       homeLocalityId: "prague",
       interestIds: ["running"],
-      partnerDiscoverable: true,
     })
   })
   it("says why a 51st interest can't be picked", () => {

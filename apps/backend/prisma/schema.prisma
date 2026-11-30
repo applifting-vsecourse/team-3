@@ -31,9 +31,12 @@ enum UserRole {
   @@map("user_role")
 }
 
-/// B-014: kdo vidí fotku, bio a navštívené akce v profilu.
+/// B-014, #64: kdo vidí fotku, bio a navštívené akce v profilu. Okruhy jsou
+/// vnořené: everyone ⊃ friends (přátelé a organizátoři akcí, na které se
+/// hlásím) ⊃ organizers (jen ti organizátoři) ⊃ nobody (jen já).
 enum ProfileVisibility {
   everyone
+  friends
   organizers
   nobody
 
@@ -132,11 +135,13 @@ enum ReportTargetType {
   @@map("report_target_type")
 }
 
-/// B-061
+/// B-061. „Nahlásit“ (#542) nabízí spam (Spam nebo podvod), inappropriate, dangerous
+/// (Nebezpečné chování) a other; `fraud` zůstává z původního modelu, formulář ho neposílá.
 enum ReportReason {
   spam
   fraud
   inappropriate
+  dangerous
   other
 
   @@map("report_reason")
@@ -231,7 +236,8 @@ model Verification {
 }
 
 /// Uživatel. Pole do `displayUsername` spravuje BetterAuth, zbytek je profil HobbyHubu (B-003, B-013, B-014).
-/// Fotka profilu = pole `image` (v MVP jen URL, Q3).
+/// `image` je URL fotky od přihlašovacího poskytovatele (BetterAuth); fotka nahraná
+/// v HobbyHubu je `photo` (#64), uložená jako obrázky akcí a skupin (#77).
 model User {
   id            String    @id
   name          String
@@ -256,14 +262,23 @@ model User {
   homeLocalityChangeDay   String?        @db.VarChar(10)
   homeLocalityChangeCount Int            @default(0)
   interests               UserInterest[]
+  /// Profilová fotka nahraná uživatelem (#64); kdo ji vidí, říká `photoVisibility`
+  photoImageKey           String?        @unique
+  photo                   UploadedImage? @relation(fields: [photoImageKey], references: [key], onDelete: SetNull)
 
   // Viditelnost údajů v profilu (B-014)
-  photoVisibility      ProfileVisibility @default(everyone)
-  bioVisibility        ProfileVisibility @default(everyone)
-  pastEventsVisibility ProfileVisibility @default(everyone)
-  // „Ukazovat mě v Najdi parťáka“ (#84): vypnuté = nikomu se nenabízím. Výchozí
-  // vypnuté: cizím lidem se ukáže jen ten, kdo to sám zapne (GDPR čl. 25)
-  partnerDiscoverable  Boolean           @default(false)
+  photoVisibility         ProfileVisibility @default(everyone)
+  bioVisibility           ProfileVisibility @default(everyone)
+  /// Navštívené akce dosud neviděl nikdo cizí (#179); přátelé už vidí „Kam jde“ (B-017)
+  pastEventsVisibility    ProfileVisibility @default(friends)
+  // „Ukazovat mě v Najdi parťáka“ (#84): vypnuté = nikomu se nenabízím a nikoho nevidím.
+  // Výchozí zapnuté, v profilu jde vypnout (PO 29. 11.: při výchozím vypnutí by to měli
+  // vypnuté všichni a funkce by nefungovala)
+  partnerDiscoverable     Boolean           @default(true)
+  // „Parťáci v okolí“ na úvodní stránce (#474): frekvenční strop na serveru, ne v prohlížeči.
+  // Návštěva /partaci blok schová na 7 dní, „Skrýt“ na 30 dní
+  partnersVisitedAt       DateTime?
+  partnersHomeHiddenUntil DateTime?
 
   // Souhlasy (B-016), blokace superadminem (B-063), smazání účtu (B-080)
   ageConfirmedAt        DateTime?
@@ -276,11 +291,11 @@ model User {
   // Pozvánka od kamaráda (#406): náhodný kód osobního odkazu /pozvanka/:code (128 bitů
   // z CSPRNG, bez osobních údajů), vzniká při prvním GET /api/invites/me, jde vyměnit.
   // invitedBy: kdo nového uživatele pozval (jen počet pro zvoucího a denní limit 20)
-  inviteCode      String?   @unique @db.VarChar(32)
-  invitedById     String?
-  invitedBy       User?     @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
-  invitedAt       DateTime?
-  invitedUsers    User[]    @relation("UserInvitedBy")
+  inviteCode   String?   @unique @db.VarChar(32)
+  invitedById  String?
+  invitedBy    User?     @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedAt    DateTime?
+  invitedUsers User[]    @relation("UserInvitedBy")
 
   organizedEvents        Event[]             @relation("EventOrganizer")
   participations         Participation[]
@@ -442,7 +457,7 @@ model Event {
   @@map("event")
 }
 
-/// Obrázek, který nahrál organizátor akce nebo správce skupiny (#77): nahrává se
+/// Obrázek, který nahrál organizátor akce nebo správce skupiny (#77), nebo profilová fotka (#64): nahrává se
 /// JPEG, PNG nebo WebP do 5 MB, ukládá se zmenšený na WebP (šířka nejvýš 1600 px) a s
 /// malou variantou pro karty. Bajty jsou v databázi, protože staging nemá trvalý
 /// disk (kontejner se při každém nasazení vytvoří znovu) a databáze ano. `key`
@@ -461,6 +476,7 @@ model UploadedImage {
 
   event Event?
   group Group?
+  user  User?
 
   @@map("uploaded_image")
 }
@@ -647,13 +663,15 @@ model ParticipantRating {
 }
 
 /// Nahlášení. Cíl je polymorfní (`targetType` + `targetId`), proto bez cizího klíče.
-/// `reporterId` nikdy nejde ven mimo admin API (B-061).
+/// `reporterId` nikdy nejde ven mimo admin API (B-061). `comment` je nepovinná poznámka
+/// (max. 500 znaků). Jedna otevřená nahláška od jednoho člověka na jeden cíl (#542) hlídá
+/// služba pod zámkem řádku nahlašujícího, druhá se nezaloží.
 model Report {
   id           String           @id @default(cuid())
   targetType   ReportTargetType
   targetId     String
   reason       ReportReason
-  comment      String?          @db.Text
+  comment      String?          @db.VarChar(500)
   reporterId   String
   reporter     User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
   status       ReportStatus     @default(open)
@@ -665,7 +683,7 @@ model Report {
 
   @@index([targetType, targetId])
   @@index([status])
-  @@index([reporterId])
+  @@index([reporterId, targetType, targetId])
   @@map("report")
 }
 
@@ -824,6 +842,8 @@ enum NotificationType {
   group_admin_granted
   friend_request
   friend_accepted
+  event_rated
+  participant_rated
   friend_invite_joined
 
   @@map("notification_type")

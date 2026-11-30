@@ -104,6 +104,34 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     ).not.toContain('contains');
   });
 
+  it('clears the profile photo and deletes its image (#64)', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      photoImageKey: 'img-1',
+    } as never);
+    await repository.deleteAccount('u1', now);
+    expect(prisma.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ photoImageKey: null }),
+      }),
+    );
+    expect(prisma.uploadedImage.delete).toHaveBeenCalledWith({
+      where: { key: 'img-1' },
+    });
+  });
+
+  it('deletes no image without a photo, nor when the account was deleted meanwhile', async () => {
+    prisma.user.findUnique.mockResolvedValue({ photoImageKey: null } as never);
+    await repository.deleteAccount('u1', now);
+    expect(prisma.uploadedImage.delete).not.toHaveBeenCalled();
+
+    prisma.user.findUnique.mockResolvedValue({
+      photoImageKey: 'img-1',
+    } as never);
+    prisma.user.updateMany.mockResolvedValue({ count: 0 });
+    await repository.deleteAccount('u1', now);
+    expect(prisma.uploadedImage.delete).not.toHaveBeenCalled();
+  });
+
   it('writes nothing more when the account was deleted meanwhile', async () => {
     prisma.user.updateMany.mockResolvedValue({ count: 0 });
     await expect(repository.deleteAccount('u1', now)).resolves.toBeNull();

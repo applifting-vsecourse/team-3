@@ -106,6 +106,28 @@ describe("PageBand", () => {
     expect(corner).toHaveClass("md:hidden", "bottom-band-tabs")
   })
 
+  it("/akce: the action stays in the band on a phone, so the corner motif steps aside (review #421)", async () => {
+    const { container } = await renderWithRouter(
+      <Tabs value="vse">
+        <PageBand
+          variant="section"
+          title="Od dobře hodnocených"
+          description="Akce s nejlepším hodnocením"
+          isMotifAboveTabs
+          action={<button type="button">Založit akci</button>}
+        >
+          <BandTabs>
+            <BandTabsItem value="vse">Vše</BandTabsItem>
+          </BandTabs>
+        </PageBand>
+      </Tabs>,
+    )
+
+    expect(motifBoxes(container)).toHaveLength(1)
+    // the line ends before the ring moved left of the button
+    expect(screen.getByText("Akce s nejlepším hodnocením")).toHaveClass("xl:max-w-2xl")
+  })
+
   // review #368: an isolated band shut in Moje's floating „Založit akci“, and the cards scrolling
   // past covered it on a phone; jsdom has no layout, the overlap was checked in the browser
   it("only the landing page's band is isolated: a section's floating action stays above the cards", async () => {

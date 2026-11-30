@@ -28,6 +28,8 @@ import {
   moveOnboarding,
   reviewOnboarding,
   startOnboarding,
+  withPartnerChoice,
+  type OnboardingPreferences,
 } from "@/features/onboarding/lib/onboardingFlow"
 
 import { InterestPicker } from "./InterestPicker"
@@ -43,21 +45,39 @@ const resultSchema = z.object({
   onboardingCompletedAt: z.string(),
   localitySlug: z.string().nullable(),
   hasInterests: z.boolean(),
+  displayName: z.string().optional(),
 })
 
-type Preferences = {
-  homeLocalityId: string
-  interestIds: string[]
-}
+type Preferences = OnboardingPreferences
 
 export type OnboardingResult = z.infer<typeof resultSchema>
 /** Where the saved wizard leads: the events, or Najdi parťáka (#84). */
 export type OnboardingNext = "events" | "partners"
 
-type FinishInput = Preferences | null
+type FinishInput = Preferences | FormData | null
+export type OnboardingProfileContext = {
+  locality: Locality
+  interestIds: string[]
+  categories: ActivityCategory[]
+  localities: Locality[]
+  onBack: () => void
+  onSkip: () => Promise<void>
+  onSave: (profile: FormData) => Promise<void>
+  /**
+   * The decision's „Ukazovat mě v Najdi parťáka“, null until the switch was touched: the profile
+   * step sends it with the rest through `withPartnerChoice` (PO 29. 11.).
+   */
+  isPartnerVisibleChoice: boolean | null
+}
 
 type OnboardingWizardProps = {
   viewerId: string
+  renderProfile: (context: OnboardingProfileContext) => ReactNode
+  /**
+   * The profile's „Ukazovat mě v Najdi parťáka“, once the route has it; on until then, as for
+   * every new account (PO 29. 11.).
+   */
+  isPartnerVisible?: boolean
   renderEventPreview?: (locality: Locality, categoryId: string) => ReactNode
   onFinish: (
     result: OnboardingResult,
@@ -77,16 +97,24 @@ const STAGE_COPY = {
     title: "Co tě baví?",
     hint: "Vyber jednu až tři aktivity, na které máš chuť.",
   },
+  profile: {
+    title: "Představ se partě",
+    hint: "Přidej svoji fotku, uprav jméno nebo napiš pár vět o sobě. K profilu se můžeš kdykoli vrátit.",
+  },
 }
 
 export function OnboardingWizard({
   viewerId,
+  isPartnerVisible = true,
   onFinish,
   renderEventPreview,
+  renderProfile,
 }: OnboardingWizardProps) {
   const [flow, dispatch] = useReducer(moveOnboarding, undefined, startOnboarding)
   const [flight, setFlight] = useState<PhotoFlight>()
   const [isSavingPlace, setIsSavingPlace] = useState(false)
+  /** Null until the switch is touched: then the profile's value stands and isn't sent. */
+  const [isPartnerVisibleChoice, setIsPartnerVisibleChoice] = useState<boolean | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const dialogContent = useRef<HTMLDivElement>(null)
@@ -108,18 +136,21 @@ export function OnboardingWizard({
 
   const finish = useMutation({
     mutationFn: async (input: FinishInput) => {
-      const request = input
-        ? api.post("me/profile/onboarding", { json: input })
-        : api.post("me/profile/onboarding/skip", {
-            json: {},
-            // The backend returns the existing completion marker on repeat.
-            retry: {
-              limit: 1,
-              methods: ["post"],
-              statusCodes: [408, 500, 502, 503, 504],
-              retryOnTimeout: true,
-            },
-          })
+      const request =
+        input instanceof FormData
+          ? api.post("me/profile/onboarding/profile", { body: input })
+          : input
+            ? api.post("me/profile/onboarding", { json: input })
+            : api.post("me/profile/onboarding/skip", {
+                json: {},
+                // The backend returns the existing completion marker on repeat.
+                retry: {
+                  limit: 1,
+                  methods: ["post"],
+                  statusCodes: [408, 500, 502, 503, 504],
+                  retryOnTimeout: true,
+                },
+              })
       return resultSchema.parse(await request.json())
     },
     onSuccess: (result, input) => onFinish(result, input !== null, nextStop.current),
@@ -140,7 +171,10 @@ export function OnboardingWizard({
     if (!reviewOnboarding(flow) || !flow.locality || picked.length !== flow.interestIds.length) {
       return
     }
-    return { homeLocalityId: flow.locality.id, interestIds: flow.interestIds }
+    return withPartnerChoice(
+      { homeLocalityId: flow.locality.id, interestIds: flow.interestIds },
+      isPartnerVisibleChoice,
+    )
   }
 
   function submit(mode: "preferences" | "exit", next: OnboardingNext = "events") {
@@ -149,6 +183,13 @@ export function OnboardingWizard({
     requestPending.current = true
     nextStop.current = next
     finish.mutate(input)
+  }
+
+  async function submitProfile(input: FinishInput | undefined) {
+    if (requestPending.current || input === undefined) return
+    requestPending.current = true
+    nextStop.current = "events"
+    await finish.mutateAsync(input)
   }
 
   function chooseInterest(activity: Activity, target?: HTMLButtonElement) {
@@ -330,25 +371,39 @@ export function OnboardingWizard({
                         isMinor
                       />
                     </>
-                  ) : categories.length ? (
-                    <InterestPicker
+                  ) : isInterestStep ? (
+                    categories.length ? (
+                      <InterestPicker
+                        categories={categories}
+                        categoryId={flow.categoryId}
+                        selected={flow.interestIds}
+                        isDisabled={finish.isPending}
+                        onBrowse={(categoryId) => dispatch({ type: "browse", categoryId })}
+                        onToggle={chooseInterest}
+                        renderEventPreview={(categoryId) =>
+                          flow.locality && renderEventPreview?.(flow.locality, categoryId)
+                        }
+                      />
+                    ) : (
+                      <CatalogNotice
+                        isPending={activities.isPending}
+                        label="aktivity"
+                        onRetry={() => void activities.refetch()}
+                      />
+                    )
+                  ) : flow.locality && localities.data ? (
+                    <ProfileStep
+                      render={renderProfile}
+                      locality={flow.locality}
+                      interestIds={flow.interestIds}
                       categories={categories}
-                      categoryId={flow.categoryId}
-                      selected={flow.interestIds}
-                      isDisabled={finish.isPending}
-                      onBrowse={(categoryId) => dispatch({ type: "browse", categoryId })}
-                      onToggle={chooseInterest}
-                      renderEventPreview={(categoryId) =>
-                        flow.locality && renderEventPreview?.(flow.locality, categoryId)
-                      }
+                      localities={localities.data}
+                      onBack={goBack}
+                      onSkip={() => submitProfile(preferences())}
+                      onSave={submitProfile}
+                      isPartnerVisibleChoice={isPartnerVisibleChoice}
                     />
-                  ) : (
-                    <CatalogNotice
-                      isPending={activities.isPending}
-                      label="aktivity"
-                      onRetry={() => void activities.refetch()}
-                    />
-                  )}
+                  ) : null}
                 </div>
               </div>
               {isInterestStep ? (
@@ -375,7 +430,16 @@ export function OnboardingWizard({
           isSaving={finish.isPending}
           error={errorMessage}
           onSave={() => submit("preferences")}
+          onProfile={() => {
+            finish.reset()
+            restore.current = null
+            dispatch({ type: "profile" })
+          }}
           onSaveForPartners={() => submit("preferences", "partners")}
+          partnerVisibility={{
+            isOn: isPartnerVisibleChoice ?? isPartnerVisible,
+            onChange: setIsPartnerVisibleChoice,
+          }}
           onClose={dismissOverlay}
           onRestoreFocus={restoreFocus}
         />
@@ -397,6 +461,13 @@ export function OnboardingWizard({
   )
 }
 
+function ProfileStep({
+  render,
+  ...context
+}: OnboardingProfileContext & { render: OnboardingWizardProps["renderProfile"] }) {
+  return render(context)
+}
+
 function OnboardingProgress({ stage }: { stage: keyof typeof STAGE_COPY }) {
   const position = stage === "locality" ? 1 : 2
   return (
@@ -415,7 +486,9 @@ function OnboardingProgress({ stage }: { stage: keyof typeof STAGE_COPY }) {
           />
         ))}
       </span>
-      <span className="text-right text-xs text-on-hero sm:text-sm">{`Krok ${position} ze 2`}</span>
+      <span className="text-right text-xs text-on-hero sm:text-sm">
+        {stage === "profile" ? "Volitelný profil" : `Krok ${position} ze 2`}
+      </span>
     </div>
   )
 }

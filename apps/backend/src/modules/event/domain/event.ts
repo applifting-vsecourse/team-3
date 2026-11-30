@@ -85,6 +85,11 @@ export type PublicEvent = {
    * lists that know the session; absent or null for a visitor.
    */
   viewerRole?: ViewerRole | null;
+  /**
+   * „Od dobře hodnocených“ only (PO-04, #532): whose rating put the event there, the group's
+   * for a group's event (`ratingKeyOf`), so its card says why it is in the pick.
+   */
+  organizerRating?: RatingSummary;
 };
 
 /** An approved participant, as listed on the event detail. */
@@ -144,6 +149,11 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   canModerate: boolean;
   /** Why it was deactivated; only for the superadmin, null for anyone else (#308, review #380). */
   hiddenReason: string | null;
+  /**
+   * „Příště“ (#548): the next date of the event's group or organizer, only for who attended
+   * it once it is over (`pickNextEvent`); null or missing otherwise.
+   */
+  nextEvent?: NextEvent | null;
 };
 
 /** The two sections of a group's page (B-055): Nadcházející and Proběhlé. */
@@ -187,7 +197,15 @@ export type MyEvent = PublicEvent & {
    * restored, not given again (RATING_DELETED, #367). False under the other tabs.
    */
   myRatingDeleted: boolean;
+  /** „Příště“ (#548) under `past`, for the events I attended; null or missing otherwise. */
+  nextEvent?: NextEvent | null;
 };
+
+/**
+ * „Příště“ (#548, PO-15): the next date after an event the viewer attended,
+ * so they come back. Only its id, title and start: the app links to it.
+ */
+export type NextEvent = { id: string; title: string; startsAt: Date };
 
 /** What the organizer fills in when creating an event (B-021). */
 export type NewEvent = {

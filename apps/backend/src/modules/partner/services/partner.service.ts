@@ -2,7 +2,15 @@ import type { FriendshipState } from '@/modules/friendship/domain/friendship';
 import type { FriendRequestLimit } from '@/modules/friendship/domain/request-limit';
 import { FriendshipService } from '@/modules/friendship/services/friendship.service';
 import {
+  isPartnerHomeDue,
+  NOT_SHOWN,
+  partnerHomeHiddenUntil,
+  partnerHomePreview,
+  type PartnerHomePreview,
+} from '@/modules/partner/domain/partner-home';
+import {
   decodePartnerCursor,
+  DEFAULT_PARTNER_RADIUS_KM,
   partnerCandidatesWhere,
   partnerPage,
   rankPartners,
@@ -83,7 +91,19 @@ export class PartnerService {
       viewerId,
       partnerCandidatesWhere(viewerId, { home, interestIds }, radiusKm, now),
     );
-    const ranked = rankPartners({ home, interestIds }, candidates, radiusKm);
+    // one grouped query for everyone in the rectangle: the count is the first sort key, so the
+    // whole deck needs it before it can be ranked, not just the page
+    const sharedEvents = await this.repository.sharedEventCounts(
+      viewerId,
+      candidates.map(({ id }) => id),
+      now,
+    );
+    const ranked = rankPartners(
+      { home, interestIds },
+      candidates,
+      radiusKm,
+      sharedEvents,
+    );
     const page = partnerPage(ranked, after);
     // counted for the page's cards only: the order never depends on it (#473)
     const mutual = await this.friendships.mutualFriendsCounts(
@@ -100,6 +120,37 @@ export class PartnerService {
       hidden: false,
       limit,
     };
+  }
+
+  /**
+   * „Parťáci v okolí“ on the landing page (#474): the first three of the default deck, or
+   * `isShown: false`. The cap is checked first, so a user who just visited /partaci or pressed
+   * „Skrýt“ costs no deck at all.
+   */
+  async homePreview(
+    viewerId: string,
+    now: Date = new Date(),
+  ): Promise<PartnerHomePreview> {
+    const state = await this.repository.homeState(viewerId);
+    if (!state) throw userNotFound();
+    if (!isPartnerHomeDue(state, now)) return NOT_SHOWN;
+    const deck = await this.suggestions(
+      viewerId,
+      DEFAULT_PARTNER_RADIUS_KM,
+      undefined,
+      now,
+    );
+    return partnerHomePreview(deck, state, now);
+  }
+
+  /** /partaci opened: the landing page's block stays away for 7 days. */
+  async recordVisit(viewerId: string, now: Date = new Date()): Promise<void> {
+    await this.repository.recordVisit(viewerId, now);
+  }
+
+  /** „Skrýt“ on the landing page: the block stays away for 30 days. */
+  async hideHome(viewerId: string, now: Date = new Date()): Promise<void> {
+    await this.repository.hideHome(viewerId, partnerHomeHiddenUntil(now));
   }
 
   /**

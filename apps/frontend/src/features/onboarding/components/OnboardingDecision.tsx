@@ -1,9 +1,11 @@
-import { useRef, type CSSProperties } from "react"
-import { ArrowRight, Check, Heart } from "lucide-react"
+import { useId, useRef, type CSSProperties } from "react"
+import { ArrowRight, Check, Heart, Pencil } from "lucide-react"
 
 import { activityPhoto } from "@/assets/activity-photos"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
+import { Switch } from "@/components/ui/switch"
 import type { Activity, Locality } from "@/lib/catalog/catalogSchemas"
 
 type DecisionProps = {
@@ -12,8 +14,14 @@ type DecisionProps = {
   isSaving: boolean
   error?: string
   onSave: () => void
+  onProfile: () => void
   /** Saves the same way, then opens Najdi parťáka instead of the events (#84). */
   onSaveForPartners?: () => void
+  /**
+   * „Ukazovat mě v Najdi parťáka“ (PO 29. 11.): on by default, one optional switch here so
+   * nobody learns of it only from the profile. Saved with the rest.
+   */
+  partnerVisibility?: { isOn: boolean; onChange: (isOn: boolean) => void }
   onClose: () => void
   onRestoreFocus: () => void
 }
@@ -24,11 +32,15 @@ export function OnboardingDecision({
   isSaving,
   error,
   onSave,
+  onProfile,
   onSaveForPartners,
+  partnerVisibility,
   onClose,
   onRestoreFocus,
 }: DecisionProps) {
   const title = useRef<HTMLHeadingElement>(null)
+  const switchId = useId()
+  const hintId = useId()
   return (
     <Dialog
       open
@@ -104,9 +116,44 @@ export function OnboardingDecision({
           </ul>
         </div>
         <div className="space-y-4 bg-card p-5 sm:p-6">
+          {partnerVisibility ? (
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex flex-col gap-1">
+                <Label
+                  htmlFor={switchId}
+                  className="text-body leading-snug font-semibold"
+                >
+                  Ukazovat mě v Najdi parťáka
+                </Label>
+                <p
+                  id={hintId}
+                  className="text-sm text-muted-foreground"
+                >
+                  Lidé z okolí se stejnými koníčky uvidí tvoje jméno, zájmy, přibližnou vzdálenost a
+                  počet společných akcí, nikdy přesné místo.
+                </p>
+              </div>
+              <Switch
+                id={switchId}
+                checked={partnerVisibility.isOn}
+                aria-describedby={hintId}
+                disabled={isSaving}
+                onCheckedChange={partnerVisibility.onChange}
+                className="mt-1"
+              />
+            </div>
+          ) : null}
           <p className="text-sm text-muted-foreground">
-            Lokalitu a zájmy můžeš kdykoli změnit v Můj profil.
+            {partnerVisibility
+              ? "Lokalitu, zájmy i tohle můžeš kdykoli změnit v Můj profil."
+              : "Lokalitu a zájmy můžeš kdykoli změnit v Můj profil."}
           </p>
+          <div className="space-y-1">
+            <p className="font-semibold">Chceš nám o sobě ještě něco povědět?</p>
+            <p className="text-sm text-muted-foreground">
+              Přidej fotku a pár slov o sobě, nebo se rovnou podívej, co se chystá.
+            </p>
+          </div>
           {error ? (
             <p
               role="alert"
@@ -115,7 +162,16 @@ export function OnboardingDecision({
               {error}
             </p>
           ) : null}
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11 whitespace-normal"
+              disabled={isSaving}
+              onClick={onProfile}
+            >
+              <Pencil aria-hidden /> Povědět něco o sobě
+            </Button>
             <Button
               type="button"
               className="min-h-11 whitespace-normal"
@@ -124,6 +180,8 @@ export function OnboardingDecision({
             >
               {isSaving ? "Ukládám…" : "Uložit a ukázat akce"} <ArrowRight aria-hidden />
             </Button>
+          </div>
+          <div>
             <Button
               type="button"
               variant="link"

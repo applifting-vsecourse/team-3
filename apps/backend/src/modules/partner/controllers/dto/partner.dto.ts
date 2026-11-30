@@ -9,6 +9,13 @@ import {
   type RequestPlan,
 } from '@/modules/friendship/domain/request-limit';
 import {
+  PARTNER_HOME_AFTER_VISIT_DAYS,
+  PARTNER_HOME_HIDE_DAYS,
+  PARTNER_HOME_MAX_FRIENDS,
+  PARTNER_HOME_SIZE,
+  type PartnerHomePreview,
+} from '@/modules/partner/domain/partner-home';
+import {
   DEFAULT_PARTNER_RADIUS_KM,
   PARTNER_DISTANCE_BANDS_KM,
   PARTNER_PAGE_SIZE,
@@ -84,6 +91,13 @@ class PartnerSuggestionDto implements PartnerSuggestion {
   })
   hasRequestedMe!: boolean;
   @ApiProperty({
+    minimum: 0,
+    example: 2,
+    description:
+      'Společně na N akcích: past published events where both had an approved place. Only how many, never which. The first sort key of the deck (PO 29. 11.).',
+  })
+  sharedEventsCount!: number;
+  @ApiProperty({
     type: Number,
     nullable: true,
     minimum: MUTUAL_FRIENDS_SHOWN_FROM,
@@ -120,7 +134,7 @@ class FriendRequestLimitDto implements FriendRequestLimit {
   plan!: RequestPlan;
 }
 
-/** One page of the deck (#84): who already asks me first, then the best fit. */
+/** One page of the deck (#84): who I was at the most events with first, then the best fit. */
 export class PartnerSuggestionsResponseDto implements PartnerSuggestions {
   @ApiProperty({
     type: [PartnerSuggestionDto],
@@ -163,4 +177,17 @@ export class PartnerRequestResponseDto implements PartnerRequestResult {
     description: 'Today’s limit after this request',
   })
   limit!: FriendRequestLimit;
+}
+
+/** GET /api/partners/home: „Parťáci v okolí“ on the landing page (#474), decided here. */
+export class PartnerHomeResponseDto implements PartnerHomePreview {
+  @ApiProperty({
+    description: `Whether the landing page shows the block: the profile complete (missing empty), Ukazovat mě on, at least ${PARTNER_HOME_SIZE} people, no visit to /partaci in the last ${PARTNER_HOME_AFTER_VISIT_DAYS} days, no Skrýt in the last ${PARTNER_HOME_HIDE_DAYS} days and fewer than ${PARTNER_HOME_MAX_FRIENDS} friends`,
+  })
+  isShown!: boolean;
+  @ApiProperty({
+    type: [PartnerSuggestionDto],
+    description: `The first ${PARTNER_HOME_SIZE} of the deck at 10 km, as its cards; empty when isShown is false`,
+  })
+  items!: PartnerSuggestion[];
 }
