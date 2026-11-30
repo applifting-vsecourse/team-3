@@ -11,7 +11,12 @@ describe("DailyLimitReached (#473)", () => {
   })
 
   it("without the paid plan: when it comes back, and no word of plans", () => {
-    render(<DailyLimitReached id="limit" />)
+    render(
+      <DailyLimitReached
+        id="limit"
+        plan="free"
+      />,
+    )
 
     expect(screen.getByText(/^Na dnešek máš přidáno dost/)).toHaveTextContent(
       "Na dnešek máš přidáno dost. Další lidi můžeš přidat zítra od 0:00.",
@@ -24,6 +29,7 @@ describe("DailyLimitReached (#473)", () => {
     render(
       <DailyLimitReached
         id="limit"
+        plan="free"
         isPremiumEnabled
       />,
     )
@@ -34,5 +40,21 @@ describe("DailyLimitReached (#473)", () => {
     const link = screen.getByRole("link", { name: "Zobrazit tarify" })
     expect(link).toHaveAttribute("href", "/tarify")
     expect(link).toHaveAttribute("data-variant", "link")
+  })
+
+  it("who already has Plus: no upsell, only when it comes back", () => {
+    render(
+      <DailyLimitReached
+        id="limit"
+        plan="plus"
+        isPremiumEnabled
+      />,
+    )
+
+    expect(document.getElementById("limit")).toHaveTextContent(
+      "Na dnešek máš přidáno dost. Další lidi můžeš přidat zítra od 0:00.",
+    )
+    expect(screen.queryByText(/tarif|Plus/i)).not.toBeInTheDocument()
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
   })
 })
