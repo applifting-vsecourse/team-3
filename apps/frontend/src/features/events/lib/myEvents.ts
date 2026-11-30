@@ -158,18 +158,23 @@ export function organizingRowTail(event: MyEvent, now: Date = new Date()): strin
 
 /**
  * The strip above Pořádám (C-02): „4 žádosti čekají na schválení“ and the
- * events they wait on, „Deskovky (2), Kooperativní deskovky (2)“. Null with none.
+ * events they wait on, „Deskovky (2), Kooperativní deskovky (2)“ — each a link to its
+ * management (#529), so the id goes along. Null with none.
  */
 export function pendingRequestsSummary(
   events: MyEvent[],
   now: Date = new Date(),
-): { title: string; events: string } | null {
+): { title: string; events: { id: string; title: string; requests: number }[] } | null {
   const waiting = events.filter((event) => waitingRequests(event, now) > 0)
   const total = waiting.reduce((sum, event) => sum + waitingRequests(event, now), 0)
   if (total === 0) return null
   return {
     title: `${requestsWaitingLabel(total)} na schválení`,
-    events: waiting.map((event) => `${event.title} (${waitingRequests(event, now)})`).join(", "),
+    events: waiting.map((event) => ({
+      id: event.id,
+      title: event.title,
+      requests: waitingRequests(event, now),
+    })),
   }
 }
 

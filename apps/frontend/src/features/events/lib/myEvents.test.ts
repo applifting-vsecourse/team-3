@@ -224,13 +224,16 @@ describe("pendingRequestsSummary", () => {
   it("adds up the requests and names the events they wait on", () => {
     expect(
       pendingRequestsSummary([
-        aMyEvent({ title: "Deskovky", pendingRequests: 2 }),
-        aMyEvent({ title: "Běh", pendingRequests: 0 }),
-        aMyEvent({ title: "Kooperativní deskovky", pendingRequests: 2 }),
+        aMyEvent({ id: "e1", title: "Deskovky", pendingRequests: 2 }),
+        aMyEvent({ id: "e2", title: "Běh", pendingRequests: 0 }),
+        aMyEvent({ id: "e3", title: "Kooperativní deskovky", pendingRequests: 2 }),
       ]),
     ).toEqual({
       title: "4 žádosti čekají na schválení",
-      events: "Deskovky (2), Kooperativní deskovky (2)",
+      events: [
+        { id: "e1", title: "Deskovky", requests: 2 },
+        { id: "e3", title: "Kooperativní deskovky", requests: 2 },
+      ],
     })
   })
 

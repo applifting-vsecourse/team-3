@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react"
+import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -124,6 +124,9 @@ describe("EmptyGroups (Figma A-07e)", () => {
 
     const section = screen.getByRole("region", { name: "Nejbližší skupiny" })
     expect(section).toHaveTextContent("Zahrádkáři Česká Lípa")
-    expect(section).toHaveTextContent("12 km od lokality Nový Bor")
+    // inside the card, on its line, not between two cards (#529)
+    expect(within(section).getByRole("link", { name: /Zahrádkáři Česká Lípa/ })).toHaveTextContent(
+      "12 km od lokality Nový Bor · Komunitní zahrada · Česká Lípa · 6 členů",
+    )
   })
 })

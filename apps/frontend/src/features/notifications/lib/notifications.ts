@@ -6,14 +6,15 @@ const pragueDayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: PRAGUE_TZ }
 const pragueDay = (date: Date): number => Date.parse(pragueDayFormat.format(date))
 const dateFormat = new Intl.DateTimeFormat("cs-CZ", {
   timeZone: PRAGUE_TZ,
-  weekday: "short",
+  weekday: "long",
   day: "numeric",
   month: "numeric",
 })
 
 /**
  * When an upozornění came (Figma C-07): „teď“, „před 5 min“, „před 2 h“ the same Prague day,
- * „včera“, then the day „pá 20. 11.“.
+ * „včera“, then the day „pátek 20. 11.“ — the weekday in full, as the short „po 23. 11.“ reads
+ * as „after 23. 11.“ (#529).
  */
 export function notificationTime(createdAt: Date, now: Date): string {
   const ago = now.getTime() - createdAt.getTime()
