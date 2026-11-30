@@ -21,6 +21,8 @@ describe("a topped event (#69)", () => {
 
       const tag = screen.getByText("Topováno")
       expect(tag).toHaveClass("order-first", "border-control-border")
+      // the kit's card tag, not a copy of it (DESIGN.md › Card tags)
+      expect(tag).toHaveAttribute("data-slot", "card-tag")
       const title = screen.getByRole("heading")
       expect(title.compareDocumentPosition(tag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     },
