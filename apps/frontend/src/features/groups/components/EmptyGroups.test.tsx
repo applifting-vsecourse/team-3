@@ -129,4 +129,29 @@ describe("EmptyGroups (Figma A-07e)", () => {
       "12 km od lokality Nový Bor · Komunitní zahrada · Česká Lípa · 6 členů",
     )
   })
+
+  it("names the searched text and offers to clear it or found a group (#535)", async () => {
+    const onSearchChange = vi.fn()
+    await renderWithRouter(
+      <EmptyGroups
+        search={{ q: "Vinohrady", lokalita: "cele-cesko", akce: "nadchazejici" }}
+        catalog={catalog}
+        isVisitor={false}
+        onSearchChange={onSearchChange}
+      />,
+    )
+
+    expect(
+      screen.getByText("„Vinohrady“ · Celé Česko · Jen s nadcházející akcí"),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Zrušit hledání" }))
+    expect(onSearchChange).toHaveBeenCalledWith({ q: undefined })
+    await userEvent.click(screen.getByRole("button", { name: "Ukázat i skupiny bez akce" }))
+    expect(onSearchChange).toHaveBeenCalledWith({ akce: undefined })
+    // the search can be cleared, so founding is the other way on, not the main one
+    expect(screen.getByRole("link", { name: "Založit skupinu" })).toHaveAttribute(
+      "data-variant",
+      "outline",
+    )
+  })
 })
