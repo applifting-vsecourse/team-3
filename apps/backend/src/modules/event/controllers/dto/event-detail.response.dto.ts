@@ -134,6 +134,12 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
   hiddenReason!: string | null;
 
   @ApiProperty({
+    description:
+      'Whether the signed-in user saved the event for later (PO-07, #546): a bookmark, no place; false for a visitor',
+  })
+  saved!: boolean;
+
+  @ApiProperty({
     type: NextEventResponseDto,
     nullable: true,
     description:
@@ -166,6 +172,7 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       canEdit: event.canEdit,
       canModerate: event.canModerate,
       hiddenReason: event.hiddenReason,
+      saved: event.saved,
       nextEvent: NextEventResponseDto.fromDomain(event.nextEvent),
     };
   }

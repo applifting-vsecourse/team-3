@@ -14,12 +14,14 @@ import {
   MyEventsLoading,
   OrganizingEvents,
   PastEvents,
+  SavedEvents,
 } from "@/features/events/components/MyEvents"
 import {
   useAttendingEvents,
   useMyEventsTab,
   useOrganizingEvents,
   usePastEvents,
+  useSavedEvents,
 } from "@/features/events/hooks/useMyEvents"
 import {
   attendingLine,
@@ -34,11 +36,14 @@ export const Route = createFileRoute("/_ProtectedPages/moje/akce")({
   validateSearch: myEventsSearchSchema,
 })
 
-const TABS: readonly MyEventsTabName[] = ["prihlasen", "poradam", "probehle"]
+const TABS: readonly MyEventsTabName[] = ["prihlasen", "poradam", "probehle", "ulozene"]
 
 /** The band's line on Proběhlé: what the tab holds and what to do there – for a participant
  * (the event) and an organizer (the participants, #436) alike. */
 const PAST_LINE = `Akce, které už proběhly. Hodnotit můžeš do ${RATING_WINDOW_DAYS} dnů od konce.`
+
+/** Uložené (PO-07, #546): a bookmark is no promise – the line says so. */
+const SAVED_LINE = "Akce uložené na později, od nejbližší. Místo tím nezabíráš."
 
 /**
  * Moje › Akce (Figma C-01, C-02, C-06 and their desktops; B-035, #44, #304, #367): the chips
@@ -69,6 +74,8 @@ function MyEventsPage() {
     organizing.events && !myGroups.isPending
       ? attentionRows(organizing.events, myGroups.groups ?? [])
       : []
+  // what the tab lists: saved events still ahead (PO-07, #546)
+  const savedCount = useSavedEvents(viewerId).events?.length
   // ?tab, else Pořádám when requests wait or there is only something to run (#188)
   const tab = useMyEventsTab(search.tab, attending, organizing)
 
@@ -84,8 +91,10 @@ function MyEventsPage() {
             : tab === "probehle"
               ? // PO 26. 11.: under „Moje“ there is always a line, Proběhlé too
                 PAST_LINE
-              : // keeps the line's height while the chip is picked
-                " "
+              : tab === "ulozene"
+                ? SAVED_LINE
+                : // keeps the line's height while the chip is picked
+                  " "
       }
       create={{ label: "Založit akci", to: ROUTES.newEvent }}
     >
@@ -121,6 +130,12 @@ function MyEventsPage() {
           >
             Proběhlé
           </ChipTabsItem>
+          <ChipTabsItem
+            value="ulozene"
+            count={savedCount}
+          >
+            Uložené
+          </ChipTabsItem>
         </ChipTabs>
         {user && tab === undefined ? (
           <MyEventsLoading />
@@ -137,6 +152,9 @@ function MyEventsPage() {
             </TabsContent>
             <TabsContent value="probehle">
               <PastEvents viewerId={user.id} />
+            </TabsContent>
+            <TabsContent value="ulozene">
+              <SavedEvents viewerId={user.id} />
             </TabsContent>
           </>
         ) : null}

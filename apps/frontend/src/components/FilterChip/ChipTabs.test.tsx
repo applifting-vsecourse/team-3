@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { ChipTabs, ChipTabsItem } from "@/components/FilterChip/ChipTabs"
 import { FilterChip } from "@/components/FilterChip/FilterChip"
@@ -79,5 +79,31 @@ describe("ChipTabs (#304)", () => {
       "group-data-[variant=default]/tabs-list:data-[state=active]:shadow-sm",
     )
     expect(classesOf(active)).not.toContain("data-[state=active]:bg-background")
+  })
+
+  // #546: with Uložené the fourth chip on Moje is off a 390 px screen – the right edge fades
+  // (useEdgeFade, QA-18) so the strip says there is more
+  describe("a strip wider than the screen", () => {
+    afterEach(() => vi.restoreAllMocks())
+
+    it("fades its right edge", () => {
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(358)
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(470)
+      renderChips()
+
+      const strip = screen.getByRole("tablist", { name: "Moje akce" })
+      expect(strip).toHaveAttribute("data-fade", "end")
+      expect(strip.className).toContain(
+        "[mask-image:linear-gradient(to_left,transparent,black_2rem)]",
+      )
+    })
+
+    it("everything fits: nothing fades", () => {
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(358)
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(358)
+      renderChips()
+
+      expect(screen.getByRole("tablist", { name: "Moje akce" })).not.toHaveAttribute("data-fade")
+    })
   })
 })
