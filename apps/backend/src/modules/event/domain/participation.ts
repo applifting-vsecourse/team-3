@@ -84,7 +84,7 @@ export function decideJoin(state: JoinState, now: Date): JoinDecision {
     return { ok: false, refusal: 'PARTICIPATION_REFUSED' };
   }
   // a request takes no place, but a full event takes none either (B-031):
-  // the organizer couldn't approve it, and waiting lists are not in the MVP
+  // the organizer couldn't approve it; a full event has a waitlist instead (PO-08)
   if (
     state.maxParticipants !== null &&
     state.approvedCount >= state.maxParticipants

@@ -49,6 +49,18 @@ export const useJoinEvent = (eventId: string, viewerId: string) =>
       .json(),
   )
 
+/** POST /api/events/:id/waitlist: wait for a place on a full event (PO-08, #547). */
+export const useJoinWaitlist = (eventId: string, viewerId: string) =>
+  useParticipationMutation(eventId, viewerId, () =>
+    api.post(`events/${encodeURIComponent(eventId)}/waitlist`).json(),
+  )
+
+/** DELETE /api/events/:id/waitlist */
+export const useLeaveWaitlist = (eventId: string, viewerId: string) =>
+  useParticipationMutation(eventId, viewerId, () =>
+    api.delete(`events/${encodeURIComponent(eventId)}/waitlist`).json(),
+  )
+
 /** DELETE /api/events/:id/participation */
 export const useLeaveEvent = (eventId: string, viewerId: string) =>
   useParticipationMutation(eventId, viewerId, () =>
