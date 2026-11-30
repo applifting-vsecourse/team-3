@@ -203,7 +203,7 @@ const APPROVAL_OPTIONS: RadioCardOption<EventInput["approvalMode"]>[] = [
   {
     value: "approval",
     title: "Schvaluji přihlášky",
-    hint: "Každou žádost schválíš nebo zamítneš ve správě akce.",
+    hint: "Každou žádost schválíš nebo zamítneš v detailu akce.",
   },
 ]
 

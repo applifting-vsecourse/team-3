@@ -6,7 +6,7 @@ const notificationSchema = z.object({
   type: z.string(),
   /** The first line of the matching e-mail, as the API stored it. */
   text: z.string(),
-  /** Where a click leads, a path in this app (`/akce/…/sprava`, `/profil/pratele?tab=zadosti`). */
+  /** Where a click leads, a path in this app (`/akce/…#zadosti`, `/profil/pratele?tab=zadosti`). */
   path: z.string(),
   createdAt: z.coerce.date(),
   /** null = unread. */

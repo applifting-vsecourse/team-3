@@ -1055,9 +1055,9 @@ Planning sprintu 5 (25. 11.). Zadání a akceptační kritéria jsou v issues; t
 
 ### B-094 Pozvánka do aplikace od kamaráda
 
-`US-27` · FS · #406
+`US-27` · FS · #406, #554
 
-- [návrh] Vlastní odkaz s pozvánkou; při registraci „{jméno} tě zve na HobbyHub“, v onboardingu volba přidat zvoucího do přátel. Kritéria jsou v #406.
+- [návrh] Vlastní odkaz s pozvánkou vede na profil zvoucího s rozmazaným „Kam jde“; při registraci „{jméno} tě zve na HobbyHub“ a v onboardingu může pozvaný poslat zvoucímu žádost o přátelství, kterou zvoucí přijme nebo odmítne (PO 29. 11.). Kritéria jsou v #406 a #554.
 
 ### B-095 Pozvánka do skupiny odkazem
 

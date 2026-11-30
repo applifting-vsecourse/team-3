@@ -40,7 +40,7 @@ describe('rendered reminders before an event', () => {
     expect(html).toContain('Herna Karlín, Praha');
   });
 
-  it('the organizer overview has the event link and „Zrušit akci“ to its management', async () => {
+  it('the organizer overview has the event link and „Zrušit akci“ to the detail', async () => {
     const { email } = composeOrganizerOverview(
       reminderEvent(),
       now,
@@ -51,7 +51,8 @@ describe('rendered reminders before an event', () => {
     expect(html).toContain('Do minima chybí 2 lidé');
     expect(html).toContain('href="https://hobbyhub.test/akce/event-1"');
     expect(html).toContain('Sdílet odkaz');
-    expect(html).toContain('href="https://hobbyhub.test/akce/event-1/sprava"');
+    // Zrušit is in the detail's action panel, not in „Správa akce“ (review #568)
+    expect(html).not.toContain('#sprava');
     expect(html).toContain('Zrušit akci');
     expect(html).not.toContain('Topovat');
   });
@@ -66,7 +67,7 @@ describe('rendered reminders before an event', () => {
     expect(html).toContain('Zítra pořádáš: Večer u deskovek');
     expect(html).toContain('2 z 8');
     expect(html).toContain('href="https://hobbyhub.test/akce/event-1"');
-    expect(html).toContain('href="https://hobbyhub.test/akce/event-1/sprava"');
+    expect(html).toContain('href="https://hobbyhub.test/akce/event-1#sprava"');
     expect(html).not.toContain('chybí');
   });
 });

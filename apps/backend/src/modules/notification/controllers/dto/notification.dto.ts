@@ -29,6 +29,7 @@ export const IN_APP_TYPES: InAppType[] = [
   'friend_invite_joined',
   'participant_reminder',
   'organizer_reminder',
+  'friend_invite_joined_request',
   'place_freed',
 ];
 
@@ -40,7 +41,7 @@ class NotificationItemDto implements CentreItem {
   })
   text!: string;
   @ApiProperty({
-    example: '/akce/clx123/sprava',
+    example: '/akce/clx123#zadosti',
     description: 'Where a click leads in the frontend',
   })
   path!: string;

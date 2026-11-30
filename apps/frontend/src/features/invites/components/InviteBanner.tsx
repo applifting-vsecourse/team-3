@@ -23,7 +23,9 @@ export function InviteBanner({ code }: { code: string | null }) {
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-base font-semibold break-words">{name} tě zve na HobbyHub</p>
         {interests.length ? <p className="text-sm">{interests.join(", ")}</p> : null}
-        <p className="text-sm">Po registraci budete rovnou přátelé.</p>
+        <p className="text-sm">
+          Po registraci pošleš žádost o přátelství. Až ji přijme, uvidíte navzájem, kam chodíte.
+        </p>
       </div>
     </div>
   )
