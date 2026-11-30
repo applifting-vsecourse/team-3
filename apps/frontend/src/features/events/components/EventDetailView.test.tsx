@@ -557,4 +557,62 @@ describe("EventDetailView", () => {
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
     expect(onRetry).toHaveBeenCalledOnce()
   })
+  describe("the organizer's „Správa akce“ (#557)", () => {
+    const management = (
+      <section aria-label="Správa akce">
+        <h2>Správa akce</h2>
+      </section>
+    )
+
+    it("takes the place of „Kdo jde“ for who manages the event", async () => {
+      stubDesktop(true)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail({ canManage: true })}
+          management={management}
+        />,
+      )
+
+      expect(screen.getByRole("heading", { name: "Správa akce" })).toBeInTheDocument()
+      expect(screen.queryByRole("heading", { name: /^Kdo jde/ })).toBeNull()
+      // outside the panel: the page's own section, not a card in a card (DESIGN.md)
+      const panel = screen.getByRole("region", { name: "Termín, místo a účast" })
+      expect(panel).not.toContainElement(screen.getByRole("heading", { name: "Správa akce" }))
+    })
+
+    it("anyone else gets the detail as before: „Kdo jde“, no management", async () => {
+      stubDesktop(true)
+      await renderWithRouter(<EventDetailView event={anEventDetail()} />)
+
+      expect(screen.getByRole("heading", { name: /^Kdo jde/ })).toBeInTheDocument()
+      expect(screen.queryByRole("heading", { name: "Správa akce" })).toBeNull()
+    })
+
+    it("desktop: sharing as the organizer's action leaves no second „Sdílet odkaz“", async () => {
+      stubDesktop(true)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail({ canManage: true })}
+          management={management}
+          participation={<button type="button">Sdílet odkaz</button>}
+          isShareInAction
+        />,
+      )
+
+      expect(screen.getAllByRole("button", { name: "Sdílet odkaz" })).toHaveLength(1)
+    })
+
+    it("phone: nor „Sdílet“ in the bar at the top", async () => {
+      stubDesktop(false)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail({ canManage: true })}
+          management={management}
+          isShareInAction
+        />,
+      )
+
+      expect(screen.queryByRole("button", { name: "Sdílet" })).toBeNull()
+    })
+  })
 })

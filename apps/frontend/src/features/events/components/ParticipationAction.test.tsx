@@ -23,11 +23,16 @@ type RenderOptions = {
   isPending?: boolean
   now?: Date
   outsideGroup?: ReactNode
+  /** The organizer's next step, as the page builds it (#557). */
+  organizerAction?: ReactNode
 }
+
+/** Stands in for the page's OrganizerAction (#557). */
+const nextStep = <button type="button">Sdílet odkaz</button>
 
 const renderAction = async (event: Partial<EventDetail> = {}, options: RenderOptions = {}) => {
   // a missing viewer is Jakub; an explicit null is a visitor
-  const { viewer = jakub, isPending = false, now = before, outsideGroup } = options
+  const { viewer = jakub, isPending = false, now = before, outsideGroup, organizerAction } = options
   const myEventStars = "myEventStars" in options ? options.myEventStars : null
   const onJoin = vi.fn().mockResolvedValue(anEventDetail({ ...event, myParticipation: "approved" }))
   const onLeave = vi.fn().mockResolvedValue(undefined)
@@ -40,6 +45,7 @@ const renderAction = async (event: Partial<EventDetail> = {}, options: RenderOpt
       onJoin={onJoin}
       onLeave={onLeave}
       outsideGroup={outsideGroup}
+      organizerAction={organizerAction}
       myEventStars={myEventStars}
       now={now}
     />,
@@ -146,17 +152,26 @@ describe("ParticipationAction", () => {
     expect(screen.queryByRole("button", { name: "Přijdu" })).not.toBeInTheDocument()
   })
 
-  it("the organizer: „Spravovat akci“ is the primary action, „Přijdu“ outline beside it", async () => {
-    await renderAction({ canManage: true }, { viewer: organizer })
+  it("the organizer: the next step is the primary action, „Přijdu“ outline beside it (#557)", async () => {
+    await renderAction({ canManage: true }, { viewer: organizer, organizerAction: nextStep })
 
-    expect(screen.getByRole("link", { name: "Spravovat akci" })).toHaveAttribute(
-      "data-variant",
-      "default",
-    )
+    expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Přijdu" })).toHaveAttribute(
       "data-variant",
       "outline",
     )
+    // the management is part of the detail now (PO 29. 11.): no click to another page
+    expect(screen.queryByRole("link", { name: "Spravovat akci" })).toBeNull()
+  })
+
+  it("the organizer without a next step: „Přijdu“ is the primary action itself (#557)", async () => {
+    await renderAction({ canManage: true }, { viewer: organizer })
+
+    expect(screen.getByRole("button", { name: "Přijdu" })).toHaveAttribute(
+      "data-variant",
+      "default",
+    )
+    expect(screen.queryByRole("link", { name: "Spravovat akci" })).toBeNull()
   })
 
   // #281 (review #278): not only in the toast after „Zveřejnit“
@@ -175,16 +190,13 @@ describe("ParticipationAction", () => {
     expect(screen.queryByRole("link", { name: "Moje akce › Pořádám" })).toBeNull()
   })
 
-  it("the organizer sees „Spravovat akci“ and next to it „Přijdu“, even with approval", async () => {
+  it("the organizer sees the next step and next to it „Přijdu“, even with approval", async () => {
     const { onJoin } = await renderAction(
       { approvalMode: "approval", canManage: true },
-      { viewer: organizer },
+      { viewer: organizer, organizerAction: nextStep },
     )
 
-    expect(screen.getByRole("link", { name: "Spravovat akci" })).toHaveAttribute(
-      "href",
-      "/akce/e1/sprava",
-    )
+    expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Přijdu" }))
     expect(onJoin).toHaveBeenCalledOnce()
   })
@@ -347,7 +359,7 @@ describe("ParticipationAction", () => {
       "href",
       expect.stringContaining("/hodnoceni-ucastniku"),
     )
-    expect(screen.getByRole("link", { name: "Spravovat akci" })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Spravovat akci" })).toBeNull()
   })
 
   it("once over, it says when it was; how many came is in the panel above (Figma A-05h, #61)", async () => {
@@ -588,20 +600,20 @@ describe("ParticipationAction", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
   })
 
-  it("the organizer still gets to the management page once the event is cancelled", async () => {
+  it("a cancelled event has nothing to do in the action, its lists are in the detail (#557)", async () => {
     await renderAction({ status: "cancelled", canManage: true }, { viewer: organizer })
 
-    expect(screen.getByRole("link", { name: "Spravovat akci" })).toBeInTheDocument()
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 
-  it("…and once it has started", async () => {
+  it("once it has started, the action is the note, no link away (#557)", async () => {
     await renderAction(
       { canManage: true, endsAt: afterNow },
       { viewer: organizer, now: new Date("2026-10-23T16:00:00.000Z") },
     )
 
-    expect(screen.getByRole("link", { name: "Spravovat akci" })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Spravovat akci" })).toBeNull()
     expect(
       screen.getByText(
         /^Akce právě probíhá\. Účastníky ohodnotíš tady na detailu po skončení, od /,
@@ -609,13 +621,13 @@ describe("ParticipationAction", () => {
     ).toBeInTheDocument()
   })
 
-  it("an admin of the event's group gets to the management too, and joins like anyone (#70)", async () => {
+  it("an admin of the event's group gets the next step too, and joins like anyone (#70)", async () => {
     const { onJoin } = await renderAction(
       { approvalMode: "approval", canManage: true, group: { id: "g1", name: "Deskovkáři" } },
-      { viewer: jakub },
+      { viewer: jakub, organizerAction: nextStep },
     )
 
-    expect(screen.getByRole("link", { name: "Spravovat akci" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
     // not the organizer: with approval, they ask like anyone else
     await userEvent.click(screen.getByRole("button", { name: "Poslat žádost" }))
     expect(onJoin).not.toHaveBeenCalled()
