@@ -47,10 +47,20 @@ const paid = (product = "topping") =>
     },
   })
 
+const freeStatus = {
+  plan: "free",
+  plusValidUntil: null,
+  toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+}
+
 let confirm: () => unknown
+let status: unknown
 beforeEach(() => {
   confirm = () => paid()
-  api.get.mockReset().mockReturnValue(answer(plans))
+  status = freeStatus
+  api.get
+    .mockReset()
+    .mockImplementation((url: string) => answer(url === "premium/me" ? status : plans))
   api.post
     .mockReset()
     .mockImplementation((url: string) =>
@@ -142,6 +152,32 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
   })
 
+  it("Plus for a month from paying, or paid early a month after the running one (review #567)", async () => {
+    await renderPage({ product: "plus", eventId: undefined })
+    expect(await screen.findByText("Platí měsíc od zaplacení, sám se neobnoví")).toBeVisible()
+  })
+
+  it("Plus still running: the month is added after it ends", async () => {
+    status = {
+      ...freeStatus,
+      plan: "plus",
+      plusValidUntil: "2026-12-29T10:00:00.000Z",
+    }
+    await renderPage({ product: "plus", eventId: undefined })
+    expect(
+      await screen.findByText("Prodlouží Plus o měsíc po 29. 12. 2026, sám se neobnoví"),
+    ).toBeVisible()
+  })
+
+  it("a topping lasts as long as the API says, in Czech", async () => {
+    await renderPage()
+    expect(
+      await screen.findByText(
+        "Akce bude 3 dny první v seznamech a na úvodní stránce, nejdéle do začátku",
+      ),
+    ).toBeVisible()
+  })
+
   it("a declined card: the reason above the form, and another card pays the same payment", async () => {
     confirm = () => refusal("CARD_DECLINED", "Banka platbu zamítla. Zkus jinou kartu.")
     await renderPage()
@@ -181,7 +217,13 @@ describe("PaymentPage: the simulated payment (#354)", () => {
   })
 
   it("the plans failing to load: the error and a way to try again", async () => {
-    api.get.mockReturnValueOnce({ json: () => Promise.reject(new Error("Bez spojení.")) })
+    let isOffline = true
+    api.get.mockImplementation((url: string) => {
+      if (url !== "plans") return answer(status)
+      if (!isOffline) return answer(plans)
+      isOffline = false
+      return { json: () => Promise.reject(new Error("Bez spojení.")) }
+    })
     await renderPage()
 
     expect(await screen.findByText("Platbu se nepodařilo načíst")).toBeVisible()

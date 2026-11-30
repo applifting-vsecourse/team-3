@@ -12,13 +12,18 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
-import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
+import {
+  plansQueryOptions,
+  premiumStatusQueryOptions,
+} from "@/features/premium/api/premiumQueryOptions"
 import type { Plans, PremiumStatus, Product } from "@/features/premium/api/premiumSchemas"
 import { usePay } from "@/features/premium/hooks/usePremiumMutations"
 import {
   formatPlanDay,
   formatPrice,
+  plusMonthSentence,
   PRODUCT_NAMES,
+  toppingDaysLabel,
   toppingsLeftLabel,
 } from "@/features/premium/lib/premiumCopy"
 
@@ -40,6 +45,9 @@ type PaymentPageProps = {
  */
 export function PaymentPage({ viewerId, product, eventId, onPaid }: PaymentPageProps) {
   const plans = useQuery(plansQueryOptions())
+  // paying early adds the month after the running one (review #567)
+  const status = useQuery(premiumStatusQueryOptions(viewerId))
+  const plusValidUntil = status.data?.plan === "plus" ? status.data.plusValidUntil : null
   const pay = usePay(viewerId, product, eventId, onPaid)
 
   return (
@@ -96,6 +104,7 @@ export function PaymentPage({ viewerId, product, eventId, onPaid }: PaymentPageP
             <Summary
               product={product}
               plans={plans.data}
+              plusValidUntil={plusValidUntil}
             />
             <PaymentForm
               amount={plans.data.prices[product]}
@@ -109,16 +118,24 @@ export function PaymentPage({ viewerId, product, eventId, onPaid }: PaymentPageP
   )
 }
 
-function Summary({ product, plans }: { product: Product; plans: Plans }) {
+function Summary({
+  product,
+  plans,
+  plusValidUntil,
+}: {
+  product: Product
+  plans: Plans
+  plusValidUntil: Date | null
+}) {
   const points =
     product === "plus"
       ? [
           `${plans.plusToppingsPerMonth} topování akce každý měsíc (nevyužitá se nepřevádějí)`,
           `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka místo ${plans.friendRequestsPerDay.free}`,
-          "Platí měsíc od zaplacení, sám se neobnoví",
+          plusMonthSentence(plusValidUntil),
         ]
       : [
-          `Akce bude ${plans.toppingDays} dny první v seznamech a na úvodní stránce, nejdéle do začátku`,
+          `Akce bude ${toppingDaysLabel(plans.toppingDays)} první v seznamech a na úvodní stránce, nejdéle do začátku`,
           "Se štítkem „Topováno“ a označená na mapě",
           "Nepropadá: použiješ ho, kdy budeš chtít",
         ]

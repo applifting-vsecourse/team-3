@@ -53,6 +53,19 @@ export const zOrZe = (count: number): string => {
 export const toppingQuestion = (total: number): string =>
   total === 1 ? "Použít tvoje poslední topování?" : `Použít 1 ${zOrZe(total)} ${total} topování?`
 
+/** How long a topping lasts, after „Akce bude … první“: „1 den“, „3 dny“, „5 dní“. */
+export const toppingDaysLabel = (days: number): string =>
+  `${days} ${days === 1 ? "den" : days >= 2 && days <= 4 ? "dny" : "dní"}`
+
+/**
+ * What one more paid month of Plus does: from the payment, or — paid early — a month after the
+ * running one ends, never from the payment (`plusValidUntilAfterPayment` on the server).
+ */
+export const plusMonthSentence = (plusValidUntil: Date | null): string =>
+  plusValidUntil
+    ? `Prodlouží Plus o měsíc po ${formatPlanDay(plusValidUntil)}, sám se neobnoví`
+    : "Platí měsíc od zaplacení, sám se neobnoví"
+
 /** „Akce bude nahoře do 6. 12. v 18:00.“ */
 export const toppingUntilSentence = (endsAt: Date): string =>
   `Akce bude nahoře do ${formatToppingEnd(endsAt)}.`

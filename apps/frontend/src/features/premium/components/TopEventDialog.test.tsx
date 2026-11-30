@@ -138,7 +138,13 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
       "href",
       "/platba?produkt=topovani&akce=e1",
     )
-    expect(within(dialog).getByText("Platba je jen simulovaná, nic se neplatí.")).toBeVisible()
+    expect(within(dialog).getByText(/^Platba je jen simulovaná, nic se neplatí\./)).toBeVisible()
+    // what Plus holds, before paying for it (review #567)
+    expect(within(dialog).getByRole("link", { name: "Co obsahuje Plus" })).toHaveAttribute(
+      "href",
+      "/tarify",
+    )
+    expect(within(dialog).getByText(/^Topovaná akce je 3 dny první/)).toBeVisible()
   })
 
   it("the month's 3 used on Plus: only one topping to buy, and when the 3 come back", async () => {

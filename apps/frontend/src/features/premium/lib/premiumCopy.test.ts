@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest"
 import {
   formatPrice,
   formatToppingEnd,
+  plusMonthSentence,
   productFromSearch,
+  toppingDaysLabel,
   toppingQuestion,
   toppingsDetail,
   toppingsLeftLabel,
@@ -69,5 +71,18 @@ describe("premium copy (#354, #69)", () => {
   it("the URL's Czech product", () => {
     expect(productFromSearch("topovani")).toBe("topping")
     expect(productFromSearch("plus")).toBe("plus")
+  })
+
+  it("how long a topping lasts: 1 den, 2–4 dny, 5 dní (review #567)", () => {
+    expect(toppingDaysLabel(1)).toBe("1 den")
+    expect(toppingDaysLabel(3)).toBe("3 dny")
+    expect(toppingDaysLabel(5)).toBe("5 dní")
+  })
+
+  it("a month of Plus paid early is added after the running one (review #567)", () => {
+    expect(plusMonthSentence(null)).toBe("Platí měsíc od zaplacení, sám se neobnoví")
+    expect(plusMonthSentence(new Date("2026-12-29T10:00:00Z"))).toBe(
+      "Prodlouží Plus o měsíc po 29. 12. 2026, sám se neobnoví",
+    )
   })
 })

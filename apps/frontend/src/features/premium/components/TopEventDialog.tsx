@@ -30,6 +30,7 @@ import {
   formatToppingEnd,
   PRODUCT_SEARCH,
   refillSentence,
+  toppingDaysLabel,
   toppingQuestion,
   toppingUntilSentence,
 } from "@/features/premium/lib/premiumCopy"
@@ -290,7 +291,7 @@ function BuyTopping({ eventId, state }: { eventId: string; state: ToppingState }
         <DialogDescription>
           {hasPlus
             ? `Tento měsíc máš všechna topování z Plus použitá.${state.toppings.refillsAt ? ` ${refillSentence(state.toppings.refillsAt, perMonth)}` : ""} Další můžeš dokoupit.`
-            : `Topovaná akce je 3 dny první v seznamech a na úvodní stránce, se štítkem „Topováno“. Plus má ${perMonth} topování každý měsíc, jedno jde dokoupit i bez něj.`}
+            : `Topovaná akce je ${plans.data ? `${toppingDaysLabel(plans.data.toppingDays)} ` : ""}první v seznamech a na úvodní stránce, se štítkem „Topováno“. Plus má ${perMonth} topování každý měsíc, jedno jde dokoupit i bez něj.`}
         </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-3">
@@ -319,7 +320,15 @@ function BuyTopping({ eventId, state }: { eventId: string; state: ToppingState }
             Koupit 1 topování{prices ? ` · ${formatPrice(prices.topping)}` : ""}
           </Link>
         </Button>
-        <p className="text-sm text-muted-foreground">Platba je jen simulovaná, nic se neplatí.</p>
+        <p className="text-sm text-muted-foreground">
+          Platba je jen simulovaná, nic se neplatí.{" "}
+          <Link
+            to={ROUTES.plans}
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Co obsahuje Plus
+          </Link>
+        </p>
       </div>
       <DialogFooter>
         <DialogClose asChild>
