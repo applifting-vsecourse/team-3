@@ -1,11 +1,11 @@
-import { Check, Clock, Flag, Lock, Settings2, type LucideIcon } from "lucide-react"
+import { Check, Clock, Flag, Lock, Settings2, TrendingUp, type LucideIcon } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
 /**
  * What a card says besides the entity's public state (QA-05, QA-06, QA-13; DESIGN.md › Card
- * tags): the signed-in viewer's own role in it, and who may see it. A waiting request for a
- * group stays the „Čeká na schválení“ `StatusBadge` of Moje (Figma C-04).
+ * tags): the signed-in viewer's own role in it, who may see it, and a paid topping. A waiting
+ * request for a group stays the „Čeká na schválení“ `StatusBadge` of Moje (Figma C-04).
  */
 export type CardTagKind =
   // the viewer and an event
@@ -17,6 +17,8 @@ export type CardTagKind =
   | "member"
   // visibility
   | "members-only"
+  // a topped event (#69, #354): paid placement is never hidden (team 17. 11.)
+  | "promoted"
 
 const TAGS: Record<CardTagKind, { label: string; icon: LucideIcon }> = {
   organizer: { label: "Pořádám", icon: Flag },
@@ -25,6 +27,7 @@ const TAGS: Record<CardTagKind, { label: string; icon: LucideIcon }> = {
   admin: { label: "Spravuješ", icon: Settings2 },
   member: { label: "Jsi členem", icon: Check },
   "members-only": { label: "Jen pro členy", icon: Lock },
+  promoted: { label: "Topováno", icon: TrendingUp },
 }
 
 /**

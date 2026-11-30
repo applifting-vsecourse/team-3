@@ -19,6 +19,8 @@ export const reminderEvent = (): ReminderEvent => ({
   endsAt: new Date('2026-11-28T20:00:00Z'),
   address: 'Herna Karlín, Praha',
   status: 'published',
+  visibility: 'public',
+  promotedUntil: null,
   minParticipants: 4,
   offAppCount: 0,
   organizerUserId: 'organizer',

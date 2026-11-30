@@ -51,6 +51,10 @@ import {
 } from '@/modules/event/domain/participation';
 import { startOfPragueDayOf } from '@/modules/event/domain/prague-day';
 import {
+  isPromotingList,
+  promotedFirst,
+} from '@/modules/event/domain/promoted';
+import {
   decideWaitlist,
   freesPlace,
   WaitlistRefusal,
@@ -277,7 +281,11 @@ export class EventsService {
       : sort === 'distance'
         ? byDistance(matching)
         : matching;
-    return ordered.slice(0, limit).map(roundDistance);
+    // topped events stay on top whatever the order (#69), in a list with a place only: without
+    // one the nearest events of an empty locality (#299) would start with far topped ones
+    return (isPromotingList(filters) ? promotedFirst(ordered) : ordered)
+      .slice(0, limit)
+      .map(roundDistance);
   }
 
   /**

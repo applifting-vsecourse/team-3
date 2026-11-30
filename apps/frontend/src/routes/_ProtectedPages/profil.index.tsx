@@ -1,12 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
+import { isPremiumEnabled } from "@/config/env"
+
 import { AccountSection } from "@/features/auth/components/AccountSection"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { FriendsPreview } from "@/features/friends/components/FriendsPreview"
 import { InviteFriendSection } from "@/features/invites/components/InviteFriendSection"
 import { notificationKeys } from "@/features/notifications/api/notificationsQueryOptions"
 import { PartnerEntry } from "@/features/partners/components/PartnerEntry"
+import { PlanSection } from "@/features/premium/components/PlanSection"
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 import { ProfilePage } from "@/features/profile/components/ProfilePage"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
@@ -28,7 +31,10 @@ function ProfileRoute() {
   )
 }
 
-/** „Lidé, které znám“ (#307), the way to Najdi parťáka (#84) and „Pozvi kamaráda“ (#406). */
+/**
+ * „Lidé, které znám“ (#307), the way to Najdi parťáka (#84), the plan (#354) and „Pozvi
+ * kamaráda“ (#406).
+ */
 function People({ viewerId }: { viewerId: string }) {
   // the page loads the profile anyway; the share message names my interests
   const profile = useQuery(profileQueryOptions(viewerId))
@@ -41,6 +47,8 @@ function People({ viewerId }: { viewerId: string }) {
         onRequestDecided={() => queryClient.invalidateQueries({ queryKey: notificationKeys.all() })}
       />
       <PartnerEntry />
+      {/* the plan and the toppings left (#354), only with the paid plan on */}
+      {isPremiumEnabled ? <PlanSection viewerId={viewerId} /> : null}
       <InviteFriendSection
         viewerId={viewerId}
         interests={profile.data?.interests.map(({ name }) => name) ?? []}

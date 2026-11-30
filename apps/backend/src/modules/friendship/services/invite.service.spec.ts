@@ -3,6 +3,7 @@ import { FriendshipRepository } from '@/modules/friendship/repositories/friendsh
 import { InviteRepository } from '@/modules/friendship/repositories/invite.repository';
 import { FriendRequestLimitRepository } from '@/modules/friendship/repositories/request-limit.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PremiumService } from '@/modules/premium/services/premium.service';
 import type { Config } from '@/shared/config/config.service';
 import { mock, type MockProxy } from 'jest-mock-extended';
 import { InviteService } from './invite.service';
@@ -30,12 +31,15 @@ const setup = (): {
   const notifications = mock<NotificationService>();
   const limits = mock<FriendRequestLimitRepository>();
   limits.limited.mockResolvedValue('written');
+  const premium = mock<PremiumService>();
+  premium.planOf.mockResolvedValue('free');
   const service = new InviteService(
     invites,
     friendships,
     notifications,
     { frontendUrl: 'https://hobbyhub.test' } as Config,
     limits,
+    premium,
   );
   service.random = (size): Uint8Array => new Uint8Array(size).fill(1);
   return { invites, friendships, notifications, limits, service };
@@ -227,6 +231,7 @@ describe('InviteService.accept (the onboarding’s step, #406)', () => {
       'create',
       expect.any(Date),
       now,
+      'free',
     );
   });
 
@@ -268,6 +273,7 @@ describe('InviteService.accept (the onboarding’s step, #406)', () => {
       'create',
       expect.any(Date),
       now,
+      'free',
     );
     expect(notifications.notify).toHaveBeenCalledWith({
       type: 'friend-request',
@@ -304,6 +310,7 @@ describe('InviteService.accept (the onboarding’s step, #406)', () => {
       'create',
       new Date('2026-11-22T23:00:00.000Z'),
       now,
+      'free',
     );
     expect(notifications.notify).not.toHaveBeenCalled();
   });

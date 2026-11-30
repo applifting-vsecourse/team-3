@@ -40,6 +40,8 @@ export const ROUTES = {
   // linked from the sign-up's consents (#153)
   terms: "/podminky",
   privacy: "/ochrana-osobnich-udaju",
-  // TODO(B-070): the plans page doesn't exist yet; linked only with VITE_PREMIUM_ENABLED (#473)
+  // Tarify Free / Plus (#354); with VITE_PREMIUM_ENABLED only, like everything paid
   plans: "/tarify",
+  // the simulated card payment (#354): ?produkt=plus|topovani, &akce= to return to its topping (#69)
+  payment: "/platba",
 } as const

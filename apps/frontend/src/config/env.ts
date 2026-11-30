@@ -3,7 +3,7 @@ import { z } from "zod"
 const envSchema = z.object({
   VITE_API_URL: z.string().url(),
   VITE_BETTER_AUTH_URL: z.string().url(),
-  // the paid plan (#473, B-071): until it is "true" nothing in the app mentions plans
+  // tarify, the simulated payment and topping (#354, #69): until "true" nothing mentions plans
   VITE_PREMIUM_ENABLED: z.enum(["true", "false", ""]).optional(),
 })
 
@@ -24,7 +24,7 @@ export const env = ((): EnvSchema => {
   return parsed.data
 })()
 
-/** The paid plan is on (#473): only then „Zobrazit tarify“ appears. Off unless "true". */
+/** Tarify, payments and topping are on (#354, #69); the same as the API's PREMIUM_ENABLED. Off unless "true". */
 export const isPremiumEnabled = env.VITE_PREMIUM_ENABLED === "true"
 
 declare global {

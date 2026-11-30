@@ -35,6 +35,11 @@ import {
   ParticipationStatus,
   RequestsState,
 } from '@/modules/event/domain/participation';
+import {
+  isPromotedAt,
+  isPromotingList,
+  withPromoted,
+} from '@/modules/event/domain/promoted';
 import { summarize } from '@/modules/event/domain/summary';
 import { isFull, WaitlistDecision } from '@/modules/event/domain/waitlist';
 import { NewImage } from '@/modules/image/domain/uploaded-image';
@@ -42,6 +47,7 @@ import {
   createImage,
   deleteImage,
 } from '@/modules/image/repositories/image.repository';
+import { refundEventToppings } from '@/modules/premium/repositories/topping-refund';
 import {
   RatingSummary,
   summarizeTotals,
@@ -50,6 +56,7 @@ import {
   isSuperadmin,
   SUPERADMIN_ACCOUNT_SELECT,
 } from '@/shared/auth/domain/superadmin';
+import { Config } from '@/shared/config/config.service';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import { buildGroupEventsWhere } from './group-events-where';
@@ -130,9 +137,16 @@ const messageSelect = {
   sender: { select: { id: true, name: true } },
 } satisfies Prisma.EventMessageSelect;
 
+/**
+ * An event as the cards show it. `premiumEnabled` (`PREMIUM_ENABLED`, #354) is the one gate of
+ * topping in what people see: off, no event is topped – no „Topováno“, nothing goes first
+ * (`promotedFirst`, `withPromoted` only move `isPromoted` ones) – while `promotedUntil` stays
+ * in the data and counts again once it is switched back on.
+ */
 export const toPublicEvent = (
   event: PublicEventRow,
   now: Date,
+  premiumEnabled: boolean,
 ): PublicEvent => ({
   id: event.id,
   title: event.title,
@@ -166,7 +180,7 @@ export const toPublicEvent = (
   maxParticipants: event.maxParticipants,
   approvalMode: event.approvalMode,
   capacity: computeCapacity(event, event._count.participations),
-  isPromoted: event.promotedUntil !== null && event.promotedUntil > now,
+  isPromoted: premiumEnabled && isPromotedAt(event, now),
   imageKey: event.imageKey,
   membersOnly: event.visibility === 'members',
 });
@@ -184,7 +198,10 @@ const myRating = (
 
 @Injectable()
 export class EventRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: Config,
+  ) {}
 
   /** Public upcoming events, soonest first, at most `limit`. */
   async findPublicEvents(query: {
@@ -194,14 +211,37 @@ export class EventRepository {
   }): Promise<PublicEvent[]> {
     // soonest first; Proběhlé newest first (#61)
     const order = query.filters.past ? 'desc' : 'asc';
-    const events = await this.prisma.event.findMany({
-      where: buildPublicEventsWhere(query.filters, query.now),
-      include: publicEventInclude,
-      // id breaks ties so the cut-off at `limit` is stable
-      orderBy: [{ startsAt: order }, { id: order }],
-      take: query.limit,
-    });
-    return events.map((event) => toPublicEvent(event, query.now));
+    const where = buildPublicEventsWhere(query.filters, query.now);
+    // off, nothing is topped (`toPublicEvent`), so there is nothing to look for
+    const isPromoting =
+      this.config.premiumEnabled && isPromotingList(query.filters);
+    const [events, promoted] = await Promise.all([
+      this.prisma.event.findMany({
+        where,
+        include: publicEventInclude,
+        // id breaks ties so the cut-off at `limit` is stable
+        orderBy: [{ startsAt: order }, { id: order }],
+        take: query.limit,
+      }),
+      // topped events go first (#69), also those the limit would cut off; only in a list with a
+      // place, never in Proběhlé
+      !isPromoting
+        ? []
+        : this.prisma.event.findMany({
+            where: { AND: [where, { promotedUntil: { gt: query.now } }] },
+            include: publicEventInclude,
+            orderBy: [{ startsAt: order }, { id: order }],
+            take: query.limit,
+          }),
+    ]);
+    const toEvent = (event: PublicEventRow): PublicEvent =>
+      toPublicEvent(event, query.now, this.config.premiumEnabled);
+    return withPromoted(
+      events.map(toEvent),
+      promoted.map(toEvent),
+      query.limit,
+      isPromoting,
+    );
   }
 
   /**
@@ -313,7 +353,7 @@ export class EventRepository {
         (participation) => participation.userId === userId,
       )?.status;
       return {
-        ...toPublicEvent(event, now),
+        ...toPublicEvent(event, now, this.config.premiumEnabled),
         // the where lets through only these two
         status: event.status === 'cancelled' ? 'cancelled' : 'published',
         myParticipation:
@@ -350,7 +390,7 @@ export class EventRepository {
       take: query.limit,
     });
     return events.map((event) => ({
-      ...toPublicEvent(event, now),
+      ...toPublicEvent(event, now, this.config.premiumEnabled),
       // the group's events are public or members-only (createEvent)
       visibility: event.visibility === 'members' ? 'members' : 'public',
     }));
@@ -367,7 +407,7 @@ export class EventRepository {
     });
     if (!event) return null;
     return {
-      ...toPublicEvent(event, now),
+      ...toPublicEvent(event, now, this.config.premiumEnabled),
       description: event.description,
       approvalMode: event.approvalMode,
       emailOnJoin: event.emailOnJoin,
@@ -527,13 +567,24 @@ export class EventRepository {
    * Cancels the event (B-028): it is never deleted, only marked, with the
    * reason the participants see. Conditional on it still being published and
    * ahead, so of two cancels at once only one writes; false when none did.
+   * Cancelling ends the event's topping (#69) and gives the running one back to its organizer,
+   * in the same transaction: either both happen or neither.
    */
   async cancelEvent(id: string, reason: string, now: Date): Promise<boolean> {
-    const { count } = await this.prisma.event.updateMany({
-      where: { id, status: 'published', startsAt: { gt: now } },
-      data: { status: 'cancelled', cancelReason: reason, cancelledAt: now },
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.event.updateMany({
+        where: { id, status: 'published', startsAt: { gt: now } },
+        data: {
+          status: 'cancelled',
+          cancelReason: reason,
+          cancelledAt: now,
+          promotedUntil: null,
+        },
+      });
+      if (count !== 1) return false;
+      await refundEventToppings(tx, id, now);
+      return true;
     });
-    return count === 1;
   }
 
   /**

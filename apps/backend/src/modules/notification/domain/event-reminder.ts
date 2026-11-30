@@ -4,6 +4,7 @@ import {
   takenPlaces,
 } from '@/modules/event/domain/capacity';
 import { pragueDayOf } from '@/modules/event/domain/prague-day';
+import { toppingRefusal } from '@/modules/premium/domain/topping';
 import { formatRange, formatWhen } from './format-when';
 import { ComposedMessage } from './messages';
 
@@ -29,6 +30,9 @@ export type ReminderEvent = {
   endsAt: Date | null;
   address: string;
   status: 'published' | 'cancelled' | 'hidden' | 'deleted';
+  visibility: 'public' | 'private' | 'members';
+  /** Topped until then (#69); the overview offers topping only when it would work. */
+  promotedUntil: Date | null;
   minParticipants: number;
   /** People going outside the app (#556): with the approved they are the occupancy. */
   offAppCount: number;
@@ -197,18 +201,25 @@ export function composeParticipantReminder(
 /**
  * The organizer's overview: how many are missing to the minimum, the link to
  * share (the event page, which has „Sdílet“), and the management page to
- * cancel. „Topovat“ (B-073, #69) only once topping exists (`TOPPING_ENABLED`).
+ * cancel. With the paid plan on (`PREMIUM_ENABLED`, #354) also „Topovat akci“
+ * (#69, PO 29. 11.): the event's detail with the topping dialog open
+ * (`?topovat=1`), where the organizer uses a topping or buys one. Only when
+ * `toppingRefusal` would let the organizer top it: not for a members-only or
+ * link-only event, nor one that's already topped.
  */
 export function composeOrganizerOverview(
   event: ReminderEvent,
   now: Date,
   frontendUrl: string,
-  toppingEnabled: boolean,
+  isPremiumEnabled: boolean,
 ): ComposedMessage {
   const missing = peopleCount(missingToMin(event));
   const title = `„${event.title}“`;
   const day = relativeDay(event.startsAt, now);
   const management = eventUrl(frontendUrl, event.id, '/sprava');
+  const offersTopping =
+    isPremiumEnabled &&
+    toppingRefusal(event, event.organizerUserId, now) === null;
   return {
     subject: `Do minima chybí ${missing}: ${event.title}`,
     email: {
@@ -228,7 +239,14 @@ export function composeOrganizerOverview(
       quote: null,
       action: { label: 'Sdílet odkaz', url: eventUrl(frontendUrl, event.id) },
       links: [
-        ...(toppingEnabled ? [{ label: 'Topovat akci', url: management }] : []),
+        ...(offersTopping
+          ? [
+              {
+                label: 'Topovat akci',
+                url: eventUrl(frontendUrl, event.id, '?topovat=1'),
+              },
+            ]
+          : []),
         { label: 'Zrušit akci', url: management },
       ],
     },

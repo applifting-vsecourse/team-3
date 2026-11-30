@@ -362,6 +362,34 @@ describe('HomeService', () => {
     );
   });
 
+  describe('topped events (#69, review #567)', () => {
+    const events = (): PublicEvent[] => [
+      anEvent('one-missing', 3),
+      anEvent('topped', 1, { isPromoted: true }),
+    ];
+    const eventIds = (home: { sections: unknown[] }): string[] =>
+      (home.sections as { events?: PublicEvent[] }[]).flatMap(
+        (section) => section.events?.map((event) => event.id) ?? [],
+      );
+
+    it('first on the page of a locality', async () => {
+      homeRepository.findLocality.mockResolvedValue(PRAHA);
+      eventRepository.findPublicEvents.mockResolvedValue(events());
+
+      const home = await service.getHome({ localityId: PRAHA.id }, null, now);
+
+      expect(eventIds(home)[0]).toBe('topped');
+    });
+
+    it('all of Czechia without a locality keeps its own order, as /api/events', async () => {
+      eventRepository.findPublicEvents.mockResolvedValue(events());
+
+      const home = await service.getHome({}, null, now);
+
+      expect(eventIds(home)).toEqual(['one-missing', 'topped']);
+    });
+  });
+
   it('all of Czechia picked on purpose: no home locality in its place (#299)', async () => {
     homeRepository.findViewer.mockResolvedValue({
       homeLocalityId: PRAHA_3.id,

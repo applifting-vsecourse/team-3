@@ -1,0 +1,346 @@
+import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
+import { Loader2, RefreshCw, TrendingUp } from "lucide-react"
+import { toast } from "sonner"
+
+import { ROUTES } from "@/app/routes"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Skeleton } from "@/components/ui/skeleton"
+import { apiErrorCode } from "@/lib/api-client"
+
+import {
+  plansQueryOptions,
+  toppingStateQueryOptions,
+} from "@/features/premium/api/premiumQueryOptions"
+import type { ToppingState } from "@/features/premium/api/premiumSchemas"
+import { useTopEvent } from "@/features/premium/hooks/usePremiumMutations"
+import {
+  formatPrice,
+  formatToppingEnd,
+  PRODUCT_SEARCH,
+  refillSentence,
+  TOPPING_WHERE,
+  toppingDaysLabel,
+  toppingQuestion,
+  toppingUntilSentence,
+} from "@/features/premium/lib/premiumCopy"
+
+type TopEventDialogProps = {
+  eventId: string
+  viewerId: string
+  /** Topped already: the button says so and the dialog says until when. */
+  isPromoted: boolean
+  /** Open: by the button, or by the link `?topovat=1` (the e-mail, the way back from paying). */
+  isOpen: boolean
+  onOpenChange: (isOpen: boolean) => void
+  /** After a topping, done or refused: the page refreshes the event and the lists. */
+  onTopped?: () => void
+}
+
+/**
+ * „Topovat akci“ (#69, PO 29. 11.): only on the event's detail, only for its organizer (the
+ * page decides). A dialog over the detail: with a topping left „Použít 1 ze 3 topování? Akce
+ * bude nahoře do …“ and Potvrdit / Zrušit; without one the way to Plus or to one topping,
+ * whose payment comes back here with the dialog open. The kit's Dialog keeps the focus inside
+ * and gives it back to the button.
+ */
+export function TopEventDialog({
+  eventId,
+  viewerId,
+  isPromoted,
+  isOpen,
+  onOpenChange,
+  onTopped,
+}: TopEventDialogProps) {
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={onOpenChange}
+    >
+      <DialogTrigger asChild>
+        <Button
+          variant="outline"
+          size="lg"
+          className="self-start"
+        >
+          <TrendingUp aria-hidden />
+          {isPromoted ? "Topováno" : "Topovat akci"}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="border-card-border bg-card">
+        {isOpen ? (
+          <TopEventBody
+            eventId={eventId}
+            viewerId={viewerId}
+            onTopped={onTopped}
+            onDone={() => onOpenChange(false)}
+          />
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function TopEventBody({
+  eventId,
+  viewerId,
+  onTopped,
+  onDone,
+}: {
+  eventId: string
+  viewerId: string
+  onTopped?: () => void
+  onDone: () => void
+}) {
+  const state = useQuery(toppingStateQueryOptions(eventId, viewerId))
+
+  if (state.isPending) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>Topovat akci</DialogTitle>
+          <DialogDescription className="sr-only">
+            Načítám, kolik topování ti zbývá.
+          </DialogDescription>
+        </DialogHeader>
+        <div
+          aria-busy
+          aria-label="Načítám topování"
+          className="flex flex-col gap-3"
+        >
+          <Skeleton className="h-5 w-3/4" />
+          <Skeleton className="h-5 w-1/2" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      </>
+    )
+  }
+
+  if (state.isError) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>Topovat akci</DialogTitle>
+          <DialogDescription className="sr-only">Topování se nepodařilo načíst.</DialogDescription>
+        </DialogHeader>
+        <Alert variant="destructive">
+          <AlertTitle>Topování se nepodařilo načíst</AlertTitle>
+          <AlertDescription>{state.error.message}</AlertDescription>
+        </Alert>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button
+              variant="outline"
+              size="lg"
+            >
+              Zavřít
+            </Button>
+          </DialogClose>
+          <Button
+            size="lg"
+            onClick={() => void state.refetch()}
+          >
+            <RefreshCw aria-hidden />
+            Zkusit znovu
+          </Button>
+        </DialogFooter>
+      </>
+    )
+  }
+
+  const topping = state.data
+  if (topping.refusal) return <Refused state={topping} />
+  if (topping.toppings.total > 0 && topping.endsAtIfToppedNow) {
+    return (
+      <Confirm
+        eventId={eventId}
+        total={topping.toppings.total}
+        endsAt={topping.endsAtIfToppedNow}
+        onTopped={onTopped}
+        onDone={onDone}
+      />
+    )
+  }
+  return (
+    <BuyTopping
+      eventId={eventId}
+      state={topping}
+    />
+  )
+}
+
+/** Topped already, started, not public or cancelled: why not, and the way out. */
+function Refused({ state }: { state: ToppingState }) {
+  const { title, text } =
+    state.refusal === "ALREADY_PROMOTED" && state.promotedUntil
+      ? {
+          title: "Akce je topovaná",
+          text: `Je nahoře v seznamech do ${formatToppingEnd(state.promotedUntil)}. Pak ji můžeš topovat znovu.`,
+        }
+      : state.refusal === "EVENT_STARTED"
+        ? { title: "Topovat už nejde", text: "Akce už začala." }
+        : state.refusal === "EVENT_NOT_PUBLIC"
+          ? {
+              title: "Topovat nejde",
+              text: "Topovat jde jen veřejnou akci, jiné se v seznamech neukazují.",
+            }
+          : { title: "Topovat nejde", text: "Zrušenou akci topovat nejde." }
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>{text}</DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button size="lg">Zavřít</Button>
+        </DialogClose>
+      </DialogFooter>
+    </>
+  )
+}
+
+/** „Použít 1 ze 3 topování? Akce bude nahoře do …“ — Potvrdit / Zrušit. */
+function Confirm({
+  eventId,
+  total,
+  endsAt,
+  onTopped,
+  onDone,
+}: {
+  eventId: string
+  total: number
+  endsAt: Date
+  onTopped?: () => void
+  onDone: () => void
+}) {
+  const top = useTopEvent(eventId, onTopped)
+  // NO_TOPPINGS etc. refresh the state behind (onSettled): the dialog then shows what is true
+  const error = top.error && apiErrorCode(top.error) !== "NO_TOPPINGS" ? top.error : null
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{toppingQuestion(total)}</DialogTitle>
+        <DialogDescription>
+          {toppingUntilSentence(endsAt)} Do té doby bude první {TOPPING_WHERE}, se štítkem
+          „Topováno“.
+        </DialogDescription>
+      </DialogHeader>
+      {error ? (
+        <Alert
+          variant="destructive"
+          role="alert"
+        >
+          <AlertTitle>Topovat se nepovedlo</AlertTitle>
+          <AlertDescription>{error.message}</AlertDescription>
+        </Alert>
+      ) : null}
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button
+            variant="outline"
+            size="lg"
+          >
+            Zrušit
+          </Button>
+        </DialogClose>
+        <Button
+          size="lg"
+          disabled={top.isPending}
+          onClick={() =>
+            top.mutate(undefined, {
+              onSuccess: (topped) => {
+                toast.success(`Akce je topovaná do ${formatToppingEnd(topped.promotedUntil)}.`)
+                onDone()
+              },
+            })
+          }
+        >
+          {top.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+          Potvrdit
+        </Button>
+      </DialogFooter>
+    </>
+  )
+}
+
+/**
+ * No topping left (PO 29. 11.): Plus with 3 a month, or one topping. Both go to the simulated
+ * payment, which comes back to this event with the dialog open. Plus already running offers
+ * only the single one and says when the month's 3 come back.
+ */
+function BuyTopping({ eventId, state }: { eventId: string; state: ToppingState }) {
+  const plans = useQuery(plansQueryOptions())
+  const prices = plans.data?.prices
+  const perMonth = plans.data?.plusToppingsPerMonth ?? 3
+  const hasPlus = state.plan === "plus"
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{hasPlus ? "Topování ti došlo" : "Topovat akci"}</DialogTitle>
+        <DialogDescription>
+          {hasPlus
+            ? `Tento měsíc máš všechna topování z Plus použitá.${state.toppings.refillsAt ? ` ${refillSentence(state.toppings.refillsAt, perMonth)}` : ""} Další můžeš dokoupit.`
+            : `Topovaná akce je ${plans.data ? `${toppingDaysLabel(plans.data.toppingDays)} ` : ""}první ${TOPPING_WHERE}, se štítkem „Topováno“. Plus má ${perMonth} topování každý měsíc, jedno jde dokoupit i bez něj.`}
+        </DialogDescription>
+      </DialogHeader>
+      <div className="flex flex-col gap-3">
+        {hasPlus ? null : (
+          <Button
+            asChild
+            size="lg"
+          >
+            <Link
+              to={ROUTES.payment}
+              search={{ produkt: PRODUCT_SEARCH.plus, akce: eventId }}
+            >
+              Pořídit Plus{prices ? ` · ${formatPrice(prices.plus)} měsíčně` : ""}
+            </Link>
+          </Button>
+        )}
+        <Button
+          asChild
+          variant={hasPlus ? "default" : "outline"}
+          size="lg"
+        >
+          <Link
+            to={ROUTES.payment}
+            search={{ produkt: PRODUCT_SEARCH.topping, akce: eventId }}
+          >
+            Koupit 1 topování{prices ? ` · ${formatPrice(prices.topping)}` : ""}
+          </Link>
+        </Button>
+        <p className="text-sm text-muted-foreground">
+          Platba je jen simulovaná, nic se neplatí.{" "}
+          <Link
+            to={ROUTES.plans}
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Co obsahuje Plus
+          </Link>
+        </p>
+      </div>
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button
+            variant="ghost"
+            size="lg"
+          >
+            Zrušit
+          </Button>
+        </DialogClose>
+      </DialogFooter>
+    </>
+  )
+}

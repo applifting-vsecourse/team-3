@@ -18,6 +18,7 @@ import {
   type PublicUserRecord,
   type ReceivedRatingRecord,
 } from '@/modules/user/domain/public-profile';
+import { Config } from '@/shared/config/config.service';
 import { Injectable } from '@nestjs/common';
 
 /** What a past event card needs (Figma Karta akce/Proběhlá řádek). */
@@ -56,7 +57,10 @@ export type PublicProfileDetails = {
 };
 @Injectable()
 export class UserRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: Config,
+  ) {}
 
   getPublicUser(id: string): Promise<PublicUserRecord | null> {
     return this.prisma.user.findFirst({
@@ -88,7 +92,9 @@ export class UserRepository {
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       take: FRIEND_UPCOMING_TAKE,
     });
-    return events.map((event) => toPublicEvent(event, now));
+    return events.map((event) =>
+      toPublicEvent(event, now, this.config.premiumEnabled),
+    );
   }
 
   async details(userId: string, now: Date): Promise<PublicProfileDetails> {

@@ -1,5 +1,6 @@
 import { PrismaModule } from '@/core/prisma/prisma.module';
 import { NotificationModule } from '@/modules/notification/notification.module';
+import { PremiumModule } from '@/modules/premium/premium.module';
 import { AuthModule } from '@/shared/auth/auth.module';
 import { Module } from '@nestjs/common';
 import { FriendsController } from './controllers/friends.controller';
@@ -13,7 +14,8 @@ import { InviteService } from './services/invite.service';
 
 @Module({
   // NotificationModule: a request and an acceptance tell the other (#86)
-  imports: [PrismaModule, AuthModule, NotificationModule],
+  // PremiumModule: the daily limit of requests follows the user's plan (#473, #354)
+  imports: [PrismaModule, AuthModule, NotificationModule, PremiumModule],
   // InvitesController: Pozvánka od kamaráda (#406), friends straight from an invite link
   controllers: [FriendsController, InvitesController],
   providers: [

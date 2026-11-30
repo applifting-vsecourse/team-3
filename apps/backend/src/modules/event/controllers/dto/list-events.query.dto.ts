@@ -219,7 +219,7 @@ export class ListEventsQueryDto {
     enum: PUBLIC_EVENT_SORTS,
     default: 'date',
     description:
-      'date: soonest first; popular: the most interest first – people with a place plus requests waiting for the organizer – and equal interest soonest first (#156); distance: the nearest to lat,lng first, needs them (#57)',
+      'date: soonest first; popular: the most interest first – people with a place plus requests waiting for the organizer – and equal interest soonest first (#156); distance: the nearest to lat,lng first, needs them (#57). In a list with a place (localityId, radiusKm or bbox) topped events (isPromoted, #69) come first with any sort, each part in that order; without one (all of Czechia) and in Proběhlé the sort alone decides.',
   })
   @IsOptional()
   @IsIn(PUBLIC_EVENT_SORTS)
