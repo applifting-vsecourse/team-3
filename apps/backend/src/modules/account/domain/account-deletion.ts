@@ -122,6 +122,7 @@ export function anonymizedAccount(
   username: null;
   displayUsername: null;
   bio: null;
+  photoImageKey: null;
   homeLocalityId: null;
   homeLocalityChangeDay: null;
   homeLocalityChangeCount: 0;
@@ -142,6 +143,8 @@ export function anonymizedAccount(
     username: null,
     displayUsername: null,
     bio: null,
+    // the photo itself is deleted by the repository, in the same transaction (#64)
+    photoImageKey: null,
     homeLocalityId: null,
     homeLocalityChangeDay: null,
     homeLocalityChangeCount: 0,

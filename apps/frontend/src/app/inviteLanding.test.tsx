@@ -25,6 +25,9 @@ const tomas = {
   participantRatings: [],
   organizedEvents: [],
   upcomingEvents: null,
+  bio: null,
+  photoKey: null,
+  pastEvents: null,
 }
 const member = {
   id: "me",
