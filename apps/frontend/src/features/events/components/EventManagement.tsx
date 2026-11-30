@@ -188,8 +188,14 @@ export function EventManagement({
       {step ? <p>{step.text}</p> : null}
       {showsRequests(event) ? (
         <ManagementTabs
-          // a link to the participants opens their tab on a phone
-          defaultValue={hash === MANAGEMENT_ANCHORS.participants ? "participants" : undefined}
+          // a link to a list opens its tab on a phone, also when the other tab is open
+          defaultValue={
+            hash === MANAGEMENT_ANCHORS.participants
+              ? "participants"
+              : hash === MANAGEMENT_ANCHORS.requests
+                ? "requests"
+                : undefined
+          }
           tabs={[
             {
               value: "requests",
