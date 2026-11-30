@@ -24,6 +24,7 @@ export const exportProfileSelect = {
   username: true,
   image: true,
   bio: true,
+  photoImageKey: true,
   role: true,
   createdAt: true,
   ageConfirmedAt: true,
@@ -64,7 +65,9 @@ export const exportOrganizedEventSelect = {
   address: true,
   minParticipants: true,
   maxParticipants: true,
-  price: true,
+  priceCzk: true,
+  level: true,
+  whatToBring: true,
   approvalMode: true,
   visibility: true,
   status: true,
@@ -246,6 +249,10 @@ export function toAccountExport(
       username: profile.username,
       image: profile.image,
       bio: profile.bio,
+      // the uploaded profile photo (#64): where to download it while the account exists
+      photo: profile.photoImageKey
+        ? `/api/images/${profile.photoImageKey}`
+        : null,
       role: profile.role,
       createdAt: profile.createdAt,
       ageConfirmedAt: profile.ageConfirmedAt,

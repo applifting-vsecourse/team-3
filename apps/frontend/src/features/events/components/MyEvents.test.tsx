@@ -94,7 +94,11 @@ describe("AttendingEvents", () => {
     // the grid card's numbers (desktop) and the row card's line (phone), Figma C-01d / C-01
     expect(within(florbal!).getByText("chybí 1 · 3 z 12 · min. 4")).toBeInTheDocument()
     expect(
-      within(florbal!).getByText("chybí 1 · 17:30 · Kavárna Pražírna · Praha 8"),
+      within(florbal!).getByText(
+        (_, el) =>
+          el?.tagName === "SPAN" &&
+          el.textContent === "chybí 1 · 17:30 · Kavárna Pražírna · Praha 8",
+      ),
     ).toBeInTheDocument()
   })
 

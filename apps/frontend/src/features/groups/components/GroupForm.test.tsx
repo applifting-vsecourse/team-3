@@ -73,8 +73,10 @@ describe("GroupForm", () => {
     await userEvent.click(submit)
 
     expect(await screen.findByText("Vyplň název skupiny")).toBeInTheDocument()
-    expect(screen.getByText("Skupina potřebuje právě jednu aktivitu")).toBeInTheDocument()
-    expect(screen.getByText("Skupina potřebuje právě jednu lokalitu")).toBeInTheDocument()
+    // the message, not the field's placeholder with the same words (QA-16)
+    const message = { selector: "[data-slot=form-message]" }
+    expect(screen.getByText("Vyber aktivitu", message)).toBeInTheDocument()
+    expect(screen.getByText("Vyber lokalitu", message)).toBeInTheDocument()
     // the type is preselected, so it has nothing to say
     expect(screen.queryByText("Vyber typ skupiny")).not.toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()

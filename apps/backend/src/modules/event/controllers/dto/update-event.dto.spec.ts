@@ -20,6 +20,22 @@ describe('UpdateEventDto', () => {
     expect(invalid({ endsAt: 'zítra' })).toEqual(['endsAt']);
   });
 
+  it('the practical facts can change, and null clears each of them (#543)', () => {
+    expect(invalid({ priceCzk: 0, level: 'all', whatToBring: 'Pití' })).toEqual(
+      [],
+    );
+    expect(invalid({ priceCzk: null, level: null, whatToBring: null })).toEqual(
+      [],
+    );
+    expect(
+      invalid({
+        priceCzk: -5,
+        level: 'pro',
+        whatToBring: 'x'.repeat(201),
+      }).sort(),
+    ).toEqual(['level', 'priceCzk', 'whatToBring']);
+  });
+
   it('the activity and the way of joining cannot be changed', () => {
     expect(
       invalid({ activityId: 'a1', approvalMode: 'approval' }).sort(),

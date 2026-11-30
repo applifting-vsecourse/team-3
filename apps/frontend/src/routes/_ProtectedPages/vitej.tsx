@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, redirect } from "@tanstack/react-router"
 import { z } from "zod"
@@ -16,12 +17,16 @@ import { safeRedirect } from "@/features/auth/lib/redirect"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { OnboardingEventPreview } from "@/features/events/components/OnboardingEventPreview"
 import { useOnboardingInvite } from "@/features/invites/hooks/useOnboardingInvite"
+import { OnboardingBioSuggestion } from "@/features/onboarding/components/OnboardingBioSuggestion"
 import {
   OnboardingWizard,
   type OnboardingNext,
   type OnboardingResult,
 } from "@/features/onboarding/components/OnboardingWizard"
+import { withPartnerChoice } from "@/features/onboarding/lib/onboardingFlow"
 import { profileKeys, profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
+import { profileUpload } from "@/features/profile/api/profileUpload"
+import { ProfileEditor, type ProfileDraft } from "@/features/profile/components/ProfileEditor"
 
 export const Route = createFileRoute("/_ProtectedPages/vitej")({
   validateSearch: z.object({ from: z.string().optional().catch(undefined) }),
@@ -45,15 +50,16 @@ function OnboardingPage() {
   const { from } = Route.useSearch()
   const { queryClient } = Route.useRouteContext()
   const navigate = Route.useNavigate()
+  const [draft, setDraft] = useState<{ viewerId: string; profile: ProfileDraft }>()
   // #406: „{jméno} tě sem zve“ once the wizard is saved, only with a valid invite
   const invite = useOnboardingInvite(user?.id ?? "", from)
   // the wizard's „Ukazovat mě v Najdi parťáka“ starts from the profile (PO 29. 11.)
-  const profile = useQuery({ ...profileQueryOptions(user?.id ?? ""), enabled: Boolean(user) })
+  const ownProfile = useQuery({ ...profileQueryOptions(user?.id ?? ""), enabled: Boolean(user) })
   if (!user) return null
   const viewerId = user.id
 
   const finish = async (
-    { onboardingCompletedAt, localitySlug, hasInterests }: OnboardingResult,
+    { onboardingCompletedAt, localitySlug, hasInterests, displayName }: OnboardingResult,
     hasSubmittedPreferences: boolean,
     next: OnboardingNext,
   ) => {
@@ -61,7 +67,7 @@ function OnboardingPage() {
     const current = queryClient.getQueryData<Session>(authKeys.session())
     if (current?.user.id !== viewerId) return
     queryClient.setQueryData<Session>(authKeys.session(), () => ({
-      user: { ...current.user, onboardingCompletedAt },
+      user: { ...current.user, name: displayName ?? current.user.name, onboardingCompletedAt },
     }))
     void queryClient.invalidateQueries({ queryKey: defaultLocalityQueryOptions(viewerId).queryKey })
     void queryClient.invalidateQueries({ queryKey: profileKeys.self(viewerId) })
@@ -86,12 +92,46 @@ function OnboardingPage() {
       <OnboardingWizard
         key={viewerId}
         viewerId={viewerId}
-        isPartnerVisible={profile.data?.partnerDiscoverable}
+        isPartnerVisible={ownProfile.data?.partnerDiscoverable}
         renderEventPreview={(locality, categoryId) => (
           <OnboardingEventPreview
             key={categoryId}
             locality={locality}
             categoryId={categoryId}
+          />
+        )}
+        renderProfile={({
+          locality,
+          interestIds,
+          categories,
+          localities,
+          onBack,
+          onSkip,
+          onSave,
+          isPartnerVisibleChoice,
+        }) => (
+          <ProfileEditor
+            initial={{ name: user.name, bio: "", homeLocalityId: locality.id, interestIds }}
+            draft={draft?.viewerId === viewerId ? draft.profile : undefined}
+            categories={categories}
+            localities={localities}
+            onboarding={{
+              // the wizard takes one to three (#296)
+              minimumInterests: 1,
+              onBack: (profile) => {
+                setDraft({ viewerId, profile })
+                onBack()
+              },
+              onSkip,
+              renderBioSuggestion: (editor) => <OnboardingBioSuggestion {...editor} />,
+            }}
+            onSave={async (values, photo) => {
+              // A name carried over from sign-up should only be saved if the owner edited it.
+              const { name, ...preferences } = values
+              const payload = name === user.name ? preferences : { ...preferences, name }
+              // the decision's „Ukazovat mě v Najdi parťáka“, only when it was touched (PO 29. 11.)
+              await onSave(profileUpload(withPartnerChoice(payload, isPartnerVisibleChoice), photo))
+            }}
           />
         )}
         onFinish={finish}

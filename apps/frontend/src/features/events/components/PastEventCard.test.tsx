@@ -31,7 +31,15 @@ describe("PastEventCard", () => {
 
     expect(screen.getByText("Proběhlo")).toBeInTheDocument()
     expect(screen.getByText("Sešlo se 5 lidí · tvoje ★ 5")).toBeInTheDocument()
-    expect(screen.getByText("Pá 23. 10. · Kavárna Pražírna · Praha 8")).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "P" && el.textContent === "Pá 23. 10. · Kavárna Pražírna · Praha 8",
+      ),
+    ).toBeInTheDocument()
+    // the day once, in its <time>, not again in a hidden copy (QA-16)
+    expect(container.querySelectorAll("time")).toHaveLength(1)
+    expect(screen.getByText("Pá 23. 10.").tagName).toBe("TIME")
     expect(container.querySelector("img")).toHaveClass("saturate-40")
     expect(screen.getByText("23").parentElement).toHaveClass("bg-muted")
     expect(container.querySelector("[data-slot=capacity-track]")).toBeNull()

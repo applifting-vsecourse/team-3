@@ -112,18 +112,40 @@ export type EventManagementView = {
   requests: EventRequest[];
 };
 
-/** An event on its detail page (B-026). */
-export type EventDetail = PublicEvent & {
-  description: string | null;
-  approvalMode: 'open' | 'approval';
-  /** The organizer's e-mail for each sign-up to an open event (#86); the API shows it only to who manages it. */
-  emailOnJoin: boolean;
-  /** `private` = reachable through its link only; `members` = the group's members only. */
-  visibility: 'public' | 'private' | 'members';
-  /** `deleted` never leaves the service (404), `hidden` only to the superadmin (#308). */
-  status: 'published' | 'cancelled' | 'hidden' | 'deleted';
-  cancelReason: string | null;
+/** Who the event is for (#543): everyone, beginners, intermediate, advanced. */
+export const EVENT_LEVELS = [
+  'all',
+  'beginner',
+  'intermediate',
+  'advanced',
+] as const;
+export type EventLevel = (typeof EVENT_LEVELS)[number];
+
+/**
+ * The practical facts of an event (#543), each optional: null = not given,
+ * never shown. A price of 0 is free; an unknown price is null, never „free“.
+ */
+export type EventPracticalInfo = {
+  /** CZK per person, a whole number; 0 = free. */
+  priceCzk: number | null;
+  level: EventLevel | null;
+  /** „Co s sebou“, at most `WHAT_TO_BRING_MAX_LENGTH` characters. */
+  whatToBring: string | null;
 };
+
+/** An event on its detail page (B-026). */
+export type EventDetail = PublicEvent &
+  EventPracticalInfo & {
+    description: string | null;
+    approvalMode: 'open' | 'approval';
+    /** The organizer's e-mail for each sign-up to an open event (#86); the API shows it only to who manages it. */
+    emailOnJoin: boolean;
+    /** `private` = reachable through its link only; `members` = the group's members only. */
+    visibility: 'public' | 'private' | 'members';
+    /** `deleted` never leaves the service (404), `hidden` only to the superadmin (#308). */
+    status: 'published' | 'cancelled' | 'hidden' | 'deleted';
+    cancelReason: string | null;
+  };
 
 /** The detail and, for those taking part, who is coming (#174, `canSeeParticipants`). */
 export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
@@ -231,7 +253,7 @@ export type NewEvent = {
   groupId: string | null;
   /** `members` only for a group's event. */
   visibility: 'public' | 'members';
-};
+} & EventPracticalInfo;
 
 /** What the organizer may change on an event (B-028, #41): not the activity nor the way of joining. */
 export type EventChanges = Partial<
@@ -248,5 +270,8 @@ export type EventChanges = Partial<
     | 'minParticipants'
     | 'maxParticipants'
     | 'emailOnJoin'
+    | 'priceCzk'
+    | 'level'
+    | 'whatToBring'
   >
 >;
