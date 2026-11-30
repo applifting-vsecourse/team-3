@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
+import { homeKeys } from "@/features/events/api/homeQueryOptions"
 import { myEventRatingQueryOptions } from "@/features/events/api/ratingQueryOptions"
 import { EventActions } from "@/features/events/components/EventActions"
 import { EventDetailView, EVENTS_BACK } from "@/features/events/components/EventDetailView"
@@ -262,6 +263,8 @@ function EventDetailPage() {
                         queryKey: [...eventKeys.details(), eventId],
                       })
                       void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
+                      // named on its own, so the landing page stays fresh even if its key moves
+                      void queryClient.invalidateQueries({ queryKey: homeKeys.all() })
                     }}
                     // the dialog's state lives in the URL: the e-mail and the payment open it
                     onOpenChange={(isOpen) =>
