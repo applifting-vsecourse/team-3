@@ -253,17 +253,31 @@ export class GroupsService {
     // after the commit, as leaving an event does (#398); the leave stands
     // whatever happens to the notification
     for (const eventId of freed) {
-      try {
-        this.notifications.notify({
+      // each on its own: one that can't be scheduled doesn't skip the other (review #550)
+      this.scheduleSafely(
+        {
           type: 'participant-left',
           eventId,
           participantId: userId,
-        });
-      } catch (error) {
-        this.logger.warn(
-          `participant-left for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
-        );
-      }
+        },
+        eventId,
+      );
+      // the place is free for whoever waits for it (PO-08, #547)
+      this.scheduleSafely({ type: 'place-freed', eventId }, eventId);
+    }
+  }
+
+  /** Schedules a notification after the commit; a failure is logged, never thrown. */
+  private scheduleSafely(
+    notification: Parameters<NotificationService['notify']>[0],
+    eventId: string,
+  ): void {
+    try {
+      this.notifications.notify(notification);
+    } catch (error) {
+      this.logger.warn(
+        `${notification.type} for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
+      );
     }
   }
 

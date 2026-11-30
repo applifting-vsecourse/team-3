@@ -113,6 +113,10 @@ export type GroupFilters = {
   localityId?: string
   activityIds: string[]
   categoryIds: string[]
+  /** The name or the description, ignoring case and diacritics (#535). */
+  q?: string
+  /** Only groups with an upcoming event (#535). */
+  upcoming?: boolean
 }
 
 /** Body of POST /api/groups and PATCH /api/groups/:id (Figma D-06). */
