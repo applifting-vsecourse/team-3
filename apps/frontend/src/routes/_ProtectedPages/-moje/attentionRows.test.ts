@@ -41,10 +41,18 @@ describe("attentionRows (PO-12, #536)", () => {
     expect(attentionRows([organized({})], [aGroup("g1", admin, 0)], now)).toEqual([])
   })
 
-  it("an event with requests to decide → its management", () => {
+  it("an event with requests to decide → its detail at the requests (#557)", () => {
     expect(
       attentionRows([organized({ id: "e1", title: "Deskovky", pendingRequests: 2 })], [], now),
-    ).toEqual([{ kind: "event", id: "e1", title: "Deskovky", reason: "2 žádosti čekají" }])
+    ).toEqual([
+      {
+        kind: "event",
+        id: "e1",
+        title: "Deskovky",
+        reason: "2 žádosti čekají",
+        anchor: "zadosti",
+      },
+    ])
   })
 
   it("an event within 48 h below its minimum says when and how many, with the share hint", () => {
@@ -55,6 +63,8 @@ describe("attentionRows (PO-12, #536)", () => {
         title: "Běh",
         reason: "zítra v 17:30, do minima chybí 2",
         hint: "Pošli odkaz partě.",
+        // below the minimum without requests: the management in the detail (#557)
+        anchor: "sprava",
       },
     ])
   })
@@ -74,7 +84,11 @@ describe("attentionRows (PO-12, #536)", () => {
       [],
       now,
     )
-    expect(enough).toMatchObject({ reason: "2 žádosti čekají · zítra v 17:30, do minima chybí 2" })
+    expect(enough).toMatchObject({
+      reason: "2 žádosti čekají · zítra v 17:30, do minima chybí 2",
+      // the requests come first: they are what the organizer decides
+      anchor: "zadosti",
+    })
     expect(enough).not.toHaveProperty("hint")
 
     const [notEnough] = attentionRows([organized({ pendingRequests: 1, ...short })], [], now)
@@ -113,7 +127,13 @@ describe("attentionRows (PO-12, #536)", () => {
       now,
     )
     expect(rows).toEqual([
-      { kind: "event", id: "e1", title: "Deskovky", reason: "1 žádost čeká" },
+      {
+        kind: "event",
+        id: "e1",
+        title: "Deskovky",
+        reason: "1 žádost čeká",
+        anchor: "zadosti",
+      },
       { kind: "group", id: "g1", title: "Skupina g1", reason: "1 žádost o členství čeká" },
       { kind: "group", id: "g2", title: "Skupina g2", reason: "3 žádosti o členství čekají" },
     ])

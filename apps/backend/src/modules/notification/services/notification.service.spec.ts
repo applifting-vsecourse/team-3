@@ -164,7 +164,7 @@ describe('NotificationService.deliver', () => {
       expect(subject).toBe('Nová žádost o účast: Deskovky ve středu');
       expect(html).toContain('Jana Nováková');
       expect(html).toContain('Hraju rád a pozvu kamaráda.');
-      expect(html).toContain(`${frontendUrl}/akce/e1/sprava`);
+      expect(html).toContain(`${frontendUrl}/akce/e1#zadosti`);
     });
 
     it('a participant leaving: only the organizer, with who is still in', async () => {
@@ -182,7 +182,7 @@ describe('NotificationService.deliver', () => {
       expect(subject).toBe('Odhlášení z akce: Deskovky ve středu');
       expect(html).toContain('Jana Nováková');
       expect(html).toContain('3 z 6');
-      expect(html).toContain(`${frontendUrl}/akce/e1/sprava`);
+      expect(html).toContain(`${frontendUrl}/akce/e1#ucastnici`);
     });
 
     it('the organizer hears nothing of what they did themselves', async () => {

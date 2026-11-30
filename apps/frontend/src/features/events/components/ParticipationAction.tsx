@@ -58,6 +58,12 @@ type ParticipationActionProps = {
   onJoin: (message?: string | null) => Promise<EventDetail>
   onLeave: () => Promise<unknown>
   /**
+   * The organizer's primary action (#557), for who manages the event: the requests, sharing or
+   * writing, by its state — the page builds it. It took the place of „Spravovat akci“: the
+   * management is part of the detail now (PO 29. 11.).
+   */
+  organizerAction?: ReactNode
+  /**
    * Waiting for a place on a full event (PO-08, #547): „Čekat na místo“ instead of a disabled
    * „Plno“ for a signed-in user who doesn't manage it. Without it a full event is just „Plno“.
    */
@@ -82,7 +88,7 @@ type ParticipationActionProps = {
 /**
  * The one action of the event detail (B-032, Figma A-05 · Stavy): „Přijdu“
  * → „Máš místo“ right after joining, later „Jdu“ (#422), + „Odhlásit se“, „Plno“ with similar events nearby, the
- * sign-in for a visitor, and for the organizer „Spravovat akci“ with „Přijdu“
+ * sign-in for a visitor, and for the organizer their next step (#557) with „Přijdu“
  * beside it. An event with approval takes a request instead (A-05a, #53),
  * confirmed in a dialog with an optional message for the organizer (#175); a
  * rejected one points to similar events, as a full one does — neither is a
@@ -98,12 +104,13 @@ export function ParticipationAction({
   waitlist,
   outsideGroup,
   myEventStars,
+  organizerAction,
   now = new Date(),
 }: ParticipationActionProps) {
   const isOrganizer = viewer !== null && event.organizer.id === viewer.id
-  // in every state: who was coming still matters once the event is cancelled
-  // or has started (#43); the group's admins manage its events too (B-055)
-  const manage = event.canManage ? <ManageLink eventId={event.id} /> : null
+  // the group's admins manage its events too (B-055); a cancelled or started event has no next
+  // step (#183), who was coming is in the detail's „Správa akce“ (#557)
+  const manage = event.canManage && organizerAction ? organizerAction : null
 
   if (event.status === "cancelled") return manage ? <Row>{manage}</Row> : null
   // the superadmin's view of a deactivated event (#308): nobody joins it, the API says 404
@@ -212,20 +219,17 @@ export function ParticipationAction({
       </Row>
     )
   }
-  // Figma A-05 · Stavy › Vlastní akce: managing is the main action, joining sits beside it
-  // (Q12: the organizer joins without approval)
+  // Figma A-05 · Stavy › Vlastní akce: the organizer's next step is the main action, joining
+  // sits beside it (Q12: the organizer joins without approval); with no next step „Přijdu“ is it
   const canJoinAtOnce = isOrganizer || event.approvalMode === "open"
   // where the organizer finds the event again: not only in the toast after „Zveřejnit“, which
   // goes away (#281, review #278)
   const myEvents = isOrganizer ? <MyEventsNote /> : null
-  if (event.canManage && event.myParticipation === null && !event.isFull && canJoinAtOnce) {
+  if (manage && event.myParticipation === null && !event.isFull && canJoinAtOnce) {
     return (
       <Row>
         <div className="flex gap-2">
-          <ManageLink
-            eventId={event.id}
-            isPrimary
-          />
+          {manage}
           <JoinControl
             event={event}
             isOrganizer={isOrganizer}
@@ -299,7 +303,7 @@ type JoinControlProps = Pick<
 > & {
   now: Date
   isOrganizer: boolean
-  /** „Přijdu“ beside „Spravovat akci“: outline, the primary button stays one (Figma A-05 · Stavy). */
+  /** „Přijdu“ beside the organizer's next step (#557): outline, the primary button stays one (Figma A-05 · Stavy). */
   isSecondary?: boolean
 }
 
@@ -613,24 +617,6 @@ function ConfirmButton({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
-}
-
-function ManageLink({ eventId, isPrimary = false }: { eventId: string; isPrimary?: boolean }) {
-  return (
-    <Button
-      asChild
-      variant={isPrimary ? "default" : "outline"}
-      size="lg"
-      className={isPrimary ? "flex-1" : undefined}
-    >
-      <Link
-        to={ROUTES.manageEvent}
-        params={{ eventId }}
-      >
-        Spravovat akci
-      </Link>
-    </Button>
   )
 }
 

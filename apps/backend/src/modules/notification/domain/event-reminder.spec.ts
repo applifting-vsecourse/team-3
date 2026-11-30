@@ -188,7 +188,7 @@ describe('Czech wording', () => {
     expect(message.email.paragraphs[0]).toContain('je pozítří');
   });
 
-  it('the overview offers sharing the event page and cancelling in its management', () => {
+  it('the overview offers sharing the event page and cancelling on the detail', () => {
     const { email } = composeOrganizerOverview(
       reminderEvent(),
       before(23),
@@ -202,7 +202,8 @@ describe('Czech wording', () => {
     expect(email.links).toEqual([
       {
         label: 'Zrušit akci',
-        url: 'https://hobbyhub.test/akce/event-1/sprava',
+        // Zrušit is in the detail's action panel, not in „Správa akce“ (review #568)
+        url: 'https://hobbyhub.test/akce/event-1',
       },
     ]);
     expect(email.details).toContainEqual({
@@ -225,7 +226,7 @@ describe('Czech wording', () => {
       },
       {
         label: 'Zrušit akci',
-        url: 'https://hobbyhub.test/akce/event-1/sprava',
+        url: 'https://hobbyhub.test/akce/event-1',
       },
     ]);
   });
@@ -246,7 +247,7 @@ describe('Czech wording', () => {
       expect(email.links).toEqual([
         {
           label: 'Zrušit akci',
-          url: 'https://hobbyhub.test/akce/event-1/sprava',
+          url: 'https://hobbyhub.test/akce/event-1',
         },
       ]);
     },

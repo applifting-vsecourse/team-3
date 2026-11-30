@@ -190,7 +190,7 @@ describe("Moje › Akce › Proběhlé: the band's line", () => {
 })
 
 describe("Moje › Akce › Pořádám: „Vyžaduje pozornost“ (PO-12, #536)", () => {
-  it("the events' requests and the requests to join the groups I run, each to its management", async () => {
+  it("the events' requests to the detail's requests, the groups' to the group's management", async () => {
     await renderMy("/moje/akce?tab=poradam", {
       organizing: [withRequests, noRequests],
       groups: [deskovky, volejbal],
@@ -199,7 +199,7 @@ describe("Moje › Akce › Pořádám: „Vyžaduje pozornost“ (PO-12, #536)"
     const block = await screen.findByRole("region", { name: "Vyžaduje pozornost" })
     expect(within(block).getByRole("link", { name: /^Deskovky/ })).toHaveAttribute(
       "href",
-      "/akce/o1/sprava",
+      "/akce/o1#zadosti",
     )
     expect(
       within(block).getByRole("link", {

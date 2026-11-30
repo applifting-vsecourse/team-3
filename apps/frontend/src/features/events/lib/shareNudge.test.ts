@@ -9,6 +9,7 @@ const event = {
   myParticipation: "approved" as const,
   missingToMin: 2,
   startsAt: later,
+  canManage: false,
 }
 
 describe("shareNudge (PO-06, #533)", () => {
@@ -31,5 +32,11 @@ describe("shareNudge (PO-06, #533)", () => {
     expect(shareNudge({ ...event, status: "cancelled" }, now)).toBeNull()
     expect(shareNudge({ ...event, status: "hidden" }, now)).toBeNull()
     expect(shareNudge(event, later)).toBeNull()
+  })
+
+  // the organizer signed up for their own event below its minimum: their action (#557) is the
+  // main „Sdílet odkaz“ already, the nudge would be a second one
+  it("not for who manages the event", () => {
+    expect(shareNudge({ ...event, canManage: true }, now)).toBeNull()
   })
 })

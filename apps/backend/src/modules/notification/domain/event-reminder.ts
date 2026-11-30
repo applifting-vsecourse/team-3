@@ -188,8 +188,8 @@ export function composeParticipantReminder(
 
 /**
  * The organizer's overview: how many are missing to the minimum, the link to
- * share (the event page, which has „Sdílet“), and the management page to
- * cancel. With the paid plan on (`PREMIUM_ENABLED`, #354) also „Topovat akci“
+ * share (the event page, which has „Sdílet“), and the detail again to
+ * cancel (#557). With the paid plan on (`PREMIUM_ENABLED`, #354) also „Topovat akci“
  * (#69, PO 29. 11.): the event's detail with the topping dialog open
  * (`?topovat=1`), where the organizer uses a topping or buys one. Only when
  * `toppingRefusal` would let the organizer top it: not for a members-only or
@@ -204,7 +204,9 @@ export function composeOrganizerOverview(
   const missing = peopleCount(missingToMin(event));
   const title = `„${event.title}“`;
   const day = relativeDay(event.startsAt, now);
-  const management = eventUrl(frontendUrl, event.id, '/sprava');
+  // Upravit and Zrušit akci are in the detail's action panel, not in its „Správa akce“
+  // section (#557), and the panel has no anchor: the detail itself
+  const detail = eventUrl(frontendUrl, event.id);
   const offersTopping =
     isPremiumEnabled &&
     toppingRefusal(event, event.organizerUserId, now) === null;
@@ -225,8 +227,9 @@ export function composeOrganizerOverview(
         },
       ],
       quote: null,
-      action: { label: 'Sdílet odkaz', url: eventUrl(frontendUrl, event.id) },
+      action: { label: 'Sdílet odkaz', url: detail },
       links: [
+        // the detail opens the topping dialog on `?topovat=1` (#69)
         ...(offersTopping
           ? [
               {
@@ -235,7 +238,7 @@ export function composeOrganizerOverview(
               },
             ]
           : []),
-        { label: 'Zrušit akci', url: management },
+        { label: 'Zrušit akci', url: detail },
       ],
     },
   };

@@ -243,16 +243,18 @@ export const composeRatingInApp = (
 
 /**
  * Where a click on the upozornění leads, in the frontend. The organizer's
- * kinds lead to the event's management, where the request or the list is;
+ * kinds lead to the event's detail, to the anchor of its „Správa akce“ where
+ * the request or the list is (#557: no separate management page);
  * a group admin's to the group's; friends to the requests or the friend.
  */
 export const notificationPath = (type: InAppType, targetId: string): string => {
   const id = encodeURIComponent(targetId);
   switch (type) {
     case 'request_received':
+      return `/akce/${id}#zadosti`;
     case 'participant_joined':
     case 'participant_left':
-      return `/akce/${id}/sprava`;
+      return `/akce/${id}#ucastnici`;
     case 'request_approved':
     case 'request_rejected':
     case 'request_expired':
@@ -279,7 +281,7 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'friend_invite_joined':
       return `/uzivatele/${id}`;
     case 'event_rated':
-      return `/akce/${id}/sprava`;
+      return `/akce/${id}#hodnoceni`;
     case 'participant_rated':
       return '/profil';
   }

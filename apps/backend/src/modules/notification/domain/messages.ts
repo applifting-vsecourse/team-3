@@ -121,7 +121,8 @@ export const composeMessage = (
             : null,
           action: {
             label: 'Vyřídit žádost',
-            url: eventUrl(frontendUrl, event.id, '/sprava'),
+            // the requests in the detail's „Správa akce“ (#557)
+            url: eventUrl(frontendUrl, event.id, '#zadosti'),
           },
         },
       };
@@ -271,8 +272,8 @@ export const composeMessage = (
           ],
           quote: null,
           action: {
-            label: 'Spravovat akci',
-            url: eventUrl(frontendUrl, event.id, '/sprava'),
+            label: 'Zobrazit účastníky',
+            url: eventUrl(frontendUrl, event.id, '#ucastnici'),
           },
         },
       };
@@ -294,8 +295,8 @@ export const composeMessage = (
           ],
           quote: null,
           action: {
-            label: 'Spravovat akci',
-            url: eventUrl(frontendUrl, event.id, '/sprava'),
+            label: 'Zobrazit účastníky',
+            url: eventUrl(frontendUrl, event.id, '#ucastnici'),
           },
         },
       };

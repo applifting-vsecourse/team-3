@@ -319,7 +319,7 @@ describe("OrganizingEvents", () => {
     expect(screen.getByRole("region", { name: "Zrušené (1)" })).toHaveTextContent("Fotovycházka")
   })
 
-  it("opens each event's management and counts its requests on the card", async () => {
+  it("opens each event's detail and counts its requests on the card", async () => {
     get.mockReturnValue(
       asJson([
         organized({ id: "e1", title: "Deskovky", approvedCount: 4, pendingRequests: 2 }),
@@ -332,7 +332,7 @@ describe("OrganizingEvents", () => {
     const [deskovky, foto] = await screen.findAllByRole("listitem")
     expect(within(deskovky!).getByRole("link", { name: "Deskovky" })).toHaveAttribute(
       "href",
-      "/akce/e1/sprava",
+      "/akce/e1",
     )
     expect(within(deskovky!).getByText("4 z 12 · min. 4 · 2 žádosti")).toBeInTheDocument()
     expect(within(foto!).getByText("Zrušeno")).toBeInTheDocument()

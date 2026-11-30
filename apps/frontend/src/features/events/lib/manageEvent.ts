@@ -1,3 +1,5 @@
+import { requestsWaitingLabel } from "@/lib/requestCount"
+
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 
 /**
@@ -69,4 +71,40 @@ export function eventEmptySteps(
     toMinimum,
     "Po akci si navzájem dáte hodnocení.",
   ]
+}
+
+/**
+ * Where the organizer's part of the detail starts and its lists (#557): old links to
+ * `/akce/:id/sprava`, the upozornění and the e-mails land on them.
+ */
+export const MANAGEMENT_ANCHORS = {
+  section: "sprava",
+  requests: "zadosti",
+  participants: "ucastnici",
+  ratings: "hodnoceni",
+} as const
+
+/** The organizer's next step on the detail (#557): the requests first, then as in the management (#371). */
+export type OrganizerStep = { action: "requests" | "share" | "write"; text: string }
+
+/**
+ * What the organizer should do next on the detail (#557, PO 29. 11.): waiting requests come
+ * first — nobody gets in until they are decided — then the management's own next step
+ * (`eventNextStep`). Requests count only while they can still be decided.
+ */
+export function organizerStep(
+  event: Pick<EventDetail, "approvalMode" | "status" | "startsAt" | "missingToMin" | "isFull">,
+  requestCount: number | undefined,
+  recipientCount: number | undefined,
+  canWrite: boolean,
+  now: Date = new Date(),
+): OrganizerStep | null {
+  const canDecide = showsRequests(event) && event.status === "published" && event.startsAt > now
+  if (canDecide && requestCount !== undefined && requestCount > 0) {
+    return {
+      action: "requests",
+      text: `${requestsWaitingLabel(requestCount)} na tvoje rozhodnutí.`,
+    }
+  }
+  return eventNextStep(event, recipientCount, canWrite, now)
 }

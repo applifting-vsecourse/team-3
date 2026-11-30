@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 
 import { TabBar, TabBarItem } from "@/components/TabBar/TabBar"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
@@ -19,7 +19,10 @@ type ManagementTab = {
 
 type ManagementTabsProps = {
   tabs: ManagementTab[]
-  /** The tab a phone opens on; the first one that isn't hidden by default. */
+  /**
+   * The tab a phone opens on; the first one that isn't hidden by default. When it changes later
+   * (a link to `#zadosti` while the participants are open, #557), the phone switches to it.
+   */
   defaultValue?: string
 }
 
@@ -34,9 +37,17 @@ type ManagementTabsProps = {
 export function ManagementTabs({ tabs, defaultValue }: ManagementTabsProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const shown = tabs.filter((tab) => !tab.isHidden)
+  const [value, setValue] = useState(defaultValue ?? shown[0]?.value)
+  // a new tab asked for (the anchor changed): follow it while rendering, not in an effect
+  const [askedFor, setAskedFor] = useState(defaultValue)
+  if (defaultValue !== askedFor) {
+    setAskedFor(defaultValue)
+    if (defaultValue) setValue(defaultValue)
+  }
   return (
     <Tabs
-      defaultValue={defaultValue ?? shown[0]?.value}
+      value={value}
+      onValueChange={setValue}
       className="md:gap-8"
     >
       {/* one list left: its own heading names it, a single tab would only repeat it */}

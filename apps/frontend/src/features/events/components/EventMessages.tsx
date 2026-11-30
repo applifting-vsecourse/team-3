@@ -82,9 +82,7 @@ export function EventMessages({
       ) : messages.length === 0 ? (
         <p className="text-muted-foreground">
           {isOrganizer
-            ? writeAction
-              ? "Zatím tu žádná zpráva není. Účastníkům napíšeš přes „Napsat účastníkům“."
-              : "Zatím tu žádná zpráva není. Účastníkům napíšeš přes „Napsat účastníkům“ ve správě akce."
+            ? "Zatím tu žádná zpráva není. Účastníkům napíšeš přes „Napsat účastníkům“."
             : "Zatím tu žádná zpráva není. Až organizátor něco napíše, uvidíš to tady a přijde ti to e-mailem."}
         </p>
       ) : (
