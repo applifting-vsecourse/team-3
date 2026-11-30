@@ -15,19 +15,22 @@ describe("PersonRow profile link", () => {
     )
     expect(screen.getByRole("link", { name: "Jana" })).toHaveAttribute("href", "/uzivatele/user-1")
   })
-  it("leads from the avatar to the same profile, without a second stop for a keyboard (#289)", async () => {
+  it("has one link per person, named by the name — the avatar is no second, nameless link (QA-08)", async () => {
     const { container } = await renderWithRouter(
       <PersonRow
         name="Jana Nováková"
         userId="user-1"
+        description="Organizátorka"
       />,
     )
-    // one link for assistive tech and the tab order: the name
     expect(screen.getAllByRole("link")).toHaveLength(1)
-    const avatarLink = container.querySelector('a[aria-hidden="true"]')
-    expect(avatarLink).toHaveAttribute("href", "/uzivatele/user-1")
-    expect(avatarLink).toHaveAttribute("tabindex", "-1")
-    expect(avatarLink).toHaveTextContent("JN")
+    expect(container.querySelectorAll("a")).toHaveLength(1)
+    expect(screen.getByRole("link", { name: "Jana Nováková" })).toHaveAttribute(
+      "href",
+      "/uzivatele/user-1",
+    )
+    // the initials stay out of the link's name and of the tree
+    expect(screen.getByText("JN").closest("[aria-hidden='true']")).not.toBeNull()
   })
   it("keeps a group or an unspecified person as plain text", async () => {
     await renderWithRouter(

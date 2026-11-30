@@ -458,15 +458,21 @@ describe("EventForm", () => {
 
     for (const message of [
       "Vyplň název akce",
-      "Akce potřebuje aktivitu",
-      "Akce potřebuje lokalitu",
+      "Vyber aktivitu",
+      "Vyber lokalitu",
       "Vyber místo na mapě",
       "Vyplň adresu",
       "Akce potřebuje datum",
       "Vyplň začátek",
       "Vyplň minimum",
     ]) {
-      expect(await screen.findByText(message)).toBeInTheDocument()
+      // „Vyber aktivitu/lokalitu“ is the field's placeholder too (QA-16): the message is one more
+      expect((await screen.findAllByText(message)).at(-1)).toBeInTheDocument()
+    }
+    for (const message of ["Vyber aktivitu", "Vyber lokalitu"]) {
+      expect(
+        screen.getByText(message, { selector: "[data-slot=form-message]" }),
+      ).toBeInTheDocument()
     }
     // PO 26. 11.: the maximum is optional
     expect(screen.queryByText("Vyplň maximum")).not.toBeInTheDocument()
