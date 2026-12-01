@@ -5,7 +5,15 @@ import {
   plusValidUntilAfterPayment,
   pragueMonthOf,
   startOfPragueMonth,
+  type PaymentType,
 } from '@/modules/premium/domain/plan';
+import {
+  isPromotionRunning,
+  promotionBalance,
+  promotionEndsAt,
+  promotionRefusal,
+  type PromotionRefusal,
+} from '@/modules/premium/domain/promotion';
 import {
   pickToppingSource,
   toppingBalance,
@@ -30,7 +38,7 @@ export type ToppingCounts = {
 export type PaymentRow = {
   id: string;
   userId: string;
-  type: 'subscription' | 'promotion';
+  type: PaymentType;
   eventId: string | null;
   amount: number;
   status: 'pending' | 'confirmed' | 'rejected';
@@ -51,6 +59,16 @@ const paymentSelect = {
 
 /** What confirming did: confirmed now, had been confirmed before (a retry), or no such payment. */
 export type ConfirmResult = 'confirmed' | 'already-confirmed' | 'not-found';
+
+export type PromoteResult =
+  | { ok: true; id: string; source: ToppingSource; endsAt: Date }
+  | { ok: false; refusal: PromotionRefusal | 'NO_PROMOTIONS' | 'NOT_FOUND' };
+
+/** The event as the promotion's rules need it (#104), with its running promotion's end. */
+export type PromotionEvent = Omit<ToppingEvent, 'promotedUntil'> & {
+  /** Until when it is recommended; null when no promotion of it runs. */
+  recommendedUntil: Date | null;
+};
 
 export type TopResult =
   | { ok: true; source: ToppingSource; endsAt: Date }
@@ -135,9 +153,77 @@ export class PremiumRepository {
     });
   }
 
+  /** The counts behind the promotions' balance (#104), as `toppingCounts` for the toppings. */
+  async promotionCounts(
+    userId: string,
+    now: Date,
+    db: Db = this.prisma,
+  ): Promise<ToppingCounts> {
+    const month = pragueMonthOf(now);
+    const [
+      usedFromPlanThisMonth,
+      purchasedPaid,
+      purchasedUsed,
+      creditedFromPlanThisMonth,
+    ] = await Promise.all([
+      db.eventPromotion.count({
+        where: { userId, source: 'plan', period: month, refundedAt: null },
+      }),
+      db.payment.count({
+        where: { userId, type: 'event_promotion', status: 'confirmed' },
+      }),
+      db.eventPromotion.count({
+        where: { userId, source: 'purchased', refundedAt: null },
+      }),
+      db.eventPromotion.count({
+        where: {
+          userId,
+          source: 'plan',
+          period: { not: month },
+          refundedAt: { gte: startOfPragueMonth(now) },
+        },
+      }),
+    ]);
+    return {
+      usedFromPlanThisMonth,
+      creditedFromPlanThisMonth,
+      purchasedPaid,
+      purchasedUsed,
+    };
+  }
+
+  /** The event as the promotion's rules need it; null when it doesn't exist. */
+  async findPromotionEvent(
+    eventId: string,
+    now: Date,
+  ): Promise<PromotionEvent | null> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: {
+        organizerUserId: true,
+        status: true,
+        visibility: true,
+        startsAt: true,
+        promotions: {
+          where: {
+            refundedAt: null,
+            startsAt: { lte: now },
+            endsAt: { gt: now },
+          },
+          select: { endsAt: true },
+          orderBy: { endsAt: 'desc' },
+          take: 1,
+        },
+      },
+    });
+    if (!event) return null;
+    const { promotions, ...rest } = event;
+    return { ...rest, recommendedUntil: promotions[0]?.endsAt ?? null };
+  }
+
   createPayment(data: {
     userId: string;
-    type: 'subscription' | 'promotion';
+    type: PaymentType;
     amount: number;
     eventId: string | null;
   }): Promise<PaymentRow> {
@@ -241,6 +327,64 @@ export class PremiumRepository {
         data: { promotedUntil: endsAt },
       });
       return { ok: true, source, endsAt };
+    });
+  }
+
+  /**
+   * Promotes the event with one of the user's promotions (#104), as `topEvent` tops it: the
+   * user's balance and the event's row are locked, checked and written in one transaction, so
+   * two tabs neither spend one promotion twice nor promote the event twice. The audience hears
+   * of it from the scheduler (`notifiedAt` stays null here), never in this request.
+   */
+  promoteEvent(
+    eventId: string,
+    userId: string,
+    now: Date,
+    isPremiumEnabled: boolean,
+  ): Promise<PromoteResult> {
+    return this.prisma.$transaction(async (db) => {
+      await this.lockUser(db, userId);
+      const rows = await db.$queryRaw<Omit<ToppingEvent, 'promotedUntil'>[]>`
+        SELECT "organizerUserId", "status"::text AS "status", "visibility"::text AS "visibility", "startsAt"
+        FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
+      const event = rows[0];
+      if (!event) return { ok: false, refusal: 'NOT_FOUND' };
+      const running = await db.eventPromotion.findMany({
+        where: { eventId, refundedAt: null, endsAt: { gt: now } },
+        select: { startsAt: true, endsAt: true, refundedAt: true },
+      });
+      const refusal = promotionRefusal(
+        event,
+        running.some((promotion) => isPromotionRunning(promotion, now)),
+        userId,
+        now,
+      );
+      if (refusal) return { ok: false, refusal };
+      const plan = planOf(
+        await this.plusValidUntil(userId, db),
+        now,
+        isPremiumEnabled,
+      );
+      const source = pickToppingSource(
+        promotionBalance({
+          plan,
+          ...(await this.promotionCounts(userId, now, db)),
+        }),
+      );
+      if (!source) return { ok: false, refusal: 'NO_PROMOTIONS' };
+      const endsAt = promotionEndsAt(now, event.startsAt);
+      const { id } = await db.eventPromotion.create({
+        data: {
+          userId,
+          eventId,
+          source,
+          period: source === 'plan' ? pragueMonthOf(now) : null,
+          startsAt: now,
+          endsAt,
+        },
+        select: { id: true },
+      });
+      return { ok: true, id, source, endsAt };
     });
   }
 

@@ -28,7 +28,10 @@ import {
   createImage,
   deleteImage,
 } from '@/modules/image/repositories/image.repository';
-import { refundGroupEventToppings } from '@/modules/premium/repositories/topping-refund';
+import {
+  refundGroupEventPromotions,
+  refundGroupEventToppings,
+} from '@/modules/premium/repositories/topping-refund';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import {
@@ -450,8 +453,9 @@ export class GroupRepository {
         where: { ...upcoming, status: 'hidden' },
         data: cancel,
       });
-      // their running toppings go back to the organizers, as with any cancel (#69)
+      // their running toppings and promotions go back to the organizers, as with any cancel (#69, #104)
       await refundGroupEventToppings(tx, id, at);
+      await refundGroupEventPromotions(tx, id, at);
       return cancelled.map((event) => event.id);
     });
   }

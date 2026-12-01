@@ -12,24 +12,41 @@ import type { RequestPlan } from '@/modules/friendship/domain/request-limit';
 export const PLANS = ['free', 'plus'] as const satisfies readonly RequestPlan[];
 export type Plan = (typeof PLANS)[number];
 
-/** What the simulated payment sells: a month of Plus, or one topping. */
-export const PRODUCTS = ['plus', 'topping'] as const;
+/** What the simulated payment sells: a month of Plus, one topping, or one promotion (#104). */
+export const PRODUCTS = ['plus', 'topping', 'promotion'] as const;
 export type Product = (typeof PRODUCTS)[number];
 
-/** Kč, whole crowns. A proposal for the PO (#354), in one place. */
-export const PRICES: Record<Product, number> = { plus: 99, topping: 49 };
+/**
+ * Kč, whole crowns. A proposal for the PO (#354), in one place. A promotion reaches up to 200
+ * people with an upozornění, so it costs more than a topping; a month of Plus holds one.
+ */
+export const PRICES: Record<Product, number> = {
+  plus: 99,
+  topping: 49,
+  promotion: 99,
+};
 
 /** Toppings in a month of Plus (PO 29. 11.). */
 export const PLUS_TOPPINGS_PER_MONTH = 3;
 
-/** The Payment row's type for each product (schema `PaymentType`). */
-export const PAYMENT_TYPE_OF: Record<Product, 'subscription' | 'promotion'> = {
+/**
+ * The Payment row's type (schema `PaymentType`). `promotion` is a topping (its name stayed
+ * from B-070); a promotion of an event (#104) is `event_promotion`.
+ */
+export type PaymentType = 'subscription' | 'promotion' | 'event_promotion';
+
+export const PAYMENT_TYPE_OF: Record<Product, PaymentType> = {
   plus: 'subscription',
   topping: 'promotion',
+  promotion: 'event_promotion',
 };
 
-export const productOf = (type: 'subscription' | 'promotion'): Product =>
-  type === 'subscription' ? 'plus' : 'topping';
+export const productOf = (type: PaymentType): Product =>
+  type === 'subscription'
+    ? 'plus'
+    : type === 'promotion'
+      ? 'topping'
+      : 'promotion';
 
 /**
  * The user's plan at the moment: Plus while a paid month lasts. With the paid plan switched off
