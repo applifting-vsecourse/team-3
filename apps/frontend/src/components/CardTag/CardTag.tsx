@@ -1,4 +1,13 @@
-import { Check, Clock, Flag, Lock, Settings2, TrendingUp, type LucideIcon } from "lucide-react"
+import {
+  Check,
+  Clock,
+  Flag,
+  Lock,
+  Settings2,
+  Sparkles,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
@@ -19,6 +28,8 @@ export type CardTagKind =
   | "members-only"
   // a topped event (#69, #354): paid placement is never hidden (team 17. 11.)
   | "promoted"
+  // promoted to the viewer (#104): their interest, near their home; says why, never „reklama“
+  | "recommended"
 
 const TAGS: Record<CardTagKind, { label: string; icon: LucideIcon }> = {
   organizer: { label: "Pořádám", icon: Flag },
@@ -28,6 +39,7 @@ const TAGS: Record<CardTagKind, { label: string; icon: LucideIcon }> = {
   member: { label: "Jsi členem", icon: Check },
   "members-only": { label: "Jen pro členy", icon: Lock },
   promoted: { label: "Topováno", icon: TrendingUp },
+  recommended: { label: "Doporučeno", icon: Sparkles },
 }
 
 /**

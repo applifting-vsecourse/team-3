@@ -168,10 +168,12 @@ export function EventCard({
             {event.title}
           </Link>
         </Title>
-        {/* a topped event says so, at the top of the card (#69); after the title in the DOM */}
-        {event.isPromoted && !isCancelled ? (
+        {/* a topped event says so, at the top of the card (#69); after the title in the DOM.
+            Promoted to the viewer (#104) says „Doporučeno“ instead: the reason it is in their
+            section, and one paid tag is enough */}
+        {(event.isRecommended || event.isPromoted) && !isCancelled ? (
           <CardTag
-            kind="promoted"
+            kind={event.isRecommended ? "recommended" : "promoted"}
             className="order-first w-fit"
           />
         ) : null}

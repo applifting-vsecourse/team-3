@@ -386,4 +386,18 @@ describe("EventCard", () => {
 
     expect(screen.queryByText(/hodnocení/)).not.toBeInTheDocument()
   })
+
+  it("promoted to the viewer (#104) says „Doporučeno“ at the top, one tag even when topped too", async () => {
+    await renderWithRouter(
+      <EventCard event={{ ...anEvent(), isPromoted: true, isRecommended: true }} />,
+    )
+    expect(screen.getByText("Doporučeno")).toBeInTheDocument()
+    expect(screen.queryByText("Topováno")).not.toBeInTheDocument()
+  })
+
+  it("a topped event without a recommendation keeps „Topováno“", async () => {
+    await renderWithRouter(<EventCard event={{ ...anEvent(), isPromoted: true }} />)
+    expect(screen.getByText("Topováno")).toBeInTheDocument()
+    expect(screen.queryByText("Doporučeno")).not.toBeInTheDocument()
+  })
 })
