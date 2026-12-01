@@ -120,7 +120,7 @@ Rozhodnutí PO (29. 11., #552): organizátor dostane den před akcí připomínk
 
 ## Nastavení e-mailů (PO-13)
 
-Uživatel si v `/profil/upravit` (sekce „E-maily“ ve sloupci Účet) vypne skupiny e-mailů; výchozí je vše zapnuté. Upozornění v centru chodí vždy, ověření e-mailu a heslo jdou mimo tento modul a nevypínají se. Uloženo jako čtyři sloupce na `User` (výchozí `true`), API `GET`/`PATCH /api/notifications/email-preferences` (jen vlastní, `PATCH` mění jen poslané vypínače). Každý e-mail z tohoto modulu má v patičce odkaz „Nastavení e-mailů“ na `/profil/upravit` (`emailSettingsUrl`); ověřovací a heslový e-mail ho nemají. Sloupce jsou i v exportu dat (`profile.emailPreferences`).
+Uživatel si v `/profil/upravit` (sekce „E-maily“ ve sloupci Účet) vypne skupiny e-mailů; výchozí je vše zapnuté. Upozornění v centru chodí vždy, ověření e-mailu a heslo jdou mimo tento modul a nevypínají se. Uloženo jako pět sloupců na `User` (výchozí `true`), API `GET`/`PATCH /api/notifications/email-preferences` (jen vlastní, `PATCH` mění jen poslané vypínače). Každý e-mail z tohoto modulu má v patičce odkaz „Nastavení e-mailů“ na `/profil/upravit` (`emailSettingsUrl`); ověřovací a heslový e-mail ho nemají. Sloupce jsou i v exportu dat (`profile.emailPreferences`).
 
 | Vypínač (sloupec)                                        | Druhy                                                                                                                                      |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -128,6 +128,7 @@ Uživatel si v `/profil/upravit` (sekce „E-maily“ ve sloupci Účet) vypne s
 | Změny a zrušení akcí, na které jdu (`emailEventUpdates`) | `event-changed`, `event-cancelled`, `event-hidden-participants`                                                                            |
 | Žádosti a přátelé (`emailRequests`)                      | `request-received`, `request-decided`, `participant-joined`, `participant-left`, `group-join-request`, `group-request-decided`, `friend-*` |
 | Zprávy organizátorů a oznámení skupin (`emailMessages`)  | `event-message`, `group-announcement`                                                                                                      |
+| Doporučené akce v okolí (`emailRecommendations`, #104)   | `event-promoted` (nejvýš jeden za 7 dní; vypínač je vidět jen s `PREMIUM_ENABLED`)                                                         |
 
 Přiřazení dělá čistá funkce `emailGroupOf` v `domain/email-preferences.ts`; `emailAllowed` ji `NotificationService`, `EventReminderService` i výzva k hodnocení volají před každým e-mailem. Druh, který v tabulce není (nový, např. `place-freed`), se posílá vždy, dokud ho někdo do skupiny nezařadí. Záměrně mimo skupiny je `event-hidden`: zpráva superadmina organizátorovi s důvodem deaktivace. `participant-joined` navíc dál potřebuje `emailOnJoin` u akce.
 
@@ -140,6 +141,14 @@ Přiřazení dělá čistá funkce `emailGroupOf` v `domain/email-preferences.ts
 Jednou na žadatele a akci to hlídá stejný `NotificationLog` jako výše, klíč `request-expired:<eventId>:<userId>`: rezervace před odesláním, uvolnění při chybě (nejvýš tři pokusy), po přijetí e-mailu zůstane jako odeslané, takže to platí i přes restarty a víc instancí. Po rezervaci se znovu ověří, že žádost pořád čeká. Upozornění v centru se zapíše před e-mailem a při dalším pokusu se znovu nezapisuje, když už existuje. Omezení evidence (žádná společná transakce s transportem) platí stejně jako u výzvy k hodnocení.
 
 V Moje › Akce se čekající žádost po začátku akce už neukazuje (`buildMyEventsWhere`).
+
+## Propagace akce (#104)
+
+`PromotionNotificationService` řekne lidem, kterým propagovaná akce sedí (zájem o její aktivitu, domov do 25 km, nejvýš 200 nejbližších, ne organizátor ani kdo už na akci je; pravidla v `premium/domain/promotion.ts`). Nikdy v požadavku organizátora: `PremiumService.promoteEvent` jen zavolá `schedule()` (`setImmediate`), dál běží stejný plánovač jako připomínky (každých 15 minut a po startu). Jen s `PREMIUM_ENABLED`.
+
+1. Upozornění `event_promoted` („Akce podle tvých zájmů kousek od tebe: „{akce}“, so 5. 12. v 17:00“, proklik na detail akce) se zapíše jednou: v jedné transakci se zámkem řádku propagace, jen když `notifiedAt` je prázdné, a nastaví ho. Všechna mají stejné `createdAt`, podle něj e-maily najdou stejné lidi.
+2. E-mail jen se zapnutým „Doporučené akce v okolí“, ověřenou adresou, nezablokovaným a nesmazaným účtem. Nejvýš jeden e-mail o propagaci za 7 dní: pod zámkem uživatele (`pg_advisory_xact_lock`) se podívá na poslední odeslaný nebo právě odesílaný řádek `notification_log` typu `event-promoted` a jen při „send“ (`promotionEmailDecision`) si e-mail rezervuje. Klíč `event-promoted:<promotionId>:<userId>`, stejné rezervace a nejvýš tři pokusy jako u připomínek. Když už nic nečeká na další pokus, nastaví se `emailedAt`.
+3. Zrušená akce (propagace vrácená) není splatná, takže co neodešlo, už neodejde.
 
 ## Omezení okamžitých upozornění
 

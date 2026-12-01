@@ -29,9 +29,10 @@ Schéma vzniklo v rámci #47 (testovací data), protože bez něj nešla data na
 | `ParticipantRating` | `participant_rating` | Hodnocení účastníka organizátorem akce                                                                                                          | B-060, #180         | ne       |
 | `Report`            | `report`             | Nahlášení uživatele, akce, skupiny nebo hodnocení                                                                                               | B-061               | ne       |
 | `ModerationAction`  | `moderation_action`  | Zásah superadmina a jeho vrácení                                                                                                                | B-063               | ne       |
-| `Payment`           | `payment`            | Simulovaná platba kartou: měsíc tarifu Plus nebo jedno dokoupené topování (#354)                                                                | B-070, #354         | ne       |
+| `Payment`           | `payment`            | Simulovaná platba kartou: měsíc tarifu Plus, jedno dokoupené topování nebo jedna propagace (#354, #104)                                         | B-070, #354         | ne       |
 | `Subscription`      | `subscription`       | Tarif Plus: do kdy je zaplacený (`validUntil`, #354)                                                                                            | B-071, #354         | ne       |
 | `Topping`           | `topping`            | Jedno použité topování akce: z tarifu Plus (3 za měsíc), nebo dokoupené (enum `topping_source`, #69)                                            | B-073, #69          | ne       |
+| `EventPromotion`    | `event_promotion`    | Jedna propagace akce lidem se stejným zájmem v okolí: z tarifu Plus (1 za měsíc), nebo dokoupená; `notifiedAt`/`emailedAt` pro plánovač (#104)  | B-074, #104         | ne       |
 | `SeedState`         | `seed_state`         | Verze testovacích dat v databázi, podle ní seed pozná, že má data vyměnit                                                                       | #181                | –        |
 
 Tabulky `session`, `account` a `verification` spravuje BetterAuth (přihlášení, ověření e-mailu, obnova hesla).
@@ -249,6 +250,8 @@ erDiagram
     User ||--o| Subscription : "tarif Plus"
     User ||--o{ Topping : "topuje"
     Event ||--o{ Topping : "topování"
+    User ||--o{ EventPromotion : "propaguje"
+    Event ||--o{ EventPromotion : "propagace"
 
     Rating {
         string id PK
@@ -291,8 +294,8 @@ erDiagram
     Payment {
         string id PK
         string userId FK
-        payment_type type "subscription / promotion"
-        string eventId FK "jen u topování"
+        payment_type type "subscription / promotion (topování) / event_promotion (#104)"
+        string eventId FK "jen u topování a propagace"
         int amount "Kč"
         payment_status status "pending / confirmed, rejected se nepoužívá"
         string confirmedById FK "z návrhu B-070, simulace ho nevyplňuje"
@@ -312,6 +315,18 @@ erDiagram
         datetime startsAt
         datetime endsAt "nejvýš 3 dny, nejdéle do začátku akce"
         datetime refundedAt "vráceno při zrušení akce"
+    }
+    EventPromotion {
+        string id PK
+        string userId FK
+        string eventId FK
+        topping_source source "plan / purchased"
+        string period "YYYY-MM pražského měsíce, jen u plan"
+        datetime startsAt
+        datetime endsAt "nejvýš 3 dny, nejdéle do začátku akce"
+        datetime refundedAt "vráceno při zrušení akce"
+        datetime notifiedAt "kdy plánovač zapsal upozornění (jednou)"
+        datetime emailedAt "kdy plánovač dokončil e-maily"
     }
 ```
 
