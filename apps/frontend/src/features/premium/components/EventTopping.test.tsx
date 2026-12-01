@@ -31,10 +31,10 @@ const renderTopping = (props: Partial<Parameters<typeof EventTopping>[0]> = {}) 
     </QueryClientProvider>,
   )
 
-describe("EventTopping: who sees „Topovat akci“ (#69)", () => {
+describe("EventTopping: who sees „Zviditelnit akci“ (#69, #104)", () => {
   it("the organizer of a published event ahead", () => {
     renderTopping()
-    expect(screen.getByRole("button", { name: "Topovat akci" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Zviditelnit akci" })).toBeInTheDocument()
   })
 
   it.each(["members", "private"])(
@@ -42,7 +42,7 @@ describe("EventTopping: who sees „Topovat akci“ (#69)", () => {
     (visibility) => {
       renderTopping({ event: { ...event, visibility } })
       expect(
-        screen.queryByRole("button", { name: /Topovat akci|Topováno/ }),
+        screen.queryByRole("button", { name: /Zviditelnit akci|Topováno/ }),
       ).not.toBeInTheDocument()
     },
   )
@@ -60,7 +60,7 @@ describe("EventTopping: who sees „Topovat akci“ (#69)", () => {
     ["the paid plan switched off", { isEnabled: false }],
   ])("nobody else: %s", (_, props) => {
     renderTopping({ ...props, isOpen: true })
-    expect(screen.queryByRole("button", { name: /Topov/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Topov|Zviditelnit/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 })

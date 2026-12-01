@@ -1,11 +1,11 @@
 import { z } from "zod"
 
 /**
- * `/platba?produkt=plus|topovani&akce=<eventId>` (#354): what is bought, and the event whose
- * topping dialog the payment came from (#69). Anything else is Plus without an event.
+ * `/platba?produkt=plus|topovani|propagace&akce=<eventId>` (#354): what is bought, and the event
+ * whose dialog the payment came from (#69, #104). Anything else is Plus without an event.
  */
 export const paymentSearchSchema = z.object({
-  produkt: z.enum(["plus", "topovani"]).optional().catch(undefined),
+  produkt: z.enum(["plus", "topovani", "propagace"]).optional().catch(undefined),
   akce: z.string().min(1).max(64).optional().catch(undefined),
 })
 export type PaymentSearch = z.infer<typeof paymentSearchSchema>
@@ -17,6 +17,8 @@ export type PaymentSearch = z.infer<typeof paymentSearchSchema>
  */
 export const eventDetailSearchSchema = z.object({
   topovat: z.literal(1).optional().catch(undefined),
+  /** The same dialog on its promotion tab (#104): the way back from paying for a promotion. */
+  propagovat: z.literal(1).optional().catch(undefined),
 })
 export type EventDetailSearch = z.infer<typeof eventDetailSearchSchema>
 

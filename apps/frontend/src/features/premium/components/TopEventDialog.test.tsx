@@ -19,8 +19,12 @@ vi.mock("@/lib/api-client", () => ({
 vi.mock("sonner", () => ({ toast }))
 
 const plans = {
-  prices: { plus: 99, topping: 49 },
+  prices: { plus: 99, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
+  plusPromotionsPerMonth: 1,
+  promotionDays: 3,
+  promotionRadiusKm: 25,
+  promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 20, plus: 50 },
 }
@@ -40,12 +44,29 @@ const state = (overrides: Record<string, unknown> = {}) => ({
 })
 const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
 
+const promotionState = (overrides: Record<string, unknown> = {}) => ({
+  refusal: null,
+  recommendedUntil: null,
+  endsAtIfPromotedNow: "2026-12-02T10:00:00.000Z",
+  promotions: balance(1),
+  plan: "plus",
+  ...overrides,
+})
+
 let toppingAnswer: () => unknown
+let promotionAnswer: () => unknown
 beforeEach(() => {
   toppingAnswer = () => answer(state())
+  promotionAnswer = () => answer(promotionState())
   api.get
     .mockReset()
-    .mockImplementation((url: string) => (url === "plans" ? answer(plans) : toppingAnswer()))
+    .mockImplementation((url: string) =>
+      url === "plans"
+        ? answer(plans)
+        : url === "events/e1/promotion"
+          ? promotionAnswer()
+          : toppingAnswer(),
+    )
   api.post.mockReset().mockReturnValue(
     answer({
       promotedUntil: "2026-12-02T10:00:00.000Z",
@@ -60,9 +81,11 @@ beforeEach(() => {
 function Harness({
   isInitiallyOpen = false,
   onChange = vi.fn(),
+  missingToMin = 0,
 }: {
   isInitiallyOpen?: boolean
   onChange?: (isNowOpen: boolean) => void
+  missingToMin?: number
 }) {
   const [isOpen, setIsOpen] = useState(isInitiallyOpen)
   return (
@@ -70,6 +93,7 @@ function Harness({
       eventId="e1"
       viewerId="org"
       isPromoted={false}
+      missingToMin={missingToMin}
       isOpen={isOpen}
       onOpenChange={(isNowOpen) => {
         onChange(isNowOpen)
@@ -80,7 +104,11 @@ function Harness({
 }
 
 const renderDialog = (
-  props: { isInitiallyOpen?: boolean; onChange?: (open: boolean) => void } = {},
+  props: {
+    isInitiallyOpen?: boolean
+    onChange?: (open: boolean) => void
+    missingToMin?: number
+  } = {},
 ) =>
   renderWithRouter(
     <QueryClientProvider
@@ -93,7 +121,7 @@ const renderDialog = (
 describe("TopEventDialog (#69, PO 29. 11.)", () => {
   it("a topping left: „Použít 1 ze 3 topování?“, until when, Potvrdit / Zrušit", async () => {
     await renderDialog()
-    await userEvent.click(screen.getByRole("button", { name: "Topovat akci" }))
+    await userEvent.click(screen.getByRole("button", { name: "Zviditelnit akci" }))
 
     const dialog = await screen.findByRole("dialog", { name: "Použít 1 ze 3 topování?" })
     expect(dialog).toHaveAccessibleDescription(
@@ -158,6 +186,7 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
       answer(
         state({
           toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: "2026-11-30T23:00:00.000Z" },
+          promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
         }),
       )
     await renderDialog({ isInitiallyOpen: true })
@@ -229,5 +258,83 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
 
     expect(await screen.findByText("Akce už začala, topovat ji nejde.")).toBeVisible()
     expect(screen.getByRole("dialog")).toBeInTheDocument()
+  })
+})
+
+describe("TopEventDialog: propagace (#104, US-15)", () => {
+  it("an event missing people opens on „Propagovat“: why, to whom, until when", async () => {
+    await renderDialog({ isInitiallyOpen: true, missingToMin: 2 })
+
+    const dialog = await screen.findByRole("dialog", { name: "Použít tvoji poslední propagaci?" })
+    expect(
+      within(dialog).getByRole("tab", { name: "Propagovat", selected: true }),
+    ).toBeInTheDocument()
+    expect(dialog).toHaveAccessibleDescription(
+      "Akci chybí 2 lidé. Ukážeme ji se štítkem „Doporučeno“ lidem, kteří mají její aktivitu v zájmech a bydlí do 25 km, a jednou jim o ní dáme vědět. Akce bude doporučená do 2. 12. v 11:00.",
+    )
+    // one button opened it: topping is the other tab, not a second call to action
+    expect(within(dialog).getByRole("tab", { name: "Topovat" })).toBeInTheDocument()
+  })
+
+  it("an event that has its people opens on topping, promoting is one tab away", async () => {
+    await renderDialog({ isInitiallyOpen: true })
+
+    const tab = await screen.findByRole("tab", { name: "Propagovat" })
+    expect(tab).toHaveAttribute("aria-selected", "false")
+    await userEvent.click(tab)
+    expect(
+      await screen.findByRole("dialog", { name: "Použít tvoji poslední propagaci?" }),
+    ).toBeInTheDocument()
+  })
+
+  it("Propagovat promotes, says until when and closes", async () => {
+    api.post.mockReturnValue(
+      answer({
+        recommendedUntil: "2026-12-02T10:00:00.000Z",
+        source: "plan",
+        promotions: balance(0),
+      }),
+    )
+    const onChange = vi.fn()
+    await renderDialog({ isInitiallyOpen: true, missingToMin: 1, onChange })
+
+    await userEvent.click(await screen.findByRole("button", { name: "Propagovat" }))
+
+    expect(api.post).toHaveBeenCalledWith("events/e1/promotion")
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Akce je propagovaná do 2. 12. v 11:00."),
+    )
+    expect(onChange).toHaveBeenLastCalledWith(false)
+  })
+
+  it("none left on Free: Plus or one promotion, both to the payment and back here", async () => {
+    promotionAnswer = () => answer(promotionState({ promotions: balance(0), plan: "free" }))
+    await renderDialog({ isInitiallyOpen: true, missingToMin: 3 })
+
+    const buy = await screen.findByRole("link", { name: /Koupit 1 propagaci · 99\sKč/ })
+    expect(buy).toHaveAttribute("href", "/platba?produkt=propagace&akce=e1")
+    expect(screen.getByRole("link", { name: /Pořídit Plus/ })).toHaveAttribute(
+      "href",
+      "/platba?produkt=plus&akce=e1",
+    )
+  })
+
+  it("already promoted: until when, nothing to spend", async () => {
+    promotionAnswer = () =>
+      answer(
+        promotionState({
+          refusal: "ALREADY_RECOMMENDED",
+          recommendedUntil: "2026-12-02T10:00:00.000Z",
+          endsAtIfPromotedNow: null,
+        }),
+      )
+    await renderDialog({ isInitiallyOpen: true, missingToMin: 1 })
+
+    expect(
+      await screen.findByRole("dialog", { name: "Akce je propagovaná" }),
+    ).toHaveAccessibleDescription(
+      "Lidé se stejným zájmem v okolí ji vidí jako doporučenou do 2. 12. v 11:00.",
+    )
+    expect(screen.queryByRole("button", { name: "Propagovat" })).not.toBeInTheDocument()
   })
 })

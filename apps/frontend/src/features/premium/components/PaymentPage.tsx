@@ -19,10 +19,14 @@ import {
 import type { Plans, PremiumStatus, Product } from "@/features/premium/api/premiumSchemas"
 import { usePay } from "@/features/premium/hooks/usePremiumMutations"
 import {
+  dialogSearchFor,
   formatPlanDay,
   formatPrice,
   plusMonthSentence,
   PRODUCT_NAMES,
+  promotionsLeftLabel,
+  promotionWhoSentence,
+  toppingDaysLabel,
   toppingFirstSentence,
   toppingsLeftLabel,
 } from "@/features/premium/lib/premiumCopy"
@@ -32,7 +36,7 @@ import { PaymentForm } from "./PaymentForm"
 type PaymentPageProps = {
   viewerId: string
   product: Product
-  /** From the topping dialog (#69): after paying, back to this event with the dialog open. */
+  /** From the event's dialog (#69, #104): after paying, back to this event with the dialog open. */
   eventId?: string
   /** After paying: the page refreshes what the plan changes elsewhere (Najdi parťáka's limit). */
   onPaid?: () => void
@@ -54,14 +58,20 @@ export function PaymentPage({ viewerId, product, eventId, onPaid }: PaymentPageP
     <>
       <Seo title="Platba" />
       <PageBand
-        title={product === "plus" ? "Pořídit Plus" : "Koupit topování"}
+        title={
+          product === "plus"
+            ? "Pořídit Plus"
+            : product === "promotion"
+              ? "Koupit propagaci"
+              : "Koupit topování"
+        }
         description="Simulovaná platba kartou, nic se neplatí."
         back={
           eventId
             ? {
                 to: ROUTES.eventDetail,
                 params: { eventId },
-                search: { topovat: 1 },
+                search: dialogSearchFor(product),
                 fallbackLabel: "Zpět k akci",
               }
             : { to: ROUTES.plans, fallbackLabel: "Tarify", label: "Tarify" }
@@ -131,14 +141,21 @@ function Summary({
     product === "plus"
       ? [
           `${plans.plusToppingsPerMonth} topování akce každý měsíc (nevyužitá se nepřevádějí)`,
+          `${plans.plusPromotionsPerMonth} propagace akce každý měsíc`,
           `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka místo ${plans.friendRequestsPerDay.free}`,
           plusMonthSentence(plusValidUntil),
         ]
-      : [
-          `${toppingFirstSentence(plans.toppingDays)}, nejdéle do začátku`,
-          "Se štítkem „Topováno“ a označená na mapě",
-          "Nepropadá: použiješ ho, kdy budeš chtít",
-        ]
+      : product === "promotion"
+        ? [
+            promotionWhoSentence(plans.promotionRadiusKm),
+            `Doporučená ${toppingDaysLabel(plans.promotionDays)}, nejdéle do začátku akce`,
+            "Nepropadá: použiješ ji, kdy budeš chtít",
+          ]
+        : [
+            `${toppingFirstSentence(plans.toppingDays)}, nejdéle do začátku`,
+            "Se štítkem „Topováno“ a označená na mapě",
+            "Nepropadá: použiješ ho, kdy budeš chtít",
+          ]
   return (
     <section
       aria-labelledby="payment-summary"
@@ -181,7 +198,9 @@ function Paid({
   const text =
     product === "plus" && premium.plusValidUntil
       ? `Plus máš do ${formatPlanDay(premium.plusValidUntil)}. ${toppingsLeftLabel(premium.toppings.total)}.`
-      : `${toppingsLeftLabel(premium.toppings.total)}.`
+      : product === "promotion"
+        ? `${promotionsLeftLabel(premium.promotions.total)}.`
+        : `${toppingsLeftLabel(premium.toppings.total)}.`
   return (
     <section
       aria-labelledby="paid-heading"
@@ -213,9 +232,9 @@ function Paid({
           <Link
             to={ROUTES.eventDetail}
             params={{ eventId }}
-            search={{ topovat: 1 }}
+            search={dialogSearchFor(product)}
           >
-            Dokončit topování
+            {product === "promotion" ? "Dokončit propagaci" : "Dokončit topování"}
           </Link>
         </Button>
       ) : (

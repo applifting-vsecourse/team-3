@@ -54,7 +54,7 @@ import { canReportEvent } from "@/features/reports/lib/canReport"
 // a shared link opens straight on the detail, without signing in (US-03).
 export const Route = createFileRoute("/akce_/$eventId")({
   component: EventDetailPage,
-  // ?topovat=1 opens the organizer's topping dialog (#69)
+  // ?topovat=1 opens the organizer's topping dialog (#69), ?propagovat=1 on its promotion tab (#104)
   validateSearch: eventDetailSearchSchema,
 })
 
@@ -107,7 +107,7 @@ function EventDetailPage() {
   // taken from the location (or a <Navigate> rendered on every pass) kept
   // sending the visitor to a login of the login.
   const navigate = useNavigate()
-  const { topovat } = Route.useSearch()
+  const { topovat, propagovat } = Route.useSearch()
   const queryClient = useQueryClient()
   // The organizer's e-mail opens the topping dialog (?topovat=1, #69): a visitor signs in first
   // and comes back to it (review #567).
@@ -343,7 +343,9 @@ function EventDetailPage() {
                   <EventTopping
                     event={event}
                     viewerId={viewerId}
-                    isOpen={topovat === 1}
+                    isOpen={topovat === 1 || propagovat === 1}
+                    // back from paying for a promotion: its tab (#104)
+                    initialTab={propagovat === 1 ? "promotion" : undefined}
                     // on top of the lists and the landing page now, and the detail's own flag
                     onTopped={() => {
                       void queryClient.invalidateQueries({
@@ -357,7 +359,7 @@ function EventDetailPage() {
                     onOpenChange={(isOpen) =>
                       void navigate({
                         to: ".",
-                        search: { topovat: isOpen ? 1 : undefined },
+                        search: { topovat: isOpen ? 1 : undefined, propagovat: undefined },
                         replace: true,
                       })
                     }

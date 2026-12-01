@@ -110,9 +110,40 @@ export const refillSentence = (refillsAt: Date, perMonth: number): string =>
 export const PRODUCT_NAMES: Record<Product, string> = {
   plus: "Tarif Plus na měsíc",
   topping: "1 topování akce",
+  promotion: "1 propagace akce",
 }
 
 /** The search value of /platba for each product, in Czech as the app's URLs are. */
-export const PRODUCT_SEARCH = { plus: "plus", topping: "topovani" } as const
+export const PRODUCT_SEARCH = { plus: "plus", topping: "topovani", promotion: "propagace" } as const
 export const productFromSearch = (value: string): Product =>
-  value === PRODUCT_SEARCH.topping ? "topping" : "plus"
+  value === PRODUCT_SEARCH.topping
+    ? "topping"
+    : value === PRODUCT_SEARCH.promotion
+      ? "promotion"
+      : "plus"
+
+/**
+ * Who a promoted event is shown to (#104, US-15 „zobrazení relevantním uživatelům“): the same
+ * words in the dialog, on /tarify and /platba.
+ */
+export const promotionWhoSentence = (radiusKm: number): string =>
+  `Ukážeme ji se štítkem „Doporučeno“ lidem, kteří mají její aktivitu v zájmech a bydlí do ${radiusKm} km, a jednou jim o ní dáme vědět`
+
+/** „Akce bude doporučená do 6. 12. v 18:00.“ */
+export const promotionUntilSentence = (endsAt: Date): string =>
+  `Akce bude doporučená do ${formatToppingEnd(endsAt)}.`
+
+/** The dialog's question: „Použít propagaci z Plus?“ or the bought ones. */
+export const promotionQuestion = (total: number): string =>
+  total === 1 ? "Použít tvoji poslední propagaci?" : `Použít 1 ${zOrZe(total)} ${total} propagací?`
+
+/** „Zbývá 1 propagace“, „Zbývají 2 propagace“, „Zbývá 5 propagací“, „Žádná propagace ti nezbývá“. */
+export const promotionsLeftLabel = (total: number): string => {
+  if (total === 0) return "Žádná propagace ti nezbývá"
+  if (total === 1) return "Zbývá 1 propagace"
+  return total <= 4 ? `Zbývají ${total} propagace` : `Zbývá ${total} propagací`
+}
+
+/** The way back from paying: the event's dialog on the tab of what was bought. */
+export const dialogSearchFor = (product: Product): { topovat?: 1; propagovat?: 1 } =>
+  product === "promotion" ? { propagovat: 1 } : { topovat: 1 }

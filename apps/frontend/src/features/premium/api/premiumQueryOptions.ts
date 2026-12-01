@@ -2,7 +2,12 @@ import { queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 
-import { plansSchema, premiumStatusSchema, toppingStateSchema } from "./premiumSchemas"
+import {
+  plansSchema,
+  premiumStatusSchema,
+  promotionStateSchema,
+  toppingStateSchema,
+} from "./premiumSchemas"
 
 // private data: keyed by its owner, so nobody else gets it from the cache
 export const premiumKeys = {
@@ -11,6 +16,8 @@ export const premiumKeys = {
   status: (viewerId: string) => [...premiumKeys.all(), "status", viewerId] as const,
   topping: (eventId: string, viewerId: string) =>
     [...premiumKeys.all(), "topping", eventId, viewerId] as const,
+  promotion: (eventId: string, viewerId: string) =>
+    [...premiumKeys.all(), "promotion", eventId, viewerId] as const,
 }
 
 /** GET /api/plans: the prices and what Plus holds (#354). */
@@ -35,5 +42,15 @@ export const toppingStateQueryOptions = (eventId: string, viewerId: string) =>
     queryFn: async () =>
       toppingStateSchema.parse(
         await api.get(`events/${encodeURIComponent(eventId)}/topping`).json(),
+      ),
+  })
+
+/** GET /api/events/:id/promotion: whether the organizer can promote it now and with what (#104). */
+export const promotionStateQueryOptions = (eventId: string, viewerId: string) =>
+  queryOptions({
+    queryKey: premiumKeys.promotion(eventId, viewerId),
+    queryFn: async () =>
+      promotionStateSchema.parse(
+        await api.get(`events/${encodeURIComponent(eventId)}/promotion`).json(),
       ),
   })

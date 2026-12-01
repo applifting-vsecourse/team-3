@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiErrorCode } from "@/lib/api-client"
 
 import {
@@ -36,6 +37,11 @@ import {
   toppingUntilSentence,
 } from "@/features/premium/lib/premiumCopy"
 
+import { PromoteEventBody } from "./PromoteEvent"
+
+/** The dialog's two services (#69, #104): on top of the list, or shown to the people it fits. */
+export type VisibilityTab = "topping" | "promotion"
+
 type TopEventDialogProps = {
   eventId: string
   viewerId: string
@@ -44,13 +50,22 @@ type TopEventDialogProps = {
   /** Open: by the button, or by the link `?topovat=1` (the e-mail, the way back from paying). */
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
-  /** After a topping, done or refused: the page refreshes the event and the lists. */
+  /** After a topping or a promotion, done or refused: the page refreshes the event and the lists. */
   onTopped?: () => void
+  /**
+   * People missing to the minimum (#104, US-15 „akce, které chybí lidé“): the dialog opens on
+   * the promotion then, it brings the people who fit.
+   */
+  missingToMin?: number
+  /** The tab asked for by the link (`?propagovat=1` after paying for a promotion). */
+  initialTab?: VisibilityTab
 }
 
 /**
- * „Topovat akci“ (#69, PO 29. 11.): only on the event's detail, only for its organizer (the
- * page decides). A dialog over the detail: with a topping left „Použít 1 ze 3 topování? Akce
+ * „Zviditelnit akci“ (#69, #104, PO 29. 11.): only on the event's detail, only for its organizer
+ * (the page decides). One button, one dialog with two tabs, so promoting never becomes a second
+ * big call to action: „Propagovat“ (shown to the people with the same interest near, #104) and
+ * „Topovat“ (on top of the list, #69). An event missing people opens on „Propagovat“. Topping: with a topping left „Použít 1 ze 3 topování? Akce
  * bude nahoře do …“ and Potvrdit / Zrušit; without one the way to Plus or to one topping,
  * whose payment comes back here with the dialog open. The kit's Dialog keeps the focus inside
  * and gives it back to the button.
@@ -62,7 +77,20 @@ export function TopEventDialog({
   isOpen,
   onOpenChange,
   onTopped,
+  missingToMin = 0,
+  initialTab,
 }: TopEventDialogProps) {
+  const defaultTab: VisibilityTab = initialTab ?? (missingToMin > 0 ? "promotion" : "topping")
+  const tabs: { value: VisibilityTab; label: string }[] =
+    defaultTab === "promotion"
+      ? [
+          { value: "promotion", label: "Propagovat" },
+          { value: "topping", label: "Topovat" },
+        ]
+      : [
+          { value: "topping", label: "Topovat" },
+          { value: "promotion", label: "Propagovat" },
+        ]
   return (
     <Dialog
       open={isOpen}
@@ -75,17 +103,49 @@ export function TopEventDialog({
           className="self-start"
         >
           <TrendingUp aria-hidden />
-          {isPromoted ? "Topováno" : "Topovat akci"}
+          {isPromoted ? "Topováno" : "Zviditelnit akci"}
         </Button>
       </DialogTrigger>
       <DialogContent className="border-card-border bg-card">
         {isOpen ? (
-          <TopEventBody
-            eventId={eventId}
-            viewerId={viewerId}
-            onTopped={onTopped}
-            onDone={() => onOpenChange(false)}
-          />
+          <Tabs
+            defaultValue={defaultTab}
+            className="gap-4"
+          >
+            <TabsList className="w-full">
+              {tabs.map(({ value, label }) => (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                >
+                  {label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+            <TabsContent
+              value="topping"
+              className="flex flex-col gap-4"
+            >
+              <TopEventBody
+                eventId={eventId}
+                viewerId={viewerId}
+                onTopped={onTopped}
+                onDone={() => onOpenChange(false)}
+              />
+            </TabsContent>
+            <TabsContent
+              value="promotion"
+              className="flex flex-col gap-4"
+            >
+              <PromoteEventBody
+                eventId={eventId}
+                viewerId={viewerId}
+                missingToMin={missingToMin}
+                onPromoted={onTopped}
+                onDone={() => onOpenChange(false)}
+              />
+            </TabsContent>
+          </Tabs>
         ) : null}
       </DialogContent>
     </Dialog>
