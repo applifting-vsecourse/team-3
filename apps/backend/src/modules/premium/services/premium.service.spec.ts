@@ -1,3 +1,4 @@
+import { PromotionNotificationService } from '@/modules/notification/services/promotion-notification.service';
 import { PremiumRepository } from '@/modules/premium/repositories/premium.repository';
 import type { Config } from '@/shared/config/config.service';
 import { HttpException } from '@nestjs/common';
@@ -10,10 +11,21 @@ const inDays = (days: number): Date =>
 
 const setup = (
   isEnabled = true,
-): { repository: MockProxy<PremiumRepository>; service: PremiumService } => {
+): {
+  repository: MockProxy<PremiumRepository>;
+  service: PremiumService;
+  notifier: MockProxy<PromotionNotificationService>;
+} => {
   const repository = mock<PremiumRepository>();
+  const notifier = mock<PromotionNotificationService>();
   repository.plusValidUntil.mockResolvedValue(null);
   repository.toppingCounts.mockResolvedValue({
+    usedFromPlanThisMonth: 0,
+    creditedFromPlanThisMonth: 0,
+    purchasedPaid: 0,
+    purchasedUsed: 0,
+  });
+  repository.promotionCounts.mockResolvedValue({
     usedFromPlanThisMonth: 0,
     creditedFromPlanThisMonth: 0,
     purchasedPaid: 0,
@@ -28,9 +40,12 @@ const setup = (
   });
   return {
     repository,
-    service: new PremiumService(repository, {
-      premiumEnabled: isEnabled,
-    } as Config),
+    notifier,
+    service: new PremiumService(
+      repository,
+      { premiumEnabled: isEnabled } as Config,
+      notifier,
+    ),
   };
 };
 
@@ -76,6 +91,13 @@ describe('PremiumService.status (Můj profil, #354)', () => {
         fromPlan: 2,
         purchased: 1,
         total: 3,
+        refillsAt: new Date('2026-11-30T23:00:00.000Z'),
+      },
+      // 1 promotion a month in Plus (#104), unused yet
+      promotions: {
+        fromPlan: 1,
+        purchased: 0,
+        total: 1,
         refillsAt: new Date('2026-11-30T23:00:00.000Z'),
       },
     });
@@ -235,6 +257,12 @@ describe('PremiumService topping (#69)', () => {
 
   it('already topped: until when', async () => {
     const { repository, service } = setup();
+    repository.promotionCounts.mockResolvedValue({
+      usedFromPlanThisMonth: 0,
+      creditedFromPlanThisMonth: 0,
+      purchasedPaid: 0,
+      purchasedUsed: 0,
+    });
     repository.findToppingEvent.mockResolvedValue({
       organizerUserId: 'org',
       visibility: 'public',
@@ -294,6 +322,125 @@ describe('PremiumService topping (#69)', () => {
     await expect(failure(service.topEvent('org', 'e1', now))).resolves.toEqual({
       status,
       code: refusal,
+    });
+  });
+});
+
+describe('PremiumService promotion (#104)', () => {
+  const promotionEvent = {
+    organizerUserId: 'org',
+    visibility: 'public',
+    status: 'published',
+    startsAt: inDays(5),
+    recommendedUntil: null,
+  };
+
+  it('the dialog: may be promoted, until when, the promotions left', async () => {
+    const { repository, service } = setup();
+    repository.findPromotionEvent.mockResolvedValue(promotionEvent);
+    repository.plusValidUntil.mockResolvedValue(inDays(20));
+
+    await expect(
+      service.promotionState('org', 'e1', now),
+    ).resolves.toMatchObject({
+      refusal: null,
+      recommendedUntil: null,
+      endsAtIfPromotedNow: inDays(3),
+      promotions: { fromPlan: 1, total: 1 },
+      plan: 'plus',
+    });
+  });
+
+  it('a running promotion: refused and until when', async () => {
+    const { repository, service } = setup();
+    repository.findPromotionEvent.mockResolvedValue({
+      ...promotionEvent,
+      recommendedUntil: inDays(2),
+    });
+
+    await expect(
+      service.promotionState('org', 'e1', now),
+    ).resolves.toMatchObject({
+      refusal: 'ALREADY_RECOMMENDED',
+      recommendedUntil: inDays(2),
+      endsAtIfPromotedNow: null,
+    });
+  });
+
+  it('somebody else learns nothing: 403; no event 404', async () => {
+    const { repository, service } = setup();
+    repository.findPromotionEvent.mockResolvedValueOnce(promotionEvent);
+    await expect(
+      failure(service.promotionState('eva', 'e1', now)),
+    ).resolves.toEqual({
+      status: 403,
+      code: 'NOT_ORGANIZER',
+    });
+    repository.findPromotionEvent.mockResolvedValueOnce(null);
+    await expect(
+      failure(service.promotionState('org', 'e1', now)),
+    ).resolves.toEqual({
+      status: 404,
+      code: 'EVENT_NOT_FOUND',
+    });
+  });
+
+  it('promoting starts the scheduler after the write, never sends in the request', async () => {
+    const { repository, service, notifier } = setup();
+    repository.promoteEvent.mockResolvedValue({
+      ok: true,
+      id: 'pr1',
+      source: 'purchased',
+      endsAt: inDays(3),
+    });
+
+    await expect(service.promoteEvent('org', 'e1', now)).resolves.toMatchObject(
+      {
+        recommendedUntil: inDays(3),
+        source: 'purchased',
+      },
+    );
+    expect(repository.promoteEvent).toHaveBeenCalledWith(
+      'e1',
+      'org',
+      now,
+      true,
+    );
+    expect(notifier.schedule).toHaveBeenCalledTimes(1);
+  });
+
+  it('none left: 402 NO_PROMOTIONS, nothing scheduled', async () => {
+    const { repository, service, notifier } = setup();
+    repository.promoteEvent.mockResolvedValue({
+      ok: false,
+      refusal: 'NO_PROMOTIONS',
+    });
+
+    await expect(
+      failure(service.promoteEvent('org', 'e1', now)),
+    ).resolves.toEqual({
+      status: 402,
+      code: 'NO_PROMOTIONS',
+    });
+    expect(notifier.schedule).not.toHaveBeenCalled();
+  });
+
+  it('the price of one promotion is the server’s', async () => {
+    const { repository, service } = setup();
+    repository.createPayment.mockResolvedValue({
+      ...pending,
+      type: 'event_promotion',
+      amount: 99,
+    });
+
+    await expect(
+      service.createPayment('org', { product: 'promotion', eventId: 'e1' }),
+    ).resolves.toMatchObject({ product: 'promotion', amount: 99 });
+    expect(repository.createPayment).toHaveBeenCalledWith({
+      userId: 'org',
+      type: 'event_promotion',
+      amount: 99,
+      eventId: 'e1',
     });
   });
 });

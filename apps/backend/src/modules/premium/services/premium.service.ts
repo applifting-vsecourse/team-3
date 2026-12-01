@@ -1,4 +1,5 @@
 import { dailyRequestLimit } from '@/modules/friendship/domain/request-limit';
+import { PromotionNotificationService } from '@/modules/notification/services/promotion-notification.service';
 import {
   simulateCardPayment,
   type CardInput,
@@ -14,6 +15,16 @@ import {
   type Plan,
   type Product,
 } from '@/modules/premium/domain/plan';
+import {
+  PLUS_PROMOTIONS_PER_MONTH,
+  PROMOTION_AUDIENCE_CAP,
+  PROMOTION_DAYS,
+  PROMOTION_RADIUS_KM,
+  promotionBalance,
+  promotionEndsAt,
+  promotionRefusal,
+  type PromotionRefusal,
+} from '@/modules/premium/domain/promotion';
 import {
   TOPPING_DAYS,
   toppingBalance,
@@ -41,6 +52,8 @@ export type PremiumStatus = {
   plan: Plan;
   plusValidUntil: Date | null;
   toppings: ToppingBalance & { refillsAt: Date | null };
+  /** Promotions (#104): 1 a month in Plus, bought ones never expire. */
+  promotions: ToppingBalance & { refillsAt: Date | null };
 };
 
 export type PaymentView = {
@@ -65,6 +78,20 @@ export type Topped = {
   promotedUntil: Date;
   source: ToppingSource;
   toppings: PremiumStatus['toppings'];
+};
+
+export type PromotionState = {
+  refusal: PromotionRefusal | null;
+  recommendedUntil: Date | null;
+  endsAtIfPromotedNow: Date | null;
+  promotions: PremiumStatus['promotions'];
+  plan: Plan;
+};
+
+export type Promoted = {
+  recommendedUntil: Date;
+  source: ToppingSource;
+  promotions: PremiumStatus['promotions'];
 };
 
 const eventNotFound = (): HttpException =>
@@ -121,6 +148,47 @@ export const toppingRefused = (
   }
 };
 
+/** Refusals of the promotion (#104), in Czech for the dialog. */
+export const promotionRefused = (
+  refusal: PromotionRefusal | 'NO_PROMOTIONS',
+): HttpException => {
+  switch (refusal) {
+    case 'NOT_ORGANIZER':
+      return new ForbiddenException({
+        code: refusal,
+        message: 'Propagovat může jen organizátor akce.',
+      });
+    case 'EVENT_NOT_PUBLISHED':
+      return new ConflictException({
+        code: refusal,
+        message: 'Zrušenou akci propagovat nejde.',
+      });
+    case 'EVENT_STARTED':
+      return new ConflictException({
+        code: refusal,
+        message: 'Akce už začala, propagovat ji nejde.',
+      });
+    case 'EVENT_NOT_PUBLIC':
+      return new ConflictException({
+        code: refusal,
+        message: 'Propagovat jde jen veřejnou akci.',
+      });
+    case 'ALREADY_RECOMMENDED':
+      return new ConflictException({
+        code: refusal,
+        message: 'Akce už je propagovaná.',
+      });
+    case 'NO_PROMOTIONS':
+      return new HttpException(
+        {
+          code: refusal,
+          message: 'Propagace ti došla. Pořiď si Plus, nebo jednu dokup.',
+        },
+        HttpStatus.PAYMENT_REQUIRED,
+      );
+  }
+};
+
 const CARD_MESSAGES: Record<CardRefusal, string> = {
   INVALID_CARD_NUMBER: 'Číslo karty není platné.',
   INVALID_EXPIRY: 'Platnost zadej jako MM/RR.',
@@ -161,6 +229,7 @@ export class PremiumService {
   constructor(
     private readonly repository: PremiumRepository,
     private readonly config: Config,
+    private readonly promotionNotifications: PromotionNotificationService,
   ) {}
 
   get isEnabled(): boolean {
@@ -172,12 +241,20 @@ export class PremiumService {
     prices: Record<Product, number>;
     plusToppingsPerMonth: number;
     toppingDays: number;
+    plusPromotionsPerMonth: number;
+    promotionDays: number;
+    promotionRadiusKm: number;
+    promotionAudienceCap: number;
     friendRequestsPerDay: Record<Plan, number>;
   } {
     return {
       prices: PRICES,
       plusToppingsPerMonth: PLUS_TOPPINGS_PER_MONTH,
       toppingDays: TOPPING_DAYS,
+      plusPromotionsPerMonth: PLUS_PROMOTIONS_PER_MONTH,
+      promotionDays: PROMOTION_DAYS,
+      promotionRadiusKm: PROMOTION_RADIUS_KM,
+      promotionAudienceCap: PROMOTION_AUDIENCE_CAP,
       friendRequestsPerDay: {
         free: dailyRequestLimit('free'),
         plus: dailyRequestLimit('plus'),
@@ -197,18 +274,21 @@ export class PremiumService {
 
   /** Můj profil: the plan, the toppings left and when they refill. */
   async status(userId: string, now: Date = new Date()): Promise<PremiumStatus> {
-    const [plusValidUntil, counts] = await Promise.all([
+    const [plusValidUntil, counts, promotionCounts] = await Promise.all([
       this.repository.plusValidUntil(userId),
       this.repository.toppingCounts(userId, now),
+      this.repository.promotionCounts(userId, now),
     ]);
     const plan = planOf(plusValidUntil, now, this.isEnabled);
+    const refillsAt = nextRefillAt(plan, plusValidUntil, now);
     return {
       plan,
       // an ended Plus is no Plus: it isn't shown as „do 3. 11.“
       plusValidUntil: plan === 'plus' ? plusValidUntil : null,
-      toppings: {
-        ...toppingBalance({ plan, ...counts }),
-        refillsAt: nextRefillAt(plan, plusValidUntil, now),
+      toppings: { ...toppingBalance({ plan, ...counts }), refillsAt },
+      promotions: {
+        ...promotionBalance({ plan, ...promotionCounts }),
+        refillsAt,
       },
     };
   }
@@ -224,6 +304,7 @@ export class PremiumService {
   ): Promise<PaymentView> {
     let eventId: string | null = null;
     if (input.eventId) {
+      // the event the dialog's payment came from, a topping's or a promotion's alike
       const event = await this.repository.findToppingEvent(input.eventId);
       if (!event || event.organizerUserId !== userId) throw eventNotFound();
       eventId = input.eventId;
@@ -314,6 +395,62 @@ export class PremiumService {
       promotedUntil: result.endsAt,
       source: result.source,
       toppings: status.toppings,
+    };
+  }
+
+  /** What the organizer's dialog shows before promoting (#104). */
+  async promotionState(
+    userId: string,
+    eventId: string,
+    now: Date = new Date(),
+  ): Promise<PromotionState> {
+    const event = await this.repository.findPromotionEvent(eventId, now);
+    if (!event) throw eventNotFound();
+    const refusal = promotionRefusal(
+      event,
+      event.recommendedUntil !== null,
+      userId,
+      now,
+    );
+    // only the organizer learns anything about the event's promotion
+    if (refusal === 'NOT_ORGANIZER') throw promotionRefused(refusal);
+    const status = await this.status(userId, now);
+    return {
+      refusal,
+      recommendedUntil:
+        refusal === 'ALREADY_RECOMMENDED' ? event.recommendedUntil : null,
+      endsAtIfPromotedNow:
+        refusal === null ? promotionEndsAt(now, event.startsAt) : null,
+      promotions: status.promotions,
+      plan: status.plan,
+    };
+  }
+
+  /**
+   * „Propagovat“ in the dialog: one promotion spent, the event recommended until it ends. The
+   * people it fits hear of it from the scheduler, started right after this answer, never in it.
+   */
+  async promoteEvent(
+    userId: string,
+    eventId: string,
+    now: Date = new Date(),
+  ): Promise<Promoted> {
+    const result = await this.repository.promoteEvent(
+      eventId,
+      userId,
+      now,
+      this.isEnabled,
+    );
+    if (!result.ok) {
+      if (result.refusal === 'NOT_FOUND') throw eventNotFound();
+      throw promotionRefused(result.refusal);
+    }
+    this.promotionNotifications.schedule();
+    const status = await this.status(userId, now);
+    return {
+      recommendedUntil: result.endsAt,
+      source: result.source,
+      promotions: status.promotions,
     };
   }
 }
