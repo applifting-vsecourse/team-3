@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { isPremiumEnabled } from "@/config/env"
 
 import { emailPreferencesQueryOptions } from "@/features/notifications/api/notificationsQueryOptions"
 import type { EmailGroup } from "@/features/notifications/api/notificationsSchemas"
@@ -17,12 +18,26 @@ const GROUPS: { group: EmailGroup; label: string }[] = [
   { group: "emailMessages", label: "Zprávy organizátorů a oznámení skupin" },
 ]
 
+/** Promoted events (#104) exist only with the paid plan on; so does their switch. */
+const RECOMMENDATIONS: { group: EmailGroup; label: string } = {
+  group: "emailRecommendations",
+  label: "Doporučené akce v okolí (nejvýš jednou týdně)",
+}
+
 /**
  * E-maily on /profil/upravit (PO-13): one switch per group, all on by default. Each saves on
  * its own; the upozornění in the app stay whatever is switched off. Verification and password
  * e-mails are not here, they always go.
  */
-export function EmailPreferences({ viewerId }: { viewerId: string }) {
+export function EmailPreferences({
+  viewerId,
+  isRecommendationsShown = isPremiumEnabled,
+}: {
+  viewerId: string
+  /** For tests; the app reads VITE_PREMIUM_ENABLED. */
+  isRecommendationsShown?: boolean
+}) {
+  const groups = isRecommendationsShown ? [...GROUPS, RECOMMENDATIONS] : GROUPS
   const headingId = useId()
   const query = useQuery(emailPreferencesQueryOptions(viewerId))
   const save = useSaveEmailPreference(viewerId)
@@ -64,7 +79,7 @@ export function EmailPreferences({ viewerId }: { viewerId: string }) {
         </p>
       ) : (
         <ul className="flex flex-col gap-1">
-          {GROUPS.map(({ group, label }) => (
+          {groups.map(({ group, label }) => (
             <li key={group}>
               <PreferenceRow
                 label={label}
