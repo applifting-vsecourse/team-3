@@ -4,6 +4,7 @@ import {
   composeEventMessageInApp,
   composeFriendInApp,
   composeGroupRequestInApp,
+  composePromotionInApp,
   composeRatingInApp,
   InAppType,
   notificationPath,
@@ -399,6 +400,24 @@ describe('composeRatingInApp', () => {
   });
 });
 
+describe('composePromotionInApp (#104)', () => {
+  it('says why it came — the interest, near — when, and names nobody', () => {
+    expect(
+      composePromotionInApp({
+        id: 'e1',
+        title: 'Volejbal na Ladronce',
+        // Saturday 5. 12. 17:00 in Prague
+        startsAt: new Date('2026-12-05T16:00:00.000Z'),
+      }),
+    ).toEqual({
+      type: 'event_promoted',
+      targetType: 'event',
+      targetId: 'e1',
+      text: 'Akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00',
+    });
+  });
+});
+
 describe('notificationPath', () => {
   it.each<[InAppType, string]>([
     // the detail's „Správa akce“, at the right list (#557)
@@ -413,6 +432,7 @@ describe('notificationPath', () => {
     ['participant_reminder', '/akce/e1'],
     ['organizer_reminder', '/akce/e1'],
     ['place_freed', '/akce/e1'],
+    ['event_promoted', '/akce/e1'],
     ['group_join_request', '/skupiny/e1/sprava'],
     ['group_admin_granted', '/skupiny/e1/sprava'],
     ['group_request_approved', '/skupiny/e1'],

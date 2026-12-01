@@ -14,6 +14,8 @@ export const EMAIL_GROUPS = [
   'emailRequests',
   /** „Zprávy organizátorů a oznámení skupin“ */
   'emailMessages',
+  /** „Doporučené akce v okolí“ (#104) */
+  'emailRecommendations',
 ] as const;
 
 export type EmailGroup = (typeof EMAIL_GROUPS)[number];
@@ -26,6 +28,7 @@ export const DEFAULT_EMAIL_PREFERENCES: EmailPreferences = {
   emailEventUpdates: true,
   emailRequests: true,
   emailMessages: true,
+  emailRecommendations: true,
 };
 
 const GROUP_OF: Record<string, EmailGroup> = {
@@ -52,6 +55,8 @@ const GROUP_OF: Record<string, EmailGroup> = {
   // somebody's own words (#176, #194)
   'event-message': 'emailMessages',
   'group-announcement': 'emailMessages',
+  // an event somebody promoted to the people it fits (#104), at most one a week
+  'event-promoted': 'emailRecommendations',
 };
 
 /**

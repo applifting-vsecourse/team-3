@@ -4,6 +4,7 @@ import {
   composeFriendMessage,
   composeGroupRequestMessage,
   composeMessage,
+  composePromotionMessage,
   MessageContext,
 } from './messages';
 import { NotifiedEvent } from './notification';
@@ -774,5 +775,37 @@ describe('composeGroupRequestMessage (#86)', () => {
         'https://hobbyhub.example/skupiny/g1',
       );
     }
+  });
+});
+
+describe('composePromotionMessage (#104)', () => {
+  it('why it came, when and where, the weekly promise and the way to switch it off', () => {
+    const message = composePromotionMessage(
+      {
+        id: 'e1',
+        title: 'Volejbal na Ladronce',
+        startsAt: new Date('2026-12-05T16:00:00.000Z'),
+        address: 'Ladronka, Praha 6',
+      },
+      'Volejbal',
+      'https://hobbyhub.test',
+    );
+    expect(message.subject).toBe(
+      'Akce podle tvých zájmů kousek od tebe: Volejbal na Ladronce',
+    );
+    expect(message.email.preview).toBe(
+      'Akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00',
+    );
+    expect(message.email.paragraphs.join(' ')).toContain(
+      'nejvýš jednou za týden',
+    );
+    expect(message.email.details).toEqual([
+      { label: 'Termín', value: 'so 5. 12. 2026 v 17:00' },
+      { label: 'Místo', value: 'Ladronka, Praha 6' },
+    ]);
+    expect(message.email.action).toEqual({
+      label: 'Zobrazit akci',
+      url: 'https://hobbyhub.test/akce/e1',
+    });
   });
 });

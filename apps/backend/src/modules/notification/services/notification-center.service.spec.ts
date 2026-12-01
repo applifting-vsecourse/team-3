@@ -102,6 +102,7 @@ describe('e-mail settings (PO-13)', () => {
     emailEventUpdates: true,
     emailRequests: true,
     emailMessages: true,
+    emailRecommendations: true,
   };
 
   it('reads the user’s switches; all on when the user is gone', async () => {
