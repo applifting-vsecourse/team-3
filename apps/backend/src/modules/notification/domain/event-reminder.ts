@@ -4,6 +4,11 @@ import {
   takenPlaces,
 } from '@/modules/event/domain/capacity';
 import { pragueDayOf } from '@/modules/event/domain/prague-day';
+import {
+  isPromotionRunning,
+  PROMOTION_RADIUS_KM,
+  promotionRefusal,
+} from '@/modules/premium/domain/promotion';
 import { toppingRefusal } from '@/modules/premium/domain/topping';
 import { emailAllowed, EmailPreferences } from './email-preferences';
 import { formatRange, formatWhen } from './format-when';
@@ -37,6 +42,8 @@ export type ReminderEvent = {
   visibility: 'public' | 'private' | 'members';
   /** Topped until then (#69); the overview offers topping only when it would work. */
   promotedUntil: Date | null;
+  /** Its promotions not given back (#104); the overview offers promoting only when it would work. */
+  promotions: { startsAt: Date; endsAt: Date; refundedAt: Date | null }[];
   minParticipants: number;
   /** People going outside the app (#556): with the approved they are the occupancy. */
   offAppCount: number;
@@ -460,11 +467,16 @@ export function composeOrganizerReminder(
 /**
  * The organizer's overview: how many are missing to the minimum, the link to
  * share (the event page, which has „Sdílet“), and the detail again to
- * cancel (#557). With the paid plan on (`PREMIUM_ENABLED`, #354) also „Topovat akci“
- * (#69, PO 29. 11.): the event's detail with the topping dialog open
- * (`?topovat=1`), where the organizer uses a topping or buys one. Only when
- * `toppingRefusal` would let the organizer top it: not for a members-only or
- * link-only event, nor one that's already topped.
+ * cancel (#557). With the paid plan on (`PREMIUM_ENABLED`, #354):
+ *
+ * - „Propagovat akci“ (#104) is the button when the event could be promoted
+ *   (`promotionRefusal`): this e-mail is exactly US-15's case, an event missing
+ *   people, and promoting brings the people it fits. The detail opens its
+ *   dialog on the promotion tab (`?propagovat=1`). „Sdílet odkaz“ moves under it.
+ * - „Topovat akci“ (#69, PO 29. 11.) stays a link when the event could be
+ *   topped (`toppingRefusal`: public, not topped now), `?topovat=1`.
+ *
+ * One primary button always; a members-only or link-only event has neither.
  */
 export function composeOrganizerOverview(
   event: ReminderEvent,
@@ -478,9 +490,18 @@ export function composeOrganizerOverview(
   // Upravit and Zrušit akci are in the detail's action panel, not in its „Správa akce“
   // section (#557), and the panel has no anchor: the detail itself
   const detail = eventUrl(frontendUrl, event.id);
+  const share = { label: 'Sdílet odkaz', url: detail };
   const offersTopping =
     isPremiumEnabled &&
     toppingRefusal(event, event.organizerUserId, now) === null;
+  const offersPromotion =
+    isPremiumEnabled &&
+    promotionRefusal(
+      event,
+      event.promotions.some((promotion) => isPromotionRunning(promotion, now)),
+      event.organizerUserId,
+      now,
+    ) === null;
   return {
     subject: `Do minima chybí ${missing}: ${event.title}`,
     email: {
@@ -488,7 +509,9 @@ export function composeOrganizerOverview(
       heading: `Do minima chybí ${missing}`,
       paragraphs: [
         `Akce ${title} je ${day} a do minima ještě chybí ${missing}.`,
-        'Pošli odkaz na akci kamarádům nebo ho sdílej ve skupině. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.',
+        offersPromotion
+          ? `Propaguj ji: ukážeme ji lidem, kteří mají její aktivitu v zájmech a bydlí do ${PROMOTION_RADIUS_KM} km, a dáme jim o ní vědět. Nebo pošli odkaz kamarádům. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.`
+          : 'Pošli odkaz na akci kamarádům nebo ho sdílej ve skupině. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.',
       ],
       details: [
         { label: 'Termín', value: formatRange(event.startsAt, event.endsAt) },
@@ -498,8 +521,15 @@ export function composeOrganizerOverview(
         },
       ],
       quote: null,
-      action: { label: 'Sdílet odkaz', url: detail },
+      // the detail opens its dialog on the promotion tab on `?propagovat=1` (#104)
+      action: offersPromotion
+        ? {
+            label: 'Propagovat akci',
+            url: eventUrl(frontendUrl, event.id, '?propagovat=1'),
+          }
+        : share,
       links: [
+        ...(offersPromotion ? [share] : []),
         // the detail opens the topping dialog on `?topovat=1` (#69)
         ...(offersTopping
           ? [

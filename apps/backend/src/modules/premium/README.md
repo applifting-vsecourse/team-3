@@ -26,6 +26,7 @@ Jiná služba než topování. Topování dává akci nahoru v seznamech její l
 - Kdo smí (`promotionRefusal`): jako topování (organizátor, zveřejněná veřejná akce, nezačala) a neběží jiná propagace téže akce (`ALREADY_RECOMMENDED`). Topování nevadí.
 - Zrušení akce nebo deaktivace skupiny vrátí běžící propagaci jako topování (`refundEventPromotions`, `refundGroupEventPromotions` v `repositories/topping-refund.ts`), ve stejné transakci. Neodeslané e-maily už neodejdou, plánovač bere jen běžící propagace zveřejněných akcí.
 - API: `GET /api/events/:eventId/promotion` (dialog: `refusal`, `recommendedUntil`, `endsAtIfPromotedNow`, zůstatek), `POST /api/events/:eventId/promotion` (`402 NO_PROMOTIONS`, `403`, `404`, `409`). `POST /api/payments` bere `product: "promotion"`. `GET /api/premium/me` má `promotions`, `GET /api/plans` ceny a čísla propagace.
+- Přehled organizátorovi pod minimem 48 a 24 h předem (#405) má hlavní tlačítko „Propagovat akci“ (`/akce/:id?propagovat=1`), když by propagace šla. Odkaz `?propagovat=1` pošle nepřihlášeného na přihlášení a zpět jako `?topovat=1`. Plus koupené ze záložky propagace se po zaplacení vrátí na ni (`/platba?…&zalozka=propagace`).
 - Export dat obsahuje `eventPromotions` a e-maily o propagaci v `emailsSent`, smazání účtu propagace i log maže (README modulu `account`).
 
 ## Pravidla (čisté funkce, každá s testem)

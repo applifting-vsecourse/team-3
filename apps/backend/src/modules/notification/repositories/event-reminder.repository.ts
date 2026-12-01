@@ -79,6 +79,11 @@ export class EventReminderRepository {
         status: true,
         visibility: true,
         promotedUntil: true,
+        // the overview offers promoting only without one running (#104)
+        promotions: {
+          where: { refundedAt: null },
+          select: { startsAt: true, endsAt: true, refundedAt: true },
+        },
         minParticipants: true,
         offAppCount: true,
         maxParticipants: true,
