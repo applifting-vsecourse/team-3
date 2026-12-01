@@ -1,11 +1,21 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { PublicEvent } from '@/modules/event/domain/event';
 import { eventOverWhere } from '@/modules/event/domain/event-over';
 import { NO_NEW_REQUEST_STATUSES } from '@/modules/event/domain/participation';
+import {
+  publicEventInclude,
+  toPublicEvent,
+} from '@/modules/event/repositories/event.repository';
+import {
+  isWithinPromotionRadius,
+  recommendedEventsWhere,
+} from '@/modules/premium/domain/promotion';
 import {
   groupRatingSummary,
   organizerRatingSummary,
   RatingSummary,
 } from '@/modules/rating/domain/rating-summary';
+import { LatLng } from '@/shared/geo/distance';
 import { Injectable } from '@nestjs/common';
 import { buildOrganizerRatingsWhere } from './organizer-ratings-where';
 
@@ -22,6 +32,8 @@ export type HomeLocality = {
 /** What the landing page knows about the signed-in user; only their own data. */
 export type HomeViewerData = {
   homeLocalityId: string | null;
+  /** The profile's interests alone: who a promotion is for (#104), past events don't count. */
+  profileInterestActivityIds: string[];
   /** Interests in the profile and activities of events the user took part in. */
   interestActivityIds: string[];
   /**
@@ -82,6 +94,9 @@ export class HomeRepository {
     if (!user) return null;
     return {
       homeLocalityId: user.homeLocalityId,
+      profileInterestActivityIds: user.interests.map(
+        (interest) => interest.activityId,
+      ),
       interestActivityIds: [
         ...new Set([
           ...user.interests.map((interest) => interest.activityId),
@@ -90,6 +105,30 @@ export class HomeRepository {
       ],
       joinedEventIds: joined.map((participation) => participation.eventId),
     };
+  }
+
+  /**
+   * Events promoted right now to this viewer (#104, `recommendedEventsWhere`): their interests,
+   * within the okolí of their home, not theirs, not joined. Marked `isRecommended`.
+   */
+  async findRecommendedEvents(
+    viewer: { id: string; interestActivityIds: string[]; home: LatLng },
+    now: Date,
+  ): Promise<PublicEvent[]> {
+    if (viewer.interestActivityIds.length === 0) return [];
+    const rows = await this.prisma.event.findMany({
+      where: recommendedEventsWhere(viewer, now),
+      include: publicEventInclude,
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: 20,
+    });
+    return rows
+      .filter((row) => isWithinPromotionRadius(viewer.home, row))
+      .map((row) => ({
+        // promoting is behind the paid plan, which is on when this runs (`HomeService`)
+        ...toPublicEvent(row, now, true),
+        isRecommended: true,
+      }));
   }
 
   /**

@@ -163,6 +163,12 @@ export class PublicEventResponseDto {
   isPromoted!: boolean;
 
   @ApiProperty({
+    description:
+      'Promoted to the signed-in viewer (#104): only in the interests and nearby sections of GET /home, for an event of their interests within 25 km of their home locality; the card says „Doporučeno“. Elsewhere false.',
+  })
+  isRecommended!: boolean;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     example: 'Kolem 8 km po Letné a Stromovce, tempo pohodové…',
@@ -248,6 +254,7 @@ export class PublicEventResponseDto {
       freeSpots: event.capacity.freeSpots,
       isFull: event.capacity.isFull,
       isPromoted: event.isPromoted,
+      isRecommended: event.isRecommended ?? false,
       summary: event.summary,
       distanceKm: event.distanceKm,
       rating: event.rating ?? null,

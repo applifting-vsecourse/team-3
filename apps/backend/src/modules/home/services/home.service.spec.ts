@@ -7,6 +7,7 @@ import {
 } from '@/modules/event/services/events.service';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { HomeRepository } from '@/modules/home/repositories/home.repository';
+import { Config } from '@/shared/config/config.service';
 import { BadRequestException } from '@nestjs/common';
 import { mock, MockProxy } from 'jest-mock-extended';
 import {
@@ -76,6 +77,7 @@ describe('HomeService', () => {
   let groupRepository: MockProxy<GroupRepository>;
   let eventsService: MockProxy<EventsService>;
   let service: HomeService;
+  let config: { premiumEnabled: boolean };
 
   beforeEach(() => {
     homeRepository = mock<HomeRepository>();
@@ -89,11 +91,13 @@ describe('HomeService', () => {
     eventsService.getPublicEvents.mockResolvedValue([]);
     // the viewer's role is EventsService's (QA-06); here it passes the events through
     eventsService.withViewerRoles.mockImplementation(async (events) => events);
+    config = { premiumEnabled: false };
     service = new HomeService(
       homeRepository,
       eventRepository,
       groupRepository,
       eventsService,
+      config as Config,
     );
   });
 
@@ -215,6 +219,7 @@ describe('HomeService', () => {
       homeRepository.findViewer.mockResolvedValue({
         homeLocalityId: null,
         interestActivityIds: [],
+        profileInterestActivityIds: [],
         joinedEventIds: [],
       });
       eventRepository.findPublicEvents.mockResolvedValue([own]);
@@ -300,6 +305,7 @@ describe('HomeService', () => {
     homeRepository.findViewer.mockResolvedValue({
       homeLocalityId: PRAHA_3.id,
       interestActivityIds: ['a-volejbal'],
+      profileInterestActivityIds: ['a-volejbal'],
       joinedEventIds: ['joined'],
     });
     homeRepository.findLocality.mockResolvedValue(PRAHA_3);
@@ -394,6 +400,7 @@ describe('HomeService', () => {
     homeRepository.findViewer.mockResolvedValue({
       homeLocalityId: PRAHA_3.id,
       interestActivityIds: [],
+      profileInterestActivityIds: [],
       joinedEventIds: [],
     });
 
@@ -412,6 +419,7 @@ describe('HomeService', () => {
     homeRepository.findViewer.mockResolvedValue({
       homeLocalityId: 'l-brno',
       interestActivityIds: [],
+      profileInterestActivityIds: [],
       joinedEventIds: [],
     });
     homeRepository.findLocality.mockResolvedValue(PRAHA_3);
@@ -505,6 +513,7 @@ describe('HomeService', () => {
       homeRepository.findViewer.mockResolvedValue({
         homeLocalityId: null,
         interestActivityIds: ['a-volejbal'],
+        profileInterestActivityIds: ['a-volejbal'],
         joinedEventIds: ['joined'],
       });
 
@@ -603,6 +612,60 @@ describe('HomeService', () => {
       );
 
       expect(events[0].organizerRating).toBeUndefined();
+    });
+  });
+
+  describe('promoted to the viewer (#104)', () => {
+    const recommended = { ...anEvent('promoted', 4), isRecommended: true };
+    const signedInAtHome = (): void => {
+      homeRepository.findViewer.mockResolvedValue({
+        homeLocalityId: PRAHA_3.id,
+        profileInterestActivityIds: ['a-volejbal'],
+        interestActivityIds: ['a-volejbal', 'a-past'],
+        joinedEventIds: [],
+      });
+      homeRepository.findLocality.mockResolvedValue(PRAHA_3);
+      homeRepository.findRecommendedEvents.mockResolvedValue([recommended]);
+    };
+
+    it('on the page of the home locality: the profile’s interests around its centre, first', async () => {
+      config.premiumEnabled = true;
+      signedInAtHome();
+      eventRepository.findPublicEvents.mockResolvedValue([anEvent('e1', 4)]);
+
+      const home = await service.getHome({}, 'u-me', now);
+
+      expect(homeRepository.findRecommendedEvents).toHaveBeenCalledWith(
+        {
+          id: 'u-me',
+          interestActivityIds: ['a-volejbal'],
+          home: { lat: PRAHA_3.lat, lng: PRAHA_3.lng },
+        },
+        now,
+      );
+      expect(home.sections[0]).toEqual({
+        key: 'interests',
+        events: [recommended, anEvent('e1', 4)],
+      });
+    });
+
+    it('with PREMIUM_ENABLED off: nothing looked for, nothing recommended', async () => {
+      signedInAtHome();
+
+      const home = await service.getHome({}, 'u-me', now);
+
+      expect(homeRepository.findRecommendedEvents).not.toHaveBeenCalled();
+      expect(home.sections).toEqual([]);
+    });
+
+    it('on another locality’s page: none, the okolí is the home’s', async () => {
+      config.premiumEnabled = true;
+      signedInAtHome();
+      homeRepository.findLocality.mockResolvedValue(PRAHA);
+
+      await service.getHome({ localityId: PRAHA.id }, 'u-me', now);
+
+      expect(homeRepository.findRecommendedEvents).not.toHaveBeenCalled();
     });
   });
 });

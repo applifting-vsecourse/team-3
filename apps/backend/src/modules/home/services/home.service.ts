@@ -26,6 +26,7 @@ import {
 import { keepPicked, PickFilters } from '@/modules/home/domain/picked-events';
 import { HomeRepository } from '@/modules/home/repositories/home.repository';
 import { RatingSummary } from '@/modules/rating/domain/rating-summary';
+import { Config } from '@/shared/config/config.service';
 import { LatLng } from '@/shared/geo/distance';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -87,6 +88,7 @@ export class HomeService {
     private readonly eventRepository: EventRepository,
     private readonly groupRepository: GroupRepository,
     private readonly eventsService: EventsService,
+    private readonly config: Config,
   ) {}
 
   /**
@@ -195,8 +197,25 @@ export class HomeService {
         limit: GROUP_SCAN_LIMIT,
       }),
     ]);
+    // promoted to the viewer (#104): only on the page of their own home locality, which the
+    // okolí is measured from, and only with the paid plan on
+    const recommended =
+      this.config.premiumEnabled &&
+      viewer &&
+      viewerData &&
+      locality &&
+      locality.id === viewerData.homeLocalityId
+        ? await this.homeRepository.findRecommendedEvents(
+            {
+              id: viewer.id,
+              interestActivityIds: viewerData.profileInterestActivityIds,
+              home: { lat: locality.lat, lng: locality.lng },
+            },
+            now,
+          )
+        : [];
     const ratings = await this.homeRepository.findRatingSummaries(
-      ratingOwnersOf(events),
+      ratingOwnersOf([...events, ...recommended]),
     );
 
     let sections: HomeSection[] = buildHomeEventSections({
@@ -209,6 +228,7 @@ export class HomeService {
       random,
       // all of Czechia without a locality keeps its order, as /api/events does (review #567)
       isPromoting: isPromotingList(filters),
+      recommended,
     });
     // #299: a locality with nothing to join is no empty page — the nearest
     // events anywhere, by their distance from it. Nothing to join is not
