@@ -36,6 +36,7 @@ const rows = (): AccountExportRows => ({
     emailEventUpdates: true,
     emailRequests: true,
     emailMessages: false,
+    emailRecommendations: false,
     inviteCode: 'kod123',
     invitedAt: at,
     invitedBy: { name: 'Petr' },
@@ -147,6 +148,17 @@ const rows = (): AccountExportRows => ({
   savedEvents: [
     { createdAt: at, event: { id: 'e9', title: 'Deskovky v klubovně' } },
   ],
+  eventPromotions: [
+    {
+      source: 'plan',
+      period: '2026-11',
+      startsAt: at,
+      endsAt: at,
+      refundedAt: null,
+      createdAt: at,
+      event: { id: 'e5', title: 'Volejbal na Ladronce' },
+    },
+  ],
 });
 
 describe('account export (B-080, GDPR art. 20)', () => {
@@ -155,6 +167,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
     expect(Object.keys(data).sort()).toEqual([
       'emailsSent',
       'eventMessagesSent',
+      'eventPromotions',
       'exportedAt',
       'format',
       'friendRequestsSentAt',
@@ -314,6 +327,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
         eventUpdates: true,
         requests: true,
         messages: false,
+        recommendations: false,
       },
     );
     expect(exportProfileSelect).toMatchObject({
@@ -321,7 +335,17 @@ describe('account export (B-080, GDPR art. 20)', () => {
       emailEventUpdates: true,
       emailRequests: true,
       emailMessages: true,
+      emailRecommendations: true,
     });
+  });
+
+  it('has the promotions of my events (#104)', () => {
+    expect(toAccountExport('me', rows(), now).eventPromotions).toEqual([
+      expect.objectContaining({
+        source: 'plan',
+        event: { id: 'e5', title: 'Volejbal na Ladronce' },
+      }),
+    ]);
   });
 
   it('names the other person of a friendship and which way it went', () => {

@@ -18,6 +18,7 @@ import {
   exportPartnerSkipSelect,
   exportPaymentSelect,
   exportProfileSelect,
+  exportPromotionSelect,
   exportRatingGivenSelect,
   exportRatingReceivedSelect,
   exportReportSelect,
@@ -129,6 +130,7 @@ export class AccountRepository {
       friendRequestsLogged,
       emailsSent,
       savedEvents,
+      eventPromotions,
     ] = await Promise.all([
       this.prisma.participation.findMany({
         where: { userId },
@@ -217,6 +219,11 @@ export class AccountRepository {
         select: exportSavedEventSelect,
         orderBy: { createdAt: 'asc' },
       }),
+      this.prisma.eventPromotion.findMany({
+        where: { userId },
+        select: exportPromotionSelect,
+        orderBy: { createdAt: 'asc' },
+      }),
     ]);
     return {
       profile,
@@ -237,6 +244,7 @@ export class AccountRepository {
       friendRequestsLogged,
       emailsSent,
       savedEvents,
+      eventPromotions,
     };
   }
 
@@ -302,8 +310,13 @@ export class AccountRepository {
           OR: [{ targetType: 'user', targetId: userId }, { actorId: userId }],
         },
       });
-      // the scheduled e-mails' log (#405): senders skip a deleted account anyway
+      // the scheduled e-mails' log (#405), the promotion e-mails' weekly log (#104) with it:
+      // senders skip a deleted account anyway
       await tx.notificationLog.deleteMany({ where: { userId } });
+      // the promotions of the person's events (#104): the row is only anonymized, so the
+      // cascade never fires; the upcoming events are cancelled (their promotions given back)
+      // before this, the payments stay as the record of what was paid
+      await tx.eventPromotion.deleteMany({ where: { userId } });
       await tx.session.deleteMany({ where: { userId } });
       await tx.account.deleteMany({ where: { userId } });
       // BetterAuth's links: a password reset's row (`reset-password:<token>`)

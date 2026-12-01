@@ -38,6 +38,7 @@ export const exportProfileSelect = {
   emailEventUpdates: true,
   emailRequests: true,
   emailMessages: true,
+  emailRecommendations: true,
   inviteCode: true,
   invitedAt: true,
   invitedBy: person,
@@ -189,6 +190,20 @@ export const exportPaymentSelect = {
   event: { select: { id: true, title: true } },
 } satisfies Prisma.PaymentSelect;
 
+/**
+ * Promoting my events (#104): which, when, from the plan or bought, whether it was given back.
+ * Who was told is theirs: their upozornění and e-mails are in their own exports.
+ */
+export const exportPromotionSelect = {
+  source: true,
+  period: true,
+  startsAt: true,
+  endsAt: true,
+  refundedAt: true,
+  createdAt: true,
+  event: { select: { id: true, title: true } },
+} satisfies Prisma.EventPromotionSelect;
+
 /** Uložené (#546): what I saved for later, and when; the organizer never sees it. */
 export const exportSavedEventSelect = {
   createdAt: true,
@@ -252,6 +267,9 @@ export type AccountExportRows = {
   savedEvents: Prisma.SavedEventGetPayload<{
     select: typeof exportSavedEventSelect;
   }>[];
+  eventPromotions: Prisma.EventPromotionGetPayload<{
+    select: typeof exportPromotionSelect;
+  }>[];
 };
 
 /** The file's content, as `GET /api/me/export` sends it. */
@@ -298,6 +316,7 @@ export function toAccountExport(
         eventUpdates: profile.emailEventUpdates,
         requests: profile.emailRequests,
         messages: profile.emailMessages,
+        recommendations: profile.emailRecommendations,
       },
       // Pozvánka od kamaráda (#406): my link's code, who invited me, how many I invited
       invite: {
@@ -369,10 +388,13 @@ export function toAccountExport(
     friendRequestsSentAt: rows.friendRequestsLogged.map(
       ({ createdAt }) => createdAt,
     ),
+    // the e-mails about a promoted event (#104, type `event-promoted`) are here too: the weekly
+    // limit's log
     emailsSent: rows.emailsSent,
     eventMessagesSent: rows.eventMessages,
     groupAnnouncementsSent: rows.groupAnnouncements,
     payments: rows.payments,
+    eventPromotions: rows.eventPromotions,
     reportsFiled: rows.reports,
     savedEvents: rows.savedEvents.map(({ event, createdAt }) => ({
       eventId: event.id,
