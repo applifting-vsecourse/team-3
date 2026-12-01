@@ -29,6 +29,7 @@ import {
   toppingDaysLabel,
   toppingFirstSentence,
   toppingsLeftLabel,
+  type DialogTabSearch,
 } from "@/features/premium/lib/premiumCopy"
 
 import { PaymentForm } from "./PaymentForm"
@@ -38,6 +39,8 @@ type PaymentPageProps = {
   product: Product
   /** From the event's dialog (#69, #104): after paying, back to this event with the dialog open. */
   eventId?: string
+  /** The dialog's tab the payment started from (#104); back to it. */
+  returnTab?: DialogTabSearch
   /** After paying: the page refreshes what the plan changes elsewhere (Najdi parťáka's limit). */
   onPaid?: () => void
 }
@@ -47,7 +50,7 @@ type PaymentPageProps = {
  * the one next step — back to the event to finish its topping, or to the profile. Two columns
  * on desktop (DESIGN.md › Layout: no big empty areas), one under the other on a phone.
  */
-export function PaymentPage({ viewerId, product, eventId, onPaid }: PaymentPageProps) {
+export function PaymentPage({ viewerId, product, eventId, returnTab, onPaid }: PaymentPageProps) {
   const plans = useQuery(plansQueryOptions())
   // paying early adds the month after the running one (review #567)
   const status = useQuery(premiumStatusQueryOptions(viewerId))
@@ -71,7 +74,7 @@ export function PaymentPage({ viewerId, product, eventId, onPaid }: PaymentPageP
             ? {
                 to: ROUTES.eventDetail,
                 params: { eventId },
-                search: dialogSearchFor(product),
+                search: dialogSearchFor(product, returnTab),
                 fallbackLabel: "Zpět k akci",
               }
             : { to: ROUTES.plans, fallbackLabel: "Tarify", label: "Tarify" }
@@ -108,6 +111,7 @@ export function PaymentPage({ viewerId, product, eventId, onPaid }: PaymentPageP
             product={product}
             premium={pay.data.premium}
             eventId={eventId}
+            returnTab={returnTab}
           />
         ) : (
           <div className="grid items-start gap-8 md:grid-cols-2 md:gap-12">
@@ -188,10 +192,12 @@ function Paid({
   product,
   premium,
   eventId,
+  returnTab,
 }: {
   product: Product
   premium: PremiumStatus
   eventId?: string
+  returnTab?: DialogTabSearch
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
@@ -232,9 +238,11 @@ function Paid({
           <Link
             to={ROUTES.eventDetail}
             params={{ eventId }}
-            search={dialogSearchFor(product)}
+            search={dialogSearchFor(product, returnTab)}
           >
-            {product === "promotion" ? "Dokončit propagaci" : "Dokončit topování"}
+            {dialogSearchFor(product, returnTab).propagovat
+              ? "Dokončit propagaci"
+              : "Dokončit topování"}
           </Link>
         </Button>
       ) : (

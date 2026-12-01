@@ -79,7 +79,13 @@ beforeEach(() => {
     )
 })
 
-const renderPage = (props: { product?: "plus" | "topping" | "promotion"; eventId?: string } = {}) =>
+const renderPage = (
+  props: {
+    product?: "plus" | "topping" | "promotion"
+    eventId?: string
+    returnTab?: "topovani" | "propagace"
+  } = {},
+) =>
   renderWithRouter(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -88,6 +94,7 @@ const renderPage = (props: { product?: "plus" | "topping" | "promotion"; eventId
         viewerId="org"
         product={props.product ?? "topping"}
         eventId={"eventId" in props ? props.eventId : "e1"}
+        returnTab={props.returnTab}
       />
     </QueryClientProvider>,
   )
@@ -164,6 +171,18 @@ describe("PaymentPage: the simulated payment (#354)", () => {
       json: { product: "promotion", eventId: "e1" },
     })
     expect(screen.getByRole("link", { name: "Dokončit propagaci" })).toHaveAttribute(
+      "href",
+      "/akce/e1?propagovat=1",
+    )
+  })
+
+  it("Plus bought from the promotion tab goes back to that tab (#104)", async () => {
+    confirm = () => paid("plus")
+    await renderPage({ product: "plus", returnTab: "propagace" })
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 99/ }))
+
+    expect(await screen.findByRole("link", { name: "Dokončit propagaci" })).toHaveAttribute(
       "href",
       "/akce/e1?propagovat=1",
     )

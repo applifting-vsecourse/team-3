@@ -18,6 +18,18 @@ describe("toppingSignInFrom (review #567)", () => {
     expect(toppingSignInFrom({ ...visitor, ...change })).toBeUndefined()
   })
 
+  it("?propagovat=1 (#104) the same way: back to the dialog's promotion tab", () => {
+    expect(toppingSignInFrom({ ...visitor, topovat: undefined, propagovat: 1 })).toBe(
+      "/akce/e%201?propagovat=1",
+    )
+    expect(
+      toppingSignInFrom({ ...visitor, topovat: undefined, propagovat: 1, viewerId: "org" }),
+    ).toBeUndefined()
+    expect(
+      toppingSignInFrom({ ...visitor, topovat: undefined, propagovat: 1, isEnabled: false }),
+    ).toBeUndefined()
+  })
+
   it("reads ?topovat=1 from the URL as the router parses it", () => {
     expect(eventDetailSearchSchema.parse({ topovat: 1 }).topovat).toBe(1)
     expect(eventDetailSearchSchema.parse({ topovat: "ano" }).topovat).toBeUndefined()

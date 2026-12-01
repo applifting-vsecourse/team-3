@@ -315,7 +315,7 @@ describe("TopEventDialog: propagace (#104, US-15)", () => {
     expect(buy).toHaveAttribute("href", "/platba?produkt=propagace&akce=e1")
     expect(screen.getByRole("link", { name: /Pořídit Plus/ })).toHaveAttribute(
       "href",
-      "/platba?produkt=plus&akce=e1",
+      "/platba?produkt=plus&akce=e1&zalozka=propagace",
     )
   })
 

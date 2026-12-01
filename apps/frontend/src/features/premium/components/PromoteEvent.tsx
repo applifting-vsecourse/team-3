@@ -254,7 +254,8 @@ function BuyPromotion({
           >
             <Link
               to={ROUTES.payment}
-              search={{ produkt: PRODUCT_SEARCH.plus, akce: eventId }}
+              // back to this tab after paying, not to topping (#104)
+              search={{ produkt: PRODUCT_SEARCH.plus, akce: eventId, zalozka: "propagace" }}
             >
               Pořídit Plus{prices ? ` · ${formatPrice(prices.plus)} měsíčně` : ""}
             </Link>

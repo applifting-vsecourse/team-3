@@ -109,9 +109,15 @@ function EventDetailPage() {
   const navigate = useNavigate()
   const { topovat, propagovat } = Route.useSearch()
   const queryClient = useQueryClient()
-  // The organizer's e-mail opens the topping dialog (?topovat=1, #69): a visitor signs in first
-  // and comes back to it (review #567).
-  const toppingFrom = toppingSignInFrom({ eventId, topovat, viewerId, isEnabled: isPremiumEnabled })
+  // The organizer's e-mail opens the dialog (?topovat=1, #69; ?propagovat=1, #104): a visitor
+  // signs in first and comes back to it (review #567).
+  const toppingFrom = toppingSignInFrom({
+    eventId,
+    topovat,
+    propagovat,
+    viewerId,
+    isEnabled: isPremiumEnabled,
+  })
   const signInTo = toppingFrom ?? (isSignInRequired ? `/akce/${encodeURIComponent(eventId)}` : null)
   useEffect(() => {
     if (signInTo) {

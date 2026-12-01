@@ -7,6 +7,11 @@ import { z } from "zod"
 export const paymentSearchSchema = z.object({
   produkt: z.enum(["plus", "topovani", "propagace"]).optional().catch(undefined),
   akce: z.string().min(1).max(64).optional().catch(undefined),
+  /**
+   * The dialog's tab the payment started from (#104): Plus bought from „Propagovat“ comes back
+   * to that tab, not to topping. Without it, the tab of what is bought.
+   */
+  zalozka: z.enum(["topovani", "propagace"]).optional().catch(undefined),
 })
 export type PaymentSearch = z.infer<typeof paymentSearchSchema>
 
@@ -23,22 +28,27 @@ export const eventDetailSearchSchema = z.object({
 export type EventDetailSearch = z.infer<typeof eventDetailSearchSchema>
 
 /**
- * Where a visitor following the e-mail's `?topovat=1` signs in to (review #567): back to the
- * same detail with the dialog asked for, which then opens for its organizer. Undefined while the
- * session is unknown, for a signed-in viewer, without `?topovat=1` or with the paid plan off —
- * the public detail then stays as it is.
+ * Where a visitor following the e-mail's `?topovat=1` or `?propagovat=1` (#104) signs in to
+ * (review #567): back to the same detail with the dialog and its tab asked for, which then opens
+ * for its organizer. Undefined while the session is unknown, for a signed-in viewer, without
+ * either flag or with the paid plan off — the public detail then stays as it is.
  */
 export const toppingSignInFrom = ({
   eventId,
   topovat,
+  propagovat,
   viewerId,
   isEnabled,
 }: {
   eventId: string
   topovat: EventDetailSearch["topovat"]
+  propagovat?: EventDetailSearch["propagovat"]
   viewerId: string | null | undefined
   isEnabled: boolean
-}): string | undefined =>
-  isEnabled && topovat === 1 && viewerId === null
-    ? `/akce/${encodeURIComponent(eventId)}?topovat=1`
-    : undefined
+}): string | undefined => {
+  if (!isEnabled || viewerId !== null) return undefined
+  const path = `/akce/${encodeURIComponent(eventId)}`
+  if (propagovat === 1) return `${path}?propagovat=1`
+  if (topovat === 1) return `${path}?topovat=1`
+  return undefined
+}
