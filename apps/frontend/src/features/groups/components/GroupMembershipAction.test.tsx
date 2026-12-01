@@ -155,17 +155,39 @@ describe("GroupMembershipAction", () => {
     expect(api.post).toHaveBeenCalledWith("groups/g-florbal/leave")
   })
 
-  it("a member can leave", async () => {
+  // #469: one row — the status, a quiet „Odejít“ and „Sdílet pozvánku“ as the primary
+  it("a member sees the status, shares an invite as the main action and can leave", async () => {
     await render(as({ role: "member", status: "active" }))
-    expect(screen.getByText("Jsi členem skupiny")).toBeInTheDocument()
+    expect(screen.getByText("Jsi členem")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Sdílet pozvánku" })).toBeEnabled()
     expect(screen.getByRole("button", { name: "Odejít ze skupiny" })).toBeEnabled()
+    // the sentence about leaving is in the confirmation, not in the bar
+    expect(screen.queryByText(/Odchodem se odhlásíš/)).not.toBeInTheDocument()
   })
 
-  it("leaving says that the places on the group's members-only events go with it (#266)", async () => {
+  it("leaving is confirmed first and says that the places on members-only events go with it (#266)", async () => {
     await render(as({ role: "member", status: "active" }))
-    expect(screen.getByRole("button", { name: "Odejít ze skupiny" })).toHaveAccessibleDescription(
+
+    await userEvent.click(screen.getByRole("button", { name: "Odejít ze skupiny" }))
+    const dialog = await screen.findByRole("dialog", { name: "Odejít ze skupiny?" })
+    expect(dialog).toHaveAccessibleDescription(
       "Odchodem se odhlásíš i z nadcházejících akcí skupiny jen pro členy a zruší se tvoje čekající žádosti na ně.",
     )
+    expect(api.post).not.toHaveBeenCalled()
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Odejít ze skupiny" }))
+    expect(api.post).toHaveBeenCalledWith("groups/g-florbal/leave")
+  })
+
+  it("„Zpět“ keeps the membership", async () => {
+    await render(as({ role: "member", status: "active" }))
+
+    await userEvent.click(screen.getByRole("button", { name: "Odejít ze skupiny" }))
+    const dialog = await screen.findByRole("dialog", { name: "Odejít ze skupiny?" })
+    await userEvent.click(within(dialog).getByRole("button", { name: "Zpět" }))
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(api.post).not.toHaveBeenCalled()
   })
 
   it("an admin goes to the management, or creates an event of the group (#70)", async () => {
