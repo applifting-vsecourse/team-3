@@ -85,7 +85,11 @@ export const fullName = (firstName: string, lastName: string): string =>
  * the result does too.
  */
 export const defaultNickname = (firstName: string): string =>
-  [...firstName.trim()].slice(0, NICKNAME_MAX_LENGTH).join('').trim();
+  // NFC first: the cut never parts a letter from its accent typed apart
+  [...firstName.normalize('NFC').trim()]
+    .slice(0, NICKNAME_MAX_LENGTH)
+    .join('')
+    .trim();
 
 /**
  * #346: the nickname the migration gives existing accounts and the seed gives
@@ -96,9 +100,15 @@ export const initialNickname = (
   firstName: string,
   lastName: string,
 ): string => {
-  const initial = [...lastName.trim()][0]?.toLocaleUpperCase('cs');
-  const nickname = initial ? `${firstName.trim()} ${initial}.` : firstName;
-  return [...nickname.trim()].slice(0, NICKNAME_MAX_LENGTH).join('').trim();
+  // the first letter, not the first character („'t Hooft“ → „T“, „-Nová“ → „N“), with its
+  // accent even when typed apart (NFC joins „R“ and the háček into „Ř“)
+  const initial = lastName
+    .normalize('NFC')
+    .match(/\p{L}\p{M}*/u)?.[0]
+    .toLocaleUpperCase('cs');
+  const first = firstName.normalize('NFC').trim();
+  const nickname = initial ? `${first} ${initial}.` : first;
+  return [...nickname].slice(0, NICKNAME_MAX_LENGTH).join('').trim();
 };
 
 /**

@@ -16,7 +16,9 @@ UPDATE "user"
 SET "nickname" = left(
   CASE
     WHEN "lastName" = '' THEN "firstName"
-    ELSE "firstName" || ' ' || upper(left("lastName", 1)) || '.'
+    -- the first letter, not a leading apostrophe or hyphen („'t Hooft“ → „T.“, „-Nová“ → „N.“)
+    WHEN substring(normalize("lastName", NFC) from '[[:alpha:]]') IS NULL THEN "firstName"
+    ELSE "firstName" || ' ' || upper(substring(normalize("lastName", NFC) from '[[:alpha:]]')) || '.'
   END,
   30
 );

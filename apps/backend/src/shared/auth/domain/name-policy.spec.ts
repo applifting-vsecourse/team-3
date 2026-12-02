@@ -165,6 +165,13 @@ describe('full name, split and nicknames (#346)', () => {
     expect(initialNickname('Petra', 'Nováková')).toBe('Petra N.');
     expect(initialNickname('Žofie', 'řeháková')).toBe('Žofie Ř.');
     expect(initialNickname('Jan', '')).toBe('Jan');
+    // the first letter, not a leading apostrophe, hyphen or dot
+    expect(initialNickname('Gerard', "'t Hooft")).toBe('Gerard T.');
+    expect(initialNickname('Jana', '-Nová')).toBe('Jana N.');
+    expect(initialNickname('Jana', '.')).toBe('Jana');
+    // an accent typed apart stays with its letter
+    expect(initialNickname('Jan', 'Řehák')).toBe('Jan Ř.');
+    expect(initialNickname('Jan', 'ďáblík')).toBe('Jan Ď.');
     expect([...initialNickname('a'.repeat(40), 'Nová')]).toHaveLength(30);
   });
 
