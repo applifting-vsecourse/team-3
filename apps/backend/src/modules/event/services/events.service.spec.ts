@@ -10,6 +10,7 @@ import { JoinState } from '@/modules/event/domain/participation';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
 import {
   BadRequestException,
@@ -2607,6 +2608,7 @@ describe('EventsService notifications (#177)', () => {
       notificationRepository,
       email,
       { frontendUrl: 'https://hobbyhub.example' } as Config,
+      mock<PersonNameService>(),
     );
     const service = new EventsService(repository, notifications);
 
@@ -2878,9 +2880,12 @@ describe('EventsService messages to the participants (#176)', () => {
       email.sendEmail.mockRejectedValue(new Error('smtp down'));
       const service = new EventsService(
         repository,
-        new NotificationService(notificationRepository, email, {
-          frontendUrl: 'https://hobbyhub.example',
-        } as Config),
+        new NotificationService(
+          notificationRepository,
+          email,
+          { frontendUrl: 'https://hobbyhub.example' } as Config,
+          mock<PersonNameService>(),
+        ),
       );
 
       await expect(

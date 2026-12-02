@@ -7,6 +7,8 @@ import {
   Recipient,
 } from '@/modules/notification/domain/notification';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
+import { PersonRepository } from '@/modules/person/repositories/person.repository';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
 import { Logger } from '@nestjs/common';
 import { mock, MockProxy } from 'jest-mock-extended';
@@ -52,19 +54,31 @@ const setup = (): {
   repository: MockProxy<NotificationRepository>;
   email: MockProxy<EmailService>;
   service: NotificationService;
+  people: MockProxy<PersonRepository>;
 } => {
   const repository = mock<NotificationRepository>();
   repository.findEvent.mockResolvedValue(event);
   repository.findRecipients.mockResolvedValue([]);
   repository.findAudience.mockResolvedValue([]);
   repository.takeCancelledWaitlist.mockResolvedValue([]);
-  repository.findPersonName.mockResolvedValue('Jana Nováková');
+  repository.findPersonNames.mockResolvedValue({
+    name: 'Jana Nováková',
+    nickname: 'Jana Nováková',
+  });
   const email = mock<EmailService>();
   email.sendEmail.mockResolvedValue(undefined);
-  const service = new NotificationService(repository, email, {
-    frontendUrl,
-  } as Config);
-  return { repository, email, service };
+  // #346: by default every recipient is close to the person, so the texts carry the full name
+  const people = mock<PersonRepository>();
+  people.closeAmong.mockImplementation((_viewer, ids) =>
+    Promise.resolve(new Set(ids)),
+  );
+  const service = new NotificationService(
+    repository,
+    email,
+    { frontendUrl } as Config,
+    new PersonNameService(people),
+  );
+  return { repository, email, service, people };
 };
 
 const sentTo = (email: MockProxy<EmailService>): string[] =>
@@ -163,7 +177,7 @@ describe('NotificationService.deliver', () => {
       });
 
       expect(repository.findRecipients).toHaveBeenCalledWith(['u1']);
-      expect(repository.findPersonName).toHaveBeenCalledWith('u2');
+      expect(repository.findPersonNames).toHaveBeenCalledWith('u2');
       expect(sentTo(email)).toEqual([organizer.email]);
       const [, subject, html] = email.sendEmail.mock.calls[0]!;
       expect(subject).toBe('Nová žádost o účast: Deskovky ve středu');
@@ -912,12 +926,15 @@ describe('NotificationService.deliver: the centre (#86)', () => {
   it('a friend request: the one asked, by e-mail and in the centre, naming who asks', async () => {
     const { repository, email, service } = setup();
     repository.findRecipients.mockResolvedValue([jana]);
-    repository.findPersonName.mockResolvedValue('Petra');
+    repository.findPersonNames.mockResolvedValue({
+      name: 'Petra',
+      nickname: 'Petra',
+    });
 
     await service.deliver({ type: 'friend-request', fromId: 'u1', toId: 'u2' });
 
     expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
-    expect(repository.findPersonName).toHaveBeenCalledWith('u1');
+    expect(repository.findPersonNames).toHaveBeenCalledWith('u1');
     expect(repository.findEvent).not.toHaveBeenCalled();
     expect(repository.createInApp).toHaveBeenCalledWith(['u2'], {
       type: 'friend_request',
@@ -989,7 +1006,10 @@ describe('NotificationService.deliver: the centre (#86)', () => {
   it('joining through an invite: the inviter, by e-mail and in the centre, with the request (#406, #554)', async () => {
     const { repository, email, service } = setup();
     repository.findRecipients.mockResolvedValue([jana]);
-    repository.findPersonName.mockResolvedValue('Petra');
+    repository.findPersonNames.mockResolvedValue({
+      name: 'Petra',
+      nickname: 'Petra',
+    });
 
     await service.deliver({
       type: 'friend-invite-joined',
@@ -1270,5 +1290,48 @@ describe('NotificationService.deliverOrThrow', () => {
     ).resolves.toBe(false);
     expect(repository.createInApp).not.toHaveBeenCalled();
     expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('NotificationService: whose name the e-mail says (#346)', () => {
+  it('a friend request from somebody not close yet names them by the nickname', async () => {
+    const { repository, email, service, people } = setup();
+    repository.findRecipients.mockResolvedValue([jana]);
+    repository.findPersonNames.mockResolvedValue({
+      name: 'Petra Nováková',
+      nickname: 'Petra N.',
+    });
+    people.closeAmong.mockResolvedValue(new Set());
+
+    await service.deliver({ type: 'friend-request', fromId: 'u1', toId: 'u2' });
+
+    const [, subject, html] = email.sendEmail.mock.calls[0]!;
+    expect(subject).toBe('Žádost o přátelství: Petra N.');
+    expect(html).not.toContain('Petra Nováková');
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2'],
+      expect.objectContaining({
+        text: 'Petra N. ti posílá žádost o přátelství.',
+      }),
+    );
+  });
+
+  it('an application names the applicant by the full name to the organizer, who is close', async () => {
+    const { repository, email, service, people } = setup();
+    repository.findRecipients.mockResolvedValue([organizer]);
+    repository.findPersonNames.mockResolvedValue({
+      name: 'Jana Nováková',
+      nickname: 'Jana N.',
+    });
+
+    await service.deliver({
+      type: 'request-received',
+      eventId: 'e1',
+      applicantId: 'u2',
+      message: null,
+    });
+
+    expect(people.closeAmong).toHaveBeenCalledWith('u1', ['u2']);
+    expect(email.sendEmail.mock.calls[0]![2]).toContain('Jana Nováková');
   });
 });

@@ -33,6 +33,7 @@ import {
 } from '@/modules/notification/domain/notification';
 import { hasFreePlace } from '@/modules/notification/domain/place-freed';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
@@ -128,7 +129,30 @@ export class NotificationService {
     private readonly repository: NotificationRepository,
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
+    private readonly personNames: PersonNameService,
   ) {}
+
+  /**
+   * #346: how the e-mail and the upozornění name the person they are about: the full name when
+   * every recipient is close to them (an organizer of their application, an admin of their
+   * request, a friend), else the nickname. Null when the person is gone.
+   */
+  private async personNameFor(
+    recipientIds: string[],
+    personId: string,
+  ): Promise<string | null> {
+    const person = await this.repository.findPersonNames(personId);
+    if (!person) return null;
+    if (recipientIds.length === 0) return person.nickname;
+    const close = await Promise.all(
+      recipientIds.map((recipientId) =>
+        this.personNames.closeTo(recipientId, [personId]),
+      ),
+    );
+    return close.every((set) => set.has(personId))
+      ? person.name
+      : person.nickname;
+  }
 
   /** Schedules delivery without waiting for mail or delaying the domain operation. */
   notify(notification: Notification): void {
@@ -380,11 +404,12 @@ export class NotificationService {
     let recipients: Recipient[];
     let person: { name: string } | null = null;
     if (notification.type === 'group-join-request') {
-      const [admins, name] = await Promise.all([
-        this.repository.findGroupAdmins(group.id),
-        this.repository.findPersonName(notification.applicantId),
-      ]);
+      const admins = await this.repository.findGroupAdmins(group.id);
       recipients = admins.filter(({ id }) => id !== notification.applicantId);
+      const name = await this.personNameFor(
+        recipients.map(({ id }) => id),
+        notification.applicantId,
+      );
       person = name ? { name } : null;
     } else {
       recipients = await this.repository.findRecipients([notification.userId]);
@@ -413,7 +438,7 @@ export class NotificationService {
   ): Promise<Prepared | null> {
     const [recipients, name] = await Promise.all([
       this.repository.findRecipients([notification.toId]),
-      this.repository.findPersonName(notification.fromId),
+      this.personNameFor([notification.toId], notification.fromId),
     ]);
     if (recipients.length === 0 || name === null) return null;
     const person = { id: notification.fromId, name };
@@ -554,7 +579,7 @@ export class NotificationService {
         }
         const [recipients, name] = await Promise.all([
           this.repository.findRecipients([event.organizerId]),
-          this.repository.findPersonName(personId),
+          this.personNameFor([event.organizerId], personId),
         ]);
         return { recipients, person: name ? { name } : null };
       }
