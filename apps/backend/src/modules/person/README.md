@@ -4,7 +4,7 @@ Přezdívku (`User.nickname`) vidí všichni, celé jméno (`User.name`, tj. jm�
 
 - on sám,
 - jeho přátelé (přijaté přátelství, #307),
-- kdo spravuje akci, na kterou se přihlásil (čekající nebo schválená přihláška): organizátor a u akce skupiny aktivní správce skupiny, stejně jako `canManageEvent`. Platí i po skončení akce (hodnocení účastníků); stažená, odmítnutá nebo zrušená přihláška ne,
+- kdo spravuje akci, na kterou se kdy přihlásil: organizátor a u akce skupiny aktivní správce skupiny, stejně jako `canManageEvent`. Přihláška v jakémkoli stavu, tedy i po odhlášení, zamítnutí nebo odebrání a po skončení akce (organizátor jméno viděl už při rozhodování a „Uvolnilo se místo“ odhlášeného jmenuje),
 - aktivní správce skupiny, kde je členem nebo o členství žádá (zablokovaný člen ne).
 
 Nepřihlášený nevidí celé jméno nikoho. Superadmin v administraci pracuje s celým jménem (moderace), jinde platí stejné pravidlo jako pro ostatní.

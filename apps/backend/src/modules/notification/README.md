@@ -1,6 +1,6 @@
 # Upozornění k akcím (#177), zprávy organizátora (#176) a oznámení skupin (#194)
 
-**Jména v textech (#346):** e-mail i upozornění v centru pojmenují člověka, o kterém jsou (žadatel, přihlášený, kdo posílá žádost o přátelství nebo přišel přes pozvánku), celým jménem jen tehdy, když je všem příjemcům blízký (pravidlo v modulu [`person`](../person/README.md)): organizátor u přihlášky, správce u žádosti do skupiny, přítel. Jinak přezdívkou, třeba u žádosti o přátelství od někoho, koho příjemce zatím nezná, nebo když se přihlášený už odhlásil. Text upozornění se ukládá při vzniku, pozdější změna vztahu ho nemění.
+**Jména v textech (#346):** e-mail i upozornění v centru pojmenují člověka, o kterém jsou (žadatel, přihlášený, kdo posílá žádost o přátelství nebo přišel přes pozvánku), celým jménem jen tehdy, když je všem příjemcům blízký (pravidlo v modulu [`person`](../person/README.md)): organizátor u přihlášky, správce u žádosti do skupiny, přítel. Jinak přezdívkou, třeba u žádosti o přátelství od někoho, koho příjemce zatím nezná. Organizátor dostane celé jméno i u odhlášení („Uvolnilo se místo“). Text upozornění se ukládá při vzniku, pozdější změna vztahu ho nemění.
 
 E-maily o tom, co se stalo s akcí nebo s něčí účastí (B-040, B-041), zprávy organizátora účastníkům (#176) a oznámení správce členům skupiny (#194). Služba, která změnu zapsala, po zápisu zavolá jedinou metodu:
 

@@ -1053,7 +1053,7 @@ Planning sprintu 5 (25. 11.). Zadání a akceptační kritéria jsou v issues; t
 
 - Jméno, příjmení a přezdívka. Přezdívku vidí všichni; celé jméno jen organizátor akce, na kterou se uživatel přihlásil, správce skupiny, ve které je, a přátelé.
 - `User.firstName`, `lastName`, `nickname` (2–30 znaků, nemusí být unikátní); `name` = jméno a příjmení. Migrace: první slovo jména je jméno, přezdívka „jméno a iniciála příjmení“. Registrace e-mailem vyžaduje všechna tři pole, Google předvyplní přezdívku křestním jménem, průvodce /vitej nabízí přezdívku.
-- Rozhoduje backend, modul `person` (`PersonNameService.closeTo`): osoba v API je `{ id, nickname, fullName }`, `fullName` jen blízkým – člověk sám, přátelé, kdo spravuje akci s jeho čekající nebo schválenou přihláškou (i po akci), aktivní správce skupiny, kde je členem nebo o členství žádá (rozhodnutí týmu 2. 12.). E-maily a upozornění podle příjemce, Najdi parťáka a pozvánka jen přezdívka, superadmin v administraci celé jméno.
+- Rozhoduje backend, modul `person` (`PersonNameService.closeTo`): osoba v API je `{ id, nickname, fullName }`, `fullName` jen blízkým – člověk sám, přátelé, kdo spravuje akci, na kterou se kdy přihlásil (přihláška v jakémkoli stavu, i odhlášená, a i po akci), aktivní správce skupiny, kde je členem nebo o členství žádá (rozhodnutí týmu 2. 12.). E-maily a upozornění podle příjemce, Najdi parťáka a pozvánka jen přezdívka, superadmin v administraci celé jméno.
 
 ### B-094 Pozvánka do aplikace od kamaráda
 

@@ -1,12 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
 
-/**
- * #346: an applicant whose application is waiting or approved shows the
- * organizer the full name, and keeps showing it after the event (the ratings
- * of participants come after it). A withdrawn, rejected or removed one doesn't.
- */
-export const CLOSE_PARTICIPATION_STATUSES = ['pending', 'approved'] as const;
-
 /** #346: a member, and who asks to become one (a closed group), not a blocked one. */
 export const CLOSE_MEMBER_STATUSES = ['pending', 'active'] as const;
 
@@ -36,7 +29,10 @@ export function friendsAmongWhere(
 
 /**
  * Applications of any of `ids` to an event the viewer manages: they organize
- * it, or are an active admin of its group (the same as `canManageEvent`).
+ * it, or are an active admin of its group (the same as `canManageEvent`). Any
+ * application, in whatever state: whoever applied once stays known by the full
+ * name, also after withdrawing, being rejected or removed, and after the event
+ * (the organizer saw the name when deciding; „Uvolnilo se místo“ names them).
  */
 export function applicantsToManagedEventsWhere(
   viewerId: string,
@@ -44,7 +40,6 @@ export function applicantsToManagedEventsWhere(
 ): Prisma.ParticipationWhereInput {
   return {
     userId: { in: ids },
-    status: { in: [...CLOSE_PARTICIPATION_STATUSES] },
     event: {
       OR: [{ organizerUserId: viewerId }, { group: activeAdminOf(viewerId) }],
     },

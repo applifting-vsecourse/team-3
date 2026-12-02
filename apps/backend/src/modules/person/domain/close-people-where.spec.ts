@@ -19,11 +19,10 @@ describe('who is close to the viewer (#346)', () => {
     });
   });
 
-  it('organizer: a waiting or approved application to an event I organize or manage as an admin of its group, also a past one', () => {
+  it('organizer: any application to an event I organize or manage as an admin of its group, also a withdrawn one and a past event', () => {
     expect(applicantsToManagedEventsWhere('me', ['a'])).toEqual({
       userId: { in: ['a'] },
-      // not withdrawn, rejected or removed; no condition on the date
-      status: { in: ['pending', 'approved'] },
+      // no condition on the state or the date
       event: {
         OR: [{ organizerUserId: 'me' }, { group: ADMIN_OF_VIEWER }],
       },
