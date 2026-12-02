@@ -15,7 +15,8 @@ import { PublicProfileView } from "./PublicProfileView"
 const empty = { average: null, count: 0 }
 const profile = (changes: Partial<PublicProfile> = {}): PublicProfile => ({
   id: "user",
-  name: "Jana Svobodová",
+  nickname: "Jana S.",
+  fullName: null,
   interests: [{ id: "run", name: "Běh" }],
   participantSummary: empty,
   organizerSummary: empty,
@@ -50,7 +51,7 @@ describe("public profile", () => {
         renderUpcomingEvent={upcomingCard}
       />,
     )
-    const name = screen.getByRole("heading", { level: 1, name: "Jana Svobodová" })
+    const name = screen.getByRole("heading", { level: 1, name: "Jana S." })
     // who it is sits in the dark band with the way back (DESIGN.md › Layout)
     expect(name.closest(".on-hero")).not.toBeNull()
     expect(screen.getByRole("link", { name: "Všechny akce" })).toHaveAttribute("href", "/akce")
@@ -98,7 +99,7 @@ describe("public profile", () => {
               stars: 5,
               comment: "<script>untrusted()</script>",
               createdAt: new Date("2026-11-01"),
-              author: { id: "host", name: "Petr" },
+              author: { id: "host", nickname: "Petr", fullName: null },
               event: { id: "public-event", title: "Veřejný volejbal" },
             },
           ],
@@ -185,7 +186,7 @@ describe("public profile", () => {
       />,
     )
     expect(screen.getByRole("alert")).toBeInTheDocument()
-    expect(screen.queryByText("Jana Svobodová")).not.toBeInTheDocument()
+    expect(screen.queryByText("Jana S.")).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
     expect(retry).toHaveBeenCalledOnce()
   })
@@ -304,7 +305,7 @@ describe("a visitor through the person's invite (#554)", () => {
         friendshipAction={<button type="button">Přidat do přátel</button>}
         inviteWall={
           <section aria-label="Pozvánka">
-            <p>Chceš vidět, na jaké akce Jana Svobodová chodí?</p>
+            <p>Chceš vidět, na jaké akce Jana S. chodí?</p>
           </section>
         }
       />,
@@ -312,7 +313,7 @@ describe("a visitor through the person's invite (#554)", () => {
 
   it("the header stays readable: name and interests in the band", async () => {
     await show()
-    expect(screen.getByRole("heading", { level: 1, name: "Jana Svobodová" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1, name: "Jana S." })).toBeInTheDocument()
     expect(screen.getByText("Běh").closest(".on-hero")).not.toBeNull()
   })
 
@@ -405,5 +406,30 @@ describe("photo, bio and visited events (B-014, #64)", () => {
     expect(screen.getByRole("region", { name: "Navštívené akce" })).toHaveTextContent(
       "Zatím žádná proběhlá veřejná akce.",
     )
+  })
+})
+
+describe("the full name (#346)", () => {
+  it("a stranger sees the nickname alone, the close one the full name under it in the band", async () => {
+    const { rerender } = await renderWithRouter(
+      <PublicProfileView
+        profile={profile()}
+        onRetry={vi.fn()}
+        renderOrganizedEvent={() => null}
+        renderUpcomingEvent={() => null}
+      />,
+    )
+    expect(screen.getByRole("heading", { level: 1, name: "Jana S." })).toBeInTheDocument()
+    expect(screen.queryByText("Jana Svobodová")).not.toBeInTheDocument()
+
+    rerender(
+      <PublicProfileView
+        profile={profile({ fullName: "Jana Svobodová" })}
+        onRetry={vi.fn()}
+        renderOrganizedEvent={() => null}
+        renderUpcomingEvent={() => null}
+      />,
+    )
+    expect(screen.getByText("Jana Svobodová").closest(".on-hero")).not.toBeNull()
   })
 })

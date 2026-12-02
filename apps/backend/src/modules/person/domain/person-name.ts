@@ -10,10 +10,21 @@ export type PersonName = {
   fullName: string | null;
 };
 
+/** Another person in a response: who they are and how the viewer may name them. */
+export type Person = { id: string } & PersonName;
+
 /** What a select of a person needs for PersonName, next to its `id`. */
 export const personNameSelect = { nickname: true, name: true } as const;
 
 export type PersonNameRow = { id: string; nickname: string; name: string };
+
+/** A person with their id, as `personName` names them. */
+export function toPerson(
+  person: PersonNameRow,
+  close: ReadonlySet<string>,
+): Person {
+  return { id: person.id, ...personName(person, close) };
+}
 
 /** The nickname, and the full name only for a person in `close`. */
 export function personName(

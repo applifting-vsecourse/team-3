@@ -14,6 +14,7 @@ const now = new Date('2026-11-06T12:00:00Z');
 const user: PublicUserRecord = {
   id: 'user',
   name: 'Jana Nová',
+  nickname: 'Jana N.',
   interests: [{ activity: { id: 'run', name: 'Běh' } }],
   bio: 'Běhám po Stromovce.',
   photoImageKey: 'photo-key',
@@ -55,7 +56,13 @@ const received = (
   deletedAt: null,
   event: {
     ...event(),
-    organizer: { id: 'host', name: 'Petr', deletedAt: null, blockedAt: null },
+    organizer: {
+      id: 'host',
+      name: 'Petr Dvořák',
+      nickname: 'Petr',
+      deletedAt: null,
+      blockedAt: null,
+    },
   },
   ...changes,
 });
@@ -83,7 +90,9 @@ describe('public profile privacy (#179)', () => {
     expect(Object.keys(result).sort()).toEqual(
       [
         'id',
-        'name',
+        // #346: the nickname, and the full name only for the close (here null)
+        'nickname',
+        'fullName',
         'interests',
         'participantSummary',
         'organizerSummary',
@@ -141,11 +150,34 @@ describe('public profile privacy (#179)', () => {
     expect(result.participantRatings).toHaveLength(1);
     expect(result.participantSummary).toEqual({ average: 5, count: 1 });
   });
+  // #346
+  it('names the person and the rating author by the nickname, the full name only to the close', () => {
+    const stranger = publicProfile(user, [received()], [], [], now);
+    expect(stranger).toMatchObject({ nickname: 'Jana N.', fullName: null });
+    expect(stranger.participantRatings[0].author).toEqual({
+      id: 'host',
+      nickname: 'Petr',
+      fullName: null,
+    });
+    expect(JSON.stringify(stranger)).not.toMatch(/Jana Nová|Petr Dvořák/);
+
+    const friend = publicProfile(
+      user,
+      [received()],
+      [],
+      [],
+      now,
+      new Set(['user']),
+    );
+    expect(friend).toMatchObject({ fullName: 'Jana Nová' });
+    expect(friend.participantRatings[0].author?.fullName).toBeNull();
+  });
   it('does not identify a deleted or blocked author', () => {
     const row = received();
     row.event.organizer = {
       id: 'private-author-id',
       name: 'private-author-name',
+      nickname: 'private-author-nickname',
       deletedAt: now,
       blockedAt: null,
     };

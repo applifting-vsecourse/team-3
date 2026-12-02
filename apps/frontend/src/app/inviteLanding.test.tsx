@@ -17,7 +17,8 @@ const OTHER = "zzZr1hXkE0bLw9yT2vNcAa"
 const empty = { average: null, count: 0 }
 const tomas = {
   id: "u9",
-  name: "Tomáš Novák",
+  nickname: "Tomáš N.",
+  fullName: null,
   interests: [{ id: "volejbal", name: "Volejbal" }],
   participantSummary: empty,
   organizerSummary: empty,
@@ -112,7 +113,7 @@ describe("the invite's landing on the inviter's profile (#554)", () => {
     expect(
       await screen.findByText("Chceš vidět, na jaké akce Tomáš Novák chodí?"),
     ).toBeInTheDocument()
-    expect(screen.getByRole("heading", { level: 1, name: "Tomáš Novák" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1, name: "Tomáš N." })).toBeInTheDocument()
     expect(screen.getByTestId("invite-wall-placeholders")).toHaveAttribute("aria-hidden", "true")
     expect(screen.getByRole("link", { name: "Zaregistrovat se" })).toHaveAttribute(
       "href",

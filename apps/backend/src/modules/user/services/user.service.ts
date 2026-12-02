@@ -1,6 +1,7 @@
 import type { PublicEvent } from '@/modules/event/domain/event';
 import type { FriendshipState } from '@/modules/friendship/domain/friendship';
 import { FriendshipService } from '@/modules/friendship/services/friendship.service';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import {
   canSee,
   needsOrganizerCheck,
@@ -30,6 +31,7 @@ export class UserService {
   constructor(
     private readonly repository: UserRepository,
     private readonly friendships: FriendshipService,
+    private readonly personNames: PersonNameService,
   ) {}
 
   async getPublicProfile(
@@ -43,7 +45,14 @@ export class UserService {
       this.repository.details(userId, now),
       viewerId ? this.friendships.state(viewerId, userId) : null,
     ]);
-    const viewer = await this.viewer(user, viewerId, friendship);
+    // #346: the person's own full name and those of the organizers who rated them
+    const [viewer, close] = await Promise.all([
+      this.viewer(user, viewerId, friendship),
+      this.personNames.closeTo(viewerId, [
+        user.id,
+        ...details.received.map((row) => row.event.organizer.id),
+      ]),
+    ]);
     // „Kam jde“ is asked for only once friendship is known: nobody else's query sees the events
     const [upcomingEvents, attended] = await Promise.all([
       viewerId && friendship === 'friends'
@@ -61,6 +70,7 @@ export class UserService {
         details.personal,
         details.events,
         now,
+        close,
       ),
       ...visibleDetails(user, viewer, attended, now),
       friendship,
