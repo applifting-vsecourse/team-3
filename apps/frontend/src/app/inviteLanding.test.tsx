@@ -51,11 +51,11 @@ let isSignedIn = false
 const fetchMock = vi.fn((input: Request | string) => {
   const url = typeof input === "string" ? input : input.url
   if (url.endsWith(`/invites/${CODE}`)) {
-    return reply({ id: "u9", name: "Tomáš Novák", interests: ["Volejbal"], upcomingEventsCount: 2 })
+    return reply({ id: "u9", nickname: "Tomáš Novák", interests: ["Volejbal"], upcomingEventsCount: 2 })
   }
   // someone else's link
   if (url.endsWith(`/invites/${OTHER}`)) {
-    return reply({ id: "u1", name: "Petra", interests: [], upcomingEventsCount: 3 })
+    return reply({ id: "u1", nickname: "Petra", interests: [], upcomingEventsCount: 3 })
   }
   if (url.endsWith("/users/u9")) {
     return reply({ ...tomas, friendship: isSignedIn ? "none" : null })

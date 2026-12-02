@@ -13,6 +13,8 @@ const aPerson = (
 ): FriendPersonRecord => ({
   id,
   name,
+  // #346: the full name itself, so the order and the friends' rows read as before
+  nickname: name,
   deletedAt: null,
   blockedAt: null,
   interests: [{ activity: { id: 'a1', name: 'Volejbal' } }],
@@ -46,7 +48,7 @@ describe('friendLists („Lidé, které znám“, #307)', () => {
     );
 
     // Czech: „Ch“ comes after „H“, „Č“ after „C“
-    expect(lists.friends.map((person) => person.name)).toEqual([
+    expect(lists.friends.map((person) => person.nickname)).toEqual([
       'Čeněk Malý',
       'Hana Dvořáková',
       'Christian Bauer',
@@ -54,7 +56,9 @@ describe('friendLists („Lidé, které znám“, #307)', () => {
     ]);
     expect(lists.friends[0]).toEqual({
       id: 'c',
-      name: 'Čeněk Malý',
+      nickname: 'Čeněk Malý',
+      // #346: a friend is close, the full name comes along
+      fullName: 'Čeněk Malý',
       interests: [{ id: 'a1', name: 'Volejbal' }],
     });
   });
@@ -69,14 +73,14 @@ describe('friendLists („Lidé, které znám“, #307)', () => {
       ME,
     );
 
-    expect(lists.incoming.map((request) => request.person.name)).toEqual([
+    expect(lists.incoming.map((request) => request.person.nickname)).toEqual([
       'Adam',
       'Tomáš',
     ]);
     expect(lists.incoming[0]?.requestedAt).toEqual(
       new Date('2026-11-17T10:00:00.000Z'),
     );
-    expect(lists.outgoing.map((request) => request.person.name)).toEqual([
+    expect(lists.outgoing.map((request) => request.person.nickname)).toEqual([
       'Simona',
     ]);
     expect(lists.friends).toEqual([]);
@@ -104,5 +108,45 @@ describe('friendLists („Lidé, které znám“, #307)', () => {
     );
 
     expect(lists).toEqual({ friends: [], incoming: [], outgoing: [] });
+  });
+});
+
+describe('the full names in the lists (#346)', () => {
+  it('a friend comes with the full name, a request only when the person is close otherwise', () => {
+    const lists = friendLists(
+      [
+        aRow(
+          me,
+          aPerson('f', 'Petra Nováková', { nickname: 'Petra N.' }),
+          'accepted',
+          '2026-11-10T10:00:00.000Z',
+        ),
+        aRow(
+          aPerson('t', 'Tomáš Dvořák', { nickname: 'Tom' }),
+          me,
+          'pending',
+          '2026-11-15T10:00:00.000Z',
+        ),
+        aRow(
+          aPerson('a', 'Adam Král', { nickname: 'Adam' }),
+          me,
+          'pending',
+          '2026-11-17T10:00:00.000Z',
+        ),
+      ],
+      ME,
+      new Set(['t']),
+    );
+
+    expect(lists.friends[0]).toMatchObject({
+      nickname: 'Petra N.',
+      fullName: 'Petra Nováková',
+    });
+    expect(
+      lists.incoming.map(({ person }) => [person.nickname, person.fullName]),
+    ).toEqual([
+      ['Adam', null],
+      ['Tom', 'Tomáš Dvořák'],
+    ]);
   });
 });

@@ -11,7 +11,11 @@ const NEW = 'invitee';
 const INVITER = 'inviter';
 const CODE = 'q3Zr1hXkE0bLw9yT2vNcAa';
 const now = new Date('2026-11-23T10:00:00.000Z');
-const inviter = { id: INVITER, name: 'Tomáš Novák', interests: ['Volejbal'] };
+const inviter = {
+  id: INVITER,
+  nickname: 'Tomáš N.',
+  interests: ['Volejbal'],
+};
 
 const setup = (): {
   invites: MockProxy<InviteRepository>;
@@ -112,7 +116,7 @@ describe('InviteService.inviter (#406, #554)', () => {
     expect(Object.keys(answer).sort()).toEqual([
       'id',
       'interests',
-      'name',
+      'nickname',
       'upcomingEventsCount',
     ]);
     expect(invites.countUpcomingEvents).toHaveBeenCalledWith(INVITER, now);

@@ -61,7 +61,7 @@ const fetchMock = vi.fn((input: Request | string) => {
   const url = typeof input === "string" ? input : input.url
   if (url.endsWith(`/invites/${CODE}/accept`)) return reply({ state: "outgoing" })
   if (url.endsWith(`/invites/${CODE}`)) {
-    return reply({ id: "u9", name: "Tomáš Novák", interests: [], upcomingEventsCount: 1 })
+    return reply({ id: "u9", nickname: "Tomáš Novák", interests: [], upcomingEventsCount: 1 })
   }
   return reply([])
 })

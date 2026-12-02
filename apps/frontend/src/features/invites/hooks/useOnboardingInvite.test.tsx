@@ -19,7 +19,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const CODE = "q3Zr1hXkE0bLw9yT2vNcAa"
 const FROM = `/pozvanka/${CODE}`
 const json = (data: unknown) => ({ json: () => Promise.resolve(data) })
-const tomas = { id: "u1", name: "Tomáš Novák", interests: [], upcomingEventsCount: 0 }
+const tomas = { id: "u1", nickname: "Tomáš Novák", interests: [], upcomingEventsCount: 0 }
 
 /** The onboarding page in short: „Uložit“ waits for the invite step, then moves on. */
 function Onboarding({ viewerId, onDone }: { viewerId: string; onDone: () => void }) {

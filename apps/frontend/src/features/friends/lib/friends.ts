@@ -29,9 +29,12 @@ const fold = (text: string) =>
     .replace(/\p{Diacritic}/gu, "")
     .toLocaleLowerCase("cs")
 
-/** Whether the friend's name holds what was typed; nothing typed holds everyone. */
+/**
+ * Whether the friend's nickname or full name (#346) holds what was typed; nothing typed holds
+ * everyone.
+ */
 export const matchesName = (person: FriendPerson, query: string): boolean =>
-  fold(person.name).includes(fold(query.trim()))
+  [person.nickname, person.fullName ?? ""].some((name) => fold(name).includes(fold(query.trim())))
 
 /** „Volejbal · Běh“: the second line of a person's row (Figma Person row). */
 export const interestsLine = (person: FriendPerson): string =>
