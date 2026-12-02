@@ -1,6 +1,7 @@
 import type { PublicEvent } from '@/modules/event/domain/event';
 import type { FriendshipState } from '@/modules/friendship/domain/friendship';
 import { FriendshipService } from '@/modules/friendship/services/friendship.service';
+import { peopleIds } from '@/modules/person/domain/person-name';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import {
   canSee,
@@ -24,6 +25,8 @@ export type PublicUserView = PublicUserProfile &
     friendship: FriendshipState | null;
     /** „Kam jde“, for a friend only; null for anyone else. */
     upcomingEvents: PublicEvent[] | null;
+    /** #346: whose full name the viewer sees, for the organizers of Kam jde; not in the API. */
+    close: ReadonlySet<string>;
   };
 
 @Injectable()
@@ -75,6 +78,10 @@ export class UserService {
       ...visibleDetails(user, viewer, attended, now),
       friendship,
       upcomingEvents,
+      close: await this.personNames.closeTo(
+        viewerId,
+        peopleIds((upcomingEvents ?? []).map((event) => event.organizer)),
+      ),
     };
   }
 

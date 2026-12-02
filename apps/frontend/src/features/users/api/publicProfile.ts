@@ -4,8 +4,6 @@ import { z } from "zod"
 import { api } from "@/lib/api-client"
 import { personSchema } from "@/lib/person"
 
-/** An event's organizer or group on its card (the events' own schema has the same). */
-const person = z.object({ id: z.string(), name: z.string() })
 const named = z.object({ id: z.string(), name: z.string() })
 const summary = z.object({
   average: z.number().min(1).max(5).nullable(),
@@ -31,8 +29,8 @@ const upcomingEventSchema = z.object({
     category: z.object({ id: z.string(), slug: z.string(), name: z.string(), icon: z.string() }),
   }),
   locality: z.object({ id: z.string(), slug: z.string(), name: z.string() }),
-  organizer: person,
-  group: person.nullable(),
+  organizer: personSchema,
+  group: named.nullable(),
   minParticipants: z.number(),
   maxParticipants: z.number().nullable(),
   approvalMode: z.enum(["open", "approval"]),

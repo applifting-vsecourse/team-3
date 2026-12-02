@@ -1,4 +1,5 @@
 import { EventsService } from '@/modules/event/services/events.service';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
 import { PublicReadThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
 import {
@@ -65,7 +66,9 @@ describe('EventsController: the link preview (#511)', () => {
     const handler = EventsController.prototype.preview;
 
     await expect(
-      new EventsController(events, config).preview('e1'),
+      new EventsController(events, config, mock<PersonNameService>()).preview(
+        'e1',
+      ),
     ).resolves.toBe('<!doctype html>');
     expect(events.getLinkPreview).toHaveBeenCalledWith(
       'e1',

@@ -54,7 +54,7 @@ const anEvent = (id: string, approvedCount: number): PublicEvent => ({
     category: { id: 'c-hry', slug: 'hry', name: 'Hry', icon: 'dice' },
   },
   locality: { id: 'l-praha-8', slug: 'praha-8', name: 'Praha 8' },
-  organizer: { id: 'u1', name: 'Petra' },
+  organizer: { id: 'u1', name: 'Petra', nickname: 'Petra' },
   group: null,
   minParticipants: 3,
   maxParticipants: 6,
@@ -440,8 +440,8 @@ const groupEventDetail = (overrides: Partial<EventDetail> = {}): EventDetail =>
   aDetail({ group: { id: 'g1', name: 'Deskovkáři Karlín' }, ...overrides });
 
 const participants = [
-  { id: 'u2', name: 'Jana' },
-  { id: 'u3', name: 'Tomáš' },
+  { id: 'u2', name: 'Jana Malá', nickname: 'Jana' },
+  { id: 'u3', name: 'Tomáš Dvořák', nickname: 'Tomáš' },
 ];
 
 describe('EventsService.getEventDetail', () => {
@@ -789,7 +789,10 @@ describe('EventsService.createEvent', () => {
     repository.catalogRefsExist.mockResolvedValue(refs);
     repository.createEvent.mockResolvedValue('e-new');
     repository.findEventDetail.mockResolvedValue(
-      aDetail({ id: 'e-new', organizer: { id: 'u1', name: 'Petra' } }),
+      aDetail({
+        id: 'e-new',
+        organizer: { id: 'u1', name: 'Petra', nickname: 'Petra' },
+      }),
     );
     repository.findApprovedParticipants.mockResolvedValue([]);
     return {
@@ -1400,7 +1403,8 @@ describe('EventsService.updateEvent', () => {
 const requests = [
   {
     id: 'u5',
-    name: 'Jakub',
+    name: 'Jakub Král',
+    nickname: 'Jakub',
     requestedAt: new Date('2026-10-22T10:00:00.000Z'),
     message: 'Hraju rád, přijdu včas.',
   },
@@ -1890,7 +1894,7 @@ describe('EventsService „Příště“ (#548, PO-15)', () => {
       const repository = mock<EventRepository>();
       repository.findMyEvents.mockResolvedValue([
         past('went'),
-        past('ran', { organizer: { id: 'u9', name: 'Já' } }),
+        past('ran', { organizer: { id: 'u9', name: 'Já', nickname: 'Já' } }),
         past('cancelled', { status: 'cancelled' }),
         past('ran-without-place', { myParticipation: null }),
       ]);
@@ -1920,7 +1924,7 @@ describe('EventsService „Příště“ (#548, PO-15)', () => {
     it('no query when I went to none of them', async () => {
       const repository = mock<EventRepository>();
       repository.findMyEvents.mockResolvedValue([
-        past('ran', { organizer: { id: 'u9', name: 'Já' } }),
+        past('ran', { organizer: { id: 'u9', name: 'Já', nickname: 'Já' } }),
       ]);
 
       const result = await new EventsService(
@@ -2632,7 +2636,7 @@ describe('EventsService messages to the participants (#176)', () => {
     subject: 'Hrajeme v malé herně',
     body: 'Sraz v 17:50 u vchodu.',
     createdAt: later,
-    sender: { id: 'u1', name: 'Petra' },
+    sender: { id: 'u1', name: 'Petra', nickname: 'Petra' },
   };
   const input = { subject: message.subject, body: message.body };
   const groupEvent = (overrides: Partial<EventDetail> = {}): EventDetail =>
@@ -3337,7 +3341,10 @@ describe('EventsService.withViewerRoles (QA-06)', () => {
       ]),
     );
     const events = [
-      { ...anEvent('e1', 1), organizer: { id: 'u9', name: 'Já' } },
+      {
+        ...anEvent('e1', 1),
+        organizer: { id: 'u9', name: 'Já', nickname: 'Já' },
+      },
       anEvent('e2', 1),
       anEvent('e3', 1),
       anEvent('e4', 1),

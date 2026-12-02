@@ -1,5 +1,9 @@
 # Akce
 
+## Přezdívka a celé jméno (#346)
+
+Organizátor na kartě i v detailu, účastníci v „Kdo jde“, přihlášky ve správě akce a odesílatel zprávy jsou `{ id, nickname, fullName }`. `fullName` dostane jen ten, komu je člověk blízký (pravidlo v modulu [`person`](../person/README.md)): kdo akci spravuje, tak vidí celá jména všech přihlášených a čekajících, účastník u organizátora jen přezdívku (pokud nejsou přátelé apod.). Doména nese celé jméno uvnitř serveru, `PublicEventResponseDto.fromDomain(event, close)` a ostatní DTO ho bez povinné množiny `close` (`PersonNameService.closeTo`) neposkládají. Skript hlavního toku to ověřuje na skutečné databázi.
+
 ## Náhled odkazu na akci (#511)
 
 - `GET /api/events/:id/preview` (veřejné): malé HTML s Open Graph a Twitter tagy pro náhled odkazu `/akce/{id}` ve WhatsAppu, Messengeru, iMessage, na Facebooku a dalších. Stejný vzor jako náhled pozvánky (#475, `friendship/README.md`): crawlery JavaScript nespouští, proto je na ně z `/akce/{id}` přesměruje nginx frontendu podle User-Agentu (`apps/frontend/nginx.conf`), lidé dostanou SPA. Jen samotný detail (id je cuid, ze seedu UUID), `/akce/nova` ani `/akce/{id}/sprava` ne.

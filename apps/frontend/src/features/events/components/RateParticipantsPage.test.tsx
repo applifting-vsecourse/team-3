@@ -56,7 +56,7 @@ const detail = {
     category: { id: "c1", slug: "tymove-sporty", name: "Týmové sporty", icon: "ball" },
   },
   locality: { id: "l1", slug: "praha-7", name: "Praha 7" },
-  organizer: { id: "u-petra", name: "Petra Nováková" },
+  organizer: { id: "u-petra", nickname: "Petra Nováková", fullName: null },
   group: null,
   minParticipants: 4,
   maxParticipants: 12,
@@ -620,7 +620,10 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     // the participants never answer: only the detail says who organizes it
     api.get.mockImplementation((path: string) => {
       if (path === "events/e1") {
-        return asJson({ ...detail, organizer: { id: "u-jana", name: "Jana Malá" } })
+        return asJson({
+          ...detail,
+          organizer: { id: "u-jana", nickname: "Jana Malá", fullName: null },
+        })
       }
       if (path === "events/e1/participant-ratings") return unanswered()
       throw new Error(`unexpected ${path}`)

@@ -55,7 +55,7 @@ const anEvent = (
     category: { id: 'c-sport', slug: 'sport', name: 'Sport', icon: 'ball' },
   },
   locality: { id: PRAHA_3.id, slug: PRAHA_3.slug, name: PRAHA_3.name },
-  organizer: { id: 'u-org', name: 'Petra' },
+  organizer: { id: 'u-org', name: 'Petra', nickname: 'Petra' },
   group: null,
   minParticipants: 4,
   maxParticipants: 10,
@@ -209,7 +209,7 @@ describe('HomeService', () => {
 
     it("only the signed-in organizer's own event: widened, the locality is not empty", async () => {
       const own = anEvent('own', 1, {
-        organizer: { id: 'u-me', name: 'Já' },
+        organizer: { id: 'u-me', name: 'Já', nickname: 'Já' },
         distanceKm: 0.2,
       });
       homeRepository.findViewer.mockResolvedValue({
@@ -433,10 +433,10 @@ describe('HomeService', () => {
 
   it('asks for the ratings of personal organizers and of groups, each once', async () => {
     eventRepository.findPublicEvents.mockResolvedValue([
-      anEvent('e1', 4, { organizer: { id: 'u1', name: 'A' } }),
-      anEvent('e2', 4, { organizer: { id: 'u1', name: 'A' } }),
+      anEvent('e1', 4, { organizer: { id: 'u1', name: 'A', nickname: 'A' } }),
+      anEvent('e2', 4, { organizer: { id: 'u1', name: 'A', nickname: 'A' } }),
       anEvent('e3', 4, {
-        organizer: { id: 'u2', name: 'B' },
+        organizer: { id: 'u2', name: 'B', nickname: 'B' },
         group: { id: 'g1', name: 'Parta' },
       }),
     ]);
@@ -495,7 +495,9 @@ describe('HomeService', () => {
   describe('getPickedEvents (#250)', () => {
     it('asks the event list for the filters, then keeps what the pick wants, then cuts', async () => {
       eventsService.getPublicEvents.mockResolvedValue([
-        anEvent('mine', 1, { organizer: { id: 'u-me', name: 'Já' } }),
+        anEvent('mine', 1, {
+          organizer: { id: 'u-me', name: 'Já', nickname: 'Já' },
+        }),
         anEvent('joined', 1),
         anEvent('tenis', 1, {
           activity: { ...anEvent('x', 1).activity, id: 'a-tenis' },
@@ -532,8 +534,12 @@ describe('HomeService', () => {
 
     it('keeps only the well rated, by the summaries of their organizers and groups', async () => {
       eventsService.getPublicEvents.mockResolvedValue([
-        anEvent('great', 1, { organizer: { id: 'u-great', name: 'A' } }),
-        anEvent('new', 1, { organizer: { id: 'u-new', name: 'B' } }),
+        anEvent('great', 1, {
+          organizer: { id: 'u-great', name: 'A', nickname: 'A' },
+        }),
+        anEvent('new', 1, {
+          organizer: { id: 'u-new', name: 'B', nickname: 'B' },
+        }),
       ]);
       homeRepository.findRatingSummaries.mockResolvedValue(
         new Map([
@@ -557,9 +563,11 @@ describe('HomeService', () => {
     // PO-04 (#532): the card says why the event is in the pick
     it("gives the well rated the rating that put them there, the group's for a group event, from one query", async () => {
       eventsService.getPublicEvents.mockResolvedValue([
-        anEvent('own', 1, { organizer: { id: 'u-great', name: 'A' } }),
+        anEvent('own', 1, {
+          organizer: { id: 'u-great', name: 'A', nickname: 'A' },
+        }),
         anEvent('of-group', 1, {
-          organizer: { id: 'u-new', name: 'B' },
+          organizer: { id: 'u-new', name: 'B', nickname: 'B' },
           group: { id: 'g-1', name: 'Běžci' },
         }),
       ]);

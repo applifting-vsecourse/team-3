@@ -127,12 +127,13 @@ export class PublicUserResponseDto
   })
   upcomingEvents!: PublicEventResponseDto[] | null;
 
-  static fromView(view: PublicUserView): PublicUserResponseDto {
+  static fromView({ close, ...view }: PublicUserView): PublicUserResponseDto {
     return {
       ...view,
+      // #346: the organizers of Kam jde as the service named them for the viewer
       upcomingEvents:
         view.upcomingEvents?.map((event) =>
-          PublicEventResponseDto.fromDomain(event),
+          PublicEventResponseDto.fromDomain(event, close),
         ) ?? null,
     };
   }

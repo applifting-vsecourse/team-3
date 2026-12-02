@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router"
 import { ROUTES } from "@/app/routes"
 import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
 import { occupancyCount, offAppExtra, offAppOnlyClause, takenCount } from "@/lib/occupancy"
+import { personLabel, type Person } from "@/lib/person"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 
@@ -48,8 +49,8 @@ export function EventParticipants({
         ...participants.filter((person) => person.id !== viewerId),
       ]
     : null
-  const nameOf = (person: { id: string; name: string }) =>
-    person.id === viewerId ? "Ty" : person.name
+  // #346: the nickname, with the full name when the viewer is close to the person
+  const nameOf = (person: Person) => (person.id === viewerId ? "Ty" : personLabel(person))
   // why the count is more than the names (#556): they have none to show
   const extra = offAppExtra(offAppCount)
   // nobody from the app yet: a whole clause, not „+5“ mid-sentence (review #566)
@@ -98,7 +99,7 @@ export function EventParticipants({
                   params={{ userId: person.id }}
                 >
                   <PersonAvatar
-                    name={person.name}
+                    name={person.nickname}
                     isSelf={person.id === viewerId}
                   />
                   <span className="sr-only">{nameOf(person)}</span>

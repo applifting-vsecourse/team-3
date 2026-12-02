@@ -36,3 +36,10 @@ export function personName(
     fullName: close.has(person.id) ? person.name : null,
   };
 }
+
+/** #346: the ids of the people in a response, for one `closeTo` over all of them. */
+export function peopleIds(
+  ...groups: ({ id: string } | null | undefined)[][]
+): string[] {
+  return groups.flat().flatMap((person) => (person ? [person.id] : []));
+}

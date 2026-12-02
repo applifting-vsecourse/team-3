@@ -300,6 +300,44 @@ const main = async (): Promise<void> => {
       }
     });
 
+    // #346 on a real database: who manages the event sees the applicant's full name,
+    // the applicant sees the organizer by the nickname alone
+    await step(
+      'the organizer sees the full name, the participant only the nickname',
+      async () => {
+        const list = await organizer.request(
+          'GET',
+          `/api/events/${eventId}/participants`,
+        );
+        expectStatus('participants', list, 200);
+        const participants = field(list.json, 'participants');
+        const first = Array.isArray(participants) ? participants[0] : undefined;
+        if (
+          field(first, 'nickname') !== 'Petr Ú.' ||
+          field(first, 'fullName') !== 'Petr Účastník'
+        ) {
+          throw new StepFailed(
+            `expected Petr Ú. / Petr Účastník, got ${JSON.stringify(first)}`,
+          );
+        }
+        const detail = await participant.request(
+          'GET',
+          `/api/events/${eventId}`,
+        );
+        expectStatus('detail', detail, 200);
+        const shown = field(detail.json, 'organizer');
+        if (
+          field(shown, 'nickname') !== 'Olga O.' ||
+          field(shown, 'fullName') !== null ||
+          JSON.stringify(detail.json).includes('Olga Organizátorka')
+        ) {
+          throw new StepFailed(
+            `expected the organizer as Olga O. without the full name, got ${JSON.stringify(shown)}`,
+          );
+        }
+      },
+    );
+
     await step('the event is full: nobody else gets in', async () => {
       const refused = await latecomer.request(
         'POST',

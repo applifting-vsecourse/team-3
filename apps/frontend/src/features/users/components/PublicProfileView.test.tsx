@@ -207,7 +207,7 @@ const anUpcomingEvent = (id: string, title: string): PublicUpcomingEvent => ({
     category: { id: "c1", slug: "tymove-sporty", name: "Týmové sporty", icon: "ball" },
   },
   locality: { id: "l1", slug: "praha-9", name: "Praha 9" },
-  organizer: { id: "org", name: "Tomáš" },
+  organizer: { id: "org", nickname: "Tomáš", fullName: null },
   group: null,
   minParticipants: 6,
   maxParticipants: 12,
