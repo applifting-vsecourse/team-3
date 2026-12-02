@@ -7,6 +7,7 @@ import {
 } from '@/shared/auth/config/email-flows';
 import { socialSignInOptions } from '@/shared/auth/config/social-sign-in';
 import { SIGN_UP_CONSENT } from '@/shared/auth/domain/consent';
+import { signUpNames } from '@/shared/auth/domain/name-policy';
 import type { Config } from '@/shared/config/config.service';
 import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
@@ -65,7 +66,7 @@ async function main(): Promise<void> {
   const signup = (email: string): Promise<Response> =>
     auth.api.signUpEmail({
       body: {
-        name: 'Ověření Test',
+        ...signUpNames('Ověření Test'),
         email,
         password: PASSWORD,
         callbackURL: CALLBACK,

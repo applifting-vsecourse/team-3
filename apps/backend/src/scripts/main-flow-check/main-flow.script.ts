@@ -23,6 +23,7 @@ import { AppModule } from '@/app.module';
 import { configureApp } from '@/core/configure-app';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { SIGN_UP_CONSENT } from '@/shared/auth/domain/consent';
+import { signUpNames } from '@/shared/auth/domain/name-policy';
 import { Config } from '@/shared/config/config.service';
 import { NestFactory } from '@nestjs/core';
 
@@ -113,7 +114,7 @@ const signUpAndVerify = async (
   frontendUrl: string,
 ): Promise<void> => {
   const up = await client.request('POST', '/api/auth/sign-up/email', {
-    name,
+    ...signUpNames(name),
     email: client.email,
     password: PASSWORD,
     callbackURL: `${frontendUrl}/email-overen`,

@@ -48,7 +48,10 @@ erDiagram
 
     User {
         string id PK
-        string name
+        string name "celé jméno, vidí jen blízcí (#346)"
+        string firstName "jméno (#346)"
+        string lastName "příjmení, může být prázdné (#346)"
+        string nickname "přezdívka, vidí všichni, neunikátní (#346)"
         string email UK
         boolean emailVerified
         string image "fotka (URL)"
@@ -98,6 +101,10 @@ erDiagram
         float lng
     }
 ```
+
+### Přezdívka a celé jméno (#346)
+
+`User.name` je celé jméno, které drží BetterAuth; poskládá se z `firstName` a `lastName` (příjmení může být prázdné, třeba u účtu z Googlu bez příjmení). `nickname` (2–30 znaků, nemusí být unikátní) vidí všichni, celé jméno jen blízcí: člověk sám, jeho přátelé, organizátor akce, na kterou se hlásí (čekající nebo schválená přihláška, i po skončení akce), a správce skupiny, kde je členem nebo o členství žádá. Rozhoduje to backend v modulu [`person`](../apps/backend/src/modules/person/README.md), ostatním API celé jméno nevrací. Stávající účty dostaly migrací jako jméno první slovo `name`, zbytek jako příjmení a přezdívku „jméno a iniciála příjmení“ („Petra N.“); testovací data stejně. Registrace e-mailem posílá všechna tři pole, účet z Googlu má přezdívku podle křestního jména a jde ji změnit v profilu.
 
 ### Přátelé (#307)
 

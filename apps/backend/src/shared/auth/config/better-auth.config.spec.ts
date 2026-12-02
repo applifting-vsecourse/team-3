@@ -36,6 +36,9 @@ describe('the name BetterAuth saves (#199)', () => {
 
     expect(result?.data).toEqual({
       name: 'Jana Malá',
+      firstName: 'Jana',
+      lastName: 'Malá',
+      nickname: 'Jana',
       termsAcceptedAt: expect.any(Date),
       ageConfirmedAt: expect.any(Date),
     });
@@ -46,6 +49,9 @@ describe('the name BetterAuth saves (#199)', () => {
       const result = await create({ name: ' Jan Novák ' }, { path });
       expect(result?.data).toEqual({
         name: 'Jan Novák',
+        firstName: 'Jan',
+        lastName: 'Novák',
+        nickname: 'Jan',
         termsAcceptedAt: expect.any(Date),
       });
     }
@@ -55,7 +61,41 @@ describe('the name BetterAuth saves (#199)', () => {
     // e.g. straight through the adapter: BetterAuth gives no context
     const result = await create({ name: ' Jana Malá ' }, null);
 
-    expect(result?.data).toEqual({ name: 'Jana Malá' });
+    expect(result?.data).toEqual({
+      name: 'Jana Malá',
+      firstName: 'Jana',
+      lastName: 'Malá',
+      nickname: 'Jana',
+    });
+  });
+
+  // #346: what the sign-up form sends wins over the name the client made
+  it('takes the first name, surname and nickname of a sign-up and makes name of them', async () => {
+    const result = await create(
+      {
+        name: 'Jana  Malá',
+        firstName: ' Jana ',
+        lastName: 'Malá',
+        nickname: 'Janča',
+        email: 'jana@example.com',
+      },
+      { path: '/sign-up/email' },
+    );
+
+    expect(result?.data).toMatchObject({
+      name: 'Jana Malá',
+      firstName: 'Jana',
+      lastName: 'Malá',
+      nickname: 'Janča',
+    });
+  });
+
+  it('accepts the names from a sign-up and sends them back in the session', () => {
+    for (const field of ['firstName', 'lastName', 'nickname']) {
+      expect(
+        betterAuthCoreConfig.user?.additionalFields?.[field],
+      ).toMatchObject({ type: 'string', input: true });
+    }
   });
 
   it('is trimmed when update-user changes it', async () => {

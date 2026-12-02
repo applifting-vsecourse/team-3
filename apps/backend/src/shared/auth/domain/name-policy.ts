@@ -11,27 +11,130 @@ const LETTER = /\p{L}/u;
 // (a tab, a new line, a zero-width joiner) and spaces other than the plain one.
 const INVISIBLE = /^[\p{C}\p{Z}]$/u;
 
-const WHAT_IS_ALLOWED =
-  'Jméno může obsahovat jen písmena, mezery, pomlčky, apostrofy a tečky.';
+/** #346: which part of a name a message is about. */
+export type NamePart = 'firstName' | 'lastName';
+
+// The word in the messages, as a subject and after „do“
+const PART_WORDS: Record<NamePart, { subject: string; of: string }> = {
+  firstName: { subject: 'Jméno', of: 'jména' },
+  lastName: { subject: 'Příjmení', of: 'příjmení' },
+};
 
 /**
- * What's wrong with a person's name, in Czech for the form, or null when it's
- * fine. The first character that doesn't belong is named, so it's clear what
- * to fix. Leading and trailing spaces don't count towards the length.
+ * What's wrong with a person's name (or, #346, their surname), in Czech for
+ * the form, or null when it's fine. The first character that doesn't belong
+ * is named, so it's clear what to fix. Leading and trailing spaces don't count
+ * towards the length.
  */
-export const nameProblem = (name: string): string | null => {
+export const nameProblem = (
+  name: string,
+  part: NamePart = 'firstName',
+): string | null => {
+  const { subject, of } = PART_WORDS[part];
+  const allowed = `${subject} může obsahovat jen písmena, mezery, pomlčky, apostrofy a tečky.`;
   const characters = [...name];
   const stray = characters.find((character) => !ALLOWED.test(character));
   if (stray !== undefined) {
     return INVISIBLE.test(stray)
-      ? `Jméno obsahuje neviditelný znak, třeba tabulátor nebo konec řádku. ${WHAT_IS_ALLOWED}`
-      : `Znak „${stray}“ do jména nepatří. ${WHAT_IS_ALLOWED}`;
+      ? `${subject} obsahuje neviditelný znak, třeba tabulátor nebo konec řádku. ${allowed}`
+      : `Znak „${stray}“ do ${of} nepatří. ${allowed}`;
   }
   const length = [...name.trim()].length;
-  if (length < NAME_MIN_LENGTH) return 'Jméno musí mít aspoň 2 znaky.';
-  if (length > NAME_MAX_LENGTH) return 'Jméno může mít nejvýš 60 znaků.';
-  if (!LETTER.test(name)) return 'Jméno musí obsahovat aspoň jedno písmeno.';
+  if (length < NAME_MIN_LENGTH) return `${subject} musí mít aspoň 2 znaky.`;
+  if (length > NAME_MAX_LENGTH) return `${subject} může mít nejvýš 60 znaků.`;
+  if (!LETTER.test(name))
+    return `${subject} musí obsahovat aspoň jedno písmeno.`;
   return null;
+};
+
+/** #346: a nickname has 2 to 30 characters and need not be unique. */
+export const NICKNAME_MIN_LENGTH = 2;
+export const NICKNAME_MAX_LENGTH = 30;
+
+// What a name may have, and digits and an underscore on top („Péťa_92“)
+const NICKNAME_ALLOWED = /^[\p{L}\p{M}\p{Nd} '’._-]$/u;
+const NICKNAME_RULE =
+  'Přezdívka může obsahovat jen písmena, číslice, mezery, pomlčky, podtržítka, apostrofy a tečky.';
+
+/** #346: what's wrong with a nickname, in Czech, or null when it's fine. */
+export const nicknameProblem = (nickname: string): string | null => {
+  const stray = [...nickname].find(
+    (character) => !NICKNAME_ALLOWED.test(character),
+  );
+  if (stray !== undefined) {
+    return INVISIBLE.test(stray)
+      ? `Přezdívka obsahuje neviditelný znak, třeba tabulátor nebo konec řádku. ${NICKNAME_RULE}`
+      : `Znak „${stray}“ do přezdívky nepatří. ${NICKNAME_RULE}`;
+  }
+  const length = [...nickname.trim()].length;
+  if (length < NICKNAME_MIN_LENGTH) return 'Přezdívka musí mít aspoň 2 znaky.';
+  if (length > NICKNAME_MAX_LENGTH)
+    return 'Přezdívka může mít nejvýš 30 znaků.';
+  if (!LETTER.test(nickname))
+    return 'Přezdívka musí obsahovat aspoň jedno písmeno.';
+  return null;
+};
+
+/** #346: the full name as `User.name` keeps it, a surname may be empty. */
+export const fullName = (firstName: string, lastName: string): string =>
+  [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
+
+/**
+ * #346: a nickname for whoever didn't choose one (Google, onboarding): the
+ * first name, cut to 30 characters. A first name passes the nickname rule, so
+ * the result does too.
+ */
+export const defaultNickname = (firstName: string): string =>
+  [...firstName.trim()].slice(0, NICKNAME_MAX_LENGTH).join('').trim();
+
+/**
+ * #346: the nickname the migration gives existing accounts and the seed gives
+ * test accounts: the first name and the initial of the surname („Petra N.“),
+ * without a surname the first name alone. At most 30 characters.
+ */
+export const initialNickname = (
+  firstName: string,
+  lastName: string,
+): string => {
+  const initial = [...lastName.trim()][0]?.toLocaleUpperCase('cs');
+  const nickname = initial ? `${firstName.trim()} ${initial}.` : firstName;
+  return [...nickname.trim()].slice(0, NICKNAME_MAX_LENGTH).join('').trim();
+};
+
+/**
+ * #346: what a sign-up made on the server sends (the seed, the auth and main
+ * flow checks): the name split into a first name and surname, and the
+ * nickname of initialNickname.
+ */
+export const signUpNames = (
+  name: string,
+): { name: string; firstName: string; lastName: string; nickname: string } => {
+  const { firstName, lastName } = splitName(name);
+  return {
+    name: fullName(firstName, lastName),
+    firstName,
+    lastName,
+    nickname: initialNickname(firstName, lastName),
+  };
+};
+
+/**
+ * #346: a full name split the way the migration splits the existing ones: the
+ * first word is the first name, the rest the surname. FALLBACK_NAME stays
+ * whole, it is no first name and surname.
+ */
+export const splitName = (
+  name: string,
+): { firstName: string; lastName: string } => {
+  const trimmed = name.trim();
+  if (trimmed === FALLBACK_NAME) return { firstName: trimmed, lastName: '' };
+  const space = trimmed.indexOf(' ');
+  return space === -1
+    ? { firstName: trimmed, lastName: '' }
+    : {
+        firstName: trimmed.slice(0, space),
+        lastName: trimmed.slice(space + 1).trim(),
+      };
 };
 
 /**

@@ -15,6 +15,7 @@ import {
   withEmailFlows,
 } from '@/shared/auth/config/email-flows';
 import { SIGN_UP_CONSENT } from '@/shared/auth/domain/consent';
+import { signUpNames } from '@/shared/auth/domain/name-policy';
 import type { Config } from '@/shared/config/config.service';
 import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
@@ -62,7 +63,7 @@ const main = async (): Promise<void> => {
   const signUp = (password: string): Promise<Response> =>
     auth.api.signUpEmail({
       body: {
-        name: 'Ověření Testovací',
+        ...signUpNames('Ověření Testovací'),
         email: EMAIL,
         callbackURL: 'http://localhost:5173/email-overen?from=%2Fakce',
         password,
@@ -86,6 +87,49 @@ const main = async (): Promise<void> => {
       db.session.length === 0 &&
       sent.length === 1,
     { status: up.status, token: upBody.token, sessions: db.session.length },
+  );
+
+  // #346: the real adapter saves the names from the sign-up, `name` made of them
+  const saved = db.user.find((row) => row.email === EMAIL);
+  expect(
+    'sign-up saves the first name, surname and nickname, name made of them',
+    saved?.firstName === 'Ověření' &&
+      saved.lastName === 'Testovací' &&
+      saved.nickname === 'Ověření T.' &&
+      saved.name === 'Ověření Testovací',
+    {
+      name: saved?.name,
+      firstName: saved?.firstName,
+      lastName: saved?.lastName,
+      nickname: saved?.nickname,
+    },
+  );
+  // the before-hook throws: BetterAuth answers 400 over HTTP, here it is the error
+  const withoutNickname = await auth.api
+    .signUpEmail({
+      body: {
+        name: 'Bez Přezdívky',
+        firstName: 'Bez',
+        lastName: 'Přezdívky',
+        email: 'bez-prezdivky@example.com',
+        password: PASSWORD,
+        ...SIGN_UP_CONSENT,
+      } as never,
+      asResponse: true,
+    })
+    .then(
+      (response) => ({ status: response.status, code: undefined }),
+      (error: { statusCode?: number; body?: { code?: string } }) => ({
+        status: error.statusCode,
+        code: error.body?.code,
+      }),
+    );
+  expect(
+    'sign-up without a nickname: 400 INVALID_NAME, no account',
+    withoutNickname.status === 400 &&
+      withoutNickname.code === 'INVALID_NAME' &&
+      !db.user.some((row) => row.email === 'bez-prezdivky@example.com'),
+    withoutNickname,
   );
 
   const dup = await signUp('jineheslo2026');
@@ -241,7 +285,7 @@ const main = async (): Promise<void> => {
 
   const googleSignup = await auth.api.signUpEmail({
     body: {
-      name: 'Google Test',
+      ...signUpNames('Google Test'),
       email: 'google-only@example.com',
       password: PASSWORD,
       ...SIGN_UP_CONSENT,
