@@ -42,11 +42,6 @@ export class CompleteOnboardingDto {
   })
   bio?: string | null;
 
-  @ApiPropertyOptional({ type: String, nullable: true })
-  @IsOptional()
-  @IsString()
-  displayName?: string | null;
-
   @ApiPropertyOptional({
     description:
       'Ukazovat mě v Najdi parťáka (PO 29. 11.): on by default; left out keeps what the profile has',
@@ -57,9 +52,12 @@ export class CompleteOnboardingDto {
   partnerDiscoverable?: boolean;
 }
 
+// #346: the wizard offers the nickname, not the first name and surname
 export class OnboardingProfileDto extends OmitType(UpdateProfileDto, [
   'homeLocalityId',
   'interestIds',
+  'firstName',
+  'lastName',
 ] as const) {
   @ApiProperty()
   @IsString()
@@ -88,6 +86,6 @@ export class OnboardingResultDto {
   @ApiProperty()
   hasInterests!: boolean;
 
-  @ApiProperty()
-  displayName!: string;
+  @ApiProperty({ description: 'The nickname as saved (#346)' })
+  nickname!: string;
 }

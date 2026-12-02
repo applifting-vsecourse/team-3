@@ -97,3 +97,7 @@ export const nicknameSchema = z
     const problem = nicknameProblem(nickname)
     if (problem) ctx.addIssue({ code: "custom", message: problem })
   })
+
+/** #346: who sees what, said under the nickname in the sign-up and the profile. */
+export const NICKNAME_DESCRIPTION =
+  "Pod přezdívkou tě uvidí všichni. Celé jméno jen přátelé, organizátoři akcí, na které se hlásíš, a správci tvých skupin."

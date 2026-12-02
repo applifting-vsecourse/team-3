@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { localitySchema } from "@/lib/catalog/catalogSchemas"
-import { nameSchema } from "@/lib/validation/name"
+import { lastNameSchema, nameSchema, nicknameSchema } from "@/lib/validation/name"
 
 /** As the database's VarChar(500) (B-013, #64). */
 export const BIO_MAX_LENGTH = 500
@@ -17,7 +17,12 @@ export type ProfileVisibility = z.infer<typeof profileVisibilitySchema>
 
 export const profileSchema = z.object({
   id: z.string(),
+  /** The full name (#346), the first name and surname */
   name: z.string(),
+  firstName: z.string(),
+  /** may be empty: an account from Google without one */
+  lastName: z.string(),
+  nickname: z.string(),
   email: z.string(),
   emailVerified: z.boolean(),
   hasPassword: z.boolean(),
@@ -35,8 +40,11 @@ export const profileSchema = z.object({
   partnerDiscoverable: z.boolean(),
 })
 export type SelfProfile = z.infer<typeof profileSchema>
+// #346: the first name and surname only on /profil/upravit; the wizard has the nickname alone
 export const profileInputSchema = z.object({
-  name: nameSchema,
+  firstName: nameSchema.optional(),
+  lastName: lastNameSchema.optional(),
+  nickname: nicknameSchema,
   bio: z
     .string()
     .max(BIO_MAX_LENGTH, `Napiš o sobě nejvýš ${BIO_MAX_LENGTH} znaků.`)

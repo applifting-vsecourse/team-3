@@ -15,7 +15,13 @@ import {
   type UpdateProfileInput,
 } from '@/modules/profile/domain/profile';
 import { ProfileRepository } from '@/modules/profile/repositories/profile.repository';
-import { nameProblem, trimName } from '@/shared/auth/domain/name-policy';
+import {
+  fullName,
+  nameProblem,
+  nicknameProblem,
+  trimName,
+  type NamePart,
+} from '@/shared/auth/domain/name-policy';
 import {
   BadRequestException,
   ConflictException,
@@ -76,9 +82,7 @@ export class ProfileService {
           homeLocalityChangeCount: number;
         }
       | undefined;
-    if (input.name !== undefined) {
-      data.name = this.validName(input.name);
-    }
+    Object.assign(data, this.names(row, input));
     // a different home: at most three a Prague day (#84, Najdi parťáka's distance bands)
     if (
       input.homeLocalityId !== undefined &&
@@ -156,11 +160,11 @@ export class ProfileService {
     onboardingCompletedAt: Date;
     localitySlug: string | null;
     hasInterests: boolean;
-    displayName: string;
+    nickname: string;
   }> {
     const preferences = input ? await this.preferences(input) : {};
-    if (typeof input?.displayName === 'string') {
-      preferences.name = this.validName(input.displayName);
+    if (input?.nickname !== undefined) {
+      preferences.nickname = this.validNickname(input.nickname);
     }
     if (input) {
       // an empty bio in the first step leaves nothing to clear
@@ -182,7 +186,7 @@ export class ProfileService {
       onboardingCompletedAt: saved.onboardingCompletedAt,
       localitySlug: saved.homeLocality?.slug ?? null,
       hasInterests: saved._count.interests > 0,
-      displayName: saved.name,
+      nickname: saved.nickname,
     };
   }
 
@@ -198,14 +202,52 @@ export class ProfileService {
     return result.image;
   }
 
-  private validName(name: string): string {
-    const problem = nameProblem(name);
+  /**
+   * #346: the first name, surname and nickname that came, checked; a changed
+   * first name or surname makes the full name (`name`) again with the other
+   * part as saved.
+   */
+  private names(
+    row: Pick<ProfileRow, 'firstName' | 'lastName'>,
+    input: Pick<UpdateProfileInput, 'firstName' | 'lastName' | 'nickname'>,
+  ): Prisma.UserUpdateInput {
+    const data: Prisma.UserUpdateInput = {};
+    if (input.firstName !== undefined) {
+      data.firstName = this.validName(input.firstName, 'firstName');
+    }
+    if (input.lastName !== undefined) {
+      data.lastName = this.validName(input.lastName, 'lastName');
+    }
+    if (data.firstName !== undefined || data.lastName !== undefined) {
+      data.name = fullName(
+        (data.firstName as string | undefined) ?? row.firstName,
+        (data.lastName as string | undefined) ?? row.lastName,
+      );
+    }
+    if (input.nickname !== undefined) {
+      data.nickname = this.validNickname(input.nickname);
+    }
+    return data;
+  }
+
+  private validName(name: string, part: NamePart): string {
+    const problem = nameProblem(name, part);
     if (problem)
       throw new BadRequestException({
         code: 'INVALID_NAME',
         message: problem,
       });
     return trimName(name);
+  }
+
+  private validNickname(nickname: string): string {
+    const problem = nicknameProblem(nickname);
+    if (problem)
+      throw new BadRequestException({
+        code: 'INVALID_NICKNAME',
+        message: problem,
+      });
+    return trimName(nickname);
   }
 
   private async preferences(

@@ -19,6 +19,9 @@ const eventRef = {
 export const exportProfileSelect = {
   id: true,
   name: true,
+  firstName: true,
+  lastName: true,
+  nickname: true,
   email: true,
   emailVerified: true,
   username: true,
@@ -269,6 +272,9 @@ export function toAccountExport(
     profile: {
       id: profile.id,
       name: profile.name,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+      nickname: profile.nickname,
       email: profile.email,
       emailVerified: profile.emailVerified,
       username: profile.username,

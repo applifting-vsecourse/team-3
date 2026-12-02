@@ -26,7 +26,13 @@ class ProfileEventReferenceDto {
 }
 export class SelfProfileResponseDto implements SelfProfile {
   @ApiProperty() id!: string;
-  @ApiProperty() name!: string;
+  @ApiProperty({ description: 'Full name: first name and surname (#346)' })
+  name!: string;
+  @ApiProperty() firstName!: string;
+  @ApiProperty({ description: 'May be empty (a Google account without one)' })
+  lastName!: string;
+  @ApiProperty({ description: 'What everyone sees (#346)' })
+  nickname!: string;
   @ApiProperty() email!: string;
   @ApiProperty() emailVerified!: boolean;
   @ApiProperty() hasPassword!: boolean;

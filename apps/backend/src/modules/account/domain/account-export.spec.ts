@@ -17,6 +17,9 @@ const rows = (): AccountExportRows => ({
   profile: {
     id: 'me',
     name: 'Jana Nová',
+    firstName: 'Jana',
+    lastName: 'Nová',
+    nickname: 'Janča',
     email: 'jana@example.com',
     emailVerified: true,
     username: null,

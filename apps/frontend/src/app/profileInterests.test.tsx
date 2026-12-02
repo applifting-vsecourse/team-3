@@ -22,6 +22,9 @@ const locality = { id: "prague", slug: "praha", name: "Praha", parentId: null, l
 const profile = {
   id: "owner",
   name: "Jana Nová",
+  firstName: "Jana",
+  lastName: "Nová",
+  nickname: "Jana N.",
   email: "jana@example.com",
   emailVerified: true,
   hasPassword: true,

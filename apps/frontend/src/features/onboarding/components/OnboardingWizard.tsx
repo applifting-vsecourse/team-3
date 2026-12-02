@@ -45,7 +45,8 @@ const resultSchema = z.object({
   onboardingCompletedAt: z.string(),
   localitySlug: z.string().nullable(),
   hasInterests: z.boolean(),
-  displayName: z.string().optional(),
+  /** #346: the nickname as saved */
+  nickname: z.string().optional(),
 })
 
 type Preferences = OnboardingPreferences

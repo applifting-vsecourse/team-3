@@ -36,6 +36,9 @@ export type ProfileVisibilitySettings = {
 export const profileSelect = {
   id: true,
   name: true,
+  firstName: true,
+  lastName: true,
+  nickname: true,
   email: true,
   emailVerified: true,
   bio: true,
@@ -72,7 +75,11 @@ export type ProfileRow = Prisma.UserGetPayload<{
 }>;
 export type SelfProfile = {
   id: string;
+  /** The full name, first name and surname (#346): only the owner gets all of it here. */
   name: string;
+  firstName: string;
+  lastName: string;
+  nickname: string;
   email: string;
   emailVerified: boolean;
   bio: string | null;
@@ -91,6 +98,9 @@ export function selfProfile(row: ProfileRow): SelfProfile {
   return {
     id: row.id,
     name: row.name,
+    firstName: row.firstName,
+    lastName: row.lastName,
+    nickname: row.nickname,
     email: row.email,
     emailVerified: row.emailVerified,
     bio: row.bio,
@@ -138,7 +148,10 @@ export type ProfileOverview = {
 };
 
 export type UpdateProfileInput = {
-  name?: string;
+  /** #346: a changed first name or surname makes the full name again */
+  firstName?: string;
+  lastName?: string;
+  nickname?: string;
   bio?: string | null;
   photoVisibility?: ProfileVisibility;
   bioVisibility?: ProfileVisibility;
@@ -150,9 +163,8 @@ export type UpdateProfileInput = {
 
 export type OnboardingInput = Omit<
   UpdateProfileInput,
-  'name' | 'homeLocalityId' | 'interestIds'
+  'firstName' | 'lastName' | 'homeLocalityId' | 'interestIds'
 > & {
   homeLocalityId: string;
   interestIds: string[];
-  displayName?: string | null;
 };

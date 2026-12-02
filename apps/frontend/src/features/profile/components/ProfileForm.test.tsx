@@ -29,6 +29,9 @@ const locality = { id: "prague", slug: "praha", name: "Praha", parentId: null, l
 const profile: SelfProfile = {
   id: "owner",
   name: "Jana Nová",
+  firstName: "Jana",
+  lastName: "Nová",
+  nickname: "Jana N.",
   email: "jana@example.com",
   emailVerified: true,
   hasPassword: true,
@@ -78,7 +81,9 @@ beforeEach(() => {
   save.mockImplementation((input: ProfileInput) =>
     Promise.resolve({
       ...profile,
-      name: input.name,
+      firstName: input.firstName ?? profile.firstName,
+      lastName: input.lastName ?? profile.lastName,
+      nickname: input.nickname,
       homeLocality: input.homeLocalityId ? locality : null,
       interests: input.interestIds.map((id) => ({ id, name: "Běh" })),
     }),
@@ -93,7 +98,9 @@ describe("profile editing (#178)", () => {
     await user.click(screen.getByRole("button", { name: "Odebrat zájem Běh" }))
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
     expect(save).toHaveBeenCalledWith({
-      name: "Jana Nová",
+      firstName: "Jana",
+      lastName: "Nová",
+      nickname: "Jana N.",
       homeLocalityId: null,
       interestIds: [],
     })
@@ -118,7 +125,9 @@ describe("profile editing (#178)", () => {
     expect(screen.getByRole("button", { name: /Běh/, pressed: true })).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
     expect(save).toHaveBeenCalledWith({
-      name: "Jana Nová",
+      firstName: "Jana",
+      lastName: "Nová",
+      nickname: "Jana N.",
       homeLocalityId: "prague",
       interestIds: ["running"],
     })
@@ -145,8 +154,36 @@ describe("profile editing (#178)", () => {
     expect(await screen.findByText(/do jména nepatří/)).toBeInTheDocument()
     expect(save).not.toHaveBeenCalled()
   })
+
+  // #346: the first name, surname and nickname, who sees which said under the nickname
+  it("edits the first name, surname and nickname", async () => {
+    const user = userEvent.setup()
+    show()
+    expect(screen.getByLabelText("Jméno")).toHaveValue("Jana")
+    expect(screen.getByLabelText("Příjmení")).toHaveValue("Nová")
+    const nickname = screen.getByLabelText("Přezdívka")
+    expect(nickname).toHaveValue("Jana N.")
+    expect(nickname).toHaveAccessibleDescription(/^Pod přezdívkou tě uvidí všichni\./)
+    await user.clear(screen.getByLabelText("Příjmení"))
+    await user.type(screen.getByLabelText("Příjmení"), "Nováková")
+    await user.clear(nickname)
+    await user.type(nickname, "Janča")
+    await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ firstName: "Jana", lastName: "Nováková", nickname: "Janča" }),
+    )
+  })
+
+  it("wants a surname: an account from Google may have none yet", async () => {
+    const user = userEvent.setup()
+    show({ ...profile, lastName: "" })
+    await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+    expect(await screen.findByText("Vyplň příjmení")).toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
   it.each([
     ["INVALID_NAME", "Jméno", "Do jména nepatří znak „#“."],
+    ["INVALID_NICKNAME", "Přezdívka", "Znak „<“ do přezdívky nepatří."],
     ["UNKNOWN_LOCALITY", "Domovská lokalita", "Vyber domovskou lokalitu ze seznamu."],
     [
       "HOME_LOCALITY_CHANGE_LIMIT",
