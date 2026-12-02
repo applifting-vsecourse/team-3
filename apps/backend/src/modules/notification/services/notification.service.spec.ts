@@ -894,6 +894,47 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     expect(sentTo(email)).toEqual([jana.email]);
   });
 
+  it('a deactivated group: every active member, admins too, but not who deactivated it (#463)', async () => {
+    const { repository, email, service } = setup();
+    repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+    repository.findActiveMembers.mockResolvedValue([organizer, jana, tomas]);
+
+    await service.deliver({
+      type: 'group-deactivated',
+      groupId: 'g1',
+      byUserId: 'u1',
+    });
+
+    expect(repository.findActiveMembers).toHaveBeenCalledWith('g1');
+    expect(repository.createInApp).toHaveBeenCalledWith(['u2', 'u3'], {
+      type: 'group_deactivated',
+      targetType: 'group',
+      targetId: 'g1',
+      text: 'Skupina „Florbal“ už není aktivní.',
+    });
+    expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+    expect(email.sendEmail).toHaveBeenCalledWith(
+      jana.email,
+      'Skupina už není aktivní: Florbal',
+      expect.any(String),
+    );
+  });
+
+  it('a deactivated group with nobody else in it tells nobody (#463)', async () => {
+    const { repository, email, service } = setup();
+    repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+    repository.findActiveMembers.mockResolvedValue([organizer]);
+
+    await service.deliver({
+      type: 'group-deactivated',
+      groupId: 'g1',
+      byUserId: 'u1',
+    });
+
+    expect(repository.createInApp).not.toHaveBeenCalled();
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
   it('a group that is gone tells nobody', async () => {
     const { repository, email, service } = setup();
     repository.findGroup.mockResolvedValue(null);
@@ -1152,6 +1193,29 @@ describe('e-mail settings (PO-13)', () => {
     });
 
     expect(sentTo(email)).toEqual([organizer.email]);
+  });
+
+  // decided with the team (#463): a one-off that ends the membership, no switch silences it
+  it('the e-mail that the group is no longer active ignores the switches', async () => {
+    const { repository, email, service } = setup();
+    repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+    repository.findActiveMembers.mockResolvedValue([
+      {
+        ...jana,
+        emailReminders: false,
+        emailEventUpdates: false,
+        emailRequests: false,
+        emailMessages: false,
+      },
+    ]);
+
+    await service.deliver({
+      type: 'group-deactivated',
+      groupId: 'g1',
+      byUserId: 'u1',
+    });
+
+    expect(sentTo(email)).toEqual([jana.email]);
   });
 });
 

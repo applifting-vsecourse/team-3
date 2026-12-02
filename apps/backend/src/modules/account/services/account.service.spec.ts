@@ -134,7 +134,8 @@ describe('AccountService.delete (B-080, #64)', () => {
     await service.delete('u1', { password: 'Tajne123' }, request(), now);
 
     expect(groups.deactivateAndNotify).toHaveBeenCalledTimes(1);
-    expect(groups.deactivateAndNotify).toHaveBeenCalledWith('alone', now);
+    // the members hear of it, not the one deleting their account (#463)
+    expect(groups.deactivateAndNotify).toHaveBeenCalledWith('alone', now, 'u1');
   });
 
   // review #514: as „Deaktivovat skupinu“ (#505), and the person's own event

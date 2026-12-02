@@ -135,6 +135,12 @@ export type Notification =
       userId: string;
       outcome: 'approved' | 'rejected' | 'admin';
     }
+  /**
+   * Every active member hears the group is no longer active (#463, B-051,
+   * Figma E-01 type 10), except `byUserId`, the admin who deactivated it or
+   * the only admin who deleted their account (#64).
+   */
+  | { type: 'group-deactivated'; groupId: string; byUserId: string }
   /** Somebody asks to be friends (#307, #86); a request sent again too. */
   | { type: 'friend-request'; fromId: string; toId: string }
   /** The one asked accepted: `fromId` accepted the request of `toId`. */
@@ -187,6 +193,7 @@ export type EventNotification = Exclude<
   Notification,
   | { type: 'group-announcement' }
   | { type: 'event-message' }
+  | { type: 'group-deactivated' }
   | GroupRequestNotification
   | FriendNotification
   | RatingNotification

@@ -693,7 +693,7 @@ describe('GroupsService', () => {
 
       await service.deactivateGroup('g1', 'u-petra');
 
-      expect(notifications.notify).toHaveBeenCalledTimes(2);
+      expect(notifications.notify).toHaveBeenCalledTimes(3);
       expect(notifications.notify).toHaveBeenCalledWith({
         type: 'event-cancelled',
         eventId: 'e1',
@@ -702,6 +702,35 @@ describe('GroupsService', () => {
         type: 'event-cancelled',
         eventId: 'e2',
       });
+    });
+
+    // #463, B-051, Figma E-01 type 10: the members, not the admin who did it
+    it('tells the active members the group is no longer active', async () => {
+      const { repository, service, notifications } = setup();
+      repository.findGroupById.mockResolvedValue(aGroup('g1'));
+      repository.isActiveAdmin.mockResolvedValue(true);
+      repository.deactivateGroup.mockResolvedValue([]);
+
+      await service.deactivateGroup('g1', 'u-petra');
+
+      expect(notifications.notify).toHaveBeenCalledTimes(1);
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'group-deactivated',
+        groupId: 'g1',
+        byUserId: 'u-petra',
+      });
+    });
+
+    // two admins at the same moment: the members hear of it once (#463)
+    it('deactivated meanwhile by another admin: nobody is told again', async () => {
+      const { repository, service, notifications } = setup();
+      repository.findGroupById.mockResolvedValue(aGroup('g1'));
+      repository.isActiveAdmin.mockResolvedValue(true);
+      repository.deactivateGroup.mockResolvedValue(null);
+
+      await service.deactivateGroup('g1', 'u-petra');
+
+      expect(notifications.notify).not.toHaveBeenCalled();
     });
 
     it('anyone else gets 403 and nothing is written', async () => {
@@ -721,13 +750,18 @@ describe('GroupsService', () => {
       const at = new Date('2026-11-29T10:00:00Z');
       repository.deactivateGroup.mockResolvedValue(['e1']);
 
-      await expect(service.deactivateAndNotify('g1', at)).resolves.toEqual([
-        'e1',
-      ]);
+      await expect(
+        service.deactivateAndNotify('g1', at, 'u-petra'),
+      ).resolves.toEqual(['e1']);
 
       expect(repository.isActiveAdmin).not.toHaveBeenCalled();
       expect(repository.deactivateGroup).toHaveBeenCalledWith('g1', at);
-      expect(notifications.notify).toHaveBeenCalledTimes(1);
+      expect(notifications.notify).toHaveBeenCalledTimes(2);
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'group-deactivated',
+        groupId: 'g1',
+        byUserId: 'u-petra',
+      });
       expect(notifications.notify).toHaveBeenCalledWith({
         type: 'event-cancelled',
         eventId: 'e1',
