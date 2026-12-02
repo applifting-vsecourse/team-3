@@ -6,6 +6,7 @@ import {
   type DeletionRefusal,
 } from '@/modules/account/domain/account-deletion';
 import {
+  exportPeopleIds,
   toAccountExport,
   type AccountExport,
 } from '@/modules/account/domain/account-export';
@@ -13,6 +14,7 @@ import { AccountRepository } from '@/modules/account/repositories/account.reposi
 import { EventsService } from '@/modules/event/services/events.service';
 import { GroupsService } from '@/modules/group/services/groups.service';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import {
   BetterAuth,
   InjectBetterAuth,
@@ -80,6 +82,7 @@ export class AccountService {
     private readonly groups: GroupsService,
     private readonly notifications: NotificationService,
     @InjectBetterAuth private readonly betterAuth: BetterAuth,
+    private readonly personNames: PersonNameService,
   ) {}
 
   /** What the deletion dialog says will happen, before anything does. */
@@ -101,7 +104,9 @@ export class AccountService {
   async export(userId: string, now = new Date()): Promise<AccountExport> {
     const rows = await this.repository.exportRows(userId);
     if (!rows) throw new UnauthorizedException();
-    return toAccountExport(userId, rows, now);
+    // #346: the others by the full name only where the app shows it to me
+    const close = await this.personNames.closeTo(userId, exportPeopleIds(rows));
+    return toAccountExport(userId, rows, now, close);
   }
 
   /**

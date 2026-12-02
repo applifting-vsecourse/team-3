@@ -41,7 +41,7 @@ const rows = (): AccountExportRows => ({
     emailMessages: false,
     inviteCode: 'kod123',
     invitedAt: at,
-    invitedBy: { name: 'Petr' },
+    invitedBy: { id: 'u-petr', name: 'Petr', nickname: 'Petr' },
     _count: { invitedUsers: 2 },
     homeLocality: { name: 'Praha 8' },
     interests: [{ activity: { name: 'Deskové hry' } }],
@@ -95,7 +95,7 @@ const rows = (): AccountExportRows => ({
       comment: 'Díky!',
       createdAt: at,
       event,
-      user: { name: 'Petr' },
+      user: { id: 'u-petr', name: 'Petr', nickname: 'Petr' },
     },
   ],
   participantRatingsGiven: [
@@ -105,7 +105,9 @@ const rows = (): AccountExportRows => ({
       createdAt: at,
       deletedAt: null,
       event,
-      participation: { user: { name: 'Ondra' } },
+      participation: {
+        user: { id: 'u-ondra', name: 'Ondra', nickname: 'Ondra' },
+      },
     },
   ],
   friendships: [
@@ -114,16 +116,24 @@ const rows = (): AccountExportRows => ({
       createdAt: at,
       acceptedAt: at,
       requesterId: 'me',
-      requester: { name: 'Jana Nová' },
-      addressee: { name: 'Eva' },
+      requester: {
+        id: 'u-jana-nova',
+        name: 'Jana Nová',
+        nickname: 'Jana Nová',
+      },
+      addressee: { id: 'u-eva', name: 'Eva', nickname: 'Eva' },
     },
     {
       status: 'pending',
       createdAt: at,
       acceptedAt: null,
       requesterId: 'other',
-      requester: { name: 'Karel' },
-      addressee: { name: 'Jana Nová' },
+      requester: { id: 'u-karel', name: 'Karel', nickname: 'Karel' },
+      addressee: {
+        id: 'u-jana-nova',
+        name: 'Jana Nová',
+        nickname: 'Jana Nová',
+      },
     },
   ],
   notifications: [
@@ -134,7 +144,12 @@ const rows = (): AccountExportRows => ({
       readAt: null,
     },
   ],
-  partnerSkips: [{ createdAt: at, skipped: { name: 'Ondra' } }],
+  partnerSkips: [
+    {
+      createdAt: at,
+      skipped: { id: 'u-ondra', name: 'Ondra', nickname: 'Ondra' },
+    },
+  ],
   friendRequestsLogged: [{ createdAt: at }],
   emailsSent: [
     {
@@ -353,23 +368,54 @@ describe('account export (B-080, GDPR art. 20)', () => {
     expect(text.match(/@/g)).toEqual(['@']); // only the person's own address
   });
 
-  it('selects other people by name only and no secrets from the sign-in accounts', () => {
+  // #346: the id to decide whose full name the app shows the one exporting, and the nickname
+  it('selects other people by their names only and no secrets from the sign-in accounts', () => {
     expect(exportFriendshipSelect.requester).toEqual({
-      select: { name: true },
+      select: PERSON,
     });
     expect(exportFriendshipSelect.addressee).toEqual({
-      select: { name: true },
+      select: PERSON,
     });
-    expect(exportRatingReceivedSelect.user).toEqual({ select: { name: true } });
+    expect(exportRatingReceivedSelect.user).toEqual({ select: PERSON });
     expect(exportParticipantRatingGivenSelect.participation).toEqual({
-      select: { user: { select: { name: true } } },
+      select: { user: { select: PERSON } },
     });
     expect(exportPartnerSkipSelect.skipped).toEqual({
-      select: { name: true },
+      select: PERSON,
     });
-    expect(exportProfileSelect.invitedBy).toEqual({ select: { name: true } });
+    expect(exportProfileSelect.invitedBy).toEqual({ select: PERSON });
     expect(exportProfileSelect.accounts).toEqual({
       select: { providerId: true, createdAt: true },
     });
+  });
+});
+
+const PERSON = { id: true, name: true, nickname: true };
+
+describe('the names of other people in the export (#346)', () => {
+  it('the full name only of who is close, the nickname of anyone else', () => {
+    const base = rows();
+    const exported = toAccountExport(
+      'me',
+      {
+        ...base,
+        partnerSkips: [
+          {
+            createdAt: at,
+            skipped: { id: 'u-tom', name: 'Tomáš Dvořák', nickname: 'Tom' },
+          },
+        ],
+        profile: {
+          ...base.profile,
+          invitedBy: { id: 'u-petr', name: 'Petr Malý', nickname: 'Péťa' },
+        },
+      },
+      at,
+      new Set(['u-petr']),
+    );
+
+    expect(exported.profile.invite.invitedBy).toBe('Petr Malý');
+    expect(exported.partnerSkips[0]?.person).toBe('Tom');
+    expect(JSON.stringify(exported)).not.toContain('Tomáš Dvořák');
   });
 });
