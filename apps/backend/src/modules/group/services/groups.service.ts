@@ -371,7 +371,8 @@ export class GroupsService {
    * since nobody will decide them. Its upcoming events are cancelled with
    * the reason „Skupina už není aktivní“ (B-055); past ones and the members
    * stay as history. It is final. The people of each cancelled event hear of
-   * it as of any cancel, upozornění and e-mail with the reason (#463).
+   * it as of any cancel, upozornění and e-mail with the reason, and so do its
+   * active members, except the admin who deactivated it (#463).
    */
   async deactivateGroup(groupId: string, userId: string): Promise<void> {
     await this.getActiveGroup(groupId);
