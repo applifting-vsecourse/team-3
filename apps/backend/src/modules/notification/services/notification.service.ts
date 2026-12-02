@@ -423,9 +423,9 @@ export class NotificationService {
   ): Promise<Prepared | null> {
     const group = await this.repository.findGroup(groupId);
     if (!group) return null;
-    const recipients = (await this.repository.findActiveMembers(group.id)).filter(
-      ({ id }) => id !== byUserId,
-    );
+    const recipients = (
+      await this.repository.findActiveMembers(group.id)
+    ).filter(({ id }) => id !== byUserId);
     if (recipients.length === 0) return null;
     return {
       recipients,
