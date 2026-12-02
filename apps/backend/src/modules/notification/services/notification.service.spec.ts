@@ -920,6 +920,36 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     );
   });
 
+  // B-051, Figma E-01 type 10, decided 3. 12. (#598): one e-mail per member is enough
+  it('an event cancelled with its group: its members only in the centre, the others by e-mail too', async () => {
+    const { repository, email, service } = setup();
+    repository.findAudience.mockResolvedValue([jana, tomas]);
+    repository.findActiveMembers.mockResolvedValue([organizer, jana]);
+
+    await service.deliver({
+      type: 'event-cancelled',
+      eventId: 'e1',
+      deactivatedGroupId: 'g1',
+    });
+
+    expect(repository.findActiveMembers).toHaveBeenCalledWith('g1');
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2', 'u3'],
+      expect.objectContaining({ type: 'event_cancelled' }),
+    );
+    expect(sentTo(email)).toEqual([tomas.email]);
+  });
+
+  it('an organizer’s cancel e-mails the members as before', async () => {
+    const { repository, email, service } = setup();
+    repository.findAudience.mockResolvedValue([jana]);
+
+    await service.deliver({ type: 'event-cancelled', eventId: 'e1' });
+
+    expect(repository.findActiveMembers).not.toHaveBeenCalled();
+    expect(sentTo(email)).toEqual([jana.email]);
+  });
+
   it('a deactivated group with nobody else in it tells nobody (#463)', async () => {
     const { repository, email, service } = setup();
     repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
