@@ -35,7 +35,7 @@ const aGroup = (id: string): GroupDetail => ({
   imageKey: null,
   description: null,
   status: 'active',
-  admins: [{ id: 'u-petra', name: 'Petra' }],
+  admins: [{ id: 'u-petra', name: 'Petra Nováková', nickname: 'Petra' }],
   viewerMembership: null,
 });
 
@@ -784,7 +784,7 @@ describe('GroupsService', () => {
       subject: 'Přes svátky se nehraje',
       body: 'Pauza do 6. 1.',
       createdAt: now,
-      sender: { id: 'u-petra', name: 'Petra' },
+      sender: { id: 'u-petra', name: 'Petra', nickname: 'Petra' },
     };
     const input = { subject: announcement.subject, body: announcement.body };
     const admin = { role: 'admin', status: 'active' } as const;

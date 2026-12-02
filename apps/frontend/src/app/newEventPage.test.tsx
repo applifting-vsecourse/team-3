@@ -52,7 +52,7 @@ const adminGroup = (id: string, name: string) => ({
   memberCount: 3,
   description: null,
   status: "active",
-  admins: [{ id: "u1", name: "Petra Nováková" }],
+  admins: [{ id: "u1", nickname: "Petra N.", fullName: "Petra Nováková" }],
   viewerMembership: { role: "admin", status: "active" },
 })
 const json = (body: unknown) =>

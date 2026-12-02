@@ -571,19 +571,26 @@ describe('GroupRepository: findGroupById admins (#289)', () => {
       _count: { members: 2 },
       // a membership row has an id of its own; the profile needs the user's
       members: [
-        { id: 'membership-1', user: { id: 'u1', name: 'Petra Nováková' } },
+        {
+          id: 'membership-1',
+          user: { id: 'u1', name: 'Petra Nováková', nickname: 'Petra N.' },
+        },
       ],
     } as never);
 
     const group = await new GroupRepository(prisma).findGroupById('g1');
 
-    expect(group?.admins).toEqual([{ id: 'u1', name: 'Petra Nováková' }]);
+    expect(group?.admins).toEqual([
+      { id: 'u1', name: 'Petra Nováková', nickname: 'Petra N.' },
+    ]);
     expect(prisma.group.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
         include: expect.objectContaining({
           members: expect.objectContaining({
             where: { role: 'admin', status: 'active' },
-            select: { user: { select: { id: true, name: true } } },
+            select: {
+              user: { select: { id: true, name: true, nickname: true } },
+            },
           }),
         }),
       }),

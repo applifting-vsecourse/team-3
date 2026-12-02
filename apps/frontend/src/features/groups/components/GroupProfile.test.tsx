@@ -23,7 +23,7 @@ const group: GroupDetail = {
   memberCount: 5,
   description: "Uzavřená parta na euro hry.",
   status: "active",
-  admins: [{ id: "u-lucie", name: "Lucie Svobodová" }],
+  admins: [{ id: "u-lucie", nickname: "Lucie Svobodová", fullName: null }],
   viewerMembership: null,
 }
 

@@ -5,6 +5,8 @@ import {
   GroupType,
   MyGroup,
 } from '@/modules/group/domain/group';
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
+import { toPerson } from '@/modules/person/domain/person-name';
 import { ApiProperty } from '@nestjs/swagger';
 
 class GroupCategoryDto {
@@ -56,16 +58,8 @@ class ViewerMembershipDto {
   status!: 'pending' | 'active' | 'blocked';
 }
 
-class GroupAdminDto {
-  @ApiProperty({
-    description:
-      "The admin's user id, for the public profile `GET /api/users/:userId` (#289)",
-  })
-  id!: string;
-
-  @ApiProperty({ example: 'Petra Nováková' })
-  name!: string;
-}
+/** An active admin (#346): the nickname, the full name only to the close. */
+class GroupAdminDto extends PersonResponseDto {}
 
 export class GroupResponseDto {
   @ApiProperty()
@@ -130,13 +124,17 @@ export class GroupDetailResponseDto extends GroupResponseDto {
   @ApiProperty({ type: [GroupAdminDto] })
   admins!: GroupAdminDto[];
 
-  static fromDomain(group: GroupDetail): GroupDetailResponseDto {
+  /** `close`: whose full name the viewer sees among the admins (#346). */
+  static fromDetail(
+    group: GroupDetail,
+    close: ReadonlySet<string>,
+  ): GroupDetailResponseDto {
     return {
       ...GroupResponseDto.fromDomain(group),
       description: group.description,
       status: group.status,
       // only who they are and where their profile is, whatever the domain carries
-      admins: group.admins.map(({ id, name }) => ({ id, name })),
+      admins: group.admins.map((admin) => toPerson(admin, close)),
     };
   }
 }
