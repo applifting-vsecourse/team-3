@@ -565,7 +565,7 @@ export const composeGroupRequestMessage = (
  * The group is no longer active (#463, Figma E-01 type 10): to its active
  * members. Its upcoming events are cancelled with it; who signed up for them
  * hears of that in the e-mail of each cancel. The first line is the
- * upozornění, word for word.
+ * in-app text, word for word.
  */
 export const composeGroupDeactivatedMessage = (
   group: NotifiedGroup,
