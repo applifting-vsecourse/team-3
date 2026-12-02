@@ -380,7 +380,9 @@ export class GroupsService {
       userId,
       'Skupinu může deaktivovat jen její správce',
     );
-    await this.deactivateAndNotify(groupId, new Date(), userId);
+    // another admin at the same moment was first: as if it came after (409)
+    if ((await this.deactivateAndNotify(groupId, new Date(), userId)) === null)
+      throw MEMBERSHIP_ERRORS.GROUP_INACTIVE();
   }
 
   /**
@@ -388,17 +390,17 @@ export class GroupsService {
    * skupinu“ above and the deletion of the account of its only admin (#64,
    * review #514) both go through here, so the people of each cancelled event
    * hear of it the same way, and so do its members (#463), except `byUserId`
-   * who did it. Returns the events it cancelled; none, and nobody is told,
+   * who did it. Returns the events it cancelled; null, and nobody is told,
    * when the group was deactivated meanwhile.
    */
   async deactivateAndNotify(
     groupId: string,
     at: Date,
     byUserId: string,
-  ): Promise<string[]> {
+  ): Promise<string[] | null> {
     const cancelled = await this.groupRepository.deactivateGroup(groupId, at);
     // deactivated meanwhile (another admin at the same moment): they told everybody
-    if (cancelled === null) return [];
+    if (cancelled === null) return null;
     // after the write, as the organizer's cancel (#177): only what really changed
     this.notifications.notify({ type: 'group-deactivated', groupId, byUserId });
     for (const eventId of cancelled) {

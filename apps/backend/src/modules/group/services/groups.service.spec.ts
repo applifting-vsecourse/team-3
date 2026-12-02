@@ -721,14 +721,20 @@ describe('GroupsService', () => {
       });
     });
 
-    // two admins at the same moment: the members hear of it once (#463)
-    it('deactivated meanwhile by another admin: nobody is told again', async () => {
+    // two admins at the same moment: the members hear of it once (#463), and
+    // the second admin gets the 409 of a group deactivated already
+    it('deactivated meanwhile by another admin: 409, nobody is told again', async () => {
       const { repository, service, notifications } = setup();
       repository.findGroupById.mockResolvedValue(aGroup('g1'));
       repository.isActiveAdmin.mockResolvedValue(true);
       repository.deactivateGroup.mockResolvedValue(null);
 
-      await service.deactivateGroup('g1', 'u-petra');
+      await expect(
+        service.deactivateGroup('g1', 'u-petra'),
+      ).rejects.toMatchObject({
+        status: 409,
+        response: { code: 'GROUP_INACTIVE' },
+      });
 
       expect(notifications.notify).not.toHaveBeenCalled();
     });
