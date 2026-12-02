@@ -10,14 +10,14 @@ import { RatingService } from './rating.service';
 const updatedAt = new Date('2026-11-01T08:00:00.000Z');
 const ratings = [
   {
-    author: { id: 'u-jakub', name: 'Jakub' },
+    author: { id: 'u-jakub', name: 'Jakub', nickname: 'Jakub' },
     eventStars: 5,
     organizerStars: 4,
     comment: 'Díky',
     updatedAt,
   },
   {
-    author: { id: 'u-lucie', name: 'Lucie' },
+    author: { id: 'u-lucie', name: 'Lucie', nickname: 'Lucie' },
     eventStars: 4,
     organizerStars: 4,
     comment: null,

@@ -15,14 +15,14 @@ const received = {
   summary: { event: { average: 4.5, count: 2 }, organizer: { average: 4, count: 2 } },
   ratings: [
     {
-      author: { id: "u-jakub", name: "Jakub Král" },
+      author: { id: "u-jakub", nickname: "Jakub Král", fullName: null },
       eventStars: 5,
       organizerStars: 4,
       comment: "Skvělá parta, příště zase.",
       updatedAt: "2026-10-20T08:00:00.000Z",
     },
     {
-      author: { id: "u-lucie", name: "Lucie Horáková" },
+      author: { id: "u-lucie", nickname: "Lucie Horáková", fullName: null },
       eventStars: 4,
       organizerStars: 4,
       comment: null,

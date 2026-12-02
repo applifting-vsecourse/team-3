@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { localitySchema } from "@/lib/catalog/catalogSchemas"
+import { personSchema } from "@/lib/person"
 import { lastNameSchema, nameSchema, nicknameSchema } from "@/lib/validation/name"
 
 /** As the database's VarChar(500) (B-013, #64). */
@@ -63,7 +64,8 @@ const ratingSchema = z.object({
   comment: z.string().nullable(),
   createdAt: z.coerce.date(),
   event: z.object({ id: z.string(), title: z.string() }),
-  author: z.object({ id: z.string(), name: z.string() }),
+  // #346: who rated me, the full name only when they are close to me
+  author: personSchema,
 })
 export type ProfileRating = z.infer<typeof ratingSchema>
 const summarySchema = z.object({

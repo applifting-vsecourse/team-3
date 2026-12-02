@@ -88,7 +88,7 @@ describe('RatingRepository – received ratings (#66)', () => {
           organizerStars: 4,
           comment: 'Díky',
           updatedAt,
-          user: { id: 'u-jakub', name: 'Jakub' },
+          user: { id: 'u-jakub', name: 'Jakub', nickname: 'Jakub' },
         },
       ] as never);
 
@@ -96,7 +96,7 @@ describe('RatingRepository – received ratings (#66)', () => {
         new RatingRepository(prisma).findReceivedRatings('e1'),
       ).resolves.toEqual([
         {
-          author: { id: 'u-jakub', name: 'Jakub' },
+          author: { id: 'u-jakub', name: 'Jakub', nickname: 'Jakub' },
           eventStars: 5,
           organizerStars: 4,
           comment: 'Díky',

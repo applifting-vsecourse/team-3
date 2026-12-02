@@ -168,7 +168,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
           comment: "Spolehlivě dorazí.",
           createdAt: new Date("2026-10-30T10:00:00Z"),
           event: { id: "p1", title: "Florbal" },
-          author: { id: "org", name: "Petr" },
+          author: { id: "org", nickname: "Petr", fullName: null },
         },
       ],
       participantSummary: { average: 4.5, count: 6 },
@@ -195,7 +195,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     comment: null,
     createdAt: new Date("2026-10-30T10:00:00Z"),
     event: { id: `e${n}`, title: `Akce ${n}` },
-    author: { id: "org", name: "Petr" },
+    author: { id: "org", nickname: "Petr", fullName: null },
   })
 
   it("shows the latest three ratings and the rest on „Zobrazit další“, a toggle", async () => {

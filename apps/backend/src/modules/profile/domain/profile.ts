@@ -1,4 +1,8 @@
 import { Prisma } from '@/generated/prisma/client';
+import type {
+  Person,
+  PersonNameRow,
+} from '@/modules/person/domain/person-name';
 import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { byCzechName } from '@/shared/text/czech-order';
 
@@ -128,7 +132,21 @@ export type ProfileRating = {
   comment: string | null;
   createdAt: Date;
   event: { id: string; title: string };
-  author: { id: string; name: string };
+  /** #346: the nickname, the full name only to whom the author is close */
+  author: Person;
+};
+
+/** A rating as loaded: the author with the full name, which the service names by the viewer. */
+export type ProfileRatingRecord = Omit<ProfileRating, 'author'> & {
+  author: PersonNameRow;
+};
+
+export type ProfileOverviewRecord = Omit<
+  ProfileOverview,
+  'participantRatings' | 'organizerRatings'
+> & {
+  participantRatings: ProfileRatingRecord[];
+  organizerRatings: ProfileRatingRecord[];
 };
 /**
  * How many ratings per role the profile overview loads; all of them are counted

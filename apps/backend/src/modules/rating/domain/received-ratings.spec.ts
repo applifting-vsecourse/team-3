@@ -5,7 +5,11 @@ const rating = (
   eventStars: number,
   organizerStars: number,
 ): ReceivedRating => ({
-  author: { id: `u-${eventStars}${organizerStars}`, name: 'Jakub' },
+  author: {
+    id: `u-${eventStars}${organizerStars}`,
+    name: 'Jakub',
+    nickname: 'Jakub',
+  },
   eventStars,
   organizerStars,
   comment: null,

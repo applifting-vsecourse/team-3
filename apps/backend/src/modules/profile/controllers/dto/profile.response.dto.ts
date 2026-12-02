@@ -1,4 +1,5 @@
 import { LocalityResponseDto } from '@/modules/catalog/controllers/dto/locality.response.dto';
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
 import {
   PROFILE_OVERVIEW_TAKE,
   PROFILE_VISIBILITIES,
@@ -63,7 +64,7 @@ class ProfileRatingResponseDto implements ProfileRating {
   @ApiProperty() createdAt!: Date;
   @ApiProperty({ type: ProfileEventReferenceDto })
   event!: ProfileRating['event'];
-  @ApiProperty({ type: NamedProfileEntityDto })
+  @ApiProperty({ type: PersonResponseDto })
   author!: ProfileRating['author'];
 }
 class ProfileRatingSummaryDto implements RatingSummary {

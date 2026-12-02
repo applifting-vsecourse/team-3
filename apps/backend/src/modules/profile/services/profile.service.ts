@@ -4,12 +4,16 @@ import {
   prepareImage,
   type NewImage,
 } from '@/modules/image/domain/uploaded-image';
+import { toPerson } from '@/modules/person/domain/person-name';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { decideHomeChange } from '@/modules/profile/domain/home-change';
 import {
   narrowsAudience,
   selfProfile,
   type OnboardingInput,
   type ProfileOverview,
+  type ProfileRating,
+  type ProfileRatingRecord,
   type ProfileRow,
   type SelfProfile,
   type UpdateProfileInput,
@@ -51,7 +55,10 @@ function details(
 
 @Injectable()
 export class ProfileService {
-  constructor(private readonly repository: ProfileRepository) {}
+  constructor(
+    private readonly repository: ProfileRepository,
+    private readonly personNames: PersonNameService,
+  ) {}
 
   private async owner(userId: string): Promise<ProfileRow> {
     const row = await this.repository.get(userId);
@@ -289,6 +296,22 @@ export class ProfileService {
 
   async overview(userId: string): Promise<ProfileOverview> {
     await this.owner(userId);
-    return this.repository.overview(userId);
+    const overview = await this.repository.overview(userId);
+    // #346: who rated me, named as I may see them (participants of my events are close)
+    const close = await this.personNames.closeTo(
+      userId,
+      [...overview.participantRatings, ...overview.organizerRatings].map(
+        (rating) => rating.author.id,
+      ),
+    );
+    const named = (rating: ProfileRatingRecord): ProfileRating => ({
+      ...rating,
+      author: toPerson(rating.author, close),
+    });
+    return {
+      ...overview,
+      participantRatings: overview.participantRatings.map(named),
+      organizerRatings: overview.organizerRatings.map(named),
+    };
   }
 }

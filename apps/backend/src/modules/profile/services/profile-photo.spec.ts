@@ -2,6 +2,7 @@ import {
   detectImageType,
   IMAGE_MAX_BYTES,
 } from '@/modules/image/domain/uploaded-image';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import type { ProfileRow } from '@/modules/profile/domain/profile';
 import type { ProfileRepository } from '@/modules/profile/repositories/profile.repository';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -40,7 +41,7 @@ const completedAt = new Date('2026-11-21T15:00:00.000Z');
 
 describe('profile photos', () => {
   const repository = mock<ProfileRepository>();
-  const service = new ProfileService(repository);
+  const service = new ProfileService(repository, mock<PersonNameService>());
   let png: Buffer;
 
   beforeAll(async () => {

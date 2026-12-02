@@ -9,7 +9,7 @@ import {
 import {
   PROFILE_OVERVIEW_TAKE,
   profileSelect,
-  type ProfileOverview,
+  type ProfileOverviewRecord,
   type ProfileRow,
 } from '@/modules/profile/domain/profile';
 import { summarizeTotals } from '@/modules/rating/domain/rating-summary';
@@ -180,7 +180,7 @@ export class ProfileRepository {
     return rows.length === ids.length;
   }
 
-  async overview(userId: string): Promise<ProfileOverview> {
+  async overview(userId: string): Promise<ProfileOverviewRecord> {
     const take = PROFILE_OVERVIEW_TAKE;
     const participantWhere: Prisma.ParticipantRatingWhereInput = {
       participantId: userId,
@@ -205,7 +205,7 @@ export class ProfileRepository {
               select: {
                 id: true,
                 title: true,
-                organizer: { select: { id: true, name: true } },
+                organizer: { select: { id: true, name: true, nickname: true } },
               },
             },
           },
@@ -224,7 +224,7 @@ export class ProfileRepository {
             organizerStars: true,
             comment: true,
             createdAt: true,
-            user: { select: { id: true, name: true } },
+            user: { select: { id: true, name: true, nickname: true } },
             event: { select: { id: true, title: true } },
           },
           orderBy: { createdAt: 'desc' },
@@ -252,7 +252,12 @@ export class ProfileRepository {
         comment: row.comment,
         createdAt: row.createdAt,
         event: { id: row.event.id, title: row.event.title },
-        author: { id: row.event.organizer.id, name: row.event.organizer.name },
+        // a projection: nothing else the adapter hands over gets through
+        author: {
+          id: row.event.organizer.id,
+          name: row.event.organizer.name,
+          nickname: row.event.organizer.nickname,
+        },
       })),
       organizerRatings: organizer.map((row) => ({
         id: row.id,
@@ -260,7 +265,11 @@ export class ProfileRepository {
         comment: row.comment,
         createdAt: row.createdAt,
         event: { id: row.event.id, title: row.event.title },
-        author: { id: row.user.id, name: row.user.name },
+        author: {
+          id: row.user.id,
+          name: row.user.name,
+          nickname: row.user.nickname,
+        },
       })),
     };
   }

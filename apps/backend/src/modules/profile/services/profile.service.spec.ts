@@ -1,3 +1,5 @@
+import { PersonRepository } from '@/modules/person/repositories/person.repository';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import type { ProfileRow } from '@/modules/profile/domain/profile';
 import { ProfileRepository } from '@/modules/profile/repositories/profile.repository';
 import { nameProblem, nicknameProblem } from '@/shared/auth/domain/name-policy';
@@ -34,7 +36,7 @@ const row = (): ProfileRow => ({
 
 describe('ProfileService.finishOnboarding (#296)', () => {
   const repository = mock<ProfileRepository>();
-  const service = new ProfileService(repository);
+  const service = new ProfileService(repository, mock<PersonNameService>());
   const onboardingCompletedAt = new Date('2026-11-21T12:00:00Z');
   const localPreferences = {
     homeLocalityId: 'brno',
@@ -274,7 +276,7 @@ describe('ProfileService.finishOnboarding (#296)', () => {
 
 describe('ProfileService (#178)', () => {
   const repository = mock<ProfileRepository>();
-  const service = new ProfileService(repository);
+  const service = new ProfileService(repository, mock<PersonNameService>());
   beforeEach(() => {
     jest.clearAllMocks();
     repository.get.mockResolvedValue(row());
@@ -488,5 +490,54 @@ describe('ProfileService (#178)', () => {
       service.update('owner', { nickname: 'Jana' }),
     ).rejects.toBeInstanceOf(ForbiddenException);
     expect(repository.save).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProfileService.overview names who rated me (#346)', () => {
+  it('a participant of my event with the full name, an organizer who is not close by the nickname', async () => {
+    const repository = mock<ProfileRepository>();
+    const people = mock<PersonRepository>();
+    const service = new ProfileService(
+      repository,
+      new PersonNameService(people),
+    );
+    repository.get.mockResolvedValue(row());
+    const summary = { average: 5, count: 1 };
+    const rating = (author: {
+      id: string;
+      name: string;
+      nickname: string;
+    }) => ({
+      id: `r-${author.id}`,
+      stars: 5,
+      comment: null,
+      createdAt: new Date('2026-11-10T16:00:00.000Z'),
+      event: { id: 'e1', title: 'Deskovky' },
+      author,
+    });
+    repository.overview.mockResolvedValue({
+      participantRatings: [
+        rating({ id: 'org', name: 'Petra Nováková', nickname: 'Petra N.' }),
+      ],
+      organizerRatings: [
+        rating({ id: 'guest', name: 'Jakub Král', nickname: 'Kuba' }),
+      ],
+      participantSummary: summary,
+      organizerSummary: summary,
+    });
+    people.closeAmong.mockResolvedValue(new Set(['guest']));
+
+    const overview = await service.overview('owner');
+
+    expect(overview.participantRatings[0].author).toEqual({
+      id: 'org',
+      nickname: 'Petra N.',
+      fullName: null,
+    });
+    expect(overview.organizerRatings[0].author).toEqual({
+      id: 'guest',
+      nickname: 'Kuba',
+      fullName: 'Jakub Král',
+    });
   });
 });

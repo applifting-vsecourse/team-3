@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router"
 import { ROUTES } from "@/app/routes"
 import { StarsShown } from "@/components/RatingStars/StarsShown"
 import { Button } from "@/components/ui/button"
+import { personLabel } from "@/lib/person"
 import { ratingSummaryLabel } from "@/lib/ratingSummary"
 
 import type { ProfileRating, RatingSummary } from "@/features/profile/api/profileSchemas"
@@ -132,7 +133,7 @@ function RatingList({ title, ratings, summary }: RatingGroup & { title: string }
             >
               <p className="flex items-center gap-2 text-sm">
                 <StarsShown stars={rating.stars} />
-                <span>{rating.author.name}</span>
+                <span>{personLabel(rating.author)}</span>
               </p>
               {rating.comment ? (
                 <p className="text-sm whitespace-pre-wrap">{rating.comment}</p>
