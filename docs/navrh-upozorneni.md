@@ -54,7 +54,7 @@ Připomínku den před akcí (PO-13) dostanou jen schválení, kteří mají mí
 
 - **E-mail ke každé přihlášce (21. a 22. 11.):** u akce bez schvalování dostane organizátor upozornění v centru vždy; e-mail ke každé přihlášce si zvolí ve formuláři akce při založení i v úpravě („Posílat mi e-mail ke každé přihlášce“, `Event.emailOnJoin`, výchozí vypnuto). Volbu vidí a mění jen organizátor, protože e-mail chodí jemu; spolusprávce skupiny ji ve formuláři nemá. Zadání #86 v „Mimo rozsah“ vylučuje nastavení upozornění; tohle je volba u jedné akce, aby organizátor oblíbené akce nedostával desítky e-mailů.
 - **Nová akce skupiny (21. 11.):** řeší #362, ne #86.
-- **Deaktivace skupiny (2. 12., #463):** e-mail podle Figmy E-01 typ 10 a B-051 (PO 4. 11.), k tomu upozornění v centru `Skupina „{skupina}“ už není aktivní.` (text centra Figma nemá). E-mail žádný vypínač PO-13 nevypne: je jednorázový a končí jím členství.
+- **Deaktivace skupiny (2. 12., #463):** e-mail podle Figmy E-01 typ 10 a B-051 (PO 4. 11.), k tomu upozornění v centru `Skupina „{skupina}“ už není aktivní.` (text centra Figma nemá). E-mail žádný vypínač PO-13 nevypne: je jednorázový a oznamuje konec skupiny (členové v ní zůstávají, jen je neaktivní).
 
 ## Chování centra (Figma C-07, C-07a, C-07b, C-07d)
 

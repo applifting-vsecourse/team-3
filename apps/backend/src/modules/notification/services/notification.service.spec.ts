@@ -1195,7 +1195,7 @@ describe('e-mail settings (PO-13)', () => {
     expect(sentTo(email)).toEqual([organizer.email]);
   });
 
-  // decided with the team (#463): a one-off that ends the membership, no switch silences it
+  // decided with the team (#463): a one-off that the group is over, no switch silences it
   it('the e-mail that the group is no longer active ignores the switches', async () => {
     const { repository, email, service } = setup();
     repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });

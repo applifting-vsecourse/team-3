@@ -130,7 +130,7 @@ Uživatel si v `/profil/upravit` (sekce „E-maily“ ve sloupci Účet) vypne s
 | Žádosti a přátelé (`emailRequests`)                      | `request-received`, `request-decided`, `participant-joined`, `participant-left`, `group-join-request`, `group-request-decided`, `friend-*` |
 | Zprávy organizátorů a oznámení skupin (`emailMessages`)  | `event-message`, `group-announcement`                                                                                                      |
 
-Přiřazení dělá čistá funkce `emailGroupOf` v `domain/email-preferences.ts`; `emailAllowed` ji `NotificationService`, `EventReminderService` i výzva k hodnocení volají před každým e-mailem. Druh, který v tabulce není (nový, např. `place-freed`), se posílá vždy, dokud ho někdo do skupiny nezařadí. Záměrně mimo skupiny je `event-hidden`: zpráva superadmina organizátorovi s důvodem deaktivace, a `group-deactivated`: jednorázová zpráva, že členství skončilo (rozhodnutí týmu, #463). `participant-joined` navíc dál potřebuje `emailOnJoin` u akce.
+Přiřazení dělá čistá funkce `emailGroupOf` v `domain/email-preferences.ts`; `emailAllowed` ji `NotificationService`, `EventReminderService` i výzva k hodnocení volají před každým e-mailem. Druh, který v tabulce není (nový, např. `place-freed`), se posílá vždy, dokud ho někdo do skupiny nezařadí. Záměrně mimo skupiny je `event-hidden`: zpráva superadmina organizátorovi s důvodem deaktivace, a `group-deactivated`: jednorázová zpráva, že skupina skončila (rozhodnutí týmu, #463). `participant-joined` navíc dál potřebuje `emailOnJoin` u akce.
 
 ## Nevyřízená žádost po začátku akce (#465)
 
