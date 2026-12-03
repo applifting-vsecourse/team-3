@@ -26,18 +26,49 @@ export const adminOverviewSchema = z.object({
 })
 export type AdminOverview = z.infer<typeof adminOverviewSchema>
 
+/** Someone the queue names (#67); `isGone`: blocked or deleted, the profile is „nenalezeno“. */
+const queuePersonSchema = z.object({ id: z.string(), name: z.string(), isGone: z.boolean() })
+export type QueuePerson = z.infer<typeof queuePersonSchema>
+
+/** A rating's stars and comment: as reported (#67), or as they are now. */
+const ratingWordsSchema = z.object({
+  stars: z.number(),
+  organizerStars: z.number().nullable(),
+  comment: z.string().nullable(),
+})
+export type RatingWords = z.infer<typeof ratingWordsSchema>
+
 /**
- * GET /api/admin/reports (#542): open reports, oldest first, at most 100 of them, and how many are
- * open in all (`openCount`, review #545). `fraud` is the model's older reason the dialog doesn't
- * send; it reads as „Spam nebo podvod“.
+ * GET /api/admin/reports (#542, #67): open reports, oldest first, at most 100 of them, and how
+ * many are open in all (`openCount`, review #545). `fraud` is the model's older reason the dialog
+ * doesn't send; it reads as „Spam nebo podvod“.
  */
 const adminReportSchema = z.object({
   id: z.string(),
   targetType: reportTargetTypeSchema,
   targetId: z.string(),
+  /** The event's title, the user's or group's name, a rating's event; null once it is gone. */
   targetLabel: z.string().nullable(),
-  /** A user the superadmin blocked: the profile says „nenalezeno“, so the queue gives no link. */
-  targetBlocked: z.boolean(),
+  /**
+   * `blocked` user: the profile says „nenalezeno“, so the queue gives no link. `deactivated`
+   * event or group: the superadmin still opens it and can put it back.
+   */
+  targetState: z.enum(["active", "blocked", "deactivated"]),
+  /** A reported rating (#67): its current text, who wrote it, about whom and at which event. */
+  rating: ratingWordsSchema
+    .extend({
+      author: queuePersonSchema,
+      participant: queuePersonSchema.nullable(),
+      /** On the participant's public profile (a public event): the queue links there (#605). */
+      isOnPublicProfile: z.boolean(),
+      event: z.object({ id: z.string(), title: z.string() }),
+    })
+    .nullable(),
+  /**
+   * The rating as it was when reported (#67): its author may edit it for 14 days. Null for other
+   * targets, older reports and once the author deleted their account.
+   */
+  reported: ratingWordsSchema.nullable(),
   reason: z.union([reportReasonSchema, z.literal("fraud")]),
   note: z.string().nullable(),
   createdAt: z.coerce.date(),

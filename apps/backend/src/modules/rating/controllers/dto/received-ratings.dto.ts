@@ -34,6 +34,11 @@ class RatingAuthorDto {
 }
 
 export class ReceivedRatingDto {
+  @ApiProperty({
+    description: 'The rating, reported as `rating` (POST /reports, #67)',
+  })
+  id!: string;
+
   @ApiProperty({ type: RatingAuthorDto })
   author!: RatingAuthorDto;
 
@@ -55,6 +60,7 @@ export class ReceivedRatingDto {
 
   static fromDomain(rating: ReceivedRating): ReceivedRatingDto {
     return {
+      id: rating.id,
       author: { id: rating.author.id, name: rating.author.name },
       eventStars: rating.eventStars,
       organizerStars: rating.organizerStars,

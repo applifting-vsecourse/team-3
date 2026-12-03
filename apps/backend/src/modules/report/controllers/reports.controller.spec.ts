@@ -47,6 +47,25 @@ describe('ReportsController (#542)', () => {
     });
   });
 
+  it('answers whether the reporter had reported it already (#67)', async () => {
+    const service = mock<ReportService>();
+    const controller = new ReportsController(service);
+    const body = {
+      targetType: 'group',
+      targetId: 'g1',
+      reason: 'spam',
+    } as const;
+
+    service.report.mockResolvedValueOnce('created');
+    await expect(controller.create(body, user)).resolves.toEqual({
+      hasOpenReport: false,
+    });
+    service.report.mockResolvedValueOnce('duplicate');
+    await expect(controller.create(body, user)).resolves.toEqual({
+      hasOpenReport: true,
+    });
+  });
+
   describe("the body, through the controller's own pipe", () => {
     const pipe = (): PipeTransform => {
       const pipes = Reflect.getMetadata(PIPES_METADATA, ReportsController) as
@@ -66,6 +85,20 @@ describe('ReportsController (#542)', () => {
         await expect(
           pipe().transform({ ...valid, reason }, body),
         ).resolves.toMatchObject({ reason });
+      }
+    });
+
+    it('takes every target of „Nahlásit“ (#67)', async () => {
+      for (const targetType of [
+        'event',
+        'user',
+        'group',
+        'rating',
+        'participant_rating',
+      ]) {
+        await expect(
+          pipe().transform({ ...valid, targetType }, body),
+        ).resolves.toMatchObject({ targetType });
       }
     });
 
@@ -92,7 +125,10 @@ describe('ReportsController (#542)', () => {
     it.each([
       [{ ...valid, reason: 'fraud' }, 'Vyber důvod nahlášení.'],
       [{ ...valid, reason: undefined }, 'Vyber důvod nahlášení.'],
-      [{ ...valid, targetType: 'group' }, 'Nahlásit jde akci nebo uživatele.'],
+      [
+        { ...valid, targetType: 'message' },
+        'Nahlásit jde akci, uživatele, skupinu nebo hodnocení.',
+      ],
       [{ ...valid, targetId: '' }, 'Chybí, co nahlašuješ.'],
     ])('%j is 400', async (value, message) => {
       const error = await refusal(value);

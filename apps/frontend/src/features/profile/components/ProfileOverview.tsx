@@ -70,13 +70,24 @@ function More({ shown, total }: { shown: number; total: number }) {
 
 type RatingGroup = { ratings: ProfileRating[]; summary: RatingSummary }
 
+/**
+ * „Nahlásit“ under a rating's comment about me (#67): `participant` is an organizer's rating of
+ * me, `organizer` a participant's rating of my event.
+ */
+export type RenderRatingReport = (
+  rating: ProfileRating,
+  role: "participant" | "organizer",
+) => ReactNode
+
 /** Hodnocení: as a participant and as an organizer, each with its average and the latest few. */
 export function RatingsSection({
   participant,
   organizer,
+  renderReport,
 }: {
   participant: RatingGroup
   organizer: RatingGroup
+  renderReport?: RenderRatingReport
 }) {
   return (
     <ProfileSection
@@ -91,17 +102,24 @@ export function RatingsSection({
         <RatingList
           title="Jako účastník"
           {...participant}
+          renderReport={renderReport && ((rating) => renderReport(rating, "participant"))}
         />
         <RatingList
           title="Jako organizátor"
           {...organizer}
+          renderReport={renderReport && ((rating) => renderReport(rating, "organizer"))}
         />
       </div>
     </ProfileSection>
   )
 }
 
-function RatingList({ title, ratings, summary }: RatingGroup & { title: string }) {
+function RatingList({
+  title,
+  ratings,
+  summary,
+  renderReport,
+}: RatingGroup & { title: string; renderReport?: (rating: ProfileRating) => ReactNode }) {
   const headingId = useId()
   const listId = useId()
   const [isExpanded, setIsExpanded] = useState(false)
@@ -144,6 +162,7 @@ function RatingList({ title, ratings, summary }: RatingGroup & { title: string }
               >
                 {rating.event.title}
               </Link>
+              {renderReport?.(rating)}
             </li>
           ))}
         </ul>

@@ -80,10 +80,11 @@ describe('RatingRepository – received ratings (#66)', () => {
   });
 
   describe('findReceivedRatings', () => {
-    it('reads the ratings not deleted, newest first, each with its author', async () => {
+    it('reads the ratings not deleted, newest first, each with its id and author', async () => {
       const prisma = mockDeep<PrismaService>();
       prisma.rating.findMany.mockResolvedValue([
         {
+          id: 'r1',
           eventStars: 5,
           organizerStars: 4,
           comment: 'Díky',
@@ -96,6 +97,7 @@ describe('RatingRepository – received ratings (#66)', () => {
         new RatingRepository(prisma).findReceivedRatings('e1'),
       ).resolves.toEqual([
         {
+          id: 'r1',
           author: { id: 'u-jakub', name: 'Jakub' },
           eventStars: 5,
           organizerStars: 4,

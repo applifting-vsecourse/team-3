@@ -48,7 +48,7 @@ import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/
 import { EventTopping } from "@/features/premium/components/EventTopping"
 import { eventDetailSearchSchema, toppingSignInFrom } from "@/features/premium/lib/premiumSearch"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
-import { canReportEvent } from "@/features/reports/lib/canReport"
+import { canReportEvent, canReportRating } from "@/features/reports/lib/canReport"
 
 // `akce_`: not nested in /akce, whose page has no outlet. Public on purpose:
 // a shared link opens straight on the detail, without signing in (US-03).
@@ -210,6 +210,24 @@ function EventDetailPage() {
                   event={event}
                   viewerId={viewerId}
                   state={management}
+                  // #67: a participant's rating the organizer finds offensive, spam or spiteful
+                  renderRatingReport={(rating) =>
+                    canReportRating({ authorId: rating.author.id }, session.user) ? (
+                      <ReportDialog
+                        targetType="rating"
+                        targetId={rating.id}
+                        label="Nahlásit"
+                        title="Nahlásit hodnocení"
+                        triggerName={`Nahlásit hodnocení od ${rating.author.name}`}
+                        quote={rating.comment}
+                        stars={{
+                          stars: rating.eventStars,
+                          organizerStars: rating.organizerStars,
+                        }}
+                        className="-ml-2"
+                      />
+                    ) : null
+                  }
                 />
               ) : undefined
             }
