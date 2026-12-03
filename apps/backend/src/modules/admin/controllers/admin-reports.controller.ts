@@ -36,7 +36,8 @@ export class AdminReportsController {
   @Get()
   @ApiOperation({
     summary:
-      'Open reports of events and users, oldest first (at most 100), with the reason, the note and the reporter; openCount counts all open ones',
+      'Open reports of events, users, groups and ratings, oldest first (at most 100), with what became of the target, ' +
+      'a rating’s text, author and rated participant and, in `reported`, its text as it was when reported (#67), the reason, the note and the reporter; openCount counts all open ones',
   })
   list(): Promise<OpenReportsQueue> {
     return this.reports.listOpen();

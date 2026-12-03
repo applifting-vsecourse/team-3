@@ -159,7 +159,7 @@ export class AccountService {
     for (const group of groupsRunAlone(
       await this.repository.findAdminMemberships(userId),
     )) {
-      await this.groups.deactivateAndNotify(group.id, now);
+      await this.groups.deactivateAndNotify(group.id, now, userId);
     }
     await this.events.cancelOrganizedEvents(
       userId,

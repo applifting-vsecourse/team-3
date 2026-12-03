@@ -1,4 +1,5 @@
 import { Prisma } from '@/generated/prisma/client';
+import { toRatingSnapshot } from '@/modules/report/domain/report';
 
 /**
  * „Stáhnout moje data“ (B-080, #64; GDPR art. 20: structured, machine-readable).
@@ -225,10 +226,17 @@ export const exportSavedEventSelect = {
   event: { select: { id: true, title: true } },
 } satisfies Prisma.SavedEventSelect;
 
+/**
+ * What I reported (#542, #67). A reported rating with its stars and comment as I saw them when
+ * reporting it (`targetSnapshot`): the app showed me them, quoted in the dialog. Its author is not
+ * named, and their own export doesn't say it was reported (#67: the reported never learns of the
+ * reporter). Once the author deletes their account the snapshot is gone from here too.
+ */
 export const exportReportSelect = {
   targetType: true,
   reason: true,
   comment: true,
+  targetSnapshot: true,
   status: true,
   createdAt: true,
 } satisfies Prisma.ReportSelect;
@@ -413,7 +421,10 @@ export function toAccountExport(
     eventMessagesSent: rows.eventMessages,
     groupAnnouncementsSent: rows.groupAnnouncements,
     payments: rows.payments,
-    reportsFiled: rows.reports,
+    reportsFiled: rows.reports.map(({ targetSnapshot, ...report }) => ({
+      ...report,
+      reportedRating: toRatingSnapshot(targetSnapshot),
+    })),
     savedEvents: rows.savedEvents.map(({ event, createdAt }) => ({
       eventId: event.id,
       title: event.title,

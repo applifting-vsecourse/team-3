@@ -32,6 +32,11 @@ class ReceivedSummaryDto {
 
 export class ReceivedRatingDto {
   @ApiProperty({
+    description: 'The rating, reported as `rating` (POST /reports, #67)',
+  })
+  id!: string;
+
+  @ApiProperty({
     type: PersonResponseDto,
     description:
       'The participant: who manages the event sees the full name (#346)',
@@ -59,6 +64,7 @@ export class ReceivedRatingDto {
     close: ReadonlySet<string>,
   ): ReceivedRatingDto {
     return {
+      id: rating.id,
       author: toPerson(rating.author, close),
       eventStars: rating.eventStars,
       organizerStars: rating.organizerStars,

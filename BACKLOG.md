@@ -853,6 +853,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
 - Model `Report`: `targetType` (`user` / `event` / `group` / `rating` / `participant_rating`), `targetId`, `reason` (`spam` / `fraud` / `inappropriate` / `dangerous` / `other`; `dangerous` přidalo #542), `comment?` (max. 500 znaků), `reporterId`, `status` (`open` / `rejected` / `resolved`).
 - `POST /api/reports` jen přihlášený. Nahlášení samo nic neskryje. Nahlášený se nedozví, kdo ho nahlásil (`reporterId` nikdy nejde ven mimo admin API).
 - FE: „Nahlásit“ (menu ⋯) u akce, profilu, skupiny a hodnocení, dialog s důvodem.
+  > Místo menu ⋯ tichý odkaz „Nahlásit akci / uživatele / skupinu“ na konci stránky a „Nahlásit“ jako poslední řádek každého hodnocení (pod hvězdičkami, komentářem a akcí), všude stejný dialog (#542, Figma A-05r a A-06a, stav 2. 12.; skupina a hodnocení #67).
 - Hodnocení účastníka má vlastní typ `participant_rating` (PO 4. 11.): je s komentářem na veřejném profilu a `targetId` bez cizího klíče by z `rating` nepoznal tabulku. Hotové nejpozději s komentáři na profilu.
 
 ---

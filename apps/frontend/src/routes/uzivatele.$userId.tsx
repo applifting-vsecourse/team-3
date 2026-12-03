@@ -8,6 +8,7 @@ import { AppHeader } from "@/app/AppHeader"
 import { ROUTES } from "@/app/routes"
 import { Seo } from "@/components/Seo"
 import { HTTPError } from "@/lib/api-client"
+import { personLabel } from "@/lib/person"
 import { ratingSummaryLabel } from "@/lib/ratingSummary"
 
 import { isSuperadmin } from "@/features/admin/api/adminApi"
@@ -23,7 +24,7 @@ import { InviteProfileWall } from "@/features/invites/components/InviteProfileWa
 import { isInviteCode } from "@/features/invites/lib/invite"
 import { notificationKeys } from "@/features/notifications/api/notificationsQueryOptions"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
-import { canReportUser } from "@/features/reports/lib/canReport"
+import { canReportRating, canReportUser } from "@/features/reports/lib/canReport"
 import { publicProfileQueryOptions, publicUserKeys } from "@/features/users/api/publicProfile"
 import { PublicProfileView } from "@/features/users/components/PublicProfileView"
 
@@ -153,6 +154,21 @@ function PublicUserPage() {
                 targetType="user"
                 targetId={userId}
                 label="Nahlásit uživatele"
+              />
+            ) : null
+          }
+          renderRatingReport={(rating) =>
+            // #67: an organizer's rating of this person, shown to everyone, stars alone too
+            canReportRating({ authorId: rating.author?.id ?? null }, session.user) ? (
+              <ReportDialog
+                targetType="participant_rating"
+                targetId={rating.id}
+                label="Nahlásit"
+                title="Nahlásit hodnocení"
+                triggerName={`Nahlásit hodnocení od ${rating.author ? personLabel(rating.author) : "organizátora"}`}
+                quote={rating.comment}
+                stars={{ stars: rating.stars }}
+                className="-ml-2"
               />
             ) : null
           }

@@ -3,6 +3,8 @@ import { RatingSummary, summarizeStars } from './rating-summary';
 
 /** One participant's rating of the event, as the organizer sees it (B-060). */
 export type ReceivedRating = {
+  /** The rating's id, for „Nahlásit“ beside its comment (#67). */
+  id: string;
   /** #346: named by the viewer in the response */
   author: PersonNameRow;
   eventStars: number;

@@ -419,9 +419,10 @@ export class GroupRepository {
    * deactivated are cancelled too (#308, review #380): restoring one later
    * would publish an event of an inactive group, and a cancelled event can't
    * be restored (409 EVENT_NOT_HIDDEN). Returns the published events it
-   * cancelled, so their people hear of it as of any cancel (#463).
+   * cancelled, so their people hear of it as of any cancel (#463); null and
+   * nothing written when the group is not active (any more).
    */
-  async deactivateGroup(id: string, at: Date): Promise<string[]> {
+  async deactivateGroup(id: string, at: Date): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
       const upcoming = { groupId: id, startsAt: { gt: at } };
       const cancel = {
@@ -431,10 +432,13 @@ export class GroupRepository {
         // a cancelled event is no longer topped (#69), as in `EventRepository.cancelEvent`
         promotedUntil: null,
       } as const;
-      await tx.group.update({
-        where: { id },
+      // only an active group: two admins at the same moment deactivate it once,
+      // and its members hear of it once (#463)
+      const { count } = await tx.group.updateMany({
+        where: { id, status: 'active' },
         data: { status: 'inactive', deactivatedAt: at },
       });
+      if (count === 0) return null;
       await tx.groupMember.deleteMany({
         where: { groupId: id, status: 'pending' },
       });

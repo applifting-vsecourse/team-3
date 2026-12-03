@@ -136,6 +136,8 @@ export const receivedRatingsSchema = z.object({
   /** Newest first, without the ones a superadmin deleted. */
   ratings: z.array(
     z.object({
+      /** For „Nahlásit“ beside the comment (#67). */
+      id: z.string(),
       author: personSchema,
       eventStars: z.number(),
       organizerStars: z.number(),

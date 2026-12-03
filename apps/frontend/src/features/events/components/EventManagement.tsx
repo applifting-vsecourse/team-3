@@ -1,4 +1,4 @@
-import { useEffect, useId } from "react"
+import { useEffect, useId, type ReactNode } from "react"
 import { useLocation } from "@tanstack/react-router"
 import { toast } from "sonner"
 
@@ -11,6 +11,7 @@ import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { ManagedParticipants } from "@/features/events/components/ManagedParticipants"
 import { ManagedRatings } from "@/features/events/components/ManagedRatings"
 import { ManagedRequests } from "@/features/events/components/ManagedRequests"
+import type { ReceivedRating } from "@/features/events/components/ReceivedRatings"
 import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
 import { eventDetailPath, ShareEventButton } from "@/features/events/components/ShareEventButton"
 import { useDecideRequest } from "@/features/events/hooks/useDecideRequest"
@@ -118,6 +119,8 @@ type EventManagementProps = {
   state: EventManagementState
   /** For tests. */
   now?: Date
+  /** „Nahlásit“ beside a participant's comment in „Jak akci hodnotili“ (#67), from the page. */
+  renderRatingReport?: (rating: ReceivedRating) => ReactNode
 }
 
 /**
@@ -134,6 +137,7 @@ export function EventManagement({
   viewerId,
   state,
   now = new Date(),
+  renderRatingReport,
 }: EventManagementProps) {
   const headingId = useId()
   const hash = useLocation({ select: (location) => location.hash })
@@ -266,6 +270,7 @@ export function EventManagement({
           viewerId={viewerId}
           now={now}
           hasRateLink={false}
+          renderRatingReport={renderRatingReport}
         />
       </div>
     </section>

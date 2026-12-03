@@ -1,4 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { Prisma } from '@/generated/prisma/client';
 import { mockDeep } from 'jest-mock-extended';
 import { AccountRepository } from './account.repository';
 
@@ -17,6 +18,8 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     prisma.participation.findMany.mockResolvedValue([
       { eventId: 'e1' },
     ] as never);
+    prisma.rating.findMany.mockResolvedValue([]);
+    prisma.participantRating.findMany.mockResolvedValue([]);
   });
 
   it('anonymizes the row once, only while it is not deleted yet', async () => {
@@ -106,6 +109,50 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     expect(prisma.savedEvent.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'u1' },
     });
+  });
+
+  // review #574 BE-2: the words the person wrote, kept in others' reports, go with the account
+  it('clears the snapshots of their ratings in reports, the reports stay (#67)', async () => {
+    prisma.rating.findMany.mockResolvedValue([{ id: 'ra1' }] as never);
+    prisma.participantRating.findMany.mockResolvedValue([
+      { id: 'pr1' },
+      { id: 'pr2' },
+    ] as never);
+
+    await repository.deleteAccount('u1', now);
+
+    expect(prisma.rating.findMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+      select: { id: true },
+    });
+    // as an organizer, the author of their events' participant ratings
+    expect(prisma.participantRating.findMany).toHaveBeenCalledWith({
+      where: { event: { organizerUserId: 'u1' } },
+      select: { id: true },
+    });
+    expect(prisma.report.updateMany).toHaveBeenCalledWith({
+      where: {
+        targetSnapshot: { not: Prisma.DbNull },
+        OR: [
+          { targetType: 'rating', targetId: { in: ['ra1'] } },
+          {
+            targetType: 'participant_rating',
+            targetId: { in: ['pr1', 'pr2'] },
+          },
+        ],
+      },
+      data: { targetSnapshot: Prisma.DbNull },
+    });
+    expect(prisma.report.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('touches no report when the person wrote no rating (#67)', async () => {
+    prisma.rating.findMany.mockResolvedValue([]);
+    prisma.participantRating.findMany.mockResolvedValue([]);
+
+    await repository.deleteAccount('u1', now);
+
+    expect(prisma.report.updateMany).not.toHaveBeenCalled();
   });
 
   // a.b@x.cz must not take xa.b@x.cz's links with it: only the user's own id, exactly

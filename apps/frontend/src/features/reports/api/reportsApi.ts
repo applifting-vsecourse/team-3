@@ -1,4 +1,5 @@
 import { useMutation } from "@tanstack/react-query"
+import { z } from "zod"
 
 import { api } from "@/lib/api-client"
 import type { ReportReason, ReportTargetType } from "@/lib/reportReasons"
@@ -13,14 +14,17 @@ export type NewReport = {
   note: string | null
 }
 
+/** `hasOpenReport`: this person's report of it is open still, nothing new was written (#67). */
+const reportResultSchema = z.object({ hasOpenReport: z.boolean() })
+export type ReportResult = z.infer<typeof reportResultSchema>
+
 /**
- * POST /api/reports (#542). 204 also for a second report of the same target while the first is
- * open: the reporter hears the same thanks, nothing piles up.
+ * POST /api/reports (#542). A second report of the same target while the first is open writes
+ * nothing and says so (#67): the dialog tells the reporter the superadmin is on it.
  */
 export function useReport() {
   return useMutation({
-    mutationFn: async (report: NewReport) => {
-      await api.post("reports", { json: report })
-    },
+    mutationFn: async (report: NewReport): Promise<ReportResult> =>
+      reportResultSchema.parse(await api.post("reports", { json: report }).json()),
   })
 }

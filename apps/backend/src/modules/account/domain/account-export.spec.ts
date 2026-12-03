@@ -5,6 +5,7 @@ import {
   exportPartnerSkipSelect,
   exportProfileSelect,
   exportRatingReceivedSelect,
+  exportReportSelect,
   toAccountExport,
   type AccountExportRows,
 } from './account-export';
@@ -164,7 +165,24 @@ const rows = (): AccountExportRows => ({
   eventMessages: [],
   groupAnnouncements: [],
   payments: [],
-  reports: [],
+  reports: [
+    {
+      targetType: 'participant_rating',
+      reason: 'inappropriate',
+      comment: null,
+      targetSnapshot: { stars: 1, organizerStars: null, comment: 'Lenoch.' },
+      status: 'open',
+      createdAt: at,
+    },
+    {
+      targetType: 'event',
+      reason: 'spam',
+      comment: 'Prodává permanentky.',
+      targetSnapshot: null,
+      status: 'resolved',
+      createdAt: at,
+    },
+  ],
   savedEvents: [
     { createdAt: at, event: { id: 'e9', title: 'Deskovky v klubovně' } },
   ],
@@ -366,6 +384,30 @@ describe('account export (B-080, GDPR art. 20)', () => {
     expect(toAccountExport('me', data, now, NOBODY).friendships[1].status).toBe(
       'rejected',
     );
+  });
+
+  it('has what I reported, a rating as I saw it when reporting it (#67)', () => {
+    expect(toAccountExport('me', rows(), now, NOBODY).reportsFiled).toEqual([
+      {
+        targetType: 'participant_rating',
+        reason: 'inappropriate',
+        comment: null,
+        reportedRating: { stars: 1, organizerStars: null, comment: 'Lenoch.' },
+        status: 'open',
+        createdAt: at,
+      },
+      {
+        targetType: 'event',
+        reason: 'spam',
+        comment: 'Prodává permanentky.',
+        reportedRating: null,
+        status: 'resolved',
+        createdAt: at,
+      },
+    ]);
+    // the reporter's export only: nobody else's report is read (reporterId, AccountRepository)
+    expect(exportReportSelect).not.toHaveProperty('reporter');
+    expect(exportReportSelect).not.toHaveProperty('targetId');
   });
 
   it("carries no other person's e-mail or id, and no sign-in secret", () => {

@@ -204,6 +204,7 @@ export class RatingRepository {
       where: { eventId, deletedAt: null },
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       select: {
+        id: true,
         ...ratingSelect,
         user: { select: { id: true, name: true, nickname: true } },
       },

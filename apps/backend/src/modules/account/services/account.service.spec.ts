@@ -136,7 +136,8 @@ describe('AccountService.delete (B-080, #64)', () => {
     await service.delete('u1', { password: 'Tajne123' }, request(), now);
 
     expect(groups.deactivateAndNotify).toHaveBeenCalledTimes(1);
-    expect(groups.deactivateAndNotify).toHaveBeenCalledWith('alone', now);
+    // the members hear of it, not the one deleting their account (#463)
+    expect(groups.deactivateAndNotify).toHaveBeenCalledWith('alone', now, 'u1');
   });
 
   // review #514: as „Deaktivovat skupinu“ (#505), and the person's own event
@@ -197,8 +198,17 @@ describe('AccountService.delete (B-080, #64)', () => {
       .map(([notification]) => notification)
       .filter((notification) => notification.type === 'event-cancelled');
     expect(cancelledNotices).toEqual([
-      { type: 'event-cancelled', eventId: 'own-in-group' },
-      { type: 'event-cancelled', eventId: 'other-in-group' },
+      // cancelled with the group: its members get the group's e-mail instead (#463)
+      {
+        type: 'event-cancelled',
+        eventId: 'own-in-group',
+        deactivatedGroupId: 'g1',
+      },
+      {
+        type: 'event-cancelled',
+        eventId: 'other-in-group',
+        deactivatedGroupId: 'g1',
+      },
       { type: 'event-cancelled', eventId: 'own-elsewhere' },
     ]);
   });

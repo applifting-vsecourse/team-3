@@ -280,6 +280,7 @@ erDiagram
         string targetId "bez cizího klíče"
         report_reason reason "spam / fraud / inappropriate / dangerous / other"
         string comment "nepovinná poznámka, max. 500 znaků"
+        json targetSnapshot "hodnocení při nahlášení (#67)"
         string reporterId FK
         report_status status "open / rejected / resolved"
         string resolvedById FK
@@ -346,7 +347,7 @@ Databáze vynucuje cizí klíče, unikátnost a enumy, k tomu `CHECK` na hvězdi
 - **Poslední správce skupiny** se nemůže vzdát role ani odejít (B-054). Kdo chce skupinu zachovat, předá správcovství aktivnímu členovi (`POST /api/groups/:id/members/:userId/admin`, #466): člen se stane správcem a předávající členem v jedné transakci pod zámkem skupiny, pak může odejít.
 - **Přátelé (#307):** ne sám sobě, ne zablokovanému ani smazanému účtu; vzájemná žádost je přijetí; odmítnout jde jen žádost, která čeká na mě, zrušit jen vlastní žádost (i odmítnutou) nebo přátelství. Čisté funkce v [`modules/friendship/domain/friendship.ts`](../apps/backend/src/modules/friendship/domain/friendship.ts). Jednu dvojici hlídá databáze (`pairKey`).
 - **Akce se fyzicky nemaže** (Q11): zrušení = `status = cancelled` (e-mail účastníkům, nejde vrátit), zásah superadmina = `hidden` (deaktivace, jde vrátit) / `deleted`. Skupina se jen deaktivuje (B-051).
-- **Nahlášení** odkazuje na cíl přes `targetType` + `targetId` bez cizího klíče, existenci cíle ověřuje backend. Od #542 jde nahlásit akci a uživatele; dialog nabízí `spam` (Spam nebo podvod), `inappropriate`, `dangerous` (Nebezpečné chování) a `other`, `fraud` zůstává z původního modelu a dialog ho neposílá. Jednu otevřenou nahlášku od jednoho člověka na jeden cíl hlídá služba pod zámkem řádku nahlašujícího, s indexem `(reporterId, targetType, targetId)`; další indexy `(targetType, targetId)` a `(status)` pro frontu. Poznámka `comment` max. 500 znaků hlídá aplikace i databáze (`VarChar(500)`, review #545).
+- **Nahlášení** odkazuje na cíl přes `targetType` + `targetId` bez cizího klíče, existenci cíle ověřuje backend. Od #542 jde nahlásit akci a uživatele, od #67 i skupinu a hodnocení, i bez komentáře (`rating`, `participant_rating`; kdo co smí, je v [`modules/report/README.md`](../apps/backend/src/modules/report/README.md)); dialog nabízí `spam` (Spam nebo podvod), `inappropriate`, `dangerous` (Nebezpečné chování) a `other`, `fraud` zůstává z původního modelu a dialog ho neposílá. Jednu otevřenou nahlášku od jednoho člověka na jeden cíl hlídá služba pod zámkem řádku nahlašujícího, s indexem `(reporterId, targetType, targetId)`; další indexy `(targetType, targetId)` a `(status)` pro frontu. Poznámka `comment` max. 500 znaků hlídá aplikace i databáze (`VarChar(500)`, review #545). U hodnocení `targetSnapshot` (JSON) drží hvězdičky a komentář z okamžiku nahlášení, protože autor je může 14 dní měnit; po zrušení účtu autora se vymaže (#67).
 
 ## Rozhodnutí nad rámec popisu v backlogu
 
