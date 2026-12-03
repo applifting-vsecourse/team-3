@@ -94,8 +94,13 @@ export type Notification =
     }
   /** Everyone with a place or a request hears the time or the place changed. */
   | { type: 'event-changed'; eventId: string; change: EventChange }
-  /** Everyone with a place or a request hears the event is cancelled, and why. */
-  | { type: 'event-cancelled'; eventId: string }
+  /**
+   * Everyone with a place or a request hears the event is cancelled, and why.
+   * `deactivatedGroupId`: cancelled with its group (B-051); the group's active
+   * members heard „Skupina už není aktivní“ by e-mail, so they get this one
+   * in the centre only (#463).
+   */
+  | { type: 'event-cancelled'; eventId: string; deactivatedGroupId?: string }
   /**
    * The superadmin deactivated the event (#464, B-063): its organizer hears
    * why, by e-mail too; everyone with a place or a request only that it is
