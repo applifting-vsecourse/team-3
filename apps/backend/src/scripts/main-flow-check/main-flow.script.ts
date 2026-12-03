@@ -352,6 +352,103 @@ const main = async (): Promise<void> => {
       }
     });
 
+    // #346, the other roles: a stranger sees the nickname, a friend and a group's admin the full
+    // name. On a real database, so the rule's relation filters run as they do in production.
+    const idOf = async (client: Client): Promise<string> => {
+      const profile = await client.request('GET', '/api/me/profile');
+      expectStatus('own profile', profile, 200);
+      return String(field(profile.json, 'id') ?? '');
+    };
+    const namesOn = async (
+      viewer: Client,
+      personId: string,
+    ): Promise<{ nickname: unknown; fullName: unknown }> => {
+      const profile = await viewer.request('GET', `/api/users/${personId}`);
+      expectStatus('public profile', profile, 200);
+      return {
+        nickname: field(profile.json, 'nickname'),
+        fullName: field(profile.json, 'fullName'),
+      };
+    };
+    let participantId = '';
+    let latecomerId = '';
+    await step(
+      'a stranger sees the nickname, a friend the full name',
+      async () => {
+        participantId = await idOf(participant);
+        latecomerId = await idOf(latecomer);
+        const stranger = await namesOn(latecomer, participantId);
+        if (stranger.nickname !== 'Petr Ú.' || stranger.fullName !== null) {
+          throw new StepFailed(
+            `a stranger expected Petr Ú. without the full name, got ${JSON.stringify(stranger)}`,
+          );
+        }
+        // asking each other is accepting (#307)
+        const asked = await latecomer.request(
+          'POST',
+          `/api/friends/${participantId}`,
+        );
+        expectStatus('friend request', asked, 200);
+        const accepted = await participant.request(
+          'POST',
+          `/api/friends/${latecomerId}`,
+        );
+        expectStatus('friend request back', accepted, 200);
+        const friend = await namesOn(latecomer, participantId);
+        if (friend.fullName !== 'Petr Účastník') {
+          throw new StepFailed(
+            `a friend expected Petr Účastník, got ${JSON.stringify(friend)}`,
+          );
+        }
+      },
+    );
+
+    await step(
+      "a group's admin sees a member's full name, the member the admin's nickname",
+      async () => {
+        const created = await organizer.request('POST', '/api/groups', {
+          name: `Test toku ${run}`,
+          activityId: activity.id,
+          localityId: locality.id,
+          type: 'public',
+        });
+        expectStatus('create group', created, 201);
+        const groupId = String(field(created.json, 'id') ?? '');
+        const joined = await latecomer.request(
+          'POST',
+          `/api/groups/${groupId}/join`,
+          {},
+        );
+        expectStatus('join group', joined, 200);
+        const members = await organizer.request(
+          'GET',
+          `/api/groups/${groupId}/members`,
+        );
+        expectStatus('group members', members, 200);
+        const list = field(members.json, 'members');
+        const member = Array.isArray(list)
+          ? list.find((entry) => field(entry, 'userId') === latecomerId)
+          : undefined;
+        if (field(member, 'fullName') !== 'Lucie Pozdní') {
+          throw new StepFailed(
+            `the admin expected Lucie Pozdní, got ${JSON.stringify(member)}`,
+          );
+        }
+        const page = await latecomer.request('GET', `/api/groups/${groupId}`);
+        expectStatus('group page', page, 200);
+        const admins = field(page.json, 'admins');
+        const admin = Array.isArray(admins) ? admins[0] : undefined;
+        if (
+          field(admin, 'nickname') !== 'Olga O.' ||
+          field(admin, 'fullName') !== null
+        ) {
+          throw new StepFailed(
+            `the member expected the admin as Olga O., got ${JSON.stringify(admin)}`,
+          );
+        }
+      },
+    );
+
     await step(
       'organizer cancels the event and the participant sees it',
       async () => {
