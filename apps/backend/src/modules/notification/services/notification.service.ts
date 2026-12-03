@@ -304,24 +304,10 @@ export class NotificationService {
     );
     if (recipients.length === 0) return null;
     // a sign-up to an open event is e-mailed only to an organizer who asked for it (#86)
-    let emailed =
+    const emailed =
       notification.type === 'participant-joined' && !event.emailOnJoin
         ? []
         : recipients;
-    // cancelled with its group: its members have the group's e-mail, one is enough (B-051, #463)
-    if (
-      notification.type === 'event-cancelled' &&
-      notification.deactivatedGroupId
-    ) {
-      const members = new Set(
-        (
-          await this.repository.findActiveMembers(
-            notification.deactivatedGroupId,
-          )
-        ).map(({ id }) => id),
-      );
-      emailed = emailed.filter(({ id }) => !members.has(id));
-    }
     try {
       return {
         recipients: emailed,

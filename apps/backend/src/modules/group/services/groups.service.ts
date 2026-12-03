@@ -405,11 +405,7 @@ export class GroupsService {
     // after the write, as the organizer's cancel (#177): only what really changed
     this.notifications.notify({ type: 'group-deactivated', groupId, byUserId });
     for (const eventId of cancelled) {
-      this.notifications.notify({
-        type: 'event-cancelled',
-        eventId,
-        deactivatedGroupId: groupId,
-      });
+      this.notifications.notify({ type: 'event-cancelled', eventId });
     }
     return cancelled;
   }
