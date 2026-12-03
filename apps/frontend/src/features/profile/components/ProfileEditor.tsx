@@ -30,6 +30,7 @@ import type { Activity, ActivityCategory, Locality } from "@/lib/catalog/catalog
 import { cn } from "@/lib/utils"
 import {
   NAME_MAX_LENGTH,
+  nameProblem,
   NICKNAME_DESCRIPTION,
   NICKNAME_MAX_LENGTH,
   nicknameProblem,
@@ -47,8 +48,9 @@ import type { PhotoChange } from "@/features/profile/api/profileUpload"
 import { ProfilePhotoField } from "./ProfilePhotoField"
 
 const FIELD_OF_ERROR: Partial<Record<string, keyof ProfileInput>> = {
-  // #346: the API says which, the first name or the surname; the first name is the first field
+  // #346: the API says which, the first name or the surname
   INVALID_NAME: "firstName",
+  INVALID_LAST_NAME: "lastName",
   INVALID_NICKNAME: "nickname",
   UNKNOWN_LOCALITY: "homeLocalityId",
   // a new home at most three times a day (#84)
@@ -119,6 +121,28 @@ export type ProfileEditorProps = {
   }
 }
 
+/**
+ * #346: /profil/upravit checks the first name and surname only once changed, as the wizard does
+ * the nickname: an account from before with a one-word name (or from Google) has no surname and
+ * still saves its bio or interests. A changed one has to be filled in and pass the name rule.
+ */
+function editSchema(initial: Pick<ProfileInput, "firstName" | "lastName">) {
+  return profileInputSchema
+    .extend({ firstName: z.string().optional(), lastName: z.string().optional() })
+    .superRefine((values, context) => {
+      for (const part of ["firstName", "lastName"] as const) {
+        const value = values[part]
+        if (value === undefined || value === initial[part]) continue
+        const problem = value.trim()
+          ? nameProblem(value, part)
+          : part === "firstName"
+            ? "Vyplň jméno"
+            : "Vyplň příjmení"
+        if (problem) context.addIssue({ code: "custom", path: [part], message: problem })
+      }
+    })
+}
+
 function onboardingSchema(initialNickname: string, minimumInterests: number) {
   // the nickname from sign-up or Google is checked only once changed (#346)
   return profileInputSchema.extend({ nickname: z.string() }).superRefine((values, context) => {
@@ -177,7 +201,7 @@ export function ProfileEditor({
   const visibilityId = useId()
   const schema = onboarding
     ? onboardingSchema(initial.nickname, onboarding.minimumInterests)
-    : profileInputSchema
+    : editSchema(initial)
   const form = useForm<ProfileInput>({
     resolver: zodResolver(schema),
     defaultValues: { ...DEFAULT_VISIBILITY, ...initial, ...draft?.settings },
@@ -193,6 +217,8 @@ export function ProfileEditor({
     photoVisibility,
     bioVisibility,
     pastEventsVisibility,
+    firstName,
+    lastName,
     ...settings
   }: ProfileInput) {
     if (isPending.current) return
@@ -207,6 +233,9 @@ export function ProfileEditor({
       const next = await onSave(
         {
           ...settings,
+          // #346: the first name and surname only when changed (a one-word name keeps no surname)
+          ...(changed("firstName") ? { firstName } : {}),
+          ...(changed("lastName") ? { lastName } : {}),
           ...(onboarding || changed("bio") ? { bio } : {}),
           ...(changed("photoVisibility") ? { photoVisibility } : {}),
           ...(changed("bioVisibility") ? { bioVisibility } : {}),

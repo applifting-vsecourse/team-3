@@ -385,7 +385,7 @@ describe('ProfileService (#178)', () => {
         service.update('owner', { lastName: name }),
       ).rejects.toMatchObject({
         response: {
-          code: 'INVALID_NAME',
+          code: 'INVALID_LAST_NAME',
           message: nameProblem(name, 'lastName'),
         },
       });

@@ -241,7 +241,8 @@ export class ProfileService {
     const problem = nameProblem(name, part);
     if (problem)
       throw new BadRequestException({
-        code: 'INVALID_NAME',
+        // the form shows it at its field (review #601)
+        code: part === 'lastName' ? 'INVALID_LAST_NAME' : 'INVALID_NAME',
         message: problem,
       });
     return trimName(name);

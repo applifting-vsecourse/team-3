@@ -97,9 +97,8 @@ describe("profile editing (#178)", () => {
     await user.click(screen.getByRole("button", { name: "Vymazat lokalitu" }))
     await user.click(screen.getByRole("button", { name: "Odebrat zájem Běh" }))
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+    // #346: the first name and surname only when changed
     expect(save).toHaveBeenCalledWith({
-      firstName: "Jana",
-      lastName: "Nová",
       nickname: "Jana N.",
       homeLocalityId: null,
       interestIds: [],
@@ -125,8 +124,6 @@ describe("profile editing (#178)", () => {
     expect(screen.getByRole("button", { name: /Běh/, pressed: true })).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
     expect(save).toHaveBeenCalledWith({
-      firstName: "Jana",
-      lastName: "Nová",
       nickname: "Jana N.",
       homeLocalityId: "prague",
       interestIds: ["running"],
@@ -170,19 +167,33 @@ describe("profile editing (#178)", () => {
     await user.type(nickname, "Janča")
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
     expect(save).toHaveBeenCalledWith(
-      expect.objectContaining({ firstName: "Jana", lastName: "Nováková", nickname: "Janča" }),
+      expect.objectContaining({ lastName: "Nováková", nickname: "Janča" }),
     )
+    // the unchanged first name stays out
+    expect(save.mock.calls[0]?.[0]).not.toHaveProperty("firstName")
   })
 
-  it("wants a surname: an account from Google may have none yet", async () => {
+  // review #601: accounts from before with a one-word name, and from Google, have no surname
+  it("an account without a surname still saves the rest, and sends no surname", async () => {
     const user = userEvent.setup()
     show({ ...profile, lastName: "" })
+    await user.click(screen.getByRole("button", { name: "Odebrat zájem Běh" }))
+    await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+    expect(save).toHaveBeenCalledOnce()
+    expect(save.mock.calls[0]?.[0]).not.toHaveProperty("lastName")
+  })
+
+  it("a surname emptied on purpose is refused", async () => {
+    const user = userEvent.setup()
+    show()
+    await user.clear(screen.getByLabelText("Příjmení"))
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
     expect(await screen.findByText("Vyplň příjmení")).toBeInTheDocument()
     expect(save).not.toHaveBeenCalled()
   })
   it.each([
     ["INVALID_NAME", "Jméno", "Do jména nepatří znak „#“."],
+    ["INVALID_LAST_NAME", "Příjmení", "Příjmení musí mít aspoň 2 znaky."],
     ["INVALID_NICKNAME", "Přezdívka", "Znak „<“ do přezdívky nepatří."],
     ["UNKNOWN_LOCALITY", "Domovská lokalita", "Vyber domovskou lokalitu ze seznamu."],
     [
