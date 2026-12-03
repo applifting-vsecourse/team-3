@@ -100,7 +100,7 @@ const STAGE_COPY = {
   },
   profile: {
     title: "Představ se partě",
-    hint: "Přidej svoji fotku, uprav jméno nebo napiš pár vět o sobě. K profilu se můžeš kdykoli vrátit.",
+    hint: "Přidej svoji fotku, uprav přezdívku nebo napiš pár vět o sobě. K profilu se můžeš kdykoli vrátit.",
   },
 }
 
