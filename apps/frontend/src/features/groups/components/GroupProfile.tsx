@@ -28,6 +28,11 @@ type GroupProfileProps = {
   events?: ReactNode
   /** The admins' announcements (#194, A-08e), only for members; the page builds them. */
   announcements?: ReactNode
+  /**
+   * „Nahlásit skupinu“ (#67): quiet, at the very bottom of the content as on the event's
+   * detail (A-05r); the page decides who gets it.
+   */
+  report?: ReactNode
 }
 
 /** Back to the list of groups — the group page and its loading or error states. */
@@ -53,6 +58,7 @@ export function GroupProfile({
   signInFrom,
   events,
   announcements,
+  report,
 }: GroupProfileProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const action = hasMembershipAction(group) ? (
@@ -97,6 +103,7 @@ export function GroupProfile({
               {events}
               {/* A-08ed: on desktop who runs the group comes after its events */}
               <GroupAdmins admins={group.admins} />
+              {report}
             </div>
             {/* Figma: Panel skupiny */}
             <div className="flex w-100 flex-col gap-4 rounded-2xl border border-card-border bg-card p-6 text-card-foreground">
@@ -123,6 +130,7 @@ export function GroupProfile({
         <GroupAbout description={group.description} />
         {announcements}
         {events}
+        {report}
         {action ? (
           // Figma: Lišta s akcí — above the bottom navigation
           <div

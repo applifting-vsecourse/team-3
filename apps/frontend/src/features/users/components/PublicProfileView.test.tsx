@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react"
+import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -405,5 +405,35 @@ describe("photo, bio and visited events (B-014, #64)", () => {
     expect(screen.getByRole("region", { name: "Navštívené akce" })).toHaveTextContent(
       "Zatím žádná proběhlá veřejná akce.",
     )
+  })
+})
+
+describe("„Nahlásit“ under a participant's rating (#67)", () => {
+  it("the route's button sits in the rating it reports", async () => {
+    await renderWithRouter(
+      <PublicProfileView
+        onRetry={vi.fn()}
+        renderOrganizedEvent={card}
+        renderUpcomingEvent={upcomingCard}
+        renderRatingReport={(rating) => <button type="button">Nahlásit {rating.id}</button>}
+        profile={profile({
+          participantSummary: { average: 1, count: 1 },
+          participantRatings: [
+            {
+              id: "pr1",
+              stars: 1,
+              comment: "Nespolehlivý.",
+              createdAt: new Date("2026-11-01"),
+              author: { id: "host", name: "Petr" },
+              event: { id: "public-event", title: "Veřejný volejbal" },
+            },
+          ],
+        })}
+      />,
+    )
+
+    const section = screen.getByRole("region", { name: "Jako účastník" })
+    const [item] = within(section).getAllByRole("listitem")
+    expect(within(item!).getByRole("button", { name: "Nahlásit pr1" })).toBeInTheDocument()
   })
 })

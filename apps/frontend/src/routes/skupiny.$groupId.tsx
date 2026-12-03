@@ -21,6 +21,8 @@ import { GroupEvents } from "@/features/events/components/GroupEvents"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupAnnouncements } from "@/features/groups/components/GroupAnnouncements"
 import { GroupProfile, GROUPS_BACK } from "@/features/groups/components/GroupProfile"
+import { ReportDialog } from "@/features/reports/components/ReportDialog"
+import { canReportGroup } from "@/features/reports/lib/canReport"
 
 export const Route = createFileRoute("/skupiny/$groupId")({
   component: GroupPage,
@@ -58,6 +60,16 @@ function GroupPage() {
                   groupId={groupId}
                   viewerId={viewerId}
                   canSend={group.viewerMembership?.role === "admin" && group.status === "active"}
+                />
+              ) : null
+            }
+            report={
+              // #67: signed in, not its admin, not a deactivated group
+              canReportGroup(group, user) ? (
+                <ReportDialog
+                  targetType="group"
+                  targetId={group.id}
+                  label="Nahlásit skupinu"
                 />
               ) : null
             }

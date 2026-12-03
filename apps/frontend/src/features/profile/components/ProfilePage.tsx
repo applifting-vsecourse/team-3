@@ -19,7 +19,7 @@ import {
 import type { ProfileOverviewData, SelfProfile } from "@/features/profile/api/profileSchemas"
 
 import { ProfileAvatar } from "./ProfileAvatar"
-import { RatingsSection } from "./ProfileOverview"
+import { RatingsSection, type RenderRatingReport } from "./ProfileOverview"
 import { ProfileError, ProfileLoading } from "./ProfileState"
 
 /**
@@ -32,6 +32,7 @@ export function ProfilePage({
   peopleContent,
   bandActions,
   accountContent,
+  renderRatingReport,
 }: {
   viewerId: string
   /** „Lidé, které znám“, from the friends feature (the route puts it in, #307). */
@@ -40,6 +41,8 @@ export function ProfilePage({
   bandActions?: ReactNode
   /** „Účet“ at the end: my data and deleting the account, from the auth feature (#64). */
   accountContent?: ReactNode
+  /** „Nahlásit“ under a comment about me (#67), from the reports feature (the route puts it in). */
+  renderRatingReport?: RenderRatingReport
 }) {
   const profile = useQuery(profileQueryOptions(viewerId))
   const overview = useQuery(profileOverviewQueryOptions(viewerId))
@@ -98,6 +101,7 @@ export function ProfilePage({
                 ratings: overview.data.organizerRatings,
                 summary: overview.data.organizerSummary,
               }}
+              renderReport={renderRatingReport}
             />
             {accountContent}
           </div>
