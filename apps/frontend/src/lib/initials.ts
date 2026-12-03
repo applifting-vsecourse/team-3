@@ -2,7 +2,7 @@
 const LETTER = /\p{L}\p{M}*/u
 
 /** The first letter of a word, wherever in it, or null for one without letters. */
-const firstLetter = (word: string): string | null => (LETTER.exec(word))?.[0] ?? null
+const firstLetter = (word: string): string | null => LETTER.exec(word)?.[0] ?? null
 
 /**
  * Up to two capital initials for an avatar: "Petra Nováková" → "PN", a nickname "Petra N." →
