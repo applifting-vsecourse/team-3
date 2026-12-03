@@ -21,6 +21,10 @@ const group: GroupDetail = {
 };
 
 describe('GroupDetailResponseDto.fromDetail', () => {
+  it('never answers a group page by the card’s fromDomain, which would drop the admins (#346)', () => {
+    expect(() => GroupDetailResponseDto.fromDomain()).toThrow(/fromDetail/);
+  });
+
   it("sends each admin's user id and names, for a link to the public profile (#289), the full name only to the close (#346)", () => {
     const withMore = {
       id: 'u2',

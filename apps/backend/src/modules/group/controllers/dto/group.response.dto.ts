@@ -124,6 +124,16 @@ export class GroupDetailResponseDto extends GroupResponseDto {
   @ApiProperty({ type: [GroupAdminDto] })
   admins!: GroupAdminDto[];
 
+  /**
+   * Inherited from the card, it would answer a group page without its admins: the page goes
+   * through `fromDetail`, which names them for the viewer (#346).
+   */
+  static override fromDomain(): never {
+    throw new Error(
+      'A group page goes through GroupDetailResponseDto.fromDetail',
+    );
+  }
+
   /** `close`: whose full name the viewer sees among the admins (#346). */
   static fromDetail(
     group: GroupDetail,
