@@ -9,6 +9,9 @@ import {
   type AccountExportRows,
 } from './account-export';
 
+// #346: a viewer close to nobody: names by the nickname alone
+const NOBODY: ReadonlySet<string> = new Set();
+
 const now = new Date('2026-11-23T12:00:00Z');
 const at = new Date('2026-10-01T10:00:00Z');
 const event = { id: 'e1', title: 'Deskovky v Karlíně', startsAt: at };
@@ -169,7 +172,7 @@ const rows = (): AccountExportRows => ({
 
 describe('account export (B-080, GDPR art. 20)', () => {
   it('has every part of the account, with a format and a date', () => {
-    const data = toAccountExport('me', rows(), now);
+    const data = toAccountExport('me', rows(), now, NOBODY);
     expect(Object.keys(data).sort()).toEqual([
       'emailsSent',
       'eventMessagesSent',
@@ -237,7 +240,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
 
   // #64: what the profile shows and to whom — bio, photo and who sees them
   it('has the bio, the photo and who sees the photo, bio and visited events', () => {
-    const data = toAccountExport('me', rows(), now);
+    const data = toAccountExport('me', rows(), now, NOBODY);
     expect(data.profile).toMatchObject({
       bio: 'Hraju deskovky.',
       photo: '/api/images/photo-1',
@@ -288,6 +291,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
       'me',
       { ...rows(), organizedEvents: [organized] },
       now,
+      NOBODY,
     );
     expect(data.organizedEvents).toEqual([
       expect.objectContaining({
@@ -306,13 +310,16 @@ describe('account export (B-080, GDPR art. 20)', () => {
       'me',
       { ...base, profile: { ...base.profile, photoImageKey: null } },
       now,
+      NOBODY,
     );
     expect(data.profile.photo).toBeNull();
   });
 
   // review #514: what the person wrote about the participants of their events
   it('has the ratings given to participants as organizer, the participant by name', () => {
-    expect(toAccountExport('me', rows(), now).participantRatingsGiven).toEqual([
+    expect(
+      toAccountExport('me', rows(), now, NOBODY).participantRatingsGiven,
+    ).toEqual([
       {
         stars: 4,
         comment: 'Spolehlivý spoluhráč.',
@@ -326,14 +333,14 @@ describe('account export (B-080, GDPR art. 20)', () => {
 
   // review #553: the e-mail settings are the person's own data too
   it('has the e-mail settings (PO-13)', () => {
-    expect(toAccountExport('me', rows(), now).profile.emailPreferences).toEqual(
-      {
-        reminders: false,
-        eventUpdates: true,
-        requests: true,
-        messages: false,
-      },
-    );
+    expect(
+      toAccountExport('me', rows(), now, NOBODY).profile.emailPreferences,
+    ).toEqual({
+      reminders: false,
+      eventUpdates: true,
+      requests: true,
+      messages: false,
+    });
     expect(exportProfileSelect).toMatchObject({
       emailReminders: true,
       emailEventUpdates: true,
@@ -343,7 +350,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
   });
 
   it('names the other person of a friendship and which way it went', () => {
-    expect(toAccountExport('me', rows(), now).friendships).toEqual([
+    expect(toAccountExport('me', rows(), now, NOBODY).friendships).toEqual([
       expect.objectContaining({ person: 'Eva', direction: 'sent' }),
       expect.objectContaining({ person: 'Karel', direction: 'received' }),
     ]);
@@ -352,17 +359,17 @@ describe('account export (B-080, GDPR art. 20)', () => {
   it("doesn't tell the sender that the addressee quietly said no (#307)", () => {
     const data = rows();
     data.friendships[0].status = 'rejected';
-    expect(toAccountExport('me', data, now).friendships[0].status).toBe(
+    expect(toAccountExport('me', data, now, NOBODY).friendships[0].status).toBe(
       'pending',
     );
     data.friendships[1].status = 'rejected';
-    expect(toAccountExport('me', data, now).friendships[1].status).toBe(
+    expect(toAccountExport('me', data, now, NOBODY).friendships[1].status).toBe(
       'rejected',
     );
   });
 
   it("carries no other person's e-mail or id, and no sign-in secret", () => {
-    const text = JSON.stringify(toAccountExport('me', rows(), now));
+    const text = JSON.stringify(toAccountExport('me', rows(), now, NOBODY));
     expect(text).not.toContain('requesterId');
     expect(text).not.toContain('other');
     expect(text.match(/@/g)).toEqual(['@']); // only the person's own address

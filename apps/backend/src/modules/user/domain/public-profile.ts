@@ -123,8 +123,8 @@ export function publicProfile(
   personalRows: PersonalRatingRecord[],
   eventRows: PublicEventRecord[],
   now: Date,
-  /** #346: whose full name the viewer sees (PersonNameService.closeTo) */
-  close: ReadonlySet<string> = new Set(),
+  /** #346: whose full name the viewer sees (PersonNameService.closeTo); required, as in the DTOs */
+  close: ReadonlySet<string>,
 ): PublicUserProfile {
   const received = receivedRows.filter(
     (row) => row.deletedAt === null && visibleFinished(row.event, now),

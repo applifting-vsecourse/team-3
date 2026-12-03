@@ -291,7 +291,7 @@ export function toAccountExport(
   rows: AccountExportRows,
   now: Date,
   /** #346: whose full name the one exporting sees */
-  close: ReadonlySet<string> = new Set(),
+  close: ReadonlySet<string>,
 ) {
   const { profile } = rows;
   return {

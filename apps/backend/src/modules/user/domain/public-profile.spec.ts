@@ -10,6 +10,9 @@ import {
   type ReceivedRatingRecord,
 } from './public-profile';
 
+// #346: a viewer close to nobody: names by the nickname alone
+const NOBODY: ReadonlySet<string> = new Set();
+
 const now = new Date('2026-11-06T12:00:00Z');
 const user: PublicUserRecord = {
   id: 'user',
@@ -86,7 +89,7 @@ describe('public profile privacy (#179)', () => {
       participations: ['private-attendance'],
       groupMemberships: ['private-group'],
     };
-    const result = publicProfile(row, [], [], [], now);
+    const result = publicProfile(row, [], [], [], now, NOBODY);
     expect(Object.keys(result).sort()).toEqual(
       [
         'id',
@@ -127,6 +130,7 @@ describe('public profile privacy (#179)', () => {
       [],
       [],
       now,
+      NOBODY,
     );
     expect(result.participantRatings.map((row) => row.event)).toEqual([
       { id: 'public-event', title: 'Volejbal' },
@@ -146,13 +150,13 @@ describe('public profile privacy (#179)', () => {
         },
       }),
     );
-    const result = publicProfile(user, rows, [], [], now);
+    const result = publicProfile(user, rows, [], [], now, NOBODY);
     expect(result.participantRatings).toHaveLength(1);
     expect(result.participantSummary).toEqual({ average: 5, count: 1 });
   });
   // #346
   it('names the person and the rating author by the nickname, the full name only to the close', () => {
-    const stranger = publicProfile(user, [received()], [], [], now);
+    const stranger = publicProfile(user, [received()], [], [], now, NOBODY);
     expect(stranger).toMatchObject({ nickname: 'Jana N.', fullName: null });
     expect(stranger.participantRatings[0].author).toEqual({
       id: 'host',
@@ -181,7 +185,7 @@ describe('public profile privacy (#179)', () => {
       deletedAt: now,
       blockedAt: null,
     };
-    const result = publicProfile(user, [row], [], [], now);
+    const result = publicProfile(user, [row], [], [], now, NOBODY);
     expect(result.participantRatings[0].author).toBeNull();
     expect(JSON.stringify(result)).not.toMatch(/private-author/);
   });
@@ -194,7 +198,7 @@ describe('public profile privacy (#179)', () => {
           { userId: 'private-participant', user: { name: 'private-name' } },
         ],
       };
-      const result = publicProfile(user, [], [], [row], now);
+      const result = publicProfile(user, [], [], [row], now, NOBODY);
       expect(result.organizedEvents[0].approvedCount).toBe(count);
       expect(JSON.stringify(result.organizedEvents)).not.toMatch(
         /private-participant|private-name|participations|_count/,
@@ -207,7 +211,7 @@ describe('public profile privacy (#179)', () => {
       _count: { participations: 1 },
     });
     const held = event({ id: 'held', _count: { participations: 5 } });
-    const result = publicProfile(user, [], [], [below, held], now);
+    const result = publicProfile(user, [], [], [below, held], now, NOBODY);
     expect(result.organizedEvents.map((e) => [e.id, e.missingToMin])).toEqual([
       ['public-event', 3],
       ['held', 0],
@@ -231,14 +235,14 @@ describe('public profile privacy (#179)', () => {
       event({ organizerUserId: 'somebody-else' }),
       event({ endsAt: new Date('2026-11-07T12:00:00Z') }),
     ];
-    const result = publicProfile(user, [], personalRows, events, now);
+    const result = publicProfile(user, [], personalRows, events, now, NOBODY);
     expect(result.organizedEvents).toHaveLength(1);
     expect(result.organizedEvents[0].rating).toEqual({ average: 5, count: 1 });
     expect(result.organizerSummary).toEqual({ average: 3, count: 2 });
     expect(result.eventSummary).toEqual({ average: 4, count: 2 });
   });
   it('gives an organised event what the past event card shows (#179)', () => {
-    const result = publicProfile(user, [], [], [event()], now);
+    const result = publicProfile(user, [], [], [event()], now, NOBODY);
     expect(result.organizedEvents[0]).toMatchObject({
       address: 'Hala Strahov, Vaníčkova 2, Praha 6',
       locality: { id: 'p6', slug: 'praha-6', name: 'Praha' },

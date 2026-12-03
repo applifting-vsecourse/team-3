@@ -5,6 +5,9 @@ import {
 } from './friend-list';
 import type { FriendshipStatus } from './friendship';
 
+// #346: a viewer close to nobody: names by the nickname alone
+const NOBODY: ReadonlySet<string> = new Set();
+
 const ME = 'me';
 const aPerson = (
   id: string,
@@ -45,6 +48,7 @@ describe('friendLists („Lidé, které znám“, #307)', () => {
         aRow(me, aPerson('ch', 'Christian Bauer'), 'accepted'),
       ],
       ME,
+      NOBODY,
     );
 
     // Czech: „Ch“ comes after „H“, „Č“ after „C“
@@ -71,6 +75,7 @@ describe('friendLists („Lidé, které znám“, #307)', () => {
         aRow(me, aPerson('s', 'Simona'), 'pending', '2026-11-16T10:00:00.000Z'),
       ],
       ME,
+      NOBODY,
     );
 
     expect(lists.incoming.map((request) => request.person.nickname)).toEqual([
@@ -89,8 +94,8 @@ describe('friendLists („Lidé, které znám“, #307)', () => {
   it('a silent rejection: still my request for me, nothing for the one who rejected (18. 11.)', () => {
     const rejected = aRow(me, aPerson('s', 'Simona'), 'rejected');
 
-    expect(friendLists([rejected], ME).outgoing).toHaveLength(1);
-    expect(friendLists([rejected], 's')).toEqual({
+    expect(friendLists([rejected], ME, NOBODY).outgoing).toHaveLength(1);
+    expect(friendLists([rejected], 's', NOBODY)).toEqual({
       friends: [],
       incoming: [],
       outgoing: [],
@@ -105,6 +110,7 @@ describe('friendLists („Lidé, které znám“, #307)', () => {
     const lists = friendLists(
       [aRow(me, gone, 'accepted'), aRow(gone, me, 'pending')],
       ME,
+      NOBODY,
     );
 
     expect(lists).toEqual({ friends: [], incoming: [], outgoing: [] });

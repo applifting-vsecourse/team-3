@@ -67,7 +67,7 @@ export function friendLists(
   rows: FriendshipRecord[],
   viewerId: string,
   /** #346: who besides friends is close to the viewer (PersonNameService.closeTo) */
-  close: ReadonlySet<string> = new Set(),
+  close: ReadonlySet<string>,
 ): FriendLists {
   const lists: FriendLists = { friends: [], incoming: [], outgoing: [] };
   for (const row of rows) {
