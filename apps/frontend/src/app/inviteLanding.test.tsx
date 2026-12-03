@@ -34,6 +34,7 @@ const member = {
   id: "me",
   email: "me@example.com",
   name: "Jana Nováková",
+  nickname: "Jana Nováková",
   emailVerified: true,
   ageConfirmedAt: "2026-01-01T00:00:00.000Z",
   onboardingCompletedAt: "2026-01-01T00:00:00.000Z",

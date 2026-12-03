@@ -1,10 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { authKeys } from "@/lib/auth-keys"
 
 import { profileKeys } from "@/features/profile/api/profileQueryOptions"
 import { profileSchema, type ProfileInput } from "@/features/profile/api/profileSchemas"
 import { profileUpload, type PhotoChange } from "@/features/profile/api/profileUpload"
+
+/** The part of the session the profile changes; the auth feature's type can't be imported here. */
+type SessionNames = { user: { id: string; name: string; nickname: string } } | null
 
 export function useSaveProfile(viewerId: string, onSaved?: () => Promise<void>) {
   const queryClient = useQueryClient()
@@ -18,6 +22,15 @@ export function useSaveProfile(viewerId: string, onSaved?: () => Promise<void>) 
     },
     onSuccess: async (profile) => {
       queryClient.setQueryData(profileKeys.self(viewerId), profile)
+      // #346: the header and the onboarding read the name and the nickname from the session
+      queryClient.setQueryData<SessionNames>(authKeys.session(), (session) =>
+        session?.user.id === viewerId
+          ? {
+              ...session,
+              user: { ...session.user, name: profile.name, nickname: profile.nickname },
+            }
+          : session,
+      )
       await queryClient.invalidateQueries({ queryKey: profileKeys.overview(viewerId) })
       await onSaved?.()
     },

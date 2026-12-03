@@ -18,6 +18,7 @@ const user = {
   id: "u1",
   email: "petra@example.com",
   name: "Petra Nováková",
+  nickname: "Petra Nováková",
   emailVerified: true,
   ageConfirmedAt: "2026-01-01T00:00:00.000Z",
 }
