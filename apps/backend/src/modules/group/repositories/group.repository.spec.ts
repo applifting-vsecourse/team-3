@@ -20,9 +20,9 @@ describe('GroupRepository', () => {
           inTransaction = false;
         }
       }) as never);
-      prisma.group.update.mockImplementation((() => {
+      prisma.group.updateMany.mockImplementation((() => {
         if (inTransaction) written.push('group');
-        return Promise.resolve({});
+        return Promise.resolve({ count: 1 });
       }) as never);
       prisma.event.updateManyAndReturn.mockImplementation((() => {
         if (inTransaction) written.push('published');
@@ -54,8 +54,9 @@ describe('GroupRepository', () => {
         where: { groupId: 'g1', startsAt: { gt: at }, status: 'hidden' },
         data,
       });
-      expect(prisma.group.update).toHaveBeenCalledWith({
-        where: { id: 'g1' },
+      // only an active group (#463)
+      expect(prisma.group.updateMany).toHaveBeenCalledWith({
+        where: { id: 'g1', status: 'active' },
         data: { status: 'inactive', deactivatedAt: at },
       });
       expect(written).toEqual(['group', 'published', 'hidden']);
@@ -68,6 +69,27 @@ describe('GroupRepository', () => {
         },
         data: { refundedAt: at },
       });
+    });
+
+    // two admins at the same moment (#463): the second one writes and reports nothing
+    it('a group that is not active any more: null, nothing else written', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.$transaction.mockImplementation((async (
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => run(prisma)) as never);
+      prisma.group.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        new GroupRepository(prisma).deactivateGroup(
+          'g1',
+          new Date('2026-11-07T10:00:00.000Z'),
+        ),
+      ).resolves.toBeNull();
+
+      expect(prisma.groupMember.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.event.updateManyAndReturn).not.toHaveBeenCalled();
+      expect(prisma.event.updateMany).not.toHaveBeenCalled();
+      expect(prisma.topping.updateMany).not.toHaveBeenCalled();
     });
   });
 

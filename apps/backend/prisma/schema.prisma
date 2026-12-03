@@ -942,6 +942,8 @@ enum NotificationType {
   friend_invite_joined_request
   /// PO-08 (#547): čekajícím na plnou akci se uvolnilo místo
   place_freed
+  /// #463: skupina už není aktivní (aktivním členům kromě toho, kdo ji deaktivoval)
+  group_deactivated
 
   @@map("notification_type")
 }
