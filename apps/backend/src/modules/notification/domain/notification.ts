@@ -98,7 +98,8 @@ export type Notification =
    * Everyone with a place or a request hears the event is cancelled, and why.
    * `deactivatedGroupId`: cancelled with its group (B-051); the group's active
    * members heard „Skupina už není aktivní“ by e-mail, so they get this one
-   * in the centre only (#463).
+   * in the centre only (#463); so does the admin who deactivated it, who
+   * did it themselves.
    */
   | { type: 'event-cancelled'; eventId: string; deactivatedGroupId?: string }
   /**

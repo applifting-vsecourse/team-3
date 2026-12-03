@@ -233,6 +233,27 @@ export class NotificationService {
   }
 
   /**
+   * The active members of a deactivated group, who get its e-mail instead
+   * of one per cancelled event (#463). The waitlist is already taken by now,
+   * so like `cancelledWaitlist` this never throws: when the members can't be
+   * read, everybody gets the cancel by e-mail too, as before.
+   */
+  private async deactivatedGroupMembers(
+    groupId: string,
+    eventId: string,
+  ): Promise<Set<string>> {
+    try {
+      const members = await this.repository.findActiveMembers(groupId);
+      return new Set(members.map(({ id }) => id));
+    } catch (error) {
+      this.logger.warn(
+        `Zrušení akce ${eventId}: členy skupiny ${groupId} se nepodařilo přečíst, e-mail dostanou všichni: ${describeError(error)}`,
+      );
+      return new Set();
+    }
+  }
+
+  /**
    * Gives back the claim of a freed place that didn't reach the user (review
    * #550), so the next freed place tells them; there is no retry job, the
    * next freed place is the retry. Never throws.
@@ -313,12 +334,9 @@ export class NotificationService {
       notification.type === 'event-cancelled' &&
       notification.deactivatedGroupId
     ) {
-      const members = new Set(
-        (
-          await this.repository.findActiveMembers(
-            notification.deactivatedGroupId,
-          )
-        ).map(({ id }) => id),
+      const members = await this.deactivatedGroupMembers(
+        notification.deactivatedGroupId,
+        event.id,
       );
       emailed = emailed.filter(({ id }) => !members.has(id));
     }

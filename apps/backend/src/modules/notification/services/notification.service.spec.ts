@@ -940,6 +940,28 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     expect(sentTo(email)).toEqual([tomas.email]);
   });
 
+  // the waitlist is taken by then: a failed read must not lose the cancel (review #600)
+  it('members that can’t be read: everybody still hears of the cancel, by e-mail too', async () => {
+    const { repository, email, service } = setup();
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    repository.findAudience.mockResolvedValue([jana, tomas]);
+    repository.findActiveMembers.mockRejectedValue(new Error('db down'));
+
+    await service.deliver({
+      type: 'event-cancelled',
+      eventId: 'e1',
+      deactivatedGroupId: 'g1',
+    });
+
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2', 'u3'],
+      expect.objectContaining({ type: 'event_cancelled' }),
+    );
+    expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('skupiny g1'));
+    warn.mockRestore();
+  });
+
   it('an organizer’s cancel e-mails the members as before', async () => {
     const { repository, email, service } = setup();
     repository.findAudience.mockResolvedValue([jana]);
