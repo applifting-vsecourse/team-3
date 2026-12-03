@@ -697,10 +697,12 @@ describe('GroupsService', () => {
       expect(notifications.notify).toHaveBeenCalledWith({
         type: 'event-cancelled',
         eventId: 'e1',
+        deactivatedGroupId: 'g1',
       });
       expect(notifications.notify).toHaveBeenCalledWith({
         type: 'event-cancelled',
         eventId: 'e2',
+        deactivatedGroupId: 'g1',
       });
     });
 
@@ -771,6 +773,7 @@ describe('GroupsService', () => {
       expect(notifications.notify).toHaveBeenCalledWith({
         type: 'event-cancelled',
         eventId: 'e1',
+        deactivatedGroupId: 'g1',
       });
     });
 
