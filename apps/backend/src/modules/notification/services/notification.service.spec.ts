@@ -72,6 +72,9 @@ const setup = (): {
   people.closeAmong.mockImplementation((_viewer, ids) =>
     Promise.resolve(new Set(ids)),
   );
+  people.closeViewers.mockImplementation((_person, viewers) =>
+    Promise.resolve(new Set(viewers)),
+  );
   const service = new NotificationService(
     repository,
     email,
@@ -1301,7 +1304,7 @@ describe('NotificationService: whose name the e-mail says (#346)', () => {
       name: 'Petra Nováková',
       nickname: 'Petra N.',
     });
-    people.closeAmong.mockResolvedValue(new Set());
+    people.closeViewers.mockResolvedValue(new Set());
 
     await service.deliver({ type: 'friend-request', fromId: 'u1', toId: 'u2' });
 
@@ -1331,7 +1334,28 @@ describe('NotificationService: whose name the e-mail says (#346)', () => {
       message: null,
     });
 
-    expect(people.closeAmong).toHaveBeenCalledWith('u1', ['u2']);
+    // one lookup: to which recipients is the applicant close
+    expect(people.closeViewers).toHaveBeenCalledWith('u2', ['u1']);
     expect(email.sendEmail.mock.calls[0]![2]).toContain('Jana Nováková');
+  });
+});
+
+describe('NotificationService: one lookup for all recipients (review #601)', () => {
+  it('a request to a group with two admins asks once whom the applicant is close to', async () => {
+    const { repository, service, people } = setup();
+    const admin2 = { id: 'u3', name: 'Tomáš', email: 'tomas@example.com' };
+    repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+    repository.findGroupAdmins.mockResolvedValue([organizer, admin2]);
+
+    await service.deliver({
+      type: 'group-join-request',
+      groupId: 'g1',
+      applicantId: 'u2',
+      message: null,
+    });
+
+    expect(people.closeViewers).toHaveBeenCalledTimes(1);
+    expect(people.closeViewers).toHaveBeenCalledWith('u2', ['u1', 'u3']);
+    expect(people.closeAmong).not.toHaveBeenCalled();
   });
 });

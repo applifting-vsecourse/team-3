@@ -33,6 +33,25 @@ export class PersonNameService {
     return close;
   }
 
+  /**
+   * The other way round (review #601): which of `viewerIds` see the person's full name — the
+   * person themselves and those the person is close to. Three queries for any number of viewers,
+   * for an e-mail about one person to several people.
+   */
+  async viewersClose(
+    viewerIds: Iterable<string>,
+    personId: string,
+  ): Promise<ReadonlySet<string>> {
+    const viewers = [...new Set(viewerIds)];
+    const others = viewers.filter((id) => id !== personId);
+    const close =
+      others.length > 0
+        ? await this.repository.closeViewers(personId, others)
+        : new Set<string>();
+    if (viewers.includes(personId)) close.add(personId);
+    return close;
+  }
+
   /** The names of `people` as the viewer sees them, in their order. */
   async namesFor(
     viewerId: string | null | undefined,

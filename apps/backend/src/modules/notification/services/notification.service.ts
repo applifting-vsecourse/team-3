@@ -144,12 +144,9 @@ export class NotificationService {
     const person = await this.repository.findPersonNames(personId);
     if (!person) return null;
     if (recipientIds.length === 0) return person.nickname;
-    const close = await Promise.all(
-      recipientIds.map((recipientId) =>
-        this.personNames.closeTo(recipientId, [personId]),
-      ),
-    );
-    return close.every((set) => set.has(personId))
+    // one lookup for all the recipients, however many (review #601)
+    const close = await this.personNames.viewersClose(recipientIds, personId);
+    return recipientIds.every((id) => close.has(id))
       ? person.name
       : person.nickname;
   }

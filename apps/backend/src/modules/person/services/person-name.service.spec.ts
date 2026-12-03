@@ -47,3 +47,21 @@ describe('PersonNameService (#346)', () => {
     expect(repository.closeAmong).not.toHaveBeenCalled();
   });
 });
+
+describe('PersonNameService.viewersClose (#346, review #601)', () => {
+  const repository = mock<PersonRepository>();
+  const service = new PersonNameService(repository);
+
+  it('asks once for all the viewers, the person counts as close to themselves', async () => {
+    repository.closeViewers.mockResolvedValue(new Set(['admin-1']));
+
+    await expect(
+      service.viewersClose(['admin-1', 'admin-2', 'p', 'admin-1'], 'p'),
+    ).resolves.toEqual(new Set(['admin-1', 'p']));
+    expect(repository.closeViewers).toHaveBeenCalledTimes(1);
+    expect(repository.closeViewers).toHaveBeenCalledWith('p', [
+      'admin-1',
+      'admin-2',
+    ]);
+  });
+});

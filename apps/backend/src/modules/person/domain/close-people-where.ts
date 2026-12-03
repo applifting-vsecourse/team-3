@@ -57,3 +57,56 @@ export function membersOfAdministeredGroupsWhere(
     group: activeAdminOf(viewerId),
   };
 }
+
+/*
+ * The other way round (review #601): to which of `viewerIds` is the person close? An e-mail or
+ * upozornění about one person goes to several people (a group's admins); three queries for all
+ * of them instead of three for each.
+ */
+
+const activeAdminAmong = (viewerIds: string[]) => ({
+  userId: { in: viewerIds },
+  role: 'admin' as const,
+  status: 'active' as const,
+});
+
+/** Accepted friendships between the person and any of `viewerIds`. */
+export function friendsOfPersonWhere(
+  personId: string,
+  viewerIds: string[],
+): Prisma.FriendshipWhereInput {
+  return friendsAmongWhere(personId, viewerIds);
+}
+
+/** The person's applications to events that any of `viewerIds` manages. */
+export function applicationsToEventsManagedByWhere(
+  personId: string,
+  viewerIds: string[],
+): Prisma.ParticipationWhereInput {
+  return {
+    userId: personId,
+    event: {
+      OR: [
+        { organizerUserId: { in: viewerIds } },
+        { group: { members: { some: activeAdminAmong(viewerIds) } } },
+      ],
+    },
+  };
+}
+
+/** The person's memberships and requests in groups that any of `viewerIds` is an admin of. */
+export function membershipsInGroupsAdministeredByWhere(
+  personId: string,
+  viewerIds: string[],
+): Prisma.GroupMemberWhereInput {
+  return {
+    userId: personId,
+    status: { in: [...CLOSE_MEMBER_STATUSES] },
+    group: { members: { some: activeAdminAmong(viewerIds) } },
+  };
+}
+
+/** Which of `viewerIds` are the group's active admins, for the selects above. */
+export const adminsAmongSelect = (viewerIds: string[]) => ({
+  members: { where: activeAdminAmong(viewerIds), select: { userId: true } },
+});
