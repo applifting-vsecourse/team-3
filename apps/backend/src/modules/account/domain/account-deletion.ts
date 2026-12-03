@@ -105,7 +105,8 @@ export function groupsRunAlone(
 }
 
 /**
- * The account's row once deleted: the name others see, a freed e-mail, no
+ * The account's row once deleted: the name others see (#346: also as the first
+ * name and the nickname, the surname gone), a freed e-mail, no
  * profile (bio, photo, username, home locality), nothing visible to anyone,
  * not offered in Najdi parťáka, no invite link,
  * no admin role. `deletedAt` keeps it out of every list and the public
@@ -116,6 +117,9 @@ export function anonymizedAccount(
   now: Date,
 ): {
   name: string;
+  firstName: string;
+  lastName: '';
+  nickname: string;
   email: string;
   emailVerified: false;
   image: null;
@@ -137,6 +141,11 @@ export function anonymizedAccount(
 } {
   return {
     name: DELETED_USER_NAME,
+    // #346: the real first name, surname and nickname go too; whoever still sees the account
+    // (the sender of an old message) sees „Smazaný uživatel“ as the nickname
+    firstName: DELETED_USER_NAME,
+    lastName: '',
+    nickname: DELETED_USER_NAME,
     email: deletedEmail(userId),
     emailVerified: false,
     image: null,
