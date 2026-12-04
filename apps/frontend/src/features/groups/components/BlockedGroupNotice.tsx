@@ -1,4 +1,4 @@
-import { Ban } from "lucide-react"
+import { Info } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
@@ -10,8 +10,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
  */
 export function BlockedGroupNotice() {
   return (
-    <Alert>
-      <Ban aria-hidden />
+    <Alert variant="neutral">
+      <Info aria-hidden />
       <AlertTitle>Akce skupiny nevidíš</AlertTitle>
       <AlertDescription>
         Správa skupiny tě zablokovala. Do skupiny se nemůžeš přidat ani požádat o členství.
