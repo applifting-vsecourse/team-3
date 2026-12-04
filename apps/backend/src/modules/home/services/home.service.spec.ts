@@ -402,7 +402,8 @@ describe('HomeService', () => {
     expect(home.locality).toBeNull();
     expect(homeRepository.findLocality).not.toHaveBeenCalled();
     expect(eventRepository.findPublicEvents).toHaveBeenCalledWith({
-      filters: { localityId: undefined },
+      // a group that blocked the viewer shows them none of its events (#63)
+      filters: { localityId: undefined, viewerId: 'u-jakub' },
       now,
       limit: SCAN_LIMIT,
     });
@@ -518,7 +519,7 @@ describe('HomeService', () => {
 
       expect(events.map((event) => event.id)).toEqual(['volejbal']);
       expect(eventsService.getPublicEvents).toHaveBeenCalledWith(
-        { capacity: 'missing' },
+        { capacity: 'missing', viewerId: 'u-me' },
         { sort: 'distance', limit: SCAN_LIMIT },
         now,
       );

@@ -59,6 +59,7 @@ import {
 import { Config } from '@/shared/config/config.service';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
+import { notBlockedInGroupWhere } from './blocked-group-where';
 import { buildGroupEventsWhere } from './group-events-where';
 import { buildMyEventsWhere } from './my-events-where';
 import { buildNextEventsWhere } from './next-events-where';
@@ -124,6 +125,9 @@ export const publicEventInclude = {
     select: { participations: { where: { status: 'approved' } } },
   },
 } satisfies Prisma.EventInclude;
+
+/** Where a user stands in a group (`findGroupStanding`, #63). */
+export type GroupStanding = 'admin' | 'member' | 'blocked' | null;
 
 export type PublicEventRow = Prisma.EventGetPayload<{
   include: typeof publicEventInclude;
@@ -321,7 +325,14 @@ export class EventRepository {
   }): Promise<MyEvent[]> {
     const { tab, userId, now } = query;
     const events = await this.prisma.event.findMany({
-      where: buildMyEventsWhere(tab, userId, now),
+      // a group that blocked me shows me none of its events (#63), my history
+      // and bookmarks included: their detail is 404 for me
+      where: {
+        AND: [
+          buildMyEventsWhere(tab, userId, now),
+          notBlockedInGroupWhere(userId),
+        ],
+      },
       include: {
         ...publicEventInclude,
         participations: {
@@ -979,17 +990,19 @@ export class EventRepository {
   }
 
   /**
-   * The user's role in the group while their membership is active; null for
-   * a pending, blocked or no membership.
+   * Where the user stands in the group: their role while the membership is
+   * active, `blocked` when an admin blocked them (#63) — they see none of
+   * the group's events — and null for a pending or no membership.
    */
-  async findActiveGroupRole(
+  async findGroupStanding(
     groupId: string,
     userId: string,
-  ): Promise<'admin' | 'member' | null> {
+  ): Promise<GroupStanding> {
     const member = await this.prisma.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId } },
       select: { role: true, status: true },
     });
+    if (member?.status === 'blocked') return 'blocked';
     return member?.status === 'active' ? member.role : null;
   }
 

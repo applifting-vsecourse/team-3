@@ -33,6 +33,11 @@ export type PublicEventFilters = {
    * first, instead of the upcoming ones. Still only published public events.
    */
   past?: boolean;
+  /**
+   * The signed-in viewer, from the session, never from the request: the
+   * events of a group that blocked them are left out (#63).
+   */
+  viewerId?: string;
 };
 
 /**

@@ -89,7 +89,8 @@ export class EventsController {
     @OptionalUser() viewer: Identity | null,
   ): Promise<PublicEventResponseDto[]> {
     const events = await this.eventsService.getPublicEvents(
-      toPublicEventFilters(query),
+      // a group that blocked the viewer shows them none of its events (#63)
+      { ...toPublicEventFilters(query), viewerId: viewer?.id },
       { sort: query.sort, limit: query.limit },
     );
     // the session only adds the viewer's own role on each card (QA-06)

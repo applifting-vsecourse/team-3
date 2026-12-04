@@ -358,10 +358,12 @@ export class EventsService {
     viewerId: string | null,
     now: Date = new Date(),
   ): Promise<GroupEvents> {
-    const includeMembersOnly =
-      viewerId !== null &&
-      (await this.eventRepository.findActiveGroupRole(groupId, viewerId)) !==
-        null;
+    const standing = viewerId
+      ? await this.eventRepository.findGroupStanding(groupId, viewerId)
+      : null;
+    // a group that blocked the viewer shows them none of its events (#63)
+    if (standing === 'blocked') return { upcoming: [], past: [] };
+    const includeMembersOnly = standing === 'admin' || standing === 'member';
     const query = {
       groupId,
       includeMembersOnly,
@@ -1064,25 +1066,29 @@ export class EventsService {
     viewerId: string,
   ): Promise<NonNullable<EventViewer>> {
     const isOrganizer = event.organizer.id === viewerId;
-    const [participation, groupRole] = await Promise.all([
+    const [participation, standing] = await Promise.all([
       this.eventRepository.findParticipationStatus(event.id, viewerId),
-      // pending and blocked members have no role here
+      // pending members have no role here
       event.group && !isOrganizer
-        ? this.eventRepository.findActiveGroupRole(event.group.id, viewerId)
+        ? this.eventRepository.findGroupStanding(event.group.id, viewerId)
         : null,
     ]);
     return {
       isOrganizer,
       participation,
       // admins are active members too
-      isGroupMember: groupRole !== null,
-      isGroupAdmin: groupRole === 'admin',
+      isGroupMember: standing === 'admin' || standing === 'member',
+      isGroupAdmin: standing === 'admin',
+      isBlockedInGroup: standing === 'blocked',
     };
   }
 
   private membersOnly(event: EventDetail, viewer: EventViewer): HttpException {
-    // a members-only event always has a group; without one it is nobody's
-    if (!event.group) return new NotFoundException('Akce neexistuje.');
+    // a members-only event always has a group; without one it is nobody's.
+    // Blocked in the group (#63): as if the event didn't exist, nothing to ask for
+    if (!event.group || viewer?.isBlockedInGroup) {
+      return new NotFoundException('Akce neexistuje.');
+    }
     if (!viewer) {
       return new UnauthorizedException({
         code: 'UNAUTHENTICATED',
@@ -1127,6 +1133,8 @@ export class EventsService {
   }
 
   private canView(event: EventDetail, viewer: EventViewer): boolean {
+    // a group that blocked the viewer shows them none of its events (#63)
+    if (viewer?.isBlockedInGroup) return false;
     // a private event is reachable by anyone with the link
     if (event.visibility !== 'members') return true;
     return viewer !== null && (viewer.isOrganizer || viewer.isGroupMember);

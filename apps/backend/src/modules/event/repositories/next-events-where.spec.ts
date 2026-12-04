@@ -1,4 +1,5 @@
 import { NextEventSource } from '@/modules/event/domain/next-event';
+import { notBlockedInGroupWhere } from './blocked-group-where';
 import { buildNextEventsWhere } from './next-events-where';
 
 const now = new Date('2026-11-29T08:00:00.000Z');
@@ -47,6 +48,8 @@ describe('buildNextEventsWhere (#548)', () => {
           ],
         },
         VISIBLE_TO_U1,
+        // never one of a group that blocked the viewer (#63)
+        notBlockedInGroupWhere('u1'),
       ],
     });
   });

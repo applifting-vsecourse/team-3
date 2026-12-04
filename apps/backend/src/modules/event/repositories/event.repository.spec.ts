@@ -17,13 +17,14 @@ const premiumOn = { premiumEnabled: true } as Config;
 const premiumOff = { premiumEnabled: false } as Config;
 
 describe('EventRepository', () => {
-  describe('findActiveGroupRole', () => {
+  describe('findGroupStanding', () => {
     it.each([
       ['admin', 'active', 'admin'],
       ['member', 'active', 'member'],
       ['admin', 'pending', null],
       ['member', 'pending', null],
-      ['member', 'blocked', null],
+      // #63: they see none of the group's events
+      ['member', 'blocked', 'blocked'],
     ] as const)('an %s with status %s → %s', async (role, status, expected) => {
       const prisma = mockDeep<PrismaService>();
       prisma.groupMember.findUnique.mockResolvedValue({
@@ -32,7 +33,7 @@ describe('EventRepository', () => {
       } as never);
 
       await expect(
-        new EventRepository(prisma, premiumOn).findActiveGroupRole('g1', 'u1'),
+        new EventRepository(prisma, premiumOn).findGroupStanding('g1', 'u1'),
       ).resolves.toBe(expected);
       expect(prisma.groupMember.findUnique).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -46,7 +47,7 @@ describe('EventRepository', () => {
       prisma.groupMember.findUnique.mockResolvedValue(null);
 
       await expect(
-        new EventRepository(prisma, premiumOn).findActiveGroupRole('g1', 'u1'),
+        new EventRepository(prisma, premiumOn).findGroupStanding('g1', 'u1'),
       ).resolves.toBeNull();
     });
   });

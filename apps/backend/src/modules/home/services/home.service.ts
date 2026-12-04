@@ -105,7 +105,8 @@ export class HomeService {
     const isPersonal = Boolean(picks.interests || picks.notJoined);
     const [events, viewerData] = await Promise.all([
       this.eventsService.getPublicEvents(
-        filters,
+        // a group that blocked the viewer shows them none of its events (#63)
+        { ...filters, viewerId: viewerId ?? undefined },
         { sort: options.sort, limit: SCAN_LIMIT },
         now,
       ),
@@ -177,7 +178,8 @@ export class HomeService {
     // page (a few events, often no group), so the sections cover its whole
     // city; „Kousek od tebe“ still measures from the district itself.
     const areaId = locality ? (locality.parentId ?? locality.id) : undefined;
-    const filters = { localityId: areaId };
+    // a group that blocked the viewer shows them none of its events (#63)
+    const filters = { localityId: areaId, viewerId: viewerId ?? undefined };
     const [events, interest, groups] = await Promise.all([
       this.eventRepository.findPublicEvents({
         filters,
@@ -216,7 +218,11 @@ export class HomeService {
     let isWidened = false;
     if (locality && sections.length === 0) {
       const [nearest, interestEverywhere] = await Promise.all([
-        this.nearestEvents({ lat: locality.lat, lng: locality.lng }, now),
+        this.nearestEvents(
+          { lat: locality.lat, lng: locality.lng },
+          viewerId,
+          now,
+        ),
         viewer
           ? new Map<string, number>()
           : this.eventRepository.countInterest({}, now),
@@ -267,17 +273,19 @@ export class HomeService {
    */
   private async nearestEvents(
     point: LatLng,
+    viewerId: string | null,
     now: Date,
   ): Promise<PublicEvent[]> {
     const options = { sort: 'distance' as const, limit: NEAREST_POOL };
+    const blocked = { viewerId: viewerId ?? undefined };
     const near = await this.eventsService.getPublicEvents(
-      { point, radiusKm: NEAR_KM },
+      { point, radiusKm: NEAR_KM, ...blocked },
       options,
       now,
     );
     if (near.length >= NEAREST_POOL) return near;
     const anywhere = await this.eventsService.getPublicEvents(
-      { point },
+      { point, ...blocked },
       options,
       now,
     );
