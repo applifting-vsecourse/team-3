@@ -121,6 +121,8 @@ export type PreviewImage = {
   alt: string;
   /** Known for the library's and the site's pictures; an uploaded one keeps its own shape (#77). */
   size: { width: number; height: number } | null;
+  /** So a crawler needn't guess it from the address (review #577). */
+  type: 'image/webp' | 'image/png';
 };
 
 /**
@@ -139,6 +141,7 @@ export const eventPreviewImage = (
       url: new URL(`/api/images/${event.imageKey}`, frontendUrl).toString(),
       alt: event.title,
       size: null,
+      type: 'image/webp', // every upload is re-encoded to WebP
     };
   }
   const activityPhoto = event ? activityPhotoPath(event.activity.slug) : null;
@@ -147,12 +150,14 @@ export const eventPreviewImage = (
       url: new URL(activityPhoto, frontendUrl).toString(),
       alt: event.activity.name,
       size: ACTIVITY_PHOTO_SIZE,
+      type: 'image/webp',
     };
   }
   return {
     url: new URL(EVENT_PREVIEW_DEFAULT_IMAGE_PATH, frontendUrl).toString(),
     alt: DEFAULT_IMAGE_ALT,
     size: { width: 1200, height: 630 },
+    type: 'image/png',
   };
 };
 
@@ -206,6 +211,7 @@ export const eventPreviewHtml = ({
     <meta property="og:description" content="${description}" />
     <meta property="og:url" content="${escapeHtml(canonical)}" />
     <meta property="og:image" content="${imageUrl}" />${imageSize}
+    <meta property="og:image:type" content="${image.type}" />
     <meta property="og:image:alt" content="${escapeHtml(image.alt)}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${title}" />

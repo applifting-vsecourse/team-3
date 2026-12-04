@@ -10,9 +10,14 @@ const LIBRARY = join(
 
 describe('activity photos of the link preview (#511)', () => {
   it('the list is the frontend library’s, photo for photo', () => {
-    const inLibrary = readdirSync(LIBRARY)
+    const files = new Set(readdirSync(LIBRARY));
+    // as the card, which takes a photo only in both widths (`lib/image.ts`'s library)
+    const inLibrary = [...files]
       .map((name) => /^(.+)-960\.webp$/.exec(name)?.[1])
-      .filter((slug): slug is string => slug !== undefined)
+      .filter(
+        (slug): slug is string =>
+          slug !== undefined && files.has(`${slug}-480.webp`),
+      )
       .sort();
 
     expect(inLibrary.length).toBeGreaterThan(0);

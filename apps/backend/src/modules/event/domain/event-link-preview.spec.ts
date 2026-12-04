@@ -86,6 +86,7 @@ describe('event link preview (#511)', () => {
       'https://hobbyhub.test/og/aktivity/volejbal.webp',
     );
     expect(metaOf(html, 'twitter:image')).toBe(metaOf(html, 'og:image'));
+    expect(metaOf(html, 'og:image:type')).toBe('image/webp');
     expect(metaOf(html, 'og:image:width')).toBe('960');
     expect(metaOf(html, 'og:image:height')).toBe('640');
     expect(metaOf(html, 'og:image:alt')).toBe('Volejbal');
@@ -103,6 +104,7 @@ describe('event link preview (#511)', () => {
     expect(metaOf(html, 'og:image')).toBe(
       'https://hobbyhub.test/og-hobbyhub.png',
     );
+    expect(metaOf(html, 'og:image:type')).toBe('image/png');
     expect(metaOf(html, 'og:image:width')).toBe('1200');
     expect(metaOf(html, 'og:image:height')).toBe('630');
     expect(metaOf(html, 'og:image:alt')).toBe(
@@ -327,6 +329,7 @@ describe('isPreviewable (#511)', () => {
         url: 'https://hobbyhub.test/api/images/k1',
         alt: 'Volejbal na Mírovém',
         size: null,
+        type: 'image/webp',
       });
     });
 
@@ -342,6 +345,7 @@ describe('isPreviewable (#511)', () => {
         url: 'https://hobbyhub.test/og/aktivity/beh.webp',
         alt: 'Běh',
         size: { width: 960, height: 640 },
+        type: 'image/webp',
       });
     });
 
