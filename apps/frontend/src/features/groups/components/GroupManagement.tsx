@@ -522,12 +522,13 @@ function BlockedList({ groupId, blocked }: { groupId: string; blocked: GroupMemb
       aria-labelledby="group-blocked"
       className="flex flex-col pt-8"
     >
-      <h2
+      {/* a part of the members' section, under its „Členové“ */}
+      <h3
         id="group-blocked"
         className="text-lg font-semibold tracking-tight"
       >
         {title}
-      </h2>
+      </h3>
       <div
         ref={listRef}
         tabIndex={-1}
@@ -570,11 +571,14 @@ function BlockedList({ groupId, blocked }: { groupId: string; blocked: GroupMemb
   )
 }
 
-/** „3. 12.“, or with the year when it isn't this one: when the block began. */
-const formatBlockedSince = (since: Date, now: Date = new Date()): string =>
-  since.toLocaleDateString("cs-CZ", {
+/** „3. 12.“, or with the year when it isn't this one: when the block began, in Prague time. */
+const formatBlockedSince = (since: Date, now: Date = new Date()): string => {
+  const pragueYear = (date: Date) =>
+    date.toLocaleDateString("cs-CZ", { year: "numeric", timeZone: "Europe/Prague" })
+  return since.toLocaleDateString("cs-CZ", {
     day: "numeric",
     month: "numeric",
-    ...(since.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+    ...(pragueYear(since) === pragueYear(now) ? {} : { year: "numeric" }),
     timeZone: "Europe/Prague",
   })
+}

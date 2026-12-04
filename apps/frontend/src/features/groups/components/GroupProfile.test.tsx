@@ -103,4 +103,39 @@ describe("GroupProfile — „Nahlásit skupinu“ (#67)", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
   })
+
+  // #63: the upozornění about the block leads here; the page says why there are no events
+  it("someone the group blocked sees why instead of its events, and no action", async () => {
+    await renderWithRouter(
+      withQueryClient(
+        <GroupProfile
+          group={{ ...group, viewerMembership: { role: "member", status: "blocked" } }}
+          isSignedIn
+          signInFrom="%2Fskupiny%2Fg-deskovky"
+          events={<section aria-label="Akce skupiny" />}
+        />,
+      ),
+    )
+
+    expect(screen.getByText("Akce skupiny nevidíš")).toBeInTheDocument()
+    expect(screen.getByText(/Správa skupiny tě zablokovala\./)).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Akce skupiny" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Požádat|Přidat se/ })).not.toBeInTheDocument()
+  })
+
+  it("anyone else gets the group's events, no notice", async () => {
+    await renderWithRouter(
+      withQueryClient(
+        <GroupProfile
+          group={group}
+          isSignedIn
+          signInFrom="%2Fskupiny%2Fg-deskovky"
+          events={<section aria-label="Akce skupiny" />}
+        />,
+      ),
+    )
+
+    expect(screen.getByRole("region", { name: "Akce skupiny" })).toBeInTheDocument()
+    expect(screen.queryByText("Akce skupiny nevidíš")).not.toBeInTheDocument()
+  })
 })

@@ -12,6 +12,7 @@ import { photoOf } from "@/lib/image"
 import { PAGE } from "@/lib/pageLayout"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
+import { BlockedGroupNotice } from "@/features/groups/components/BlockedGroupNotice"
 import {
   GroupMembershipAction,
   hasMembershipAction,
@@ -61,6 +62,9 @@ export function GroupProfile({
   report,
 }: GroupProfileProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
+  // blocked (#63): no events for them, and the page says why in their place
+  const isBlocked = group.status === "active" && group.viewerMembership?.status === "blocked"
+  const eventsOrNotice = isBlocked ? <BlockedGroupNotice /> : events
   const action = hasMembershipAction(group) ? (
     <GroupMembershipAction
       group={group}
@@ -100,7 +104,7 @@ export function GroupProfile({
               {photo}
               <GroupAbout description={group.description} />
               {announcements}
-              {events}
+              {eventsOrNotice}
               {/* A-08ed: on desktop who runs the group comes after its events */}
               <GroupAdmins admins={group.admins} />
               {report}
@@ -129,7 +133,7 @@ export function GroupProfile({
         <GroupAdmins admins={group.admins} />
         <GroupAbout description={group.description} />
         {announcements}
-        {events}
+        {eventsOrNotice}
         {report}
         {action ? (
           // Figma: Lišta s akcí — above the bottom navigation
