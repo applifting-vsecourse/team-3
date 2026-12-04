@@ -316,6 +316,18 @@ export class RatingRepository {
   }
 }
 
+async function isBlockedInGroup(
+  client: Client,
+  groupId: string,
+  userId: string,
+): Promise<boolean> {
+  const member = await client.groupMember.findUnique({
+    where: { groupId_userId: { groupId, userId } },
+    select: { status: true },
+  });
+  return member?.status === 'blocked';
+}
+
 async function readSnapshot(
   client: Client,
   eventId: string,
@@ -338,6 +350,14 @@ async function readSnapshot(
     }),
   ]);
   if (!event) return null;
+  // a group that blocked the rater shows them none of its events (#63): as if it didn't exist
+  if (
+    event.groupId &&
+    event.organizerUserId !== userId &&
+    (await isBlockedInGroup(client, event.groupId, userId))
+  ) {
+    return null;
+  }
   return {
     state: {
       eventStatus: event.status,
