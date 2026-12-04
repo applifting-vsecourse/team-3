@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react"
+import { Link } from "@tanstack/react-router"
 import { Check, RefreshCw, X } from "lucide-react"
 
 import { PersonRow } from "@/components/PersonRow/PersonRow"
@@ -22,6 +23,8 @@ type ManagedRequestsProps = {
   canDecide: boolean
   /** No place left: approving waits until someone leaves; rejecting still works. */
   isFull: boolean
+  /** The event, for the way to raise its maximum when it is full (#167). */
+  eventId: string
   /** A decision is on its way: no other is sent before it's back (a second click would only fail). */
   isDeciding: boolean
   /**
@@ -45,6 +48,7 @@ export function ManagedRequests({
   isHeadingHiddenOnPhone = false,
   canDecide,
   isFull,
+  eventId,
   isDeciding,
   onDecide,
 }: ManagedRequestsProps) {
@@ -115,7 +119,15 @@ export function ManagedRequests({
             </p>
           ) : isFull ? (
             <p className="text-sm text-muted-foreground">
-              Akce je plná. Schválit půjde, až se uvolní místo.
+              Akce je plná. Schválit půjde, až se uvolní místo nebo{" "}
+              <Link
+                to="/akce/$eventId/upravit"
+                params={{ eventId }}
+                className="font-medium text-foreground underline underline-offset-4"
+              >
+                zvýšíš maximum
+              </Link>
+              .
             </p>
           ) : null}
           <ul className="flex flex-col">

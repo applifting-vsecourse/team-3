@@ -32,6 +32,7 @@ const renderRequests = async (props: Partial<Parameters<typeof ManagedRequests>[
       onRetry={onRetry}
       canDecide
       isFull={false}
+      eventId="e1"
       isDeciding={false}
       onDecide={onDecide}
       {...props}
@@ -128,6 +129,7 @@ describe("ManagedRequests (#53)", () => {
         onRetry={vi.fn()}
         canDecide
         isFull={false}
+        eventId="e1"
         isDeciding
         onDecide={onDecide}
       />,
@@ -154,6 +156,7 @@ describe("ManagedRequests (#53)", () => {
         onRetry={vi.fn()}
         canDecide
         isFull={false}
+        eventId="e1"
         isDeciding
         onDecide={onDecide}
       />,
@@ -208,8 +211,12 @@ describe("ManagedRequests (#53)", () => {
     await renderRequests({ isFull: true })
 
     expect(
-      screen.getByText("Akce je plná. Schválit půjde, až se uvolní místo."),
+      screen.getByText(/Akce je plná\. Schválit půjde, až se uvolní místo/),
     ).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "zvýšíš maximum" })).toHaveAttribute(
+      "href",
+      "/akce/e1/upravit",
+    )
     expect(screen.getByRole("button", { name: "Schválit žádost: Jakub Král" })).toBeDisabled()
     expect(screen.getByRole("button", { name: "Zamítnout žádost: Jakub Král" })).toBeEnabled()
   })

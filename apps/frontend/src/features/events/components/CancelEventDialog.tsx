@@ -28,7 +28,7 @@ export function CancelEventDialog({
     <ReasonDialog
       trigger={{ label: "Zrušit akci", icon: <Ban />, variant: triggerVariant, className }}
       title="Zrušit akci?"
-      description="Akce zmizí ze seznamu a z mapy. Přes odkaz zůstane vidět se štítkem „Zrušeno“ a s tvým důvodem."
+      description="Akce zmizí ze seznamu a z mapy. Přes odkaz zůstane vidět se štítkem „Zrušeno“ a s tvým důvodem. Přihlášení i ti, kdo čekají na schválení nebo na volné místo, o zrušení dostanou upozornění."
       label="Důvod zrušení *"
       placeholder="např. Herna má ten den zavřeno."
       requiredMessage="Napiš, proč se akce ruší"
