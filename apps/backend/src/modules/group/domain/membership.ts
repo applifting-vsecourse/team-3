@@ -7,7 +7,10 @@ export type MembershipError =
   | 'NOT_MEMBER'
   | 'LAST_ADMIN'
   | 'NOT_PENDING'
-  | 'NOT_ACTIVE_MEMBER';
+  | 'NOT_ACTIVE_MEMBER'
+  | 'NOT_REMOVABLE'
+  | 'NOT_BLOCKABLE'
+  | 'NOT_BLOCKED';
 
 /**
  * Joining (US-17): a public group takes the user in at once, a closed one
@@ -76,6 +79,61 @@ export function decideAdminTransfer(
   return { kind: 'ok' };
 }
 
+/**
+ * „Odebrat ze skupiny“ (#63): an admin removes an active member, who may
+ * join or ask again later. Never an admin — all admins are equal (B-054), so
+ * one can't push another out — nor oneself: that is „Odejít ze skupiny“.
+ */
+export function decideRemoval(
+  target: Membership | null,
+  isSelf: boolean,
+): { kind: 'ok' } | { kind: 'error'; error: MembershipError } {
+  if (
+    isSelf ||
+    !target ||
+    target.status !== 'active' ||
+    target.role !== 'member'
+  ) {
+    return { kind: 'error', error: 'NOT_REMOVABLE' };
+  }
+  return { kind: 'ok' };
+}
+
+/**
+ * „Zablokovat“ (#63): an admin blocks an active member or someone whose
+ * request waits (team decision 4. 12.: a pushy applicant can't keep asking).
+ * The blocked user sees none of the group's events and can't join again
+ * until an admin unblocks them. Not an admin (B-054), not oneself, not
+ * someone already blocked.
+ */
+export function decideBlock(
+  target: Membership | null,
+  isSelf: boolean,
+): { kind: 'ok' } | { kind: 'error'; error: MembershipError } {
+  if (
+    isSelf ||
+    !target ||
+    target.status === 'blocked' ||
+    target.role !== 'member'
+  ) {
+    return { kind: 'error', error: 'NOT_BLOCKABLE' };
+  }
+  return { kind: 'ok' };
+}
+
+/**
+ * „Odblokovat“ (#63, team decision 4. 12.): the block goes and so does the
+ * membership — they are back where they were before ever joining, free to
+ * join or ask again.
+ */
+export function decideUnblock(
+  target: Membership | null,
+): { kind: 'ok' } | { kind: 'error'; error: MembershipError } {
+  return target?.status === 'blocked'
+    ? { kind: 'ok' }
+    : { kind: 'error', error: 'NOT_BLOCKED' };
+}
+
 /** An admin approves or rejects only a request that is still pending. */
 export function decideRequest(
   existing: Membership | null,
@@ -101,4 +159,6 @@ export type GroupMembers = {
   requests: GroupMemberEntry[];
   /** Active members, admins first, then in the order they joined. */
   members: GroupMemberEntry[];
+  /** Blocked users (#63), most recently blocked first; `since` is when. */
+  blocked: GroupMemberEntry[];
 };

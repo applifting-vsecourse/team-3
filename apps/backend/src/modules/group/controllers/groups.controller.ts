@@ -333,6 +333,73 @@ export class GroupsController {
     await this.groupsService.transferAdmin(id, user.id, userId);
   }
 
+  @Post(':id/members/:userId/remove')
+  @HttpCode(204)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Remove an active member (#63): they give up the group’s upcoming members-only events and may join again',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, description: 'Not an admin of the group' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'NOT_REMOVABLE: not an active member (an admin, a request, a block, oneself, or left meanwhile); GROUP_INACTIVE',
+  })
+  async removeMember(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @User() user: Identity,
+  ): Promise<void> {
+    await this.groupsService.removeMember(id, user.id, userId);
+  }
+
+  @Post(':id/members/:userId/block')
+  @HttpCode(204)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Block an active member or an applicant (#63): they give up and no longer see any of the group’s events, and can’t join again until unblocked',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, description: 'Not an admin of the group' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'NOT_BLOCKABLE: an admin, oneself, blocked already, or not in the group (any more); GROUP_INACTIVE',
+  })
+  async blockMember(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @User() user: Identity,
+  ): Promise<void> {
+    await this.groupsService.blockMember(id, user.id, userId);
+  }
+
+  @Post(':id/members/:userId/unblock')
+  @HttpCode(204)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary: 'Unblock a user (#63): the block goes, they may join or ask again',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, description: 'Not an admin of the group' })
+  @ApiResponse({
+    status: 409,
+    description: 'NOT_BLOCKED: not blocked (any more); GROUP_INACTIVE',
+  })
+  async unblockMember(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @User() user: Identity,
+  ): Promise<void> {
+    await this.groupsService.unblockMember(id, user.id, userId);
+  }
+
   @Post(':id/requests/:userId/reject')
   @HttpCode(204)
   @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)

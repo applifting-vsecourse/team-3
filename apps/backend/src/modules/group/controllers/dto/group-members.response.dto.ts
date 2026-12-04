@@ -20,7 +20,8 @@ class GroupMemberEntryDto {
   @ApiProperty({
     type: String,
     format: 'date-time',
-    description: 'When they asked (a request) or joined (a member)',
+    description:
+      'When they asked (a request), joined (a member) or were blocked (#63)',
   })
   since!: Date;
 
@@ -58,10 +59,17 @@ export class GroupMembersResponseDto {
   })
   members!: GroupMemberEntryDto[];
 
+  @ApiProperty({
+    type: [GroupMemberEntryDto],
+    description: 'Blocked users (#63), the newest block first',
+  })
+  blocked!: GroupMemberEntryDto[];
+
   static fromDomain(members: GroupMembers): GroupMembersResponseDto {
     return {
       requests: members.requests.map(GroupMemberEntryDto.fromDomain),
       members: members.members.map(GroupMemberEntryDto.fromDomain),
+      blocked: members.blocked.map(GroupMemberEntryDto.fromDomain),
     };
   }
 }

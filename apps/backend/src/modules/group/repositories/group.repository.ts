@@ -413,6 +413,67 @@ export class GroupRepository {
   }
 
   /**
+   * „Odebrat ze skupiny“ (#63): the active member's row goes, as when they
+   * leave, and so do their places on the group's upcoming members-only events
+   * (#266) — in one transaction, only while they are still an active member
+   * (S-3): null and nothing written when they left, were blocked or became an
+   * admin meanwhile. Returns the events where an approved place was freed.
+   */
+  async removeMember(
+    groupId: string,
+    userId: string,
+    at: Date,
+  ): Promise<string[] | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.groupMember.deleteMany({
+        where: { groupId, userId, status: 'active', role: 'member' },
+      });
+      if (count === 0) return null;
+      return withdrawFromMembersOnlyEvents(tx, groupId, userId, at);
+    });
+  }
+
+  /**
+   * „Zablokovat“ (#63): an active member or a waiting request becomes
+   * `blocked`, and in the same transaction the user gives up every upcoming
+   * event of the group, public ones too: they no longer see them (team
+   * decision 4. 12.). Only while the row is still what the decision saw
+   * (S-3): null when it changed meanwhile. A request's message goes, it was
+   * for the admins' decision. Returns the events where an approved place
+   * was freed.
+   */
+  async blockMember(
+    groupId: string,
+    userId: string,
+    at: Date,
+  ): Promise<string[] | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.groupMember.updateMany({
+        where: {
+          groupId,
+          userId,
+          status: { in: ['active', 'pending'] },
+          role: 'member',
+        },
+        data: { status: 'blocked', message: null },
+      });
+      if (count === 0) return null;
+      return withdrawFromMembersOnlyEvents(tx, groupId, userId, at, 'all');
+    });
+  }
+
+  /**
+   * „Odblokovat“ (#63): the blocked row goes, so the user may join or ask
+   * again; false when another admin unblocked them meanwhile.
+   */
+  async unblockMember(groupId: string, userId: string): Promise<boolean> {
+    const { count } = await this.prisma.groupMember.deleteMany({
+      where: { groupId, userId, status: 'blocked' },
+    });
+    return count > 0;
+  }
+
+  /**
    * Deactivates the group, removes its waiting requests and cancels its
    * upcoming events with a reason (B-051, B-055), in one write. Past events
    * stay as they are, in the group's history. Upcoming events the superadmin
@@ -484,14 +545,18 @@ export class GroupRepository {
     });
   }
 
-  /** Pending requests and active members for the group's management (D-07). */
+  /**
+   * Pending requests, active members and blocked users (#63) for the group's
+   * management (D-07).
+   */
   async findMembers(groupId: string): Promise<GroupMembers> {
     const rows = await this.prisma.groupMember.findMany({
-      where: { groupId, status: { in: ['pending', 'active'] } },
+      where: { groupId },
       select: {
         role: true,
         status: true,
         createdAt: true,
+        updatedAt: true,
         message: true,
         user: { select: { id: true, name: true } },
       },
@@ -512,6 +577,11 @@ export class GroupRepository {
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
         .map(entry),
       members: rows.filter((row) => row.status === 'active').map(entry),
+      // blocked when the row last changed; the newest block on top
+      blocked: rows
+        .filter((row) => row.status === 'blocked')
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+        .map((row) => ({ ...entry(row), since: row.updatedAt })),
     };
   }
 

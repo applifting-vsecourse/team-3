@@ -16,6 +16,7 @@ describe('GroupMembersResponseDto.fromDomain', () => {
       GroupMembersResponseDto.fromDomain({
         requests: [withMore],
         members: [],
+        blocked: [{ ...withMore, message: null }],
       }),
     ).toEqual({
       requests: [
@@ -28,6 +29,15 @@ describe('GroupMembersResponseDto.fromDomain', () => {
         },
       ],
       members: [],
+      blocked: [
+        {
+          userId: 'u-jakub',
+          name: 'Jakub Král',
+          role: 'member',
+          since,
+          message: null,
+        },
+      ],
     });
   });
 });
