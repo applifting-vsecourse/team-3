@@ -59,24 +59,39 @@ export type AddressSuggestion = {
   lng: number
 }
 
-const districtOf = ({ properties: p }: PhotonFeature) => p.district?.replace(/^obvod /, "")
+/**
+ * A town or its part without the cadastral number OpenStreetMap gives some of them
+ * („Prachatice I“, „Kolín Ⅱ“): nobody writes an address that way (#167). Prague's districts
+ * are numbered in digits and stay.
+ */
+const plainArea = (name: string | undefined) => name?.replace(/\s+(?:[IVX]+|[\u2160-\u216B])$/u, "")
+
+/** „Město Prachatice - Velké náměstí“ is the square, not the legal owner in front of it. */
+const plainName = (name: string | undefined) =>
+  name?.replace(/^(?:Statutární město|Město|Městys|Obec) [^-–]+ [-–] /u, "")
+
+const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase("cs") + text.slice(1)
+
+const districtOf = ({ properties: p }: PhotonFeature) =>
+  plainArea(p.district?.replace(/^obvod /, ""))
 
 /** „Praha 8 – Karlín“, „Praha – Malá Strana“, „Brno – Veveří“: the town, then its part. */
 const areaOf = (feature: PhotonFeature): string => {
   const { properties: p } = feature
   const district = districtOf(feature)
+  const locality = plainArea(p.locality)
   let town: string | undefined
   let part: string | undefined
   if (district && p.city && district.startsWith(p.city)) {
     // a numbered Prague district („Praha 9“, „Praha-Kunratice“) says more than „Praha“
     town = district
-    part = p.locality
+    part = locality
   } else if (p.city) {
     town = p.city
-    part = district ?? p.locality
+    part = district ?? locality
   } else {
     town = district ?? p.county
-    part = p.locality
+    part = locality
   }
   if (!town) return part ?? ""
   return part && !town.includes(part) ? `${town} – ${part}` : town
@@ -85,10 +100,12 @@ const areaOf = (feature: PhotonFeature): string => {
 /** „Název místa, Ulice 12“, „Letenská 525/15“ or just the street. */
 const titleOf = ({ properties: p }: PhotonFeature): string => {
   const street = p.street && p.housenumber ? `${p.street} ${p.housenumber}` : p.street
+  const name = plainName(p.name)
   // a street's own name is the street
-  if (p.type === "street" || p.osm_key === "highway") return p.name ?? street ?? ""
-  if (p.name && street && p.name !== p.street) return `${p.name}, ${street}`
-  return p.name ?? street ?? ""
+  if (p.type === "street" || p.osm_key === "highway") return name ?? street ?? ""
+  if (name && street && name !== p.street) return `${name}, ${street}`
+  // the name is the street itself: with the house number, when there is one
+  return (name === p.street ? street : name) ?? street ?? ""
 }
 
 /** Photon's answer as suggestions a Czech reader recognises; repeats dropped, at most five. */
@@ -98,13 +115,15 @@ export const toAddressSuggestions = (response: unknown): AddressSuggestion[] => 
   for (const feature of features) {
     // the box reaches over the border (Cieszyn, Zittau…): events are in Czechia
     if (feature.properties.countrycode !== "CZ") continue
-    const title = titleOf(feature)
+    const title = capitalized(titleOf(feature))
     if (!title) continue
     const area = areaOf(feature)
     const address = area && area !== title ? `${title}, ${area}` : title
-    if (suggestions.has(address)) continue
+    // the same place twice, only written in another case, is one suggestion
+    const key = address.toLocaleLowerCase("cs")
+    if (suggestions.has(key)) continue
     const [lng = 0, lat = 0] = feature.geometry.coordinates
-    suggestions.set(address, {
+    suggestions.set(key, {
       address,
       title,
       area: area === title ? "" : area,
