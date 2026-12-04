@@ -144,6 +144,25 @@ export const useTransferAdmin = (groupId: string) =>
   )
 
 /**
+ * „Odebrat ze skupiny“ and „Zablokovat“ (#63): a member — or for a block an applicant too —
+ * leaves the group, and with it places on its upcoming events (members-only ones; for a block
+ * all of them), so the events' occupancy changes: every event query goes stale.
+ */
+export const useRemoveMember = (groupId: string) =>
+  useMembershipMutation(
+    groupId,
+    ({ userId, action }: { userId: string; action: "remove" | "block" }) =>
+      api.post(`groups/${groupId}/members/${encodeURIComponent(userId)}/${action}`),
+    ["events"],
+  )
+
+/** „Odblokovat“ (#63): the user may join or ask again; nothing else changes. */
+export const useUnblockMember = (groupId: string) =>
+  useMembershipMutation(groupId, (userId: string) =>
+    api.post(`groups/${groupId}/members/${encodeURIComponent(userId)}/unblock`),
+  )
+
+/**
  * „Deaktivovat skupinu“ (B-051): only an admin; the group becomes read-only
  * and its upcoming events are cancelled (#70), so every event query goes
  * stale too. `["events"]` is the events feature's `eventKeys.all()`, which a
