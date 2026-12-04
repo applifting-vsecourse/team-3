@@ -8,6 +8,7 @@ import { AppHeader } from "@/app/AppHeader"
 import { ROUTES } from "@/app/routes"
 import { Seo } from "@/components/Seo"
 import { HTTPError } from "@/lib/api-client"
+import { personLabel } from "@/lib/person"
 import { ratingSummaryLabel } from "@/lib/ratingSummary"
 
 import { isSuperadmin } from "@/features/admin/api/adminApi"
@@ -74,7 +75,7 @@ function PublicUserPage() {
   const canBlock = isSuperadmin(session.user) && viewerId !== userId
   return (
     <>
-      <Seo title={profile?.name ?? "Profil uživatele"} />
+      <Seo title={profile?.nickname ?? "Profil uživatele"} />
       <AppHeader />
       {/* the band and its H1 belong to main, as on every page */}
       <main className="flex flex-1 flex-col">
@@ -96,7 +97,7 @@ function PublicUserPage() {
               <div className="flex flex-col gap-3">
                 <FriendshipAction
                   userId={userId}
-                  name={profile.name}
+                  name={profile.nickname}
                   state={profile.friendship}
                   signInFrom={redirectFrom(location)}
                   // the state and Kam jde change with the friendship
@@ -111,7 +112,7 @@ function PublicUserPage() {
                 {canBlock ? (
                   <ReasonDialog
                     trigger={{ label: "Zablokovat uživatele", icon: <Ban /> }}
-                    title={`Zablokovat uživatele ${profile.name}?`}
+                    title={`Zablokovat uživatele ${profile.nickname}?`}
                     description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a jeho profil ostatní neuvidí. Odblokovat jde ve Správě HobbyHubu."
                     label="Důvod zablokování *"
                     placeholder="např. Opakovaně posílá spam do zpráv skupiny."
@@ -164,7 +165,7 @@ function PublicUserPage() {
                 targetId={rating.id}
                 label="Nahlásit"
                 title="Nahlásit hodnocení"
-                triggerName={`Nahlásit hodnocení od ${rating.author?.name ?? "organizátora"}`}
+                triggerName={`Nahlásit hodnocení od ${rating.author ? personLabel(rating.author) : "organizátora"}`}
                 quote={rating.comment}
                 stars={{ stars: rating.stars }}
                 className="-ml-2"

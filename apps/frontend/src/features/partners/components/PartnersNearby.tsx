@@ -66,7 +66,7 @@ export function PartnersNearby({ viewerId }: { viewerId: string }) {
         {query.data.items.map((partner) => (
           <li key={partner.id}>
             <PersonRow
-              name={partner.name}
+              name={partner.nickname}
               userId={partner.id}
               description={partnerRowLine(partner)}
             />

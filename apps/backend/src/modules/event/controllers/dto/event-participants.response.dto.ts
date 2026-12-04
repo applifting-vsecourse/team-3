@@ -1,17 +1,11 @@
 import { EventManagementView } from '@/modules/event/domain/event';
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
+import { toPerson } from '@/modules/person/domain/person-name';
 import { ApiProperty } from '@nestjs/swagger';
 import { EventParticipantDto } from './event-detail.response.dto';
 
-class EventRequestDto {
-  @ApiProperty({
-    description:
-      "The applicant's user id, for the public profile `GET /api/users/:userId` (#289)",
-  })
-  id!: string;
-
-  @ApiProperty({ example: 'Jakub Král' })
-  name!: string;
-
+/** A waiting request: the applicant (`id` for `GET /api/users/:userId`, #289) with its message. */
+class EventRequestDto extends PersonResponseDto {
   @ApiProperty({ type: String, format: 'date-time' })
   requestedAt!: string;
 
@@ -39,14 +33,17 @@ export class EventParticipantsResponseDto {
   })
   requests!: EventRequestDto[];
 
-  static fromDomain(view: EventManagementView): EventParticipantsResponseDto {
+  /** `close`: whose full name the viewer sees (#346); who manages the event sees all of them. */
+  static fromDomain(
+    view: EventManagementView,
+    close: ReadonlySet<string>,
+  ): EventParticipantsResponseDto {
     return {
-      participants: view.participants.map(({ id, name }) => ({ id, name })),
-      requests: view.requests.map(({ id, name, requestedAt, message }) => ({
-        id,
-        name,
-        requestedAt: requestedAt.toISOString(),
-        message,
+      participants: view.participants.map((person) => toPerson(person, close)),
+      requests: view.requests.map((request) => ({
+        ...toPerson(request, close),
+        requestedAt: request.requestedAt.toISOString(),
+        message: request.message,
       })),
     };
   }

@@ -6,7 +6,13 @@ import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
 import { cn } from "@/lib/utils"
 
 type PersonRowProps = {
+  /** What everyone sees: a person's nickname (#346), or a group's name. */
   name: string
+  /**
+   * #346: the person's first name and surname, when the API sends it to this viewer (they are
+   * close); shown after the nickname, quieter. Null or left out for anyone else and for a group.
+   */
+  fullName?: string | null
   /** Provided only when the name represents a user, never a group. */
   userId?: string
   /** A second line, e.g. „Skupina“. */
@@ -27,6 +33,7 @@ type PersonRowProps = {
  */
 export function PersonRow({
   name,
+  fullName,
   userId,
   description,
   quote,
@@ -64,6 +71,9 @@ export function PersonRow({
         ) : (
           <span className="truncate text-sm font-semibold">{name}</span>
         )}
+        {fullName ? (
+          <span className="truncate text-sm text-muted-foreground">{fullName}</span>
+        ) : null}
         {description ? (
           <span className="truncate text-sm text-muted-foreground">{description}</span>
         ) : null}

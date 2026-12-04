@@ -153,7 +153,7 @@ describe("EventDetailView", () => {
     const list = screen.getByRole("list")
     expect(within(list).getAllByRole("listitem")).toHaveLength(4)
     // each avatar opens that person's public profile (#179)
-    expect(within(list).getByRole("link", { name: "Jana Svobodová" })).toHaveAttribute(
+    expect(within(list).getByRole("link", { name: "Jana S. (Jana Svobodová)" })).toHaveAttribute(
       "href",
       "/uzivatele/u2",
     )
@@ -172,7 +172,7 @@ describe("EventDetailView", () => {
 
       expect(screen.getByText(label)).toBeInTheDocument()
       expect(screen.getByRole("heading", { name: /^Kdo jde · \d+ z 12$/ })).toBeInTheDocument()
-      expect(screen.queryByText("Jana Svobodová")).not.toBeInTheDocument()
+      expect(screen.queryByText(/Jana Svobodová/)).not.toBeInTheDocument()
       // Figma A-05d: when the names show — signing in alone doesn't do it; a full event
       // takes no one more, so no promise there (#528)
       expect(
@@ -216,8 +216,8 @@ describe("EventDetailView", () => {
     const names = within(screen.getByRole("list"))
       .getAllByRole("listitem")
       .map((item) => item.textContent)
-    expect(names).toEqual(["LČTy", "JSJana Svobodová", "TDTomáš Dvořák", "MNMarek Novák"])
-    expect(screen.getByText("Ty, Jana Svobodová, Tomáš Dvořák, Marek Novák")).toBeInTheDocument()
+    expect(names).toEqual(["LČTy", "JSJana S. (Jana Svobodová)", "TDTomáš D.", "MNMarek N."])
+    expect(screen.getByText("Ty, Jana S. (Jana Svobodová), Tomáš D., Marek N.")).toBeInTheDocument()
   })
 
   it("a cancelled event without the names promises none", async () => {

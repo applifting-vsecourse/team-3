@@ -2,6 +2,7 @@ import {
   GroupMemberEntry,
   GroupMembers,
 } from '@/modules/group/domain/membership';
+import { personName } from '@/modules/person/domain/person-name';
 import { ApiProperty } from '@nestjs/swagger';
 
 class GroupMemberEntryDto {
@@ -11,8 +12,17 @@ class GroupMemberEntryDto {
   })
   userId!: string;
 
-  @ApiProperty({ example: 'Jakub Král' })
-  name!: string;
+  @ApiProperty({ description: 'What everyone sees (#346)', example: 'Kuba' })
+  nickname!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'First name and surname (#346): an admin sees them of every member and applicant',
+    example: 'Jakub Král',
+  })
+  fullName!: string | null;
 
   @ApiProperty({ enum: ['admin', 'member'] })
   role!: 'admin' | 'member';
@@ -33,14 +43,17 @@ class GroupMemberEntryDto {
   })
   message!: string | null;
 
-  static fromDomain({
-    userId,
-    name,
-    role,
-    since,
-    message,
-  }: GroupMemberEntry): GroupMemberEntryDto {
-    return { userId, name, role, since, message };
+  static fromDomain(
+    { userId, name, nickname, role, since, message }: GroupMemberEntry,
+    close: ReadonlySet<string>,
+  ): GroupMemberEntryDto {
+    return {
+      userId,
+      ...personName({ id: userId, name, nickname }, close),
+      role,
+      since,
+      message,
+    };
   }
 }
 
@@ -58,10 +71,16 @@ export class GroupMembersResponseDto {
   })
   members!: GroupMemberEntryDto[];
 
-  static fromDomain(members: GroupMembers): GroupMembersResponseDto {
+  /** `close`: whose full name the viewer sees (#346). */
+  static fromDomain(
+    members: GroupMembers,
+    close: ReadonlySet<string>,
+  ): GroupMembersResponseDto {
+    const toDto = (entry: GroupMemberEntry): GroupMemberEntryDto =>
+      GroupMemberEntryDto.fromDomain(entry, close);
     return {
-      requests: members.requests.map(GroupMemberEntryDto.fromDomain),
-      members: members.members.map(GroupMemberEntryDto.fromDomain),
+      requests: members.requests.map(toDto),
+      members: members.members.map(toDto),
     };
   }
 }

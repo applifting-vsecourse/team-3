@@ -1,3 +1,4 @@
+import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import { Membership } from './group';
 
 // Like an event title and a group description: a subject fits one line, the text a few paragraphs.
@@ -22,7 +23,8 @@ export type GroupAnnouncement = {
   subject: string;
   body: string;
   createdAt: Date;
-  sender: { id: string; name: string };
+  /** #346: named by the viewer in the response, the full name only to the close */
+  sender: PersonNameRow;
 };
 
 export type GroupAnnouncements = {

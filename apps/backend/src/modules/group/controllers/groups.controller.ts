@@ -1,9 +1,17 @@
+import type {
+  GroupAnnouncement,
+  GroupAnnouncements,
+} from '@/modules/group/domain/announcement';
+import type { GroupDetail } from '@/modules/group/domain/group';
+import type { GroupMembers } from '@/modules/group/domain/membership';
 import { GroupsService } from '@/modules/group/services/groups.service';
 import {
   ImageUpload,
   uploadedBytes,
   type UploadedImageFile,
 } from '@/modules/image/controllers/image-upload';
+import { peopleIds } from '@/modules/person/domain/person-name';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { OptionalUser } from '@/shared/auth/decorators/optional-user.decorator';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -65,7 +73,55 @@ import { ListGroupsQueryDto } from './dto/list-groups.query.dto';
   }),
 )
 export class GroupsController {
-  constructor(private readonly groupsService: GroupsService) {}
+  constructor(
+    private readonly groupsService: GroupsService,
+    private readonly personNames: PersonNameService,
+  ) {}
+
+  /** #346: the group page with its admins named as the viewer may see them. */
+  private async detailResponse(
+    group: GroupDetail,
+    viewerId: string | null,
+  ): Promise<GroupDetailResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      peopleIds(group.admins),
+    );
+    return GroupDetailResponseDto.fromDetail(group, close);
+  }
+
+  /** #346: an admin sees the full names of the members and applicants. */
+  private async membersResponse(
+    members: GroupMembers,
+    viewerId: string,
+  ): Promise<GroupMembersResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      [...members.requests, ...members.members].map((entry) => entry.userId),
+    );
+    return GroupMembersResponseDto.fromDomain(members, close);
+  }
+
+  private async announcementsResponse(
+    announcements: GroupAnnouncements,
+    viewerId: string,
+  ): Promise<GroupAnnouncementsResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      peopleIds(announcements.announcements.map((a) => a.sender)),
+    );
+    return GroupAnnouncementsResponseDto.fromDomain(announcements, close);
+  }
+
+  private async announcementResponse(
+    announcement: GroupAnnouncement,
+    viewerId: string,
+  ): Promise<GroupAnnouncementDto> {
+    const close = await this.personNames.closeTo(viewerId, [
+      announcement.sender.id,
+    ]);
+    return GroupAnnouncementDto.fromDomain(announcement, close);
+  }
 
   @Get()
   @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
@@ -105,8 +161,9 @@ export class GroupsController {
     @Param('id') id: string,
     @OptionalUser() viewer: Identity | null,
   ): Promise<GroupDetailResponseDto> {
-    return GroupDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.groupsService.getGroup(id, viewer?.id ?? null),
+      viewer?.id ?? null,
     );
   }
 
@@ -136,7 +193,7 @@ export class GroupsController {
       },
       user.id,
     );
-    return GroupDetailResponseDto.fromDomain(group);
+    return this.detailResponse(group, user.id);
   }
 
   @Patch(':id')
@@ -155,7 +212,7 @@ export class GroupsController {
     @User() user: Identity,
   ): Promise<GroupDetailResponseDto> {
     const group = await this.groupsService.updateGroup(id, body, user.id);
-    return GroupDetailResponseDto.fromDomain(group);
+    return this.detailResponse(group, user.id);
   }
 
   @Put(':id/image')
@@ -186,8 +243,9 @@ export class GroupsController {
     @UploadedFile() file: UploadedImageFile | undefined,
     @User() user: Identity,
   ): Promise<GroupDetailResponseDto> {
-    return GroupDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.groupsService.setGroupImage(id, user.id, uploadedBytes(file)),
+      user.id,
     );
   }
 
@@ -211,8 +269,9 @@ export class GroupsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<GroupDetailResponseDto> {
-    return GroupDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.groupsService.setGroupImage(id, user.id, null),
+      user.id,
     );
   }
 
@@ -283,8 +342,9 @@ export class GroupsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<GroupMembersResponseDto> {
-    return GroupMembersResponseDto.fromDomain(
+    return this.membersResponse(
       await this.groupsService.getMembers(id, user.id),
+      user.id,
     );
   }
 
@@ -374,8 +434,9 @@ export class GroupsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<GroupAnnouncementsResponseDto> {
-    return GroupAnnouncementsResponseDto.fromDomain(
+    return this.announcementsResponse(
       await this.groupsService.getAnnouncements(id, user.id),
+      user.id,
     );
   }
 
@@ -404,11 +465,12 @@ export class GroupsController {
     @Body() body: CreateGroupAnnouncementDto,
     @User() user: Identity,
   ): Promise<GroupAnnouncementDto> {
-    return GroupAnnouncementDto.fromDomain(
+    return this.announcementResponse(
       await this.groupsService.sendAnnouncement(id, user.id, {
         subject: body.subject,
         body: body.body,
       }),
+      user.id,
     );
   }
 

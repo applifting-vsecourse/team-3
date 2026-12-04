@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { personLabel } from "@/lib/person"
 
 import { groupAnnouncementsQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { formatAnnouncementTime } from "@/features/groups/lib/formatGroup"
@@ -84,7 +85,7 @@ export function GroupAnnouncements({
               className="flex flex-col gap-1 border-t border-border pt-3"
             >
               <p className="text-sm text-muted-foreground">
-                {announcement.sender.name} ·{" "}
+                {personLabel(announcement.sender)} ·{" "}
                 <time dateTime={announcement.createdAt.toISOString()}>
                   {formatAnnouncementTime(announcement.createdAt)}
                 </time>

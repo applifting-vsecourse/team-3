@@ -1,3 +1,4 @@
+import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import { compareCzech } from '@/shared/text/czech-order';
 
 export const GROUP_TYPES = ['public', 'closed'] as const;
@@ -62,7 +63,7 @@ export type GroupDetail = GroupSummary & {
   description: string | null;
   status: 'active' | 'inactive';
   /** Active admins, first appointed first. */
-  admins: { id: string; name: string }[];
+  admins: PersonNameRow[];
   /** The signed-in viewer's own membership; null for a visitor or a non-member. */
   viewerMembership: Membership | null;
 };

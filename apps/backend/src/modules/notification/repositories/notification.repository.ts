@@ -56,13 +56,17 @@ export class NotificationRepository {
     };
   }
 
-  /** The name of somebody the e-mail is about, whoever they are now. */
-  async findPersonName(userId: string): Promise<string | null> {
-    const user = await this.prisma.user.findUnique({
+  /**
+   * The names of somebody the e-mail is about, whoever they are now (#346: the service picks the
+   * full name or the nickname by who reads it).
+   */
+  async findPersonNames(
+    userId: string,
+  ): Promise<{ name: string; nickname: string } | null> {
+    return this.prisma.user.findUnique({
       where: { id: userId },
-      select: { name: true },
+      select: { name: true, nickname: true },
     });
-    return user?.name ?? null;
   }
 
   /** These users, except those who can't be written to. */

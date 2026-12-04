@@ -10,6 +10,9 @@ import {
   type AccountExportRows,
 } from './account-export';
 
+// #346: a viewer close to nobody: names by the nickname alone
+const NOBODY: ReadonlySet<string> = new Set();
+
 const now = new Date('2026-11-23T12:00:00Z');
 const at = new Date('2026-10-01T10:00:00Z');
 const event = { id: 'e1', title: 'Deskovky v Karlíně', startsAt: at };
@@ -18,6 +21,9 @@ const rows = (): AccountExportRows => ({
   profile: {
     id: 'me',
     name: 'Jana Nová',
+    firstName: 'Jana',
+    lastName: 'Nová',
+    nickname: 'Janča',
     email: 'jana@example.com',
     emailVerified: true,
     username: null,
@@ -39,7 +45,7 @@ const rows = (): AccountExportRows => ({
     emailMessages: false,
     inviteCode: 'kod123',
     invitedAt: at,
-    invitedBy: { name: 'Petr' },
+    invitedBy: { id: 'u-petr', name: 'Petr', nickname: 'Petr' },
     _count: { invitedUsers: 2 },
     homeLocality: { name: 'Praha 8' },
     interests: [{ activity: { name: 'Deskové hry' } }],
@@ -93,7 +99,7 @@ const rows = (): AccountExportRows => ({
       comment: 'Díky!',
       createdAt: at,
       event,
-      user: { name: 'Petr' },
+      user: { id: 'u-petr', name: 'Petr', nickname: 'Petr' },
     },
   ],
   participantRatingsGiven: [
@@ -103,7 +109,9 @@ const rows = (): AccountExportRows => ({
       createdAt: at,
       deletedAt: null,
       event,
-      participation: { user: { name: 'Ondra' } },
+      participation: {
+        user: { id: 'u-ondra', name: 'Ondra', nickname: 'Ondra' },
+      },
     },
   ],
   friendships: [
@@ -112,16 +120,24 @@ const rows = (): AccountExportRows => ({
       createdAt: at,
       acceptedAt: at,
       requesterId: 'me',
-      requester: { name: 'Jana Nová' },
-      addressee: { name: 'Eva' },
+      requester: {
+        id: 'u-jana-nova',
+        name: 'Jana Nová',
+        nickname: 'Jana Nová',
+      },
+      addressee: { id: 'u-eva', name: 'Eva', nickname: 'Eva' },
     },
     {
       status: 'pending',
       createdAt: at,
       acceptedAt: null,
       requesterId: 'other',
-      requester: { name: 'Karel' },
-      addressee: { name: 'Jana Nová' },
+      requester: { id: 'u-karel', name: 'Karel', nickname: 'Karel' },
+      addressee: {
+        id: 'u-jana-nova',
+        name: 'Jana Nová',
+        nickname: 'Jana Nová',
+      },
     },
   ],
   notifications: [
@@ -132,7 +148,12 @@ const rows = (): AccountExportRows => ({
       readAt: null,
     },
   ],
-  partnerSkips: [{ createdAt: at, skipped: { name: 'Ondra' } }],
+  partnerSkips: [
+    {
+      createdAt: at,
+      skipped: { id: 'u-ondra', name: 'Ondra', nickname: 'Ondra' },
+    },
+  ],
   friendRequestsLogged: [{ createdAt: at }],
   emailsSent: [
     {
@@ -169,7 +190,7 @@ const rows = (): AccountExportRows => ({
 
 describe('account export (B-080, GDPR art. 20)', () => {
   it('has every part of the account, with a format and a date', () => {
-    const data = toAccountExport('me', rows(), now);
+    const data = toAccountExport('me', rows(), now, NOBODY);
     expect(Object.keys(data).sort()).toEqual([
       'emailsSent',
       'eventMessagesSent',
@@ -237,7 +258,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
 
   // #64: what the profile shows and to whom — bio, photo and who sees them
   it('has the bio, the photo and who sees the photo, bio and visited events', () => {
-    const data = toAccountExport('me', rows(), now);
+    const data = toAccountExport('me', rows(), now, NOBODY);
     expect(data.profile).toMatchObject({
       bio: 'Hraju deskovky.',
       photo: '/api/images/photo-1',
@@ -288,6 +309,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
       'me',
       { ...rows(), organizedEvents: [organized] },
       now,
+      NOBODY,
     );
     expect(data.organizedEvents).toEqual([
       expect.objectContaining({
@@ -306,13 +328,16 @@ describe('account export (B-080, GDPR art. 20)', () => {
       'me',
       { ...base, profile: { ...base.profile, photoImageKey: null } },
       now,
+      NOBODY,
     );
     expect(data.profile.photo).toBeNull();
   });
 
   // review #514: what the person wrote about the participants of their events
   it('has the ratings given to participants as organizer, the participant by name', () => {
-    expect(toAccountExport('me', rows(), now).participantRatingsGiven).toEqual([
+    expect(
+      toAccountExport('me', rows(), now, NOBODY).participantRatingsGiven,
+    ).toEqual([
       {
         stars: 4,
         comment: 'Spolehlivý spoluhráč.',
@@ -326,14 +351,14 @@ describe('account export (B-080, GDPR art. 20)', () => {
 
   // review #553: the e-mail settings are the person's own data too
   it('has the e-mail settings (PO-13)', () => {
-    expect(toAccountExport('me', rows(), now).profile.emailPreferences).toEqual(
-      {
-        reminders: false,
-        eventUpdates: true,
-        requests: true,
-        messages: false,
-      },
-    );
+    expect(
+      toAccountExport('me', rows(), now, NOBODY).profile.emailPreferences,
+    ).toEqual({
+      reminders: false,
+      eventUpdates: true,
+      requests: true,
+      messages: false,
+    });
     expect(exportProfileSelect).toMatchObject({
       emailReminders: true,
       emailEventUpdates: true,
@@ -343,7 +368,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
   });
 
   it('names the other person of a friendship and which way it went', () => {
-    expect(toAccountExport('me', rows(), now).friendships).toEqual([
+    expect(toAccountExport('me', rows(), now, NOBODY).friendships).toEqual([
       expect.objectContaining({ person: 'Eva', direction: 'sent' }),
       expect.objectContaining({ person: 'Karel', direction: 'received' }),
     ]);
@@ -352,17 +377,17 @@ describe('account export (B-080, GDPR art. 20)', () => {
   it("doesn't tell the sender that the addressee quietly said no (#307)", () => {
     const data = rows();
     data.friendships[0].status = 'rejected';
-    expect(toAccountExport('me', data, now).friendships[0].status).toBe(
+    expect(toAccountExport('me', data, now, NOBODY).friendships[0].status).toBe(
       'pending',
     );
     data.friendships[1].status = 'rejected';
-    expect(toAccountExport('me', data, now).friendships[1].status).toBe(
+    expect(toAccountExport('me', data, now, NOBODY).friendships[1].status).toBe(
       'rejected',
     );
   });
 
   it('has what I reported, a rating as I saw it when reporting it (#67)', () => {
-    expect(toAccountExport('me', rows(), now).reportsFiled).toEqual([
+    expect(toAccountExport('me', rows(), now, NOBODY).reportsFiled).toEqual([
       {
         targetType: 'participant_rating',
         reason: 'inappropriate',
@@ -386,29 +411,60 @@ describe('account export (B-080, GDPR art. 20)', () => {
   });
 
   it("carries no other person's e-mail or id, and no sign-in secret", () => {
-    const text = JSON.stringify(toAccountExport('me', rows(), now));
+    const text = JSON.stringify(toAccountExport('me', rows(), now, NOBODY));
     expect(text).not.toContain('requesterId');
     expect(text).not.toContain('other');
     expect(text.match(/@/g)).toEqual(['@']); // only the person's own address
   });
 
-  it('selects other people by name only and no secrets from the sign-in accounts', () => {
+  // #346: the id to decide whose full name the app shows the one exporting, and the nickname
+  it('selects other people by their names only and no secrets from the sign-in accounts', () => {
     expect(exportFriendshipSelect.requester).toEqual({
-      select: { name: true },
+      select: PERSON,
     });
     expect(exportFriendshipSelect.addressee).toEqual({
-      select: { name: true },
+      select: PERSON,
     });
-    expect(exportRatingReceivedSelect.user).toEqual({ select: { name: true } });
+    expect(exportRatingReceivedSelect.user).toEqual({ select: PERSON });
     expect(exportParticipantRatingGivenSelect.participation).toEqual({
-      select: { user: { select: { name: true } } },
+      select: { user: { select: PERSON } },
     });
     expect(exportPartnerSkipSelect.skipped).toEqual({
-      select: { name: true },
+      select: PERSON,
     });
-    expect(exportProfileSelect.invitedBy).toEqual({ select: { name: true } });
+    expect(exportProfileSelect.invitedBy).toEqual({ select: PERSON });
     expect(exportProfileSelect.accounts).toEqual({
       select: { providerId: true, createdAt: true },
     });
+  });
+});
+
+const PERSON = { id: true, name: true, nickname: true };
+
+describe('the names of other people in the export (#346)', () => {
+  it('the full name only of who is close, the nickname of anyone else', () => {
+    const base = rows();
+    const exported = toAccountExport(
+      'me',
+      {
+        ...base,
+        partnerSkips: [
+          {
+            createdAt: at,
+            skipped: { id: 'u-tom', name: 'Tomáš Dvořák', nickname: 'Tom' },
+          },
+        ],
+        profile: {
+          ...base.profile,
+          invitedBy: { id: 'u-petr', name: 'Petr Malý', nickname: 'Péťa' },
+        },
+      },
+      at,
+      new Set(['u-petr']),
+    );
+
+    expect(exported.profile.invite.invitedBy).toBe('Petr Malý');
+    expect(exported.partnerSkips[0]?.person).toBe('Tom');
+    expect(JSON.stringify(exported)).not.toContain('Tomáš Dvořák');
   });
 });

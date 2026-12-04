@@ -99,6 +99,10 @@ describe('anonymizedAccount (B-080)', () => {
     const data = anonymizedAccount('u1', now);
     expect(data).toMatchObject({
       name: DELETED_USER_NAME,
+      // #346: no real first name, surname or nickname left
+      firstName: DELETED_USER_NAME,
+      lastName: '',
+      nickname: DELETED_USER_NAME,
       email: deletedEmail('u1'),
       emailVerified: false,
       image: null,

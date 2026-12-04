@@ -16,26 +16,31 @@ const group: GroupDetail = {
   imageKey: null,
   description: null,
   status: 'active',
-  admins: [{ id: 'u1', name: 'Petra Nováková' }],
+  admins: [{ id: 'u1', name: 'Petra Nováková', nickname: 'Petra N.' }],
   viewerMembership: null,
 };
 
-describe('GroupDetailResponseDto.fromDomain', () => {
-  it("sends each admin's user id and name, for a link to the public profile (#289)", () => {
+describe('GroupDetailResponseDto.fromDetail', () => {
+  it('never answers a group page by the card’s fromDomain, which would drop the admins (#346)', () => {
+    expect(() => GroupDetailResponseDto.fromDomain()).toThrow(/fromDetail/);
+  });
+
+  it("sends each admin's user id and names, for a link to the public profile (#289), the full name only to the close (#346)", () => {
     const withMore = {
       id: 'u2',
       name: 'Jakub Král',
+      nickname: 'Kuba',
       email: 'jakub@example.com',
     };
 
     expect(
-      GroupDetailResponseDto.fromDomain({
-        ...group,
-        admins: [...group.admins, withMore],
-      }).admins,
+      GroupDetailResponseDto.fromDetail(
+        { ...group, admins: [...group.admins, withMore] },
+        new Set(['u2']),
+      ).admins,
     ).toEqual([
-      { id: 'u1', name: 'Petra Nováková' },
-      { id: 'u2', name: 'Jakub Král' },
+      { id: 'u1', nickname: 'Petra N.', fullName: null },
+      { id: 'u2', nickname: 'Kuba', fullName: 'Jakub Král' },
     ]);
   });
 });

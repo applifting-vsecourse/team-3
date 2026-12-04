@@ -165,7 +165,9 @@ export type GivenParticipantRating = {
  */
 export type RatedParticipant = {
   id: string;
+  /** #346: the full name; the organizer who rates gets it (an approved participant is close) */
   name: string;
+  nickname: string;
   rating: GivenParticipantRating | null;
   ratingDeleted: boolean;
 };
