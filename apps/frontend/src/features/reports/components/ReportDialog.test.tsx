@@ -3,7 +3,11 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { REPORT_THANKS, ReportDialog } from "@/features/reports/components/ReportDialog"
+import {
+  REPORT_ALREADY,
+  REPORT_THANKS,
+  ReportDialog,
+} from "@/features/reports/components/ReportDialog"
 
 const { api } = vi.hoisted(() => ({ api: { post: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))
@@ -24,8 +28,12 @@ const open = async () => {
   return screen.getByRole("dialog", { name: "Nahlásit akci" })
 }
 
+/** ky's ResponsePromise: the answer is read with `.json()`. */
+const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
+const refusal = (error: Error) => ({ json: () => Promise.reject(error) })
+
 beforeEach(() => {
-  api.post.mockReset().mockResolvedValue(undefined)
+  api.post.mockReset().mockReturnValue(answer({ hasOpenReport: false }))
 })
 
 describe("ReportDialog (#542)", () => {
@@ -89,6 +97,36 @@ describe("ReportDialog (#542)", () => {
     expect(focused?.closest('[data-slot="dialog-footer"]')).not.toBeNull()
   })
 
+  it("a second report while the first is open says the superadmin is on it (#67)", async () => {
+    api.post.mockReturnValue(answer({ hasOpenReport: true }))
+    renderDialog()
+    await open()
+
+    await userEvent.click(screen.getByRole("radio", { name: "Spam nebo podvod" }))
+    await userEvent.click(screen.getByRole("button", { name: "Odeslat" }))
+
+    // its own title: nothing was sent this time (review #605)
+    const dialog = await screen.findByRole("dialog", { name: "Už nahlášeno" })
+    expect(dialog).toHaveTextContent(REPORT_ALREADY)
+    expect(dialog).not.toHaveTextContent("Nahlášení je odeslané")
+    expect(dialog).not.toHaveTextContent(REPORT_THANKS)
+    expect(REPORT_ALREADY).toBe("Už jsi to nahlásil(a), superadmin se tím zabývá.")
+  })
+
+  it("after a second report, the next one starts again from the form", async () => {
+    api.post.mockReturnValueOnce(answer({ hasOpenReport: true }))
+    renderDialog()
+    await open()
+    await userEvent.click(screen.getByRole("radio", { name: "Spam nebo podvod" }))
+    await userEvent.click(screen.getByRole("button", { name: "Odeslat" }))
+    // the footer's „Zavřít“ or the corner's: both close it
+    const [close] = await screen.findAllByRole("button", { name: "Zavřít" })
+    await userEvent.click(close!)
+
+    await open()
+    expect(screen.getByRole("button", { name: "Odeslat" })).toBeInTheDocument()
+  })
+
   it("without a note it sends null", async () => {
     renderDialog()
     await open()
@@ -104,7 +142,7 @@ describe("ReportDialog (#542)", () => {
   })
 
   it("a refusal shows the API's reason and keeps what was filled in", async () => {
-    api.post.mockRejectedValue(new Error("Vlastní akci nahlásit nejde."))
+    api.post.mockReturnValue(refusal(new Error("Vlastní akci nahlásit nejde.")))
     renderDialog()
     await open()
 
@@ -113,5 +151,77 @@ describe("ReportDialog (#542)", () => {
 
     expect(await screen.findByText("Vlastní akci nahlásit nejde.")).toBeInTheDocument()
     expect(screen.getByRole("radio", { name: "Nebezpečné chování" })).toBeChecked()
+  })
+})
+
+describe("ReportDialog at a rating (#67)", () => {
+  it("a short trigger named after the rating, the dialog's own title and the reported text", async () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReportDialog
+          targetType="participant_rating"
+          targetId="pr1"
+          label="Nahlásit"
+          title="Nahlásit hodnocení"
+          triggerName="Nahlásit hodnocení od Petra Malá"
+          quote="Nespolehlivý, nechodí."
+        />
+      </QueryClientProvider>,
+    )
+
+    const trigger = screen.getByRole("button", { name: "Nahlásit hodnocení od Petra Malá" })
+    expect(trigger).toHaveTextContent("Nahlásit")
+    await userEvent.click(trigger)
+    const dialog = screen.getByRole("dialog", { name: "Nahlásit hodnocení" })
+    expect(dialog).toHaveTextContent("„Nespolehlivý, nechodí.“")
+
+    await userEvent.click(screen.getByRole("radio", { name: "Nevhodný obsah" }))
+    await userEvent.click(screen.getByRole("button", { name: "Odeslat" }))
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("reports", {
+        json: {
+          targetType: "participant_rating",
+          targetId: "pr1",
+          reason: "inappropriate",
+          note: null,
+        },
+      }),
+    )
+    expect(await screen.findByText(REPORT_THANKS)).toBeInTheDocument()
+  })
+})
+
+describe("ReportDialog at a rating without a comment (#67, review #605)", () => {
+  const renderRating = (stars: { stars: number; organizerStars?: number | null }) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReportDialog
+          targetType="rating"
+          targetId="r1"
+          label="Nahlásit"
+          title="Nahlásit hodnocení"
+          triggerName="Nahlásit hodnocení od Petra Malá"
+          quote={null}
+          stars={stars}
+        />
+      </QueryClientProvider>,
+    )
+
+  it("shows the stars where there is no comment to quote", async () => {
+    renderRating({ stars: 1 })
+    await userEvent.click(screen.getByRole("button", { name: "Nahlásit hodnocení od Petra Malá" }))
+
+    const dialog = screen.getByRole("dialog", { name: "Nahlásit hodnocení" })
+    expect(dialog).toHaveTextContent("★ 1 · bez komentáře")
+    expect(dialog).not.toHaveTextContent("„")
+  })
+
+  it("an event's rating with both stars", async () => {
+    renderRating({ stars: 2, organizerStars: 1 })
+    await userEvent.click(screen.getByRole("button", { name: "Nahlásit hodnocení od Petra Malá" }))
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "akce ★ 2 · organizátor ★ 1 · bez komentáře",
+    )
   })
 })

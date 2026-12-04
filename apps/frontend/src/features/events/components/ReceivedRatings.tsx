@@ -1,4 +1,4 @@
-import { useId } from "react"
+import { useId, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { RefreshCw } from "lucide-react"
 
@@ -9,7 +9,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { ratingSummaryLabel } from "@/lib/ratingSummary"
 
 import { receivedRatingsQueryOptions } from "@/features/events/api/ratingQueryOptions"
-import { RATING_WINDOW_DAYS } from "@/features/events/api/ratingSchemas"
+import {
+  RATING_WINDOW_DAYS,
+  type ReceivedRatings as Received,
+} from "@/features/events/api/ratingSchemas"
+
+/** One rating of „Jak akci hodnotili“. */
+export type ReceivedRating = Received["ratings"][number]
 
 type ReceivedRatingsProps = {
   eventId: string
@@ -18,6 +24,8 @@ type ReceivedRatingsProps = {
   isGroupEvent: boolean
   /** Within the rating window: participants can still rate it. */
   isRatingOpen: boolean
+  /** „Nahlásit“ beside a rating's comment (#67), from the reports feature; the page decides. */
+  renderReport?: (rating: ReceivedRating) => ReactNode
 }
 
 /**
@@ -30,6 +38,7 @@ export function ReceivedRatings({
   viewerId,
   isGroupEvent,
   isRatingOpen,
+  renderReport,
 }: ReceivedRatingsProps) {
   const headingId = useId()
   const query = useQuery(receivedRatingsQueryOptions(eventId, viewerId))
@@ -88,7 +97,7 @@ export function ReceivedRatings({
             <ul className="flex flex-col">
               {query.data.ratings.map((rating) => (
                 <li
-                  key={rating.author.id}
+                  key={rating.id}
                   className="border-b border-border py-3 last:border-b-0"
                 >
                   <PersonRow
@@ -96,6 +105,7 @@ export function ReceivedRatings({
                     userId={rating.author.id}
                     description={`akce ★ ${rating.eventStars} · ${organizerWord} ★ ${rating.organizerStars}`}
                     quote={rating.comment}
+                    actions={renderReport?.(rating)}
                   />
                 </li>
               ))}

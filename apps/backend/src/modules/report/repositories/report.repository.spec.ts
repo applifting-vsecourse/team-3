@@ -164,4 +164,295 @@ describe('ReportRepository.create (#542)', () => {
     ).resolves.toEqual({ ok: false, refusal: 'CANNOT_REPORT_SELF' });
     expect(prisma.report.create).not.toHaveBeenCalled();
   });
+
+  it('a group’s admin can’t report an event of the group, they manage it (#67)', async () => {
+    const { prisma, repository } = setup();
+    prisma.event.findFirst.mockResolvedValue({
+      organizerUserId: 'org',
+      visibility: 'public',
+      groupId: 'g1',
+    } as never);
+    prisma.groupMember.findUnique.mockResolvedValue({
+      status: 'active',
+      role: 'admin',
+    } as never);
+
+    await expect(
+      repository.create('u1', eventReport, decideReport),
+    ).resolves.toEqual({ ok: false, refusal: 'OWN_EVENT' });
+    expect(prisma.report.create).not.toHaveBeenCalled();
+  });
+});
+
+const groupReport: NewReport = {
+  targetType: 'group',
+  targetId: 'g1',
+  reason: 'spam',
+  note: null,
+};
+
+describe('ReportRepository.create — a group (#67)', () => {
+  it('anyone signed in reports an active group, a member too', async () => {
+    const { prisma, repository } = setup();
+    prisma.group.findUnique.mockResolvedValue({ status: 'active' } as never);
+    prisma.groupMember.findUnique.mockResolvedValue({
+      status: 'active',
+      role: 'member',
+    } as never);
+
+    await expect(
+      repository.create('u1', groupReport, decideReport),
+    ).resolves.toEqual({ ok: true, outcome: 'created' });
+    expect(prisma.report.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ targetType: 'group', targetId: 'g1' }),
+    });
+  });
+
+  it('its admin is refused, a deactivated group too, an unknown one is null', async () => {
+    const { prisma, repository } = setup();
+    prisma.group.findUnique.mockResolvedValueOnce({
+      status: 'active',
+    } as never);
+    prisma.groupMember.findUnique.mockResolvedValueOnce({
+      status: 'active',
+      role: 'admin',
+    } as never);
+    await expect(
+      repository.create('u1', groupReport, decideReport),
+    ).resolves.toEqual({ ok: false, refusal: 'OWN_GROUP' });
+
+    prisma.group.findUnique.mockResolvedValueOnce({
+      status: 'inactive',
+    } as never);
+    prisma.groupMember.findUnique.mockResolvedValueOnce(null);
+    await expect(
+      repository.create('u1', groupReport, decideReport),
+    ).resolves.toEqual({ ok: false, refusal: 'GROUP_INACTIVE' });
+
+    prisma.group.findUnique.mockResolvedValueOnce(null);
+    await expect(
+      repository.create('u1', groupReport, decideReport),
+    ).resolves.toBeNull();
+    expect(prisma.report.create).not.toHaveBeenCalled();
+  });
+
+  it('a pending request or a past admin role is no admin', async () => {
+    const { prisma, repository } = setup();
+    prisma.group.findUnique.mockResolvedValue({ status: 'active' } as never);
+    prisma.groupMember.findUnique.mockResolvedValue({
+      status: 'pending',
+      role: 'admin',
+    } as never);
+
+    await expect(
+      repository.create('u1', groupReport, decideReport),
+    ).resolves.toEqual({ ok: true, outcome: 'created' });
+  });
+});
+
+const participantRatingReport: NewReport = {
+  targetType: 'participant_rating',
+  targetId: 'pr1',
+  reason: 'inappropriate',
+  note: null,
+};
+const participantRating = (
+  overrides: {
+    comment?: string | null;
+    visibility?: string;
+    participantId?: string;
+    blockedAt?: Date | null;
+  } = {},
+): Record<string, unknown> => ({
+  participantId: overrides.participantId ?? 'p1',
+  stars: 2,
+  comment:
+    overrides.comment === undefined ? 'Nespolehlivý.' : overrides.comment,
+  event: {
+    organizerUserId: 'org',
+    visibility: overrides.visibility ?? 'public',
+  },
+  participation: {
+    user: { deletedAt: null, blockedAt: overrides.blockedAt ?? null },
+  },
+});
+
+describe('ReportRepository.create — an organizer’s rating of a participant (#67)', () => {
+  it('reports a rating from a public profile', async () => {
+    const { prisma, repository } = setup();
+    prisma.participantRating.findFirst.mockResolvedValue(
+      participantRating() as never,
+    );
+
+    await expect(
+      repository.create('u1', participantRatingReport, decideReport),
+    ).resolves.toEqual({ ok: true, outcome: 'created' });
+    expect(prisma.participantRating.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'pr1', deletedAt: null, event: { status: 'published' } },
+      }),
+    );
+    expect(prisma.report.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        targetType: 'participant_rating',
+        targetId: 'pr1',
+        // its words as reported: the author may edit them for 14 days
+        targetSnapshot: {
+          stars: 2,
+          organizerStars: null,
+          comment: 'Nespolehlivý.',
+        },
+      }),
+    });
+  });
+
+  it('a second report writes no new snapshot over the first one', async () => {
+    const { prisma, repository } = setup();
+    prisma.participantRating.findFirst.mockResolvedValue(
+      participantRating({ comment: 'Upraveno.' }) as never,
+    );
+    prisma.report.findFirst.mockResolvedValue({ id: 'rep1' } as never);
+
+    await expect(
+      repository.create('u1', participantRatingReport, decideReport),
+    ).resolves.toEqual({ ok: true, outcome: 'duplicate' });
+    expect(prisma.report.create).not.toHaveBeenCalled();
+    expect(prisma.report.update).not.toHaveBeenCalled();
+  });
+
+  it('the rated participant reports it from /profil, also from a members-only event', async () => {
+    const { prisma, repository } = setup();
+    prisma.participantRating.findFirst.mockResolvedValue(
+      participantRating({
+        visibility: 'members',
+        participantId: 'u1',
+      }) as never,
+    );
+
+    await expect(
+      repository.create('u1', participantRatingReport, decideReport),
+    ).resolves.toEqual({ ok: true, outcome: 'created' });
+  });
+
+  it('is null to anyone else when the public profile doesn’t show it', async () => {
+    const { prisma, repository } = setup();
+    prisma.participantRating.findFirst.mockResolvedValueOnce(
+      participantRating({ visibility: 'private' }) as never,
+    );
+    await expect(
+      repository.create('u1', participantRatingReport, decideReport),
+    ).resolves.toBeNull();
+
+    prisma.participantRating.findFirst.mockResolvedValueOnce(
+      participantRating({ blockedAt: new Date() }) as never,
+    );
+    await expect(
+      repository.create('u1', participantRatingReport, decideReport),
+    ).resolves.toBeNull();
+
+    prisma.participantRating.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      repository.create('u1', participantRatingReport, decideReport),
+    ).resolves.toBeNull();
+    expect(prisma.report.create).not.toHaveBeenCalled();
+  });
+
+  it('its author is refused', async () => {
+    const { prisma, repository } = setup();
+    prisma.participantRating.findFirst.mockResolvedValueOnce(
+      participantRating() as never,
+    );
+    await expect(
+      repository.create('org', participantRatingReport, decideReport),
+    ).resolves.toEqual({ ok: false, refusal: 'OWN_RATING' });
+    expect(prisma.report.create).not.toHaveBeenCalled();
+  });
+
+  // #67: a spiteful 1★ has no words, and is reported all the same
+  it('stars without a comment are reported, kept with no comment', async () => {
+    const { prisma, repository } = setup();
+    prisma.participantRating.findFirst.mockResolvedValueOnce(
+      participantRating({ comment: '  ' }) as never,
+    );
+    await expect(
+      repository.create('u1', participantRatingReport, decideReport),
+    ).resolves.toEqual({ ok: true, outcome: 'created' });
+    expect(prisma.report.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        targetSnapshot: { stars: 2, organizerStars: null, comment: null },
+      }),
+    });
+  });
+});
+
+const ratingReport: NewReport = {
+  targetType: 'rating',
+  targetId: 'r1',
+  reason: 'inappropriate',
+  note: null,
+};
+const eventRating = (
+  groupId: string | null = null,
+): Record<string, unknown> => ({
+  userId: 'p1',
+  eventStars: 1,
+  organizerStars: 2,
+  comment: 'Organizátor je podvodník.',
+  event: { organizerUserId: 'org', groupId },
+});
+
+describe('ReportRepository.create — a participant’s rating of an event (#67)', () => {
+  it('the organizer reports a rating of their event', async () => {
+    const { prisma, repository } = setup();
+    prisma.rating.findFirst.mockResolvedValue(eventRating() as never);
+
+    await expect(
+      repository.create('org', ratingReport, decideReport),
+    ).resolves.toEqual({ ok: true, outcome: 'created' });
+    expect(prisma.rating.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'r1', deletedAt: null, event: { status: 'published' } },
+      }),
+    );
+    expect(prisma.report.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        targetType: 'rating',
+        targetSnapshot: {
+          stars: 1,
+          organizerStars: 2,
+          comment: 'Organizátor je podvodník.',
+        },
+      }),
+    });
+  });
+
+  it('a group’s admin reports one at the group’s event, anyone else gets null', async () => {
+    const { prisma, repository } = setup();
+    prisma.rating.findFirst.mockResolvedValue(eventRating('g1') as never);
+    prisma.groupMember.findUnique.mockResolvedValueOnce({
+      status: 'active',
+      role: 'admin',
+    } as never);
+    await expect(
+      repository.create('u1', ratingReport, decideReport),
+    ).resolves.toEqual({ ok: true, outcome: 'created' });
+
+    prisma.groupMember.findUnique.mockResolvedValueOnce({
+      status: 'active',
+      role: 'member',
+    } as never);
+    await expect(
+      repository.create('u2', ratingReport, decideReport),
+    ).resolves.toBeNull();
+  });
+
+  it('its author is refused', async () => {
+    const { prisma, repository } = setup();
+    prisma.rating.findFirst.mockResolvedValue(eventRating() as never);
+
+    await expect(
+      repository.create('p1', ratingReport, decideReport),
+    ).resolves.toEqual({ ok: false, refusal: 'OWN_RATING' });
+    expect(prisma.report.create).not.toHaveBeenCalled();
+  });
 });

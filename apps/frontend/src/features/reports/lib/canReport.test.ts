@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { canReportEvent, canReportUser } from "@/features/reports/lib/canReport"
+import {
+  canReportEvent,
+  canReportGroup,
+  canReportRating,
+  canReportUser,
+} from "@/features/reports/lib/canReport"
 
 const event = { organizer: { id: "org" }, canManage: false, status: "published" }
 const verified = { emailVerified: true, ageConfirmedAt: "2026-01-01T00:00:00.000Z" }
@@ -37,5 +42,41 @@ describe("where „Nahlásit“ shows (#542)", () => {
     expect(canReportEvent(event, { id: "eva", role: "user", emailVerified: true })).toBe(false)
     expect(canReportUser("petr", { ...eva, emailVerified: false })).toBe(false)
     expect(canReportUser("petr", { ...eva, ageConfirmedAt: null })).toBe(false)
+  })
+})
+
+describe("„Nahlásit“ at a group and a rating (#67)", () => {
+  const group = { status: "active" as const, viewerMembership: null }
+
+  it("an active group for anyone signed in, its members too", () => {
+    expect(canReportGroup(group, eva)).toBe(true)
+    expect(
+      canReportGroup({ ...group, viewerMembership: { role: "member", status: "active" } }, eva),
+    ).toBe(true)
+    // a request or a block is no admin of it
+    expect(
+      canReportGroup({ ...group, viewerMembership: { role: "admin", status: "blocked" } }, eva),
+    ).toBe(true)
+  })
+
+  it("not its admin, not a deactivated group, not signed out or the superadmin", () => {
+    expect(
+      canReportGroup({ ...group, viewerMembership: { role: "admin", status: "active" } }, eva),
+    ).toBe(false)
+    expect(canReportGroup({ ...group, status: "inactive" }, eva)).toBe(false)
+    expect(canReportGroup(group, null)).toBe(false)
+    expect(canReportGroup(group, { id: "admin", role: "admin", ...verified })).toBe(false)
+    expect(canReportGroup(group, { ...eva, emailVerified: false })).toBe(false)
+  })
+
+  it("any rating by someone else, stars alone too (#67)", () => {
+    expect(canReportRating({ authorId: "org" }, eva)).toBe(true)
+    // a deleted author: still someone else's rating
+    expect(canReportRating({ authorId: null }, eva)).toBe(true)
+  })
+
+  it("never one's own, nor signed out", () => {
+    expect(canReportRating({ authorId: "eva" }, eva)).toBe(false)
+    expect(canReportRating({ authorId: "org" }, null)).toBe(false)
   })
 })
