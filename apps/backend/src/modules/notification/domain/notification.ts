@@ -142,6 +142,17 @@ export type Notification =
       outcome: 'approved' | 'rejected' | 'admin';
     }
   /**
+   * A member hears an admin removed them from the group, or blocked them —
+   * a member or an applicant (#63). In the centre only: e-mails about a
+   * group are #177.
+   */
+  | {
+      type: 'group-member-removed';
+      groupId: string;
+      userId: string;
+      outcome: 'removed' | 'blocked';
+    }
+  /**
    * Every active member hears the group is no longer active (#463, B-051,
    * Figma E-01 type 10), except `byUserId`, the admin who deactivated it or
    * the only admin who deleted their account (#64).
@@ -176,6 +187,12 @@ export type GroupRequestNotification = Extract<
 /** What the e-mails about a request to join a group need to know of the group. */
 export type NotifiedGroup = { id: string; name: string };
 
+/** An admin removed or blocked a member (#63): in the centre only, no e-mail. */
+export type GroupMemberRemovedNotification = Extract<
+  Notification,
+  { type: 'group-member-removed' }
+>;
+
 /** Ratings (PO 26. 11.): in the centre only, no e-mail. */
 export type RatingNotification = Extract<
   Notification,
@@ -200,6 +217,7 @@ export type EventNotification = Exclude<
   | { type: 'group-announcement' }
   | { type: 'event-message' }
   | { type: 'group-deactivated' }
+  | GroupMemberRemovedNotification
   | GroupRequestNotification
   | FriendNotification
   | RatingNotification

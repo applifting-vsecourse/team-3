@@ -894,6 +894,32 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     expect(sentTo(email)).toEqual([jana.email]);
   });
 
+  it.each([
+    ['removed' as const, 'group_member_removed'],
+    ['blocked' as const, 'group_member_blocked'],
+  ])(
+    'a member the admin %s hears of it in the centre, by no e-mail (#63)',
+    async (outcome, type) => {
+      const { repository, email, service } = setup();
+      repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+      repository.findRecipients.mockResolvedValue([jana]);
+
+      await service.deliver({
+        type: 'group-member-removed',
+        groupId: 'g1',
+        userId: 'u2',
+        outcome,
+      });
+
+      expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
+      expect(repository.createInApp).toHaveBeenCalledWith(
+        ['u2'],
+        expect.objectContaining({ type, targetType: 'group', targetId: 'g1' }),
+      );
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    },
+  );
+
   it('a deactivated group: every active member, admins too, but not who deactivated it (#463)', async () => {
     const { repository, email, service } = setup();
     repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });

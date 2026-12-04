@@ -11,6 +11,7 @@ import {
   composeEventMessageInApp,
   composeFriendInApp,
   composeGroupDeactivatedInApp,
+  composeGroupMemberRemovedInApp,
   composeGroupRequestInApp,
   composeRatingInApp,
   InAppMessage,
@@ -27,6 +28,7 @@ import {
 import {
   EventNotification,
   FriendNotification,
+  GroupMemberRemovedNotification,
   GroupRequestNotification,
   Notification,
   NotifiedEvent,
@@ -75,6 +77,8 @@ const aboutOf = (notification: Notification): string => {
       return `skupina ${notification.groupId}, žadatel ${notification.applicantId}`;
     case 'group-request-decided':
       return `skupina ${notification.groupId}, žadatel ${notification.userId}`;
+    case 'group-member-removed':
+      return `skupina ${notification.groupId}, člen ${notification.userId}`;
     case 'group-deactivated':
       return `skupina ${notification.groupId}`;
     case 'friend-request':
@@ -154,6 +158,11 @@ export class NotificationService {
         notification.type === 'participant-rated'
       ) {
         const inAppOnly = await this.prepareRating(notification);
+        if (inAppOnly) await this.store(notification, inAppOnly);
+        return;
+      }
+      if (notification.type === 'group-member-removed') {
+        const inAppOnly = await this.prepareGroupMemberRemoved(notification);
         if (inAppOnly) await this.store(notification, inAppOnly);
         return;
       }
@@ -510,6 +519,22 @@ export class NotificationService {
     if (recipients.length === 0) return null;
     return {
       inApp: composeRatingInApp(notification, event),
+      inAppRecipientIds: recipients.map(({ id }) => id),
+    };
+  }
+
+  /** The removed or blocked user (#63), in the centre only. */
+  private async prepareGroupMemberRemoved(
+    notification: GroupMemberRemovedNotification,
+  ): Promise<InAppOnly | null> {
+    const group = await this.repository.findGroup(notification.groupId);
+    if (!group) return null;
+    const recipients = await this.repository.findRecipients([
+      notification.userId,
+    ]);
+    if (recipients.length === 0) return null;
+    return {
+      inApp: composeGroupMemberRemovedInApp(notification, group),
       inAppRecipientIds: recipients.map(({ id }) => id),
     };
   }
