@@ -15,8 +15,8 @@ import {
   isDue,
   occupancy,
   organizerOverviewDue,
-  peopleCount,
   PENDING_REQUESTS_PARAGRAPH,
+  peopleCount,
   relativeDay,
   ReminderEvent,
   waitingRequests,
@@ -697,7 +697,12 @@ describe('the undecided requests in the organizer reminders (#465)', () => {
     const event = reminderEvent();
     const texts = JSON.stringify([
       composeOrganizerReminder(event, before(23), 'https://hobbyhub.test'),
-      composeOrganizerOverview(event, before(23), 'https://hobbyhub.test', false),
+      composeOrganizerOverview(
+        event,
+        before(23),
+        'https://hobbyhub.test',
+        false,
+      ),
       composeOrganizerReminderInApp(event, before(23)),
       composeOrganizerOverviewInApp(event, before(23)),
     ]);

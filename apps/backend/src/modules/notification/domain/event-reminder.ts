@@ -399,8 +399,12 @@ export const organizerReminderLine = (
  * click leads to the detail with „Vyřídit žádosti (N)“; in the e-mail a row,
  * a sentence and a link to the requests in „Správa akce“ (#557).
  */
-const pendingSuffix = (event: Pick<ReminderEvent, 'pendingRequests'>): string =>
-  event.pendingRequests > 0 ? ` · ${waitingRequests(event.pendingRequests)}` : '';
+const pendingSuffix = (
+  event: Pick<ReminderEvent, 'pendingRequests'>,
+): string =>
+  event.pendingRequests > 0
+    ? ` · ${waitingRequests(event.pendingRequests)}`
+    : '';
 
 const pendingDetails = (
   event: Pick<ReminderEvent, 'pendingRequests'>,
