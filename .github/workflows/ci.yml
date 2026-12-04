@@ -12,10 +12,10 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    # throwaway database for the main-flow check (#467); nothing else uses it
+    # Throwaway databases for the main-flow (#467) and backup restore (#51) checks.
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17-bookworm
         env:
           POSTGRES_USER: hobbyhub
           POSTGRES_PASSWORD: hobbyhub
@@ -27,6 +27,31 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test PostgreSQL backup and restore (#51)
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          docker cp scripts/database-backup.sh "$POSTGRES_CONTAINER:/tmp/database-backup.sh"
+          docker exec -i \
+            -e PGHOST=127.0.0.1 -e PGUSER=hobbyhub -e PGPASSWORD=hobbyhub \
+            "$POSTGRES_CONTAINER" bash -se <<'BASH'
+          createdb hobbyhub_backup_test
+          createdb hobbyhub_restore_test
+          archive_dir=$(mktemp -d)
+          trap 'rm -rf -- "$archive_dir"' EXIT
+          archive="$archive_dir/hobbyhub.dump"
+
+          psql -X -v ON_ERROR_STOP=1 -d hobbyhub_backup_test \
+            -c "CREATE TABLE backup_probe (message text NOT NULL);" \
+            -c "INSERT INTO backup_probe VALUES ('restore confirmed');"
+          PGDATABASE=hobbyhub_backup_test bash /tmp/database-backup.sh backup "$archive"
+          PGDATABASE=hobbyhub_restore_test bash /tmp/database-backup.sh restore "$archive"
+
+          restored=$(psql -X -v ON_ERROR_STOP=1 -At -d hobbyhub_restore_test \
+            -c 'SELECT message FROM backup_probe;')
+          test "$restored" = 'restore confirmed'
+          BASH
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
