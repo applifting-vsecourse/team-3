@@ -12,7 +12,7 @@ První nástřel superadmina: část B-063; fronta nahlášení (B-062) je dole,
 
 Deaktivace skupiny (B-051) zruší i její nadcházející deaktivované akce, stejně jako zveřejněné a se stejným důvodem; zrušenou akci obnovit nejde (409 `EVENT_NOT_HIDDEN`), takže obnovení nikdy nezveřejní akci neaktivní skupiny (review #380).
 
-Obojí běží pod zámkem řádku akce (jako přihlášení nebo úprava), odpovídá 204 a nikomu nic neposílá. Deaktivace není zrušení: zrušení (B-028) posílá e-mail účastníkům a vrátit nejde.
+Obojí běží pod zámkem řádku akce (jako přihlášení nebo úprava) a odpovídá 204. Deaktivace pošle organizátorovi upozornění a e-mail s důvodem, schváleným i čekajícím účastníkům bez důvodu (#464, [notification/README.md](../notification/README.md)); obnovení nic neposílá. Deaktivace není zrušení: zrušení (B-028) posílá e-mail účastníkům a vrátit nejde.
 
 Deaktivovaná akce zmizí ze všech výpisů (`/akce`, mapa, úvodní stránka, Moje akce, profil, skupina, průměry hodnocení): ty berou jen `published` (a Moje akce i `cancelled`). Detail a všechno nad ním je pro každého kromě superadmina 404, i pro organizátora. Superadmin v detailu dostane i důvod deaktivace (`hiddenReason`, poslední nevrácený `hide_event`).
 

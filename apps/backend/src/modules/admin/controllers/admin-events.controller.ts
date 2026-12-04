@@ -50,7 +50,7 @@ export class AdminEventsController {
   @HttpCode(204)
   @ApiOperation({
     summary:
-      'Deactivate the event (status hidden) with a reason; written to the history as hide_event. Not a cancellation: nobody is e-mailed and it can be restored.',
+      'Deactivate the event (status hidden) with a reason; written to the history as hide_event. Not a cancellation: it can be restored. The organizer is notified and e-mailed with the reason, approved and pending participants without it (#464).',
   })
   @ApiResponse({ status: 204, description: 'Deactivated' })
   @ApiResponse({ status: 400, description: 'Missing or too long reason' })
