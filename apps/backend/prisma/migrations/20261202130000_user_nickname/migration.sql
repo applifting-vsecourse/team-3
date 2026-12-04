@@ -12,6 +12,10 @@ SET "firstName" = left(split_part(btrim("name"), ' ', 1), 60),
 -- Náhradní jméno účtu z Googlu (#154) se nedělí
 UPDATE "user" SET "firstName" = 'Bez jména', "lastName" = '' WHERE btrim("name") = 'Bez jména';
 
+-- Účet smazaný před migrací (#64) se nedělí („Smazaný U.“): dostane totéž co
+-- anonymizedAccount, přezdívka pak vyjde „Smazaný uživatel“
+UPDATE "user" SET "firstName" = 'Smazaný uživatel', "lastName" = '' WHERE "deletedAt" IS NOT NULL;
+
 UPDATE "user"
 SET "nickname" = left(
   CASE
