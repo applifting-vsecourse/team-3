@@ -20,7 +20,10 @@ export class SeedService {
     try {
       await seedDatabase(this.prisma, this.config, this.betterAuth);
     } catch (error) {
-      console.error('Error seeding data:', error);
+      console.error(
+        'Error seeding data',
+        ...(process.env.NODE_ENV === 'production' ? [] : [error]),
+      );
       process.exit(1);
     }
   }

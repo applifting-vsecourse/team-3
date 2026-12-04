@@ -45,12 +45,12 @@ export async function ensureUser(
   if (existing) {
     if (!(await hasSeedPassword(prisma, auth, existing.id, params.password))) {
       console.warn(
-        `${email} exists without a username but not with the seed's password — left as it is`,
+        "An account exists without a username but not with the seed's password — left as it is",
       );
       return { user: existing, created: false };
     }
     console.log(
-      `Finishing seeded account ${email}: an earlier seed stopped right after sign-up`,
+      'Finishing a seeded account: an earlier seed stopped right after sign-up',
     );
   } else {
     await auth.api.signUpEmail({
@@ -68,7 +68,7 @@ export async function ensureUser(
   const account =
     existing ?? (await prisma.user.findUnique({ where: { email } }));
   if (!account) {
-    throw new Error(`Failed to create user with email: ${email}`);
+    throw new Error('Failed to create the seed account');
   }
 
   // Usernames are unique. If someone else holds this one, the account gets a
@@ -77,7 +77,7 @@ export async function ensureUser(
   const username = await freeUsername(prisma, params.username, account.id);
   if (username !== params.username) {
     console.warn(
-      `Username ${params.username} is taken; ${email} is seeded as ${username}`,
+      'The requested username is taken; the seed account gets a derived username',
     );
   }
 

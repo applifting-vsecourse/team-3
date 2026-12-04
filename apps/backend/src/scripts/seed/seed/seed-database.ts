@@ -160,11 +160,11 @@ export const seedDatabase = async (
       });
       if (user.role !== 'admin') {
         console.error(
-          `Skipping the superadmin: ${superadmin.email} is an existing regular account; it is not made the superadmin. Use another SUPERADMIN_EMAIL.`,
+          'Skipping the superadmin: the configured address belongs to an existing regular account. Use another SUPERADMIN_EMAIL.',
         );
       } else if (created && superadmin.isPasswordRandom) {
         console.log(
-          `Superadmin created: ${superadmin.email} sets the password with „Zapomenuté heslo“ (the seed keeps none).`,
+          'Superadmin created: set the password with „Zapomenuté heslo“ (the seed keeps none).',
         );
       } else {
         console.log(
@@ -174,7 +174,7 @@ export const seedDatabase = async (
     } catch (error) {
       console.error(
         'Superadmin could not be created — check SUPERADMIN_EMAIL (and SUPERADMIN_PASSWORD locally: min. 10 characters, a letter and a digit). Continuing with the rest of the seed.',
-        error,
+        ...(process.env.NODE_ENV === 'production' ? [] : [error]),
       );
     }
   }
