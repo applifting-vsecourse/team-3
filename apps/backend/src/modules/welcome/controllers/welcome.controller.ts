@@ -1,7 +1,18 @@
 import { apiDocsEnabled } from '@/core/api-docs/api-docs-enabled';
+import { PrismaService } from '@/core/prisma/prisma.service';
 import { Config } from '@/shared/config/config.service';
-import { Controller, Get, UsePipes, ValidationPipe } from '@nestjs/common';
-import { ApiOperation } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  ServiceUnavailableException,
+  UsePipes,
+  ValidationPipe,
+} from '@nestjs/common';
+import {
+  ApiOkResponse,
+  ApiOperation,
+  ApiServiceUnavailableResponse,
+} from '@nestjs/swagger';
 import { WelcomeDto } from './dto/welcome.dto';
 
 @Controller()
@@ -12,7 +23,10 @@ import { WelcomeDto } from './dto/welcome.dto';
   }),
 )
 export class WelcomeController {
-  constructor(private readonly config: Config) {}
+  constructor(
+    private readonly config: Config,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Get('/')
   @ApiOperation({
@@ -37,8 +51,18 @@ export class WelcomeController {
   }
 
   @Get('/health')
-  @ApiOperation({ summary: 'Health check' })
-  async getHealth(): Promise<{ status: string }> {
-    return { status: 'ok' };
+  @ApiOperation({ summary: 'Check API and database availability' })
+  @ApiOkResponse({ description: 'The API and database are available' })
+  @ApiServiceUnavailableResponse({ description: 'The database is unavailable' })
+  async getHealth(): Promise<{ status: 'ok'; database: 'up' }> {
+    try {
+      await this.prisma.$queryRaw`SELECT 1`;
+    } catch {
+      throw new ServiceUnavailableException({
+        status: 'unavailable',
+        database: 'down',
+      });
+    }
+    return { status: 'ok', database: 'up' };
   }
 }
