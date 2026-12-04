@@ -273,7 +273,8 @@ export class GroupsController {
   @UseGuards(AuthenticatedUserGuard)
   @ApiCookieAuth()
   @ApiOperation({
-    summary: 'Pending requests and active members; only an admin of the group',
+    summary:
+      'Pending requests, active members and blocked users (#63); only an admin of the group',
   })
   @ApiResponse({ status: 200, type: GroupMembersResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })
