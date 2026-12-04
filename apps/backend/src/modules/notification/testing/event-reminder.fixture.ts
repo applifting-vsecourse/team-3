@@ -35,6 +35,7 @@ export const reminderEvent = (): ReminderEvent => ({
   maxParticipants: 8,
   organizerUserId: 'organizer',
   organizer: reminderUser('organizer'),
+  pendingRequests: 0,
   participations: [
     reminderParticipation(reminderUser('alice')),
     reminderParticipation(reminderUser('bob')),
