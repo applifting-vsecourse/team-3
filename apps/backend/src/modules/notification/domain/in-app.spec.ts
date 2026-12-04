@@ -300,12 +300,12 @@ describe('composeGroupMemberRemovedInApp (#63)', () => {
     [
       'removed' as const,
       'group_member_removed',
-      'Správce tě odebral ze skupiny „Volejbal Pankrác“.',
+      'Správa skupiny tě odebrala ze skupiny „Volejbal Pankrác“.',
     ],
     [
       'blocked' as const,
       'group_member_blocked',
-      'Správce skupiny „Volejbal Pankrác“ tě zablokoval. Akce skupiny už neuvidíš.',
+      'Správa skupiny „Volejbal Pankrác“ tě zablokovala. Akce skupiny už neuvidíš.',
     ],
   ])('%s: leads to the group, which says the rest', (outcome, type, text) => {
     expect(

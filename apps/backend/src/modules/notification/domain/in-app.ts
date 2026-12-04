@@ -196,7 +196,8 @@ export const composeGroupRequestInApp = (
 };
 
 /**
- * An admin removed or blocked the user (#63). The group's page says the rest:
+ * An admin removed or blocked the user (#63). „Správa skupiny“, not „Správce“: the app
+ * doesn't know the admin's gender (as `approverSentence` on the group page). The group's page says the rest:
  * „Přidat se“ again after a removal, „Do skupiny se nemůžeš znovu přidat“
  * after a block.
  */
@@ -212,8 +213,8 @@ export const composeGroupMemberRemovedInApp = (
   targetId: group.id,
   text:
     notification.outcome === 'blocked'
-      ? `Správce skupiny ${quoted(group.name)} tě zablokoval. Akce skupiny už neuvidíš.`
-      : `Správce tě odebral ze skupiny ${quoted(group.name)}.`,
+      ? `Správa skupiny ${quoted(group.name)} tě zablokovala. Akce skupiny už neuvidíš.`
+      : `Správa skupiny tě odebrala ze skupiny ${quoted(group.name)}.`,
 });
 
 /** The group is no longer active (#463): its page says so. */
