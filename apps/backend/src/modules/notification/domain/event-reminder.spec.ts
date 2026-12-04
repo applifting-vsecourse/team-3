@@ -563,7 +563,7 @@ describe('Czech wording', () => {
     });
   });
 
-  it('with the paid plan on: „Propagovat akci“ is the one button, sharing and topping links under it (#104, #69)', () => {
+  it('with the paid plan on: sharing stays the one button, promoting and topping are links under it (#104, #69)', () => {
     const { email } = composeOrganizerOverview(
       reminderEvent(),
       before(23),
@@ -571,11 +571,14 @@ describe('Czech wording', () => {
       true,
     );
     expect(email.action).toEqual({
-      label: 'Propagovat akci',
-      url: 'https://hobbyhub.test/akce/event-1?propagovat=1',
+      label: 'Sdílet odkaz',
+      url: 'https://hobbyhub.test/akce/event-1',
     });
     expect(email.links).toEqual([
-      { label: 'Sdílet odkaz', url: 'https://hobbyhub.test/akce/event-1' },
+      {
+        label: 'Propagovat akci',
+        url: 'https://hobbyhub.test/akce/event-1?propagovat=1',
+      },
       {
         label: 'Topovat akci',
         url: 'https://hobbyhub.test/akce/event-1?topovat=1',
@@ -585,7 +588,7 @@ describe('Czech wording', () => {
     expect(email.paragraphs[1]).toContain('bydlí do 25 km');
   });
 
-  it('a promotion running already: „Sdílet odkaz“ is the button again, topping stays (#104)', () => {
+  it('a promotion running already: no promoting link, topping stays (#104)', () => {
     const { email } = composeOrganizerOverview(
       {
         ...reminderEvent(),
@@ -615,9 +618,9 @@ describe('Czech wording', () => {
       'https://hobbyhub.test',
       true,
     );
-    expect(email.action.label).toBe('Propagovat akci');
+    expect(email.action.label).toBe('Sdílet odkaz');
     expect(email.links?.map((link) => link.label)).toEqual([
-      'Sdílet odkaz',
+      'Propagovat akci',
       'Zrušit akci',
     ]);
   });
@@ -662,7 +665,7 @@ describe('Czech wording', () => {
       true,
     );
     expect(email.links?.map((link) => link.label)).toEqual([
-      'Sdílet odkaz',
+      'Propagovat akci',
       'Topovat akci',
       'Zrušit akci',
     ]);

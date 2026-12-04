@@ -469,14 +469,15 @@ export function composeOrganizerReminder(
  * share (the event page, which has „Sdílet“), and the detail again to
  * cancel (#557). With the paid plan on (`PREMIUM_ENABLED`, #354):
  *
- * - „Propagovat akci“ (#104) is the button when the event could be promoted
- *   (`promotionRefusal`): this e-mail is exactly US-15's case, an event missing
- *   people, and promoting brings the people it fits. The detail opens its
- *   dialog on the promotion tab (`?propagovat=1`). „Sdílet odkaz“ moves under it.
+ * - „Sdílet odkaz“ stays the button: the one next step of an event missing people
+ *   (DESIGN.md, Management pages), free and for everyone.
+ * - „Propagovat akci“ (#104) is a link when the event could be promoted
+ *   (`promotionRefusal`, US-15's case); the detail opens its dialog on the
+ *   promotion tab (`?propagovat=1`).
  * - „Topovat akci“ (#69, PO 29. 11.) stays a link when the event could be
  *   topped (`toppingRefusal`: public, not topped now), `?topovat=1`.
  *
- * One primary button always; a members-only or link-only event has neither.
+ * One primary button always; a members-only or link-only event has neither paid link.
  */
 export function composeOrganizerOverview(
   event: ReminderEvent,
@@ -497,7 +498,7 @@ export function composeOrganizerOverview(
   const offersPromotion =
     isPremiumEnabled &&
     promotionRefusal(
-      event,
+      { ...event, approvedCount: event.participations.length },
       event.promotions.some((promotion) => isPromotionRunning(promotion, now)),
       event.organizerUserId,
       now,
@@ -510,7 +511,7 @@ export function composeOrganizerOverview(
       paragraphs: [
         `Akce ${title} je ${day} a do minima ještě chybí ${missing}.`,
         offersPromotion
-          ? `Propaguj ji: ukážeme ji lidem, kteří mají její aktivitu v zájmech a bydlí do ${PROMOTION_RADIUS_KM} km, a dáme jim o ní vědět. Nebo pošli odkaz kamarádům. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.`
+          ? `Pošli odkaz na akci kamarádům nebo ho sdílej ve skupině. Můžeš ji taky propagovat: ukážeme ji lidem, kteří mají její aktivitu v zájmech a bydlí do ${PROMOTION_RADIUS_KM} km. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.`
           : 'Pošli odkaz na akci kamarádům nebo ho sdílej ve skupině. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.',
       ],
       details: [
@@ -521,15 +522,17 @@ export function composeOrganizerOverview(
         },
       ],
       quote: null,
-      // the detail opens its dialog on the promotion tab on `?propagovat=1` (#104)
-      action: offersPromotion
-        ? {
-            label: 'Propagovat akci',
-            url: eventUrl(frontendUrl, event.id, '?propagovat=1'),
-          }
-        : share,
+      action: share,
       links: [
-        ...(offersPromotion ? [share] : []),
+        // the detail opens its dialog on the promotion tab on `?propagovat=1` (#104)
+        ...(offersPromotion
+          ? [
+              {
+                label: 'Propagovat akci',
+                url: eventUrl(frontendUrl, event.id, '?propagovat=1'),
+              },
+            ]
+          : []),
         // the detail opens the topping dialog on `?topovat=1` (#69)
         ...(offersTopping
           ? [

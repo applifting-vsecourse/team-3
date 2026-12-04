@@ -57,7 +57,7 @@ export class PromotionsController {
   @HttpCode(200)
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiOperation({
-    summary: `Promote the event with one promotion (the plan’s first): for ${PROMOTION_DAYS} days, at most until it starts, „Doporučeno“ on the home page of people with its activity in their interests living within ${PROMOTION_RADIUS_KM} km, who also get one upozornění (and an e-mail at most once a week) from the scheduler`,
+    summary: `Promote the event with one promotion (the plan’s first): for ${PROMOTION_DAYS} days, at most until it starts, „Propagováno“ on the home page of people with its activity in their interests living within ${PROMOTION_RADIUS_KM} km, who also get one upozornění (and an e-mail at most once a week) from the scheduler`,
   })
   @ApiResponse({ status: 200, type: PromotedResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })
@@ -67,7 +67,7 @@ export class PromotionsController {
   @ApiResponse({
     status: 409,
     description:
-      'EVENT_NOT_PUBLISHED, EVENT_STARTED, EVENT_NOT_PUBLIC or ALREADY_RECOMMENDED',
+      'EVENT_NOT_PUBLISHED, EVENT_STARTED, EVENT_NOT_PUBLIC, ALREADY_RECOMMENDED or EVENT_FULL',
   })
   promote(
     @Param('eventId') eventId: string,

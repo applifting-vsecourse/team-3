@@ -270,7 +270,7 @@ describe("TopEventDialog: propagace (#104, US-15)", () => {
       within(dialog).getByRole("tab", { name: "Propagovat", selected: true }),
     ).toBeInTheDocument()
     expect(dialog).toHaveAccessibleDescription(
-      "Akci chybí 2 lidé. Ukážeme ji se štítkem „Doporučeno“ lidem, kteří mají její aktivitu v zájmech a bydlí do 25 km, a jednou jim o ní dáme vědět. Akce bude doporučená do 2. 12. v 11:00.",
+      "Akci chybí 2 lidé. Ukážeme ji se štítkem „Propagováno“ lidem, kteří mají její aktivitu v zájmech a bydlí do 25 km, a jednou jim o ní dáme vědět. Akce bude propagovaná do 2. 12. v 11:00.",
     )
     // one button opened it: topping is the other tab, not a second call to action
     expect(within(dialog).getByRole("tab", { name: "Topovat" })).toBeInTheDocument()
@@ -333,7 +333,7 @@ describe("TopEventDialog: propagace (#104, US-15)", () => {
     expect(
       await screen.findByRole("dialog", { name: "Akce je propagovaná" }),
     ).toHaveAccessibleDescription(
-      "Lidé se stejným zájmem v okolí ji vidí jako doporučenou do 2. 12. v 11:00.",
+      "Lidé se stejným zájmem v okolí ji vidí se štítkem „Propagováno“ do 2. 12. v 11:00.",
     )
     expect(screen.queryByRole("button", { name: "Propagovat" })).not.toBeInTheDocument()
   })

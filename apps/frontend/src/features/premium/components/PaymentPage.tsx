@@ -152,7 +152,7 @@ function Summary({
       : product === "promotion"
         ? [
             promotionWhoSentence(plans.promotionRadiusKm),
-            `Doporučená ${toppingDaysLabel(plans.promotionDays)}, nejdéle do začátku akce`,
+            `Propagovaná ${toppingDaysLabel(plans.promotionDays)}, nejdéle do začátku akce`,
             "Nepropadá: použiješ ji, kdy budeš chtít",
           ]
         : [

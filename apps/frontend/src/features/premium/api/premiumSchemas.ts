@@ -92,6 +92,7 @@ export const PROMOTION_REFUSALS = [
   "EVENT_STARTED",
   "EVENT_NOT_PUBLIC",
   "ALREADY_RECOMMENDED",
+  "EVENT_FULL",
 ] as const
 export type PromotionRefusal = (typeof PROMOTION_REFUSALS)[number]
 

@@ -953,7 +953,7 @@ Ve sprintu 5 se nedělá a zatím ani není placená funkce (#68, #82).
 
 - Propagace akce = zobrazení relevantním uživatelům (PO 16. 11.), za paywallem (B-071). Jiná služba než topování ve výpisu (F-78). Hlavně pro akci, které chybí lidé (US-15).
 - Návrh kritérií v #104 (potvrdí PO na Sprint Review): v detailu akce ve stejném dialogu jako topování (záložka „Propagovat“, u akce pod minimem otevřená jako první); 1 propagace měsíčně v Plus, jinak 99 Kč stejnou simulovanou platbou.
-- 3 dny (nejdéle do začátku) se akce ukazuje se štítkem „Doporučeno“ v „Podle tvých zájmů“ a „Kousek od tebe“ lidem, kteří mají její aktivitu v zájmech a domov do 25 km; ne organizátorovi, ne těm, kdo už na akci jsou. Ti při spuštění dostanou jedno upozornění (nejvýš 200 nejbližších) a e-mail jen s vypínačem „Doporučené akce v okolí“, nejvýš jeden za 7 dní. Posílá plánovač, ne požadavek.
+- 3 dny (nejdéle do začátku) se akce ukazuje se štítkem „Propagováno“ v „Podle tvých zájmů“ a „Kousek od tebe“ lidem, kteří mají její aktivitu v zájmech a domov do 25 km; ne organizátorovi, ne těm, kdo už na akci jsou. Ti při spuštění dostanou jedno upozornění (nejvýš 200 nejbližších) a e-mail jen s vypínačem „Propagované akce v okolí“ (výchozí vypnutý, zapíná si ho každý sám), nejvýš jeden za 7 dní. Posílá plánovač, ne požadavek.
 - Zrušení akce propagaci ukončí a vrátí. S vypnutým `PREMIUM_ENABLED` není nic vidět. Export a smazání účtu propagace zahrnují.
 
 ---

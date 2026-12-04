@@ -127,11 +127,11 @@ export const productFromSearch = (value: string): Product =>
  * words in the dialog, on /tarify and /platba.
  */
 export const promotionWhoSentence = (radiusKm: number): string =>
-  `Ukážeme ji se štítkem „Doporučeno“ lidem, kteří mají její aktivitu v zájmech a bydlí do ${radiusKm} km, a jednou jim o ní dáme vědět`
+  `Ukážeme ji se štítkem „Propagováno“ lidem, kteří mají její aktivitu v zájmech a bydlí do ${radiusKm} km, a jednou jim o ní dáme vědět`
 
-/** „Akce bude doporučená do 6. 12. v 18:00.“ */
+/** „Akce bude propagovaná do 6. 12. v 18:00.“ */
 export const promotionUntilSentence = (endsAt: Date): string =>
-  `Akce bude doporučená do ${formatToppingEnd(endsAt)}.`
+  `Akce bude propagovaná do ${formatToppingEnd(endsAt)}.`
 
 /** The dialog's question: „Použít propagaci z Plus?“ or the bought ones. */
 export const promotionQuestion = (total: number): string =>

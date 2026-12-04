@@ -12,6 +12,7 @@ import {
   promotionBalance,
   promotionEndsAt,
   promotionRefusal,
+  type PromotableEvent,
   type PromotionRefusal,
 } from '@/modules/premium/domain/promotion';
 import {
@@ -65,7 +66,7 @@ export type PromoteResult =
   | { ok: false; refusal: PromotionRefusal | 'NO_PROMOTIONS' | 'NOT_FOUND' };
 
 /** The event as the promotion's rules need it (#104), with its running promotion's end. */
-export type PromotionEvent = Omit<ToppingEvent, 'promotedUntil'> & {
+export type PromotionEvent = PromotableEvent & {
   /** Until when it is recommended; null when no promotion of it runs. */
   recommendedUntil: Date | null;
 };
@@ -204,6 +205,11 @@ export class PremiumRepository {
         status: true,
         visibility: true,
         startsAt: true,
+        maxParticipants: true,
+        offAppCount: true,
+        _count: {
+          select: { participations: { where: { status: 'approved' } } },
+        },
         promotions: {
           where: {
             refundedAt: null,
@@ -217,8 +223,12 @@ export class PremiumRepository {
       },
     });
     if (!event) return null;
-    const { promotions, ...rest } = event;
-    return { ...rest, recommendedUntil: promotions[0]?.endsAt ?? null };
+    const { promotions, _count, ...rest } = event;
+    return {
+      ...rest,
+      approvedCount: _count.participations,
+      recommendedUntil: promotions[0]?.endsAt ?? null,
+    };
   }
 
   createPayment(data: {
@@ -344,17 +354,23 @@ export class PremiumRepository {
   ): Promise<PromoteResult> {
     return this.prisma.$transaction(async (db) => {
       await this.lockUser(db, userId);
-      const rows = await db.$queryRaw<Omit<ToppingEvent, 'promotedUntil'>[]>`
-        SELECT "organizerUserId", "status"::text AS "status", "visibility"::text AS "visibility", "startsAt"
+      const rows = await db.$queryRaw<
+        Omit<PromotableEvent, 'approvedCount'>[]
+      >`
+        SELECT "organizerUserId", "status"::text AS "status", "visibility"::text AS "visibility", "startsAt", "maxParticipants", "offAppCount"
         FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
       const event = rows[0];
       if (!event) return { ok: false, refusal: 'NOT_FOUND' };
+      // under the event's lock, like every write that takes a place
+      const approvedCount = await db.participation.count({
+        where: { eventId, status: 'approved' },
+      });
       const running = await db.eventPromotion.findMany({
         where: { eventId, refundedAt: null, endsAt: { gt: now } },
         select: { startsAt: true, endsAt: true, refundedAt: true },
       });
       const refusal = promotionRefusal(
-        event,
+        { ...event, approvedCount },
         running.some((promotion) => isPromotionRunning(promotion, now)),
         userId,
         now,

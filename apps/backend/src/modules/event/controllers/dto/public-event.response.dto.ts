@@ -164,7 +164,7 @@ export class PublicEventResponseDto {
 
   @ApiProperty({
     description:
-      'Promoted to the signed-in viewer (#104): only in the interests and nearby sections of GET /home, for an event of their interests within 25 km of their home locality; the card says „Doporučeno“. Elsewhere false.',
+      'Promoted to the signed-in viewer (#104): only in the interests and nearby sections of GET /home, for an event of their interests within 25 km of their home locality; the card says „Propagováno“. Elsewhere false.',
   })
   isRecommended!: boolean;
 

@@ -273,7 +273,7 @@ export const composePromotionInApp = (event: {
   type: 'event_promoted',
   targetType: 'event',
   targetId: event.id,
-  text: `Akce podle tvých zájmů kousek od tebe: ${quoted(event.title)}, ${formatShortWhen(event.startsAt)}`,
+  text: `Propagovaná akce podle tvých zájmů kousek od tebe: ${quoted(event.title)}, ${formatShortWhen(event.startsAt)}`,
 });
 
 /**

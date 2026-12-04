@@ -14,7 +14,7 @@ export const EMAIL_GROUPS = [
   'emailRequests',
   /** „Zprávy organizátorů a oznámení skupin“ */
   'emailMessages',
-  /** „Doporučené akce v okolí“ (#104) */
+  /** „Propagované akce v okolí“ (#104) */
   'emailRecommendations',
 ] as const;
 
@@ -22,13 +22,17 @@ export type EmailGroup = (typeof EMAIL_GROUPS)[number];
 
 export type EmailPreferences = Record<EmailGroup, boolean>;
 
-/** Everything on: a new account, and what a missing value means. */
+/**
+ * A new account, and what a missing value means: everything about the user's own events is on;
+ * the paid promotion of someone else's event (#104) is an offer nobody asked for, so it is off
+ * until switched on (review #579; § 7 of the Czech act 480/2004).
+ */
 export const DEFAULT_EMAIL_PREFERENCES: EmailPreferences = {
   emailReminders: true,
   emailEventUpdates: true,
   emailRequests: true,
   emailMessages: true,
-  emailRecommendations: true,
+  emailRecommendations: false,
 };
 
 const GROUP_OF: Record<string, EmailGroup> = {

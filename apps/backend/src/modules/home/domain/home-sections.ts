@@ -182,7 +182,7 @@ export const buildHomeEventSections = (
     !joined.has(event.id) &&
     event.organizer.id !== viewer?.id;
   // promoted to the viewer (#104): kept for „Podle tvých zájmů“ and „Kousek od tebe“, where
-  // „Doporučeno“ says why they are there, so no section above takes them first
+  // „Propagováno“ says why they are there, so no section above takes them first
   const recommended = viewer ? (input.recommended ?? []).filter(canJoin) : [];
   const recommendedIds = new Set(recommended.map((event) => event.id));
   const candidates = input.events.filter(

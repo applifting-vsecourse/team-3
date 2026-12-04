@@ -53,7 +53,7 @@ describe("NotificationList (#86, Figma C-07)", () => {
           {
             id: "n3",
             type: "event_promoted",
-            text: "Akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00",
+            text: "Propagovaná akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00",
             path: "/akce/e5",
             createdAt: created,
             readAt: null,
@@ -66,7 +66,7 @@ describe("NotificationList (#86, Figma C-07)", () => {
 
     const link = await screen.findByRole("link", { name: /Volejbal na Ladronce/ })
     expect(link).toHaveAccessibleName(
-      "Nepřečtené: Akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00 před 5 min",
+      "Nepřečtené: Propagovaná akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00 před 5 min",
     )
     expect(link).toHaveAttribute("href", "/akce/e5")
   })

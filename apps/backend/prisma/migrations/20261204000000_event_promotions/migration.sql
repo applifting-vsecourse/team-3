@@ -6,7 +6,7 @@ ALTER TYPE "payment_type" ADD VALUE 'event_promotion';
 ALTER TYPE "notification_type" ADD VALUE 'event_promoted';
 
 -- AlterTable
-ALTER TABLE "user" ADD COLUMN "emailRecommendations" BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE "user" ADD COLUMN "emailRecommendations" BOOLEAN NOT NULL DEFAULT false;
 
 -- CreateTable
 CREATE TABLE "event_promotion" (

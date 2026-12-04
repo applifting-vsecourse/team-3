@@ -71,6 +71,9 @@ describe('promotionRefusal', () => {
     status: 'published',
     visibility: 'public',
     startsAt: inDays(5),
+    maxParticipants: 8,
+    offAppCount: 1,
+    approvedCount: 3,
   };
 
   it('the organizer of a public upcoming event may', () => {
@@ -88,6 +91,18 @@ describe('promotionRefusal', () => {
     expect(
       promotionRefusal({ ...event, visibility: 'members' }, false, 'org', now),
     ).toBe('EVENT_NOT_PUBLIC');
+  });
+
+  it('not a full one, which no section would show; one without a maximum never fills', () => {
+    const full = { ...event, approvedCount: 7 };
+    expect(promotionRefusal(full, false, 'org', now)).toBe('EVENT_FULL');
+    // a running promotion is still shown as such
+    expect(promotionRefusal(full, true, 'org', now)).toBe(
+      'ALREADY_RECOMMENDED',
+    );
+    expect(
+      promotionRefusal({ ...full, maxParticipants: null }, false, 'org', now),
+    ).toBeNull();
   });
 
   it('one promotion at a time; a topping doesn’t stand in the way', () => {
@@ -218,7 +233,7 @@ describe('promotionEmailDecision: at most one a week, only with the switch on', 
     expect(promotionEmailDecision(inDays(-7), true, now)).toBe('send');
   });
 
-  it('„Doporučené akce v okolí“ off: never', () => {
+  it('„Propagované akce v okolí“ off: never', () => {
     expect(promotionEmailDecision(null, false, now)).toBe('switched-off');
   });
 });

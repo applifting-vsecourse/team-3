@@ -133,13 +133,15 @@ function Refused({ state }: { state: PromotionState }) {
     state.refusal === "ALREADY_RECOMMENDED" && state.recommendedUntil
       ? {
           title: "Akce je propagovaná",
-          text: `Lidé se stejným zájmem v okolí ji vidí jako doporučenou do ${formatToppingEnd(state.recommendedUntil)}.`,
+          text: `Lidé se stejným zájmem v okolí ji vidí se štítkem „Propagováno“ do ${formatToppingEnd(state.recommendedUntil)}.`,
         }
       : state.refusal === "EVENT_STARTED"
         ? { title: "Propagovat už nejde", text: "Akce už začala." }
         : state.refusal === "EVENT_NOT_PUBLIC"
           ? { title: "Propagovat nejde", text: "Propagovat jde jen veřejnou akci." }
-          : { title: "Propagovat nejde", text: "Zrušenou akci propagovat nejde." }
+          : state.refusal === "EVENT_FULL"
+            ? { title: "Propagovat nejde", text: "Akce je plná, další místo na ní není." }
+            : { title: "Propagovat nejde", text: "Zrušenou akci propagovat nejde." }
   return (
     <>
       <DialogHeader>
@@ -214,7 +216,7 @@ function Confirm({
             })
           }
         >
-          {promote.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+          {promote.isPending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
           Propagovat
         </Button>
       </DialogFooter>

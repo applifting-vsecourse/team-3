@@ -74,7 +74,7 @@ describe('PromotionNotificationRepository.notifyAudience (#104)', () => {
         type: 'event_promoted',
         targetType: 'event',
         targetId: 'e1',
-        text: 'Akce podle tvých zájmů kousek od tebe: „Volejbal“, so 5. 12. v 17:00',
+        text: 'Propagovaná akce podle tvých zájmů kousek od tebe: „Volejbal“, so 5. 12. v 17:00',
         createdAt: now,
       })),
     });

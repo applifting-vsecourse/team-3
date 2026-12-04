@@ -178,6 +178,11 @@ export const promotionRefused = (
         code: refusal,
         message: 'Akce už je propagovaná.',
       });
+    case 'EVENT_FULL':
+      return new ConflictException({
+        code: refusal,
+        message: 'Akce je plná, propagovat ji nejde.',
+      });
     case 'NO_PROMOTIONS':
       return new HttpException(
         {

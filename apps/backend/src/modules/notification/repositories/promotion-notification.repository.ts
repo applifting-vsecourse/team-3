@@ -186,6 +186,11 @@ export class PromotionNotificationRepository {
         targetType: 'event',
         targetId: eventId,
         createdAt: notifiedAt,
+        // who joined or queued since the upozornění gets no e-mail asking them to
+        user: {
+          participations: { none: { eventId } },
+          waitlists: { none: { eventId } },
+        },
       },
       select: {
         user: {

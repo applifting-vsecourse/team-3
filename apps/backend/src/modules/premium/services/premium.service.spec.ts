@@ -332,6 +332,9 @@ describe('PremiumService promotion (#104)', () => {
     visibility: 'public',
     status: 'published',
     startsAt: inDays(5),
+    maxParticipants: 8,
+    offAppCount: 0,
+    approvedCount: 3,
     recommendedUntil: null,
   };
 

@@ -83,7 +83,7 @@ describe('PromotionNotificationService (#104)', () => {
     ]);
     expect(email.sendEmail).toHaveBeenCalledWith(
       'u1@x.cz',
-      'Akce podle tvých zájmů kousek od tebe: Volejbal na Ladronce',
+      'Propagovaná akce podle tvých zájmů kousek od tebe: Volejbal na Ladronce',
       '<html>mail</html>',
     );
     expect(repository.markSent).toHaveBeenCalledWith(

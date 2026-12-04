@@ -1,4 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
+import { wouldOverfill } from '@/modules/event/domain/capacity';
 import { boxAround, distanceKm, type LatLng } from '@/shared/geo/distance';
 import type { Plan } from './plan';
 import {
@@ -12,7 +13,7 @@ import {
 /**
  * Propagace akce (#104, F-78, US-15): a different service from topping (#69). Topping puts the
  * event first in its locality's lists; promoting shows it to the people it fits — the same
- * interest, living near — as „Doporučeno“ in „Podle tvých zájmů“ and „Kousek od tebe“ on their
+ * interest, living near — as „Propagováno“ in „Podle tvých zájmů“ and „Kousek od tebe“ on their
  * home page, and tells them once when it starts. Mainly for an event still missing people
  * (US-15: „organizátor akce, které chybí lidé“), allowed for any public upcoming one.
  */
@@ -51,8 +52,16 @@ export const PROMOTION_REFUSALS = [
   'EVENT_STARTED',
   'EVENT_NOT_PUBLIC',
   'ALREADY_RECOMMENDED',
+  'EVENT_FULL',
 ] as const;
 export type PromotionRefusal = (typeof PROMOTION_REFUSALS)[number];
+
+/** What the rules need of the event: the topping's facts and who takes its places. */
+export type PromotableEvent = Omit<ToppingEvent, 'promotedUntil'> & {
+  maxParticipants: number | null;
+  offAppCount: number;
+  approvedCount: number;
+};
 
 /** A promotion running now: started, not over, not given back. */
 export const isPromotionRunning = (
@@ -66,11 +75,12 @@ export const isPromotionRunning = (
 /**
  * Whether the user may promote the event now: the topping's rules (only its organizer, a
  * published public event not started yet — a members-only one has nobody to be recommended
- * to), and no promotion of it running. A topping doesn't stand in the way: the two are
- * different services and may run together. Null = may.
+ * to), no promotion of it running, and a place left: a full event is in no section of the home
+ * page, so its promotion would be paid for and never seen. A topping doesn't stand in the way:
+ * the two are different services and may run together. Null = may.
  */
 export const promotionRefusal = (
-  event: Omit<ToppingEvent, 'promotedUntil'>,
+  event: PromotableEvent,
   runningPromotion: boolean,
   userId: string,
   now: Date,
@@ -81,7 +91,8 @@ export const promotionRefusal = (
     now,
   );
   if (refusal && refusal !== 'ALREADY_PROMOTED') return refusal;
-  return runningPromotion ? 'ALREADY_RECOMMENDED' : null;
+  if (runningPromotion) return 'ALREADY_RECOMMENDED';
+  return wouldOverfill(event.maxParticipants, event, 1) ? 'EVENT_FULL' : null;
 };
 
 /** What the audience rules need of the event. */
@@ -184,7 +195,7 @@ export const isWithinPromotionRadius = (home: LatLng, event: LatLng): boolean =>
 export type PromotionEmailDecision = 'send' | 'switched-off' | 'weekly-limit';
 
 /**
- * Whether the promotion's e-mail goes to this user: only with „Doporučené akce v okolí“ on,
+ * Whether the promotion's e-mail goes to this user: only with „Propagované akce v okolí“ on,
  * and only when no promotion e-mail went (or is going) to them in the last 7 days. The
  * upozornění in the centre goes either way.
  */

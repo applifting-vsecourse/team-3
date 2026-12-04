@@ -103,7 +103,7 @@ export function TopEventDialog({
           className="self-start"
         >
           <TrendingUp aria-hidden />
-          {isPromoted ? "Topováno" : "Zviditelnit akci"}
+          {isPromoted ? "Zviditelnit akci · Topováno" : "Zviditelnit akci"}
         </Button>
       </DialogTrigger>
       <DialogContent className="border-card-border bg-card">

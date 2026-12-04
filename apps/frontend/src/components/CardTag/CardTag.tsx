@@ -28,7 +28,7 @@ export type CardTagKind =
   | "members-only"
   // a topped event (#69, #354): paid placement is never hidden (team 17. 11.)
   | "promoted"
-  // promoted to the viewer (#104): their interest, near their home; says why, never „reklama“
+  // promoted to the viewer (#104): their interest, near their home; paid, so it says so too
   | "recommended"
 
 const TAGS: Record<CardTagKind, { label: string; icon: LucideIcon }> = {
@@ -39,7 +39,7 @@ const TAGS: Record<CardTagKind, { label: string; icon: LucideIcon }> = {
   member: { label: "Jsi členem", icon: Check },
   "members-only": { label: "Jen pro členy", icon: Lock },
   promoted: { label: "Topováno", icon: TrendingUp },
-  recommended: { label: "Doporučeno", icon: Sparkles },
+  recommended: { label: "Propagováno", icon: Sparkles },
 }
 
 /**

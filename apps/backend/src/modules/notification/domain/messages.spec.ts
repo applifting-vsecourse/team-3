@@ -792,10 +792,10 @@ describe('composePromotionMessage (#104)', () => {
       'https://hobbyhub.test',
     );
     expect(message.subject).toBe(
-      'Akce podle tvých zájmů kousek od tebe: Volejbal na Ladronce',
+      'Propagovaná akce podle tvých zájmů kousek od tebe: Volejbal na Ladronce',
     );
     expect(message.email.preview).toBe(
-      'Akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00',
+      'Propagovaná akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00',
     );
     expect(message.email.paragraphs.join(' ')).toContain(
       'nejvýš jednou za týden',
