@@ -13,7 +13,8 @@ export class EmailPreferencesResponseDto implements EmailPreferences {
   @ApiProperty({ description: 'Zprávy organizátorů a oznámení skupin' })
   emailMessages!: boolean;
   @ApiProperty({
-    description: 'Propagované akce v okolí (#104): nejvýš jeden e-mail za 7 dní',
+    description:
+      'Propagované akce v okolí (#104): nejvýš jeden e-mail za 7 dní',
   })
   emailRecommendations!: boolean;
 }

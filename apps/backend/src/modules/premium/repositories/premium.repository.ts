@@ -354,9 +354,7 @@ export class PremiumRepository {
   ): Promise<PromoteResult> {
     return this.prisma.$transaction(async (db) => {
       await this.lockUser(db, userId);
-      const rows = await db.$queryRaw<
-        Omit<PromotableEvent, 'approvedCount'>[]
-      >`
+      const rows = await db.$queryRaw<Omit<PromotableEvent, 'approvedCount'>[]>`
         SELECT "organizerUserId", "status"::text AS "status", "visibility"::text AS "visibility", "startsAt", "maxParticipants", "offAppCount"
         FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
       const event = rows[0];

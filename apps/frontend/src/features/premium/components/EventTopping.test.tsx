@@ -49,9 +49,7 @@ describe("EventTopping: who sees „Zviditelnit akci“ (#69, #104)", () => {
 
   it("a topped event says so on the button", () => {
     renderTopping({ event: { ...event, isPromoted: true } })
-    expect(
-      screen.getByRole("button", { name: "Zviditelnit akci · Topováno" }),
-    ).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Zviditelnit akci · Topováno" })).toBeInTheDocument()
   })
 
   it.each([

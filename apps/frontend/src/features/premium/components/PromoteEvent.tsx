@@ -216,7 +216,12 @@ function Confirm({
             })
           }
         >
-          {promote.isPending ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
+          {promote.isPending ? (
+            <Loader2
+              aria-hidden
+              className="size-4 animate-spin"
+            />
+          ) : null}
           Propagovat
         </Button>
       </DialogFooter>
