@@ -14,6 +14,9 @@ vi.mock("@/lib/api-client", () => ({ api, apiErrorCode: () => undefined }))
 const profile: SelfProfile = {
   id: "owner",
   name: "Jana Nová",
+  firstName: "Jana",
+  lastName: "Nová",
+  nickname: "Jana N.",
   email: "jana@example.com",
   emailVerified: true,
   hasPassword: true,
@@ -59,7 +62,7 @@ describe("/profil/upravit (#178, Figma B-06)", () => {
     expect(screen.getByRole("link", { name: "Můj profil" })).toHaveAttribute("href", "/profil")
 
     const details = await screen.findByRole("region", { name: "Údaje" })
-    expect(await within(details).findByLabelText("Jméno")).toHaveValue("Jana Nová")
+    expect(await within(details).findByLabelText("Jméno")).toHaveValue("Jana")
     expect(within(details).getByRole("button", { name: "Uložit změny" })).toBeInTheDocument()
     // PO 29. 11.: under Údaje, its own switch that saves at once, after the form's button
     const visibility = within(details).getByRole("switch", { name: "Ukazovat mě v Najdi parťáka" })

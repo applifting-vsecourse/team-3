@@ -128,11 +128,12 @@ function ProfileBand({
 }) {
   return (
     <PageBand
-      title={<span className="break-words">{profile.name}</span>}
+      // #346: the nickname, as everyone sees it; the full name under it (the owner is close)
+      title={<span className="break-words">{profile.nickname}</span>}
       leading={
         // like the avatar in the header on the band (HeaderMenu)
         <ProfileAvatar
-          name={profile.name}
+          name={profile.nickname}
           photoKey={profile.photoKey}
           className="size-12 md:size-16"
         />
@@ -153,6 +154,7 @@ function ProfileBand({
         </Button>
       }
     >
+      <p className="text-on-hero-muted">{profile.name}</p>
       {profile.interests.length ? (
         <ul
           aria-label="Zájmy"

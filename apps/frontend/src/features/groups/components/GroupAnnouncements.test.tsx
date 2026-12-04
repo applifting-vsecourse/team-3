@@ -15,14 +15,14 @@ const announcements = [
     subject: "Přes svátky se nehraje",
     body: "Poslední hra v roce bude 16. 12., pak pauza do 6. 1.\nAkce na leden založím do konce prosince.",
     createdAt: "2026-10-22T18:10:00Z",
-    sender: { id: "u-tomas", name: "Tomáš Dvořák" },
+    sender: { id: "u-tomas", nickname: "Tomáš Dvořák", fullName: null },
   },
   {
     id: "an1",
     subject: "Nové dresy",
     body: "Dresy jsou v šatně.",
     createdAt: "2026-10-01T16:00:00Z",
-    sender: { id: "u-tomas", name: "Tomáš Dvořák" },
+    sender: { id: "u-tomas", nickname: "Tomáš Dvořák", fullName: null },
   },
 ]
 

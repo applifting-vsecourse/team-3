@@ -22,7 +22,9 @@ const renderSignUp = () => {
 }
 
 const input = {
-  name: "Jana Malá",
+  firstName: "Jana",
+  lastName: "Malá",
+  nickname: "Janča",
   email: "jana@example.com",
   password: "hobbyhub2026",
   termsAccepted: true,
@@ -31,13 +33,16 @@ const input = {
 }
 
 describe("useSignUp", () => {
-  it("sends both consents, which the API wants (#153), and where the e-mail link leads", async () => {
+  it("sends the first name, surname and nickname (#346), both consents (#153) and where the e-mail link leads", async () => {
     const result = renderSignUp()
 
     await result.current.mutateAsync({ ...input, from: "/akce/e1" })
 
     expect(signUpEmail).toHaveBeenCalledWith({
       name: "Jana Malá",
+      firstName: "Jana",
+      lastName: "Malá",
+      nickname: "Janča",
       email: "jana@example.com",
       password: "hobbyhub2026",
       termsAccepted: true,

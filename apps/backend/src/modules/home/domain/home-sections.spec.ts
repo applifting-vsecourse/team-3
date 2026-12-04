@@ -47,7 +47,11 @@ const anEvent = (id: string, spec: EventSpec = {}): PublicEvent => {
       category: { id: 'c-sport', slug: 'sport', name: 'Sport', icon: 'ball' },
     },
     locality: { id: 'l-praha-3', slug: 'praha-3', name: 'Praha 3' },
-    organizer: { id: spec.organizerId ?? 'u-org', name: 'Petra' },
+    organizer: {
+      id: spec.organizerId ?? 'u-org',
+      name: 'Petra Nováková',
+      nickname: 'Petra',
+    },
     group: spec.groupId ? { id: spec.groupId, name: 'Parta' } : null,
     minParticipants: min,
     maxParticipants: max,

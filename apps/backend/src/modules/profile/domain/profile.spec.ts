@@ -3,6 +3,9 @@ import { selfProfile, type ProfileRow } from './profile';
 export const ownerRow = (): ProfileRow => ({
   id: 'owner',
   name: 'Jana Nová',
+  firstName: 'Jana',
+  lastName: 'Nová',
+  nickname: 'Jana N.',
   email: 'jana@example.com',
   emailVerified: true,
   bio: null,
@@ -39,6 +42,9 @@ describe('private profile projection (#178)', () => {
     expect(profile).toEqual({
       id: 'owner',
       name: 'Jana Nová',
+      firstName: 'Jana',
+      lastName: 'Nová',
+      nickname: 'Jana N.',
       email: 'jana@example.com',
       emailVerified: true,
       bio: null,

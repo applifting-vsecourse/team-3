@@ -55,9 +55,12 @@ export class MyEventResponseDto extends PublicEventResponseDto {
   })
   nextEvent!: NextEventResponseDto | null;
 
-  static fromDomain(event: MyEvent): MyEventResponseDto {
+  static fromDomain(
+    event: MyEvent,
+    close: ReadonlySet<string>,
+  ): MyEventResponseDto {
     return {
-      ...PublicEventResponseDto.fromDomain(event),
+      ...PublicEventResponseDto.fromDomain(event, close),
       status: event.status,
       myParticipation: event.myParticipation,
       isOnWaitlist: event.isOnWaitlist,

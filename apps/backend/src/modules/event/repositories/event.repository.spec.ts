@@ -124,19 +124,21 @@ describe('EventRepository', () => {
   });
 
   describe('findApprovedParticipants', () => {
-    it('asks only for approved participations and returns just id and name', async () => {
+    it('asks only for approved participations and returns just the id and the names (#346)', async () => {
       const prisma = mockDeep<PrismaService>();
       prisma.participation.findMany.mockResolvedValue([
-        { user: { id: 'u2', name: 'Jana' } },
+        { user: { id: 'u2', name: 'Jana', nickname: 'Jana' } },
       ] as never);
 
       await expect(
         new EventRepository(prisma, premiumOn).findApprovedParticipants('e1'),
-      ).resolves.toEqual([{ id: 'u2', name: 'Jana' }]);
+      ).resolves.toEqual([{ id: 'u2', name: 'Jana', nickname: 'Jana' }]);
       expect(prisma.participation.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { eventId: 'e1', status: 'approved' },
-          select: { user: { select: { id: true, name: true } } },
+          select: {
+            user: { select: { id: true, name: true, nickname: true } },
+          },
         }),
       );
     });
@@ -970,15 +972,35 @@ describe('EventRepository.findPendingRequests', () => {
     const prisma = mockDeep<PrismaService>();
     const updatedAt = new Date('2026-10-24T10:00:00.000Z');
     prisma.participation.findMany.mockResolvedValue([
-      { updatedAt, message: 'Ahoj', user: { id: 'u4', name: 'Jakub' } },
-      { updatedAt, message: null, user: { id: 'u5', name: 'Jana' } },
+      {
+        updatedAt,
+        message: 'Ahoj',
+        user: { id: 'u4', name: 'Jakub', nickname: 'Jakub' },
+      },
+      {
+        updatedAt,
+        message: null,
+        user: { id: 'u5', name: 'Jana', nickname: 'Jana' },
+      },
     ] as never);
 
     await expect(
       new EventRepository(prisma, premiumOn).findPendingRequests('e1'),
     ).resolves.toEqual([
-      { id: 'u4', name: 'Jakub', requestedAt: updatedAt, message: 'Ahoj' },
-      { id: 'u5', name: 'Jana', requestedAt: updatedAt, message: null },
+      {
+        id: 'u4',
+        name: 'Jakub',
+        nickname: 'Jakub',
+        requestedAt: updatedAt,
+        message: 'Ahoj',
+      },
+      {
+        id: 'u5',
+        name: 'Jana',
+        nickname: 'Jana',
+        requestedAt: updatedAt,
+        message: null,
+      },
     ]);
     expect(prisma.participation.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { eventId: 'e1', status: 'pending' } }),
@@ -1006,7 +1028,7 @@ describe('EventRepository.findEventDetail (#543)', () => {
         category: { id: 'c1', slug: 'sport', name: 'Sport', icon: 'ball' },
       },
       locality: { id: 'l1', slug: 'praha-9', name: 'Praha 9' },
-      organizer: { id: 'u1', name: 'Petra' },
+      organizer: { id: 'u1', name: 'Petra', nickname: 'Petra' },
       group: null,
       minParticipants: 4,
       maxParticipants: 10,
@@ -1163,7 +1185,7 @@ describe('EventRepository.findMyEvents', () => {
       category: { id: 'c1', slug: 'hry', name: 'Hry', icon: 'dice' },
     },
     locality: { id: 'l1', slug: 'praha-8', name: 'Praha 8' },
-    organizer: { id: 'u-org', name: 'Petra' },
+    organizer: { id: 'u-org', name: 'Petra', nickname: 'Petra' },
     group: null,
     _count: { participations: 2 },
     participations,
@@ -1574,7 +1596,7 @@ describe('EventRepository: the request message stays with the organizer (#175)',
       id: 'm1',
       ...input,
       createdAt: since,
-      sender: { id: 'u1', name: 'Petra' },
+      sender: { id: 'u1', name: 'Petra', nickname: 'Petra' },
     };
 
     const setup = (
@@ -1740,7 +1762,7 @@ describe('EventRepository – Proběhlé (#61)', () => {
         category: { id: 'c1', slug: 'sport', name: 'Sport', icon: 'run' },
       },
       locality: { id: 'l1', slug: 'praha', name: 'Praha' },
-      organizer: { id: 'u1', name: 'Petra' },
+      organizer: { id: 'u1', name: 'Petra', nickname: 'Petra' },
       group: null,
       _count: { participations: 1 },
     });

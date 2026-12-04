@@ -9,7 +9,7 @@ const CODE = "q3Zr1hXkE0bLw9yT2vNcAa"
 const FROM = encodeURIComponent(`/pozvanka/${CODE}`)
 const inviter = (upcomingEventsCount: number) => ({
   id: "u1",
-  name: "Tomáš Novák",
+  nickname: "Tomáš Novák",
   interests: ["Volejbal"],
   upcomingEventsCount,
 })

@@ -4,6 +4,8 @@ import {
   MESSAGE_BODY_MAX_LENGTH,
   MESSAGE_SUBJECT_MAX_LENGTH,
 } from '@/modules/event/domain/event-message';
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
+import { toPerson } from '@/modules/person/domain/person-name';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, TransformFnParams } from 'class-transformer';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
@@ -40,14 +42,6 @@ export class CreateEventMessageDto {
   body!: string;
 }
 
-class MessageSenderDto {
-  @ApiProperty()
-  id!: string;
-
-  @ApiProperty({ example: 'Petr Holub' })
-  name!: string;
-}
-
 export class EventMessageDto {
   @ApiProperty()
   id!: string;
@@ -63,17 +57,15 @@ export class EventMessageDto {
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
 
-  @ApiProperty({ type: MessageSenderDto })
-  sender!: MessageSenderDto;
+  @ApiProperty({ type: PersonResponseDto })
+  sender!: PersonResponseDto;
 
-  static fromDomain({
-    id,
-    subject,
-    body,
-    createdAt,
-    sender,
-  }: EventMessage): EventMessageDto {
-    return { id, subject, body, createdAt, sender: { ...sender } };
+  /** `close`: whose full name the viewer sees (#346). */
+  static fromDomain(
+    { id, subject, body, createdAt, sender }: EventMessage,
+    close: ReadonlySet<string>,
+  ): EventMessageDto {
+    return { id, subject, body, createdAt, sender: toPerson(sender, close) };
   }
 }
 
@@ -101,13 +93,14 @@ export class EventMessagesResponseDto {
   })
   remainingToday!: number | null;
 
-  static fromDomain({
-    messages,
-    total,
-    remainingToday,
-  }: EventMessages): EventMessagesResponseDto {
+  static fromDomain(
+    { messages, total, remainingToday }: EventMessages,
+    close: ReadonlySet<string>,
+  ): EventMessagesResponseDto {
     return {
-      messages: messages.map(EventMessageDto.fromDomain),
+      messages: messages.map((message) =>
+        EventMessageDto.fromDomain(message, close),
+      ),
       total,
       remainingToday,
     };

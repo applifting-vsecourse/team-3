@@ -1,5 +1,6 @@
 import { MailModule } from '@/core/email/mail.module';
 import { PrismaModule } from '@/core/prisma/prisma.module';
+import { PersonModule } from '@/modules/person/person.module';
 import { AuthModule } from '@/shared/auth/auth.module';
 import { Module } from '@nestjs/common';
 import { NotificationsController } from './controllers/notifications.controller';
@@ -23,7 +24,8 @@ import { RatingInvitationService } from './services/rating-invitation.service';
 @Module({
   // MailModule: the shared `EmailService`, the same transport as the account e-mails
   // AuthModule: the session guards of the centre's API
-  imports: [PrismaModule, MailModule, AuthModule],
+  // PersonModule: full name or nickname by who reads it (#346)
+  imports: [PrismaModule, MailModule, AuthModule, PersonModule],
   controllers: [NotificationsController],
   providers: [
     NotificationCenterService,

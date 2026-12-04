@@ -79,7 +79,11 @@ export class HomeResponseDto {
   })
   hasLocalityEvents!: boolean;
 
-  static fromDomain(home: HomeView): HomeResponseDto {
+  /** `close`: whose full name the viewer sees among the organizers (#346). */
+  static fromDomain(
+    home: HomeView,
+    close: ReadonlySet<string>,
+  ): HomeResponseDto {
     return {
       locality: home.locality,
       isWidened: home.isWidened,
@@ -92,7 +96,9 @@ export class HomeResponseDto {
             }
           : {
               key: section.key,
-              events: section.events.map(PublicEventResponseDto.fromDomain),
+              events: section.events.map((event) =>
+                PublicEventResponseDto.fromDomain(event, close),
+              ),
             },
       ),
     };

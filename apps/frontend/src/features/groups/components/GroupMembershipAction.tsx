@@ -17,6 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { personLabel } from "@/lib/person"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
@@ -197,7 +198,7 @@ export const hasMembershipAction = (group: GroupDetail): boolean =>
 function approverSentence(admins: GroupDetail["admins"]): string {
   const [only] = admins
   return admins.length === 1 && only
-    ? `Schválí nebo zamítne ji ${only.name}.`
+    ? `Schválí nebo zamítne ji ${personLabel(only)}.`
     : "Schválí nebo zamítne ji správa skupiny."
 }
 

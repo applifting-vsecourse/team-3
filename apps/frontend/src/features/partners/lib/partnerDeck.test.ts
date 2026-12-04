@@ -17,7 +17,7 @@ import {
 
 const partner = (id: string, changes: Partial<Partner> = {}): Partner => ({
   id,
-  name: `Člověk ${id}`,
+  nickname: `Člověk ${id}`,
   distanceBandKm: 5,
   sharedInterests: [{ id: "v", name: "Volejbal", slug: "volejbal" }],
   otherInterests: [],

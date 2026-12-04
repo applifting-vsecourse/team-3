@@ -11,8 +11,35 @@ import { toRatingSnapshot } from '@/modules/report/domain/report';
 
 export const ACCOUNT_EXPORT_VERSION = 1;
 
-/** Another person, as the app shows them: the name only. */
-const person = { select: { name: true } } as const;
+/**
+ * Another person, as the app shows them (#346): the full name when they are close to the person
+ * exporting, else the nickname (`exportedName`).
+ */
+const person = { select: { id: true, name: true, nickname: true } } as const;
+
+type ExportedPerson = { id: string; name: string; nickname: string };
+
+/** #346: how the export names another person: as the app names them to the one exporting. */
+const exportedName = (
+  other: ExportedPerson,
+  close: ReadonlySet<string>,
+): string => (close.has(other.id) ? other.name : other.nickname);
+
+/** #346: everyone the export names, for one PersonNameService.closeTo over all of them. */
+export function exportPeopleIds(rows: AccountExportRows): string[] {
+  return [
+    ...(rows.profile.invitedBy ? [rows.profile.invitedBy.id] : []),
+    ...rows.ratingsReceivedAsOrganizer.map(({ user }) => user.id),
+    ...rows.participantRatingsGiven.map(
+      ({ participation }) => participation.user.id,
+    ),
+    ...rows.friendships.flatMap(({ requester, addressee }) => [
+      requester.id,
+      addressee.id,
+    ]),
+    ...rows.partnerSkips.map(({ skipped }) => skipped.id),
+  ];
+}
 const eventRef = {
   select: { id: true, title: true, startsAt: true },
 } as const;
@@ -20,6 +47,9 @@ const eventRef = {
 export const exportProfileSelect = {
   id: true,
   name: true,
+  firstName: true,
+  lastName: true,
+  nickname: true,
   email: true,
   emailVerified: true,
   username: true,
@@ -286,6 +316,8 @@ export function toAccountExport(
   userId: string,
   rows: AccountExportRows,
   now: Date,
+  /** #346: whose full name the one exporting sees */
+  close: ReadonlySet<string>,
 ) {
   const { profile } = rows;
   return {
@@ -295,6 +327,9 @@ export function toAccountExport(
     profile: {
       id: profile.id,
       name: profile.name,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+      nickname: profile.nickname,
       email: profile.email,
       emailVerified: profile.emailVerified,
       username: profile.username,
@@ -329,7 +364,9 @@ export function toAccountExport(
       // Pozvánka od kamaráda (#406): my link's code, who invited me, how many I invited
       invite: {
         code: profile.inviteCode,
-        invitedBy: profile.invitedBy?.name ?? null,
+        invitedBy: profile.invitedBy
+          ? exportedName(profile.invitedBy, close)
+          : null,
         invitedAt: profile.invitedAt,
         invitedCount: profile._count.invitedUsers,
       },
@@ -368,19 +405,22 @@ export function toAccountExport(
       removedByModeration: deletedAt !== null,
     })),
     ratingsReceivedAsOrganizer: rows.ratingsReceivedAsOrganizer.map(
-      ({ user, ...rating }) => ({ ...rating, author: user.name }),
+      ({ user, ...rating }) => ({
+        ...rating,
+        author: exportedName(user, close),
+      }),
     ),
     participantRatingsGiven: rows.participantRatingsGiven.map(
       ({ deletedAt, participation, ...rating }) => ({
         ...rating,
-        participant: participation.user.name,
+        participant: exportedName(participation.user, close),
         removedByModeration: deletedAt !== null,
       }),
     ),
     friendships: rows.friendships.map((row) => {
       const sent = row.requesterId === userId;
       return {
-        person: (sent ? row.addressee : row.requester).name,
+        person: exportedName(sent ? row.addressee : row.requester, close),
         direction: sent ? 'sent' : 'received',
         // a quiet „no“ is the addressee's: the sender keeps seeing „Žádost odeslána“ (#307)
         status: sent && row.status === 'rejected' ? 'pending' : row.status,
@@ -390,7 +430,7 @@ export function toAccountExport(
     }),
     notifications: rows.notifications,
     partnerSkips: rows.partnerSkips.map(({ skipped, createdAt }) => ({
-      person: skipped.name,
+      person: exportedName(skipped, close),
       skippedAt: createdAt,
     })),
     friendRequestsSentAt: rows.friendRequestsLogged.map(

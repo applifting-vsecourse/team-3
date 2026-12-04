@@ -1,4 +1,6 @@
 import { EventsService } from '@/modules/event/services/events.service';
+import { peopleIds } from '@/modules/person/domain/person-name';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
 import { AuthenticatedUserGuard } from '@/shared/auth/guards/authenticated-user.guard';
@@ -32,7 +34,10 @@ import { MyEventsQueryDto } from './dto/my-events.query.dto';
   }),
 )
 export class MyEventsController {
-  constructor(private readonly eventsService: EventsService) {}
+  constructor(
+    private readonly eventsService: EventsService,
+    private readonly personNames: PersonNameService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -49,6 +54,11 @@ export class MyEventsController {
     @User() user: Identity,
   ): Promise<MyEventResponseDto[]> {
     const events = await this.eventsService.getMyEvents(user.id, query.tab);
-    return events.map(MyEventResponseDto.fromDomain);
+    // #346: whose full name I see among the organizers
+    const close = await this.personNames.closeTo(
+      user.id,
+      peopleIds(events.map((event) => event.organizer)),
+    );
+    return events.map((event) => MyEventResponseDto.fromDomain(event, close));
   }
 }

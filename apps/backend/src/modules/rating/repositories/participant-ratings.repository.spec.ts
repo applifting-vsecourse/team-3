@@ -29,10 +29,10 @@ const inputs = [
 ];
 const listed = [
   {
-    user: { id: 'u-jakub', name: 'Jakub' },
+    user: { id: 'u-jakub', name: 'Jakub', nickname: 'Jakub' },
     rating: { stars: 5, comment: 'Díky', updatedAt, deletedAt: null },
   },
-  { user: { id: 'u-lucie', name: 'Lucie' }, rating: null },
+  { user: { id: 'u-lucie', name: 'Lucie', nickname: 'Lucie' }, rating: null },
 ];
 
 // the transaction runs on the same mock, so the reads and the writes show up there
@@ -89,9 +89,10 @@ describe('RatingRepository – participant ratings (#66)', () => {
         {
           id: 'u-jakub',
           name: 'Jakub',
+          nickname: 'Jakub',
           rating: { stars: 5, comment: 'Díky', updatedAt, deletedAt: null },
         },
-        { id: 'u-lucie', name: 'Lucie', rating: null },
+        { id: 'u-lucie', name: 'Lucie', nickname: 'Lucie', rating: null },
       ]);
       expect(prisma.participation.findMany).toHaveBeenCalledWith(
         expect.objectContaining({

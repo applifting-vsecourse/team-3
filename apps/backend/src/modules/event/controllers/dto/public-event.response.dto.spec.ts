@@ -1,6 +1,9 @@
 import type { PublicEvent } from '@/modules/event/domain/event';
 import { PublicEventResponseDto } from './public-event.response.dto';
 
+// #346: a viewer close to nobody: names by the nickname alone
+const NOBODY: ReadonlySet<string> = new Set();
+
 const anEvent = (overrides: Partial<PublicEvent> = {}): PublicEvent => ({
   id: 'e1',
   title: 'Volejbal pro pokročilé',
@@ -18,7 +21,7 @@ const anEvent = (overrides: Partial<PublicEvent> = {}): PublicEvent => ({
     category: { id: 'c1', slug: 'sport', name: 'Sport', icon: 'ball' },
   },
   locality: { id: 'l1', slug: 'brno', name: 'Brno' },
-  organizer: { id: 'u-org', name: 'Petra' },
+  organizer: { id: 'u-org', name: 'Petra', nickname: 'Petra' },
   group: null,
   minParticipants: 6,
   maxParticipants: 12,
@@ -39,24 +42,26 @@ const anEvent = (overrides: Partial<PublicEvent> = {}): PublicEvent => ({
 describe('PublicEventResponseDto', () => {
   // QA-06: the landing page asks for a request instead of promising the event takes place
   it('sends how joining works, so a list card can tell a request from a sign-up', () => {
-    expect(PublicEventResponseDto.fromDomain(anEvent())).toMatchObject({
+    expect(PublicEventResponseDto.fromDomain(anEvent(), NOBODY)).toMatchObject({
       approvalMode: 'approval',
       missingToMin: 1,
     });
     expect(
-      PublicEventResponseDto.fromDomain(anEvent({ approvalMode: 'open' }))
-        .approvalMode,
+      PublicEventResponseDto.fromDomain(
+        anEvent({ approvalMode: 'open' }),
+        NOBODY,
+      ).approvalMode,
     ).toBe('open');
   });
 
   it('keeps the search keywords out of the API', () => {
     expect(
-      PublicEventResponseDto.fromDomain(anEvent()).activity,
+      PublicEventResponseDto.fromDomain(anEvent(), NOBODY).activity,
     ).not.toHaveProperty('keywords');
   });
 
   it('a visitor: no role and a public event (QA-06, QA-13)', () => {
-    expect(PublicEventResponseDto.fromDomain(anEvent())).toMatchObject({
+    expect(PublicEventResponseDto.fromDomain(anEvent(), NOBODY)).toMatchObject({
       viewerRole: null,
       membersOnly: false,
     });
@@ -66,14 +71,15 @@ describe('PublicEventResponseDto', () => {
     "sends the viewer's role %s (QA-06)",
     (viewerRole) => {
       expect(
-        PublicEventResponseDto.fromDomain(anEvent({ viewerRole })).viewerRole,
+        PublicEventResponseDto.fromDomain(anEvent({ viewerRole }), NOBODY)
+          .viewerRole,
       ).toBe(viewerRole);
     },
   );
 
   it('says a members-only event is one (QA-13)', () => {
     expect(
-      PublicEventResponseDto.fromDomain(anEvent({ membersOnly: true }))
+      PublicEventResponseDto.fromDomain(anEvent({ membersOnly: true }), NOBODY)
         .membersOnly,
     ).toBe(true);
   });

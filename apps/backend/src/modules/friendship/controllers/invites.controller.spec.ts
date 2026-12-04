@@ -31,7 +31,7 @@ describe('InvitesController (#406)', () => {
     const invites = mock<InviteService>();
     invites.inviter.mockResolvedValue({
       id: 'u1',
-      name: 'Tomáš Novák',
+      nickname: 'Tomáš N.',
       interests: ['Volejbal'],
       upcomingEventsCount: 2,
     });
@@ -40,7 +40,7 @@ describe('InvitesController (#406)', () => {
 
     expect(answer).toEqual({
       id: 'u1',
-      name: 'Tomáš Novák',
+      nickname: 'Tomáš N.',
       interests: ['Volejbal'],
       upcomingEventsCount: 2,
     });

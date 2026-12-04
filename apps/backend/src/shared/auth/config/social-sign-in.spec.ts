@@ -1,6 +1,7 @@
 import {
   googleCredentials,
   googleErrorUrl,
+  googleNames,
   signInProviders,
   socialSignInOptions,
 } from './social-sign-in';
@@ -83,6 +84,31 @@ describe('sign-in with Google (#154)', () => {
       await google.mapProfileToUser?.({ name: 'Jan Novák 2' } as never),
     ).toEqual({
       name: 'Jan Novák',
+    });
+  });
+
+  // #346: the first name and surname from Google, the nickname from the hook
+  it('takes the first name and surname from Google, with the name rule applied', async () => {
+    const google = socialSignInOptions({ ...both, frontendUrl }).socialProviders
+      ?.google;
+    if (!google || typeof google === 'function') throw new Error('no options');
+    expect(
+      await google.mapProfileToUser?.({
+        name: 'Jan Novák',
+        given_name: 'Jan 2',
+        family_name: 'Novák',
+      } as never),
+    ).toEqual({ name: 'Jan Novák', firstName: 'Jan', lastName: 'Novák' });
+  });
+
+  it('leaves the split to the hook when Google has no usable first name', () => {
+    expect(googleNames({ name: 'Jan Novák', given_name: '😀' })).toEqual({
+      name: 'Jan Novák',
+    });
+    expect(googleNames({ name: 'Jan', given_name: 'Jan' })).toEqual({
+      name: 'Jan',
+      firstName: 'Jan',
+      lastName: '',
     });
   });
 

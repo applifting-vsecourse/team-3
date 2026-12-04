@@ -1,10 +1,13 @@
 /// <reference types="vitest" />
+import { fileURLToPath } from "node:url"
 import tailwindcss from "@tailwindcss/vite"
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite"
 import react from "@vitejs/plugin-react"
 import { defineConfig, loadEnv } from "vite"
 import { checker } from "vite-plugin-checker"
 import svgr from "vite-plugin-svgr"
+
+import { ogActivityPhotos } from "./src/assets/activity-photos/og-photos"
 
 const DEV_PORT = 3050
 
@@ -22,6 +25,8 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       svgr(),
+      // the activity photos at a stable /og/aktivity/<slug>.webp for link previews (#511)
+      ogActivityPhotos(fileURLToPath(new URL("./src/assets/activity-photos", import.meta.url))),
       checker({
         typescript: true,
         eslint: {

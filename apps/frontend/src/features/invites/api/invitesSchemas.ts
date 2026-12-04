@@ -15,7 +15,8 @@ export type MyInvite = z.infer<typeof myInviteSchema>
  */
 export const inviterSchema = z.object({
   id: z.string(),
-  name: z.string(),
+  // #346: a visitor sees the inviter by the nickname alone
+  nickname: z.string(),
   interests: z.array(z.string()),
   upcomingEventsCount: z.number().int().nonnegative(),
 })

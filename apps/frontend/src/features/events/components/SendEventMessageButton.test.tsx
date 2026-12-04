@@ -21,7 +21,7 @@ const sent = {
   subject: "Hrajeme u menšího stolu",
   body: "Sraz v 17:50 u vchodu.",
   createdAt: "2026-11-08T10:00:00Z",
-  sender: { id: "u-petra", name: "Petra Nováková" },
+  sender: { id: "u-petra", nickname: "Petra Nováková", fullName: null },
 }
 
 const answer = (remainingToday: number | null) => ({

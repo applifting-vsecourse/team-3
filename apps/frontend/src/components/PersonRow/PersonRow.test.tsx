@@ -43,3 +43,26 @@ describe("PersonRow profile link", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
   })
 })
+
+describe("PersonRow full name (#346)", () => {
+  it("shows the full name after the nickname, outside the link's name, only when it came", async () => {
+    const { rerender } = await renderWithRouter(
+      <PersonRow
+        name="Petra N."
+        fullName="Petra Nováková"
+        userId="user-1"
+      />,
+    )
+    expect(screen.getByRole("link", { name: "Petra N." })).toBeInTheDocument()
+    expect(screen.getByText("Petra Nováková")).toBeInTheDocument()
+
+    rerender(
+      <PersonRow
+        name="Petra N."
+        fullName={null}
+        userId="user-1"
+      />,
+    )
+    expect(screen.queryByText("Petra Nováková")).not.toBeInTheDocument()
+  })
+})

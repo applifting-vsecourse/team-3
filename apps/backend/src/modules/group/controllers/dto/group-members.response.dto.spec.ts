@@ -6,6 +6,7 @@ describe('GroupMembersResponseDto.fromDomain', () => {
     const withMore = {
       userId: 'u-jakub',
       name: 'Jakub Král',
+      nickname: 'Kuba',
       role: 'member' as const,
       since,
       message: 'Ahoj',
@@ -13,15 +14,16 @@ describe('GroupMembersResponseDto.fromDomain', () => {
     };
 
     expect(
-      GroupMembersResponseDto.fromDomain({
-        requests: [withMore],
-        members: [],
-      }),
+      GroupMembersResponseDto.fromDomain(
+        { requests: [withMore], members: [] },
+        new Set(['u-jakub']),
+      ),
     ).toEqual({
       requests: [
         {
           userId: 'u-jakub',
-          name: 'Jakub Král',
+          nickname: 'Kuba',
+          fullName: 'Jakub Král',
           role: 'member',
           since,
           message: 'Ahoj',

@@ -2,6 +2,9 @@ import { computeCapacity } from '@/modules/event/domain/capacity';
 import { EventDetailView } from '@/modules/event/domain/event';
 import { EventDetailResponseDto } from './event-detail.response.dto';
 
+// #346: a viewer close to nobody: names by the nickname alone
+const NOBODY: ReadonlySet<string> = new Set();
+
 const aView = (overrides: Partial<EventDetailView> = {}): EventDetailView => ({
   id: 'e1',
   title: 'Deskovky po práci',
@@ -20,7 +23,7 @@ const aView = (overrides: Partial<EventDetailView> = {}): EventDetailView => ({
     category: { id: 'c1', slug: 'hry', name: 'Hry', icon: 'dice' },
   },
   locality: { id: 'l1', slug: 'praha-8', name: 'Praha 8' },
-  organizer: { id: 'u1', name: 'Petra' },
+  organizer: { id: 'u1', name: 'Petra', nickname: 'Petra' },
   group: null,
   minParticipants: 3,
   maxParticipants: 6,
@@ -54,17 +57,17 @@ const aView = (overrides: Partial<EventDetailView> = {}): EventDetailView => ({
 describe('EventDetailResponseDto.fromDomain', () => {
   it('passes on the e-mail for each sign-up as the service decided it (#86)', () => {
     expect(
-      EventDetailResponseDto.fromDomain(aView({ emailOnJoin: null }))
+      EventDetailResponseDto.fromDomain(aView({ emailOnJoin: null }), NOBODY)
         .emailOnJoin,
     ).toBeNull();
     expect(
-      EventDetailResponseDto.fromDomain(aView({ emailOnJoin: true }))
+      EventDetailResponseDto.fromDomain(aView({ emailOnJoin: true }), NOBODY)
         .emailOnJoin,
     ).toBe(true);
   });
 
   it('keeps a visitor at the count: participants stay null', () => {
-    const dto = EventDetailResponseDto.fromDomain(aView());
+    const dto = EventDetailResponseDto.fromDomain(aView(), NOBODY);
 
     expect(dto.participants).toBeNull();
     expect(dto.approvedCount).toBe(2);
@@ -72,48 +75,65 @@ describe('EventDetailResponseDto.fromDomain', () => {
     expect(dto.approvalMode).toBe('approval');
   });
 
-  it('passes the names on for a signed-in viewer', () => {
-    const participants = [{ id: 'u2', name: 'Jana' }];
+  it('passes the names on for a signed-in viewer, the full name only of the close (#346)', () => {
+    const participants = [
+      { id: 'u2', name: 'Jana Malá', nickname: 'Jana' },
+      { id: 'u3', name: 'Tomáš Dvořák', nickname: 'Tom' },
+    ];
 
     expect(
-      EventDetailResponseDto.fromDomain(aView({ participants })).participants,
-    ).toEqual(participants);
+      EventDetailResponseDto.fromDomain(
+        aView({ participants }),
+        new Set(['u2']),
+      ).participants,
+    ).toEqual([
+      { id: 'u2', nickname: 'Jana', fullName: 'Jana Malá' },
+      { id: 'u3', nickname: 'Tom', fullName: null },
+    ]);
   });
 
   it('says whether the API saw a signed-in viewer (#174)', () => {
-    expect(EventDetailResponseDto.fromDomain(aView()).viewerSignedIn).toBe(
-      false,
-    );
     expect(
-      EventDetailResponseDto.fromDomain(aView({ viewerSignedIn: true }))
+      EventDetailResponseDto.fromDomain(aView(), NOBODY).viewerSignedIn,
+    ).toBe(false);
+    expect(
+      EventDetailResponseDto.fromDomain(aView({ viewerSignedIn: true }), NOBODY)
         .viewerSignedIn,
     ).toBe(true);
   });
 
   it('passes on whether the viewer saved the event (PO-07, #546)', () => {
-    expect(EventDetailResponseDto.fromDomain(aView()).saved).toBe(false);
+    expect(EventDetailResponseDto.fromDomain(aView(), NOBODY).saved).toBe(
+      false,
+    );
     expect(
-      EventDetailResponseDto.fromDomain(aView({ saved: true })).saved,
+      EventDetailResponseDto.fromDomain(aView({ saved: true }), NOBODY).saved,
     ).toBe(true);
   });
 
   it('says whether the viewer manages the event (B-055)', () => {
-    expect(EventDetailResponseDto.fromDomain(aView()).canManage).toBe(false);
+    expect(EventDetailResponseDto.fromDomain(aView(), NOBODY).canManage).toBe(
+      false,
+    );
     expect(
-      EventDetailResponseDto.fromDomain(aView({ canManage: true })).canManage,
+      EventDetailResponseDto.fromDomain(aView({ canManage: true }), NOBODY)
+        .canManage,
     ).toBe(true);
   });
 
   it('sends the visibility: the detail of a group event says who sees it (A-05g)', () => {
     expect(
-      EventDetailResponseDto.fromDomain(aView({ visibility: 'members' }))
-        .visibility,
+      EventDetailResponseDto.fromDomain(
+        aView({ visibility: 'members' }),
+        NOBODY,
+      ).visibility,
     ).toBe('members');
   });
 
   it('says what the superadmin may do (#308)', () => {
     const dto = EventDetailResponseDto.fromDomain(
       aView({ canEdit: true, canModerate: true }),
+      NOBODY,
     );
     expect(dto.canEdit).toBe(true);
     expect(dto.canModerate).toBe(true);
@@ -121,7 +141,8 @@ describe('EventDetailResponseDto.fromDomain', () => {
 
   it('passes a hidden event on: only the superadmin gets it (#308)', () => {
     expect(
-      EventDetailResponseDto.fromDomain(aView({ status: 'hidden' })).status,
+      EventDetailResponseDto.fromDomain(aView({ status: 'hidden' }), NOBODY)
+        .status,
     ).toBe('hidden');
   });
 
@@ -129,9 +150,10 @@ describe('EventDetailResponseDto.fromDomain', () => {
     expect(
       EventDetailResponseDto.fromDomain(
         aView({ priceCzk: 0, level: 'beginner', whatToBring: 'Pití' }),
+        NOBODY,
       ),
     ).toMatchObject({ priceCzk: 0, level: 'beginner', whatToBring: 'Pití' });
-    expect(EventDetailResponseDto.fromDomain(aView())).toMatchObject({
+    expect(EventDetailResponseDto.fromDomain(aView(), NOBODY)).toMatchObject({
       priceCzk: null,
       level: null,
       whatToBring: null,
@@ -140,7 +162,7 @@ describe('EventDetailResponseDto.fromDomain', () => {
 
   it('refuses a deleted event, which must have been 404', () => {
     expect(() =>
-      EventDetailResponseDto.fromDomain(aView({ status: 'deleted' })),
+      EventDetailResponseDto.fromDomain(aView({ status: 'deleted' }), NOBODY),
     ).toThrow();
   });
 });

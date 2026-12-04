@@ -21,8 +21,8 @@ const group: GroupDetail = {
   description: null,
   status: "active",
   admins: [
-    { id: "u-lucie", name: "Lucie Svobodová" },
-    { id: "u-tomas", name: "Tomáš Dvořák" },
+    { id: "u-lucie", nickname: "Lucie Svobodová", fullName: null },
+    { id: "u-tomas", nickname: "Tomáš Dvořák", fullName: null },
   ],
   viewerMembership: null,
 }
