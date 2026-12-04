@@ -1,6 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { ConsoleLogger } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { mock } from 'jest-mock-extended';
 import { requestLogging } from './request-logging';
 
 describe('requestLogging', () => {
@@ -10,13 +11,13 @@ describe('requestLogging', () => {
 
   it('correlates the response and log without recording request data', () => {
     const log = jest.spyOn(ConsoleLogger.prototype, 'log').mockImplementation();
-    const request = {
+    const request = mock<Request>({
       method: 'POST',
       originalUrl: '/api/resource?email=person@example.test',
       ip: '192.0.2.1',
       headers: { 'x-request-id': 'untrusted-input' },
       body: { email: 'person@example.test' },
-    } as Request;
+    });
     const setHeader = jest.fn<void, [string, string]>();
     const response = Object.assign(new EventEmitter(), {
       setHeader,
