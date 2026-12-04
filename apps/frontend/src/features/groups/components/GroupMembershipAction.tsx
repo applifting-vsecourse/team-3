@@ -98,9 +98,11 @@ export function GroupMembershipAction({
     // #469: one row — the status, leaving as a quiet secondary behind a confirmation, and the
     // primary for what a member does next: bring someone along. A-08e had „Odejít ze skupiny“ as
     // the bar's only button with a sentence under it, about 170 px over the bottom navigation.
+    // under 380 px „Odejít“ is its icon alone (as „Hledat“ on /akce); where the row still doesn't
+    // fit (320 px, review #578), the primary wraps below, full width, instead of overflowing
     return (
-      <div className="flex items-center gap-2">
-        <p className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
           <Check
             aria-hidden
             className="size-4 shrink-0"
@@ -115,7 +117,7 @@ export function GroupMembershipAction({
           path={ROUTES.groupDetail.replace("$groupId", encodeURIComponent(group.id))}
           name={group.name}
           variant="default"
-          className="ml-auto h-11"
+          className="ml-auto h-11 max-[359px]:grow"
         />
       </div>
     )
@@ -279,12 +281,12 @@ function LeaveGroupButton({ isPending, onConfirm }: { isPending: boolean; onConf
         <Button
           variant="ghost"
           // DESIGN › Accessibility: a 40 px target on a phone
-          className="h-11 px-3"
+          className="h-11 px-3 max-[379px]:w-11"
           aria-label="Odejít ze skupiny"
           disabled={isPending}
         >
           {isPending ? <Loader2 className="animate-spin" /> : <LogOut />}
-          Odejít
+          <span className="max-[379px]:sr-only">Odejít</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
