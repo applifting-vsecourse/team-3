@@ -187,7 +187,7 @@ export type GroupRequestNotification = Extract<
 /** What the e-mails about a request to join a group need to know of the group. */
 export type NotifiedGroup = { id: string; name: string };
 
-/** An admin removed or blocked a member (#63): in the centre only, no e-mail. */
+/** An admin removed or blocked a member (#63): in the centre and by e-mail, no switch turns it off. */
 export type GroupMemberRemovedNotification = Extract<
   Notification,
   { type: 'group-member-removed' }
