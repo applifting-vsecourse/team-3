@@ -98,8 +98,9 @@ export function GroupMembershipAction({
     // #469: one row — the status, leaving as a quiet secondary behind a confirmation, and the
     // primary for what a member does next: bring someone along. A-08e had „Odejít ze skupiny“ as
     // the bar's only button with a sentence under it, about 170 px over the bottom navigation.
-    // under 380 px „Odejít“ is its icon alone (as „Hledat“ on /akce); where the row still doesn't
-    // fit (320 px, review #578), the primary wraps below, full width, instead of overflowing
+    // under 380 px „Odejít“ is its icon alone (as „Hledat“ on /akce). The primary takes the rest
+    // of the row, so wherever it doesn't fit (320 px, 380–383 px) it wraps below, full width,
+    // instead of overflowing or standing alone on the right (review #578)
     return (
       <div className="flex flex-wrap items-center gap-2">
         <p className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
@@ -117,7 +118,7 @@ export function GroupMembershipAction({
           path={ROUTES.groupDetail.replace("$groupId", encodeURIComponent(group.id))}
           name={group.name}
           variant="default"
-          className="ml-auto h-11 max-[359px]:grow"
+          className="h-11 grow"
         />
       </div>
     )
