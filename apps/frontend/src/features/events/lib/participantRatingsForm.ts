@@ -180,3 +180,38 @@ export function rowDescription(row: ParticipantRow): string {
       : " bez komentáře"
   return `${row.isEdited ? "Upraveno" : "Uloženo"}: ${starsWord(row.stars)}${comment}`
 }
+
+/** The ratings saving would send: stars and comment by participant. */
+const ratingsKey = (inputs: ParticipantRatingInput[]): Map<string, string> =>
+  new Map(inputs.map((one) => [one.participantId, `${one.stars}:${one.comment ?? ""}`]))
+
+type UnsavedRatingsArgs = {
+  rows: ParticipantRow[]
+  common: CommonRating
+  participants: RatedParticipant[]
+  lastSaved?: ParticipantRatingInput[] | null
+}
+
+/**
+ * How many ratings leaving the page would lose (#332): the participants whose rating saving would
+ * send differs from what the page shows when it opens again — the ratings as saved, read back as
+ * `initialForm` does. So an untouched page has none (5★ for everyone shown, nothing saved, is what
+ * it opens with again), nor stars changed and put back, nor a comment typed and deleted; a new
+ * common comment counts everyone who follows it. Only what saving would send counts: a
+ * participant left out after a refusal or with a deleted rating isn't sent, so there is nothing of
+ * theirs to lose. `lastSaved` is what was just saved: until the list is read again (an answer that
+ * couldn't be read), that is what the page shows when it opens.
+ */
+export function countUnsavedRatings({
+  rows,
+  common,
+  participants,
+  lastSaved = null,
+}: UnsavedRatingsArgs): number {
+  const reopened = initialForm(participants)
+  const saved = ratingsKey(toInputs(reopened.rows, reopened.common))
+  const justSaved = lastSaved === null ? null : ratingsKey(lastSaved)
+  return [...ratingsKey(toInputs(rows, common))].filter(
+    ([id, rating]) => saved.get(id) !== rating && justSaved?.get(id) !== rating,
+  ).length
+}
