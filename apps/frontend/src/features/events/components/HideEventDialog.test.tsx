@@ -43,7 +43,7 @@ describe("HideEventDialog (#308)", () => {
     expect(confirm).toHaveAttribute("data-variant", "default")
   })
 
-  it("says it is no cancellation: nobody is e-mailed and it can be restored", async () => {
+  it("says who is e-mailed and that it can be restored (#464)", async () => {
     render(
       <HideEventDialog
         isPending={false}
@@ -53,7 +53,10 @@ describe("HideEventDialog (#308)", () => {
 
     const dialog = await open()
 
-    expect(dialog).toHaveTextContent("Nikomu nepřijde e-mail a akci jde kdykoli obnovit.")
+    expect(dialog).toHaveTextContent(
+      "Organizátor dostane e-mail s důvodem, účastníci a čekající e-mail bez důvodu. Akci jde kdykoli obnovit.",
+    )
+    expect(dialog).not.toHaveTextContent("Nikomu nepřijde e-mail")
   })
 
   it("deactivates with the trimmed reason and closes", async () => {

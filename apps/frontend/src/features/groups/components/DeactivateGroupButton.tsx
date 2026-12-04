@@ -57,7 +57,7 @@ export function DeactivateGroupButton({
         <DialogHeader>
           <DialogTitle>Deaktivovat skupinu?</DialogTitle>
           <DialogDescription>
-            {/* Figma D-07a; „a členům přijde e-mail“ waits for the e-mail service (#177) */}
+            {/* Figma D-07a (revised 30. 11.): the dialog doesn't mention the e-mail the members get (#463) */}
             {groupName} zmizí z hledání a nikdo nový se nepřidá. Nadcházející akce skupiny se zruší.
             Členové i proběhlé akce zůstanou.{" "}
             {/* #466: keeping the group is handing it over; in the description, so a screen

@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import { CLUSTER_SIZE, clusterHtml, PIN_BOX, pinHtml, type PinVariant } from "./mapPin"
+import { OSM_ATTRIBUTION } from "./osmAttribution"
 import { PinClusters, spreadSamePlace } from "./pinClusters"
 import { StopZoomOnUnmount } from "./StopZoomOnUnmount"
 import { createUserMoveTracker } from "./userMoveTracker"
@@ -159,7 +160,11 @@ export function MapView({
         boxZoom={!isScrollSafe}
         className="size-full bg-muted"
       >
-        <AttributionControl position="bottomright" />
+        <AttributionControl
+          position="bottomright"
+          // no „Leaflet“ link: a shorter strip to hit by mistake (osmAttribution.ts)
+          prefix={false}
+        />
         {hasZoomControl ? (
           // Czech names: Leaflet's „Zoom in“ / „Zoom out“ would be the title and the label read
           // out (review #416)
@@ -170,7 +175,7 @@ export function MapView({
           />
         ) : null}
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          attribution={OSM_ATTRIBUTION}
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         {/* leaving the page mid-zoom must not throw (Leaflet 1.9) */}

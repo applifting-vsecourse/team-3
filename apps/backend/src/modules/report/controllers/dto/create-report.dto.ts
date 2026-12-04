@@ -22,10 +22,12 @@ const trimToNull = ({ value }: TransformFnParams): unknown => {
   return trimmed === '' ? null : trimmed;
 };
 
-/** POST /reports — „Nahlásit“ (#542). */
+/** POST /reports — „Nahlásit“ (#542, #67). */
 export class CreateReportDto {
   @ApiProperty({ enum: REPORT_TARGET_TYPES, example: 'event' })
-  @IsIn(REPORT_TARGET_TYPES, { message: 'Nahlásit jde akci nebo uživatele.' })
+  @IsIn(REPORT_TARGET_TYPES, {
+    message: 'Nahlásit jde akci, uživatele, skupinu nebo hodnocení.',
+  })
   targetType!: ReportTargetType;
 
   @ApiProperty({ example: 'cmh1x2y3z0000abcd' })

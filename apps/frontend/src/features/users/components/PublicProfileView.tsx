@@ -45,6 +45,7 @@ export function PublicProfileView({
   renderUpcomingEvent,
   inviteWall,
   report,
+  renderRatingReport,
 }: {
   profile?: PublicProfile
   isLoading?: boolean
@@ -65,6 +66,8 @@ export function PublicProfileView({
   inviteWall?: ReactNode
   /** „Nahlásit uživatele“ (#542): quiet, under both columns; the route decides who gets it. */
   report?: ReactNode
+  /** „Nahlásit“ under a rating's comment (#67), from the reports feature; the route decides. */
+  renderRatingReport?: (rating: PublicProfile["participantRatings"][number]) => ReactNode
 }) {
   if (isNotFound) {
     return (
@@ -204,6 +207,7 @@ export function PublicProfileView({
                     >
                       {rating.event.title}
                     </Link>
+                    {renderRatingReport?.(rating)}
                   </li>
                 ))}
               </ul>
