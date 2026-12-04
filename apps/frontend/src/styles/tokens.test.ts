@@ -92,6 +92,7 @@ const EDGE_PAIRS: [string, string][] = [
   ["full", "card"], // full bar covers the whole track
   ["hero", "background"], // bottom edge of the band, „Jak to funguje“, „Nic pro tebe?“
   ["tile-on-hero", "hero"], // activity tile on the band
+  ["hero", "card"], // the highlighted item of a menu (dropdown) is the dark band colour
   ["avatar-self", "card"],
   ["foreground", "card"], // full rating star
   ["ring", "background"], // focus ring
