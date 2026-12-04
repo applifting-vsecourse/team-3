@@ -53,7 +53,7 @@ export class PartnerRepository {
       where,
       select: {
         id: true,
-        name: true,
+        nickname: true,
         homeLocality: { select: { lat: true, lng: true } },
         interests: {
           select: {

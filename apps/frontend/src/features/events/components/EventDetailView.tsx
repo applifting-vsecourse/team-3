@@ -561,7 +561,8 @@ function EventOrganizer({ event, group }: { event: EventDetail; group?: ReactNod
             A verb, not „Organizátor“, so it fits any name (DESIGN.md › Copy).
             Figma's „Organizátor · ★ 4,5 (6 hodnocení)“ comes with the ratings (#66). */}
         <PersonRow
-          name={event.organizer.name}
+          name={event.organizer.nickname}
+          fullName={event.organizer.fullName}
           userId={event.organizer.id}
           description={event.approvalMode === "approval" ? "Schvaluje žádosti o účast" : undefined}
         />

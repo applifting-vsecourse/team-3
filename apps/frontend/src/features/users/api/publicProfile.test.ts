@@ -6,7 +6,8 @@ import { publicProfileQueryOptions, publicProfileSchema, publicUserKeys } from "
 
 const response = {
   id: "user",
-  name: "Jana",
+  nickname: "Jana",
+  fullName: null,
   interests: [],
   participantSummary: { average: null, count: 0 },
   organizerSummary: { average: null, count: 0 },

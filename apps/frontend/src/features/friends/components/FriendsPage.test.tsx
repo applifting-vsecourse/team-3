@@ -18,7 +18,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const person = (id: string, name: string, interests: string[] = []) => ({
   id,
-  name,
+  nickname: name,
+  fullName: null,
   interests: interests.map((interest) => ({ id: interest, name: interest })),
 })
 const lists = (changes: Partial<FriendLists> = {}): FriendLists => ({

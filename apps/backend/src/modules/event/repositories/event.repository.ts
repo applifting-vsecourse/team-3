@@ -118,7 +118,7 @@ async function hasActiveMembershipLocked(
 export const publicEventInclude = {
   activity: { include: { category: true } },
   locality: true,
-  organizer: { select: { id: true, name: true } },
+  organizer: { select: { id: true, name: true, nickname: true } },
   group: { select: { id: true, name: true } },
   _count: {
     select: { participations: { where: { status: 'approved' } } },
@@ -134,7 +134,7 @@ const messageSelect = {
   subject: true,
   body: true,
   createdAt: true,
-  sender: { select: { id: true, name: true } },
+  sender: { select: { id: true, name: true, nickname: true } },
 } satisfies Prisma.EventMessageSelect;
 
 /**
@@ -424,7 +424,7 @@ export class EventRepository {
   async findApprovedParticipants(eventId: string): Promise<EventParticipant[]> {
     const participations = await this.prisma.participation.findMany({
       where: { eventId, status: 'approved' },
-      select: { user: { select: { id: true, name: true } } },
+      select: { user: { select: { id: true, name: true, nickname: true } } },
       orderBy: [{ approvedAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
     });
     return participations.map((participation) => participation.user);
@@ -440,7 +440,7 @@ export class EventRepository {
       select: {
         updatedAt: true,
         message: true,
-        user: { select: { id: true, name: true } },
+        user: { select: { id: true, name: true, nickname: true } },
       },
       orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
     });

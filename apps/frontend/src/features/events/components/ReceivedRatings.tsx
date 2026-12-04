@@ -101,7 +101,8 @@ export function ReceivedRatings({
                   className="border-b border-border py-3 last:border-b-0"
                 >
                   <PersonRow
-                    name={rating.author.name}
+                    name={rating.author.nickname}
+                    fullName={rating.author.fullName}
                     userId={rating.author.id}
                     description={`akce ★ ${rating.eventStars} · ${organizerWord} ★ ${rating.organizerStars}`}
                     quote={rating.comment}

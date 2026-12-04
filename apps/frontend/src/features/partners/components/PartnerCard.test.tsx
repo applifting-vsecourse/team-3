@@ -8,7 +8,7 @@ import { PartnerCard } from "@/features/partners/components/PartnerCard"
 
 const partner = (changes: Partial<Partner> = {}): Partner => ({
   id: "tomas",
-  name: "Tomáš Novák",
+  nickname: "Tomáš Novák",
   distanceBandKm: 5,
   sharedInterests: [{ id: "volejbal", name: "Volejbal", slug: "volejbal" }],
   otherInterests: [],

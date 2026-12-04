@@ -1,4 +1,5 @@
 import { EVENT_MAX_PARTICIPANTS } from '@/modules/event/controllers/dto/create-event.dto';
+import { personName } from '@/modules/person/domain/person-name';
 import {
   RATING_STARS_MAX,
   RATING_STARS_MIN,
@@ -123,8 +124,17 @@ export class RatedParticipantDto {
   @ApiProperty()
   id!: string;
 
-  @ApiProperty({ example: 'Jakub Král' })
-  name!: string;
+  @ApiProperty({ description: 'What everyone sees (#346)', example: 'Kuba' })
+  nickname!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'First name and surname (#346): the organizer sees them of an approved participant',
+    example: 'Jakub Král',
+  })
+  fullName!: string | null;
 
   @ApiProperty({
     type: GivenParticipantRatingDto,
@@ -138,15 +148,13 @@ export class RatedParticipantDto {
   })
   ratingDeleted!: boolean;
 
-  static fromDomain({
-    id,
-    name,
-    rating,
-    ratingDeleted,
-  }: RatedParticipant): RatedParticipantDto {
+  static fromDomain(
+    { id, name, nickname, rating, ratingDeleted }: RatedParticipant,
+    close: ReadonlySet<string>,
+  ): RatedParticipantDto {
     return {
       id,
-      name,
+      ...personName({ id, name, nickname }, close),
       rating: rating ? GivenParticipantRatingDto.fromDomain(rating) : null,
       ratingDeleted,
     };
@@ -178,13 +186,15 @@ export class ParticipantRatingsResponseDto {
   })
   refusal!: EventNotRatable | null;
 
-  static fromDomain({
-    participants,
-    ratableUntil,
-    refusal,
-  }: ParticipantRatings): ParticipantRatingsResponseDto {
+  /** `close`: whose full name the organizer sees (#346). */
+  static fromDomain(
+    { participants, ratableUntil, refusal }: ParticipantRatings,
+    close: ReadonlySet<string>,
+  ): ParticipantRatingsResponseDto {
     return {
-      participants: participants.map(RatedParticipantDto.fromDomain),
+      participants: participants.map((participant) =>
+        RatedParticipantDto.fromDomain(participant, close),
+      ),
       ratableUntil,
       refusal,
     };

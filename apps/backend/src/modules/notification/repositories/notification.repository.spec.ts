@@ -309,15 +309,16 @@ describe('NotificationRepository', () => {
     });
   });
 
-  describe('findPersonName', () => {
-    it('gives the name, or null for nobody', async () => {
+  describe('findPersonNames (#346)', () => {
+    it('gives the full name and the nickname, or null for nobody', async () => {
       const prisma = mockDeep<PrismaService>();
       const repository = new NotificationRepository(prisma);
-      prisma.user.findUnique.mockResolvedValueOnce({ name: 'Jana' } as never);
+      const names = { name: 'Jana Malá', nickname: 'Jana' };
+      prisma.user.findUnique.mockResolvedValueOnce(names as never);
       prisma.user.findUnique.mockResolvedValueOnce(null);
 
-      await expect(repository.findPersonName('u2')).resolves.toBe('Jana');
-      await expect(repository.findPersonName('u9')).resolves.toBeNull();
+      await expect(repository.findPersonNames('u2')).resolves.toEqual(names);
+      await expect(repository.findPersonNames('u9')).resolves.toBeNull();
     });
   });
 

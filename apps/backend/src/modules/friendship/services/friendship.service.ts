@@ -26,6 +26,7 @@ import {
 import { FriendshipRepository } from '@/modules/friendship/repositories/friendship.repository';
 import { FriendRequestLimitRepository } from '@/modules/friendship/repositories/request-limit.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { PremiumService } from '@/modules/premium/services/premium.service';
 import {
   BadRequestException,
@@ -101,6 +102,7 @@ export class FriendshipService {
     private readonly notifications: NotificationService,
     private readonly limits: FriendRequestLimitRepository,
     private readonly premium: PremiumService,
+    private readonly personNames: PersonNameService,
   ) {}
 
   /** „Přidat do přátel“: a request, or accepting the other's (one row per pair). */
@@ -214,6 +216,14 @@ export class FriendshipService {
 
   /** „Lidé, které znám“: friends, requests waiting for me, my requests. */
   async lists(viewerId: string): Promise<FriendLists> {
-    return friendLists(await this.repository.list(viewerId), viewerId);
+    const rows = await this.repository.list(viewerId);
+    // #346: whose full name the viewer sees among those of the requests
+    const close = await this.personNames.closeTo(
+      viewerId,
+      rows.map((row) =>
+        row.requesterId === viewerId ? row.addresseeId : row.requesterId,
+      ),
+    );
+    return friendLists(rows, viewerId, close);
   }
 }

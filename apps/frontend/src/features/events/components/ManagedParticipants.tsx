@@ -93,7 +93,8 @@ export function ManagedParticipants({
           {participants.map((participant) => (
             <li key={participant.id}>
               <PersonRow
-                name={participant.name}
+                name={participant.nickname}
+                fullName={participant.fullName}
                 userId={participant.id}
               />
             </li>

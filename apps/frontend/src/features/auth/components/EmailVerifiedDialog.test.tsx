@@ -23,6 +23,7 @@ const verified: SessionUser = {
   id: "u1",
   email: "jana.novakova@example.com",
   name: "Jana Nováková",
+  nickname: "Jana N.",
   username: "",
   emailVerified: true,
 }

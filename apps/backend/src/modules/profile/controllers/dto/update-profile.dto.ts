@@ -22,11 +22,27 @@ const VISIBILITY =
 
 export class UpdateProfileDto {
   @ApiPropertyOptional({
-    description: 'Display name, using the sign-up name policy',
+    description:
+      'First name (#346), the sign-up name policy; the full name (name) is made of it and the surname',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsString()
-  name?: string;
+  firstName?: string;
+
+  @ApiPropertyOptional({
+    description: 'Surname (#346), the sign-up name policy',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  lastName?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Nickname (#346): 2–30 characters, everyone sees it, need not be unique',
+  })
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  nickname?: string;
 
   @ApiPropertyOptional({
     type: String,

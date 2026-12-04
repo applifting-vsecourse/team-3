@@ -114,12 +114,12 @@ export function PublicProfileView({
   return (
     <>
       <PageBand
-        title={<span className="break-words">{profile.name}</span>}
+        title={<span className="break-words">{profile.nickname}</span>}
         back={BACK}
         // the photo when the person shows it to this viewer (#64), else the initials as on /profil
         leading={
           <BandAvatar
-            name={profile.name}
+            name={profile.nickname}
             photoKey={profile.photoKey}
           />
         }
@@ -128,6 +128,8 @@ export function PublicProfileView({
           organizer: profile.organizerSummary,
         })}
       >
+        {/* #346: the full name only when the API sends it, i.e. the viewer is close to the person */}
+        {profile.fullName ? <p className="text-on-hero-muted">{profile.fullName}</p> : null}
         <section
           aria-label="Zájmy"
           className="flex flex-wrap gap-2"
@@ -187,7 +189,8 @@ export function PublicProfileView({
                   >
                     {rating.author ? (
                       <PersonRow
-                        name={rating.author.name}
+                        name={rating.author.nickname}
+                        fullName={rating.author.fullName}
                         userId={rating.author.id}
                       />
                     ) : (

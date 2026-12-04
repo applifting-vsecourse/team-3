@@ -1,3 +1,5 @@
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
+import { toPerson } from '@/modules/person/domain/person-name';
 import {
   EVENT_RATING_SHOWN_REFUSALS,
   EventRating,
@@ -142,8 +144,12 @@ export class RatedEventDto {
   activity!: RatedEventActivityDto;
   @ApiProperty({ type: RatedEventLocalityDto })
   locality!: RatedEventLocalityDto;
-  @ApiProperty({ type: RatedEventPersonDto, description: 'Who created it' })
-  organizer!: RatedEventPersonDto;
+  @ApiProperty({
+    type: PersonResponseDto,
+    description:
+      'Who created it: the nickname, the full name only to the close (#346)',
+  })
+  organizer!: PersonResponseDto;
   @ApiProperty({
     type: RatedEventPersonDto,
     nullable: true,
@@ -173,7 +179,10 @@ export class RatedEventDto {
   })
   imageKey!: string | null;
 
-  static fromDomain(event: RatedEvent): RatedEventDto {
+  static fromDomain(
+    event: RatedEvent,
+    close: ReadonlySet<string>,
+  ): RatedEventDto {
     return {
       id: event.id,
       title: event.title,
@@ -188,7 +197,7 @@ export class RatedEventDto {
         category: { ...event.activity.category },
       },
       locality: { ...event.locality },
-      organizer: { id: event.organizer.id, name: event.organizer.name },
+      organizer: toPerson(event.organizer, close),
       group: event.group
         ? { id: event.group.id, name: event.group.name }
         : null,
@@ -228,14 +237,13 @@ export class MyEventRatingResponseDto {
   })
   refusal!: EventRatingRefusal | null;
 
-  static fromDomain({
-    event,
-    rating,
-    ratableUntil,
-    refusal,
-  }: MyEventRating): MyEventRatingResponseDto {
+  /** `close`: whether the viewer sees the organizer's full name (#346). */
+  static fromDomain(
+    { event, rating, ratableUntil, refusal }: MyEventRating,
+    close: ReadonlySet<string>,
+  ): MyEventRatingResponseDto {
     return {
-      event: RatedEventDto.fromDomain(event),
+      event: RatedEventDto.fromDomain(event, close),
       rating: rating ? EventRatingDto.fromDomain(rating) : null,
       ratableUntil,
       refusal,

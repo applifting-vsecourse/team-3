@@ -272,7 +272,9 @@ describe("signing in needs a verified e-mail (#236)", () => {
     signUpEmail.mockResolvedValue({ data: { token: null, user: {} }, error: null })
     const { app, queryClient } = await renderApp("/signup?from=%2Fakce%2Fe1")
 
-    await userEvent.type(await screen.findByLabelText("Jméno *"), "Jana Malá")
+    await userEvent.type(await screen.findByLabelText("Jméno *"), "Jana")
+    await userEvent.type(screen.getByLabelText("Příjmení *"), "Malá")
+    await userEvent.type(screen.getByLabelText("Přezdívka *"), "Janča")
     await userEvent.type(screen.getByLabelText("E-mail *"), "jana@example.com")
     await userEvent.type(screen.getByLabelText("Heslo *"), "hobbyhub2026")
     await userEvent.type(screen.getByLabelText("Heslo znovu *"), "hobbyhub2026")

@@ -26,7 +26,11 @@ const setup = () => {
 describe("useDecideRequest (#53)", () => {
   it("sends one request's id, puts the answer on the page and refetches the detail and the list", async () => {
     vi.mocked(api.post).mockReturnValue({
-      json: () => Promise.resolve({ participants: [{ id: "u5", name: "Jakub" }], requests: [] }),
+      json: () =>
+        Promise.resolve({
+          participants: [{ id: "u5", nickname: "Jakub", fullName: null }],
+          requests: [],
+        }),
     } as never)
     const { queryClient, invalidate, result } = setup()
 
@@ -37,7 +41,7 @@ describe("useDecideRequest (#53)", () => {
       json: { userIds: ["u5"] },
     })
     expect(queryClient.getQueryData(["events", "participants", "e1", "u1"])).toEqual({
-      participants: [{ id: "u5", name: "Jakub" }],
+      participants: [{ id: "u5", nickname: "Jakub", fullName: null }],
       requests: [],
     })
     // an approval takes a place: the capacity on the detail and in the list changes
@@ -47,7 +51,11 @@ describe("useDecideRequest (#53)", () => {
 
   it("stays pending until the detail is back, so „Schválit“ waits for the new capacity", async () => {
     vi.mocked(api.post).mockReturnValue({
-      json: () => Promise.resolve({ participants: [{ id: "u5", name: "Jakub" }], requests: [] }),
+      json: () =>
+        Promise.resolve({
+          participants: [{ id: "u5", nickname: "Jakub", fullName: null }],
+          requests: [],
+        }),
     } as never)
     const { queryClient, result } = setup()
     let detailBack: (() => void) | undefined
@@ -90,7 +98,11 @@ describe("useDecideRequest (#53)", () => {
 
   it("the page's poll of the lists, still on its way, doesn't bring the decided request back", async () => {
     vi.mocked(api.post).mockReturnValue({
-      json: () => Promise.resolve({ participants: [{ id: "u5", name: "Jakub" }], requests: [] }),
+      json: () =>
+        Promise.resolve({
+          participants: [{ id: "u5", nickname: "Jakub", fullName: null }],
+          requests: [],
+        }),
     } as never)
     const { queryClient, result } = setup()
     let staleBack: (() => void) | undefined
@@ -99,7 +111,11 @@ describe("useDecideRequest (#53)", () => {
       queryKey: ["events", "participants", "e1", "u1"],
       queryFn: () =>
         new Promise((resolve) => {
-          staleBack = () => resolve({ participants: [], requests: [{ id: "u5", name: "Jakub" }] })
+          staleBack = () =>
+            resolve({
+              participants: [],
+              requests: [{ id: "u5", nickname: "Jakub", fullName: null }],
+            })
         }),
     })
     const unsubscribe = lists.subscribe(vi.fn())
@@ -112,7 +128,7 @@ describe("useDecideRequest (#53)", () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
 
     expect(queryClient.getQueryData(["events", "participants", "e1", "u1"])).toEqual({
-      participants: [{ id: "u5", name: "Jakub" }],
+      participants: [{ id: "u5", nickname: "Jakub", fullName: null }],
       requests: [],
     })
     unsubscribe()

@@ -165,7 +165,8 @@ function GroupAdmins({ admins }: { admins: GroupDetail["admins"] }) {
             className="border-b border-border py-3"
           >
             <PersonRow
-              name={admin.name}
+              name={admin.nickname}
+              fullName={admin.fullName}
               userId={admin.id}
               description="Správce skupiny"
             />

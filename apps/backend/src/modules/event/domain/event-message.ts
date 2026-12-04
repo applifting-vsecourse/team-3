@@ -1,3 +1,4 @@
+import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import { EventViewer } from './event-viewer';
 import { canSeeParticipants } from './participant-visibility';
 
@@ -20,7 +21,8 @@ export type EventMessage = {
   subject: string;
   body: string;
   createdAt: Date;
-  sender: { id: string; name: string };
+  /** #346: named by the viewer in the response, the full name only to the close */
+  sender: PersonNameRow;
 };
 
 export type EventMessages = {

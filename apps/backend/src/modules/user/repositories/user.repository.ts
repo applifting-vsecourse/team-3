@@ -68,6 +68,7 @@ export class UserRepository {
       select: {
         id: true,
         name: true,
+        nickname: true,
         bio: true,
         photoImageKey: true,
         photoVisibility: true,
@@ -124,6 +125,7 @@ export class UserRepository {
                 select: {
                   id: true,
                   name: true,
+                  nickname: true,
                   deletedAt: true,
                   blockedAt: true,
                 },

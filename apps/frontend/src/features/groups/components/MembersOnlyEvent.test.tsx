@@ -24,7 +24,7 @@ const group: GroupDetail = {
   memberCount: 8,
   description: null,
   status: "active",
-  admins: [{ id: "u-tomas", name: "Tomáš Dvořák" }],
+  admins: [{ id: "u-tomas", nickname: "Tomáš Dvořák", fullName: null }],
   viewerMembership: null,
 }
 

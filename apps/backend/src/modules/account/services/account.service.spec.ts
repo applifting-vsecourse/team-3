@@ -4,6 +4,7 @@ import { EventsService } from '@/modules/event/services/events.service';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { GroupsService } from '@/modules/group/services/groups.service';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { BetterAuth } from '@/shared/auth/providers/better-auth.provider';
 import {
   sessionFreshAgeSeconds,
@@ -57,6 +58,7 @@ const setup = () => {
       groups,
       notifications,
       mock<BetterAuth>(),
+      mock<PersonNameService>(),
     ),
   };
 };
@@ -187,6 +189,7 @@ describe('AccountService.delete (B-080, #64)', () => {
       new GroupsService(groupRepository, notifications),
       notifications,
       mock<BetterAuth>(),
+      mock<PersonNameService>(),
     );
 
     await service.delete('u1', { password: 'Tajne123' }, request(), now);

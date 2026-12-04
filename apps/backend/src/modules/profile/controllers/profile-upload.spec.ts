@@ -13,7 +13,9 @@ describe('multipart profile metadata', () => {
 
   it('hydrates all settings alongside a photo for the existing profile', async () => {
     const payload = {
-      name: 'Anna Nová',
+      firstName: 'Anna',
+      lastName: 'Nová',
+      nickname: 'Anča',
       bio: 'Ráda vyrážím do kopců.',
       homeLocalityId: place,
       interestIds: interests,
@@ -26,7 +28,7 @@ describe('multipart profile metadata', () => {
 
   it('supports a photo-only edit and repeatable removal without settings', async () => {
     const empty = await edit.transform('{}');
-    expect(empty.name).toBeUndefined();
+    expect(empty.nickname).toBeUndefined();
     expect(empty.removePhoto).toBeUndefined();
     await expect(edit.transform('{"removePhoto":true}')).resolves.toMatchObject(
       {
@@ -42,11 +44,11 @@ describe('multipart profile metadata', () => {
     ).resolves.toMatchObject(cleared);
   });
 
-  it('allows an optional fourth interest and optional name and bio during onboarding', async () => {
+  it('allows an optional fourth interest and optional nickname and bio during onboarding', async () => {
     const values = {
       ...baseline,
       interestIds: [...interests, 'drawing'],
-      name: 'Anna Nová',
+      nickname: 'Anča',
       bio: 'Těším se na akce.',
     };
     const result = await onboard.transform(JSON.stringify(values));
@@ -138,8 +140,10 @@ describe('multipart profile metadata', () => {
     { blockedAt: null },
     { removePhoto: 'false' },
     { removePhoto: null },
-    { name: null },
-    { name: 42 },
+    { name: 'Anna Nová' },
+    { firstName: null },
+    { lastName: 42 },
+    { nickname: null },
     { homeLocalityId: ['brno'] },
     { homeLocalityId: 'x'.repeat(101) },
     { interestIds: null },
@@ -167,6 +171,9 @@ describe('multipart profile metadata', () => {
     { interestIds: Array.from({ length: 51 }, (_, index) => String(index)) },
     { removePhoto: false },
     { onboardingCompletedAt: null },
+    // #346: the wizard changes the nickname, not the first name or surname
+    { firstName: 'Anna' },
+    { name: 'Anna Nová' },
   ])('requires validated choices on first save %#', async (invalid) => {
     await expect(
       onboard.transform(JSON.stringify({ ...baseline, ...invalid })),
@@ -174,9 +181,9 @@ describe('multipart profile metadata', () => {
   });
 
   it('strips inherited keys without passing them on to the repository', async () => {
-    const payload = '{"__proto__":{"role":"admin"},"name":"Anna Nová"}';
+    const payload = '{"__proto__":{"role":"admin"},"nickname":"Anča"}';
     const result = await edit.transform(payload);
-    expect(result.name).toBe('Anna Nová');
+    expect(result.nickname).toBe('Anča');
     expect(result).not.toHaveProperty('role');
     expect({}).not.toHaveProperty('role');
   });
