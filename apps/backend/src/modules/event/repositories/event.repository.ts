@@ -104,15 +104,15 @@ async function rearmWaitlistWhenFull(
  * row locked until the transaction ends (#266): leaving deletes that row, so
  * it waits, or this waits for it and finds nothing.
  */
-async function hasActiveMembershipLocked(
+async function membershipStatusLocked(
   tx: Prisma.TransactionClient,
   groupId: string,
   userId: string,
-): Promise<boolean> {
+): Promise<string | null> {
   const rows = await tx.$queryRaw<{ status: string }[]>`
     SELECT "status"::text AS "status" FROM "group_member"
     WHERE "groupId" = ${groupId} AND "userId" = ${userId} FOR SHARE`;
-  return rows[0]?.status === 'active';
+  return rows[0]?.status ?? null;
 }
 
 // What the list and the detail both show of an event (and the profile's event cards, #178).
@@ -1036,9 +1036,12 @@ export class EventRepository {
 
 /**
  * What joining and waiting decide on (B-031, PO-08), read inside the caller's
- * transaction with the event's row locked. A members-only event checks the
- * membership with its row locked (`FOR SHARE`) before the event (#266);
- * see `EventRepository.join`. Null when the event doesn't exist.
+ * transaction with the event's row locked. Any group's event checks the
+ * membership with its row locked (`FOR SHARE`) before the event (#266): a
+ * members-only one needs an active membership, and none takes someone the
+ * group blocked (#63) — a block at the same moment either waits for the join
+ * and then withdraws it, or is seen here. See `EventRepository.join`. Null
+ * when the event doesn't exist.
  */
 async function readJoinStateLocked(
   tx: Prisma.TransactionClient,
@@ -1051,11 +1054,16 @@ async function readJoinStateLocked(
     select: { visibility: true, groupId: true, organizerUserId: true },
   });
   if (!target) return null;
+  const membership =
+    target.groupId && target.organizerUserId !== userId
+      ? await membershipStatusLocked(tx, target.groupId, userId)
+      : null;
   const isOutsideGroup =
-    target.visibility === 'members' &&
-    target.groupId !== null &&
-    target.organizerUserId !== userId &&
-    !(await hasActiveMembershipLocked(tx, target.groupId, userId));
+    membership === 'blocked' ||
+    (target.visibility === 'members' &&
+      target.groupId !== null &&
+      target.organizerUserId !== userId &&
+      membership !== 'active');
   await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
   const event = await tx.event.findUnique({
     where: { id: eventId },

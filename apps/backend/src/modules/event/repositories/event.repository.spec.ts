@@ -472,6 +472,23 @@ describe('EventRepository.join', () => {
       },
     );
 
+    it('a public event of a group that blocked the user is refused too, under the same lock (#63)', async () => {
+      const { prisma } = setup(2);
+      prisma.event.findUnique.mockResolvedValueOnce({
+        visibility: 'public',
+        groupId: 'g1',
+        organizerUserId: 'u-org',
+      } as never);
+      prisma.$queryRaw.mockResolvedValue([{ status: 'blocked' }] as never);
+
+      await expect(
+        new EventRepository(prisma, premiumOn).join('e1', 'u9', null, (state) =>
+          decideJoin(state, new Date('2026-10-24T08:00:00.000Z')),
+        ),
+      ).resolves.toEqual({ ok: false, refusal: 'MEMBERS_ONLY' });
+      expect(prisma.participation.upsert).not.toHaveBeenCalled();
+    });
+
     it('the organizer needs no membership: nothing is locked for it', async () => {
       const { prisma } = setup(2);
       membersOnly(prisma, [], 'u9');
