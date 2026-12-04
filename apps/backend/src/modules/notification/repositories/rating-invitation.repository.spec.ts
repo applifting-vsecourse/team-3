@@ -91,7 +91,9 @@ describe('rating invitation persistence', () => {
   });
 
   it('someone the event’s group blocked gets no invitation (#63)', async () => {
-    const person = (id: string) => ({
+    const person = (
+      id: string,
+    ): { user: { id: string; email: string }; rating: null } => ({
       user: { id, email: `${id}@example.test` },
       rating: null,
     });

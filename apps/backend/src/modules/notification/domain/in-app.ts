@@ -1,4 +1,8 @@
-import { inviteJoinedText, whatChanged } from './messages';
+import {
+  groupMemberRemovedText,
+  inviteJoinedText,
+  whatChanged,
+} from './messages';
 import {
   EventNotification,
   FriendNotification,
@@ -211,10 +215,7 @@ export const composeGroupMemberRemovedInApp = (
       : 'group_member_removed',
   targetType: 'group',
   targetId: group.id,
-  text:
-    notification.outcome === 'blocked'
-      ? `Správa skupiny ${quoted(group.name)} tě zablokovala. Akce skupiny už neuvidíš.`
-      : `Správa skupiny tě odebrala ze skupiny ${quoted(group.name)}.`,
+  text: groupMemberRemovedText(notification, group),
 });
 
 /** The group is no longer active (#463): its page says so. */

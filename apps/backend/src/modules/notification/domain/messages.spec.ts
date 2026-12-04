@@ -3,6 +3,7 @@ import {
   composeEventMessage,
   composeFriendMessage,
   composeGroupDeactivatedMessage,
+  composeGroupMemberRemovedMessage,
   composeGroupRequestMessage,
   composeMessage,
   MessageContext,
@@ -775,6 +776,49 @@ describe('composeGroupRequestMessage (#86)', () => {
         'https://hobbyhub.example/skupiny/g1',
       );
     }
+  });
+});
+
+describe('composeGroupMemberRemovedMessage (#63, Figma E-01 types 13 and 14)', () => {
+  const group = { id: 'g1', name: 'Florbal Praha 9' };
+  const of = (
+    outcome: 'removed' | 'blocked',
+  ): ReturnType<typeof composeGroupMemberRemovedMessage> =>
+    composeGroupMemberRemovedMessage(
+      { type: 'group-member-removed', groupId: 'g1', userId: 'u1', outcome },
+      group,
+      'https://hobbyhub.example/',
+    );
+
+  it('a removal: they may come back, so it leads to the group', () => {
+    const { subject, email } = of('removed');
+    expect(subject).toBe('Už nejsi ve skupině: Florbal Praha 9');
+    // the first line is the upozornění, word for word
+    expect(email.preview).toBe(
+      'Správa skupiny tě odebrala ze skupiny „Florbal Praha 9“.',
+    );
+    expect(email.paragraphs[1]).toContain(
+      'přihlášky na veřejné akce zůstávají',
+    );
+    expect(email.action).toEqual({
+      label: 'Stránka skupiny',
+      url: 'https://hobbyhub.example/skupiny/g1',
+    });
+  });
+
+  it('a block: no way back, so it leads to other groups', () => {
+    const { subject, email } = of('blocked');
+    expect(subject).toBe('Zablokování ve skupině: Florbal Praha 9');
+    expect(email.preview).toBe(
+      'Správa skupiny „Florbal Praha 9“ tě zablokovala. Akce skupiny už neuvidíš.',
+    );
+    expect(email.paragraphs[1]).toContain(
+      'nemůžeš přidat ani požádat o členství',
+    );
+    expect(email.action).toEqual({
+      label: 'Najít jinou skupinu',
+      url: 'https://hobbyhub.example/skupiny',
+    });
   });
 });
 

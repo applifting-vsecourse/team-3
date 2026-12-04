@@ -143,8 +143,8 @@ export type Notification =
     }
   /**
    * A member hears an admin removed them from the group, or blocked them —
-   * a member or an applicant (#63). In the centre only: e-mails about a
-   * group are #177.
+   * a member or an applicant (#63). In the centre and by e-mail, which no
+   * switch turns off (decided 4. 12., as `group-deactivated`).
    */
   | {
       type: 'group-member-removed';

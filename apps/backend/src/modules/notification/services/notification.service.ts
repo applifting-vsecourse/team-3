@@ -22,6 +22,7 @@ import {
   composeEventMessage,
   composeFriendMessage,
   composeGroupDeactivatedMessage,
+  composeGroupMemberRemovedMessage,
   composeGroupRequestMessage,
   composeMessage,
 } from '@/modules/notification/domain/messages';
@@ -161,11 +162,6 @@ export class NotificationService {
         if (inAppOnly) await this.store(notification, inAppOnly);
         return;
       }
-      if (notification.type === 'group-member-removed') {
-        const inAppOnly = await this.prepareGroupMemberRemoved(notification);
-        if (inAppOnly) await this.store(notification, inAppOnly);
-        return;
-      }
       prepared =
         notification.type === 'group-announcement'
           ? await this.prepareAnnouncement(notification.announcementId)
@@ -178,12 +174,14 @@ export class NotificationService {
               : notification.type === 'group-join-request' ||
                   notification.type === 'group-request-decided'
                 ? await this.prepareGroupRequest(notification)
-                : notification.type === 'group-deactivated'
-                  ? await this.prepareGroupDeactivated(
-                      notification.groupId,
-                      notification.byUserId,
-                    )
-                  : await this.prepareEventNotification(notification);
+                : notification.type === 'group-member-removed'
+                  ? await this.prepareGroupMemberRemoved(notification)
+                  : notification.type === 'group-deactivated'
+                    ? await this.prepareGroupDeactivated(
+                        notification.groupId,
+                        notification.byUserId,
+                      )
+                    : await this.prepareEventNotification(notification);
       if (!prepared) return;
       // the centre first: it doesn't wait for the mail provider
       await this.store(notification, prepared);
@@ -523,10 +521,13 @@ export class NotificationService {
     };
   }
 
-  /** The removed or blocked user (#63), in the centre only. */
+  /**
+   * The removed or blocked user (#63), in the centre and by e-mail; no switch turns the e-mail
+   * off (decided 4. 12., as the group's end, #463).
+   */
   private async prepareGroupMemberRemoved(
     notification: GroupMemberRemovedNotification,
-  ): Promise<InAppOnly | null> {
+  ): Promise<Prepared | null> {
     const group = await this.repository.findGroup(notification.groupId);
     if (!group) return null;
     const recipients = await this.repository.findRecipients([
@@ -534,6 +535,12 @@ export class NotificationService {
     ]);
     if (recipients.length === 0) return null;
     return {
+      recipients,
+      message: composeGroupMemberRemovedMessage(
+        notification,
+        group,
+        this.config.frontendUrl,
+      ),
       inApp: composeGroupMemberRemovedInApp(notification, group),
       inAppRecipientIds: recipients.map(({ id }) => id),
     };
