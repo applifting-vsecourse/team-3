@@ -103,7 +103,7 @@ const TEXTS: Record<
     title: "Odebrat ze skupiny?",
     paragraphs: [
       `${name} přestane být členem skupiny a přijde o místa na nadcházejících akcích jen pro členy. Jejich organizátoři se to dozvědí. Přihlášky na veřejné akce skupiny zůstanou.`,
-      "Dostane upozornění. Do skupiny se může vrátit stejně jako kdokoli jiný.",
+      "Dostane upozornění a e-mail. Do skupiny se může vrátit stejně jako kdokoli jiný.",
     ],
     confirm: "Odebrat",
   }),
@@ -111,7 +111,7 @@ const TEXTS: Record<
     title: "Zablokovat ve skupině?",
     paragraphs: [
       `${name} přestane být členem skupiny, přijde o místa na všech nadcházejících akcích skupiny a žádnou akci skupiny už neuvidí. Organizátoři akcí se to dozvědí.`,
-      "Do skupiny se nemůže vrátit ani požádat o členství. Dostane upozornění. Blokaci můžeš kdykoli zrušit v seznamu Zablokovaní.",
+      "Do skupiny se nemůže vrátit ani požádat o členství. Dostane upozornění a e-mail. Blokaci můžeš kdykoli zrušit v seznamu Zablokovaní.",
     ],
     confirm: "Zablokovat",
   }),
@@ -119,7 +119,7 @@ const TEXTS: Record<
     title: "Zablokovat ve skupině?",
     paragraphs: [
       `Žádost o členství se zamítne a ${name} už nemůže požádat znovu. Žádnou akci skupiny neuvidí a z nadcházejících akcí skupiny se odhlásí.`,
-      "Dostane upozornění. Blokaci můžeš kdykoli zrušit v seznamu Zablokovaní.",
+      "Dostane upozornění a e-mail. Blokaci můžeš kdykoli zrušit v seznamu Zablokovaní.",
     ],
     confirm: "Zablokovat",
   }),
