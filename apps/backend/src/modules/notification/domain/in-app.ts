@@ -32,6 +32,7 @@ export type InAppType =
   | 'group_request_approved'
   | 'group_request_rejected'
   | 'group_admin_granted'
+  | 'group_deactivated'
   | 'friend_request'
   | 'friend_accepted'
   | 'event_rated'
@@ -193,6 +194,16 @@ export const composeGroupRequestInApp = (
       );
 };
 
+/** The group is no longer active (#463): its page says so. */
+export const composeGroupDeactivatedInApp = (
+  group: NotifiedGroup,
+): InAppMessage => ({
+  type: 'group_deactivated',
+  targetType: 'group',
+  targetId: group.id,
+  text: `Skupina ${quoted(group.name)} už není aktivní.`,
+});
+
 /**
  * Friends (#307): a request names who asks, an acceptance who accepted, an
  * invite (#406) who joined through it; all point at that person
@@ -301,6 +312,7 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'group_request_approved':
     case 'group_request_rejected':
     case 'group_announcement':
+    case 'group_deactivated':
       return `/skupiny/${id}`;
     case 'friend_request':
       return '/profil/pratele?tab=zadosti';

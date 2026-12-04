@@ -13,7 +13,7 @@ PREMIUM_ENABLED=true
 VITE_PREMIUM_ENABLED=true
 ```
 
-Po změně jsou potřeba migrace `20261130140000_premium_toppings` a `20261201010000_event_promotions` (`pnpm backend prisma:migrations:run`, `pnpm dev` ji pustí sám) a restart obou serverů (Vite čte `VITE_` proměnné při startu).
+Po změně jsou potřeba migrace `20261130140000_premium_toppings` a `20261204000000_event_promotions` (`pnpm backend prisma:migrations:run`, `pnpm dev` ji pustí sám) a restart obou serverů (Vite čte `VITE_` proměnné při startu).
 
 ## Staging
 

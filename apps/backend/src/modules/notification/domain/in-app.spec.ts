@@ -3,6 +3,7 @@ import {
   composeEventInApp,
   composeEventMessageInApp,
   composeFriendInApp,
+  composeGroupDeactivatedInApp,
   composeGroupRequestInApp,
   composePromotionInApp,
   composeRatingInApp,
@@ -11,6 +12,7 @@ import {
 } from './in-app';
 import {
   composeFriendMessage,
+  composeGroupDeactivatedMessage,
   composeGroupRequestMessage,
   composeMessage,
 } from './messages';
@@ -291,6 +293,23 @@ describe('composeGroupRequestInApp (#86)', () => {
   );
 });
 
+describe('composeGroupDeactivatedInApp (#463)', () => {
+  it('says the group is no longer active, the e-mail’s first line, at the group', () => {
+    const group = { id: 'g1', name: 'Volejbal Pankrác' };
+    const text = 'Skupina „Volejbal Pankrác“ už není aktivní.';
+    expect(composeGroupDeactivatedInApp(group)).toEqual({
+      type: 'group_deactivated',
+      targetType: 'group',
+      targetId: 'g1',
+      text,
+    });
+    expect(
+      composeGroupDeactivatedMessage(group, 'https://hobbyhub.example/').email
+        .preview,
+    ).toBe(text);
+  });
+});
+
 describe('composeFriendInApp (#307)', () => {
   const petr = { id: 'u7', name: 'Petr Malý' };
 
@@ -438,6 +457,8 @@ describe('notificationPath', () => {
     ['group_request_approved', '/skupiny/e1'],
     ['group_request_rejected', '/skupiny/e1'],
     ['group_announcement', '/skupiny/e1'],
+    // its page says „Skupina už není aktivní“ (#463)
+    ['group_deactivated', '/skupiny/e1'],
     ['friend_request', '/profil/pratele?tab=zadosti'],
     ['friend_accepted', '/uzivatele/e1'],
     ['event_rated', '/akce/e1#hodnoceni'],

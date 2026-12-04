@@ -1,6 +1,6 @@
 # Administrace (#308)
 
-První nástřel superadmina: část B-063 bez fronty nahlášení (B-062). Superadmin je uživatel s `role = admin` (zakládá ho seed, viz README v kořeni repa).
+První nástřel superadmina: část B-063; fronta nahlášení (B-062) je dole, od #542. Superadmin je uživatel s `role = admin` (zakládá ho seed, viz README v kořeni repa).
 
 - `AdminGuard` (`shared/auth/guards/admin.guard.ts`) chrání všechny `/api/admin/*`: bez session 401, kdokoli jiný než superadmin (i zablokovaný superadmin) 403 `NOT_ADMIN`; jako `VerifiedUserGuard` (#107) 403 `AGE_CONFIRMATION_REQUIRED`, dokud nepotvrdí věk. Roli i věk čte z databáze, ne ze session.
 - `POST /api/admin/events/:id/hide` `{ reason }`: deaktivace akce (`status = hidden`). Jen zveřejněná akce, i proběhlá; zrušená ne (409 `EVENT_CANCELLED`), deaktivovaná podruhé ne (409 `EVENT_ALREADY_HIDDEN`). Důvod je povinný: server ho ořízne a samé mezery odmítne (400 `Napiš důvod deaktivace.`, ve službě kód `REASON_REQUIRED`), max. 500 znaků se počítá po oříznutí (`REASON_TOO_LONG`), do historie (`ModerationAction` typu `hide_event`) jde oříznutý (review #380).
@@ -12,15 +12,17 @@ První nástřel superadmina: část B-063 bez fronty nahlášení (B-062). Supe
 
 Deaktivace skupiny (B-051) zruší i její nadcházející deaktivované akce, stejně jako zveřejněné a se stejným důvodem; zrušenou akci obnovit nejde (409 `EVENT_NOT_HIDDEN`), takže obnovení nikdy nezveřejní akci neaktivní skupiny (review #380).
 
-Obojí běží pod zámkem řádku akce (jako přihlášení nebo úprava), odpovídá 204 a nikomu nic neposílá. Deaktivace není zrušení: zrušení (B-028) posílá e-mail účastníkům a vrátit nejde.
+Obojí běží pod zámkem řádku akce (jako přihlášení nebo úprava) a odpovídá 204. Deaktivace pošle organizátorovi upozornění a e-mail s důvodem, schváleným i čekajícím účastníkům bez důvodu (#464, [notification/README.md](../notification/README.md)); obnovení nic neposílá. Deaktivace není zrušení: zrušení (B-028) posílá e-mail účastníkům a vrátit nejde.
 
 Deaktivovaná akce zmizí ze všech výpisů (`/akce`, mapa, úvodní stránka, Moje akce, profil, skupina, průměry hodnocení): ty berou jen `published` (a Moje akce i `cancelled`). Detail a všechno nad ním je pro každého kromě superadmina 404, i pro organizátora. Superadmin v detailu dostane i důvod deaktivace (`hiddenReason`, poslední nevrácený `hide_event`).
 
 Úprava akce superadminem nemá vlastní endpoint: superadmin smí `PATCH /api/events/:id` a obrázek akce jako organizátor, se stejnými pravidly (ne zrušenou, ne po začátku). Do historie se zatím zapisuje jen deaktivace (typ zásahu pro úpravu chybí, rozhodnutí k #308).
 
-## Nahlášení (#542, B-062)
+## Nahlášení (#542, #67, B-062)
 
-Běžný uživatel nahlásí akci nebo uživatele přes `POST /api/reports` (modul `report`, jen přihlášený s ověřeným e-mailem a potvrzeným věkem): `targetType` `event`|`user`, `targetId`, `reason` (`spam` = Spam nebo podvod, `inappropriate`, `dangerous`, `other`) a nepovinná poznámka `note` (oříznutá, max. 500 znaků). Organizátor svou akci nenahlásí (409 `OWN_EVENT`), nikdo sám sebe (409 `CANNOT_REPORT_SELF`); neznámá, deaktivovaná nebo smazaná akce, akce jen pro členy mimo skupinu a zablokovaný nebo smazaný uživatel je 404. Jedna otevřená nahláška od jednoho člověka na jeden cíl: druhá se pod zámkem řádku nahlašujícího nezapíše a odpověď je stejná 204, takže opakované odeslání nic nezdvojí. Nahlášený se nikde nedozví, kdo to byl.
+Nahlásit (`POST /api/reports`), kdo co smí nahlásit a co se ukládá popisuje [`modules/report/README.md`](../report/README.md). Tady je fronta superadmina.
 
-- `GET /api/admin/reports`: `{ reports, openCount }` – nejvýš 100 otevřených nahlášení, nejstarší nahoře, s názvem akce nebo jménem uživatele, `targetBlocked` u zablokovaného uživatele (profil je pro něj 404, fronta ho ukáže jako „zablokovaný“ bez odkazu), důvodem, poznámkou a nahlašujícím (jediné místo, kde je vidět); `openCount` je počet všech otevřených (review #545).
+- `GET /api/admin/reports`: `{ reports, openCount }` – nejvýš 100 otevřených nahlášení všech typů, nejstarší nahoře, s důvodem, poznámkou a nahlašujícím (jediné místo, kde je vidět); `openCount` je počet všech otevřených (review #545). U každého, co z cíle zbylo: `targetLabel` (název akce, jméno uživatele, název skupiny, u hodnocení název akce; `null`, když cíl zmizel – smazaná akce (`status = deleted`: detail je 404 i pro superadmina a vrátit nejde, takže fronta ji ukáže jako „už neexistuje“ bez odkazu, review #605), zrušený účet „Smazaný uživatel“ (review #545), smazané hodnocení) a `targetState`: `blocked` u zablokovaného uživatele (profil je pro něj 404, fronta ho ukáže jako „zablokovaný“ bez odkazu), `deactivated` u deaktivované akce nebo neaktivní skupiny (superadmin je otevře a může vrátit), jinak `active`. U hodnocení i `rating`: hvězdičky, současný text komentáře (`null` u samotných hvězdiček, fronta napíše „bez komentáře“), autor a hodnocený účastník (`{ id, name, isGone }`, `isGone` = zablokovaný nebo smazaný, profil bez odkazu), `isOnPublicProfile` (hodnocení účastníka z veřejné akce je na jeho veřejném profilu, fronta odkáže tam; jinak jen jméno a odkaz na akci, review #605) a akce. Text v `rating` je současný: autor ho může do konce lhůty hodnocení změnit (B-060). Proto `reported`: hvězdičky a komentář tak, jak byly při nahlášení (`{ stars, organizerStars, comment }`, i u smazaného hodnocení); `null` u ostatních cílů, nahlášení z doby před #67 a po zrušení účtu autora hodnocení. Fronta ukáže text jednou, a když se od nahlášení změnil, „Nahlášeno:“ a „Teď:“; u smazaného „Hodnocení už neexistuje“ a „Nahlášeno:“.
 - `POST /api/admin/reports/:id/resolve`: vyřešeno (`status = resolved`, `resolvedAt`, `resolvedById`); podruhé 409 `REPORT_NOT_OPEN`. Pak může stejný člověk nahlásit totéž znovu.
+
+Export dat a smazání účtu: viz [`modules/report/README.md`](../report/README.md#osobní-údaje).

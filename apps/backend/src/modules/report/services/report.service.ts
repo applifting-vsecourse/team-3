@@ -13,23 +13,34 @@ import {
 const REFUSAL_MESSAGES: Record<ReportRefusal, string> = {
   OWN_EVENT: 'Vlastní akci nahlásit nejde.',
   CANNOT_REPORT_SELF: 'Sám sebe nahlásit nejde.',
+  OWN_GROUP: 'Skupinu, kterou spravuješ, nahlásit nejde.',
+  OWN_RATING: 'Vlastní hodnocení nahlásit nejde.',
+  GROUP_INACTIVE: 'Skupina už není aktivní.',
 };
 
 const NOT_FOUND_MESSAGES: Record<NewReport['targetType'], string> = {
   event: 'Akce neexistuje.',
   user: 'Uživatel neexistuje.',
+  group: 'Skupina neexistuje.',
+  rating: 'Hodnocení neexistuje.',
+  participant_rating: 'Hodnocení neexistuje.',
 };
 
 /**
- * „Nahlásit“ (#542, PO-17): a signed-in user reports an event or a user to the superadmin. A
- * second report of the same target while the first is open writes nothing and answers the same,
- * so the reporter can't tell it apart and nothing piles up. The target never learns who it was.
+ * „Nahlásit“ (#542, PO-17; #67): a signed-in user reports an event, a user, a group or a rating
+ * to the superadmin. A second report of the same target while the first is open
+ * writes nothing, so nothing piles up, and says so: the reporter learns that they already
+ * reported it (#67), which tells them nothing new. The target never learns who it was.
  */
 @Injectable()
 export class ReportService {
   constructor(private readonly repository: ReportRepository) {}
 
-  async report(reporterId: string, report: NewReport): Promise<void> {
+  /** `duplicate`: the reporter's open report of the target was there already. */
+  async report(
+    reporterId: string,
+    report: NewReport,
+  ): Promise<'created' | 'duplicate'> {
     const decision = await this.repository.create(
       reporterId,
       report,
@@ -44,5 +55,6 @@ export class ReportService {
         message: REFUSAL_MESSAGES[decision.refusal],
       });
     }
+    return decision.outcome;
   }
 }

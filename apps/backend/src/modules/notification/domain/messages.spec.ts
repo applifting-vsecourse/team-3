@@ -2,6 +2,7 @@ import {
   composeAnnouncement,
   composeEventMessage,
   composeFriendMessage,
+  composeGroupDeactivatedMessage,
   composeGroupRequestMessage,
   composeMessage,
   composePromotionMessage,
@@ -806,6 +807,31 @@ describe('composePromotionMessage (#104)', () => {
     expect(message.email.action).toEqual({
       label: 'Zobrazit akci',
       url: 'https://hobbyhub.test/akce/e1',
+    });
+  });
+});
+
+describe('composeGroupDeactivatedMessage (#463, Figma E-01 type 10)', () => {
+  it('says the group is no longer active and points to other groups', () => {
+    const message = composeGroupDeactivatedMessage(
+      { id: 'g1', name: 'Volejbal Pankrác' },
+      'https://hobbyhub.example/',
+    );
+    expect(message).toEqual({
+      subject: 'Skupina už není aktivní: Volejbal Pankrác',
+      email: {
+        preview: 'Skupina „Volejbal Pankrác“ už není aktivní.',
+        heading: 'Skupina už není aktivní',
+        paragraphs: [
+          'Skupina „Volejbal Pankrác“ je deaktivovaná. Její nadcházející akce se ruší, proběhlé zůstanou v historii.',
+        ],
+        details: [],
+        quote: null,
+        action: {
+          label: 'Najít jinou skupinu',
+          url: 'https://hobbyhub.example/skupiny',
+        },
+      },
     });
   });
 });

@@ -309,8 +309,8 @@ model User {
   emailEventUpdates    Boolean @default(true)
   emailRequests        Boolean @default(true)
   emailMessages        Boolean @default(true)
-  /// „Doporučené akce v okolí“ (#104): e-mail o propagované akci podle zájmů, nejvýš jeden za 7 dní
-  emailRecommendations Boolean @default(true)
+  /// „Propagované akce v okolí“ (#104): e-mail o cizí placené akci, nejvýš jeden za 7 dní; jen kdo si ho sám zapne (zákon 480/2004 Sb., § 7)
+  emailRecommendations Boolean @default(false)
 
   organizedEvents        Event[]             @relation("EventOrganizer")
   participations         Participation[]
@@ -725,19 +725,23 @@ model ParticipantRating {
 /// (max. 500 znaků). Jedna otevřená nahláška od jednoho člověka na jeden cíl (#542) hlídá
 /// služba pod zámkem řádku nahlašujícího, druhá se nezaloží.
 model Report {
-  id           String           @id @default(cuid())
-  targetType   ReportTargetType
-  targetId     String
-  reason       ReportReason
-  comment      String?          @db.VarChar(500)
-  reporterId   String
-  reporter     User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
-  status       ReportStatus     @default(open)
-  resolvedById String?
-  resolvedBy   User?            @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
-  resolvedAt   DateTime?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @default(now()) @updatedAt
+  id             String           @id @default(cuid())
+  targetType     ReportTargetType
+  targetId       String
+  reason         ReportReason
+  comment        String?          @db.VarChar(500)
+  /// Nahlášené hodnocení tak, jak bylo v okamžiku nahlášení (#67): { stars, organizerStars, comment }.
+  /// Autor ho může 14 dní upravovat. Null u ostatních cílů, starších nahlášení a po zrušení
+  /// účtu autora hodnocení.
+  targetSnapshot Json?
+  reporterId     String
+  reporter       User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  status         ReportStatus     @default(open)
+  resolvedById   String?
+  resolvedBy     User?            @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @default(now()) @updatedAt
 
   @@index([targetType, targetId])
   @@index([status])
@@ -836,7 +840,7 @@ model Topping {
   @@map("topping")
 }
 
-/// Jedna propagace akce (#104): akce se po `startsAt`–`endsAt` ukazuje se štítkem „Doporučeno“
+/// Jedna propagace akce (#104): akce se po `startsAt`–`endsAt` ukazuje se štítkem „Propagováno“
 /// v sekcích úvodní stránky lidem se stejným zájmem do 25 km a ti při spuštění dostanou jedno
 /// upozornění. Jiná služba než topování (`Topping`). Z tarifu (1 měsíčně, `period`) nebo
 /// dokoupená proti potvrzeným platbám `event_promotion`. `notifiedAt`: kdy plánovač zapsal
@@ -974,6 +978,8 @@ enum NotificationType {
   place_freed
   /// #104: akce podle zájmů kousek od tebe, při spuštění propagace
   event_promoted
+  /// #463: skupina už není aktivní (aktivním členům kromě toho, kdo ji deaktivoval)
+  group_deactivated
 
   @@map("notification_type")
 }

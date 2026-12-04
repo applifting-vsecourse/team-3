@@ -10,6 +10,7 @@ import {
   composeEventInApp,
   composeEventMessageInApp,
   composeFriendInApp,
+  composeGroupDeactivatedInApp,
   composeGroupRequestInApp,
   composeRatingInApp,
   InAppMessage,
@@ -19,6 +20,7 @@ import {
   ComposedMessage,
   composeEventMessage,
   composeFriendMessage,
+  composeGroupDeactivatedMessage,
   composeGroupRequestMessage,
   composeMessage,
 } from '@/modules/notification/domain/messages';
@@ -73,6 +75,8 @@ const aboutOf = (notification: Notification): string => {
       return `skupina ${notification.groupId}, žadatel ${notification.applicantId}`;
     case 'group-request-decided':
       return `skupina ${notification.groupId}, žadatel ${notification.userId}`;
+    case 'group-deactivated':
+      return `skupina ${notification.groupId}`;
     case 'friend-request':
     case 'friend-accepted':
     case 'friend-invite-joined':
@@ -165,7 +169,12 @@ export class NotificationService {
               : notification.type === 'group-join-request' ||
                   notification.type === 'group-request-decided'
                 ? await this.prepareGroupRequest(notification)
-                : await this.prepareEventNotification(notification);
+                : notification.type === 'group-deactivated'
+                  ? await this.prepareGroupDeactivated(
+                      notification.groupId,
+                      notification.byUserId,
+                    )
+                  : await this.prepareEventNotification(notification);
       if (!prepared) return;
       // the centre first: it doesn't wait for the mail provider
       await this.store(notification, prepared);
@@ -220,6 +229,27 @@ export class NotificationService {
         `Zrušení akce ${eventId}: čekací listinu se nepodařilo přečíst: ${describeError(error)}`,
       );
       return [];
+    }
+  }
+
+  /**
+   * The active members of a deactivated group, who get its e-mail instead
+   * of one per cancelled event (#463). The waitlist is already taken by now,
+   * so like `cancelledWaitlist` this never throws: when the members can't be
+   * read, everybody gets the cancel by e-mail too, as before.
+   */
+  private async deactivatedGroupMembers(
+    groupId: string,
+    eventId: string,
+  ): Promise<Set<string>> {
+    try {
+      const members = await this.repository.findActiveMembers(groupId);
+      return new Set(members.map(({ id }) => id));
+    } catch (error) {
+      this.logger.warn(
+        `Zrušení akce ${eventId}: členy skupiny ${groupId} se nepodařilo přečíst, e-mail dostanou všichni: ${describeError(error)}`,
+      );
+      return new Set();
     }
   }
 
@@ -295,10 +325,21 @@ export class NotificationService {
     );
     if (recipients.length === 0) return null;
     // a sign-up to an open event is e-mailed only to an organizer who asked for it (#86)
-    const emailed =
+    let emailed =
       notification.type === 'participant-joined' && !event.emailOnJoin
         ? []
         : recipients;
+    // cancelled with its group: its members have the group's e-mail, one is enough (B-051, #463)
+    if (
+      notification.type === 'event-cancelled' &&
+      notification.deactivatedGroupId
+    ) {
+      const members = await this.deactivatedGroupMembers(
+        notification.deactivatedGroupId,
+        event.id,
+      );
+      emailed = emailed.filter(({ id }) => !members.has(id));
+    }
     try {
       return {
         recipients: emailed,
@@ -399,6 +440,29 @@ export class NotificationService {
         this.config.frontendUrl,
       ),
       inApp: composeGroupRequestInApp(notification, group, person),
+      inAppRecipientIds: recipients.map(({ id }) => id),
+    };
+  }
+
+  /**
+   * The group is no longer active (#463, B-051): every active member hears
+   * it, admins included, except `byUserId` who did it. Null when the group
+   * is gone or there is nobody else to tell.
+   */
+  private async prepareGroupDeactivated(
+    groupId: string,
+    byUserId: string,
+  ): Promise<Prepared | null> {
+    const group = await this.repository.findGroup(groupId);
+    if (!group) return null;
+    const recipients = (
+      await this.repository.findActiveMembers(group.id)
+    ).filter(({ id }) => id !== byUserId);
+    if (recipients.length === 0) return null;
+    return {
+      recipients,
+      message: composeGroupDeactivatedMessage(group, this.config.frontendUrl),
+      inApp: composeGroupDeactivatedInApp(group),
       inAppRecipientIds: recipients.map(({ id }) => id),
     };
   }

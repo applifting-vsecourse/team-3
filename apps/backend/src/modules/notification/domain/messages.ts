@@ -562,6 +562,32 @@ export const composeGroupRequestMessage = (
 };
 
 /**
+ * The group is no longer active (#463, Figma E-01 type 10): to its active
+ * members. Its upcoming events are cancelled with it; who signed up for them
+ * hears of that in the e-mail of each cancel. The first line is the
+ * in-app text, word for word.
+ */
+export const composeGroupDeactivatedMessage = (
+  group: NotifiedGroup,
+  frontendUrl: string,
+): ComposedMessage => ({
+  subject: `Skupina už není aktivní: ${group.name}`,
+  email: {
+    preview: `Skupina ${quoted(group.name)} už není aktivní.`,
+    heading: 'Skupina už není aktivní',
+    paragraphs: [
+      `Skupina ${quoted(group.name)} je deaktivovaná. Její nadcházející akce se ruší, proběhlé zůstanou v historii.`,
+    ],
+    details: [],
+    quote: null,
+    action: {
+      label: 'Najít jinou skupinu',
+      url: new URL('/skupiny', frontendUrl).toString(),
+    },
+  },
+});
+
+/**
  * „5 z 12“, or just „5“ without a maximum (PO 26. 11.). The people off the
  * app (#556) take places too: „8 z 12, z toho 3 mimo aplikaci“.
  */
