@@ -779,7 +779,7 @@ describe('composeGroupRequestMessage (#86)', () => {
   });
 });
 
-describe('composeGroupMemberRemovedMessage (#63, Figma E-01 types 13 and 14)', () => {
+describe('composeGroupMemberRemovedMessage (#63, Figma E-01 types 16 and 17)', () => {
   const group = { id: 'g1', name: 'Florbal Praha 9' };
   const of = (
     outcome: 'removed' | 'blocked',

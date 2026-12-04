@@ -602,7 +602,7 @@ export const groupMemberRemovedText = (
     : `Správa skupiny tě odebrala ze skupiny ${quoted(group.name)}.`;
 
 /**
- * An admin removed or blocked the user (#63, decided 4. 12.: by e-mail too, always, no switch
+ * An admin removed or blocked the user (#63, Figma E-01 types 16 and 17; decided 4. 12.: by e-mail too, always, no switch
  * turns it off – like the group's end, #463). The first line is the in-app text, word for
  * word. No word depends on the admin's or the user's gender: the app knows neither.
  */
