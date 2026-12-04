@@ -682,7 +682,8 @@ describe('the undecided requests in the organizer reminders (#465)', () => {
         label: 'Čekající žádosti',
         value: '1',
       });
-      expect(email.paragraphs).toContain(PENDING_REQUESTS_PARAGRAPH);
+      // right after what is missing: approving them may make it up
+      expect(email.paragraphs[1]).toBe(PENDING_REQUESTS_PARAGRAPH);
       expect(email.links).toEqual([
         requests,
         { label: 'Zrušit akci', url: 'https://hobbyhub.test/akce/event-1' },

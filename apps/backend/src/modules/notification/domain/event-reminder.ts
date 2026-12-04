@@ -547,8 +547,9 @@ export function composeOrganizerOverview(
       heading: `Do minima chybí ${missing}`,
       paragraphs: [
         `Akce ${title} je ${day} a do minima ještě chybí ${missing}.`,
-        'Pošli odkaz na akci kamarádům nebo ho sdílej ve skupině. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.',
+        // approving the requests may make up the missing people: before the advice to cancel
         ...pendingParagraphs(event),
+        'Pošli odkaz na akci kamarádům nebo ho sdílej ve skupině. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.',
       ],
       details: [
         { label: 'Termín', value: formatRange(event.startsAt, event.endsAt) },
