@@ -12,7 +12,12 @@ const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-const person = (n: number) => ({ id: `p${n}`, name: `Člověk ${n}`, interests: [] })
+const person = (n: number) => ({
+  id: `p${n}`,
+  nickname: `Člověk ${n}`,
+  fullName: null,
+  interests: [],
+})
 const request = (n: number) => ({
   person: person(n),
   requestedAt: new Date(`2026-11-1${n}T10:00:00Z`),

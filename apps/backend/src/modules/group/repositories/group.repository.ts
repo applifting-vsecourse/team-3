@@ -51,7 +51,7 @@ const detailInclude = {
   ...summaryInclude,
   members: {
     where: { role: 'admin', status: 'active' },
-    select: { user: { select: { id: true, name: true } } },
+    select: { user: { select: { id: true, name: true, nickname: true } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   },
 } satisfies Prisma.GroupInclude;
@@ -63,7 +63,7 @@ const announcementSelect = {
   subject: true,
   body: true,
   createdAt: true,
-  sender: { select: { id: true, name: true } },
+  sender: { select: { id: true, name: true, nickname: true } },
 } satisfies Prisma.GroupAnnouncementSelect;
 
 const toSummary = (group: SummaryRow): GroupSummary => ({
@@ -493,7 +493,7 @@ export class GroupRepository {
         status: true,
         createdAt: true,
         message: true,
-        user: { select: { id: true, name: true } },
+        user: { select: { id: true, name: true, nickname: true } },
       },
       // admins first among members (D-07: „Správce skupiny“ on top)
       orderBy: [{ role: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
@@ -501,6 +501,7 @@ export class GroupRepository {
     const entry = (row: (typeof rows)[number]): GroupMemberEntry => ({
       userId: row.user.id,
       name: row.user.name,
+      nickname: row.user.nickname,
       role: row.role,
       since: row.createdAt,
       // the message belongs to the request; a member's old one stays unsaid

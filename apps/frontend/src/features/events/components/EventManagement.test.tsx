@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api } from "@/lib/api-client"
 import type * as ApiClient from "@/lib/api-client"
+import type { Person } from "@/lib/person"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
@@ -28,7 +29,7 @@ const asJson = (body: unknown) =>
 const now = new Date("2026-10-20T08:00:00.000Z")
 const organizer = "u1"
 
-type Lists = { participants: { id: string; name: string }[]; requests?: unknown[] }
+type Lists = { participants: Person[]; requests?: unknown[] }
 
 const answer = (lists: Lists) =>
   get.mockImplementation(((path: string) => {
@@ -90,7 +91,7 @@ describe("the organizer's part of the detail (#557)", () => {
   })
 
   it("the organizer: a section of its own, said to be just theirs", async () => {
-    answer({ participants: [{ id: "u2", name: "Jana Svobodová" }] })
+    answer({ participants: [{ id: "u2", nickname: "Jana Svobodová", fullName: null }] })
     await renderParts(anEventDetail({ canManage: true }))
 
     const heading = screen.getByRole("heading", { name: "Správa akce" })
@@ -118,10 +119,16 @@ describe("the organizer's part of the detail (#557)", () => {
 
   it("waiting requests come first: the sentence, the action leads down to them", async () => {
     answer({
-      participants: [{ id: "u2", name: "Jana Svobodová" }],
+      participants: [{ id: "u2", nickname: "Jana Svobodová", fullName: null }],
       requests: [
-        { id: "u7", name: "Karel Novák", requestedAt: now, message: "Beru i míč." },
-        { id: "u8", name: "Eva Malá", requestedAt: now, message: null },
+        {
+          id: "u7",
+          nickname: "Karel Novák",
+          fullName: null,
+          requestedAt: now,
+          message: "Beru i míč.",
+        },
+        { id: "u8", nickname: "Eva Malá", fullName: null, requestedAt: now, message: null },
       ],
     })
     await renderParts(anEventDetail({ canManage: true, approvalMode: "approval" }))
@@ -137,7 +144,7 @@ describe("the organizer's part of the detail (#557)", () => {
   })
 
   it("under the minimum: share the link", async () => {
-    answer({ participants: [{ id: "u2", name: "Jana Svobodová" }] })
+    answer({ participants: [{ id: "u2", nickname: "Jana Svobodová", fullName: null }] })
     await renderParts(anEventDetail({ canManage: true, approvedCount: 1, missingToMin: 3 }))
 
     expect(screen.getByText("Do minima chybí 3. Pošli odkaz partě.")).toBeInTheDocument()
@@ -155,8 +162,8 @@ describe("the organizer's part of the detail (#557)", () => {
   it("full and happening: write to who is coming", async () => {
     answer({
       participants: [
-        { id: "u2", name: "Jana Svobodová" },
-        { id: "u3", name: "Tomáš Dvořák" },
+        { id: "u2", nickname: "Jana Svobodová", fullName: null },
+        { id: "u3", nickname: "Tomáš Dvořák", fullName: null },
       ],
     })
     await renderParts(
@@ -170,7 +177,7 @@ describe("the organizer's part of the detail (#557)", () => {
   })
 
   it("cancelled: who was coming, read-only — no step, no requests", async () => {
-    answer({ participants: [{ id: "u2", name: "Jana Svobodová" }] })
+    answer({ participants: [{ id: "u2", nickname: "Jana Svobodová", fullName: null }] })
     await renderParts(
       anEventDetail({ canManage: true, approvalMode: "approval", status: "cancelled" }),
     )
@@ -182,7 +189,7 @@ describe("the organizer's part of the detail (#557)", () => {
   })
 
   it("an old link's anchor scrolls to its list once it's there", async () => {
-    answer({ participants: [{ id: "u2", name: "Jana Svobodová" }] })
+    answer({ participants: [{ id: "u2", nickname: "Jana Svobodová", fullName: null }] })
     const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
     await renderParts(anEventDetail({ canManage: true }), organizer, "/akce/e1#ucastnici")
 

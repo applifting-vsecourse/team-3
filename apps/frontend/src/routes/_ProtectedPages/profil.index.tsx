@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { isPremiumEnabled } from "@/config/env"
+import { personLabel } from "@/lib/person"
 
 import { AccountSection } from "@/features/auth/components/AccountSection"
 import { useSession } from "@/features/auth/hooks/useSession"
@@ -37,7 +38,7 @@ function ProfileRoute() {
             targetId={rating.id}
             label="Nahlásit"
             title="Nahlásit hodnocení"
-            triggerName={`Nahlásit hodnocení od ${rating.author.name}`}
+            triggerName={`Nahlásit hodnocení od ${personLabel(rating.author)}`}
             quote={rating.comment}
             stars={{ stars: rating.stars }}
             className="-ml-2"

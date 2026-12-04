@@ -285,6 +285,10 @@ describe('seedContent (#181)', () => {
       where: { id: `u-${first.email}` },
       data: {
         name: first.name,
+        // #346: test data have a first name, surname and nickname too
+        firstName: first.name.split(' ')[0],
+        lastName: first.name.split(' ').slice(1).join(' '),
+        nickname: expect.stringMatching(/^\S+ \p{Lu}\.$/u),
         bio: first.bio,
         emailVerified: first.emailVerified,
         homeLocalityId: `l-${first.homeLocalitySlug}`,

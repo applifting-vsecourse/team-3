@@ -31,7 +31,8 @@ export type PartnerActivity = { id: string; name: string; slug: string };
 /** A person within the radius's rectangle as the repository loads them. */
 export type PartnerCandidateRecord = {
   id: string;
-  name: string;
+  /** #346: a stranger's card names them by the nickname alone */
+  nickname: string;
   homeLocality: LatLng | null;
   interests: { activity: PartnerActivity }[];
   /** Their request to the viewer still waiting for an answer, if any (at most one row). */
@@ -45,12 +46,13 @@ export type PartnerViewer = {
 };
 
 /**
- * One card: only what the public profile (#179) shows anyway — the name and the interests —
+ * One card: only what the public profile (#179) shows anyway — the nickname (#346, never the
+ * full name: Najdi parťáka offers people one doesn't know yet) and the interests —
  * plus the distance band. Never the e-mail, the locality, coordinates, photos or where they go.
  */
 export type PartnerSuggestion = {
   id: string;
-  name: string;
+  nickname: string;
   distanceBandKm: PartnerDistanceBand;
   /** „Oba vás baví“: the activities we both like, in Czech order. */
   sharedInterests: PartnerActivity[];
@@ -194,7 +196,7 @@ export function rankPartners(
     if (sharedInterests.length === 0) continue;
     ranked.push({
       id: candidate.id,
-      name: candidate.name,
+      nickname: candidate.nickname,
       distanceBandKm: band,
       sharedInterests,
       otherInterests: interests.filter(({ id }) => !liked.has(id)),

@@ -4,7 +4,10 @@ import { friendshipState, type FriendshipRow } from './friendship';
 /** A person in the lists: what the rows of „Lidé, které znám“ show (Figma B-05f, B-09). */
 export type FriendPerson = {
   id: string;
-  name: string;
+  /** #346: what everyone sees */
+  nickname: string;
+  /** #346: a friend's full name; a request's only when the person is close otherwise */
+  fullName: string | null;
   interests: { id: string; name: string }[];
 };
 
@@ -12,6 +15,7 @@ export type FriendPerson = {
 export type FriendPersonRecord = {
   id: string;
   name: string;
+  nickname: string;
   deletedAt: Date | null;
   blockedAt: Date | null;
   interests: { activity: { id: string; name: string } }[];
@@ -27,7 +31,7 @@ export type FriendshipRecord = FriendshipRow & {
 export type FriendRequest = { person: FriendPerson; requestedAt: Date };
 
 export type FriendLists = {
-  /** Friends, by name (Czech order). */
+  /** Friends, by nickname (Czech order). */
   friends: FriendPerson[];
   /** Requests waiting for me, the newest first. */
   incoming: FriendRequest[];
@@ -35,9 +39,13 @@ export type FriendLists = {
   outgoing: FriendRequest[];
 };
 
-const person = (record: FriendPersonRecord): FriendPerson => ({
+const person = (
+  record: FriendPersonRecord,
+  isClose: boolean,
+): FriendPerson => ({
   id: record.id,
-  name: record.name,
+  nickname: record.nickname,
+  fullName: isClose ? record.name : null,
   // in Czech order, not the database's (#370)
   interests: byCzechName(
     record.interests.map(({ activity }) => ({
@@ -58,25 +66,28 @@ const newestFirst = (a: FriendRequest, b: FriendRequest): number =>
 export function friendLists(
   rows: FriendshipRecord[],
   viewerId: string,
+  /** #346: who besides friends is close to the viewer (PersonNameService.closeTo) */
+  close: ReadonlySet<string>,
 ): FriendLists {
   const lists: FriendLists = { friends: [], incoming: [], outgoing: [] };
   for (const row of rows) {
     const other = row.requesterId === viewerId ? row.addressee : row.requester;
     if (other.deletedAt || other.blockedAt) continue;
     const state = friendshipState(row, viewerId, other.id);
-    if (state === 'friends') lists.friends.push(person(other));
+    // a friend is close by definition (#346); a request's person only by another bond
+    if (state === 'friends') lists.friends.push(person(other, true));
     else if (state === 'incoming')
       lists.incoming.push({
-        person: person(other),
+        person: person(other, close.has(other.id)),
         requestedAt: row.createdAt,
       });
     else if (state === 'outgoing')
       lists.outgoing.push({
-        person: person(other),
+        person: person(other, close.has(other.id)),
         requestedAt: row.createdAt,
       });
   }
-  lists.friends.sort((a, b) => compareCzech(a.name, b.name));
+  lists.friends.sort((a, b) => compareCzech(a.nickname, b.nickname));
   lists.incoming.sort(newestFirst);
   lists.outgoing.sort(newestFirst);
   return lists;

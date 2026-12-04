@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { ManagementSteps } from "@/components/ManagementSteps/ManagementSteps"
 import { ManagementTabs } from "@/components/ManagementTabs/ManagementTabs"
 import { Button } from "@/components/ui/button"
+import { personLabel } from "@/lib/person"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { ManagedParticipants } from "@/features/events/components/ManagedParticipants"
@@ -224,8 +225,8 @@ export function EventManagement({
                         () =>
                           toast.success(
                             decision === "approve"
-                              ? `Schváleno: ${request.name}`
-                              : `Zamítnuto: ${request.name}`,
+                              ? `Schváleno: ${personLabel(request)}`
+                              : `Zamítnuto: ${personLabel(request)}`,
                           ),
                         // the API's 409 says why, in Czech (e.g. „Akce je plná.“)
                         (decideError: Error) => {

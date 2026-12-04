@@ -1,9 +1,19 @@
+import type {
+  EventDetailView,
+  EventManagementView,
+} from '@/modules/event/domain/event';
+import type {
+  EventMessage,
+  EventMessages,
+} from '@/modules/event/domain/event-message';
 import { EventsService } from '@/modules/event/services/events.service';
 import {
   ImageUpload,
   uploadedBytes,
   type UploadedImageFile,
 } from '@/modules/image/controllers/image-upload';
+import { peopleIds } from '@/modules/person/domain/person-name';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { OptionalUser } from '@/shared/auth/decorators/optional-user.decorator';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -73,7 +83,51 @@ export class EventsController {
   constructor(
     private readonly eventsService: EventsService,
     private readonly config: Config,
+    private readonly personNames: PersonNameService,
   ) {}
+
+  /** #346: the detail with the organizer and the participants named as the viewer may see them. */
+  private async detailResponse(
+    event: EventDetailView,
+    viewerId: string | null,
+  ): Promise<EventDetailResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      peopleIds([event.organizer], event.participants ?? []),
+    );
+    return EventDetailResponseDto.fromDomain(event, close);
+  }
+
+  /** #346: who manages the event sees the full names of its participants and applicants. */
+  private async managementResponse(
+    view: EventManagementView,
+    viewerId: string,
+  ): Promise<EventParticipantsResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      peopleIds(view.participants, view.requests),
+    );
+    return EventParticipantsResponseDto.fromDomain(view, close);
+  }
+
+  private async messagesResponse(
+    messages: EventMessages,
+    viewerId: string,
+  ): Promise<EventMessagesResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      peopleIds(messages.messages.map((message) => message.sender)),
+    );
+    return EventMessagesResponseDto.fromDomain(messages, close);
+  }
+
+  private async messageResponse(
+    message: EventMessage,
+    viewerId: string,
+  ): Promise<EventMessageDto> {
+    const close = await this.personNames.closeTo(viewerId, [message.sender.id]);
+    return EventMessageDto.fromDomain(message, close);
+  }
 
   @Get()
   @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
@@ -97,7 +151,14 @@ export class EventsController {
       events,
       viewer?.id ?? null,
     );
-    return withRoles.map(PublicEventResponseDto.fromDomain);
+    // #346: whose full name the viewer sees among the organizers
+    const close = await this.personNames.closeTo(
+      viewer?.id ?? null,
+      peopleIds(withRoles.map((event) => event.organizer)),
+    );
+    return withRoles.map((event) =>
+      PublicEventResponseDto.fromDomain(event, close),
+    );
   }
 
   @Post()
@@ -152,7 +213,12 @@ export class EventsController {
       },
       user.id,
     );
-    return CreatedEventResponseDto.fromCreated(event, this.config.frontendUrl);
+    // the founder is the viewer: their own full name, nobody else's is in it yet
+    return CreatedEventResponseDto.fromCreated(
+      event,
+      this.config.frontendUrl,
+      await this.personNames.closeTo(user.id, [event.organizer.id]),
+    );
   }
 
   @Get(':id/preview')
@@ -208,7 +274,7 @@ export class EventsController {
       id,
       viewer?.id ?? null,
     );
-    return EventDetailResponseDto.fromDomain(event);
+    return this.detailResponse(event, viewer?.id ?? null);
   }
 
   @Post(':id/cancel')
@@ -234,8 +300,9 @@ export class EventsController {
     @Body() body: CancelEventDto,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.cancelEvent(id, user.id, body.reason),
+      user.id,
     );
   }
 
@@ -264,8 +331,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventMessagesResponseDto> {
-    return EventMessagesResponseDto.fromDomain(
+    return this.messagesResponse(
       await this.eventsService.getMessages(id, user.id),
+      user.id,
     );
   }
 
@@ -304,11 +372,12 @@ export class EventsController {
     @Body() body: CreateEventMessageDto,
     @User() user: Identity,
   ): Promise<EventMessageDto> {
-    return EventMessageDto.fromDomain(
+    return this.messageResponse(
       await this.eventsService.sendMessage(id, user.id, {
         subject: body.subject,
         body: body.body,
       }),
+      user.id,
     );
   }
 
@@ -332,8 +401,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventParticipantsResponseDto> {
-    return EventParticipantsResponseDto.fromDomain(
+    return this.managementResponse(
       await this.eventsService.getParticipants(id, user.id),
+      user.id,
     );
   }
 
@@ -364,13 +434,14 @@ export class EventsController {
     @Body() body: DecideRequestsDto,
     @User() user: Identity,
   ): Promise<EventParticipantsResponseDto> {
-    return EventParticipantsResponseDto.fromDomain(
+    return this.managementResponse(
       await this.eventsService.decideRequests(
         id,
         user.id,
         body.userIds,
         'approve',
       ),
+      user.id,
     );
   }
 
@@ -401,13 +472,14 @@ export class EventsController {
     @Body() body: DecideRequestsDto,
     @User() user: Identity,
   ): Promise<EventParticipantsResponseDto> {
-    return EventParticipantsResponseDto.fromDomain(
+    return this.managementResponse(
       await this.eventsService.decideRequests(
         id,
         user.id,
         body.userIds,
         'reject',
       ),
+      user.id,
     );
   }
 
@@ -442,8 +514,9 @@ export class EventsController {
     @Body() body: RequestMessageDto,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.join(id, user.id, body.message ?? null),
+      user.id,
     );
   }
 
@@ -472,8 +545,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.joinWaitlist(id, user.id),
+      user.id,
     );
   }
 
@@ -497,8 +571,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.leaveWaitlist(id, user.id),
+      user.id,
     );
   }
 
@@ -524,8 +599,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.leave(id, user.id),
+      user.id,
     );
   }
 
@@ -553,8 +629,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.saveEvent(id, user.id),
+      user.id,
     );
   }
 
@@ -577,8 +654,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.unsaveEvent(id, user.id),
+      user.id,
     );
   }
 
@@ -611,7 +689,7 @@ export class EventsController {
     @Body() body: UpdateEventDto,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.updateEvent(id, user.id, {
         ...body,
         // an emptied description is no description
@@ -629,6 +707,7 @@ export class EventsController {
               ? null
               : new Date(body.endsAt),
       }),
+      user.id,
     );
   }
 
@@ -666,8 +745,9 @@ export class EventsController {
     @UploadedFile() file: UploadedImageFile | undefined,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.setEventImage(id, user.id, uploadedBytes(file)),
+      user.id,
     );
   }
 
@@ -692,8 +772,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.setEventImage(id, user.id, null),
+      user.id,
     );
   }
 }

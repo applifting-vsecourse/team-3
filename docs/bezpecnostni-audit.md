@@ -132,7 +132,7 @@ Veřejná čtení vracejí jména a id lidí: organizátora akce v `GET /api/eve
 - IP je `request.ip` z Expressu. Za proxy na stagingu ji určuje `trust proxy` (`TRUST_PROXY_HOPS=1`, od #236) a limit tak spoléhá na stejné nastavení proxy jako limit simulované schránky (viz [Ke kontrole na stagingu](#ke-kontrole-na-stagingu)). Dokud to vyučující nepotvrdí, může se stát:
   - Proxy do `X-Forwarded-For` nepřidává adresu klienta: kdo hlavičku nepošle, má IP proxy, takže 600 požadavků za minutu si sdílejí všichni nepřihlášení a seznamy akcí a skupin všech návštěvníků. Kdo ji pošle sám, IP si zvolí a limit obejde.
   - Backend je dostupný přímo, mimo proxy: klient si IP podvrhne stejnou hlavičkou.
-- Zda jméno organizátora a správců ve veřejném API zůstává, rozhoduje PO (dotaz v #230).
+- Jméno organizátora a správců ve veřejném API: od #346 vrací veřejná čtení jen přezdívku, celé jméno dostane jen ten, komu je člověk blízký (přítel, kdo spravuje akci s jeho přihláškou, správce jeho skupiny), nepřihlášený nikdy (modul `person`).
 
 ### Zbývá u N-9
 

@@ -71,12 +71,13 @@ export function HeaderMenu({
           size="icon-lg"
           // the name says what the button shows (the initials) and whose menu it is: a label
           // without the visible text fails WCAG 2.5.3 Label in Name (#298)
-          aria-label={`${initials(user.name)} – ${user.name}, uživatelské menu`}
+          // #346: the nickname, as everyone else sees the user
+          aria-label={`${initials(user.nickname)} – ${user.nickname}, uživatelské menu`}
           className="rounded-full"
         >
           <Avatar className="size-10 border border-on-hero-muted">
             <AvatarFallback className="bg-secondary text-sm font-semibold text-secondary-foreground">
-              {initials(user.name)}
+              {initials(user.nickname)}
             </AvatarFallback>
           </Avatar>
         </Button>
@@ -87,7 +88,9 @@ export function HeaderMenu({
       >
         <DropdownMenuLabel>
           <div className="flex flex-col">
-            <span className="text-sm leading-none font-medium">{user.name}</span>
+            <span className="text-sm leading-none font-medium">{user.nickname}</span>
+            {/* the full name, which only the user and the people close to them see */}
+            <span className="mt-1 text-xs text-muted-foreground">{user.name}</span>
             {/* accounts made since #37 have no username: B-010 doesn't ask for one */}
             {user.username ? (
               <span className="mt-1 text-xs text-muted-foreground">@{user.username}</span>

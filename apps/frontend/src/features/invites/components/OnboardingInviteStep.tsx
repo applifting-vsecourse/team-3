@@ -52,7 +52,7 @@ export function OnboardingInviteStep({
       >
         <div className="space-y-4 bg-hero p-5 text-on-hero sm:p-6">
           <PersonAvatar
-            name={inviter.name}
+            name={inviter.nickname}
             className="size-12"
           />
           <DialogTitle
@@ -63,7 +63,7 @@ export function OnboardingInviteStep({
               ref={title}
               tabIndex={-1}
             >
-              {inviter.name} tě sem zve
+              {inviter.nickname} tě sem zve
             </h2>
           </DialogTitle>
           <DialogDescription className="text-on-hero-muted">

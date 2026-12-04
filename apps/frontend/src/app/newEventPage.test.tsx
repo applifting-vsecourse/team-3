@@ -31,6 +31,7 @@ const user = {
   id: "u1",
   email: "petra@example.com",
   name: "Petra Nováková",
+  nickname: "Petra Nováková",
   emailVerified: true,
   ageConfirmedAt: "2026-01-01T00:00:00.000Z",
 }
@@ -52,7 +53,7 @@ const adminGroup = (id: string, name: string) => ({
   memberCount: 3,
   description: null,
   status: "active",
-  admins: [{ id: "u1", name: "Petra Nováková" }],
+  admins: [{ id: "u1", nickname: "Petra N.", fullName: "Petra Nováková" }],
   viewerMembership: { role: "admin", status: "active" },
 })
 const json = (body: unknown) =>

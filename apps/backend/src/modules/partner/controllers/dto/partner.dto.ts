@@ -68,7 +68,11 @@ class PartnerActivityDto implements PartnerActivity {
 
 class PartnerSuggestionDto implements PartnerSuggestion {
   @ApiProperty() id!: string;
-  @ApiProperty({ description: 'As on the public profile' }) name!: string;
+  @ApiProperty({
+    description:
+      'The nickname, as on the public profile (#346); never the full name',
+  })
+  nickname!: string;
   @ApiProperty({
     enum: PARTNER_DISTANCE_BANDS_KM,
     description:

@@ -3,6 +3,8 @@ import {
   VIEWER_ROLES,
   type ViewerRole,
 } from '@/modules/event/domain/event-viewer';
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
+import { toPerson } from '@/modules/person/domain/person-name';
 import { ApiProperty } from '@nestjs/swagger';
 
 class EventRatingDto {
@@ -54,14 +56,6 @@ class EventLocalityDto {
   name!: string;
 }
 
-class EventOrganizerDto {
-  @ApiProperty()
-  id!: string;
-
-  @ApiProperty()
-  name!: string;
-}
-
 class EventGroupDto {
   @ApiProperty()
   id!: string;
@@ -98,8 +92,12 @@ export class PublicEventResponseDto {
   @ApiProperty({ type: EventLocalityDto })
   locality!: EventLocalityDto;
 
-  @ApiProperty({ type: EventOrganizerDto })
-  organizer!: EventOrganizerDto;
+  @ApiProperty({
+    type: PersonResponseDto,
+    description:
+      'The founder: the nickname, the full name only to the close (#346)',
+  })
+  organizer!: PersonResponseDto;
 
   @ApiProperty({
     type: EventGroupDto,
@@ -220,7 +218,14 @@ export class PublicEventResponseDto {
   })
   organizerRating!: EventRatingDto | null;
 
-  static fromDomain(event: PublicEvent): PublicEventResponseDto {
+  /**
+   * `close`: whose full name the viewer sees (#346, PersonNameService.closeTo); required, so
+   * no response names the organizer without deciding it.
+   */
+  static fromDomain(
+    event: PublicEvent,
+    close: ReadonlySet<string>,
+  ): PublicEventResponseDto {
     return {
       id: event.id,
       title: event.title,
@@ -237,7 +242,7 @@ export class PublicEventResponseDto {
         category: event.activity.category,
       },
       locality: event.locality,
-      organizer: event.organizer,
+      organizer: toPerson(event.organizer, close),
       group: event.group,
       minParticipants: event.minParticipants,
       maxParticipants: event.maxParticipants,

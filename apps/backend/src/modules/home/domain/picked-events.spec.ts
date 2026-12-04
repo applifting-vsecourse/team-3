@@ -24,7 +24,7 @@ const event = (
     category: { id: 'c', slug: 'c', name: 'C', icon: 'ball' },
   },
   locality: { id: 'l', slug: 'l', name: 'L' },
-  organizer: { id: organizerId, name: 'X' },
+  organizer: { id: organizerId, name: 'X', nickname: 'X' },
   group: null,
   minParticipants: 3,
   maxParticipants: 6,

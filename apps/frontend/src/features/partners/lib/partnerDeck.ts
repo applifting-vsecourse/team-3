@@ -135,7 +135,7 @@ export const PLUS_LIMIT_HINT = "S tarifem Plus jich přidáš až 50 denně."
 const nextOne = (next: Partner | undefined) =>
   next
     ? ` Další: ${[
-        next.name,
+        next.nickname,
         distanceLabel(next.distanceBandKm),
         ...(next.sharedEventsCount > 0 ? [sharedEventsLabel(next.sharedEventsCount)] : []),
         sharedInterestsLabel(next.sharedInterests.length),
@@ -159,10 +159,10 @@ export function announce(
     case "skip":
       return `Přeskočeno.${nextOne(next)}`
     case "request":
-      return `Žádost odeslána: ${partner.name}.${nextOne(next)}`
+      return `Žádost odeslána: ${partner.nickname}.${nextOne(next)}`
     case "undo":
-      return `Vráceno: ${partner.name}.`
+      return `Vráceno: ${partner.nickname}.`
     case "match":
-      return `Je to shoda: ${partner.name}.`
+      return `Je to shoda: ${partner.nickname}.`
   }
 }

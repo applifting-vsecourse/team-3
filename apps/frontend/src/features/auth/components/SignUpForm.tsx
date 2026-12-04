@@ -23,13 +23,21 @@ import { Input } from "@/components/ui/input"
 
 import { PasswordStrength } from "@/features/auth/components/PasswordStrength"
 import { preloadPasswordChecker } from "@/features/auth/lib/load-password-checker"
-import { nameSchema } from "@/features/auth/lib/name"
+import {
+  lastNameSchema,
+  nameSchema,
+  NICKNAME_DESCRIPTION,
+  nicknameSchema,
+} from "@/features/auth/lib/name"
 import { passwordSchema, passwordUserInputs } from "@/features/auth/lib/password"
 
-// B-010: name, e-mail and password; #153: the password twice and both consents
+// B-010: name, e-mail and password; #153: the password twice and both consents;
+// #346: the name as a first name, a surname and a nickname
 const schema = z
   .object({
-    name: nameSchema,
+    firstName: nameSchema,
+    lastName: lastNameSchema,
+    nickname: nicknameSchema,
     email: z.string().trim().min(1, "Vyplň e-mail").email("Tohle není platný e-mail"),
     password: passwordSchema,
     passwordConfirmation: z.string().min(1, "Zopakuj heslo"),
@@ -53,7 +61,9 @@ type FormValues = z.infer<typeof schema>
 export type SignUpValues = Omit<FormValues, "passwordConfirmation">
 
 const defaultValues: FormValues = {
-  name: "",
+  firstName: "",
+  lastName: "",
+  nickname: "",
   email: "",
   password: "",
   passwordConfirmation: "",
@@ -81,9 +91,15 @@ export function SignUpForm({ isLoading, errorMessage, onSubmit }: SignUpFormProp
 
   const submit = ({ passwordConfirmation: _repeated, ...values }: FormValues) => onSubmit(values)
 
-  // a password made of the name or the e-mail is weak (#153)
-  const [name, email] = useWatch({ control: form.control, name: ["name", "email"] })
-  const userInputs = useMemo(() => passwordUserInputs(name, email), [name, email])
+  // a password made of the name, the nickname or the e-mail is weak (#153)
+  const [firstName, lastName, nickname, email] = useWatch({
+    control: form.control,
+    name: ["firstName", "lastName", "nickname", "email"],
+  })
+  const userInputs = useMemo(
+    () => passwordUserInputs(`${firstName} ${lastName} ${nickname}`, email),
+    [firstName, lastName, nickname, email],
+  )
 
   return (
     <Form {...form}>
@@ -101,19 +117,58 @@ export function SignUpForm({ isLoading, errorMessage, onSubmit }: SignUpFormProp
 
         <FormField
           control={form.control}
-          name="name"
+          name="firstName"
           render={({ field }) => (
             <FormItem>
               <FormLabel>Jméno *</FormLabel>
               <FormControl>
                 <Input
                   aria-required
-                  autoComplete="name"
+                  autoComplete="given-name"
                   className="h-11"
                   {...field}
                 />
               </FormControl>
-              <FormDescription>Uvidí ho organizátoři a účastníci akcí.</FormDescription>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="lastName"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Příjmení *</FormLabel>
+              <FormControl>
+                <Input
+                  aria-required
+                  autoComplete="family-name"
+                  className="h-11"
+                  {...field}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        <FormField
+          control={form.control}
+          name="nickname"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Přezdívka *</FormLabel>
+              <FormControl>
+                <Input
+                  placeholder="např. Péťa"
+                  aria-required
+                  autoComplete="nickname"
+                  className="h-11"
+                  {...field}
+                />
+              </FormControl>
+              <FormDescription>{NICKNAME_DESCRIPTION}</FormDescription>
               <FormMessage />
             </FormItem>
           )}

@@ -56,7 +56,7 @@ const detail = {
     category: { id: "c1", slug: "tymove-sporty", name: "Týmové sporty", icon: "ball" },
   },
   locality: { id: "l1", slug: "praha-7", name: "Praha 7" },
-  organizer: { id: "u-petra", name: "Petra Nováková" },
+  organizer: { id: "u-petra", nickname: "Petra Nováková", fullName: null },
   group: null,
   minParticipants: 4,
   maxParticipants: 12,
@@ -85,14 +85,15 @@ const detail = {
 // GET /api/events/e1/participant-ratings (#66)
 const list = {
   participants: [
-    { id: "u-jakub", name: "Jakub Král", rating: null, ratingDeleted: false },
+    { id: "u-jakub", nickname: "Jakub Král", fullName: null, rating: null, ratingDeleted: false },
     {
       id: "u-lucie",
-      name: "Lucie Horáková",
+      nickname: "Lucie Horáková",
+      fullName: null,
       rating: { stars: 4, comment: "Skvělé nahrávky", updatedAt: "2026-10-20T08:00:00.000Z" },
       ratingDeleted: false,
     },
-    { id: "u-eliska", name: "Eliška Malá", rating: null, ratingDeleted: true },
+    { id: "u-eliska", nickname: "Eliška Malá", fullName: null, rating: null, ratingDeleted: true },
   ],
   ratableUntil: "2026-11-02T22:59:59.999Z",
   refusal: null,
@@ -190,8 +191,20 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     participants = {
       ...list,
       participants: [
-        { id: "u-jakub", name: "Jakub Král", rating: null, ratingDeleted: false },
-        { id: "u-martin", name: "Martin Černý", rating: null, ratingDeleted: false },
+        {
+          id: "u-jakub",
+          nickname: "Jakub Král",
+          fullName: null,
+          rating: null,
+          ratingDeleted: false,
+        },
+        {
+          id: "u-martin",
+          nickname: "Martin Černý",
+          fullName: null,
+          rating: null,
+          ratingDeleted: false,
+        },
         list.participants[1],
       ],
     }
@@ -220,8 +233,20 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     participants = {
       ...list,
       participants: [
-        { id: "u-jakub", name: "Jakub Král", rating: saved, ratingDeleted: false },
-        { id: "u-martin", name: "Martin Černý", rating: saved, ratingDeleted: false },
+        {
+          id: "u-jakub",
+          nickname: "Jakub Král",
+          fullName: null,
+          rating: saved,
+          ratingDeleted: false,
+        },
+        {
+          id: "u-martin",
+          nickname: "Martin Černý",
+          fullName: null,
+          rating: saved,
+          ratingDeleted: false,
+        },
         list.participants[1],
       ],
     }
@@ -488,8 +513,20 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     participants = {
       ...list,
       participants: [
-        { id: "u-jakub", name: "Jakub Král", rating: null, ratingDeleted: false },
-        { id: "u-martin", name: "Martin Černý", rating: null, ratingDeleted: false },
+        {
+          id: "u-jakub",
+          nickname: "Jakub Král",
+          fullName: null,
+          rating: null,
+          ratingDeleted: false,
+        },
+        {
+          id: "u-martin",
+          nickname: "Martin Černý",
+          fullName: null,
+          rating: null,
+          ratingDeleted: false,
+        },
       ],
     }
     serverSaves()
@@ -620,7 +657,10 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     // the participants never answer: only the detail says who organizes it
     api.get.mockImplementation((path: string) => {
       if (path === "events/e1") {
-        return asJson({ ...detail, organizer: { id: "u-jana", name: "Jana Malá" } })
+        return asJson({
+          ...detail,
+          organizer: { id: "u-jana", nickname: "Jana Malá", fullName: null },
+        })
       }
       if (path === "events/e1/participant-ratings") return unanswered()
       throw new Error(`unexpected ${path}`)
