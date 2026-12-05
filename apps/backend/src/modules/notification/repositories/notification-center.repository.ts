@@ -1,4 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { Prisma } from '@/generated/prisma/client';
 import { EmailPreferences } from '@/modules/notification/domain/email-preferences';
 import { InAppType } from '@/modules/notification/domain/in-app';
 import { Injectable } from '@nestjs/common';
@@ -49,10 +50,32 @@ export class NotificationCenterRepository {
     });
   }
 
-  /** The newest first (the id breaks a tie within one write). */
-  list(userId: string, limit: number): Promise<StoredNotification[]> {
+  /**
+   * The newest first (the id breaks a tie within one write). `beforeId`: the page after that
+   * upozornění of the user's own, for the history; one that is gone (cleaned up meanwhile, or
+   * not theirs) has no page after it, so the result is empty, never someone else's.
+   */
+  async list(
+    userId: string,
+    limit: number,
+    beforeId?: string,
+  ): Promise<StoredNotification[]> {
+    let after: Prisma.NotificationWhereInput = {};
+    if (beforeId) {
+      const cursor = await this.prisma.notification.findFirst({
+        where: { id: beforeId, userId },
+        select: { createdAt: true },
+      });
+      if (!cursor) return [];
+      after = {
+        OR: [
+          { createdAt: { lt: cursor.createdAt } },
+          { createdAt: cursor.createdAt, id: { lt: beforeId } },
+        ],
+      };
+    }
     return this.prisma.notification.findMany({
-      where: { userId },
+      where: { userId, ...after },
       select: {
         id: true,
         type: true,

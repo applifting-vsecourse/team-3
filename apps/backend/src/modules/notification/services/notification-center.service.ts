@@ -10,7 +10,7 @@ import {
 import { NotificationCenterRepository } from '@/modules/notification/repositories/notification-center.repository';
 import { Injectable, NotFoundException } from '@nestjs/common';
 
-/** How many the centre shows (docs/navrh-upozorneni.md › Chování centra). */
+/** How many the centre shows at once, and a page of the history (docs/navrh-upozorneni.md › Chování centra). */
 export const NOTIFICATION_LIST_LIMIT = 50;
 
 export type CentreItem = {
@@ -23,25 +23,37 @@ export type CentreItem = {
   readAt: Date | null;
 };
 
-export type Centre = { items: CentreItem[]; unreadCount: number };
+export type Centre = {
+  items: CentreItem[];
+  unreadCount: number;
+  /** Older ones follow: ask again with `before` = the last item's id. */
+  hasMore: boolean;
+};
 
 /** The centre of upozornění (#86, B-044): always the signed-in user's own. */
 @Injectable()
 export class NotificationCenterService {
   constructor(private readonly repository: NotificationCenterRepository) {}
 
-  /** The newest 50 and how many of all of them are unread (more may be unread than listed). */
-  async list(userId: string): Promise<Centre> {
+  /**
+   * The newest 50, or with `beforeId` the 50 before that one (the history), and how many of all
+   * of them are unread (more may be unread than listed).
+   */
+  async list(userId: string, beforeId?: string): Promise<Centre> {
     const [rows, unreadCount] = await Promise.all([
-      this.repository.list(userId, NOTIFICATION_LIST_LIMIT),
+      // one more than shown, to know whether there is a next page
+      this.repository.list(userId, NOTIFICATION_LIST_LIMIT + 1, beforeId),
       this.repository.countUnread(userId),
     ]);
     return {
-      items: rows.map(({ targetId, ...row }) => ({
-        ...row,
-        path: notificationPath(row.type, targetId),
-      })),
+      items: rows
+        .slice(0, NOTIFICATION_LIST_LIMIT)
+        .map(({ targetId, ...row }) => ({
+          ...row,
+          path: notificationPath(row.type, targetId),
+        })),
       unreadCount,
+      hasMore: rows.length > NOTIFICATION_LIST_LIMIT,
     };
   }
 

@@ -41,7 +41,12 @@ describe('NotificationCenterService (#86)', () => {
 
     const centre = await service.list('u1');
 
-    expect(repository.list).toHaveBeenCalledWith('u1', NOTIFICATION_LIST_LIMIT);
+    // one more than shown, to learn whether a next page exists
+    expect(repository.list).toHaveBeenCalledWith(
+      'u1',
+      NOTIFICATION_LIST_LIMIT + 1,
+      undefined,
+    );
     expect(NOTIFICATION_LIST_LIMIT).toBe(50);
     expect(centre).toEqual({
       items: [
@@ -63,6 +68,54 @@ describe('NotificationCenterService (#86)', () => {
         },
       ],
       unreadCount: 61,
+      hasMore: false,
+    });
+  });
+
+  describe('the history (#596)', () => {
+    const row = (id: string): never =>
+      ({
+        id,
+        type: 'friend_accepted',
+        targetId: 'u7',
+        text: 'Petr a ty jste teď přátelé.',
+        createdAt,
+        readAt: createdAt,
+      }) as never;
+
+    it('with 51 rows there is a next page, and only 50 are shown', async () => {
+      const { repository, service } = setup();
+      repository.list.mockResolvedValue(
+        Array.from({ length: NOTIFICATION_LIST_LIMIT + 1 }, (_, i) =>
+          row(`n${i}`),
+        ),
+      );
+      repository.countUnread.mockResolvedValue(0);
+
+      const centre = await service.list('u1');
+
+      expect(centre.items).toHaveLength(NOTIFICATION_LIST_LIMIT);
+      expect(centre.items[NOTIFICATION_LIST_LIMIT - 1].id).toBe(
+        `n${NOTIFICATION_LIST_LIMIT - 1}`,
+      );
+      expect(centre.hasMore).toBe(true);
+    });
+
+    it('asks for the page after the one given, and exactly 50 rows is the end', async () => {
+      const { repository, service } = setup();
+      repository.list.mockResolvedValue(
+        Array.from({ length: NOTIFICATION_LIST_LIMIT }, (_, i) => row(`n${i}`)),
+      );
+      repository.countUnread.mockResolvedValue(0);
+
+      const centre = await service.list('u1', 'n49');
+
+      expect(repository.list).toHaveBeenCalledWith(
+        'u1',
+        NOTIFICATION_LIST_LIMIT + 1,
+        'n49',
+      );
+      expect(centre.hasMore).toBe(false);
     });
   });
 

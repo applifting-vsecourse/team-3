@@ -3,7 +3,8 @@ import type {
   Centre,
   CentreItem,
 } from '@/modules/notification/services/notification-center.service';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 
 export const IN_APP_TYPES: InAppType[] = [
   'request_received',
@@ -62,11 +63,26 @@ class NotificationItemDto implements CentreItem {
 export class NotificationListResponseDto implements Centre {
   @ApiProperty({
     type: [NotificationItemDto],
-    description: 'The newest 50, newest first',
+    description: 'The newest 50 (or the 50 before `before`), newest first',
   })
   items!: CentreItem[];
   @ApiProperty({ description: 'All unread, also beyond the 50 listed' })
   unreadCount!: number;
+  @ApiProperty({
+    description: 'Older ones follow: ask again with `before` = the last id',
+  })
+  hasMore!: boolean;
+}
+
+/** GET /api/notifications?before=: the history, 50 at a time. */
+export class ListNotificationsQueryDto {
+  @ApiPropertyOptional({
+    description: 'The id of the last one shown: the page after it',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  before?: string;
 }
 
 /** GET /api/notifications/unread-count: the bell's number. */

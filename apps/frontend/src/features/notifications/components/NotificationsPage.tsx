@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 
 import { unreadCountQueryOptions } from "@/features/notifications/api/notificationsQueryOptions"
 import { MarkAllReadButton } from "@/features/notifications/components/MarkAllReadButton"
+import { NotificationHistory } from "@/features/notifications/components/NotificationHistory"
 import { NotificationList } from "@/features/notifications/components/NotificationList"
 
 const back = { to: ROUTES.home, fallbackLabel: "Zpět" } as const
@@ -48,8 +49,9 @@ export function NotificationsPage({ viewerId }: { viewerId: string }) {
       </div>
       <div className={cn(PAGE, "pb-24")}>
         {/* a line of text reads in a column, aligned with the band's title */}
-        <div className="w-full max-w-180">
+        <div className="flex w-full max-w-180 flex-col">
           <NotificationList viewerId={viewerId} />
+          <NotificationHistory viewerId={viewerId} />
         </div>
       </div>
     </>

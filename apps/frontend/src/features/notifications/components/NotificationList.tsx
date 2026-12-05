@@ -1,20 +1,17 @@
-import { useEffect, type MouseEvent } from "react"
+import { useEffect } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useRouter } from "@tanstack/react-router"
 import { Bell } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { cn } from "@/lib/utils"
 
 import {
   notificationKeys,
   notificationListQueryOptions,
 } from "@/features/notifications/api/notificationsQueryOptions"
-import type { AppNotification } from "@/features/notifications/api/notificationsSchemas"
-import { useMarkNotificationRead } from "@/features/notifications/hooks/useNotificationMutations"
-import { notificationTime } from "@/features/notifications/lib/notifications"
+import { NotificationRow } from "@/features/notifications/components/NotificationRow"
+import { useOpenNotification } from "@/features/notifications/hooks/useOpenNotification"
 
 type NotificationListProps = {
   viewerId: string
@@ -37,8 +34,7 @@ export function NotificationList({ viewerId, onNavigate }: NotificationListProps
       queryClient.setQueryData(notificationKeys.unreadCount(viewerId), unreadCount)
     }
   }, [queryClient, viewerId, unreadCount])
-  const markRead = useMarkNotificationRead()
-  const router = useRouter()
+  const { open, openAux } = useOpenNotification(onNavigate)
   const now = new Date()
 
   if (query.error) {
@@ -86,59 +82,17 @@ export function NotificationList({ viewerId, onNavigate }: NotificationListProps
     )
   }
 
-  const open = (event: MouseEvent<HTMLAnchorElement>, item: AppNotification) => {
-    // opened, so read — in a new tab or window too (review #398)
-    if (!item.readAt) markRead.mutate(item.id)
-    // a new tab or window keeps the browser's own handling
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
-    event.preventDefault()
-    onNavigate?.()
-    void router.navigate({ href: item.path })
-  }
-
   return (
     <ul aria-label="Upozornění">
-      {query.data.items.map((item) => {
-        const isUnread = item.readAt === null
-        return (
-          <li
-            key={item.id}
-            className="border-b border-border"
-          >
-            <a
-              href={item.path}
-              onClick={(event) => open(event, item)}
-              // the middle button opens a new tab without a click event
-              onAuxClick={(event) => {
-                if (event.button === 1 && !item.readAt) markRead.mutate(item.id)
-              }}
-              className="-mx-2 flex gap-3 rounded-md px-2 py-3 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span
-                className={cn(
-                  "mt-1.5 size-2 shrink-0 rounded-full",
-                  isUnread ? "bg-foreground" : "bg-transparent",
-                )}
-                aria-hidden
-              />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className={cn("text-sm", isUnread && "font-semibold")}>
-                  {isUnread ? <span className="sr-only">Nepřečtené:</span> : null}
-                  {isUnread ? " " : null}
-                  {item.text}
-                </span>
-                {/* a space for the link's name; flex lays it out as nothing */}{" "}
-                <time
-                  dateTime={item.createdAt.toISOString()}
-                  className="text-xs text-muted-foreground"
-                >
-                  {notificationTime(item.createdAt, now)}
-                </time>
-              </span>
-            </a>
-          </li>
-        )
-      })}
+      {query.data.items.map((item) => (
+        <NotificationRow
+          key={item.id}
+          item={item}
+          now={now}
+          onOpen={open}
+          onOpenAux={openAux}
+        />
+      ))}
     </ul>
   )
 }
