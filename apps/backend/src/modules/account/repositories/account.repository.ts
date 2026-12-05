@@ -75,6 +75,17 @@ const clearReportedRatingSnapshots = async (
   });
 };
 
+/**
+ * The account was the last active admin of these groups when the deletion looked under their
+ * locks — the other admin deleted theirs or left in between (#594, BE-1). Nothing was written;
+ * the service deactivates them (B-080) and tries again.
+ */
+export class GroupsRunAloneError extends Error {
+  constructor(readonly groupIds: string[]) {
+    super('Account is the last admin of a group');
+  }
+}
+
 @Injectable()
 export class AccountRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -311,6 +322,34 @@ export class AccountRepository {
         data: anonymizedAccount(userId, now),
       });
       if (count === 0) return null;
+      // BE-1 (#594): of two admins deleting at once each saw the other as the one who stays.
+      // Under the groups' locks (in id order, as leaving takes them) the admins are counted
+      // again; a group this account would leave without any is not left to it
+      const adminOf = await tx.groupMember.findMany({
+        where: {
+          userId,
+          role: 'admin',
+          status: 'active',
+          group: { status: 'active' },
+        },
+        select: { groupId: true },
+        orderBy: { groupId: 'asc' },
+      });
+      if (adminOf.length > 0) {
+        const groupIds = adminOf.map(({ groupId }) => groupId);
+        for (const groupId of groupIds) {
+          await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
+        }
+        const admins = await tx.groupMember.groupBy({
+          by: ['groupId'],
+          where: { groupId: { in: groupIds }, role: 'admin', status: 'active' },
+          _count: { _all: true },
+        });
+        const alone = admins
+          .filter((row) => row._count._all <= 1)
+          .map((row) => row.groupId);
+        if (alone.length > 0) throw new GroupsRunAloneError(alone);
+      }
       // the profile photo (#64): the row let go of it above, the image goes too
       const photoKey = row?.photoImageKey ?? null;
       if (photoKey) await deleteImage(tx, photoKey);

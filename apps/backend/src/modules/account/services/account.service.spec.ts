@@ -1,4 +1,7 @@
-import { AccountRepository } from '@/modules/account/repositories/account.repository';
+import {
+  AccountRepository,
+  GroupsRunAloneError,
+} from '@/modules/account/repositories/account.repository';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { EventsService } from '@/modules/event/services/events.service';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
@@ -114,6 +117,46 @@ describe('AccountService.delete (B-080, #64)', () => {
     );
     expect(repository.deleteAccount).toHaveBeenCalledWith('u1', now);
     expect(order).toEqual(['cancel', 'anonymize']);
+  });
+
+  describe('the other admin got out meanwhile (#594, BE-1)', () => {
+    it('the group the repository found them last in is deactivated, and the deletion goes on', async () => {
+      const { repository, groups, service } = setup();
+      repository.deleteAccount
+        .mockRejectedValueOnce(new GroupsRunAloneError(['g1', 'g2']))
+        .mockResolvedValueOnce(['e1']);
+
+      await service.delete('u1', { password: 'Tajne123' }, request(), now);
+
+      expect(groups.deactivateAndNotify.mock.calls).toEqual([
+        ['g1', now, 'u1'],
+        ['g2', now, 'u1'],
+      ]);
+      expect(repository.deleteAccount).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not go round forever: after two retries the error is the answer', async () => {
+      const { repository, service } = setup();
+      repository.deleteAccount.mockRejectedValue(
+        new GroupsRunAloneError(['g1']),
+      );
+
+      await expect(
+        service.delete('u1', { password: 'Tajne123' }, request(), now),
+      ).rejects.toBeInstanceOf(GroupsRunAloneError);
+      expect(repository.deleteAccount).toHaveBeenCalledTimes(3);
+    });
+
+    it('any other error goes straight through, without a retry', async () => {
+      const { repository, groups, service } = setup();
+      repository.deleteAccount.mockRejectedValue(new Error('db down'));
+
+      await expect(
+        service.delete('u1', { password: 'Tajne123' }, request(), now),
+      ).rejects.toThrow('db down');
+      expect(repository.deleteAccount).toHaveBeenCalledTimes(1);
+      expect(groups.deactivateAndNotify).not.toHaveBeenCalled();
+    });
   });
 
   it('deactivates only the groups the person runs alone', async () => {
