@@ -19,6 +19,8 @@ const response = {
   pastEvents: null,
   friendship: null,
   upcomingEvents: null,
+  mutualFriendsCount: null,
+  sharedEventsCount: null,
 }
 afterEach(() => vi.restoreAllMocks())
 describe("public profile API", () => {

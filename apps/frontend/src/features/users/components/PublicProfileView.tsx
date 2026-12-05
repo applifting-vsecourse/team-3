@@ -8,6 +8,7 @@ import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { StarsShown } from "@/components/RatingStars/StarsShown"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
+import { commonGroundLine } from "@/lib/commonGround"
 import { imageUrl } from "@/lib/image"
 import { initials } from "@/lib/initials"
 import { PAGE } from "@/lib/pageLayout"
@@ -111,6 +112,8 @@ export function PublicProfileView({
     )
   }
 
+  const commonGround = commonGroundLine(profile.mutualFriendsCount, profile.sharedEventsCount)
+
   return (
     <>
       <PageBand
@@ -130,6 +133,8 @@ export function PublicProfileView({
       >
         {/* #346: the full name only when the API sends it, i.e. the viewer is close to the person */}
         {profile.fullName ? <p className="text-on-hero-muted">{profile.fullName}</p> : null}
+        {/* #608: what the viewer has in common with them, one line, nothing when nothing */}
+        {commonGround ? <p className="text-on-hero-muted">{commonGround}</p> : null}
         <section
           aria-label="Zájmy"
           className="flex flex-wrap gap-2"

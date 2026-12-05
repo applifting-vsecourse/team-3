@@ -6,6 +6,7 @@ import {
   publicEventInclude,
   toPublicEvent,
 } from '@/modules/event/repositories/event.repository';
+import { sharedEventsWhere } from '@/modules/partner/domain/partner-suggestions';
 import {
   FRIEND_UPCOMING_TAKE,
   friendUpcomingEventsWhere,
@@ -175,6 +176,20 @@ export class UserRepository {
       }),
     ]);
     return { received, personal, events };
+  }
+
+  /**
+   * „Společně na N akcích“ (#608, #555): past events where both had an approved place — the
+   * same rule as a Najdi parťáka card (`sharedEventsWhere`). Only the count leaves here.
+   */
+  async sharedEventsCount(
+    viewerId: string,
+    personId: string,
+    now: Date,
+  ): Promise<number> {
+    return this.prisma.participation.count({
+      where: sharedEventsWhere(viewerId, [personId], now),
+    });
   }
 
   /**

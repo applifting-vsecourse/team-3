@@ -127,6 +127,21 @@ export class PublicUserResponseDto
   })
   upcomingEvents!: PublicEventResponseDto[] | null;
 
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Společní přátelé (#608): how many of the viewer’s friends are also friends of the person, only from 2 (a count of 1 would name them), never who. Null for a visitor, on one’s own profile and below 2.',
+  })
+  mutualFriendsCount!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Společně na N akcích (#608): past public events where both had an approved place; never which. Null for a visitor, on one’s own profile and when there is none.',
+  })
+  sharedEventsCount!: number | null;
+
   static fromView({ close, ...view }: PublicUserView): PublicUserResponseDto {
     return {
       ...view,
