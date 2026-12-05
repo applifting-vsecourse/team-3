@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  DEFAULT_LINK_FORM,
   groupInvitePath,
   inviteUseLine,
   inviteValidUntil,
-  maxUsesLabel,
-  validDaysLabel,
+  inviteValidUntilTime,
+  parseLinkForm,
 } from "@/features/groups/lib/groupInvite"
 
 describe("group invite (#352)", () => {
@@ -15,18 +16,53 @@ describe("group invite (#352)", () => {
     )
   })
 
-  it("says until which day it is valid, in Prague time", () => {
+  it("says until when it is valid, in Prague time", () => {
     expect(inviteValidUntil(new Date("2026-12-19T12:00:00.000Z"))).toBe("Platí do 19. 12.")
     // 23:30 UTC is already the next day in Prague
     expect(inviteValidUntil(new Date("2026-12-19T23:30:00.000Z"))).toBe("Platí do 20. 12.")
+    expect(inviteValidUntilTime(new Date("2026-12-12T17:00:00.000Z"))).toBe(
+      "Platí do 12. 12. v 18:00",
+    )
   })
 
-  it("names the choices and the count in Czech, without anyone's gender", () => {
-    expect(validDaysLabel(1)).toBe("1 den")
-    expect(validDaysLabel(14)).toBe("14 dní")
-    expect(maxUsesLabel(1)).toBe("Nejvýš 1 člověk")
-    expect(maxUsesLabel(25)).toBe("Nejvýš 25 lidí")
+  it("counts the places without anyone's gender", () => {
     expect(inviteUseLine(0, 1)).toBe("Využito 0 z 1 místa")
     expect(inviteUseLine(3, 10)).toBe("Využito 3 z 10 míst")
+  })
+
+  describe("parseLinkForm", () => {
+    it("the defaults: a week, ten people", () => {
+      expect(parseLinkForm(DEFAULT_LINK_FORM)).toEqual({
+        ok: true,
+        options: { validHours: 168, maxUses: 10 },
+      })
+    })
+
+    it("hours stay hours, days become hours", () => {
+      expect(parseLinkForm({ amount: " 3 ", unit: "hours", uses: "1" })).toEqual({
+        ok: true,
+        options: { validHours: 3, maxUses: 1 },
+      })
+      expect(parseLinkForm({ amount: "14", unit: "days", uses: "50" })).toEqual({
+        ok: true,
+        options: { validHours: 336, maxUses: 50 },
+      })
+    })
+
+    it("says what is out of range: 1 hour to 14 days, 1–50 people", () => {
+      expect(parseLinkForm({ amount: "15", unit: "days", uses: "51" })).toEqual({
+        ok: false,
+        validity: "Zadej celé číslo: 1 hodina až 14 dní.",
+        uses: "Zadej celé číslo od 1 do 50.",
+      })
+      expect(parseLinkForm({ amount: "0", unit: "hours", uses: "10" })).toMatchObject({
+        ok: false,
+        validity: "Zadej celé číslo: 1 hodina až 14 dní.",
+      })
+      expect(parseLinkForm({ amount: "1,5", unit: "days", uses: "" })).toMatchObject({
+        ok: false,
+        uses: "Zadej celé číslo od 1 do 50.",
+      })
+    })
   })
 })

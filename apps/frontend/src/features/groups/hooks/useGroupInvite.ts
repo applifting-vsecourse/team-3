@@ -6,34 +6,35 @@ import { groupInviteKeys } from "@/features/groups/api/groupInviteQueryOptions"
 import {
   acceptGroupInviteSchema,
   groupEmailInviteSchema,
-  groupInviteSchema,
-  type InviteOptions,
+  groupInviteLinkSchema,
+  type InviteLinkOptions,
 } from "@/features/groups/api/groupInviteSchemas"
 import { groupKeys } from "@/features/groups/api/groupsQueryOptions"
 
-const invitePath = (groupId: string) => `groups/${encodeURIComponent(groupId)}/invite`
+const linksPath = (groupId: string) => `groups/${encodeURIComponent(groupId)}/invite-links`
+const emailsPath = (groupId: string) => `groups/${encodeURIComponent(groupId)}/email-invites`
 
 /**
- * „Vytvořit odkaz“ / „Vytvořit nový odkaz“ (#352): valid the days chosen, for as many people as
- * chosen; the old one stops at once.
+ * „Vytvořit odkaz“ (#352): one more link, valid the hours typed, for as many people as typed;
+ * the group's other links stay (team 5. 12.).
  */
-export function useCreateGroupInvite(groupId: string) {
+export function useCreateGroupInviteLink(groupId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (options: InviteOptions) =>
-      groupInviteSchema.parse(await api.post(invitePath(groupId), { json: options }).json()),
-    onSuccess: (invite) => queryClient.setQueryData(groupInviteKeys.admin(groupId), invite),
+    mutationFn: async (options: InviteLinkOptions) =>
+      groupInviteLinkSchema.parse(await api.post(linksPath(groupId), { json: options }).json()),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: groupInviteKeys.links(groupId) }),
   })
 }
 
-/** „Zneplatnit odkaz“ (#352): nobody joins through it any more. */
-export function useRevokeGroupInvite(groupId: string) {
+/** „Zneplatnit“ at one link, any admin's (#352): nobody joins through it any more. */
+export function useRevokeGroupInviteLink(groupId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async () => {
-      await api.delete(invitePath(groupId))
+    mutationFn: async (linkId: string) => {
+      await api.delete(`${linksPath(groupId)}/${encodeURIComponent(linkId)}`)
     },
-    onSuccess: () => queryClient.setQueryData(groupInviteKeys.admin(groupId), null),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: groupInviteKeys.links(groupId) }),
   })
 }
 
@@ -45,9 +46,7 @@ export function useSendGroupInviteEmail(groupId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (email: string) =>
-      groupEmailInviteSchema.parse(
-        await api.post(`${invitePath(groupId)}/email`, { json: { email } }).json(),
-      ),
+      groupEmailInviteSchema.parse(await api.post(emailsPath(groupId), { json: { email } }).json()),
     onSettled: () => queryClient.invalidateQueries({ queryKey: groupInviteKeys.emails(groupId) }),
   })
 }
@@ -57,7 +56,7 @@ export function useRevokeGroupEmailInvite(groupId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (inviteId: string) => {
-      await api.delete(`${invitePath(groupId)}/emails/${encodeURIComponent(inviteId)}`)
+      await api.delete(`${emailsPath(groupId)}/${encodeURIComponent(inviteId)}`)
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: groupInviteKeys.emails(groupId) }),
   })

@@ -1,27 +1,29 @@
 import { z } from "zod"
 
-/** How long a shared link is valid and how many may join through it (#352, team 5. 12.). */
-export const INVITE_VALID_DAYS = [1, 7, 14] as const
-export const INVITE_MAX_USES = [1, 5, 10, 25] as const
-export type InviteValidDays = (typeof INVITE_VALID_DAYS)[number]
-export type InviteMaxUses = (typeof INVITE_MAX_USES)[number]
-export const DEFAULT_VALID_DAYS: InviteValidDays = 7
-export const DEFAULT_MAX_USES: InviteMaxUses = 10
-export type InviteOptions = { validDays: InviteValidDays; maxUses: InviteMaxUses }
+/**
+ * How long a shared link is valid and how many may join through it, as the admin types them
+ * (#352, team 5. 12.): 1 hour to 14 days, 1–50 people; a week and ten by default.
+ */
+export const INVITE_MIN_HOURS = 1
+export const INVITE_MAX_HOURS = 14 * 24
+export const INVITE_MIN_USES = 1
+export const INVITE_MAX_USES = 50
+export type InviteLinkOptions = { validHours: number; maxUses: number }
 
-/** The group's shared link as its admins see it (#352): GET/POST /api/groups/:id/invite. */
-export const groupInviteSchema = z.object({
+/** A shared link as the group's admins see it (#352): GET/POST /api/groups/:id/invite-links. */
+export const groupInviteLinkSchema = z.object({
+  id: z.string(),
   code: z.string(),
   url: z.string(),
   expiresAt: z.coerce.date(),
-  isExpired: z.boolean(),
   maxUses: z.number(),
   useCount: z.number(),
-  isUsedUp: z.boolean(),
+  /** #346: the nickname; null when the account is gone */
+  createdBy: z.object({ id: z.string(), nickname: z.string() }).nullable(),
 })
-export type GroupInvite = z.infer<typeof groupInviteSchema>
+export type GroupInviteLink = z.infer<typeof groupInviteLinkSchema>
 
-export const groupInviteStateSchema = z.object({ invite: groupInviteSchema.nullable() })
+export const groupInviteLinksSchema = z.object({ links: z.array(groupInviteLinkSchema) })
 
 /** A personal invite by e-mail that still waits (#352). */
 export const groupEmailInviteSchema = z.object({

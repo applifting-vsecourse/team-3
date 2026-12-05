@@ -13,32 +13,34 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 import {
   groupEmailInvitesQueryOptions,
-  groupInviteQueryOptions,
+  groupInviteLinksQueryOptions,
 } from "@/features/groups/api/groupInviteQueryOptions"
+import type { GroupInviteLink } from "@/features/groups/api/groupInviteSchemas"
 import {
-  DEFAULT_MAX_USES,
-  DEFAULT_VALID_DAYS,
-  INVITE_MAX_USES,
-  INVITE_VALID_DAYS,
-  type GroupInvite,
-  type InviteOptions,
-} from "@/features/groups/api/groupInviteSchemas"
-import {
-  useCreateGroupInvite,
+  useCreateGroupInviteLink,
   useRevokeGroupEmailInvite,
-  useRevokeGroupInvite,
+  useRevokeGroupInviteLink,
   useSendGroupInviteEmail,
 } from "@/features/groups/hooks/useGroupInvite"
 import {
+  DEFAULT_LINK_FORM,
   inviteUseLine,
   inviteValidUntil,
-  maxUsesLabel,
-  validDaysLabel,
+  inviteValidUntilTime,
+  parseLinkForm,
+  type LinkForm,
+  type ValidityUnit,
 } from "@/features/groups/lib/groupInvite"
 
 type Props = {
@@ -63,8 +65,9 @@ const copy = async (url: string) => {
  * group's page (team 5. 12.). Whoever comes through an invite joins at once, also a closed group,
  * so neither lets in just anyone (team 5. 12.):
  *
- * - „Odkaz pro chat“: anyone who gets it joins, forwarded too, so the admin chooses how long it
- *   is valid and how many may join; the count shows how many did. A new one stops the old.
+ * - „Odkaz pro chat“: anyone who gets it joins, forwarded too, so the admin types how long it is
+ *   valid and how many may join, in a dialog (D-07jd). A group may have several links side by
+ *   side, each admin's; the list says whose, until when and how full, and any admin revokes any.
  * - „Osobní pozvánky e-mailem“: one per address, used once and only by an account on it; the
  *   waiting ones are listed and can be revoked.
  */
@@ -89,7 +92,7 @@ export function GroupInviteLinkSection({ groupId, groupName, isClosed }: Props) 
             : "Kdo přijde přes pozvánku, je po přihlášení rovnou členem."}
         </p>
       </div>
-      <SharedLink groupId={groupId} />
+      <SharedLinks groupId={groupId} />
       <EmailInvites
         groupId={groupId}
         groupName={groupName}
@@ -98,10 +101,11 @@ export function GroupInviteLinkSection({ groupId, groupName, isClosed }: Props) 
   )
 }
 
-function SharedLink({ groupId }: { groupId: string }) {
-  const invite = useQuery(groupInviteQueryOptions(groupId))
+function SharedLinks({ groupId }: { groupId: string }) {
+  const links = useQuery(groupInviteLinksQueryOptions(groupId))
   const headingId = useId()
-  const isCurrent = invite.data && !invite.data.isExpired && !invite.data.isUsedUp
+  const [isCreating, setIsCreating] = useState(false)
+  const [revoking, setRevoking] = useState<GroupInviteLink | null>(null)
 
   return (
     <section
@@ -118,220 +122,333 @@ function SharedLink({ groupId }: { groupId: string }) {
         Přidá se přes něj každý, kdo ho dostane, i přeposlaný. Proto platí jen omezenou dobu a pro
         omezený počet lidí.
       </p>
-      {invite.error ? (
+      <Button
+        variant="outline"
+        size="lg"
+        className="h-11 w-full md:w-fit"
+        onClick={() => setIsCreating(true)}
+      >
+        <Link2 /> Vytvořit odkaz
+      </Button>
+      {links.error ? (
         <div
           role="alert"
           className="flex flex-col items-start gap-2"
         >
-          <p className="text-sm">Odkaz s pozvánkou se nepodařilo načíst.</p>
+          <p className="text-sm">Odkazy s pozvánkou se nepodařilo načíst.</p>
           <Button
             variant="outline"
             className="min-h-10"
-            onClick={() => void invite.refetch()}
+            onClick={() => void links.refetch()}
           >
             Zkusit znovu
           </Button>
         </div>
-      ) : invite.isPending ? (
+      ) : links.isPending ? (
         <Skeleton
           role="status"
-          aria-label="Načítám odkaz s pozvánkou"
+          aria-label="Načítám odkazy s pozvánkou"
           className="h-10 w-48"
         />
-      ) : isCurrent && invite.data ? (
-        <CurrentLink
-          groupId={groupId}
-          invite={invite.data}
-        />
-      ) : (
-        <NewLink
-          groupId={groupId}
-          previous={invite.data ?? null}
-        />
-      )}
+      ) : links.data.length > 0 ? (
+        <div className="flex flex-col gap-1">
+          <p className="text-sm font-semibold">Aktivní odkazy ({links.data.length})</p>
+          <ul>
+            {links.data.map((link) => (
+              <LinkRow
+                key={link.id}
+                link={link}
+                onRevoke={() => setRevoking(link)}
+              />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <CreateLinkDialog
+        groupId={groupId}
+        isOpen={isCreating}
+        onClose={() => setIsCreating(false)}
+      />
+      <RevokeLinkDialog
+        groupId={groupId}
+        link={revoking}
+        onClose={() => setRevoking(null)}
+      />
     </section>
   )
 }
 
-/** The two choices of a new link: how long, and how many people. */
-function LinkOptions({
-  options,
-  onChange,
-}: {
-  options: InviteOptions
-  onChange: (options: InviteOptions) => void
-}) {
-  const daysId = useId()
-  const usesId = useId()
-  const chip =
-    "h-10 rounded-full px-4 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background"
+/** One active link: whose, until when, how full; the address to copy; „Zneplatnit“. */
+function LinkRow({ link, onRevoke }: { link: GroupInviteLink; onRevoke: () => void }) {
+  const inputId = useId()
+  const owner = link.createdBy?.nickname ?? "Bývalý správce"
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-2">
-        <p
-          id={daysId}
-          className="text-sm font-semibold"
-        >
-          Platnost
-        </p>
-        <ToggleGroup
-          type="single"
-          aria-labelledby={daysId}
-          value={String(options.validDays)}
-          // a single group can be emptied by a second click; the choice stays then
-          onValueChange={(next) => {
-            const validDays = INVITE_VALID_DAYS.find((days) => String(days) === next)
-            if (validDays) onChange({ ...options, validDays })
-          }}
-          spacing={2}
-          className="flex-wrap"
-        >
-          {INVITE_VALID_DAYS.map((days) => (
-            <ToggleGroupItem
-              key={days}
-              value={String(days)}
-              variant="outline"
-              className={chip}
-            >
-              {validDaysLabel(days)}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-      <div className="flex flex-col gap-2">
-        <p
-          id={usesId}
-          className="text-sm font-semibold"
-        >
-          Kolik lidí se přes něj přidá
-        </p>
-        <ToggleGroup
-          type="single"
-          aria-labelledby={usesId}
-          value={String(options.maxUses)}
-          onValueChange={(next) => {
-            const maxUses = INVITE_MAX_USES.find((uses) => String(uses) === next)
-            if (maxUses) onChange({ ...options, maxUses })
-          }}
-          spacing={2}
-          className="flex-wrap"
-        >
-          {INVITE_MAX_USES.map((uses) => (
-            <ToggleGroupItem
-              key={uses}
-              value={String(uses)}
-              variant="outline"
-              aria-label={maxUsesLabel(uses)}
-              className={chip}
-            >
-              {uses}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </div>
-    </div>
-  )
-}
-
-const defaultOptions = (): InviteOptions => ({
-  validDays: DEFAULT_VALID_DAYS,
-  maxUses: DEFAULT_MAX_USES,
-})
-
-/** No link yet, revoked, expired or used up: the choices and one button to create it. */
-function NewLink({ groupId, previous }: { groupId: string; previous: GroupInvite | null }) {
-  const create = useCreateGroupInvite(groupId)
-  const [options, setOptions] = useState(defaultOptions)
-  return (
-    <div className="flex flex-col items-start gap-4">
-      {previous?.isUsedUp ? (
-        <p className="text-caption text-muted-foreground">
-          Přes poslední odkaz se přidal plný počet lidí, vytvoř nový.
-        </p>
-      ) : previous?.isExpired ? (
-        <p className="text-caption text-muted-foreground">Poslední odkaz vypršel, vytvoř nový.</p>
-      ) : null}
-      <LinkOptions
-        options={options}
-        onChange={setOptions}
-      />
-      <Button
-        variant="outline"
-        size="lg"
-        className="h-11"
-        disabled={create.isPending}
-        onClick={() =>
-          create.mutate(options, {
-            onError: (error) => toast.error(error.message),
-          })
-        }
+    <li className="flex flex-col gap-2 border-b border-border py-3">
+      <Label
+        htmlFor={inputId}
+        className="font-normal"
       >
-        <Link2 />
-        {create.isPending ? "Vytvářím…" : previous ? "Vytvořit nový odkaz" : "Vytvořit odkaz"}
-      </Button>
-    </div>
-  )
-}
-
-function CurrentLink({ groupId, invite }: { groupId: string; invite: GroupInvite }) {
-  const linkId = useId()
-  const [dialog, setDialog] = useState<"regenerate" | "revoke" | null>(null)
-  const close = () => setDialog(null)
-
-  return (
-    <>
-      <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end">
-        <div className="flex min-w-0 flex-1 flex-col gap-2 md:min-w-48">
-          <Label htmlFor={linkId}>Odkaz s pozvánkou</Label>
-          <Input
-            id={linkId}
-            readOnly
-            value={invite.url}
-            onFocus={(event) => event.currentTarget.select()}
-            className="h-10"
-          />
-        </div>
+        <span className="font-semibold">{owner}</span>
+        <span className="text-muted-foreground">
+          {" "}
+          · {inviteValidUntilTime(link.expiresAt)} · {inviteUseLine(link.useCount, link.maxUses)}
+        </span>
+      </Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          id={inputId}
+          readOnly
+          value={link.url}
+          onFocus={(event) => event.currentTarget.select()}
+          className="h-10 min-w-0 flex-1 basis-48"
+        />
         <Button
           variant="outline"
           size="lg"
           className="h-11"
-          onClick={() => void copy(invite.url)}
+          onClick={() => void copy(link.url)}
         >
           <Copy /> Kopírovat
-        </Button>
-      </div>
-      <p className="text-caption text-muted-foreground">
-        {inviteValidUntil(invite.expiresAt)} · {inviteUseLine(invite.useCount, invite.maxUses)}
-      </p>
-      <div className="flex flex-col gap-2 md:flex-row md:flex-wrap">
-        <Button
-          variant="ghost"
-          size="lg"
-          className="h-11"
-          onClick={() => setDialog("regenerate")}
-        >
-          Vytvořit nový odkaz
         </Button>
         <Button
           variant="ghost"
           size="lg"
           className="h-11 text-destructive hover:text-destructive"
-          onClick={() => setDialog("revoke")}
+          aria-label={`Zneplatnit odkaz: ${owner}, ${inviteValidUntilTime(link.expiresAt)}`}
+          onClick={onRevoke}
         >
           Zneplatnit
         </Button>
       </div>
-      <RegenerateDialog
-        groupId={groupId}
-        isOpen={dialog === "regenerate"}
-        onClose={close}
-      />
-      <RevokeDialog
-        groupId={groupId}
-        isOpen={dialog === "revoke"}
-        onClose={close}
-      />
-    </>
+    </li>
+  )
+}
+
+/**
+ * Figma D-07jd: how long (a number and hours or days) and how many people, checked as the API
+ * checks them; the other links stay.
+ */
+function CreateLinkDialog({
+  groupId,
+  isOpen,
+  onClose,
+}: {
+  groupId: string
+  isOpen: boolean
+  onClose: () => void
+}) {
+  const create = useCreateGroupInviteLink(groupId)
+  const [form, setForm] = useState<LinkForm>(DEFAULT_LINK_FORM)
+  const [errors, setErrors] = useState<{ validity?: string; uses?: string }>({})
+  const amountId = useId()
+  const unitId = useId()
+  const usesId = useId()
+  const validityErrorId = useId()
+  const usesErrorId = useId()
+  const close = () => {
+    create.reset()
+    setForm(DEFAULT_LINK_FORM)
+    setErrors({})
+    onClose()
+  }
+
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={(isNowOpen) => {
+        if (!isNowOpen && !create.isPending) close()
+      }}
+    >
+      <DialogContent className="border-card-border">
+        <DialogTitle>Vytvořit odkaz</DialogTitle>
+        <DialogDescription>
+          Ostatní odkazy platí dál. Kdo odkaz dostane, přidá se do skupiny bez schvalování.
+        </DialogDescription>
+        <form
+          className="flex flex-col gap-4"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault()
+            const parsed = parseLinkForm(form)
+            if (!parsed.ok) {
+              setErrors({ validity: parsed.validity, uses: parsed.uses })
+              return
+            }
+            setErrors({})
+            create.mutate(parsed.options, {
+              onSuccess: () => {
+                toast.success("Odkaz je připravený.")
+                close()
+              },
+            })
+          }}
+        >
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-semibold">Platnost</legend>
+            <div className="flex gap-2">
+              <div className="flex w-24 flex-col gap-1">
+                <Label
+                  htmlFor={amountId}
+                  className="sr-only"
+                >
+                  Počet
+                </Label>
+                <Input
+                  id={amountId}
+                  inputMode="numeric"
+                  value={form.amount}
+                  onChange={(event) => setForm({ ...form, amount: event.target.value })}
+                  aria-invalid={errors.validity ? true : undefined}
+                  aria-describedby={errors.validity ? validityErrorId : undefined}
+                  className="h-11"
+                />
+              </div>
+              <Label
+                htmlFor={unitId}
+                className="sr-only"
+              >
+                Jednotka
+              </Label>
+              <Select
+                value={form.unit}
+                onValueChange={(unit) => setForm({ ...form, unit: unit as ValidityUnit })}
+              >
+                <SelectTrigger
+                  id={unitId}
+                  className="h-11 w-32 rounded-lg"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-lg border-card-border">
+                  <SelectItem value="hours">hodin</SelectItem>
+                  <SelectItem value="days">dní</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {errors.validity ? (
+              <p
+                id={validityErrorId}
+                className="text-sm text-destructive"
+              >
+                {errors.validity}
+              </p>
+            ) : (
+              <p className="text-caption text-muted-foreground">1 hodina až 14 dní</p>
+            )}
+          </fieldset>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={usesId}>Kolik lidí se přes odkaz přidá</Label>
+            <Input
+              id={usesId}
+              inputMode="numeric"
+              value={form.uses}
+              onChange={(event) => setForm({ ...form, uses: event.target.value })}
+              aria-invalid={errors.uses ? true : undefined}
+              aria-describedby={errors.uses ? usesErrorId : undefined}
+              className="h-11 w-24"
+            />
+            {errors.uses ? (
+              <p
+                id={usesErrorId}
+                className="text-sm text-destructive"
+              >
+                {errors.uses}
+              </p>
+            ) : (
+              <p className="text-caption text-muted-foreground">1 až 50 lidí</p>
+            )}
+          </div>
+          {create.isError ? (
+            <p
+              role="alert"
+              className="text-sm text-destructive"
+            >
+              {create.error.message}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={create.isPending}
+              onClick={close}
+            >
+              Zrušit
+            </Button>
+            <Button
+              type="submit"
+              disabled={create.isPending}
+            >
+              {create.isPending ? "Vytvářím…" : "Vytvořit odkaz"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function RevokeLinkDialog({
+  groupId,
+  link,
+  onClose,
+}: {
+  groupId: string
+  link: GroupInviteLink | null
+  onClose: () => void
+}) {
+  const revoke = useRevokeGroupInviteLink(groupId)
+  const close = () => {
+    revoke.reset()
+    onClose()
+  }
+  return (
+    <Dialog
+      open={link !== null}
+      onOpenChange={(isNowOpen) => {
+        if (!isNowOpen && !revoke.isPending) close()
+      }}
+    >
+      <DialogContent className="border-card-border">
+        <DialogTitle>Zneplatnit odkaz?</DialogTitle>
+        <DialogDescription>
+          Přes tenhle odkaz se už nikdo nepřidá. Kdo už je členem, zůstává. Ostatní odkazy a osobní
+          pozvánky platí dál.
+        </DialogDescription>
+        {revoke.isError ? (
+          <p
+            role="alert"
+            className="text-sm text-destructive"
+          >
+            {revoke.error.message}
+          </p>
+        ) : null}
+        <DialogFooter>
+          <Button
+            variant="outline"
+            disabled={revoke.isPending}
+            onClick={close}
+          >
+            Zrušit
+          </Button>
+          <Button
+            variant="destructive"
+            disabled={revoke.isPending || link === null}
+            onClick={() =>
+              link &&
+              revoke.mutate(link.id, {
+                onSuccess: () => {
+                  toast.success("Odkaz už neplatí.")
+                  close()
+                },
+              })
+            }
+          >
+            {revoke.isPending ? "Zneplatňuji…" : "Zneplatnit odkaz"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -505,136 +622,6 @@ function SendEmailDialog({
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function RegenerateDialog({
-  groupId,
-  isOpen,
-  onClose,
-}: {
-  groupId: string
-  isOpen: boolean
-  onClose: () => void
-}) {
-  const create = useCreateGroupInvite(groupId)
-  const [options, setOptions] = useState(defaultOptions)
-  const close = () => {
-    create.reset()
-    setOptions(defaultOptions())
-    onClose()
-  }
-  return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={(isNowOpen) => {
-        if (!isNowOpen && !create.isPending) close()
-      }}
-    >
-      <DialogContent className="border-card-border">
-        <DialogTitle>Vytvořit nový odkaz?</DialogTitle>
-        <DialogDescription>
-          Starý odkaz hned přestane platit. Kdo ho ještě nepoužil, potřebuje ten nový.
-        </DialogDescription>
-        <LinkOptions
-          options={options}
-          onChange={setOptions}
-        />
-        {create.isError ? (
-          <p
-            role="alert"
-            className="text-sm text-destructive"
-          >
-            {create.error.message}
-          </p>
-        ) : null}
-        <DialogFooter>
-          <Button
-            variant="outline"
-            disabled={create.isPending}
-            onClick={close}
-          >
-            Zrušit
-          </Button>
-          <Button
-            disabled={create.isPending}
-            onClick={() =>
-              create.mutate(options, {
-                onSuccess: () => {
-                  toast.success("Nový odkaz je připravený.")
-                  close()
-                },
-              })
-            }
-          >
-            {create.isPending ? "Vytvářím…" : "Vytvořit nový odkaz"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function RevokeDialog({
-  groupId,
-  isOpen,
-  onClose,
-}: {
-  groupId: string
-  isOpen: boolean
-  onClose: () => void
-}) {
-  const revoke = useRevokeGroupInvite(groupId)
-  const close = () => {
-    revoke.reset()
-    onClose()
-  }
-  return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={(isNowOpen) => {
-        if (!isNowOpen && !revoke.isPending) close()
-      }}
-    >
-      <DialogContent className="border-card-border">
-        <DialogTitle>Zneplatnit odkaz?</DialogTitle>
-        <DialogDescription>
-          Přes odkaz se už nikdo nepřidá. Kdo už je členem, zůstává. Osobní pozvánky e-mailem platí
-          dál.
-        </DialogDescription>
-        {revoke.isError ? (
-          <p
-            role="alert"
-            className="text-sm text-destructive"
-          >
-            {revoke.error.message}
-          </p>
-        ) : null}
-        <DialogFooter>
-          <Button
-            variant="outline"
-            disabled={revoke.isPending}
-            onClick={close}
-          >
-            Zrušit
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={revoke.isPending}
-            onClick={() =>
-              revoke.mutate(undefined, {
-                onSuccess: () => {
-                  toast.success("Odkaz už neplatí.")
-                  close()
-                },
-              })
-            }
-          >
-            {revoke.isPending ? "Zneplatňuji…" : "Zneplatnit odkaz"}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

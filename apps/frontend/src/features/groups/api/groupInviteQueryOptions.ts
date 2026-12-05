@@ -6,26 +6,26 @@ import { groupKeys } from "@/features/groups/api/groupsQueryOptions"
 
 import {
   groupEmailInvitesSchema,
+  groupInviteLinksSchema,
   groupInviteLookupSchema,
-  groupInviteStateSchema,
   type GroupInviteLookup,
 } from "./groupInviteSchemas"
 
 export const groupInviteKeys = {
   // under the group's detail: only its admins read it, and leaving the group refreshes it
-  admin: (groupId: string) => [...groupKeys.detail(groupId), "invite"] as const,
+  links: (groupId: string) => [...groupKeys.detail(groupId), "invite-links"] as const,
   emails: (groupId: string) => [...groupKeys.detail(groupId), "invite-emails"] as const,
   lookup: (code: string) => ["group-invites", code] as const,
 }
 
-/** The group's invite link for the management (#352); null when there is none. */
-export const groupInviteQueryOptions = (groupId: string) =>
+/** The group's shared links that still work, newest first (#352), for the management. */
+export const groupInviteLinksQueryOptions = (groupId: string) =>
   queryOptions({
-    queryKey: groupInviteKeys.admin(groupId),
+    queryKey: groupInviteKeys.links(groupId),
     queryFn: async () =>
-      groupInviteStateSchema.parse(
-        await api.get(`groups/${encodeURIComponent(groupId)}/invite`).json(),
-      ).invite,
+      groupInviteLinksSchema.parse(
+        await api.get(`groups/${encodeURIComponent(groupId)}/invite-links`).json(),
+      ).links,
   })
 
 /** The personal invites by e-mail that still wait (#352), for the management. */
@@ -34,7 +34,7 @@ export const groupEmailInvitesQueryOptions = (groupId: string) =>
     queryKey: groupInviteKeys.emails(groupId),
     queryFn: async () =>
       groupEmailInvitesSchema.parse(
-        await api.get(`groups/${encodeURIComponent(groupId)}/invite/emails`).json(),
+        await api.get(`groups/${encodeURIComponent(groupId)}/email-invites`).json(),
       ).invites,
   })
 

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import type * as ApiClient from "@/lib/api-client"
 
@@ -20,14 +20,14 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const URL_1 = "https://hobbyhub.test/pozvanka-do-skupiny/q3Zr1hXkE0bLw9yT2vNcAa"
 const URL_2 = "https://hobbyhub.test/pozvanka-do-skupiny/AQEBAQEBAQEBAQEBAQEBAQ"
 const json = (data: unknown) => ({ json: () => Promise.resolve(data) })
-const invite = (patch: Record<string, unknown> = {}) => ({
+const link = (patch: Record<string, unknown> = {}) => ({
+  id: "l1",
   code: "q3Zr1hXkE0bLw9yT2vNcAa",
   url: URL_1,
-  expiresAt: "2026-12-12T12:00:00.000Z",
-  isExpired: false,
+  expiresAt: "2026-12-12T17:00:00.000Z",
   maxUses: 10,
   useCount: 3,
-  isUsedUp: false,
+  createdBy: { id: "u-jana", nickname: "Jana N." },
   ...patch,
 })
 const waiting = {
@@ -36,9 +36,9 @@ const waiting = {
   expiresAt: "2026-12-19T12:00:00.000Z",
 }
 
-const show = (current: unknown, emails: unknown[] = []) => {
+const show = (links: unknown[] = [], emails: unknown[] = []) => {
   api.get.mockImplementation((path: string) =>
-    json(path.endsWith("/emails") ? { invites: emails } : { invite: current }),
+    json(path.endsWith("/email-invites") ? { invites: emails } : { links }),
   )
   render(
     <QueryClientProvider client={new QueryClient()}>
@@ -52,109 +52,134 @@ const show = (current: unknown, emails: unknown[] = []) => {
 }
 
 describe("„Pozvánka bez schvalování“ in the group's management (#352)", () => {
+  beforeAll(() => {
+    // jsdom lacks what Radix Select calls when it opens (the unit: hodin / dní)
+    for (const [name, value] of Object.entries({
+      hasPointerCapture: () => false,
+      releasePointerCapture: () => undefined,
+      scrollIntoView: () => undefined,
+    })) {
+      if (!(name in Element.prototype)) {
+        Object.defineProperty(Element.prototype, name, { value, configurable: true })
+      }
+    }
+  })
+
   afterEach(() => {
     vi.unstubAllGlobals()
     vi.clearAllMocks()
   })
 
-  describe("the shared link", () => {
-    it("says a forwarded link lets anyone in, and creates one for the days and people chosen", async () => {
-      const user = userEvent.setup()
-      show(null)
-      api.post.mockReturnValue(json(invite({ useCount: 0, maxUses: 5 })))
+  describe("shared links", () => {
+    it("says a forwarded link lets anyone in; the choices wait in the dialog", async () => {
+      show()
 
       expect(
         screen.getByText(
           "Přidá se přes něj každý, kdo ho dostane, i přeposlaný. Proto platí jen omezenou dobu a pro omezený počet lidí.",
         ),
       ).toBeInTheDocument()
-      // the defaults: a week, ten people
-      expect(await screen.findByRole("radio", { name: "7 dní" })).toBeChecked()
-      expect(screen.getByRole("radio", { name: "Nejvýš 10 lidí" })).toBeChecked()
-      await user.click(screen.getByRole("radio", { name: "1 den" }))
-      await user.click(screen.getByRole("radio", { name: "Nejvýš 5 lidí" }))
-      await user.click(screen.getByRole("button", { name: "Vytvořit odkaz" }))
-
-      expect(api.post).toHaveBeenCalledWith("groups/g1/invite", {
-        json: { validDays: 1, maxUses: 5 },
-      })
-      expect(await screen.findByLabelText("Odkaz s pozvánkou")).toHaveValue(URL_1)
-      expect(screen.getByText("Platí do 12. 12. · Využito 0 z 5 míst")).toBeInTheDocument()
+      expect(await screen.findByRole("button", { name: "Vytvořit odkaz" })).toBeInTheDocument()
+      expect(screen.queryByLabelText("Kolik lidí se přes odkaz přidá")).not.toBeInTheDocument()
     })
 
-    it("shows the link, until when, how many places are gone, and copies it", async () => {
+    it("creates a link for the hours and people typed", async () => {
+      const user = userEvent.setup()
+      show()
+      api.post.mockReturnValue(json(link({ useCount: 0, maxUses: 1 })))
+
+      await user.click(screen.getByRole("button", { name: "Vytvořit odkaz" }))
+      const dialog = screen.getByRole("dialog", { name: "Vytvořit odkaz" })
+      expect(
+        within(dialog).getByText("Ostatní odkazy platí dál.", { exact: false }),
+      ).toBeInTheDocument()
+      const amount = within(dialog).getByLabelText("Počet")
+      await user.clear(amount)
+      await user.type(amount, "3")
+      await user.click(within(dialog).getByRole("combobox", { name: "Jednotka" }))
+      await user.click(screen.getByRole("option", { name: "hodin" }))
+      const uses = within(dialog).getByLabelText("Kolik lidí se přes odkaz přidá")
+      await user.clear(uses)
+      await user.type(uses, "1")
+      await user.click(within(dialog).getByRole("button", { name: "Vytvořit odkaz" }))
+
+      expect(api.post).toHaveBeenCalledWith("groups/g1/invite-links", {
+        json: { validHours: 3, maxUses: 1 },
+      })
+      expect(toast.success).toHaveBeenCalledWith("Odkaz je připravený.")
+    })
+
+    it("says what is out of range and sends nothing", async () => {
+      const user = userEvent.setup()
+      show()
+
+      await user.click(screen.getByRole("button", { name: "Vytvořit odkaz" }))
+      const dialog = screen.getByRole("dialog", { name: "Vytvořit odkaz" })
+      const amount = within(dialog).getByLabelText("Počet")
+      await user.clear(amount)
+      await user.type(amount, "20")
+      const uses = within(dialog).getByLabelText("Kolik lidí se přes odkaz přidá")
+      await user.clear(uses)
+      await user.type(uses, "100")
+      await user.click(within(dialog).getByRole("button", { name: "Vytvořit odkaz" }))
+
+      expect(within(dialog).getByText("Zadej celé číslo: 1 hodina až 14 dní.")).toBeInTheDocument()
+      expect(within(dialog).getByText("Zadej celé číslo od 1 do 50.")).toBeInTheDocument()
+      expect(uses).toHaveAttribute("aria-invalid", "true")
+      expect(api.post).not.toHaveBeenCalled()
+    })
+
+    it("lists every admin's links: whose, until when, how full; copies one", async () => {
       const user = userEvent.setup()
       const writeText = vi.fn().mockResolvedValue(undefined)
       Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true })
-      show(invite())
+      show([
+        link(),
+        link({ id: "l2", url: URL_2, createdBy: { id: "u-petr", nickname: "Petr H." } }),
+      ])
 
-      expect(await screen.findByLabelText("Odkaz s pozvánkou")).toHaveValue(URL_1)
-      expect(screen.getByText("Platí do 12. 12. · Využito 3 z 10 míst")).toBeInTheDocument()
-      await user.click(screen.getByRole("button", { name: "Kopírovat" }))
+      expect(await screen.findByText("Aktivní odkazy (2)")).toBeInTheDocument()
+      expect(screen.getByText("Jana N.")).toBeInTheDocument()
+      expect(screen.getByText("Petr H.")).toBeInTheDocument()
+      expect(
+        screen.getAllByText("· Platí do 12. 12. v 18:00 · Využito 3 z 10 míst", { exact: false }),
+      ).toHaveLength(2)
+      await user.click(screen.getAllByRole("button", { name: "Kopírovat" })[1]!)
 
-      expect(writeText).toHaveBeenCalledWith(URL_1)
-      expect(toast.success).toHaveBeenCalledWith("Odkaz je zkopírovaný.")
+      expect(writeText).toHaveBeenCalledWith(URL_2)
     })
 
-    it.each([
-      [{ isExpired: true }, "Poslední odkaz vypršel, vytvoř nový."],
-      [
-        { isUsedUp: true, useCount: 10 },
-        "Přes poslední odkaz se přidal plný počet lidí, vytvoř nový.",
-      ],
-    ])("an expired or used-up link offers a new one instead of copying it", async (patch, text) => {
-      show(invite(patch))
-
-      expect(await screen.findByText(text)).toBeInTheDocument()
-      expect(screen.getByRole("button", { name: "Vytvořit nový odkaz" })).toBeInTheDocument()
-      expect(screen.queryByLabelText("Odkaz s pozvánkou")).not.toBeInTheDocument()
-    })
-
-    it("a new link replaces the old after a confirmation, with its own choices", async () => {
+    it("revokes one link after a confirmation; the others stay", async () => {
       const user = userEvent.setup()
-      show(invite())
-      api.post.mockReturnValue(json(invite({ code: "AQEBAQEBAQEBAQEBAQEBAQ", url: URL_2 })))
-
-      await user.click(await screen.findByRole("button", { name: "Vytvořit nový odkaz" }))
-      const dialog = screen.getByRole("dialog", { name: "Vytvořit nový odkaz?" })
-      await user.click(within(dialog).getByRole("radio", { name: "14 dní" }))
-      await user.click(within(dialog).getByRole("button", { name: "Vytvořit nový odkaz" }))
-
-      expect(api.post).toHaveBeenCalledWith("groups/g1/invite", {
-        json: { validDays: 14, maxUses: 10 },
-      })
-      expect(await screen.findByLabelText("Odkaz s pozvánkou")).toHaveValue(URL_2)
-      expect(toast.success).toHaveBeenCalledWith("Nový odkaz je připravený.")
-    })
-
-    it("revokes the link after a confirmation", async () => {
-      const user = userEvent.setup()
-      show(invite())
+      show([link(), link({ id: "l2", url: URL_2 })])
       api.delete.mockResolvedValue(undefined)
 
-      await user.click(await screen.findByRole("button", { name: "Zneplatnit" }))
+      const [first] = await screen.findAllByRole("button", { name: /^Zneplatnit odkaz/ })
+      await user.click(first!)
       const dialog = screen.getByRole("dialog", { name: "Zneplatnit odkaz?" })
+      expect(
+        within(dialog).getByText("Ostatní odkazy a osobní pozvánky platí dál.", { exact: false }),
+      ).toBeInTheDocument()
       await user.click(within(dialog).getByRole("button", { name: "Zneplatnit odkaz" }))
 
-      expect(api.delete).toHaveBeenCalledWith("groups/g1/invite")
-      expect(await screen.findByRole("button", { name: "Vytvořit odkaz" })).toBeInTheDocument()
+      expect(api.delete).toHaveBeenCalledWith("groups/g1/invite-links/l1")
+      expect(toast.success).toHaveBeenCalledWith("Odkaz už neplatí.")
     })
   })
 
   describe("personal invites by e-mail", () => {
-    it("say they work once and only for the address, also without a shared link", () => {
-      show(null)
+    it("say they work once and only for the address", () => {
+      show()
       expect(
         screen.getByText(
           "Pozvánka platí jen pro adresu, na kterou ji pošleš, a jde použít jednou. Přeposlaná nikoho dalšího nepustí.",
         ),
       ).toBeInTheDocument()
-      expect(screen.getByRole("button", { name: "Poslat pozvánku e-mailem" })).toBeInTheDocument()
     })
 
     it("sends one, trimmed", async () => {
       const user = userEvent.setup()
-      show(null)
+      show()
       api.post.mockReturnValue(json(waiting))
 
       await user.click(screen.getByRole("button", { name: "Poslat pozvánku e-mailem" }))
@@ -162,7 +187,7 @@ describe("„Pozvánka bez schvalování“ in the group's management (#352)", (
       await user.type(within(dialog).getByLabelText("E-mail"), " eva@example.cz ")
       await user.click(within(dialog).getByRole("button", { name: "Poslat pozvánku" }))
 
-      expect(api.post).toHaveBeenCalledWith("groups/g1/invite/email", {
+      expect(api.post).toHaveBeenCalledWith("groups/g1/email-invites", {
         json: { email: "eva@example.cz" },
       })
       expect(toast.success).toHaveBeenCalledWith("Pozvánka je odeslaná.")
@@ -170,7 +195,7 @@ describe("„Pozvánka bez schvalování“ in the group's management (#352)", (
 
     it("keeps the dialog open with the API's reason when sending fails", async () => {
       const user = userEvent.setup()
-      show(null)
+      show()
       api.post.mockReturnValue({
         json: () =>
           Promise.reject(new Error("Dnes už pozvánek e-mailem odešlo hodně. Zkus to zítra.")),
@@ -188,15 +213,14 @@ describe("„Pozvánka bez schvalování“ in the group's management (#352)", (
 
     it("lists the waiting ones and revokes one", async () => {
       const user = userEvent.setup()
-      show(null, [waiting])
+      show([], [waiting])
       api.delete.mockResolvedValue(undefined)
 
       expect(await screen.findByText("Čekají na přijetí (1)")).toBeInTheDocument()
       expect(screen.getByText("eva@example.cz")).toBeInTheDocument()
-      expect(screen.getByText("Platí do 19. 12.")).toBeInTheDocument()
       await user.click(screen.getByRole("button", { name: "Zrušit pozvánku pro eva@example.cz" }))
 
-      expect(api.delete).toHaveBeenCalledWith("groups/g1/invite/emails/i1")
+      expect(api.delete).toHaveBeenCalledWith("groups/g1/email-invites/i1")
       expect(toast.success).toHaveBeenCalledWith("Pozvánka je zrušená.")
     })
   })
