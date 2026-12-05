@@ -34,6 +34,7 @@ const setup = (): {
     personal: [],
     events: [],
   });
+  repository.eventsHiddenFrom.mockResolvedValue(new Set());
   return {
     repository,
     friendships,
@@ -178,9 +179,11 @@ describe('who sees the photo, bio and visited events (B-014, #64)', () => {
       photoKey: 'photo-key',
       pastEvents: [],
     });
+    // the viewer goes along: a group that blocked them is left out (#63)
     expect(repository.attendedEvents).toHaveBeenCalledWith(
       'petra',
       expect.any(Date),
+      'organizer',
     );
   });
 
@@ -222,6 +225,65 @@ describe('who sees the photo, bio and visited events (B-014, #64)', () => {
       photoKey: null,
       pastEvents: null,
     });
+  });
+});
+
+describe('a group that blocked the viewer (#63, review #610)', () => {
+  const past = new Date('2026-11-01T17:00:00.000Z');
+  const rating = (
+    id: string,
+    eventId: string,
+    stars: number,
+  ): Record<string, unknown> => ({
+    id,
+    stars,
+    comment: null,
+    createdAt: past,
+    deletedAt: null,
+    event: {
+      id: eventId,
+      title: `Akce ${eventId}`,
+      visibility: 'public',
+      status: 'published',
+      startsAt: past,
+      endsAt: null,
+      organizer: {
+        id: 'tomas',
+        name: 'Tomáš',
+        deletedAt: null,
+        blockedAt: null,
+      },
+    },
+  });
+
+  it('its events are not listed among the ratings, the average still counts them', async () => {
+    const { repository, friendships, service } = setup();
+    friendships.state.mockResolvedValue('none');
+    repository.details.mockResolvedValue({
+      received: [rating('r1', 'e-blocked', 1), rating('r2', 'e-other', 5)],
+      personal: [],
+      events: [],
+    } as never);
+    repository.eventsHiddenFrom.mockResolvedValue(new Set(['e-blocked']));
+
+    const profile = await service.getPublicProfile('petra', 'jakub');
+
+    expect(repository.eventsHiddenFrom).toHaveBeenCalledWith('jakub', [
+      'e-blocked',
+      'e-other',
+    ]);
+    expect(profile.participantRatings.map((r) => r.event.id)).toEqual([
+      'e-other',
+    ]);
+    expect(profile.participantSummary).toMatchObject({ count: 2 });
+  });
+
+  it('a visitor: nothing to look up', async () => {
+    const { repository, service } = setup();
+
+    await service.getPublicProfile('petra', null);
+
+    expect(repository.eventsHiddenFrom).not.toHaveBeenCalled();
   });
 });
 

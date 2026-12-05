@@ -135,6 +135,8 @@ export class EventsController {
   @ApiOperation({
     summary:
       'Upcoming public events, soonest first or the most interest first (sort=popular), at most 200 (list, map and landing page); with past=true the events that are over, newest first (Proběhlé, #61)',
+    description:
+      'For a signed-in caller, the events of a group that blocked them are left out (#63).',
   })
   @ApiResponse({ status: 200, type: [PublicEventResponseDto] })
   @ApiResponse({ status: 400, description: 'Invalid filter' })
@@ -143,7 +145,8 @@ export class EventsController {
     @OptionalUser() viewer: Identity | null,
   ): Promise<PublicEventResponseDto[]> {
     const events = await this.eventsService.getPublicEvents(
-      toPublicEventFilters(query),
+      // a group that blocked the viewer shows them none of its events (#63)
+      { ...toPublicEventFilters(query), viewerId: viewer?.id },
       { sort: query.sort, limit: query.limit },
     );
     // the session only adds the viewer's own role on each card (QA-06)
@@ -250,7 +253,8 @@ export class EventsController {
     description:
       'Private events are returned (reachable through their link). Cancelled events are returned with their reason. ' +
       '`participants` (names) goes only to the organizer, a user with an approved place and, for a group event, ' +
-      "the group's active members and admins, decided from the session (#174); everyone else gets null and the occupancy in `capacity`.",
+      "the group's active members and admins, decided from the session (#174); everyone else gets null and the occupancy in `capacity`. " +
+      'A signed-in user blocked in the event’s group gets 404, a public event included (#63).',
   })
   @ApiResponse({ status: 200, type: EventDetailResponseDto })
   @ApiResponse({
@@ -264,7 +268,8 @@ export class EventsController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Unknown, hidden or deleted event',
+    description:
+      'Unknown, hidden or deleted event; or an event of a group that blocked the caller (#63)',
   })
   async detail(
     @Param('id') id: string,

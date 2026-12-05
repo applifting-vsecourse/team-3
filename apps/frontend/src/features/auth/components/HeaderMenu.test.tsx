@@ -76,6 +76,21 @@ describe("HeaderMenu", () => {
     )
   })
 
+  // #469: a phone signs in once, from the bottom navigation („Přihlásit“), the landing page too
+  it("keeps „Přihlásit se“ and „Registrovat“ to desktop: a phone has „Přihlásit“ below", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(authKeys.session(), null)
+    await renderWithRouter(
+      <QueryClientProvider client={queryClient}>
+        <HeaderMenu />
+      </QueryClientProvider>,
+    )
+
+    const links = screen.getByRole("link", { name: "Přihlásit se" }).parentElement
+    expect(links).toHaveClass("hidden", "md:flex")
+    expect(links).not.toHaveClass("flex")
+  })
+
   // PO 26. 11.: „Superadmin nemá nikde žádnou sekci v menu.“
   it.each([
     ["the superadmin has „Správa HobbyHubu“", "admin", true],

@@ -10,18 +10,11 @@ import { NotificationBell } from "@/features/notifications/components/Notificati
  * The header with what depends on the session: the bell (#86), the user menu and „Moje“. Put
  * together here, in `app/`: a feature doesn't import from another one.
  */
-export function AppHeader({
-  screenAction,
-  isSignInOnMobile = false,
-}: {
-  screenAction?: ReactNode
-  /** „Přihlásit se“ in the header on a phone too: the landing page (Figma A-01). */
-  isSignInOnMobile?: boolean
-} = {}) {
+export function AppHeader({ screenAction }: { screenAction?: ReactNode } = {}) {
   const { user } = useSession()
   return (
     <Header
-      userMenu={<HeaderMenu isSignInOnMobile={isSignInOnMobile} />}
+      userMenu={<HeaderMenu />}
       isSignedIn={Boolean(user)}
       screenAction={screenAction}
       notifications={user ? <NotificationBell viewerId={user.id} /> : null}

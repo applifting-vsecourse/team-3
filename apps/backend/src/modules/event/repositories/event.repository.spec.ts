@@ -17,13 +17,14 @@ const premiumOn = { premiumEnabled: true } as Config;
 const premiumOff = { premiumEnabled: false } as Config;
 
 describe('EventRepository', () => {
-  describe('findActiveGroupRole', () => {
+  describe('findGroupStanding', () => {
     it.each([
       ['admin', 'active', 'admin'],
       ['member', 'active', 'member'],
       ['admin', 'pending', null],
       ['member', 'pending', null],
-      ['member', 'blocked', null],
+      // #63: they see none of the group's events
+      ['member', 'blocked', 'blocked'],
     ] as const)('an %s with status %s → %s', async (role, status, expected) => {
       const prisma = mockDeep<PrismaService>();
       prisma.groupMember.findUnique.mockResolvedValue({
@@ -32,7 +33,7 @@ describe('EventRepository', () => {
       } as never);
 
       await expect(
-        new EventRepository(prisma, premiumOn).findActiveGroupRole('g1', 'u1'),
+        new EventRepository(prisma, premiumOn).findGroupStanding('g1', 'u1'),
       ).resolves.toBe(expected);
       expect(prisma.groupMember.findUnique).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -46,7 +47,7 @@ describe('EventRepository', () => {
       prisma.groupMember.findUnique.mockResolvedValue(null);
 
       await expect(
-        new EventRepository(prisma, premiumOn).findActiveGroupRole('g1', 'u1'),
+        new EventRepository(prisma, premiumOn).findGroupStanding('g1', 'u1'),
       ).resolves.toBeNull();
     });
   });
@@ -486,6 +487,23 @@ describe('EventRepository.join', () => {
         expect(prisma.participation.upsert).not.toHaveBeenCalled();
       },
     );
+
+    it('a public event of a group that blocked the user is refused too, under the same lock (#63)', async () => {
+      const { prisma } = setup(2);
+      prisma.event.findUnique.mockResolvedValueOnce({
+        visibility: 'public',
+        groupId: 'g1',
+        organizerUserId: 'u-org',
+      } as never);
+      prisma.$queryRaw.mockResolvedValue([{ status: 'blocked' }] as never);
+
+      await expect(
+        new EventRepository(prisma, premiumOn).join('e1', 'u9', null, (state) =>
+          decideJoin(state, new Date('2026-10-24T08:00:00.000Z')),
+        ),
+      ).resolves.toEqual({ ok: false, refusal: 'MEMBERS_ONLY' });
+      expect(prisma.participation.upsert).not.toHaveBeenCalled();
+    });
 
     it('the organizer needs no membership: nothing is locked for it', async () => {
       const { prisma } = setup(2);

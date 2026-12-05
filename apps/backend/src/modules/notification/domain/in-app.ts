@@ -1,8 +1,13 @@
 import { formatShortWhen } from './format-when';
-import { inviteJoinedText, whatChanged } from './messages';
+import {
+  groupMemberRemovedText,
+  inviteJoinedText,
+  whatChanged,
+} from './messages';
 import {
   EventNotification,
   FriendNotification,
+  GroupMemberRemovedNotification,
   GroupRequestNotification,
   NotifiedAnnouncement,
   NotifiedEvent,
@@ -33,6 +38,8 @@ export type InAppType =
   | 'group_request_rejected'
   | 'group_admin_granted'
   | 'group_deactivated'
+  | 'group_member_removed'
+  | 'group_member_blocked'
   | 'friend_request'
   | 'friend_accepted'
   | 'event_rated'
@@ -194,6 +201,25 @@ export const composeGroupRequestInApp = (
       );
 };
 
+/**
+ * An admin removed or blocked the user (#63). „Správa skupiny“, not „Správce“: the app
+ * doesn't know the admin's gender (as `approverSentence` on the group page). The group's page says the rest:
+ * „Přidat se“ again after a removal, „Do skupiny se nemůžeš znovu přidat“
+ * after a block.
+ */
+export const composeGroupMemberRemovedInApp = (
+  notification: GroupMemberRemovedNotification,
+  group: NotifiedGroup,
+): InAppMessage => ({
+  type:
+    notification.outcome === 'blocked'
+      ? 'group_member_blocked'
+      : 'group_member_removed',
+  targetType: 'group',
+  targetId: group.id,
+  text: groupMemberRemovedText(notification, group),
+});
+
 /** The group is no longer active (#463): its page says so. */
 export const composeGroupDeactivatedInApp = (
   group: NotifiedGroup,
@@ -313,6 +339,8 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'group_request_rejected':
     case 'group_announcement':
     case 'group_deactivated':
+    case 'group_member_removed':
+    case 'group_member_blocked':
       return `/skupiny/${id}`;
     case 'friend_request':
       return '/profil/pratele?tab=zadosti';

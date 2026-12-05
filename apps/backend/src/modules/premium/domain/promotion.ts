@@ -1,5 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client';
 import { wouldOverfill } from '@/modules/event/domain/capacity';
+import { notBlockedInGroupWhere } from '@/modules/event/repositories/blocked-group-where';
 import { boxAround, distanceKm, type LatLng } from '@/shared/geo/distance';
 import type { Plan } from './plan';
 import {
@@ -108,8 +109,8 @@ export type PromotedEvent = {
  * The people the promotion is for, as a database filter: the event's activity in the profile's
  * interests, the home locality in the box around the okolí (the exact circle is
  * `pickPromotionAudience`), not its organizer, nobody with a place, a request or any other
- * participation in it, nor on its waitlist, and never a blocked (superadmin) or deleted
- * account. The app has no blocking between users, so there is nothing more to leave out.
+ * participation in it, nor on its waitlist, never a blocked (superadmin) or deleted account,
+ * and never someone the event's group blocked (#63, review #579): they see none of its events.
  */
 export const promotionAudienceWhere = (
   event: PromotedEvent,
@@ -126,6 +127,12 @@ export const promotionAudienceWhere = (
     },
     participations: { none: { eventId: event.id } },
     waitlists: { none: { eventId: event.id } },
+    groupMemberships: {
+      none: {
+        status: 'blocked',
+        group: { events: { some: { id: event.id } } },
+      },
+    },
   };
 };
 
@@ -179,6 +186,8 @@ export const recommendedEventsWhere = (
     lng: { gte: box.west, lte: box.east },
     participations: { none: { userId: viewer.id } },
     waitlist: { none: { userId: viewer.id } },
+    // a group that blocked the viewer shows them none of its events (#63)
+    AND: [notBlockedInGroupWhere(viewer.id)],
     promotions: {
       some: {
         refundedAt: null,

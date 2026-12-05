@@ -1,3 +1,4 @@
+import { notBlockedInGroupWhere } from '@/modules/event/repositories/blocked-group-where';
 import { boxAround } from '@/shared/geo/distance';
 import {
   isPromotionRunning,
@@ -145,6 +146,13 @@ describe('promotionAudienceWhere (#104)', () => {
       // going, waiting for approval, rejected, left: they know the event already
       participations: { none: { eventId: 'e1' } },
       waitlists: { none: { eventId: 'e1' } },
+      // #63: nobody the event's group blocked
+      groupMemberships: {
+        none: {
+          status: 'blocked',
+          group: { events: { some: { id: 'e1' } } },
+        },
+      },
     });
   });
 });
@@ -201,6 +209,7 @@ describe('recommendedEventsWhere (the viewer’s side, the home page)', () => {
       lng: { gte: box.west, lte: box.east },
       participations: { none: { userId: 'u1' } },
       waitlist: { none: { userId: 'u1' } },
+      AND: [notBlockedInGroupWhere('u1')],
       promotions: {
         some: { refundedAt: null, startsAt: { lte: now }, endsAt: { gt: now } },
       },

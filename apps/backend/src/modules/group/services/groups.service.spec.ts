@@ -669,6 +669,172 @@ describe('GroupsService', () => {
     });
   });
 
+  describe('removeMember, blockMember, unblockMember (#63)', () => {
+    const now = new Date('2026-12-04T10:00:00.000Z');
+    const asAdmin = (
+      membership: {
+        role: 'admin' | 'member';
+        status: 'active' | 'pending' | 'blocked';
+      } | null,
+    ) => {
+      const context = setup();
+      context.repository.findGroupById.mockResolvedValue(aGroup('g1'));
+      context.repository.isActiveAdmin.mockResolvedValue(true);
+      context.repository.findMembership.mockResolvedValue(membership);
+      return context;
+    };
+
+    it('an admin removes a member: their freed places tell the organizers, they hear of it', async () => {
+      const { repository, service, notifications } = asAdmin({
+        role: 'member',
+        status: 'active',
+      });
+      repository.removeMember.mockResolvedValue(['e1']);
+
+      await service.removeMember('g1', 'u-petra', 'u-jakub', now);
+
+      expect(repository.removeMember).toHaveBeenCalledWith(
+        'g1',
+        'u-jakub',
+        now,
+      );
+      expect(notifications.notify.mock.calls.map(([n]) => n)).toEqual([
+        {
+          type: 'group-member-removed',
+          groupId: 'g1',
+          userId: 'u-jakub',
+          outcome: 'removed',
+        },
+        { type: 'participant-left', eventId: 'e1', participantId: 'u-jakub' },
+        { type: 'place-freed', eventId: 'e1' },
+      ]);
+    });
+
+    it('an admin blocks an applicant: blocked, and told so', async () => {
+      const { repository, service, notifications } = asAdmin({
+        role: 'member',
+        status: 'pending',
+      });
+      repository.blockMember.mockResolvedValue([]);
+
+      await service.blockMember('g1', 'u-petra', 'u-jakub', now);
+
+      expect(repository.blockMember).toHaveBeenCalledWith('g1', 'u-jakub', now);
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'group-member-removed',
+        groupId: 'g1',
+        userId: 'u-jakub',
+        outcome: 'blocked',
+      });
+    });
+
+    it('anyone but an admin gets 403 and nothing is written', async () => {
+      const { repository, service } = asAdmin({
+        role: 'member',
+        status: 'active',
+      });
+      repository.isActiveAdmin.mockResolvedValue(false);
+
+      await expect(
+        service.removeMember('g1', 'u-eva', 'u-jakub'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        service.blockMember('g1', 'u-eva', 'u-jakub'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        service.unblockMember('g1', 'u-eva', 'u-jakub'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(repository.removeMember).not.toHaveBeenCalled();
+      expect(repository.blockMember).not.toHaveBeenCalled();
+      expect(repository.unblockMember).not.toHaveBeenCalled();
+    });
+
+    it('another admin is neither removed nor blocked (B-054): 409, nothing written', async () => {
+      const { repository, service } = asAdmin({
+        role: 'admin',
+        status: 'active',
+      });
+
+      await expect(
+        service.removeMember('g1', 'u-petra', 'u-tomas'),
+      ).rejects.toMatchObject({
+        response: { code: 'NOT_REMOVABLE' },
+      });
+      await expect(
+        service.blockMember('g1', 'u-petra', 'u-tomas'),
+      ).rejects.toMatchObject({
+        response: { code: 'NOT_BLOCKABLE' },
+      });
+      expect(repository.removeMember).not.toHaveBeenCalled();
+      expect(repository.blockMember).not.toHaveBeenCalled();
+    });
+
+    it('changed meanwhile (S-3): 409 and nobody is told', async () => {
+      const { repository, service, notifications } = asAdmin({
+        role: 'member',
+        status: 'active',
+      });
+      repository.removeMember.mockResolvedValue(null);
+      repository.blockMember.mockResolvedValue(null);
+
+      await expect(
+        service.removeMember('g1', 'u-petra', 'u-jakub'),
+      ).rejects.toMatchObject({
+        response: { code: 'NOT_REMOVABLE' },
+      });
+      await expect(
+        service.blockMember('g1', 'u-petra', 'u-jakub'),
+      ).rejects.toMatchObject({
+        response: { code: 'NOT_BLOCKABLE' },
+      });
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
+
+    it('unblocks only someone blocked, telling nobody', async () => {
+      const { repository, service, notifications } = asAdmin({
+        role: 'member',
+        status: 'blocked',
+      });
+      repository.unblockMember.mockResolvedValue(true);
+
+      await service.unblockMember('g1', 'u-petra', 'u-jakub');
+
+      expect(repository.unblockMember).toHaveBeenCalledWith('g1', 'u-jakub');
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
+
+    it('unblocking someone not blocked: 409 NOT_BLOCKED', async () => {
+      const { repository, service } = asAdmin({
+        role: 'member',
+        status: 'active',
+      });
+
+      await expect(
+        service.unblockMember('g1', 'u-petra', 'u-jakub'),
+      ).rejects.toMatchObject({
+        response: { code: 'NOT_BLOCKED' },
+      });
+      expect(repository.unblockMember).not.toHaveBeenCalled();
+    });
+
+    it('an inactive group: 409 GROUP_INACTIVE', async () => {
+      const { repository, service } = asAdmin({
+        role: 'member',
+        status: 'active',
+      });
+      repository.findGroupById.mockResolvedValue({
+        ...aGroup('g1'),
+        status: 'inactive',
+      });
+
+      await expect(
+        service.blockMember('g1', 'u-petra', 'u-jakub'),
+      ).rejects.toMatchObject({
+        response: { code: 'GROUP_INACTIVE' },
+      });
+    });
+  });
+
   describe('deactivateGroup (B-051)', () => {
     it('an admin deactivates the group', async () => {
       const { repository, service } = setup();
