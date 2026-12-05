@@ -249,6 +249,24 @@ describe("GroupManagement", () => {
     expect(api.get).toHaveBeenCalledWith("groups/g-florbal/members")
   })
 
+  it("says who came through an invite nobody approved (#352)", async () => {
+    api.get.mockReturnValue({
+      json: () =>
+        Promise.resolve({
+          ...members,
+          members: [
+            members.members[0],
+            { ...members.members[1], joinedVia: "link" },
+            { ...members.members[1], userId: "u-eva", nickname: "Eva Malá", joinedVia: "email" },
+          ],
+        }),
+    })
+    await renderManagement()
+
+    expect(await screen.findByText("Člen skupiny · přes odkaz s pozvánkou")).toBeInTheDocument()
+    expect(screen.getByText("Člen skupiny · přes pozvánku e-mailem")).toBeInTheDocument()
+  })
+
   it("mobile puts them in tabs", async () => {
     await renderManagement()
 

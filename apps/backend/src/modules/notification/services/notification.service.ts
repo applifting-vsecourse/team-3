@@ -11,6 +11,7 @@ import {
   composeEventMessageInApp,
   composeFriendInApp,
   composeGroupDeactivatedInApp,
+  composeGroupInviteJoinedInApp,
   composeGroupMemberRemovedInApp,
   composeGroupRequestInApp,
   composeRatingInApp,
@@ -29,6 +30,7 @@ import {
 import {
   EventNotification,
   FriendNotification,
+  GroupInviteJoinedNotification,
   GroupMemberRemovedNotification,
   GroupRequestNotification,
   Notification,
@@ -80,6 +82,7 @@ const aboutOf = (notification: Notification): string => {
     case 'group-request-decided':
       return `skupina ${notification.groupId}, žadatel ${notification.userId}`;
     case 'group-member-removed':
+    case 'group-invite-joined':
       return `skupina ${notification.groupId}, člen ${notification.userId}`;
     case 'group-deactivated':
       return `skupina ${notification.groupId}`;
@@ -175,6 +178,11 @@ export class NotificationService {
   async deliver(notification: Notification): Promise<void> {
     let prepared: Prepared | null = null;
     try {
+      if (notification.type === 'group-invite-joined') {
+        const inAppOnly = await this.prepareGroupInviteJoined(notification);
+        if (inAppOnly) await this.store(notification, inAppOnly);
+        return;
+      }
       if (
         notification.type === 'event-rated' ||
         notification.type === 'participant-rated'
@@ -470,6 +478,28 @@ export class NotificationService {
       ),
       inApp: composeGroupRequestInApp(notification, group, person),
       inAppRecipientIds: recipients.map(({ id }) => id),
+    };
+  }
+
+  /** The group's admins (#352), in the centre only: who joined through the invite link. */
+  private async prepareGroupInviteJoined(
+    notification: GroupInviteJoinedNotification,
+  ): Promise<InAppOnly | null> {
+    const group = await this.repository.findGroup(notification.groupId);
+    if (!group) return null;
+    const admins = (await this.repository.findGroupAdmins(group.id)).filter(
+      ({ id }) => id !== notification.userId,
+    );
+    if (admins.length === 0) return null;
+    const recipientIds = admins.map(({ id }) => id);
+    const name = await this.personNameFor(recipientIds, notification.userId);
+    return {
+      inApp: composeGroupInviteJoinedInApp(
+        notification,
+        group,
+        name ? { name } : null,
+      ),
+      inAppRecipientIds: recipientIds,
     };
   }
 

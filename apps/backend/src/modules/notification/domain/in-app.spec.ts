@@ -4,6 +4,7 @@ import {
   composeEventMessageInApp,
   composeFriendInApp,
   composeGroupDeactivatedInApp,
+  composeGroupInviteJoinedInApp,
   composeGroupMemberRemovedInApp,
   composeGroupRequestInApp,
   composePromotionInApp,
@@ -299,6 +300,24 @@ describe('composeGroupRequestInApp (#86)', () => {
   );
 });
 
+describe('composeGroupInviteJoinedInApp (#352)', () => {
+  it('tells the admins who joined through the invite link, leading to the management', () => {
+    expect(
+      composeGroupInviteJoinedInApp(
+        { type: 'group-invite-joined', groupId: 'g1', userId: 'u1' },
+        { id: 'g1', name: 'Volejbal Pankrác' },
+        { name: 'Jana Nováková' },
+      ),
+    ).toEqual({
+      type: 'group_invite_joined',
+      targetType: 'group',
+      targetId: 'g1',
+      text: 'Jana Nováková je nově ve skupině „Volejbal Pankrác“ přes pozvánku.',
+      actorId: 'u1',
+    });
+  });
+});
+
 describe('composeGroupMemberRemovedInApp (#63)', () => {
   const group = { id: 'g1', name: 'Volejbal Pankrác' };
 
@@ -491,6 +510,7 @@ describe('notificationPath', () => {
     // its page says „Skupina už není aktivní“ (#463)
     ['group_deactivated', '/skupiny/e1'],
     // its page offers „Přidat se“ again, or says they can't (#63)
+    ['group_invite_joined', '/skupiny/e1/sprava'],
     ['group_member_removed', '/skupiny/e1'],
     ['group_member_blocked', '/skupiny/e1'],
     ['friend_request', '/profil/pratele?tab=zadosti'],
