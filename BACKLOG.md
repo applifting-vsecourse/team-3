@@ -1070,6 +1070,8 @@ Planning sprintu 5 (25. 11.). Zadání a akceptační kritéria jsou v issues; t
 `US-28` · FS · #352
 
 - Odkaz s pozvánkou do skupiny; kdo přijde přes pozvánku od správce, nemusí čekat na schválení.
+- API: `GET/POST/DELETE /api/groups/:id/invite` (jen aktivní správce aktivní skupiny; jeden odkaz na skupinu, kód 16 bajtů z CSPRNG, platí 14 dní, nový kód starý hned zneplatní), `POST /api/groups/:id/invite/email` (20 za 24 h na skupinu `429 GROUP_INVITE_EMAIL_LIMIT`, bez platného odkazu `409 GROUP_INVITE_MISSING`, adresa se neukládá), `GET /api/group-invites/:code` (veřejné, limit 60 dotazů / 10 min na IP), `POST /api/group-invites/:code/accept` (ověřený e-mail; rovnou `active`, čekající žádost se schválí, zablokovaný `403 MEMBER_BLOCKED`). Neznámý, vyměněný, zneplatněný, prošlý kód i deaktivovaná skupina = jedno `404 GROUP_INVITE_NOT_FOUND`.
+- FE: `/pozvanka-do-skupiny/:kód` – přihlášený se rovnou přidá, návštěvník přijde na stránku skupiny s `?pozvanka=` a „Přidat se do skupiny“ ho vede přes přihlášení zpět; sekce „Pozvánka bez schvalování“ ve správě (Figma D-07h, D-07hd, D-07id, A-08g, A-08gd). Odkaz platí i když skupina nenabírá (#618, tým 5. 12.).
 
 ### B-096 Skupiny podle místa
 
