@@ -71,7 +71,11 @@ function ManageGroupPage() {
   // one source for who is in: the members list, the group's count until it loads (review #382)
   const memberCount = membersQuery.data?.members.length ?? group?.memberCount ?? 0
   const nextStep = membersQuery.data
-    ? groupNextStep(membersQuery.data.requests.length, membersQuery.data.members.length)
+    ? groupNextStep(
+        membersQuery.data.requests.length,
+        membersQuery.data.members.length,
+        group?.recruitingPaused,
+      )
     : null
   const back = {
     to: "/skupiny/$groupId",
@@ -158,14 +162,17 @@ function ManageGroupPage() {
                 groupId={groupId}
                 isRecruitingPaused={group.recruitingPaused}
                 aloneNextStep={
-                  <ManagementSteps
-                    steps={groupEmptySteps(group.type)}
-                    link={{
-                      path: groupPath(groupId),
-                      title: group.name,
-                      label: "Odkaz na skupinu",
-                    }}
-                  />
+                  // paused (#606): no steps about how people join, the next step says why
+                  group.recruitingPaused ? null : (
+                    <ManagementSteps
+                      steps={groupEmptySteps(group.type)}
+                      link={{
+                        path: groupPath(groupId),
+                        title: group.name,
+                        label: "Odkaz na skupinu",
+                      }}
+                    />
+                  )
                 }
               />
             </div>
@@ -183,7 +190,8 @@ function ManageGroupPage() {
               ) : null}
               {/* until the members are here the primary button is unknown: no button appears
                   only to move away (review #382) */}
-              {nextStep && nextStep.action !== "invite" ? (
+              {/* nor while recruiting is paused: the invited couldn't join (#606) */}
+              {nextStep && nextStep.action !== "invite" && !group.recruitingPaused ? (
                 <ShareGroupInviteButton
                   path={groupPath(groupId)}
                   name={group.name}
