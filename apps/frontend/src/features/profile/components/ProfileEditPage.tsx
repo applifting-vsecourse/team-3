@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils"
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 
 import { PartnerVisibilitySwitch } from "./PartnerVisibilitySwitch"
-import { PROFILE_RIGHT_COLUMN } from "./ProfileEditor"
 import { ProfileForm, type InterestChoice } from "./ProfileForm"
 import { ProfileError, ProfileLoading } from "./ProfileState"
 
@@ -50,8 +49,8 @@ export function ProfileEditPage({ viewerId, interestChoice, onSaved }: ProfileEd
               onSaved={onSaved}
               interestChoice={interestChoice}
             />
-            {/* under „Uložit změny“, in the form's right column (PO 29. 11., Figma B-06d) */}
-            <div className={PROFILE_RIGHT_COLUMN}>
+            {/* under „Uložit změny“ (PO 29. 11.) */}
+            <div className="max-w-2xl">
               <PartnerVisibilitySwitch
                 profile={query.data}
                 onSaved={onSaved}

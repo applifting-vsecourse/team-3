@@ -100,9 +100,6 @@ export type BioEditor = {
   apply: (bio: string) => void
 }
 
-/** Where the right column of the two-column form starts: half the width and half the gap (gap-x-16). */
-export const PROFILE_RIGHT_COLUMN = "md:ml-[calc(50%+2rem)]"
-
 export type ProfileEditorProps = {
   initial: ProfileInput
   draft?: ProfileDraft
@@ -297,7 +294,7 @@ export function ProfileEditor({
           disabled={isBusy}
           className={cn(
             "min-w-0 space-y-5",
-            hasColumns && "md:grid md:grid-cols-2 md:space-y-0 md:gap-x-16",
+            hasColumns && "md:grid md:grid-cols-2 md:space-y-0 md:gap-x-16 md:gap-y-8",
           )}
         >
           {/* who I am */}
@@ -490,6 +487,10 @@ export function ProfileEditor({
                 </FormItem>
               )}
             />
+          </div>
+          {/* the interests' picker by category is as tall as both columns: across the page,
+              so its tiles use the width and nothing stays empty beside it (DESIGN.md › Layout) */}
+          <div className={cn("min-w-0 space-y-5", hasColumns && "md:col-span-2")}>
             <FormField
               control={form.control}
               name="interestIds"
@@ -578,7 +579,7 @@ export function ProfileEditor({
           </div>
         </fieldset>
         {/* under the right column, after the interests (Figma B-06d) */}
-        <div className={cn("space-y-6", hasColumns && PROFILE_RIGHT_COLUMN)}>
+        <div className="space-y-6">
           {errorMessage ? (
             <p
               role="alert"
