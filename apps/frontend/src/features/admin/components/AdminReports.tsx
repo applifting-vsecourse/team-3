@@ -76,7 +76,7 @@ function EventLink({ event }: { event: { id: string; title: string } }) {
   )
 }
 
-/** What the queue's „Vyřešeno“ names: the title or the name, a rating by its event. */
+/** What the queue's „Vyřešit“ names: the title or the name, a rating by its event. */
 const targetName = (report: AdminReport): string => {
   if (report.targetLabel === null) return "nahlášení"
   if (report.rating) return `hodnocení · ${report.targetLabel}`
@@ -247,7 +247,7 @@ function RatingTarget({
 /**
  * „Nahlášení“ in Správa HobbyHubu (#542, B-062, #67): the open reports, oldest first, each with
  * what was reported — an event, a user, a group or a rating with its text — why, the note and who
- * reported it (only the superadmin sees that), and „Vyřešeno“. Acting on it — deactivating,
+ * reported it (only the superadmin sees that), and „Vyřešit“ (how it ended and why, #596). Acting on it — deactivating,
  * blocking — happens on the detail or the profile the queue links to.
  */
 export function AdminReports({ viewerId }: { viewerId: string }) {
