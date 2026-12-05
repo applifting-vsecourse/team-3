@@ -91,6 +91,17 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     });
   });
 
+  // review of #638: a FOR UPDATE here would block the foreign-key check of a row inserted under
+  // a group's lock (an event, an announcement) while this waits for that lock: a deadlock
+  it('locks the user row without blocking foreign-key checks, before the groups', async () => {
+    await repository.deleteAccount('u1', now);
+    const locks = prisma.$executeRaw.mock.calls.map(([strings]) =>
+      (strings as unknown as readonly string[]).join('?'),
+    );
+    expect(locks[0]).toContain('FROM "user"');
+    expect(locks[0]).toContain('FOR NO KEY UPDATE');
+  });
+
   it('anonymizes the row once, only while it is not deleted yet', async () => {
     await repository.deleteAccount('u1', now);
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
