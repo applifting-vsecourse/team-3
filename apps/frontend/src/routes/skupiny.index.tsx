@@ -142,7 +142,7 @@ function GroupsPage() {
   )
 
   // the floating „Založit skupinu“ must not cover the last card
-  const content = cn(PAGE, "flex-1 gap-6", user && "pb-24")
+  const content = cn(PAGE, "flex-1 gap-6", user && "pb-bottom-nav")
 
   return (
     <>

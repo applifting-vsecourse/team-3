@@ -15,7 +15,7 @@ import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { apiErrorCode, HTTPError } from "@/lib/api-client"
-import { PAGE } from "@/lib/pageLayout"
+import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
@@ -84,7 +84,7 @@ export function RateParticipantsPage({ eventId, viewerId, onSaved }: RatePartici
         // a form: on a phone one bar with the arrow and the title (Figma D-05, Header/Sub)
         isCompactOnMobile
       />
-      <div className={cn(PAGE, "gap-6 pb-24")}>
+      <div className={cn(PAGE_WITH_NAV, "gap-6")}>
         {/* by priority (review #322): an answer that explains, then one to try again */}
         {apiErrorCode(query.error) === "NOT_ORGANIZER" ? (
           // the API's message says the same as the title: the way on instead. Said so it is

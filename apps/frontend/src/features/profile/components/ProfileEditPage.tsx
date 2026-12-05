@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
-import { PAGE } from "@/lib/pageLayout"
+import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
@@ -45,7 +45,7 @@ export function ProfileEditPage({
         // a form: on a phone one bar with the arrow and the title (Figma Header/Sub)
         isCompactOnMobile
       />
-      <div className={cn(PAGE, "gap-6 pb-24")}>
+      <div className={cn(PAGE_WITH_NAV, "gap-6")}>
         {query.error ? (
           <ProfileError retry={() => void query.refetch()} />
         ) : !query.data ? (

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
-import { PAGE } from "@/lib/pageLayout"
+import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import { friendListsQueryOptions } from "@/features/friends/api/friendsQueryOptions"
@@ -70,7 +70,7 @@ export function FriendsPage({
         // a page under the profile: on a phone one bar with the arrow and the title (Header/Sub)
         isCompactOnMobile
       />
-      <div className={cn(PAGE, "gap-5 pb-24")}>
+      <div className={cn(PAGE_WITH_NAV, "gap-5")}>
         {query.error ? (
           <FriendsError onRetry={() => void query.refetch()} />
         ) : !lists || !tab ? (
