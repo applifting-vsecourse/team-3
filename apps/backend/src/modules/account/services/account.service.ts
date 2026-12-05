@@ -169,17 +169,19 @@ export class AccountService {
     const freed = await this.repository.deleteAccount(userId, now);
     // deleted meanwhile, e.g. in another tab: the session is gone either way
     if (freed === null) throw new UnauthorizedException();
+    // the organizer hears about the leaving, and whoever waits for a place gets it (#594)
     for (const eventId of freed) {
-      try {
-        this.notifications.notify({
-          type: 'participant-left',
-          eventId,
-          participantId: userId,
-        });
-      } catch (error) {
-        this.logger.warn(
-          `participant-left for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
-        );
+      for (const notification of [
+        { type: 'participant-left', eventId, participantId: userId },
+        { type: 'place-freed', eventId },
+      ] as const) {
+        try {
+          this.notifications.notify(notification);
+        } catch (error) {
+          this.logger.warn(
+            `${notification.type} for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
+          );
+        }
       }
     }
   }

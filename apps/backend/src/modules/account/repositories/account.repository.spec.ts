@@ -110,6 +110,13 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     });
   });
 
+  it('ends the paid plan, the payments stay (#594)', async () => {
+    await repository.deleteAccount('u1', now);
+    expect(prisma.subscription.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+    });
+  });
+
   // the user row is only anonymized, so saved_event's onDelete: Cascade never fires (review #549)
   it('removes the saved events (#546)', async () => {
     await repository.deleteAccount('u1', now);
