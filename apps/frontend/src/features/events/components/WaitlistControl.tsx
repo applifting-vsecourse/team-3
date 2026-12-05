@@ -16,7 +16,7 @@ export type WaitlistActions = {
 }
 
 type WaitlistControlProps = WaitlistActions & {
-  event: Pick<EventDetail, "isOnWaitlist">
+  event: Pick<EventDetail, "isOnWaitlist" | "approvalMode">
 }
 
 /**
