@@ -93,7 +93,8 @@ const EDGE_PAIRS: [string, string][] = [
   ["hero", "background"], // bottom edge of the band, „Jak to funguje“, „Nic pro tebe?“
   ["tile-on-hero", "hero"], // activity tile on the band
   ["avatar-self", "card"],
-  ["foreground", "card"], // full rating star
+  ["star", "card"], // full rating star (#597)
+  ["star", "background"],
   ["ring", "background"], // focus ring
   ["ring", "card"],
   ["ring", "muted"], // a focused chip, row or tile on a quiet surface

@@ -43,9 +43,7 @@ describe("RatingStars (Figma Hodnocení/Hvězdičky)", () => {
 
     expect(screen.getByRole("radio", { name: "3 z 5 hvězd" })).toBeChecked()
     const icons = screen.getAllByRole("radio").map((radio) => radio.querySelector("svg"))
-    expect(icons.slice(0, 3).every((icon) => icon?.classList.contains("fill-foreground"))).toBe(
-      true,
-    )
+    expect(icons.slice(0, 3).every((icon) => icon?.classList.contains("fill-star"))).toBe(true)
     // never lime: lime fails 3:1 (DESIGN.md › Rating stars)
     expect(icons.slice(3).every((icon) => icon?.classList.contains("text-control-border"))).toBe(
       true,
@@ -67,7 +65,7 @@ describe("RatingStars (Figma Hodnocení/Hvězdičky)", () => {
     expect(icons()[4]).toHaveClass("fill-none")
 
     await user.unhover(screen.getByRole("radiogroup"))
-    expect(icons()[0]).toHaveClass("fill-foreground")
+    expect(icons()[0]).toHaveClass("fill-star")
     expect(icons()[1]).toHaveClass("fill-none")
   })
 

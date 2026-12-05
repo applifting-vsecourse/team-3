@@ -10,7 +10,7 @@ describe("StarsShown", () => {
     expect(screen.getByRole("img", { name: "4 z 5 hvězd" })).toBeInTheDocument()
     const stars = container.querySelectorAll("svg")
     expect(stars).toHaveLength(5)
-    expect([...stars].filter((star) => star.classList.contains("fill-foreground"))).toHaveLength(4)
+    expect([...stars].filter((star) => star.classList.contains("fill-star"))).toHaveLength(4)
     expect(stars[4]).toHaveClass("fill-none", "text-control-border")
   })
 })
