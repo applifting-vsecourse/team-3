@@ -15,7 +15,7 @@ Kontrola ve službě před voláním zůstává jako rychlá odpověď. **Rozhod
 ## Důsledky
 
 - Smazání účtu (ADR 0004) bere zámky skupin, kde je uživatel aktivním správcem, v pořadí podle id a před smazáním znovu počítá správce. Skupinu, kterou by nechal bez správce, služba deaktivuje a smazání zopakuje.
-- Pořadí zámků: nejdřív řádek uživatele (smazání účtu), pak skupiny podle id, a u akcí skupiny členství před akcí (ADR 0001). Nová operace s víc zámky je bere ve stejném pořadí.
+- Pořadí zámků: nejdřív řádek uživatele (smazání účtu, `FOR NO KEY UPDATE`: obyčejný `FOR UPDATE` by blokoval kontrolu cizího klíče u akce nebo oznámení vloženého pod zámkem skupiny, která čeká na to samé smazání, a vzniklo by uváznutí), pak skupiny podle id, a u akcí skupiny členství před akcí (ADR 0001). Nová operace s víc zámky je bere ve stejném pořadí.
 - Zámek skupiny je hrubší než řádek členství: změny členství téže skupiny se řadí za sebe. Skupiny mají desítky členů a operace jsou krátké, takže to nevadí.
 
 ## Zvažované jinak
