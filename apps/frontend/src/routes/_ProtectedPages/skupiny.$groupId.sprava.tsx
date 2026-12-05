@@ -24,6 +24,7 @@ import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { DeactivateGroupButton } from "@/features/groups/components/DeactivateGroupButton"
 import { GroupCard } from "@/features/groups/components/GroupCard"
+import { GroupInviteLinkSection } from "@/features/groups/components/GroupInviteLinkSection"
 import { GroupManagement } from "@/features/groups/components/GroupManagement"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 import { SendAnnouncementButton } from "@/features/groups/components/SendAnnouncementButton"
@@ -125,7 +126,7 @@ function ManageGroupPage() {
         ) : group ? (
           // D-07d: the group as others see it and the next step on the left, requests and
           // members on the right; a phone stacks them, the group's actions at the bottom (D-07)
-          <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-y-5 lg:grid-cols-[minmax(0,27.5rem)_minmax(0,1fr)] lg:gap-x-12">
+          <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] md:grid-rows-[auto_auto_1fr] md:gap-y-5 lg:grid-cols-[minmax(0,27.5rem)_minmax(0,1fr)] lg:gap-x-12">
             <section className="flex flex-col gap-5">
               {/* its photo too (#77); its place, type and members are on the card and in the band */}
               <GroupCard group={group} />
@@ -151,7 +152,7 @@ function ManageGroupPage() {
                 </div>
               ) : null}
             </section>
-            <div className="md:col-start-2 md:row-span-2 md:row-start-1">
+            <div className="md:col-start-2 md:row-span-3 md:row-start-1">
               <GroupManagement
                 groupId={groupId}
                 aloneNextStep={
@@ -212,6 +213,14 @@ function ManageGroupPage() {
                 groupName={group.name}
                 onDeactivated={onDeactivated}
                 className="w-full md:w-auto"
+              />
+            </div>
+            {/* #352: the admins' link — under the group's actions on desktop, last on a phone */}
+            <div className="md:col-start-1 md:row-start-3">
+              <GroupInviteLinkSection
+                groupId={groupId}
+                groupName={group.name}
+                isClosed={group.type === "closed"}
               />
             </div>
           </div>
