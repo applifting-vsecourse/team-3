@@ -891,6 +891,28 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     expect(sentTo(email)).toEqual([organizer.email]);
   });
 
+  it('joined through the invite link: the admins, in the centre only, never the newcomer (#352)', async () => {
+    const { repository, email, service } = setup();
+    repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+    repository.findGroupAdmins.mockResolvedValue([organizer, tomas]);
+
+    await service.deliver({
+      type: 'group-invite-joined',
+      groupId: 'g1',
+      userId: 'u2',
+    });
+
+    expect(repository.findGroupAdmins).toHaveBeenCalledWith('g1');
+    expect(repository.createInApp).toHaveBeenCalledWith(['u1', 'u3'], {
+      type: 'group_invite_joined',
+      targetType: 'group',
+      targetId: 'g1',
+      text: 'Jana Nováková je nově ve skupině „Florbal“ přes odkaz s pozvánkou.',
+      actorId: 'u2',
+    });
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
   it('a decided request to join: the applicant', async () => {
     const { repository, email, service } = setup();
     repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });

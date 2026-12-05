@@ -1018,6 +1018,8 @@ enum NotificationType {
   /// #63: správce člena ze skupiny odebral / zablokoval (člena i žadatele)
   group_member_removed
   group_member_blocked
+  /// #352: někdo se přidal do skupiny přes odkaz s pozvánkou (správcům, jen v centru)
+  group_invite_joined
 
   @@map("notification_type")
 }

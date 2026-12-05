@@ -3,6 +3,7 @@ import type { GroupDetail } from '@/modules/group/domain/group';
 import { GroupInviteRepository } from '@/modules/group/repositories/group-invite.repository';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { GroupsService } from '@/modules/group/services/groups.service';
+import { NotificationService } from '@/modules/notification/services/notification.service';
 import type { Config } from '@/shared/config/config.service';
 import { HttpException } from '@nestjs/common';
 import { mockDeep, type DeepMockProxy } from 'jest-mock-extended';
@@ -46,11 +47,13 @@ const setup = (): {
   groups: DeepMockProxy<GroupRepository>;
   groupsService: DeepMockProxy<GroupsService>;
   email: DeepMockProxy<EmailService>;
+  notifications: DeepMockProxy<NotificationService>;
 } => {
   const invites = mockDeep<GroupInviteRepository>();
   const groups = mockDeep<GroupRepository>();
   const groupsService = mockDeep<GroupsService>();
   const email = mockDeep<EmailService>();
+  const notifications = mockDeep<NotificationService>();
   const config = { frontendUrl: 'https://hobbyhub.test' } as Config;
   const service = new GroupInviteService(
     invites,
@@ -58,11 +61,12 @@ const setup = (): {
     groupsService,
     config,
     email,
+    notifications,
   );
   service.random = (): Uint8Array => new Uint8Array(16).fill(7);
   groupsService.getGroup.mockResolvedValue(group());
   groups.isActiveAdmin.mockResolvedValue(true);
-  return { service, invites, groups, groupsService, email };
+  return { service, invites, groups, groupsService, email, notifications };
 };
 
 const codeOf = async (promise: Promise<unknown>): Promise<unknown> => {
@@ -197,7 +201,7 @@ describe('GroupInviteService (#352)', () => {
     });
 
     it('makes a newcomer an active member of a closed group at once', async () => {
-      const { service, invites, groups } = setup();
+      const { service, invites, groups, notifications } = setup();
       invites.findByCode.mockResolvedValue(usable);
       groups.findMembership.mockResolvedValue(null);
       groups.createMembership.mockResolvedValue(true);
@@ -211,6 +215,11 @@ describe('GroupInviteService (#352)', () => {
         'u1',
         'active',
       );
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'group-invite-joined',
+        groupId: 'g1',
+        userId: 'u1',
+      });
     });
 
     it('approves a waiting request', async () => {
@@ -229,7 +238,7 @@ describe('GroupInviteService (#352)', () => {
     });
 
     it('a member stays a member, nothing is written', async () => {
-      const { service, invites, groups } = setup();
+      const { service, invites, groups, notifications } = setup();
       invites.findByCode.mockResolvedValue(usable);
       groups.findMembership.mockResolvedValue({
         role: 'member',
@@ -241,6 +250,7 @@ describe('GroupInviteService (#352)', () => {
         status: 'active',
       });
       expect(groups.createMembership).not.toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalled();
     });
 
     it('a blocked user doesn’t get in through the link (#63)', async () => {

@@ -158,6 +158,11 @@ export type Notification =
    * the only admin who deleted their account (#64).
    */
   | { type: 'group-deactivated'; groupId: string; byUserId: string }
+  /**
+   * The group's admins hear someone joined through the admins' invite link (#352): nobody
+   * approved them, so this is how the admins learn who is new. In the centre only.
+   */
+  | { type: 'group-invite-joined'; groupId: string; userId: string }
   /** Somebody asks to be friends (#307, #86); a request sent again too. */
   | { type: 'friend-request'; fromId: string; toId: string }
   /** The one asked accepted: `fromId` accepted the request of `toId`. */
@@ -193,6 +198,12 @@ export type GroupMemberRemovedNotification = Extract<
   { type: 'group-member-removed' }
 >;
 
+/** Someone joined through the invite link (#352): to the admins, in the centre only. */
+export type GroupInviteJoinedNotification = Extract<
+  Notification,
+  { type: 'group-invite-joined' }
+>;
+
 /** Ratings (PO 26. 11.): in the centre only, no e-mail. */
 export type RatingNotification = Extract<
   Notification,
@@ -218,6 +229,7 @@ export type EventNotification = Exclude<
   | { type: 'event-message' }
   | { type: 'group-deactivated' }
   | GroupMemberRemovedNotification
+  | GroupInviteJoinedNotification
   | GroupRequestNotification
   | FriendNotification
   | RatingNotification

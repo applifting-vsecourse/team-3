@@ -21,6 +21,7 @@ import {
 } from '@/modules/group/repositories/group-invite.repository';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { GroupsService } from '@/modules/group/services/groups.service';
+import { NotificationService } from '@/modules/notification/services/notification.service';
 import { Config } from '@/shared/config/config.service';
 import {
   ConflictException,
@@ -70,6 +71,7 @@ export class GroupInviteService {
     private readonly groupsService: GroupsService,
     private readonly config: Config,
     @Inject('EmailService') private readonly email: EmailService,
+    private readonly notifications: NotificationService,
   ) {}
 
   /** The CSPRNG; a test may put a fixed one in. */
@@ -188,7 +190,8 @@ export class GroupInviteService {
   /**
    * „Přidat se do skupiny“ through the link: an active member at once (`decideInviteJoin`), a
    * waiting request approved, a member already unchanged; 403 MEMBER_BLOCKED for someone an
-   * admin blocked. Nobody is told: the admins sent the link themselves.
+   * admin blocked. The admins hear who is new, in the centre only (`group-invite-joined`): nobody
+   * approved them. A member already changes nothing and tells nobody.
    */
   async accept(
     code: string,
@@ -211,7 +214,14 @@ export class GroupInviteService {
         decision.kind === 'create'
           ? await this.groups.createMembership(groupId, userId, 'active')
           : await this.groups.approveRequest(groupId, userId);
-      if (written) return { groupId, status: 'active' };
+      if (written) {
+        this.notifications.notify({
+          type: 'group-invite-joined',
+          groupId,
+          userId,
+        });
+        return { groupId, status: 'active' };
+      }
       // a second click, a withdrawn request or a block came between: decide again
     }
     throw new ConflictException({
