@@ -502,8 +502,17 @@ describe('HomeService', () => {
   });
 
   describe('getPickedEvents (#250)', () => {
+    // the events service's page: what `keep` leaves, cut to the limit
+    const listed = (list: PublicEvent[]) =>
+      eventsService.getPublicEventsPage.mockImplementation(
+        async (_, { keep, limit } = {}) => ({
+          events: (await keep!(list)).slice(0, limit),
+          nextCursor: null,
+        }),
+      );
+
     it('asks the event list for the filters, then keeps what the pick wants, then cuts', async () => {
-      eventsService.getPublicEvents.mockResolvedValue([
+      listed([
         anEvent('mine', 1, {
           organizer: { id: 'u-me', name: 'Já', nickname: 'Já' },
         }),
@@ -520,7 +529,7 @@ describe('HomeService', () => {
         joinedEventIds: ['joined'],
       });
 
-      const events = await service.getPickedEvents(
+      const { events } = await service.getPickedEvents(
         { capacity: 'missing' },
         { sort: 'distance', limit: 5 },
         { interests: true, notJoined: true },
@@ -529,9 +538,9 @@ describe('HomeService', () => {
       );
 
       expect(events.map((event) => event.id)).toEqual(['volejbal']);
-      expect(eventsService.getPublicEvents).toHaveBeenCalledWith(
+      expect(eventsService.getPublicEventsPage).toHaveBeenCalledWith(
         { capacity: 'missing', viewerId: 'u-me' },
-        { sort: 'distance', limit: SCAN_LIMIT },
+        expect.objectContaining({ sort: 'distance', limit: 5 }),
         now,
       );
       expect(homeRepository.findRatingSummaries).not.toHaveBeenCalled();
@@ -543,7 +552,7 @@ describe('HomeService', () => {
     });
 
     it('keeps only the well rated, by the summaries of their organizers and groups', async () => {
-      eventsService.getPublicEvents.mockResolvedValue([
+      listed([
         anEvent('great', 1, {
           organizer: { id: 'u-great', name: 'A', nickname: 'A' },
         }),
@@ -558,7 +567,7 @@ describe('HomeService', () => {
         ]),
       );
 
-      const events = await service.getPickedEvents(
+      const { events } = await service.getPickedEvents(
         {},
         {},
         { wellRated: true },
@@ -572,7 +581,7 @@ describe('HomeService', () => {
 
     // PO-04 (#532): the card says why the event is in the pick
     it("gives the well rated the rating that put them there, the group's for a group event, from one query", async () => {
-      eventsService.getPublicEvents.mockResolvedValue([
+      listed([
         anEvent('own', 1, {
           organizer: { id: 'u-great', name: 'A', nickname: 'A' },
         }),
@@ -588,7 +597,7 @@ describe('HomeService', () => {
         ]),
       );
 
-      const events = await service.getPickedEvents(
+      const { events } = await service.getPickedEvents(
         {},
         {},
         { wellRated: true },
@@ -610,9 +619,9 @@ describe('HomeService', () => {
     });
 
     it('gives no rating to the other picks', async () => {
-      eventsService.getPublicEvents.mockResolvedValue([anEvent('e1', 1)]);
+      listed([anEvent('e1', 1)]);
 
-      const events = await service.getPickedEvents(
+      const { events } = await service.getPickedEvents(
         {},
         {},
         { interests: true },
