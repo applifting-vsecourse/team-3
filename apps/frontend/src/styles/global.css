@@ -36,7 +36,6 @@
   --color-input: var(--input);
   --color-input-border: var(--input-border);
   --color-control-border: var(--control-border);
-  --color-star: var(--star);
   --color-ring: var(--ring);
 
   --color-badge-neutral: var(--badge-neutral);
@@ -129,10 +128,6 @@
   --border: var(--input-border);
   --card-border: var(--border);
   --control-border: var(--input-border);
-  /* A filled rating star (#597, PO 26. 11.: „černé hvězdičky, není jasné, jestli jsou vyplněné“):
-     the colour stars have everywhere (Google, Airbnb, Booking), dark enough for 3:1 on the card and
-     the page (tokens.test.ts). Not lime (1.1:1), not an accent: only the stars use it. */
-  --star: #b45309;
   --badge-neutral: var(--muted);
   --badge-neutral-foreground: var(--muted-foreground);
   --full: #8f8a7c;

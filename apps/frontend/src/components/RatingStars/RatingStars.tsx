@@ -23,7 +23,8 @@ type RatingStarsProps = {
 /**
  * Picking 1–5 stars (Figma Hodnocení/Hvězdičky, DESIGN.md › Rating stars): a radio group, each
  * star a 40 px target named „3 z 5 hvězd“. The stars up to the picked one are full
- * (`star`, amber: black did not read as filled, #597), the rest outlined in `control-border` — never lime, which fails 3:1.
+ * (lime `primary` with a `foreground` outline, #597: black did not read as filled; the outline
+ * carries the 3:1, lime alone is 1.1:1), the rest outlined in `control-border`.
  *
  * The group and its keyboard handling are the kit's Radix radio group; only the item is drawn
  * here, because the kit's `RadioGroupItem` draws its own dot and takes no star.
@@ -31,7 +32,7 @@ type RatingStarsProps = {
 export function RatingStars({ value, onChange, isDisabled = false, ...aria }: RatingStarsProps) {
   // #369 (PO 26. 11.: „černé hvězdičky, není jasné, jestli jsou vyplněné“): under the mouse a
   // preview up to the star pointed at — outlined `foreground`, filled `control-border`, lighter
-  // than a choice; the amber fill stays for what was picked. Mouse only: touch and the keyboard
+  // than a choice; the lime fill stays for what was picked. Mouse only: touch and the keyboard
   // pick at once, and a screen reader hears the radio group as before.
   const [preview, setPreview] = useState<number | null>(null)
   return (
@@ -70,7 +71,7 @@ export function RatingStars({ value, onChange, isDisabled = false, ...aria }: Ra
                 isPreviewed
                   ? "fill-control-border text-foreground"
                   : isFull
-                    ? "fill-star text-star"
+                    ? "fill-primary text-foreground"
                     : "fill-none text-control-border",
               )}
             />

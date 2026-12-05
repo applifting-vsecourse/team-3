@@ -6,7 +6,7 @@ const STARS = [1, 2, 3, 4, 5] as const
 
 /**
  * One given rating shown, not picked (PO 26. 11.: „4 plné hvězdičky a pátou prázdnou“, not
- * „4 z 5“): full stars `star` (amber, #597), empty ones outlined in `control-border`, like the input
+ * „4 z 5“): full stars lime with a `foreground` outline (#597), empty ones outlined in `control-border`, like the input
  * (DESIGN.md › Rating stars). Read out as one image, „4 z 5 hvězd“.
  */
 export function StarsShown({ stars, className }: { stars: number; className?: string }) {
@@ -23,7 +23,7 @@ export function StarsShown({ stars, className }: { stars: number; className?: st
           strokeWidth={1.5}
           className={cn(
             "size-4",
-            star <= stars ? "fill-star text-star" : "fill-none text-control-border",
+            star <= stars ? "fill-primary text-foreground" : "fill-none text-control-border",
           )}
         />
       ))}
