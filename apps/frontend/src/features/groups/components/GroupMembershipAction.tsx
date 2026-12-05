@@ -111,9 +111,9 @@ export function GroupMembershipAction({
     // #469: one row — the status, leaving as a quiet secondary behind a confirmation, and the
     // primary for what a member does next: bring someone along. A-08e had „Odejít ze skupiny“ as
     // the bar's only button with a sentence under it, about 170 px over the bottom navigation.
-    // under 410 px „Odejít“ is its icon alone — with its word the row wrapped even on a 390 px phone. The primary takes the rest
-    // of the row, so wherever it doesn't fit (320 px, 380–383 px) it wraps below, full width,
-    // instead of overflowing or standing alone on the right (review #578)
+    // under 410 px „Odejít“ is its icon alone: with the word the row wrapped even on a 390 px
+    // phone. The primary takes the rest of the row, so where it still doesn't fit (the
+    // narrowest phones) it wraps below, full width (review #578, #626)
     return (
       <div className="flex flex-wrap items-center gap-2">
         <p className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
