@@ -110,9 +110,7 @@ function NoInvite({ groupId, expired }: { groupId: string; expired: GroupInvite 
   return (
     <div className="flex flex-col items-start gap-2">
       {expired ? (
-        <p className="text-caption text-muted-foreground">
-          Poslední odkaz vypršel, vytvoř nový.
-        </p>
+        <p className="text-caption text-muted-foreground">Poslední odkaz vypršel, vytvoř nový.</p>
       ) : null}
       <Button
         variant="outline"

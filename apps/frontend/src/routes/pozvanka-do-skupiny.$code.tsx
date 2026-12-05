@@ -18,7 +18,7 @@ import {
 import { useSession } from "@/features/auth/hooks/useSession"
 import { groupInviteLookupQueryOptions } from "@/features/groups/api/groupInviteQueryOptions"
 import { useAcceptGroupInvite } from "@/features/groups/hooks/useGroupInvite"
-import { groupInvitePath, GROUP_INVITE_INVALID } from "@/features/groups/lib/groupInvite"
+import { GROUP_INVITE_INVALID, groupInvitePath } from "@/features/groups/lib/groupInvite"
 import { InviteInvalid } from "@/features/invites/components/InviteInvalid"
 
 /**
