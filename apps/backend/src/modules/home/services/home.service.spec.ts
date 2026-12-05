@@ -484,6 +484,7 @@ describe('HomeService', () => {
         locality: anEvent('x', 0).locality,
         memberCount: 3,
         imageKey: null,
+        recruitingPaused: false,
         nextEventAt: new Date('2026-11-05T10:00:00.000Z'),
       },
     ]);

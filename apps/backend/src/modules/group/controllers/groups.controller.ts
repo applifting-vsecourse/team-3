@@ -130,7 +130,7 @@ export class GroupsController {
   @ApiCookieAuth()
   @ApiOperation({
     summary:
-      'Active public and closed groups, by name, at most 200; a signed-in viewer also gets their own membership on each (QA-05)',
+      'Active public and closed groups that recruit (#606), by name, at most 200; a signed-in viewer also gets their own membership on each (QA-05)',
   })
   @ApiResponse({ status: 200, type: [GroupResponseDto] })
   @ApiResponse({ status: 400, description: 'Invalid filter' })
@@ -303,7 +303,7 @@ export class GroupsController {
   @ApiResponse({
     status: 409,
     description:
-      'GROUP_INACTIVE, or MEMBERSHIP_CHANGED (rare: a second join at the same moment lost, and the membership went again before it could be read; try again). A second join that loses the race otherwise answers 200 like the first (S-3)',
+      'GROUP_INACTIVE, GROUP_NOT_RECRUITING (#606: the group paused recruiting and the user is neither in nor waiting), or MEMBERSHIP_CHANGED (rare: a second join at the same moment lost, and the membership went again before it could be read; try again). A second join that loses the race otherwise answers 200 like the first (S-3)',
   })
   async join(
     @Param('id') id: string,

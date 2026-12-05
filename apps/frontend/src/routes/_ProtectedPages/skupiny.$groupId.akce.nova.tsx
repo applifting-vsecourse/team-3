@@ -105,13 +105,19 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
           ) : catalog && group && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
               catalog={catalog}
-              group={{ id: group.id, name: group.name }}
+              group={{
+                id: group.id,
+                name: group.name,
+                recruitingPaused: group.recruitingPaused,
+              }}
               // „Pořádá“ is the choice above (#438), not a second row in the form
               hasOrganizerChoice={Boolean(user)}
               // a copy keeps its place; the activity is always the group's (PO-11, #534)
               initialValues={{
                 localityId: group.locality.id,
                 ...copy.values,
+                // while recruiting is paused even a copy starts members-only (#606)
+                ...(group.recruitingPaused ? { visibility: "members" as const } : {}),
                 activityId: group.activity.id,
               }}
               draft={fitted?.draft}

@@ -35,10 +35,13 @@ type GroupMembershipActionProps = {
 
 const showError = (error: Error) => toast.error(error.message)
 
+const NOT_RECRUITING = "Skupina teď nenabírá nové členy"
+
 /**
  * The one main action of the group page, by the viewer's relation to the
  * group (Figma: A-08 · Stavy tlačítka skupiny, B-053). A deactivated group
- * only says so (#54); a block (#63) offers nothing.
+ * only says so (#54); a block (#63) offers nothing; a group that paused
+ * recruiting (#606) says so to whoever is neither in nor waiting.
  */
 export function GroupMembershipAction({
   group,
@@ -52,6 +55,15 @@ export function GroupMembershipAction({
 
   if (group.status !== "active") return <InactiveGroupNotice />
   if (!hasMembershipAction(group)) return null
+
+  if (group.recruitingPaused && !membership) {
+    return (
+      <Alert variant="info">
+        <Info aria-hidden />
+        <AlertTitle>{NOT_RECRUITING}</AlertTitle>
+      </Alert>
+    )
+  }
 
   if (!isSignedIn) {
     return (
@@ -135,6 +147,7 @@ export function GroupMembershipAction({
         </Alert>
         {/* a mistaken or reconsidered request is withdrawn before an admin decides */}
         <WithdrawRequestButton
+          isRecruitingPaused={group.recruitingPaused === true}
           isPending={leave.isPending}
           onConfirm={() =>
             leave.mutate(undefined, {
@@ -217,9 +230,12 @@ function MainButton(props: ComponentProps<typeof Button>) {
  * (Figma A-05b) and confirmed the same way, so a stray tap doesn't drop it.
  */
 function WithdrawRequestButton({
+  isRecruitingPaused,
   isPending,
   onConfirm,
 }: {
+  /** Paused (#606): a withdrawn request can't be sent again for now. */
+  isRecruitingPaused: boolean
   isPending: boolean
   onConfirm: () => void
 }) {
@@ -245,7 +261,10 @@ function WithdrawRequestButton({
         <DialogHeader>
           <DialogTitle>Stáhnout žádost o členství?</DialogTitle>
           <DialogDescription>
-            Správce ji pak už neuvidí. O členství půjde kdykoli požádat znovu.
+            Správce ji pak už neuvidí.{" "}
+            {isRecruitingPaused
+              ? "Skupina teď nenabírá, takže o členství zatím nepůjde požádat znovu."
+              : "O členství půjde kdykoli požádat znovu."}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
