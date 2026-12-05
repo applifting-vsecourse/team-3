@@ -22,12 +22,21 @@ export function HeaderNav({ isSignedIn }: { isSignedIn: boolean }) {
         Skupiny
       </HeaderNavLink>
       {isSignedIn ? (
-        <HeaderNavLink
-          to={ROUTES.my}
-          section="my"
-        >
-          Moje
-        </HeaderNavLink>
+        <>
+          {/* a big feature, so in the menu, not only behind Můj profil (#596) */}
+          <HeaderNavLink
+            to={ROUTES.partners}
+            section="partners"
+          >
+            Najdi parťáka
+          </HeaderNavLink>
+          <HeaderNavLink
+            to={ROUTES.my}
+            section="my"
+          >
+            Moje
+          </HeaderNavLink>
+        </>
       ) : null}
     </nav>
   )
