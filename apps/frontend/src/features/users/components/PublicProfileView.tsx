@@ -217,7 +217,8 @@ export function PublicProfileView({
             ) : null}
             {profile.participantSummary.count > profile.participantRatings.length ? (
               <p className="text-sm text-muted-foreground">
-                Další hodnocení jsou z neveřejných akcí, počítají se jen do průměru.
+                Další hodnocení se počítají jen do průměru: jsou z neveřejných akcí, nebo je člověk
+                neukazuje.
               </p>
             ) : null}
           </section>
