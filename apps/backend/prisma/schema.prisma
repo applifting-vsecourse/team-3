@@ -583,6 +583,8 @@ model EventMessage {
   createdAt DateTime @default(now())
 
   @@index([eventId, createdAt])
+  /// Odesílatel: smazání účtu a export hledají zprávy podle něj (#594)
+  @@index([senderId])
   @@map("event_message")
 }
 
@@ -602,6 +604,8 @@ model NotificationLog {
   attempts    Int       @default(0)
 
   @@index([eventId])
+  /// Smazání účtu maže záznamy uživatele (#594)
+  @@index([userId])
   @@map("notification_log")
 }
 
