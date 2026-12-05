@@ -31,8 +31,8 @@ import {
   MembershipError,
 } from '@/modules/group/domain/membership';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
-import { NewImage, prepareImage } from '@/modules/image/domain/uploaded-image';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { NewImage, prepareImage } from '@/shared/image/uploaded-image';
 import {
   BadRequestException,
   ConflictException,

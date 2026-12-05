@@ -26,7 +26,7 @@ import {
   exportWaitlistSelect,
   type AccountExportRows,
 } from '@/modules/account/domain/account-export';
-import { deleteImage } from '@/modules/image/repositories/image.repository';
+import { deleteImage } from '@/shared/image/image-records';
 import { Injectable } from '@nestjs/common';
 
 /** The places and requests a deleted account gives up: on events not started yet. */

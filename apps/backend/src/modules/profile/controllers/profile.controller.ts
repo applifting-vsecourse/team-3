@@ -1,4 +1,3 @@
-import type { UploadedImageFile } from '@/modules/image/controllers/image-upload';
 import type {
   OnboardingInput,
   UpdateProfileInput,
@@ -8,6 +7,7 @@ import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
 import { AuthenticatedUserGuard } from '@/shared/auth/guards/authenticated-user.guard';
 import { VerifiedUserGuard } from '@/shared/auth/guards/verified-user.guard';
+import type { UploadedImageFile } from '@/shared/image/image-upload';
 import { WriteThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
 import {
   Body,
