@@ -9,8 +9,7 @@ import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { PAGE } from "@/lib/pageLayout"
-import { cn } from "@/lib/utils"
+import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 
 import {
   plansQueryOptions,
@@ -74,7 +73,7 @@ export function PaymentPage({ viewerId, product, onPaid, onPlusProductChange }: 
         back={{ to: ROUTES.plans, fallbackLabel: "Tarify", label: "Tarify" }}
         isCompactOnMobile
       />
-      <div className={cn(PAGE, "pb-24")}>
+      <div className={PAGE_WITH_NAV}>
         {plans.isPending ? (
           <div
             aria-busy

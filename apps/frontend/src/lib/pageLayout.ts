@@ -6,6 +6,9 @@
  */
 export const PAGE = "mx-auto flex w-full max-w-7xl flex-col px-4 py-6 md:px-10 md:pt-8 md:pb-12"
 
+/** PAGE for a signed-in screen: the bottom navigation covers the last 96 px on a phone. */
+export const PAGE_WITH_NAV = `${PAGE} pb-bottom-nav`
+
 /**
  * A form page: the title and the form over the whole grid. On desktop the form
  * itself splits into two columns (Figma D-01d, D-06d), so no half of the screen
