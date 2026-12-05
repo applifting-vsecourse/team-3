@@ -4,6 +4,7 @@ import { Config } from '@/shared/config/config.service';
 import {
   Controller,
   Get,
+  Logger,
   ServiceUnavailableException,
   UsePipes,
   ValidationPipe,
@@ -23,6 +24,8 @@ import { WelcomeDto } from './dto/welcome.dto';
   }),
 )
 export class WelcomeController {
+  private readonly logger = new Logger(WelcomeController.name);
+
   constructor(
     private readonly config: Config,
     private readonly prisma: PrismaService,
@@ -57,7 +60,12 @@ export class WelcomeController {
   async getHealth(): Promise<{ status: 'ok'; database: 'up' }> {
     try {
       await this.prisma.$queryRaw`SELECT 1`;
-    } catch {
+    } catch (error) {
+      // the 503 says nothing of the cause: without this nobody could tell a wrong
+      // password from an exhausted pool or a timeout (#51, review #612)
+      this.logger.error(
+        `Health check: database unavailable – ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
       throw new ServiceUnavailableException({
         status: 'unavailable',
         database: 'down',
