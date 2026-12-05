@@ -125,6 +125,15 @@ describe("attendingStatus", () => {
 })
 
 describe("waitlistNote (PO-08, review #550)", () => {
+  it("with an approval event among them, promises no place to the first one (#455)", () => {
+    expect(waitlistNote([{ isFull: true, approvalMode: "approval" }])).toBe(
+      "Akce je plná. Až se místo uvolní, dáme ti vědět.",
+    )
+    expect(waitlistNote([{ isFull: false, approvalMode: "approval" }])).toBe(
+      "Na akci se uvolnilo místo.",
+    )
+  })
+
   const full = aMyEvent({ isFull: true })
   const free = aMyEvent({ isFull: false })
 
