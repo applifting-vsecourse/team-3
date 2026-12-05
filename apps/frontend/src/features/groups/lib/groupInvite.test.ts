@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  bySoonestExpiry,
   DEFAULT_LINK_FORM,
   groupInvitePath,
+  inviteExpiryLine,
   inviteUseLine,
   inviteValidUntil,
-  inviteValidUntilTime,
   parseLinkForm,
 } from "@/features/groups/lib/groupInvite"
 
@@ -20,9 +21,35 @@ describe("group invite (#352)", () => {
     expect(inviteValidUntil(new Date("2026-12-19T12:00:00.000Z"))).toBe("Platí do 19. 12.")
     // 23:30 UTC is already the next day in Prague
     expect(inviteValidUntil(new Date("2026-12-19T23:30:00.000Z"))).toBe("Platí do 20. 12.")
-    expect(inviteValidUntilTime(new Date("2026-12-12T17:00:00.000Z"))).toBe(
-      "Platí do 12. 12. v 18:00",
-    )
+  })
+
+  describe("inviteExpiryLine", () => {
+    const now = new Date("2026-12-05T12:00:00.000Z")
+    const after = (minutes: number) => new Date(now.getTime() + minutes * 60_000)
+
+    it("a day or more left: the date and time, in Prague time", () => {
+      expect(inviteExpiryLine(new Date("2026-12-12T17:00:00.000Z"), now)).toBe(
+        "Platí do 12. 12. v 18:00",
+      )
+      expect(inviteExpiryLine(after(24 * 60), now)).toBe("Platí do 6. 12. v 13:00")
+    })
+
+    it("less than a day: a countdown in hours and minutes", () => {
+      expect(inviteExpiryLine(after(23 * 60 + 59), now)).toBe("Vyprší za 23 h 59 min")
+      expect(inviteExpiryLine(after(3 * 60 + 10), now)).toBe("Vyprší za 3 h 10 min")
+      expect(inviteExpiryLine(after(2 * 60), now)).toBe("Vyprší za 2 h")
+      expect(inviteExpiryLine(after(25), now)).toBe("Vyprší za 25 min")
+      expect(inviteExpiryLine(new Date(now.getTime() + 30_000), now)).toBe("Vyprší za chvíli")
+    })
+  })
+
+  it("lists the soonest to expire first", () => {
+    const at = (iso: string) => ({ expiresAt: new Date(iso) })
+    expect(
+      bySoonestExpiry([at("2026-12-12T00:00:00Z"), at("2026-12-06T00:00:00Z")]).map((link) =>
+        link.expiresAt.toISOString(),
+      ),
+    ).toEqual(["2026-12-06T00:00:00.000Z", "2026-12-12T00:00:00.000Z"])
   })
 
   it("counts the places without anyone's gender", () => {

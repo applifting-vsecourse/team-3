@@ -24,12 +24,30 @@ export const inviteValidUntil = (expiresAt: Date): string =>
     timeZone: "Europe/Prague",
   }).format(expiresAt)}`
 
-/** „Platí do 12. 12. v 18:00“ — a link may last only hours, so with the time, in Prague time. */
-export const inviteValidUntilTime = (expiresAt: Date): string => {
-  const parts = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat("cs-CZ", { ...options, timeZone: "Europe/Prague" }).format(expiresAt)
-  return `Platí do ${parts({ day: "numeric", month: "numeric" })} v ${parts({ hour: "2-digit", minute: "2-digit" })}`
+const HOUR_MS = 60 * 60 * 1000
+const MINUTE_MS = 60 * 1000
+
+/**
+ * Until when a link works (#352): „Platí do 12. 12. v 18:00“, and once less than a day is left a
+ * countdown, as a link may last only hours — „Vyprší za 3 h 10 min“, „Vyprší za 25 min“.
+ */
+export const inviteExpiryLine = (expiresAt: Date, now: Date): string => {
+  const left = expiresAt.getTime() - now.getTime()
+  if (left >= 24 * HOUR_MS) {
+    const parts = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat("cs-CZ", { ...options, timeZone: "Europe/Prague" }).format(expiresAt)
+    return `Platí do ${parts({ day: "numeric", month: "numeric" })} v ${parts({ hour: "2-digit", minute: "2-digit" })}`
+  }
+  if (left < MINUTE_MS) return "Vyprší za chvíli"
+  const hours = Math.floor(left / HOUR_MS)
+  const minutes = Math.floor((left % HOUR_MS) / MINUTE_MS)
+  if (hours === 0) return `Vyprší za ${minutes} min`
+  return minutes === 0 ? `Vyprší za ${hours} h` : `Vyprší za ${hours} h ${minutes} min`
 }
+
+/** Soonest to expire first, as Figma D-07ld lists them: what needs doing comes first. */
+export const bySoonestExpiry = <T extends { expiresAt: Date }>(links: readonly T[]): T[] =>
+  [...links].sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime())
 
 export type ValidityUnit = "hours" | "days"
 

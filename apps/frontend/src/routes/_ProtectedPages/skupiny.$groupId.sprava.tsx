@@ -3,7 +3,6 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { Pencil, Plus } from "lucide-react"
 import { toast } from "sonner"
 
-import { ROUTES } from "@/app/routes"
 import { BackLink } from "@/components/BackLink/BackLink"
 import { ManagementSteps } from "@/components/ManagementSteps/ManagementSteps"
 import { BandActivity } from "@/components/PageBand/BandActivity"
@@ -24,12 +23,11 @@ import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { DeactivateGroupButton } from "@/features/groups/components/DeactivateGroupButton"
 import { GroupCard } from "@/features/groups/components/GroupCard"
-import { GroupInviteLinkSection } from "@/features/groups/components/GroupInviteLinkSection"
+import { GroupInviteMenu } from "@/features/groups/components/GroupInviteMenu"
 import { GroupManagement } from "@/features/groups/components/GroupManagement"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 import { RecruitingPauseSwitch } from "@/features/groups/components/RecruitingPauseSwitch"
 import { SendAnnouncementButton } from "@/features/groups/components/SendAnnouncementButton"
-import { ShareGroupInviteButton } from "@/features/groups/components/ShareGroupInviteButton"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
 import { groupBandLine } from "@/features/groups/lib/formatGroup"
 import { groupEmptySteps, groupNextStep } from "@/features/groups/lib/manageGroup"
@@ -37,10 +35,6 @@ import { groupEmptySteps, groupNextStep } from "@/features/groups/lib/manageGrou
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/sprava")({
   component: ManageGroupPage,
 })
-
-/** The group's page, shared to invite people (#371). */
-const groupPath = (groupId: string) =>
-  ROUTES.groupDetail.replace("$groupId", encodeURIComponent(groupId))
 
 /**
  * Figma D-07 (mobile) and D-07d (desktop), the admin's entry from the group
@@ -127,7 +121,7 @@ function ManageGroupPage() {
         ) : group ? (
           // D-07d: the group as others see it and the next step on the left, requests and
           // members on the right; a phone stacks them, the group's actions at the bottom (D-07)
-          <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] md:grid-rows-[auto_auto_1fr] md:gap-y-5 lg:grid-cols-[minmax(0,27.5rem)_minmax(0,1fr)] lg:gap-x-12">
+          <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] md:grid-rows-[auto_1fr] md:gap-y-5 lg:grid-cols-[minmax(0,27.5rem)_minmax(0,1fr)] lg:gap-x-12">
             <section className="flex flex-col gap-5">
               {/* its photo too (#77); its place, type and members are on the card and in the band */}
               <GroupCard group={group} />
@@ -135,11 +129,10 @@ function ManageGroupPage() {
                 <div className="flex flex-col gap-3">
                   <p>{nextStep.text}</p>
                   {nextStep.action === "invite" ? (
-                    <ShareGroupInviteButton
-                      path={groupPath(groupId)}
-                      name={group.name}
-                      variant="default"
-                      className="h-11 w-full"
+                    // #352: alone in the group, inviting is what comes next — the ways open
+                    <GroupInviteMenu
+                      group={group}
+                      isOpenByDefault
                     />
                   ) : nextStep.action === "write" && viewerId ? (
                     <SendAnnouncementButton
@@ -154,19 +147,14 @@ function ManageGroupPage() {
               ) : null}
               <RecruitingPauseSwitch group={group} />
             </section>
-            <div className="md:col-start-2 md:row-span-3 md:row-start-1">
+            <div className="md:col-start-2 md:row-span-2 md:row-start-1">
               <GroupManagement
                 groupId={groupId}
                 isRecruitingPaused={group.recruitingPaused}
                 aloneNextStep={
-                  <ManagementSteps
-                    steps={groupEmptySteps(group.type)}
-                    link={{
-                      path: groupPath(groupId),
-                      title: group.name,
-                      label: "Odkaz na skupinu",
-                    }}
-                  />
+                  // #352: no „Odkaz na skupinu“ here — inviting lives in „Pozvat do skupiny“ alone,
+                  // so sharing the page and the invites without approval don't read alike
+                  <ManagementSteps steps={groupEmptySteps(group.type)} />
                 }
               />
             </div>
@@ -184,13 +172,12 @@ function ManageGroupPage() {
               ) : null}
               {/* until the members are here the primary button is unknown: no button appears
                   only to move away (review #382) */}
+              {/* #352: „Pozvat do skupiny“ in place of „Sdílet pozvánku“, a row of its own as it
+                  opens below itself (Figma D-07hd) */}
               {nextStep && nextStep.action !== "invite" ? (
-                <ShareGroupInviteButton
-                  path={groupPath(groupId)}
-                  name={group.name}
-                  variant="outline"
-                  className="h-11 w-full md:w-auto"
-                />
+                <div className="w-full">
+                  <GroupInviteMenu group={group} />
+                </div>
               ) : null}
               {/* PO 26. 11.: „V detailu skupiny nejde založit akce“ — from the management too */}
               <Button
@@ -216,14 +203,6 @@ function ManageGroupPage() {
                 groupName={group.name}
                 onDeactivated={onDeactivated}
                 className="w-full md:w-auto"
-              />
-            </div>
-            {/* #352: the admins' link — under the group's actions on desktop, last on a phone */}
-            <div className="md:col-start-1 md:row-start-3">
-              <GroupInviteLinkSection
-                groupId={groupId}
-                groupName={group.name}
-                isClosed={group.type === "closed"}
               />
             </div>
           </div>
