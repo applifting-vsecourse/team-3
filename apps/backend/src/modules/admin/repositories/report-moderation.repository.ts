@@ -2,6 +2,7 @@ import { PrismaService } from '@/core/prisma/prisma.service';
 import {
   toRatingSnapshot,
   type RatingSnapshot,
+  type ReportOutcome,
   type ReportTargetType,
 } from '@/modules/report/domain/report';
 import { Injectable } from '@nestjs/common';
@@ -71,7 +72,7 @@ export type OpenReportsQueue = {
   openCount: number;
 };
 
-export type ResolveOutcome = 'resolved' | 'not-open';
+export type ResolveOutcome = 'resolved' | 'not-open' | 'no-action';
 
 const QUEUE_TAKE = 100;
 
@@ -263,22 +264,39 @@ export class ReportModerationRepository {
   }
 
   /** Marks the report resolved, by whom and when. Null when there is no such report. */
+  /**
+   * Closes the report (#596): `action_taken` → `resolved`, `dismissed` → `rejected`, with who,
+   * when and the note. An action is only recorded once there is one to see: the target is
+   * deactivated or blocked, or gone (a deleted event or rating).
+   */
   async resolve(
     reportId: string,
     adminId: string,
+    input: { outcome: ReportOutcome; note: string },
     now: Date,
   ): Promise<ResolveOutcome | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM "report" WHERE "id" = ${reportId} FOR UPDATE`;
       const report = await tx.report.findUnique({
         where: { id: reportId },
-        select: { status: true },
+        select: { status: true, targetType: true, targetId: true },
       });
       if (!report) return null;
       if (report.status !== 'open') return 'not-open';
+      if (input.outcome === 'action_taken') {
+        const target = (await this.targets([report])).get(
+          `${report.targetType}:${report.targetId}`,
+        );
+        if (target?.targetState === 'active') return 'no-action';
+      }
       await tx.report.update({
         where: { id: reportId },
-        data: { status: 'resolved', resolvedAt: now, resolvedById: adminId },
+        data: {
+          status: input.outcome === 'action_taken' ? 'resolved' : 'rejected',
+          resolvedAt: now,
+          resolvedById: adminId,
+          resolutionNote: input.note,
+        },
       });
       return 'resolved';
     });

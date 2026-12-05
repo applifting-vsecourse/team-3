@@ -15,7 +15,7 @@ Kdo co nahlásí (jinak 404, jako by cíl neexistoval, nebo 409 s kódem):
 - **Hodnocení účastníka organizátorem** (`participant_rating`, #67): hodnocený (na /profil, i z akce jen pro členy) a kdokoli, když je na jeho veřejném profilu (veřejná akce, účet není zablokovaný ani smazaný), jinak 404. Ne autor – organizátor akce (409 `OWN_RATING`).
 - U obou hodnocení i samotné hvězdičky bez komentáře (#67, review #605): zlomyslná 1★ bez slova je stejně nahlásitelná jako urážlivý komentář. Smazané hodnocení (superadminem) nebo akce, která není zveřejněná, je 404.
 
-Odpověď 200 `{ hasOpenReport }`: `false` = nové nahlášení, `true` = tento člověk má nahlášení téhož cíle ještě otevřené, nic nového se nezapsalo a dialog místo poděkování napíše „Už jsi to nahlásil(a), superadmin se tím zabývá.“ (#67). Neprozradí to nic, co by nahlašující nevěděl: týká se jen jeho vlastního nahlášení. Po vyřešení superadminem (`status = resolved`) jde nahlásit znovu a odpověď je zase `false`.
+Odpověď 200 `{ hasOpenReport }`: `false` = nové nahlášení, `true` = tento člověk má nahlášení téhož cíle ještě otevřené, nic nového se nezapsalo a dialog místo poděkování napíše „Už jsi to nahlásil(a), superadmin se tím zabývá.“ (#67). Neprozradí to nic, co by nahlašující nevěděl: týká se jen jeho vlastního nahlášení. Po vyřešení nebo zamítnutí superadminem (`status = resolved`, `rejected`) jde nahlásit znovu a odpověď je zase `false`.
 
 ## Snímek nahlášeného hodnocení (`targetSnapshot`, #67)
 

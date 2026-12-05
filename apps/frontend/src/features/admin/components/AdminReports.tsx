@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Check, Loader2, RefreshCw } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -16,6 +16,7 @@ import {
   type QueuePerson,
   type RatingWords,
 } from "@/features/admin/api/adminApi"
+import { ResolveReportDialog } from "@/features/admin/components/ResolveReportDialog"
 import { useResolveReport } from "@/features/admin/hooks/useResolveReport"
 
 const dateFormat = new Intl.DateTimeFormat("cs-CZ", {
@@ -75,7 +76,7 @@ function EventLink({ event }: { event: { id: string; title: string } }) {
   )
 }
 
-/** What the queue's „Vyřešeno“ names: the title or the name, a rating by its event. */
+/** What the queue's „Vyřešit“ names: the title or the name, a rating by its event. */
 const targetName = (report: AdminReport): string => {
   if (report.targetLabel === null) return "nahlášení"
   if (report.rating) return `hodnocení · ${report.targetLabel}`
@@ -246,7 +247,7 @@ function RatingTarget({
 /**
  * „Nahlášení“ in Správa HobbyHubu (#542, B-062, #67): the open reports, oldest first, each with
  * what was reported — an event, a user, a group or a rating with its text — why, the note and who
- * reported it (only the superadmin sees that), and „Vyřešeno“. Acting on it — deactivating,
+ * reported it (only the superadmin sees that), and „Vyřešit“ (how it ended and why, #596). Acting on it — deactivating,
  * blocking — happens on the detail or the profile the queue links to.
  */
 export function AdminReports({ viewerId }: { viewerId: string }) {
@@ -323,24 +324,26 @@ export function AdminReports({ viewerId }: { viewerId: string }) {
                   Kdo nahlásil: {report.reporter.name} · {dateFormat.format(report.createdAt)}
                 </p>
               </div>
-              <Button
-                variant="outline"
-                disabled={resolve.isPending}
-                aria-label={`Vyřešeno: ${targetName(report)}`}
-                onClick={() =>
-                  resolve.mutate(report.id, {
-                    onSuccess: () => toast.success("Nahlášení je vyřešené."),
-                    onError: (error) => toast.error(error.message),
-                  })
+              <ResolveReportDialog
+                targetName={targetName(report)}
+                // a target that is gone (a deleted event or rating) counts as dealt with
+                canAct={report.targetLabel === null || report.targetState !== "active"}
+                isPending={resolve.isPending && resolve.variables?.reportId === report.id}
+                onSubmit={(outcome, note) =>
+                  resolve.mutateAsync(
+                    { reportId: report.id, outcome, note },
+                    {
+                      onSuccess: () =>
+                        toast.success(
+                          outcome === "dismissed"
+                            ? "Nahlášení je zamítnuté."
+                            : "Nahlášení je vyřešené.",
+                        ),
+                      onError: (error) => toast.error(error.message),
+                    },
+                  )
                 }
-              >
-                {resolve.isPending && resolve.variables === report.id ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Check />
-                )}
-                Vyřešeno
-              </Button>
+              />
             </li>
           ))}
         </ul>

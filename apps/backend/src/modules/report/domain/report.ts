@@ -118,3 +118,10 @@ export const decideReport = (
   if (state.isInactive) return { ok: false, refusal: 'GROUP_INACTIVE' };
   return { ok: true, outcome: state.hasOpenReport ? 'duplicate' : 'created' };
 };
+
+/**
+ * How the superadmin closed a report (#596): `action_taken` = the target was deactivated,
+ * blocked or deleted (status `resolved`), `dismissed` = nothing was wrong with it (`rejected`).
+ */
+export const REPORT_OUTCOMES = ['action_taken', 'dismissed'] as const;
+export type ReportOutcome = (typeof REPORT_OUTCOMES)[number];

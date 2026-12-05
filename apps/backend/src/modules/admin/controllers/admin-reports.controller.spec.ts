@@ -36,8 +36,10 @@ describe('AdminReportsController (#542)', () => {
   it('resolves as the signed-in admin', async () => {
     const reports = mock<ReportModerationService>();
 
-    await new AdminReportsController(reports).resolve('r1', admin);
+    const body = { outcome: 'dismissed', note: 'Je to v pořádku.' } as const;
 
-    expect(reports.resolve).toHaveBeenCalledWith('r1', 'admin1');
+    await new AdminReportsController(reports).resolve('r1', admin, body);
+
+    expect(reports.resolve).toHaveBeenCalledWith('r1', 'admin1', body);
   });
 });
