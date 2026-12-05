@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import { api } from "@/lib/api-client"
@@ -13,7 +13,7 @@ import { anEvent } from "@/features/events/test/anEvent"
 vi.mock("@/lib/api-client", () => ({ api: { get: vi.fn() } }))
 
 const render = async (events: PublicEvent[] | "error") => {
-  const queryClient = new QueryClient()
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   if (events === "error") {
     vi.mocked(api.get).mockReturnValue({
       json: () => Promise.reject(new Error("500")),
@@ -29,6 +29,7 @@ const render = async (events: PublicEvent[] | "error") => {
       />
     </QueryClientProvider>,
   )
+  return queryClient
 }
 
 // #351
@@ -58,7 +59,13 @@ describe("SimilarEvents", () => {
   })
 
   it("draws no error either: the section is an extra", async () => {
-    await render("error")
+    const queryClient = await render("error")
+    // the request has failed by now: without this the check would run before it could show anything
+    await waitFor(() =>
+      expect(
+        queryClient.getQueryState(similarEventsQueryOptions("e1", "u1").queryKey)?.status,
+      ).toBe("error"),
+    )
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(screen.queryByText("Podobné akce")).not.toBeInTheDocument()
