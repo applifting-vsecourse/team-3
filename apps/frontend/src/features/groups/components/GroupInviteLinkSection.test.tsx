@@ -55,9 +55,9 @@ describe("„Pozvánka bez schvalování“ in the group's management (#352)", (
   beforeAll(() => {
     // jsdom lacks what Radix Select calls when it opens (the unit: hodin / dní)
     for (const [name, value] of Object.entries({
-      hasPointerCapture: () => false,
-      releasePointerCapture: () => undefined,
-      scrollIntoView: () => undefined,
+      hasPointerCapture: (): boolean => false,
+      releasePointerCapture: (): void => undefined,
+      scrollIntoView: (): void => undefined,
     })) {
       if (!(name in Element.prototype)) {
         Object.defineProperty(Element.prototype, name, { value, configurable: true })
@@ -93,7 +93,7 @@ describe("„Pozvánka bez schvalování“ in the group's management (#352)", (
       expect(
         within(dialog).getByText("Ostatní odkazy platí dál.", { exact: false }),
       ).toBeInTheDocument()
-      const amount = within(dialog).getByLabelText("Počet")
+      const amount = within(dialog).getByLabelText("Platnost")
       await user.clear(amount)
       await user.type(amount, "3")
       await user.click(within(dialog).getByRole("combobox", { name: "Jednotka" }))
@@ -115,7 +115,7 @@ describe("„Pozvánka bez schvalování“ in the group's management (#352)", (
 
       await user.click(screen.getByRole("button", { name: "Vytvořit odkaz" }))
       const dialog = screen.getByRole("dialog", { name: "Vytvořit odkaz" })
-      const amount = within(dialog).getByLabelText("Počet")
+      const amount = within(dialog).getByLabelText("Platnost")
       await user.clear(amount)
       await user.type(amount, "20")
       const uses = within(dialog).getByLabelText("Kolik lidí se přes odkaz přidá")

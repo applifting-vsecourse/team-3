@@ -283,16 +283,10 @@ function CreateLinkDialog({
             })
           }}
         >
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-semibold">Platnost</legend>
-            <div className="flex gap-2">
-              <div className="flex w-24 flex-col gap-1">
-                <Label
-                  htmlFor={amountId}
-                  className="sr-only"
-                >
-                  Počet
-                </Label>
+          <div className="flex flex-col gap-2">
+            <div className="flex items-end gap-2">
+              <div className="flex w-28 flex-col gap-2">
+                <Label htmlFor={amountId}>Platnost</Label>
                 <Input
                   id={amountId}
                   inputMode="numeric"
@@ -303,27 +297,24 @@ function CreateLinkDialog({
                   className="h-11"
                 />
               </div>
-              <Label
-                htmlFor={unitId}
-                className="sr-only"
-              >
-                Jednotka
-              </Label>
-              <Select
-                value={form.unit}
-                onValueChange={(unit) => setForm({ ...form, unit: unit as ValidityUnit })}
-              >
-                <SelectTrigger
-                  id={unitId}
-                  className="h-11 w-32 rounded-lg"
+              <div className="flex w-32 flex-col gap-2">
+                <Label htmlFor={unitId}>Jednotka</Label>
+                <Select
+                  value={form.unit}
+                  onValueChange={(unit) => setForm({ ...form, unit: unit as ValidityUnit })}
                 >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="rounded-lg border-card-border">
-                  <SelectItem value="hours">hodin</SelectItem>
-                  <SelectItem value="days">dní</SelectItem>
-                </SelectContent>
-              </Select>
+                  <SelectTrigger
+                    id={unitId}
+                    className="h-11 w-full rounded-lg"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-lg border-card-border">
+                    <SelectItem value="hours">hodin</SelectItem>
+                    <SelectItem value="days">dní</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             {errors.validity ? (
               <p
@@ -335,7 +326,7 @@ function CreateLinkDialog({
             ) : (
               <p className="text-caption text-muted-foreground">1 hodina až 14 dní</p>
             )}
-          </fieldset>
+          </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor={usesId}>Kolik lidí se přes odkaz přidá</Label>
             <Input
