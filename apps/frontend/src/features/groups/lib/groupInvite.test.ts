@@ -7,6 +7,7 @@ import {
   inviteExpiryLine,
   inviteUseLine,
   inviteValidUntil,
+  maxUsesSentence,
   parseLinkForm,
 } from "@/features/groups/lib/groupInvite"
 
@@ -50,6 +51,13 @@ describe("group invite (#352)", () => {
         link.expiresAt.toISOString(),
       ),
     ).toEqual(["2026-12-06T00:00:00.000Z", "2026-12-12T00:00:00.000Z"])
+  })
+
+  it("agrees the verb and the noun with the limit", () => {
+    expect(maxUsesSentence(1)).toBe("přidá se přes něj nejvýš 1 člověk")
+    expect(maxUsesSentence(2)).toBe("přidají se přes něj nejvýš 2 lidé")
+    expect(maxUsesSentence(4)).toBe("přidají se přes něj nejvýš 4 lidé")
+    expect(maxUsesSentence(5)).toBe("přidá se přes něj nejvýš 5 lidí")
   })
 
   it("counts the places without anyone's gender", () => {

@@ -200,7 +200,7 @@ describe("„Pozvat do skupiny“ in the group's management (#352)", () => {
       })
       const ready = await screen.findByRole("dialog", { name: "Odkaz je připravený" })
       expect(within(ready).getByLabelText("Odkaz s pozvánkou")).toHaveValue(URL_2)
-      expect(within(ready).getByText(/nejvýš 1 člověk/)).toBeInTheDocument()
+      expect(within(ready).getByText(/přidá se přes něj nejvýš 1 člověk/)).toBeInTheDocument()
     })
 
     it("says what is out of range and sends nothing", async () => {

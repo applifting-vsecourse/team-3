@@ -34,6 +34,7 @@ import {
   DEFAULT_LINK_FORM,
   inviteExpiryLine,
   inviteUseLine,
+  maxUsesSentence,
   parseLinkForm,
   type LinkForm,
   type ValidityUnit,
@@ -375,8 +376,7 @@ function ReadyLink({
     <>
       <DialogTitle>Odkaz je připravený</DialogTitle>
       <DialogDescription>
-        Pošli ho do chatu skupiny. {expiry} a přidá se přes něj nejvýš{" "}
-        {link.maxUses === 1 ? "1 člověk" : `${link.maxUses} lidí`}.
+        Pošli ho do chatu skupiny. {expiry} a {maxUsesSentence(link.maxUses)}.
       </DialogDescription>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex min-w-0 flex-1 basis-48 flex-col gap-2">

@@ -88,3 +88,14 @@ export function parseLinkForm(
 /** How much of the link's limit is gone, without anyone's gender: „Využito 3 z 10 míst“. */
 export const inviteUseLine = (useCount: number, maxUses: number): string =>
   `Využito ${useCount} z ${maxUses} ${maxUses === 1 ? "místa" : "míst"}`
+
+/**
+ * „přidá se přes něj nejvýš 1 člověk“, „přidají se přes něj nejvýš 3 lidé“, „přidá se přes něj
+ * nejvýš 10 lidí“: the verb and the noun agree with the number, as Czech wants.
+ */
+export const maxUsesSentence = (maxUses: number): string =>
+  maxUses === 1
+    ? "přidá se přes něj nejvýš 1 člověk"
+    : maxUses >= 2 && maxUses <= 4
+      ? `přidají se přes něj nejvýš ${maxUses} lidé`
+      : `přidá se přes něj nejvýš ${maxUses} lidí`
