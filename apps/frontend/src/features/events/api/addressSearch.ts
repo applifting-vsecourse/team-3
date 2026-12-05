@@ -68,7 +68,7 @@ const plainArea = (name: string | undefined) => name?.replace(/\s+(?:[IVX]+|[\u2
 
 /** „Město Prachatice - Velké náměstí“ is the square, not the legal owner in front of it. */
 const plainName = (name: string | undefined) =>
-  name?.replace(/^(?:Statutární město|Město|Městys|Obec) [^-–]+ [-–] /u, "")
+  name?.replace(/^(?:Statutární město|Město|Městys|Obec) .+? [-–] /u, "")
 
 const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase("cs") + text.slice(1)
 

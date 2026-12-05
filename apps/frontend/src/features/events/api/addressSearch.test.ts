@@ -61,12 +61,15 @@ describe("toAddressSuggestions", () => {
         // the same square once more, only in another case
         at({ name: "velké náměstí", type: "street", city: "Prachatice", locality: "Prachatice Ⅰ" }),
         at({ name: "náměstí Míru", type: "street", city: "Kolín", district: "Kolín II" }),
+        // a hyphen in the town's name doesn't end the owner in front (review #615)
+        at({ name: "Statutární město Frýdek-Místek - Magistrát", city: "Frýdek-Místek" }),
       ],
     })
 
     expect(suggestions.map(({ address }) => address)).toEqual([
       "Velké náměstí, Prachatice",
       "Náměstí Míru, Kolín",
+      "Magistrát, Frýdek-Místek",
     ])
   })
 
