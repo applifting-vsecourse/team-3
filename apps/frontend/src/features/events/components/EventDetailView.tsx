@@ -185,7 +185,12 @@ export function EventDetailView({
       variant="detail"
       back={EVENTS_BACK}
       title={event.title}
-      eyebrow={<BandActivity activity={event.activity} />}
+      eyebrow={
+        <BandActivity
+          activity={event.activity}
+          listOf="events"
+        />
+      }
       description={
         <>
           {/* before the line on desktop (A-05c); under the title on a phone (A-05) */}
