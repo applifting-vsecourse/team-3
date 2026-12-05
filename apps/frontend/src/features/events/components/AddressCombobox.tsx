@@ -6,6 +6,7 @@ import type { LatLng } from "@/components/map/LocationPicker"
 import { Command, CommandItem, CommandList } from "@/components/ui/command"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
+import { DEBOUNCE_MS } from "@/lib/time"
 
 import {
   ADDRESS_SEARCH_MIN_LENGTH,
@@ -14,7 +15,6 @@ import {
   type AddressSuggestion,
 } from "@/features/events/api/addressSearch"
 
-const DEBOUNCE_MS = 300
 // cmdk highlights the first item unless something else is set; this matches no item
 const NONE = "-"
 
