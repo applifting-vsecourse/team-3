@@ -6,6 +6,7 @@ import {
   canShareLink,
   copyLink,
   openAppOrWeb,
+  shareImageWithLink,
   shareLink,
   shareTargetIds,
   shareTargets,
@@ -132,6 +133,60 @@ describe("shareLink", () => {
 
     expect(await shareLink({ ...message, url: "https://x.cz/akce/e1" })).toBe("cancelled")
     expect(toast.error).not.toHaveBeenCalled()
+  })
+})
+
+describe("shareImageWithLink", () => {
+  const data = {
+    file,
+    title: "Volejbal",
+    text: "Volejbal – pá 23. 10. Přidáš se?",
+    url: "https://x.cz/akce/e1",
+  }
+
+  it("sends the picture with the message and the link in its text", async () => {
+    const share = stubShare({ canShare: true, share: () => Promise.resolve() })
+
+    expect(await shareImageWithLink(data)).toBe("shared")
+    expect(share).toHaveBeenCalledWith({
+      files: [file],
+      title: "Volejbal",
+      text: "Volejbal – pá 23. 10. Přidáš se?\nhttps://x.cz/akce/e1",
+    })
+  })
+
+  it("is unsupported, and sends nothing, where the sheet can't take the file", async () => {
+    const share = stubShare({ canShare: false, share: () => Promise.resolve() })
+
+    expect(await shareImageWithLink(data)).toBe("unsupported")
+    expect(share).not.toHaveBeenCalled()
+  })
+
+  it("is unsupported without the Web Share API or when canShare throws", async () => {
+    vi.stubGlobal("navigator", { ...navigator, share: undefined })
+    expect(await shareImageWithLink(data)).toBe("unsupported")
+
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      share: vi.fn(),
+      canShare: () => {
+        throw new TypeError("no files")
+      },
+    })
+    expect(await shareImageWithLink(data)).toBe("unsupported")
+  })
+
+  it("takes closing the sheet as no error and says when sharing fails", async () => {
+    stubShare({
+      canShare: true,
+      share: () => Promise.reject(Object.assign(new Error("closed"), { name: "AbortError" })),
+    })
+    expect(await shareImageWithLink(data)).toBe("cancelled")
+    expect(toast.error).not.toHaveBeenCalled()
+
+    stubShare({ canShare: true, share: () => Promise.reject(new Error("denied")) })
+    expect(await shareImageWithLink(data)).toBe("failed")
+    expect(toast.error).toHaveBeenCalled()
   })
 })
 
@@ -264,6 +319,16 @@ describe("shareTargetIds", () => {
       "download",
       "more",
     ])
+  })
+
+  it("offers a phone that can send the picture one button for it, and no app that would send less", () => {
+    const ids = shareTargetIds("mobile", {
+      hasImage: true,
+      canShareLink: true,
+      canShareImage: true,
+    })
+
+    expect(ids).toEqual(["send", "story", "copy", "download"])
   })
 
   it("leaves out what a phone can't do", () => {

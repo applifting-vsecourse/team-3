@@ -27,7 +27,7 @@ const images: ShareImage[] = [
   anImage("story", "Story 9:16", 1920),
   anImage("card", "Karta", 1350),
 ]
-const [sticker, story] = images as [ShareImage, ShareImage, ShareImage]
+const [sticker, story, card] = images as [ShareImage, ShareImage, ShareImage]
 let hookImages: ShareImage[] | undefined = images
 vi.mock("@/features/events/hooks/useShareImages", () => ({
   useShareImages: (_event: unknown, _url: string, isEnabled: boolean) =>
@@ -185,9 +185,55 @@ describe("ShareEventButton on a phone", () => {
     await user.click(within(sheet).getByRole("button", { name: "Do příběhu" }))
 
     expect(share).toHaveBeenCalledWith({ files: [story.file] })
-    // the system's own sheet with the link is there too
+  })
+
+  it("sends the image in view with the message and the link through the phone's share sheet", async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    stubNavigator({ share, canShare: () => true })
+    const { user, sheet } = await openSheet()
+
+    // the sheet takes the picture, so no app button that would send the link alone
+    expect(targetNames(sheet)).toEqual([
+      "Poslat s obrázkem",
+      "Do příběhu",
+      "Kopírovat odkaz",
+      "Stáhnout obrázek",
+    ])
+    expect(within(sheet).queryByText(/neumí poslat obrázek/)).toBeNull()
+
+    await user.click(
+      within(within(sheet).getByRole("radiogroup", { name: "Vybrat obrázek" })).getByRole("radio", {
+        name: "Karta",
+      }),
+    )
+    await user.click(within(sheet).getByRole("button", { name: "Poslat s obrázkem" }))
+
+    expect(share).toHaveBeenCalledWith({
+      files: [card.file],
+      title: "Volejbal na Pankráci",
+      text: `${message}\n${detailUrl}`,
+    })
+  })
+
+  it("keeps the apps' links, the system's link sheet and a hint where files can't be shared", async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    stubNavigator({ share, canShare: () => false })
+    const { user, sheet } = await openSheet()
+
+    expect(targetNames(sheet)).toEqual([
+      "Do příběhu",
+      "WhatsApp",
+      "Messenger",
+      "Zprávy",
+      "Facebook",
+      "Kopírovat odkaz",
+      "Stáhnout obrázek",
+      "Další",
+    ])
+    expect(within(sheet).getByText(/neumí poslat obrázek/)).toBeVisible()
+
     await user.click(within(sheet).getByRole("button", { name: "Další" }))
-    expect(share).toHaveBeenLastCalledWith({
+    expect(share).toHaveBeenCalledWith({
       title: "Volejbal na Pankráci",
       text: message,
       url: detailUrl,
@@ -212,7 +258,7 @@ describe("ShareEventButton on a phone", () => {
     const { user, sheet } = await openSheet()
 
     await user.click(within(sheet).getByRole("button", { name: "Do příběhu" }))
-    await user.click(within(sheet).getByRole("button", { name: "Další" }))
+    await user.click(within(sheet).getByRole("button", { name: "Poslat s obrázkem" }))
 
     expect(share).toHaveBeenCalledTimes(2)
     expect(toast.error).not.toHaveBeenCalled()
