@@ -79,7 +79,12 @@ export function GroupProfile({
       variant="detail"
       back={GROUPS_BACK}
       title={group.name}
-      eyebrow={<BandActivity activity={group.activity} />}
+      eyebrow={
+        <BandActivity
+          activity={group.activity}
+          listOf="groups"
+        />
+      }
       description={isDesktop ? line : undefined}
     >
       {/* a phone keeps the line in the band too (A-08), unlike the event detail */}
