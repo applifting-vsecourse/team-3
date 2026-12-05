@@ -15,6 +15,7 @@ import {
   isGroupInviteUsable,
 } from '@/modules/group/domain/invite';
 import { composeGroupInviteEmail } from '@/modules/group/domain/invite-email';
+import { groupInvitePreviewHtml } from '@/modules/group/domain/invite-preview';
 import {
   GroupInviteRepository,
   type GroupInviteByCode,
@@ -185,6 +186,27 @@ export class GroupInviteService {
   ): Promise<{ groupId: string; expiresAt: Date }> {
     const invite = await this.usable(code, now);
     return { groupId: invite.groupId, expiresAt: invite.expiresAt };
+  }
+
+  /**
+   * The link preview's page for crawlers (#352, as #475): the group's public facts, or the
+   * generic page for any code that leads nowhere — never answering differently from `lookup`.
+   */
+  async preview(code: string, now: Date = new Date()): Promise<string> {
+    let group: GroupDetail | null = null;
+    if (GROUP_INVITE_CODE_PATTERN.test(code)) {
+      const invite = await this.invites.findByCode(code);
+      if (invite && isGroupInviteUsable(invite, now)) {
+        group = await this.groupsService
+          .getGroup(invite.groupId)
+          .catch(() => null);
+      }
+    }
+    return groupInvitePreviewHtml({
+      code,
+      group,
+      frontendUrl: this.config.frontendUrl,
+    });
   }
 
   /**

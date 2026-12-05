@@ -7,12 +7,16 @@ import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
 import { AuthenticatedUserGuard } from '@/shared/auth/guards/authenticated-user.guard';
 import { VerifiedUserGuard } from '@/shared/auth/guards/verified-user.guard';
-import { WriteThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
+import {
+  PublicReadThrottlerGuard,
+  WriteThrottlerGuard,
+} from '@/shared/rate-limit/rate-limit.guards';
 import {
   Body,
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Param,
   Post,
@@ -23,6 +27,7 @@ import {
 import {
   ApiCookieAuth,
   ApiOperation,
+  ApiProduces,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -148,6 +153,25 @@ export class GroupInvitesController {
     @User() user: Identity,
   ): Promise<void> {
     await this.invites.sendByEmail(id, user.id, body.email);
+  }
+
+  @Get('group-invites/:code/preview')
+  // crawlers of Meta and Apple come from many IPs and ask again per share: the generous
+  // public-read limit, as the friend's invite preview (#475)
+  @UseGuards(PublicReadThrottlerGuard)
+  @Header('Content-Type', 'text/html; charset=utf-8')
+  @Header('Cache-Control', 'public, max-age=3600')
+  @ApiOperation({
+    summary:
+      'Link preview of a group invite for WhatsApp, Messenger, iMessage… (Open Graph HTML, #352)',
+    description:
+      'nginx sends link-preview crawlers of /pozvanka-do-skupiny/:code here. A usable code gets the group’s name, activity, locality, member count and photo; any code that leads nowhere the generic page, also 200. A person is sent on to /pozvanka-do-skupiny/:code?z=nahled by a meta refresh.',
+  })
+  @ApiProduces('text/html')
+  @ApiResponse({ status: 200, description: 'The preview page' })
+  @ApiResponse({ status: 429, description: 'Too many requests from one IP' })
+  preview(@Param('code') code: string): Promise<string> {
+    return this.invites.preview(code);
   }
 
   @Get('group-invites/:code')
