@@ -11,6 +11,7 @@ export abstract class EmailSender implements EmailService {
     } catch (error) {
       // Transport failures can include the recipient or the SMTP conversation.
       if (process.env.NODE_ENV === 'production') {
+        // eslint-disable-next-line preserve-caught-error -- A provider cause may contain personal data.
         throw new Error('Email delivery failed');
       }
       throw error;
