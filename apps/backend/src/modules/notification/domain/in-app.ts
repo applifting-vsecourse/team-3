@@ -168,7 +168,7 @@ export const composeAnnouncementInApp = (
 });
 
 /**
- * Someone joined through the admins' invite link (#352): the admins hear who is new, as they
+ * Someone joined through an admin's invite, the shared link or a personal one (#352): the admins hear who is new, as they
  * would have approved a request. The name as an admin sees it (#346).
  */
 export const composeGroupInviteJoinedInApp = (
@@ -179,7 +179,7 @@ export const composeGroupInviteJoinedInApp = (
   type: 'group_invite_joined',
   targetType: 'group',
   targetId: group.id,
-  text: `${person?.name ?? 'Někdo'} je nově ve skupině ${quoted(group.name)} přes odkaz s pozvánkou.`,
+  text: `${person?.name ?? 'Někdo'} je nově ve skupině ${quoted(group.name)} přes pozvánku.`,
   actorId: notification.userId,
 });
 

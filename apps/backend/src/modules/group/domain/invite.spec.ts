@@ -8,9 +8,40 @@ import {
   groupInviteExpiresAt,
   isGroupInviteExpired,
   isGroupInviteUsable,
+  isGroupInviteUsedUp,
+  isInviteForAccount,
+  normalizeEmail,
+  type GroupInviteByCode,
 } from './invite';
 
 const now = new Date('2026-12-05T12:00:00Z');
+const inAWeek = new Date('2026-12-12T12:00:00Z');
+
+const link = (
+  patch: Partial<Extract<GroupInviteByCode, { kind: 'link' }>> = {},
+): GroupInviteByCode => ({
+  kind: 'link',
+  groupId: 'g1',
+  groupStatus: 'active',
+  expiresAt: inAWeek,
+  useCount: 0,
+  maxUses: 10,
+  ...patch,
+});
+
+const personal = (
+  patch: Partial<Extract<GroupInviteByCode, { kind: 'email' }>> = {},
+): GroupInviteByCode => ({
+  kind: 'email',
+  id: 'i1',
+  groupId: 'g1',
+  groupStatus: 'active',
+  expiresAt: inAWeek,
+  email: 'eva@example.cz',
+  usedAt: null,
+  revokedAt: null,
+  ...patch,
+});
 
 describe('group invite (#352)', () => {
   it('draws a 22-character base64url code from 16 bytes', () => {
@@ -19,33 +50,64 @@ describe('group invite (#352)', () => {
     expect(GROUP_INVITE_CODE_PATTERN.test(code)).toBe(true);
   });
 
-  it('is valid for 14 days', () => {
-    const expiresAt = groupInviteExpiresAt(now);
-    expect(expiresAt.toISOString()).toBe('2026-12-19T12:00:00.000Z');
+  it('is valid for the days chosen, until that very moment', () => {
+    expect(groupInviteExpiresAt(now, 7)).toEqual(inAWeek);
+    expect(groupInviteExpiresAt(now, 1).toISOString()).toBe(
+      '2026-12-06T12:00:00.000Z',
+    );
     expect(
-      isGroupInviteExpired({ expiresAt }, new Date('2026-12-19T11:59:59Z')),
+      isGroupInviteExpired(
+        { expiresAt: inAWeek },
+        new Date(inAWeek.getTime() - 1),
+      ),
     ).toBe(false);
-    expect(isGroupInviteExpired({ expiresAt }, expiresAt)).toBe(true);
+    expect(isGroupInviteExpired({ expiresAt: inAWeek }, inAWeek)).toBe(true);
+  });
+
+  it('a link is used up once as many joined as the admin allowed', () => {
+    expect(isGroupInviteUsedUp({ useCount: 9, maxUses: 10 })).toBe(false);
+    expect(isGroupInviteUsedUp({ useCount: 10, maxUses: 10 })).toBe(true);
   });
 
   describe('isGroupInviteUsable', () => {
-    const expiresAt = groupInviteExpiresAt(now);
-
-    it('leads to an active group until it expires', () => {
-      expect(
-        isGroupInviteUsable({ expiresAt, groupStatus: 'active' }, now),
-      ).toBe(true);
+    it('a link leads to an active group until it expires or is used up', () => {
+      expect(isGroupInviteUsable(link(), now)).toBe(true);
+      expect(isGroupInviteUsable(link({ useCount: 10 }), now)).toBe(false);
+      expect(isGroupInviteUsable(link({ expiresAt: now }), now)).toBe(false);
+      expect(isGroupInviteUsable(link({ groupStatus: 'inactive' }), now)).toBe(
+        false,
+      );
     });
 
-    it('a missing, expired or deactivated group’s link leads nowhere', () => {
+    it('a personal invite works once, until revoked or expired', () => {
+      expect(isGroupInviteUsable(personal(), now)).toBe(true);
+      expect(isGroupInviteUsable(personal({ usedAt: now }), now)).toBe(false);
+      expect(isGroupInviteUsable(personal({ revokedAt: now }), now)).toBe(
+        false,
+      );
+      expect(isGroupInviteUsable(personal({ expiresAt: now }), now)).toBe(
+        false,
+      );
+    });
+
+    it('no code leads nowhere', () => {
       expect(isGroupInviteUsable(null, now)).toBe(false);
-      expect(
-        isGroupInviteUsable({ expiresAt: now, groupStatus: 'active' }, now),
-      ).toBe(false);
-      expect(
-        isGroupInviteUsable({ expiresAt, groupStatus: 'inactive' }, now),
-      ).toBe(false);
     });
+  });
+
+  describe('isInviteForAccount', () => {
+    it('a link works for anyone', () => {
+      expect(isInviteForAccount(link(), 'kdokoli@example.cz')).toBe(true);
+    });
+
+    it('a personal invite only for an account on its address, ignoring case and spaces', () => {
+      expect(isInviteForAccount(personal(), ' Eva@Example.CZ ')).toBe(true);
+      expect(isInviteForAccount(personal(), 'adam@example.cz')).toBe(false);
+    });
+  });
+
+  it('normalizes an address for storing and comparing', () => {
+    expect(normalizeEmail('  Eva@Example.CZ ')).toBe('eva@example.cz');
   });
 
   describe('decideInviteJoin', () => {

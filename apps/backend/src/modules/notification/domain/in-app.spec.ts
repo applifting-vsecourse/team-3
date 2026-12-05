@@ -307,7 +307,7 @@ describe('composeGroupInviteJoinedInApp (#352)', () => {
       type: 'group_invite_joined',
       targetType: 'group',
       targetId: 'g1',
-      text: 'Jana Nováková je nově ve skupině „Volejbal Pankrác“ přes odkaz s pozvánkou.',
+      text: 'Jana Nováková je nově ve skupině „Volejbal Pankrác“ přes pozvánku.',
       actorId: 'u1',
     });
   });

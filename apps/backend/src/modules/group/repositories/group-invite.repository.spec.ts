@@ -1,74 +1,209 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import type { GroupInviteByCode } from '@/modules/group/domain/invite';
 import { mockDeep, type DeepMockProxy } from 'jest-mock-extended';
 import { GroupInviteRepository } from './group-invite.repository';
 
 const CODE = 'q3Zr1hXkE0bLw9yT2vNcAa';
-const expiresAt = new Date('2026-12-19T12:00:00.000Z');
+const now = new Date('2026-12-05T12:00:00.000Z');
+const expiresAt = new Date('2026-12-12T12:00:00.000Z');
 
 const setup = (): {
   prisma: DeepMockProxy<PrismaService>;
   repository: GroupInviteRepository;
 } => {
   const prisma = mockDeep<PrismaService>();
+  // the transaction runs its callback on the same mock
+  prisma.$transaction.mockImplementation(((
+    callback: (tx: unknown) => unknown,
+  ) => Promise.resolve(callback(prisma))) as never);
   return { prisma, repository: new GroupInviteRepository(prisma) };
 };
 
+const taken = (): Prisma.PrismaClientKnownRequestError =>
+  new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+    code: 'P2002',
+    clientVersion: 'test',
+  });
+
+const link: GroupInviteByCode = {
+  kind: 'link',
+  groupId: 'g1',
+  groupStatus: 'active',
+  expiresAt,
+  useCount: 2,
+  maxUses: 10,
+};
+const personal: GroupInviteByCode = {
+  kind: 'email',
+  id: 'i1',
+  groupId: 'g1',
+  groupStatus: 'active',
+  expiresAt,
+  email: 'eva@example.cz',
+  usedAt: null,
+  revokedAt: null,
+};
+
 describe('GroupInviteRepository (#352)', () => {
-  it('a new link replaces the old code of the group', async () => {
+  it('a new link replaces the old code and counts from nought', async () => {
     const { prisma, repository } = setup();
 
-    await expect(repository.replace('g1', CODE, expiresAt)).resolves.toBe(true);
+    await expect(repository.replace('g1', CODE, expiresAt, 5)).resolves.toBe(
+      true,
+    );
     expect(prisma.groupInvite.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { groupId: 'g1' },
-        create: { groupId: 'g1', code: CODE, expiresAt },
-        update: expect.objectContaining({ code: CODE, expiresAt }),
+        create: { groupId: 'g1', code: CODE, expiresAt, maxUses: 5 },
+        update: expect.objectContaining({
+          code: CODE,
+          expiresAt,
+          maxUses: 5,
+          useCount: 0,
+        }),
       }),
     );
   });
 
   it('a taken code is false, so the service draws again', async () => {
     const { prisma, repository } = setup();
-    prisma.groupInvite.upsert.mockRejectedValue(
-      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-        code: 'P2002',
-        clientVersion: 'test',
-      }),
-    );
+    prisma.groupInvite.upsert.mockRejectedValue(taken());
 
-    await expect(repository.replace('g1', CODE, expiresAt)).resolves.toBe(
+    await expect(repository.replace('g1', CODE, expiresAt, 5)).resolves.toBe(
       false,
     );
   });
 
-  it('reads a code with its group’s status', async () => {
+  it('reads a link’s code with its group’s status and count', async () => {
     const { prisma, repository } = setup();
     prisma.groupInvite.findUnique.mockResolvedValue({
       groupId: 'g1',
       expiresAt,
-      group: { status: 'inactive' },
+      maxUses: 10,
+      useCount: 2,
+      group: { status: 'active' },
     } as never);
 
-    await expect(repository.findByCode(CODE)).resolves.toEqual({
+    await expect(repository.findByCode(CODE)).resolves.toEqual(link);
+    expect(prisma.groupEmailInvite.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('a code that is no link may be a personal invite', async () => {
+    const { prisma, repository } = setup();
+    prisma.groupInvite.findUnique.mockResolvedValue(null);
+    prisma.groupEmailInvite.findUnique.mockResolvedValue({
+      id: 'i1',
       groupId: 'g1',
+      email: 'eva@example.cz',
       expiresAt,
-      groupStatus: 'inactive',
+      usedAt: null,
+      revokedAt: null,
+      group: { status: 'active' },
+    } as never);
+
+    await expect(repository.findByCode(CODE)).resolves.toEqual(personal);
+  });
+
+  it('a new personal invite stops the earlier one to the same address', async () => {
+    const { prisma, repository } = setup();
+    prisma.groupEmailInvite.create.mockResolvedValue({
+      id: 'i2',
+      email: 'eva@example.cz',
+      expiresAt,
+    } as never);
+
+    await repository.createEmailInvite(
+      'g1',
+      CODE,
+      'eva@example.cz',
+      expiresAt,
+      now,
+    );
+
+    expect(prisma.groupEmailInvite.updateMany).toHaveBeenCalledWith({
+      where: {
+        groupId: 'g1',
+        email: 'eva@example.cz',
+        usedAt: null,
+        revokedAt: null,
+      },
+      data: { revokedAt: now },
     });
   });
 
-  it('counts the group’s e-mails since a moment, storing no address', async () => {
+  it('counts the group’s personal invites since a moment, revoked ones too', async () => {
     const { prisma, repository } = setup();
     const since = new Date('2026-12-04T12:00:00.000Z');
 
-    await repository.countEmailsSince('g1', since);
-    await repository.logEmail('g1', expiresAt);
+    await repository.countEmailInvitesSince('g1', since);
 
-    expect(prisma.groupInviteEmail.count).toHaveBeenCalledWith({
+    expect(prisma.groupEmailInvite.count).toHaveBeenCalledWith({
       where: { groupId: 'g1', createdAt: { gte: since } },
     });
-    expect(prisma.groupInviteEmail.create).toHaveBeenCalledWith({
-      data: { groupId: 'g1', createdAt: expiresAt },
+  });
+
+  describe('join', () => {
+    it('takes one of the link’s places and writes the member, marked as through the link', async () => {
+      const { prisma, repository } = setup();
+      prisma.$executeRaw.mockResolvedValue(1);
+      prisma.groupMember.createMany.mockResolvedValue({ count: 1 });
+
+      await expect(
+        repository.join(link, CODE, 'u1', 'create', now),
+      ).resolves.toBe('joined');
+      expect(prisma.groupMember.createMany).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          groupId: 'g1',
+          userId: 'u1',
+          status: 'active',
+          joinedVia: 'link',
+        }),
+        skipDuplicates: true,
+      });
+    });
+
+    it('no place left: nothing written', async () => {
+      const { prisma, repository } = setup();
+      prisma.$executeRaw.mockResolvedValue(0);
+
+      await expect(
+        repository.join(link, CODE, 'u1', 'create', now),
+      ).resolves.toBe('used-up');
+      expect(prisma.groupMember.createMany).not.toHaveBeenCalled();
+    });
+
+    it('uses up a personal invite and approves the waiting request', async () => {
+      const { prisma, repository } = setup();
+      prisma.groupEmailInvite.updateMany.mockResolvedValue({ count: 1 });
+      prisma.groupMember.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(
+        repository.join(personal, CODE, 'u1', 'approve', now),
+      ).resolves.toBe('joined');
+      expect(prisma.groupEmailInvite.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'i1',
+          usedAt: null,
+          revokedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { usedAt: now },
+      });
+      expect(prisma.groupMember.updateMany).toHaveBeenCalledWith({
+        where: { groupId: 'g1', userId: 'u1', status: 'pending' },
+        data: { status: 'active', joinedVia: 'email' },
+      });
+    });
+
+    it('the membership changed meanwhile: rolled back, the caller decides again', async () => {
+      const { prisma, repository } = setup();
+      prisma.$executeRaw.mockResolvedValue(1);
+      prisma.groupMember.createMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        repository.join(link, CODE, 'u1', 'create', now),
+      ).resolves.toBe('changed');
     });
   });
 });

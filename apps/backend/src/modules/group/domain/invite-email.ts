@@ -2,8 +2,9 @@ import type { EventNotificationEmailProps } from '@/core/email/templates/event-n
 import { formatWhen } from '@/modules/notification/domain/format-when';
 
 /**
- * The invite by e-mail (#352 [návrh]): the same link as the copied one, so it works for someone
- * without an account too — they sign up on the way and come back to it. The recipient may be
+ * The personal invite by e-mail (#352 [návrh], team 5. 12.): its own link, used once and only by
+ * an account on this address, so a forwarded e-mail lets nobody else in. Someone without an
+ * account signs up with this address on the way and comes back to it. The recipient may be
  * nobody the app knows, so the admin goes by the nickname (#346) and there is no „Nastavení
  * e-mailů“: no account to set anything on.
  */
@@ -28,7 +29,7 @@ export function composeGroupInviteEmail(input: GroupInviteEmailInput): {
       heading: `Pozvánka do skupiny ${input.groupName}`,
       paragraphs: [
         `${lead}.`,
-        'Přes odkaz se přidáš rovnou, bez schvalování. Jestli na HobbyHubu ještě nejsi, nejdřív se zaregistruješ.',
+        'Přes odkaz se přidáš rovnou, bez schvalování. Pozvánka platí jen pro tuhle e-mailovou adresu: přihlas se účtem na ni, nebo se s ní zaregistruj.',
         'Jestli pozvánku nečekáš, e-mail klidně ignoruj.',
       ],
       details: [

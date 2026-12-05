@@ -907,7 +907,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       type: 'group_invite_joined',
       targetType: 'group',
       targetId: 'g1',
-      text: 'Jana Nováková je nově ve skupině „Florbal“ přes odkaz s pozvánkou.',
+      text: 'Jana Nováková je nově ve skupině „Florbal“ přes pozvánku.',
       actorId: 'u2',
     });
     expect(email.sendEmail).not.toHaveBeenCalled();

@@ -10,6 +10,7 @@ describe('GroupMembersResponseDto.fromDomain', () => {
       role: 'member' as const,
       since,
       message: 'Ahoj',
+      joinedVia: null,
       email: 'jakub@example.com',
     };
 
@@ -31,6 +32,7 @@ describe('GroupMembersResponseDto.fromDomain', () => {
           role: 'member',
           since,
           message: 'Ahoj',
+          joinedVia: null,
         },
       ],
       members: [],
@@ -43,8 +45,28 @@ describe('GroupMembersResponseDto.fromDomain', () => {
           role: 'member',
           since,
           message: null,
+          joinedVia: null,
         },
       ],
     });
+  });
+
+  it('says which invite a member came through (#352)', () => {
+    const since = new Date('2026-12-05T10:00:00.000Z');
+    const member = {
+      userId: 'u-eva',
+      name: 'Eva Malá',
+      nickname: 'Eva',
+      role: 'member' as const,
+      since,
+      message: null,
+      joinedVia: 'email' as const,
+    };
+    expect(
+      GroupMembersResponseDto.fromDomain(
+        { requests: [], members: [member], blocked: [] },
+        new Set(['u-eva']),
+      ).members[0]!.joinedVia,
+    ).toBe('email');
   });
 });

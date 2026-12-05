@@ -117,6 +117,14 @@ enum GroupMemberRole {
 }
 
 /// B-050, B-053
+/// #352: odkaz, který správce sdílí, nebo osobní pozvánka e-mailem.
+enum GroupInviteKind {
+  link
+  email
+
+  @@map("group_invite_kind")
+}
+
 enum GroupMemberStatus {
   pending
   active
@@ -639,7 +647,7 @@ model Group {
   events        Event[]
   announcements GroupAnnouncement[]
   invite        GroupInvite?
-  inviteEmails  GroupInviteEmail[]
+  emailInvites  GroupEmailInvite[]
 
   @@index([status])
   @@index([activityId])
@@ -657,6 +665,8 @@ model GroupMember {
   role      GroupMemberRole   @default(member)
   status    GroupMemberStatus
   message   String?           @db.Text
+  /// #352: přes jakou pozvánku se přidal (správce to vidí ve správě); null = přidal se sám nebo ho schválil správce
+  joinedVia GroupInviteKind?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @default(now()) @updatedAt
 
@@ -667,26 +677,36 @@ model GroupMember {
 
 /// Odkaz s pozvánkou do skupiny (#352): nejvýš jeden platný na skupinu. Kdo přijde přes něj, je po
 /// přihlášení rovnou členem, i neveřejné skupiny. Kód: 16 bajtů z CSPRNG jako base64url (jako pozvánka
-/// kamaráda #406). Platí 14 dní (`expiresAt`); „Vytvořit nový odkaz“ kód vymění, „Zneplatnit“ řádek smaže.
+/// kamaráda #406). Správce volí platnost (1, 7 nebo 14 dní) a kolik lidí se přes odkaz přidá
+/// (`maxUses`); „Vytvořit nový odkaz“ kód vymění a počítadlo vynuluje, „Zneplatnit“ řádek smaže.
 model GroupInvite {
   groupId   String   @id
   group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
   code      String   @unique @db.VarChar(32)
   expiresAt DateTime
+  maxUses   Int      @default(10)
+  useCount  Int      @default(0)
   createdAt DateTime @default(now())
 
   @@map("group_invite")
 }
 
-/// Pozvánka do skupiny odeslaná e-mailem (#352), jen kvůli dennímu limitu skupiny. Adresu neukládáme.
-model GroupInviteEmail {
-  id        String   @id @default(cuid())
+/// Osobní pozvánka do skupiny e-mailem (#352): vlastní kód, platí 14 dní, jde použít jednou a jen s
+/// účtem na tutéž adresu (`email`, malými písmeny), takže přeposlaný e-mail nikoho dalšího nepustí.
+/// Řádek zůstává i po použití nebo zrušení kvůli dennímu limitu skupiny.
+model GroupEmailInvite {
+  id        String    @id @default(cuid())
   groupId   String
-  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+  group     Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  code      String    @unique @db.VarChar(32)
+  email     String    @db.VarChar(254)
+  expiresAt DateTime
+  usedAt    DateTime?
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([groupId, createdAt])
-  @@map("group_invite_email")
+  @@map("group_email_invite")
 }
 
 /// Oznámení správce všem aktivním členům skupiny (#194). Je na stránce skupiny pro členy a správce,

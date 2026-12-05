@@ -154,6 +154,8 @@ export type GroupMemberEntry = {
   since: Date;
   /** The applicant's message to the admins (#175); null for a member. */
   message: string | null;
+  /** #352: a member who came through an invite, and which kind; null otherwise. */
+  joinedVia: 'link' | 'email' | null;
 };
 
 export type GroupMembers = {

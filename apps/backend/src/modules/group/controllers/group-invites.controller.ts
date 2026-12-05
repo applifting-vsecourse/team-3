@@ -1,5 +1,10 @@
 import { InviteLookupThrottlerGuard } from '@/modules/friendship/controllers/invite-lookup-throttler.guard';
 import {
+  GROUP_INVITE_DEFAULT_MAX_USES,
+  GROUP_INVITE_DEFAULT_VALID_DAYS,
+} from '@/modules/group/domain/invite';
+import type { PendingEmailInvite } from '@/modules/group/repositories/group-invite.repository';
+import {
   GroupInviteService,
   type GroupInviteView,
 } from '@/modules/group/services/group-invite.service';
@@ -33,6 +38,9 @@ import {
 } from '@nestjs/swagger';
 import {
   AcceptGroupInviteResponseDto,
+  CreateGroupInviteDto,
+  GroupEmailInviteDto,
+  GroupEmailInvitesResponseDto,
   GroupInviteLookupResponseDto,
   GroupInviteResponseDto,
   GroupInviteStateResponseDto,
@@ -44,11 +52,21 @@ const toResponse = (invite: GroupInviteView): GroupInviteResponseDto => ({
   url: invite.url,
   expiresAt: invite.expiresAt.toISOString(),
   isExpired: invite.isExpired,
+  maxUses: invite.maxUses,
+  useCount: invite.useCount,
+  isUsedUp: invite.isUsedUp,
+});
+
+const toEmailInvite = (invite: PendingEmailInvite): GroupEmailInviteDto => ({
+  id: invite.id,
+  email: invite.email,
+  expiresAt: invite.expiresAt.toISOString(),
 });
 
 /**
- * Pozvánka do skupiny odkazem (#352): the admins manage the group's link under
- * /groups/:id/invite, the invitee opens and accepts it under /group-invites/:code.
+ * Pozvánka do skupiny (#352): the admins manage the group's shared link and the personal invites
+ * by e-mail under /groups/:id/invite, the invitee opens and accepts either under
+ * /group-invites/:code.
  */
 @ApiTags('groups')
 @Controller()
@@ -88,7 +106,7 @@ export class GroupInvitesController {
   @ApiCookieAuth()
   @ApiOperation({
     summary:
-      'Create the invite link, or a new one: valid 14 days, the old link stops working at once (#352)',
+      'Create the shared invite link, or a new one: valid 1, 7 or 14 days (default 7), for at most 1, 5, 10 or 25 people (default 10); the old link stops working at once (#352)',
   })
   @ApiResponse({ status: 200, type: GroupInviteResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })
@@ -101,9 +119,15 @@ export class GroupInvitesController {
   @ApiResponse({ status: 409, description: 'GROUP_INACTIVE' })
   async create(
     @Param('id') id: string,
+    @Body() body: CreateGroupInviteDto,
     @User() user: Identity,
   ): Promise<GroupInviteResponseDto> {
-    return toResponse(await this.invites.create(id, user.id));
+    return toResponse(
+      await this.invites.create(id, user.id, {
+        validDays: body.validDays ?? GROUP_INVITE_DEFAULT_VALID_DAYS,
+        maxUses: body.maxUses ?? GROUP_INVITE_DEFAULT_MAX_USES,
+      }),
+    );
   }
 
   @Delete('groups/:id/invite')
@@ -122,17 +146,37 @@ export class GroupInvitesController {
     await this.invites.revoke(id, user.id);
   }
 
+  @Get('groups/:id/invite/emails')
+  @UseGuards(AuthenticatedUserGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'The personal invites by e-mail that still wait, newest first; only an active admin (#352)',
+  })
+  @ApiResponse({ status: 200, type: GroupEmailInvitesResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({ status: 403, description: 'Not an admin of the group' })
+  @ApiResponse({ status: 404, description: 'No such group' })
+  @ApiResponse({ status: 409, description: 'GROUP_INACTIVE' })
+  async emailInvites(
+    @Param('id') id: string,
+    @User() user: Identity,
+  ): Promise<GroupEmailInvitesResponseDto> {
+    const invites = await this.invites.listEmailInvites(id, user.id);
+    return { invites: invites.map(toEmailInvite) };
+  }
+
   @Post('groups/:id/invite/email')
-  @HttpCode(204)
+  @HttpCode(201)
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiCookieAuth()
   @ApiOperation({
     summary:
-      'Send the current invite link to an e-mail address, also of someone without an account (#352)',
+      'Send a personal invite to an e-mail address: its own link, valid 14 days, used once and only by an account on that address (#352)',
     description:
-      'At most 20 per group in 24 hours. The address is neither stored nor logged.',
+      'An earlier invite to the same address stops working. At most 20 per group in 24 hours, revoked ones included. The address is shown to the group’s admins in the list, never logged.',
   })
-  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 201, type: GroupEmailInviteDto })
   @ApiResponse({ status: 400, description: 'Invalid e-mail' })
   @ApiResponse({ status: 401, description: 'Not signed in' })
   @ApiResponse({
@@ -141,18 +185,40 @@ export class GroupInvitesController {
       'Not an admin of the group, EMAIL_NOT_VERIFIED, or USER_BLOCKED',
   })
   @ApiResponse({ status: 404, description: 'No such group' })
-  @ApiResponse({
-    status: 409,
-    description: 'GROUP_INACTIVE, or GROUP_INVITE_MISSING (no valid link)',
-  })
+  @ApiResponse({ status: 409, description: 'GROUP_INACTIVE' })
   @ApiResponse({ status: 429, description: 'GROUP_INVITE_EMAIL_LIMIT' })
   @ApiResponse({ status: 502, description: 'GROUP_INVITE_EMAIL_FAILED' })
   async sendByEmail(
     @Param('id') id: string,
     @Body() body: SendGroupInviteEmailDto,
     @User() user: Identity,
+  ): Promise<GroupEmailInviteDto> {
+    return toEmailInvite(
+      await this.invites.sendByEmail(id, user.id, body.email),
+    );
+  }
+
+  @Delete('groups/:id/invite/emails/:inviteId')
+  @HttpCode(204)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary: 'Revoke a waiting personal invite: its link stops working (#352)',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({ status: 403, description: 'Not an admin of the group' })
+  @ApiResponse({
+    status: 404,
+    description: 'No such group, or GROUP_INVITE_NOT_FOUND (no longer waits)',
+  })
+  @ApiResponse({ status: 409, description: 'GROUP_INACTIVE' })
+  async revokeEmailInvite(
+    @Param('id') id: string,
+    @Param('inviteId') inviteId: string,
+    @User() user: Identity,
   ): Promise<void> {
-    await this.invites.sendByEmail(id, user.id, body.email);
+    await this.invites.revokeEmailInvite(id, user.id, inviteId);
   }
 
   @Get('group-invites/:code/preview')
@@ -183,14 +249,14 @@ export class GroupInvitesController {
   @ApiResponse({
     status: 404,
     description:
-      'GROUP_INVITE_NOT_FOUND: unknown, replaced, revoked or expired code, or a deactivated group — all alike',
+      'GROUP_INVITE_NOT_FOUND: unknown, replaced, revoked, expired or used-up code, or a deactivated group — all alike',
   })
   @ApiResponse({ status: 429, description: 'Too many lookups from one IP' })
   async lookup(
     @Param('code') code: string,
   ): Promise<GroupInviteLookupResponseDto> {
-    const { groupId, expiresAt } = await this.invites.lookup(code);
-    return { groupId, expiresAt: expiresAt.toISOString() };
+    const { groupId, expiresAt, kind } = await this.invites.lookup(code);
+    return { groupId, expiresAt: expiresAt.toISOString(), kind };
   }
 
   @Post('group-invites/:code/accept')
@@ -207,14 +273,18 @@ export class GroupInvitesController {
   @ApiResponse({
     status: 403,
     description:
-      'EMAIL_NOT_VERIFIED, USER_BLOCKED, or MEMBER_BLOCKED (blocked in this group, #63)',
+      'EMAIL_NOT_VERIFIED, USER_BLOCKED, MEMBER_BLOCKED (blocked in this group, #63), or GROUP_INVITE_OTHER_EMAIL (a personal invite opened by an account on another address)',
   })
-  @ApiResponse({ status: 404, description: 'GROUP_INVITE_NOT_FOUND' })
+  @ApiResponse({
+    status: 404,
+    description:
+      'GROUP_INVITE_NOT_FOUND, also when the link’s last place went meanwhile',
+  })
   @ApiResponse({ status: 409, description: 'MEMBERSHIP_CHANGED (rare)' })
   async accept(
     @Param('code') code: string,
     @User() user: Identity,
   ): Promise<AcceptGroupInviteResponseDto> {
-    return this.invites.accept(code, user.id);
+    return this.invites.accept(code, { id: user.id, email: user.email });
   }
 }

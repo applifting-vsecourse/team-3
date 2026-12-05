@@ -562,6 +562,7 @@ export class GroupRepository {
         createdAt: true,
         updatedAt: true,
         message: true,
+        joinedVia: true,
         user: { select: { id: true, name: true, nickname: true } },
       },
       // admins first among members (D-07: „Správce skupiny“ on top)
@@ -575,6 +576,8 @@ export class GroupRepository {
       since: row.createdAt,
       // the message belongs to the request; a member's old one stays unsaid
       message: row.status === 'pending' ? row.message : null,
+      // #352: only an active member's way in tells the admins anything
+      joinedVia: row.status === 'active' ? row.joinedVia : null,
     });
     return {
       requests: rows
