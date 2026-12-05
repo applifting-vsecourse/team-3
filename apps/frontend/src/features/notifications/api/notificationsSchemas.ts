@@ -14,10 +14,12 @@ const notificationSchema = z.object({
 })
 export type AppNotification = z.infer<typeof notificationSchema>
 
-/** GET /api/notifications: the newest 50 and how many of all of them are unread. */
+/** GET /api/notifications: the newest 50 (or the 50 before `before`) and how many of all of them are unread. */
 export const notificationListSchema = z.object({
   items: z.array(notificationSchema),
   unreadCount: z.number().int().nonnegative(),
+  /** Older ones follow (#596): ask for the page after the last one's id. */
+  hasMore: z.boolean().default(false),
 })
 export type NotificationList = z.infer<typeof notificationListSchema>
 
