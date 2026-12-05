@@ -1,6 +1,7 @@
 import { keepPreviousData, queryOptions, skipToken } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { GROUPS_ROOT } from "@/lib/query-roots"
 
 import {
   groupAnnouncementsSchema,
@@ -12,7 +13,7 @@ import {
 } from "@/features/groups/api/groupSchemas"
 
 export const groupKeys = {
-  all: () => ["groups"] as const,
+  all: () => GROUPS_ROOT,
   lists: () => [...groupKeys.all(), "list"] as const,
   list: (filters: GroupFilters | undefined) => [...groupKeys.lists(), filters] as const,
   // under lists(): joining, leaving and deciding requests refresh it with the other lists
