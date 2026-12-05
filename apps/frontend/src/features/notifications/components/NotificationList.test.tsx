@@ -46,6 +46,31 @@ const show = (onNavigate = vi.fn()) =>
   )
 
 describe("NotificationList (#86, Figma C-07)", () => {
+  it("a promoted event (#104): the API's line, why it came, and the way to the event", async () => {
+    api.get.mockReturnValue(
+      asJson({
+        items: [
+          {
+            id: "n3",
+            type: "event_promoted",
+            text: "Propagovaná akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00",
+            path: "/akce/e5",
+            createdAt: created,
+            readAt: null,
+          },
+        ],
+        unreadCount: 1,
+      }),
+    )
+    await show()
+
+    const link = await screen.findByRole("link", { name: /Volejbal na Ladronce/ })
+    expect(link).toHaveAccessibleName(
+      "Nepřečtené: Propagovaná akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00 před 5 min",
+    )
+    expect(link).toHaveAttribute("href", "/akce/e5")
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     api.post.mockResolvedValue(undefined)

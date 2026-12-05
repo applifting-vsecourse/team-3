@@ -582,3 +582,77 @@ describe('orderRecruitingGroups', () => {
     expect(group).not.toHaveProperty('nextEventAt');
   });
 });
+
+describe('buildHomeEventSections: promoted to the viewer (#104)', () => {
+  const recommended = (id: string, spec: EventSpec = {}): PublicEvent => ({
+    ...anEvent(id, spec),
+    isRecommended: true,
+  });
+
+  it('goes first in „Podle tvých zájmů“, then in „Kousek od tebe“, labelled', () => {
+    const sections = buildHomeEventSections(
+      input({
+        events: [anEvent('mine-1'), anEvent('mine-2'), anEvent('mine-3')],
+        center: PRAHA_3,
+        viewer: signedIn({ interestActivityIds: ['a-volejbal'] }),
+        recommended: [
+          recommended('r1'),
+          recommended('r2'),
+          recommended('r3'),
+          recommended('r4'),
+        ],
+      }),
+    );
+
+    expect(idsIn(sections, 'interests')).toEqual(['r1', 'r2', 'r3']);
+    expect(idsIn(sections, 'nearby')?.[0]).toBe('r4');
+    const labelled = sections
+      .flatMap((section) => section.events)
+      .filter((event) => event.isRecommended)
+      .map((event) => event.id);
+    expect(labelled).toEqual(['r1', 'r2', 'r3', 'r4']);
+  });
+
+  it('is kept from the sections above, where „Propagováno“ wouldn’t say why it is there', () => {
+    // misses people and is this weekend: without the promotion „Tady chybíš“ would take it
+    const sections = buildHomeEventSections(
+      input({
+        events: [anEvent('r1', { approved: 1 })],
+        center: PRAHA_3,
+        viewer: signedIn({ interestActivityIds: ['a-volejbal'] }),
+        recommended: [recommended('r1', { approved: 1 })],
+      }),
+    );
+
+    expect(keysOf(sections)).toEqual(['interests']);
+    expect(idsIn(sections, 'interests')).toEqual(['r1']);
+  });
+
+  it('never the viewer’s own, one they joined, or a full one', () => {
+    const sections = buildHomeEventSections(
+      input({
+        center: PRAHA_3,
+        viewer: signedIn({
+          id: 'u-me',
+          interestActivityIds: ['a-volejbal'],
+          joinedEventIds: ['joined'],
+        }),
+        recommended: [
+          recommended('own', { organizerId: 'u-me' }),
+          recommended('joined'),
+          recommended('full', { max: 4, approved: 4 }),
+        ],
+      }),
+    );
+
+    expect(sections).toEqual([]);
+  });
+
+  it('a visitor gets none', () => {
+    expect(
+      buildHomeEventSections(
+        input({ center: PRAHA_3, recommended: [recommended('r1')] }),
+      ),
+    ).toEqual([]);
+  });
+});

@@ -221,6 +221,7 @@ describe('EventRepository.cancelEvent', () => {
     ) => run(prisma)) as never);
     prisma.event.updateMany.mockResolvedValue({ count });
     prisma.topping.updateMany.mockResolvedValue({ count: 1 });
+    prisma.eventPromotion.updateMany.mockResolvedValue({ count: 1 });
     return prisma;
   };
 
@@ -241,6 +242,19 @@ describe('EventRepository.cancelEvent', () => {
     });
     // nothing cancelled, nothing given back
     expect(prisma.topping.updateMany).not.toHaveBeenCalled();
+    expect(prisma.eventPromotion.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('ends the promotion and gives the running one back in the same transaction (#104)', async () => {
+    const prisma = setup(1);
+
+    await expect(
+      new EventRepository(prisma, premiumOn).cancelEvent('e1', 'Důvod', now),
+    ).resolves.toBe(true);
+    expect(prisma.eventPromotion.updateMany).toHaveBeenCalledWith({
+      where: { eventId: 'e1', refundedAt: null, endsAt: { gt: now } },
+      data: { refundedAt: now },
+    });
   });
 
   it('ends the topping and gives the running one back in the same transaction (#69)', async () => {

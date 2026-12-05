@@ -1,6 +1,6 @@
 import { EventNotificationEmailProps } from '@/core/email/templates/event-notification';
 import { Headcount, takenPlaces } from '@/modules/event/domain/capacity';
-import { formatRange } from './format-when';
+import { formatRange, formatShortWhen, formatWhen } from './format-when';
 import {
   EventChange,
   EventNotification,
@@ -669,3 +669,29 @@ function approvedOfMax(
     ? `${count}, z toho ${event.offAppCount} mimo aplikaci`
     : count;
 }
+
+/**
+ * The e-mail of a promoted event (#104) to someone it fits: why it came (their interest, near
+ * their home), when and where, and the way to switch these off. No „reklama“, no pressure.
+ */
+export const composePromotionMessage = (
+  event: { id: string; title: string; startsAt: Date; address: string },
+  activityName: string,
+  frontendUrl: string,
+): ComposedMessage => ({
+  subject: `Propagovaná akce podle tvých zájmů kousek od tebe: ${event.title}`,
+  email: {
+    preview: `Propagovaná akce podle tvých zájmů kousek od tebe: ${quoted(event.title)}, ${formatShortWhen(event.startsAt)}`,
+    heading: 'Akce podle tvých zájmů',
+    paragraphs: [
+      `Kousek od tebe se chystá ${quoted(event.title)} (${activityName}), máš to v zájmech. Organizátor ji propaguje lidem v okolí, kteří tuhle aktivitu dělají.`,
+      'Takový e-mail ti pošleme nejvýš jednou za týden. Vypnout ho můžeš v nastavení e-mailů.',
+    ],
+    details: [
+      { label: 'Termín', value: formatWhen(event.startsAt) },
+      { label: 'Místo', value: event.address },
+    ],
+    quote: null,
+    action: { label: 'Zobrazit akci', url: eventUrl(frontendUrl, event.id) },
+  },
+});

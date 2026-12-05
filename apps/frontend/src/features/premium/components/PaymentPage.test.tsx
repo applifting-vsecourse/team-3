@@ -14,8 +14,12 @@ vi.mock("@/lib/api-client", () => ({
 }))
 
 const plans = {
-  prices: { plus: 99, topping: 49 },
+  prices: { plus: 99, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
+  plusPromotionsPerMonth: 1,
+  promotionDays: 3,
+  promotionRadiusKm: 25,
+  promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 20, plus: 50 },
 }
@@ -44,6 +48,12 @@ const paid = (product = "topping") =>
         total: product === "plus" ? 3 : 1,
         refillsAt: null,
       },
+      promotions: {
+        fromPlan: product === "plus" ? 1 : 0,
+        purchased: product === "promotion" ? 1 : 0,
+        total: product === "plus" || product === "promotion" ? 1 : 0,
+        refillsAt: null,
+      },
     },
   })
 
@@ -51,6 +61,7 @@ const freeStatus = {
   plan: "free",
   plusValidUntil: null,
   toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+  promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
 }
 
 let confirm: () => unknown
@@ -68,7 +79,13 @@ beforeEach(() => {
     )
 })
 
-const renderPage = (props: { product?: "plus" | "topping"; eventId?: string } = {}) =>
+const renderPage = (
+  props: {
+    product?: "plus" | "topping" | "promotion"
+    eventId?: string
+    returnTab?: "topovani" | "propagace"
+  } = {},
+) =>
   renderWithRouter(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -77,6 +94,7 @@ const renderPage = (props: { product?: "plus" | "topping"; eventId?: string } = 
         viewerId="org"
         product={props.product ?? "topping"}
         eventId={"eventId" in props ? props.eventId : "e1"}
+        returnTab={props.returnTab}
       />
     </QueryClientProvider>,
   )
@@ -138,6 +156,35 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     expect(screen.getByRole("link", { name: "Dokončit topování" })).toHaveAttribute(
       "href",
       "/akce/e1?topovat=1",
+    )
+  })
+
+  it("pays for one promotion and returns to the event's promotion tab (#104)", async () => {
+    confirm = () => paid("promotion")
+    await renderPage({ product: "promotion" })
+    expect(await screen.findByRole("heading", { name: "1 propagace akce" })).toBeVisible()
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 99/ }))
+
+    expect(await screen.findByText("Zbývá 1 propagace.")).toBeVisible()
+    expect(api.post).toHaveBeenCalledWith("payments", {
+      json: { product: "promotion", eventId: "e1" },
+    })
+    expect(screen.getByRole("link", { name: "Dokončit propagaci" })).toHaveAttribute(
+      "href",
+      "/akce/e1?propagovat=1",
+    )
+  })
+
+  it("Plus bought from the promotion tab goes back to that tab (#104)", async () => {
+    confirm = () => paid("plus")
+    await renderPage({ product: "plus", returnTab: "propagace" })
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 99/ }))
+
+    expect(await screen.findByRole("link", { name: "Dokončit propagaci" })).toHaveAttribute(
+      "href",
+      "/akce/e1?propagovat=1",
     )
   })
 

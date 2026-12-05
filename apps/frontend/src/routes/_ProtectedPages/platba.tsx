@@ -32,6 +32,7 @@ function PaymentRoute() {
       viewerId={user.id}
       product={product}
       eventId={search.akce}
+      returnTab={search.zalozka}
       // Plus raises the daily limit of Najdi parťáka (#473)
       onPaid={() => void queryClient.invalidateQueries({ queryKey: partnersKeys.all() })}
     />

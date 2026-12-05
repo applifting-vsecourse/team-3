@@ -102,9 +102,10 @@ describe('e-mail settings (PO-13)', () => {
     emailEventUpdates: true,
     emailRequests: true,
     emailMessages: true,
+    emailRecommendations: true,
   };
 
-  it('reads the user’s switches; all on when the user is gone', async () => {
+  it('reads the user’s switches; the defaults when the user is gone, paid promotions off', async () => {
     const { repository, service } = setup();
     repository.findEmailPreferences.mockResolvedValueOnce({
       ...all,
@@ -115,7 +116,10 @@ describe('e-mail settings (PO-13)', () => {
       emailRequests: false,
     });
     repository.findEmailPreferences.mockResolvedValueOnce(null);
-    await expect(service.emailPreferences('u1')).resolves.toEqual(all);
+    await expect(service.emailPreferences('u1')).resolves.toEqual({
+      ...all,
+      emailRecommendations: false,
+    });
   });
 
   it('changes only the switches sent, nothing else from the body', async () => {

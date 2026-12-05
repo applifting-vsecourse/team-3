@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { PrismaService } from '@/core/prisma/prisma.service';
+import type { Prisma } from '@/generated/prisma/client';
+
+/** The service or a transaction (#104 claims inside one, under a per-user lock). */
+type LogDb = Pick<Prisma.TransactionClient, 'notificationLog'>;
 
 /**
  * The send log of the scheduled e-mails (B-043): rating invitations (#65) and
@@ -19,7 +22,7 @@ export type LogEntry = {
 
 /** Keys of this event that are sent, out of attempts or claimed right now. */
 export async function findUnavailableLogKeys(
-  prisma: PrismaService,
+  prisma: LogDb,
   eventId: string,
   now: Date,
 ): Promise<Set<string>> {
@@ -40,7 +43,7 @@ export async function findUnavailableLogKeys(
 /** A unique key plus an atomic conditional UPDATE arbitrates between workers.
  * Failed sends can retry; a crashed worker's claim expires after one hour. */
 export async function claimLog(
-  prisma: PrismaService,
+  prisma: LogDb,
   entry: LogEntry,
   now: Date,
 ): Promise<string | null> {
@@ -66,7 +69,7 @@ export async function claimLog(
 }
 
 export async function markLogSent(
-  prisma: PrismaService,
+  prisma: LogDb,
   key: string,
   claimToken: string,
   now: Date,
@@ -79,7 +82,7 @@ export async function markLogSent(
 }
 
 export async function releaseLog(
-  prisma: PrismaService,
+  prisma: LogDb,
   key: string,
   claimToken: string,
 ): Promise<void> {

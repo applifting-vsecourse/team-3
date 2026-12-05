@@ -1,3 +1,4 @@
+import { formatShortWhen } from './format-when';
 import {
   groupMemberRemovedText,
   inviteJoinedText,
@@ -47,7 +48,8 @@ export type InAppType =
   | 'participant_reminder'
   | 'organizer_reminder'
   | 'friend_invite_joined_request'
-  | 'place_freed';
+  | 'place_freed'
+  | 'event_promoted';
 
 export type InAppTargetType = 'event' | 'group' | 'user';
 
@@ -286,6 +288,21 @@ export const composeRatingInApp = (
       };
 
 /**
+ * A promoted event (#104) to the people it fits: the same interest, living near. Says why it is
+ * there, never „reklama“, and names nobody.
+ */
+export const composePromotionInApp = (event: {
+  id: string;
+  title: string;
+  startsAt: Date;
+}): InAppMessage => ({
+  type: 'event_promoted',
+  targetType: 'event',
+  targetId: event.id,
+  text: `Propagovaná akce podle tvých zájmů kousek od tebe: ${quoted(event.title)}, ${formatShortWhen(event.startsAt)}`,
+});
+
+/**
  * Where a click on the upozornění leads, in the frontend. The organizer's
  * kinds lead to the event's detail, to the anchor of its „Správa akce“ where
  * the request or the list is (#557: no separate management page);
@@ -308,6 +325,7 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'participant_reminder':
     case 'organizer_reminder':
     case 'place_freed':
+    case 'event_promoted':
       return `/akce/${id}`;
     // the event is the superadmin's only now, Moje included (#464, review #507)
     case 'event_hidden_organizer':

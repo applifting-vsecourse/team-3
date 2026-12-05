@@ -47,7 +47,10 @@ import {
   createImage,
   deleteImage,
 } from '@/modules/image/repositories/image.repository';
-import { refundEventToppings } from '@/modules/premium/repositories/topping-refund';
+import {
+  refundEventPromotions,
+  refundEventToppings,
+} from '@/modules/premium/repositories/topping-refund';
 import {
   RatingSummary,
   summarizeTotals,
@@ -578,8 +581,8 @@ export class EventRepository {
    * Cancels the event (B-028): it is never deleted, only marked, with the
    * reason the participants see. Conditional on it still being published and
    * ahead, so of two cancels at once only one writes; false when none did.
-   * Cancelling ends the event's topping (#69) and gives the running one back to its organizer,
-   * in the same transaction: either both happen or neither.
+   * Cancelling ends the event's topping (#69) and promotion (#104) and gives the running ones
+   * back to its organizer, in the same transaction: either all happen or none.
    */
   async cancelEvent(id: string, reason: string, now: Date): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
@@ -594,6 +597,7 @@ export class EventRepository {
       });
       if (count !== 1) return false;
       await refundEventToppings(tx, id, now);
+      await refundEventPromotions(tx, id, now);
       return true;
     });
   }

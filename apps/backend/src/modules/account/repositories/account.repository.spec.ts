@@ -103,6 +103,13 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     });
   });
 
+  it('removes the promotions of the person’s events (#104)', async () => {
+    await repository.deleteAccount('u1', now);
+    expect(prisma.eventPromotion.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+    });
+  });
+
   // the user row is only anonymized, so saved_event's onDelete: Cascade never fires (review #549)
   it('removes the saved events (#546)', async () => {
     await repository.deleteAccount('u1', now);
@@ -245,5 +252,6 @@ describe('AccountRepository.exportRows (#64)', () => {
       sentAt: { not: null },
     });
     expect(whereOf(prisma.savedEvent.findMany)).toEqual({ userId: 'u1' });
+    expect(whereOf(prisma.eventPromotion.findMany)).toEqual({ userId: 'u1' });
   });
 });

@@ -82,6 +82,11 @@ export type PublicEvent = {
   approvalMode: 'open' | 'approval';
   capacity: Capacity;
   isPromoted: boolean;
+  /**
+   * Promoted to the viewer (#104): only on their home page, in „Podle tvých zájmů“ and
+   * „Kousek od tebe“, when the event fits them; the card says „Propagováno“.
+   */
+  isRecommended?: boolean;
   /** The organizer's own image (#77), served at `/api/images/:key`; null = the activity's photo. */
   imageKey: string | null;
   /** From the filters' `point`, null without one (#57). */

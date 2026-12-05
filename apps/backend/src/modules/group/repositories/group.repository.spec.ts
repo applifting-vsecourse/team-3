@@ -69,6 +69,15 @@ describe('GroupRepository', () => {
         },
         data: { refundedAt: at },
       });
+      // and their running promotions (#104)
+      expect(prisma.eventPromotion.updateMany).toHaveBeenCalledWith({
+        where: {
+          event: { groupId: 'g1', startsAt: { gt: at } },
+          refundedAt: null,
+          endsAt: { gt: at },
+        },
+        data: { refundedAt: at },
+      });
     });
 
     // two admins at the same moment (#463): the second one writes and reports nothing

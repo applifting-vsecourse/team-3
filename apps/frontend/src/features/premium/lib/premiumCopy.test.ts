@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  dialogSearchFor,
   formatPrice,
   formatToppingEnd,
   plusMonthSentence,
   productFromSearch,
+  promotionsLeftLabel,
   toppingDaysLabel,
   toppingFirstSentence,
   toppingQuestion,
@@ -71,6 +73,7 @@ describe("premium copy (#354, #69)", () => {
 
   it("the URL's Czech product", () => {
     expect(productFromSearch("topovani")).toBe("topping")
+    expect(productFromSearch("propagace")).toBe("promotion")
     expect(productFromSearch("plus")).toBe("plus")
   })
 
@@ -97,5 +100,24 @@ describe("premium copy (#354, #69)", () => {
     expect(plusMonthSentence(new Date("2026-12-29T10:00:00Z"))).toBe(
       "Prodlouží Plus o měsíc po 29. 12. 2026, sám se neobnoví",
     )
+  })
+})
+
+describe("promotion copy (#104)", () => {
+  it.each([
+    [0, "Žádná propagace ti nezbývá"],
+    [1, "Zbývá 1 propagace"],
+    [2, "Zbývají 2 propagace"],
+    [5, "Zbývá 5 propagací"],
+  ])("%i: „%s“", (total, label) => {
+    expect(promotionsLeftLabel(total)).toBe(label)
+  })
+
+  it("the way back from paying opens the tab of what was bought", () => {
+    expect(dialogSearchFor("promotion")).toEqual({ propagovat: 1 })
+    expect(dialogSearchFor("topping")).toEqual({ topovat: 1 })
+    // Plus bought from „Propagovat“ goes back to that tab
+    expect(dialogSearchFor("plus", "propagace")).toEqual({ propagovat: 1 })
+    expect(dialogSearchFor("plus")).toEqual({ topovat: 1 })
   })
 })

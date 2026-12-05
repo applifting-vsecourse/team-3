@@ -1,4 +1,4 @@
-# Tarify, simulovaná platba a topování (#354, #69)
+# Tarify, simulovaná platba, topování a propagace (#354, #69, #104)
 
 Monetizace podle rozhodnutí PO z 29. 11. (komentáře k #354 a #69): tarif Plus obsahuje 3 topování měsíčně, další jde dokoupit jednotlivě i bez Plus, obojí stejnou simulovanou platbou. Skutečná platební brána není a nic se neplatí.
 
@@ -7,13 +7,27 @@ Celé je to za přepínačem `PREMIUM_ENABLED` (frontend `VITE_PREMIUM_ENABLED`,
 ## Model
 
 - `Subscription` (`subscription`): do kdy je Plus zaplacené (`validUntil`). Potvrzená platba `subscription` ho prodlouží o kalendářní měsíc, od teď, nebo od konce běžícího měsíce (zaplatit dřív o nic nepřijde).
-- `Payment` (`payment`): `subscription` = měsíc Plus, `promotion` = jedno dokoupené topování. Jen částka (Kč), typ, stav (`pending` → `confirmed`) a případně `eventId`, akce, ze které platba vyšla. **Údaje z karty se nikdy neukládají ani nelogují**: DTO je ověří, doména je zkontroluje a zahodí.
+- `Payment` (`payment`): `subscription` = měsíc Plus, `promotion` = jedno dokoupené topování (název zůstal z B-070), `event_promotion` = jedna dokoupená propagace akce (#104). Jen částka (Kč), typ, stav (`pending` → `confirmed`) a případně `eventId`, akce, ze které platba vyšla. **Údaje z karty se nikdy neukládají ani nelogují**: DTO je ověří, doména je zkontroluje a zahodí.
 - `Topping` (`topping`): jedno použité topování akce. `source` je `plan` (z měsíčních 3, `period` = pražský měsíc „2026-11“) nebo `purchased`. `startsAt`/`endsAt` je doba topování, `refundedAt` vrácení při zrušení akce.
 - `Event.promotedUntil`: do kdy je akce nahoře. Akce je topovaná (`isPromoted`), když je zveřejněná, ještě nezačala a `promotedUntil` je v budoucnu ([`event/domain/promoted.ts`](../event/domain/promoted.ts)).
 
 Zůstatek se nepočítá do sloupce, ale z řádků: z tarifu `3 − použitá topování tohoto měsíce` (jen s platným Plus), dokoupená `potvrzené platby promotion − použitá dokoupená`. Vrácené (`refundedAt`) se nepočítají. Nevyužitá z tarifu se do dalšího měsíce nepřevádějí, dokoupená nepropadají.
 
 Topování z tarifu vrácené až v dalším měsíci (topováno 30. 11., akce zrušená 1. 12.) se připíše k měsíci, kdy se vrátilo: listopad už skončil, takže v prosinci je k dispozici o jedno víc (4). Počítá se to z řádků: topování z tarifu s jiným `period`, než je tento měsíc, a s `refundedAt` v tomto měsíci (`creditedFromPlanThisMonth`).
+
+## Propagace akce (#104)
+
+Jiná služba než topování. Topování dává akci nahoru v seznamech její lokality (`Event.promotedUntil`, „Topováno“). Propagace ji ukáže lidem, kterým sedí, a jednou jim o ní řekne (US-15: „organizátor akce, které chybí lidé“, PO 16. 11.: „zobrazení relevantním uživatelům“). Pořadí v seznamech nemění. Obojí může běžet zároveň. Návrh kritérií je v #104, potvrdí ho PO.
+
+- `EventPromotion` (`event_promotion`): jedna použitá propagace, `source` jako u topování (`plan`: 1 za pražský měsíc v Plus, `PLUS_PROMOTIONS_PER_MONTH`; `purchased`: proti potvrzeným platbám `event_promotion`, cena `PRICES.promotion` 99 Kč). Trvá `PROMOTION_DAYS` (3), nejdéle do začátku akce. `notifiedAt` a `emailedAt` patří plánovači upozornění.
+- Komu (`domain/promotion.ts`): kdo má aktivitu akce v zájmech v profilu a domovskou lokalitu do `PROMOTION_RADIUS_KM` (25 km, `distanceKm`). Nikdy organizátor, nikdo s účastí na akci (jde, čeká, zamítnutý, odhlášený) ani na čekací listině, nikdy zablokovaný nebo smazaný účet. Blokování mezi uživateli aplikace nemá. Databáze hledá v obdélníku (`boxAround`), přesný kruh, pořadí od nejbližších a strop `PROMOTION_AUDIENCE_CAP` (200) dělá `pickPromotionAudience`. Pro úvodní stránku platí stejné pravidlo z druhé strany (`recommendedEventsWhere`, `isWithinPromotionRadius`).
+- Úvodní stránka (`HomeService`): jen přihlášenému na stránce jeho domovské lokality a jen s `PREMIUM_ENABLED`. Propagované akce jdou první do „Podle tvých zájmů“, co se tam nevejde, první do „Kousek od tebe“. Sekce nad nimi („Teď chybí jeden“, „Tady chybíš“, „Tento víkend“) je nedostanou, aby štítek „Propagováno“ (`isRecommended`) vysvětloval, proč tam akce je.
+- Upozornění (`notification/services/promotion-notification.service.ts`): plánovač hned po propagaci (`schedule`, po odpovědi), pak každých 15 minut a po startu. Upozornění `event_promoted` zapíše jednou, v jedné transakci se zámkem řádku propagace a `notifiedAt`. E-maily posílá jen lidem se zapnutým „Propagované akce v okolí“ (`emailRecommendations`), nejvýš jeden e-mail o propagaci za 7 dní (`promotionEmailDecision`, rozhoduje se pod zámkem uživatele nad `notification_log` typu `event-promoted`). Odeslání jde přes sdílený log (rezervace, nejvýš 3 pokusy). Nic se neposílá v požadavku organizátora.
+- Kdo smí (`promotionRefusal`): jako topování (organizátor, zveřejněná veřejná akce, nezačala) a neběží jiná propagace téže akce (`ALREADY_RECOMMENDED`). Topování nevadí.
+- Zrušení akce nebo deaktivace skupiny vrátí běžící propagaci jako topování (`refundEventPromotions`, `refundGroupEventPromotions` v `repositories/topping-refund.ts`), ve stejné transakci. Neodeslané e-maily už neodejdou, plánovač bere jen běžící propagace zveřejněných akcí.
+- API: `GET /api/events/:eventId/promotion` (dialog: `refusal`, `recommendedUntil`, `endsAtIfPromotedNow`, zůstatek), `POST /api/events/:eventId/promotion` (`402 NO_PROMOTIONS`, `403`, `404`, `409`). `POST /api/payments` bere `product: "promotion"`. `GET /api/premium/me` má `promotions`, `GET /api/plans` ceny a čísla propagace.
+- Přehled organizátorovi pod minimem 48 a 24 h předem (#405) má hlavní tlačítko „Propagovat akci“ (`/akce/:id?propagovat=1`), když by propagace šla. Odkaz `?propagovat=1` pošle nepřihlášeného na přihlášení a zpět jako `?topovat=1`. Plus koupené ze záložky propagace se po zaplacení vrátí na ni (`/platba?…&zalozka=propagace`).
+- Export dat obsahuje `eventPromotions` a e-maily o propagaci v `emailsSent`, smazání účtu propagace i log maže (README modulu `account`).
 
 ## Pravidla (čisté funkce, každá s testem)
 

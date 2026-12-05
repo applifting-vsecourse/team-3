@@ -171,7 +171,10 @@ enum ModerationActionType {
 /// B-070
 enum PaymentType {
   subscription
+  /// jedno dokoupené topování (#69); název zůstal z B-070
   promotion
+  /// jedna dokoupená propagace akce (#104)
+  event_promotion
 
   @@map("payment_type")
 }
@@ -311,10 +314,12 @@ model User {
 
   // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/upravit, výchozí zapnuto.
   // Upozornění v centru zůstávají vždy; ověření e-mailu a heslo se nevypínají
-  emailReminders    Boolean @default(true)
-  emailEventUpdates Boolean @default(true)
-  emailRequests     Boolean @default(true)
-  emailMessages     Boolean @default(true)
+  emailReminders       Boolean @default(true)
+  emailEventUpdates    Boolean @default(true)
+  emailRequests        Boolean @default(true)
+  emailMessages        Boolean @default(true)
+  /// „Propagované akce v okolí“ (#104): e-mail o cizí placené akci, nejvýš jeden za 7 dní; jen kdo si ho sám zapne (zákon 480/2004 Sb., § 7)
+  emailRecommendations Boolean @default(false)
 
   organizedEvents        Event[]             @relation("EventOrganizer")
   participations         Participation[]
@@ -330,6 +335,7 @@ model User {
   confirmedPayments      Payment[]           @relation("PaymentConfirmer")
   subscription           Subscription?
   toppings               Topping[]
+  eventPromotions        EventPromotion[]
   sentEventMessages      EventMessage[]
   sentAnnouncements      GroupAnnouncement[]
   notificationLogs       NotificationLog[]
@@ -472,6 +478,7 @@ model Event {
   participantRatings ParticipantRating[]
   payments           Payment[]
   toppings           Topping[]
+  promotions         EventPromotion[]
   messages           EventMessage[]
   savedBy            SavedEvent[]
   notifications      NotificationLog[]
@@ -842,6 +849,33 @@ model Topping {
   @@map("topping")
 }
 
+/// Jedna propagace akce (#104): akce se po `startsAt`–`endsAt` ukazuje se štítkem „Propagováno“
+/// v sekcích úvodní stránky lidem se stejným zájmem do 25 km a ti při spuštění dostanou jedno
+/// upozornění. Jiná služba než topování (`Topping`). Z tarifu (1 měsíčně, `period`) nebo
+/// dokoupená proti potvrzeným platbám `event_promotion`. `notifiedAt`: kdy plánovač zapsal
+/// upozornění (jednou), `emailedAt`: kdy dokončil e-maily. Zrušení akce ji vrátí (`refundedAt`).
+model EventPromotion {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId    String
+  event      Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  source     ToppingSource
+  /// „YYYY-MM“ pražského měsíce u propagace z tarifu, jinak null
+  period     String?       @db.VarChar(7)
+  startsAt   DateTime
+  endsAt     DateTime
+  refundedAt DateTime?
+  notifiedAt DateTime?
+  emailedAt  DateTime?
+  createdAt  DateTime      @default(now())
+
+  @@index([userId, source, period])
+  @@index([eventId])
+  @@index([endsAt])
+  @@map("event_promotion")
+}
+
 // ---------------------------------------------------------------------------
 // Přátelé (B-017, #307)
 // ---------------------------------------------------------------------------
@@ -951,6 +985,8 @@ enum NotificationType {
   friend_invite_joined_request
   /// PO-08 (#547): čekajícím na plnou akci se uvolnilo místo
   place_freed
+  /// #104: akce podle zájmů kousek od tebe, při spuštění propagace
+  event_promoted
   /// #463: skupina už není aktivní (aktivním členům kromě toho, kdo ji deaktivoval)
   group_deactivated
   /// #63: správce člena ze skupiny odebral / zablokoval (člena i žadatele)

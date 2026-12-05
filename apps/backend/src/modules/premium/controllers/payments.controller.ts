@@ -51,7 +51,7 @@ export class PaymentsController {
   @Post()
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiOperation({
-    summary: `A pending payment for a month of Plus (${PRICES.plus} Kč) or one topping (${PRICES.topping} Kč); the price is the server’s`,
+    summary: `A pending payment for a month of Plus (${PRICES.plus} Kč), one topping (${PRICES.topping} Kč) or one promotion (${PRICES.promotion} Kč, #104); the price is the server’s`,
   })
   @ApiResponse({ status: 201, type: PaymentResponseDto })
   @ApiResponse({ status: 400, description: 'Validation' })

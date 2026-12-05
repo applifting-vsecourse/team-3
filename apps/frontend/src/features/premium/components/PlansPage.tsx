@@ -46,6 +46,11 @@ const rowsOf = (plans: Plans): Row[] => [
     plus: `${plans.plusToppingsPerMonth} každý měsíc v ceně, další za ${formatPrice(plans.prices.topping)}`,
   },
   {
+    label: `Propagace akce (${toppingDaysLabel(plans.promotionDays)} ukázaná lidem se stejným zájmem v okolí se štítkem „Propagováno“)`,
+    free: `Dokoupíš po 1 za ${formatPrice(plans.prices.promotion)}`,
+    plus: `${plans.plusPromotionsPerMonth} každý měsíc v ceně, další za ${formatPrice(plans.prices.promotion)}`,
+  },
+  {
     label: "Noví lidé denně v Najdi parťáka",
     free: `${plans.friendRequestsPerDay.free}`,
     plus: `${plans.friendRequestsPerDay.plus}`,
@@ -60,12 +65,16 @@ const questionsOf = (plans: Plans): { question: string; answer: string }[] => [
     answer: `${toppingFirstSentence(plans.toppingDays)}, nejdéle do svého začátku, se štítkem „Topováno“ a značkou na mapě. Topovat jde jen veřejnou akci.`,
   },
   {
+    question: "Čím se liší propagace od topování?",
+    answer: `Topování dá akci nahoru v seznamu. Propagace ji ukáže lidem, kterým sedí: mají její aktivitu v zájmech a bydlí do ${plans.promotionRadiusKm} km. Uvidí ji na úvodní stránce se štítkem „Propagováno“ a jednou jim o ní dáme vědět (nejvýš ${plans.promotionAudienceCap} nejbližším). Hodí se hlavně akci, které chybí lidé.`,
+  },
+  {
     question: "Kdy se topování z Plus doplní?",
     answer: `Prvního dne každého měsíce na ${plans.plusToppingsPerMonth}, dokud máš Plus. Nevyužitá se do dalšího měsíce nepřevádějí, dokoupená nepropadají.`,
   },
   {
     question: "Co když topovanou akci zruším?",
-    answer: "Topování, které ještě běží, se ti vrátí.",
+    answer: "Topování i propagace, které ještě běží, se ti vrátí.",
   },
   {
     question: "Obnoví se Plus sám?",
