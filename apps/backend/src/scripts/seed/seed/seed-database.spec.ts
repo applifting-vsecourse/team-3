@@ -357,6 +357,7 @@ describe('seedDatabase', () => {
       const { password } = jest.mocked(ensureUser).mock.calls[0]![2];
       expect(passwordProblem(password)).toBeNull();
       expect(logged()).not.toContain(password);
+      expect(logged()).not.toContain(stagingConfig.superadminEmail);
       expect(console.log).toHaveBeenCalledWith(
         expect.stringContaining('„Zapomenuté heslo“'),
       );
@@ -384,6 +385,21 @@ describe('seedDatabase', () => {
 
       expect(console.error).toHaveBeenCalledWith(
         expect.stringContaining('existing regular account'),
+      );
+      expect(logged()).not.toContain(stagingConfig.superadminEmail);
+    });
+
+    it('omits provider error details when account creation fails', async () => {
+      jest
+        .mocked(ensureUser)
+        .mockRejectedValue(
+          new Error(`Account error: ${stagingConfig.superadminEmail}`),
+        );
+
+      await inProduction(() => seedDatabase(prisma, stagingConfig, auth));
+
+      expect(console.error).toHaveBeenCalledWith(
+        expect.stringContaining('Superadmin could not be created'),
       );
     });
 

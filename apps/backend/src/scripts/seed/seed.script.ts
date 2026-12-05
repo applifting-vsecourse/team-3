@@ -9,7 +9,10 @@ async function main() {
   try {
     await seedService.run();
   } catch (error) {
-    console.error('Error seeding data:', error);
+    console.error(
+      'Error seeding data',
+      ...(process.env.NODE_ENV === 'production' ? [] : [error]),
+    );
     process.exit(1);
   } finally {
     await app.close();
