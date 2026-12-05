@@ -1,6 +1,7 @@
 import type { CapacityStatus } from "@/components/StatusBadge/StatusBadge"
 import { inSentence } from "@/lib/inSentence"
 import { missedMinimumLabel, takenCount, wasHeld } from "@/lib/occupancy"
+import { DAY_MS, PRAGUE_TZ } from "@/lib/time"
 
 import {
   PUBLIC_EVENTS_LIMIT,
@@ -9,7 +10,6 @@ import {
 } from "@/features/events/api/eventSchemas"
 
 // Events happen in Prague, so their time is Prague time wherever the browser is.
-const PRAGUE_TZ = "Europe/Prague"
 
 const startFormat = new Intl.DateTimeFormat("cs-CZ", {
   timeZone: PRAGUE_TZ,
@@ -133,7 +133,6 @@ export function formatRequestEventStart(date: Date): string {
   return `${weekday} ${day}. ${month}. v ${time}`
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000
 const pragueDayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: PRAGUE_TZ })
 const pragueDay = (date: Date): number => Date.parse(pragueDayFormat.format(date))
 
