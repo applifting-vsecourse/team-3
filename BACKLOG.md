@@ -766,7 +766,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
 - Veřejná: `POST /api/groups/:id/join` → rovnou `active`.
 - Pozastavený nábor (#606): správce zapne „Nenabíráme nové členy“; skupina není v katalogu ani v doporučeních, join vrací `409 GROUP_NOT_RECRUITING`, čekající žádosti zůstávají. Automatické pozastavení a pořadník skupiny mimo rozsah.
 - Neveřejná: žádost s nepovinnou zprávou → `pending`; kterýkoli správce schválí / zamítne, žadatel dostane e-mail.
-- Správce: odebrat člena, zablokovat (blokovaný nevidí akce skupiny a nemůže se znovu přidat).
+- Správce: odebrat člena, zablokovat (blokovaný nevidí akce skupiny, ani veřejné, a nemůže se znovu přidat), odblokovat (seznam Zablokovaní); zablokovat jde i žadatele o členství. Odebraný i zablokovaný dostane upozornění v centru a e-mail, který nejde vypnout (#63, PO 5. 12.).
 - Člen: `POST /:id/leave` kdykoli (poslední správce nejdřív musí jmenovat jiného, viz B-054).
 - FE: tlačítka na stránce skupiny, záložka **Členové** a **Žádosti** pro správce.
 - **Oznámení členům (#194, vzor B-042):** `GET/POST /api/groups/:id/announcements`. Poslat smí jen správce aktivní skupiny, nejvýš 10 oznámení na skupinu za pražský kalendářní den (Figma D-08) (`429 ANNOUNCEMENT_LIMIT`, kontrola pod zámkem řádku skupiny). E-mail dostanou všichni aktivní členové včetně správců i autora (Figma D-08: „všem N aktivním členům“). Číst je smí jen aktivní členové a správci (`403 NOT_GROUP_MEMBER`), u deaktivované skupiny zůstanou ke čtení. FE: „Napsat členům“ ve správě (D-08), sekce „Oznámení“ na stránce skupiny (A-08e).

@@ -66,7 +66,11 @@ function ManageGroupPage() {
   // one source for who is in: the members list, the group's count until it loads (review #382)
   const memberCount = membersQuery.data?.members.length ?? group?.memberCount ?? 0
   const nextStep = membersQuery.data
-    ? groupNextStep(membersQuery.data.requests.length, membersQuery.data.members.length)
+    ? groupNextStep(
+        membersQuery.data.requests.length,
+        membersQuery.data.members.length,
+        group?.recruitingPaused,
+      )
     : null
   const back = {
     to: "/skupiny/$groupId",
@@ -150,8 +154,11 @@ function ManageGroupPage() {
                 isRecruitingPaused={group.recruitingPaused}
                 aloneNextStep={
                   // #352: no „Odkaz na skupinu“ here — inviting lives in „Pozvat do skupiny“ alone,
-                  // so sharing the page and the invites without approval don't read alike
-                  <ManagementSteps steps={groupEmptySteps(group.type)} />
+                  // so sharing the page and the invites without approval don't read alike;
+                  // paused (#606): no steps about how people join, the next step says why
+                  group.recruitingPaused ? null : (
+                    <ManagementSteps steps={groupEmptySteps(group.type)} />
+                  )
                 }
               />
             </div>
@@ -170,7 +177,8 @@ function ManageGroupPage() {
               {/* until the members are here the primary button is unknown: no button appears
                   only to move away (review #382) */}
               {/* #352: „Pozvat do skupiny“ in place of „Sdílet pozvánku“, a row of its own as it
-                  opens below itself (Figma D-07hd) */}
+                  opens below itself (Figma D-07hd); while recruiting is paused (#606) it leaves
+                  out sharing the page, the invites without approval still work (team 5. 12.) */}
               {nextStep && nextStep.action !== "invite" ? (
                 <div className="w-full">
                   <GroupInviteMenu group={group} />

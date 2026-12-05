@@ -83,7 +83,7 @@ export function GroupMembershipAction({
 
   if (group.recruitingPaused && !membership) {
     return (
-      <Alert variant="info">
+      <Alert variant="neutral">
         <Info aria-hidden />
         <AlertTitle>{NOT_RECRUITING}</AlertTitle>
       </Alert>
@@ -152,12 +152,15 @@ export function GroupMembershipAction({
           isPending={leave.isPending}
           onConfirm={() => leave.mutate(undefined, { onError: showError })}
         />
-        <ShareGroupInviteButton
-          path={ROUTES.groupDetail.replace("$groupId", encodeURIComponent(group.id))}
-          name={group.name}
-          variant="default"
-          className="h-11 grow"
-        />
+        {/* paused (#606): the invited couldn't join */}
+        {group.recruitingPaused ? null : (
+          <ShareGroupInviteButton
+            path={ROUTES.groupDetail.replace("$groupId", encodeURIComponent(group.id))}
+            name={group.name}
+            variant="default"
+            className="h-11 grow"
+          />
+        )}
       </div>
     )
   }
