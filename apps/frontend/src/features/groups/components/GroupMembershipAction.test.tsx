@@ -32,7 +32,7 @@ const group: GroupDetail = {
 
 const render = (
   overrides: Partial<GroupDetail> = {},
-  { isSignedIn = true }: { isSignedIn?: boolean } = {},
+  { isSignedIn = true, inviteCode }: { isSignedIn?: boolean; inviteCode?: string } = {},
 ) =>
   renderWithRouter(
     withQueryClient(
@@ -40,6 +40,7 @@ const render = (
         group={{ ...group, ...overrides }}
         isSignedIn={isSignedIn}
         signInFrom="/skupiny/g-florbal"
+        inviteCode={inviteCode}
       />,
     ),
   )
@@ -220,5 +221,52 @@ describe("GroupMembershipAction", () => {
   it("a blocked user gets nothing (#63)", async () => {
     const { container } = await render(as({ role: "member", status: "blocked" }))
     expect(container).toBeEmptyDOMElement()
+  })
+
+  describe("with an admin's invite (#352)", () => {
+    const CODE = "q3Zr1hXkE0bLw9yT2vNcAa"
+
+    it("a visitor signs in on the way and comes back to the invite", async () => {
+      await render({}, { isSignedIn: false, inviteCode: CODE })
+      expect(screen.getByRole("link", { name: "Přidat se do skupiny" })).toHaveAttribute(
+        "href",
+        `/login?from=%2Fpozvanka-do-skupiny%2F${CODE}`,
+      )
+      expect(
+        screen.getByText("Máš pozvánku od správce, přidáš se bez schvalování."),
+      ).toBeInTheDocument()
+    })
+
+    it("a closed group joins at once, no request dialog", async () => {
+      const user = userEvent.setup()
+      api.post.mockReturnValueOnce({
+        json: () => Promise.resolve({ groupId: "g-florbal", status: "active" }),
+      } as never)
+      await render({}, { inviteCode: CODE })
+
+      await user.click(screen.getByRole("button", { name: "Přidat se do skupiny" }))
+
+      expect(api.post).toHaveBeenCalledWith(`group-invites/${CODE}/accept`)
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    })
+
+    it("a waiting request gives way to the invite", async () => {
+      await render(as({ role: "member", status: "pending" }), { inviteCode: CODE })
+      expect(screen.getByRole("button", { name: "Přidat se do skupiny" })).toBeInTheDocument()
+      expect(screen.queryByText("Žádost čeká na schválení")).not.toBeInTheDocument()
+    })
+
+    it("a member stays a member", async () => {
+      await render(as({ role: "member", status: "active" }), { inviteCode: CODE })
+      expect(screen.getByText("Jsi členem")).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Přidat se do skupiny" })).not.toBeInTheDocument()
+    })
+
+    it("a blocked user gets nothing, the invite doesn't undo a block (#63)", async () => {
+      const { container } = await render(as({ role: "member", status: "blocked" }), {
+        inviteCode: CODE,
+      })
+      expect(container).toBeEmptyDOMElement()
+    })
   })
 })

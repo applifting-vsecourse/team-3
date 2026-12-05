@@ -22,7 +22,9 @@ import { personLabel } from "@/lib/person"
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 import { ShareGroupInviteButton } from "@/features/groups/components/ShareGroupInviteButton"
+import { useAcceptGroupInvite } from "@/features/groups/hooks/useGroupInvite"
 import { useJoinGroup, useLeaveGroup } from "@/features/groups/hooks/useGroupMutations"
+import { groupInvitePath } from "@/features/groups/lib/groupInvite"
 
 type GroupMembershipActionProps = {
   group: GroupDetail
@@ -31,6 +33,8 @@ type GroupMembershipActionProps = {
   signInFrom: string
   /** The public group's join button; „Přidat se ke skupině“ away from its page (A-05i). */
   joinLabel?: string
+  /** An admin's invite code from the link (#352): joining needs no request, no approval. */
+  inviteCode?: string
 }
 
 const showError = (error: Error) => toast.error(error.message)
@@ -45,6 +49,7 @@ export function GroupMembershipAction({
   isSignedIn,
   signInFrom,
   joinLabel = "Přidat se",
+  inviteCode,
 }: GroupMembershipActionProps) {
   const join = useJoinGroup(group.id)
   const leave = useLeaveGroup(group.id)
@@ -52,6 +57,16 @@ export function GroupMembershipAction({
 
   if (group.status !== "active") return <InactiveGroupNotice />
   if (!hasMembershipAction(group)) return null
+
+  // #352: invited by an admin — in at once, also instead of a request that waits
+  if (inviteCode && membership?.status !== "active") {
+    return (
+      <InvitedJoin
+        code={inviteCode}
+        isSignedIn={isSignedIn}
+      />
+    )
+  }
 
   if (!isSignedIn) {
     return (
@@ -200,6 +215,44 @@ function approverSentence(admins: GroupDetail["admins"]): string {
   return admins.length === 1 && only
     ? `Schválí nebo zamítne ji ${personLabel(only)}.`
     : "Schválí nebo zamítne ji správa skupiny."
+}
+
+/**
+ * „Přidat se do skupiny“ with an admin's invite (#352): no request, no approval. A visitor goes
+ * through signing in or up and back to the invite link, which then adds them (#37).
+ */
+function InvitedJoin({ code, isSignedIn }: { code: string; isSignedIn: boolean }) {
+  const accept = useAcceptGroupInvite(code)
+  return (
+    <div className="flex flex-col gap-2">
+      {isSignedIn ? (
+        <MainButton
+          disabled={accept.isPending}
+          onClick={() =>
+            accept.mutate(undefined, {
+              onSuccess: () => toast.success("Jsi členem skupiny."),
+              onError: showError,
+            })
+          }
+        >
+          {accept.isPending ? <Loader2 className="animate-spin" /> : null}
+          Přidat se do skupiny
+        </MainButton>
+      ) : (
+        <MainButton asChild>
+          <Link
+            to={ROUTES.login}
+            search={{ from: groupInvitePath(code) }}
+          >
+            Přidat se do skupiny
+          </Link>
+        </MainButton>
+      )}
+      <p className="text-sm text-muted-foreground">
+        Máš pozvánku od správce, přidáš se bez schvalování.
+      </p>
+    </div>
+  )
 }
 
 function MainButton(props: ComponentProps<typeof Button>) {

@@ -27,6 +27,7 @@ import { Route as ProtectedPagesSpravaRouteImport } from './routes/_ProtectedPag
 import { Route as ProtectedPagesUpozorneniRouteImport } from './routes/_ProtectedPages/upozorneni'
 import { Route as ProtectedPagesVitejRouteImport } from './routes/_ProtectedPages/vitej'
 import { Route as AkceEventIdRouteImport } from './routes/akce_.$eventId'
+import { Route as PozvankaDoSkupinyCodeRouteImport } from './routes/pozvanka-do-skupiny.$code'
 import { Route as PozvankaCodeRouteImport } from './routes/pozvanka.$code'
 import { Route as SkupinyIndexRouteImport } from './routes/skupiny.index'
 import { Route as SkupinyGroupIdRouteImport } from './routes/skupiny.$groupId'
@@ -135,6 +136,11 @@ const ProtectedPagesVitejRoute = ProtectedPagesVitejRouteImport.update({
 const AkceEventIdRoute = AkceEventIdRouteImport.update({
   id: '/akce_/$eventId',
   path: '/akce/$eventId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PozvankaDoSkupinyCodeRoute = PozvankaDoSkupinyCodeRouteImport.update({
+  id: '/pozvanka-do-skupiny/$code',
+  path: '/pozvanka-do-skupiny/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PozvankaCodeRoute = PozvankaCodeRouteImport.update({
@@ -263,6 +269,7 @@ export interface FileRoutesByFullPath {
   '/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/vitej': typeof ProtectedPagesVitejRoute
   '/akce/$eventId': typeof AkceEventIdRoute
+  '/pozvanka-do-skupiny/$code': typeof PozvankaDoSkupinyCodeRoute
   '/pozvanka/$code': typeof PozvankaCodeRoute
   '/skupiny/$groupId': typeof SkupinyGroupIdRoute
   '/uzivatele/$userId': typeof UzivateleUserIdRoute
@@ -301,6 +308,7 @@ export interface FileRoutesByTo {
   '/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/vitej': typeof ProtectedPagesVitejRoute
   '/akce/$eventId': typeof AkceEventIdRoute
+  '/pozvanka-do-skupiny/$code': typeof PozvankaDoSkupinyCodeRoute
   '/pozvanka/$code': typeof PozvankaCodeRoute
   '/skupiny/$groupId': typeof SkupinyGroupIdRoute
   '/uzivatele/$userId': typeof UzivateleUserIdRoute
@@ -341,6 +349,7 @@ export interface FileRoutesById {
   '/_ProtectedPages/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/_ProtectedPages/vitej': typeof ProtectedPagesVitejRoute
   '/akce_/$eventId': typeof AkceEventIdRoute
+  '/pozvanka-do-skupiny/$code': typeof PozvankaDoSkupinyCodeRoute
   '/pozvanka/$code': typeof PozvankaCodeRoute
   '/skupiny/$groupId': typeof SkupinyGroupIdRoute
   '/uzivatele/$userId': typeof UzivateleUserIdRoute
@@ -381,6 +390,7 @@ export interface FileRouteTypes {
     | '/upozorneni'
     | '/vitej'
     | '/akce/$eventId'
+    | '/pozvanka-do-skupiny/$code'
     | '/pozvanka/$code'
     | '/skupiny/$groupId'
     | '/uzivatele/$userId'
@@ -419,6 +429,7 @@ export interface FileRouteTypes {
     | '/upozorneni'
     | '/vitej'
     | '/akce/$eventId'
+    | '/pozvanka-do-skupiny/$code'
     | '/pozvanka/$code'
     | '/skupiny/$groupId'
     | '/uzivatele/$userId'
@@ -458,6 +469,7 @@ export interface FileRouteTypes {
     | '/_ProtectedPages/upozorneni'
     | '/_ProtectedPages/vitej'
     | '/akce_/$eventId'
+    | '/pozvanka-do-skupiny/$code'
     | '/pozvanka/$code'
     | '/skupiny/$groupId'
     | '/uzivatele/$userId'
@@ -493,6 +505,7 @@ export interface RootRouteChildren {
   TarifyRoute: typeof TarifyRoute
   ZapomenuteHesloRoute: typeof ZapomenuteHesloRoute
   AkceEventIdRoute: typeof AkceEventIdRoute
+  PozvankaDoSkupinyCodeRoute: typeof PozvankaDoSkupinyCodeRoute
   PozvankaCodeRoute: typeof PozvankaCodeRoute
   SkupinyGroupIdRoute: typeof SkupinyGroupIdRoute
   UzivateleUserIdRoute: typeof UzivateleUserIdRoute
@@ -625,6 +638,13 @@ declare module '@tanstack/react-router' {
       path: '/akce/$eventId'
       fullPath: '/akce/$eventId'
       preLoaderRoute: typeof AkceEventIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pozvanka-do-skupiny/$code': {
+      id: '/pozvanka-do-skupiny/$code'
+      path: '/pozvanka-do-skupiny/$code'
+      fullPath: '/pozvanka-do-skupiny/$code'
+      preLoaderRoute: typeof PozvankaDoSkupinyCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pozvanka/$code': {
@@ -832,6 +852,7 @@ const rootRouteChildren: RootRouteChildren = {
   TarifyRoute: TarifyRoute,
   ZapomenuteHesloRoute: ZapomenuteHesloRoute,
   AkceEventIdRoute: AkceEventIdRoute,
+  PozvankaDoSkupinyCodeRoute: PozvankaDoSkupinyCodeRoute,
   PozvankaCodeRoute: PozvankaCodeRoute,
   SkupinyGroupIdRoute: SkupinyGroupIdRoute,
   UzivateleUserIdRoute: UzivateleUserIdRoute,

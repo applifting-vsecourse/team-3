@@ -22,6 +22,8 @@ export const ROUTES = {
   userProfile: "/uzivatele/$userId",
   // Pozvánka od kamaráda (#406): a personal link; it only passes through to the sign-up
   invite: "/pozvanka/$code",
+  // Pozvánka do skupiny odkazem (#352): an admin's link; whoever comes through it joins at once
+  groupInvite: "/pozvanka-do-skupiny/$code",
   // Najdi parťáka (#84): a deck of people nearby who like the same, linked from Můj profil
   partners: "/partaci",
   // the centre of upozornění on a phone (#86, Figma C-07); on desktop the bell opens a panel
