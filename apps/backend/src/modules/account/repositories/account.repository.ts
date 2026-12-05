@@ -26,7 +26,7 @@ import {
   exportWaitlistSelect,
   type AccountExportRows,
 } from '@/modules/account/domain/account-export';
-import { deleteImage } from '@/modules/image/repositories/image.repository';
+import { deleteImage } from '@/shared/image/image-records';
 import { compareCzech } from '@/shared/text/czech-order';
 import { Injectable } from '@nestjs/common';
 

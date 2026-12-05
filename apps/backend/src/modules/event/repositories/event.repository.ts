@@ -52,11 +52,6 @@ import {
   WaitlistDecision,
   waitlistToldBefore,
 } from '@/modules/event/domain/waitlist';
-import { NewImage } from '@/modules/image/domain/uploaded-image';
-import {
-  createImage,
-  deleteImage,
-} from '@/modules/image/repositories/image.repository';
 import {
   refundEventPromotions,
   refundEventToppings,
@@ -70,6 +65,8 @@ import {
   SUPERADMIN_ACCOUNT_SELECT,
 } from '@/shared/auth/domain/superadmin';
 import { Config } from '@/shared/config/config.service';
+import { createImage, deleteImage } from '@/shared/image/image-records';
+import { NewImage } from '@/shared/image/uploaded-image';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import { notBlockedInGroupWhere } from './blocked-group-where';

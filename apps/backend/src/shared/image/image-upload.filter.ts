@@ -1,4 +1,4 @@
-import { IMAGE_MESSAGES } from '@/modules/image/domain/uploaded-image';
+import { IMAGE_MESSAGES } from '@/shared/image/uploaded-image';
 import {
   ArgumentsHost,
   Catch,
