@@ -32,6 +32,7 @@ import {
   JoinDecision,
   JoinState,
   ParticipationRefusal,
+  RemovalDecision,
   ParticipationStatus,
   RequestsState,
 } from '@/modules/event/domain/participation';
@@ -788,6 +789,44 @@ export class EventRepository {
       await tx.participation.update({
         where: { eventId_userId: { eventId, userId } },
         data: { status: 'withdrawn', approvedAt: null },
+      });
+      return decision;
+    });
+  }
+
+  /**
+   * Removes a participant (#60) under the same row lock as joining and leaving,
+   * so the freed place is counted once. Null when the event doesn't exist.
+   */
+  async removeParticipant(
+    eventId: string,
+    userId: string,
+    decide: (state: {
+      eventStatus: JoinState['eventStatus'];
+      startsAt: Date;
+      existingStatus: ParticipationStatus | null;
+    }) => RemovalDecision,
+  ): Promise<RemovalDecision | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
+      const event = await tx.event.findUnique({
+        where: { id: eventId },
+        select: { status: true, startsAt: true },
+      });
+      if (!event) return null;
+      const existing = await tx.participation.findUnique({
+        where: { eventId_userId: { eventId, userId } },
+        select: { status: true },
+      });
+      const decision = decide({
+        eventStatus: event.status,
+        startsAt: event.startsAt,
+        existingStatus: existing?.status ?? null,
+      });
+      if (!decision.ok) return decision;
+      await tx.participation.update({
+        where: { eventId_userId: { eventId, userId } },
+        data: { status: 'removed', approvedAt: null },
       });
       return decision;
     });

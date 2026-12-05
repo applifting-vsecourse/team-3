@@ -24,6 +24,7 @@ export type InAppType =
   | 'request_received'
   | 'participant_joined'
   | 'participant_left'
+  | 'participant_removed'
   | 'request_approved'
   | 'request_rejected'
   | 'request_expired'
@@ -110,6 +111,12 @@ export const composeEventInApp = (
         'participant_left',
         `${name} už na akci ${title} nejde.`,
         notification.participantId,
+      );
+    case 'participant-removed':
+      // no gender and nobody named: the detail says the rest
+      return about(
+        'participant_removed',
+        `Tvoje přihláška na akci ${title} byla odebrána.`,
       );
     case 'request-decided':
       return notification.outcome === 'approved'
@@ -316,6 +323,7 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'participant_joined':
     case 'participant_left':
       return `/akce/${id}#ucastnici`;
+    case 'participant_removed':
     case 'request_approved':
     case 'request_rejected':
     case 'request_expired':

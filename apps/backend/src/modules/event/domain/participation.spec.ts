@@ -2,6 +2,7 @@ import {
   decideJoin,
   decideLeave,
   decideRequests,
+  decideRemove,
   JoinState,
   NO_NEW_REQUEST_STATUSES,
   RequestsState,
@@ -283,6 +284,33 @@ describe('decideRequests (#53)', () => {
     expect(decideRequests(requests({ startsAt: now }), 'reject', now)).toEqual({
       ok: false,
       refusal: 'EVENT_STARTED',
+    });
+  });
+});
+
+describe('decideRemove (#60)', () => {
+  const now = new Date('2026-10-23T08:00:00.000Z');
+  const state = {
+    eventStatus: 'published' as const,
+    startsAt: new Date('2026-10-25T16:00:00.000Z'),
+    existingStatus: 'approved' as const,
+  };
+
+  it('removes a participant of an event still to come', () => {
+    expect(decideRemove(state, now)).toEqual({ ok: true });
+  });
+
+  it.each([
+    [{ eventStatus: 'cancelled' as const }, 'EVENT_CANCELLED'],
+    [{ eventStatus: 'hidden' as const }, 'EVENT_UNAVAILABLE'],
+    [{ startsAt: now }, 'EVENT_STARTED'],
+    [{ existingStatus: 'pending' as const }, 'NOT_APPROVED'],
+    [{ existingStatus: 'withdrawn' as const }, 'NOT_APPROVED'],
+    [{ existingStatus: null }, 'NOT_APPROVED'],
+  ])('refuses %o with %s', (change, refusal) => {
+    expect(decideRemove({ ...state, ...change }, now)).toEqual({
+      ok: false,
+      refusal,
     });
   });
 });

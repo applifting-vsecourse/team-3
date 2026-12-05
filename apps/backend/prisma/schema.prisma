@@ -992,6 +992,8 @@ enum NotificationType {
   /// #63: správce člena ze skupiny odebral / zablokoval (člena i žadatele)
   group_member_removed
   group_member_blocked
+  /// #60: organizátor účastníka odebral z akce
+  participant_removed
 
   @@map("notification_type")
 }
