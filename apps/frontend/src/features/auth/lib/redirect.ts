@@ -8,7 +8,8 @@ import { backLabel } from "@/components/BackLink/backTarget"
  * href, search included (`/akce?lokalita=praha-8`). Not encoded here — the
  * router encodes search values once when it writes the URL and decodes them
  * once when it reads it, as does URLSearchParams in the e-mail links. Encoding
- * here too gave `?from=%252Fmoje-akce` (#186).
+ * here too gave `?from=%252Fmoje-akce` (#186), so nothing downstream decodes it
+ * again either: a path's own `%26` in a filter would turn into `&`.
  */
 export const redirectFrom = (location: ParsedLocation) => location.href
 
@@ -21,22 +22,6 @@ const isAppPath = (path: string) =>
 const isAuthPage = (path: string) => /^\/(login|signup|vitej)(?:[/?#]|$)/.test(path)
 
 /**
- * Before #186 `from` was encoded twice, so after the router's decoding it
- * still read `%2Fakce…`; verification e-mails sent then still carry it. A
- * path starts with "/", so only such a leftover is decoded once more — a
- * real path is used as it is, or its own `%26` in a filter would turn into `&`.
- * Remove once those links have expired: they are valid for 24 hours.
- */
-const fromLegacyEncoding = (from: string) => {
-  if (from.startsWith("/")) return from
-  try {
-    return decodeURIComponent(from)
-  } catch {
-    return from
-  }
-}
-
-/**
  * Where to go back to after signing in or up (B-012): the page `from`
  * names, or `fallback`. `from` is what the router read from the URL, already
  * decoded. Only a path in this app, so a crafted link
@@ -44,8 +29,7 @@ const fromLegacyEncoding = (from: string) => {
  */
 export const safeRedirect = (from: string | undefined, fallback: string): string => {
   if (!from) return fallback
-  const path = fromLegacyEncoding(from)
-  return isAppPath(path) && !isAuthPage(path) ? path : fallback
+  return isAppPath(from) && !isAuthPage(from) ? from : fallback
 }
 
 // The pages of signing in and its side steps: coming back to one of them after signing in
