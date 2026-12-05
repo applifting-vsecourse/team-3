@@ -129,11 +129,8 @@ function ManageGroupPage() {
                 <div className="flex flex-col gap-3">
                   <p>{nextStep.text}</p>
                   {nextStep.action === "invite" ? (
-                    // #352: alone in the group, inviting is what comes next — the ways open
-                    <GroupInviteMenu
-                      group={group}
-                      isOpenByDefault
-                    />
+                    // #352: alone in the group, inviting is what comes next; closed until asked
+                    <GroupInviteMenu group={group} />
                   ) : nextStep.action === "write" && viewerId ? (
                     <SendAnnouncementButton
                       groupId={groupId}

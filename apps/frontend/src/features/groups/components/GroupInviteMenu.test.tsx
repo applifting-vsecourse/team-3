@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
@@ -55,19 +55,18 @@ const group = (patch: Partial<GroupDetail> = {}): GroupDetail => ({
 
 const show = (
   { links = [], emails = [] }: { links?: unknown[]; emails?: unknown[] } = {},
-  props: { group?: GroupDetail; isOpenByDefault?: boolean } = {},
+  { group: shown = group(), isOpened = true }: { group?: GroupDetail; isOpened?: boolean } = {},
 ) => {
   api.get.mockImplementation((path: string) =>
     json(path.endsWith("/email-invites") ? { invites: emails } : { links }),
   )
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <GroupInviteMenu
-        group={props.group ?? group()}
-        isOpenByDefault={props.isOpenByDefault ?? true}
-      />
+      <GroupInviteMenu group={shown} />
     </QueryClientProvider>,
   )
+  // it starts closed; most tests are about what it opens
+  if (isOpened) fireEvent.click(screen.getByRole("button", { name: "Pozvat do skupiny" }))
 }
 
 describe("„Pozvat do skupiny“ in the group's management (#352)", () => {
@@ -90,9 +89,9 @@ describe("„Pozvat do skupiny“ in the group's management (#352)", () => {
     vi.clearAllMocks()
   })
 
-  it("is one disclosure; it opens the three ways, each saying whether the admins approve", async () => {
+  it("starts closed; it opens the three ways, each saying whether the admins approve", async () => {
     const user = userEvent.setup()
-    show({}, { isOpenByDefault: false })
+    show({}, { isOpened: false })
 
     const trigger = screen.getByRole("button", { name: "Pozvat do skupiny" })
     expect(trigger).toHaveAttribute("aria-expanded", "false")

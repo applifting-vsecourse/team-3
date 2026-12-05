@@ -83,17 +83,11 @@ function useNow(isActive: boolean): Date {
  * - „Odkaz bez schvalování“: the admins' links (D-07ld), anyone with one joins at once;
  * - „Osobní pozvánka e-mailem“: one address, once (D-07id).
  *
- * The lists live in the dialogs, not on the page. The admin alone in the group,
- * whose next step this is (`isOpenByDefault`).
+ * The lists live in the dialogs, not on the page. It always starts closed, also as the alone
+ * admin's next step (uživatelka 5. 12.).
  */
-export function GroupInviteMenu({
-  group,
-  isOpenByDefault = false,
-}: {
-  group: GroupDetail
-  isOpenByDefault?: boolean
-}) {
-  const [isOpen, setIsOpen] = useState(isOpenByDefault)
+export function GroupInviteMenu({ group }: { group: GroupDetail }) {
+  const [isOpen, setIsOpen] = useState(false)
   const [dialog, setDialog] = useState<"links" | "email" | null>(null)
   const links = useQuery(groupInviteLinksQueryOptions(group.id))
   const emails = useQuery(groupEmailInvitesQueryOptions(group.id))
