@@ -2,12 +2,15 @@ import { useId, useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
+import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { StarsShown } from "@/components/RatingStars/StarsShown"
 import { Button } from "@/components/ui/button"
-import { personLabel } from "@/lib/person"
 import { ratingSummaryLabel } from "@/lib/ratingSummary"
 
 import type { ProfileRating, RatingSummary } from "@/features/profile/api/profileSchemas"
+
+const date = (value: Date) =>
+  value.toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric" })
 
 /** A section of /profil (Figma B-05, B-05d): heading, content, how much is left out. */
 export function ProfileSection({
@@ -145,16 +148,23 @@ function RatingList({
           className="divide-y divide-border"
         >
           {shown.map((rating) => (
+            // the same row as a rating on someone else's profile (PublicProfileView, Verča 5. 12.):
+            // who rated, as a person you can open, then the stars with the date
             <li
               key={rating.id}
-              className="flex flex-col gap-1 py-3 first:pt-0"
+              className="flex flex-col gap-2 py-4 first:pt-0"
             >
+              <PersonRow
+                name={rating.author.nickname}
+                fullName={rating.author.fullName}
+                userId={rating.author.id}
+              />
               <p className="flex items-center gap-2 text-sm">
                 <StarsShown stars={rating.stars} />
-                <span>{personLabel(rating.author)}</span>
+                <span className="text-muted-foreground">{date(rating.createdAt)}</span>
               </p>
               {rating.comment ? (
-                <p className="text-sm whitespace-pre-wrap">{rating.comment}</p>
+                <p className="break-words whitespace-pre-line">{rating.comment}</p>
               ) : null}
               <Link
                 to={ROUTES.eventDetail}
