@@ -118,7 +118,7 @@ const TEXTS: Record<
   "block-request": (name) => ({
     title: "Zablokovat ve skupině?",
     paragraphs: [
-      `Žádost o členství se zamítne a ${name} už nemůže požádat znovu. Žádnou akci skupiny neuvidí a z nadcházejících akcí skupiny se odhlásí.`,
+      `Žádost o členství se zamítne a ${name} už nemůže požádat znovu. Žádnou akci skupiny neuvidí. Přihlášky na nadcházející akce skupiny se zruší.`,
       "Dostane upozornění a e-mail. Blokaci můžeš kdykoli zrušit v seznamu Zablokovaní.",
     ],
     confirm: "Zablokovat",
