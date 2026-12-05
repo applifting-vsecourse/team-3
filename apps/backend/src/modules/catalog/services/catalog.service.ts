@@ -1,3 +1,4 @@
+import { Prisma } from '@/generated/prisma/client';
 import { ActivityCategory } from '@/modules/catalog/domain/activity';
 import { Locality } from '@/modules/catalog/domain/locality';
 import { CatalogRepository } from '@/modules/catalog/repositories/catalog.repository';
@@ -57,6 +58,24 @@ export class CatalogService {
     lat: number;
     lng: number;
   }): Promise<Locality> {
+    // Two people adding the same village at once both find nothing and both
+    // create it: the second hits the unique slug. Looking again then finds the
+    // first one's (or, for a different place, takes the next free slug).
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.findOrCreatePlace(place);
+      } catch (error) {
+        if (attempt >= PLACE_ATTEMPTS || !isUniqueViolation(error)) throw error;
+      }
+    }
+  }
+
+  private async findOrCreatePlace(place: {
+    name: string;
+    county?: string;
+    lat: number;
+    lng: number;
+  }): Promise<Locality> {
     const name = place.name.trim();
     const county = place.county?.replace(/^okres\s+/i, '').trim();
     const named = await this.catalogRepository.findLocalitiesNamed(name);
@@ -83,6 +102,12 @@ export class CatalogService {
     });
   }
 }
+
+const PLACE_ATTEMPTS = 3;
+
+const isUniqueViolation = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2002';
 
 /** Two places of the same name this close are one place. */
 const SAME_PLACE_KM = 10;
