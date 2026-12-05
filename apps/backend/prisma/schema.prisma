@@ -703,13 +703,14 @@ model GroupInvite {
 
 /// Osobní pozvánka do skupiny e-mailem (#352): vlastní kód, platí 14 dní, jde použít jednou a jen s
 /// účtem na tutéž adresu (`email`, malými písmeny), takže přeposlaný e-mail nikoho dalšího nepustí.
-/// Řádek zůstává i po použití nebo zrušení kvůli dennímu limitu skupiny.
+/// Adresu držíme jen, dokud pozvánka čeká: po použití nebo zrušení se hned vymaže, po vypršení ji
+/// vymaže hodinová úloha (GDPR, minimalizace). Řádek bez adresy zůstává kvůli dennímu limitu skupiny.
 model GroupEmailInvite {
   id        String    @id @default(cuid())
   groupId   String
   group     Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
   code      String    @unique @db.VarChar(32)
-  email     String    @db.VarChar(254)
+  email     String?   @db.VarChar(254)
   expiresAt DateTime
   usedAt    DateTime?
   revokedAt DateTime?

@@ -43,6 +43,9 @@ export const GROUP_INVITE_MIN_USES = 1;
 export const GROUP_INVITE_MAX_USES = 50;
 export const GROUP_INVITE_DEFAULT_USES = 10;
 
+/** Links a group may have working at once (review #631): the list stays readable. */
+export const GROUP_INVITE_ACTIVE_LINKS_MAX = 20;
+
 /** A personal invite by e-mail is valid for 14 days (#352 [návrh]). */
 export const GROUP_EMAIL_INVITE_VALID_DAYS = 14;
 
@@ -76,6 +79,8 @@ export type GroupInviteByCode =
       expiresAt: Date;
       useCount: number;
       maxUses: number;
+      /** Who created it; the link works only while they are an active admin (review #631). */
+      createdById: string | null;
     }
   | {
       kind: 'email';
@@ -83,7 +88,8 @@ export type GroupInviteByCode =
       groupId: string;
       groupStatus: 'active' | 'inactive';
       expiresAt: Date;
-      email: string;
+      /** Null once it was used, revoked or expired: the address is kept only while it waits. */
+      email: string | null;
       usedAt: Date | null;
       revokedAt: Date | null;
     };
@@ -113,7 +119,8 @@ export const isInviteForAccount = (
   accountEmail: string,
 ): boolean =>
   invite.kind === 'link' ||
-  normalizeEmail(accountEmail) === normalizeEmail(invite.email);
+  (invite.email !== null &&
+    normalizeEmail(accountEmail) === normalizeEmail(invite.email));
 
 /**
  * Accepting the invite, for a usable code (#352):

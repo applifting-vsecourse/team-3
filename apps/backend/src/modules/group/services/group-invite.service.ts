@@ -7,6 +7,7 @@ import {
   canSendGroupInviteEmail,
   decideInviteJoin,
   GROUP_EMAIL_INVITE_VALID_DAYS,
+  GROUP_INVITE_ACTIVE_LINKS_MAX,
   GROUP_INVITE_CODE_BYTES,
   GROUP_INVITE_CODE_PATTERN,
   groupInviteCodeOf,
@@ -40,6 +41,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 
 /** A shared link as the group's admins see it in the management (#352). */
 export type GroupInviteView = Omit<StoredGroupInvite, 'code'> & {
@@ -104,6 +106,13 @@ export class GroupInviteService {
     now: Date = new Date(),
   ): Promise<GroupInviteView> {
     await this.assertAdminOfActive(groupId, adminId);
+    const active = await this.invites.findActiveLinks(groupId, now);
+    if (active.length >= GROUP_INVITE_ACTIVE_LINKS_MAX) {
+      throw new ConflictException({
+        code: 'GROUP_INVITE_LINK_LIMIT',
+        message: `Skupina může mít nejvýš ${GROUP_INVITE_ACTIVE_LINKS_MAX} aktivních odkazů. Nějaký nejdřív zneplatni.`,
+      });
+    }
     const expiresAt = groupInviteExpiresAt(now, options.validHours);
     // a collision of 128 random bits won't happen; the loop is the belt to the braces
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -262,15 +271,10 @@ export class GroupInviteService {
    * generic page for any code that leads nowhere — never answering differently from `lookup`.
    */
   async preview(code: string, now: Date = new Date()): Promise<string> {
-    let group: GroupDetail | null = null;
-    if (GROUP_INVITE_CODE_PATTERN.test(code)) {
-      const invite = await this.invites.findByCode(code);
-      if (isGroupInviteUsable(invite, now)) {
-        group = await this.groupsService
-          .getGroup(invite.groupId)
-          .catch(() => null);
-      }
-    }
+    const invite = await this.findUsable(code, now);
+    const group = invite
+      ? await this.groupsService.getGroup(invite.groupId).catch(() => null)
+      : null;
     return groupInvitePreviewHtml({
       code,
       group,
@@ -334,10 +338,49 @@ export class GroupInviteService {
   }
 
   private async usable(code: string, now: Date): Promise<GroupInviteByCode> {
-    if (!GROUP_INVITE_CODE_PATTERN.test(code)) throw inviteNotFound();
-    const invite = await this.invites.findByCode(code);
-    if (!isGroupInviteUsable(invite, now)) throw inviteNotFound();
+    const invite = await this.findUsable(code, now);
+    if (!invite) throw inviteNotFound();
     return invite;
+  }
+
+  /**
+   * The invite a code leads to, or null: unknown, replaced, revoked, expired, used up, a
+   * deactivated group — or a link whose creator is no longer an active admin of the group
+   * (review #631: a former admin's links stop letting people in).
+   */
+  private async findUsable(
+    code: string,
+    now: Date,
+  ): Promise<GroupInviteByCode | null> {
+    if (!GROUP_INVITE_CODE_PATTERN.test(code)) return null;
+    const invite = await this.invites.findByCode(code);
+    if (!isGroupInviteUsable(invite, now)) return null;
+    if (invite.kind === 'link') {
+      const isCreatorAdmin =
+        invite.createdById !== null &&
+        (await this.groups.isActiveAdmin(invite.groupId, invite.createdById));
+      if (!isCreatorAdmin) return null;
+    }
+    return invite;
+  }
+
+  /**
+   * Every hour (review #631): the addresses of personal invites that expired unused go, as the
+   * privacy notice says — used and revoked ones lose theirs at once.
+   */
+  @Cron('0 7 * * * *', {
+    name: 'group-invite-emails',
+    timeZone: 'Europe/Prague',
+    waitForCompletion: true,
+  })
+  async forgetExpiredEmails(now: Date = new Date()): Promise<void> {
+    try {
+      await this.invites.forgetExpiredEmails(now);
+    } catch {
+      this.logger.warn(
+        'Expired group invite addresses not cleared; retry next hour',
+      );
+    }
   }
 
   /** Only an active admin of an active group (403 / 409 GROUP_INACTIVE / 404). */

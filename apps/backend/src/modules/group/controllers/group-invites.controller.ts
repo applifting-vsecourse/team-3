@@ -109,6 +109,11 @@ export class GroupInvitesController {
     status: 400,
     description: 'validHours or maxUses missing, not whole or out of range',
   })
+  @ApiResponse({
+    status: 409,
+    description:
+      'GROUP_INACTIVE, or GROUP_INVITE_LINK_LIMIT (20 links working at once)',
+  })
   @ApiResponse({ status: 401, description: 'Not signed in' })
   @ApiResponse({
     status: 403,
@@ -116,7 +121,6 @@ export class GroupInvitesController {
       'Not an admin of the group, EMAIL_NOT_VERIFIED, or USER_BLOCKED',
   })
   @ApiResponse({ status: 404, description: 'No such group' })
-  @ApiResponse({ status: 409, description: 'GROUP_INACTIVE' })
   async createLink(
     @Param('id') id: string,
     @Body() body: CreateGroupInviteLinkDto,
@@ -234,7 +238,8 @@ export class GroupInvitesController {
   // public-read limit, as the friend's invite preview (#475)
   @UseGuards(PublicReadThrottlerGuard)
   @Header('Content-Type', 'text/html; charset=utf-8')
-  @Header('Cache-Control', 'public, max-age=3600')
+  // 5 minutes, not the friend's hour: a revoked or used-up link shouldn't keep showing the group
+  @Header('Cache-Control', 'public, max-age=300')
   @ApiOperation({
     summary:
       'Link preview of a group invite for WhatsApp, Messenger, iMessage… (Open Graph HTML, #352)',

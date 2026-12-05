@@ -23,8 +23,16 @@ const linkSelect = {
   createdBy: { select: { id: true, nickname: true } },
 } satisfies Prisma.GroupInviteSelect;
 
-/** A personal invite by e-mail that still waits (#352). */
+/** A personal invite by e-mail that still waits (#352); only a waiting one has its address. */
 export type PendingEmailInvite = { id: string; email: string; expiresAt: Date };
+
+/** Only a link whose creator is still an active admin of the group works (review #631). */
+const createdByAdmin = (groupId: string) =>
+  ({
+    createdBy: {
+      groupMemberships: { some: { groupId, role: 'admin', status: 'active' } },
+    },
+  }) satisfies Prisma.GroupInviteWhereInput;
 
 /**
  * What joining through an invite wrote: `joined`, `used-up` (the link's last place or the
@@ -54,7 +62,7 @@ export class GroupInviteRepository {
     now: Date,
   ): Promise<StoredGroupInvite[]> {
     const links = await this.prisma.groupInvite.findMany({
-      where: { groupId, expiresAt: { gt: now } },
+      where: { groupId, expiresAt: { gt: now }, ...createdByAdmin(groupId) },
       select: linkSelect,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
@@ -71,6 +79,7 @@ export class GroupInviteRepository {
         expiresAt: true,
         maxUses: true,
         useCount: true,
+        createdById: true,
         group: { select: { status: true } },
       },
     });
@@ -83,6 +92,7 @@ export class GroupInviteRepository {
         expiresAt: link.expiresAt,
         maxUses: link.maxUses,
         useCount: link.useCount,
+        createdById: link.createdById,
       };
     }
     const personal = await this.prisma.groupEmailInvite.findUnique({
@@ -169,12 +179,13 @@ export class GroupInviteRepository {
       return await this.prisma.$transaction(async (tx) => {
         await tx.groupEmailInvite.updateMany({
           where: { groupId, email, usedAt: null, revokedAt: null },
-          data: { revokedAt: now },
+          data: { revokedAt: now, email: null },
         });
-        return tx.groupEmailInvite.create({
+        const created = await tx.groupEmailInvite.create({
           data: { groupId, code, email, expiresAt, createdAt: now },
-          select: { id: true, email: true, expiresAt: true },
+          select: { id: true, expiresAt: true },
         });
+        return { ...created, email };
       });
     } catch (error) {
       if (isUniqueViolation(error)) return null;
@@ -187,16 +198,20 @@ export class GroupInviteRepository {
     groupId: string,
     now: Date,
   ): Promise<PendingEmailInvite[]> {
-    return this.prisma.groupEmailInvite.findMany({
+    const invites = await this.prisma.groupEmailInvite.findMany({
       where: {
         groupId,
         usedAt: null,
         revokedAt: null,
         expiresAt: { gt: now },
+        email: { not: null },
       },
       select: { id: true, email: true, expiresAt: true },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
+    return invites.flatMap(({ id, email, expiresAt }) =>
+      email === null ? [] : [{ id, email, expiresAt }],
+    );
   }
 
   /** „Zrušit pozvánku“: false when it isn't the group's or doesn't wait any more. */
@@ -207,7 +222,7 @@ export class GroupInviteRepository {
   ): Promise<boolean> {
     const { count } = await this.prisma.groupEmailInvite.updateMany({
       where: { id: inviteId, groupId, usedAt: null, revokedAt: null },
-      data: { revokedAt: now },
+      data: { revokedAt: now, email: null },
     });
     return count > 0;
   }
@@ -217,6 +232,18 @@ export class GroupInviteRepository {
     return this.prisma.groupEmailInvite.count({
       where: { groupId, createdAt: { gte: since } },
     });
+  }
+
+  /**
+   * The addresses of invites that expired without being used (review #631): nobody needs them,
+   * the row stays for the daily limit. Used and revoked ones lose theirs at once.
+   */
+  async forgetExpiredEmails(now: Date): Promise<number> {
+    const { count } = await this.prisma.groupEmailInvite.updateMany({
+      where: { email: { not: null }, expiresAt: { lte: now } },
+      data: { email: null },
+    });
+    return count;
   }
 
   /**
@@ -245,7 +272,7 @@ export class GroupInviteRepository {
                     revokedAt: null,
                     expiresAt: { gt: now },
                   },
-                  data: { usedAt: now },
+                  data: { usedAt: now, email: null },
                 })
               ).count;
         if (taken === 0) return 'used-up';

@@ -34,6 +34,7 @@ const link: GroupInviteByCode = {
   expiresAt,
   useCount: 2,
   maxUses: 10,
+  createdById: 'admin',
 };
 const personal: GroupInviteByCode = {
   kind: 'email',
@@ -113,7 +114,16 @@ describe('GroupInviteRepository (#352)', () => {
     expect(links[0]!.createdBy).toEqual(creator);
     expect(prisma.groupInvite.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { groupId: 'g1', expiresAt: { gt: now } },
+        where: {
+          groupId: 'g1',
+          expiresAt: { gt: now },
+          // only links of a creator who is still an active admin (review #631)
+          createdBy: {
+            groupMemberships: {
+              some: { groupId: 'g1', role: 'admin', status: 'active' },
+            },
+          },
+        },
       }),
     );
   });
@@ -136,6 +146,7 @@ describe('GroupInviteRepository (#352)', () => {
       expiresAt,
       maxUses: 10,
       useCount: 2,
+      createdById: 'admin',
       group: { status: 'active' },
     } as never);
 
@@ -182,7 +193,8 @@ describe('GroupInviteRepository (#352)', () => {
         usedAt: null,
         revokedAt: null,
       },
-      data: { revokedAt: now },
+      // the earlier invite's address goes with it (review #631)
+      data: { revokedAt: now, email: null },
     });
   });
 
@@ -242,7 +254,8 @@ describe('GroupInviteRepository (#352)', () => {
           revokedAt: null,
           expiresAt: { gt: now },
         },
-        data: { usedAt: now },
+        // a used invite keeps no address (review #631)
+        data: { usedAt: now, email: null },
       });
       expect(prisma.groupMember.updateMany).toHaveBeenCalledWith({
         where: { groupId: 'g1', userId: 'u1', status: 'pending' },
@@ -258,6 +271,29 @@ describe('GroupInviteRepository (#352)', () => {
       await expect(repository.join(link, 'u1', 'create', now)).resolves.toBe(
         'changed',
       );
+    });
+  });
+
+  it('forgets the addresses of invites that expired unused', async () => {
+    const { prisma, repository } = setup();
+    prisma.groupEmailInvite.updateMany.mockResolvedValue({ count: 3 });
+
+    await expect(repository.forgetExpiredEmails(now)).resolves.toBe(3);
+    expect(prisma.groupEmailInvite.updateMany).toHaveBeenCalledWith({
+      where: { email: { not: null }, expiresAt: { lte: now } },
+      data: { email: null },
+    });
+  });
+
+  it('a revoked invite loses its address', async () => {
+    const { prisma, repository } = setup();
+    prisma.groupEmailInvite.updateMany.mockResolvedValue({ count: 1 });
+
+    await repository.revokeEmailInvite('g1', 'i1', now);
+
+    expect(prisma.groupEmailInvite.updateMany).toHaveBeenCalledWith({
+      where: { id: 'i1', groupId: 'g1', usedAt: null, revokedAt: null },
+      data: { revokedAt: now, email: null },
     });
   });
 });

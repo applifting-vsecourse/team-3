@@ -27,6 +27,7 @@ const link = (
   expiresAt: inAWeek,
   useCount: 0,
   maxUses: 10,
+  createdById: 'admin',
   ...patch,
 });
 
@@ -104,6 +105,10 @@ describe('group invite (#352)', () => {
     it('a personal invite only for an account on its address, ignoring case and spaces', () => {
       expect(isInviteForAccount(personal(), ' Eva@Example.CZ ')).toBe(true);
       expect(isInviteForAccount(personal(), 'adam@example.cz')).toBe(false);
+      // its address gone (used, revoked, expired): nobody matches
+      expect(
+        isInviteForAccount(personal({ email: null }), 'eva@example.cz'),
+      ).toBe(false);
     });
   });
 

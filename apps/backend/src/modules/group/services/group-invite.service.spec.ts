@@ -53,6 +53,7 @@ const link: GroupInviteByCode = {
   expiresAt: inAWeek,
   useCount: 0,
   maxUses: 10,
+  createdById: 'admin',
 };
 const personal: GroupInviteByCode = {
   kind: 'email',
@@ -90,6 +91,7 @@ const setup = (): {
   service.random = (): Uint8Array => new Uint8Array(16).fill(7);
   groupsService.getGroup.mockResolvedValue(group());
   groups.isActiveAdmin.mockResolvedValue(true);
+  invites.findActiveLinks.mockResolvedValue([]);
   return { service, invites, groups, groupsService, email, notifications };
 };
 
@@ -225,6 +227,25 @@ describe('GroupInviteService (#352)', () => {
       expect(email.sendEmail).not.toHaveBeenCalled();
     });
 
+    it('stops at 20 links working at once', async () => {
+      const { service, invites } = setup();
+      invites.findActiveLinks.mockResolvedValue(
+        Array.from({ length: 20 }, () => stored),
+      );
+
+      await expect(
+        codeOf(
+          service.createLink(
+            'g1',
+            'admin',
+            { validHours: 24, maxUses: 10 },
+            now,
+          ),
+        ),
+      ).resolves.toEqual({ status: 409, code: 'GROUP_INVITE_LINK_LIMIT' });
+      expect(invites.createLink).not.toHaveBeenCalled();
+    });
+
     it('a deactivated group has no invites to manage', async () => {
       const { service, groupsService } = setup();
       groupsService.getGroup.mockResolvedValue(group({ status: 'inactive' }));
@@ -275,6 +296,28 @@ describe('GroupInviteService (#352)', () => {
         code: 'GROUP_INVITE_NOT_FOUND',
       });
       await expect(codeOf(service.accept(code, eva, now))).resolves.toEqual({
+        status: 404,
+        code: 'GROUP_INVITE_NOT_FOUND',
+      });
+    });
+
+    it('a former admin’s link leads nowhere: its creator must still be an active admin', async () => {
+      const { service, invites, groups } = setup();
+      invites.findByCode.mockResolvedValue(link);
+      groups.isActiveAdmin.mockResolvedValue(false);
+
+      await expect(codeOf(service.lookup(CODE, now))).resolves.toEqual({
+        status: 404,
+        code: 'GROUP_INVITE_NOT_FOUND',
+      });
+      expect(groups.isActiveAdmin).toHaveBeenCalledWith('g1', 'admin');
+    });
+
+    it('a link whose creator deleted the account leads nowhere', async () => {
+      const { service, invites } = setup();
+      invites.findByCode.mockResolvedValue({ ...link, createdById: null });
+
+      await expect(codeOf(service.accept(CODE, eva, now))).resolves.toEqual({
         status: 404,
         code: 'GROUP_INVITE_NOT_FOUND',
       });
@@ -483,5 +526,19 @@ describe('GroupInviteService (#352)', () => {
         codeOf(service.revokeEmailInvite('g1', 'admin', 'i1', now)),
       ).resolves.toEqual({ status: 404, code: 'GROUP_INVITE_NOT_FOUND' });
     });
+  });
+
+  it('forgets the addresses of expired invites every hour; a failure is only logged', async () => {
+    const { service, invites } = setup();
+    invites.forgetExpiredEmails.mockResolvedValueOnce(2);
+    await service.forgetExpiredEmails(now);
+    expect(invites.forgetExpiredEmails).toHaveBeenCalledWith(now);
+
+    invites.forgetExpiredEmails.mockRejectedValueOnce(new Error('db down'));
+    const warn = jest
+      .spyOn(service['logger'], 'warn')
+      .mockImplementation(() => undefined);
+    await expect(service.forgetExpiredEmails(now)).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalled();
   });
 });
