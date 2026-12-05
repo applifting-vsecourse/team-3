@@ -70,8 +70,8 @@ export function MembersOnlyEvent({
         </h1>
       </header>
       <p>
-        Tuhle akci pořádá skupina {group.name} pro své členy. Přidej se ke skupině a uvidíš ji se
-        všemi údaji.
+        Tuhle akci pořádá skupina {group.name} pro své členy.
+        {group.recruitingPaused ? null : " Přidej se ke skupině a uvidíš ji se všemi údaji."}
       </p>
       <GroupCard
         group={group}

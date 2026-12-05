@@ -14,6 +14,7 @@ import {
   GroupDetail,
   GroupFilters,
   GroupInput,
+  GroupPatch,
   GroupSummary,
   MyGroup,
   sortMyGroups,
@@ -48,6 +49,11 @@ const MEMBERSHIP_ERRORS: Record<MembershipError, () => HttpException> = {
     new ConflictException({
       code: 'GROUP_INACTIVE',
       message: 'Skupina už není aktivní',
+    }),
+  GROUP_NOT_RECRUITING: () =>
+    new ConflictException({
+      code: 'GROUP_NOT_RECRUITING',
+      message: 'Skupina teď nenabírá nové členy',
     }),
   MEMBER_BLOCKED: () =>
     new ForbiddenException({
@@ -177,7 +183,7 @@ export class GroupsService {
   /** Only an admin of the group may change it; anyone else gets 403. */
   async updateGroup(
     id: string,
-    patch: Partial<GroupInput>,
+    patch: GroupPatch,
     userId: string,
   ): Promise<GroupDetail> {
     const group = await this.getActiveGroup(id);

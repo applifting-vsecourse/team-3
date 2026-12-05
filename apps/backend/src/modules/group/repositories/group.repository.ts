@@ -11,6 +11,7 @@ import {
   GroupDetail,
   GroupFilters,
   GroupInput,
+  GroupPatch,
   GroupSummary,
   Membership,
   MembershipStatus,
@@ -91,6 +92,7 @@ const toSummary = (group: SummaryRow): GroupSummary => ({
   },
   memberCount: group._count.members,
   imageKey: group.imageKey,
+  recruitingPaused: group.recruitingPaused,
 });
 
 @Injectable()
@@ -699,7 +701,7 @@ export class GroupRepository {
    */
   async updateGroup(
     id: string,
-    patch: Partial<GroupInput>,
+    patch: GroupPatch,
     { approvePending = false } = {},
   ): Promise<void> {
     await this.prisma.$transaction([

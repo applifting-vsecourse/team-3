@@ -8,7 +8,7 @@ import {
   decideUnblock,
 } from './membership';
 
-const active = { status: 'active' as const };
+const active = { status: 'active' as const, recruitingPaused: false };
 
 describe('decideJoin', () => {
   it('a public group takes the user in at once', () => {
@@ -50,10 +50,34 @@ describe('decideJoin', () => {
   });
 
   it('nobody joins a deactivated group', () => {
-    expect(decideJoin({ status: 'inactive', type: 'public' }, null)).toEqual({
-      kind: 'error',
-      error: 'GROUP_INACTIVE',
-    });
+    expect(
+      decideJoin(
+        { status: 'inactive', type: 'public', recruitingPaused: false },
+        null,
+      ),
+    ).toEqual({ kind: 'error', error: 'GROUP_INACTIVE' });
+  });
+
+  it('a group that paused recruiting takes nobody new, either type (#606)', () => {
+    for (const type of ['public', 'closed'] as const) {
+      expect(
+        decideJoin({ ...active, type, recruitingPaused: true }, null),
+      ).toEqual({ kind: 'error', error: 'GROUP_NOT_RECRUITING' });
+    }
+  });
+
+  it('while paused, members and waiting requests stay as they are (#606)', () => {
+    const paused = {
+      ...active,
+      type: 'closed' as const,
+      recruitingPaused: true,
+    };
+    for (const status of ['active', 'pending'] as const) {
+      expect(decideJoin(paused, { role: 'member', status })).toEqual({
+        kind: 'unchanged',
+        status,
+      });
+    }
   });
 });
 

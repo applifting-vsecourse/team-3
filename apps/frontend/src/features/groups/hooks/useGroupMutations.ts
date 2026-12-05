@@ -82,6 +82,32 @@ export function useUpdateGroup(id: string) {
 }
 
 /**
+ * „Nenabíráme nové členy“ (#606): PATCH of that one field, saved at once. The
+ * answer goes straight into the cached group, so the new event's form opened
+ * next already starts from it; the catalog and the landing page refetch.
+ */
+export function useSetRecruitingPaused(groupId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (isPaused: boolean) =>
+      groupDetailSchema.parse(
+        await api.patch(`groups/${groupId}`, { json: { recruitingPaused: isPaused } }).json(),
+      ),
+    onSuccess: (group) => {
+      queryClient.setQueriesData(
+        { queryKey: [...groupKeys.detail(groupId), "viewer"] },
+        () => group,
+      )
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
+        queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: HOME_KEY }),
+      ])
+    },
+  })
+}
+
+/**
  * Membership changes move the group's counts and the viewer's state, so the
  * detail (with its members) and the lists refetch.
  */
