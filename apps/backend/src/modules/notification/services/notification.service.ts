@@ -11,6 +11,7 @@ import {
   composeEventMessageInApp,
   composeFriendInApp,
   composeGroupDeactivatedInApp,
+  composeGroupMemberRemovedInApp,
   composeGroupRequestInApp,
   composeRatingInApp,
   InAppMessage,
@@ -21,12 +22,14 @@ import {
   composeEventMessage,
   composeFriendMessage,
   composeGroupDeactivatedMessage,
+  composeGroupMemberRemovedMessage,
   composeGroupRequestMessage,
   composeMessage,
 } from '@/modules/notification/domain/messages';
 import {
   EventNotification,
   FriendNotification,
+  GroupMemberRemovedNotification,
   GroupRequestNotification,
   Notification,
   NotifiedEvent,
@@ -76,6 +79,8 @@ const aboutOf = (notification: Notification): string => {
       return `skupina ${notification.groupId}, žadatel ${notification.applicantId}`;
     case 'group-request-decided':
       return `skupina ${notification.groupId}, žadatel ${notification.userId}`;
+    case 'group-member-removed':
+      return `skupina ${notification.groupId}, člen ${notification.userId}`;
     case 'group-deactivated':
       return `skupina ${notification.groupId}`;
     case 'friend-request':
@@ -190,12 +195,14 @@ export class NotificationService {
               : notification.type === 'group-join-request' ||
                   notification.type === 'group-request-decided'
                 ? await this.prepareGroupRequest(notification)
-                : notification.type === 'group-deactivated'
-                  ? await this.prepareGroupDeactivated(
-                      notification.groupId,
-                      notification.byUserId,
-                    )
-                  : await this.prepareEventNotification(notification);
+                : notification.type === 'group-member-removed'
+                  ? await this.prepareGroupMemberRemoved(notification)
+                  : notification.type === 'group-deactivated'
+                    ? await this.prepareGroupDeactivated(
+                        notification.groupId,
+                        notification.byUserId,
+                      )
+                    : await this.prepareEventNotification(notification);
       if (!prepared) return;
       // the centre first: it doesn't wait for the mail provider
       await this.store(notification, prepared);
@@ -532,6 +539,31 @@ export class NotificationService {
     if (recipients.length === 0) return null;
     return {
       inApp: composeRatingInApp(notification, event),
+      inAppRecipientIds: recipients.map(({ id }) => id),
+    };
+  }
+
+  /**
+   * The removed or blocked user (#63), in the centre and by e-mail; no switch turns the e-mail
+   * off (decided 4. 12., as the group's end, #463).
+   */
+  private async prepareGroupMemberRemoved(
+    notification: GroupMemberRemovedNotification,
+  ): Promise<Prepared | null> {
+    const group = await this.repository.findGroup(notification.groupId);
+    if (!group) return null;
+    const recipients = await this.repository.findRecipients([
+      notification.userId,
+    ]);
+    if (recipients.length === 0) return null;
+    return {
+      recipients,
+      message: composeGroupMemberRemovedMessage(
+        notification,
+        group,
+        this.config.frontendUrl,
+      ),
+      inApp: composeGroupMemberRemovedInApp(notification, group),
       inAppRecipientIds: recipients.map(({ id }) => id),
     };
   }

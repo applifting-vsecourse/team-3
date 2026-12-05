@@ -5,6 +5,7 @@ import {
   EventChange,
   EventNotification,
   FriendNotification,
+  GroupMemberRemovedNotification,
   GroupRequestNotification,
   NotifiedAnnouncement,
   NotifiedEvent,
@@ -586,6 +587,71 @@ export const composeGroupDeactivatedMessage = (
     },
   },
 });
+
+/**
+ * What a removed or blocked user reads (#63), in the centre and as the e-mail's first line.
+ * „Správa skupiny“, not „Správce“: the app doesn't know the admin's gender.
+ */
+export const groupMemberRemovedText = (
+  notification: GroupMemberRemovedNotification,
+  group: NotifiedGroup,
+): string =>
+  notification.outcome === 'blocked'
+    ? `Správa skupiny ${quoted(group.name)} tě zablokovala. Akce skupiny už neuvidíš.`
+    : `Správa skupiny tě odebrala ze skupiny ${quoted(group.name)}.`;
+
+/**
+ * An admin removed or blocked the user (#63, Figma E-01 types 16 and 17; decided 4. 12.: by e-mail too, always, no switch
+ * turns it off – like the group's end, #463). The first line is the in-app text, word for
+ * word. No word depends on the admin's or the user's gender: the app knows neither.
+ */
+export const composeGroupMemberRemovedMessage = (
+  notification: GroupMemberRemovedNotification,
+  group: NotifiedGroup,
+  frontendUrl: string,
+): ComposedMessage => {
+  const first = groupMemberRemovedText(notification, group);
+  if (notification.outcome === 'blocked') {
+    return {
+      subject: `Zablokování ve skupině: ${group.name}`,
+      email: {
+        preview: first,
+        heading: 'Zablokování ve skupině',
+        paragraphs: [
+          first,
+          // not everyone had any (an applicant mostly not): said as a condition (review #610)
+          'Pokud máš přihlášky na nadcházející akce skupiny, zrušily se. Do skupiny se nemůžeš přidat ani požádat o členství.',
+        ],
+        details: [],
+        quote: null,
+        action: {
+          label: 'Najít jinou skupinu',
+          url: new URL('/skupiny', frontendUrl).toString(),
+        },
+      },
+    };
+  }
+  return {
+    subject: `Už nejsi ve skupině: ${group.name}`,
+    email: {
+      preview: first,
+      heading: 'Už nejsi ve skupině',
+      paragraphs: [
+        first,
+        'Pokud máš přihlášky na nadcházející akce skupiny jen pro členy, zrušily se; přihlášky na veřejné akce zůstávají. Do skupiny se můžeš vrátit stejně jako kdokoli jiný.',
+      ],
+      details: [],
+      quote: null,
+      action: {
+        label: 'Stránka skupiny',
+        url: new URL(
+          `/skupiny/${encodeURIComponent(group.id)}`,
+          frontendUrl,
+        ).toString(),
+      },
+    },
+  };
+};
 
 /**
  * „5 z 12“, or just „5“ without a maximum (PO 26. 11.). The people off the

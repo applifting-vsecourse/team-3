@@ -953,6 +953,9 @@ enum NotificationType {
   place_freed
   /// #463: skupina už není aktivní (aktivním členům kromě toho, kdo ji deaktivoval)
   group_deactivated
+  /// #63: správce člena ze skupiny odebral / zablokoval (člena i žadatele)
+  group_member_removed
+  group_member_blocked
 
   @@map("notification_type")
 }

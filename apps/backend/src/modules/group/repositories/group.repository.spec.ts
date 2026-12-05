@@ -350,6 +350,125 @@ describe('GroupRepository', () => {
             message: null,
           },
         ],
+        blocked: [],
+      });
+    });
+
+    it('blocked users (#63), the newest block first, since when they were blocked', async () => {
+      const prisma = mockDeep<PrismaService>();
+      const joined = new Date('2026-10-01T10:00:00.000Z');
+      const earlier = new Date('2026-12-01T10:00:00.000Z');
+      const later = new Date('2026-12-03T10:00:00.000Z');
+      prisma.groupMember.findMany.mockResolvedValue([
+        {
+          role: 'member',
+          status: 'blocked',
+          createdAt: joined,
+          updatedAt: earlier,
+          message: null,
+          user: { id: 'u-a', name: 'Alena' },
+        },
+        {
+          role: 'member',
+          status: 'blocked',
+          createdAt: joined,
+          updatedAt: later,
+          message: null,
+          user: { id: 'u-b', name: 'Bořek' },
+        },
+      ] as never);
+
+      const members = await new GroupRepository(prisma).findMembers('g1');
+
+      expect(
+        members.blocked.map((entry) => [entry.userId, entry.since]),
+      ).toEqual([
+        ['u-b', later],
+        ['u-a', earlier],
+      ]);
+      expect(members.members).toEqual([]);
+      expect(members.requests).toEqual([]);
+    });
+  });
+
+  describe('removeMember, blockMember, unblockMember (#63)', () => {
+    const at = new Date('2026-12-04T10:00:00.000Z');
+    const setup = (count: number) => {
+      const prisma = mockDeep<PrismaService>();
+      // the transaction client is the same mock
+      prisma.$transaction.mockImplementation((async (
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => run(prisma)) as never);
+      prisma.groupMember.deleteMany.mockResolvedValue({ count });
+      prisma.groupMember.updateMany.mockResolvedValue({ count });
+      prisma.event.findMany.mockResolvedValue([]);
+      return { prisma, repository: new GroupRepository(prisma) };
+    };
+
+    it('removes only an active member, then their members-only places (#266)', async () => {
+      const { prisma, repository } = setup(1);
+
+      await expect(
+        repository.removeMember('g1', 'u-jakub', at),
+      ).resolves.toEqual([]);
+
+      expect(prisma.groupMember.deleteMany).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          userId: 'u-jakub',
+          status: 'active',
+          role: 'member',
+        },
+      });
+      expect(prisma.event.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ visibility: 'members' }),
+        }),
+      );
+    });
+
+    it('blocks only an active member or a request, then every upcoming event of the group', async () => {
+      const { prisma, repository } = setup(1);
+
+      await expect(
+        repository.blockMember('g1', 'u-jakub', at),
+      ).resolves.toEqual([]);
+
+      expect(prisma.groupMember.updateMany).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          userId: 'u-jakub',
+          status: { in: ['active', 'pending'] },
+          role: 'member',
+        },
+        data: { status: 'blocked', message: null },
+      });
+      const where = prisma.event.findMany.mock.calls[0]![0]!.where;
+      expect(where).not.toHaveProperty('visibility');
+      expect(where).toMatchObject({ groupId: 'g1', startsAt: { gt: at } });
+    });
+
+    it('changed meanwhile (S-3): null, and no event is touched', async () => {
+      const { prisma, repository } = setup(0);
+
+      await expect(
+        repository.removeMember('g1', 'u-jakub', at),
+      ).resolves.toBeNull();
+      await expect(
+        repository.blockMember('g1', 'u-jakub', at),
+      ).resolves.toBeNull();
+      expect(prisma.event.findMany).not.toHaveBeenCalled();
+      expect(prisma.participation.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('unblocking removes only a blocked row', async () => {
+      const { prisma, repository } = setup(1);
+
+      await expect(repository.unblockMember('g1', 'u-jakub')).resolves.toBe(
+        true,
+      );
+      expect(prisma.groupMember.deleteMany).toHaveBeenCalledWith({
+        where: { groupId: 'g1', userId: 'u-jakub', status: 'blocked' },
       });
     });
   });

@@ -141,6 +141,30 @@ describe('RatingRepository (#66)', () => {
       });
     });
 
+    it('null for a rater the event’s group blocked: as if it didn’t exist (#63)', async () => {
+      const prisma = prismaWith({ event: { ...eventRow, groupId: 'g1' } });
+      prisma.groupMember.findUnique.mockResolvedValue({
+        status: 'blocked',
+      } as never);
+
+      await expect(
+        new RatingRepository(prisma).findEventRating('e1', 'u-jakub'),
+      ).resolves.toBeNull();
+      expect(prisma.groupMember.findUnique).toHaveBeenCalledWith({
+        where: { groupId_userId: { groupId: 'g1', userId: 'u-jakub' } },
+        select: { status: true },
+      });
+    });
+
+    it('a former member of the event’s group still rates it (#66)', async () => {
+      const prisma = prismaWith({ event: { ...eventRow, groupId: 'g1' } });
+      prisma.groupMember.findUnique.mockResolvedValue(null);
+
+      await expect(
+        new RatingRepository(prisma).findEventRating('e1', 'u-jakub'),
+      ).resolves.not.toBeNull();
+    });
+
     it('null without the event', async () => {
       await expect(
         new RatingRepository(prismaWith({ event: null })).findEventRating(

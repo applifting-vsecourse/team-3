@@ -4,6 +4,7 @@ import {
   composeEventMessageInApp,
   composeFriendInApp,
   composeGroupDeactivatedInApp,
+  composeGroupMemberRemovedInApp,
   composeGroupRequestInApp,
   composeRatingInApp,
   InAppType,
@@ -292,6 +293,30 @@ describe('composeGroupRequestInApp (#86)', () => {
   );
 });
 
+describe('composeGroupMemberRemovedInApp (#63)', () => {
+  const group = { id: 'g1', name: 'Volejbal Pankrác' };
+
+  it.each([
+    [
+      'removed' as const,
+      'group_member_removed',
+      'Správa skupiny tě odebrala ze skupiny „Volejbal Pankrác“.',
+    ],
+    [
+      'blocked' as const,
+      'group_member_blocked',
+      'Správa skupiny „Volejbal Pankrác“ tě zablokovala. Akce skupiny už neuvidíš.',
+    ],
+  ])('%s: leads to the group, which says the rest', (outcome, type, text) => {
+    expect(
+      composeGroupMemberRemovedInApp(
+        { type: 'group-member-removed', groupId: 'g1', userId: 'u1', outcome },
+        group,
+      ),
+    ).toEqual({ type, targetType: 'group', targetId: 'g1', text });
+  });
+});
+
 describe('composeGroupDeactivatedInApp (#463)', () => {
   it('says the group is no longer active, the e-mail’s first line, at the group', () => {
     const group = { id: 'g1', name: 'Volejbal Pankrác' };
@@ -439,6 +464,9 @@ describe('notificationPath', () => {
     ['group_announcement', '/skupiny/e1'],
     // its page says „Skupina už není aktivní“ (#463)
     ['group_deactivated', '/skupiny/e1'],
+    // its page offers „Přidat se“ again, or says they can't (#63)
+    ['group_member_removed', '/skupiny/e1'],
+    ['group_member_blocked', '/skupiny/e1'],
     ['friend_request', '/profil/pratele?tab=zadosti'],
     ['friend_accepted', '/uzivatele/e1'],
     ['event_rated', '/akce/e1#hodnoceni'],

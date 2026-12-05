@@ -65,6 +65,9 @@ const memberEntrySchema = z.object({
 export const groupMembersSchema = z.object({
   requests: z.array(memberEntrySchema),
   members: z.array(memberEntrySchema),
+  /** Blocked users (#63), the newest block first; `since` is when they were blocked. */
+  // an API from before #63 sends none
+  blocked: z.array(memberEntrySchema).default([]),
 })
 
 /** GET /api/me/groups (B-056): a group with my own membership. */

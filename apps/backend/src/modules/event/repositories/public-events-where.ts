@@ -6,6 +6,7 @@ import {
   startOfPragueDay,
 } from '@/modules/event/domain/prague-day';
 import { boxAround } from '@/shared/geo/distance';
+import { notBlockedInGroupWhere } from './blocked-group-where';
 
 /**
  * Prisma `where` for the public event list. A pure function so it can be
@@ -26,6 +27,11 @@ export const buildPublicEventsWhere = (
       ? { status: 'published', visibility: 'public', ...eventOverWhere(now) }
       : { status: 'published', visibility: 'public', startsAt: { gt: now } },
   ];
+
+  // a group that blocked the viewer shows them none of its events (#63)
+  if (filters.viewerId) {
+    conditions.push(notBlockedInGroupWhere(filters.viewerId));
+  }
 
   // Proběhlé replaces the range (Figma A-02c), as /akce sends it; another client's range would
   // only cut the past down or leave nothing (review #323)

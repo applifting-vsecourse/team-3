@@ -453,7 +453,7 @@ describe('EventsService.getEventDetail', () => {
     repository.findEventDetail.mockResolvedValue(detail);
     repository.findApprovedParticipants.mockResolvedValue(participants);
     repository.findParticipationStatus.mockResolvedValue(null);
-    repository.findActiveGroupRole.mockResolvedValue(null);
+    repository.findGroupStanding.mockResolvedValue(null);
     return {
       repository,
       service: new EventsService(repository, mock<NotificationService>()),
@@ -541,18 +541,18 @@ describe('EventsService.getEventDetail', () => {
       "an active %s of the event's group, without a place",
       async (role) => {
         const { repository, service } = setup(groupEvent());
-        repository.findActiveGroupRole.mockResolvedValue(role);
+        repository.findGroupStanding.mockResolvedValue(role);
 
         const result = await service.getEventDetail('e1', 'u9', now);
 
         expect(result.participants).toEqual(participants);
-        expect(repository.findActiveGroupRole).toHaveBeenCalledWith('g1', 'u9');
+        expect(repository.findGroupStanding).toHaveBeenCalledWith('g1', 'u9');
       },
     );
 
     it("not a pending, blocked or former member of the event's group", async () => {
       const { repository, service } = setup(groupEvent());
-      repository.findActiveGroupRole.mockResolvedValue(null);
+      repository.findGroupStanding.mockResolvedValue(null);
 
       const result = await service.getEventDetail('e1', 'u9', now);
 
@@ -566,7 +566,7 @@ describe('EventsService.getEventDetail', () => {
       const result = await service.getEventDetail('e1', null, now);
 
       expect(result.participants).toBeNull();
-      expect(repository.findActiveGroupRole).not.toHaveBeenCalled();
+      expect(repository.findGroupStanding).not.toHaveBeenCalled();
       expect(repository.findParticipationStatus).not.toHaveBeenCalled();
     });
 
@@ -646,7 +646,7 @@ describe('EventsService.getEventDetail', () => {
         code: 'UNAUTHENTICATED',
         message: expect.any(String),
       });
-      expect(repository.findActiveGroupRole).not.toHaveBeenCalled();
+      expect(repository.findGroupStanding).not.toHaveBeenCalled();
     });
 
     it('is 403 MEMBERS_ONLY with only the groupId for a signed-in user outside the group', async () => {
@@ -663,12 +663,34 @@ describe('EventsService.getEventDetail', () => {
         message: expect.any(String),
         groupId: 'g1',
       });
-      expect(repository.findActiveGroupRole).toHaveBeenCalledWith('g1', 'u9');
+      expect(repository.findGroupStanding).toHaveBeenCalledWith('g1', 'u9');
+    });
+
+    it('a public event of the group is 404 for a user the group blocked too (#63)', async () => {
+      const { repository, service } = setup(groupEventDetail());
+      repository.findGroupStanding.mockResolvedValue('blocked');
+
+      await expect(
+        service.getEventDetail('e1', 'u9', now),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      // a visitor still sees it: the block is the signed-in user's
+      await expect(
+        service.getEventDetail('e1', null, now),
+      ).resolves.toBeDefined();
+    });
+
+    it('is 404 for a user the group blocked (#63): nothing to ask for', async () => {
+      const { repository, service } = setup(membersOnly());
+      repository.findGroupStanding.mockResolvedValue('blocked');
+
+      await expect(
+        service.getEventDetail('e1', 'u9', now),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
 
     it('is shown to an active member of the group, with the names', async () => {
       const { repository, service } = setup(membersOnly());
-      repository.findActiveGroupRole.mockResolvedValue('member');
+      repository.findGroupStanding.mockResolvedValue('member');
 
       const result = await service.getEventDetail('e1', 'u9', now);
 
@@ -682,7 +704,7 @@ describe('EventsService.getEventDetail', () => {
       await expect(
         service.getEventDetail('e1', 'u1', now),
       ).resolves.toMatchObject({ id: 'e1' });
-      expect(repository.findActiveGroupRole).not.toHaveBeenCalled();
+      expect(repository.findGroupStanding).not.toHaveBeenCalled();
     });
 
     it('without a group is 404 for anyone but its organizer', async () => {
@@ -1012,12 +1034,12 @@ describe('EventsService.cancelEvent', () => {
 
   it("any admin of the event's group cancels it, not a regular member (B-055)", async () => {
     const admin = setup(groupEventDetail());
-    admin.repository.findActiveGroupRole.mockResolvedValue('admin');
+    admin.repository.findGroupStanding.mockResolvedValue('admin');
     await admin.service.cancelEvent('e1', 'u9', 'Herna má zavřeno.', now);
     expect(admin.repository.cancelEvent).toHaveBeenCalled();
 
     const member = setup(groupEventDetail());
-    member.repository.findActiveGroupRole.mockResolvedValue('member');
+    member.repository.findGroupStanding.mockResolvedValue('member');
     await expect(
       member.service.cancelEvent('e1', 'u9', 'Nechci', now),
     ).rejects.toThrow(ForbiddenException);
@@ -1059,7 +1081,7 @@ describe('EventsService participation', () => {
     repository.findEventDetail.mockResolvedValue(detail);
     repository.findApprovedParticipants.mockResolvedValue(participants);
     repository.findParticipationStatus.mockResolvedValue(null);
-    repository.findActiveGroupRole.mockResolvedValue(null);
+    repository.findGroupStanding.mockResolvedValue(null);
     const notifications = mock<NotificationService>();
     return {
       repository,
@@ -1286,7 +1308,7 @@ describe('EventsService.updateEvent', () => {
     ).toEqual({ ok: true, data: { emailOnJoin: false } });
 
     const admin = setup(groupEventDetail({ emailOnJoin: true }));
-    admin.repository.findActiveGroupRole.mockResolvedValue('admin');
+    admin.repository.findGroupStanding.mockResolvedValue('admin');
     expect(
       (await admin.service.getEventDetail('e1', 'u9', now)).emailOnJoin,
     ).toBeNull();
@@ -1312,12 +1334,12 @@ describe('EventsService.updateEvent', () => {
 
   it("any admin of the event's group changes it, not a regular member (B-055)", async () => {
     const admin = setup(groupEventDetail());
-    admin.repository.findActiveGroupRole.mockResolvedValue('admin');
+    admin.repository.findGroupStanding.mockResolvedValue('admin');
     await admin.service.updateEvent('e1', 'u9', { title: 'Nově' }, now);
     expect(admin.repository.updateEvent).toHaveBeenCalled();
 
     const member = setup(groupEventDetail());
-    member.repository.findActiveGroupRole.mockResolvedValue('member');
+    member.repository.findGroupStanding.mockResolvedValue('member');
     await expect(
       member.service.updateEvent('e1', 'u9', { title: 'Nově' }, now),
     ).rejects.toThrow(ForbiddenException);
@@ -1529,7 +1551,7 @@ describe('EventsService: the waitlist (PO-08, #547)', () => {
   it('an admin of the group manages the event: refused like the organizer (review #550)', async () => {
     const { repository, service } = setup();
     repository.findEventDetail.mockResolvedValue(groupEventDetail());
-    repository.findActiveGroupRole.mockResolvedValue('admin');
+    repository.findGroupStanding.mockResolvedValue('admin');
     repository.joinWaitlist.mockImplementation(async (_e, _u, decide) =>
       decide(fullState()),
     );
@@ -1598,13 +1620,13 @@ describe('EventsService.getParticipants', () => {
 
   it("any admin of the event's group gets them too, a regular member 403 (B-055)", async () => {
     const admin = setup(groupEventDetail());
-    admin.repository.findActiveGroupRole.mockResolvedValue('admin');
+    admin.repository.findGroupStanding.mockResolvedValue('admin');
     await expect(
       admin.service.getParticipants('e1', 'u9', now),
     ).resolves.toEqual({ participants, requests });
 
     const member = setup(groupEventDetail());
-    member.repository.findActiveGroupRole.mockResolvedValue('member');
+    member.repository.findGroupStanding.mockResolvedValue('member');
     await expect(
       member.service.getParticipants('e1', 'u9', now),
     ).rejects.toThrow(ForbiddenException);
@@ -1661,7 +1683,7 @@ describe('EventsService.getGroupEvents (B-055)', () => {
 
   it('loads the upcoming and the past section, with the limit', async () => {
     const { repository, service } = setup();
-    repository.findActiveGroupRole.mockResolvedValue(null);
+    repository.findGroupStanding.mockResolvedValue(null);
 
     const result = await service.getGroupEvents('g1', 'u9', now);
 
@@ -1682,11 +1704,11 @@ describe('EventsService.getGroupEvents (B-055)', () => {
     'an active %s gets the members-only events too',
     async (role) => {
       const { repository, service } = setup();
-      repository.findActiveGroupRole.mockResolvedValue(role);
+      repository.findGroupStanding.mockResolvedValue(role);
 
       await service.getGroupEvents('g1', 'u9', now);
 
-      expect(repository.findActiveGroupRole).toHaveBeenCalledWith('g1', 'u9');
+      expect(repository.findGroupStanding).toHaveBeenCalledWith('g1', 'u9');
       expect(repository.findGroupEvents).toHaveBeenCalledWith(
         expect.objectContaining({ includeMembersOnly: true }),
       );
@@ -1695,7 +1717,7 @@ describe('EventsService.getGroupEvents (B-055)', () => {
 
   it("adds the viewer's role to both sections in one query (QA-06)", async () => {
     const { repository, service } = setup();
-    repository.findActiveGroupRole.mockResolvedValue('member');
+    repository.findGroupStanding.mockResolvedValue('member');
     repository.findViewerParticipations.mockResolvedValue(
       new Map([['past', 'approved']]),
     );
@@ -1711,6 +1733,17 @@ describe('EventsService.getGroupEvents (B-055)', () => {
     expect(result.past[0]).toMatchObject({ viewerRole: 'approved' });
   });
 
+  it('a user the group blocked gets none of its events (#63)', async () => {
+    const { repository, service } = setup();
+    repository.findGroupStanding.mockResolvedValue('blocked');
+
+    await expect(service.getGroupEvents('g1', 'u9', now)).resolves.toEqual({
+      upcoming: [],
+      past: [],
+    });
+    expect(repository.findGroupEvents).not.toHaveBeenCalled();
+  });
+
   it('a visitor does not, and no membership is looked up', async () => {
     const { repository, service } = setup();
 
@@ -1718,7 +1751,7 @@ describe('EventsService.getGroupEvents (B-055)', () => {
 
     expect(repository.findViewerParticipations).not.toHaveBeenCalled();
 
-    expect(repository.findActiveGroupRole).not.toHaveBeenCalled();
+    expect(repository.findGroupStanding).not.toHaveBeenCalled();
     expect(repository.findGroupEvents).toHaveBeenCalledWith(
       expect.objectContaining({ includeMembersOnly: false }),
     );
@@ -1789,7 +1822,7 @@ describe('EventsService „Příště“ (#548, PO-15)', () => {
       repository.findEventDetail.mockResolvedValue(detail);
       repository.findApprovedParticipants.mockResolvedValue(participants);
       repository.findParticipationStatus.mockResolvedValue(participation);
-      repository.findActiveGroupRole.mockResolvedValue(null);
+      repository.findGroupStanding.mockResolvedValue(null);
       repository.isAdmin.mockResolvedValue(false);
       repository.findNextEventCandidates.mockResolvedValue(candidates);
       return {
@@ -2654,7 +2687,7 @@ describe('EventsService messages to the participants (#176)', () => {
     const repository = mock<EventRepository>();
     repository.findEventDetail.mockResolvedValue(detail);
     repository.findParticipationStatus.mockResolvedValue(null);
-    repository.findActiveGroupRole.mockResolvedValue(null);
+    repository.findGroupStanding.mockResolvedValue(null);
     repository.findMessages.mockResolvedValue([message]);
     repository.countMessages.mockResolvedValue(1);
     repository.countMessagesSince.mockResolvedValue(0);
@@ -2700,7 +2733,7 @@ describe('EventsService messages to the participants (#176)', () => {
 
     it("a group's member or admin, also without a count to send", async () => {
       const { repository, service } = setup(groupEvent());
-      repository.findActiveGroupRole.mockResolvedValue('admin');
+      repository.findGroupStanding.mockResolvedValue('admin');
 
       await expect(service.getMessages('e1', 'u7', later)).resolves.toEqual(
         expect.objectContaining({ remainingToday: null }),
@@ -2779,7 +2812,7 @@ describe('EventsService messages to the participants (#176)', () => {
       async (_who, participation, groupRole) => {
         const { repository, notifications, service } = setup(groupEvent());
         repository.findParticipationStatus.mockResolvedValue(participation);
-        repository.findActiveGroupRole.mockResolvedValue(groupRole);
+        repository.findGroupStanding.mockResolvedValue(groupRole);
 
         const error = await errorOf(
           service.sendMessage('e1', 'u9', input, later),
@@ -2998,12 +3031,12 @@ describe('EventsService.setEventImage (#77)', () => {
 
   it("any admin of the event's group may, not a regular member (B-055)", async () => {
     const admin = setup(groupEventDetail());
-    admin.repository.findActiveGroupRole.mockResolvedValue('admin');
+    admin.repository.findGroupStanding.mockResolvedValue('admin');
     await admin.service.setEventImage('e1', 'u9', PNG, now);
     expect(admin.repository.replaceImage).toHaveBeenCalled();
 
     const member = setup(groupEventDetail());
-    member.repository.findActiveGroupRole.mockResolvedValue('member');
+    member.repository.findGroupStanding.mockResolvedValue('member');
     await expect(
       member.service.setEventImage('e1', 'u9', PNG, now),
     ).rejects.toThrow(ForbiddenException);
@@ -3086,7 +3119,7 @@ describe('EventsService and the superadmin (#308)', () => {
     repository.findEventDetail.mockResolvedValue(detail);
     repository.findApprovedParticipants.mockResolvedValue(participants);
     repository.findParticipationStatus.mockResolvedValue(null);
-    repository.findActiveGroupRole.mockResolvedValue(null);
+    repository.findGroupStanding.mockResolvedValue(null);
     repository.isAdmin.mockImplementation(async (id) => id === 'u-admin');
     repository.catalogRefsExist.mockResolvedValue({
       activity: true,
@@ -3378,7 +3411,7 @@ describe('EventsService: saved events (PO-07, #546)', () => {
     const repository = mock<EventRepository>();
     repository.findEventDetail.mockResolvedValue(detail);
     repository.findParticipationStatus.mockResolvedValue(null);
-    repository.findActiveGroupRole.mockResolvedValue(null);
+    repository.findGroupStanding.mockResolvedValue(null);
     repository.isAdmin.mockResolvedValue(false);
     repository.isEventSaved.mockResolvedValue(false);
     return {
@@ -3434,7 +3467,7 @@ describe('EventsService: saved events (PO-07, #546)', () => {
     const { repository, service } = setup(
       groupEventDetail({ visibility: 'members' }),
     );
-    repository.findActiveGroupRole.mockResolvedValue('member');
+    repository.findGroupStanding.mockResolvedValue('member');
 
     await service.saveEvent('e1', 'u9', now);
 

@@ -59,6 +59,7 @@ import {
 import { Config } from '@/shared/config/config.service';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
+import { notBlockedInGroupWhere } from './blocked-group-where';
 import { buildGroupEventsWhere } from './group-events-where';
 import { buildMyEventsWhere } from './my-events-where';
 import { buildNextEventsWhere } from './next-events-where';
@@ -103,15 +104,15 @@ async function rearmWaitlistWhenFull(
  * row locked until the transaction ends (#266): leaving deletes that row, so
  * it waits, or this waits for it and finds nothing.
  */
-async function hasActiveMembershipLocked(
+async function membershipStatusLocked(
   tx: Prisma.TransactionClient,
   groupId: string,
   userId: string,
-): Promise<boolean> {
+): Promise<string | null> {
   const rows = await tx.$queryRaw<{ status: string }[]>`
     SELECT "status"::text AS "status" FROM "group_member"
     WHERE "groupId" = ${groupId} AND "userId" = ${userId} FOR SHARE`;
-  return rows[0]?.status === 'active';
+  return rows[0]?.status ?? null;
 }
 
 // What the list and the detail both show of an event (and the profile's event cards, #178).
@@ -124,6 +125,9 @@ export const publicEventInclude = {
     select: { participations: { where: { status: 'approved' } } },
   },
 } satisfies Prisma.EventInclude;
+
+/** Where a user stands in a group (`findGroupStanding`, #63). */
+export type GroupStanding = 'admin' | 'member' | 'blocked' | null;
 
 export type PublicEventRow = Prisma.EventGetPayload<{
   include: typeof publicEventInclude;
@@ -321,7 +325,14 @@ export class EventRepository {
   }): Promise<MyEvent[]> {
     const { tab, userId, now } = query;
     const events = await this.prisma.event.findMany({
-      where: buildMyEventsWhere(tab, userId, now),
+      // a group that blocked me shows me none of its events (#63), my history
+      // and bookmarks included: their detail is 404 for me
+      where: {
+        AND: [
+          buildMyEventsWhere(tab, userId, now),
+          notBlockedInGroupWhere(userId),
+        ],
+      },
       include: {
         ...publicEventInclude,
         participations: {
@@ -979,17 +990,19 @@ export class EventRepository {
   }
 
   /**
-   * The user's role in the group while their membership is active; null for
-   * a pending, blocked or no membership.
+   * Where the user stands in the group: their role while the membership is
+   * active, `blocked` when an admin blocked them (#63) — they see none of
+   * the group's events — and null for a pending or no membership.
    */
-  async findActiveGroupRole(
+  async findGroupStanding(
     groupId: string,
     userId: string,
-  ): Promise<'admin' | 'member' | null> {
+  ): Promise<GroupStanding> {
     const member = await this.prisma.groupMember.findUnique({
       where: { groupId_userId: { groupId, userId } },
       select: { role: true, status: true },
     });
+    if (member?.status === 'blocked') return 'blocked';
     return member?.status === 'active' ? member.role : null;
   }
 
@@ -1023,9 +1036,12 @@ export class EventRepository {
 
 /**
  * What joining and waiting decide on (B-031, PO-08), read inside the caller's
- * transaction with the event's row locked. A members-only event checks the
- * membership with its row locked (`FOR SHARE`) before the event (#266);
- * see `EventRepository.join`. Null when the event doesn't exist.
+ * transaction with the event's row locked. Any group's event checks the
+ * membership with its row locked (`FOR SHARE`) before the event (#266): a
+ * members-only one needs an active membership, and none takes someone the
+ * group blocked (#63) — a block at the same moment either waits for the join
+ * and then withdraws it, or is seen here. See `EventRepository.join`. Null
+ * when the event doesn't exist.
  */
 async function readJoinStateLocked(
   tx: Prisma.TransactionClient,
@@ -1038,11 +1054,16 @@ async function readJoinStateLocked(
     select: { visibility: true, groupId: true, organizerUserId: true },
   });
   if (!target) return null;
+  const membership =
+    target.groupId && target.organizerUserId !== userId
+      ? await membershipStatusLocked(tx, target.groupId, userId)
+      : null;
   const isOutsideGroup =
-    target.visibility === 'members' &&
-    target.groupId !== null &&
-    target.organizerUserId !== userId &&
-    !(await hasActiveMembershipLocked(tx, target.groupId, userId));
+    membership === 'blocked' ||
+    (target.visibility === 'members' &&
+      target.groupId !== null &&
+      target.organizerUserId !== userId &&
+      membership !== 'active');
   await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
   const event = await tx.event.findUnique({
     where: { id: eventId },

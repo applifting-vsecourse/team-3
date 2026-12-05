@@ -1,6 +1,7 @@
 import { Prisma } from '@/generated/prisma/client';
 import { PublicEventFilters } from '@/modules/event/domain/event';
 import { eventOverWhere } from '@/modules/event/domain/event-over';
+import { notBlockedInGroupWhere } from './blocked-group-where';
 import { buildPublicEventsWhere } from './public-events-where';
 
 const now = new Date('2026-10-23T08:00:00.000Z');
@@ -17,6 +18,16 @@ const conditionsOf = (filters: PublicEventFilters): Prisma.EventWhereInput[] =>
 describe('buildPublicEventsWhere', () => {
   it('without filters returns only published, public, upcoming events', () => {
     expect(buildPublicEventsWhere({}, now)).toEqual({ AND: [VISIBLE_ONLY] });
+  });
+
+  it('a signed-in viewer never gets the events of a group that blocked them (#63)', () => {
+    expect(conditionsOf({ viewerId: 'u-jakub' })).toEqual([
+      VISIBLE_ONLY,
+      notBlockedInGroupWhere('u-jakub'),
+    ]);
+    expect(conditionsOf({ past: true, viewerId: 'u-jakub' })).toContainEqual(
+      notBlockedInGroupWhere('u-jakub'),
+    );
   });
 
   // Past (startsAt <= now), cancelled / hidden / deleted (status), private and

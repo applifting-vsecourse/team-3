@@ -911,6 +911,40 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     expect(sentTo(email)).toEqual([jana.email]);
   });
 
+  it.each([
+    ['removed' as const, 'group_member_removed'],
+    ['blocked' as const, 'group_member_blocked'],
+  ])(
+    'a member the admin %s hears of it in the centre and by e-mail, whatever the switches (#63)',
+    async (outcome, type) => {
+      const { repository, email, service } = setup();
+      repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+      // every switch off: no switch turns this one off (decided 4. 12., as #463)
+      repository.findRecipients.mockResolvedValue([
+        { ...jana, emailRequests: false, emailEventUpdates: false },
+      ]);
+
+      await service.deliver({
+        type: 'group-member-removed',
+        groupId: 'g1',
+        userId: 'u2',
+        outcome,
+      });
+
+      expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
+      expect(repository.createInApp).toHaveBeenCalledWith(
+        ['u2'],
+        expect.objectContaining({ type, targetType: 'group', targetId: 'g1' }),
+      );
+      expect(sentTo(email)).toEqual([jana.email]);
+      expect(email.sendEmail.mock.calls[0]![1]).toBe(
+        outcome === 'blocked'
+          ? 'Zablokování ve skupině: Florbal'
+          : 'Už nejsi ve skupině: Florbal',
+      );
+    },
+  );
+
   it('a deactivated group: every active member, admins too, but not who deactivated it (#463)', async () => {
     const { repository, email, service } = setup();
     repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });

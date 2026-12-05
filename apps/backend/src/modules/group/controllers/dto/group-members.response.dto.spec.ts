@@ -15,7 +15,11 @@ describe('GroupMembersResponseDto.fromDomain', () => {
 
     expect(
       GroupMembersResponseDto.fromDomain(
-        { requests: [withMore], members: [] },
+        {
+          requests: [withMore],
+          members: [],
+          blocked: [{ ...withMore, userId: 'u-karel', message: null }],
+        },
         new Set(['u-jakub']),
       ),
     ).toEqual({
@@ -30,6 +34,17 @@ describe('GroupMembersResponseDto.fromDomain', () => {
         },
       ],
       members: [],
+      // #63 with #346: a blocked user's full name only to whom they are close
+      blocked: [
+        {
+          userId: 'u-karel',
+          nickname: 'Kuba',
+          fullName: null,
+          role: 'member',
+          since,
+          message: null,
+        },
+      ],
     });
   });
 });
