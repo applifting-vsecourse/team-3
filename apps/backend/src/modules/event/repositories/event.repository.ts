@@ -32,8 +32,8 @@ import {
   JoinDecision,
   JoinState,
   ParticipationRefusal,
-  RemovalDecision,
   ParticipationStatus,
+  RemovalDecision,
   RequestsState,
 } from '@/modules/event/domain/participation';
 import {

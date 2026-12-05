@@ -49,10 +49,10 @@ import { canSeeParticipants } from '@/modules/event/domain/participant-visibilit
 import {
   decideJoin,
   decideLeave,
-  decideRequests,
   decideRemove,
-  RemovalRefusal,
+  decideRequests,
   ParticipationRefusal,
+  RemovalRefusal,
   type ParticipationStatus,
 } from '@/modules/event/domain/participation';
 import { startOfPragueDayOf } from '@/modules/event/domain/prague-day';

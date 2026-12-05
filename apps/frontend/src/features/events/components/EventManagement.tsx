@@ -253,15 +253,17 @@ export function EventManagement({
                         )
                     }
                     onDecide={(request, decision) =>
-                      decide.mutateAsync({ userId: request.id, decision }).then(
-                        () =>
-                          toast.success(
-                            decision === "approve"
-                              ? `Schváleno: ${personLabel(request)}`
-                              : `Zamítnuto: ${personLabel(request)}`,
-                          ),
-                        showError,
-                      )
+                      decide
+                        .mutateAsync({ userId: request.id, decision })
+                        .then(
+                          () =>
+                            toast.success(
+                              decision === "approve"
+                                ? `Schváleno: ${personLabel(request)}`
+                                : `Zamítnuto: ${personLabel(request)}`,
+                            ),
+                          showError,
+                        )
                     }
                   />
                 </div>

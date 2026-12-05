@@ -291,7 +291,9 @@ describe("ManagedRequests (#53)", () => {
       screen.getByRole("checkbox", { name: "Vybrat žádost: Jakub K. (Jakub Král)" }),
     )
     expect(screen.getByRole("button", { name: "Schválit vybrané (1)" })).toBeEnabled()
-    await userEvent.click(screen.getByRole("checkbox", { name: "Vybrat žádost: Eva M. (Eva Malá)" }))
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Vybrat žádost: Eva M. (Eva Malá)" }),
+    )
 
     expect(screen.getByRole("button", { name: "Schválit vybrané (2)" })).toBeDisabled()
     expect(screen.getByRole("status")).toHaveTextContent("Najednou se neschválí žádná")

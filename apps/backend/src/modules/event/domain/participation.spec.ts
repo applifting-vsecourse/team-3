@@ -1,8 +1,8 @@
 import {
   decideJoin,
   decideLeave,
-  decideRequests,
   decideRemove,
+  decideRequests,
   JoinState,
   NO_NEW_REQUEST_STATUSES,
   RequestsState,
