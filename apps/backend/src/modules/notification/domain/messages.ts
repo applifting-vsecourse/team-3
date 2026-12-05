@@ -619,8 +619,8 @@ export const composeGroupMemberRemovedMessage = (
         heading: 'Zablokování ve skupině',
         paragraphs: [
           first,
-          // not everyone had any (an applicant mostly not): said as a condition (review #610)
-          'Pokud máš přihlášky na nadcházející akce skupiny, zrušily se. Do skupiny se nemůžeš přidat ani požádat o členství.',
+          // not everyone had any (an applicant mostly not): „případné“ (reviews #610)
+          'Případné přihlášky na nadcházející akce skupiny se zrušily. Do skupiny se nemůžeš přidat ani požádat o členství.',
         ],
         details: [],
         quote: null,
@@ -638,7 +638,7 @@ export const composeGroupMemberRemovedMessage = (
       heading: 'Už nejsi ve skupině',
       paragraphs: [
         first,
-        'Pokud máš přihlášky na nadcházející akce skupiny jen pro členy, zrušily se; přihlášky na veřejné akce zůstávají. Do skupiny se můžeš vrátit stejně jako kdokoli jiný.',
+        'Případné přihlášky na nadcházející akce skupiny jen pro členy se zrušily, přihlášky na veřejné akce zůstávají. Do skupiny se můžeš vrátit stejně jako kdokoli jiný.',
       ],
       details: [],
       quote: null,
