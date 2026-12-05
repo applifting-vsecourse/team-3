@@ -111,7 +111,7 @@ export function GroupMembershipAction({
     // #469: one row — the status, leaving as a quiet secondary behind a confirmation, and the
     // primary for what a member does next: bring someone along. A-08e had „Odejít ze skupiny“ as
     // the bar's only button with a sentence under it, about 170 px over the bottom navigation.
-    // under 380 px „Odejít“ is its icon alone (as „Hledat“ on /akce). The primary takes the rest
+    // under 410 px „Odejít“ is its icon alone — with its word the row wrapped even on a 390 px phone. The primary takes the rest
     // of the row, so wherever it doesn't fit (320 px, 380–383 px) it wraps below, full width,
     // instead of overflowing or standing alone on the right (review #578)
     return (
@@ -302,12 +302,12 @@ function LeaveGroupButton({ isPending, onConfirm }: { isPending: boolean; onConf
         <Button
           variant="ghost"
           // DESIGN › Accessibility: a 40 px target on a phone
-          className="h-11 px-3 max-[379px]:w-11"
+          className="h-11 px-3 max-[409px]:w-11"
           aria-label="Odejít ze skupiny"
           disabled={isPending}
         >
           {isPending ? <Loader2 className="animate-spin" /> : <LogOut />}
-          <span className="max-[379px]:sr-only">Odejít</span>
+          <span className="max-[409px]:sr-only">Odejít</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
