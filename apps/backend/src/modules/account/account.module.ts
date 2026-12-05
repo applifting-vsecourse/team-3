@@ -6,6 +6,7 @@ import { PersonModule } from '@/modules/person/person.module';
 import { AuthModule } from '@/shared/auth/auth.module';
 import { Module } from '@nestjs/common';
 import { AccountController } from './controllers/account.controller';
+import { AgeConfirmationController } from './controllers/age-confirmation.controller';
 import { AccountRepository } from './repositories/account.repository';
 import { AccountService } from './services/account.service';
 
@@ -21,7 +22,7 @@ import { AccountService } from './services/account.service';
     NotificationModule,
     PersonModule,
   ],
-  controllers: [AccountController],
+  controllers: [AccountController, AgeConfirmationController],
   providers: [AccountRepository, AccountService],
 })
 export class AccountModule {}
