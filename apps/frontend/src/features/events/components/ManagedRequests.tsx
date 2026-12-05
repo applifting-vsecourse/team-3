@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { Check, RefreshCw, X } from "lucide-react"
 
+import { ROUTES } from "@/app/routes"
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { formatRequestTime } from "@/components/RequestDecision/formatRequestTime"
 import { RejectRequestDialog } from "@/components/RequestDecision/RejectRequestDialog"
@@ -122,7 +123,7 @@ export function ManagedRequests({
             <p className="text-sm text-muted-foreground">
               Akce je plná. Schválit půjde, až se uvolní místo nebo{" "}
               <Link
-                to="/akce/$eventId/upravit"
+                to={ROUTES.editEvent}
                 params={{ eventId }}
                 className="font-medium text-foreground underline underline-offset-4"
               >

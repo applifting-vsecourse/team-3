@@ -30,6 +30,17 @@ describe("the pages behind the sign-up's consents (#153)", () => {
     },
   )
 
+  // review #611: the export and the deletion are on Můj profil, not in the profile's edit
+  it("sends each right where it really is", async () => {
+    await renderWithRouter(<PrivacyNotice />)
+
+    expect(screen.getByRole("link", { name: "úpravě profilu" })).toHaveAttribute(
+      "href",
+      "/profil/upravit",
+    )
+    expect(screen.getByRole("link", { name: "svém profilu" })).toHaveAttribute("href", "/profil")
+  })
+
   // #370: opened from the sign-up's consent in a new tab, without history
   it.each([<TermsOfUse key="terms" />, <PrivacyNotice key="privacy" />])(
     "has a way back",
