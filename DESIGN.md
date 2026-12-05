@@ -68,7 +68,7 @@ Tokens under `color/_archiv/*` in Figma belong to archived screens only — do n
 
 ## Spacing
 
-Use the scale only: `1, 2, 3, 4, 5, 6, 8, 12, 16` (Tailwind units — 4px…64px; `5` = 20 px is Figma's padding of the grid card and the band). No arbitrary values like `p-[13px]`. Related things get `gap-2`/`gap-3`; separate blocks get `gap-6`/`gap-8`. Half steps (`0.5`, `1.5`, `2.5`, `3.5`) only inside the small brand components where Figma sets them — the date tile, the „min. N“ pill, a tile's corner inset, the gap between two lines of a label — never for layout.
+Use the scale only: `1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 24` (Tailwind units — 4px…96px; `5` = 20 px is Figma's padding of the grid card and the band; `7` = 28 px the gap between home sections on desktop; `10` = 40 px the page's side margin from `md`, the header's own inset; `24` = 96 px between the landing page's sections and on the error page). Padding, margin and gap off the scale fail `tokens.test.ts`; the few steps Figma sets inside one component (`9` the icon inset of a search field and the band's bottom padding, `11` and `14` the „Jak to funguje“ panel, `18` the landing band) are listed there per file. The room for the phone's bottom navigation is `pb-bottom-nav` (96 px, a token), set by `PAGE_WITH_NAV` — never a hand-written `pb-24`. No arbitrary values like `p-[13px]`. Related things get `gap-2`/`gap-3`; separate blocks get `gap-6`/`gap-8`. Half steps (`0.5`, `1.5`, `2.5`, `3.5`) only inside the small brand components where Figma sets them — the date tile, the „min. N“ pill, a tile's corner inset, the gap between two lines of a label — never for layout.
 
 ## Type
 

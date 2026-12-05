@@ -7,7 +7,7 @@ import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
-import { PAGE } from "@/lib/pageLayout"
+import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 export type MySection = "akce" | "skupiny"
@@ -70,11 +70,8 @@ export function MyPage({ section, description, create, children }: MyPageProps) 
         </PageBand>
         <TabsContent
           value={section}
-          className={cn(
-            PAGE,
-            // the floating primary must not cover the last card
-            "gap-5 pb-24",
-          )}
+          // the bottom navigation and the floating primary must not cover the last card
+          className={cn(PAGE_WITH_NAV, "gap-5")}
         >
           {children}
         </TabsContent>
