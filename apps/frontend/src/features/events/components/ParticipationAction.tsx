@@ -262,7 +262,13 @@ export function ParticipationAction({
       {waitlist && event.isOnWaitlist && !event.isFull && event.myParticipation === null ? (
         <>
           {/* ties „Přijdu“ to the upozornění that brought them here (review #550) */}
-          <Note>Uvolnilo se místo. Dostane ho, kdo se přihlásí první.</Note>
+          <Note>
+            Uvolnilo se místo.{" "}
+            {/* with approval nobody gets it by being first: the organizer decides (#53) */}
+            {event.approvalMode === "approval"
+              ? "Pošli žádost, rozhodne organizátor."
+              : "Dostane ho, kdo se přihlásí první."}
+          </Note>
           <LeaveWaitlistButton
             isPending={isPending || waitlist.isPending}
             onLeave={waitlist.onLeave}
