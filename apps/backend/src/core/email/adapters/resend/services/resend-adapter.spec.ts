@@ -8,6 +8,11 @@ jest.mock('resend', () => ({
 }));
 
 describe('Resend sender', () => {
+  beforeEach(() => {
+    mockSend.mockReset();
+    jest.mocked(Resend).mockClear();
+  });
+
   afterEach(() => {
     jest.restoreAllMocks();
   });
