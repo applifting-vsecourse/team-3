@@ -147,7 +147,7 @@ export function GroupMembershipAction({
         </Alert>
         {/* a mistaken or reconsidered request is withdrawn before an admin decides */}
         <WithdrawRequestButton
-          isRecruitingPaused={group.recruitingPaused}
+          isRecruitingPaused={group.recruitingPaused === true}
           isPending={leave.isPending}
           onConfirm={() =>
             leave.mutate(undefined, {
