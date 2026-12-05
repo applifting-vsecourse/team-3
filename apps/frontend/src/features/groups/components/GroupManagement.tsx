@@ -397,6 +397,17 @@ function RequestList({
  * group kept passes it on and may then leave — the last admin can't. Afterwards the viewer is
  * a member, so the management is no longer theirs: back to the group's page.
  */
+/**
+ * „Člen skupiny · přes odkaz“ (#352): whoever came through an invite nobody approved, so the
+ * admins can tell — and remove someone they didn't mean to invite.
+ */
+const memberDescription = (member: GroupMemberEntry): string => {
+  const role = member.role === "admin" ? "Správce skupiny" : "Člen skupiny"
+  if (member.joinedVia === "link") return `${role} · přes odkaz s pozvánkou`
+  if (member.joinedVia === "email") return `${role} · přes pozvánku e-mailem`
+  return role
+}
+
 function MemberList({
   groupId,
   members,
@@ -443,7 +454,7 @@ function MemberList({
               name={member.nickname}
               fullName={member.fullName}
               userId={member.userId}
-              description={member.role === "admin" ? "Správce skupiny" : "Člen skupiny"}
+              description={memberDescription(member)}
               actions={
                 member.role === "member" ? (
                   <>

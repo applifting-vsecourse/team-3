@@ -102,7 +102,9 @@ function AcceptGroupInvite({ code }: { code: string }) {
             <AlertTitle>
               {errorCode === "MEMBER_BLOCKED"
                 ? "Do skupiny se přidat nemůžeš"
-                : "Do skupiny se nepodařilo přidat"}
+                : errorCode === "GROUP_INVITE_OTHER_EMAIL"
+                  ? "Pozvánka je pro jiný účet"
+                  : "Do skupiny se nepodařilo přidat"}
             </AlertTitle>
             <AlertDescription className="flex flex-col items-start gap-3">
               <span>
@@ -110,7 +112,7 @@ function AcceptGroupInvite({ code }: { code: string }) {
                   ? "Správce skupiny tě zablokoval, takže ti pozvánka nepomůže."
                   : accept.error.message}
               </span>
-              {errorCode === "MEMBER_BLOCKED" ? null : (
+              {errorCode === "MEMBER_BLOCKED" || errorCode === "GROUP_INVITE_OTHER_EMAIL" ? null : (
                 <Button
                   variant="outline"
                   className="min-h-10"

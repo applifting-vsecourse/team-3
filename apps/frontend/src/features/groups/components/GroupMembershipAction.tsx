@@ -1,4 +1,5 @@
 import { useState, type ComponentProps } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Check, Info, Loader2, LogOut, Plus, X } from "lucide-react"
 import { toast } from "sonner"
@@ -19,6 +20,7 @@ import {
 } from "@/components/ui/dialog"
 import { personLabel } from "@/lib/person"
 
+import { groupInviteLookupQueryOptions } from "@/features/groups/api/groupInviteQueryOptions"
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 import { ShareGroupInviteButton } from "@/features/groups/components/ShareGroupInviteButton"
@@ -223,6 +225,9 @@ function approverSentence(admins: GroupDetail["admins"]): string {
  */
 function InvitedJoin({ code, isSignedIn }: { code: string; isSignedIn: boolean }) {
   const accept = useAcceptGroupInvite(code)
+  // cached from the invite's page; a personal invite says whose account it needs
+  const lookup = useQuery(groupInviteLookupQueryOptions(code))
+  const isPersonal = lookup.data?.kind === "email"
   return (
     <div className="flex flex-col gap-2">
       {isSignedIn ? (
@@ -249,7 +254,9 @@ function InvitedJoin({ code, isSignedIn }: { code: string; isSignedIn: boolean }
         </MainButton>
       )}
       <p className="text-sm text-muted-foreground">
-        Máš pozvánku od správce, přidáš se bez schvalování.
+        {isPersonal
+          ? "Máš osobní pozvánku od správce, přidáš se bez schvalování. Přihlas se nebo se zaregistruj s adresou, na kterou přišla."
+          : "Máš pozvánku od správce, přidáš se bez schvalování."}
       </p>
     </div>
   )
