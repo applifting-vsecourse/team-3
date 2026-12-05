@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { isPremiumEnabled } from "@/config/env"
-
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import { DailyLimitReached } from "@/features/partners/components/DailyLimitReached"

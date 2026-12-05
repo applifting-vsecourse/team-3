@@ -214,7 +214,8 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
                   </Button>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Platba je jen simulovaná, nic se neplatí. Topování i propagaci použiješ v detailu své akce.
+                  Platba je jen simulovaná, nic se neplatí. Topování i propagaci použiješ v detailu
+                  své akce.
                 </p>
               </div>
             </div>
