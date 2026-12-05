@@ -26,6 +26,7 @@ import { DeactivateGroupButton } from "@/features/groups/components/DeactivateGr
 import { GroupCard } from "@/features/groups/components/GroupCard"
 import { GroupManagement } from "@/features/groups/components/GroupManagement"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
+import { RecruitingPauseSwitch } from "@/features/groups/components/RecruitingPauseSwitch"
 import { SendAnnouncementButton } from "@/features/groups/components/SendAnnouncementButton"
 import { ShareGroupInviteButton } from "@/features/groups/components/ShareGroupInviteButton"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
@@ -150,10 +151,12 @@ function ManageGroupPage() {
                   ) : null}
                 </div>
               ) : null}
+              <RecruitingPauseSwitch group={group} />
             </section>
             <div className="md:col-start-2 md:row-span-2 md:row-start-1">
               <GroupManagement
                 groupId={groupId}
+                isRecruitingPaused={group.recruitingPaused}
                 aloneNextStep={
                   <ManagementSteps
                     steps={groupEmptySteps(group.type)}

@@ -100,6 +100,12 @@ export class GroupResponseDto {
   })
   viewerMembership!: ViewerMembershipDto | null;
 
+  @ApiProperty({
+    description:
+      '„Nenabíráme nové členy“ (#606): not in the list, nobody new joins or asks',
+  })
+  recruitingPaused!: boolean;
+
   static fromDomain(group: GroupSummary): GroupResponseDto {
     return {
       id: group.id,
@@ -110,6 +116,7 @@ export class GroupResponseDto {
       memberCount: group.memberCount,
       imageKey: group.imageKey,
       viewerMembership: group.viewerMembership ?? null,
+      recruitingPaused: group.recruitingPaused,
     };
   }
 }

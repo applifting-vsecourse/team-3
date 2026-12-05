@@ -35,10 +35,13 @@ type GroupMembershipActionProps = {
 
 const showError = (error: Error) => toast.error(error.message)
 
+const NOT_RECRUITING = "Skupina teď nenabírá nové členy"
+
 /**
  * The one main action of the group page, by the viewer's relation to the
  * group (Figma: A-08 · Stavy tlačítka skupiny, B-053). A deactivated group
- * only says so (#54); a block (#63) offers nothing.
+ * only says so (#54); a block (#63) offers nothing; a group that paused
+ * recruiting (#606) says so to whoever is neither in nor waiting.
  */
 export function GroupMembershipAction({
   group,
@@ -52,6 +55,15 @@ export function GroupMembershipAction({
 
   if (group.status !== "active") return <InactiveGroupNotice />
   if (!hasMembershipAction(group)) return null
+
+  if (group.recruitingPaused && !membership) {
+    return (
+      <Alert variant="info">
+        <Info aria-hidden />
+        <AlertTitle>{NOT_RECRUITING}</AlertTitle>
+      </Alert>
+    )
+  }
 
   if (!isSignedIn) {
     return (

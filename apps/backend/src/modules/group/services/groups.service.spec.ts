@@ -37,6 +37,7 @@ const aGroup = (id: string): GroupDetail => ({
   status: 'active',
   admins: [{ id: 'u-petra', name: 'Petra Nováková', nickname: 'Petra' }],
   viewerMembership: null,
+  recruitingPaused: false,
 });
 
 const setup = (): {
@@ -218,6 +219,56 @@ describe('GroupsService', () => {
       { type: 'public' },
       { approvePending: true },
     );
+  });
+
+  describe('paused recruiting (#606)', () => {
+    it('an admin turns it on; waiting requests are not approved or removed', async () => {
+      const { repository, service } = setup();
+      repository.findGroupById.mockResolvedValue(aGroup('g1'));
+      repository.isActiveAdmin.mockResolvedValue(true);
+
+      await service.updateGroup('g1', { recruitingPaused: true }, 'u-petra');
+
+      expect(repository.updateGroup).toHaveBeenCalledWith(
+        'g1',
+        { recruitingPaused: true },
+        { approvePending: false },
+      );
+      expect(repository.rejectRequest).not.toHaveBeenCalled();
+    });
+
+    it('joining is refused with 409 and nothing is written or sent', async () => {
+      const { repository, notifications, service } = setup();
+      repository.findGroupById.mockResolvedValue({
+        ...aGroup('g1'),
+        recruitingPaused: true,
+      });
+
+      await expect(service.join('g1', 'u-jakub', 'Ahoj')).rejects.toMatchObject(
+        {
+          response: { code: 'GROUP_NOT_RECRUITING' },
+        },
+      );
+      expect(repository.createMembership).not.toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
+
+    it('a waiting request can still be approved', async () => {
+      const { repository, service } = setup();
+      repository.findGroupById.mockResolvedValue({
+        ...aGroup('g1'),
+        recruitingPaused: true,
+      });
+      repository.isActiveAdmin.mockResolvedValue(true);
+      repository.findMembership.mockResolvedValue({
+        role: 'member',
+        status: 'pending',
+      });
+
+      await service.approveRequest('g1', 'u-petra', 'u-jakub');
+
+      expect(repository.approveRequest).toHaveBeenCalledWith('g1', 'u-jakub');
+    });
   });
 
   describe('join', () => {
