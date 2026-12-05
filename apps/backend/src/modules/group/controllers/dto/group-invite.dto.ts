@@ -1,23 +1,28 @@
 import {
-  GROUP_INVITE_DEFAULT_MAX_USES,
-  GROUP_INVITE_DEFAULT_VALID_DAYS,
-  GROUP_INVITE_MAX_USES_OPTIONS,
-  GROUP_INVITE_VALID_DAYS_OPTIONS,
-  type GroupInviteMaxUses,
-  type GroupInviteValidDays,
+  GROUP_INVITE_MAX_HOURS,
+  GROUP_INVITE_MAX_USES,
+  GROUP_INVITE_MIN_HOURS,
+  GROUP_INVITE_MIN_USES,
 } from '@/modules/group/domain/invite';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import {
-  IsEmail,
-  IsIn,
-  IsOptional,
-  IsString,
-  MaxLength,
-} from 'class-validator';
+import { IsEmail, IsInt, IsString, Max, MaxLength, Min } from 'class-validator';
 
-/** GET/POST /groups/:id/invite (#352): the group's shared link for its admins. */
-export class GroupInviteResponseDto {
+class InviteLinkCreatorDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({
+    description: 'The nickname, as any member sees an admin (#346)',
+  })
+  nickname!: string;
+}
+
+/** A shared link as the group's admins see it (#352). */
+export class GroupInviteLinkDto {
+  @ApiProperty()
+  id!: string;
+
   @ApiProperty({ example: 'q3Zr1hXkE0bLw9yT2vNcAa' })
   code!: string;
 
@@ -27,12 +32,9 @@ export class GroupInviteResponseDto {
   url!: string;
 
   @ApiProperty({
-    description: 'As the admin chose: 1, 7 or 14 days after it was created',
+    description: 'As the admin chose: 1 hour to 14 days after it was created',
   })
   expiresAt!: string;
-
-  @ApiProperty({ description: 'The link no longer works; create a new one' })
-  isExpired!: boolean;
 
   @ApiProperty({
     description: 'How many people may join through it',
@@ -44,37 +46,51 @@ export class GroupInviteResponseDto {
   useCount!: number;
 
   @ApiProperty({
-    description: 'Nobody more may join through it; create a new one',
+    type: InviteLinkCreatorDto,
+    nullable: true,
+    description: 'Who created it; null when their account is gone',
   })
-  isUsedUp!: boolean;
+  createdBy!: InviteLinkCreatorDto | null;
 }
 
-/** GET /groups/:id/invite: null when the group has no link (never created, or revoked). */
-export class GroupInviteStateResponseDto {
-  @ApiProperty({ type: GroupInviteResponseDto, nullable: true })
-  invite!: GroupInviteResponseDto | null;
+/** GET /groups/:id/invite-links */
+export class GroupInviteLinksResponseDto {
+  @ApiProperty({
+    type: [GroupInviteLinkDto],
+    description: 'The links that still work, newest first',
+  })
+  links!: GroupInviteLinkDto[];
 }
 
-/** POST /groups/:id/invite: how long it is valid and how many may join through it. */
-export class CreateGroupInviteDto {
-  @ApiPropertyOptional({
-    enum: GROUP_INVITE_VALID_DAYS_OPTIONS,
-    default: GROUP_INVITE_DEFAULT_VALID_DAYS,
+/** POST /groups/:id/invite-links: how long it is valid and how many may join through it. */
+export class CreateGroupInviteLinkDto {
+  @ApiProperty({
+    minimum: GROUP_INVITE_MIN_HOURS,
+    maximum: GROUP_INVITE_MAX_HOURS,
+    example: 168,
+    description: 'In hours: 1 hour to 14 days',
   })
-  @IsOptional()
-  @IsIn(GROUP_INVITE_VALID_DAYS_OPTIONS)
-  validDays?: GroupInviteValidDays;
+  @IsInt({ message: 'Platnost zadej celým číslem.' })
+  @Min(GROUP_INVITE_MIN_HOURS, { message: 'Odkaz musí platit aspoň hodinu.' })
+  @Max(GROUP_INVITE_MAX_HOURS, { message: 'Odkaz může platit nejvýš 14 dní.' })
+  validHours!: number;
 
-  @ApiPropertyOptional({
-    enum: GROUP_INVITE_MAX_USES_OPTIONS,
-    default: GROUP_INVITE_DEFAULT_MAX_USES,
+  @ApiProperty({
+    minimum: GROUP_INVITE_MIN_USES,
+    maximum: GROUP_INVITE_MAX_USES,
+    example: 10,
   })
-  @IsOptional()
-  @IsIn(GROUP_INVITE_MAX_USES_OPTIONS)
-  maxUses?: GroupInviteMaxUses;
+  @IsInt({ message: 'Počet lidí zadej celým číslem.' })
+  @Min(GROUP_INVITE_MIN_USES, {
+    message: 'Přes odkaz se musí moct přidat aspoň 1 člověk.',
+  })
+  @Max(GROUP_INVITE_MAX_USES, {
+    message: 'Přes odkaz se může přidat nejvýš 50 lidí.',
+  })
+  maxUses!: number;
 }
 
-/** POST /groups/:id/invite/email */
+/** POST /groups/:id/email-invites */
 export class SendGroupInviteEmailDto {
   @ApiProperty({ example: 'kamarad@example.cz', maxLength: 254 })
   @Transform(({ value }: { value: unknown }) =>
@@ -98,7 +114,7 @@ export class GroupEmailInviteDto {
   expiresAt!: string;
 }
 
-/** GET /groups/:id/invite/emails */
+/** GET /groups/:id/email-invites */
 export class GroupEmailInvitesResponseDto {
   @ApiProperty({ type: [GroupEmailInviteDto], description: 'Newest first' })
   invites!: GroupEmailInviteDto[];

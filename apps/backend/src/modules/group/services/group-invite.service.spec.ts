@@ -46,6 +46,7 @@ const group = (patch: Partial<GroupDetail> = {}): GroupDetail => ({
 
 const link: GroupInviteByCode = {
   kind: 'link',
+  id: 'l1',
   groupId: 'g1',
   groupStatus: 'active',
   expiresAt: inAWeek,
@@ -108,75 +109,118 @@ const codeOf = async (promise: Promise<unknown>): Promise<unknown> => {
 };
 
 describe('GroupInviteService (#352)', () => {
-  describe('the shared link', () => {
-    it('creates a link for the days and people the admin chose', async () => {
-      const { service, invites } = setup();
-      invites.replace.mockResolvedValue(true);
+  describe('the shared links', () => {
+    const stored = {
+      id: 'l1',
+      code: CODE,
+      expiresAt: inAWeek,
+      maxUses: 5,
+      useCount: 0,
+      createdBy: { id: 'admin', nickname: 'Jana N.' },
+    };
 
-      const invite = await service.create(
+    it('creates one more link for the hours and people the admin typed', async () => {
+      const { service, invites } = setup();
+      invites.createLink.mockResolvedValue(stored);
+
+      const link = await service.createLink(
         'g1',
         'admin',
-        { validDays: 7, maxUses: 5 },
+        { validHours: 7 * 24, maxUses: 5 },
         now,
       );
 
-      expect(invite).toMatchObject({
-        url: `https://hobbyhub.test/pozvanka-do-skupiny/${invite.code}`,
-        expiresAt: inAWeek,
-        maxUses: 5,
-        useCount: 0,
-        isExpired: false,
-        isUsedUp: false,
+      expect(link).toEqual({
+        ...stored,
+        url: `https://hobbyhub.test/pozvanka-do-skupiny/${CODE}`,
       });
-      expect(invites.replace).toHaveBeenCalledWith(
+      expect(invites.createLink).toHaveBeenCalledWith(
         'g1',
-        invite.code,
+        expect.any(String),
         inAWeek,
         5,
+        'admin',
+        now,
+      );
+    });
+
+    it('a link of two hours expires in two hours', async () => {
+      const { service, invites } = setup();
+      invites.createLink.mockResolvedValue(stored);
+
+      await service.createLink(
+        'g1',
+        'admin',
+        { validHours: 2, maxUses: 1 },
+        now,
+      );
+
+      expect(invites.createLink.mock.calls[0]![2]).toEqual(
+        new Date('2026-12-05T14:00:00.000Z'),
       );
     });
 
     it('draws again when a code is taken', async () => {
       const { service, invites } = setup();
-      invites.replace.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      invites.createLink
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(stored);
 
-      await service.create('g1', 'admin', { validDays: 1, maxUses: 1 }, now);
+      await service.createLink(
+        'g1',
+        'admin',
+        { validHours: 1, maxUses: 1 },
+        now,
+      );
 
-      expect(invites.replace).toHaveBeenCalledTimes(2);
+      expect(invites.createLink).toHaveBeenCalledTimes(2);
     });
 
-    it('says when the current link expired or is used up', async () => {
+    it('lists the links that still work, each with its address', async () => {
       const { service, invites } = setup();
-      invites.findByGroup.mockResolvedValue({
-        code: CODE,
-        expiresAt: inAWeek,
-        maxUses: 5,
-        useCount: 5,
-      });
+      invites.findActiveLinks.mockResolvedValue([stored]);
 
-      await expect(service.get('g1', 'admin', now)).resolves.toMatchObject({
-        useCount: 5,
-        isUsedUp: true,
-        isExpired: false,
+      await expect(service.listLinks('g1', 'admin', now)).resolves.toEqual([
+        { ...stored, url: `https://hobbyhub.test/pozvanka-do-skupiny/${CODE}` },
+      ]);
+    });
+
+    it('any admin revokes any link of the group; 404 when it is gone', async () => {
+      const { service, invites } = setup();
+      invites.revokeLink.mockResolvedValueOnce(true);
+      await service.revokeLink('g1', 'admin', 'l1');
+      expect(invites.revokeLink).toHaveBeenCalledWith('g1', 'l1');
+
+      invites.revokeLink.mockResolvedValueOnce(false);
+      await expect(
+        codeOf(service.revokeLink('g1', 'admin', 'l1')),
+      ).resolves.toEqual({
+        status: 404,
+        code: 'GROUP_INVITE_NOT_FOUND',
       });
     });
 
-    it('only an admin manages the link and the personal invites', async () => {
+    it('only an admin manages the links and the personal invites', async () => {
       const { service, groups, invites, email } = setup();
       groups.isActiveAdmin.mockResolvedValue(false);
 
       for (const call of [
-        service.get('g1', 'member', now),
-        service.create('g1', 'member', { validDays: 7, maxUses: 10 }, now),
-        service.revoke('g1', 'member'),
+        service.listLinks('g1', 'member', now),
+        service.createLink(
+          'g1',
+          'member',
+          { validHours: 24, maxUses: 10 },
+          now,
+        ),
+        service.revokeLink('g1', 'member', 'l1'),
         service.listEmailInvites('g1', 'member', now),
         service.sendByEmail('g1', 'member', 'a@b.cz', now),
         service.revokeEmailInvite('g1', 'member', 'i1', now),
       ]) {
         await expect(codeOf(call)).resolves.toMatchObject({ status: 403 });
       }
-      expect(invites.replace).not.toHaveBeenCalled();
-      expect(invites.revoke).not.toHaveBeenCalled();
+      expect(invites.createLink).not.toHaveBeenCalled();
+      expect(invites.revokeLink).not.toHaveBeenCalled();
       expect(email.sendEmail).not.toHaveBeenCalled();
     });
 
@@ -186,7 +230,12 @@ describe('GroupInviteService (#352)', () => {
 
       await expect(
         codeOf(
-          service.create('g1', 'admin', { validDays: 7, maxUses: 10 }, now),
+          service.createLink(
+            'g1',
+            'admin',
+            { validHours: 24, maxUses: 10 },
+            now,
+          ),
         ),
       ).resolves.toEqual({ status: 409, code: 'GROUP_INACTIVE' });
     });
@@ -240,13 +289,7 @@ describe('GroupInviteService (#352)', () => {
         groupId: 'g1',
         status: 'active',
       });
-      expect(invites.join).toHaveBeenCalledWith(
-        link,
-        CODE,
-        'u1',
-        'create',
-        now,
-      );
+      expect(invites.join).toHaveBeenCalledWith(link, 'u1', 'create', now);
       expect(notifications.notify).toHaveBeenCalledWith({
         type: 'group-invite-joined',
         groupId: 'g1',
@@ -265,13 +308,7 @@ describe('GroupInviteService (#352)', () => {
 
       await service.accept(CODE, eva, now);
 
-      expect(invites.join).toHaveBeenCalledWith(
-        link,
-        CODE,
-        'u1',
-        'approve',
-        now,
-      );
+      expect(invites.join).toHaveBeenCalledWith(link, 'u1', 'approve', now);
     });
 
     it('a member stays a member: no place used up, nobody told', async () => {
@@ -340,13 +377,7 @@ describe('GroupInviteService (#352)', () => {
 
       await service.accept(CODE, { id: 'u1', email: 'Eva@Example.cz' }, now);
 
-      expect(invites.join).toHaveBeenCalledWith(
-        personal,
-        CODE,
-        'u1',
-        'create',
-        now,
-      );
+      expect(invites.join).toHaveBeenCalledWith(personal, 'u1', 'create', now);
     });
 
     it('a forwarded personal invite lets nobody else in', async () => {
@@ -398,7 +429,6 @@ describe('GroupInviteService (#352)', () => {
 
     it('needs no shared link', async () => {
       const { service, invites, email } = setup();
-      invites.findByGroup.mockResolvedValue(null);
       invites.countEmailInvitesSince.mockResolvedValue(0);
       invites.createEmailInvite.mockResolvedValue({
         id: 'i1',

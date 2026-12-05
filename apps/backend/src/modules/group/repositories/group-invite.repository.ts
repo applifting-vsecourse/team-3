@@ -3,13 +3,25 @@ import { Prisma } from '@/generated/prisma/client';
 import type { GroupInviteByCode } from '@/modules/group/domain/invite';
 import { Injectable } from '@nestjs/common';
 
-/** A group's shared link as its admins see it (#352). */
+/** A group's shared link as its admins see it (#352): who created it, until when, how full. */
 export type StoredGroupInvite = {
+  id: string;
   code: string;
   expiresAt: Date;
   maxUses: number;
   useCount: number;
+  /** #346: the nickname, as any member sees an admin; null when the account is gone */
+  createdBy: { id: string; nickname: string } | null;
 };
+
+const linkSelect = {
+  id: true,
+  code: true,
+  expiresAt: true,
+  maxUses: true,
+  useCount: true,
+  createdBy: { select: { id: true, nickname: true } },
+} satisfies Prisma.GroupInviteSelect;
 
 /** A personal invite by e-mail that still waits (#352). */
 export type PendingEmailInvite = { id: string; email: string; expiresAt: Date };
@@ -28,16 +40,25 @@ const isUniqueViolation = (error: unknown): boolean =>
 /** Rolls the transaction back when the membership changed under it. */
 class MembershipChanged extends Error {}
 
-/** Pozvánka do skupiny (#352): `group_invite` (the shared link) and `group_email_invite`. */
+/** Pozvánka do skupiny (#352): `group_invite` (shared links) and `group_email_invite`. */
 @Injectable()
 export class GroupInviteRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findByGroup(groupId: string): Promise<StoredGroupInvite | null> {
-    return this.prisma.groupInvite.findUnique({
-      where: { groupId },
-      select: { code: true, expiresAt: true, maxUses: true, useCount: true },
+  /**
+   * The group's links that still work — neither expired nor used up — newest first. Comparing
+   * two columns (`useCount < maxUses`) is filtered here: a group has a handful of links.
+   */
+  async findActiveLinks(
+    groupId: string,
+    now: Date,
+  ): Promise<StoredGroupInvite[]> {
+    const links = await this.prisma.groupInvite.findMany({
+      where: { groupId, expiresAt: { gt: now } },
+      select: linkSelect,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
+    return links.filter((link) => link.useCount < link.maxUses);
   }
 
   /** A code of either kind: the shared link's first, then a personal invite's. */
@@ -45,6 +66,7 @@ export class GroupInviteRepository {
     const link = await this.prisma.groupInvite.findUnique({
       where: { code },
       select: {
+        id: true,
         groupId: true,
         expiresAt: true,
         maxUses: true,
@@ -55,6 +77,7 @@ export class GroupInviteRepository {
     if (link) {
       return {
         kind: 'link',
+        id: link.id,
         groupId: link.groupId,
         groupStatus: link.group.status,
         expiresAt: link.expiresAt,
@@ -89,38 +112,45 @@ export class GroupInviteRepository {
   }
 
   /**
-   * „Vytvořit odkaz“ / „Vytvořit nový odkaz“: the group's one link gets this code, expiry and
-   * limit, counting from nought; the old code stops working at once. False when the code is
+   * „Vytvořit odkaz“: one more link of the group, beside the others — it stops none of them.
+   * The group's dead links (expired or used up) go in the same transaction. Null when the code is
    * taken (128 random bits: it won't happen; the caller draws again).
    */
-  async replace(
+  async createLink(
     groupId: string,
     code: string,
     expiresAt: Date,
     maxUses: number,
-  ): Promise<boolean> {
+    createdById: string,
+    now: Date,
+  ): Promise<StoredGroupInvite | null> {
     try {
-      await this.prisma.groupInvite.upsert({
-        where: { groupId },
-        create: { groupId, code, expiresAt, maxUses },
-        update: {
-          code,
-          expiresAt,
-          maxUses,
-          useCount: 0,
-          createdAt: new Date(),
-        },
+      return await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`DELETE FROM "group_invite" WHERE "groupId" = ${groupId} AND ("expiresAt" <= ${now} OR "useCount" >= "maxUses")`;
+        return tx.groupInvite.create({
+          data: {
+            groupId,
+            code,
+            expiresAt,
+            maxUses,
+            createdById,
+            createdAt: now,
+          },
+          select: linkSelect,
+        });
       });
-      return true;
     } catch (error) {
-      if (isUniqueViolation(error)) return false;
+      if (isUniqueViolation(error)) return null;
       throw error;
     }
   }
 
-  /** „Zneplatnit odkaz“: no link any more; nothing to do when there is none. */
-  async revoke(groupId: string): Promise<void> {
-    await this.prisma.groupInvite.deleteMany({ where: { groupId } });
+  /** „Zneplatnit“: false when it isn't the group's link (or is gone already). */
+  async revokeLink(groupId: string, linkId: string): Promise<boolean> {
+    const { count } = await this.prisma.groupInvite.deleteMany({
+      where: { id: linkId, groupId },
+    });
+    return count > 0;
   }
 
   /**
@@ -198,7 +228,6 @@ export class GroupInviteRepository {
    */
   async join(
     invite: GroupInviteByCode,
-    code: string,
     userId: string,
     action: 'create' | 'approve',
     now: Date,
@@ -207,7 +236,7 @@ export class GroupInviteRepository {
       return await this.prisma.$transaction(async (tx) => {
         const taken =
           invite.kind === 'link'
-            ? await tx.$executeRaw`UPDATE "group_invite" SET "useCount" = "useCount" + 1 WHERE "code" = ${code} AND "useCount" < "maxUses" AND "expiresAt" > ${now}`
+            ? await tx.$executeRaw`UPDATE "group_invite" SET "useCount" = "useCount" + 1 WHERE "id" = ${invite.id} AND "useCount" < "maxUses" AND "expiresAt" > ${now}`
             : (
                 await tx.groupEmailInvite.updateMany({
                   where: {

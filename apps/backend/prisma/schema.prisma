@@ -319,6 +319,8 @@ model User {
   invitedBy    User?     @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
   invitedAt    DateTime?
   invitedUsers User[]    @relation("UserInvitedBy")
+  /// #352: odkazy s pozvánkou do skupin, které uživatel jako správce vytvořil
+  groupInvites GroupInvite[]
 
   // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/upravit, výchozí zapnuto.
   // Upozornění v centru zůstávají vždy; ověření e-mailu a heslo se nevypínají
@@ -646,7 +648,7 @@ model Group {
   members       GroupMember[]
   events        Event[]
   announcements GroupAnnouncement[]
-  invite        GroupInvite?
+  invites       GroupInvite[]
   emailInvites  GroupEmailInvite[]
 
   @@index([status])
@@ -675,19 +677,25 @@ model GroupMember {
   @@map("group_member")
 }
 
-/// Odkaz s pozvánkou do skupiny (#352): nejvýš jeden platný na skupinu. Kdo přijde přes něj, je po
-/// přihlášení rovnou členem, i neveřejné skupiny. Kód: 16 bajtů z CSPRNG jako base64url (jako pozvánka
-/// kamaráda #406). Správce volí platnost (1, 7 nebo 14 dní) a kolik lidí se přes odkaz přidá
-/// (`maxUses`); „Vytvořit nový odkaz“ kód vymění a počítadlo vynuluje, „Zneplatnit“ řádek smaže.
+/// Odkaz s pozvánkou do skupiny (#352): kdo přijde přes něj, je po přihlášení rovnou členem, i
+/// neveřejné skupiny. Kód: 16 bajtů z CSPRNG jako base64url (jako pozvánka kamaráda #406). Skupina
+/// jich může mít víc vedle sebe (každý správce, každý chat), nový žádný jiný neruší (tým 5. 12.).
+/// Správce zadá platnost (1 hodina až 14 dní) a kolik lidí se přes odkaz přidá (1–50); „Zneplatnit“
+/// řádek smaže. Prošlé a vyčerpané se mažou při vytvoření dalšího.
 model GroupInvite {
-  groupId   String   @id
-  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  code      String   @unique @db.VarChar(32)
-  expiresAt DateTime
-  maxUses   Int      @default(10)
-  useCount  Int      @default(0)
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  groupId     String
+  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  code        String   @unique @db.VarChar(32)
+  expiresAt   DateTime
+  maxUses     Int
+  useCount    Int      @default(0)
+  /// kdo odkaz vytvořil (ostatní správci to vidí); null po smazání jeho účtu
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
 
+  @@index([groupId, expiresAt])
   @@map("group_invite")
 }
 

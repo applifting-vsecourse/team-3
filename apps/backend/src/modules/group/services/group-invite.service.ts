@@ -12,15 +12,11 @@ import {
   groupInviteCodeOf,
   groupInviteEmailsSince,
   groupInviteExpiresAt,
-  isGroupInviteExpired,
   isGroupInviteUsable,
-  isGroupInviteUsedUp,
   isInviteForAccount,
   normalizeEmail,
   type GroupInviteByCode,
   type GroupInviteKind,
-  type GroupInviteMaxUses,
-  type GroupInviteValidDays,
 } from '@/modules/group/domain/invite';
 import { composeGroupInviteEmail } from '@/modules/group/domain/invite-email';
 import { groupInvitePreviewHtml } from '@/modules/group/domain/invite-preview';
@@ -45,15 +41,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-/** The group's shared link as its admins see it in the management (#352). */
-export type GroupInviteView = {
+/** A shared link as the group's admins see it in the management (#352). */
+export type GroupInviteView = Omit<StoredGroupInvite, 'code'> & {
   code: string;
   url: string;
-  expiresAt: Date;
-  isExpired: boolean;
-  maxUses: number;
-  useCount: number;
-  isUsedUp: boolean;
 };
 
 const inviteNotFound = (): HttpException =>
@@ -69,8 +60,8 @@ const groupInactive = (): HttpException =>
   });
 
 /**
- * Pozvánka do skupiny (#352). The admins' side: the group's shared link (validity and how many
- * may join through it chosen by the admin), personal invites by e-mail, revoking either. The
+ * Pozvánka do skupiny (#352). The admins' side: shared links, several side by side (validity and
+ * how many may join through each chosen by the admin), personal invites by e-mail, revoking any. The
  * invitee's side: where a code leads, and accepting it — an active member at once, also of a
  * closed group, never someone an admin blocked (#63), a personal invite only with an account on
  * its address. Any code that leads nowhere is one 404.
@@ -91,48 +82,57 @@ export class GroupInviteService {
   /** The CSPRNG; a test may put a fixed one in. */
   random: (size: number) => Uint8Array = randomBytes;
 
-  /** The group's current link, expired or used up too (the management says so), or null. */
-  async get(
+  /** The group's links that still work, newest first, each with who created it. */
+  async listLinks(
     groupId: string,
     adminId: string,
     now: Date = new Date(),
-  ): Promise<GroupInviteView | null> {
+  ): Promise<GroupInviteView[]> {
     await this.assertAdminOfActive(groupId, adminId);
-    const invite = await this.invites.findByGroup(groupId);
-    return invite ? this.viewOf(invite, now) : null;
+    const links = await this.invites.findActiveLinks(groupId, now);
+    return links.map((link) => this.viewOf(link));
   }
 
   /**
-   * „Vytvořit odkaz“ / „Vytvořit nový odkaz“: a new code valid `validDays`, for at most `maxUses`
-   * people; the old one stops at once.
+   * „Vytvořit odkaz“: one more link, valid `validHours` (1 hour to 14 days), for at most
+   * `maxUses` people (1–50); the group's other links stay as they are (team 5. 12.).
    */
-  async create(
+  async createLink(
     groupId: string,
     adminId: string,
-    options: { validDays: GroupInviteValidDays; maxUses: GroupInviteMaxUses },
+    options: { validHours: number; maxUses: number },
     now: Date = new Date(),
   ): Promise<GroupInviteView> {
     await this.assertAdminOfActive(groupId, adminId);
-    const expiresAt = groupInviteExpiresAt(now, options.validDays);
+    const expiresAt = groupInviteExpiresAt(now, options.validHours);
     // a collision of 128 random bits won't happen; the loop is the belt to the braces
     for (let attempt = 0; attempt < 3; attempt++) {
-      const code = this.draw();
-      if (
-        await this.invites.replace(groupId, code, expiresAt, options.maxUses)
-      ) {
-        return this.viewOf(
-          { code, expiresAt, maxUses: options.maxUses, useCount: 0 },
-          now,
-        );
-      }
+      const link = await this.invites.createLink(
+        groupId,
+        this.draw(),
+        expiresAt,
+        options.maxUses,
+        adminId,
+        now,
+      );
+      if (link) return this.viewOf(link);
     }
     throw new InternalServerErrorException('Odkaz se nepodařilo vytvořit.');
   }
 
-  /** „Zneplatnit odkaz“: nobody joins through the old link any more. */
-  async revoke(groupId: string, adminId: string): Promise<void> {
+  /** „Zneplatnit“ at one link, any admin's: nobody joins through it any more. 404 when gone. */
+  async revokeLink(
+    groupId: string,
+    adminId: string,
+    linkId: string,
+  ): Promise<void> {
     await this.assertAdminOfActive(groupId, adminId);
-    await this.invites.revoke(groupId);
+    if (!(await this.invites.revokeLink(groupId, linkId))) {
+      throw new NotFoundException({
+        code: 'GROUP_INVITE_NOT_FOUND',
+        message: 'Odkaz už neplatí.',
+      });
+    }
   }
 
   /** The personal invites that still wait, for the management. */
@@ -172,7 +172,10 @@ export class GroupInviteService {
       );
     }
     const email = normalizeEmail(to);
-    const expiresAt = groupInviteExpiresAt(now, GROUP_EMAIL_INVITE_VALID_DAYS);
+    const expiresAt = groupInviteExpiresAt(
+      now,
+      GROUP_EMAIL_INVITE_VALID_DAYS * 24,
+    );
     let code: string | null = null;
     let invite: PendingEmailInvite | null = null;
     // count, then write: two at the very same moment may pass the limit by one, which a limit
@@ -309,7 +312,6 @@ export class GroupInviteService {
       if (decision.kind === 'unchanged') return { groupId, status: 'active' };
       const result = await this.invites.join(
         invite,
-        code,
         user.id,
         decision.kind,
         now,
@@ -351,16 +353,8 @@ export class GroupInviteService {
     return group;
   }
 
-  private viewOf(invite: StoredGroupInvite, now: Date): GroupInviteView {
-    return {
-      code: invite.code,
-      url: this.urlOf(invite.code),
-      expiresAt: invite.expiresAt,
-      isExpired: isGroupInviteExpired(invite, now),
-      maxUses: invite.maxUses,
-      useCount: invite.useCount,
-      isUsedUp: isGroupInviteUsedUp(invite),
-    };
+  private viewOf(link: StoredGroupInvite): GroupInviteView {
+    return { ...link, url: this.urlOf(link.code) };
   }
 
   private draw(): string {

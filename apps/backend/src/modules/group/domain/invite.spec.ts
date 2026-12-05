@@ -21,6 +21,7 @@ const link = (
   patch: Partial<Extract<GroupInviteByCode, { kind: 'link' }>> = {},
 ): GroupInviteByCode => ({
   kind: 'link',
+  id: 'l1',
   groupId: 'g1',
   groupStatus: 'active',
   expiresAt: inAWeek,
@@ -50,10 +51,10 @@ describe('group invite (#352)', () => {
     expect(GROUP_INVITE_CODE_PATTERN.test(code)).toBe(true);
   });
 
-  it('is valid for the days chosen, until that very moment', () => {
-    expect(groupInviteExpiresAt(now, 7)).toEqual(inAWeek);
-    expect(groupInviteExpiresAt(now, 1).toISOString()).toBe(
-      '2026-12-06T12:00:00.000Z',
+  it('is valid for the hours chosen, until that very moment', () => {
+    expect(groupInviteExpiresAt(now, 7 * 24)).toEqual(inAWeek);
+    expect(groupInviteExpiresAt(now, 2).toISOString()).toBe(
+      '2026-12-05T14:00:00.000Z',
     );
     expect(
       isGroupInviteExpired(

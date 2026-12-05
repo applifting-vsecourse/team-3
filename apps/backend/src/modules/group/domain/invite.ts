@@ -6,9 +6,9 @@ import type { MembershipError } from './membership';
  * once signed in, also of a closed group — no request, no approval (PO 16. 11.: „pozvánka od
  * správce se nemusí schvalovat“). Two kinds, both at `/pozvanka-do-skupiny/:code`:
  *
- * - `link`: the group's one shared link, for a team chat. A forwarded link lets anyone in, so the
- *   admin chooses how long it is valid and how many people may join through it (team 5. 12.);
- *   a new link stops the old one and starts counting again.
+ * - `link`: a shared link, for a team chat. A forwarded link lets anyone in, so the admin chooses
+ *   how long it is valid and how many people may join through it (team 5. 12.). A group may have
+ *   several side by side — another admin's new link stops none of them.
  * - `email`: a personal invite, one code per address, used once and only by an account on that
  *   address — a forwarded e-mail lets nobody else in (team 5. 12.).
  *
@@ -30,22 +30,26 @@ export const groupInviteCodeOf = (bytes: Uint8Array): string =>
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** How long a shared link is valid, as the admin chooses (team 5. 12.); a week by default. */
-export const GROUP_INVITE_VALID_DAYS_OPTIONS = [1, 7, 14] as const;
-export type GroupInviteValidDays =
-  (typeof GROUP_INVITE_VALID_DAYS_OPTIONS)[number];
-export const GROUP_INVITE_DEFAULT_VALID_DAYS: GroupInviteValidDays = 7;
+/**
+ * How long a shared link is valid, as the admin types it (team 5. 12.): from an hour to 14 days,
+ * a week by default. In hours, so „2 hodiny“ and „3 dny“ are one number for the API.
+ */
+export const GROUP_INVITE_MIN_HOURS = 1;
+export const GROUP_INVITE_MAX_HOURS = 14 * 24;
+export const GROUP_INVITE_DEFAULT_HOURS = 7 * 24;
 
-/** How many people may join through a shared link (team 5. 12.); ten by default. */
-export const GROUP_INVITE_MAX_USES_OPTIONS = [1, 5, 10, 25] as const;
-export type GroupInviteMaxUses = (typeof GROUP_INVITE_MAX_USES_OPTIONS)[number];
-export const GROUP_INVITE_DEFAULT_MAX_USES: GroupInviteMaxUses = 10;
+/** How many people may join through a shared link, as the admin types it: 1–50, ten by default. */
+export const GROUP_INVITE_MIN_USES = 1;
+export const GROUP_INVITE_MAX_USES = 50;
+export const GROUP_INVITE_DEFAULT_USES = 10;
 
 /** A personal invite by e-mail is valid for 14 days (#352 [návrh]). */
 export const GROUP_EMAIL_INVITE_VALID_DAYS = 14;
 
-export const groupInviteExpiresAt = (now: Date, days: number): Date =>
-  new Date(now.getTime() + days * DAY_MS);
+const HOUR_MS = 60 * 60 * 1000;
+
+export const groupInviteExpiresAt = (now: Date, hours: number): Date =>
+  new Date(now.getTime() + hours * HOUR_MS);
 
 export const isGroupInviteExpired = (
   invite: { expiresAt: Date },
@@ -66,6 +70,7 @@ export const normalizeEmail = (email: string): string =>
 export type GroupInviteByCode =
   | {
       kind: 'link';
+      id: string;
       groupId: string;
       groupStatus: 'active' | 'inactive';
       expiresAt: Date;
