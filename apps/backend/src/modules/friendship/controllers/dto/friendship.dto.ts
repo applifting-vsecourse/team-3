@@ -43,7 +43,14 @@ class FriendInterestDto {
 
 class FriendPersonDto implements FriendPerson {
   @ApiProperty() id!: string;
-  @ApiProperty() name!: string;
+  @ApiProperty({ description: 'What everyone sees (#346)' }) nickname!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "A friend's first name and surname (#346); a request's only when the person is close to me otherwise",
+  })
+  fullName!: string | null;
   @ApiProperty({ type: [FriendInterestDto] })
   interests!: FriendPerson['interests'];
 }
@@ -57,7 +64,7 @@ class FriendRequestDto implements FriendRequest {
 export class FriendListsResponseDto implements FriendLists {
   @ApiProperty({
     type: [FriendPersonDto],
-    description: 'Friends by name (Czech order)',
+    description: 'Friends by nickname (Czech order)',
   })
   friends!: FriendPerson[];
   @ApiProperty({

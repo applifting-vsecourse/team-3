@@ -7,6 +7,7 @@ import { RejectRequestDialog } from "@/components/RequestDecision/RejectRequestD
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
 import type { EventRequest } from "@/features/events/api/eventSchemas"
@@ -125,7 +126,8 @@ export function ManagedRequests({
                 className="border-b border-border py-3 last:border-b-0"
               >
                 <PersonRow
-                  name={request.name}
+                  name={request.nickname}
+                  fullName={request.fullName}
                   userId={request.id}
                   description={formatRequestTime(request.requestedAt)}
                   quote={request.message}
@@ -137,7 +139,7 @@ export function ManagedRequests({
                           size="lg"
                           className="h-11"
                           disabled={isDeciding}
-                          aria-label={`Zamítnout žádost: ${request.name}`}
+                          aria-label={`Zamítnout žádost: ${personLabel(request)}`}
                           onClick={() => {
                             setRejecting(request)
                             setIsRejectOpen(true)
@@ -151,7 +153,7 @@ export function ManagedRequests({
                           size="lg"
                           className="h-11"
                           disabled={isDeciding || isFull}
-                          aria-label={`Schválit žádost: ${request.name}`}
+                          aria-label={`Schválit žádost: ${personLabel(request)}`}
                           onClick={() =>
                             onDecide(request, "approve").catch(() => {
                               // the page's toast says why
@@ -176,7 +178,7 @@ export function ManagedRequests({
         isPending={isDeciding}
         fallbackFocusRef={sectionRef}
         // what ParticipationAction shows them; no e-mail goes out yet (#177)
-        description={`${rejecting?.name ?? ""} uvidí na detailu akce, že žádost byla zamítnuta, a novou na tuhle akci už poslat nepůjde.`}
+        description={`${rejecting ? personLabel(rejecting) : ""} uvidí na detailu akce, že žádost byla zamítnuta, a novou na tuhle akci už poslat nepůjde.`}
         onConfirm={() => (rejecting ? onDecide(rejecting, "reject") : Promise.resolve())}
       />
     </section>

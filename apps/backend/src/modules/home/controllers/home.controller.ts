@@ -1,6 +1,8 @@
 import { toPublicEventFilters } from '@/modules/event/controllers/dto/list-events.query.dto';
 import { PublicEventResponseDto } from '@/modules/event/controllers/dto/public-event.response.dto';
 import { HomeService } from '@/modules/home/services/home.service';
+import { peopleIds } from '@/modules/person/domain/person-name';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { OptionalUser } from '@/shared/auth/decorators/optional-user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
 import { OptionalUserGuard } from '@/shared/auth/guards/optional-user.guard';
@@ -35,7 +37,10 @@ import { HomeResponseDto } from './dto/home.response.dto';
   }),
 )
 export class HomeController {
-  constructor(private readonly homeService: HomeService) {}
+  constructor(
+    private readonly homeService: HomeService,
+    private readonly personNames: PersonNameService,
+  ) {}
 
   @Get()
   @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
@@ -59,12 +64,22 @@ export class HomeController {
     @Query() query: HomeQueryDto,
     @OptionalUser() viewer: Identity | null,
   ): Promise<HomeResponseDto> {
-    return HomeResponseDto.fromDomain(
-      await this.homeService.getHome(
-        { localityId: query.localityId, wholeCountry: query.wholeCountry },
-        viewer?.id ?? null,
+    const home = await this.homeService.getHome(
+      { localityId: query.localityId, wholeCountry: query.wholeCountry },
+      viewer?.id ?? null,
+    );
+    // #346: whose full name the viewer sees among the organizers
+    const close = await this.personNames.closeTo(
+      viewer?.id ?? null,
+      peopleIds(
+        home.sections.flatMap((section) =>
+          section.key === 'groups'
+            ? []
+            : section.events.map((event) => event.organizer),
+        ),
       ),
     );
+    return HomeResponseDto.fromDomain(home, close);
   }
 
   @Get('events')
@@ -94,6 +109,13 @@ export class HomeController {
       },
       viewer?.id ?? null,
     );
-    return events.map(PublicEventResponseDto.fromDomain);
+    // #346: whose full name the viewer sees among the organizers
+    const close = await this.personNames.closeTo(
+      viewer?.id ?? null,
+      peopleIds(events.map((event) => event.organizer)),
+    );
+    return events.map((event) =>
+      PublicEventResponseDto.fromDomain(event, close),
+    );
   }
 }

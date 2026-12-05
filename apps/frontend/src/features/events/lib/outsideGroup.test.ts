@@ -5,7 +5,7 @@ import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
 const membersOnly = {
   visibility: "members" as const,
   canModerate: true,
-  organizer: { id: "u1", name: "Petra" },
+  organizer: { id: "u1", nickname: "Petra", fullName: null },
 }
 
 describe("isOutsideGroup (#308, review #380)", () => {

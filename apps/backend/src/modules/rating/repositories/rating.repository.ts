@@ -57,6 +57,7 @@ export type RatableEvent = {
 export type ParticipantWithRating = {
   id: string;
   name: string;
+  nickname: string;
   rating: (GivenParticipantRating & { deletedAt: Date | null }) | null;
 };
 
@@ -205,7 +206,7 @@ export class RatingRepository {
       select: {
         id: true,
         ...ratingSelect,
-        user: { select: { id: true, name: true } },
+        user: { select: { id: true, name: true, nickname: true } },
       },
     });
     return ratings.map(({ user, ...rating }) => ({ author: user, ...rating }));
@@ -397,13 +398,14 @@ async function readParticipants(
     where: { eventId, status: 'approved' },
     orderBy: [{ approvedAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
     select: {
-      user: { select: { id: true, name: true } },
+      user: { select: { id: true, name: true, nickname: true } },
       rating: { select: { ...participantRatingSelect, deletedAt: true } },
     },
   });
   return participations.map(({ user, rating }) => ({
     id: user.id,
     name: user.name,
+    nickname: user.nickname,
     rating,
   }));
 }

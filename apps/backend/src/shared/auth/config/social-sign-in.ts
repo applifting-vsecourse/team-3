@@ -1,5 +1,9 @@
 import { simulatedInboxEnabled } from '@/core/email/simulated-inbox/simulated-inbox-enabled';
-import { toValidName } from '@/shared/auth/domain/name-policy';
+import {
+  FALLBACK_NAME,
+  fullName,
+  toValidName,
+} from '@/shared/auth/domain/name-policy';
 import type { Config } from '@/shared/config/config.service';
 import type { BetterAuthOptions } from 'better-auth/types';
 
@@ -41,6 +45,27 @@ export const googleErrorUrl = (frontendUrl: string): string =>
   new URL('/login', frontendUrl).toString();
 
 /**
+ * #154, #346: the names of an account from Google. Its first name and surname
+ * (`given_name`, `family_name`) with our name rule applied; without a usable
+ * first name only the whole name, which the database hook splits. The
+ * nickname is left to the hook: the first name, changeable in the profile.
+ */
+export const googleNames = (profile: {
+  name?: string;
+  given_name?: string;
+  family_name?: string;
+}): { name: string; firstName?: string; lastName?: string } => {
+  const usable = (part: string | undefined): string => {
+    const valid = part ? toValidName(part) : FALLBACK_NAME;
+    return valid === FALLBACK_NAME ? '' : valid;
+  };
+  const firstName = usable(profile.given_name);
+  if (!firstName) return { name: toValidName(profile.name) };
+  const lastName = usable(profile.family_name);
+  return { name: fullName(firstName, lastName), firstName, lastName };
+};
+
+/**
  * #154: sign-in with Google, merged into the BetterAuth options. Built from
  * the same check as signInProviders, so the button and the server agree.
  *
@@ -68,7 +93,7 @@ export const socialSignInOptions = (
         ...google,
         // with several Google accounts in the browser, ask which one
         prompt: 'select_account',
-        mapProfileToUser: (profile) => ({ name: toValidName(profile.name) }),
+        mapProfileToUser: googleNames,
       },
     },
     account: {

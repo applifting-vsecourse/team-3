@@ -11,8 +11,8 @@ describe("ManagedParticipants", () => {
     await renderWithRouter(
       <ManagedParticipants
         participants={[
-          { id: "u2", name: "Jana Malá" },
-          { id: "u3", name: "Tomáš Novák" },
+          { id: "u2", nickname: "Jana Malá", fullName: null },
+          { id: "u3", nickname: "Tomáš Novák", fullName: null },
         ]}
         error={undefined}
         onRetry={vi.fn()}
@@ -85,8 +85,8 @@ describe("ManagedParticipants", () => {
     await renderWithRouter(
       <ManagedParticipants
         participants={[
-          { id: "u2", name: "Jana Malá" },
-          { id: "u3", name: "Tomáš Novák" },
+          { id: "u2", nickname: "Jana Malá", fullName: null },
+          { id: "u3", nickname: "Tomáš Novák", fullName: null },
         ]}
         error={undefined}
         onRetry={vi.fn()}

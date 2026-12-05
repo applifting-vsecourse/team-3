@@ -71,8 +71,25 @@ describe('event reminder persistence', () => {
           orderBy: { id: 'asc' },
           select: { approvedAt: true, createdAt: true, user: recipient },
         },
+        // the undecided requests, counted in the organizer's reminders (#465)
+        _count: {
+          select: { participations: { where: { status: 'pending' } } },
+        },
       }),
     );
+  });
+
+  it('returns the waiting requests as a count (#465)', async () => {
+    const event = reminderEvent();
+    prisma.event.findUnique.mockResolvedValue({
+      ...event,
+      pendingRequests: undefined,
+      _count: { participations: 3 },
+    } as never);
+    expect(await repository.findEvent('event-1')).toEqual({
+      ...event,
+      pendingRequests: 3,
+    });
   });
 
   it('claims the reminder in the shared send log under its own key and type', async () => {

@@ -9,6 +9,7 @@ import { BackLink } from "@/components/BackLink/BackLink"
 import { Seo } from "@/components/Seo"
 import { isPremiumEnabled } from "@/config/env"
 import { PAGE } from "@/lib/pageLayout"
+import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
@@ -218,7 +219,7 @@ function EventDetailPage() {
                         targetId={rating.id}
                         label="Nahlásit"
                         title="Nahlásit hodnocení"
-                        triggerName={`Nahlásit hodnocení od ${rating.author.name}`}
+                        triggerName={`Nahlásit hodnocení od ${personLabel(rating.author)}`}
                         quote={rating.comment}
                         stars={{
                           stars: rating.eventStars,

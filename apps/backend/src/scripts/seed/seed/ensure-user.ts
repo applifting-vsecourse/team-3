@@ -1,6 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { User, UserRole } from '@/generated/prisma/client';
 import { SIGN_UP_CONSENT } from '@/shared/auth/domain/consent';
+import { signUpNames } from '@/shared/auth/domain/name-policy';
 import { BetterAuth } from '@/shared/auth/providers/better-auth.provider';
 import { hashPassword } from 'better-auth/crypto';
 
@@ -56,7 +57,8 @@ export async function ensureUser(
       body: {
         email,
         password: params.password,
-        name: params.name,
+        // first name, surname and nickname (#346), which the sign-up requires
+        ...signUpNames(params.name),
         // the sign-up refuses an account without it (#153), even from the server
         ...SIGN_UP_CONSENT,
       },

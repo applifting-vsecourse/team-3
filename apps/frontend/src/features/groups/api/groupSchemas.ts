@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { personSchema } from "@/lib/person"
+
 export const GROUP_TYPES = ["public", "closed"] as const
 export type GroupType = (typeof GROUP_TYPES)[number]
 
@@ -42,14 +44,17 @@ export const groupsSchema = z.array(groupSchema)
 export const groupDetailSchema = groupSchema.extend({
   description: z.string().nullable(),
   status: z.enum(["active", "inactive"]),
-  admins: z.array(z.object({ id: z.string(), name: z.string() })),
+  // #346: the nickname, the full name only for whom the admin is close to
+  admins: z.array(personSchema),
   /** The signed-in viewer's own membership; null for a visitor or a non-member. */
   viewerMembership: membershipSchema.nullable(),
 })
 
 const memberEntrySchema = z.object({
   userId: z.string(),
-  name: z.string(),
+  // #346: an admin gets the full name of every member and applicant
+  nickname: z.string(),
+  fullName: z.string().nullable(),
   role: z.enum(["admin", "member"]),
   since: z.coerce.date(),
   /** The applicant's message to the admins (#175); null for a member. */
@@ -86,7 +91,7 @@ export const announcementSchema = z.object({
   subject: z.string(),
   body: z.string(),
   createdAt: z.coerce.date(),
-  sender: z.object({ id: z.string(), name: z.string() }),
+  sender: personSchema,
 })
 
 /** GET /api/groups/:id/announcements, only for active members and admins (#194). */

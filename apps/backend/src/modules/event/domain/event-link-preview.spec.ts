@@ -1,6 +1,7 @@
 import {
   eventPreviewDescription,
   eventPreviewHtml,
+  eventPreviewImage,
   isPreviewable,
   previewOccupancy,
   type EventPreviewFacts,
@@ -15,6 +16,13 @@ const event = (
   overrides: Partial<EventPreviewFacts> = {},
 ): EventPreviewFacts => ({
   title: 'Volejbal na Mírovém',
+  activity: {
+    id: 'a1',
+    slug: 'volejbal',
+    name: 'Volejbal',
+    keywords: [],
+    category: { id: 'c1', slug: 'sport', name: 'Sport', icon: 'ball' },
+  },
   // Saturday 5 December, 17:00 in Prague
   startsAt: new Date('2026-12-05T16:00:00.000Z'),
   endsAt: null,
@@ -71,12 +79,32 @@ describe('event link preview (#511)', () => {
     expect(metaOf(html, 'og:image:width')).toBeUndefined();
   });
 
-  it('no photo: the site’s picture, 1200 × 630', () => {
+  it('no upload: its activity’s photo, as the event card has it, 960 × 640', () => {
     const html = eventPreviewHtml({ ...urls, id: ID, event: event() });
+
+    expect(metaOf(html, 'og:image')).toBe(
+      'https://hobbyhub.test/og/aktivity/volejbal.webp',
+    );
+    expect(metaOf(html, 'twitter:image')).toBe(metaOf(html, 'og:image'));
+    expect(metaOf(html, 'og:image:type')).toBe('image/webp');
+    expect(metaOf(html, 'og:image:width')).toBe('960');
+    expect(metaOf(html, 'og:image:height')).toBe('640');
+    expect(metaOf(html, 'og:image:alt')).toBe('Volejbal');
+  });
+
+  it('no upload and an activity without a photo yet: the site’s picture, 1200 × 630', () => {
+    const html = eventPreviewHtml({
+      ...urls,
+      id: ID,
+      event: event({
+        activity: { ...event().activity, slug: 'nova-aktivita' },
+      }),
+    });
 
     expect(metaOf(html, 'og:image')).toBe(
       'https://hobbyhub.test/og-hobbyhub.png',
     );
+    expect(metaOf(html, 'og:image:type')).toBe('image/png');
     expect(metaOf(html, 'og:image:width')).toBe('1200');
     expect(metaOf(html, 'og:image:height')).toBe('630');
     expect(metaOf(html, 'og:image:alt')).toBe(
@@ -107,6 +135,7 @@ describe('event link preview (#511)', () => {
       expect(metaOf(html, 'og:image')).toBe(
         'https://hobbyhub.test/og-hobbyhub.png',
       );
+      expect(html).not.toContain('/og/aktivity/');
       expect(html).not.toContain('Volejbal');
       expect(html).not.toContain('Mírové');
       expect(html).not.toContain('secret-key');
@@ -290,5 +319,40 @@ describe('isPreviewable (#511)', () => {
     expect(isPreviewable({ visibility: 'public', status: 'hidden' })).toBe(
       false,
     );
+  });
+
+  describe('eventPreviewImage', () => {
+    const at = 'https://hobbyhub.test';
+
+    it('an upload wins over the activity’s photo', () => {
+      expect(eventPreviewImage(event({ imageKey: 'k1' }), at)).toEqual({
+        url: 'https://hobbyhub.test/api/images/k1',
+        alt: 'Volejbal na Mírovém',
+        size: null,
+        type: 'image/webp',
+      });
+    });
+
+    it('no upload: the activity’s photo under its slug', () => {
+      expect(
+        eventPreviewImage(
+          event({
+            activity: { ...event().activity, slug: 'beh', name: 'Běh' },
+          }),
+          at,
+        ),
+      ).toEqual({
+        url: 'https://hobbyhub.test/og/aktivity/beh.webp',
+        alt: 'Běh',
+        size: { width: 960, height: 640 },
+        type: 'image/webp',
+      });
+    });
+
+    it('the generic preview: the site’s picture', () => {
+      expect(eventPreviewImage(null, at).url).toBe(
+        'https://hobbyhub.test/og-hobbyhub.png',
+      );
+    });
   });
 });

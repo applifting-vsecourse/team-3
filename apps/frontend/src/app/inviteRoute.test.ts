@@ -21,6 +21,7 @@ const user = (changes: Partial<NonNullable<Session>["user"]> = {}): Session => (
     id: "me",
     email: "me@example.test",
     name: "Já",
+    nickname: "Já",
     username: "",
     emailVerified: true,
     ageConfirmedAt: "2026-11-01",

@@ -10,7 +10,7 @@ describe('ProfileOverviewResponseDto (#178, #367)', () => {
       comment: null,
       createdAt: new Date('2026-11-10T16:00:00.000Z'),
       event: { id: 'e1', title: 'Deskovky' },
-      author: { id: 'u-org', name: 'Petra' },
+      author: { id: 'u-org', nickname: 'Petra', fullName: null },
     };
     // an adapter that still hands over events must not leak them into the response
     const overview = {

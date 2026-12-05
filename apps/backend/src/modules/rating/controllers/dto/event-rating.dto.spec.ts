@@ -87,7 +87,11 @@ describe('MyEventRatingResponseDto', () => {
         },
       },
       locality: { id: 'l1', slug: 'praha-7', name: 'Praha 7' },
-      organizer: { id: 'u-petra', name: 'Petra Nováková' },
+      organizer: {
+        id: 'u-petra',
+        name: 'Petra Nováková',
+        nickname: 'Petra Nováková',
+      },
       group: { id: 'g1', name: 'Volejbal Letná' },
       approvedCount: 5,
       offAppCount: 0,
@@ -95,22 +99,33 @@ describe('MyEventRatingResponseDto', () => {
       imageKey: 'k-plakat',
     };
     expect(
-      MyEventRatingResponseDto.fromDomain({
-        // anything else the domain might carry about the event stays out
-        event: { ...event, ...({ organizerUserId: 'u-petra' } as object) },
-        rating: {
-          eventStars: 5,
-          organizerStars: 4,
-          comment: null,
-          updatedAt,
-          // anything else the domain might carry stays out
-          ...({ deletedAt: null } as object),
+      MyEventRatingResponseDto.fromDomain(
+        {
+          // anything else the domain might carry about the event stays out
+          event: { ...event, ...({ organizerUserId: 'u-petra' } as object) },
+          rating: {
+            eventStars: 5,
+            organizerStars: 4,
+            comment: null,
+            updatedAt,
+            // anything else the domain might carry stays out
+            ...({ deletedAt: null } as object),
+          },
+          ratableUntil,
+          refusal: null,
         },
-        ratableUntil,
-        refusal: null,
-      }),
+        new Set(),
+      ),
     ).toEqual({
-      event,
+      // #346: the organizer by the nickname, not close to the rater
+      event: {
+        ...event,
+        organizer: {
+          id: 'u-petra',
+          nickname: 'Petra Nováková',
+          fullName: null,
+        },
+      },
       rating: { eventStars: 5, organizerStars: 4, comment: null, updatedAt },
       ratableUntil,
       refusal: null,

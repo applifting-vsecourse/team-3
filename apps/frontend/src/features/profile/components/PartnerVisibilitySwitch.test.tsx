@@ -14,6 +14,9 @@ vi.mock("@/lib/api-client", () => ({ api }))
 const profile: SelfProfile = {
   id: "owner",
   name: "Jana Nová",
+  firstName: "Jana",
+  lastName: "Nová",
+  nickname: "Jana N.",
   email: "jana@example.com",
   emailVerified: true,
   hasPassword: true,

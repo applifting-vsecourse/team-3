@@ -59,7 +59,7 @@ export function PartnerCard({
           className="absolute inset-0 -z-10 bg-linear-to-t from-foreground via-foreground/40 to-foreground/10"
         />
         <PersonAvatar
-          name={partner.name}
+          name={partner.nickname}
           // PersonAvatar is size="lg": only a data-[size=lg] size wins over its 40 px
           className="absolute right-5 bottom-5 data-[size=lg]:size-12"
         />
@@ -79,10 +79,10 @@ export function PartnerCard({
               draggable={false}
               className="rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-on-hero focus-visible:outline-none"
             >
-              {partner.name}
+              {partner.nickname}
             </Link>
           ) : (
-            partner.name
+            partner.nickname
           )}
         </h3>
         <p className="text-sm text-on-hero-muted">{distanceLabel(partner.distanceBandKm)}</p>

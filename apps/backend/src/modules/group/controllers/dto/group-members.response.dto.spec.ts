@@ -6,6 +6,7 @@ describe('GroupMembersResponseDto.fromDomain', () => {
     const withMore = {
       userId: 'u-jakub',
       name: 'Jakub Král',
+      nickname: 'Kuba',
       role: 'member' as const,
       since,
       message: 'Ahoj',
@@ -13,26 +14,32 @@ describe('GroupMembersResponseDto.fromDomain', () => {
     };
 
     expect(
-      GroupMembersResponseDto.fromDomain({
-        requests: [withMore],
-        members: [],
-        blocked: [{ ...withMore, message: null }],
-      }),
+      GroupMembersResponseDto.fromDomain(
+        {
+          requests: [withMore],
+          members: [],
+          blocked: [{ ...withMore, userId: 'u-karel', message: null }],
+        },
+        new Set(['u-jakub']),
+      ),
     ).toEqual({
       requests: [
         {
           userId: 'u-jakub',
-          name: 'Jakub Král',
+          nickname: 'Kuba',
+          fullName: 'Jakub Král',
           role: 'member',
           since,
           message: 'Ahoj',
         },
       ],
       members: [],
+      // #63 with #346: a blocked user's full name only to whom they are close
       blocked: [
         {
-          userId: 'u-jakub',
-          name: 'Jakub Král',
+          userId: 'u-karel',
+          nickname: 'Kuba',
+          fullName: null,
           role: 'member',
           since,
           message: null,

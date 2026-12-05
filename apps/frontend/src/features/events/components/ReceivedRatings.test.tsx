@@ -16,7 +16,7 @@ const received = {
   ratings: [
     {
       id: "r-jakub",
-      author: { id: "u-jakub", name: "Jakub Král" },
+      author: { id: "u-jakub", nickname: "Jakub Král", fullName: null },
       eventStars: 5,
       organizerStars: 4,
       comment: "Skvělá parta, příště zase.",
@@ -24,7 +24,7 @@ const received = {
     },
     {
       id: "r-lucie",
-      author: { id: "u-lucie", name: "Lucie Horáková" },
+      author: { id: "u-lucie", nickname: "Lucie Horáková", fullName: null },
       eventStars: 4,
       organizerStars: 4,
       comment: null,

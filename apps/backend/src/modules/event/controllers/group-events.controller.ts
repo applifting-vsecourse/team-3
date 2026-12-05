@@ -1,4 +1,6 @@
 import { EventsService } from '@/modules/event/services/events.service';
+import { peopleIds } from '@/modules/person/domain/person-name';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { OptionalUser } from '@/shared/auth/decorators/optional-user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
 import { OptionalUserGuard } from '@/shared/auth/guards/optional-user.guard';
@@ -11,7 +13,10 @@ import { GroupEventsResponseDto } from './dto/group-events.response.dto';
 @ApiTags('events')
 @Controller('groups/:groupId/events')
 export class GroupEventsController {
-  constructor(private readonly eventsService: EventsService) {}
+  constructor(
+    private readonly eventsService: EventsService,
+    private readonly personNames: PersonNameService,
+  ) {}
 
   @Get()
   @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
@@ -30,6 +35,11 @@ export class GroupEventsController {
       groupId,
       viewer?.id ?? null,
     );
-    return GroupEventsResponseDto.fromDomain(events);
+    // #346: whose full name the viewer sees among the organizers
+    const close = await this.personNames.closeTo(
+      viewer?.id ?? null,
+      peopleIds([...events.upcoming, ...events.past].map((e) => e.organizer)),
+    );
+    return GroupEventsResponseDto.fromDomain(events, close);
   }
 }

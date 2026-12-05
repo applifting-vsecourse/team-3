@@ -43,6 +43,7 @@ const newcomer = {
   id: "u1",
   email: "user@example.com",
   name: "Jana Nováková",
+  nickname: "Jana Nováková",
   emailVerified: true,
   ageConfirmedAt: "2026-01-01T00:00:00.000Z",
   onboardingCompletedAt: null,
@@ -61,7 +62,7 @@ const fetchMock = vi.fn((input: Request | string) => {
   const url = typeof input === "string" ? input : input.url
   if (url.endsWith(`/invites/${CODE}/accept`)) return reply({ state: "outgoing" })
   if (url.endsWith(`/invites/${CODE}`)) {
-    return reply({ id: "u9", name: "Tomáš Novák", interests: [], upcomingEventsCount: 1 })
+    return reply({ id: "u9", nickname: "Tomáš Novák", interests: [], upcomingEventsCount: 1 })
   }
   return reply([])
 })

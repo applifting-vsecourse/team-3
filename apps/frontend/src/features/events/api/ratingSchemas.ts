@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { personSchema } from "@/lib/person"
+
 // Same limits as the API (RateEventDto, rating-window.ts; B-060).
 export const RATING_STARS_MAX = 5
 export const RATING_COMMENT_MAX_LENGTH = 500
@@ -41,7 +43,8 @@ const ratedEventSchema = z.object({
   }),
   locality: z.object({ id: z.string(), slug: z.string(), name: z.string() }),
   /** Who created the event. */
-  organizer: z.object({ id: z.string(), name: z.string() }),
+  // #346: the nickname, the full name only to the close
+  organizer: personSchema,
   /** For an event of a group the organizer stars count to the group. */
   group: z.object({ id: z.string(), name: z.string() }).nullable(),
   approvedCount: z.number(),
@@ -92,7 +95,9 @@ export type ParticipantRatingsRefusal = z.infer<typeof participantRatingsRefusal
 
 const ratedParticipantSchema = z.object({
   id: z.string(),
-  name: z.string(),
+  // #346: the organizer gets the full name of an approved participant
+  nickname: z.string(),
+  fullName: z.string().nullable(),
   /** Null before rating, and after a superadmin deleted it. */
   rating: z
     .object({
@@ -133,7 +138,7 @@ export const receivedRatingsSchema = z.object({
     z.object({
       /** For „Nahlásit“ beside the comment (#67). */
       id: z.string(),
-      author: z.object({ id: z.string(), name: z.string() }),
+      author: personSchema,
       eventStars: z.number(),
       organizerStars: z.number(),
       comment: z.string().nullable(),

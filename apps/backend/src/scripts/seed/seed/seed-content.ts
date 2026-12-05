@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
 import { DEMO_PASSWORD } from '@/scripts/seed/data/demo-data';
+import { signUpNames } from '@/shared/auth/domain/name-policy';
 import { BetterAuth } from '@/shared/auth/providers/better-auth.provider';
 import {
   buildContentRows,
@@ -169,7 +170,8 @@ export async function seedContent(
         await tx.user.update({
           where: { id: userId(account.key) },
           data: {
-            name: account.name,
+            // name, first name, surname and nickname (#346)
+            ...signUpNames(account.name),
             bio: account.bio,
             emailVerified: account.emailVerified,
             homeLocalityId: localityId(account.homeLocalitySlug),

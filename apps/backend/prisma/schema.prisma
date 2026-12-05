@@ -256,6 +256,15 @@ model User {
   username        String? @db.VarChar(50)
   displayUsername String? @db.VarChar(50)
 
+  // Přezdívka a celé jméno (#346): přezdívku vidí všichni, celé jméno (`name`,
+  // tj. jméno a příjmení) jen blízcí – já, přátelé, organizátor akce, na kterou
+  // se hlásím, a správce skupiny, kde jsem (modul `person`). `name` drží
+  // BetterAuth, poskládá se z `firstName` a `lastName`. Příjmení může být
+  // prázdné (účet z Googlu bez příjmení), přezdívka nemusí být unikátní.
+  firstName String @db.VarChar(60)
+  lastName  String @db.VarChar(60)
+  nickname  String @db.VarChar(30)
+
   // Profil (B-003, B-013)
   bio                     String?        @db.VarChar(500)
   homeLocalityId          String?

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import { PIN_BOX, pinHtml } from "./mapPin"
+import { OSM_ATTRIBUTION } from "./osmAttribution"
 import { StopZoomOnUnmount } from "./StopZoomOnUnmount"
 
 export type LatLng = { lat: number; lng: number }
@@ -100,9 +101,13 @@ export function LocationPicker({
           scrollWheelZoom={false}
           className="size-full bg-muted"
         >
-          <AttributionControl position="bottomright" />
+          <AttributionControl
+            position="bottomright"
+            // no „Leaflet“ link: a shorter strip to hit by mistake (osmAttribution.ts)
+            prefix={false}
+          />
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            attribution={OSM_ATTRIBUTION}
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
           {/* leaving the page mid-zoom must not throw (Leaflet 1.9) */}

@@ -8,7 +8,7 @@ import {
 } from "./eventMessages"
 import { formatMessageTime } from "./formatEvent"
 
-const organizer = { id: "u-petra", name: "Petra Nováková" }
+const organizer = { id: "u-petra", nickname: "Petra N.", fullName: null }
 
 describe("canWriteToParticipants (#176)", () => {
   it("only the organizer of a published event", () => {

@@ -19,14 +19,16 @@ const members = {
   requests: [
     {
       userId: "u-jakub",
-      name: "Jakub Král",
+      nickname: "Jakub Král",
+      fullName: null,
       role: "member",
       since: "2026-10-21T10:00:00Z",
       message: "Ahoj, v Pardubicích jsem hrál krajskou ligu v obraně. Rád bych se přidal.",
     },
     {
       userId: "u-petr",
-      name: "Petr Holub",
+      nickname: "Petr Holub",
+      fullName: null,
       role: "member",
       since: "2026-10-22T10:00:00Z",
       message: null,
@@ -35,14 +37,16 @@ const members = {
   members: [
     {
       userId: "u-tomas",
-      name: "Tomáš Dvořák",
+      nickname: "Tomáš Dvořák",
+      fullName: null,
       role: "admin",
       since: "2026-09-01T10:00:00Z",
       message: null,
     },
     {
       userId: "u-ondrej",
-      name: "Ondřej Procházka",
+      nickname: "Ondřej Procházka",
+      fullName: null,
       role: "member",
       since: "2026-09-02T10:00:00Z",
       message: null,
@@ -191,7 +195,8 @@ describe("GroupManagement", () => {
           blocked: [
             {
               userId: "u-karel",
-              name: "Karel Novák",
+              nickname: "Karel Novák",
+              fullName: null,
               role: "member",
               since: "2026-11-30T10:00:00Z",
               message: null,

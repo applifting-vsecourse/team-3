@@ -45,7 +45,8 @@ const resultSchema = z.object({
   onboardingCompletedAt: z.string(),
   localitySlug: z.string().nullable(),
   hasInterests: z.boolean(),
-  displayName: z.string().optional(),
+  /** #346: the nickname as saved */
+  nickname: z.string().optional(),
 })
 
 type Preferences = OnboardingPreferences
@@ -99,7 +100,7 @@ const STAGE_COPY = {
   },
   profile: {
     title: "Představ se partě",
-    hint: "Přidej svoji fotku, uprav jméno nebo napiš pár vět o sobě. K profilu se můžeš kdykoli vrátit.",
+    hint: "Přidej svoji fotku, uprav přezdívku nebo napiš pár vět o sobě. K profilu se můžeš kdykoli vrátit.",
   },
 }
 

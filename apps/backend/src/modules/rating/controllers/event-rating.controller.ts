@@ -1,3 +1,4 @@
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { RATING_WINDOW_DAYS } from '@/modules/rating/domain/rating-window';
 import { RatingService } from '@/modules/rating/services/rating.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
@@ -35,7 +36,33 @@ import { ReceivedRatingsResponseDto } from './dto/received-ratings.dto';
   }),
 )
 export class EventRatingController {
-  constructor(private readonly ratingService: RatingService) {}
+  constructor(
+    private readonly ratingService: RatingService,
+    private readonly personNames: PersonNameService,
+  ) {}
+
+  /** #346: the rated event's organizer named as the rater may see them. */
+  private async myRatingResponse(
+    rating: Parameters<typeof MyEventRatingResponseDto.fromDomain>[0],
+    viewerId: string,
+  ): Promise<MyEventRatingResponseDto> {
+    const close = await this.personNames.closeTo(viewerId, [
+      rating.event.organizer.id,
+    ]);
+    return MyEventRatingResponseDto.fromDomain(rating, close);
+  }
+
+  /** #346: who manages the event sees the full names of the participants who rated it. */
+  private async receivedResponse(
+    ratings: Parameters<typeof ReceivedRatingsResponseDto.fromDomain>[0],
+    viewerId: string,
+  ): Promise<ReceivedRatingsResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      ratings.ratings.map((rating) => rating.author.id),
+    );
+    return ReceivedRatingsResponseDto.fromDomain(ratings, close);
+  }
 
   @Get(':id/rating')
   @UseGuards(AuthenticatedUserGuard)
@@ -62,8 +89,9 @@ export class EventRatingController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<MyEventRatingResponseDto> {
-    return MyEventRatingResponseDto.fromDomain(
+    return this.myRatingResponse(
       await this.ratingService.getMyEventRating(id, user.id),
+      user.id,
     );
   }
 
@@ -92,8 +120,9 @@ export class EventRatingController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<ReceivedRatingsResponseDto> {
-    return ReceivedRatingsResponseDto.fromDomain(
+    return this.receivedResponse(
       await this.ratingService.getReceivedRatings(id, user.id),
+      user.id,
     );
   }
 
@@ -131,12 +160,13 @@ export class EventRatingController {
     @Body() body: RateEventDto,
     @User() user: Identity,
   ): Promise<MyEventRatingResponseDto> {
-    return MyEventRatingResponseDto.fromDomain(
+    return this.myRatingResponse(
       await this.ratingService.rateEvent(id, user.id, {
         eventStars: body.eventStars,
         organizerStars: body.organizerStars,
         comment: body.comment ?? null,
       }),
+      user.id,
     );
   }
 }

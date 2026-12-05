@@ -12,6 +12,7 @@
  */
 import { formatShortStart } from '@/modules/notification/domain/format-when';
 import { escapeHtml } from '@/shared/text/escape-html';
+import { ACTIVITY_PHOTO_SIZE, activityPhotoPath } from './activity-photo';
 import { takenPlaces } from './capacity';
 import type { EventDetail } from './event';
 import { isEventOver } from './event-over';
@@ -35,6 +36,7 @@ export const EVENT_ID_PATTERN =
 export type EventPreviewFacts = Pick<
   EventDetail,
   | 'title'
+  | 'activity'
   | 'startsAt'
   | 'endsAt'
   | 'address'
@@ -114,11 +116,49 @@ export type EventPreviewInput = {
   now: Date;
 };
 
-type PreviewImage = {
+export type PreviewImage = {
   url: string;
   alt: string;
-  /** Known only for the static picture; an uploaded one keeps its own shape (#77). */
+  /** Known for the library's and the site's pictures; an uploaded one keeps its own shape (#77). */
   size: { width: number; height: number } | null;
+  /** So a crawler needn't guess it from the address (review #577). */
+  type: 'image/webp' | 'image/png';
+};
+
+/**
+ * The preview's picture, as the event card picks it (`photoOf` in the frontend's `lib/image.ts`):
+ * the organizer's upload (#77), or else the activity's photo from the library, which the
+ * frontend's build serves at `/og/aktivity/<slug>.webp`; the site's own picture for an activity
+ * without one, and for the generic preview (null).
+ */
+export const eventPreviewImage = (
+  event: Pick<EventPreviewFacts, 'title' | 'imageKey' | 'activity'> | null,
+  frontendUrl: string,
+): PreviewImage => {
+  // the uploaded photo (#77) is served by the backend on the same origin under /api
+  if (event?.imageKey) {
+    return {
+      url: new URL(`/api/images/${event.imageKey}`, frontendUrl).toString(),
+      alt: event.title,
+      size: null,
+      type: 'image/webp', // every upload is re-encoded to WebP
+    };
+  }
+  const activityPhoto = event ? activityPhotoPath(event.activity.slug) : null;
+  if (event && activityPhoto) {
+    return {
+      url: new URL(activityPhoto, frontendUrl).toString(),
+      alt: event.activity.name,
+      size: ACTIVITY_PHOTO_SIZE,
+      type: 'image/webp',
+    };
+  }
+  return {
+    url: new URL(EVENT_PREVIEW_DEFAULT_IMAGE_PATH, frontendUrl).toString(),
+    alt: DEFAULT_IMAGE_ALT,
+    size: { width: 1200, height: 630 },
+    type: 'image/png',
+  };
 };
 
 export const eventPreviewHtml = ({
@@ -141,18 +181,7 @@ export const eventPreviewHtml = ({
   const target = isWellFormed
     ? new URL(`/akce/${id}?z=nahled`, frontendUrl).toString()
     : canonical;
-  // the uploaded photo (#77) is served by the backend on the same origin under /api
-  const image: PreviewImage = shown?.imageKey
-    ? {
-        url: new URL(`/api/images/${shown.imageKey}`, frontendUrl).toString(),
-        alt: shown.title,
-        size: null,
-      }
-    : {
-        url: new URL(EVENT_PREVIEW_DEFAULT_IMAGE_PATH, frontendUrl).toString(),
-        alt: DEFAULT_IMAGE_ALT,
-        size: { width: 1200, height: 630 },
-      };
+  const image = eventPreviewImage(shown, frontendUrl);
 
   const title = escapeHtml(shown ? shown.title : EVENT_PREVIEW_GENERIC_TITLE);
   const description = escapeHtml(
@@ -182,6 +211,7 @@ export const eventPreviewHtml = ({
     <meta property="og:description" content="${description}" />
     <meta property="og:url" content="${escapeHtml(canonical)}" />
     <meta property="og:image" content="${imageUrl}" />${imageSize}
+    <meta property="og:image:type" content="${image.type}" />
     <meta property="og:image:alt" content="${escapeHtml(image.alt)}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${title}" />

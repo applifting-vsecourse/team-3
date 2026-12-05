@@ -103,7 +103,7 @@ export function PartnersPage({
                   {matches.map((partner) => (
                     <li key={partner.id}>
                       <PersonRow
-                        name={partner.name}
+                        name={partner.nickname}
                         userId={partner.id}
                         description={sharedInterestsLabel(partner.sharedInterests.length)}
                       />

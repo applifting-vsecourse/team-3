@@ -146,7 +146,9 @@ export function decideRequest(
 /** A person in the group's management (Figma D-07: Žádosti, Členové). */
 export type GroupMemberEntry = {
   userId: string;
+  /** #346: the full name; the response sends it only to the close (an admin sees all of them) */
   name: string;
+  nickname: string;
   role: MemberRole;
   /** When they asked (a request) or joined (a member). */
   since: Date;

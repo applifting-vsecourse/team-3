@@ -1,5 +1,7 @@
 import type { PublicEvent } from '@/modules/event/domain/event';
 import { FriendshipService } from '@/modules/friendship/services/friendship.service';
+import { PersonRepository } from '@/modules/person/repositories/person.repository';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { UserRepository } from '@/modules/user/repositories/user.repository';
 import { NotFoundException } from '@nestjs/common';
 import { mock, type MockProxy } from 'jest-mock-extended';
@@ -8,13 +10,18 @@ import { UserService } from './user.service';
 const setup = (): {
   repository: MockProxy<UserRepository>;
   friendships: MockProxy<FriendshipService>;
+  people: MockProxy<PersonRepository>;
   service: UserService;
 } => {
   const repository = mock<UserRepository>();
   const friendships = mock<FriendshipService>();
+  // #346: the real rule over a mocked lookup of who is close
+  const people = mock<PersonRepository>();
+  people.closeAmong.mockResolvedValue(new Set());
   repository.getPublicUser.mockResolvedValue({
     id: 'petra',
     name: 'Petra Nováková',
+    nickname: 'Petra N.',
     interests: [],
     bio: null,
     photoImageKey: null,
@@ -31,7 +38,12 @@ const setup = (): {
   return {
     repository,
     friendships,
-    service: new UserService(repository, friendships),
+    people,
+    service: new UserService(
+      repository,
+      friendships,
+      new PersonNameService(people),
+    ),
   };
 };
 
@@ -54,7 +66,8 @@ describe('public profile and friendship (#307)', () => {
     const profile = await service.getPublicProfile('petra', null);
 
     expect(profile).toMatchObject({
-      name: 'Petra Nováková',
+      nickname: 'Petra N.',
+      fullName: null,
       friendship: null,
       upcomingEvents: null,
     });
@@ -110,6 +123,7 @@ describe('who sees the photo, bio and visited events (B-014, #64)', () => {
   const person = (changes: object = hidden): Record<string, unknown> => ({
     id: 'petra',
     name: 'Petra Nováková',
+    nickname: 'Petra N.',
     interests: [],
     ...changes,
   });
@@ -123,7 +137,8 @@ describe('who sees the photo, bio and visited events (B-014, #64)', () => {
     const profile = await service.getPublicProfile('petra', 'jakub');
 
     expect(profile).toMatchObject({
-      name: 'Petra Nováková',
+      nickname: 'Petra N.',
+      fullName: null,
       bio: null,
       photoKey: null,
       pastEvents: null,
@@ -132,19 +147,25 @@ describe('who sees the photo, bio and visited events (B-014, #64)', () => {
     expect(repository.attendedEvents).not.toHaveBeenCalled();
   });
 
-  it('a visitor who is not signed in sees the name, not the hidden fields', async () => {
-    const { repository, service } = setup();
+  it('a visitor who is not signed in sees the nickname, not the full name or the hidden fields', async () => {
+    const { repository, service, people } = setup();
     repository.getPublicUser.mockResolvedValue(person() as never);
 
     const profile = await service.getPublicProfile('petra', null);
 
-    expect(profile).toMatchObject({ name: 'Petra Nováková', bio: null });
+    expect(profile).toMatchObject({
+      nickname: 'Petra N.',
+      fullName: null,
+      bio: null,
+    });
+    expect(people.closeAmong).not.toHaveBeenCalled();
     expect(repository.isOrganizerFor).not.toHaveBeenCalled();
   });
 
-  it('the organizer of an event the person applied to sees the name and the fields', async () => {
-    const { repository, friendships, service } = setup();
+  it('the organizer of an event the person applied to sees the full name and the fields', async () => {
+    const { repository, friendships, service, people } = setup();
     repository.getPublicUser.mockResolvedValue(person() as never);
+    people.closeAmong.mockResolvedValue(new Set(['petra']));
     friendships.state.mockResolvedValue('none');
     repository.isOrganizerFor.mockResolvedValue(true);
     repository.attendedEvents.mockResolvedValue([]);
@@ -152,7 +173,8 @@ describe('who sees the photo, bio and visited events (B-014, #64)', () => {
     const profile = await service.getPublicProfile('petra', 'organizer');
 
     expect(profile).toMatchObject({
-      name: 'Petra Nováková',
+      nickname: 'Petra N.',
+      fullName: 'Petra Nováková',
       bio: 'Hraju volejbal.',
       photoKey: 'photo-key',
       pastEvents: [],
@@ -262,5 +284,39 @@ describe('a group that blocked the viewer (#63, review #610)', () => {
     await service.getPublicProfile('petra', null);
 
     expect(repository.eventsHiddenFrom).not.toHaveBeenCalled();
+  });
+});
+
+describe('the full name on the public profile (#346)', () => {
+  it('the person sees their own full name without asking who is close', async () => {
+    const { friendships, service, people } = setup();
+    friendships.state.mockResolvedValue('self');
+
+    const profile = await service.getPublicProfile('petra', 'petra');
+
+    expect(profile).toMatchObject({
+      nickname: 'Petra N.',
+      fullName: 'Petra Nováková',
+    });
+    expect(people.closeAmong).not.toHaveBeenCalled();
+  });
+
+  it('asks once about the person and the organizers who rated them', async () => {
+    const { repository, friendships, service, people } = setup();
+    friendships.state.mockResolvedValue('friends');
+    repository.details.mockResolvedValue({
+      received: [
+        {
+          event: { organizer: { id: 'host' } },
+        },
+      ],
+      personal: [],
+      events: [],
+    } as never);
+
+    await service.getPublicProfile('petra', 'jakub').catch(() => undefined);
+
+    expect(people.closeAmong).toHaveBeenCalledTimes(1);
+    expect(people.closeAmong).toHaveBeenCalledWith('jakub', ['petra', 'host']);
   });
 });

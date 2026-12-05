@@ -59,7 +59,7 @@ function OnboardingPage() {
   const viewerId = user.id
 
   const finish = async (
-    { onboardingCompletedAt, localitySlug, hasInterests, displayName }: OnboardingResult,
+    { onboardingCompletedAt, localitySlug, hasInterests, nickname }: OnboardingResult,
     hasSubmittedPreferences: boolean,
     next: OnboardingNext,
   ) => {
@@ -67,7 +67,7 @@ function OnboardingPage() {
     const current = queryClient.getQueryData<Session>(authKeys.session())
     if (current?.user.id !== viewerId) return
     queryClient.setQueryData<Session>(authKeys.session(), () => ({
-      user: { ...current.user, name: displayName ?? current.user.name, onboardingCompletedAt },
+      user: { ...current.user, nickname: nickname ?? current.user.nickname, onboardingCompletedAt },
     }))
     void queryClient.invalidateQueries({ queryKey: defaultLocalityQueryOptions(viewerId).queryKey })
     void queryClient.invalidateQueries({ queryKey: profileKeys.self(viewerId) })
@@ -111,7 +111,8 @@ function OnboardingPage() {
           isPartnerVisibleChoice,
         }) => (
           <ProfileEditor
-            initial={{ name: user.name, bio: "", homeLocalityId: locality.id, interestIds }}
+            // #346: the nickname from sign-up, or the first name from Google, ready to change
+            initial={{ nickname: user.nickname, bio: "", homeLocalityId: locality.id, interestIds }}
             draft={draft?.viewerId === viewerId ? draft.profile : undefined}
             categories={categories}
             localities={localities}
@@ -126,9 +127,10 @@ function OnboardingPage() {
               renderBioSuggestion: (editor) => <OnboardingBioSuggestion {...editor} />,
             }}
             onSave={async (values, photo) => {
-              // A name carried over from sign-up should only be saved if the owner edited it.
-              const { name, ...preferences } = values
-              const payload = name === user.name ? preferences : { ...preferences, name }
+              // A nickname carried over from sign-up should only be saved if the owner edited it.
+              const { nickname, ...preferences } = values
+              const payload =
+                nickname === user.nickname ? preferences : { ...preferences, nickname }
               // the decision's „Ukazovat mě v Najdi parťáka“, only when it was touched (PO 29. 11.)
               await onSave(profileUpload(withPartnerChoice(payload, isPartnerVisibleChoice), photo))
             }}

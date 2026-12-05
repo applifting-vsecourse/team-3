@@ -120,7 +120,8 @@ export class InviteService {
       : null;
     return invitePreviewHtml({
       code,
-      inviterName: inviter?.name ?? null,
+      // #346: the nickname, public anyway
+      inviterName: inviter?.nickname ?? null,
       frontendUrl: this.config.frontendUrl,
     });
   }

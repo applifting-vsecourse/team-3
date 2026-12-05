@@ -11,6 +11,7 @@ import { RejectRequestDialog } from "@/components/RequestDecision/RejectRequestD
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
 import type { GroupMemberEntry } from "@/features/groups/api/groupSchemas"
@@ -276,7 +277,9 @@ function RequestList({
       .then(
         () =>
           toast.success(
-            decision === "approve" ? `Schváleno: ${request.name}` : `Zamítnuto: ${request.name}`,
+            decision === "approve"
+              ? `Schváleno: ${personLabel(request)}`
+              : `Zamítnuto: ${personLabel(request)}`,
           ),
         (error: Error) => {
           toast.error(error.message)
@@ -311,7 +314,8 @@ function RequestList({
               className="border-b border-border py-3"
             >
               <PersonRow
-                name={request.name}
+                name={request.nickname}
+                fullName={request.fullName}
                 userId={request.userId}
                 description={formatRequestTime(request.since)}
                 quote={request.message}
@@ -323,7 +327,7 @@ function RequestList({
                       className="h-11"
                       // a decision on this request is on its way: a second one would only fail
                       disabled={isDeciding(request)}
-                      aria-label={`Zamítnout žádost: ${request.name}`}
+                      aria-label={`Zamítnout žádost: ${personLabel(request)}`}
                       onClick={() => {
                         setRejecting(request)
                         setIsRejectOpen(true)
@@ -337,7 +341,7 @@ function RequestList({
                       size="lg"
                       className="h-11"
                       disabled={isDeciding(request)}
-                      aria-label={`Schválit žádost: ${request.name}`}
+                      aria-label={`Schválit žádost: ${personLabel(request)}`}
                       onClick={() =>
                         handle(request, "approve").catch(() => {
                           // the toast says why
@@ -349,7 +353,7 @@ function RequestList({
                     </Button>
                     <MemberActionsMenu
                       userId={request.userId}
-                      name={request.name}
+                      name={personLabel(request)}
                       isDisabled={isDeciding(request)}
                       actions={[
                         {
@@ -357,7 +361,11 @@ function RequestList({
                           icon: <Ban aria-hidden />,
                           onSelect: () =>
                             onBlock(
-                              { userId: request.userId, name: request.name, kind: "block-request" },
+                              {
+                                userId: request.userId,
+                                name: personLabel(request),
+                                kind: "block-request",
+                              },
                               listRef.current,
                             ),
                         },
@@ -377,7 +385,7 @@ function RequestList({
         isPending={rejecting !== null && isDeciding(rejecting)}
         fallbackFocusRef={listRef}
         // a rejected request is removed, so they may ask again (#46)
-        description={`${rejecting?.name ?? ""} uvidí na stránce skupiny zase „Požádat o členství“ a o členství může požádat znovu.`}
+        description={`${rejecting ? personLabel(rejecting) : ""} uvidí na stránce skupiny zase „Požádat o členství“ a o členství může požádat znovu.`}
         onConfirm={() => (rejecting ? handle(rejecting, "reject") : Promise.resolve())}
       />
     </div>
@@ -405,7 +413,8 @@ function MemberList({
   const [handingTo, setHandingTo] = useState<GroupMemberEntry | null>(null)
   const confirm = () => {
     if (!handingTo) return
-    const { userId, name } = handingTo
+    const { userId } = handingTo
+    const name = personLabel(handingTo)
     transfer.mutate(userId, {
       onSuccess: () => {
         setHandingTo(null)
@@ -431,7 +440,8 @@ function MemberList({
             className="border-b border-border py-3"
           >
             <PersonRow
-              name={member.name}
+              name={member.nickname}
+              fullName={member.fullName}
               userId={member.userId}
               description={member.role === "admin" ? "Správce skupiny" : "Člen skupiny"}
               actions={
@@ -441,7 +451,7 @@ function MemberList({
                       variant="outline"
                       size="lg"
                       className="h-11"
-                      aria-label={`Předat správcovství: ${member.name}`}
+                      aria-label={`Předat správcovství: ${personLabel(member)}`}
                       onClick={() => setHandingTo(member)}
                     >
                       <Crown />
@@ -449,14 +459,14 @@ function MemberList({
                     </Button>
                     <MemberActionsMenu
                       userId={member.userId}
-                      name={member.name}
+                      name={personLabel(member)}
                       actions={[
                         {
                           label: "Odebrat ze skupiny",
                           icon: <UserMinus aria-hidden />,
                           onSelect: () =>
                             onRemove(
-                              { userId: member.userId, name: member.name, kind: "remove" },
+                              { userId: member.userId, name: personLabel(member), kind: "remove" },
                               listRef.current,
                             ),
                         },
@@ -465,7 +475,11 @@ function MemberList({
                           icon: <Ban aria-hidden />,
                           onSelect: () =>
                             onRemove(
-                              { userId: member.userId, name: member.name, kind: "block-member" },
+                              {
+                                userId: member.userId,
+                                name: personLabel(member),
+                                kind: "block-member",
+                              },
                               listRef.current,
                             ),
                         },
@@ -479,7 +493,7 @@ function MemberList({
         ))}
       </ul>
       <TransferAdminDialog
-        memberName={handingTo?.name ?? null}
+        memberName={handingTo ? personLabel(handingTo) : null}
         onOpenChange={(isOpen) => {
           if (!isOpen) setHandingTo(null)
         }}
@@ -504,7 +518,7 @@ function BlockedList({ groupId, blocked }: { groupId: string; blocked: GroupMemb
     setUnblocking((rows) => new Set(rows).add(entry.userId))
     unblock.mutate(entry.userId, {
       onSuccess: () => {
-        toast.success(`Odblokováno: ${entry.name}`)
+        toast.success(`Odblokováno: ${personLabel(entry)}`)
         // the row is gone: the focus stays in the list
         listRef.current?.focus()
       },
@@ -546,7 +560,8 @@ function BlockedList({ groupId, blocked }: { groupId: string; blocked: GroupMemb
                 className="border-b border-border py-3"
               >
                 <PersonRow
-                  name={entry.name}
+                  name={entry.nickname}
+                  fullName={entry.fullName}
                   userId={entry.userId}
                   description={`Blokace od ${formatBlockedSince(entry.since)}`}
                   actions={
@@ -555,7 +570,7 @@ function BlockedList({ groupId, blocked }: { groupId: string; blocked: GroupMemb
                       size="lg"
                       className="h-11"
                       disabled={unblocking.has(entry.userId)}
-                      aria-label={`Odblokovat: ${entry.name}`}
+                      aria-label={`Odblokovat: ${personLabel(entry)}`}
                       onClick={() => handle(entry)}
                     >
                       Odblokovat

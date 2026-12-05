@@ -85,6 +85,7 @@ Use the scale only: `1, 2, 3, 4, 5, 6, 8, 12, 16` (Tailwind units — 4px…64px
 - **Short, and always with a next step.** An empty state says in one sentence what would be here; a second sentence may have personality and points somewhere („V okolí teď nic není. Buď první – založ akci a dej o ní vědět.“).
 - **Numbers, not words**, when the app generates the sentence: „5 z 10 už jde, do minima chybí 1.“
 - **Personal naming** for picks made for the user: „Tady chybíš“, „Podle tvých zájmů“, „Tady se na tebe čeká.“ Never address the user by name: the app cannot decline names reliably into the vocative („Eva Malá“ → „Evo“?), and the nominative („Eva, …“) reads oddly in Czech.
+- **People by their nickname** (#346). Everyone sees the nickname; the full name only comes when the API sends `fullName` (the viewer is close to the person). A row of a person is `PersonRow` with `name` = the nickname and `fullName`, which it shows as a quieter second line; running text (a list, a toast, a button's label) uses `personLabel`: „Petra N. (Petra Nováková)“, the nickname alone without it. Never put the full name where the API didn't send it, and never the nickname in brackets after the full name.
 - Ratings always show the count: „★ 4,5 (6 hodnocení)“; with no rating yet „zatím bez hodnocení“.
 - Content people write themselves (event and group descriptions) stays as they wrote it.
 
