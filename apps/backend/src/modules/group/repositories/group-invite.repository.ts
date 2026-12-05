@@ -164,9 +164,9 @@ export class GroupInviteRepository {
   }
 
   /**
-   * A personal invite to an address (already normalized). An earlier one to the same address
-   * that still waits is revoked in the same transaction, so only the newest e-mail works. Null
-   * when the code is taken.
+   * A personal invite to an address (already normalized). Earlier ones to the same address stay
+   * until this one's e-mail went out (`revokeEarlierEmailInvites`, review #631): a failed send
+   * must not leave the invitee with a dead link. Null when the code is taken.
    */
   async createEmailInvite(
     groupId: string,
@@ -176,21 +176,37 @@ export class GroupInviteRepository {
     now: Date,
   ): Promise<PendingEmailInvite | null> {
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        await tx.groupEmailInvite.updateMany({
-          where: { groupId, email, usedAt: null, revokedAt: null },
-          data: { revokedAt: now, email: null },
-        });
-        const created = await tx.groupEmailInvite.create({
-          data: { groupId, code, email, expiresAt, createdAt: now },
-          select: { id: true, expiresAt: true },
-        });
-        return { ...created, email };
+      const created = await this.prisma.groupEmailInvite.create({
+        data: { groupId, code, email, expiresAt, createdAt: now },
+        select: { id: true, expiresAt: true },
       });
+      return { ...created, email };
     } catch (error) {
       if (isUniqueViolation(error)) return null;
       throw error;
     }
+  }
+
+  /**
+   * Once the new invite's e-mail went out: the earlier ones to the same address stop working, so
+   * only the newest e-mail does. Their addresses go with them.
+   */
+  async revokeEarlierEmailInvites(
+    groupId: string,
+    email: string,
+    keepId: string,
+    now: Date,
+  ): Promise<void> {
+    await this.prisma.groupEmailInvite.updateMany({
+      where: {
+        groupId,
+        email,
+        usedAt: null,
+        revokedAt: null,
+        id: { not: keepId },
+      },
+      data: { revokedAt: now, email: null },
+    });
   }
 
   /** The personal invites that still wait, newest first, for the management. */

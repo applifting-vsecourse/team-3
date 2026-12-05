@@ -491,6 +491,13 @@ describe('GroupInviteService (#352)', () => {
           `https://hobbyhub.test/pozvanka-do-skupiny/${code}`,
         ),
       );
+      // sent: only now the earlier invite to the address stops
+      expect(invites.revokeEarlierEmailInvites).toHaveBeenCalledWith(
+        'g1',
+        'kamarad@example.cz',
+        'i1',
+        now,
+      );
     });
 
     it('needs no shared link', async () => {
@@ -535,6 +542,8 @@ describe('GroupInviteService (#352)', () => {
         codeOf(service.sendByEmail('g1', 'admin', 'a@b.cz', now)),
       ).resolves.toEqual({ status: 502, code: 'GROUP_INVITE_EMAIL_FAILED' });
       expect(invites.revokeEmailInvite).toHaveBeenCalledWith('g1', 'i1', now);
+      // the earlier invite to this address keeps working (review #631)
+      expect(invites.revokeEarlierEmailInvites).not.toHaveBeenCalled();
       expect(warn.mock.calls[0]![0]).not.toContain('a@b.cz');
     });
 

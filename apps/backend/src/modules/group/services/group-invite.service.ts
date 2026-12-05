@@ -156,7 +156,8 @@ export class GroupInviteService {
 
   /**
    * „Poslat e-mailem“: a personal invite — its own code, valid 14 days, used once and only by an
-   * account on this address (team 5. 12.). An earlier one to the same address stops working. At
+   * account on this address (team 5. 12.). An earlier one to the same address stops working once
+   * this e-mail went out — not when sending fails (review #631). At
    * most 20 per group in 24 hours (429 GROUP_INVITE_EMAIL_LIMIT). The address is shown to the
    * group's admins in the list of waiting invites, never logged.
    */
@@ -231,6 +232,13 @@ export class GroupInviteService {
         HttpStatus.BAD_GATEWAY,
       );
     }
+    // only now the earlier invite to this address stops: a failed send above left it working
+    await this.invites.revokeEarlierEmailInvites(
+      groupId,
+      email,
+      invite.id,
+      now,
+    );
     return invite;
   }
 

@@ -170,19 +170,32 @@ describe('GroupInviteRepository (#352)', () => {
     await expect(repository.findByCode(CODE)).resolves.toEqual(personal);
   });
 
-  it('a new personal invite stops the earlier one to the same address', async () => {
+  it('creating a personal invite stops nothing yet: the earlier one waits for the send', async () => {
     const { prisma, repository } = setup();
     prisma.groupEmailInvite.create.mockResolvedValue({
       id: 'i2',
-      email: 'eva@example.cz',
       expiresAt,
     } as never);
 
-    await repository.createEmailInvite(
+    await expect(
+      repository.createEmailInvite(
+        'g1',
+        CODE,
+        'eva@example.cz',
+        expiresAt,
+        now,
+      ),
+    ).resolves.toEqual({ id: 'i2', email: 'eva@example.cz', expiresAt });
+    expect(prisma.groupEmailInvite.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('after the send, the earlier invites to the address stop and lose it, the new one stays', async () => {
+    const { prisma, repository } = setup();
+
+    await repository.revokeEarlierEmailInvites(
       'g1',
-      CODE,
       'eva@example.cz',
-      expiresAt,
+      'i2',
       now,
     );
 
@@ -192,8 +205,8 @@ describe('GroupInviteRepository (#352)', () => {
         email: 'eva@example.cz',
         usedAt: null,
         revokedAt: null,
+        id: { not: 'i2' },
       },
-      // the earlier invite's address goes with it (review #631)
       data: { revokedAt: now, email: null },
     });
   });
