@@ -4,7 +4,6 @@ import { createFileRoute } from "@tanstack/react-router"
 import { isPremiumEnabled } from "@/config/env"
 import { personLabel } from "@/lib/person"
 
-import { AccountSection } from "@/features/auth/components/AccountSection"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { FriendsPreview } from "@/features/friends/components/FriendsPreview"
 import { InviteFriendButton } from "@/features/invites/components/InviteFriendButton"
@@ -29,7 +28,6 @@ function ProfileRoute() {
       viewerId={user.id}
       peopleContent={<People viewerId={user.id} />}
       bandActions={<BandInvite viewerId={user.id} />}
-      accountContent={<AccountSection viewerId={user.id} />}
       // #67: a rating of me or my event that crosses the line goes to the superadmin
       renderRatingReport={(rating, role) =>
         canReportRating({ authorId: rating.author.id }, user) ? (

@@ -1,4 +1,3 @@
-import { useId } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Download, Loader2 } from "lucide-react"
 import { toast } from "sonner"
@@ -12,25 +11,15 @@ import { useDownloadMyData } from "@/features/auth/hooks/useAccountActions"
 import { DeleteAccountDialog } from "./DeleteAccountDialog"
 
 /**
- * „Můj účet“ on Můj profil (B-080, #64): the data to take along, then the way out,
- * as Strava's and GitHub's account pages have them — download first, delete
- * under it. A section of the page, no card (DESIGN.md › Layout).
+ * The end of Nastavení (B-080, #64): the data to take along, then the way out, as Strava's and
+ * GitHub's account pages have them — download first, delete under it, last on the page
+ * (destructive actions apart, at the bottom). No card (DESIGN.md › Layout).
  */
 export function AccountSection({ viewerId }: { viewerId: string }) {
-  const headingId = useId()
   const summary = useQuery(accountSummaryQueryOptions(viewerId))
   const download = useDownloadMyData()
   return (
-    <section
-      aria-labelledby={headingId}
-      className="flex flex-col gap-6"
-    >
-      <h2
-        id={headingId}
-        className="type-feature"
-      >
-        Můj <span className="highlight-keyword">účet</span>
-      </h2>
+    <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
         <h3 className="text-body font-semibold">Moje data</h3>
         <p className="text-sm text-muted-foreground">
@@ -83,6 +72,6 @@ export function AccountSection({ viewerId }: { viewerId: string }) {
           <DeleteAccountDialog summary={summary.data} />
         )}
       </div>
-    </section>
+    </div>
   )
 }

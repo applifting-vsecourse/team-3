@@ -48,7 +48,7 @@ const PASSWORD_FIELD_OF_ERROR: Record<string, "currentPassword" | "newPassword">
 const passwordFieldOfError = (error: unknown) =>
   error instanceof AuthRequestError && error.code ? PASSWORD_FIELD_OF_ERROR[error.code] : undefined
 
-/** Účet on /profil/upravit (Figma B-06, B-06d): password, then e-mail, one under the other. */
+/** Účet on Nastavení, under Přihlašovací údaje: password, then e-mail, one under the other. */
 export function AccountForms({ profile }: { profile: AccountProfile }) {
   return (
     <div className="flex flex-col gap-8">
@@ -86,9 +86,6 @@ export function AccountForms({ profile }: { profile: AccountProfile }) {
         >
           Změna e-mailu
         </h3>
-        <p className="text-sm break-all text-muted-foreground">
-          Aktuální e-mail: <span className="text-foreground">{profile.email}</span>
-        </p>
         <ChangeEmailForm />
       </section>
     </div>
