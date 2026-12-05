@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react"
 import { Search } from "lucide-react"
 
 import { Input } from "@/components/ui/input"
+import { DEBOUNCE_MS } from "@/lib/time"
 import { cn } from "@/lib/utils"
 
 // typing settles before the list is asked again
-const DEBOUNCE_MS = 300
 
 type SearchFieldProps = {
   /** `?q=` of the page. */
