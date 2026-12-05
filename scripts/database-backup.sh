@@ -10,6 +10,11 @@ fi
 archive=$2
 
 if [[ $1 == backup ]]; then
+  # fail before a long dump, not at the end of it (review #613)
+  if [[ -e $archive ]]; then
+    printf 'Backup archive already exists: %s\n' "$archive" >&2
+    exit 2
+  fi
   umask 077
   temporary_archive=$(mktemp -- "${archive}.tmp.XXXXXX")
   trap 'rm -f -- "$temporary_archive"' EXIT
