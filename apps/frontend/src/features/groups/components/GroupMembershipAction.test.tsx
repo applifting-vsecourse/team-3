@@ -4,13 +4,20 @@ import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { HTTPError } from "@/lib/api-client"
+import type * as ApiClient from "@/lib/api-client"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { GroupDetail, Membership } from "@/features/groups/api/groupSchemas"
 import { GroupMembershipAction } from "@/features/groups/components/GroupMembershipAction"
 
-const { api } = vi.hoisted(() => ({ api: { post: vi.fn(() => Promise.resolve()) } }))
-vi.mock("@/lib/api-client", () => ({ api }))
+const { api } = vi.hoisted(() => ({
+  api: { post: vi.fn(() => Promise.resolve()), get: vi.fn() },
+}))
+vi.mock("@/lib/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiClient>()),
+  api,
+}))
 
 const group: GroupDetail = {
   id: "g-florbal",
@@ -273,6 +280,18 @@ describe("GroupMembershipAction", () => {
       await render(as({ role: "member", status: "pending" }), { inviteCode: CODE })
       expect(screen.getByRole("button", { name: "Přidat se do skupiny" })).toBeInTheDocument()
       expect(screen.queryByText("Žádost čeká na schválení")).not.toBeInTheDocument()
+    })
+
+    it("a code that leads nowhere leaves the usual request (review #631)", async () => {
+      const request = new Request("http://localhost/api/group-invites/x")
+      api.get.mockReturnValueOnce({
+        json: () =>
+          Promise.reject(new HTTPError(new Response(null, { status: 404 }), request, {} as never)),
+      })
+      await render({}, { inviteCode: CODE })
+
+      expect(await screen.findByRole("button", { name: "Požádat o členství" })).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Přidat se do skupiny" })).not.toBeInTheDocument()
     })
 
     it("a member stays a member", async () => {

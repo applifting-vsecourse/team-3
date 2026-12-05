@@ -36,6 +36,10 @@ export function PrivacyNotice() {
           <li>
             Kvůli přihlášení přihlašovací cookie a u každého přihlášení IP adresu a typ prohlížeče.
           </li>
+          <li>
+            Když tě správce skupiny pozve e-mailem, tvou e-mailovou adresu, i když u nás ještě nemáš
+            účet. Vidí ji správci té skupiny.
+          </li>
         </LegalList>
       </LegalSection>
 
@@ -91,6 +95,10 @@ export function PrivacyNotice() {
 
       <LegalSection title="Jak dlouho">
         <p>Údaje máme, dokud máš účet. Jde o výukový projekt, takže se data můžou smazat i dřív.</p>
+        <p>
+          Adresu z pozvánky do skupiny máme jen, dokud pozvánka čeká: po přijetí nebo zrušení ji
+          smažeme hned, nepoužitou nejpozději hodinu po vypršení (pozvánka platí 14 dní).
+        </p>
       </LegalSection>
 
       <LegalSection title="Tvoje práva">
