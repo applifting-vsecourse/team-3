@@ -311,8 +311,11 @@ export class AccountRepository {
   async deleteAccount(userId: string, now: Date): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
       // first, under the row's lock: of two deletions at once one writes, and
-      // a photo uploaded meanwhile (#64) waits, so the one read here is the last
-      await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
+      // a photo uploaded meanwhile (#64) waits, so the one read here is the last.
+      // NO KEY UPDATE, not UPDATE: the anonymizing never changes the key, and a plain UPDATE
+      // lock would block the foreign-key check (KEY SHARE) of a row that points at the user,
+      // inserted under a group's lock below, which waits for this very transaction (deadlock)
+      await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
       const row = await tx.user.findUnique({
         where: { id: userId },
         select: { photoImageKey: true },
