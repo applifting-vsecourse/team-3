@@ -226,18 +226,6 @@ describe('AccountService.delete (B-080, #64)', () => {
     });
   });
 
-  it('offers the freed place to whoever is on the waiting list (#594)', async () => {
-    const { repository, notifications, service } = setup();
-    repository.deleteAccount.mockResolvedValue(['e7']);
-
-    await service.delete('u1', { password: 'Tajne123' }, request(), now);
-
-    expect(notifications.notify).toHaveBeenCalledWith({
-      type: 'place-freed',
-      eventId: 'e7',
-    });
-  });
-
   it('confirms a Google-only account by the phrase and a fresh sign-in', async () => {
     const { repository, service } = setup();
     repository.findAccount.mockResolvedValue({

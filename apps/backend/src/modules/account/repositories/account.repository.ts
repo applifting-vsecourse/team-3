@@ -357,8 +357,6 @@ export class AccountRepository {
       // cascade never fires; the upcoming events are cancelled (their promotions given back)
       // before this, the payments stay as the record of what was paid
       await tx.eventPromotion.deleteMany({ where: { userId } });
-      // the paid plan (#354): the person is gone, so is the plan; its payments stay
-      await tx.subscription.deleteMany({ where: { userId } });
       await tx.session.deleteMany({ where: { userId } });
       await tx.account.deleteMany({ where: { userId } });
       // BetterAuth's links: a password reset's row (`reset-password:<token>`)
