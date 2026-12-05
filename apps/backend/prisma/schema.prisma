@@ -638,6 +638,8 @@ model Group {
   members       GroupMember[]
   events        Event[]
   announcements GroupAnnouncement[]
+  invite        GroupInvite?
+  inviteEmails  GroupInviteEmail[]
 
   @@index([status])
   @@index([activityId])
@@ -661,6 +663,30 @@ model GroupMember {
   @@unique([groupId, userId])
   @@index([userId])
   @@map("group_member")
+}
+
+/// Odkaz s pozvánkou do skupiny (#352): nejvýš jeden platný na skupinu. Kdo přijde přes něj, je po
+/// přihlášení rovnou členem, i neveřejné skupiny. Kód: 16 bajtů z CSPRNG jako base64url (jako pozvánka
+/// kamaráda #406). Platí 14 dní (`expiresAt`); „Vytvořit nový odkaz“ kód vymění, „Zneplatnit“ řádek smaže.
+model GroupInvite {
+  groupId   String   @id
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  code      String   @unique @db.VarChar(32)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("group_invite")
+}
+
+/// Pozvánka do skupiny odeslaná e-mailem (#352), jen kvůli dennímu limitu skupiny. Adresu neukládáme.
+model GroupInviteEmail {
+  id        String   @id @default(cuid())
+  groupId   String
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([groupId, createdAt])
+  @@map("group_invite_email")
 }
 
 /// Oznámení správce všem aktivním členům skupiny (#194). Je na stránce skupiny pro členy a správce,
