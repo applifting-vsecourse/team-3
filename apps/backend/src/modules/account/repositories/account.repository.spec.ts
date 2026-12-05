@@ -110,6 +110,13 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     });
   });
 
+  it('removes the toppings of the person’s events (#69)', async () => {
+    await repository.deleteAccount('u1', now);
+    expect(prisma.topping.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+    });
+  });
+
   it('ends the paid plan, the payments stay (#594)', async () => {
     await repository.deleteAccount('u1', now);
     expect(prisma.subscription.deleteMany).toHaveBeenCalledWith({

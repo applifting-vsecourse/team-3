@@ -235,6 +235,17 @@ export const exportPromotionSelect = {
   event: { select: { id: true, title: true } },
 } satisfies Prisma.EventPromotionSelect;
 
+/** Topping my events (#69): which, when, from the plan or bought, whether it was given back. */
+export const exportToppingSelect = {
+  source: true,
+  period: true,
+  startsAt: true,
+  endsAt: true,
+  refundedAt: true,
+  createdAt: true,
+  event: { select: { id: true, title: true } },
+} satisfies Prisma.ToppingSelect;
+
 /** Uložené (#546): what I saved for later, and when; the organizer never sees it. */
 export const exportSavedEventSelect = {
   createdAt: true,
@@ -307,6 +318,9 @@ export type AccountExportRows = {
   }>[];
   eventPromotions: Prisma.EventPromotionGetPayload<{
     select: typeof exportPromotionSelect;
+  }>[];
+  toppings: Prisma.ToppingGetPayload<{
+    select: typeof exportToppingSelect;
   }>[];
 };
 
@@ -443,6 +457,7 @@ export function toAccountExport(
     groupAnnouncementsSent: rows.groupAnnouncements,
     payments: rows.payments,
     eventPromotions: rows.eventPromotions,
+    toppings: rows.toppings,
     reportsFiled: rows.reports.map(({ targetSnapshot, ...report }) => ({
       ...report,
       reportedRating: toRatingSnapshot(targetSnapshot),

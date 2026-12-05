@@ -25,6 +25,7 @@ const HANDLING: Record<string, typeof DELETED | string> = {
   GroupMember: DELETED,
   Subscription: DELETED,
   EventPromotion: DELETED,
+  Topping: DELETED,
   Friendship: DELETED,
   FriendRequestLog: DELETED,
   PartnerSkip: DELETED,
@@ -41,8 +42,6 @@ const HANDLING: Record<string, typeof DELETED | string> = {
   Report: 'a report is the moderators’ record; the snapshots of ratings go',
   ModerationAction: 'the admin’s audit trail',
   Payment: 'accounting record (onDelete: Restrict)',
-  Topping:
-    'unused since #104 (event_promotion replaced it): nothing writes it, drop it with a migration',
 };
 
 const schema = readFileSync(
@@ -89,12 +88,14 @@ describe('what deleting an account does with every table that has a user (#594)'
       new Date('2026-12-05T12:00:00Z'),
     );
 
+    // a call counts when it is about this person: their id, or their photo's key
+    const aboutThem = (mock: unknown): boolean =>
+      (mock as jest.Mock).mock.calls.some((args) =>
+        /"(u1|photo)"/.test(JSON.stringify(args)),
+      );
     const removed = (model: string): boolean => {
       const table = prisma[delegate(model) as 'session'];
-      return (
-        (table.deleteMany as jest.Mock).mock.calls.length > 0 ||
-        (table.delete as jest.Mock).mock.calls.length > 0
-      );
+      return aboutThem(table.deleteMany) || aboutThem(table.delete);
     };
     expect(
       Object.entries(HANDLING)
