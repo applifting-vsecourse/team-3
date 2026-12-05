@@ -294,7 +294,8 @@ export class GroupInviteService {
     user: { id: string; email: string },
     now: Date = new Date(),
   ): Promise<{ groupId: string; status: 'active' }> {
-    const invite = await this.usable(code, now);
+    const invite = await this.findUsable(code, now);
+    if (!invite) return this.alreadyMember(code, user.id);
     const { groupId } = invite;
     if (!isInviteForAccount(invite, user.email)) {
       throw new ForbiddenException({
@@ -335,6 +336,30 @@ export class GroupInviteService {
       code: 'MEMBERSHIP_CHANGED',
       message: 'Členství se právě změnilo. Zkus to prosím znovu.',
     });
+  }
+
+  /**
+   * A code that leads nowhere any more — used up, expired, revoked — opened again by someone it
+   * already let in (review #631): they land on their group as a member, not on „Pozvánka už
+   * neplatí“. Anyone else gets the one 404, so it tells nothing to whoever isn't in the group.
+   */
+  private async alreadyMember(
+    code: string,
+    userId: string,
+  ): Promise<{ groupId: string; status: 'active' }> {
+    const known = GROUP_INVITE_CODE_PATTERN.test(code)
+      ? await this.invites.findByCode(code)
+      : null;
+    if (known && known.groupStatus === 'active') {
+      const membership = await this.groups.findMembership(
+        known.groupId,
+        userId,
+      );
+      if (membership?.status === 'active') {
+        return { groupId: known.groupId, status: 'active' };
+      }
+    }
+    throw inviteNotFound();
   }
 
   private async usable(code: string, now: Date): Promise<GroupInviteByCode> {

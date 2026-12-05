@@ -301,6 +301,28 @@ describe('GroupInviteService (#352)', () => {
       });
     });
 
+    it('a member who opens their used-up link again lands on the group, nobody else learns anything', async () => {
+      const { service, invites, groups, notifications } = setup();
+      invites.findByCode.mockResolvedValue({ ...link, useCount: 10 });
+      groups.findMembership.mockResolvedValueOnce({
+        role: 'member',
+        status: 'active',
+      });
+
+      await expect(service.accept(CODE, eva, now)).resolves.toEqual({
+        groupId: 'g1',
+        status: 'active',
+      });
+      expect(invites.join).not.toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalled();
+
+      groups.findMembership.mockResolvedValueOnce(null);
+      await expect(codeOf(service.accept(CODE, eva, now))).resolves.toEqual({
+        status: 404,
+        code: 'GROUP_INVITE_NOT_FOUND',
+      });
+    });
+
     it('a former admin’s link leads nowhere: its creator must still be an active admin', async () => {
       const { service, invites, groups } = setup();
       invites.findByCode.mockResolvedValue(link);
