@@ -52,6 +52,43 @@ describe('EventRepository', () => {
     });
   });
 
+  describe('findSimilarSource (#351)', () => {
+    it('reads the activity, its category and the place of a published or cancelled event', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findFirst.mockResolvedValue({
+        id: 'e1',
+        activityId: 'a1',
+        lat: 50.1,
+        lng: 14.4,
+        activity: { categoryId: 'c1' },
+      } as never);
+
+      await expect(
+        new EventRepository(prisma, premiumOn).findSimilarSource('e1'),
+      ).resolves.toEqual({
+        id: 'e1',
+        activityId: 'a1',
+        categoryId: 'c1',
+        lat: 50.1,
+        lng: 14.4,
+      });
+      expect(prisma.event.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'e1', status: { in: ['published', 'cancelled'] } },
+        }),
+      );
+    });
+
+    it('a hidden, deleted or unknown event → null', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findFirst.mockResolvedValue(null);
+
+      await expect(
+        new EventRepository(prisma, premiumOn).findSimilarSource('e1'),
+      ).resolves.toBeNull();
+    });
+  });
+
   describe('isAdmin (#308)', () => {
     const confirmed = new Date('2026-11-01T10:00:00.000Z');
 

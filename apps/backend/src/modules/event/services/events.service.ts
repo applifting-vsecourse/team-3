@@ -66,6 +66,10 @@ import {
   promotedFirst,
 } from '@/modules/event/domain/promoted';
 import {
+  pickSimilarEvents,
+  SIMILAR_EVENTS_SHOWN,
+} from '@/modules/event/domain/similar-events';
+import {
   decideWaitlist,
   freesPlace,
   WaitlistRefusal,
@@ -388,6 +392,37 @@ export class EventsService {
       ).slice(0, limit),
       positionOf: position,
     };
+  }
+
+  /**
+   * „Podobné akce“ under an event's detail (#351): upcoming public events of the same
+   * activity, then of the same category, each by distance from this event's place, at most
+   * `SIMILAR_EVENTS_SHOWN`. The list's own rules apply — no cancelled or past event, no
+   * members-only one, none of a group that blocked the viewer (#63) — so nothing is shown that
+   * the viewer couldn't open. Unknown, hidden or deleted event: 404, as its detail.
+   */
+  async getSimilarEvents(
+    eventId: string,
+    viewerId: string | null,
+    now: Date = new Date(),
+  ): Promise<PublicEvent[]> {
+    const source = await this.eventRepository.findSimilarSource(eventId);
+    if (!source) throw new NotFoundException('Akce neexistuje.');
+    const { events } = await this.findPublicEvents(
+      {
+        activityIds: [source.activityId],
+        categoryIds: [source.categoryId],
+        point: { lat: source.lat, lng: source.lng },
+        viewerId: viewerId ?? undefined,
+      },
+      { sort: 'distance', limit: SCAN_LIMIT },
+      now,
+    );
+    return pickSimilarEvents(
+      source,
+      events.map(roundDistance),
+      SIMILAR_EVENTS_SHOWN,
+    );
   }
 
   /**

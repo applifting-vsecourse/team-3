@@ -29,6 +29,9 @@ export const eventKeys = {
   // leaving the group changes `membership`, and so the answer
   group: (groupId: string, viewerId: string | null, membership: string | null) =>
     [...eventKeys.lists(), "group", groupId, viewerId, membership] as const,
+  // under lists(), so joining, leaving and cancelling an event refresh its similar ones too (#351)
+  similar: (eventId: string, viewerId: string | null) =>
+    [...eventKeys.lists(), "similar", eventId, viewerId] as const,
   details: () => [...eventKeys.all(), "detail"] as const,
   // The viewer is part of the key, and it must stay the user, not just
   // signed-in vs. visitor: whether the names come depends on the viewer's
@@ -223,4 +226,19 @@ export const groupEventsQueryOptions = (
             groupEventsSchema.parse(
               await api.get(`groups/${encodeURIComponent(groupId)}/events`).json(),
             ),
+  })
+
+/**
+ * „Podobné akce“ under an event's detail (#351): up to four upcoming public events of the same
+ * activity or category near it. The viewer is in the key: a group that blocked them is left out.
+ * An error is not shown (the section is an extra), so no retry.
+ */
+export const similarEventsQueryOptions = (eventId: string, viewerId: string | null) =>
+  queryOptions({
+    queryKey: eventKeys.similar(eventId, viewerId),
+    queryFn: async () =>
+      publicEventsSchema.parse(
+        await api.get(`events/${encodeURIComponent(eventId)}/similar`).json(),
+      ),
+    retry: false,
   })

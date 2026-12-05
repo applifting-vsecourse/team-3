@@ -124,6 +124,23 @@ describe("EventDetailView", () => {
     })
   })
 
+  it.each([true, false])(
+    "puts what the page gives as „similar“ under the content, on desktop and on a phone (#351, %s)",
+    async (isDesktop) => {
+      stubDesktop(isDesktop)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail()}
+          similar={<section aria-label="Podobné akce">Podobné</section>}
+        />,
+      )
+
+      const similar = screen.getByRole("region", { name: "Podobné akce" })
+      const about = screen.getByRole("heading", { name: "O akci" })
+      expect(about.compareDocumentPosition(similar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    },
+  )
+
   it("the organizer's own image is the detail's photo (#77)", async () => {
     const { container } = await renderWithRouter(
       <EventDetailView event={anEventDetail({ imageKey: "k-plakat" })} />,

@@ -1,0 +1,66 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { screen, within } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
+
+import { api } from "@/lib/api-client"
+import { renderWithRouter } from "@/test/renderWithRouter"
+
+import type { PublicEvent } from "@/features/events/api/eventSchemas"
+import { similarEventsQueryOptions } from "@/features/events/api/eventsQueryOptions"
+import { SimilarEvents } from "@/features/events/components/SimilarEvents"
+import { anEvent } from "@/features/events/test/anEvent"
+
+vi.mock("@/lib/api-client", () => ({ api: { get: vi.fn() } }))
+
+const render = async (events: PublicEvent[] | "error") => {
+  const queryClient = new QueryClient()
+  if (events === "error") {
+    vi.mocked(api.get).mockReturnValue({
+      json: () => Promise.reject(new Error("500")),
+    } as never)
+  } else {
+    queryClient.setQueryData(similarEventsQueryOptions("e1", "u1").queryKey, events)
+  }
+  await renderWithRouter(
+    <QueryClientProvider client={queryClient}>
+      <SimilarEvents
+        eventId="e1"
+        viewerId="u1"
+      />
+    </QueryClientProvider>,
+  )
+}
+
+// #351
+describe("SimilarEvents", () => {
+  it("lists the similar events as the lists' cards, each opening its own detail", async () => {
+    await render([
+      anEvent({ id: "e2", title: "Středeční deskovky" }),
+      anEvent({ id: "e3", title: "Deskovky v Karlíně" }),
+    ])
+
+    const section = screen.getByRole("region", { name: "Podobné akce" })
+    expect(within(section).getAllByRole("listitem")).toHaveLength(2)
+    expect(within(section).getByRole("link", { name: /Středeční deskovky/ })).toHaveAttribute(
+      "href",
+      "/akce/e2",
+    )
+    expect(
+      within(section).getByRole("heading", { level: 3, name: /Deskovky v Karlíně/ }),
+    ).toBeVisible()
+  })
+
+  it("draws nothing when there is nothing similar", async () => {
+    await render([])
+
+    expect(screen.queryByRole("region", { name: "Podobné akce" })).not.toBeInTheDocument()
+    expect(screen.queryByText("Podobné akce")).not.toBeInTheDocument()
+  })
+
+  it("draws no error either: the section is an extra", async () => {
+    await render("error")
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    expect(screen.queryByText("Podobné akce")).not.toBeInTheDocument()
+  })
+})
