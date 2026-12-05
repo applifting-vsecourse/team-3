@@ -1,4 +1,4 @@
-import { PrismaService } from '@/core/prisma/prisma.service';
+import { AccountService } from '@/modules/account/services/account.service';
 import {
   BetterAuth,
   InjectBetterAuth,
@@ -30,7 +30,7 @@ import { ConfirmAgeDto } from './dto/confirm-age.dto';
 export class AgeConfirmationController {
   constructor(
     @InjectBetterAuth private readonly auth: BetterAuth,
-    private readonly prisma: PrismaService,
+    private readonly account: AccountService,
   ) {}
 
   @Post('confirm-age')
@@ -57,11 +57,8 @@ export class AgeConfirmationController {
   ): Promise<{ confirmed: true }> {
     const session = await getSessionFromRequest(request, this.auth);
     if (!session) throw new UnauthorizedException();
-    // Idempotent: keep the original confirmation time on repeated requests.
-    await this.prisma.user.updateMany({
-      where: { id: session.user.id, ageConfirmedAt: null },
-      data: { ageConfirmedAt: new Date() },
-    });
+    // Idempotent: the repository keeps the original time on repeated requests.
+    await this.account.confirmAge(session.user.id);
     return { confirmed: input.ageConfirmed };
   }
 }

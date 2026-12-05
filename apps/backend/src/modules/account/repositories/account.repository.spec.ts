@@ -255,3 +255,17 @@ describe('AccountRepository.exportRows (#64)', () => {
     expect(whereOf(prisma.eventPromotion.findMany)).toEqual({ userId: 'u1' });
   });
 });
+
+describe('AccountRepository.confirmAge (#594)', () => {
+  const prisma = mockDeep<PrismaService>();
+  const repository = new AccountRepository(prisma);
+
+  it('sets the time only where there is none, so a repeat keeps the first one', async () => {
+    prisma.user.updateMany.mockResolvedValue({ count: 0 });
+    await repository.confirmAge('u1', now);
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: 'u1', ageConfirmedAt: null },
+      data: { ageConfirmedAt: now },
+    });
+  });
+});

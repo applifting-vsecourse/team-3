@@ -130,6 +130,14 @@ export class AccountRepository {
       .sort((a, b) => compareCzech(a.groupName, b.groupName));
   }
 
+  /** Records when the person confirmed being 18; a repeat keeps the first time. */
+  async confirmAge(userId: string, now: Date): Promise<void> {
+    await this.prisma.user.updateMany({
+      where: { id: userId, ageConfirmedAt: null },
+      data: { ageConfirmedAt: now },
+    });
+  }
+
   /** How many events the person organizes that haven't started yet. */
   countUpcomingOrganized(userId: string, now: Date): Promise<number> {
     return this.prisma.event.count({
