@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Check, Loader2, RefreshCw } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -16,6 +16,7 @@ import {
   type QueuePerson,
   type RatingWords,
 } from "@/features/admin/api/adminApi"
+import { ResolveReportDialog } from "@/features/admin/components/ResolveReportDialog"
 import { useResolveReport } from "@/features/admin/hooks/useResolveReport"
 
 const dateFormat = new Intl.DateTimeFormat("cs-CZ", {
@@ -323,24 +324,26 @@ export function AdminReports({ viewerId }: { viewerId: string }) {
                   Kdo nahlásil: {report.reporter.name} · {dateFormat.format(report.createdAt)}
                 </p>
               </div>
-              <Button
-                variant="outline"
-                disabled={resolve.isPending}
-                aria-label={`Vyřešeno: ${targetName(report)}`}
-                onClick={() =>
-                  resolve.mutate(report.id, {
-                    onSuccess: () => toast.success("Nahlášení je vyřešené."),
-                    onError: (error) => toast.error(error.message),
-                  })
+              <ResolveReportDialog
+                targetName={targetName(report)}
+                // a target that is gone (a deleted event or rating) counts as dealt with
+                canAct={report.targetLabel === null || report.targetState !== "active"}
+                isPending={resolve.isPending && resolve.variables?.reportId === report.id}
+                onSubmit={(outcome, note) =>
+                  resolve.mutateAsync(
+                    { reportId: report.id, outcome, note },
+                    {
+                      onSuccess: () =>
+                        toast.success(
+                          outcome === "dismissed"
+                            ? "Nahlášení je zamítnuté."
+                            : "Nahlášení je vyřešené.",
+                        ),
+                      onError: (error) => toast.error(error.message),
+                    },
+                  )
                 }
-              >
-                {resolve.isPending && resolve.variables === report.id ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
-                  <Check />
-                )}
-                Vyřešeno
-              </Button>
+              />
             </li>
           ))}
         </ul>

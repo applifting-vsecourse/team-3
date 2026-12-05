@@ -385,30 +385,108 @@ describe('ReportModerationRepository (#542, #67)', () => {
     expect(reports[0]).toMatchObject({ targetLabel: null, rating: null });
   });
 
-  it('resolves an open report under its lock, by whom and when', async () => {
-    const { prisma, repository } = setup();
-    prisma.report.findUnique.mockResolvedValue({ status: 'open' } as never);
+  describe('closing a report (#596)', () => {
+    const open = { status: 'open', targetType: 'event', targetId: 'e1' };
 
-    await expect(repository.resolve('r1', 'admin', now)).resolves.toBe(
-      'resolved',
-    );
-    expect(prisma.$executeRaw).toHaveBeenCalled();
-    expect(prisma.report.update).toHaveBeenCalledWith({
-      where: { id: 'r1' },
-      data: { status: 'resolved', resolvedAt: now, resolvedById: 'admin' },
+    it('a dismissal is `rejected`, with who, when and why, under the report’s lock', async () => {
+      const { prisma, repository } = setup();
+      prisma.report.findUnique.mockResolvedValue(open as never);
+
+      await expect(
+        repository.resolve(
+          'r1',
+          'admin',
+          { outcome: 'dismissed', note: 'Je to v pořádku.' },
+          now,
+        ),
+      ).resolves.toBe('resolved');
+      expect(prisma.$executeRaw).toHaveBeenCalled();
+      expect(prisma.report.update).toHaveBeenCalledWith({
+        where: { id: 'r1' },
+        data: {
+          status: 'rejected',
+          resolvedAt: now,
+          resolvedById: 'admin',
+          resolutionNote: 'Je to v pořádku.',
+        },
+      });
     });
-  });
 
-  it('a resolved report stays as it was; an unknown one is null', async () => {
-    const { prisma, repository } = setup();
-    prisma.report.findUnique.mockResolvedValueOnce({
-      status: 'resolved',
-    } as never);
-    await expect(repository.resolve('r1', 'admin', now)).resolves.toBe(
-      'not-open',
-    );
-    prisma.report.findUnique.mockResolvedValueOnce(null);
-    await expect(repository.resolve('nope', 'admin', now)).resolves.toBeNull();
-    expect(prisma.report.update).not.toHaveBeenCalled();
+    it('an action is `resolved` once the target is deactivated', async () => {
+      const { prisma, repository } = setup();
+      prisma.report.findUnique.mockResolvedValue(open as never);
+      mockTargets(prisma);
+      prisma.event.findMany.mockResolvedValue([
+        { id: 'e1', title: 'Deskovky', status: 'hidden' },
+      ] as never);
+
+      await expect(
+        repository.resolve(
+          'r1',
+          'admin',
+          { outcome: 'action_taken', note: 'Deaktivováno.' },
+          now,
+        ),
+      ).resolves.toBe('resolved');
+      expect(prisma.report.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            status: 'resolved',
+            resolutionNote: 'Deaktivováno.',
+          }),
+        }),
+      );
+    });
+
+    it('an action is also recorded when the target is gone (deleted)', async () => {
+      const { prisma, repository } = setup();
+      prisma.report.findUnique.mockResolvedValue(open as never);
+      mockTargets(prisma);
+
+      await expect(
+        repository.resolve(
+          'r1',
+          'admin',
+          { outcome: 'action_taken', note: 'Smazáno.' },
+          now,
+        ),
+      ).resolves.toBe('resolved');
+    });
+
+    it('an action on a target nobody touched is refused, nothing is written', async () => {
+      const { prisma, repository } = setup();
+      prisma.report.findUnique.mockResolvedValue(open as never);
+      mockTargets(prisma);
+      prisma.event.findMany.mockResolvedValue([
+        { id: 'e1', title: 'Deskovky', status: 'published' },
+      ] as never);
+
+      await expect(
+        repository.resolve(
+          'r1',
+          'admin',
+          { outcome: 'action_taken', note: 'Hotovo.' },
+          now,
+        ),
+      ).resolves.toBe('no-action');
+      expect(prisma.report.update).not.toHaveBeenCalled();
+    });
+
+    it('a closed report stays as it was; an unknown one is null', async () => {
+      const { prisma, repository } = setup();
+      const input = { outcome: 'dismissed', note: 'x' } as const;
+      prisma.report.findUnique.mockResolvedValueOnce({
+        ...open,
+        status: 'resolved',
+      } as never);
+      await expect(repository.resolve('r1', 'admin', input, now)).resolves.toBe(
+        'not-open',
+      );
+      prisma.report.findUnique.mockResolvedValueOnce(null);
+      await expect(
+        repository.resolve('nope', 'admin', input, now),
+      ).resolves.toBeNull();
+      expect(prisma.report.update).not.toHaveBeenCalled();
+    });
   });
 });

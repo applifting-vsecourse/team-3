@@ -1,3 +1,4 @@
+import { ResolveReportDto } from '@/modules/admin/controllers/dto/resolve-report.dto';
 import { OpenReportsQueue } from '@/modules/admin/repositories/report-moderation.repository';
 import { ReportModerationService } from '@/modules/admin/services/report-moderation.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
@@ -5,12 +6,15 @@ import { Identity } from '@/shared/auth/domain/identity';
 import { AdminGuard } from '@/shared/auth/guards/admin.guard';
 import { WriteThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
   Param,
   Post,
   UseGuards,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
@@ -45,18 +49,31 @@ export class AdminReportsController {
 
   @Post(':id/resolve')
   @UseGuards(WriteThrottlerGuard)
+  // the app has no global pipe: without this the DTO would check nothing
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
   @HttpCode(204)
   @ApiOperation({
     summary:
-      'Mark the report resolved (who and when); the reporter may report the same target again',
+      'Close the report with what was done and why (#596): `action_taken` (status resolved, only once the target is deactivated, blocked or gone) or `dismissed` (status rejected); who and when are kept; the reporter may report the same target again',
   })
-  @ApiResponse({ status: 204, description: 'Resolved' })
+  @ApiResponse({ status: 204, description: 'Resolved or dismissed' })
+  @ApiResponse({ status: 400, description: 'No outcome, or no note' })
   @ApiResponse({ status: 404, description: 'No such report' })
-  @ApiResponse({ status: 409, description: 'REPORT_NOT_OPEN' })
+  @ApiResponse({
+    status: 409,
+    description: 'REPORT_NOT_OPEN, or NO_ACTION_TAKEN: the target is untouched',
+  })
   async resolve(
     @Param('id') id: string,
     @User() user: Identity,
+    @Body() body: ResolveReportDto,
   ): Promise<void> {
-    await this.reports.resolve(id, user.id);
+    await this.reports.resolve(id, user.id, body);
   }
 }

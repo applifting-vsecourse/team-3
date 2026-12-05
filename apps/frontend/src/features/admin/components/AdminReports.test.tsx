@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -110,14 +110,74 @@ describe("AdminReports (#542)", () => {
     expect(within(section).queryByRole("link", { name: "Spam Spamovič" })).not.toBeInTheDocument()
   })
 
-  it("marks a report resolved", async () => {
-    await show()
+  describe("closing a report (#596)", () => {
+    const openDialog = async (name: string) => {
+      await show()
+      await userEvent.click(await screen.findByRole("button", { name: `Vyřešit: ${name}` }))
+      return screen.findByRole("dialog", { name: "Vyřešit nahlášení" })
+    }
 
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Vyřešeno: Volejbal na Ladronce" }),
-    )
+    it("a dismissal needs the reason, then says so to the API", async () => {
+      const dialog = await openDialog("Volejbal na Ladronce")
 
-    expect(api.post).toHaveBeenCalledWith("admin/reports/r1/resolve")
+      await userEvent.click(within(dialog).getByRole("radio", { name: /Zamítnuto/ }))
+      await userEvent.click(within(dialog).getByRole("button", { name: "Vyřešit nahlášení" }))
+      expect(await within(dialog).findByText("Napiš, co jsi udělal(a) a proč.")).toBeInTheDocument()
+      expect(api.post).not.toHaveBeenCalled()
+
+      await userEvent.type(within(dialog).getByRole("textbox"), "  Je to v pořádku.  ")
+      await userEvent.click(within(dialog).getByRole("button", { name: "Vyřešit nahlášení" }))
+
+      await waitFor(() =>
+        expect(api.post).toHaveBeenCalledWith("admin/reports/r1/resolve", {
+          json: { outcome: "dismissed", note: "Je to v pořádku." },
+        }),
+      )
+    })
+
+    it("an action can't be claimed while the target is untouched", async () => {
+      const dialog = await openDialog("Volejbal na Ladronce")
+
+      expect(within(dialog).getByRole("radio", { name: /Zásah proběhl/ })).toBeDisabled()
+      expect(within(dialog).getByText(/Nejdřív zásah proveď/)).toBeInTheDocument()
+    })
+
+    it("once the target is deactivated, the action is the answer that is sent", async () => {
+      api.get.mockReturnValue({
+        json: () =>
+          Promise.resolve({
+            reports: [{ ...reports[0], targetState: "deactivated" }],
+            openCount: 1,
+          }),
+      })
+      const dialog = await openDialog("Volejbal na Ladronce")
+
+      await userEvent.click(within(dialog).getByRole("radio", { name: /Zásah proběhl/ }))
+      await userEvent.type(
+        within(dialog).getByRole("textbox"),
+        "Deaktivováno, prodává permanentky.",
+      )
+      await userEvent.click(within(dialog).getByRole("button", { name: "Vyřešit nahlášení" }))
+
+      await waitFor(() =>
+        expect(api.post).toHaveBeenCalledWith("admin/reports/r1/resolve", {
+          json: { outcome: "action_taken", note: "Deaktivováno, prodává permanentky." },
+        }),
+      )
+    })
+
+    it("a refusal keeps the dialog and what was written", async () => {
+      api.post.mockRejectedValue(new FakeHTTPError(409, "Zásah ještě neproběhl."))
+      const dialog = await openDialog("Volejbal na Ladronce")
+
+      await userEvent.click(within(dialog).getByRole("radio", { name: /Zamítnuto/ }))
+      await userEvent.type(within(dialog).getByRole("textbox"), "Důvod")
+      await userEvent.click(within(dialog).getByRole("button", { name: "Vyřešit nahlášení" }))
+
+      await waitFor(() => expect(api.post).toHaveBeenCalled())
+      expect(screen.getByRole("dialog", { name: "Vyřešit nahlášení" })).toBeInTheDocument()
+      expect(within(dialog).getByRole("textbox")).toHaveValue("Důvod")
+    })
   })
 
   it("empty: says where reports come from", async () => {
@@ -239,7 +299,7 @@ describe("AdminReports — groups and ratings (#67)", () => {
     // the reporter's note stays apart from the reported text
     expect(item).toHaveTextContent("Poznámka: Tohle o mně není pravda.")
     expect(
-      within(item!).getByRole("button", { name: "Vyřešeno: hodnocení · Volejbal na Ladronce" }),
+      within(item!).getByRole("button", { name: "Vyřešit: hodnocení · Volejbal na Ladronce" }),
     ).toBeInTheDocument()
   })
 
