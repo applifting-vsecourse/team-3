@@ -48,6 +48,12 @@ type EventListProps = {
   isDistanceShown?: boolean
   /** Proběhlé (#61, Figma A-02h): past cards with how it ended and the event's rating. */
   isPast?: boolean
+  /** More events follow the shown ones (#374); left out where the list has no pages. */
+  hasMore?: boolean
+  onLoadMore?: () => void
+  isLoadingMore?: boolean
+  /** The next page failed; the loaded events stay. */
+  hasLoadMoreFailed?: boolean
 }
 
 export function EventList({
@@ -64,6 +70,10 @@ export function EventList({
   sortControl,
   isDistanceShown = false,
   isPast = false,
+  hasMore,
+  onLoadMore,
+  isLoadingMore = false,
+  hasLoadMoreFailed = false,
 }: EventListProps) {
   if (error) {
     return (
@@ -115,7 +125,9 @@ export function EventList({
         className="flex items-center justify-between gap-3"
       >
         <p className="flex items-center gap-1 text-sm font-semibold">
-          {isPast ? pastEventCountLabel(events.length) : eventCountLabel(events.length)}
+          {isPast
+            ? pastEventCountLabel(events.length, hasMore)
+            : eventCountLabel(events.length, hasMore)}
           {onClearFilters ? (
             <>
               <span
@@ -190,6 +202,31 @@ export function EventList({
           ))}
         </ul>
       )}
+
+      {hasMore && onLoadMore ? (
+        // out of reach in a lowered sheet, like the cards above it
+        <div
+          className="flex flex-col items-center gap-2"
+          inert={inertAfter !== undefined}
+        >
+          {hasLoadMoreFailed && !isLoadingMore ? (
+            <p
+              role="alert"
+              className="text-sm text-destructive"
+            >
+              Další akce se nepodařilo načíst.
+            </p>
+          ) : null}
+          <Button
+            variant="outline"
+            onClick={onLoadMore}
+            disabled={isLoadingMore}
+            className="h-10"
+          >
+            {isLoadingMore ? "Načítám…" : hasLoadMoreFailed ? "Zkusit znovu" : "Načíst další"}
+          </Button>
+        </div>
+      ) : null}
     </div>
   )
 }

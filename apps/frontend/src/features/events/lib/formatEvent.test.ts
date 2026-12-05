@@ -153,7 +153,7 @@ describe("pastEventFacts (#70)", () => {
 
 describe("pastEventCountLabel (#61)", () => {
   it("uses Czech plural forms", () => {
-    expect([1, 2, 4, 5, 200].map(pastEventCountLabel)).toEqual([
+    expect([1, 2, 4, 5, 200].map((n) => pastEventCountLabel(n))).toEqual([
       "1 proběhlá akce",
       "2 proběhlé akce",
       "4 proběhlé akce",
@@ -195,7 +195,7 @@ describe("organizerRatingLabel (PO-04, #532)", () => {
 
 describe("eventCountLabel", () => {
   it("uses Czech plural forms", () => {
-    expect([0, 1, 2, 4, 5, 24].map(eventCountLabel)).toEqual([
+    expect([0, 1, 2, 4, 5, 24].map((n) => eventCountLabel(n))).toEqual([
       "0 akcí",
       "1 akce",
       "2 akce",

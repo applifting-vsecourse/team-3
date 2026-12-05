@@ -14,6 +14,11 @@ import {
   PublicEventSort,
 } from '@/modules/event/domain/event';
 import {
+  encodeCursor,
+  EventCursor,
+  isAfterCursor,
+} from '@/modules/event/domain/event-cursor';
+import {
   EVENT_ID_PATTERN,
   eventPreviewHtml,
 } from '@/modules/event/domain/event-link-preview';
@@ -227,7 +232,59 @@ export class EventsService {
     options: { sort?: PublicEventSort; limit?: number } = {},
     now: Date = new Date(),
   ): Promise<PublicEvent[]> {
-    const events = await this.findPublicEvents(filters, options, now);
+    const { events } = await this.findPublicEvents(filters, options, now);
+    return this.withRatings(filters, events.map(roundDistance));
+  }
+
+  /**
+   * A page of the same list (#374): at most `limit` events behind `after`, and
+   * the cursor of the next page, null on the last one. `keep` narrows the list
+   * before the cut (the quick picks). The orders and filters the database can't
+   * do still see only the SCAN_LIMIT soonest events.
+   */
+  async getPublicEventsPage(
+    filters: PublicEventFilters,
+    {
+      sort,
+      limit = PUBLIC_EVENTS_LIMIT,
+      after,
+      keep,
+    }: {
+      sort?: PublicEventSort;
+      limit?: number;
+      after?: EventCursor;
+      keep?: (events: PublicEvent[]) => Promise<PublicEvent[]>;
+    } = {},
+    now: Date = new Date(),
+  ): Promise<{ events: PublicEvent[]; nextCursor: string | null }> {
+    // one more than asked tells whether there is a next page
+    const found = await this.findPublicEvents(
+      filters,
+      { sort, after, limit: keep ? SCAN_LIMIT : limit + 1 },
+      now,
+    );
+    const shown = found.events.map(roundDistance);
+    const kept = keep ? await keep(shown) : shown;
+    const events = kept.slice(0, limit);
+    const last = events[events.length - 1];
+    return {
+      events: await this.withRatings(filters, events),
+      nextCursor:
+        last && kept.length > limit
+          ? // from the event as found: the cursor needs the exact distance
+            encodeCursor(
+              found.positionOf(
+                found.events.find((event) => event.id === last.id)!,
+              ),
+            )
+          : null,
+    };
+  }
+
+  private async withRatings(
+    filters: PublicEventFilters,
+    events: PublicEvent[],
+  ): Promise<PublicEvent[]> {
     if (!filters.past) return events;
     const ratings = await this.eventRepository.eventRatings(
       events.map((event) => event.id),
@@ -243,20 +300,41 @@ export class EventsService {
     {
       sort = 'date',
       limit = PUBLIC_EVENTS_LIMIT,
-    }: { sort?: PublicEventSort; limit?: number } = {},
+      after,
+    }: { sort?: PublicEventSort; limit?: number; after?: EventCursor } = {},
     now: Date = new Date(),
-  ): Promise<PublicEvent[]> {
+  ): Promise<{
+    events: PublicEvent[];
+    positionOf: (event: PublicEvent) => EventCursor;
+  }> {
     const { q, point, radiusKm } = filters;
     // a past event has no places left to fill: Proběhlé ignores occupancy (review #323)
     const capacity = filters.past ? undefined : filters.capacity;
     const isSearch = Boolean(q?.trim());
+    const positionOf =
+      (interest?: ReadonlyMap<string, number> | null) =>
+      (event: PublicEvent): EventCursor => ({
+        isPromoted: isPromotingList(filters) && event.isPromoted,
+        key:
+          sort === 'popular'
+            ? (interest?.get(event.id) ?? 0)
+            : sort === 'distance'
+              ? (event.distanceKm ?? 0)
+              : 0,
+        startsAt: event.startsAt,
+        id: event.id,
+      });
     if (!capacity && !isSearch && !radiusKm && sort === 'date') {
       const events = await this.eventRepository.findPublicEvents({
         filters,
         now,
         limit,
+        after,
       });
-      return withDistance(events, point).map(roundDistance);
+      return {
+        events: withDistance(events, point),
+        positionOf: positionOf(),
+      };
     }
     // The capacity filter compares approved participations with the minimum and
     // maximum, interest counts waiting requests too, the search ignores
@@ -287,9 +365,20 @@ export class EventsService {
         : matching;
     // topped events stay on top whatever the order (#69), in a list with a place only: without
     // one the nearest events of an empty locality (#299) would start with far topped ones
-    return (isPromotingList(filters) ? promotedFirst(ordered) : ordered)
-      .slice(0, limit)
-      .map(roundDistance);
+    const position = positionOf(interest);
+    const listed = isPromotingList(filters) ? promotedFirst(ordered) : ordered;
+    return {
+      events: (after
+        ? listed.filter((event) =>
+            isAfterCursor(position(event), after, {
+              sort,
+              past: filters.past,
+            }),
+          )
+        : listed
+      ).slice(0, limit),
+      positionOf: position,
+    };
   }
 
   /**

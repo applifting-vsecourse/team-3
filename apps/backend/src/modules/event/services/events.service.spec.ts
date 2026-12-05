@@ -6,6 +6,7 @@ import {
   NewEvent,
   PublicEvent,
 } from '@/modules/event/domain/event';
+import { decodeCursor, EventCursor } from '@/modules/event/domain/event-cursor';
 import { JoinState } from '@/modules/event/domain/participation';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
@@ -84,6 +85,67 @@ describe('EventsService', () => {
       filters,
       now,
       limit: PUBLIC_EVENTS_LIMIT,
+    });
+  });
+
+  describe('pages (#374)', () => {
+    const serviceWith = (events: PublicEvent[]) => {
+      const repository = mock<EventRepository>();
+      repository.findPublicEvents.mockResolvedValue(events);
+      repository.countInterest.mockResolvedValue(
+        new Map([
+          ['b', 2],
+          ['d', 2],
+          ['c', 1],
+        ]),
+      );
+      return {
+        repository,
+        service: new EventsService(repository, mock<NotificationService>()),
+      };
+    };
+    const events = ['a', 'b', 'c', 'd', 'e'].map((id) => anEvent(id, 1));
+
+    it('gives a cursor only while more follow, and passes it to the database', async () => {
+      const { repository, service } = serviceWith(events.slice(0, 3));
+
+      const first = await service.getPublicEventsPage({}, { limit: 2 }, now);
+
+      expect(first.events.map((event) => event.id)).toEqual(['a', 'b']);
+      expect(decodeCursor(first.nextCursor!)).toMatchObject({ id: 'b' });
+      expect(repository.findPublicEvents).toHaveBeenCalledWith(
+        expect.objectContaining({ limit: 3 }),
+      );
+
+      repository.findPublicEvents.mockResolvedValue(events.slice(2, 4));
+      const after = decodeCursor(first.nextCursor!);
+      const last = await service.getPublicEventsPage(
+        {},
+        { limit: 2, after },
+        now,
+      );
+
+      expect(last.nextCursor).toBeNull();
+      expect(repository.findPublicEvents).toHaveBeenLastCalledWith(
+        expect.objectContaining({ after }),
+      );
+    });
+
+    it('popular: the pages together are the whole ranking, nothing twice', async () => {
+      const { service } = serviceWith(events);
+      const seen: string[] = [];
+      let after: EventCursor | undefined;
+      do {
+        const page = await service.getPublicEventsPage(
+          {},
+          { sort: 'popular', limit: 2, after },
+          now,
+        );
+        seen.push(...page.events.map((event) => event.id));
+        after = page.nextCursor ? decodeCursor(page.nextCursor) : undefined;
+      } while (after);
+
+      expect(seen).toEqual(['b', 'd', 'c', 'a', 'e']);
     });
   });
 
