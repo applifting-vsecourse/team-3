@@ -7,6 +7,7 @@ import {
 import {
   EventNotification,
   FriendNotification,
+  GroupInviteJoinedNotification,
   GroupMemberRemovedNotification,
   GroupRequestNotification,
   NotifiedAnnouncement,
@@ -41,6 +42,7 @@ export type InAppType =
   | 'group_deactivated'
   | 'group_member_removed'
   | 'group_member_blocked'
+  | 'group_invite_joined'
   | 'friend_request'
   | 'friend_accepted'
   | 'event_rated'
@@ -170,6 +172,22 @@ export const composeAnnouncementInApp = (
   targetType: 'group',
   targetId: announcement.group.id,
   text: `Nové oznámení ve skupině ${quoted(announcement.group.name)}: ${announcement.subject}`,
+});
+
+/**
+ * Someone joined through an admin's invite, the shared link or a personal one (#352): the admins hear who is new, as they
+ * would have approved a request. The name as an admin sees it (#346).
+ */
+export const composeGroupInviteJoinedInApp = (
+  notification: GroupInviteJoinedNotification,
+  group: NotifiedGroup,
+  person: { name: string } | null,
+): InAppMessage => ({
+  type: 'group_invite_joined',
+  targetType: 'group',
+  targetId: group.id,
+  text: `${person?.name ?? 'Někdo'} je nově ve skupině ${quoted(group.name)} přes pozvánku.`,
+  actorId: notification.userId,
 });
 
 /** A request to join a group (#86): to its admins, and the decision to the applicant. */
@@ -340,8 +358,10 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
       return '/';
     case 'event_hidden':
       return '/akce';
+    // group_invite_joined: the new member is in the management's list (#352)
     case 'group_join_request':
     case 'group_admin_granted':
+    case 'group_invite_joined':
       return `/skupiny/${id}/sprava`;
     case 'group_request_approved':
     case 'group_request_rejected':

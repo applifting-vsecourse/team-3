@@ -327,6 +327,7 @@ describe('GroupRepository', () => {
           status: 'pending',
           createdAt: at,
           message: 'Ahoj, hraju rád.',
+          joinedVia: 'link',
           user: { id: 'u-jakub', name: 'Jakub Král' },
         },
         {
@@ -334,6 +335,7 @@ describe('GroupRepository', () => {
           status: 'active',
           createdAt: at,
           message: 'Stará zpráva z žádosti',
+          joinedVia: 'email',
           user: { id: 'u-petr', name: 'Petr Holub' },
         },
       ] as never);
@@ -348,6 +350,8 @@ describe('GroupRepository', () => {
             role: 'member',
             since: at,
             message: 'Ahoj, hraju rád.',
+            // #352: only an active member's way in is told
+            joinedVia: null,
           },
         ],
         members: [
@@ -357,6 +361,7 @@ describe('GroupRepository', () => {
             role: 'member',
             since: at,
             message: null,
+            joinedVia: 'email',
           },
         ],
         blocked: [],
