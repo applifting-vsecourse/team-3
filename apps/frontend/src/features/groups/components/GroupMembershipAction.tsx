@@ -1,6 +1,6 @@
-import { useId, useState, type ComponentProps } from "react"
+import { useState, type ComponentProps } from "react"
 import { Link } from "@tanstack/react-router"
-import { Info, Loader2, LogOut, Plus, X } from "lucide-react"
+import { Check, Info, Loader2, LogOut, Plus, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -21,6 +21,7 @@ import { personLabel } from "@/lib/person"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
+import { ShareGroupInviteButton } from "@/features/groups/components/ShareGroupInviteButton"
 import { useJoinGroup, useLeaveGroup } from "@/features/groups/hooks/useGroupMutations"
 
 type GroupMembershipActionProps = {
@@ -48,7 +49,6 @@ export function GroupMembershipAction({
   const join = useJoinGroup(group.id)
   const leave = useLeaveGroup(group.id)
   const membership = group.viewerMembership
-  const leaveNoteId = useId()
 
   if (group.status !== "active") return <InactiveGroupNotice />
   if (!hasMembershipAction(group)) return null
@@ -96,31 +96,31 @@ export function GroupMembershipAction({
   }
 
   if (membership?.status === "active") {
+    // #469: one row — the status, leaving as a quiet secondary behind a confirmation, and the
+    // primary for what a member does next: bring someone along. A-08e had „Odejít ze skupiny“ as
+    // the bar's only button with a sentence under it, about 170 px over the bottom navigation.
+    // under 380 px „Odejít“ is its icon alone (as „Hledat“ on /akce). The primary takes the rest
+    // of the row, so wherever it doesn't fit (320 px, 380–383 px) it wraps below, full width,
+    // instead of overflowing or standing alone on the right (review #578)
     return (
-      <div className="flex flex-col gap-2">
-        <Alert variant="neutral">
-          <Info aria-hidden />
-          <AlertTitle>Jsi členem skupiny</AlertTitle>
-        </Alert>
-        <Button
-          variant="outline"
-          size="lg"
-          className="h-11 w-full"
-          disabled={leave.isPending}
-          aria-describedby={leaveNoteId}
-          onClick={() => leave.mutate(undefined, { onError: showError })}
-        >
-          {leave.isPending ? <Loader2 className="animate-spin" /> : <LogOut />}
-          Odejít ze skupiny
-        </Button>
-        {/* the places go with the membership (#266) */}
-        <p
-          id={leaveNoteId}
-          className="text-sm text-muted-foreground"
-        >
-          Odchodem se odhlásíš i z nadcházejících akcí skupiny jen pro členy a zruší se tvoje
-          čekající žádosti na ně.
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
+          <Check
+            aria-hidden
+            className="size-4 shrink-0"
+          />
+          Jsi členem
         </p>
+        <LeaveGroupButton
+          isPending={leave.isPending}
+          onConfirm={() => leave.mutate(undefined, { onError: showError })}
+        />
+        <ShareGroupInviteButton
+          path={ROUTES.groupDetail.replace("$groupId", encodeURIComponent(group.id))}
+          name={group.name}
+          variant="default"
+          className="h-11 grow"
+        />
       </div>
     )
   }
@@ -260,6 +260,58 @@ function WithdrawRequestButton({
             }}
           >
             Stáhnout žádost
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/**
+ * „Odejít“ beside the member's status (#469): a quiet button, confirmed first, as withdrawing a
+ * request is. The dialog says what leaving takes with it, the places on the group's members-only
+ * events (#266) — the sentence the bar used to carry under the button.
+ */
+function LeaveGroupButton({ isPending, onConfirm }: { isPending: boolean; onConfirm: () => void }) {
+  const [isOpen, setIsOpen] = useState(false)
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={setIsOpen}
+    >
+      <DialogTrigger asChild>
+        <Button
+          variant="ghost"
+          // DESIGN › Accessibility: a 40 px target on a phone
+          className="h-11 px-3 max-[379px]:w-11"
+          aria-label="Odejít ze skupiny"
+          disabled={isPending}
+        >
+          {isPending ? <Loader2 className="animate-spin" /> : <LogOut />}
+          <span className="max-[379px]:sr-only">Odejít</span>
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Odejít ze skupiny?</DialogTitle>
+          <DialogDescription>
+            Odchodem se odhlásíš i z nadcházejících akcí skupiny jen pro členy a zruší se tvoje
+            čekající žádosti na ně.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Zpět</Button>
+          </DialogClose>
+          <Button
+            variant="destructive"
+            disabled={isPending}
+            onClick={() => {
+              onConfirm()
+              setIsOpen(false)
+            }}
+          >
+            Odejít ze skupiny
           </Button>
         </DialogFooter>
       </DialogContent>
