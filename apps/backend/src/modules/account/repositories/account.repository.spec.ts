@@ -1,7 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
 import { mockDeep } from 'jest-mock-extended';
-import { AccountRepository } from './account.repository';
+import { AccountRepository, GroupsRunAloneError } from './account.repository';
 
 const now = new Date('2026-11-23T12:00:00Z');
 
@@ -20,6 +20,75 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     ] as never);
     prisma.rating.findMany.mockResolvedValue([]);
     prisma.participantRating.findMany.mockResolvedValue([]);
+    // an admin of no group: nothing to lock (#594)
+    prisma.groupMember.findMany.mockResolvedValue([]);
+  });
+
+  describe('two admins deleting at once (#594, BE-1)', () => {
+    const adminOf = (...groupIds: string[]): void => {
+      prisma.groupMember.findMany.mockResolvedValue(
+        groupIds.map((groupId) => ({ groupId })) as never,
+      );
+    };
+    const adminsLeft = (...counts: [string, number][]): void => {
+      // groupBy's generic overloads are too deep for jest-mock-extended's types
+      (prisma.groupMember.groupBy as unknown as jest.Mock).mockResolvedValue(
+        counts.map(([groupId, all]) => ({
+          groupId,
+          _count: { _all: all },
+        })) as never,
+      );
+    };
+
+    it('locks the groups it is an active admin of, in id order, and counts their admins again', async () => {
+      adminOf('g1', 'g2');
+      adminsLeft(['g1', 2], ['g2', 3]);
+
+      await repository.deleteAccount('u1', now);
+
+      expect(prisma.groupMember.findMany).toHaveBeenCalledWith({
+        where: {
+          userId: 'u1',
+          role: 'admin',
+          status: 'active',
+          group: { status: 'active' },
+        },
+        select: { groupId: true },
+        orderBy: { groupId: 'asc' },
+      });
+      // the user's lock, then one per group
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
+      expect(prisma.groupMember.groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          by: ['groupId'],
+          where: {
+            groupId: { in: ['g1', 'g2'] },
+            role: 'admin',
+            status: 'active',
+          },
+        }),
+      );
+      expect(prisma.groupMember.deleteMany).toHaveBeenCalled();
+    });
+
+    it('the other admin got out first: the group is theirs alone, and nothing is written', async () => {
+      adminOf('g1', 'g2');
+      adminsLeft(['g1', 2], ['g2', 1]);
+
+      const deletion = repository.deleteAccount('u1', now);
+
+      await expect(deletion).rejects.toBeInstanceOf(GroupsRunAloneError);
+      await expect(deletion).rejects.toMatchObject({ groupIds: ['g2'] });
+      expect(prisma.groupMember.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.participation.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('no group, no extra locks or counts', async () => {
+      await repository.deleteAccount('u1', now);
+
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+      expect(prisma.groupMember.groupBy).not.toHaveBeenCalled();
+    });
   });
 
   it('anonymizes the row once, only while it is not deleted yet', async () => {
