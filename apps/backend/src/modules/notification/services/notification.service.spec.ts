@@ -107,7 +107,7 @@ describe('NotificationService.deliver', () => {
       expect(html).toContain(`${frontendUrl}/akce/e1`);
       // „Nastavení e-mailů“ in the footer (PO-13, review #553)
       expect(JSON.parse(html)).toMatchObject({
-        settingsUrl: `${frontendUrl}/profil/upravit`,
+        settingsUrl: `${frontendUrl}/profil/nastaveni`,
       });
     });
 
@@ -1420,7 +1420,7 @@ describe('NotificationService.deliverOrThrow', () => {
     );
     expect(sentTo(email)).toEqual([jana.email]);
     expect(JSON.parse(email.sendEmail.mock.calls[0]![2])).toMatchObject({
-      settingsUrl: `${frontendUrl}/profil/upravit`,
+      settingsUrl: `${frontendUrl}/profil/nastaveni`,
     });
     expect(repository.createInApp.mock.invocationCallOrder[0]).toBeLessThan(
       email.sendEmail.mock.invocationCallOrder[0]!,

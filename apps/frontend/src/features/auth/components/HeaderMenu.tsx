@@ -83,7 +83,7 @@ export function HeaderMenu() {
       >
         <DropdownMenuLabel>
           {/* who is signed in, as Google's and GitHub's menus say it: the name others see and
-              the e-mail the account is; the full name and the rest are in Můj profil › Můj účet
+              the e-mail the account is; the full name and the rest are in Nastavení
               (Verča 5. 12.: three lines in three styles read oddly) */}
           <div className="flex min-w-0 flex-col gap-0.5">
             <span className="truncate text-sm font-semibold">{user.nickname}</span>

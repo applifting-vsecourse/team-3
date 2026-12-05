@@ -322,7 +322,7 @@ model User {
   /// #352: odkazy s pozvánkou do skupin, které uživatel jako správce vytvořil
   groupInvites GroupInvite[]
 
-  // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/upravit, výchozí zapnuto.
+  // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/nastaveni, výchozí zapnuto.
   // Upozornění v centru zůstávají vždy; ověření e-mailu a heslo se nevypínají
   emailReminders       Boolean @default(true)
   emailEventUpdates    Boolean @default(true)
