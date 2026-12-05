@@ -14,7 +14,7 @@ import { ManagedRequests } from "@/features/events/components/ManagedRequests"
 import type { ReceivedRating } from "@/features/events/components/ReceivedRatings"
 import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
 import { eventDetailPath, ShareEventButton } from "@/features/events/components/ShareEventButton"
-import { useDecideRequest } from "@/features/events/hooks/useDecideRequest"
+import { useDecideRequest, useRemoveParticipant } from "@/features/events/hooks/useDecideRequest"
 import { useEventParticipants } from "@/features/events/hooks/useEventParticipants"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
 import {
@@ -143,6 +143,12 @@ export function EventManagement({
   const hash = useLocation({ select: (location) => location.hash })
   const { participants, recipientCount, step } = state
   const decide = useDecideRequest(event.id, viewerId)
+  const remove = useRemoveParticipant(event.id, viewerId)
+  // the API's 409 says why, in Czech (e.g. „Akce je plná.“)
+  const showError = (error: Error) => {
+    toast.error(error.message)
+    throw error
+  }
 
   // the page arrives before the lists: the browser's own jump to the anchor found nothing yet
   useEffect(() => {
@@ -169,6 +175,19 @@ export function EventManagement({
         onRetry={participants.retry}
         isHeadingHiddenOnPhone={isHeadingHiddenOnPhone}
         isCancelled={isCancelled}
+        keptIds={[event.organizer.id, viewerId]}
+        isRemoving={remove.isPending}
+        onRemove={
+          event.status === "published" && event.startsAt > now
+            ? (participant) =>
+                remove
+                  .mutateAsync(participant.id)
+                  .then(
+                    () => toast.success(`Odebráno z akce: ${personLabel(participant)}`),
+                    showError,
+                  )
+            : undefined
+        }
       />
     </div>
   )
@@ -221,20 +240,30 @@ export function EventManagement({
                     isFull={event.isFull}
                     eventId={event.id}
                     isDeciding={decide.isPending}
+                    freeSpots={event.freeSpots}
+                    onApproveMany={(selected) =>
+                      decide
+                        .mutateAsync({
+                          userIds: selected.map(({ id }) => id),
+                          decision: "approve",
+                        })
+                        .then(
+                          () => toast.success(`Schváleno žádostí: ${selected.length}`),
+                          showError,
+                        )
+                    }
                     onDecide={(request, decision) =>
-                      decide.mutateAsync({ userId: request.id, decision }).then(
-                        () =>
-                          toast.success(
-                            decision === "approve"
-                              ? `Schváleno: ${personLabel(request)}`
-                              : `Zamítnuto: ${personLabel(request)}`,
-                          ),
-                        // the API's 409 says why, in Czech (e.g. „Akce je plná.“)
-                        (decideError: Error) => {
-                          toast.error(decideError.message)
-                          throw decideError
-                        },
-                      )
+                      decide
+                        .mutateAsync({ userId: request.id, decision })
+                        .then(
+                          () =>
+                            toast.success(
+                              decision === "approve"
+                                ? `Schváleno: ${personLabel(request)}`
+                                : `Zamítnuto: ${personLabel(request)}`,
+                            ),
+                          showError,
+                        )
                     }
                   />
                 </div>

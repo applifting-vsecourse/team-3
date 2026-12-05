@@ -2080,6 +2080,74 @@ describe('EventsService.decideRequests (#53)', () => {
     });
   });
 
+  it('a bulk approval over the capacity says why and approves none (#60)', async () => {
+    const { repository, notifications, service } = setup();
+    repository.decideRequests.mockImplementation(
+      async (_id, userIds, _outcome, decide) =>
+        decide({
+          eventStatus: 'published',
+          startsAt: aDetail().startsAt,
+          maxParticipants: 6,
+          approvedCount: 4,
+          offAppCount: 1,
+          requestStatuses: userIds.map(() => 'pending'),
+        }),
+    );
+
+    const error = (await service
+      .decideRequests('e1', 'u1', ['u5', 'u6'], 'approve', now)
+      .catch((e: unknown) => e)) as ConflictException;
+
+    expect(error.getResponse()).toEqual({
+      code: 'EVENT_FULL',
+      message:
+        'Tolik volných míst na akci není (volných: 1, vybraných žádostí: 2). Neschválila se žádná.',
+    });
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('removing a participant frees the place and tells them and the waitlist (#60)', async () => {
+    const { repository, notifications, service } = setup();
+    repository.removeParticipant.mockResolvedValue({ ok: true });
+
+    await service.removeParticipant('e1', 'u1', 'u2', now);
+
+    expect(repository.removeParticipant).toHaveBeenCalledWith(
+      'e1',
+      'u2',
+      expect.any(Function),
+    );
+    expect(notifications.notify.mock.calls).toEqual([
+      [{ type: 'participant-removed', eventId: 'e1', participantId: 'u2' }],
+      [{ type: 'place-freed', eventId: 'e1' }],
+    ]);
+  });
+
+  it('someone else removes nobody, and the organizer cannot be removed (#60)', async () => {
+    const { repository, service } = setup();
+
+    await expect(
+      service.removeParticipant('e1', 'u5', 'u2', now),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.removeParticipant('e1', 'u1', 'u1', now),
+    ).rejects.toThrow(ConflictException);
+    expect(repository.removeParticipant).not.toHaveBeenCalled();
+  });
+
+  it('a refused removal says nothing to anybody (#60)', async () => {
+    const { repository, notifications, service } = setup();
+    repository.removeParticipant.mockResolvedValue({
+      ok: false,
+      refusal: 'NOT_APPROVED',
+    });
+
+    await expect(
+      service.removeParticipant('e1', 'u1', 'u2', now),
+    ).rejects.toThrow(ConflictException);
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
   it('a request withdrawn meanwhile is 409 NOT_PENDING', async () => {
     const { repository, service } = setup();
     repository.decideRequests.mockImplementation(

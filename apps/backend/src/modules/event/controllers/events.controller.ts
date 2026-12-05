@@ -488,6 +488,39 @@ export class EventsController {
     );
   }
 
+  // Like rejecting: it takes no place, so a session is enough.
+  @Post(':id/participants/:userId/remove')
+  @HttpCode(200)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Remove a participant before the start (B-033, #60); the place is free again and they cannot join this event any more. Only who manages the event',
+  })
+  @ApiResponse({ status: 200, type: EventParticipantsResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'NOT_ORGANIZER, or MEMBERS_ONLY (a members-only event, the caller is not a member)',
+  })
+  @ApiResponse({ status: 404, description: 'No such event for this user' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'NOT_APPROVED, CANNOT_REMOVE (the organizer or oneself), EVENT_CANCELLED, EVENT_UNAVAILABLE or EVENT_STARTED',
+  })
+  async removeParticipant(
+    @Param('id') id: string,
+    @Param('userId') participantId: string,
+    @User() user: Identity,
+  ): Promise<EventParticipantsResponseDto> {
+    return this.managementResponse(
+      await this.eventsService.removeParticipant(id, user.id, participantId),
+      user.id,
+    );
+  }
+
   @Post(':id/participation')
   @HttpCode(200)
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)

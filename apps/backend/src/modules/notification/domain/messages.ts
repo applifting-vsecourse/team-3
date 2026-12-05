@@ -128,6 +128,21 @@ export const composeMessage = (
           },
         },
       };
+    case 'participant-removed':
+      return {
+        subject: `Už nemáš místo na akci: ${event.title}`,
+        email: {
+          preview: `Tvoje přihláška na akci ${title} byla odebrána.`,
+          heading: 'Přihláška odebrána',
+          paragraphs: [
+            `Tvoje přihláška na akci ${title} byla odebrána.`,
+            'Znovu se na tuhle akci přihlásit nejde. Na jiné akce se přihlásit můžeš.',
+          ],
+          details: [termin],
+          quote: null,
+          action: { label: 'Zobrazit akci', url: page },
+        },
+      };
     case 'request-decided':
       return notification.outcome === 'approved'
         ? {

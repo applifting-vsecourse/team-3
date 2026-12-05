@@ -2058,3 +2058,50 @@ describe('EventRepository: saved events (PO-07, #546)', () => {
     );
   });
 });
+
+describe('EventRepository.removeParticipant (#60)', () => {
+  const setup = (): ReturnType<typeof mockDeep<PrismaService>> => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.$transaction.mockImplementation(((
+      run: (tx: PrismaService) => Promise<unknown>,
+    ) => run(prisma)) as never);
+    prisma.event.findUnique.mockResolvedValue({
+      status: 'published',
+      startsAt: new Date('2026-10-25T16:00:00.000Z'),
+    } as never);
+    prisma.participation.findUnique.mockResolvedValue({
+      status: 'approved',
+    } as never);
+    return prisma;
+  };
+
+  it('locks the event row, then marks the participation removed', async () => {
+    const prisma = setup();
+
+    await new EventRepository(prisma, premiumOn).removeParticipant(
+      'e1',
+      'u5',
+      () => ({ ok: true }),
+    );
+
+    expect(prisma.$executeRaw.mock.invocationCallOrder[0]!).toBeLessThan(
+      prisma.participation.findUnique.mock.invocationCallOrder[0]!,
+    );
+    expect(prisma.participation.update).toHaveBeenCalledWith({
+      where: { eventId_userId: { eventId: 'e1', userId: 'u5' } },
+      data: { status: 'removed', approvedAt: null },
+    });
+  });
+
+  it('writes nothing when the rules refuse', async () => {
+    const prisma = setup();
+
+    await new EventRepository(prisma, premiumOn).removeParticipant(
+      'e1',
+      'u5',
+      () => ({ ok: false, refusal: 'NOT_APPROVED' }),
+    );
+
+    expect(prisma.participation.update).not.toHaveBeenCalled();
+  });
+});
