@@ -219,6 +219,7 @@ export function EventManagement({
                     isHeadingHiddenOnPhone
                     canDecide={event.status === "published" && event.startsAt > now}
                     isFull={event.isFull}
+                    eventId={event.id}
                     isDeciding={decide.isPending}
                     onDecide={(request, decision) =>
                       decide.mutateAsync({ userId: request.id, decision }).then(

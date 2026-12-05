@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router"
+
 import { ROUTES } from "@/app/routes"
 
 import { LegalArticle, LegalList, LegalSection } from "@/features/legal/components/LegalArticle"
@@ -94,7 +96,21 @@ export function PrivacyNotice() {
       <LegalSection title="Tvoje práva">
         <p>
           Můžeš chtít vědět, jaké údaje o tobě máme, nechat je opravit nebo je smazat i s účtem.
-          Smazání účtu přímo v aplikaci zatím chybí, proto se s tím obrať na tým projektu.
+          Údaje opravíš v{" "}
+          <Link
+            to={ROUTES.editProfile}
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            úpravě profilu
+          </Link>
+          , stáhneš je a účet smažeš na{" "}
+          <Link
+            to={ROUTES.profile}
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            svém profilu
+          </Link>{" "}
+          v části Můj účet.
         </p>
       </LegalSection>
     </LegalArticle>

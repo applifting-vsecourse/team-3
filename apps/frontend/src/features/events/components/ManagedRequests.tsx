@@ -1,6 +1,8 @@
 import { useId, useRef, useState } from "react"
+import { Link } from "@tanstack/react-router"
 import { Check, RefreshCw, X } from "lucide-react"
 
+import { ROUTES } from "@/app/routes"
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { formatRequestTime } from "@/components/RequestDecision/formatRequestTime"
 import { RejectRequestDialog } from "@/components/RequestDecision/RejectRequestDialog"
@@ -23,6 +25,8 @@ type ManagedRequestsProps = {
   canDecide: boolean
   /** No place left: approving waits until someone leaves; rejecting still works. */
   isFull: boolean
+  /** The event, for the way to raise its maximum when it is full (#167). */
+  eventId: string
   /** A decision is on its way: no other is sent before it's back (a second click would only fail). */
   isDeciding: boolean
   /**
@@ -46,6 +50,7 @@ export function ManagedRequests({
   isHeadingHiddenOnPhone = false,
   canDecide,
   isFull,
+  eventId,
   isDeciding,
   onDecide,
 }: ManagedRequestsProps) {
@@ -116,7 +121,15 @@ export function ManagedRequests({
             </p>
           ) : isFull ? (
             <p className="text-sm text-muted-foreground">
-              Akce je plná. Schválit půjde, až se uvolní místo.
+              Akce je plná. Schválit půjde, až se uvolní místo nebo{" "}
+              <Link
+                to={ROUTES.editEvent}
+                params={{ eventId }}
+                className="font-medium text-foreground underline underline-offset-4"
+              >
+                zvýšíš maximum
+              </Link>
+              .
             </p>
           ) : null}
           <ul className="flex flex-col">
