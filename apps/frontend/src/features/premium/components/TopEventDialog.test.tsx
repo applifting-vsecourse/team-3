@@ -82,10 +82,12 @@ function Harness({
   isInitiallyOpen = false,
   onChange = vi.fn(),
   missingToMin = 0,
+  initialTab,
 }: {
   isInitiallyOpen?: boolean
   onChange?: (isNowOpen: boolean) => void
   missingToMin?: number
+  initialTab?: "promotion" | "topping"
 }) {
   const [isOpen, setIsOpen] = useState(isInitiallyOpen)
   return (
@@ -94,6 +96,7 @@ function Harness({
       viewerId="org"
       isPromoted={false}
       missingToMin={missingToMin}
+      initialTab={initialTab}
       isOpen={isOpen}
       onOpenChange={(isNowOpen) => {
         onChange(isNowOpen)
@@ -108,6 +111,7 @@ const renderDialog = (
     isInitiallyOpen?: boolean
     onChange?: (open: boolean) => void
     missingToMin?: number
+    initialTab?: "promotion" | "topping"
   } = {},
 ) =>
   renderWithRouter(
@@ -274,6 +278,15 @@ describe("TopEventDialog: propagace (#104, US-15)", () => {
     )
     // one button opened it: topping is the other tab, not a second call to action
     expect(within(dialog).getByRole("tab", { name: "Topovat" })).toBeInTheDocument()
+  })
+
+  it("asked for topping by a link, an event missing people still opens on „Topovat“ (review #579)", async () => {
+    await renderDialog({ isInitiallyOpen: true, missingToMin: 2, initialTab: "topping" })
+
+    expect(await screen.findByRole("tab", { name: "Topovat" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    )
   })
 
   it("an event that has its people opens on topping, promoting is one tab away", async () => {

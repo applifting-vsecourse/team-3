@@ -28,6 +28,24 @@ export const eventDetailSearchSchema = z.object({
 export type EventDetailSearch = z.infer<typeof eventDetailSearchSchema>
 
 /**
+ * The tab the address asks for. A link from outside (the e-mail, the way back from paying) names
+ * it: `?topovat=1` is topping even for an event missing people, or a topping just bought would
+ * open on a second purchase (review #579). Undefined while the dialog is closed.
+ */
+export const dialogTabOf = ({
+  topovat,
+  propagovat,
+}: EventDetailSearch): "promotion" | "topping" | undefined =>
+  propagovat === 1 ? "promotion" : topovat === 1 ? "topping" : undefined
+
+/**
+ * What „Zviditelnit akci“ itself writes in the address: promotion first for an event missing
+ * people (#104, US-15), otherwise topping.
+ */
+export const dialogSearchOnOpen = (missingToMin: number): EventDetailSearch =>
+  missingToMin > 0 ? { propagovat: 1, topovat: undefined } : { topovat: 1, propagovat: undefined }
+
+/**
  * Where a visitor following the e-mail's `?topovat=1` or `?propagovat=1` (#104) signs in to
  * (review #567): back to the same detail with the dialog and its tab asked for, which then opens
  * for its organizer. Undefined while the session is unknown, for a signed-in viewer, without

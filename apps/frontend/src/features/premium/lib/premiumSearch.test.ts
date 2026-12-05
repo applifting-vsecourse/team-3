@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { eventDetailSearchSchema, toppingSignInFrom } from "./premiumSearch"
+import {
+  dialogSearchOnOpen,
+  dialogTabOf,
+  eventDetailSearchSchema,
+  toppingSignInFrom,
+} from "./premiumSearch"
 
 describe("toppingSignInFrom (review #567)", () => {
   const visitor = { eventId: "e 1", topovat: 1 as const, viewerId: null, isEnabled: true }
@@ -33,5 +38,18 @@ describe("toppingSignInFrom (review #567)", () => {
   it("reads ?topovat=1 from the URL as the router parses it", () => {
     expect(eventDetailSearchSchema.parse({ topovat: 1 }).topovat).toBe(1)
     expect(eventDetailSearchSchema.parse({ topovat: "ano" }).topovat).toBeUndefined()
+  })
+})
+
+describe("the tab of „Zviditelnit akci“ (#104, review #579)", () => {
+  it("a link names it: ?topovat=1 is topping, whatever the event misses", () => {
+    expect(dialogTabOf({ topovat: 1 })).toBe("topping")
+    expect(dialogTabOf({ propagovat: 1 })).toBe("promotion")
+    expect(dialogTabOf({})).toBeUndefined()
+  })
+
+  it("the button picks it by the people missing", () => {
+    expect(dialogTabOf(dialogSearchOnOpen(2))).toBe("promotion")
+    expect(dialogTabOf(dialogSearchOnOpen(0))).toBe("topping")
   })
 })

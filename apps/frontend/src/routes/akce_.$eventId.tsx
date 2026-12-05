@@ -47,7 +47,12 @@ import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
 import { EventTopping } from "@/features/premium/components/EventTopping"
-import { eventDetailSearchSchema, toppingSignInFrom } from "@/features/premium/lib/premiumSearch"
+import {
+  dialogSearchOnOpen,
+  dialogTabOf,
+  eventDetailSearchSchema,
+  toppingSignInFrom,
+} from "@/features/premium/lib/premiumSearch"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
 import { canReportEvent, canReportRating } from "@/features/reports/lib/canReport"
 
@@ -369,8 +374,8 @@ function EventDetailPage() {
                     event={event}
                     viewerId={viewerId}
                     isOpen={topovat === 1 || propagovat === 1}
-                    // back from paying for a promotion: its tab (#104)
-                    initialTab={propagovat === 1 ? "promotion" : undefined}
+                    // a link or the payment names its tab (#104, review #579)
+                    initialTab={dialogTabOf({ topovat, propagovat })}
                     // on top of the lists and the landing page now, and the detail's own flag
                     onTopped={() => {
                       void queryClient.invalidateQueries({
@@ -384,7 +389,9 @@ function EventDetailPage() {
                     onOpenChange={(isOpen) =>
                       void navigate({
                         to: ".",
-                        search: { topovat: isOpen ? 1 : undefined, propagovat: undefined },
+                        search: isOpen
+                          ? dialogSearchOnOpen(event.missingToMin ?? 0)
+                          : { topovat: undefined, propagovat: undefined },
                         replace: true,
                       })
                     }
