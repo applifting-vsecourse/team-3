@@ -121,7 +121,8 @@ export class AccountService {
    *    step 1 are cancelled already, so nobody hears of one twice;
    * 3. the account is anonymized and signed out everywhere, in one
    *    transaction (AccountRepository.deleteAccount);
-   * 4. organizers of events they had a place at hear they left.
+   * 4. organizers of events they had a place at hear they left, and the
+   *    waitlists of those events hear a place is free.
    */
   async delete(
     userId: string,
@@ -170,17 +171,26 @@ export class AccountService {
     // deleted meanwhile, e.g. in another tab: the session is gone either way
     if (freed === null) throw new UnauthorizedException();
     for (const eventId of freed) {
-      try {
-        this.notifications.notify({
-          type: 'participant-left',
-          eventId,
-          participantId: userId,
-        });
-      } catch (error) {
-        this.logger.warn(
-          `participant-left for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
-        );
-      }
+      this.scheduleSafely(
+        { type: 'participant-left', eventId, participantId: userId },
+        eventId,
+      );
+      // the waitlist hears of the place, as after leaving the event (PO-08)
+      this.scheduleSafely({ type: 'place-freed', eventId }, eventId);
+    }
+  }
+
+  /** A failure to schedule neither fails the deletion nor stops the rest. */
+  private scheduleSafely(
+    notification: Parameters<NotificationService['notify']>[0],
+    eventId: string,
+  ): void {
+    try {
+      this.notifications.notify(notification);
+    } catch (error) {
+      this.logger.warn(
+        `${notification.type} for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
+      );
     }
   }
 }

@@ -110,7 +110,7 @@ describe("ReportDialog (#542)", () => {
     expect(dialog).toHaveTextContent(REPORT_ALREADY)
     expect(dialog).not.toHaveTextContent("Nahlášení je odeslané")
     expect(dialog).not.toHaveTextContent(REPORT_THANKS)
-    expect(REPORT_ALREADY).toBe("Už jsi to nahlásil(a), superadmin se tím zabývá.")
+    expect(REPORT_ALREADY).toBe("Nahlášení už máme, správce HobbyHubu se jím zabývá.")
   })
 
   it("after a second report, the next one starts again from the form", async () => {
