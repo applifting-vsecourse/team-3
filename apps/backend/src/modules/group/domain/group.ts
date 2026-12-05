@@ -50,6 +50,8 @@ export type GroupSummary = {
    * členem“ instead of inviting them in; absent or null for a visitor.
    */
   viewerMembership?: Membership | null;
+  /** „Nenabíráme nové členy“ (#606): no new member or request until an admin turns it off. */
+  recruitingPaused: boolean;
 };
 
 /**
@@ -76,6 +78,9 @@ export type GroupInput = {
   localityId: string;
   type: GroupType;
 };
+
+/** What an admin can change: the form's fields, and the pause of recruiting (#606). */
+export type GroupPatch = Partial<GroupInput> & { recruitingPaused?: boolean };
 
 /** A group on „Moje“ (B-056): my own membership comes with it. */
 export type MyGroup = GroupSummary & {

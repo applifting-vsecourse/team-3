@@ -33,6 +33,7 @@ describe('which switch decides an e-mail (PO-13)', () => {
     ['rating-invitation', 'emailReminders'],
     ['event-changed', 'emailEventUpdates'],
     ['event-cancelled', 'emailEventUpdates'],
+    ['participant-removed', 'emailEventUpdates'],
     ['event-hidden-participants', 'emailEventUpdates'],
     ['request-received', 'emailRequests'],
     ['request-decided', 'emailRequests'],

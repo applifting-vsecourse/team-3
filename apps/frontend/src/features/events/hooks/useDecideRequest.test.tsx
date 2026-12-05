@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest"
 import { api, HTTPError } from "@/lib/api-client"
 import type * as ApiClient from "@/lib/api-client"
 
-import { useDecideRequest } from "@/features/events/hooks/useDecideRequest"
+import { useDecideRequest, useRemoveParticipant } from "@/features/events/hooks/useDecideRequest"
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),
@@ -132,5 +132,28 @@ describe("useDecideRequest (#53)", () => {
       requests: [],
     })
     unsubscribe()
+  })
+})
+
+describe("useRemoveParticipant (#60)", () => {
+  it("posts the removal and puts the answer on the page", async () => {
+    vi.mocked(api.post).mockReturnValue({
+      json: () => Promise.resolve({ participants: [], requests: [] }),
+    } as never)
+    const queryClient = new QueryClient()
+    const { result } = renderHook(() => useRemoveParticipant("e1", "u1"), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    })
+
+    act(() => result.current.mutate("u5"))
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(api.post).toHaveBeenCalledWith("events/e1/participants/u5/remove", {})
+    expect(queryClient.getQueryData(["events", "participants", "e1", "u1"])).toEqual({
+      participants: [],
+      requests: [],
+    })
   })
 })

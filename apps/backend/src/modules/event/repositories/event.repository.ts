@@ -13,6 +13,7 @@ import {
   PublicEvent,
   PublicEventFilters,
 } from '@/modules/event/domain/event';
+import type { EventCursor } from '@/modules/event/domain/event-cursor';
 import {
   EventMessage,
   MessageInput,
@@ -33,6 +34,7 @@ import {
   JoinState,
   ParticipationRefusal,
   ParticipationStatus,
+  RemovalDecision,
   RequestsState,
 } from '@/modules/event/domain/participation';
 import {
@@ -210,11 +212,15 @@ export class EventRepository {
     private readonly config: Config,
   ) {}
 
-  /** Public upcoming events, soonest first, at most `limit`. */
+  /**
+   * Public upcoming events, soonest first, at most `limit`; with `after` only
+   * those behind that place in this order (#374).
+   */
   async findPublicEvents(query: {
     filters: PublicEventFilters;
     now: Date;
     limit: number;
+    after?: EventCursor;
   }): Promise<PublicEvent[]> {
     // soonest first; Proběhlé newest first (#61)
     const order = query.filters.past ? 'desc' : 'asc';
@@ -222,9 +228,33 @@ export class EventRepository {
     // off, nothing is topped (`toPublicEvent`), so there is nothing to look for
     const isPromoting =
       this.config.premiumEnabled && isPromotingList(query.filters);
+    const { after } = query;
+    const next = order === 'asc' ? 'gt' : 'lt';
+    const later: Prisma.EventWhereInput | undefined = after && {
+      OR: [
+        { startsAt: { [next]: after.startsAt } },
+        { startsAt: after.startsAt, id: { [next]: after.id } },
+      ],
+    };
+    // A later page of a promoting list: the topped ones have a query of their own, so this one
+    // leaves them out, or those shown on the first page would come again. Behind a topped event
+    // every other one still follows.
+    const rest: Prisma.EventWhereInput[] = !later
+      ? []
+      : !isPromoting
+        ? [later]
+        : [
+            {
+              OR: [
+                { promotedUntil: null },
+                { promotedUntil: { lte: query.now } },
+              ],
+            },
+            ...(after!.isPromoted ? [] : [later]),
+          ];
     const [events, promoted] = await Promise.all([
       this.prisma.event.findMany({
-        where,
+        where: later ? { AND: [where, ...rest] } : where,
         include: publicEventInclude,
         // id breaks ties so the cut-off at `limit` is stable
         orderBy: [{ startsAt: order }, { id: order }],
@@ -232,10 +262,16 @@ export class EventRepository {
       }),
       // topped events go first (#69), also those the limit would cut off; only in a list with a
       // place, never in Proběhlé
-      !isPromoting
+      !isPromoting || (after && !after.isPromoted)
         ? []
         : this.prisma.event.findMany({
-            where: { AND: [where, { promotedUntil: { gt: query.now } }] },
+            where: {
+              AND: [
+                where,
+                { promotedUntil: { gt: query.now } },
+                ...(later ? [later] : []),
+              ],
+            },
             include: publicEventInclude,
             orderBy: [{ startsAt: order }, { id: order }],
             take: query.limit,
@@ -788,6 +824,44 @@ export class EventRepository {
       await tx.participation.update({
         where: { eventId_userId: { eventId, userId } },
         data: { status: 'withdrawn', approvedAt: null },
+      });
+      return decision;
+    });
+  }
+
+  /**
+   * Removes a participant (#60) under the same row lock as joining and leaving,
+   * so the freed place is counted once. Null when the event doesn't exist.
+   */
+  async removeParticipant(
+    eventId: string,
+    userId: string,
+    decide: (state: {
+      eventStatus: JoinState['eventStatus'];
+      startsAt: Date;
+      existingStatus: ParticipationStatus | null;
+    }) => RemovalDecision,
+  ): Promise<RemovalDecision | null> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${eventId} FOR UPDATE`;
+      const event = await tx.event.findUnique({
+        where: { id: eventId },
+        select: { status: true, startsAt: true },
+      });
+      if (!event) return null;
+      const existing = await tx.participation.findUnique({
+        where: { eventId_userId: { eventId, userId } },
+        select: { status: true },
+      });
+      const decision = decide({
+        eventStatus: event.status,
+        startsAt: event.startsAt,
+        existingStatus: existing?.status ?? null,
+      });
+      if (!decision.ok) return decision;
+      await tx.participation.update({
+        where: { eventId_userId: { eventId, userId } },
+        data: { status: 'removed', approvedAt: null },
       });
       return decision;
     });

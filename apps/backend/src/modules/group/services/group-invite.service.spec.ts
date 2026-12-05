@@ -41,6 +41,7 @@ const group = (patch: Partial<GroupDetail> = {}): GroupDetail => ({
   imageKey: null,
   admins: [{ id: 'admin', nickname: 'Jana N.', name: 'Jana Nováková' }],
   viewerMembership: null,
+  recruitingPaused: false,
   ...patch,
 });
 

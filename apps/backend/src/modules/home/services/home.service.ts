@@ -3,11 +3,11 @@ import {
   PublicEventFilters,
   PublicEventSort,
 } from '@/modules/event/domain/event';
+import type { EventCursor } from '@/modules/event/domain/event-cursor';
 import { isPromotingList } from '@/modules/event/domain/promoted';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import {
   EventsService,
-  PUBLIC_EVENTS_LIMIT,
   SCAN_LIMIT,
 } from '@/modules/event/services/events.service';
 import { GroupSummary } from '@/modules/group/domain/group';
@@ -99,23 +99,20 @@ export class HomeService {
    */
   async getPickedEvents(
     filters: PublicEventFilters,
-    options: { sort?: PublicEventSort; limit?: number },
+    options: {
+      sort?: PublicEventSort;
+      limit?: number;
+      after?: EventCursor;
+    },
     picks: PickFilters,
     viewerId: string | null,
     now: Date = new Date(),
-  ): Promise<PublicEvent[]> {
+  ): Promise<{ events: PublicEvent[]; nextCursor: string | null }> {
     const isPersonal = Boolean(picks.interests || picks.notJoined);
-    const [events, viewerData] = await Promise.all([
-      this.eventsService.getPublicEvents(
-        // a group that blocked the viewer shows them none of its events (#63)
-        { ...filters, viewerId: viewerId ?? undefined },
-        { sort: options.sort, limit: SCAN_LIMIT },
-        now,
-      ),
+    const viewerData =
       viewerId && isPersonal
-        ? this.homeRepository.findViewer(viewerId, now)
-        : null,
-    ]);
+        ? await this.homeRepository.findViewer(viewerId, now)
+        : null;
     const viewer: HomeViewer | null = viewerId
       ? {
           id: viewerId,
@@ -123,13 +120,24 @@ export class HomeService {
           joinedEventIds: viewerData?.joinedEventIds ?? [],
         }
       : null;
-    const ratings: Map<string, RatingSummary> = picks.wellRated
-      ? await this.homeRepository.findRatingSummaries(ratingOwnersOf(events))
-      : new Map();
-    const picked = keepPicked(events, picks, viewer, ratings).slice(
-      0,
-      options.limit ?? PUBLIC_EVENTS_LIMIT,
-    );
+    let ratings = new Map<string, RatingSummary>();
+    const { events: picked, nextCursor } =
+      await this.eventsService.getPublicEventsPage(
+        // a group that blocked the viewer shows them none of its events (#63)
+        { ...filters, viewerId: viewerId ?? undefined },
+        {
+          ...options,
+          keep: async (events) => {
+            if (picks.wellRated) {
+              ratings = await this.homeRepository.findRatingSummaries(
+                ratingOwnersOf(events),
+              );
+            }
+            return keepPicked(events, picks, viewer, ratings);
+          },
+        },
+        now,
+      );
     // the card says why the event is in the pick (PO-04, #532): the summaries
     // loaded for the rule, no query more
     const explained = picks.wellRated
@@ -139,7 +147,10 @@ export class HomeService {
         }))
       : picked;
     // the viewer's own role on each card, as GET /events has it (QA-06)
-    return this.eventsService.withViewerRoles(explained, viewerId);
+    return {
+      events: await this.eventsService.withViewerRoles(explained, viewerId),
+      nextCursor,
+    };
   }
 
   /**

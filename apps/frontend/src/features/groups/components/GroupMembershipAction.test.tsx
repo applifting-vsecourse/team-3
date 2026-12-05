@@ -65,6 +65,25 @@ describe("GroupMembershipAction", () => {
     )
   })
 
+  it.each([
+    ["a visitor", false, "public"],
+    ["a signed-in non-member", true, "public"],
+    ["a signed-in non-member of a closed group", true, "closed"],
+  ] as const)("paused recruiting (#606): %s gets no way in", async (_, isSignedIn, type) => {
+    await render({ type, recruitingPaused: true }, { isSignedIn })
+    expect(screen.getByText("Skupina teď nenabírá nové členy")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Přidat se" })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: /Přidat se|Požádat o členství/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("paused recruiting (#606): a waiting request stays and can be withdrawn", async () => {
+    await render({ recruitingPaused: true, ...as({ role: "member", status: "pending" }) })
+    expect(screen.getByRole("button", { name: "Stáhnout žádost" })).toBeEnabled()
+    expect(screen.queryByText("Skupina teď nenabírá nové členy")).not.toBeInTheDocument()
+  })
+
   it("a public group: „Přidat se“", async () => {
     await render({ type: "public" })
     expect(screen.getByRole("button", { name: "Přidat se" })).toBeEnabled()

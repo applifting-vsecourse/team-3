@@ -113,6 +113,8 @@ export type Notification =
   | { type: 'participant-joined'; eventId: string; participantId: string }
   /** The organizer hears a participant gave up their place. */
   | { type: 'participant-left'; eventId: string; participantId: string }
+  /** A participant hears who manages the event removed them (#60, US-12). */
+  | { type: 'participant-removed'; eventId: string; participantId: string }
   /**
    * Everyone waiting for a place on the full event hears one is free (PO-08,
    * #547): a participant left or the maximum went up. Whoever joins first

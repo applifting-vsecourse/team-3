@@ -207,6 +207,23 @@ describe('NotificationService.deliver', () => {
       expect(html).toContain(`${frontendUrl}/akce/e1#ucastnici`);
     });
 
+    it('a removal: only the removed participant (#60)', async () => {
+      const { repository, email, service } = setup();
+      repository.findRecipients.mockResolvedValue([jana]);
+
+      await service.deliver({
+        type: 'participant-removed',
+        eventId: 'e1',
+        participantId: 'u2',
+      });
+
+      expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
+      expect(sentTo(email)).toEqual([jana.email]);
+      expect(email.sendEmail.mock.calls[0]![1]).toBe(
+        'Už nemáš místo na akci: Deskovky ve středu',
+      );
+    });
+
     it('the organizer hears nothing of what they did themselves', async () => {
       const { repository, email, service } = setup();
 

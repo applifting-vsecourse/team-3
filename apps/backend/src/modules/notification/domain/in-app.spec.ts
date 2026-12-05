@@ -66,6 +66,11 @@ describe('composeEventInApp', () => {
       'Jana Nováková už na akci „Deskovky ve středu“ nejde.',
     ],
     [
+      { type: 'participant-removed', eventId: 'e1', participantId: 'u2' },
+      'participant_removed',
+      'Tvoje přihláška na akci „Deskovky ve středu“ byla odebrána.',
+    ],
+    [
       {
         type: 'request-decided',
         eventId: 'e1',
@@ -487,6 +492,7 @@ describe('notificationPath', () => {
     ['request_received', '/akce/e1#zadosti'],
     ['participant_joined', '/akce/e1#ucastnici'],
     ['participant_left', '/akce/e1#ucastnici'],
+    ['participant_removed', '/akce/e1'],
     ['request_approved', '/akce/e1'],
     ['request_rejected', '/akce/e1'],
     ['event_changed', '/akce/e1'],

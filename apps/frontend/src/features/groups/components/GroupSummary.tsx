@@ -28,7 +28,10 @@ export function GroupFacts({
         icon={group.type === "closed" ? Lock : Users}
         label="Typ skupiny"
       >
-        {typeLabels[group.type]}
+        {/* paused (#606): no „přidá se jedním klepnutím“ next to „nenabírá“ */}
+        {group.recruitingPaused
+          ? `${group.type === "closed" ? "Neveřejná" : "Veřejná"} – teď nenabírá`
+          : typeLabels[group.type]}
       </DetailRow>
       <DetailRow
         icon={Users}

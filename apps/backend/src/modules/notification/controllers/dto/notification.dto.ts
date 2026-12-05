@@ -9,6 +9,7 @@ export const IN_APP_TYPES: InAppType[] = [
   'request_received',
   'participant_joined',
   'participant_left',
+  'participant_removed',
   'request_approved',
   'request_rejected',
   'request_expired',

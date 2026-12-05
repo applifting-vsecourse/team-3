@@ -1393,6 +1393,14 @@ describe("EventForm", () => {
       expect(screen.getByRole("radio", { name: /Veřejná/ })).toBeChecked()
     })
 
+    it("starts members-only while the group paused recruiting, and can be changed (#606)", async () => {
+      renderForm({ group: { ...group, recruitingPaused: true } })
+
+      expect(screen.getByRole("radio", { name: /Jen pro členy skupiny/ })).toBeChecked()
+      await userEvent.click(screen.getByRole("radio", { name: /Veřejná/ }))
+      expect(screen.getByRole("radio", { name: /Veřejná/ })).toBeChecked()
+    })
+
     it("sends the group and the visibility", async () => {
       const start = new Date(Date.now() + 3 * 86_400_000)
       start.setSeconds(0, 0)

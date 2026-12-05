@@ -312,7 +312,7 @@ type EventFormProps = {
    * A group's event (B-055, Figma D-01g): „Pořádá“ names the group, the
    * activity is the group's and locked, and the admin picks who sees it.
    */
-  group?: { id: string; name: string }
+  group?: { id: string; name: string; recruitingPaused?: boolean }
   /**
    * The page shows „Pořádá: Já / skupina“ above the form (#438): the form's own „Pořádá“ row
    * would say it twice (review #439).
@@ -401,7 +401,8 @@ export function EventForm({
       offAppCount: initialValues?.offAppCount ? initialValues.offAppCount.toString() : "",
       approvalMode: initialValues?.approvalMode ?? "open",
       emailOnJoin: initialValues?.emailOnJoin ?? false,
-      visibility: initialValues?.visibility ?? "public",
+      // a group that paused recruiting (#606) starts members-only; the admin may change it
+      visibility: initialValues?.visibility ?? (group?.recruitingPaused ? "members" : "public"),
       priceKind: priceKindOf(initialValues?.priceCzk),
       price: initialValues?.priceCzk ? initialValues.priceCzk.toString() : "",
       level: initialValues?.level ?? "none",

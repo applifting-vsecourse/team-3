@@ -764,6 +764,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
 `US-17` · FS · M · závisí na: B-052
 
 - Veřejná: `POST /api/groups/:id/join` → rovnou `active`.
+- Pozastavený nábor (#606): správce zapne „Nenabíráme nové členy“; skupina není v katalogu ani v doporučeních, join vrací `409 GROUP_NOT_RECRUITING`, čekající žádosti zůstávají. Automatické pozastavení a pořadník skupiny mimo rozsah.
 - Neveřejná: žádost s nepovinnou zprávou → `pending`; kterýkoli správce schválí / zamítne, žadatel dostane e-mail.
 - Správce: odebrat člena, zablokovat (blokovaný nevidí akce skupiny a nemůže se znovu přidat).
 - Člen: `POST /:id/leave` kdykoli (poslední správce nejdřív musí jmenovat jiného, viz B-054).
@@ -797,6 +798,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
 - U akce je jako organizátor uvedena skupina s proklikem.
 - Oprávnění správy akce (úprava, zrušení, účastníci, zprávy, docházka, topování) rozšiř na **všechny správce skupiny** – jedna sdílená funkce `canManageEvent(user, event)` použitá všude. Výjimka je hodnocení účastníků (B-060): hodnotí jen zakladatel akce (`organizerUserId`), i u akce skupiny – byl tam a akci vedl (review #215).
 - Členové dostanou e-mail o nové akci a hlásí se sami.
+- Když skupina nenabírá nové členy (#606), formulář nové akce předvybere „jen pro členy“; správce to může změnit.
 - „Pořádám“ v Mých akcích obsahuje akce mých skupin.
 - Při deaktivaci skupiny (B-051) se nadcházející akce skupiny zruší s důvodem „Skupina už není aktivní“ a standardními e-maily; proběhlé zůstanou beze změny.
 

@@ -46,6 +46,8 @@ const GROUP_OF: Record<string, EmailGroup> = {
   'event-changed': 'emailEventUpdates',
   'event-cancelled': 'emailEventUpdates',
   'event-hidden-participants': 'emailEventUpdates',
+  // losing a place (#60)
+  'participant-removed': 'emailEventUpdates',
   // requests, their answers and sign-ups to my events; friends (#86, #307, #406)
   'request-received': 'emailRequests',
   'request-decided': 'emailRequests',

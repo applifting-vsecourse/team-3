@@ -14,6 +14,11 @@ import {
   PublicEventSort,
 } from '@/modules/event/domain/event';
 import {
+  encodeCursor,
+  EventCursor,
+  isAfterCursor,
+} from '@/modules/event/domain/event-cursor';
+import {
   EVENT_ID_PATTERN,
   eventPreviewHtml,
 } from '@/modules/event/domain/event-link-preview';
@@ -49,8 +54,10 @@ import { canSeeParticipants } from '@/modules/event/domain/participant-visibilit
 import {
   decideJoin,
   decideLeave,
+  decideRemove,
   decideRequests,
   ParticipationRefusal,
+  RemovalRefusal,
   type ParticipationStatus,
 } from '@/modules/event/domain/participation';
 import { startOfPragueDayOf } from '@/modules/event/domain/prague-day';
@@ -91,6 +98,13 @@ const REFUSAL_MESSAGES: Record<ParticipationRefusal, string> = {
   NOT_JOINED: 'Na akci nemáš místo ani žádost.',
   NOT_PENDING: 'Žádost už není aktuální: mezitím byla vyřízená, nebo stažená.',
   MEMBERS_ONLY: 'Akce je jen pro členy skupiny.',
+};
+
+const REMOVAL_REFUSAL_MESSAGES: Record<RemovalRefusal, string> = {
+  EVENT_CANCELLED: 'Akce je zrušená.',
+  EVENT_UNAVAILABLE: 'Akce není dostupná.',
+  EVENT_STARTED: 'Akce už začala, účastníka odebrat nejde.',
+  NOT_APPROVED: 'Tenhle člověk už na akci místo nemá.',
 };
 
 const groupInactive = (): ConflictException =>
@@ -227,7 +241,59 @@ export class EventsService {
     options: { sort?: PublicEventSort; limit?: number } = {},
     now: Date = new Date(),
   ): Promise<PublicEvent[]> {
-    const events = await this.findPublicEvents(filters, options, now);
+    const { events } = await this.findPublicEvents(filters, options, now);
+    return this.withRatings(filters, events.map(roundDistance));
+  }
+
+  /**
+   * A page of the same list (#374): at most `limit` events behind `after`, and
+   * the cursor of the next page, null on the last one. `keep` narrows the list
+   * before the cut (the quick picks). The orders and filters the database can't
+   * do still see only the SCAN_LIMIT soonest events.
+   */
+  async getPublicEventsPage(
+    filters: PublicEventFilters,
+    {
+      sort,
+      limit = PUBLIC_EVENTS_LIMIT,
+      after,
+      keep,
+    }: {
+      sort?: PublicEventSort;
+      limit?: number;
+      after?: EventCursor;
+      keep?: (events: PublicEvent[]) => Promise<PublicEvent[]>;
+    } = {},
+    now: Date = new Date(),
+  ): Promise<{ events: PublicEvent[]; nextCursor: string | null }> {
+    // one more than asked tells whether there is a next page
+    const found = await this.findPublicEvents(
+      filters,
+      { sort, after, limit: keep ? SCAN_LIMIT : limit + 1 },
+      now,
+    );
+    const shown = found.events.map(roundDistance);
+    const kept = keep ? await keep(shown) : shown;
+    const events = kept.slice(0, limit);
+    const last = events[events.length - 1];
+    return {
+      events: await this.withRatings(filters, events),
+      nextCursor:
+        last && kept.length > limit
+          ? // from the event as found: the cursor needs the exact distance
+            encodeCursor(
+              found.positionOf(
+                found.events.find((event) => event.id === last.id)!,
+              ),
+            )
+          : null,
+    };
+  }
+
+  private async withRatings(
+    filters: PublicEventFilters,
+    events: PublicEvent[],
+  ): Promise<PublicEvent[]> {
     if (!filters.past) return events;
     const ratings = await this.eventRepository.eventRatings(
       events.map((event) => event.id),
@@ -243,20 +309,41 @@ export class EventsService {
     {
       sort = 'date',
       limit = PUBLIC_EVENTS_LIMIT,
-    }: { sort?: PublicEventSort; limit?: number } = {},
+      after,
+    }: { sort?: PublicEventSort; limit?: number; after?: EventCursor } = {},
     now: Date = new Date(),
-  ): Promise<PublicEvent[]> {
+  ): Promise<{
+    events: PublicEvent[];
+    positionOf: (event: PublicEvent) => EventCursor;
+  }> {
     const { q, point, radiusKm } = filters;
     // a past event has no places left to fill: Proběhlé ignores occupancy (review #323)
     const capacity = filters.past ? undefined : filters.capacity;
     const isSearch = Boolean(q?.trim());
+    const positionOf =
+      (interest?: ReadonlyMap<string, number> | null) =>
+      (event: PublicEvent): EventCursor => ({
+        isPromoted: isPromotingList(filters) && event.isPromoted,
+        key:
+          sort === 'popular'
+            ? (interest?.get(event.id) ?? 0)
+            : sort === 'distance'
+              ? (event.distanceKm ?? 0)
+              : 0,
+        startsAt: event.startsAt,
+        id: event.id,
+      });
     if (!capacity && !isSearch && !radiusKm && sort === 'date') {
       const events = await this.eventRepository.findPublicEvents({
         filters,
         now,
         limit,
+        after,
       });
-      return withDistance(events, point).map(roundDistance);
+      return {
+        events: withDistance(events, point),
+        positionOf: positionOf(),
+      };
     }
     // The capacity filter compares approved participations with the minimum and
     // maximum, interest counts waiting requests too, the search ignores
@@ -287,9 +374,20 @@ export class EventsService {
         : matching;
     // topped events stay on top whatever the order (#69), in a list with a place only: without
     // one the nearest events of an empty locality (#299) would start with far topped ones
-    return (isPromotingList(filters) ? promotedFirst(ordered) : ordered)
-      .slice(0, limit)
-      .map(roundDistance);
+    const position = positionOf(interest);
+    const listed = isPromotingList(filters) ? promotedFirst(ordered) : ordered;
+    return {
+      events: (after
+        ? listed.filter((event) =>
+            isAfterCursor(position(event), after, {
+              sort,
+              past: filters.past,
+            }),
+          )
+        : listed
+      ).slice(0, limit),
+      positionOf: position,
+    };
   }
 
   /**
@@ -773,21 +871,89 @@ export class EventsService {
       event,
       'Žádosti o účast vyřizuje jen organizátor akce.',
     );
+    // the places read under the lock, to say why a bulk approval didn't fit (#60)
+    let free = 0;
     const result = await this.eventRepository.decideRequests(
       eventId,
       [...new Set(requesterIds)],
       decision === 'approve' ? 'approved' : 'rejected',
-      (state) => decideRequests(state, decision, now),
+      (state) => {
+        if (state.maxParticipants !== null) {
+          free = Math.max(
+            0,
+            state.maxParticipants - state.approvedCount - state.offAppCount,
+          );
+        }
+        return decideRequests(state, decision, now);
+      },
       now,
     );
     if (!result) throw new NotFoundException('Akce neexistuje.');
-    if (!result.ok) throw refused(result.refusal);
+    if (!result.ok) {
+      const count = new Set(requesterIds).size;
+      if (result.refusal === 'EVENT_FULL' && count > 1) {
+        throw new ConflictException({
+          code: result.refusal,
+          message: `Tolik volných míst na akci není (volných: ${free}, vybraných žádostí: ${count}). Neschválila se žádná.`,
+        });
+      }
+      throw refused(result.refusal);
+    }
     this.notifications.notify({
       type: 'request-decided',
       eventId,
       userIds: [...new Set(requesterIds)],
       outcome: decision === 'approve' ? 'approved' : 'rejected',
     });
+    return this.getParticipants(eventId, userId, now);
+  }
+
+  /**
+   * Who manages the event removes a participant (B-033, #60): the place is
+   * free again and they can't join this event any more. Not the organizer nor
+   * oneself: they leave on the detail. Returns the management lists.
+   */
+  async removeParticipant(
+    eventId: string,
+    userId: string,
+    participantId: string,
+    now: Date = new Date(),
+  ): Promise<EventManagementView> {
+    const event = await this.getEventDetail(eventId, userId, now); // 404 or MEMBERS_ONLY first
+    this.assertCanManage(event, 'Účastníky odebírá jen organizátor akce.');
+    if (participantId === userId || participantId === event.organizer.id) {
+      throw new ConflictException({
+        code: 'CANNOT_REMOVE',
+        message: 'Organizátora ani sebe odebrat nejde.',
+      });
+    }
+    const result = await this.eventRepository.removeParticipant(
+      eventId,
+      participantId,
+      (state) => decideRemove(state, now),
+    );
+    if (!result) throw new NotFoundException('Akce neexistuje.');
+    if (!result.ok) {
+      throw new ConflictException({
+        code: result.refusal,
+        message: REMOVAL_REFUSAL_MESSAGES[result.refusal],
+      });
+    }
+    this.notifications.notify({
+      type: 'participant-removed',
+      eventId,
+      participantId,
+    });
+    // a group admin removed them: the organizer hears of the free place, as
+    // when someone leaves (their own removals are no news to them)
+    if (userId !== event.organizer.id) {
+      this.notifications.notify({
+        type: 'participant-left',
+        eventId,
+        participantId,
+      });
+    }
+    this.notifications.notify({ type: 'place-freed', eventId });
     return this.getParticipants(eventId, userId, now);
   }
 

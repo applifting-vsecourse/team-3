@@ -1,9 +1,12 @@
-import { createContext, useContext } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { createContext, useContext, useMemo } from "react"
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 
 import { useCatalog } from "@/hooks/useCatalog"
 
-import { eventsQueryOptions } from "@/features/events/api/eventsQueryOptions"
+import {
+  eventPagesQueryOptions,
+  eventsQueryOptions,
+} from "@/features/events/api/eventsQueryOptions"
 import {
   nearestFilters,
   toEventFilters,
@@ -42,6 +45,42 @@ export function useEvents(search: EventsSearch, { isEnabled = true } = {}) {
     retry: () => {
       for (const query of all) if (query.error) void query.refetch()
     },
+  }
+}
+
+/**
+ * The /akce list: the same events as `useEvents`, and further pages on demand (#374).
+ */
+export function useEventPages(search: EventsSearch, { isEnabled = true } = {}) {
+  const { catalog, queries } = useCatalog()
+  const viewerId = useContext(EventsViewerContext)
+  const query = useInfiniteQuery(
+    eventPagesQueryOptions(
+      catalog && isEnabled ? { ...toEventFilters(search, catalog), viewerId } : undefined,
+    ),
+  )
+  const pages = query.data?.pages
+  // once each: an event topped or more popular meanwhile could come on two pages
+  const events = useMemo(
+    () => pages && [...new Map(pages.flatMap((p) => p.events).map((e) => [e.id, e])).values()],
+    [pages],
+  )
+  // a failed next page keeps the list; its error and retry are under it
+  const listError = query.isFetchNextPageError ? null : query.error
+  return {
+    events,
+    catalog,
+    isPending: query.isPending || queries.some((q) => q.isPending),
+    error: queries.find((q) => q.error)?.error ?? listError ?? undefined,
+    retry: () => {
+      for (const q of queries) if (q.error) void q.refetch()
+      if (query.error) void query.refetch()
+    },
+    // the previous filters' pages have no next one to offer
+    hasMore: !query.isPlaceholderData && query.hasNextPage,
+    isLoadingMore: query.isFetchingNextPage,
+    hasLoadMoreFailed: query.isFetchNextPageError,
+    loadMore: () => void query.fetchNextPage(),
   }
 }
 

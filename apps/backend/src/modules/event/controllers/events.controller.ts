@@ -2,6 +2,10 @@ import type {
   EventDetailView,
   EventManagementView,
 } from '@/modules/event/domain/event';
+import {
+  decodeCursor,
+  NEXT_CURSOR_HEADER,
+} from '@/modules/event/domain/event-cursor';
 import type {
   EventMessage,
   EventMessages,
@@ -39,6 +43,7 @@ import {
   Post,
   Put,
   Query,
+  Res,
   UploadedFile,
   UseGuards,
   UsePipes,
@@ -51,6 +56,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { CancelEventDto } from './dto/cancel-event.dto';
 import { CreateEventDto } from './dto/create-event.dto';
 import { CreatedEventResponseDto } from './dto/created-event.response.dto';
@@ -143,12 +149,18 @@ export class EventsController {
   async list(
     @Query() query: ListEventsQueryDto,
     @OptionalUser() viewer: Identity | null,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<PublicEventResponseDto[]> {
-    const events = await this.eventsService.getPublicEvents(
+    const { events, nextCursor } = await this.eventsService.getPublicEventsPage(
       // a group that blocked the viewer shows them none of its events (#63)
       { ...toPublicEventFilters(query), viewerId: viewer?.id },
-      { sort: query.sort, limit: query.limit },
+      {
+        sort: query.sort,
+        limit: query.limit,
+        after: query.after ? decodeCursor(query.after) : undefined,
+      },
     );
+    if (nextCursor) response.setHeader(NEXT_CURSOR_HEADER, nextCursor);
     // the session only adds the viewer's own role on each card (QA-06)
     const withRoles = await this.eventsService.withViewerRoles(
       events,
@@ -484,6 +496,39 @@ export class EventsController {
         body.userIds,
         'reject',
       ),
+      user.id,
+    );
+  }
+
+  // Like rejecting: it takes no place, so a session is enough.
+  @Post(':id/participants/:userId/remove')
+  @HttpCode(200)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Remove a participant before the start (B-033, #60); the place is free again and they cannot join this event any more. Only who manages the event',
+  })
+  @ApiResponse({ status: 200, type: EventParticipantsResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'NOT_ORGANIZER, or MEMBERS_ONLY (a members-only event, the caller is not a member)',
+  })
+  @ApiResponse({ status: 404, description: 'No such event for this user' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'NOT_APPROVED, CANNOT_REMOVE (the organizer or oneself), EVENT_CANCELLED, EVENT_UNAVAILABLE or EVENT_STARTED',
+  })
+  async removeParticipant(
+    @Param('id') id: string,
+    @Param('userId') participantId: string,
+    @User() user: Identity,
+  ): Promise<EventParticipantsResponseDto> {
+    return this.managementResponse(
+      await this.eventsService.removeParticipant(id, user.id, participantId),
       user.id,
     );
   }

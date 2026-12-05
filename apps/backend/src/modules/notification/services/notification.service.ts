@@ -647,6 +647,13 @@ export class NotificationService {
           ),
           person: null,
         };
+      case 'participant-removed':
+        return {
+          recipients: await this.repository.findRecipients([
+            notification.participantId,
+          ]),
+          person: null,
+        };
       case 'event-hidden':
         return {
           recipients: await this.repository.findRecipients([event.organizerId]),
