@@ -12,6 +12,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { personLabel } from "@/lib/person"
+import { PRAGUE_TZ } from "@/lib/time"
 import { cn } from "@/lib/utils"
 
 import type { GroupMemberEntry } from "@/features/groups/api/groupSchemas"
@@ -612,11 +613,11 @@ function BlockedList({ groupId, blocked }: { groupId: string; blocked: GroupMemb
 /** „3. 12.“, or with the year when it isn't this one: when the block began, in Prague time. */
 const formatBlockedSince = (since: Date, now: Date = new Date()): string => {
   const pragueYear = (date: Date) =>
-    date.toLocaleDateString("cs-CZ", { year: "numeric", timeZone: "Europe/Prague" })
+    date.toLocaleDateString("cs-CZ", { year: "numeric", timeZone: PRAGUE_TZ })
   return since.toLocaleDateString("cs-CZ", {
     day: "numeric",
     month: "numeric",
     ...(pragueYear(since) === pragueYear(now) ? {} : { year: "numeric" }),
-    timeZone: "Europe/Prague",
+    timeZone: PRAGUE_TZ,
   })
 }
