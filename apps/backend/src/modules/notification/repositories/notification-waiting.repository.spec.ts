@@ -31,6 +31,12 @@ const row = (
   readAt: null,
 });
 
+const free = {
+  maxParticipants: 8,
+  offAppCount: 1,
+  _count: { participations: 6 },
+};
+
 describe('NotificationWaitingRepository (N13, #596)', () => {
   it('looks only at the user’s own actionable upozornění, the newest 200', async () => {
     const { prisma, repository } = setup();
@@ -79,7 +85,7 @@ describe('NotificationWaitingRepository (N13, #596)', () => {
       { requesterId: 'petr' },
     ] as never);
     prisma.eventWaitlist.findMany.mockResolvedValue([
-      { eventId: 'e2' },
+      { eventId: 'e2', event: free },
     ] as never);
 
     const waiting = await repository.findWaiting('u1', now);
@@ -108,7 +114,12 @@ describe('NotificationWaitingRepository (N13, #596)', () => {
         status: 'pending',
         eventId: { in: ['e1'] },
         userId: { in: ['jana'] },
-        event: { status: 'published', startsAt: { gt: now } },
+        event: {
+          status: 'published',
+          startsAt: { gt: now },
+          organizerUserId: 'u1',
+        },
+        user: { blockedAt: null },
       },
       select: { eventId: true, userId: true },
     });
@@ -117,7 +128,11 @@ describe('NotificationWaitingRepository (N13, #596)', () => {
         status: 'pending',
         groupId: { in: ['g1'] },
         userId: { in: ['jana'] },
-        group: { status: 'active' },
+        group: {
+          status: 'active',
+          members: { some: { userId: 'u1', role: 'admin', status: 'active' } },
+        },
+        user: { blockedAt: null },
       },
       select: { groupId: true, userId: true },
     });
@@ -126,16 +141,50 @@ describe('NotificationWaitingRepository (N13, #596)', () => {
         status: 'pending',
         addresseeId: 'u1',
         requesterId: { in: ['petr'] },
+        requester: { blockedAt: null },
       },
       select: { requesterId: true },
     });
-    expect(prisma.eventWaitlist.findMany).toHaveBeenCalledWith({
-      where: {
-        userId: 'u1',
-        eventId: { in: ['e2'] },
-        event: { status: 'published', startsAt: { gt: now } },
-      },
-      select: { eventId: true },
-    });
+    expect(prisma.eventWaitlist.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId: 'u1',
+          eventId: { in: ['e2'] },
+          event: { status: 'published', startsAt: { gt: now } },
+        },
+      }),
+    );
+  });
+
+  it('a freed place no longer waits once the event is full again (review)', async () => {
+    const { prisma, repository } = setup();
+    prisma.notification.findMany.mockResolvedValue([
+      row('n2', 'place_freed', 'e2', null),
+      row('n1', 'place_freed', 'e3', null),
+    ] as never);
+    prisma.eventWaitlist.findMany.mockResolvedValue([
+      // 7 approved + 1 off the app of 8
+      { eventId: 'e2', event: { ...free, _count: { participations: 7 } } },
+      { eventId: 'e3', event: { ...free, maxParticipants: null } },
+    ] as never);
+
+    const waiting = await repository.findWaiting('u1', now);
+
+    expect(waiting.map((item) => item.id)).toEqual(['n1']);
+  });
+
+  it('a request sent twice waits once, as the newest upozornění (review)', async () => {
+    const { prisma, repository } = setup();
+    prisma.notification.findMany.mockResolvedValue([
+      row('n2', 'request_received', 'e1', 'jana'),
+      row('n1', 'request_received', 'e1', 'jana'),
+    ] as never);
+    prisma.participation.findMany.mockResolvedValue([
+      { eventId: 'e1', userId: 'jana' },
+    ] as never);
+
+    const waiting = await repository.findWaiting('u1', now);
+
+    expect(waiting.map((item) => item.id)).toEqual(['n2']);
   });
 });

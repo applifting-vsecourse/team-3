@@ -5,6 +5,7 @@ import { Bell } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { cn } from "@/lib/utils"
 
 import {
   notificationKeys,
@@ -113,12 +114,14 @@ export function NotificationList({
   const waitingIds = new Set(waiting.map((item) => item.id))
   const others = items.filter((item) => !waitingIds.has(item.id))
   const Heading = headingLevel === 2 ? "h2" : "h3"
+  // on the page as „Starší upozornění“ under them; in the panel quieter, under its own heading
+  const headingType = headingLevel === 2 ? "type-card-heading" : "text-sm font-semibold"
   return (
     <div className="flex flex-col">
       <section aria-labelledby={`${headingId}-waiting`}>
         <Heading
           id={`${headingId}-waiting`}
-          className="pt-2 pb-1 text-sm font-semibold"
+          className={cn("pt-2 pb-1", headingType)}
         >
           Čeká na tebe ({waiting.length})
         </Heading>
@@ -128,7 +131,7 @@ export function NotificationList({
         <section aria-labelledby={`${headingId}-others`}>
           <Heading
             id={`${headingId}-others`}
-            className="pt-4 pb-1 text-sm font-semibold"
+            className={cn("pt-4 pb-1", headingType)}
           >
             Ostatní
           </Heading>

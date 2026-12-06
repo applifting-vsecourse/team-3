@@ -152,13 +152,23 @@ export const useJoinGroup = (groupId: string) =>
 export const useLeaveGroup = (groupId: string) =>
   useMembershipMutation(groupId, () => api.post(`groups/${groupId}/leave`), ["events"])
 
+/**
+ * The notifications feature's `notificationKeys.all()` (a feature can't import from another): a
+ * decided request no longer waits on the bell (#596).
+ */
+const NOTIFICATIONS_KEY = ["notifications"] as const
+
 /** An admin approves or rejects a request (D-07); rejecting removes it. */
-export const useDecideRequest = (groupId: string) =>
-  useMembershipMutation(
+export function useDecideRequest(groupId: string) {
+  const queryClient = useQueryClient()
+  return useMembershipMutation(
     groupId,
-    ({ userId, decision }: { userId: string; decision: "approve" | "reject" }) =>
-      api.post(`groups/${groupId}/requests/${userId}/${decision}`),
+    async ({ userId, decision }: { userId: string; decision: "approve" | "reject" }) => {
+      await api.post(`groups/${groupId}/requests/${userId}/${decision}`)
+      void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY })
+    },
   )
+}
 
 /**
  * „Předat správcovství“ (#466): the member becomes the group's admin and the viewer a member,

@@ -15,9 +15,6 @@ export const ACTIONABLE_TYPES = [
 ] as const satisfies readonly InAppType[];
 export type ActionableType = (typeof ACTIONABLE_TYPES)[number];
 
-export const isActionable = (type: InAppType): type is ActionableType =>
-  (ACTIONABLE_TYPES as readonly InAppType[]).includes(type);
-
 /** An actionable upozornění as stored: what it is about and who asked. */
 export type ActionCandidate = {
   type: ActionableType;
@@ -27,20 +24,52 @@ export type ActionCandidate = {
   actorId: string | null;
 };
 
-/** What still waits for the recipient now, from the requests' own tables. */
+/**
+ * What still waits for the recipient now, from the requests' own tables. Nobody blocked asks
+ * (their requests are out of every list, QA-A110).
+ */
 export type OpenActions = {
-  /** `eventId:userId` of pending requests to the recipient's events that haven't started. */
+  /** `eventId:userId` of pending requests to events the recipient organizes now, not started. */
   eventRequests: ReadonlySet<string>;
-  /** `groupId:userId` of pending requests to active groups the recipient runs. */
+  /** `groupId:userId` of pending requests to active groups the recipient is an admin of now. */
   groupRequests: ReadonlySet<string>;
   /** Who has a pending friendship request to the recipient. */
   friendRequestsFrom: ReadonlySet<string>;
-  /** Events the recipient still waits on for a place, not started yet. */
+  /** Events, not started, the recipient still waits on and that have a free place now. */
   waitlistedEvents: ReadonlySet<string>;
 };
 
 export const pairKey = (targetId: string, userId: string): string =>
   `${targetId}:${userId}`;
+
+/**
+ * The one request an upozornění is about. A request withdrawn and sent again, or a place freed
+ * twice, writes a second upozornění about the same thing: only the newest of them counts.
+ */
+const subjectKey = (candidate: ActionCandidate): string => {
+  switch (candidate.type) {
+    case 'friend_request':
+    case 'friend_invite_joined_request':
+      return `friend:${candidate.targetId}`;
+    default:
+      return `${candidate.type}:${candidate.targetId}:${candidate.actorId ?? ''}`;
+  }
+};
+
+/** The waiting ones, one per request, the newest kept; `candidates` come newest first. */
+export function stillWaiting<T extends ActionCandidate>(
+  candidates: T[],
+  open: OpenActions,
+): T[] {
+  const seen = new Set<string>();
+  return candidates.filter((candidate) => {
+    if (!isWaiting(candidate, open)) return false;
+    const key = subjectKey(candidate);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
 
 /**
  * Whether it still waits: a request nobody decided yet (decided elsewhere, withdrawn or the

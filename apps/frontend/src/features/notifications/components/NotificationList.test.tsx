@@ -192,6 +192,26 @@ describe("NotificationList (#86, Figma C-07)", () => {
       expect(screen.getByRole("heading", { name: "Čeká na tebe (2)", level: 3 })).toBeVisible()
     })
 
+    it("on the page the sections are h2, under its h1", async () => {
+      api.get.mockReturnValue(
+        asJson({ items: [items[0]], unreadCount: 1, waiting: [items[0]], waitingUnreadCount: 1 }),
+      )
+      await renderWithRouter(
+        <QueryClientProvider
+          client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+        >
+          <NotificationList
+            viewerId="jakub"
+            headingLevel={2}
+          />
+        </QueryClientProvider>,
+      )
+
+      expect(
+        await screen.findByRole("heading", { name: "Čeká na tebe (1)", level: 2 }),
+      ).toBeInTheDocument()
+    })
+
     it("everything waits: no „Ostatní“", async () => {
       api.get.mockReturnValue(
         asJson({ items: [items[0]], unreadCount: 1, waiting: [items[0]], waitingUnreadCount: 1 }),

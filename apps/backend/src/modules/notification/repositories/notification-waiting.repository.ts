@@ -2,16 +2,16 @@ import { PrismaService } from '@/core/prisma/prisma.service';
 import {
   ACTIONABLE_TYPES,
   ActionableType,
-  isWaiting,
   OpenActions,
   pairKey,
+  stillWaiting,
 } from '@/modules/notification/domain/waiting';
 import { Injectable } from '@nestjs/common';
 import { StoredNotification } from './notification-center.repository';
 
 /**
- * How many of the newest actionable upozornění are looked at: older ones were answered long
- * ago or cleaned up (#399), and the bell asks every minute.
+ * How many of the newest actionable upozornění are looked at: the bell asks every minute, and a
+ * request still open behind 200 newer ones is rare. Older ones don't wait here (README).
  */
 export const WAITING_CANDIDATE_LIMIT = 200;
 
@@ -19,6 +19,14 @@ type Candidate = StoredNotification & {
   type: ActionableType;
   actorId: string | null;
 };
+
+const hasFreePlace = (event: {
+  maxParticipants: number | null;
+  offAppCount: number;
+  _count: { participations: number };
+}): boolean =>
+  event.maxParticipants === null ||
+  event._count.participations + event.offAppCount < event.maxParticipants;
 
 const unique = (values: (string | null)[]): string[] => [
   ...new Set(values.filter((value): value is string => value !== null)),
@@ -51,16 +59,16 @@ export class NotificationWaitingRepository {
     })) as Candidate[];
     if (candidates.length === 0) return [];
     const open = await this.openActions(userId, candidates, now);
-    return candidates
-      .filter((candidate) => isWaiting(candidate, open))
-      .map(({ id, type, targetId, text, createdAt, readAt }) => ({
+    return stillWaiting(candidates, open).map(
+      ({ id, type, targetId, text, createdAt, readAt }) => ({
         id,
         type,
         targetId,
         text,
         createdAt,
         readAt,
-      }));
+      }),
+    );
   }
 
   private async openActions(
@@ -83,8 +91,14 @@ export class NotificationWaitingRepository {
               status: 'pending',
               eventId: { in: unique(eventAsks.map((c) => c.targetId)) },
               userId: { in: unique(eventAsks.map((c) => c.actorId)) },
-              // a request to an event that started or ended no longer waits (#465)
-              event: { status: 'published', startsAt: { gt: now } },
+              // a request to an event that started no longer waits (#465); after a handover
+              // (#466) it waits for the new organizer, not the old one
+              event: {
+                status: 'published',
+                startsAt: { gt: now },
+                organizerUserId: userId,
+              },
+              user: { blockedAt: null },
             },
             select: { eventId: true, userId: true },
           }),
@@ -95,7 +109,14 @@ export class NotificationWaitingRepository {
               status: 'pending',
               groupId: { in: unique(groupAsks.map((c) => c.targetId)) },
               userId: { in: unique(groupAsks.map((c) => c.actorId)) },
-              group: { status: 'active' },
+              // only while the recipient is still an admin there (#466)
+              group: {
+                status: 'active',
+                members: {
+                  some: { userId, role: 'admin', status: 'active' },
+                },
+              },
+              user: { blockedAt: null },
             },
             select: { groupId: true, userId: true },
           }),
@@ -106,6 +127,8 @@ export class NotificationWaitingRepository {
               status: 'pending',
               addresseeId: userId,
               requesterId: { in: unique(friendAsks.map((c) => c.targetId)) },
+              // the list of requests leaves them out too (friend-list.ts)
+              requester: { blockedAt: null },
             },
             select: { requesterId: true },
           }),
@@ -117,7 +140,20 @@ export class NotificationWaitingRepository {
               eventId: { in: unique(freed.map((c) => c.targetId)) },
               event: { status: 'published', startsAt: { gt: now } },
             },
-            select: { eventId: true },
+            select: {
+              eventId: true,
+              event: {
+                select: {
+                  maxParticipants: true,
+                  offAppCount: true,
+                  _count: {
+                    select: {
+                      participations: { where: { status: 'approved' } },
+                    },
+                  },
+                },
+              },
+            },
           }),
     ]);
 
@@ -127,7 +163,12 @@ export class NotificationWaitingRepository {
       ),
       groupRequests: new Set(members.map((m) => pairKey(m.groupId, m.userId))),
       friendRequestsFrom: new Set(friendships.map((f) => f.requesterId)),
-      waitlistedEvents: new Set(waitlist.map((w) => w.eventId)),
+      // full again: the place went to someone else meanwhile
+      waitlistedEvents: new Set(
+        waitlist
+          .filter(({ event }) => hasFreePlace(event))
+          .map((w) => w.eventId),
+      ),
     };
   }
 }

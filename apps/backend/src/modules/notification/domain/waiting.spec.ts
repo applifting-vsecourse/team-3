@@ -1,9 +1,10 @@
 import {
+  ACTIONABLE_TYPES,
   ActionCandidate,
-  isActionable,
   isWaiting,
   OpenActions,
   pairKey,
+  stillWaiting,
 } from './waiting';
 
 const none: OpenActions = {
@@ -14,25 +15,68 @@ const none: OpenActions = {
 };
 
 describe('upozornění that wait for their recipient (N13, #596)', () => {
-  it.each([
-    'request_received',
-    'group_join_request',
-    'friend_request',
-    'friend_invite_joined_request',
-    'place_freed',
-  ] as const)('%s is actionable', (type) => {
-    expect(isActionable(type)).toBe(true);
+  it('only requests and a freed place wait; the rest is news (decided 6. 12.)', () => {
+    expect(ACTIONABLE_TYPES).toEqual([
+      'request_received',
+      'group_join_request',
+      'friend_request',
+      'friend_invite_joined_request',
+      'place_freed',
+    ]);
   });
 
-  it.each([
-    'request_approved',
-    'event_changed',
-    'friend_accepted',
-    'friend_invite_joined',
-    'participant_joined',
-    'organizer_reminder',
-  ] as const)('%s is news', (type) => {
-    expect(isActionable(type)).toBe(false);
+  describe('one per request (review)', () => {
+    const open: OpenActions = {
+      ...none,
+      eventRequests: new Set([pairKey('e1', 'jana')]),
+      friendRequestsFrom: new Set(['petr']),
+    };
+    const ask = (
+      id: string,
+      type: ActionCandidate['type'],
+      targetId: string,
+      actorId: string | null,
+    ): ActionCandidate & { id: string } => ({ id, type, targetId, actorId });
+
+    it('a request sent again after a withdrawal counts once, the newest kept', () => {
+      expect(
+        stillWaiting(
+          [
+            ask('n3', 'request_received', 'e1', 'jana'),
+            ask('n1', 'request_received', 'e1', 'jana'),
+          ],
+          open,
+        ).map((c) => c.id),
+      ).toEqual(['n3']);
+    });
+
+    it('a friendship asked by invite and directly is one request', () => {
+      expect(
+        stillWaiting(
+          [
+            ask('n4', 'friend_request', 'petr', null),
+            ask('n2', 'friend_invite_joined_request', 'petr', null),
+          ],
+          open,
+        ).map((c) => c.id),
+      ).toEqual(['n4']);
+    });
+
+    it('different people’s requests to one event are two', () => {
+      const both = {
+        ...open,
+        eventRequests: new Set([pairKey('e1', 'jana'), pairKey('e1', 'eva')]),
+      };
+      expect(
+        stillWaiting(
+          [
+            ask('n2', 'request_received', 'e1', 'eva'),
+            ask('n1', 'request_received', 'e1', 'jana'),
+          ],
+          both,
+        ).map((c) => c.id),
+      ).toEqual(['n2', 'n1']);
+    });
   });
 
   describe('a request to my event', () => {
