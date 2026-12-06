@@ -138,6 +138,9 @@ function GroupLists({
   const [hasSeenRequests, setHasSeenRequests] = useState(requests.length > 0)
   if (requests.length > 0 && !hasSeenRequests) setHasSeenRequests(true)
   const isRequestsHidden = hasStartedAlone && !hasSeenRequests
+  // nothing waiting when it opens: the members, not an empty „Žádosti (0)“ (QA-A287); decided
+  // once, so deciding the last request doesn't switch the tab under the focus
+  const [shouldOpenOnMembers] = useState(hasStartedAlone || requests.length === 0)
   const requestsTitle = `Žádosti (${requests.length})`
   const membersTitle = `Členové (${members.length})`
   // once shown, the list stays: unblocking the last one doesn't hide where the focus is (#63)
@@ -148,7 +151,7 @@ function GroupLists({
   return (
     <div className="flex flex-col gap-8">
       <ManagementTabs
-        defaultValue={hasStartedAlone ? "members" : "requests"}
+        defaultValue={shouldOpenOnMembers ? "members" : "requests"}
         tabs={[
           {
             value: "requests",

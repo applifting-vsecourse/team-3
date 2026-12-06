@@ -406,6 +406,16 @@ describe("GroupManagement", () => {
     expect(await screen.findByText("Žádné žádosti o členství teď nečekají.")).toBeInTheDocument()
   })
 
+  it("nothing waiting: a phone opens on the members, not an empty „Žádosti (0)“ (QA-A287)", async () => {
+    api.get.mockReturnValue({ json: () => Promise.resolve({ ...members, requests: [] }) })
+    await renderManagement()
+
+    expect(await screen.findByRole("tab", { name: "Členové (2)" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    )
+  })
+
   it("the name of each applicant and member leads to their public profile (#289)", async () => {
     await renderManagement()
 
