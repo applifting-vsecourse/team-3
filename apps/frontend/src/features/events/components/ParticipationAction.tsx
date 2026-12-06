@@ -221,7 +221,10 @@ export function ParticipationAction({
   }
   // Figma A-05 · Stavy › Vlastní akce: the organizer's next step is the main action, joining
   // sits beside it (Q12: the organizer joins without approval); with no next step „Přijdu“ is it
-  const canJoinAtOnce = isOrganizer || event.approvalMode === "open"
+  // an admin of the event's group manages it as the organizer does (#466), no request to
+  // themselves (QA-A085)
+  const isManager = isOrganizer || event.canManage
+  const canJoinAtOnce = isManager || event.approvalMode === "open"
   // where the organizer finds the event again: not only in the toast after „Zveřejnit“, which
   // goes away (#281, review #278)
   const myEvents = isOrganizer ? <MyEventsNote /> : null
@@ -232,7 +235,7 @@ export function ParticipationAction({
           {manage}
           <JoinControl
             event={event}
-            isOrganizer={isOrganizer}
+            isManager={isManager}
             isPending={isPending}
             onJoin={onJoin}
             onLeave={onLeave}
@@ -252,7 +255,7 @@ export function ParticipationAction({
         // who manages the event raises the maximum instead of waiting (PO-08)
         waitlist={event.canManage ? undefined : waitlist}
         event={event}
-        isOrganizer={isOrganizer}
+        isManager={isManager}
         isPending={isPending}
         onJoin={onJoin}
         onLeave={onLeave}
@@ -302,14 +305,18 @@ type JoinControlProps = Pick<
   "event" | "isPending" | "onJoin" | "onLeave" | "waitlist"
 > & {
   now: Date
-  isOrganizer: boolean
+  /**
+   * The organizer, or an admin of the event's group (#466): joins without a request (Q12,
+   * QA-A085) and makes the changes themselves.
+   */
+  isManager: boolean
   /** „Přijdu“ beside the organizer's next step (#557): outline, the primary button stays one (Figma A-05 · Stavy). */
   isSecondary?: boolean
 }
 
 function JoinControl({
   event,
-  isOrganizer,
+  isManager,
   waitlist,
   isPending,
   onJoin,
@@ -384,7 +391,7 @@ function JoinControl({
                     ? happeningThanks(event)
                     : (nudge ??
                       // the organizer makes the changes, nobody needs to tell them
-                      (isOrganizer ? undefined : changesLine))
+                      (isManager ? undefined : changesLine))
                 }
                 isFillAnimated
               />
@@ -394,7 +401,7 @@ function JoinControl({
                 <StatusBadge status={{ kind: "going", missing: event.missingToMin }} />
                 {nudge ? (
                   <span className="font-medium">{nudge}</span>
-                ) : isOrganizer ? null : (
+                ) : isManager ? null : (
                   <span className="text-muted-foreground">{changesLine}</span>
                 )}
               </p>
@@ -479,7 +486,7 @@ function JoinControl({
     )
   }
   // the organizer joins at once even with approval (Q12); anyone else asks
-  if (event.approvalMode === "approval" && !isOrganizer) {
+  if (event.approvalMode === "approval" && !isManager) {
     return (
       <>
         <RequestDialog

@@ -628,16 +628,21 @@ describe("ParticipationAction", () => {
     ).toBeInTheDocument()
   })
 
-  it("an admin of the event's group gets the next step too, and joins like anyone (#70)", async () => {
+  it("an admin of the event's group gets the next step too, and joins as the organizer does (#70, QA-A085)", async () => {
     const { onJoin } = await renderAction(
       { approvalMode: "approval", canManage: true, group: { id: "g1", name: "Deskovkáři" } },
       { viewer: jakub, organizerAction: nextStep },
     )
 
     expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
-    // not the organizer: with approval, they ask like anyone else
-    await userEvent.click(screen.getByRole("button", { name: "Poslat žádost" }))
-    expect(onJoin).not.toHaveBeenCalled()
+    // they decide the requests, so no request to themselves: „Přijdu“ outline beside the step
+    expect(screen.queryByRole("button", { name: "Poslat žádost" })).toBeNull()
+    const join = screen.getByRole("button", { name: "Přijdu" })
+    expect(join).toHaveAttribute("data-variant", "outline")
+    await userEvent.click(join)
+    expect(onJoin).toHaveBeenCalledOnce()
+    // Moje akce › Pořádám is the organizer's own list, not theirs
+    expect(screen.queryByRole("link", { name: "Moje akce › Pořádám" })).toBeNull()
   })
 
   it("joining in progress: „Přijdu“ is disabled", async () => {
