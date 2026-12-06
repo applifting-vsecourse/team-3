@@ -360,6 +360,14 @@
   html {
     overflow-y: scroll;
   }
+  /* QA-A394 (WCAG 2.4.11): a control reached with Tab is scrolled clear of the fixed bottom
+     navigation on a phone (h-16), not left under it. The header's sticky part is handled by the
+     anchors' own scroll-mt-16, so no top padding would count it twice. */
+  @media (max-width: 767px) {
+    html {
+      scroll-padding-bottom: calc(4rem + 1rem);
+    }
+  }
   /* PO 26. 11. (#447, video): on a Mac, Chrome bounces the page past its end (the trackpad's
      elastic overscroll) and afterwards the sticky header disappeared for a few seconds while the
      page stood still. With a trackpad or a mouse the page doesn't bounce: no overscroll there.
