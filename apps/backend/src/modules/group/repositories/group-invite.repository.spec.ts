@@ -48,6 +48,29 @@ const personal: GroupInviteByCode = {
 };
 
 describe('GroupInviteRepository (#352)', () => {
+  it('finds where the account on an address stands in the group, the address compared without case (QA-A096)', async () => {
+    const { prisma, repository } = setup();
+    prisma.groupMember.findFirst.mockResolvedValueOnce({
+      status: 'blocked',
+    } as never);
+
+    await expect(repository.membershipOfEmail('g1', 'petr@b.cz')).resolves.toBe(
+      'blocked',
+    );
+    expect(prisma.groupMember.findFirst).toHaveBeenCalledWith({
+      where: {
+        groupId: 'g1',
+        user: { email: { equals: 'petr@b.cz', mode: 'insensitive' } },
+      },
+      select: { status: true },
+    });
+
+    prisma.groupMember.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      repository.membershipOfEmail('g1', 'nikdo@b.cz'),
+    ).resolves.toBeNull();
+  });
+
   it('a new link stands beside the others; only the dead ones go', async () => {
     const { prisma, repository } = setup();
     prisma.groupInvite.create.mockResolvedValue({ id: 'l2' } as never);
