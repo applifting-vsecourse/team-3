@@ -317,6 +317,33 @@ export class NotificationRepository {
     return found !== null;
   }
 
+  /**
+   * Like hasInAppSince, for a request: the earlier one counts only while no decision on it
+   * reached the applicant afterwards (QA-A207).
+   */
+  async hasUndecidedInAppSince(
+    key: { type: InAppMessage['type']; targetId: string; actorId: string },
+    since: Date,
+    decisions: InAppMessage['type'][],
+  ): Promise<boolean> {
+    const earlier = await this.prisma.notification.findFirst({
+      where: { ...key, createdAt: { gte: since } },
+      select: { createdAt: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!earlier) return false;
+    const decided = await this.prisma.notification.findFirst({
+      where: {
+        userId: key.actorId,
+        targetId: key.targetId,
+        type: { in: decisions },
+        createdAt: { gt: earlier.createdAt },
+      },
+      select: { id: true },
+    });
+    return decided === null;
+  }
+
   async createInApp(userIds: string[], message: InAppMessage): Promise<void> {
     if (userIds.length === 0) return;
     await this.prisma.notification.createMany({

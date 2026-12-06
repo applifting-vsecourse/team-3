@@ -40,6 +40,7 @@ import {
 } from '@/modules/notification/domain/notification';
 import { hasFreePlace } from '@/modules/notification/domain/place-freed';
 import {
+  DECISIONS_ON,
   REPEAT_WINDOW_MS,
   repeatKeyOf,
 } from '@/modules/notification/domain/repeat';
@@ -605,15 +606,17 @@ export class NotificationService {
 
   /**
    * The same person joined, asked or left the same event in the last 24 hours and the organizer
-   * was told (QA-A022): no second upozornění or e-mail. Their list shows the current state.
+   * was told (QA-A022): no second upozornění or e-mail. Their list shows the current state. A
+   * request asked again after a decision is told (QA-A207).
    */
   private async isRepeat(notification: Notification): Promise<boolean> {
     const key = repeatKeyOf(notification);
     if (!key) return false;
-    return this.repository.hasInAppSince(
-      key,
-      new Date(Date.now() - REPEAT_WINDOW_MS),
-    );
+    const since = new Date(Date.now() - REPEAT_WINDOW_MS);
+    const decisions = DECISIONS_ON[key.type];
+    return decisions
+      ? this.repository.hasUndecidedInAppSince(key, since, decisions)
+      : this.repository.hasInAppSince(key, since);
   }
 
   /** Writes the upozornění in the centre (#86); a failure is logged, the e-mails still go. */

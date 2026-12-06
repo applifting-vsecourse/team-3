@@ -244,7 +244,7 @@ describe('NotificationService.deliver', () => {
     it('the same person asking again within 24 hours: no second upozornění or e-mail (QA-A022)', async () => {
       const { repository, email, service } = setup();
       repository.findEventManagers.mockResolvedValue([organizer]);
-      repository.hasInAppSince.mockResolvedValue(true);
+      repository.hasUndecidedInAppSince.mockResolvedValue(true);
       const before = Date.now();
 
       await service.deliver({
@@ -254,7 +254,10 @@ describe('NotificationService.deliver', () => {
         message: 'znovu',
       });
 
-      const [key, since] = repository.hasInAppSince.mock.calls[0]!;
+      const [key, since, decisions] =
+        repository.hasUndecidedInAppSince.mock.calls[0]!;
+      // asked again after a decision, it is a new request (QA-A207)
+      expect(decisions).toEqual(['request_approved', 'request_rejected']);
       expect(key).toEqual({
         type: 'request_received',
         targetId: 'e1',
@@ -265,6 +268,22 @@ describe('NotificationService.deliver', () => {
       expect(hours).toBeLessThan(24.01);
       expect(repository.createInApp).not.toHaveBeenCalled();
       expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('a request asked again after a decision on the earlier one reaches the organizer (QA-A207)', async () => {
+      const { repository, email, service } = setup();
+      repository.findEventManagers.mockResolvedValue([organizer]);
+      repository.hasUndecidedInAppSince.mockResolvedValue(false);
+
+      await service.deliver({
+        type: 'request-received',
+        eventId: 'e1',
+        applicantId: 'u2',
+        message: null,
+      });
+
+      expect(repository.hasInAppSince).not.toHaveBeenCalled();
+      expect(sentTo(email)).toEqual([organizer.email]);
     });
 
     it('a cancellation is never held back as a repeat', async () => {

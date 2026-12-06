@@ -81,6 +81,65 @@ describe('NotificationRepository', () => {
     });
   });
 
+  describe('hasUndecidedInAppSince (QA-A207)', () => {
+    const key = {
+      type: 'request_received' as const,
+      targetId: 'e1',
+      actorId: 'u2',
+    };
+    const since = new Date('2026-12-05T10:00:00Z');
+    const decisions = ['request_approved', 'request_rejected'] as const;
+    const asked = new Date('2026-12-06T10:00:00Z');
+
+    it('an earlier request with no decision after it: a repeat', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.notification.findFirst
+        .mockResolvedValueOnce({ createdAt: asked } as never)
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        new NotificationRepository(prisma).hasUndecidedInAppSince(key, since, [
+          ...decisions,
+        ]),
+      ).resolves.toBe(true);
+      expect(prisma.notification.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            userId: 'u2',
+            targetId: 'e1',
+            type: { in: [...decisions] },
+            createdAt: { gt: asked },
+          },
+        }),
+      );
+    });
+
+    it('decided since: a new request, not a repeat', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.notification.findFirst
+        .mockResolvedValueOnce({ createdAt: asked } as never)
+        .mockResolvedValueOnce({ id: 'n9' } as never);
+
+      await expect(
+        new NotificationRepository(prisma).hasUndecidedInAppSince(key, since, [
+          ...decisions,
+        ]),
+      ).resolves.toBe(false);
+    });
+
+    it('no earlier request: not a repeat, and no second question', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.notification.findFirst.mockResolvedValueOnce(null);
+
+      await expect(
+        new NotificationRepository(prisma).hasUndecidedInAppSince(key, since, [
+          ...decisions,
+        ]),
+      ).resolves.toBe(false);
+      expect(prisma.notification.findFirst).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('findEventManagers (QA-A330)', () => {
     it('is the organizer and, for a group’s event, its active admins, never a blocked or deleted one', async () => {
       const prisma = mockDeep<PrismaService>();
