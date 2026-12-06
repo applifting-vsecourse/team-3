@@ -45,7 +45,7 @@ import type { ReportQueueSearch } from "@/features/admin/lib/reportQueue"
 
 // Kdy, Kdo, Zásah, Cíl, Důvod, Nahlášení, Stav, Vrátit (Figma S-01hd)
 const HISTORY_GRID =
-  "lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_minmax(0,2fr)_minmax(0,0.6fr)_minmax(0,1.1fr)_6rem]"
+  "lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.6fr)_minmax(0,2fr)_minmax(0,0.6fr)_minmax(10rem,1.1fr)_6rem]"
 
 type ModerationHistoryProps = {
   viewerId: string
@@ -258,14 +258,15 @@ function HistoryRow({ item }: { item: HistoryItem }) {
       <span className="text-sm max-lg:hidden">{item.by.name}</span>
       <div className="flex items-start justify-between gap-3">
         <span className="text-sm font-semibold">{actionLabel(item.type)}</span>
-        <span className="lg:hidden">
+        <span className="whitespace-nowrap lg:hidden">
           <AdminBadge {...status} />
         </span>
       </div>
       {target}
       {reason}
       <span className="text-sm max-lg:hidden">{reportCountCell(item.reportCount)}</span>
-      <span className="max-lg:hidden">
+      {/* „Vráceno 20. 11. 18:06“ on one line (Figma S-01hd) */}
+      <span className="whitespace-nowrap max-lg:hidden">
         <AdminBadge {...status} />
       </span>
       {/* a phone: the meta line with „Vrátit“ beside it */}

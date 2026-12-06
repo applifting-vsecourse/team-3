@@ -207,7 +207,7 @@ export function BlockUserDialog({ userId, trigger, onBlocked, onFailed }: BlockU
                         id={`block-deactivate-${userId}`}
                         value="deactivate"
                         title="Jen deaktivovat"
-                        hint="Zmizí bez e-mailu, s odblokováním se vrátí."
+                        hint="zmizí bez e-mailu, s odblokováním se vrátí."
                       />
                     </RadioGroup>
                   </FormItem>
