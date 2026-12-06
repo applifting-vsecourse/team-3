@@ -63,7 +63,8 @@ function EditEventPage() {
             <Alert>
               <AlertTitle>Akce není dostupná</AlertTitle>
             </Alert>
-          ) : error ? (
+          ) : // a failed refresh in the background keeps the form and what is typed (QA-A102)
+          error && !event ? (
             <Alert variant="destructive">
               <AlertTitle>Akci se nepodařilo načíst</AlertTitle>
               <AlertDescription>Zkontroluj připojení a zkus to znovu.</AlertDescription>
@@ -80,34 +81,44 @@ function EditEventPage() {
               <AlertTitle>{refusal}</AlertTitle>
             </Alert>
           ) : catalog ? (
-            <EventForm
-              mode="edit"
-              catalog={catalog}
-              approvedCount={event.approvedCount}
-              initialValues={editFormValues(event)}
-              initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
-              isSubmitting={updateEvent.isPending}
-              errorMessage={updateEvent.error?.message}
-              onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
-                updateEvent.mutate(
-                  { changes, image },
-                  {
-                    onSuccess: ({ imageError }) => {
-                      if (imageError) {
-                        // the rest is saved; the picked image stays in the form to try again
-                        toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
-                          duration: 10_000,
-                        })
-                        return
-                      }
-                      toast.success("Změny jsou uložené.")
-                      // the detail reads the saved event from the cache
-                      leaveForm()
+            <>
+              {error ? (
+                <Alert variant="destructive">
+                  <AlertTitle>Akci se nepodařilo znovu načíst</AlertTitle>
+                  <AlertDescription>
+                    Co máš rozepsané, zůstává. Zkontroluj připojení a ulož znovu.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              <EventForm
+                mode="edit"
+                catalog={catalog}
+                approvedCount={event.approvedCount}
+                initialValues={editFormValues(event)}
+                initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
+                isSubmitting={updateEvent.isPending}
+                errorMessage={updateEvent.error?.message}
+                onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
+                  updateEvent.mutate(
+                    { changes, image },
+                    {
+                      onSuccess: ({ imageError }) => {
+                        if (imageError) {
+                          // the rest is saved; the picked image stays in the form to try again
+                          toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
+                            duration: 10_000,
+                          })
+                          return
+                        }
+                        toast.success("Změny jsou uložené.")
+                        // the detail reads the saved event from the cache
+                        leaveForm()
+                      },
                     },
-                  },
-                )
-              }
-            />
+                  )
+                }
+              />
+            </>
           ) : (
             <CatalogState queries={queries} />
           )}
