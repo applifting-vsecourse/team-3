@@ -20,6 +20,7 @@ import {
   ReportQuotes,
 } from "@/features/admin/components/PanelParts"
 import {
+  answeredLine,
   countLabel,
   dateLabel,
   eventDateLabel,
@@ -58,6 +59,8 @@ function RunState({ run }: { run: AdminUserDetail["runs"][number] }) {
 export function UserPanel({ viewerId, userId, search, actions }: UserPanelProps) {
   const query = useQuery(adminUserDetailQueryOptions(viewerId, userId))
   const user = query.data
+  // a blocked user's reports were resolved by the block; new ones are decided one by one
+  const answered = user && !user.blocked ? answeredLine(user) : null
   return (
     <PanelShell
       search={search}
@@ -168,6 +171,7 @@ export function UserPanel({ viewerId, userId, search, actions }: UserPanelProps)
                 ))}
               </ul>
             )}
+            {answered ? <p className="text-sm">{answered}</p> : null}
           </PanelSection>
           <PanelSection title="Nahlášení profilu">
             {/* Figma S-02ud: „Žádné. Odeslaná nahlášení: 0.“ on one line */}

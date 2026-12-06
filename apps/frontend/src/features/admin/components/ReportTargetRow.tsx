@@ -10,11 +10,7 @@ import { cn } from "@/lib/utils"
 import type { QueueTarget } from "@/features/admin/api/reportQueueApi"
 import { AdminBadge, ReportsTag } from "@/features/admin/components/AdminBadge"
 import { PersonLink, ReportedRatingText } from "@/features/admin/components/ReportedRating"
-import {
-  countLabel,
-  dateLabel,
-  shortDateLabel,
-} from "@/features/admin/lib/directory"
+import { countLabel, dateLabel, shortDateLabel } from "@/features/admin/lib/directory"
 import {
   earlierLabel,
   eventContextLine,
@@ -113,9 +109,7 @@ export function ReportTargetRow({
           </span>
         </span>
         <span className="hidden lg:block">
-          {target.closed
-            ? shortDateLabel(target.closed.at)
-            : waitLabel(target.oldestAt, now)}
+          {target.closed ? shortDateLabel(target.closed.at) : waitLabel(target.oldestAt, now)}
         </span>
         <Button
           variant="ghost"
@@ -298,7 +292,11 @@ function TargetDetail({
   )
 }
 
-const OTHER_OPEN = ["další otevřené nahlášení", "další otevřená nahlášení", "dalších otevřených nahlášení"] as const
+const OTHER_OPEN = [
+  "další otevřené nahlášení",
+  "další otevřená nahlášení",
+  "dalších otevřených nahlášení",
+] as const
 
 function Context({ target }: { target: QueueTarget }) {
   const { context, responsible } = target

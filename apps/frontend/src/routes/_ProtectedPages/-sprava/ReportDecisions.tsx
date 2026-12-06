@@ -7,7 +7,11 @@ import { Button } from "@/components/ui/button"
 import { adminKeys } from "@/features/admin/api/adminApi"
 import type { QueueTarget } from "@/features/admin/api/reportQueueApi"
 import { useBlockUser } from "@/features/admin/hooks/useModerateUser"
-import { useDeleteRating, useDismissReports } from "@/features/admin/hooks/useReportDecisions"
+import {
+  useDeleteRating,
+  useDismissReports,
+  type ReportRef,
+} from "@/features/admin/hooks/useReportDecisions"
 import { blockLabel } from "@/features/admin/lib/reportQueue"
 import { HideEventDialog } from "@/features/events/components/HideEventDialog"
 import { ReasonDialog } from "@/features/events/components/ReasonDialog"
@@ -27,7 +31,6 @@ const failed = (error: Error) => {
  * reported user's main decision is the block itself.
  */
 export function ReportDecisions({ target, viewerId }: { target: QueueTarget; viewerId: string }) {
-  const dismiss = useDismissReports()
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
@@ -35,27 +38,38 @@ export function ReportDecisions({ target, viewerId }: { target: QueueTarget; vie
           target={target}
           viewerId={viewerId}
         />
-        <Button
-          variant="outline"
-          disabled={dismiss.isPending}
-          onClick={() =>
-            dismiss.mutate([target], {
-              onSuccess: () => toast.success("Nahlášení je zamítnuté."),
-              onError: (error) => toast.error(error.message),
-            })
-          }
-        >
-          {dismiss.isPending ? <Loader2 className="animate-spin" /> : <X />}
-          Zamítnout nahlášení
-        </Button>
+        <DismissDecision
+          target={target}
+          label="Zamítnout nahlášení"
+        />
       </div>
       {target.responsible && !target.responsible.isAdmin ? (
-        <BlockDecision
-          target={target}
-          person={target.responsible}
-        />
+        <BlockDecision person={target.responsible} />
       ) : null}
     </div>
+  )
+}
+
+/**
+ * „Zamítnout nahlášení“ in Nahlášení, „Zamítnout“ in a panel of Akce a lidé (Figma S-02d): all
+ * the target's open reports, with no reason (Figma).
+ */
+export function DismissDecision({ target, label }: { target: ReportRef; label: string }) {
+  const dismiss = useDismissReports()
+  return (
+    <Button
+      variant="outline"
+      disabled={dismiss.isPending}
+      onClick={() =>
+        dismiss.mutate([target], {
+          onSuccess: () => toast.success("Nahlášení je zamítnuté."),
+          onError: (error) => toast.error(error.message),
+        })
+      }
+    >
+      {dismiss.isPending ? <Loader2 className="animate-spin" /> : <X />}
+      {label}
+    </Button>
   )
 }
 
@@ -128,19 +142,8 @@ function DeleteRatingDecision({
 }
 
 /** „Zablokovat organizátora / správce / autora / uživatele“: red, apart from the rest. */
-function BlockDecision({
-  target,
-  person,
-}: {
-  target: QueueTarget
-  person: NonNullable<QueueTarget["responsible"]>
-}) {
-  // the profile's own reports are resolved by any block; another target's are named
-  const block = useBlockUser(
-    person.id,
-    undefined,
-    person.role === "self" ? undefined : target,
-  )
+function BlockDecision({ person }: { person: NonNullable<QueueTarget["responsible"]> }) {
+  const block = useBlockUser(person.id)
   return (
     <ReasonDialog
       trigger={{
@@ -150,7 +153,7 @@ function BlockDecision({
         className: "self-start text-destructive hover:text-destructive",
       }}
       title={`Zablokovat uživatele ${person.name}?`}
-      description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Blokace vyřídí i tato nahlášení. Odblokovat jde ve Správě v Akce a lidé."
+      description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Blokace vyřídí tato nahlášení i všechna další na to, co pořádá, spravuje nebo napsal(a). Odblokovat jde ve Správě v Akce a lidé."
       label="Důvod zablokování *"
       placeholder="např. Opakovaně zakládá podvodné akce."
       requiredMessage="Napiš, proč uživatele blokuješ"

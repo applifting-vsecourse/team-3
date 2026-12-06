@@ -8,12 +8,12 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import type { HistoryEntry, ReportQuote } from "@/features/admin/api/directoryApi"
-import { reasonLabel } from "@/features/admin/lib/reportQueue"
 import {
   INTERVENTION_LABELS,
   shortDateLabel,
   type DirectorySearch,
 } from "@/features/admin/lib/directory"
+import { reasonLabel } from "@/features/admin/lib/reportQueue"
 
 const historyTime = new Intl.DateTimeFormat("cs-CZ", {
   timeZone: "Europe/Prague",

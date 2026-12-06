@@ -33,18 +33,22 @@ type EventPanelProps = {
   viewerId: string
   eventId: string
   search: DirectorySearch
-  /** Deaktivovat akci / Obnovit akci: the events feature's dialogs, from the route. */
+  /**
+   * Deaktivovat akci / Obnovit akci: the events feature's dialogs, from the route; with open
+   * reports on a published event also „Zamítnout“, as the reports' decision.
+   */
   actions: (event: AdminEventDetail) => ReactNode
 }
 
 /**
  * An event's panel in „Akce a lidé“ (#353, Figma S-02d): the facts, who organizes it, the open
- * reports with what people wrote, the intervention and its history. Deciding the reports
- * themselves stays in Nahlášení (#71).
+ * reports with what people wrote, the intervention and its history. With open reports on a
+ * published event the intervention is their decision, as in Nahlášení (#71): it answers them all.
  */
 export function EventPanel({ viewerId, eventId, search, actions }: EventPanelProps) {
   const query = useQuery(adminEventDetailQueryOptions(viewerId, eventId))
   const event = query.data
+  const hasReportDecision = event ? event.reports.length > 0 && event.status === "published" : false
   return (
     <PanelShell
       search={search}
@@ -127,19 +131,20 @@ export function EventPanel({ viewerId, eventId, search, actions }: EventPanelPro
             <PanelSection title={`Nahlášení (${event.reports.length})`}>
               <p className="text-sm text-muted-foreground">{reasonsSummary(event.reports)}</p>
               <ReportQuotes reports={event.reports} />
-              <p className="text-sm">
-                Rozhodneš o nich v záložce{" "}
-                <Link
-                  to={ROUTES.admin}
-                  className="underline underline-offset-4"
-                >
-                  Nahlášení
-                </Link>
-                .
-              </p>
+              {hasReportDecision ? (
+                <div className="flex flex-col gap-3 pt-2">
+                  <p className="text-caption font-semibold text-muted-foreground">
+                    Rozhodnutí vyřídí{" "}
+                    {event.reports.length === 1
+                      ? "nahlášení"
+                      : `všechna ${event.reports.length} nahlášení`}
+                  </p>
+                  {actions(event)}
+                </div>
+              ) : null}
             </PanelSection>
           ) : null}
-          {event.status === "cancelled" ? null : (
+          {event.status === "cancelled" || hasReportDecision ? null : (
             <PanelSection title="Zásah">{actions(event)}</PanelSection>
           )}
           <PanelSection title="Historie zásahů">

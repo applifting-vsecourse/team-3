@@ -136,7 +136,9 @@ describe("ReportQueue (#71, Figma S-01d)", () => {
     expect(event).toHaveTextContent("„Na místě rozdávali letáky na kryptoměny.“")
     expect(event).toHaveTextContent("Bez komentáře")
     expect(event).toHaveTextContent("Praha 7 · 3 z 20")
-    expect(event).toHaveTextContent("Pořádá Marek Dvořák · 1 další otevřené nahlášení u stejného člověka")
+    expect(event).toHaveTextContent(
+      "Pořádá Marek Dvořák · 1 další otevřené nahlášení u stejného člověka",
+    )
     expect(event).toHaveTextContent("Dřív: žádný zásah")
     expect(within(event!).getByRole("link", { name: "Profil organizátora" })).toHaveAttribute(
       "href",

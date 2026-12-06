@@ -31,10 +31,9 @@ export function useDeleteRating(rating: { kind: "rating" | "participant_rating";
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (reason: string) => {
-      await api.post(
-        `admin/ratings/${rating.kind}/${encodeURIComponent(rating.id)}/delete`,
-        { json: { reason } },
-      )
+      await api.post(`admin/ratings/${rating.kind}/${encodeURIComponent(rating.id)}/delete`, {
+        json: { reason },
+      })
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: adminKeys.all() }),
   })

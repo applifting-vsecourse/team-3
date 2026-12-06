@@ -3,30 +3,20 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/lib/api-client"
 
 import { adminKeys } from "@/features/admin/api/adminApi"
-import type { ReportRef } from "@/features/admin/hooks/useReportDecisions"
 
 const adminUserPath = (userId: string, action: "block" | "unblock") =>
   `admin/users/${encodeURIComponent(userId)}/${action}`
 
 /**
  * POST /api/admin/users/:id/block with the required reason (PO 26. 11.). `onChanged` lets the
- * page read again what depends on it (the profile is gone for others once blocked). `report`:
- * the reported event, group or rating the block comes from („Zablokovat organizátora“, #71),
- * whose reports it resolves too.
+ * page read again what depends on it (the profile is gone for others once blocked). The block
+ * resolves the open reports of the profile and of all the user answers for (#71).
  */
-export function useBlockUser(
-  userId: string,
-  onChanged?: () => Promise<unknown>,
-  report?: ReportRef,
-) {
+export function useBlockUser(userId: string, onChanged?: () => Promise<unknown>) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: async (reason: string) => {
-      await api.post(adminUserPath(userId, "block"), {
-        json: report
-          ? { reason, report: { targetType: report.targetType, targetId: report.targetId } }
-          : { reason },
-      })
+      await api.post(adminUserPath(userId, "block"), { json: { reason } })
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: adminKeys.all() })
