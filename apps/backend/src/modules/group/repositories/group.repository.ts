@@ -464,6 +464,22 @@ export class GroupRepository {
         data: { status: 'blocked', message: null },
       });
       if (count === 0) return null;
+      // a personal invite they got before would only lead to „nemůžeš se přidat“ (QA-A321)
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { email: true },
+      });
+      if (user) {
+        await tx.groupEmailInvite.updateMany({
+          where: {
+            groupId,
+            email: { equals: user.email, mode: 'insensitive' },
+            usedAt: null,
+            revokedAt: null,
+          },
+          data: { revokedAt: at, email: null },
+        });
+      }
       return withdrawFromMembersOnlyEvents(tx, groupId, userId, at, 'all');
     });
   }
