@@ -40,4 +40,19 @@ describe("making a closed group public (QA-A094)", () => {
     expect(onCancel).toHaveBeenCalled()
     expect(onConfirm).not.toHaveBeenCalled()
   })
+
+  it("still asks when the requests couldn't be counted (QA-A318)", () => {
+    render(
+      <MakePublicDialog
+        requestCount={null}
+        isOpen
+        onConfirm={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Čekající žádosti o členství se tím schválí, každý dostane upozornění.",
+    )
+  })
 })

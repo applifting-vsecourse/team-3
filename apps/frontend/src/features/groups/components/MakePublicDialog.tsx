@@ -11,8 +11,11 @@ import {
 import { requestCountLabel } from "@/lib/requestCount"
 
 type MakePublicDialogProps = {
-  /** The requests waiting in the closed group; the dialog is open while there is a save to confirm. */
-  requestCount: number
+  /**
+   * The requests waiting in the closed group; null when they couldn't be counted (QA-A318). The
+   * dialog is open while there is a save to confirm.
+   */
+  requestCount: number | null
   isOpen: boolean
   onConfirm: () => void
   onCancel: () => void
@@ -29,6 +32,7 @@ export function MakePublicDialog({
   onConfirm,
   onCancel,
 }: MakePublicDialogProps) {
+  const requests = requestCount === null ? "Čekající žádosti" : requestCountLabel(requestCount)
   return (
     <Dialog
       open={isOpen}
@@ -40,9 +44,8 @@ export function MakePublicDialog({
         <DialogHeader>
           <DialogTitle>Schválit čekající žádosti?</DialogTitle>
           <DialogDescription>
-            Ve veřejné skupině se přidá kdokoli. {requestCountLabel(requestCount)} o členství se tím
-            schválí, každý dostane upozornění. Koho chceš zamítnout, zamítni před uložením v
-            Žádostech.
+            Ve veřejné skupině se přidá kdokoli. {requests} o členství se tím schválí, každý dostane
+            upozornění. Koho chceš zamítnout, zamítni před uložením v Žádostech.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
