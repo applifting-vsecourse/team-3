@@ -81,7 +81,7 @@ export function GroupProfile({
   const band = (
     <PageBand
       variant="detail"
-      back={GROUPS_BACK}
+      breadcrumbs={[{ label: "Skupiny", to: ROUTES.groups }]}
       title={group.name}
       eyebrow={
         <BandActivity

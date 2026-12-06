@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { Pencil, Plus } from "lucide-react"
 import { toast } from "sonner"
 
+import { ROUTES } from "@/app/routes"
 import { BackLink } from "@/components/BackLink/BackLink"
 import { ManagementSteps } from "@/components/ManagementSteps/ManagementSteps"
 import { BandActivity } from "@/components/PageBand/BandActivity"
@@ -99,7 +100,8 @@ function ManageGroupPage() {
         isDesktop ? (
           <PageBand
             variant="detail"
-            back={back}
+            // the group's name is the title (N27, D-07d)
+            breadcrumbs={[{ label: "Skupiny", to: ROUTES.groups }]}
             title={group.name}
             eyebrow={<BandActivity activity={group.activity} />}
             // Figma D-07d: „Neveřejná skupina · Praha 9 · 5 členů · Spravuješ ty“

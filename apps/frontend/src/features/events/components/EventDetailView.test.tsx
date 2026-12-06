@@ -20,6 +20,12 @@ const stubDesktop = (isDesktop: boolean) =>
     removeEventListener: vi.fn(),
   }))
 
+/** The avatars under „Kdo jde“ / „Kdo byl“, not the breadcrumbs' list. */
+const participantsList = () =>
+  within(screen.getByRole("heading", { name: /^Kdo (jde|byl)/ }).closest("section")!).getByRole(
+    "list",
+  )
+
 describe("EventDetailView", () => {
   // the fixture's event is on 23. 10. 2026: render it before it starts, unless a test says
   // otherwise with `now`; a past event shows how it ended instead of the capacity (#61).
@@ -85,7 +91,7 @@ describe("EventDetailView", () => {
       expect(screen.getByText("3 volná místa")).toBeInTheDocument()
       expect(screen.getByRole("heading", { name: "Kdo jde · 9 z 12" })).toBeInTheDocument()
       // the names stay the people in the app; the rest have none
-      expect(within(screen.getByRole("list")).getAllByRole("listitem")).toHaveLength(4)
+      expect(within(participantsList()).getAllByRole("listitem")).toHaveLength(4)
       expect(screen.getByText("+5 mimo aplikaci")).toBeInTheDocument()
     })
 
@@ -150,7 +156,7 @@ describe("EventDetailView", () => {
     await renderWithRouter(<EventDetailView event={anEventDetail()} />)
 
     expect(screen.getByRole("heading", { name: "Kdo jde · 4 z 12" })).toBeInTheDocument()
-    const list = screen.getByRole("list")
+    const list = participantsList()
     expect(within(list).getAllByRole("listitem")).toHaveLength(4)
     // each avatar opens that person's public profile (#179)
     expect(within(list).getByRole("link", { name: "Jana S. (Jana Svobodová)" })).toHaveAttribute(
@@ -213,7 +219,7 @@ describe("EventDetailView", () => {
       />,
     )
 
-    const names = within(screen.getByRole("list"))
+    const names = within(participantsList())
       .getAllByRole("listitem")
       .map((item) => item.textContent)
     expect(names).toEqual(["LČTy", "JSJana S. (Jana Svobodová)", "TDTomáš D.", "MNMarek N."])
@@ -327,13 +333,47 @@ describe("EventDetailView", () => {
       />,
     )
 
-    expect(screen.getByRole("link", { name: "Tandem Praha" })).toHaveAttribute(
-      "href",
-      "/skupiny/g1",
-    )
+    // under „Pořádá“, and in the breadcrumbs above the title (N27)
+    for (const link of screen.getAllByRole("link", { name: "Tandem Praha" })) {
+      expect(link).toHaveAttribute("href", "/skupiny/g1")
+    }
     expect(screen.queryByText("Petra")).not.toBeInTheDocument()
     expect(screen.getByText("Kdo akci vidí")).toBeInTheDocument()
     expect(screen.getByText("Jen pro členy skupiny")).toBeInTheDocument()
+  })
+
+  it("eight going: a phone shows six avatars and „+2“, three names and how many more (N40)", async () => {
+    const participants = ["Ada", "Bob", "Cyril", "Dana", "Eva", "Filip", "Gita", "Hana"].map(
+      (nickname, index) => ({ id: `p${index}`, nickname, fullName: null }),
+    )
+    await renderWithRouter(
+      <EventDetailView event={anEventDetail({ approvedCount: 8, participants })} />,
+    )
+
+    const items = within(participantsList()).getAllByRole("listitem")
+    expect(items).toHaveLength(9)
+    expect(items[6]).toHaveClass("max-md:hidden")
+    expect(items[5]).not.toHaveClass("max-md:hidden")
+    expect(items[8]).toHaveClass("md:hidden")
+    expect(items[8]).toHaveTextContent("+2")
+    expect(screen.getByText(/^Ada, Bob, Cyril a 5 dalších$/)).toHaveClass("md:hidden")
+  })
+
+  it("breadcrumbs: a group's event under Skupiny › its group, any other under Akce (N27)", async () => {
+    const { unmount } = await renderWithRouter(
+      <EventDetailView event={anEventDetail({ group: { id: "g1", name: "Tandem Praha" } })} />,
+    )
+    const crumbs = screen.getByRole("navigation", { name: "Drobečková navigace" })
+    expect(
+      within(crumbs)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Skupiny", "Tandem Praha"])
+    unmount()
+
+    await renderWithRouter(<EventDetailView event={anEventDetail()} />)
+    const plain = screen.getByRole("navigation", { name: "Drobečková navigace" })
+    expect(within(plain).getByRole("link", { name: "Akce" })).toHaveAttribute("href", "/akce")
   })
 
   it("a group's event shows the group's card the page passes in, once loaded", async () => {

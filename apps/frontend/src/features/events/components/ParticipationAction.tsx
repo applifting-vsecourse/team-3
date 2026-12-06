@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { Info, Loader2 } from "lucide-react"
+import { Check, ChevronDown, Info, Loader2, LogOut } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { RequestDialog } from "@/components/RequestDialog/RequestDialog"
-import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -17,7 +16,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { happeningThanks, isMinimumReachedByLast } from "@/lib/occupancy"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { goingLabel, happeningThanks, isMinimumReachedByLast } from "@/lib/occupancy"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { HasPlace } from "@/features/events/components/HasPlace"
@@ -388,26 +394,15 @@ function JoinControl({
                 }
                 isFillAnimated
               />
-            ) : (
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                {/* my place and whether the event happens (PO-06, #533) */}
-                <StatusBadge status={{ kind: "going", missing: event.missingToMin }} />
-                {nudge ? (
-                  <span className="font-medium">{nudge}</span>
-                ) : isOrganizer ? null : (
-                  <span className="text-muted-foreground">{changesLine}</span>
-                )}
-              </p>
-            )}
+            ) : nudge ? (
+              // below the minimum, why the page's „Sdílet odkaz“ is the main button (#533)
+              <p className="text-sm font-medium">{nudge}</p>
+            ) : null}
           </div>
-          <ConfirmButton
-            // the page puts it after its main „Sdílet odkaz“ while that is the next step (#538)
-            data-participation="leave"
-            label="Odhlásit se"
-            title="Odhlásit se z akce?"
-            description="Místo se uvolní pro další zájemce."
+          <GoingMenu
+            label={goingLabel(event.missingToMin)}
             isPending={isPending}
-            onConfirm={change(onLeave)}
+            onLeave={change(onLeave)}
           />
         </>
       )
@@ -617,6 +612,90 @@ function ConfirmButton({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * „Jdu · koná se ▾“ (N40, N39, Figma A-05g · Lišta s akcí): my place and whether the event
+ * happens (PO-06, #533) as one outline button; its menu says „Jdeš na akci“ and holds „Odhlásit
+ * se z akce“ — a quiet item, never a second button beside the state — confirmed in a dialog, so
+ * a stray tap doesn't give the place away (A-05b). The page puts it after its main „Sdílet
+ * odkaz“ while that is the next step (#538).
+ */
+function GoingMenu({
+  label,
+  isPending,
+  onLeave,
+}: {
+  label: string
+  isPending: boolean
+  /** Resolves once done, and the dialog closes; rejects, and it stays open to try again. */
+  onLeave: () => Promise<unknown>
+}) {
+  const [isConfirming, setIsConfirming] = useState(false)
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="outline"
+            size="lg"
+            data-participation="leave"
+            disabled={isPending}
+          >
+            <Check
+              aria-hidden
+              className="size-4"
+            />
+            {label}
+            <ChevronDown
+              aria-hidden
+              className="size-4"
+            />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          className="min-w-(--radix-dropdown-menu-trigger-width)"
+        >
+          <DropdownMenuLabel className="text-muted-foreground">Jdeš na akci</DropdownMenuLabel>
+          <DropdownMenuItem onSelect={() => setIsConfirming(true)}>
+            <LogOut aria-hidden />
+            Odhlásit se z akce
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Odhlásit se z akce?</DialogTitle>
+            <DialogDescription>Místo se uvolní pro další zájemce.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Zpět</Button>
+            </DialogClose>
+            <Button
+              disabled={isPending}
+              onClick={async () => {
+                try {
+                  await onLeave()
+                  setIsConfirming(false)
+                } catch {
+                  // the page's toast says why; the dialog stays to try again
+                }
+              }}
+            >
+              {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+              Odhlásit se
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 

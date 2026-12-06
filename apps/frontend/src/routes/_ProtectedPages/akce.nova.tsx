@@ -73,6 +73,8 @@ function NewEventPage() {
         title="Nová akce"
         description={"Napiš, co, kdy a kde. Lidi se pak přidají sami."}
         back={{ to: ROUTES.events, fallbackLabel: "Akce", label: "Akce" }}
+        // creating an event starts from Moje (navSection, Figma D-01d)
+        breadcrumbs={[{ label: "Moje", to: ROUTES.myEvents }]}
         isCompactOnMobile
       />
       <div className={cn(PAGE, "gap-4")}>

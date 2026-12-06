@@ -5,6 +5,7 @@ import { Ban, ExternalLink, EyeOff, RefreshCw } from "lucide-react"
 import { ROUTES } from "@/app/routes"
 import { ActivityPhoto } from "@/components/ActivityPhoto/ActivityPhoto"
 import { BackLink, type BackLinkProps } from "@/components/BackLink/BackLink"
+import type { Crumb } from "@/components/Breadcrumbs/Breadcrumbs"
 import { CapacityBar } from "@/components/CapacityBar/CapacityBar"
 import { DateTile } from "@/components/DateTile/DateTile"
 import { HappeningStamp } from "@/components/HappeningStamp/HappeningStamp"
@@ -55,6 +56,19 @@ export const EVENTS_BACK: EventBack = {
   to: ROUTES.events,
   fallbackLabel: "Všechny akce",
   label: "Akce",
+}
+
+/**
+ * Where the event sits (N27): a group's event under its group, any other under Akce — the
+ * event itself is the title right under them.
+ */
+export function eventCrumbs(event: Pick<EventDetail, "group">): Crumb[] {
+  return event.group
+    ? [
+        { label: "Skupiny", to: ROUTES.groups },
+        { label: event.group.name, to: ROUTES.groupDetail, params: { groupId: event.group.id } },
+      ]
+    : [{ label: "Akce", to: ROUTES.events }]
 }
 
 type EventDetailViewProps = {
@@ -183,7 +197,7 @@ export function EventDetailView({
   const band = (
     <PageBand
       variant="detail"
-      back={EVENTS_BACK}
+      breadcrumbs={eventCrumbs(event)}
       title={event.title}
       eyebrow={
         <BandActivity

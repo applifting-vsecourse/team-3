@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 
 import { BackLink, type BackLinkProps } from "@/components/BackLink/BackLink"
+import { Breadcrumbs, type Crumb } from "@/components/Breadcrumbs/Breadcrumbs"
 import { cn } from "@/lib/utils"
 
 type PageBandProps = {
@@ -23,6 +24,11 @@ type PageBandProps = {
   isMotifAboveTabs?: boolean
   /** `sub`, `detail`: where the arrow leads. */
   back?: Omit<BackLinkProps, "isIconOnlyOnMobile">
+  /**
+   * `sub`, `detail`: the pages above this one (N27), in place of the back link. A detail shows
+   * them on a phone too, over the activity; a compact band's phone bar keeps its arrow.
+   */
+  breadcrumbs?: Crumb[]
   /**
    * `sub`: on a phone only the arrow and the title in one bar (Figma Header/Sub) — forms
    * and management, where the content should start right away.
@@ -63,6 +69,7 @@ export function PageBand({
   variant = "sub",
   isMotifAboveTabs = false,
   back,
+  breadcrumbs,
   isCompactOnMobile = false,
   isPlainOnMobile = false,
   eyebrow,
@@ -86,8 +93,15 @@ export function PageBand({
 
   const content = (
     <>
-      {back ? (
-        <div className={cn(isDetail && "hidden md:block")}>
+      {breadcrumbs ? (
+        <Breadcrumbs
+          crumbs={breadcrumbs}
+          className={cn("-my-2.5", (isCompactOnMobile || isPlainOnMobile) && "hidden md:block")}
+        />
+      ) : null}
+      {/* with breadcrumbs, the arrow stays only in a compact band's phone bar */}
+      {back && (!breadcrumbs || isCompactOnMobile || isPlainOnMobile) ? (
+        <div className={cn(breadcrumbs ? "md:hidden" : isDetail && "hidden md:block")}>
           <BackLink
             {...back}
             isIconOnlyOnMobile={isCompactOnMobile}

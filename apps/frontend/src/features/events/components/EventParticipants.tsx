@@ -4,6 +4,7 @@ import { ROUTES } from "@/app/routes"
 import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
 import { occupancyCount, offAppExtra, offAppOnlyClause, takenCount } from "@/lib/occupancy"
 import { personLabel, type Person } from "@/lib/person"
+import { cn } from "@/lib/utils"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 
@@ -90,8 +91,12 @@ export function EventParticipants({
       ) : (
         <>
           <ul className="flex flex-wrap gap-2">
-            {people.map((person) => (
-              <li key={person.id}>
+            {people.map((person, index) => (
+              <li
+                key={person.id}
+                // a phone shows the first ones and „+N“, one row (N40, Figma A-05g)
+                className={cn(index >= shownOnPhone(people.length) && "max-md:hidden")}
+              >
                 {/* the avatar opens their public profile (#179) */}
                 <Link
                   className="flex rounded-full"
@@ -106,17 +111,51 @@ export function EventParticipants({
                 </Link>
               </li>
             ))}
+            {people.length > PHONE_AVATARS ? (
+              <li className="md:hidden">
+                <span className="flex size-10 items-center justify-center rounded-full border border-tile-border bg-secondary text-sm font-semibold text-secondary-foreground">
+                  <span aria-hidden>+{people.length - shownOnPhone(people.length)}</span>
+                  <span className="sr-only">
+                    {othersLabel(people.length - shownOnPhone(people.length))}
+                  </span>
+                </span>
+              </li>
+            ) : null}
           </ul>
           {/* the list above already reads the names out */}
           <p
             aria-hidden
-            className="text-sm text-muted-foreground"
+            className={cn(
+              "text-sm text-muted-foreground",
+              people.length > PHONE_NAMES && "max-md:hidden",
+            )}
           >
             {people.map(nameOf).join(", ")}
           </p>
+          {people.length > PHONE_NAMES ? (
+            // a phone names the first three and how many more (Figma A-05g)
+            <p
+              aria-hidden
+              className="text-sm text-muted-foreground md:hidden"
+            >
+              {people.slice(0, PHONE_NAMES).map(nameOf).join(", ")}{" "}
+              {othersLabel(people.length - PHONE_NAMES)}
+            </p>
+          ) : null}
           {extra ? <p className="text-sm text-muted-foreground">{extra}</p> : null}
         </>
       )}
     </section>
   )
+}
+
+/** Avatars in a phone's one row: six and „+N“, or seven when that is all (Figma A-05g). */
+const PHONE_AVATARS = 7
+const PHONE_NAMES = 3
+
+const shownOnPhone = (count: number): number => (count > PHONE_AVATARS ? PHONE_AVATARS - 1 : count)
+
+/** „a 1 další“, „a 3 další“, „a 5 dalších“. */
+export function othersLabel(count: number): string {
+  return `a ${count} ${count >= 5 ? "dalších" : "další"}`
 }
