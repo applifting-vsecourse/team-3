@@ -10,16 +10,14 @@ describe('seedMailer', () => {
   beforeEach(() => jest.spyOn(console, 'log').mockImplementation(() => {}));
   afterEach(() => jest.restoreAllMocks());
 
-  it('in production logs the demo accounts’ verification e-mails without the link (N-6)', async () => {
+  it('logs only a static event when seeding accounts in production', async () => {
     await seedMailer({ nodeEnv: 'production' }).sendEmail(
       'petra.novakova@example.com',
       'Ověř si e-mail v HobbyHubu',
       link,
     );
 
-    expect(logged()).toContain('petra.novakova@example.com');
-    expect(logged()).toContain('Ověř si e-mail v HobbyHubu');
-    expect(logged()).not.toContain('secret-token');
+    expect(logged()).toBe(JSON.stringify({ event: 'email_console_transport' }));
   });
 
   it('locally logs the whole e-mail', async () => {

@@ -26,7 +26,7 @@ const simulatedInboxProvider: Provider = {
  *   RESEND_API_KEY set           → Resend
  *   SMTP_HOST + USERNAME + PASS  → SMTP
  *   otherwise                    → Console (logs emails to stdout, in production
- *                                  only recipient and subject;
+ *                                  only a static event;
  *                                  the verification e-mail also goes to the
  *                                  simulated inbox, simulatedInboxEnabled)
  *

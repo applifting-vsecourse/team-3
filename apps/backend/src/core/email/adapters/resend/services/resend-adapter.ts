@@ -27,7 +27,9 @@ export class ResendAdapter extends EmailSender {
     });
 
     if (error) {
-      this.logger.error(`Resend delivery failed: ${error.message}`, error);
+      if (process.env.NODE_ENV !== 'production') {
+        this.logger.error(`Resend delivery failed: ${error.message}`, error);
+      }
       throw new Error(`Resend delivery failed: ${error.message}`);
     }
   }

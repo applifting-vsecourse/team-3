@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Resend } from 'resend';
 import { ResendAdapter } from './resend-adapter';
 
@@ -7,6 +8,50 @@ jest.mock('resend', () => ({
 }));
 
 describe('Resend sender', () => {
+  beforeEach(() => {
+    mockSend.mockReset();
+    jest.mocked(Resend).mockClear();
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it.each([false, true])(
+    'keeps production errors generic when the request rejects: %s',
+    async (requestRejects) => {
+      jest.replaceProperty(process, 'env', {
+        ...process.env,
+        NODE_ENV: 'production',
+      });
+      const logError = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation();
+      const error = new Error('Rejected recipient@example.com');
+      if (requestRejects) {
+        mockSend.mockRejectedValue(error);
+      } else {
+        mockSend.mockResolvedValue({ error });
+      }
+      const adapter = new ResendAdapter({
+        apiKey: 're_test',
+        from: 'sender@example.com',
+      });
+
+      const delivery = adapter.sendEmail(
+        'recipient@example.com',
+        'Test',
+        '<p>Body</p>',
+      );
+
+      await expect(delivery).rejects.toEqual(
+        new Error('Email delivery failed'),
+      );
+      await expect(delivery).rejects.not.toHaveProperty('cause');
+      expect(logError).not.toHaveBeenCalled();
+    },
+  );
+
   it('includes a readable text version with the verification link', async () => {
     mockSend.mockResolvedValue({ error: null });
     const adapter = new ResendAdapter({
