@@ -300,10 +300,7 @@ export const buildHomeEventSections = (
   for (const { key, limit, select } of selectors) {
     // topped events first in every section they belong to (#69), in the section's own order
     const chosen = select(candidates.filter((event) => !used.has(event.id)));
-    // not the panel „Teď chybí jeden“: it has no „Topováno“ tag, so a paid place there would
-    // pass for the app's pick and push out the event closest to taking place (QA-A389)
-    const ordered =
-      input.isPromoting && key !== 'highlight' ? promotedFirst(chosen) : chosen;
+    const ordered = input.isPromoting ? promotedFirst(chosen) : chosen;
     // the events promoted to the viewer before everything else there (#104)
     const events = (
       RECOMMENDING_SECTIONS.has(key)

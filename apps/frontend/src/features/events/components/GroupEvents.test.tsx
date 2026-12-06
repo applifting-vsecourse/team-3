@@ -44,7 +44,7 @@ describe("GroupEvents", () => {
     await render({ upcoming: [], past: [], membersOnlyUpcoming: 2 })
 
     expect(
-      screen.getByText("Skupina má 2 akce jen pro členy. Přidej se a uvidíš je."),
+      screen.getByText("Skupina má 2 akce jen pro členy. Uvidíš je, až budeš členem."),
     ).toBeInTheDocument()
   })
 

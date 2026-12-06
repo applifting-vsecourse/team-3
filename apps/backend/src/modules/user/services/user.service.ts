@@ -57,9 +57,13 @@ export class UserService {
         ...details.received.map((row) => row.event.organizer.id),
       ]),
     ]);
-    // the superadmin sees the reported profile whole, with the full name the queue shows (QA-A252)
-    const viewer = { ...known, isModerator };
-    const close = isModerator
+    // the superadmin sees a reported profile whole, with the full name the queue shows
+    // (QA-A252); any other profile as anyone else does, so browsing the app reveals nothing
+    // somebody chose to keep to their friends (review #702)
+    const isReviewing =
+      isModerator && (await this.repository.hasOpenReport(user.id));
+    const viewer = { ...known, isModerator: isReviewing };
+    const close = isReviewing
       ? new Set([...closeToViewer, user.id])
       : closeToViewer;
     // „Kam jde“ is asked for only once friendship is known: nobody else's query sees the events

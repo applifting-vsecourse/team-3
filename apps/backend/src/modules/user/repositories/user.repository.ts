@@ -181,6 +181,15 @@ export class UserRepository {
    * Whether the person has applied to an event the viewer organizes (B-014,
    * #64): a pending or an approved application, at any time.
    */
+  /** Someone reported the person and the report is still open (QA-A252, review #702). */
+  async hasOpenReport(personId: string): Promise<boolean> {
+    const report = await this.prisma.report.findFirst({
+      where: { targetType: 'user', targetId: personId, status: 'open' },
+      select: { id: true },
+    });
+    return report !== null;
+  }
+
   async isOrganizerFor(viewerId: string, personId: string): Promise<boolean> {
     const application = await this.prisma.participation.findFirst({
       where: {

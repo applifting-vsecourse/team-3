@@ -2,6 +2,7 @@
 import { strict as assert } from 'node:assert';
 import { betterAuthCoreConfig } from '@/shared/auth/config/better-auth.config';
 import {
+  CHANGE_EMAIL_VERIFY_SUBJECT,
   emailFlowOptions,
   withEmailFlows,
 } from '@/shared/auth/config/email-flows';
@@ -42,13 +43,13 @@ async function main(): Promise<void> {
     session: [],
     verification: [],
   };
-  const sent: Array<{ email: string; html: string }> = [];
+  const sent: Array<{ email: string; subject: string; html: string }> = [];
   const auth = betterAuth({
     ...withEmailFlows(
       betterAuthCoreConfig,
       emailFlowOptions({ frontendUrl: FRONTEND } as Config, {
-        sendEmail: async (email, _subject, html) => {
-          sent.push({ email, html });
+        sendEmail: async (email, subject, html) => {
+          sent.push({ email, subject, html });
         },
       }),
     ),
@@ -225,6 +226,8 @@ async function main(): Promise<void> {
     confirmed.status === 302 &&
       sent.length === sentBeforeConfirm + 1 &&
       sent[sent.length - 1]!.email === newEmail &&
+      // its own e-mail, never the sign-up's „Vítej“ (review #702)
+      sent[sent.length - 1]!.subject === CHANGE_EMAIL_VERIFY_SUBJECT &&
       db.user.some((row) => row.email === nextEmail),
   );
   const changeLink = linkFrom(sent[sent.length - 1]!.html);

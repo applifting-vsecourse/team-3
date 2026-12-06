@@ -8,7 +8,6 @@ import {
   EMAIL_VERIFICATION_TTL_SECONDS,
   emailFlowOptions,
   EXISTING_ACCOUNT_SUBJECT,
-  isChangeEmailToken,
   PASSWORD_RESET_TTL_SECONDS,
   RESET_PASSWORD_SUBJECT,
   VERIFY_EMAIL_SUBJECT,
@@ -105,10 +104,6 @@ describe('emailFlowOptions', () => {
     );
   });
 
-  // a JWT as BetterAuth makes it: only the payload matters here
-  const jwt = (payload: object): string =>
-    `x.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.y`;
-
   it('a change of the e-mail is confirmed on the old address first (QA-A291)', async () => {
     const email = mock<EmailService>();
     const { changeEmail } = emailFlowOptions(config, email);
@@ -133,13 +128,16 @@ describe('emailFlowOptions', () => {
   it("the new address gets its own e-mail, not the sign-up's „Vítej“ (QA-A291)", async () => {
     const email = mock<EmailService>();
     const { emailVerification } = emailFlowOptions(config, email);
-    const token = jwt({ requestType: 'change-email-verification' });
-
+    // only a verified account changes its e-mail: told without reading BetterAuth's token
     await emailVerification.sendVerificationEmail!(
       {
-        user: { ...(user as object), email: 'novy@example.com' } as never,
+        user: {
+          ...(user as object),
+          email: 'novy@example.com',
+          emailVerified: true,
+        } as never,
         url: 'https://api.example/verify?token=x',
-        token,
+        token: 'x',
       },
       undefined,
     );
@@ -151,12 +149,19 @@ describe('emailFlowOptions', () => {
     );
   });
 
-  it('tells a change token from a sign-up one, and anything else is a sign-up', () => {
-    expect(
-      isChangeEmailToken(jwt({ requestType: 'change-email-verification' })),
-    ).toBe(true);
-    expect(isChangeEmailToken(jwt({ email: 'a@b.cz' }))).toBe(false);
-    expect(isChangeEmailToken('nesmysl')).toBe(false);
+  it('„Účet už máš“ goes at most once an hour to an address, so nobody floods it (review #702)', async () => {
+    const email = mock<EmailService>();
+    let clock = 0;
+    const { emailAndPassword } = emailFlowOptions(config, email, () => clock);
+
+    await emailAndPassword.onExistingUserSignUp!({ user }, undefined);
+    clock = 59 * 60 * 1000;
+    await emailAndPassword.onExistingUserSignUp!({ user }, undefined);
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+
+    clock = 61 * 60 * 1000;
+    await emailAndPassword.onExistingUserSignUp!({ user }, undefined);
+    expect(email.sendEmail).toHaveBeenCalledTimes(2);
   });
 
   it('the verification e-mail carries the link BetterAuth made', async () => {

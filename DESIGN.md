@@ -104,7 +104,7 @@ Use the scale only: `1, 2, 3, 4, 5, 6, 8, 12, 16` (Tailwind units — 4px…64px
 - After a failed submit the form scrolls to the first invalid field (in reading order on screen) and focuses it; a server error scrolls to the form's `Alert` (`role="alert"`). Use `useRevealFormErrors(form, errorMessage)` from `@/hooks/useRevealFormErrors` in every form whose top can be off screen (#291).
 - The submit button shows a pending state and is disabled while submitting.
 - Never disable a submit button just because the form is untouched — let the user try and show them what's wrong.
-- **Leaving a rating page with unsaved changes asks** (#332: D-05 Ohodnotit účastníky, C-03 Ohodnotit akci) — `useConfirmLeave` + `ConfirmLeaveDialog`: „Odejít bez uložení?“, what is lost in one sentence, „Zůstat“ (the focus) and „Odejít“; without changes, while saving and once saved it doesn't ask. Only the rating pages: the other forms (the event's, the group's, the profile, dialogs with a message) don't ask yet, that is decided separately.
+- **Leaving a form with unsaved changes asks** (#332: D-05 Ohodnotit účastníky, C-03 Ohodnotit akci; QA-A038: the event's new and edit form, the group's new and edit form, Upravit profil) — `useConfirmLeave` + `ConfirmLeaveDialog`: „Odejít bez uložení?“, what is lost in one sentence, „Zůstat“ (the focus) and „Odejít“; without changes and while saving it doesn't ask, after a failed save it still does. Once saved, the page goes on with `ignoreBlocker`. „Pořádá“ (switching between a new event's forms) carries the draft along, so it doesn't ask either. Dialogs with a message don't ask yet, that is decided separately.
 
 ## Every list has three states
 

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { FileText, Lock, LogOut, Settings2, ShieldCheck, UserRound } from "lucide-react"
+import { LogOut, Settings2, ShieldCheck, UserRound } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -114,20 +114,6 @@ export function HeaderMenu() {
             </Link>
           </DropdownMenuItem>
         ) : null}
-        {/* the rules and the privacy notice from every page (QA-A443) */}
-        <DropdownMenuItem asChild>
-          <Link to={ROUTES.privacy}>
-            <Lock className="size-4" />
-            Zpracování osobních údajů
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to={ROUTES.terms}>
-            <FileText className="size-4" />
-            Podmínky užívání
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={() => signOut.mutate()}
           disabled={signOut.isPending}

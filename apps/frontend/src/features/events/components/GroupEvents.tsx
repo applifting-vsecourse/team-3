@@ -63,7 +63,7 @@ export function GroupEvents({
         // members-only events are there, just not for this viewer: never „nothing planned“ (QA-A469)
         empty={
           events?.membersOnlyUpcoming
-            ? `Skupina má ${membersOnlyLabel(events.membersOnlyUpcoming)} jen pro členy. Přidej se a uvidíš je.`
+            ? `Skupina má ${membersOnlyLabel(events.membersOnlyUpcoming)} jen pro členy. Uvidíš je, až budeš členem.`
             : "Skupina zatím nemá naplánovanou žádnou akci."
         }
         now={now}

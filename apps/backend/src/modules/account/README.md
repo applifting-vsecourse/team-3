@@ -15,10 +15,6 @@ Smazání v tomto pořadí (selhání v půlce nechá účet, který to může z
 
 Řádek uživatele zůstává kvůli cizím klíčům (akce, hodnocení, platby): proběhlé účasti, hodnocení a zprávy ukazují „Smazaný uživatel“. Veřejný profil smazaného účtu je 404 a seznamy přátel ho vynechávají (`deletedAt`). Migrace `notification_actor` přidává `Notification.actorId`; upozornění zapsaná před ní ho nemají a smazání je podle něj nenajde.
 
-## Neověřené účty (QA-A384)
-
-`UnverifiedAccountCleanupService` každou noc ve 4:30 smaže účty, které nikdo neověřil do 72 hodin od registrace. Adresa, na kterou se zaregistroval někdo cizí, se tak uvolní skutečnému majiteli. Takový účet nikdy neměl session (přihlásit se jde jen s ověřeným e-mailem, #236), takže se nic neztratí. Lhůta je 72 hodin, ne 24: znovu poslaný odkaz („Poslat odkaz znovu“, jde i bez session) platí 24 hodin od odeslání a úklid nevidí, kdy to bylo, protože odkazy BetterAuthu jsou tokeny, ne řádky. Kdo si nový odkaz nechá poslat později než 48 hodin po registraci, může o účet přijít dřív, než ho použije, a zaregistruje se znovu. Demo účty seedu na `@example.com` (Eva Malá ukazuje neověřený stav záměrně) se nemažou. Na tuhle doménu nejde doručit e-mail (RFC 2606), takže ji žádný skutečný účet mít nemůže.
-
 ## Pravidlo pro nová data
 
 Každá nová tabulka nebo sloupec s `userId` (nebo jiným odkazem na uživatele) patří do exportu (`domain/account-export.ts` + `exportRows`) i do mazání (`deleteAccount` / `anonymizedAccount`), včetně testů.
