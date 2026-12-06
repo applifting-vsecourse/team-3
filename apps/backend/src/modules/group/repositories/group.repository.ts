@@ -700,24 +700,24 @@ export class GroupRepository {
 
   /**
    * `approvePending`: the group became public, where only joining is approved,
-   * so the waiting requests become members in the same write.
+   * so the waiting requests become members in the same write. Returns who
+   * was let in that way, so each of them hears of it (QA-A094).
    */
   async updateGroup(
     id: string,
     patch: GroupPatch,
     { approvePending = false } = {},
-  ): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.group.update({ where: { id }, data: patch }),
-      ...(approvePending
-        ? [
-            this.prisma.groupMember.updateMany({
-              where: { groupId: id, status: 'pending' },
-              data: { status: 'active' },
-            }),
-          ]
-        : []),
-    ]);
+  ): Promise<string[]> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.group.update({ where: { id }, data: patch });
+      if (!approvePending) return [];
+      const approved = await tx.groupMember.updateManyAndReturn({
+        where: { groupId: id, status: 'pending' },
+        data: { status: 'active' },
+        select: { userId: true },
+      });
+      return approved.map((member) => member.userId);
+    });
   }
 }
 

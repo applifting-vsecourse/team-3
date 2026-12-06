@@ -189,10 +189,19 @@ export class GroupsService {
     const group = await this.getActiveGroup(id);
     await this.assertAdmin(id, userId, 'Skupinu může upravit jen její správce');
     await this.assertCatalogHas(patch);
-    await this.groupRepository.updateGroup(id, patch, {
+    const approved = await this.groupRepository.updateGroup(id, patch, {
       // in a public group only joining is approved, so nobody is left waiting
       approvePending: group.type === 'closed' && patch.type === 'public',
     });
+    // each of them hears they are in, as when an admin approves (QA-A094)
+    for (const memberId of approved) {
+      this.notifications.notify({
+        type: 'group-request-decided',
+        groupId: id,
+        userId: memberId,
+        outcome: 'approved',
+      });
+    }
     return this.getGroup(id, userId);
   }
 
