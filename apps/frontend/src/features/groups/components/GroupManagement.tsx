@@ -449,16 +449,20 @@ function MemberList({
   const candidates = members
     .filter((member) => member.role === "member")
     .map((member) => ({ userId: member.userId, name: personLabel(member) }))
-  const confirm = ({ userId, name }: { userId: string; name: string }) => {
-    transfer.mutate(userId, {
-      onSuccess: () => {
-        setIsHandingOver(false)
-        toast.success(`Správcem skupiny je teď ${name}`)
-        void navigate({ to: "/skupiny/$groupId", params: { groupId }, replace: true })
-      },
+  // mutateAsync, not mutate's callbacks (QA-A331, as #690): the refetched group says the viewer
+  // is no admin any more, the page swaps this list for its notice, and a callback of an
+  // unmounted component would never run — no toast, no way on (as DeactivateGroupButton)
+  const confirm = async ({ userId, name }: { userId: string; name: string }) => {
+    try {
+      await transfer.mutateAsync(userId)
+    } catch (error) {
       // the API's message says why (they left meanwhile, the group is inactive)
-      onError: (error: Error) => toast.error(error.message),
-    })
+      toast.error((error as Error).message)
+      return
+    }
+    setIsHandingOver(false)
+    toast.success(`Správcem skupiny je teď ${name}`)
+    void navigate({ to: "/skupiny/$groupId", params: { groupId }, replace: true })
   }
   return (
     <div

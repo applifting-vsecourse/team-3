@@ -23,7 +23,7 @@ type TransferAdminDialogProps = {
   onOpenChange: (open: boolean) => void
   /** The hand-over is on its way: no second confirmation, no closing. */
   isPending: boolean
-  onConfirm: (candidate: Candidate) => void
+  onConfirm: (candidate: Candidate) => unknown
 }
 
 /**
@@ -93,7 +93,9 @@ export function TransferAdminDialog({
           </DialogClose>
           <Button
             disabled={isPending || !picked}
-            onClick={() => (picked ? onConfirm(picked) : undefined)}
+            onClick={() => {
+              if (picked) void onConfirm(picked)
+            }}
           >
             {isPending ? <Loader2 className="animate-spin" /> : null}
             Předat správcovství
