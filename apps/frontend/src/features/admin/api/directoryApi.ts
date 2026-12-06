@@ -154,12 +154,24 @@ const summarySchema = z.object({
 })
 export type AdminSummary = z.infer<typeof summarySchema>
 
-export type ListParams<Filter extends string> = { filter: Filter; q?: string; page: number }
+export type ListParams<Filter extends string> = {
+  filter: Filter
+  q?: string
+  page: number
+  /** Only the events' list has „Lokalita“. */
+  localityId?: string
+}
 
-const searchParams = <Filter extends string>({ filter, q, page }: ListParams<Filter>) => ({
+const searchParams = <Filter extends string>({
+  filter,
+  q,
+  page,
+  localityId,
+}: ListParams<Filter>) => ({
   filter,
   page,
   ...(q ? { q } : {}),
+  ...(localityId ? { localityId } : {}),
 })
 
 export const directoryKeys = {
@@ -174,6 +186,9 @@ export const adminSummaryQueryOptions = (viewerId: string) =>
   queryOptions({
     queryKey: directoryKeys.summary(viewerId),
     queryFn: async () => summarySchema.parse(await api.get("admin/summary").json()),
+    // the header asks on every page: a minute is fresh enough, as each intervention (a decision,
+    // a deactivation, a block) invalidates adminKeys.all() and reads it again at once
+    staleTime: 60_000,
   })
 
 // keepPreviousData: paging or typing in the search keeps the list on screen until the next one

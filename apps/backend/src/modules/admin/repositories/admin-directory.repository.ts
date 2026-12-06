@@ -206,11 +206,12 @@ export class AdminDirectoryRepository {
     search: string | undefined,
     page: number,
     now: Date,
+    localityId?: string,
   ): Promise<DirectoryPage<DirectoryEvent, EventFilter>> {
     const reasons = reasonsByTarget(await this.openReports(), 'event');
     const reportedIds = [...reasons.keys()];
     const where = (f: EventFilter): Prisma.EventWhereInput =>
-      eventDirectoryWhere(f, search, reportedIds);
+      eventDirectoryWhere(f, search, reportedIds, localityId);
     const base = where(filter);
     // reported on top, then the nearest date: the coming ones soonest first, then the past
     const segments: [

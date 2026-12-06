@@ -51,6 +51,8 @@ export const directorySearchSchema = z.object({
   stav: z.string().optional().catch(undefined),
   q: z.string().optional().catch(undefined),
   strana: z.coerce.number().int().min(1).optional().catch(undefined),
+  /** The events' „Lokalita“: a locality's slug; a city includes its districts. */
+  lokalita: z.string().optional().catch(undefined),
   /** The row whose panel is open: an event's or a user's id. */
   id: z.string().optional().catch(undefined),
 })

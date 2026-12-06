@@ -37,6 +37,8 @@ type DirectoryListProps<Item> = {
   emptyText: string
   /** „nahlášené nahoře, pak nejbližší termín“: why the order is what it is. */
   orderText: string
+  /** A filter after the chips, e.g. the events' „Lokalita“. */
+  filter?: ReactNode
 }
 
 /**
@@ -53,6 +55,7 @@ export function DirectoryList<Item>({
   renderRow,
   emptyText,
   orderText,
+  filter,
 }: DirectoryListProps<Item>) {
   const data = query.data
   const navigate = useNavigate()
@@ -69,17 +72,23 @@ export function DirectoryList<Item>({
       }
       className="gap-4"
     >
-      <ChipTabs aria-label="Stav">
-        {chips.map((item) => (
-          <ChipTabsItem
-            key={item.value}
-            value={item.value}
-            count={data?.counts[item.filter]}
-          >
-            {item.label}
-          </ChipTabsItem>
-        ))}
-      </ChipTabs>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <ChipTabs
+          aria-label="Stav"
+          className={filter ? "w-auto" : undefined}
+        >
+          {chips.map((item) => (
+            <ChipTabsItem
+              key={item.value}
+              value={item.value}
+              count={data?.counts[item.filter]}
+            >
+              {item.label}
+            </ChipTabsItem>
+          ))}
+        </ChipTabs>
+        {filter}
+      </div>
       <TabsContent
         value={chip.value}
         className="flex flex-col gap-4"

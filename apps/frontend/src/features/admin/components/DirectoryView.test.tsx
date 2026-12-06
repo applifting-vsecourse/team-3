@@ -59,6 +59,17 @@ const responses: Record<string, unknown> = {
   "admin/summary": { openReports: 9, events: 540, groups: 30, users: 189 },
   "admin/events": page([event]),
   "admin/events/e1": eventDetail,
+  localities: [
+    { id: "l-praha", slug: "praha", name: "Praha", parentId: null, lat: 50.08, lng: 14.43 },
+    {
+      id: "l-praha-7",
+      slug: "praha-7",
+      name: "Praha 7",
+      parentId: "l-praha",
+      lat: 50.1,
+      lng: 14.43,
+    },
+  ],
 }
 
 const show = (search: DirectorySearch) =>
@@ -111,6 +122,24 @@ describe("DirectoryView (#353)", () => {
     await screen.findByRole("tab", { name: /Akce/ })
     expect(api.get).toHaveBeenCalledWith("admin/events", {
       searchParams: { filter: "hidden", page: 2, q: "běh" },
+    })
+  })
+
+  it("filters by the locality in the URL, a city with its districts (Figma S-02d)", async () => {
+    await show({ typ: "akce", lokalita: "praha" })
+
+    expect(await screen.findByRole("button", { name: /Praha/ })).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledWith("admin/events", {
+      searchParams: { filter: "all", page: 1, localityId: "l-praha" },
+    })
+  })
+
+  it("offers the locality on a light chip while none is picked", async () => {
+    await show({ typ: "akce" })
+
+    expect(await screen.findByRole("button", { name: /Celé Česko/ })).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledWith("admin/events", {
+      searchParams: { filter: "all", page: 1 },
     })
   })
 

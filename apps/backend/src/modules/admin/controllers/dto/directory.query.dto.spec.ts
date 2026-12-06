@@ -50,4 +50,13 @@ describe('the directory queries (#353)', () => {
       'q',
     ]);
   });
+
+  it('take a locality for the events, never an empty one', () => {
+    expect(
+      parse(AdminEventsQueryDto, { localityId: 'l-praha' }).invalid,
+    ).toEqual([]);
+    expect(parse(AdminEventsQueryDto, { localityId: '' }).invalid).toEqual([
+      'localityId',
+    ]);
+  });
 });

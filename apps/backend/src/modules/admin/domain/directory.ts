@@ -55,8 +55,14 @@ export const eventDirectoryWhere = (
   filter: EventFilter,
   search: string | undefined,
   reportedIds: readonly string[],
+  localityId?: string,
 ): Prisma.EventWhereInput => {
   const and: Prisma.EventWhereInput[] = [{ status: { not: 'deleted' } }];
+  // „Lokalita“: a city includes its districts, as on /akce (one level, the catalog has no deeper)
+  if (localityId)
+    and.push({
+      OR: [{ localityId }, { locality: { parentId: localityId } }],
+    });
   if (filter === 'published' || filter === 'hidden' || filter === 'cancelled')
     and.push({ status: filter });
   if (filter === 'reported') and.push({ id: { in: [...reportedIds] } });

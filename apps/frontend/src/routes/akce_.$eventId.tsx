@@ -12,6 +12,7 @@ import { PAGE } from "@/lib/pageLayout"
 import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
+import { adminKeys } from "@/features/admin/api/adminApi"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
@@ -115,6 +116,8 @@ function EventDetailPage() {
   const navigate = useNavigate()
   const { topovat, propagovat } = Route.useSearch()
   const queryClient = useQueryClient()
+  // a deactivation here changes Správa (#353): its lists, the panel and the header's count
+  const refreshAdmin = () => void queryClient.invalidateQueries({ queryKey: adminKeys.all() })
   // The organizer's e-mail opens the dialog (?topovat=1, #69; ?propagovat=1, #104): a visitor
   // signs in first and comes back to it (review #567).
   const toppingFrom = toppingSignInFrom({
@@ -355,18 +358,23 @@ function EventDetailPage() {
                     }
                     isModerating={hideEvent.isPending || unhideEvent.isPending}
                     onHide={(reason) =>
-                      hideEvent.mutateAsync(reason).then(
-                        () => toast.success("Akce je deaktivovaná."),
-                        (hideError: Error) => {
-                          toast.error(hideError.message)
-                          throw hideError
-                        },
-                      )
+                      hideEvent
+                        .mutateAsync(reason)
+                        .then(
+                          () => toast.success("Akce je deaktivovaná."),
+                          (hideError: Error) => {
+                            toast.error(hideError.message)
+                            throw hideError
+                          },
+                        )
+                        // Správa's lists and the header's count know it too (#353)
+                        .finally(refreshAdmin)
                     }
                     onUnhide={() =>
                       unhideEvent.mutate(undefined, {
                         onSuccess: () => toast.success("Akce je zase zveřejněná."),
                         onError: (unhideError) => toast.error(unhideError.message),
+                        onSettled: refreshAdmin,
                       })
                     }
                   />

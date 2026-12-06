@@ -34,6 +34,14 @@ describe('eventDirectoryWhere (#353)', () => {
     ).toContainEqual({ id: { in: ['e1'] } });
   });
 
+  it('„Lokalita“: a city includes its districts, as on /akce', () => {
+    expect(
+      eventDirectoryWhere('all', undefined, [], 'l-praha').AND,
+    ).toContainEqual({
+      OR: [{ localityId: 'l-praha' }, { locality: { parentId: 'l-praha' } }],
+    });
+  });
+
   it('searches the title, the place and the organizer, case-insensitive', () => {
     const where = eventDirectoryWhere('all', 'dvořák', []);
     const search = (where.AND as object[])[1] as { OR: object[] };

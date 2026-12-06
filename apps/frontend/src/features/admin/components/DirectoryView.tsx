@@ -1,11 +1,15 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { CalendarDays, UserRound, Users } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import { LocalityFilter } from "@/components/LocalityFilter/LocalityFilter"
 import { SearchField } from "@/components/SearchField/SearchField"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { localitiesQueryOptions } from "@/lib/catalog/catalogQueryOptions"
+import type { Locality } from "@/lib/catalog/catalogSchemas"
+import { ALL_LOCALITIES_SLUG } from "@/lib/catalog/localityOptions"
 import { cn } from "@/lib/utils"
 
 import {
@@ -32,6 +36,7 @@ import { EventPanel } from "@/features/admin/components/EventPanel"
 import { UserPanel } from "@/features/admin/components/UserPanel"
 import {
   chipOf,
+  countLabel,
   EVENT_CHIPS,
   GROUP_CHIPS,
   USER_CHIPS,
@@ -197,17 +202,35 @@ function SwitchItem({
   )
 }
 
+const localityIdOf = (slug: string | undefined, localities: Locality[] | undefined) =>
+  slug ? localities?.find((locality) => locality.slug === slug)?.id : undefined
+
 function EventsList({ viewerId, search }: { viewerId: string; search: DirectorySearch }) {
   const chip = chipOf(EVENT_CHIPS, search.stav)
-  const query = useQuery(
-    adminEventsQueryOptions(viewerId, {
+  const localities = useQuery(localitiesQueryOptions()).data
+  const localityId = localityIdOf(search.lokalita, localities)
+  const query = useQuery({
+    ...adminEventsQueryOptions(viewerId, {
       filter: chip.filter,
       q: search.q,
       page: search.strana ?? 1,
+      localityId,
     }),
-  )
+    // a locality in the URL waits for the catalog, never all of Czechia for a moment
+    enabled: !search.lokalita || localities !== undefined,
+  })
   return (
     <DirectoryList
+      filter={
+        localities ? (
+          <EventLocalityFilter
+            viewerId={viewerId}
+            search={search}
+            filter={chip.filter}
+            localities={localities}
+          />
+        ) : null
+      }
       search={search}
       chips={EVENT_CHIPS}
       chip={chip}
@@ -223,6 +246,57 @@ function EventsList({ viewerId, search }: { viewerId: string; search: DirectoryS
       )}
       emptyText="Žádná akce neodpovídá hledání a filtru."
       orderText="nahlášené nahoře, pak nejbližší termín"
+    />
+  )
+}
+
+/**
+ * „Lokalita“ after the events' chips (Figma S-02d): the picker of /akce, a city with its
+ * districts; its button counts the events the pick would show.
+ */
+function EventLocalityFilter({
+  viewerId,
+  search,
+  filter,
+  localities,
+}: {
+  viewerId: string
+  search: DirectorySearch
+  filter: (typeof EVENT_CHIPS)[number]["filter"]
+  localities: Locality[]
+}) {
+  const navigate = useNavigate()
+  const [draft, setDraft] = useState<string>()
+  const draftId = draft === ALL_LOCALITIES_SLUG ? undefined : localityIdOf(draft, localities)
+  const preview = useQuery({
+    ...adminEventsQueryOptions(viewerId, { filter, q: search.q, page: 1, localityId: draftId }),
+    enabled: draft !== undefined,
+  })
+  const total = draft === undefined || preview.isPending ? undefined : preview.data?.total
+  const pick = (slug: string | undefined) =>
+    void navigate({
+      to: ROUTES.adminDirectory,
+      search: {
+        ...search,
+        lokalita: slug === ALL_LOCALITIES_SLUG ? undefined : slug,
+        strana: undefined,
+        id: undefined,
+      },
+      replace: true,
+    })
+  return (
+    <LocalityFilter
+      value={search.lokalita}
+      localities={localities}
+      onChange={(slug) => pick(slug)}
+      onDraftChange={(next) => setDraft(next?.slug)}
+      applyLabel={
+        total === undefined
+          ? "Zobrazit akce"
+          : `Zobrazit ${countLabel(total, ["akci", "akce", "akcí"])}`
+      }
+      // no locality is all of Czechia, on a light chip: it filters nothing
+      localityDefault={{ isDefault: search.lokalita === undefined, onReset: () => pick(undefined) }}
     />
   )
 }

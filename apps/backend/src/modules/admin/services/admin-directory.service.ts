@@ -28,13 +28,14 @@ export class AdminDirectoryService {
   }
 
   events(
-    query: ListQuery<EventFilter>,
+    query: ListQuery<EventFilter> & { localityId?: string },
   ): Promise<DirectoryPage<DirectoryEvent, EventFilter>> {
     return this.directory.listEvents(
       query.filter,
       normaliseSearch(query.q),
       query.page,
       new Date(),
+      query.localityId,
     );
   }
 

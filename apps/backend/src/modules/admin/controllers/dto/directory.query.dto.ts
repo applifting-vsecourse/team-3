@@ -11,6 +11,7 @@ import { Type } from 'class-transformer';
 import {
   IsIn,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Max,
@@ -44,6 +45,16 @@ export class AdminEventsQueryDto extends DirectoryQueryDto {
   @IsOptional()
   @IsIn(EVENT_FILTERS)
   filter: EventFilter = 'all';
+
+  @ApiPropertyOptional({
+    description:
+      'Only events in this locality (GET /localities): a city includes all its districts, a district only itself',
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  localityId?: string;
 }
 
 export class AdminUsersQueryDto extends DirectoryQueryDto {
