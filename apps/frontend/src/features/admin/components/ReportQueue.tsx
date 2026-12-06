@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link, useNavigate } from "@tanstack/react-router"
-import { RefreshCw } from "lucide-react"
+import { useNavigate } from "@tanstack/react-router"
+import { History, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -27,6 +27,8 @@ import {
   type QueueTarget,
 } from "@/features/admin/api/reportQueueApi"
 import { DismissDialog } from "@/features/admin/components/DismissDialog"
+import { ModerationHistory } from "@/features/admin/components/ModerationHistory"
+import { Pages } from "@/features/admin/components/Pages"
 import { QUEUE_GRID, ReportTargetRow } from "@/features/admin/components/ReportTargetRow"
 import { countLabel } from "@/features/admin/lib/directory"
 import {
@@ -56,20 +58,25 @@ export function ReportQueue({ viewerId, search, decisions }: ReportQueueProps) {
   const params = queueParams(search)
   const query = useQuery(reportQueueQueryOptions(viewerId, params))
   const data = query.data
-  const isOpenStatus = params.status === "open"
+  const isHistory = search.stav === "historie"
+  const isOpenStatus = !isHistory && params.status === "open"
   const go = (next: Partial<ReportQueueSearch>) =>
     void navigate({ to: ROUTES.admin, search: { ...search, ...next }, replace: true })
   const statusChip = STATUS_CHIPS.find((item) => item.status === params.status)!
+  const tab = isHistory ? "historie" : statusChip.value
 
   return (
     <Tabs
-      value={statusChip.value}
-      // another status: its own rows, from the first page, none expanded
+      value={tab}
+      // another status: its own rows, from the first page, none expanded, no history filters
       onValueChange={(stav) =>
         go({
           stav: stav === "otevrena" ? undefined : (stav as ReportQueueSearch["stav"]),
           strana: undefined,
           otevreny: undefined,
+          filtr: undefined,
+          obdobi: undefined,
+          q: undefined,
         })
       }
       className="gap-4"
@@ -88,27 +95,44 @@ export function ReportQueue({ viewerId, search, decisions }: ReportQueueProps) {
               {item.label}
             </ChipTabsItem>
           ))}
+          <ChipTabsItem value="historie">
+            <History />
+            Historie zásahů
+          </ChipTabsItem>
         </ChipTabs>
-        <TypeChips
-          value={TYPE_CHIPS.find((item) => item.type === params.type)!.value}
-          onChange={(typ) =>
-            go({
-              typ: typ === "vse" ? undefined : (typ as ReportQueueSearch["typ"]),
-              strana: undefined,
-              otevreny: undefined,
-            })
-          }
-        />
-        <SortChip
-          value={SORTS.find((item) => item.sort === params.sort)!.value}
-          onChange={(razeni) =>
-            go({
-              razeni: razeni === "nejstarsi" ? undefined : (razeni as ReportQueueSearch["razeni"]),
-              strana: undefined,
-            })
-          }
-        />
+        {isHistory ? null : (
+          <>
+            <TypeChips
+              value={TYPE_CHIPS.find((item) => item.type === params.type)!.value}
+              onChange={(typ) =>
+                go({
+                  typ: typ === "vse" ? undefined : (typ as ReportQueueSearch["typ"]),
+                  strana: undefined,
+                  otevreny: undefined,
+                })
+              }
+            />
+            <SortChip
+              value={SORTS.find((item) => item.sort === params.sort)!.value}
+              onChange={(razeni) =>
+                go({
+                  razeni:
+                    razeni === "nejstarsi" ? undefined : (razeni as ReportQueueSearch["razeni"]),
+                  strana: undefined,
+                })
+              }
+            />
+          </>
+        )}
       </div>
+      <TabsContent value="historie">
+        {isHistory ? (
+          <ModerationHistory
+            viewerId={viewerId}
+            search={search}
+          />
+        ) : null}
+      </TabsContent>
       <TabsContent
         value={statusChip.value}
         className="flex flex-col gap-4"
@@ -323,68 +347,11 @@ function Rows({ data, search, isPlaceholder, isSelectable, decisions, onToggle }
       </div>
       <Pages
         search={search}
+        label="Stránky nahlášení"
         page={data.page}
         pageSize={data.pageSize}
         total={data.total}
       />
     </div>
-  )
-}
-
-function Pages({
-  search,
-  page,
-  pageSize,
-  total,
-}: {
-  search: ReportQueueSearch
-  page: number
-  pageSize: number
-  total: number
-}) {
-  if (total <= pageSize) return null
-  const from = (page - 1) * pageSize + 1
-  const to = Math.min(page * pageSize, total)
-  return (
-    <nav
-      aria-label="Stránky nahlášení"
-      className="flex flex-wrap items-center justify-between gap-3"
-    >
-      <p className="text-sm text-muted-foreground">
-        {from}–{to} z {total}
-      </p>
-      <div className="flex gap-2">
-        {page > 1 ? (
-          <Button
-            variant="outline"
-            asChild
-          >
-            <Link
-              to={ROUTES.admin}
-              search={{
-                ...search,
-                strana: page - 1 === 1 ? undefined : page - 1,
-                otevreny: undefined,
-              }}
-            >
-              Předchozí
-            </Link>
-          </Button>
-        ) : null}
-        {to < total ? (
-          <Button
-            variant="outline"
-            asChild
-          >
-            <Link
-              to={ROUTES.admin}
-              search={{ ...search, strana: page + 1, otevreny: undefined }}
-            >
-              Další
-            </Link>
-          </Button>
-        ) : null}
-      </div>
-    </nav>
   )
 }

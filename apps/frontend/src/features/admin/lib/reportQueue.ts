@@ -43,13 +43,22 @@ export const SORTS = [
   { value: "nejvic", sort: "most", label: "Nejvíc nahlášení" },
 ] as const satisfies readonly { value: string; sort: QueueSort; label: string }[]
 
-/** /sprava: the chips, the order, the page and the expanded row (`event:…`). */
+/**
+ * /sprava: the chips, the order, the page and the expanded row (`event:…`); `stav=historie` is
+ * the history of interventions with its own chip, period and search (#71, Figma S-01h).
+ */
 export const reportQueueSearchSchema = z.object({
-  stav: z.enum(["otevrena", "vyrizena", "zamitnuta"]).optional().catch(undefined),
+  stav: z.enum(["otevrena", "vyrizena", "zamitnuta", "historie"]).optional().catch(undefined),
   typ: z.enum(["vse", "akce", "skupiny", "uzivatele", "hodnoceni"]).optional().catch(undefined),
   razeni: z.enum(["nejstarsi", "nejnovejsi", "nejvic"]).optional().catch(undefined),
   strana: z.coerce.number().int().min(1).optional().catch(undefined),
   otevreny: z.string().optional().catch(undefined),
+  filtr: z
+    .enum(["akce", "skupiny", "uzivatele", "hodnoceni", "zamitnuti", "vracene"])
+    .optional()
+    .catch(undefined),
+  obdobi: z.enum(["7-dni", "30-dni", "90-dni"]).optional().catch(undefined),
+  q: z.string().trim().max(100).optional().catch(undefined),
 })
 export type ReportQueueSearch = z.infer<typeof reportQueueSearchSchema>
 
