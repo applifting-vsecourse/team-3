@@ -456,9 +456,14 @@ export class EventsService {
     viewerId: string | null,
     now: Date = new Date(),
   ): Promise<GroupEvents> {
-    const standing = viewerId
-      ? await this.eventRepository.findGroupStanding(groupId, viewerId)
-      : null;
+    const [exists, standing] = await Promise.all([
+      this.eventRepository.groupExists(groupId),
+      viewerId
+        ? this.eventRepository.findGroupStanding(groupId, viewerId)
+        : null,
+    ]);
+    // no such group: 404 as on its page, not two empty lists (QA-A067)
+    if (!exists) throw new NotFoundException('Skupina neexistuje');
     // a group that blocked the viewer shows them none of its events (#63)
     if (standing === 'blocked') return { upcoming: [], past: [] };
     const includeMembersOnly = standing === 'admin' || standing === 'member';
