@@ -48,8 +48,8 @@ describe("PageBand", () => {
     expect(heading.previousElementSibling).toHaveTextContent("JN")
   })
 
-  it("Správa leaves out the logo mark before the title (Figma S-01–S-03)", async () => {
-    await renderWithRouter(
+  it("Správa leaves out the logo mark and the phone's corner motif (Figma S-01–S-03)", async () => {
+    const { container } = await renderWithRouter(
       <PageBand
         variant="section"
         title="Správa HobbyHubu"
@@ -59,6 +59,10 @@ describe("PageBand", () => {
 
     const heading = screen.getByRole("heading", { level: 1, name: "Správa HobbyHubu" })
     expect(heading.previousElementSibling).toBeNull()
+    // the desktop's big motif stays, the phone's corner one (md:hidden) is gone
+    const motifs = motifBoxes(container)
+    expect(motifs).toHaveLength(1)
+    expect(motifs[0]).not.toHaveClass("md:hidden")
   })
 
   it("the logo motif is decoration", async () => {

@@ -20,8 +20,9 @@ type PageBandProps = {
   /** `section`: „Plná parta“ where the page is about the groups you are in (Figma A-07, C-01). */
   isMarkFull?: boolean
   /**
-   * `section`: false leaves out the logo mark before the title, the motif stays — Správa
-   * HobbyHubu (Figma S-01–S-03, Popis obrazovky: „u nadpisu pásu bez loga“).
+   * `section`: false leaves out the logo mark before the title and the phone's corner motif;
+   * the desktop's big motif stays — Správa HobbyHubu (Figma S-01–S-03 and their phone frames,
+   * Popis obrazovky: „u nadpisu pásu bez loga“).
    */
   hasMark?: boolean
   /**
@@ -201,7 +202,7 @@ export function PageBand({
       {/* a section's band on a phone too (#298), above its tabs: the mark and the title are short */}
       {/* /akce keeps its action in the band on a phone too: there the corner's lime ring would sit
           behind the lime button (review #421); Moje's action floats on a phone, its motif stays */}
-      {isSection && !isActionBesideLiftedMotif ? (
+      {isSection && hasMark && !isActionBesideLiftedMotif ? (
         <CornerMotif
           isSection
           isAboveTabs={hasTabs}

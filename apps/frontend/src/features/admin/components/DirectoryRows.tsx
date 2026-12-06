@@ -94,7 +94,8 @@ export function EventRow({ event, search }: { event: DirectoryEvent; search: Dir
       >
         <Cell className="flex flex-col">
           <span className="font-semibold text-foreground">{event.title}</span>
-          <span className="text-caption text-muted-foreground">{event.activity}</span>
+          {/* a phone's row leaves the activity out (Figma S-02): who, when and where come next */}
+          <span className="text-caption text-muted-foreground max-lg:hidden">{event.activity}</span>
         </Cell>
         <Cell>
           <span className="lg:hidden">Pořádá </span>

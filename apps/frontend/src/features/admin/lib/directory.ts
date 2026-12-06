@@ -119,9 +119,8 @@ export const eventAttention = (event: DirectoryEvent): string | null => {
   if (event.status === "hidden") {
     return event.hidden ? interventionLabel("Deaktivace", event.hidden) : "Deaktivováno"
   }
-  if (event.status === "cancelled") {
-    return event.cancelledAt ? `Zrušeno ${shortDateLabel(event.cancelledAt)}` : "Zrušeno"
-  }
+  // only the organizer cancels (the superadmin deactivates): Figma S-02d, the criterion of #353
+  if (event.status === "cancelled") return "Zrušeno organizátorem"
   return null
 }
 

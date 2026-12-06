@@ -71,107 +71,111 @@ export function DirectoryView({ viewerId, search, eventActions, userActions }: D
   // groups open their own page: no panel
   const panelId = type === "skupiny" ? undefined : search.id
 
-  return (
-    <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-      <div className={cn("flex min-w-0 flex-1 flex-col", panelId && "max-lg:hidden")}>
-        <Tabs
-          value={type}
-          className="gap-4"
-          onValueChange={(typ) =>
-            void navigate({
-              to: ROUTES.adminDirectory,
-              // another list: its own chips, search and page
-              search: { typ: typ as DirectoryType },
-              replace: true,
-            })
-          }
-        >
-          <TabsList
-            aria-label="Co hledáš"
-            className="h-11 w-full border border-control-border bg-muted sm:w-fit"
-          >
-            <SwitchItem
-              value="akce"
-              icon={<CalendarDays />}
-              label="Akce"
-              count={summary.data?.events}
-            />
-            <SwitchItem
-              value="skupiny"
-              icon={<Users />}
-              label="Skupiny"
-              count={summary.data?.groups}
-            />
-            <SwitchItem
-              value="lide"
-              icon={<UserRound />}
-              label="Lidé"
-              count={summary.data?.users}
-            />
-          </TabsList>
-          <TabsContent
-            value={type}
-            className="flex flex-col gap-4"
-          >
-            <SearchField
-              // a new field for another list: its own text
-              key={type}
-              value={search.q}
-              onChange={(q) =>
-                void navigate({
-                  to: ROUTES.adminDirectory,
-                  search: { ...search, q, strana: undefined },
-                  replace: true,
-                })
-              }
-              label={SEARCH_LABELS[type]}
-              className="w-full lg:max-w-md"
-            />
-            {type === "akce" ? (
-              <EventsList
-                viewerId={viewerId}
-                search={search}
-              />
-            ) : type === "lide" ? (
-              <UsersList
-                viewerId={viewerId}
-                search={search}
-              />
-            ) : (
-              <GroupsList
-                viewerId={viewerId}
-                search={search}
-              />
-            )}
-          </TabsContent>
-        </Tabs>
-      </div>
-      {panelId ? (
-        <aside
-          aria-label="Detail"
-          className="flex flex-col lg:sticky lg:top-24 lg:w-100 lg:shrink-0 lg:rounded-2xl lg:border lg:border-card-border lg:bg-card lg:p-6"
-        >
-          {type === "akce" ? (
-            <EventPanel
-              key={panelId}
-              viewerId={viewerId}
-              eventId={panelId}
-              search={search}
-              actions={eventActions}
-            />
-          ) : (
-            <UserPanel
-              key={panelId}
-              viewerId={viewerId}
-              userId={panelId}
-              search={search}
-              actions={userActions}
-            />
-          )}
-        </aside>
-      ) : null}
-    </div>
+  const searchField = (
+    <SearchField
+      // a new field for another list: its own text
+      key={type}
+      value={search.q}
+      onChange={(q) =>
+        void navigate({
+          to: ROUTES.adminDirectory,
+          search: { ...search, q, strana: undefined },
+          replace: true,
+        })
+      }
+      label={SEARCH_LABELS[type]}
+      className="w-full md:max-w-md xl:w-80 xl:max-w-none xl:shrink-0"
+    />
   )
+
+  const panel = panelId ? (
+    <aside
+      aria-label="Detail"
+      className="flex flex-col lg:sticky lg:top-24 lg:w-100 lg:shrink-0 lg:rounded-2xl lg:border lg:border-card-border lg:bg-card lg:p-6"
+    >
+      {type === "akce" ? (
+        <EventPanel
+          key={panelId}
+          viewerId={viewerId}
+          eventId={panelId}
+          search={search}
+          actions={eventActions}
+        />
+      ) : (
+        <UserPanel
+          key={panelId}
+          viewerId={viewerId}
+          userId={panelId}
+          search={search}
+          actions={userActions}
+        />
+      )}
+    </aside>
+  ) : null
+
+  const listProps = { viewerId, search, searchField, panel }
+
+  return (
+    <Tabs
+      value={type}
+      className="gap-4"
+      onValueChange={(typ) =>
+        void navigate({
+          to: ROUTES.adminDirectory,
+          // another list: its own chips, search and page
+          search: { typ: typ as DirectoryType },
+          replace: true,
+        })
+      }
+    >
+      <TabsList
+        aria-label="Co hledáš"
+        className={cn(
+          "h-11 w-full border border-control-border bg-muted sm:w-fit",
+          // a phone shows the open row's panel alone
+          panelId && "max-lg:hidden",
+        )}
+      >
+        <SwitchItem
+          value="akce"
+          icon={<CalendarDays />}
+          label="Akce"
+          count={summary.data?.events}
+        />
+        <SwitchItem
+          value="skupiny"
+          icon={<Users />}
+          label="Skupiny"
+          count={summary.data?.groups}
+        />
+        <SwitchItem
+          value="lide"
+          icon={<UserRound />}
+          label="Lidé"
+          count={summary.data?.users}
+        />
+      </TabsList>
+      <TabsContent
+        value={type}
+        className="flex flex-col gap-4"
+      >
+        {type === "akce" ? (
+          <EventsList {...listProps} />
+        ) : type === "lide" ? (
+          <UsersList {...listProps} />
+        ) : (
+          <GroupsList {...listProps} />
+        )}
+      </TabsContent>
+    </Tabs>
+  )
+}
+
+type ListProps = {
+  viewerId: string
+  search: DirectorySearch
+  searchField: ReactNode
+  panel: ReactNode
 }
 
 function SwitchItem({
@@ -191,7 +195,8 @@ function SwitchItem({
       // the active one on a card with its edge, not the kit's shadow (DESIGN.md › Surfaces)
       className="h-9 gap-1.5 px-3 data-[state=active]:border-control-border data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none"
     >
-      {icon}
+      {/* a phone's switch is the words alone (Figma S-02), they fill its width */}
+      <span className="contents max-sm:hidden">{icon}</span>
       {label}
       {/* the space keeps „Akce 540“ apart for a screen reader; flex ignores it */}
       {count === undefined ? null : " "}
@@ -205,7 +210,7 @@ function SwitchItem({
 const localityIdOf = (slug: string | undefined, localities: Locality[] | undefined) =>
   slug ? localities?.find((locality) => locality.slug === slug)?.id : undefined
 
-function EventsList({ viewerId, search }: { viewerId: string; search: DirectorySearch }) {
+function EventsList({ viewerId, search, searchField, panel }: ListProps) {
   const chip = chipOf(EVENT_CHIPS, search.stav)
   const localities = useQuery(localitiesQueryOptions()).data
   const localityId = localityIdOf(search.lokalita, localities)
@@ -221,6 +226,8 @@ function EventsList({ viewerId, search }: { viewerId: string; search: DirectoryS
   })
   return (
     <DirectoryList
+      searchField={searchField}
+      panel={panel}
       filter={
         localities ? (
           <EventLocalityFilter
@@ -301,7 +308,7 @@ function EventLocalityFilter({
   )
 }
 
-function UsersList({ viewerId, search }: { viewerId: string; search: DirectorySearch }) {
+function UsersList({ viewerId, search, searchField, panel }: ListProps) {
   const chip = chipOf(USER_CHIPS, search.stav)
   const query = useQuery(
     adminUsersQueryOptions(viewerId, {
@@ -312,6 +319,8 @@ function UsersList({ viewerId, search }: { viewerId: string; search: DirectorySe
   )
   return (
     <DirectoryList
+      searchField={searchField}
+      panel={panel}
       search={search}
       chips={USER_CHIPS}
       chip={chip}
@@ -331,7 +340,7 @@ function UsersList({ viewerId, search }: { viewerId: string; search: DirectorySe
   )
 }
 
-function GroupsList({ viewerId, search }: { viewerId: string; search: DirectorySearch }) {
+function GroupsList({ viewerId, search, searchField, panel }: ListProps) {
   const chip = chipOf(GROUP_CHIPS, search.stav)
   const query = useQuery(
     adminGroupsQueryOptions(viewerId, {
@@ -342,6 +351,8 @@ function GroupsList({ viewerId, search }: { viewerId: string; search: DirectoryS
   )
   return (
     <DirectoryList
+      searchField={searchField}
+      panel={panel}
       search={search}
       chips={GROUP_CHIPS}
       chip={chip}

@@ -99,7 +99,13 @@ describe("labels of a row (#353, Figma S-02)", () => {
         openReports: { count: 1, reasons: [{ reason: "spam", count: 1 }] },
       }),
     ).toBe("1 nahlášení: spam")
-    expect(eventAttention({ ...event, status: "cancelled", cancelledAt: null })).toBe("Zrušeno")
+    expect(
+      eventAttention({
+        ...event,
+        status: "cancelled",
+        cancelledAt: new Date("2026-12-06T09:00:00.000Z"),
+      }),
+    ).toBe("Zrušeno organizátorem")
   })
 
   it("says the occupancy as everywhere else", () => {
