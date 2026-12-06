@@ -84,16 +84,16 @@ describe("ModerationHistory (#71, Figma S-01hd, S-01h)", () => {
 
     const rows = await screen.findAllByRole("listitem")
     expect(rows).toHaveLength(3)
-    expect(within(rows[0]).getByText("Blokace uživatele")).toBeInTheDocument()
-    expect(within(rows[0]).getByRole("link", { name: "Karel Svoboda" })).toHaveAttribute(
+    expect(within(rows[0]!).getByText("Blokace uživatele")).toBeInTheDocument()
+    expect(within(rows[0]!).getByRole("link", { name: "Karel Svoboda" })).toHaveAttribute(
       "href",
       "/uzivatele/u1",
     )
-    expect(within(rows[0]).getByText("„Výhrůžky účastníkům na akci.“")).toBeInTheDocument()
-    expect(within(rows[0]).getAllByText("Platí").length).toBeGreaterThan(0)
-    expect(within(rows[1]).getByText("Zamítnutí nahlášení")).toBeInTheDocument()
-    expect(within(rows[1]).getByText("bez důvodu")).toBeInTheDocument()
-    expect(within(rows[2]).getAllByText("Vráceno 20. 11. 18:06").length).toBeGreaterThan(0)
+    expect(within(rows[0]!).getByText("„Výhrůžky účastníkům na akci.“")).toBeInTheDocument()
+    expect(within(rows[0]!).getAllByText("Platí").length).toBeGreaterThan(0)
+    expect(within(rows[1]!).getByText("Zamítnutí nahlášení")).toBeInTheDocument()
+    expect(within(rows[1]!).getByText("bez důvodu")).toBeInTheDocument()
+    expect(within(rows[2]!).getAllByText("Vráceno 20. 11. 18:06").length).toBeGreaterThan(0)
   })
 
   it("„Vrátit“ only where it can go back, and it reverts", async () => {
@@ -101,7 +101,7 @@ describe("ModerationHistory (#71, Figma S-01hd, S-01h)", () => {
 
     const buttons = await screen.findAllByRole("button", { name: /^Vrátit/ })
     expect(buttons).toHaveLength(1)
-    await userEvent.click(buttons[0])
+    await userEvent.click(buttons[0]!)
 
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("admin/actions/a1/revert"))
   })
