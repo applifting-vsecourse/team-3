@@ -5,6 +5,7 @@ import "@/styles/global.css"
 
 import { ROUTES } from "@/app/routes"
 import { BottomNav } from "@/components/BottomNav/BottomNav"
+import { RouteAnnouncer } from "@/components/RouteAnnouncer/RouteAnnouncer"
 import { useToastClearance } from "@/components/Toast/useToastClearance"
 import { Toaster } from "@/components/ui/sonner"
 
@@ -59,6 +60,8 @@ function RootComponent() {
       {/* what the link in the verification e-mail did, over any page (#155) */}
       <EmailVerifiedDialog />
       <AgeConfirmationDialog />
+      {/* a screen reader hears which page opened (QA-A171) */}
+      <RouteAnnouncer />
       {/* PO 26. 11. („Pohrajte si s toast notifikacemi, obsahují butony a jsou ve zvláštních
           místech“): one calm place for every toast, as most apps keep them — bottom right on
           desktop, bottom on a phone just above the bottom navigation (64 px + a gap), never

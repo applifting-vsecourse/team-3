@@ -281,7 +281,12 @@ describe("Moje: Akce and Skupiny (#304)", () => {
 
     expect(app.state.location.pathname).toBe("/moje/skupiny")
     expect(await tab(/Spravuju · 1/)).toHaveAttribute("aria-selected", "true")
-    expect(screen.getByRole("status")).toHaveTextContent("1 žádost o členství čeká na schválení")
+    // the route announcer is a status region too (QA-A171)
+    expect(
+      screen
+        .getAllByRole("status")
+        .some((region) => region.textContent?.includes("1 žádost o členství čeká na schválení")),
+    ).toBe(true)
     expect(screen.getByRole("link", { name: "Založit skupinu" })).toHaveAttribute(
       "href",
       "/skupiny/nova",
