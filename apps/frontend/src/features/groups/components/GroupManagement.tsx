@@ -445,19 +445,23 @@ function MemberList({
   const listRef = useRef<HTMLDivElement>(null)
   const transfer = useTransferAdmin(groupId)
   const [handingTo, setHandingTo] = useState<GroupMemberEntry | null>(null)
-  const confirm = () => {
+  // mutateAsync, not mutate's callbacks (QA-A331): the refetched group says the viewer is no
+  // admin any more, the page swaps this list for its notice, and a callback of an unmounted
+  // component would never run — no toast, no way on (as DeactivateGroupButton)
+  const confirm = async () => {
     if (!handingTo) return
     const { userId } = handingTo
     const name = personLabel(handingTo)
-    transfer.mutate(userId, {
-      onSuccess: () => {
-        setHandingTo(null)
-        toast.success(`Správcem skupiny je teď ${name}`)
-        void navigate({ to: "/skupiny/$groupId", params: { groupId }, replace: true })
-      },
+    try {
+      await transfer.mutateAsync(userId)
+    } catch (error) {
       // the API's message says why (they left meanwhile, the group is inactive)
-      onError: (error: Error) => toast.error(error.message),
-    })
+      toast.error((error as Error).message)
+      return
+    }
+    setHandingTo(null)
+    toast.success(`Správcem skupiny je teď ${name}`)
+    void navigate({ to: "/skupiny/$groupId", params: { groupId }, replace: true })
   }
   return (
     <div

@@ -162,12 +162,26 @@ export const useDecideRequest = (groupId: string) =>
 
 /**
  * „Předat správcovství“ (#466): the member becomes the group's admin and the viewer a member,
- * who may then leave. The group's detail (the viewer's role) and its members refetch.
+ * who may then leave. The group's detail (the viewer's role) refetches; its members don't,
+ * as after deactivating: the viewer is no admin any more, so the API would answer 403 and the
+ * management would show „Zkontroluj připojení“ for a hand-over that went through (QA-A331).
  */
-export const useTransferAdmin = (groupId: string) =>
-  useMembershipMutation(groupId, (userId: string) =>
-    api.post(`groups/${groupId}/members/${encodeURIComponent(userId)}/admin`),
-  )
+export function useTransferAdmin(groupId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (userId: string) =>
+      api.post(`groups/${groupId}/members/${encodeURIComponent(userId)}/admin`),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: groupKeys.detail(groupId),
+          predicate: (query) => query.queryKey[3] !== "members",
+        }),
+        queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: HOME_KEY }),
+      ]),
+  })
+}
 
 /**
  * „Odebrat ze skupiny“ and „Zablokovat“ (#63): a member — or for a block an applicant too —
