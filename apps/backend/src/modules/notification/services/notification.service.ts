@@ -649,8 +649,8 @@ export class NotificationService {
 
   /**
    * Who each kind goes to (B-041): the participants hear of the decision on
-   * their request, of a change and of a cancellation; the organizer of a new
-   * request and of somebody leaving. Nobody gets a mail about what they did
+   * their request, of a change and of a cancellation; whoever runs the event
+   * (its organizer, a group's admins) of a new request and of somebody leaving. Nobody gets a mail about what they did
    * themselves.
    */
   private async audienceOf(
@@ -715,13 +715,9 @@ export class NotificationService {
           ),
           person: null,
         };
-      case 'request-received':
-      case 'participant-joined':
-      case 'participant-left': {
-        const personId =
-          notification.type === 'request-received'
-            ? notification.applicantId
-            : notification.participantId;
+      // a sign-up to an open event: the organizer's own choice of e-mail (#86), so theirs only
+      case 'participant-joined': {
+        const personId = notification.participantId;
         if (personId === event.organizerId) {
           return { recipients: [], person: null };
         }
@@ -729,6 +725,23 @@ export class NotificationService {
           this.repository.findRecipients([event.organizerId]),
           this.personNameFor([event.organizerId], personId),
         ]);
+        return { recipients, person: name ? { name } : null };
+      }
+      // whoever can decide the request or fill the place, the group's admins too (QA-A330)
+      case 'request-received':
+      case 'participant-left': {
+        const personId =
+          notification.type === 'request-received'
+            ? notification.applicantId
+            : notification.participantId;
+        const recipients = (
+          await this.repository.findEventManagers(event.id)
+        ).filter(({ id }) => id !== personId);
+        if (recipients.length === 0) return { recipients, person: null };
+        const name = await this.personNameFor(
+          recipients.map(({ id }) => id),
+          personId,
+        );
         return { recipients, person: name ? { name } : null };
       }
     }
