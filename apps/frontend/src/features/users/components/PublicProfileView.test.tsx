@@ -41,6 +41,10 @@ const card = (event: PublicOrganizedEvent) => (
 // the events feature's EventCard, whose badges EventCard.test.tsx checks
 const upcomingCard = (event: PublicUpcomingEvent) => <a href={`/akce/${event.id}`}>{event.title}</a>
 
+/** The tabs on the band's edge (N46): O mně is open first. */
+const openTab = (name: "O mně" | "Akce" | "Hodnocení") =>
+  userEvent.setup().click(screen.getByRole("tab", { name }))
+
 describe("public profile", () => {
   it("shows only public identity, interests and empty ratings; hides absent organized-event history", async () => {
     await renderWithRouter(
@@ -55,19 +59,28 @@ describe("public profile", () => {
     // who it is sits in the dark band with the way back (DESIGN.md › Layout)
     expect(name.closest(".on-hero")).not.toBeNull()
     expect(screen.getByRole("link", { name: "Všechny akce" })).toHaveAttribute("href", "/akce")
-    expect(screen.getByText("Běh").closest(".on-hero")).not.toBeNull()
-    // no ratings at all: said once in the band, the empty rating sections left out (#528)
-    expect(screen.getByText("Zatím bez hodnocení")).toBeInTheDocument()
+    // the tabs on the band's edge, O mně open with the interests — out of the band (N46)
+    expect(
+      within(screen.getByRole("tablist", { name: "Profil" }))
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(["O mně", "Akce", "Hodnocení"])
+    expect(within(screen.getByRole("list", { name: "Koníčky" })).getByText("Běh")).toBeVisible()
+    expect(screen.getByText("Běh").closest(".on-hero")).toBeNull()
+    await openTab("Hodnocení")
+    // no ratings at all: said once, the empty rating sections left out (#528)
+    expect(screen.getByText("Zatím bez hodnocení.")).toBeInTheDocument()
     expect(
       screen.queryAllByText(/zatím bez hodnocení/i).filter((text) => !text.closest("[hidden]")),
     ).toHaveLength(1)
     expect(screen.queryByText(/Zatím žádné hodnocení/)).not.toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Jako účastník" })).not.toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Jako organizátor" })).not.toBeInTheDocument()
+    await openTab("Akce")
     expect(screen.queryByRole("heading", { name: "Pořádané akce" })).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: /upravit|přihlásit/i })).not.toBeInTheDocument()
   })
-  it("rated only as a participant: the organizer's empty section left out, the band says it once (#528)", async () => {
+  it("rated only as a participant: the organizer's empty section left out (#528)", async () => {
     await renderWithRouter(
       <PublicProfileView
         profile={profile({ participantSummary: { average: 5, count: 1 } })}
@@ -77,9 +90,8 @@ describe("public profile", () => {
       />,
     )
 
-    expect(
-      screen.getByText("Jako účastník ★ 5 (1 hodnocení) · Jako organizátor zatím bez hodnocení"),
-    ).toBeInTheDocument()
+    await openTab("Hodnocení")
+    expect(screen.queryByText("Zatím bez hodnocení.")).not.toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 2, name: "Jako účastník" })).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: "Jako organizátor" })).not.toBeInTheDocument()
   })
@@ -128,16 +140,13 @@ describe("public profile", () => {
         })}
       />,
     )
+    await openTab("Hodnocení")
     expect(screen.getByText("★ 4,5")).toBeInTheDocument()
     expect(screen.getByText("(2 hodnocení)")).toBeInTheDocument()
     // two columns on desktop (DESIGN.md › Layout), each heading with one keyword
     const participant = screen.getByRole("heading", { level: 2, name: "Jako účastník" })
     expect(participant.closest('[class~="lg:grid-cols-2"]')).not.toBeNull()
     expect(participant.querySelector(".highlight-keyword")).toHaveTextContent("účastník")
-    // the band sums up both roles (DESIGN.md › Copy: an average always shows its count)
-    expect(
-      screen.getByText("Jako účastník ★ 4,5 (2 hodnocení) · Jako organizátor ★ 3,5 (1 hodnocení)"),
-    ).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "5 z 5 hvězd" })).toBeInTheDocument()
     expect(screen.getByText("<script>untrusted()</script>")).toBeInTheDocument()
     expect(document.querySelector("script")).toBeNull()
@@ -149,6 +158,7 @@ describe("public profile", () => {
     expect(
       screen.getByText("Další hodnocení jsou z neveřejných akcí, počítají se jen do průměru."),
     ).toBeInTheDocument()
+    await openTab("Akce")
     const organized = screen.getByRole("heading", { level: 2, name: "Pořádané akce" })
     expect(organized.querySelector(".highlight-keyword")).toHaveTextContent("Pořádané")
     expect(screen.getByRole("link", { name: "Společný běh · 3 · beh" })).toHaveAttribute(
@@ -234,9 +244,13 @@ describe("friends on the public profile (#307, Figma B-07f, B-07g)", () => {
       />,
     )
   const upcoming = () => screen.getByRole("region", { name: "Kam jde" })
+  const showEvents = async (changes: Partial<PublicProfile>) => {
+    await show(changes)
+    await openTab("Akce")
+  }
 
   it("a friend sees Kam jde: the events the API sent, and that they are only those open to them", async () => {
-    await show({
+    await showEvents({
       friendship: "friends",
       upcomingEvents: [anUpcomingEvent("e1", "Florbal – trénink"), anUpcomingEvent("e2", "Běh")],
     })
@@ -252,7 +266,7 @@ describe("friends on the public profile (#307, Figma B-07f, B-07g)", () => {
   })
 
   it("a friend going nowhere yet", async () => {
-    await show({ friendship: "friends", upcomingEvents: [] })
+    await showEvents({ friendship: "friends", upcomingEvents: [] })
 
     expect(screen.getByText("Zatím nemá žádné nadcházející akce.")).toBeInTheDocument()
   })
@@ -263,34 +277,46 @@ describe("friends on the public profile (#307, Figma B-07f, B-07g)", () => {
     ["my request waits", "outgoing"],
     ["their request waits", "incoming"],
   ] as const)("%s: only that friends see where they go", async (_case, friendship) => {
-    await show({ friendship })
+    await showEvents({ friendship })
 
     expect(screen.getByText("Kam chodí, vidí jen přátelé.")).toBeInTheDocument()
     expect(upcoming().querySelector("li")).toBeNull()
   })
 
   it("on one's own profile no Kam jde: one's events are in Moje", async () => {
-    await show({ friendship: "self" })
+    await showEvents({ friendship: "self" })
 
     expect(screen.queryByRole("region", { name: "Kam jde" })).not.toBeInTheDocument()
   })
 
-  it("the friendship's block tops the first column, Kam jde the second (Figma B-07fd)", async () => {
-    await show({
-      friendship: "none",
-      participantSummary: { average: 4, count: 1 },
-      organizerSummary: { average: 5, count: 1 },
-    })
+  it("the friendship's block tops every tab, Kam jde the first column of Akce (Figma B-07d)", async () => {
+    await show({ friendship: "none", pastEvents: [] })
 
-    const block = screen.getByRole("button", { name: "Přidat do přátel" })
-    const participant = screen.getByRole("heading", { level: 2, name: "Jako účastník" })
+    for (const tab of ["O mně", "Akce", "Hodnocení"] as const) {
+      await openTab(tab)
+      expect(screen.getByRole("button", { name: "Přidat do přátel" })).toBeInTheDocument()
+    }
+    await openTab("Akce")
+    const visited = screen.getByRole("region", { name: "Navštívené akce" })
     expect(
-      block.compareDocumentPosition(participant) & Node.DOCUMENT_POSITION_FOLLOWING,
+      upcoming().compareDocumentPosition(visited) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
-    const organizer = screen.getByRole("heading", { level: 2, name: "Jako organizátor" })
+  })
+
+  it("between friends the band's action beside the name, no block (N46)", async () => {
+    await renderWithRouter(
+      <PublicProfileView
+        profile={profile({ friendship: "friends" })}
+        onRetry={vi.fn()}
+        renderOrganizedEvent={card}
+        renderUpcomingEvent={upcomingCard}
+        bandAction={<button type="button">Přátelé – možnosti</button>}
+      />,
+    )
+
     expect(
-      upcoming().compareDocumentPosition(organizer) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
+      screen.getByRole("button", { name: "Přátelé – možnosti" }).closest(".on-hero"),
+    ).not.toBeNull()
   })
 })
 
@@ -311,19 +337,22 @@ describe("a visitor through the person's invite (#554)", () => {
       />,
     )
 
-  it("the header stays readable: name and interests in the band", async () => {
+  it("the header stays readable: the name in the band, the interests in O mně", async () => {
     await show()
     expect(screen.getByRole("heading", { level: 1, name: "Jana S." })).toBeInTheDocument()
-    expect(screen.getByText("Běh").closest(".on-hero")).not.toBeNull()
+    expect(screen.getByText("Běh")).toBeVisible()
   })
 
   it("the wall takes the friendship block's place at the top, and Kam jde isn't repeated", async () => {
     // rated, so the ratings' section shows (#528 hides it without any)
     await show({ participantSummary: { average: 5, count: 1 } })
-    const wall = screen.getByRole("region", { name: "Pozvánka" })
+    await openTab("Akce")
+    expect(screen.getByRole("region", { name: "Pozvánka" })).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Přidat do přátel" })).not.toBeInTheDocument()
     expect(screen.queryByText("Kam chodí, vidí jen přátelé.")).not.toBeInTheDocument()
-    // first in the first column: on a phone right under the band
+    // on top of the tab: on a phone right under the band
+    await openTab("Hodnocení")
+    const wall = screen.getByRole("region", { name: "Pozvánka" })
     const participant = screen.getByRole("heading", { level: 2, name: "Jako účastník" })
     expect(
       wall.compareDocumentPosition(participant) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -341,6 +370,7 @@ describe("a visitor through the person's invite (#554)", () => {
       />,
     )
     expect(screen.getByRole("button", { name: "Přidat do přátel" })).toBeInTheDocument()
+    await openTab("Akce")
     expect(screen.getByText("Kam chodí, vidí jen přátelé.")).toBeInTheDocument()
   })
 })
@@ -387,6 +417,7 @@ describe("photo, bio and visited events (B-014, #64)", () => {
     expect(photo?.getAttribute("src")).toMatch(/\/images\/photo-key\/small$/)
     expect(screen.getByRole("heading", { level: 2, name: "O mně" })).toBeInTheDocument()
     expect(screen.getByText(/Hraju volejbal\.\s+A ráda vařím\./)).toBeInTheDocument()
+    await openTab("Akce")
     const visited = screen.getByRole("region", { name: "Navštívené akce" })
     expect(visited).toHaveTextContent("Volejbal v hale")
   })
@@ -396,12 +427,15 @@ describe("photo, bio and visited events (B-014, #64)", () => {
 
     expect(container.querySelector(".on-hero img")).toBeNull()
     expect(screen.getByText("JS")).toBeInTheDocument()
-    expect(screen.queryByRole("heading", { name: "O mně" })).not.toBeInTheDocument()
+    // the heading stays for a screen reader, nothing written under it
+    expect(screen.getByRole("heading", { level: 2, name: "O mně" })).toHaveClass("sr-only")
+    await openTab("Akce")
     expect(screen.queryByRole("region", { name: "Navštívené akce" })).not.toBeInTheDocument()
   })
 
   it("says so when the person shows visited events but has none yet", async () => {
     await render({ pastEvents: [] })
+    await openTab("Akce")
 
     expect(screen.getByRole("region", { name: "Navštívené akce" })).toHaveTextContent(
       "Zatím žádná proběhlá veřejná akce.",
@@ -458,6 +492,7 @@ describe("„Nahlásit“ under a participant's rating (#67)", () => {
       />,
     )
 
+    await openTab("Hodnocení")
     const section = screen.getByRole("region", { name: "Jako účastník" })
     const [item] = within(section).getAllByRole("listitem")
     expect(within(item!).getByRole("button", { name: "Nahlásit pr1" })).toBeInTheDocument()

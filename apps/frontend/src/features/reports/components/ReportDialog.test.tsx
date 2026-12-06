@@ -224,4 +224,24 @@ describe("ReportDialog at a rating without a comment (#67, review #605)", () => 
       "akce ★ 2 · organizátor ★ 1 · bez komentáře",
     )
   })
+
+  it("opened from a menu (N46): no trigger of its own, closing tells the opener", async () => {
+    const onOpenChange = vi.fn()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReportDialog
+          targetType="user"
+          targetId="u1"
+          label="Nahlásit uživatele"
+          isOpen
+          onOpenChange={onOpenChange}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole("dialog", { name: "Nahlásit uživatele" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Nahlásit uživatele" })).not.toBeInTheDocument()
+    await userEvent.keyboard("{Escape}")
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
 })

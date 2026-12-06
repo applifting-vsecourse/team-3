@@ -1,6 +1,16 @@
 import { useRef, useState, type ComponentProps } from "react"
 import { Link } from "@tanstack/react-router"
-import { Check, ChevronDown, Info, Loader2, UserCheck, UserMinus, UserPlus, X } from "lucide-react"
+import {
+  Check,
+  ChevronDown,
+  Flag,
+  Info,
+  Loader2,
+  UserCheck,
+  UserMinus,
+  UserPlus,
+  X,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -19,8 +29,10 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { cn } from "@/lib/utils"
 
 import type { FriendshipState } from "@/features/friends/api/friendsSchemas"
 import { useFriendshipChange } from "@/features/friends/hooks/useFriendMutations"
@@ -35,6 +47,13 @@ type FriendshipActionProps = {
   signInFrom: string
   /** Refreshes the profile (its state and Kam jde): the route's, it belongs to another feature. */
   onChanged?: () => Promise<unknown>
+  /**
+   * Between friends, in the band beside the name (N46): an icon with the state in its menu,
+   * „Odebrat z přátel“ and `onReport`'s „Nahlásit uživatele“ — never a menu of one item.
+   */
+  isInBand?: boolean
+  /** „Nahlásit uživatele“ in the friends' menu (N46); the route opens the report's dialog. */
+  onReport?: () => void
 }
 
 const showError = (error: Error) => toast.error(error.message)
@@ -51,6 +70,8 @@ export function FriendshipAction({
   state,
   signInFrom,
   onChanged,
+  isInBand = false,
+  onReport,
 }: FriendshipActionProps) {
   const request = useFriendshipChange("request", onChanged)
   const reject = useFriendshipChange("reject", onChanged)
@@ -84,6 +105,8 @@ export function FriendshipAction({
     return (
       <RemoveFriendButton
         name={name}
+        isInBand={isInBand}
+        onReport={onReport}
         isPending={remove.isPending}
         onConfirm={() =>
           remove.mutate(userId, {
@@ -173,14 +196,18 @@ export function FriendshipAction({
 
 /**
  * „Přátelé ▾“ and in its menu „Odebrat z přátel“, confirmed first (Figma B-07h), so a stray tap
- * doesn't drop a friend.
+ * doesn't drop a friend. In the band (N46) an icon instead, „Jste přátelé“ over the menu.
  */
 function RemoveFriendButton({
   name,
+  isInBand,
+  onReport,
   isPending,
   onConfirm,
 }: {
   name: string
+  isInBand: boolean
+  onReport?: () => void
   isPending: boolean
   onConfirm: () => void
 }) {
@@ -201,15 +228,27 @@ function RemoveFriendButton({
             ref={trigger}
             variant="outline"
             size="lg"
-            className="h-11 w-full"
+            // in the band: the icon as the gear on Můj profil, its name says what it holds
+            aria-label={isInBand ? "Přátelé – možnosti" : undefined}
+            className={cn(
+              "h-11",
+              isInBand
+                ? "size-11 border-on-hero bg-transparent px-0 text-on-hero hover:bg-hero-pattern hover:text-on-hero"
+                : "w-full",
+            )}
             disabled={isPending}
           >
             {isPending ? <Loader2 className="animate-spin" /> : <UserCheck aria-hidden />}
-            Přátelé
-            <ChevronDown aria-hidden />
+            {isInBand ? null : (
+              <>
+                Přátelé
+                <ChevronDown aria-hidden />
+              </>
+            )}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {isInBand ? <DropdownMenuLabel>Jste přátelé</DropdownMenuLabel> : null}
           <DropdownMenuItem
             variant="destructive"
             onSelect={() => setIsOpen(true)}
@@ -217,6 +256,12 @@ function RemoveFriendButton({
             <UserMinus aria-hidden />
             Odebrat z přátel
           </DropdownMenuItem>
+          {onReport ? (
+            <DropdownMenuItem onSelect={onReport}>
+              <Flag aria-hidden />
+              Nahlásit uživatele
+            </DropdownMenuItem>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
       <DialogContent

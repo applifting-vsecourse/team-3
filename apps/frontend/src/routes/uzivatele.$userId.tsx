@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useLocation } from "@tanstack/react-router"
 import { Ban } from "lucide-react"
@@ -73,6 +74,17 @@ function PublicUserPage() {
   const blockUser = useBlockUser(userId)
   const navigate = Route.useNavigate()
   const canBlock = isSuperadmin(session.user) && viewerId !== userId
+  // N46: between friends the icon beside the name, „Nahlásit uživatele“ in its menu
+  const isFriend = profile?.friendship === "friends"
+  const canReport = canReportUser(userId, session.user)
+  const [isReportOpen, setIsReportOpen] = useState(false)
+  const refreshFriendship = () =>
+    Promise.all([
+      // the state and Kam jde change with the friendship
+      queryClient.invalidateQueries({ queryKey: publicUserKeys.person(userId) }),
+      // a decided request takes its upozornění along (#430)
+      queryClient.invalidateQueries({ queryKey: notificationKeys.all() }),
+    ])
   return (
     <>
       <Seo title={profile?.nickname ?? "Profil uživatele"} />
@@ -92,23 +104,42 @@ function PublicUserPage() {
               detail={ratingSummaryLabel(event.rating)}
             />
           )}
-          friendshipAction={
-            profile ? (
-              <div className="flex flex-col gap-3">
+          bandAction={
+            profile && isFriend ? (
+              <>
                 <FriendshipAction
                   userId={userId}
                   name={profile.nickname}
                   state={profile.friendship}
                   signInFrom={redirectFrom(location)}
-                  // the state and Kam jde change with the friendship
-                  onChanged={() =>
-                    Promise.all([
-                      queryClient.invalidateQueries({ queryKey: publicUserKeys.person(userId) }),
-                      // a decided request takes its upozornění along (#430)
-                      queryClient.invalidateQueries({ queryKey: notificationKeys.all() }),
-                    ])
-                  }
+                  onChanged={refreshFriendship}
+                  isInBand
+                  onReport={canReport ? () => setIsReportOpen(true) : undefined}
                 />
+                {canReport ? (
+                  <ReportDialog
+                    targetType="user"
+                    targetId={userId}
+                    label="Nahlásit uživatele"
+                    isOpen={isReportOpen}
+                    onOpenChange={setIsReportOpen}
+                  />
+                ) : null}
+              </>
+            ) : null
+          }
+          friendshipAction={
+            profile && (!isFriend || canBlock) ? (
+              <div className="flex flex-col gap-3">
+                {isFriend ? null : (
+                  <FriendshipAction
+                    userId={userId}
+                    name={profile.nickname}
+                    state={profile.friendship}
+                    signInFrom={redirectFrom(location)}
+                    onChanged={refreshFriendship}
+                  />
+                )}
                 {canBlock ? (
                   <ReasonDialog
                     trigger={{ label: "Zablokovat uživatele", icon: <Ban /> }}
@@ -148,8 +179,8 @@ function PublicUserPage() {
             ) : undefined
           }
           report={
-            // PO-17 (#542): signed in, not one's own profile
-            canReportUser(userId, session.user) ? (
+            // PO-17 (#542): signed in, not one's own profile; a friend's is in the menu (N46)
+            canReport && !isFriend ? (
               <ReportDialog
                 targetType="user"
                 targetId={userId}
