@@ -1737,11 +1737,23 @@ describe('EventsService.getGroupEvents (B-055)', () => {
       { ...anEvent(when, 2), visibility: 'public' },
     ]);
     repository.findViewerParticipations.mockResolvedValue(new Map());
+    repository.groupExists.mockResolvedValue(true);
     return {
       repository,
       service: new EventsService(repository, mock<NotificationService>()),
     };
   };
+
+  it('no such group is 404 like its page, not two empty lists (QA-A067)', async () => {
+    const { repository, service } = setup();
+    repository.groupExists.mockResolvedValue(false);
+
+    await expect(service.getGroupEvents('nope', null, now)).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(repository.groupExists).toHaveBeenCalledWith('nope');
+    expect(repository.findGroupEvents).not.toHaveBeenCalled();
+  });
 
   it('loads the upcoming and the past section, with the limit', async () => {
     const { repository, service } = setup();

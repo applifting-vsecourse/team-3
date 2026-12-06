@@ -79,6 +79,8 @@ const setup = (): {
   const groupsService = mockDeep<GroupsService>();
   const email = mockDeep<EmailService>();
   const notifications = mockDeep<NotificationService>();
+  // nothing sent by this admin yet today (QA-A024)
+  invites.countSenderEmailInvitesSince.mockResolvedValue(0);
   const config = { frontendUrl: 'https://hobbyhub.test' } as Config;
   const service = new GroupInviteService(
     invites,
@@ -483,6 +485,7 @@ describe('GroupInviteService (#352)', () => {
         'kamarad@example.cz',
         inTwoWeeks,
         now,
+        'admin',
       );
       expect(email.sendEmail).toHaveBeenCalledWith(
         'kamarad@example.cz',
@@ -523,6 +526,59 @@ describe('GroupInviteService (#352)', () => {
       ).resolves.toEqual({ status: 429, code: 'GROUP_INVITE_EMAIL_LIMIT' });
       expect(invites.createEmailInvite).not.toHaveBeenCalled();
       expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('stops at 30 a day per sender over all their groups (QA-A024)', async () => {
+      const { service, invites, email } = setup();
+      invites.countEmailInvitesSince.mockResolvedValue(0);
+      invites.countSenderEmailInvitesSince.mockResolvedValue(30);
+
+      await expect(
+        codeOf(service.sendByEmail('g1', 'admin', 'a@b.cz', now)),
+      ).resolves.toEqual({ status: 429, code: 'GROUP_INVITE_EMAIL_LIMIT' });
+      expect(invites.countSenderEmailInvitesSince).toHaveBeenCalledWith(
+        'admin',
+        new Date(now.getTime() - 24 * 3_600_000),
+      );
+      expect(invites.createEmailInvite).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['blocked', 'GROUP_INVITE_BLOCKED'],
+      ['active', 'GROUP_INVITE_ALREADY_MEMBER'],
+    ] as const)(
+      'an account %s in the group gets no e-mail, 409 %s (QA-A096)',
+      async (status, code) => {
+        const { service, invites, email } = setup();
+        invites.countEmailInvitesSince.mockResolvedValue(0);
+        invites.membershipOfEmail.mockResolvedValue(status);
+
+        await expect(
+          codeOf(service.sendByEmail('g1', 'admin', ' Petr@B.cz', now)),
+        ).resolves.toEqual({ status: 409, code });
+        expect(invites.membershipOfEmail).toHaveBeenCalledWith(
+          'g1',
+          'petr@b.cz',
+        );
+        expect(invites.createEmailInvite).not.toHaveBeenCalled();
+        expect(email.sendEmail).not.toHaveBeenCalled();
+      },
+    );
+
+    it('a waiting request is no reason to refuse: the invite approves it', async () => {
+      const { service, invites, email } = setup();
+      invites.countEmailInvitesSince.mockResolvedValue(0);
+      invites.membershipOfEmail.mockResolvedValue('pending');
+      invites.createEmailInvite.mockResolvedValue({
+        id: 'i1',
+        email: 'a@b.cz',
+        expiresAt: inTwoWeeks,
+      });
+
+      await service.sendByEmail('g1', 'admin', 'a@b.cz', now);
+
+      expect(email.sendEmail).toHaveBeenCalled();
     });
 
     it('a failed send is 502, the unsent invite is revoked, and the address never logged', async () => {

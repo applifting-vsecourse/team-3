@@ -277,6 +277,17 @@ describe('composeGroupRequestInApp (#86)', () => {
       'group_admin_granted',
       'Jsi teď správce skupiny „Volejbal Pankrác“.',
     ],
+    // QA-A097: the group was deactivated with the request waiting, nobody decided it
+    [
+      {
+        type: 'group-request-decided',
+        groupId: 'g1',
+        userId: 'u2',
+        outcome: 'ended',
+      },
+      'group_request_rejected',
+      'Skupina „Volejbal Pankrác“ skončila, tvoje žádost o vstup se zrušila.',
+    ],
   ])(
     '%j says one line about the group, the e-mail’s first',
     (notification, type, text) => {
