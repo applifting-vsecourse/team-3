@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Ban, Eye, Loader2, ShieldCheck } from "lucide-react"
+import { Eye, Loader2, ShieldCheck } from "lucide-react"
 import { toast } from "sonner"
 
 import { PageBand } from "@/components/PageBand/PageBand"
@@ -15,12 +15,12 @@ import {
   type AdminUserDetail,
 } from "@/features/admin/api/directoryApi"
 import { AdminPage } from "@/features/admin/components/AdminPage"
+import { BlockUserDialog } from "@/features/admin/components/BlockUserDialog"
 import { DirectoryView } from "@/features/admin/components/DirectoryView"
-import { useBlockUser, useUnblockUser } from "@/features/admin/hooks/useModerateUser"
+import { useUnblockUser } from "@/features/admin/hooks/useModerateUser"
 import { directorySearchSchema, type DirectorySearch } from "@/features/admin/lib/directory"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { HideEventDialog } from "@/features/events/components/HideEventDialog"
-import { ReasonDialog } from "@/features/events/components/ReasonDialog"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
 
 import { DismissDecision } from "./-sprava/ReportDecisions"
@@ -169,7 +169,6 @@ function EventActions({ event, viewerId }: { event: AdminEventDetail; viewerId: 
  * The block resolves the open reports of the profile and of all the user answers for (#71).
  */
 function UserActions({ user }: { user: AdminUserDetail }) {
-  const block = useBlockUser(user.id)
   const unblock = useUnblockUser()
 
   if (user.blocked) {
@@ -200,29 +199,15 @@ function UserActions({ user }: { user: AdminUserDetail }) {
       <p className="text-sm text-muted-foreground">
         Odhlásí se všude a znovu se nepřihlásí. Blokaci jde vrátit.
       </p>
-      <ReasonDialog
+      <BlockUserDialog
+        userId={user.id}
         trigger={{
           label: "Zablokovat uživatele",
-          icon: <Ban />,
           variant: "ghost",
           className: "self-start text-destructive hover:text-destructive",
         }}
-        title={`Zablokovat uživatele ${user.name}?`}
-        description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Blokace vyřídí i otevřená nahlášení na profil a na to, co pořádá, spravuje nebo napsal(a). Odblokovat jde tady ve Správě."
-        label="Důvod zablokování *"
-        placeholder="např. Opakovaně posílá spam do zpráv skupiny."
-        requiredMessage="Napiš, proč uživatele blokuješ"
-        submit={{ label: "Zablokovat", variant: "destructive" }}
-        isPending={block.isPending}
-        onSubmit={(reason) =>
-          block.mutateAsync(reason).then(
-            () => toast.success("Účet je zablokovaný."),
-            (error: Error) => {
-              toast.error(error.message)
-              throw error
-            },
-          )
-        }
+        onBlocked={() => toast.success("Účet je zablokovaný.")}
+        onFailed={(error) => toast.error(error.message)}
       />
     </div>
   )

@@ -1,12 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Ban, Loader2, Trash2, X } from "lucide-react"
+import { Loader2, Trash2, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
 
 import { adminKeys } from "@/features/admin/api/adminApi"
 import type { QueueTarget } from "@/features/admin/api/reportQueueApi"
-import { useBlockUser } from "@/features/admin/hooks/useModerateUser"
+import { BlockUserDialog } from "@/features/admin/components/BlockUserDialog"
 import {
   useDeleteRating,
   useDismissReports,
@@ -144,27 +144,16 @@ function DeleteRatingDecision({
 
 /** „Zablokovat organizátora / správce / autora / uživatele“: red, apart from the rest. */
 function BlockDecision({ person }: { person: NonNullable<QueueTarget["responsible"]> }) {
-  const block = useBlockUser(person.id)
   return (
-    <ReasonDialog
+    <BlockUserDialog
+      userId={person.id}
       trigger={{
         label: blockLabel(person.role),
-        icon: <Ban />,
         variant: "ghost",
         className: "self-start text-destructive hover:text-destructive",
       }}
-      title={`Zablokovat uživatele ${person.name}?`}
-      description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Blokace vyřídí tato nahlášení i všechna další na to, co pořádá, spravuje nebo napsal(a). Odblokovat jde ve Správě v Akce a lidé."
-      label="Důvod zablokování *"
-      placeholder="např. Opakovaně zakládá podvodné akce."
-      requiredMessage="Napiš, proč uživatele blokuješ"
-      submit={{ label: "Zablokovat", variant: "destructive" }}
-      isPending={block.isPending}
-      onSubmit={(reason) =>
-        block
-          .mutateAsync(reason)
-          .then(() => toast.success("Účet je zablokovaný a nahlášení vyřízená."), failed)
-      }
+      onBlocked={() => toast.success("Účet je zablokovaný a nahlášení vyřízená.")}
+      onFailed={(error) => toast.error(error.message)}
     />
   )
 }

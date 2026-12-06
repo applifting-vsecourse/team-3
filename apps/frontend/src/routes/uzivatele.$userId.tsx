@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useLocation } from "@tanstack/react-router"
-import { Ban } from "lucide-react"
 import { toast } from "sonner"
 import { z } from "zod"
 
@@ -12,12 +11,11 @@ import { personLabel } from "@/lib/person"
 import { ratingSummaryLabel } from "@/lib/ratingSummary"
 
 import { isSuperadmin } from "@/features/admin/api/adminApi"
-import { useBlockUser } from "@/features/admin/hooks/useModerateUser"
+import { BlockUserDialog } from "@/features/admin/components/BlockUserDialog"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
 import { EventCard } from "@/features/events/components/EventCard"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
-import { ReasonDialog } from "@/features/events/components/ReasonDialog"
 import { FriendshipAction } from "@/features/friends/components/FriendshipAction"
 import { inviterQueryOptions } from "@/features/invites/api/invitesQueryOptions"
 import { InviteProfileWall } from "@/features/invites/components/InviteProfileWall"
@@ -71,7 +69,6 @@ function PublicUserPage() {
   // PO 26. 11.: the superadmin blocks a user from their profile. The profile is gone after it
   // (404 even for the superadmin), so they go on to Správa › Akce a lidé, to the user's panel
   // with Odblokovat (#353).
-  const blockUser = useBlockUser(userId)
   const navigate = Route.useNavigate()
   const canBlock = isSuperadmin(session.user) && viewerId !== userId
   return (
@@ -111,33 +108,20 @@ function PublicUserPage() {
                   }
                 />
                 {canBlock ? (
-                  <ReasonDialog
-                    trigger={{ label: "Zablokovat uživatele", icon: <Ban /> }}
-                    title={`Zablokovat uživatele ${profile.nickname}?`}
-                    description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a jeho profil ostatní neuvidí. Odblokovat jde ve Správě HobbyHubu."
-                    label="Důvod zablokování *"
-                    placeholder="např. Opakovaně posílá spam do zpráv skupiny."
-                    requiredMessage="Napiš, proč uživatele blokuješ"
-                    submit={{ label: "Zablokovat", variant: "destructive" }}
-                    isPending={blockUser.isPending}
-                    onSubmit={(reason) =>
-                      blockUser.mutateAsync(reason).then(
-                        async () => {
-                          toast.success("Uživatel je zablokovaný.")
-                          await navigate({
-                            to: ROUTES.adminDirectory,
-                            search: { typ: "lide", stav: "zablokovani", id: userId },
-                          })
-                          void queryClient.invalidateQueries({
-                            queryKey: publicUserKeys.person(userId),
-                          })
-                        },
-                        (error: Error) => {
-                          toast.error(error.message)
-                          throw error
-                        },
-                      )
-                    }
+                  <BlockUserDialog
+                    userId={userId}
+                    trigger={{ label: "Zablokovat uživatele" }}
+                    onBlocked={async () => {
+                      toast.success("Uživatel je zablokovaný.")
+                      await navigate({
+                        to: ROUTES.adminDirectory,
+                        search: { typ: "lide", stav: "zablokovani", id: userId },
+                      })
+                      void queryClient.invalidateQueries({
+                        queryKey: publicUserKeys.person(userId),
+                      })
+                    }}
+                    onFailed={(error) => toast.error(error.message)}
                   />
                 ) : null}
               </div>

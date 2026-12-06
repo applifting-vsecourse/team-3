@@ -117,16 +117,24 @@ describe("ReportDecisions (#71, Figma S-01d)", () => {
     )
   })
 
-  it("blocking sends only the reason: the API resolves everything the person answers for", async () => {
+  it("„Zablokovat organizátora“ opens the block dialog for the organizer", async () => {
+    api.get.mockReturnValue({
+      json: () =>
+        Promise.resolve({
+          name: "Marek Dvořák",
+          upcomingEvents: 0,
+          signedUp: 0,
+          groups: [],
+          openReports: 3,
+        }),
+    })
     await show(event)
 
-    await decideWithReason("Zablokovat organizátora", "Zablokovat", "Podvodné akce.")
+    await userEvent.click(screen.getByRole("button", { name: "Zablokovat organizátora" }))
 
-    await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("admin/users/org/block", {
-        json: { reason: "Podvodné akce." },
-      }),
-    )
+    const dialog = await screen.findByRole("dialog", { name: "Zablokovat uživatele?" })
+    expect(await within(dialog).findByText(/Marek Dvořák se odhlásí všude/)).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledWith("admin/users/org/block-preview")
   })
 
   it("no block for a superadmin or when nobody is left to block", async () => {
