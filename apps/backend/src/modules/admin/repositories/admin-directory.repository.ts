@@ -72,6 +72,13 @@ export type DirectoryGroup = {
   openReports: OpenReportsSummary | null;
 };
 
+export type DirectorySummary = {
+  openReports: number;
+  events: number;
+  groups: number;
+  users: number;
+};
+
 export type DirectoryPage<Item, Filter extends string> = {
   items: Item[];
   total: number;
@@ -174,9 +181,24 @@ export class AdminDirectoryRepository {
     });
   }
 
-  /** How many reports wait: the header's badge by „Správa“. */
-  openReportCount(): Promise<number> {
-    return this.prisma.report.count({ where: { status: 'open' } });
+  /**
+   * How many reports wait (the header's badge by „Správa“) and how many events, groups and
+   * users the switch of „Akce a lidé“ has, as its lists count them.
+   */
+  async summary(now: Date): Promise<DirectorySummary> {
+    const [openReports, events, groups, users] = await Promise.all([
+      this.prisma.report.count({ where: { status: 'open' } }),
+      this.prisma.event.count({
+        where: eventDirectoryWhere('all', undefined, []),
+      }),
+      this.prisma.group.count({
+        where: groupDirectoryWhere('all', undefined, []),
+      }),
+      this.prisma.user.count({
+        where: userDirectoryWhere('all', undefined, [], now),
+      }),
+    ]);
+    return { openReports, events, groups, users };
   }
 
   async listEvents(

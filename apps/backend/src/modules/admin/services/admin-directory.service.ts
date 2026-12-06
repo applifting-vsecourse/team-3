@@ -11,6 +11,7 @@ import {
   type DirectoryEvent,
   type DirectoryGroup,
   type DirectoryPage,
+  type DirectorySummary,
   type DirectoryUser,
 } from '@/modules/admin/repositories/admin-directory.repository';
 import { Injectable, NotFoundException } from '@nestjs/common';
@@ -22,8 +23,8 @@ type ListQuery<Filter> = { filter: Filter; q?: string; page: number };
 export class AdminDirectoryService {
   constructor(private readonly directory: AdminDirectoryRepository) {}
 
-  async summary(): Promise<{ openReports: number }> {
-    return { openReports: await this.directory.openReportCount() };
+  summary(): Promise<DirectorySummary> {
+    return this.directory.summary(new Date());
   }
 
   events(

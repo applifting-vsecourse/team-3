@@ -9,6 +9,7 @@ import type {
   DirectoryEvent,
   DirectoryGroup,
   DirectoryPage,
+  DirectorySummary,
   DirectoryUser,
 } from '@/modules/admin/repositories/admin-directory.repository';
 import { AdminDirectoryService } from '@/modules/admin/services/admin-directory.service';
@@ -58,9 +59,10 @@ export class AdminDirectoryController {
 
   @Get('summary')
   @ApiOperation({
-    summary: 'How many reports wait: the badge by „Správa“ in the header',
+    summary:
+      'How many reports wait (the badge by „Správa“ in the header) and how many events, groups and users „Akce a lidé“ lists',
   })
-  summary(): Promise<{ openReports: number }> {
+  summary(): Promise<DirectorySummary> {
     return this.directory.summary();
   }
 
