@@ -105,6 +105,8 @@ export class HomeResponseDto {
               events: section.events.map((event) =>
                 PublicEventResponseDto.fromDomain(event, close),
               ),
+              // „Podle tvých zájmů“ with nothing to go by (QA-A221)
+              ...(section.isRandom ? { isRandom: true } : {}),
             },
       ),
     };

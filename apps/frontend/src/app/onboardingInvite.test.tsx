@@ -118,7 +118,19 @@ describe("the onboarding page (/vitej) and the invite (#406)", () => {
     expect(urls.some((url) => url.includes("invites"))).toBe(false)
   })
 
-  it.each(["/pozvanka-do-skupiny/k0d", "/akce/e1"])(
+  it.each(["/", "/skupiny"])(
+    "came from %s: nothing waits there, so the events of the new interests (QA-A420, QA-A421)",
+    async (from) => {
+      const app = await renderOnboarding(`/vitej?from=${encodeURIComponent(from)}`)
+
+      await userEvent.click(await screen.findByRole("button", { name: "Uložit a ukázat akce" }))
+
+      await waitFor(() => expect(app.state.location.pathname).toBe("/akce"))
+      expect(app.state.location.search).toMatchObject({ vyber: "podle-zajmu" })
+    },
+  )
+
+  it.each(["/pozvanka-do-skupiny/k0d", "/akce/e1", "/skupiny/g1"])(
     "came for %s: after saving, back there, not to the general feed (QA-A185)",
     async (from) => {
       const app = await renderOnboarding(`/vitej?from=${encodeURIComponent(from)}`)

@@ -76,10 +76,11 @@ function OnboardingPage() {
     // the home just picked beats a pick made here before signing up (QA-A236)
     if (hasSubmittedPreferences && localitySlug) forgetLocality()
 
-    // came for something (a group's invite, an event): back to it first, the invite is accepted
-    // there (QA-A185); the general feed only when nothing was waiting
+    // came for something waiting (a group's invite, an event, a group): back to it, the invite
+    // is accepted there (QA-A185). Any other page is only the fallback, and the explicit choice
+    // of Najdi parťáka always wins (QA-A420); a friend's invite was answered above (QA-A421)
     const target = safeRedirect(from, "")
-    if (target && target.split(/[?#]/)[0] !== ROUTES.events) {
+    if (next !== "partners" && isWaitingTarget(target)) {
       await navigate({ href: target, replace: true })
     } else if (hasSubmittedPreferences && next === "partners") {
       // „Nebo se podívej, kdo z okolí má stejné koníčky“ (#84)
@@ -148,5 +149,15 @@ function OnboardingPage() {
       />
       {invite.step}
     </>
+  )
+}
+
+/** A page where something waits for the newcomer: a group's invite, an event or a group. */
+const isWaitingTarget = (target: string): boolean => {
+  const pathname = target.split(/[?#]/)[0] ?? ""
+  return (
+    /^\/pozvanka-do-skupiny\/[^/]+\/?$/.test(pathname) ||
+    /^\/akce\/(?!nova\/?$)[^/]+\/?$/.test(pathname) ||
+    /^\/skupiny\/(?!nova\/?$)[^/]+\/?$/.test(pathname)
   )
 }
