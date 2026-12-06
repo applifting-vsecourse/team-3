@@ -1,9 +1,11 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
+import { UnsavedChangesGuard } from "@/components/UnsavedChangesGuard/UnsavedChangesGuard"
 import { useCatalog } from "@/hooks/useCatalog"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
@@ -15,7 +17,7 @@ import { EventForm } from "@/features/events/components/EventForm"
 import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
 import { useCarriedCopyPhoto, useEventCopy } from "@/features/events/hooks/useEventCopy"
-import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
+import { eventCopySearchSchema, isEventCreatePath } from "@/features/events/lib/eventCopy"
 import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
@@ -48,6 +50,8 @@ function NewGroupEventPage() {
 function NewGroupEventForm({ groupId }: { groupId: string }) {
   const navigate = useNavigate()
   const session = useSession()
+  // something typed and unsaved: leaving asks first (QA-A103)
+  const [isDirty, setIsDirty] = useState(false)
   const user = session.user
   // undefined while the session loads; a failed check counts as a visitor
   const viewerId = session.isPending ? undefined : (user?.id ?? null)
@@ -73,6 +77,10 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   return (
     <>
       <Seo title="Nová akce skupiny" />
+      <UnsavedChangesGuard
+        isDirty={isDirty}
+        isCarriedTo={isEventCreatePath}
+      />
       {/* the same band as the other forms (Figma D-01g, #469): one bar on a phone */}
       <PageBand
         title="Nová akce skupiny"
@@ -104,6 +112,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             <AdminOnlyNotice groupId={groupId} />
           ) : catalog && group && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
+              onDirtyChange={setIsDirty}
               catalog={catalog}
               group={{
                 id: group.id,

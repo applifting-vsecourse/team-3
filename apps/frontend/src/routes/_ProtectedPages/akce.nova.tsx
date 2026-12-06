@@ -1,8 +1,10 @@
+import { useState } from "react"
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
+import { UnsavedChangesGuard } from "@/components/UnsavedChangesGuard/UnsavedChangesGuard"
 import { useCatalog } from "@/hooks/useCatalog"
 import { useLocality } from "@/hooks/useLocality"
 import { FORM, PAGE } from "@/lib/pageLayout"
@@ -15,7 +17,7 @@ import { EventForm } from "@/features/events/components/EventForm"
 import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
 import { useCarriedCopyPhoto, useEventCopy } from "@/features/events/hooks/useEventCopy"
-import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
+import { eventCopySearchSchema, isEventCreatePath } from "@/features/events/lib/eventCopy"
 import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
@@ -39,6 +41,8 @@ function NewEventPage() {
   // a guess from the IP is often off (review #496), so it only centres the map. Never written to
   // the profile
   const { user, isPending } = useSession()
+  // something typed and unsaved: leaving asks first (QA-A103)
+  const [isDirty, setIsDirty] = useState(false)
   const shown = useLocality(undefined, isPending ? undefined : (user?.id ?? null))
   const shownLocality = catalog?.localities.find(({ slug }) => slug === shown.slug)
   const startLocality = shown.source === "ip" ? undefined : shownLocality
@@ -69,6 +73,10 @@ function NewEventPage() {
   return (
     <>
       <Seo title="Nová akce" />
+      <UnsavedChangesGuard
+        isDirty={isDirty}
+        isCarriedTo={isEventCreatePath}
+      />
       <PageBand
         title="Nová akce"
         description={"Napiš, co, kdy a kde. Lidi se pak přidají sami."}
@@ -90,6 +98,7 @@ function NewEventPage() {
               and for the event it copies */}
           {catalog && shown.slug !== undefined && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
+              onDirtyChange={setIsDirty}
               catalog={catalog}
               initialValues={
                 copy.values ?? (startLocality ? { localityId: startLocality.id } : undefined)

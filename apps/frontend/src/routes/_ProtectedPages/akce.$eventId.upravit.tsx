@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 import { toast } from "sonner"
 
@@ -6,6 +7,7 @@ import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
+import { UnsavedChangesGuard } from "@/components/UnsavedChangesGuard/UnsavedChangesGuard"
 import { useCatalog } from "@/hooks/useCatalog"
 import { imageUrl } from "@/lib/image"
 import { FORM, PAGE } from "@/lib/pageLayout"
@@ -31,6 +33,8 @@ export const Route = createFileRoute("/_ProtectedPages/akce/$eventId/upravit")({
 function EditEventPage() {
   const { eventId } = Route.useParams()
   const session = useSession()
+  // something typed and unsaved: leaving asks first (QA-A103)
+  const [isDirty, setIsDirty] = useState(false)
   const viewerId = session.isPending ? undefined : (session.user?.id ?? null)
   const { event, isPending, isNotFound, membersOnlyGroupId, error } = useEventDetail(
     eventId,
@@ -46,6 +50,7 @@ function EditEventPage() {
   return (
     <>
       <Seo title="Upravit akci" />
+      <UnsavedChangesGuard isDirty={isDirty} />
       <PageBand
         title="Upravit akci"
         description={event?.title}
@@ -63,7 +68,8 @@ function EditEventPage() {
             <Alert>
               <AlertTitle>Akce není dostupná</AlertTitle>
             </Alert>
-          ) : error ? (
+          ) : // a failed refresh in the background keeps the form and what is typed (QA-A102)
+          error && !event ? (
             <Alert variant="destructive">
               <AlertTitle>Akci se nepodařilo načíst</AlertTitle>
               <AlertDescription>Zkontroluj připojení a zkus to znovu.</AlertDescription>
@@ -80,34 +86,45 @@ function EditEventPage() {
               <AlertTitle>{refusal}</AlertTitle>
             </Alert>
           ) : catalog ? (
-            <EventForm
-              mode="edit"
-              catalog={catalog}
-              approvedCount={event.approvedCount}
-              initialValues={editFormValues(event)}
-              initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
-              isSubmitting={updateEvent.isPending}
-              errorMessage={updateEvent.error?.message}
-              onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
-                updateEvent.mutate(
-                  { changes, image },
-                  {
-                    onSuccess: ({ imageError }) => {
-                      if (imageError) {
-                        // the rest is saved; the picked image stays in the form to try again
-                        toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
-                          duration: 10_000,
-                        })
-                        return
-                      }
-                      toast.success("Změny jsou uložené.")
-                      // the detail reads the saved event from the cache
-                      leaveForm()
+            <>
+              {error ? (
+                <Alert variant="destructive">
+                  <AlertTitle>Akci se nepodařilo znovu načíst</AlertTitle>
+                  <AlertDescription>
+                    Co máš rozepsané, zůstává. Zkontroluj připojení a ulož znovu.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              <EventForm
+                onDirtyChange={setIsDirty}
+                mode="edit"
+                catalog={catalog}
+                approvedCount={event.approvedCount}
+                initialValues={editFormValues(event)}
+                initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
+                isSubmitting={updateEvent.isPending}
+                errorMessage={updateEvent.error?.message}
+                onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
+                  updateEvent.mutate(
+                    { changes, image },
+                    {
+                      onSuccess: ({ imageError }) => {
+                        if (imageError) {
+                          // the rest is saved; the picked image stays in the form to try again
+                          toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
+                            duration: 10_000,
+                          })
+                          return
+                        }
+                        toast.success("Změny jsou uložené.")
+                        // the detail reads the saved event from the cache
+                        leaveForm()
+                      },
                     },
-                  },
-                )
-              }
-            />
+                  )
+                }
+              />
+            </>
           ) : (
             <CatalogState queries={queries} />
           )}

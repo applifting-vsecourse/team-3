@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
@@ -38,6 +39,17 @@ export function ProfileEditPage({ viewerId, interestChoice, onSaved }: ProfileEd
         isCompactOnMobile
       />
       <div className={cn(PAGE, "gap-6 pb-24")}>
+        {/* older e-mails link „Nastavení e-mailů“ here: say where they are now (QA-A134) */}
+        <p className="text-sm text-muted-foreground">
+          E-maily, heslo a smazání účtu najdeš v{" "}
+          <Link
+            to={ROUTES.settings}
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            Nastavení
+          </Link>
+          .
+        </p>
         {query.error ? (
           <ProfileError retry={() => void query.refetch()} />
         ) : !query.data ? (

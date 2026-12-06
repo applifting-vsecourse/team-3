@@ -6,6 +6,7 @@ import { z } from "zod"
 import { ROUTES } from "@/app/routes"
 import { authKeys } from "@/lib/auth-keys"
 import { defaultLocalityQueryOptions } from "@/lib/catalog/defaultLocality"
+import { forgetLocality } from "@/lib/catalog/rememberedLocality"
 
 import {
   authSessionQueryOptions,
@@ -72,8 +73,15 @@ function OnboardingPage() {
     void queryClient.invalidateQueries({ queryKey: defaultLocalityQueryOptions(viewerId).queryKey })
     void queryClient.invalidateQueries({ queryKey: profileKeys.self(viewerId) })
     void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
+    // the home just picked beats a pick made here before signing up (QA-A236)
+    if (hasSubmittedPreferences && localitySlug) forgetLocality()
 
-    if (hasSubmittedPreferences && next === "partners") {
+    // came for something (a group's invite, an event): back to it first, the invite is accepted
+    // there (QA-A185); the general feed only when nothing was waiting
+    const target = safeRedirect(from, "")
+    if (target && target.split(/[?#]/)[0] !== ROUTES.events) {
+      await navigate({ href: target, replace: true })
+    } else if (hasSubmittedPreferences && next === "partners") {
       // „Nebo se podívej, kdo z okolí má stejné koníčky“ (#84)
       await navigate({ to: ROUTES.partners, replace: true })
     } else if (hasSubmittedPreferences && localitySlug && hasInterests) {
