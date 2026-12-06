@@ -35,3 +35,33 @@ export const refundGroupEventToppings = (
     },
     data: { refundedAt: now },
   });
+
+/**
+ * Cancelling an event ends its promotion (#104) and gives a running one back like a topping:
+ * the row is marked refunded, so it no longer counts against the month's one or the bought
+ * ones, the home page stops recommending the event and the e-mails not sent yet don't go.
+ */
+export const refundEventPromotions = (
+  tx: Prisma.TransactionClient,
+  eventId: string,
+  now: Date,
+): Promise<Prisma.BatchPayload> =>
+  tx.eventPromotion.updateMany({
+    where: { eventId, refundedAt: null, endsAt: { gt: now } },
+    data: { refundedAt: now },
+  });
+
+/** The same for a deactivated group's upcoming events (`GroupRepository.deactivateGroup`). */
+export const refundGroupEventPromotions = (
+  tx: Prisma.TransactionClient,
+  groupId: string,
+  now: Date,
+): Promise<Prisma.BatchPayload> =>
+  tx.eventPromotion.updateMany({
+    where: {
+      event: { groupId, startsAt: { gt: now } },
+      refundedAt: null,
+      endsAt: { gt: now },
+    },
+    data: { refundedAt: now },
+  });

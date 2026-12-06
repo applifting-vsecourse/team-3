@@ -15,14 +15,16 @@ const received = {
   summary: { event: { average: 4.5, count: 2 }, organizer: { average: 4, count: 2 } },
   ratings: [
     {
-      author: { id: "u-jakub", name: "Jakub Král" },
+      id: "r-jakub",
+      author: { id: "u-jakub", nickname: "Jakub Král", fullName: null },
       eventStars: 5,
       organizerStars: 4,
       comment: "Skvělá parta, příště zase.",
       updatedAt: "2026-10-20T08:00:00.000Z",
     },
     {
-      author: { id: "u-lucie", name: "Lucie Horáková" },
+      id: "r-lucie",
+      author: { id: "u-lucie", nickname: "Lucie Horáková", fullName: null },
       eventStars: 4,
       organizerStars: 4,
       comment: null,
@@ -42,7 +44,11 @@ beforeEach(() => {
   })
 })
 
-const renderSection = (isGroupEvent = false, isRatingOpen = true) =>
+const renderSection = (
+  isGroupEvent = false,
+  isRatingOpen = true,
+  renderReport?: Parameters<typeof ReceivedRatings>[0]["renderReport"],
+) =>
   renderWithRouter(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -52,6 +58,7 @@ const renderSection = (isGroupEvent = false, isRatingOpen = true) =>
         viewerId="u-petra"
         isGroupEvent={isGroupEvent}
         isRatingOpen={isRatingOpen}
+        renderReport={renderReport}
       />
     </QueryClientProvider>,
   )
@@ -101,5 +108,14 @@ describe("what the event got, on its management page (B-060, #66)", () => {
 
     expect(await screen.findByText("Akci nikdo neohodnotil.")).toBeInTheDocument()
     expect(screen.queryByText(/mohou hodnotit/)).not.toBeInTheDocument()
+  })
+  it("the page's „Nahlásit“ sits under each rating it gives one to (#67)", async () => {
+    await renderSection(false, true, (rating) =>
+      rating.comment ? <button type="button">Nahlásit {rating.id}</button> : null,
+    )
+
+    const items = await screen.findAllByRole("listitem")
+    expect(within(items[0]!).getByRole("button", { name: "Nahlásit r-jakub" })).toBeInTheDocument()
+    expect(within(items[1]!).queryByRole("button")).not.toBeInTheDocument()
   })
 })

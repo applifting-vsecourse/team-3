@@ -51,15 +51,24 @@ const privacy = () =>
   screen.getByRole("checkbox", { name: /^Beru na vědomí zpracování osobních údajů/ })
 const submit = () => userEvent.click(screen.getByRole("button", { name: "Zaregistrovat se" }))
 
-type Filled = { name?: string; password?: string; repeated?: string; hasConsents?: boolean }
+type Filled = {
+  firstName?: string
+  nickname?: string
+  password?: string
+  repeated?: string
+  hasConsents?: boolean
+}
 
 const fill = async ({
-  name = "Jana Malá",
+  firstName = "Jana",
+  nickname = "Janča",
   password = "hobbyhub2026",
   repeated = password,
   hasConsents = true,
 }: Filled = {}) => {
-  await userEvent.type(screen.getByLabelText("Jméno *"), name)
+  await userEvent.type(screen.getByLabelText("Jméno *"), firstName)
+  await userEvent.type(screen.getByLabelText("Příjmení *"), "Malá")
+  await userEvent.type(screen.getByLabelText("Přezdívka *"), nickname)
   await userEvent.type(screen.getByLabelText("E-mail *"), "jana@example.com")
   await userEvent.type(screen.getByLabelText("Heslo *"), password)
   await userEvent.type(screen.getByLabelText("Heslo znovu *"), repeated)
@@ -116,13 +125,19 @@ describe("SignUpForm (B-010, #153)", () => {
     })
   })
 
-  it("asks for the name, the e-mail, the password twice and both consents", async () => {
+  it("asks for the first name, surname, nickname, the e-mail, the password twice and both consents", async () => {
     await renderForm()
 
     expect(screen.getAllByRole("textbox").map((input) => input.getAttribute("name"))).toEqual([
-      "name",
+      "firstName",
+      "lastName",
+      "nickname",
       "email",
     ])
+    // #346: who sees the nickname and who the full name
+    expect(screen.getByLabelText("Přezdívka *")).toHaveAccessibleDescription(
+      /^Pod přezdívkou tě uvidí všichni\. Celé jméno jen přátelé/,
+    )
     expect(screen.getByLabelText("Heslo *")).toHaveAttribute("type", "password")
     expect(screen.getByLabelText("Heslo znovu *")).toHaveAttribute("type", "password")
     expect(terms()).not.toBeChecked()
@@ -223,7 +238,7 @@ describe("SignUpForm (B-010, #153)", () => {
   it("a name with characters that don't belong in it is refused, saying which", async () => {
     const { onSubmit } = await renderForm()
 
-    await fill({ name: "Jana <3" })
+    await fill({ firstName: "Jana <3" })
     await submit()
 
     expect(
@@ -231,6 +246,16 @@ describe("SignUpForm (B-010, #153)", () => {
         "Znak „<“ do jména nepatří. Jméno může obsahovat jen písmena, mezery, pomlčky, apostrofy a tečky.",
       ),
     ).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it("a nickname with characters that don't belong in it is refused, saying which (#346)", async () => {
+    const { onSubmit } = await renderForm()
+
+    await fill({ nickname: "Janča <3" })
+    await submit()
+
+    expect(await screen.findByText(/^Znak „<“ do přezdívky nepatří\./)).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
@@ -283,7 +308,8 @@ describe("SignUpForm (B-010, #153)", () => {
     it("knows the name and the e-mail, so a password made of them is weak", async () => {
       await renderForm()
 
-      await userEvent.type(screen.getByLabelText("Jméno *"), "Jana Nováková")
+      await userEvent.type(screen.getByLabelText("Jméno *"), "Jana")
+      await userEvent.type(screen.getByLabelText("Příjmení *"), "Nováková")
       await userEvent.type(screen.getByLabelText("E-mail *"), "jana.novakova@example.com")
       await userEvent.type(screen.getByLabelText("Heslo *"), "novakova2026")
 
@@ -384,14 +410,16 @@ describe("SignUpForm (B-010, #153)", () => {
     })
   })
 
-  it("sends the name, the e-mail, the password and the consents, not the repeated password", async () => {
+  it("sends the first name, surname and nickname (#346), the e-mail, the password and the consents, not the repeated password", async () => {
     const { onSubmit } = await renderForm()
 
     await fill()
     await submit()
 
     expect(onSubmit).toHaveBeenCalledWith({
-      name: "Jana Malá",
+      firstName: "Jana",
+      lastName: "Malá",
+      nickname: "Janča",
       email: "jana@example.com",
       password: "hobbyhub2026",
       termsAccepted: true,
@@ -404,7 +432,14 @@ describe("SignUpForm (B-010, #153)", () => {
   it("has fields and a button the size of the event form's", async () => {
     await renderForm()
 
-    for (const label of ["Jméno *", "E-mail *", "Heslo *", "Heslo znovu *"]) {
+    for (const label of [
+      "Jméno *",
+      "Příjmení *",
+      "Přezdívka *",
+      "E-mail *",
+      "Heslo *",
+      "Heslo znovu *",
+    ]) {
       expect(screen.getByLabelText(label)).toHaveClass("h-11")
       // the „ *“ is for the eye, a screen reader hears „povinné“ (review #395)
       expect(screen.getByLabelText(label)).toHaveAttribute("aria-required", "true")

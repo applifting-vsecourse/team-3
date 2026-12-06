@@ -1,5 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client';
 import { eventNotOverWhere } from '@/modules/event/domain/event-over';
+import { notBlockedInGroupWhere } from '@/modules/event/repositories/blocked-group-where';
 
 /** „Kam jde“ shows the nearest few (Figma B-07f, decided 18. 11.). */
 export const FRIEND_UPCOMING_TAKE = 3;
@@ -9,7 +10,8 @@ export const FRIEND_UPCOMING_TAKE = 3;
  * person has an approved place or which they organize — and only those the viewer could see
  * themselves: public ones, and members-only ones of an active group the viewer is an active
  * member of. Never a link-only (`private`) event, nor one of someone else's group. Cancelled,
- * hidden and deleted events never. Each rule is its own AND item, so none loosens another.
+ * hidden and deleted events never, nor one of a group that blocked the viewer (#63). Each rule
+ * is its own AND item, so none loosens another.
  */
 export function friendUpcomingEventsWhere(
   personId: string,
@@ -32,6 +34,7 @@ export function friendUpcomingEventsWhere(
           },
         ],
       },
+      notBlockedInGroupWhere(viewerId),
     ],
   };
 }

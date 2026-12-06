@@ -1,3 +1,4 @@
+import { NEXT_CURSOR_HEADER } from '@/modules/event/domain/event-cursor';
 import { BetterAuth } from '@/shared/auth/providers/better-auth.provider';
 import { Config } from '@/shared/config/config.service';
 import { INestApplication } from '@nestjs/common';
@@ -18,6 +19,8 @@ export function configureApp(app: INestApplication, config: Config): void {
   app.enableCors({
     origin: [config.backendUrl, config.frontendUrl],
     credentials: true,
+    // the lists' next page (#374)
+    exposedHeaders: [NEXT_CURSOR_HEADER],
   });
 
   // Before every route, BetterAuth's and the Swagger UI's included

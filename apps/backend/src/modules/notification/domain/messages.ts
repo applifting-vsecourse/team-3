@@ -1,10 +1,11 @@
 import { EventNotificationEmailProps } from '@/core/email/templates/event-notification';
 import { Headcount, takenPlaces } from '@/modules/event/domain/capacity';
-import { formatRange } from './format-when';
+import { formatRange, formatShortWhen, formatWhen } from './format-when';
 import {
   EventChange,
   EventNotification,
   FriendNotification,
+  GroupMemberRemovedNotification,
   GroupRequestNotification,
   NotifiedAnnouncement,
   NotifiedEvent,
@@ -125,6 +126,21 @@ export const composeMessage = (
             // the requests in the detail's „Správa akce“ (#557)
             url: eventUrl(frontendUrl, event.id, '#zadosti'),
           },
+        },
+      };
+    case 'participant-removed':
+      return {
+        subject: `Už nemáš místo na akci: ${event.title}`,
+        email: {
+          preview: `Tvoje přihláška na akci ${title} byla odebrána.`,
+          heading: 'Přihláška odebrána',
+          paragraphs: [
+            `Tvoje přihláška na akci ${title} byla odebrána.`,
+            'Znovu se na tuhle akci přihlásit nejde. Na jiné akce se přihlásit můžeš.',
+          ],
+          details: [termin],
+          quote: null,
+          action: { label: 'Zobrazit akci', url: page },
         },
       };
     case 'request-decided':
@@ -562,6 +578,97 @@ export const composeGroupRequestMessage = (
 };
 
 /**
+ * The group is no longer active (#463, Figma E-01 type 10): to its active
+ * members. Its upcoming events are cancelled with it; who signed up for them
+ * hears of that in the e-mail of each cancel. The first line is the
+ * in-app text, word for word.
+ */
+export const composeGroupDeactivatedMessage = (
+  group: NotifiedGroup,
+  frontendUrl: string,
+): ComposedMessage => ({
+  subject: `Skupina už není aktivní: ${group.name}`,
+  email: {
+    preview: `Skupina ${quoted(group.name)} už není aktivní.`,
+    heading: 'Skupina už není aktivní',
+    paragraphs: [
+      `Skupina ${quoted(group.name)} je deaktivovaná. Její nadcházející akce se ruší, proběhlé zůstanou v historii.`,
+    ],
+    details: [],
+    quote: null,
+    action: {
+      label: 'Najít jinou skupinu',
+      url: new URL('/skupiny', frontendUrl).toString(),
+    },
+  },
+});
+
+/**
+ * What a removed or blocked user reads (#63), in the centre and as the e-mail's first line.
+ * „Správa skupiny“, not „Správce“: the app doesn't know the admin's gender.
+ */
+export const groupMemberRemovedText = (
+  notification: GroupMemberRemovedNotification,
+  group: NotifiedGroup,
+): string =>
+  notification.outcome === 'blocked'
+    ? `Správa skupiny ${quoted(group.name)} tě zablokovala. Akce skupiny už neuvidíš.`
+    : `Správa skupiny tě odebrala ze skupiny ${quoted(group.name)}.`;
+
+/**
+ * An admin removed or blocked the user (#63, Figma E-01 types 16 and 17; decided 4. 12.: by e-mail too, always, no switch
+ * turns it off – like the group's end, #463). The first line is the in-app text, word for
+ * word. No word depends on the admin's or the user's gender: the app knows neither.
+ */
+export const composeGroupMemberRemovedMessage = (
+  notification: GroupMemberRemovedNotification,
+  group: NotifiedGroup,
+  frontendUrl: string,
+): ComposedMessage => {
+  const first = groupMemberRemovedText(notification, group);
+  if (notification.outcome === 'blocked') {
+    return {
+      subject: `Zablokování ve skupině: ${group.name}`,
+      email: {
+        preview: first,
+        heading: 'Zablokování ve skupině',
+        paragraphs: [
+          first,
+          // not everyone had any (an applicant mostly not): „případné“ (reviews #610)
+          'Případné přihlášky na nadcházející akce skupiny se zrušily. Do skupiny se nemůžeš přidat ani požádat o členství.',
+        ],
+        details: [],
+        quote: null,
+        action: {
+          label: 'Najít jinou skupinu',
+          url: new URL('/skupiny', frontendUrl).toString(),
+        },
+      },
+    };
+  }
+  return {
+    subject: `Už nejsi ve skupině: ${group.name}`,
+    email: {
+      preview: first,
+      heading: 'Už nejsi ve skupině',
+      paragraphs: [
+        first,
+        'Případné přihlášky na nadcházející akce skupiny jen pro členy se zrušily, přihlášky na veřejné akce zůstávají. Do skupiny se můžeš vrátit stejně jako kdokoli jiný.',
+      ],
+      details: [],
+      quote: null,
+      action: {
+        label: 'Stránka skupiny',
+        url: new URL(
+          `/skupiny/${encodeURIComponent(group.id)}`,
+          frontendUrl,
+        ).toString(),
+      },
+    },
+  };
+};
+
+/**
  * „5 z 12“, or just „5“ without a maximum (PO 26. 11.). The people off the
  * app (#556) take places too: „8 z 12, z toho 3 mimo aplikaci“.
  */
@@ -577,3 +684,29 @@ function approvedOfMax(
     ? `${count}, z toho ${event.offAppCount} mimo aplikaci`
     : count;
 }
+
+/**
+ * The e-mail of a promoted event (#104) to someone it fits: why it came (their interest, near
+ * their home), when and where, and the way to switch these off. No „reklama“, no pressure.
+ */
+export const composePromotionMessage = (
+  event: { id: string; title: string; startsAt: Date; address: string },
+  activityName: string,
+  frontendUrl: string,
+): ComposedMessage => ({
+  subject: `Propagovaná akce podle tvých zájmů kousek od tebe: ${event.title}`,
+  email: {
+    preview: `Propagovaná akce podle tvých zájmů kousek od tebe: ${quoted(event.title)}, ${formatShortWhen(event.startsAt)}`,
+    heading: 'Akce podle tvých zájmů',
+    paragraphs: [
+      `Kousek od tebe se chystá ${quoted(event.title)} (${activityName}), máš to v zájmech. Organizátor ji propaguje lidem v okolí, kteří tuhle aktivitu dělají.`,
+      'Takový e-mail ti pošleme nejvýš jednou za týden. Vypnout ho můžeš v nastavení e-mailů.',
+    ],
+    details: [
+      { label: 'Termín', value: formatWhen(event.startsAt) },
+      { label: 'Místo', value: event.address },
+    ],
+    quote: null,
+    action: { label: 'Zobrazit akci', url: eventUrl(frontendUrl, event.id) },
+  },
+});

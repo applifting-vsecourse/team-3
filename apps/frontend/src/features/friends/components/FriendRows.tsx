@@ -3,6 +3,7 @@ import { toast } from "sonner"
 
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { Button } from "@/components/ui/button"
+import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
 import type { FriendPerson, FriendRequest } from "@/features/friends/api/friendsSchemas"
@@ -22,7 +23,8 @@ export function FriendRow({ person, className }: { person: FriendPerson; classNa
   return (
     <li className={cn(ROW, className)}>
       <PersonRow
-        name={person.name}
+        name={person.nickname}
+        fullName={person.fullName}
         userId={person.id}
         description={interestsLine(person)}
       />
@@ -53,7 +55,8 @@ export function FriendRequestRow({
   return (
     <li className={ROW}>
       <PersonRow
-        name={person.name}
+        name={person.nickname}
+        fullName={person.fullName}
         userId={person.id}
         description={
           isIncoming
@@ -81,7 +84,7 @@ export function FriendRequestRow({
                 disabled={isPending}
                 onClick={() =>
                   accept.mutate(person.id, {
-                    onSuccess: () => toast.success(`${person.name} je teď mezi přáteli.`),
+                    onSuccess: () => toast.success(`${personLabel(person)} je teď mezi přáteli.`),
                     onError: showError,
                   })
                 }

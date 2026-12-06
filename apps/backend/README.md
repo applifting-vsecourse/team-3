@@ -89,6 +89,12 @@ pnpm backend start:dev
 
 REST API (Swagger/OpenAPI) is available at http://localhost:4050/api/docs when the server is running (in production only with `API_DOCS=true`). The same goes for BetterAuth's reference page at http://localhost:4050/api/auth/reference.
 
+### Health check
+
+`GET /api/health` is public and probes PostgreSQL with `SELECT 1`. It
+returns HTTP 200 with `{"status":"ok","database":"up"}` when the probe succeeds,
+or HTTP 503 with `{"status":"unavailable","database":"down"}` when it fails.
+
 # Installation
 
 First, make sure that you provided all the necessary env variables in .env file using .env.example as a template.

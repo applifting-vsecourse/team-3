@@ -66,7 +66,7 @@ function InviteStep({ offer, onDone }: { offer: Offer; onDone: () => void }) {
           onSuccess: (state) => {
             toast.success(
               state === "friends"
-                ? `${offer.inviter.name} je teď mezi přáteli.`
+                ? `${offer.inviter.nickname} je teď mezi přáteli.`
                 : "Žádost odeslána. Až ji přijme, uvidíš, kam chodí.",
             )
             onDone()

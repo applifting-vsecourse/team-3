@@ -17,7 +17,8 @@ const OTHER = "zzZr1hXkE0bLw9yT2vNcAa"
 const empty = { average: null, count: 0 }
 const tomas = {
   id: "u9",
-  name: "Tomáš Novák",
+  nickname: "Tomáš N.",
+  fullName: null,
   interests: [{ id: "volejbal", name: "Volejbal" }],
   participantSummary: empty,
   organizerSummary: empty,
@@ -33,6 +34,7 @@ const member = {
   id: "me",
   email: "me@example.com",
   name: "Jana Nováková",
+  nickname: "Jana Nováková",
   emailVerified: true,
   ageConfirmedAt: "2026-01-01T00:00:00.000Z",
   onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -50,11 +52,16 @@ let isSignedIn = false
 const fetchMock = vi.fn((input: Request | string) => {
   const url = typeof input === "string" ? input : input.url
   if (url.endsWith(`/invites/${CODE}`)) {
-    return reply({ id: "u9", name: "Tomáš Novák", interests: ["Volejbal"], upcomingEventsCount: 2 })
+    return reply({
+      id: "u9",
+      nickname: "Tomáš Novák",
+      interests: ["Volejbal"],
+      upcomingEventsCount: 2,
+    })
   }
   // someone else's link
   if (url.endsWith(`/invites/${OTHER}`)) {
-    return reply({ id: "u1", name: "Petra", interests: [], upcomingEventsCount: 3 })
+    return reply({ id: "u1", nickname: "Petra", interests: [], upcomingEventsCount: 3 })
   }
   if (url.endsWith("/users/u9")) {
     return reply({ ...tomas, friendship: isSignedIn ? "none" : null })
@@ -112,7 +119,7 @@ describe("the invite's landing on the inviter's profile (#554)", () => {
     expect(
       await screen.findByText("Chceš vidět, na jaké akce Tomáš Novák chodí?"),
     ).toBeInTheDocument()
-    expect(screen.getByRole("heading", { level: 1, name: "Tomáš Novák" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1, name: "Tomáš N." })).toBeInTheDocument()
     expect(screen.getByTestId("invite-wall-placeholders")).toHaveAttribute("aria-hidden", "true")
     expect(screen.getByRole("link", { name: "Zaregistrovat se" })).toHaveAttribute(
       "href",

@@ -53,7 +53,7 @@ const event = {
     category: { id: "c1", slug: "tymove-sporty", name: "Týmové sporty", icon: "ball" },
   },
   locality: { id: "l1", slug: "praha-7", name: "Praha 7" },
-  organizer: { id: "u-petra", name: "Petra Nováková" },
+  organizer: { id: "u-petra", nickname: "Petra Nováková", fullName: null },
   group: null,
   approvedCount: 5,
   missingToMin: 0,

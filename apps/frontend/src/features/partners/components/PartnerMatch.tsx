@@ -62,7 +62,7 @@ export function PartnerMatch({
               className="hh-deck-meet-left border-2 border-hero data-[size=lg]:size-16"
             />
             <PersonAvatar
-              name={partner.name}
+              name={partner.nickname}
               className="hh-deck-meet-right -ml-4 border-2 border-hero data-[size=lg]:size-16"
             />
           </div>
@@ -83,7 +83,8 @@ export function PartnerMatch({
             </h2>
           </DialogTitle>
           <DialogDescription className="text-on-hero-muted">
-            {partner.name} tě chce taky přidat. Teď jste přátelé a uvidíte navzájem, kam chodíte.
+            {partner.nickname} tě chce taky přidat. Teď jste přátelé a uvidíte navzájem, kam
+            chodíte.
           </DialogDescription>
         </div>
         <div className="flex flex-col gap-2 bg-card p-6">

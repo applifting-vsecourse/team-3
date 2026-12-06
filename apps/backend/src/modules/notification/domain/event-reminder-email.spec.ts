@@ -70,4 +70,17 @@ describe('rendered reminders before an event', () => {
     expect(html).toContain('href="https://hobbyhub.test/akce/event-1#sprava"');
     expect(html).not.toContain('chybí');
   });
+
+  it('the organizer reminder links the waiting requests (#465)', async () => {
+    const { email } = composeOrganizerOverview(
+      { ...reminderEvent(), pendingRequests: 2 },
+      now,
+      'https://hobbyhub.test',
+      false,
+    );
+    const html = await render(email);
+    expect(html).toContain('Čekající žádosti');
+    expect(html).toContain('href="https://hobbyhub.test/akce/event-1#zadosti"');
+    expect(html).toContain('Vyřídit žádosti');
+  });
 });

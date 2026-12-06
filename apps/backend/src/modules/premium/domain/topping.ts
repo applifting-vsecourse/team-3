@@ -32,18 +32,30 @@ export type ToppingBalance = {
  * cancelled 1. 12.) can't go back to its own month, that one is over: it is added to the
  * month it was given back in (`creditedFromPlanThisMonth`), so December has 4.
  */
-export const toppingBalance = (counts: {
+export const toppingBalance = (counts: BalanceCounts): ToppingBalance =>
+  monthlyBalance(PLUS_TOPPINGS_PER_MONTH, counts);
+
+export type BalanceCounts = {
   plan: Plan;
   usedFromPlanThisMonth: number;
   creditedFromPlanThisMonth: number;
   purchasedPaid: number;
   purchasedUsed: number;
-}): ToppingBalance => {
+};
+
+/**
+ * The rule behind both balances, with the plan's monthly number: 3 toppings (#69), 1 promotion
+ * (#104).
+ */
+export const monthlyBalance = (
+  perMonth: number,
+  counts: BalanceCounts,
+): ToppingBalance => {
   const fromPlan =
     counts.plan === 'plus'
       ? Math.max(
           0,
-          PLUS_TOPPINGS_PER_MONTH +
+          perMonth +
             counts.creditedFromPlanThisMonth -
             counts.usedFromPlanThisMonth,
         )

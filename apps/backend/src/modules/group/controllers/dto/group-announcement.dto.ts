@@ -4,6 +4,8 @@ import {
   GroupAnnouncement,
   GroupAnnouncements,
 } from '@/modules/group/domain/announcement';
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
+import { toPerson } from '@/modules/person/domain/person-name';
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform, TransformFnParams } from 'class-transformer';
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
@@ -40,14 +42,6 @@ export class CreateGroupAnnouncementDto {
   body!: string;
 }
 
-class AnnouncementSenderDto {
-  @ApiProperty()
-  id!: string;
-
-  @ApiProperty({ example: 'Tomáš Dvořák' })
-  name!: string;
-}
-
 export class GroupAnnouncementDto {
   @ApiProperty()
   id!: string;
@@ -63,17 +57,15 @@ export class GroupAnnouncementDto {
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt!: Date;
 
-  @ApiProperty({ type: AnnouncementSenderDto })
-  sender!: AnnouncementSenderDto;
+  @ApiProperty({ type: PersonResponseDto })
+  sender!: PersonResponseDto;
 
-  static fromDomain({
-    id,
-    subject,
-    body,
-    createdAt,
-    sender,
-  }: GroupAnnouncement): GroupAnnouncementDto {
-    return { id, subject, body, createdAt, sender: { ...sender } };
+  /** `close`: whose full name the viewer sees (#346). */
+  static fromDomain(
+    { id, subject, body, createdAt, sender }: GroupAnnouncement,
+    close: ReadonlySet<string>,
+  ): GroupAnnouncementDto {
+    return { id, subject, body, createdAt, sender: toPerson(sender, close) };
   }
 }
 
@@ -101,13 +93,14 @@ export class GroupAnnouncementsResponseDto {
   })
   remainingToday!: number | null;
 
-  static fromDomain({
-    announcements,
-    total,
-    remainingToday,
-  }: GroupAnnouncements): GroupAnnouncementsResponseDto {
+  static fromDomain(
+    { announcements, total, remainingToday }: GroupAnnouncements,
+    close: ReadonlySet<string>,
+  ): GroupAnnouncementsResponseDto {
     return {
-      announcements: announcements.map(GroupAnnouncementDto.fromDomain),
+      announcements: announcements.map((announcement) =>
+        GroupAnnouncementDto.fromDomain(announcement, close),
+      ),
       total,
       remainingToday,
     };

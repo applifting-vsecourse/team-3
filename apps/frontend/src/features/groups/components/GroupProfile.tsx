@@ -12,6 +12,7 @@ import { photoOf } from "@/lib/image"
 import { PAGE } from "@/lib/pageLayout"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
+import { BlockedGroupNotice } from "@/features/groups/components/BlockedGroupNotice"
 import {
   GroupMembershipAction,
   hasMembershipAction,
@@ -24,10 +25,17 @@ type GroupProfileProps = {
   isSignedIn: boolean
   /** Login's `from`, so a visitor who signs in to join comes back to the group. */
   signInFrom: string
+  /** An admin's invite code from the link (#352): joining needs no approval. */
+  inviteCode?: string
   /** The group's upcoming and past events (#70, A-08e); the page builds them. */
   events?: ReactNode
   /** The admins' announcements (#194, A-08e), only for members; the page builds them. */
   announcements?: ReactNode
+  /**
+   * „Nahlásit skupinu“ (#67): quiet, at the very bottom of the content as on the event's
+   * detail (A-05r); the page decides who gets it.
+   */
+  report?: ReactNode
 }
 
 /** Back to the list of groups — the group page and its loading or error states. */
@@ -51,15 +59,21 @@ export function GroupProfile({
   group,
   isSignedIn,
   signInFrom,
+  inviteCode,
   events,
   announcements,
+  report,
 }: GroupProfileProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
+  // blocked (#63): no events for them, and the page says why in their place
+  const isBlocked = group.status === "active" && group.viewerMembership?.status === "blocked"
+  const eventsOrNotice = isBlocked ? <BlockedGroupNotice /> : events
   const action = hasMembershipAction(group) ? (
     <GroupMembershipAction
       group={group}
       isSignedIn={isSignedIn}
       signInFrom={signInFrom}
+      inviteCode={inviteCode}
     />
   ) : null
 
@@ -69,7 +83,12 @@ export function GroupProfile({
       variant="detail"
       back={GROUPS_BACK}
       title={group.name}
-      eyebrow={<BandActivity activity={group.activity} />}
+      eyebrow={
+        <BandActivity
+          activity={group.activity}
+          listOf="groups"
+        />
+      }
       description={isDesktop ? line : undefined}
     >
       {/* a phone keeps the line in the band too (A-08), unlike the event detail */}
@@ -94,9 +113,10 @@ export function GroupProfile({
               {photo}
               <GroupAbout description={group.description} />
               {announcements}
-              {events}
+              {eventsOrNotice}
               {/* A-08ed: on desktop who runs the group comes after its events */}
               <GroupAdmins admins={group.admins} />
+              {report}
             </div>
             {/* Figma: Panel skupiny */}
             <div className="flex w-100 flex-col gap-4 rounded-2xl border border-card-border bg-card p-6 text-card-foreground">
@@ -122,7 +142,8 @@ export function GroupProfile({
         <GroupAdmins admins={group.admins} />
         <GroupAbout description={group.description} />
         {announcements}
-        {events}
+        {eventsOrNotice}
+        {report}
         {action ? (
           // Figma: Lišta s akcí — above the bottom navigation
           <div
@@ -157,7 +178,8 @@ function GroupAdmins({ admins }: { admins: GroupDetail["admins"] }) {
             className="border-b border-border py-3"
           >
             <PersonRow
-              name={admin.name}
+              name={admin.nickname}
+              fullName={admin.fullName}
               userId={admin.id}
               description="Správce skupiny"
             />

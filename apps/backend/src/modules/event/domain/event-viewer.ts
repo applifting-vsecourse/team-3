@@ -17,6 +17,12 @@ export type EventViewer = {
   isGroupMember: boolean;
   /** An active admin of the event's group; false like `isGroupMember`. */
   isGroupAdmin: boolean;
+  /**
+   * An admin of the event's group blocked the viewer (#63): they see none of
+   * its events, the detail is 404. Not looked up for the organizer, like
+   * `isGroupMember`; missing means false.
+   */
+  isBlockedInGroup?: boolean;
 } | null;
 
 /**

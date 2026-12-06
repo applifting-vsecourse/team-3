@@ -55,7 +55,8 @@ export function AddToCalendar({ event, isProminent = false, className }: AddToCa
       <DropdownMenuTrigger asChild>
         <Button
           variant={isProminent ? "default" : "outline"}
-          className={cn("w-full", className)}
+          // DESIGN › Accessibility: a 40 px target on a phone
+          className={cn("w-full max-md:h-10", className)}
         >
           <CalendarPlus aria-hidden />
           Přidat do kalendáře

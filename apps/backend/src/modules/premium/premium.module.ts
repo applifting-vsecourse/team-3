@@ -1,4 +1,5 @@
 import { PrismaModule } from '@/core/prisma/prisma.module';
+import { NotificationModule } from '@/modules/notification/notification.module';
 import { AuthModule } from '@/shared/auth/auth.module';
 import { Module } from '@nestjs/common';
 import { PaymentsController } from './controllers/payments.controller';
@@ -7,21 +8,24 @@ import {
   PlansController,
   PremiumController,
 } from './controllers/premium.controller';
+import { PromotionsController } from './controllers/promotions.controller';
 import { ToppingsController } from './controllers/toppings.controller';
 import { PremiumRepository } from './repositories/premium.repository';
 import { PremiumService } from './services/premium.service';
 
 /**
- * Tarify, the simulated payment and topping (#354, #69). README.md has the rules.
+ * Tarify, the simulated payment, topping (#354, #69) and promotion (#104). README.md has the rules.
  * Exports `PremiumService` for the friend-request limit (#473), which follows the plan.
  */
 @Module({
-  imports: [PrismaModule, AuthModule],
+  // NotificationModule: the promotion's scheduler is started right after promoting (#104)
+  imports: [PrismaModule, AuthModule, NotificationModule],
   controllers: [
     PlansController,
     PremiumController,
     PaymentsController,
     ToppingsController,
+    PromotionsController,
   ],
   providers: [PremiumService, PremiumRepository, PremiumEnabledGuard],
   exports: [PremiumService],

@@ -82,6 +82,32 @@ export function useUpdateGroup(id: string) {
 }
 
 /**
+ * „Nenabíráme nové členy“ (#606): PATCH of that one field, saved at once. The
+ * answer goes straight into the cached group, so the new event's form opened
+ * next already starts from it; the catalog and the landing page refetch.
+ */
+export function useSetRecruitingPaused(groupId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (isPaused: boolean) =>
+      groupDetailSchema.parse(
+        await api.patch(`groups/${groupId}`, { json: { recruitingPaused: isPaused } }).json(),
+      ),
+    onSuccess: (group) => {
+      queryClient.setQueriesData(
+        { queryKey: [...groupKeys.detail(groupId), "viewer"] },
+        () => group,
+      )
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
+        queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: HOME_KEY }),
+      ])
+    },
+  })
+}
+
+/**
  * Membership changes move the group's counts and the viewer's state, so the
  * detail (with its members) and the lists refetch.
  */
@@ -141,6 +167,25 @@ export const useDecideRequest = (groupId: string) =>
 export const useTransferAdmin = (groupId: string) =>
   useMembershipMutation(groupId, (userId: string) =>
     api.post(`groups/${groupId}/members/${encodeURIComponent(userId)}/admin`),
+  )
+
+/**
+ * „Odebrat ze skupiny“ and „Zablokovat“ (#63): a member — or for a block an applicant too —
+ * leaves the group, and with it places on its upcoming events (members-only ones; for a block
+ * all of them), so the events' occupancy changes: every event query goes stale.
+ */
+export const useRemoveMember = (groupId: string) =>
+  useMembershipMutation(
+    groupId,
+    ({ userId, action }: { userId: string; action: "remove" | "block" }) =>
+      api.post(`groups/${groupId}/members/${encodeURIComponent(userId)}/${action}`),
+    ["events"],
+  )
+
+/** „Odblokovat“ (#63): the user may join or ask again; nothing else changes. */
+export const useUnblockMember = (groupId: string) =>
+  useMembershipMutation(groupId, (userId: string) =>
+    api.post(`groups/${groupId}/members/${encodeURIComponent(userId)}/unblock`),
   )
 
 /**

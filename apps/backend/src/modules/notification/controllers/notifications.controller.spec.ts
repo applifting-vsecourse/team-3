@@ -48,6 +48,7 @@ describe('NotificationsController (#86)', () => {
       emailEventUpdates: true,
       emailRequests: true,
       emailMessages: false,
+      emailRecommendations: true,
     };
     centre.emailPreferences.mockResolvedValue(all);
     centre.updateEmailPreferences.mockResolvedValue(all);

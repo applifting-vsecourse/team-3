@@ -16,20 +16,22 @@ const updatedAt = new Date("2026-11-01T08:00:00.000Z")
 const common = { stars: 5, comment: "Díky za hru!" }
 
 const participants = [
-  { id: "u-jakub", name: "Jakub", rating: null, ratingDeleted: false },
+  { id: "u-jakub", nickname: "Jakub", fullName: null, rating: null, ratingDeleted: false },
   {
     id: "u-lucie",
-    name: "Lucie",
+    nickname: "Lucie",
+    fullName: null,
     rating: { stars: 4, comment: "Skvělé nahrávky", updatedAt },
     ratingDeleted: false,
   },
-  { id: "u-eliska", name: "Eliška", rating: null, ratingDeleted: true },
+  { id: "u-eliska", nickname: "Eliška", fullName: null, rating: null, ratingDeleted: true },
 ]
 
 const rated = (stars: number, comment: string | null) => ({ stars, comment, updatedAt })
 const person = (id: string, rating: ReturnType<typeof rated> | null, isDeleted = false) => ({
   id,
-  name: id,
+  nickname: id,
+  fullName: null,
   rating,
   ratingDeleted: isDeleted,
 })

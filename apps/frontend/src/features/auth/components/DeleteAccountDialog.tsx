@@ -90,8 +90,9 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
       }}
     >
       <DialogTrigger asChild>
+        {/* red like the dialog's own button: it removes the account (Verča 5. 12., B-06d) */}
         <Button
-          variant="outline"
+          variant="destructive"
           className="self-start"
         >
           <Trash2 />

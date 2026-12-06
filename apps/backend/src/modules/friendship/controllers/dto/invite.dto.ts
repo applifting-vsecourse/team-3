@@ -35,7 +35,10 @@ export class MyInviteResponseDto implements MyInvite {
  */
 export class InviterResponseDto implements InviterView {
   @ApiProperty() id!: string;
-  @ApiProperty() name!: string;
+  @ApiProperty({
+    description: 'The nickname (#346): a visitor never gets the full name',
+  })
+  nickname!: string;
   @ApiProperty({
     type: [String],
     description: 'Up to 3 interests by name, for the sign-up banner',

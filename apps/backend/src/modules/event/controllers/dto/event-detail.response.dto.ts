@@ -3,20 +3,14 @@ import {
   EventDetailView,
   EventLevel,
 } from '@/modules/event/domain/event';
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
+import { toPerson } from '@/modules/person/domain/person-name';
 import { ApiProperty } from '@nestjs/swagger';
 import { NextEventResponseDto } from './next-event.response.dto';
 import { PublicEventResponseDto } from './public-event.response.dto';
 
-export class EventParticipantDto {
-  @ApiProperty({
-    description:
-      "The participant's user id, for the public profile `GET /api/users/:userId` (#289)",
-  })
-  id!: string;
-
-  @ApiProperty({ example: 'Petra Nováková' })
-  name!: string;
-}
+/** An approved participant (#174): `id` leads to `GET /api/users/:userId` (#289). */
+export class EventParticipantDto extends PersonResponseDto {}
 
 export class EventDetailResponseDto extends PublicEventResponseDto {
   @ApiProperty({ type: String, nullable: true })
@@ -147,13 +141,17 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
   })
   nextEvent!: NextEventResponseDto | null;
 
-  static fromDomain(event: EventDetailView): EventDetailResponseDto {
+  /** `close`: whose full name the viewer sees (#346): the organizer's and the participants'. */
+  static fromDomain(
+    event: EventDetailView,
+    close: ReadonlySet<string>,
+  ): EventDetailResponseDto {
     if (event.status === 'deleted') {
       // the service answers 404 for it; this guards the response shape
       throw new Error(`Event ${event.id} is ${event.status}`);
     }
     return {
-      ...PublicEventResponseDto.fromDomain(event),
+      ...PublicEventResponseDto.fromDomain(event, close),
       description: event.description,
       approvalMode: event.approvalMode,
       // the organizer's own setting, already null for anyone else (getEventDetail)
@@ -164,7 +162,8 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       priceCzk: event.priceCzk,
       level: event.level,
       whatToBring: event.whatToBring,
-      participants: event.participants,
+      participants:
+        event.participants?.map((person) => toPerson(person, close)) ?? null,
       myParticipation: event.myParticipation,
       isOnWaitlist: event.isOnWaitlist,
       viewerSignedIn: event.viewerSignedIn,

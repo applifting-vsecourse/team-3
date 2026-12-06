@@ -96,6 +96,18 @@ describe("ActivityFilter › Hledat aktivitu", () => {
     expect(status).toHaveTextContent("Takovou aktivitu v katalogu nemáme. Vyber, kam nejvíc patří:")
   })
 
+  it("Enter ticks the best match, and again unticks it (#167)", async () => {
+    renderFilter()
+    const panel = await searchFor("judo")
+    const results = within(panel).getByRole("list", { name: "Nalezené aktivity" })
+    const [first] = within(results).getAllByRole("checkbox")
+
+    await userEvent.keyboard("{Enter}")
+    expect(first).toBeChecked()
+    await userEvent.keyboard("{Enter}")
+    expect(first).not.toBeChecked()
+  })
+
   it("an activity the catalog lacks: offers the „Jiné…“ of every category instead of a dead end", async () => {
     const { onChange } = renderFilter()
     const panel = await searchFor("curling")

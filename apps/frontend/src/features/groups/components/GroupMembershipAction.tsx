@@ -1,6 +1,7 @@
-import { useId, useState, type ComponentProps } from "react"
+import { useState, type ComponentProps } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Info, Loader2, LogOut, Plus, X } from "lucide-react"
+import { Check, Info, Loader2, LogOut, Plus, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -17,10 +18,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { personLabel } from "@/lib/person"
 
+import { groupInviteLookupQueryOptions } from "@/features/groups/api/groupInviteQueryOptions"
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
+import { ShareGroupInviteButton } from "@/features/groups/components/ShareGroupInviteButton"
+import { useAcceptGroupInvite } from "@/features/groups/hooks/useGroupInvite"
 import { useJoinGroup, useLeaveGroup } from "@/features/groups/hooks/useGroupMutations"
+import { groupInvitePath } from "@/features/groups/lib/groupInvite"
 
 type GroupMembershipActionProps = {
   group: GroupDetail
@@ -29,28 +35,60 @@ type GroupMembershipActionProps = {
   signInFrom: string
   /** The public group's join button; „Přidat se ke skupině“ away from its page (A-05i). */
   joinLabel?: string
+  /** An admin's invite code from the link (#352): joining needs no request, no approval. */
+  inviteCode?: string
 }
 
 const showError = (error: Error) => toast.error(error.message)
 
+const NOT_RECRUITING = "Skupina teď nenabírá nové členy"
+
 /**
  * The one main action of the group page, by the viewer's relation to the
  * group (Figma: A-08 · Stavy tlačítka skupiny, B-053). A deactivated group
- * only says so (#54); a block (#63) offers nothing.
+ * only says so (#54); a block (#63) offers nothing; a group that paused
+ * recruiting (#606) says so to whoever is neither in nor waiting.
  */
 export function GroupMembershipAction({
   group,
   isSignedIn,
   signInFrom,
   joinLabel = "Přidat se",
+  inviteCode,
 }: GroupMembershipActionProps) {
   const join = useJoinGroup(group.id)
   const leave = useLeaveGroup(group.id)
   const membership = group.viewerMembership
-  const leaveNoteId = useId()
+  // cached from the invite's page; null: the code leads nowhere (expired, used up, revoked)
+  const invite = useQuery({
+    ...groupInviteLookupQueryOptions(inviteCode ?? ""),
+    enabled: Boolean(inviteCode),
+  })
 
   if (group.status !== "active") return <InactiveGroupNotice />
   if (!hasMembershipAction(group)) return null
+
+  // #352: invited by an admin — in at once, also instead of a request that waits, and while
+  // the group recruits nobody else (#618, team 5. 12.): the admin invites on purpose. A code
+  // that leads nowhere leaves the usual ways to join (review #631)
+  if (inviteCode && invite.data !== null && membership?.status !== "active") {
+    return (
+      <InvitedJoin
+        code={inviteCode}
+        isSignedIn={isSignedIn}
+        isPersonal={invite.data?.kind === "email"}
+      />
+    )
+  }
+
+  if (group.recruitingPaused && !membership) {
+    return (
+      <Alert variant="neutral">
+        <Info aria-hidden />
+        <AlertTitle>{NOT_RECRUITING}</AlertTitle>
+      </Alert>
+    )
+  }
 
   if (!isSignedIn) {
     return (
@@ -95,31 +133,34 @@ export function GroupMembershipAction({
   }
 
   if (membership?.status === "active") {
+    // #469: one row — the status, leaving as a quiet secondary behind a confirmation, and the
+    // primary for what a member does next: bring someone along. A-08e had „Odejít ze skupiny“ as
+    // the bar's only button with a sentence under it, about 170 px over the bottom navigation.
+    // under 410 px „Odejít“ is its icon alone: with the word the row wrapped even on a 390 px
+    // phone. The primary takes the rest of the row, so where it still doesn't fit (the
+    // narrowest phones) it wraps below, full width (review #578, #626)
     return (
-      <div className="flex flex-col gap-2">
-        <Alert variant="neutral">
-          <Info aria-hidden />
-          <AlertTitle>Jsi členem skupiny</AlertTitle>
-        </Alert>
-        <Button
-          variant="outline"
-          size="lg"
-          className="h-11 w-full"
-          disabled={leave.isPending}
-          aria-describedby={leaveNoteId}
-          onClick={() => leave.mutate(undefined, { onError: showError })}
-        >
-          {leave.isPending ? <Loader2 className="animate-spin" /> : <LogOut />}
-          Odejít ze skupiny
-        </Button>
-        {/* the places go with the membership (#266) */}
-        <p
-          id={leaveNoteId}
-          className="text-sm text-muted-foreground"
-        >
-          Odchodem se odhlásíš i z nadcházejících akcí skupiny jen pro členy a zruší se tvoje
-          čekající žádosti na ně.
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="flex items-center gap-1.5 text-sm font-medium whitespace-nowrap">
+          <Check
+            aria-hidden
+            className="size-4 shrink-0"
+          />
+          Jsi členem
         </p>
+        <LeaveGroupButton
+          isPending={leave.isPending}
+          onConfirm={() => leave.mutate(undefined, { onError: showError })}
+        />
+        {/* paused (#606): the invited couldn't join */}
+        {group.recruitingPaused ? null : (
+          <ShareGroupInviteButton
+            path={ROUTES.groupDetail.replace("$groupId", encodeURIComponent(group.id))}
+            name={group.name}
+            variant="default"
+            className="h-11 grow"
+          />
+        )}
       </div>
     )
   }
@@ -134,6 +175,7 @@ export function GroupMembershipAction({
         </Alert>
         {/* a mistaken or reconsidered request is withdrawn before an admin decides */}
         <WithdrawRequestButton
+          isRecruitingPaused={group.recruitingPaused === true}
           isPending={leave.isPending}
           onConfirm={() =>
             leave.mutate(undefined, {
@@ -197,8 +239,57 @@ export const hasMembershipAction = (group: GroupDetail): boolean =>
 function approverSentence(admins: GroupDetail["admins"]): string {
   const [only] = admins
   return admins.length === 1 && only
-    ? `Schválí nebo zamítne ji ${only.name}.`
+    ? `Schválí nebo zamítne ji ${personLabel(only)}.`
     : "Schválí nebo zamítne ji správa skupiny."
+}
+
+/**
+ * „Přidat se do skupiny“ with an admin's invite (#352): no request, no approval. A visitor goes
+ * through signing in or up and back to the invite link, which then adds them (#37).
+ */
+function InvitedJoin({
+  code,
+  isSignedIn,
+  isPersonal,
+}: {
+  code: string
+  isSignedIn: boolean
+  /** A personal invite says whose account it needs. */
+  isPersonal: boolean
+}) {
+  const accept = useAcceptGroupInvite(code)
+  return (
+    <div className="flex flex-col gap-2">
+      {isSignedIn ? (
+        <MainButton
+          disabled={accept.isPending}
+          onClick={() =>
+            accept.mutate(undefined, {
+              onSuccess: () => toast.success("Jsi členem skupiny."),
+              onError: showError,
+            })
+          }
+        >
+          {accept.isPending ? <Loader2 className="animate-spin" /> : null}
+          Přidat se do skupiny
+        </MainButton>
+      ) : (
+        <MainButton asChild>
+          <Link
+            to={ROUTES.login}
+            search={{ from: groupInvitePath(code) }}
+          >
+            Přidat se do skupiny
+          </Link>
+        </MainButton>
+      )}
+      <p className="text-sm text-muted-foreground">
+        {isPersonal
+          ? "Máš osobní pozvánku od správce, přidáš se bez schvalování. Přihlas se nebo se zaregistruj s adresou, na kterou přišla."
+          : "Máš pozvánku od správce, přidáš se bez schvalování."}
+      </p>
+    </div>
+  )
 }
 
 function MainButton(props: ComponentProps<typeof Button>) {
@@ -216,9 +307,12 @@ function MainButton(props: ComponentProps<typeof Button>) {
  * (Figma A-05b) and confirmed the same way, so a stray tap doesn't drop it.
  */
 function WithdrawRequestButton({
+  isRecruitingPaused,
   isPending,
   onConfirm,
 }: {
+  /** Paused (#606): a withdrawn request can't be sent again for now. */
+  isRecruitingPaused: boolean
   isPending: boolean
   onConfirm: () => void
 }) {
@@ -244,7 +338,10 @@ function WithdrawRequestButton({
         <DialogHeader>
           <DialogTitle>Stáhnout žádost o členství?</DialogTitle>
           <DialogDescription>
-            Správce ji pak už neuvidí. O členství půjde kdykoli požádat znovu.
+            Správce ji pak už neuvidí.{" "}
+            {isRecruitingPaused
+              ? "Skupina teď nenabírá, takže o členství zatím nepůjde požádat znovu."
+              : "O členství půjde kdykoli požádat znovu."}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -259,6 +356,58 @@ function WithdrawRequestButton({
             }}
           >
             Stáhnout žádost
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/**
+ * „Odejít“ beside the member's status (#469): a quiet button, confirmed first, as withdrawing a
+ * request is. The dialog says what leaving takes with it, the places on the group's members-only
+ * events (#266) — the sentence the bar used to carry under the button.
+ */
+function LeaveGroupButton({ isPending, onConfirm }: { isPending: boolean; onConfirm: () => void }) {
+  const [isOpen, setIsOpen] = useState(false)
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={setIsOpen}
+    >
+      <DialogTrigger asChild>
+        <Button
+          variant="ghost"
+          // DESIGN › Accessibility: a 40 px target on a phone
+          className="h-11 px-3 max-[409px]:w-11"
+          aria-label="Odejít ze skupiny"
+          disabled={isPending}
+        >
+          {isPending ? <Loader2 className="animate-spin" /> : <LogOut />}
+          <span className="max-[409px]:sr-only">Odejít</span>
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Odejít ze skupiny?</DialogTitle>
+          <DialogDescription>
+            Odchodem se odhlásíš i z nadcházejících akcí skupiny jen pro členy a zruší se tvoje
+            čekající žádosti na ně.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Zpět</Button>
+          </DialogClose>
+          <Button
+            variant="destructive"
+            disabled={isPending}
+            onClick={() => {
+              onConfirm()
+              setIsOpen(false)
+            }}
+          >
+            Odejít ze skupiny
           </Button>
         </DialogFooter>
       </DialogContent>

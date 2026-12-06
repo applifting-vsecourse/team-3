@@ -12,8 +12,12 @@ vi.mock("@/lib/api-client", () => ({ api }))
 
 const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
 const plans = {
-  prices: { plus: 99, topping: 49 },
+  prices: { plus: 99, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
+  plusPromotionsPerMonth: 1,
+  promotionDays: 3,
+  promotionRadiusKm: 25,
+  promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 20, plus: 50 },
 }
@@ -40,6 +44,7 @@ describe("PlanSection in Můj profil (#354)", () => {
         plan: "plus",
         plusValidUntil: "2026-12-29T10:00:00.000Z",
         toppings: { fromPlan: 2, purchased: 1, total: 3, refillsAt: "2026-11-30T23:00:00.000Z" },
+        promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
       })
     await renderSection()
 
@@ -61,6 +66,7 @@ describe("PlanSection in Můj profil (#354)", () => {
         plan: "free",
         plusValidUntil: null,
         toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+        promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
       })
     await renderSection()
 
@@ -80,6 +86,7 @@ describe("PlanSection in Můj profil (#354)", () => {
         plan: "free",
         plusValidUntil: null,
         toppings: { fromPlan: 0, purchased: 1, total: 1, refillsAt: null },
+        promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
       })
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
     expect(await screen.findByText("Zbývá 1 topování (1 dokoupené).")).toBeVisible()

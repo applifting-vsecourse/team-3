@@ -26,6 +26,21 @@ describe("MapView", () => {
     expect(screen.getByText("OpenStreetMap")).toBeInTheDocument()
   })
 
+  it("credits OpenStreetMap in a new tab, without the Leaflet link (PO, 1. 12.)", () => {
+    render(
+      <MapView
+        center={praha}
+        pins={[]}
+      />,
+    )
+
+    const credit = screen.getByRole("link", { name: "OpenStreetMap" })
+    expect(credit).toHaveAttribute("href", "https://www.openstreetmap.org/copyright")
+    expect(credit).toHaveAttribute("target", "_blank")
+    expect(credit).toHaveAttribute("rel", expect.stringContaining("noopener"))
+    expect(screen.queryByRole("link", { name: /Leaflet/ })).not.toBeInTheDocument()
+  })
+
   it("labels only the highlighted pin", () => {
     render(
       <MapView

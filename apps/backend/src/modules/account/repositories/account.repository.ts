@@ -18,6 +18,7 @@ import {
   exportPartnerSkipSelect,
   exportPaymentSelect,
   exportProfileSelect,
+  exportPromotionSelect,
   exportRatingGivenSelect,
   exportRatingReceivedSelect,
   exportReportSelect,
@@ -37,6 +38,42 @@ const upcomingPlaces = (
   status: { in: ['approved', 'pending'] },
   event: { startsAt: { gt: now } },
 });
+
+/**
+ * The snapshots of the person's ratings in reports (#67): the words they wrote, kept as they were
+ * reported, are theirs. Their ratings of events, and as an organizer their ratings of
+ * participants (the author of a participant's rating is the event's organizer). The reports stay,
+ * whoever filed them.
+ */
+const clearReportedRatingSnapshots = async (
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<void> => {
+  // one after the other: a transaction's queries share its connection
+  const ratings = await tx.rating.findMany({
+    where: { userId },
+    select: { id: true },
+  });
+  const participantRatings = await tx.participantRating.findMany({
+    where: { event: { organizerUserId: userId } },
+    select: { id: true },
+  });
+  const ids = (rows: { id: string }[]): string[] => rows.map(({ id }) => id);
+  if (ratings.length === 0 && participantRatings.length === 0) return;
+  await tx.report.updateMany({
+    where: {
+      targetSnapshot: { not: Prisma.DbNull },
+      OR: [
+        { targetType: 'rating', targetId: { in: ids(ratings) } },
+        {
+          targetType: 'participant_rating',
+          targetId: { in: ids(participantRatings) },
+        },
+      ],
+    },
+    data: { targetSnapshot: Prisma.DbNull },
+  });
+};
 
 @Injectable()
 export class AccountRepository {
@@ -129,6 +166,7 @@ export class AccountRepository {
       friendRequestsLogged,
       emailsSent,
       savedEvents,
+      eventPromotions,
     ] = await Promise.all([
       this.prisma.participation.findMany({
         where: { userId },
@@ -217,6 +255,11 @@ export class AccountRepository {
         select: exportSavedEventSelect,
         orderBy: { createdAt: 'asc' },
       }),
+      this.prisma.eventPromotion.findMany({
+        where: { userId },
+        select: exportPromotionSelect,
+        orderBy: { createdAt: 'asc' },
+      }),
     ]);
     return {
       profile,
@@ -237,6 +280,7 @@ export class AccountRepository {
       friendRequestsLogged,
       emailsSent,
       savedEvents,
+      eventPromotions,
     };
   }
 
@@ -302,8 +346,17 @@ export class AccountRepository {
           OR: [{ targetType: 'user', targetId: userId }, { actorId: userId }],
         },
       });
-      // the scheduled e-mails' log (#405): senders skip a deleted account anyway
+      // reports of the person's ratings (#67): their words, kept as reported, go with the
+      // account. The rating itself stays under „Smazaný uživatel“, as every rating does, and
+      // the queue shows it as it is now
+      await clearReportedRatingSnapshots(tx, userId);
+      // the scheduled e-mails' log (#405), the promotion e-mails' weekly log (#104) with it:
+      // senders skip a deleted account anyway
       await tx.notificationLog.deleteMany({ where: { userId } });
+      // the promotions of the person's events (#104): the row is only anonymized, so the
+      // cascade never fires; the upcoming events are cancelled (their promotions given back)
+      // before this, the payments stay as the record of what was paid
+      await tx.eventPromotion.deleteMany({ where: { userId } });
       await tx.session.deleteMany({ where: { userId } });
       await tx.account.deleteMany({ where: { userId } });
       // BetterAuth's links: a password reset's row (`reset-password:<token>`)

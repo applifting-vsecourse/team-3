@@ -1,4 +1,5 @@
 import { Prisma } from '@/generated/prisma/client';
+import { toRatingSnapshot } from '@/modules/report/domain/report';
 
 /**
  * „Stáhnout moje data“ (B-080, #64; GDPR art. 20: structured, machine-readable).
@@ -10,8 +11,35 @@ import { Prisma } from '@/generated/prisma/client';
 
 export const ACCOUNT_EXPORT_VERSION = 1;
 
-/** Another person, as the app shows them: the name only. */
-const person = { select: { name: true } } as const;
+/**
+ * Another person, as the app shows them (#346): the full name when they are close to the person
+ * exporting, else the nickname (`exportedName`).
+ */
+const person = { select: { id: true, name: true, nickname: true } } as const;
+
+type ExportedPerson = { id: string; name: string; nickname: string };
+
+/** #346: how the export names another person: as the app names them to the one exporting. */
+const exportedName = (
+  other: ExportedPerson,
+  close: ReadonlySet<string>,
+): string => (close.has(other.id) ? other.name : other.nickname);
+
+/** #346: everyone the export names, for one PersonNameService.closeTo over all of them. */
+export function exportPeopleIds(rows: AccountExportRows): string[] {
+  return [
+    ...(rows.profile.invitedBy ? [rows.profile.invitedBy.id] : []),
+    ...rows.ratingsReceivedAsOrganizer.map(({ user }) => user.id),
+    ...rows.participantRatingsGiven.map(
+      ({ participation }) => participation.user.id,
+    ),
+    ...rows.friendships.flatMap(({ requester, addressee }) => [
+      requester.id,
+      addressee.id,
+    ]),
+    ...rows.partnerSkips.map(({ skipped }) => skipped.id),
+  ];
+}
 const eventRef = {
   select: { id: true, title: true, startsAt: true },
 } as const;
@@ -19,6 +47,9 @@ const eventRef = {
 export const exportProfileSelect = {
   id: true,
   name: true,
+  firstName: true,
+  lastName: true,
+  nickname: true,
   email: true,
   emailVerified: true,
   username: true,
@@ -38,6 +69,7 @@ export const exportProfileSelect = {
   emailEventUpdates: true,
   emailRequests: true,
   emailMessages: true,
+  emailRecommendations: true,
   inviteCode: true,
   invitedAt: true,
   invitedBy: person,
@@ -189,16 +221,37 @@ export const exportPaymentSelect = {
   event: { select: { id: true, title: true } },
 } satisfies Prisma.PaymentSelect;
 
+/**
+ * Promoting my events (#104): which, when, from the plan or bought, whether it was given back.
+ * Who was told is theirs: their upozornění and e-mails are in their own exports.
+ */
+export const exportPromotionSelect = {
+  source: true,
+  period: true,
+  startsAt: true,
+  endsAt: true,
+  refundedAt: true,
+  createdAt: true,
+  event: { select: { id: true, title: true } },
+} satisfies Prisma.EventPromotionSelect;
+
 /** Uložené (#546): what I saved for later, and when; the organizer never sees it. */
 export const exportSavedEventSelect = {
   createdAt: true,
   event: { select: { id: true, title: true } },
 } satisfies Prisma.SavedEventSelect;
 
+/**
+ * What I reported (#542, #67). A reported rating with its stars and comment as I saw them when
+ * reporting it (`targetSnapshot`): the app showed me them, quoted in the dialog. Its author is not
+ * named, and their own export doesn't say it was reported (#67: the reported never learns of the
+ * reporter). Once the author deletes their account the snapshot is gone from here too.
+ */
 export const exportReportSelect = {
   targetType: true,
   reason: true,
   comment: true,
+  targetSnapshot: true,
   status: true,
   createdAt: true,
 } satisfies Prisma.ReportSelect;
@@ -252,6 +305,9 @@ export type AccountExportRows = {
   savedEvents: Prisma.SavedEventGetPayload<{
     select: typeof exportSavedEventSelect;
   }>[];
+  eventPromotions: Prisma.EventPromotionGetPayload<{
+    select: typeof exportPromotionSelect;
+  }>[];
 };
 
 /** The file's content, as `GET /api/me/export` sends it. */
@@ -260,6 +316,8 @@ export function toAccountExport(
   userId: string,
   rows: AccountExportRows,
   now: Date,
+  /** #346: whose full name the one exporting sees */
+  close: ReadonlySet<string>,
 ) {
   const { profile } = rows;
   return {
@@ -269,6 +327,9 @@ export function toAccountExport(
     profile: {
       id: profile.id,
       name: profile.name,
+      firstName: profile.firstName,
+      lastName: profile.lastName,
+      nickname: profile.nickname,
       email: profile.email,
       emailVerified: profile.emailVerified,
       username: profile.username,
@@ -298,11 +359,14 @@ export function toAccountExport(
         eventUpdates: profile.emailEventUpdates,
         requests: profile.emailRequests,
         messages: profile.emailMessages,
+        recommendations: profile.emailRecommendations,
       },
       // Pozvánka od kamaráda (#406): my link's code, who invited me, how many I invited
       invite: {
         code: profile.inviteCode,
-        invitedBy: profile.invitedBy?.name ?? null,
+        invitedBy: profile.invitedBy
+          ? exportedName(profile.invitedBy, close)
+          : null,
         invitedAt: profile.invitedAt,
         invitedCount: profile._count.invitedUsers,
       },
@@ -341,19 +405,22 @@ export function toAccountExport(
       removedByModeration: deletedAt !== null,
     })),
     ratingsReceivedAsOrganizer: rows.ratingsReceivedAsOrganizer.map(
-      ({ user, ...rating }) => ({ ...rating, author: user.name }),
+      ({ user, ...rating }) => ({
+        ...rating,
+        author: exportedName(user, close),
+      }),
     ),
     participantRatingsGiven: rows.participantRatingsGiven.map(
       ({ deletedAt, participation, ...rating }) => ({
         ...rating,
-        participant: participation.user.name,
+        participant: exportedName(participation.user, close),
         removedByModeration: deletedAt !== null,
       }),
     ),
     friendships: rows.friendships.map((row) => {
       const sent = row.requesterId === userId;
       return {
-        person: (sent ? row.addressee : row.requester).name,
+        person: exportedName(sent ? row.addressee : row.requester, close),
         direction: sent ? 'sent' : 'received',
         // a quiet „no“ is the addressee's: the sender keeps seeing „Žádost odeslána“ (#307)
         status: sent && row.status === 'rejected' ? 'pending' : row.status,
@@ -363,17 +430,23 @@ export function toAccountExport(
     }),
     notifications: rows.notifications,
     partnerSkips: rows.partnerSkips.map(({ skipped, createdAt }) => ({
-      person: skipped.name,
+      person: exportedName(skipped, close),
       skippedAt: createdAt,
     })),
     friendRequestsSentAt: rows.friendRequestsLogged.map(
       ({ createdAt }) => createdAt,
     ),
+    // the e-mails about a promoted event (#104, type `event-promoted`) are here too: the weekly
+    // limit's log
     emailsSent: rows.emailsSent,
     eventMessagesSent: rows.eventMessages,
     groupAnnouncementsSent: rows.groupAnnouncements,
     payments: rows.payments,
-    reportsFiled: rows.reports,
+    eventPromotions: rows.eventPromotions,
+    reportsFiled: rows.reports.map(({ targetSnapshot, ...report }) => ({
+      ...report,
+      reportedRating: toRatingSnapshot(targetSnapshot),
+    })),
     savedEvents: rows.savedEvents.map(({ event, createdAt }) => ({
       eventId: event.id,
       title: event.title,

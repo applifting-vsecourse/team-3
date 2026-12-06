@@ -68,7 +68,7 @@ const code = async (promise: Promise<unknown>): Promise<unknown> =>
 
 const candidate = (id: string): PartnerCandidateRecord => ({
   id,
-  name: id,
+  nickname: id,
   homeLocality: PRAHA,
   interests: [{ activity: VOLLEYBALL }],
   sentFriendRequests: [],

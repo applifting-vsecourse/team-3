@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/form"
 import { Textarea } from "@/components/ui/textarea"
 import { useConfirmLeave } from "@/hooks/useConfirmLeave"
+import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
 import {
@@ -85,7 +86,7 @@ export function RateEventForm({ data, isSaving, onSave }: RateEventFormProps) {
   // for an event of a group the organizer stars count to the group (B-060)
   const rated = event.group
     ? { name: event.group.name, role: "skupina", average: "hodnocení skupiny" }
-    : { name: event.organizer.name, role: "organizátor", average: "hodnocení organizátora" }
+    : { name: personLabel(event.organizer), role: "organizátor", average: "hodnocení organizátora" }
 
   return (
     <Form {...form}>

@@ -2,6 +2,7 @@ import {
   DEFAULT_EMAIL_PREFERENCES,
   emailAllowed,
   emailGroupOf,
+  emailSettingsUrl,
 } from './email-preferences';
 
 // The kinds NotificationService e-mailed when the switches came (PO-13); a
@@ -33,6 +34,7 @@ describe('which switch decides an e-mail (PO-13)', () => {
     ['rating-invitation', 'emailReminders'],
     ['event-changed', 'emailEventUpdates'],
     ['event-cancelled', 'emailEventUpdates'],
+    ['participant-removed', 'emailEventUpdates'],
     ['event-hidden-participants', 'emailEventUpdates'],
     ['request-received', 'emailRequests'],
     ['request-decided', 'emailRequests'],
@@ -45,6 +47,8 @@ describe('which switch decides an e-mail (PO-13)', () => {
     ['friend-invite-joined', 'emailRequests'],
     ['event-message', 'emailMessages'],
     ['group-announcement', 'emailMessages'],
+    // #104: its own switch, „Propagované akce v okolí“ isn't news of an event I go to
+    ['event-promoted', 'emailRecommendations'],
   ])('%s → %s', (type, group) => {
     expect(emailGroupOf(type)).toBe(group);
   });
@@ -106,5 +110,14 @@ describe('whether an e-mail may go', () => {
         emailMessages: false,
       }),
     ).toBe(true);
+  });
+});
+
+// #654: the switches moved from Upravit profil to Nastavení; the footer goes where they are
+describe('emailSettingsUrl', () => {
+  it('leads to Nastavení', () => {
+    expect(emailSettingsUrl('https://hobbyhub.test')).toBe(
+      'https://hobbyhub.test/profil/nastaveni',
+    );
   });
 });

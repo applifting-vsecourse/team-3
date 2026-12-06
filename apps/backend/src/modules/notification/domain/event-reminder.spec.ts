@@ -15,9 +15,11 @@ import {
   isDue,
   occupancy,
   organizerOverviewDue,
+  PENDING_REQUESTS_PARAGRAPH,
   peopleCount,
   relativeDay,
   ReminderEvent,
+  waitingRequests,
 } from './event-reminder';
 
 const HOUR = 3600_000;
@@ -563,31 +565,84 @@ describe('Czech wording', () => {
     });
   });
 
-  it('with the paid plan on offers „Topovat akci“: the detail with the dialog open (#69)', () => {
+  it('with the paid plan on: sharing stays the one button, promoting and topping are links under it (#104, #69)', () => {
     const { email } = composeOrganizerOverview(
       reminderEvent(),
       before(23),
       'https://hobbyhub.test',
       true,
     );
+    expect(email.action).toEqual({
+      label: 'Sdílet odkaz',
+      url: 'https://hobbyhub.test/akce/event-1',
+    });
     expect(email.links).toEqual([
+      {
+        label: 'Propagovat akci',
+        url: 'https://hobbyhub.test/akce/event-1?propagovat=1',
+      },
       {
         label: 'Topovat akci',
         url: 'https://hobbyhub.test/akce/event-1?topovat=1',
       },
-      {
-        label: 'Zrušit akci',
-        url: 'https://hobbyhub.test/akce/event-1',
-      },
+      { label: 'Zrušit akci', url: 'https://hobbyhub.test/akce/event-1' },
     ]);
+    expect(email.paragraphs[1]).toContain('bydlí do 25 km');
+  });
+
+  it('a promotion running already: no promoting link, topping stays (#104)', () => {
+    const { email } = composeOrganizerOverview(
+      {
+        ...reminderEvent(),
+        promotions: [
+          {
+            startsAt: before(30),
+            endsAt: new Date(start.getTime() - HOUR),
+            refundedAt: null,
+          },
+        ],
+      },
+      before(23),
+      'https://hobbyhub.test',
+      true,
+    );
+    expect(email.action.label).toBe('Sdílet odkaz');
+    expect(email.links?.map((link) => link.label)).toEqual([
+      'Topovat akci',
+      'Zrušit akci',
+    ]);
+  });
+
+  it('topped already but not promoted: promoting is offered, topping not', () => {
+    const { email } = composeOrganizerOverview(
+      { ...reminderEvent(), promotedUntil: new Date(start.getTime() - HOUR) },
+      before(23),
+      'https://hobbyhub.test',
+      true,
+    );
+    expect(email.action.label).toBe('Sdílet odkaz');
+    expect(email.links?.map((link) => link.label)).toEqual([
+      'Propagovat akci',
+      'Zrušit akci',
+    ]);
+  });
+
+  it('with the paid plan off: only sharing and cancelling, as before', () => {
+    const { email } = composeOrganizerOverview(
+      reminderEvent(),
+      before(23),
+      'https://hobbyhub.test',
+      false,
+    );
+    expect(email.action.label).toBe('Sdílet odkaz');
+    expect(email.links?.map((link) => link.label)).toEqual(['Zrušit akci']);
   });
 
   it.each([
     ['members-only', { visibility: 'members' as const }],
     ['link-only', { visibility: 'private' as const }],
-    ['already topped', { promotedUntil: new Date(start.getTime() - HOUR) }],
   ])(
-    'with the paid plan on leaves „Topovat akci“ out for an event that can’t be topped: %s',
+    'with the paid plan on offers neither for an event only some can see: %s',
     (_, change) => {
       const { email } = composeOrganizerOverview(
         { ...reminderEvent(), ...change },
@@ -612,8 +667,100 @@ describe('Czech wording', () => {
       true,
     );
     expect(email.links?.map((link) => link.label)).toEqual([
+      'Propagovat akci',
       'Topovat akci',
       'Zrušit akci',
     ]);
+  });
+});
+
+describe('the undecided requests in the organizer reminders (#465)', () => {
+  const waiting = (pendingRequests: number): ReminderEvent => ({
+    ...reminderEvent(),
+    pendingRequests,
+  });
+  const requests = {
+    label: 'Vyřídit žádosti',
+    url: 'https://hobbyhub.test/akce/event-1#zadosti',
+  };
+
+  it.each([
+    [1, 'čeká 1 žádost'],
+    [2, 'čekají 2 žádosti'],
+    [4, 'čekají 4 žádosti'],
+    [5, 'čeká 5 žádostí'],
+    [12, 'čeká 12 žádostí'],
+  ])('%s: „%s“', (count, text) => {
+    expect(waitingRequests(count)).toBe(text);
+  });
+
+  it('they decide no reminder: the same ones go with or without them', () => {
+    for (const now of [before(47), before(23), before(30)]) {
+      expect(sent(waiting(3), now)).toEqual(sent(reminderEvent(), now));
+    }
+  });
+
+  it('„Zítra pořádáš“ counts them and links the requests first', () => {
+    const event = { ...waiting(3), minParticipants: 2 };
+    const { email } = composeOrganizerReminder(
+      event,
+      before(23),
+      'https://hobbyhub.test',
+    );
+    expect(email.details).toContainEqual({
+      label: 'Čekající žádosti',
+      value: '3',
+    });
+    expect(email.paragraphs).toContain(PENDING_REQUESTS_PARAGRAPH);
+    expect(email.links).toEqual([
+      requests,
+      {
+        label: 'Správa akce',
+        url: 'https://hobbyhub.test/akce/event-1#sprava',
+      },
+    ]);
+    expect(composeOrganizerReminderInApp(event, before(23)).text).toBe(
+      'Zítra pořádáš: Večer u deskovek · v 18:00 · Herna Karlín, Praha · obsazenost 2 z 8 · čekají 3 žádosti',
+    );
+  });
+
+  it('the overview below the minimum counts them too, 48 and 24 hours before', () => {
+    for (const now of [before(47), before(23)]) {
+      const { email } = composeOrganizerOverview(
+        waiting(1),
+        now,
+        'https://hobbyhub.test',
+        false,
+      );
+      expect(email.details).toContainEqual({
+        label: 'Čekající žádosti',
+        value: '1',
+      });
+      // right after what is missing: approving them may make it up
+      expect(email.paragraphs[1]).toBe(PENDING_REQUESTS_PARAGRAPH);
+      expect(email.links).toEqual([
+        requests,
+        { label: 'Zrušit akci', url: 'https://hobbyhub.test/akce/event-1' },
+      ]);
+    }
+    expect(composeOrganizerOverviewInApp(waiting(5), before(47)).text).toBe(
+      'Do minima chybí 2 lidé: Večer u deskovek · v 18:00 · za 2 dny · čeká 5 žádostí',
+    );
+  });
+
+  it('without them nothing about requests', () => {
+    const event = reminderEvent();
+    const texts = JSON.stringify([
+      composeOrganizerReminder(event, before(23), 'https://hobbyhub.test'),
+      composeOrganizerOverview(
+        event,
+        before(23),
+        'https://hobbyhub.test',
+        false,
+      ),
+      composeOrganizerReminderInApp(event, before(23)),
+      composeOrganizerOverviewInApp(event, before(23)),
+    ]);
+    expect(texts).not.toMatch(/žádost|#zadosti/);
   });
 });

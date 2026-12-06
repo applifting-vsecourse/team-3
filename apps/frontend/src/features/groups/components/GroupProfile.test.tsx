@@ -23,7 +23,7 @@ const group: GroupDetail = {
   memberCount: 5,
   description: "Uzavřená parta na euro hry.",
   status: "active",
-  admins: [{ id: "u-lucie", name: "Lucie Svobodová" }],
+  admins: [{ id: "u-lucie", nickname: "Lucie Svobodová", fullName: null }],
   viewerMembership: null,
 }
 
@@ -32,12 +32,13 @@ const withQueryClient = (ui: ReactElement) => (
   <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>
 )
 
-const profile = (overrides: Partial<GroupDetail> = {}) =>
+const profile = (overrides: Partial<GroupDetail> = {}, report?: ReactElement) =>
   withQueryClient(
     <GroupProfile
       group={{ ...group, ...overrides }}
       isSignedIn
       signInFrom="%2Fskupiny%2Fg-deskovky"
+      report={report}
     />,
   )
 
@@ -87,5 +88,54 @@ describe("GroupProfile", () => {
       "href",
       "/uzivatele/u-lucie",
     )
+  })
+})
+
+describe("GroupProfile — „Nahlásit skupinu“ (#67)", () => {
+  it("the page's report link comes after the group's content, before the action bar", async () => {
+    await renderWithRouter(profile({}, <button type="button">Nahlásit skupinu</button>))
+
+    const report = screen.getByRole("button", { name: "Nahlásit skupinu" })
+    expect(report).toBeInTheDocument()
+    // after „O skupině“ in reading order, as „Nahlásit akci“ ends the event's detail (A-05r)
+    expect(
+      screen.getByText(group.description!).compareDocumentPosition(report) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  // #63: the upozornění about the block leads here; the page says why there are no events
+  it("someone the group blocked sees why instead of its events, and no action", async () => {
+    await renderWithRouter(
+      withQueryClient(
+        <GroupProfile
+          group={{ ...group, viewerMembership: { role: "member", status: "blocked" } }}
+          isSignedIn
+          signInFrom="%2Fskupiny%2Fg-deskovky"
+          events={<section aria-label="Akce skupiny" />}
+        />,
+      ),
+    )
+
+    expect(screen.getByText("Akce skupiny nevidíš")).toBeInTheDocument()
+    expect(screen.getByText(/Správa skupiny tě zablokovala\./)).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Akce skupiny" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Požádat|Přidat se/ })).not.toBeInTheDocument()
+  })
+
+  it("anyone else gets the group's events, no notice", async () => {
+    await renderWithRouter(
+      withQueryClient(
+        <GroupProfile
+          group={group}
+          isSignedIn
+          signInFrom="%2Fskupiny%2Fg-deskovky"
+          events={<section aria-label="Akce skupiny" />}
+        />,
+      ),
+    )
+
+    expect(screen.getByRole("region", { name: "Akce skupiny" })).toBeInTheDocument()
+    expect(screen.queryByText("Akce skupiny nevidíš")).not.toBeInTheDocument()
   })
 })

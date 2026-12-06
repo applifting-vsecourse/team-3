@@ -71,11 +71,11 @@ export function InviteProfileWall({ code, inviter }: { code: string; inviter?: I
         >
           <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border border-card-border bg-card/80 p-5 text-center">
             <PersonAvatar
-              name={inviter.name}
+              name={inviter.nickname}
               className="size-12"
             />
             <p className="type-card-heading break-words">
-              Chceš vidět, na jaké akce {inviter.name} chodí?
+              Chceš vidět, na jaké akce {inviter.nickname} chodí?
             </p>
             <p className="text-body text-muted-foreground">
               {count === 0 ? "Zrovna žádnou nadcházející veřejnou akci nemá. " : null}

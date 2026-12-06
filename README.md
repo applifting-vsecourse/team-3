@@ -122,6 +122,35 @@ Worth knowing:
 - **API docs are off in production unless switched on.** With `NODE_ENV=production`, Swagger (`/api/docs`) and BetterAuth's reference page (`/api/auth/reference`) return 404 unless `API_DOCS=true`. The team decided to keep them on for staging (#229), so `apps/backend/Dockerfile.deploy` sets it. Real production should not: the docs map every endpoint and its parameters for anyone probing the API, and BetterAuth's reference page loads an unpinned script from a CDN (N-9).
 - **Without an e-mail service, production logs only the recipient and subject.** `ConsoleMailerAdapter` writes whole e-mails, links included, to the log in development only; with `NODE_ENV=production` the verification and password-reset links stay out of the log (#229). On staging the verification link is in the simulated inbox (on „Ověř si e-mail“ after sign-up or a refused sign-in); a password-reset link is nowhere, so test password reset locally, and get a demo account's password back as described in [Test data versions](#test-data-versions-181).
 
+## Database backup and restore
+
+Run [the backup script](scripts/database-backup.sh) on a Linux host that can reach
+PostgreSQL and has the matching PostgreSQL client tools (currently version 17).
+Set `PGHOST`, `PGPORT`, `PGUSER` and `PGDATABASE` for the connection and use a
+protected password file (see `PGPASSFILE`). Run the backup with a role that can
+read the whole database.
+
+```shell
+PGDATABASE=hobbyhub bash scripts/database-backup.sh backup "/protected/backups/hobbyhub-$(date -u +%Y%m%dT%H%M%SZ).dump"
+```
+
+Schedule this command on the database host and store the resulting archive in
+protected storage outside the database host. The dump contains user data. A
+failed backup leaves no final archive, and a previous backup with the same name
+cannot be replaced.
+
+For a restore drill, create an empty database owned by the application role.
+Set the connection variables for that database and run:
+
+```shell
+PGDATABASE=hobbyhub_restore bash scripts/database-backup.sh restore /protected/backups/hobbyhub-YYYYMMDDTHHMMSSZ.dump
+```
+
+The restore imports into the selected database as one transaction and uses the
+connecting role as the owner. Check that the restored database contains the
+expected schema and records before directing an application instance to it.
+Keep the original database until the restored instance has been verified.
+
 ## When something goes wrong
 
 | Symptom                                                  | Cause / fix                                                                                                                                                                                                                       |

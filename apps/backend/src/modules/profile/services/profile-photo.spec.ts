@@ -2,6 +2,7 @@ import {
   detectImageType,
   IMAGE_MAX_BYTES,
 } from '@/modules/image/domain/uploaded-image';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import type { ProfileRow } from '@/modules/profile/domain/profile';
 import type { ProfileRepository } from '@/modules/profile/repositories/profile.repository';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -13,6 +14,9 @@ const owner = 'profile-owner';
 const row = {
   id: owner,
   name: 'Jana Nová',
+  firstName: 'Jana',
+  lastName: 'Nová',
+  nickname: 'Jana N.',
   email: 'jana@example.test',
   emailVerified: true,
   blockedAt: null,
@@ -37,7 +41,7 @@ const completedAt = new Date('2026-11-21T15:00:00.000Z');
 
 describe('profile photos', () => {
   const repository = mock<ProfileRepository>();
-  const service = new ProfileService(repository);
+  const service = new ProfileService(repository, mock<PersonNameService>());
   let png: Buffer;
 
   beforeAll(async () => {
@@ -56,7 +60,7 @@ describe('profile photos', () => {
     repository.localityExists.mockResolvedValue(true);
     repository.interestsExist.mockResolvedValue(true);
     repository.finishOnboarding.mockResolvedValue({
-      name: 'Jana Nová',
+      nickname: 'Jana N.',
       homeLocality: { slug: 'brno' },
       _count: { interests: 3 },
       onboardingCompletedAt: completedAt,
@@ -66,14 +70,14 @@ describe('profile photos', () => {
   it('writes the resized image and the settings in one save and leaves the auth image untouched', async () => {
     await service.update(
       owner,
-      { name: 'Anna Nová', bio: ' Pojďme ven. ' },
+      { nickname: 'Anča', bio: ' Pojďme ven. ' },
       { bytes: png },
     );
     expect(repository.save).toHaveBeenCalledTimes(1);
     const [id, data, options] = repository.save.mock.calls[0];
     const image = options?.photo;
     expect(id).toBe(owner);
-    expect(data).toMatchObject({ name: 'Anna Nová', bio: 'Pojďme ven.' });
+    expect(data).toMatchObject({ nickname: 'Anča', bio: 'Pojďme ven.' });
     expect(data).not.toHaveProperty('image');
     if (!image) throw new Error('Expected the photo');
     // stored as every uploaded image (#77): WebP, with the small variant for avatars
@@ -136,7 +140,7 @@ describe('profile photos', () => {
     'refuses a %s before writing either settings or completion',
     async (_, bytes) => {
       await expect(
-        service.update(owner, { name: 'Anna Nová' }, { bytes }),
+        service.update(owner, { nickname: 'Anča' }, { bytes }),
       ).rejects.toMatchObject({ response: { code: 'INVALID_PHOTO' } });
       await expect(
         service.finishOnboarding(owner, preferences, bytes),
@@ -155,11 +159,11 @@ describe('profile photos', () => {
 
   it('can remove the photo while changing another field', async () => {
     await expect(
-      service.update(owner, { name: 'Anna Nová' }, { remove: true }),
+      service.update(owner, { nickname: 'Anča' }, { remove: true }),
     ).resolves.toMatchObject({ photoKey: null });
     expect(repository.save).toHaveBeenCalledWith(
       owner,
-      { name: 'Anna Nová', updatedAt: expect.any(Date) },
+      { nickname: 'Anča', updatedAt: expect.any(Date) },
       { photo: null },
     );
   });

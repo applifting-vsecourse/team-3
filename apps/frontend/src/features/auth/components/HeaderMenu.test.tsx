@@ -17,7 +17,13 @@ vi.mock("@/features/auth/lib/auth-client", () => ({
   authClient: { getSession: vi.fn().mockResolvedValue({ data: null, error: null }) },
 }))
 
-const user = { id: "u1", email: "petra@example.com", name: "Petra Nováková", emailVerified: true }
+const user = {
+  id: "u1",
+  email: "petra@example.com",
+  name: "Petra Nováková",
+  nickname: "Petra N.",
+  emailVerified: true,
+}
 
 describe("HeaderMenu", () => {
   it("leads to Můj profil from the user menu, the only way there on desktop (#178)", async () => {
@@ -29,12 +35,32 @@ describe("HeaderMenu", () => {
       </QueryClientProvider>,
     )
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "PN – Petra Nováková, uživatelské menu" }),
-    )
+    await userEvent.click(screen.getByRole("button", { name: "PN – Petra N., uživatelské menu" }))
     await userEvent.click(await screen.findByRole("menuitem", { name: "Můj profil" }))
 
     expect(router.state.location.pathname).toBe("/profil")
+  })
+
+  // Verča 5. 12.: the menu names the account by the nickname and the e-mail only, and leads to
+  // Nastavení; the full name and the old @username are not in it
+  it("names the account by nickname and e-mail, and leads to Nastavení", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(authKeys.session(), { user: { ...user, username: "petra.n" } })
+    const { router } = await renderWithRouter(
+      <QueryClientProvider client={queryClient}>
+        <HeaderMenu />
+      </QueryClientProvider>,
+    )
+
+    await userEvent.click(screen.getByRole("button", { name: "PN – Petra N., uživatelské menu" }))
+    const menu = await screen.findByRole("menu")
+    expect(menu).toHaveTextContent("Petra N.")
+    expect(menu).toHaveTextContent("petra@example.com")
+    expect(menu).not.toHaveTextContent("Petra Nováková")
+    expect(menu).not.toHaveTextContent("@petra.n")
+
+    await userEvent.click(screen.getByRole("menuitem", { name: "Nastavení" }))
+    expect(router.state.location.pathname).toBe("/profil/nastaveni")
   })
 
   // WCAG 2.5.3 Label in Name (#298): the button's name starts with the initials it shows
@@ -47,7 +73,7 @@ describe("HeaderMenu", () => {
       </QueryClientProvider>,
     )
 
-    const button = screen.getByRole("button", { name: /Petra Nováková/ })
+    const button = screen.getByRole("button", { name: /Petra N\./ })
     expect(button.getAttribute("aria-label")?.startsWith(button.textContent.trim())).toBe(true)
   })
 
@@ -72,6 +98,21 @@ describe("HeaderMenu", () => {
     )
   })
 
+  // #469: a phone signs in once, from the bottom navigation („Přihlásit“), the landing page too
+  it("keeps „Přihlásit se“ and „Registrovat“ to desktop: a phone has „Přihlásit“ below", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(authKeys.session(), null)
+    await renderWithRouter(
+      <QueryClientProvider client={queryClient}>
+        <HeaderMenu />
+      </QueryClientProvider>,
+    )
+
+    const links = screen.getByRole("link", { name: "Přihlásit se" }).parentElement
+    expect(links).toHaveClass("hidden", "md:flex")
+    expect(links).not.toHaveClass("flex")
+  })
+
   // PO 26. 11.: „Superadmin nemá nikde žádnou sekci v menu.“
   it.each([
     ["the superadmin has „Správa HobbyHubu“", "admin", true],
@@ -85,9 +126,7 @@ describe("HeaderMenu", () => {
       </QueryClientProvider>,
     )
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "PN – Petra Nováková, uživatelské menu" }),
-    )
+    await userEvent.click(screen.getByRole("button", { name: "PN – Petra N., uživatelské menu" }))
     await screen.findByRole("menuitem", { name: "Můj profil" })
     const admin = screen.queryByRole("menuitem", { name: "Správa HobbyHubu" })
     if (isShown) expect(admin).toHaveAttribute("href", "/sprava")

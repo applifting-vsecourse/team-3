@@ -1,3 +1,5 @@
+import { personLabel } from "@/lib/person"
+
 import type { ParticipantRatingInput, RatedParticipant } from "@/features/events/api/ratingSchemas"
 
 /** „Všem stejně“ (Figma D-05): the stars (5★ to start with) and one comment for everyone. */
@@ -36,10 +38,10 @@ const asSaved = (comment: string | null | undefined): string => (comment ?? "").
  * The row of a participant as saved, against the common rating: „Jako všichni“ only with exactly
  * its stars and its comment (review #322) — a rating saved without a comment stays without one.
  */
-function rowOf(
-  { id, name, rating, ratingDeleted: isDeleted }: RatedParticipant,
-  common: CommonRating,
-): ParticipantRow {
+function rowOf(participant: RatedParticipant, common: CommonRating): ParticipantRow {
+  const { id, rating, ratingDeleted: isDeleted } = participant
+  // #346: the nickname, and the full name the organizer gets
+  const name = personLabel(participant)
   const saved = asSaved(rating?.comment)
   const commonComment = asSaved(common.comment)
   const isCommon = !rating || (saved === commonComment && rating.stars === common.stars)
@@ -128,7 +130,8 @@ export function reconcileRows(
     if (!current?.isEdited) return rowOf(participant, common)
     return {
       ...current,
-      name: participant.name,
+      // #346: the nickname, and the full name the organizer gets
+      name: personLabel(participant),
       isDeleted: participant.ratingDeleted,
       isLeftOut: false,
     }

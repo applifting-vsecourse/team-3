@@ -47,3 +47,7 @@ export const formatShortStart = (date: Date): string => {
   const day = shortDayOf.format(date);
   return `${day.charAt(0).toUpperCase()}${day.slice(1)} · ${timeOf.format(date)}`;
 };
+
+/** „so 5. 12. v 17:00“: the start without the year, in Prague time, inside a sentence (#104). */
+export const formatShortWhen = (date: Date): string =>
+  `${shortDayOf.format(date)} v ${timeOf.format(date)}`;

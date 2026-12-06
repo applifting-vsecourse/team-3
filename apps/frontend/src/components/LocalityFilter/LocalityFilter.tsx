@@ -315,7 +315,10 @@ function LocalitySearch({
           ref={listRef}
           className="max-h-72"
         >
-          <CommandEmpty>Takovou lokalitu neznáme.</CommandEmpty>
+          <CommandEmpty>
+            Takovou lokalitu neznáme. Zkus nejbližší větší město
+            {between ? " a přidej okolí" : ""}.
+          </CommandEmpty>
           {row(ALL_LOCALITIES_SLUG, ALL_LOCALITIES_NAME, {
             keywords: [ALL_LOCALITIES_NAME, "Česká republika", "všechny lokality"],
           })}

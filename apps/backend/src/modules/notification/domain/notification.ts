@@ -94,8 +94,14 @@ export type Notification =
     }
   /** Everyone with a place or a request hears the time or the place changed. */
   | { type: 'event-changed'; eventId: string; change: EventChange }
-  /** Everyone with a place or a request hears the event is cancelled, and why. */
-  | { type: 'event-cancelled'; eventId: string }
+  /**
+   * Everyone with a place or a request hears the event is cancelled, and why.
+   * `deactivatedGroupId`: cancelled with its group (B-051); the group's active
+   * members heard „Skupina už není aktivní“ by e-mail, so they get this one
+   * in the centre only (#463); so does the admin who deactivated it, who
+   * did it themselves.
+   */
+  | { type: 'event-cancelled'; eventId: string; deactivatedGroupId?: string }
   /**
    * The superadmin deactivated the event (#464, B-063): its organizer hears
    * why, by e-mail too; everyone with a place or a request only that it is
@@ -107,6 +113,8 @@ export type Notification =
   | { type: 'participant-joined'; eventId: string; participantId: string }
   /** The organizer hears a participant gave up their place. */
   | { type: 'participant-left'; eventId: string; participantId: string }
+  /** A participant hears who manages the event removed them (#60, US-12). */
+  | { type: 'participant-removed'; eventId: string; participantId: string }
   /**
    * Everyone waiting for a place on the full event hears one is free (PO-08,
    * #547): a participant left or the maximum went up. Whoever joins first
@@ -135,6 +143,28 @@ export type Notification =
       userId: string;
       outcome: 'approved' | 'rejected' | 'admin';
     }
+  /**
+   * A member hears an admin removed them from the group, or blocked them —
+   * a member or an applicant (#63). In the centre and by e-mail, which no
+   * switch turns off (decided 4. 12., as `group-deactivated`).
+   */
+  | {
+      type: 'group-member-removed';
+      groupId: string;
+      userId: string;
+      outcome: 'removed' | 'blocked';
+    }
+  /**
+   * Every active member hears the group is no longer active (#463, B-051,
+   * Figma E-01 type 10), except `byUserId`, the admin who deactivated it or
+   * the only admin who deleted their account (#64).
+   */
+  | { type: 'group-deactivated'; groupId: string; byUserId: string }
+  /**
+   * The group's admins hear someone joined through the admins' invite link (#352): nobody
+   * approved them, so this is how the admins learn who is new. In the centre only.
+   */
+  | { type: 'group-invite-joined'; groupId: string; userId: string }
   /** Somebody asks to be friends (#307, #86); a request sent again too. */
   | { type: 'friend-request'; fromId: string; toId: string }
   /** The one asked accepted: `fromId` accepted the request of `toId`. */
@@ -164,6 +194,18 @@ export type GroupRequestNotification = Extract<
 /** What the e-mails about a request to join a group need to know of the group. */
 export type NotifiedGroup = { id: string; name: string };
 
+/** An admin removed or blocked a member (#63): in the centre and by e-mail, no switch turns it off. */
+export type GroupMemberRemovedNotification = Extract<
+  Notification,
+  { type: 'group-member-removed' }
+>;
+
+/** Someone joined through the invite link (#352): to the admins, in the centre only. */
+export type GroupInviteJoinedNotification = Extract<
+  Notification,
+  { type: 'group-invite-joined' }
+>;
+
 /** Ratings (PO 26. 11.): in the centre only, no e-mail. */
 export type RatingNotification = Extract<
   Notification,
@@ -187,6 +229,9 @@ export type EventNotification = Exclude<
   Notification,
   | { type: 'group-announcement' }
   | { type: 'event-message' }
+  | { type: 'group-deactivated' }
+  | GroupMemberRemovedNotification
+  | GroupInviteJoinedNotification
   | GroupRequestNotification
   | FriendNotification
   | RatingNotification

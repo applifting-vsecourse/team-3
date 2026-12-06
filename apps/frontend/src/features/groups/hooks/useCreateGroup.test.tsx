@@ -34,7 +34,7 @@ const created: GroupDetail = {
   memberCount: 1,
   imageKey: null,
   status: "active",
-  admins: [{ id: "u1", name: "Petra" }],
+  admins: [{ id: "u1", nickname: "Petra", fullName: null }],
   viewerMembership: { role: "admin", status: "active" },
 }
 const file = new File([new Uint8Array([0x89, 0x50])], "parta.png", { type: "image/png" })

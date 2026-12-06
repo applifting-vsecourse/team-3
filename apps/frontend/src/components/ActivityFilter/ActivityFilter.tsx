@@ -112,6 +112,11 @@ export function ActivityFilter({
         <SearchField
           value={query}
           onChange={setQuery}
+          // Enter ticks (or unticks) the best match, as in the locality's search (#167)
+          onEnter={() => {
+            const best = results?.[0]
+            if (best) updateDraft(toggleActivity(draft, best.category, best.activity))
+          }}
           inputRef={searchRef}
         />
       )}
@@ -189,10 +194,12 @@ const checked = (state: CheckState) =>
 function SearchField({
   value,
   onChange,
+  onEnter,
   inputRef,
 }: {
   value: string
   onChange: (value: string) => void
+  onEnter: () => void
   inputRef: RefObject<HTMLInputElement | null>
 }) {
   const id = useId()
@@ -210,6 +217,11 @@ function SearchField({
           type="search"
           value={value}
           onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.nativeEvent.isComposing) return
+            e.preventDefault()
+            onEnter()
+          }}
           placeholder="např. nohejbal"
           autoComplete="off"
           className="h-11 pl-9"

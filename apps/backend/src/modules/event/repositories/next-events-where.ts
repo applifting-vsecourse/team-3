@@ -1,5 +1,6 @@
 import { Prisma } from '@/generated/prisma/client';
 import { NextEventSource } from '@/modules/event/domain/next-event';
+import { notBlockedInGroupWhere } from './blocked-group-where';
 
 /**
  * Prisma `where` for the candidates of „Příště“ (#548, `pickNextEvent`): one
@@ -10,7 +11,8 @@ import { NextEventSource } from '@/modules/event/domain/next-event';
  *   without a group;
  * - only what the viewer may open: public, or members-only of a group they
  *   are an active member or admin of (or that they organize). Never a
- *   link-only (`private`) one: its organizer hands the link out themselves.
+ *   link-only (`private`) one: its organizer hands the link out themselves;
+ * - never one of a group that blocked the viewer (#63).
  */
 export const buildNextEventsWhere = (
   sources: NextEventSource[],
@@ -50,6 +52,7 @@ export const buildNextEventsWhere = (
           },
         ],
       },
+      notBlockedInGroupWhere(viewerId),
     ],
   };
 };

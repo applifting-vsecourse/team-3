@@ -26,7 +26,7 @@ describe('InviteRepository (#406)', () => {
     const { prisma, repository } = setup();
     prisma.user.findFirst.mockResolvedValue({
       id: 'u1',
-      name: 'Tomáš Novák',
+      nickname: 'Tomáš N.',
       interests: [
         { activity: { name: 'Běh' } },
         { activity: { name: 'Volejbal' } },
@@ -35,7 +35,7 @@ describe('InviteRepository (#406)', () => {
 
     await expect(repository.findInviter(CODE)).resolves.toEqual({
       id: 'u1',
-      name: 'Tomáš Novák',
+      nickname: 'Tomáš N.',
       interests: ['Běh', 'Volejbal'],
     });
     expect(prisma.user.findFirst).toHaveBeenCalledWith(
@@ -50,14 +50,18 @@ describe('InviteRepository (#406)', () => {
     );
   });
 
-  it('the inviter’s lookup selects no events: name and interests only (#554)', async () => {
+  it('the inviter’s lookup selects no events: the nickname and interests only, never the full name (#346, #554)', async () => {
     const { prisma, repository } = setup();
     prisma.user.findFirst.mockResolvedValue(null);
 
     await repository.findInviter(CODE);
 
     const { select } = prisma.user.findFirst.mock.calls[0]![0]!;
-    expect(Object.keys(select!).sort()).toEqual(['id', 'interests', 'name']);
+    expect(Object.keys(select!).sort()).toEqual([
+      'id',
+      'interests',
+      'nickname',
+    ]);
   });
 
   it('counts at most 3 upcoming public events the inviter goes to, and loads none (#554)', async () => {

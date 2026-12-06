@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { personSchema } from "@/lib/person"
+
 export const GROUP_TYPES = ["public", "closed"] as const
 export type GroupType = (typeof GROUP_TYPES)[number]
 
@@ -35,6 +37,8 @@ export const groupSchema = z.object({
   imageKey: z.string().nullish(),
   // the signed-in viewer's own membership (QA-05): the card says „Jsi členem“, not „přidáš se“
   viewerMembership: membershipSchema.nullish(),
+  // „Nenabíráme nové členy“ (#606); an API from before it sends none
+  recruitingPaused: z.boolean().optional(),
 })
 
 export const groupsSchema = z.array(groupSchema)
@@ -42,24 +46,32 @@ export const groupsSchema = z.array(groupSchema)
 export const groupDetailSchema = groupSchema.extend({
   description: z.string().nullable(),
   status: z.enum(["active", "inactive"]),
-  admins: z.array(z.object({ id: z.string(), name: z.string() })),
+  // #346: the nickname, the full name only for whom the admin is close to
+  admins: z.array(personSchema),
   /** The signed-in viewer's own membership; null for a visitor or a non-member. */
   viewerMembership: membershipSchema.nullable(),
 })
 
 const memberEntrySchema = z.object({
   userId: z.string(),
-  name: z.string(),
+  // #346: an admin gets the full name of every member and applicant
+  nickname: z.string(),
+  fullName: z.string().nullable(),
   role: z.enum(["admin", "member"]),
   since: z.coerce.date(),
   /** The applicant's message to the admins (#175); null for a member. */
   message: z.string().nullable(),
+  /** #352: a member who came through the shared link or a personal invite; null otherwise. */
+  joinedVia: z.enum(["link", "email"]).nullable().catch(null),
 })
 
 /** GET /api/groups/:id/members, only for an admin (Figma D-07). */
 export const groupMembersSchema = z.object({
   requests: z.array(memberEntrySchema),
   members: z.array(memberEntrySchema),
+  /** Blocked users (#63), the newest block first; `since` is when they were blocked. */
+  // an API from before #63 sends none
+  blocked: z.array(memberEntrySchema).default([]),
 })
 
 /** GET /api/me/groups (B-056): a group with my own membership. */
@@ -83,7 +95,7 @@ export const announcementSchema = z.object({
   subject: z.string(),
   body: z.string(),
   createdAt: z.coerce.date(),
-  sender: z.object({ id: z.string(), name: z.string() }),
+  sender: personSchema,
 })
 
 /** GET /api/groups/:id/announcements, only for active members and admins (#194). */

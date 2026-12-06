@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Pencil } from "lucide-react"
+import { Pencil, Settings2 } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { ActivityTag } from "@/components/ActivityTag/ActivityTag"
@@ -19,27 +19,27 @@ import {
 import type { ProfileOverviewData, SelfProfile } from "@/features/profile/api/profileSchemas"
 
 import { ProfileAvatar } from "./ProfileAvatar"
-import { RatingsSection } from "./ProfileOverview"
+import { RatingsSection, type RenderRatingReport } from "./ProfileOverview"
 import { ProfileError, ProfileLoading } from "./ProfileState"
 
 /**
  * /profil (Figma B-05, B-05d): who I am and whom I know — the band, then the people I know
- * (#307), my ratings and the account (#64). What I do (my events, my groups, the history) is in Moje (#367).
- * Editing is on /profil/upravit.
+ * (#307) and my ratings. What I do (my events, my groups, the history) is in Moje (#367).
+ * Editing is on /profil/upravit, the account on /profil/nastaveni (Verča 5. 12.).
  */
 export function ProfilePage({
   viewerId,
   peopleContent,
   bandActions,
-  accountContent,
+  renderRatingReport,
 }: {
   viewerId: string
   /** „Lidé, které znám“, from the friends feature (the route puts it in, #307). */
   peopleContent?: ReactNode
   /** Buttons in the band under the interests: „Pozvi kamaráda“ (#554), from the invites feature. */
   bandActions?: ReactNode
-  /** „Účet“ at the end: my data and deleting the account, from the auth feature (#64). */
-  accountContent?: ReactNode
+  /** „Nahlásit“ under a comment about me (#67), from the reports feature (the route puts it in). */
+  renderRatingReport?: RenderRatingReport
 }) {
   const profile = useQuery(profileQueryOptions(viewerId))
   const overview = useQuery(profileOverviewQueryOptions(viewerId))
@@ -98,8 +98,8 @@ export function ProfilePage({
                 ratings: overview.data.organizerRatings,
                 summary: overview.data.organizerSummary,
               }}
+              renderReport={renderRatingReport}
             />
-            {accountContent}
           </div>
         </>
       )}
@@ -124,11 +124,12 @@ function ProfileBand({
 }) {
   return (
     <PageBand
-      title={<span className="break-words">{profile.name}</span>}
+      // #346: the nickname, as everyone sees it; the full name under it (the owner is close)
+      title={<span className="break-words">{profile.nickname}</span>}
       leading={
         // like the avatar in the header on the band (HeaderMenu)
         <ProfileAvatar
-          name={profile.name}
+          name={profile.nickname}
           photoKey={profile.photoKey}
           className="size-12 md:size-16"
         />
@@ -136,19 +137,36 @@ function ProfileBand({
       // the ratings by role, as the public profile says them (#528)
       description={`${profile.homeLocality?.name ?? "Bez domovské lokality"} · ${ratingRolesLabel({ participant: overview.participantSummary, organizer: overview.organizerSummary })}`}
       action={
-        <Button
-          asChild
-          size="lg"
-          // a phone has only the pencil beside the name; the label stays the link's name
-          className="size-11 px-0 md:w-auto md:px-4"
-        >
-          <Link to={ROUTES.editProfile}>
-            <Pencil />
-            <span className="max-md:sr-only">Upravit profil</span>
-          </Link>
-        </Button>
+        <div className="flex gap-2">
+          {/* a phone has no avatar menu: Nastavení is reached from here, as Instagram's gear */}
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className="size-11 border-on-hero bg-transparent px-0 text-on-hero hover:bg-hero-pattern hover:text-on-hero md:hidden"
+          >
+            <Link
+              to={ROUTES.settings}
+              aria-label="Nastavení"
+            >
+              <Settings2 />
+            </Link>
+          </Button>
+          <Button
+            asChild
+            size="lg"
+            // a phone has only the pencil beside the name; the label stays the link's name
+            className="size-11 px-0 md:w-auto md:px-4"
+          >
+            <Link to={ROUTES.editProfile}>
+              <Pencil />
+              <span className="max-md:sr-only">Upravit profil</span>
+            </Link>
+          </Button>
+        </div>
       }
     >
+      <p className="text-on-hero-muted">{profile.name}</p>
       {profile.interests.length ? (
         <ul
           aria-label="Zájmy"

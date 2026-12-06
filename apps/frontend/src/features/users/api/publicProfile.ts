@@ -2,8 +2,9 @@ import { queryOptions } from "@tanstack/react-query"
 import { z } from "zod"
 
 import { api } from "@/lib/api-client"
+import { personSchema } from "@/lib/person"
 
-const person = z.object({ id: z.string(), name: z.string() })
+const named = z.object({ id: z.string(), name: z.string() })
 const summary = z.object({
   average: z.number().min(1).max(5).nullable(),
   count: z.number().int().nonnegative(),
@@ -28,8 +29,8 @@ const upcomingEventSchema = z.object({
     category: z.object({ id: z.string(), slug: z.string(), name: z.string(), icon: z.string() }),
   }),
   locality: z.object({ id: z.string(), slug: z.string(), name: z.string() }),
-  organizer: person,
-  group: person.nullable(),
+  organizer: personSchema,
+  group: named.nullable(),
   minParticipants: z.number(),
   maxParticipants: z.number().nullable(),
   approvalMode: z.enum(["open", "approval"]),
@@ -76,8 +77,9 @@ const pastEventSchema = z.object({
   rating: summary,
 })
 
-export const publicProfileSchema = person.extend({
-  interests: z.array(person),
+// #346: the person and the rating authors by the nickname, the full name only to the close
+export const publicProfileSchema = personSchema.extend({
+  interests: z.array(named),
   participantSummary: summary,
   organizerSummary: summary,
   eventSummary: summary,
@@ -87,7 +89,7 @@ export const publicProfileSchema = person.extend({
       stars: z.number().int().min(1).max(5),
       comment: z.string().nullable(),
       createdAt: z.coerce.date(),
-      author: person.nullable(),
+      author: personSchema.nullable(),
       event: z.object({ id: z.string(), title: z.string() }),
     }),
   ),

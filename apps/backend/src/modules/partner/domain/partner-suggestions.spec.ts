@@ -38,7 +38,7 @@ const person = (
   overrides: Partial<PartnerCandidateRecord> = {},
 ): PartnerCandidateRecord => ({
   id,
-  name: `Člověk ${id}`,
+  nickname: `Člověk ${id}`,
   homeLocality: PRAHA,
   interests: [{ activity: VOLLEYBALL }],
   sentFriendRequests: [],
@@ -162,7 +162,7 @@ describe('rankPartners (#84)', () => {
     );
     expect(card).toEqual({
       id: 'p1',
-      name: 'Člověk p1',
+      nickname: 'Člověk p1',
       distanceBandKm: 5,
       // Czech order: Š between S and T, so before V
       sharedInterests: [CHESS, VOLLEYBALL],
