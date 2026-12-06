@@ -87,7 +87,7 @@ export function DismissDialog({ targets, label, onDismissed }: DismissDialogProp
                 onDismissed(dismissed)
                 setIsOpen(false)
               } catch {
-                // useDismissReports' caller says why; the reason stays in the field
+                // the dialog says why below; the reason stays in the field
               }
             })}
             className="flex flex-col gap-4"

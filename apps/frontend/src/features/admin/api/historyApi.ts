@@ -67,5 +67,6 @@ export async function downloadHistoryCsv(params: Omit<HistoryParams, "page">): P
   link.href = url
   link.download = "historie-zasahu.csv"
   link.click()
-  URL.revokeObjectURL(url)
+  // revoked at once, Firefox may cancel the download it has just started
+  setTimeout(() => URL.revokeObjectURL(url), 0)
 }

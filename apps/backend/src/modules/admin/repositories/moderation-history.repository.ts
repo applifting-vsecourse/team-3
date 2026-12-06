@@ -43,6 +43,9 @@ export type HistoryTarget = {
   eventId: string | null;
 };
 
+/** The target's name and link, and whether it is still as the intervention left it. */
+type TargetInfo = HistoryTarget & { isUndoable: boolean };
+
 export type HistoryItem = {
   id: string;
   type: string;
@@ -104,9 +107,11 @@ export class ModerationHistoryRepository {
         type: row.type,
         targetType: row.targetType,
         targetId: row.targetId,
-        target: targets.get(`${row.targetType}:${row.targetId}`) ?? {
-          label: null,
-          eventId: null,
+        target: {
+          label:
+            targets.get(`${row.targetType}:${row.targetId}`)?.label ?? null,
+          eventId:
+            targets.get(`${row.targetType}:${row.targetId}`)?.eventId ?? null,
         },
         reason: row.reason,
         reasonKind: row.reasonKind,
@@ -115,7 +120,12 @@ export class ModerationHistoryRepository {
         by: row.admin,
         revertedAt: row.revertedAt,
         revertedBy: row.revertedBy,
-        canRevert: canRevert(row),
+        // and the target is still as the intervention left it: an event cancelled since, an
+        // account deleted or unblocked another way has nothing left to revert
+        canRevert:
+          canRevert(row) &&
+          (targets.get(`${row.targetType}:${row.targetId}`)?.isUndoable ??
+            false),
       })),
       total,
       page: params.page,
@@ -214,40 +224,52 @@ export class ModerationHistoryRepository {
     });
   }
 
-  /** The targets whose name matches the search: events, people, groups, ratings by author. */
+  /** The targets whose name matches the search: events, people, groups, ratings by the name shown. */
   private async matching(q: string): Promise<string[]> {
     const text = q.trim();
     if (!text) return [];
     const contains = { contains: text, mode: 'insensitive' as const };
-    const [events, users, groups, ratings] = await Promise.all([
-      this.prisma.event.findMany({
-        where: { title: contains },
-        select: { id: true },
-        take: SEARCH_TAKE,
-      }),
-      this.prisma.user.findMany({
-        where: { name: contains },
-        select: { id: true },
-        take: SEARCH_TAKE,
-      }),
-      this.prisma.group.findMany({
-        where: { name: contains },
-        select: { id: true },
-        take: SEARCH_TAKE,
-      }),
-      this.prisma.rating.findMany({
-        where: { user: { name: contains } },
-        select: { id: true },
-        take: SEARCH_TAKE,
-      }),
-    ]);
-    return [...events, ...users, ...groups, ...ratings].map(({ id }) => id);
+    const [events, users, groups, ratings, participantRatings] =
+      await Promise.all([
+        this.prisma.event.findMany({
+          where: { title: contains },
+          select: { id: true },
+          take: SEARCH_TAKE,
+        }),
+        this.prisma.user.findMany({
+          where: { name: contains },
+          select: { id: true },
+          take: SEARCH_TAKE,
+        }),
+        this.prisma.group.findMany({
+          where: { name: contains },
+          select: { id: true },
+          take: SEARCH_TAKE,
+        }),
+        this.prisma.rating.findMany({
+          where: { user: { name: contains } },
+          select: { id: true },
+          take: SEARCH_TAKE,
+        }),
+        this.prisma.participantRating.findMany({
+          where: { participation: { user: { name: contains } } },
+          select: { id: true },
+          take: SEARCH_TAKE,
+        }),
+      ]);
+    return [
+      ...events,
+      ...users,
+      ...groups,
+      ...ratings,
+      ...participantRatings,
+    ].map(({ id }) => id);
   }
 
   /** The names of the rows' targets, by `type:id`. */
   private async targets(
     rows: readonly ActionRow[],
-  ): Promise<Map<string, HistoryTarget>> {
+  ): Promise<Map<string, TargetInfo>> {
     const ids = (type: string): string[] => [
       ...new Set(
         rows.filter((r) => r.targetType === type).map((r) => r.targetId),
@@ -257,11 +279,11 @@ export class ModerationHistoryRepository {
       await Promise.all([
         this.prisma.event.findMany({
           where: { id: { in: ids('event') } },
-          select: { id: true, title: true },
+          select: { id: true, title: true, status: true },
         }),
         this.prisma.user.findMany({
           where: { id: { in: ids('user') }, deletedAt: null },
-          select: { id: true, name: true },
+          select: { id: true, name: true, blockedAt: true },
         }),
         this.prisma.group.findMany({
           where: { id: { in: ids('group') } },
@@ -272,6 +294,7 @@ export class ModerationHistoryRepository {
           select: {
             id: true,
             eventId: true,
+            deletedAt: true,
             event: { select: { title: true } },
             user: { select: { name: true, deletedAt: true } },
           },
@@ -281,6 +304,7 @@ export class ModerationHistoryRepository {
           select: {
             id: true,
             eventId: true,
+            deletedAt: true,
             event: { select: { title: true } },
             participation: {
               select: { user: { select: { name: true, deletedAt: true } } },
@@ -289,23 +313,37 @@ export class ModerationHistoryRepository {
         }),
       ]);
     const gone = 'Smazaný účet';
-    const map = new Map<string, HistoryTarget>();
+    const map = new Map<string, TargetInfo>();
     for (const e of events)
-      map.set(`event:${e.id}`, { label: e.title, eventId: e.id });
+      map.set(`event:${e.id}`, {
+        label: e.title,
+        eventId: e.id,
+        isUndoable: e.status === 'hidden',
+      });
     for (const u of users)
-      map.set(`user:${u.id}`, { label: u.name, eventId: null });
+      map.set(`user:${u.id}`, {
+        label: u.name,
+        eventId: null,
+        isUndoable: u.blockedAt !== null,
+      });
     for (const g of groups)
-      map.set(`group:${g.id}`, { label: g.name, eventId: null });
+      map.set(`group:${g.id}`, {
+        label: g.name,
+        eventId: null,
+        isUndoable: false,
+      });
     for (const r of ratings)
       map.set(`rating:${r.id}`, {
         label: `${r.user.deletedAt ? gone : r.user.name} · k akci ${r.event.title}`,
         eventId: r.eventId,
+        isUndoable: r.deletedAt !== null,
       });
     for (const r of participantRatings) {
       const user = r.participation.user;
       map.set(`participant_rating:${r.id}`, {
         label: `${user.deletedAt ? gone : user.name} · k akci ${r.event.title}`,
         eventId: r.eventId,
+        isUndoable: r.deletedAt !== null,
       });
     }
     return map;

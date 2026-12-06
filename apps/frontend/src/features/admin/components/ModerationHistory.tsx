@@ -94,12 +94,12 @@ export function ModerationHistory({ viewerId, search }: ModerationHistoryProps) 
         <SearchField
           value={search.q}
           onChange={(q) => go({ q })}
-          label="Cíl, důvod, kdo zasáhl…"
+          label="Hledat zásah"
           className="w-full lg:w-64"
         />
         <ToggleGroup
           type="single"
-          aria-label="Co zásah týkal"
+          aria-label="Čeho se zásah týkal"
           value={HISTORY_CHIPS.find((item) => item.filter === params.filter)!.value}
           // a single group can be emptied by a second click; the chip stays then
           onValueChange={(next) => {

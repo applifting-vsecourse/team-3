@@ -63,12 +63,13 @@ describe('ModerationHistoryRepository.list (#71, Figma S-01h)', () => {
     ] as never);
     prisma.moderationAction.count.mockResolvedValue(23);
     prisma.user.findMany.mockResolvedValue([
-      { id: 'u1', name: 'Karel Svoboda' },
+      { id: 'u1', name: 'Karel Svoboda', blockedAt: now },
     ] as never);
     prisma.rating.findMany.mockResolvedValue([
       {
         id: 'r1',
         eventId: 'e9',
+        deletedAt: null,
         event: { title: 'Lezení' },
         user: { name: 'Anonym 42', deletedAt: null },
       },
@@ -117,6 +118,50 @@ describe('ModerationHistoryRepository.list (#71, Figma S-01h)', () => {
         }),
       }),
     );
+  });
+});
+
+describe('ModerationHistoryRepository.list › „Vrátit“ (#71)', () => {
+  it('only while the target is as the intervention left it', async () => {
+    const { prisma, repository } = setup();
+    prisma.moderationAction.findMany.mockResolvedValue([
+      action({
+        id: 'a1',
+        type: 'hide_event',
+        targetType: 'event',
+        targetId: 'e1',
+      }),
+      action({
+        id: 'a2',
+        type: 'hide_event',
+        targetType: 'event',
+        targetId: 'e2',
+      }),
+      action({ id: 'a3', type: 'block_user', targetId: 'u1' }),
+      action({ id: 'a4', type: 'block_user', targetId: 'gone' }),
+    ] as never);
+    prisma.moderationAction.count.mockResolvedValue(4);
+    prisma.event.findMany.mockResolvedValue([
+      { id: 'e1', title: 'Deskovky', status: 'hidden' },
+      // cancelled with a block since: nothing to publish again
+      { id: 'e2', title: 'Volejbal', status: 'cancelled' },
+    ] as never);
+    // unblocked another way
+    prisma.user.findMany.mockResolvedValue([
+      { id: 'u1', name: 'Karel Svoboda', blockedAt: null },
+    ] as never);
+
+    const page = await repository.list(
+      { filter: 'all', period: 'all', q: '', page: 1 },
+      now,
+    );
+
+    expect(page.items.map((item) => item.canRevert)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 });
 
