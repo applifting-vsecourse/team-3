@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { canRateEvent, canRateParticipants, ratingDeadline, ratingOpensPhrase } from "./rating"
+import {
+  canRateEvent,
+  canRateParticipants,
+  myEventStarsOf,
+  ratingDeadline,
+  ratingOpensPhrase,
+} from "./rating"
 
 // the same cases as the API's rating-window.spec.ts, so the button and the API agree
 describe("ratingDeadline (B-060, #66)", () => {
@@ -118,5 +124,24 @@ describe("ratingOpensPhrase (PO 26. 11., #434)", () => {
 
   it("without an end: after the event's day", () => {
     expect(ratingOpensPhrase({ endsAt: null })).toBe("po skončení dne akce")
+  })
+})
+
+describe("myEventStarsOf: the detail's „Ohodnotit akci“ (#528, QA-A086)", () => {
+  const answered = (data: { rating: { eventStars: number } | null; refusal: string | null }) => ({
+    isPending: false,
+    isError: false,
+    data,
+  })
+
+  it("rated: the stars; not yet: null, so the link asks to rate", () => {
+    expect(myEventStarsOf(answered({ rating: { eventStars: 4 }, refusal: null }))).toBe(4)
+    expect(myEventStarsOf(answered({ rating: null, refusal: null }))).toBeNull()
+  })
+
+  it("no link while loading, after a failed lookup, or for a rating the superadmin deleted", () => {
+    expect(myEventStarsOf({ isPending: true, isError: false })).toBeUndefined()
+    expect(myEventStarsOf({ isPending: false, isError: true })).toBeUndefined()
+    expect(myEventStarsOf(answered({ rating: null, refusal: "RATING_DELETED" }))).toBeUndefined()
   })
 })
