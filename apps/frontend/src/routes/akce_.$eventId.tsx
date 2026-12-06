@@ -39,7 +39,7 @@ import {
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
 import { useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
-import { isEventOver } from "@/features/events/lib/formatEvent"
+import { isEventNoIndex, isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
 import { canRateEvent } from "@/features/events/lib/rating"
 import { canSaveEvent } from "@/features/events/lib/savedEvents"
@@ -137,7 +137,12 @@ function EventDetailPage() {
 
   return (
     <>
-      <Seo title={event?.title ?? (isNotFound ? "Akce není dostupná" : "Akce")} />
+      <Seo
+        title={event?.title ?? (isNotFound ? "Akce není dostupná" : "Akce")}
+        // „jen přes odkaz“, members-only or unavailable: not for search results, where the place,
+        // the time and the organizer would be found by anyone (QA-A431)
+        isNoIndex={isEventNoIndex(event, isPending)}
+      />
       <AppHeader />
       <main className="flex-1">
         {membersOnlyGroupId ? (

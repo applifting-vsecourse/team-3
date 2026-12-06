@@ -114,6 +114,20 @@ describe('rating invitation recipients', () => {
     expect(ids(event)).toEqual(['organizer']);
   });
 
+  it('one the group blocked after the event still counts to the minimum, as the rating API counts (QA-A275)', () => {
+    // two approved, minimum two; the group blocked bob since, so only alice is listed
+    const event = invitationEvent();
+    const [alice] = event.participations;
+    expect(
+      ids({
+        ...event,
+        minParticipants: 2,
+        participations: [alice],
+        approvedCount: 2,
+      }),
+    ).toEqual(['alice', 'organizer']);
+  });
+
   it('skips whoever switched off „Připomínky akcí“ (PO-13)', () => {
     const event = invitationEvent();
     event.participations[0].user.emailReminders = false;

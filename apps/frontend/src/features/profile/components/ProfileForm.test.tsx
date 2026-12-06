@@ -218,7 +218,7 @@ describe("profile editing (#178)", () => {
   })
   it.each([
     ["INVALID_NAME", "Jméno", "Do jména nepatří znak „#“."],
-    ["INVALID_LAST_NAME", "Příjmení", "Příjmení musí mít aspoň 2 znaky."],
+    ["INVALID_LAST_NAME", "Příjmení", "Příjmení může mít nejvýš 60 znaků."],
     ["INVALID_NICKNAME", "Přezdívka", "Znak „<“ do přezdívky nepatří."],
     ["UNKNOWN_LOCALITY", "Domovská lokalita", "Vyber domovskou lokalitu ze seznamu."],
     [

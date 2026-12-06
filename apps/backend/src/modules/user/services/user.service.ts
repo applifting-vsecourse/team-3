@@ -82,11 +82,16 @@ export class UserService {
           profile.participantRatings.map((rating) => rating.event.id),
         )
       : new Set<string>();
+    // each rating names an event they were at: only for whom they show their visited events
+    // (QA-A165); the average names nobody and stays for everyone
+    const showsEvents = canSee(user.pastEventsVisibility, viewer);
     return {
       ...profile,
-      participantRatings: profile.participantRatings.filter(
-        (rating) => !hidden.has(rating.event.id),
-      ),
+      participantRatings: showsEvents
+        ? profile.participantRatings.filter(
+            (rating) => !hidden.has(rating.event.id),
+          )
+        : [],
       ...visibleDetails(user, viewer, attended, now),
       friendship,
       upcomingEvents,

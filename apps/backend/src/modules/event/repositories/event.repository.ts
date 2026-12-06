@@ -825,6 +825,20 @@ export class EventRepository {
         where: { eventId_userId: { eventId, userId } },
         data: { status: 'withdrawn', approvedAt: null },
       });
+      if (existing?.status === 'pending') {
+        // a withdrawn request no longer lights the organizer's bell (QA-A256); read, not
+        // deleted: the row still tells a request sent again that they heard of it (QA-A166)
+        await tx.notification.updateMany({
+          where: {
+            type: 'request_received',
+            targetType: 'event',
+            targetId: eventId,
+            actorId: userId,
+            readAt: null,
+          },
+          data: { readAt: new Date() },
+        });
+      }
       return decision;
     });
   }
