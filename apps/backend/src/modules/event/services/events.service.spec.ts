@@ -13,6 +13,7 @@ import { NotificationRepository } from '@/modules/notification/repositories/noti
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
+import { sharp } from '@/shared/sharp';
 import {
   BadRequestException,
   ConflictException,
@@ -23,7 +24,6 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { mock, MockProxy } from 'jest-mock-extended';
-import * as sharp from 'sharp';
 import {
   EventsService,
   GROUP_EVENTS_LIMIT,
