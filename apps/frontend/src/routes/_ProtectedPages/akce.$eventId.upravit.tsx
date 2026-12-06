@@ -19,6 +19,7 @@ import { useUpdateEvent } from "@/features/events/hooks/useUpdateEvent"
 import { editFormValues } from "@/features/events/lib/editFormValues"
 import { editRefusal } from "@/features/events/lib/editRefusal"
 import { CatalogState } from "@/features/groups/components/CatalogState"
+import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 
 export const Route = createFileRoute("/_ProtectedPages/akce/$eventId/upravit")({
   component: EditEventPage,
@@ -31,6 +32,7 @@ export const Route = createFileRoute("/_ProtectedPages/akce/$eventId/upravit")({
 function EditEventPage() {
   const { eventId } = Route.useParams()
   const session = useSession()
+  const hasRequestEmailsOff = useHasRequestEmailsOff(session.user?.id)
   const viewerId = session.isPending ? undefined : (session.user?.id ?? null)
   const { event, isPending, isNotFound, membersOnlyGroupId, error, retry } = useEventDetail(
     eventId,
@@ -96,6 +98,7 @@ function EditEventPage() {
             </Alert>
           ) : catalog ? (
             <EventForm
+              hasRequestEmailsOff={hasRequestEmailsOff}
               mode="edit"
               catalog={catalog}
               approvedCount={event.approvedCount}
