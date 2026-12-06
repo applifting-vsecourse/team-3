@@ -121,6 +121,18 @@ describe('NotificationCenterService (#86)', () => {
       expect(centre.unreadCount).toBe(4);
     });
 
+    it('a page of the history doesn’t look for them again (review #703)', async () => {
+      const { repository, waiting, service } = setup();
+      repository.list.mockResolvedValue([]);
+      repository.countUnread.mockResolvedValue(4);
+
+      const page = await service.list('u1', 'n50', now);
+
+      expect(waiting.findWaiting).not.toHaveBeenCalled();
+      expect(page.waiting).toEqual([]);
+      expect(page.waitingUnreadCount).toBe(0);
+    });
+
     it('the bell counts only the unread that still wait; „Označit vše“ all unread', async () => {
       const { repository, waiting, service } = setup();
       repository.countUnread.mockResolvedValue(4);

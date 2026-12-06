@@ -74,6 +74,10 @@ export function NotificationHistory({ viewerId }: { viewerId: string }) {
   }
 
   const now = new Date()
+  // one still waiting stands under „Čeká na tebe“ already (#596)
+  const items = history.data.pages
+    .flatMap((page) => page.items)
+    .filter((item) => !waitingIds.has(item.id))
   return (
     <section
       aria-labelledby="notification-history"
@@ -85,12 +89,10 @@ export function NotificationHistory({ viewerId }: { viewerId: string }) {
       >
         Starší upozornění
       </h2>
-      <ul aria-label="Starší upozornění, seznam">
-        {history.data.pages
-          .flatMap((page) => page.items)
-          // one still waiting stands under „Čeká na tebe“ already (#596)
-          .filter((item) => !waitingIds.has(item.id))
-          .map((item) => (
+      {/* a page of only waiting ones leaves no empty list behind (review #703) */}
+      {items.length > 0 ? (
+        <ul aria-label="Starší upozornění, seznam">
+          {items.map((item) => (
             <NotificationRow
               key={item.id}
               item={item}
@@ -99,7 +101,8 @@ export function NotificationHistory({ viewerId }: { viewerId: string }) {
               onOpenAux={openAux}
             />
           ))}
-      </ul>
+        </ul>
+      ) : null}
       {history.hasNextPage ? (
         <Button
           variant="outline"

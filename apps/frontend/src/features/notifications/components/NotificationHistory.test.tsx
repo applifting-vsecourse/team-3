@@ -27,13 +27,13 @@ const note = (id: string, text: string) => ({
 const serve = (pages: {
   newest: { items: ReturnType<typeof note>[]; hasMore: boolean }
   history: Record<string, { items: ReturnType<typeof note>[]; hasMore: boolean }>
-  /** „Čeká na tebe“ (#596), the same on every page. */
+  /** „Čeká na tebe“ (#596), on the newest page only. */
   waiting?: ReturnType<typeof note>[]
 }) =>
   api.get.mockImplementation((_url: string, options?: { searchParams?: { before: string } }) => {
     const before = options?.searchParams?.before
     const page = before ? pages.history[before] : pages.newest
-    return asJson({ ...page, unreadCount: 0, waiting: pages.waiting ?? [] })
+    return asJson({ ...page, unreadCount: 0, waiting: before ? [] : (pages.waiting ?? []) })
   })
 
 const show = () =>
@@ -123,5 +123,21 @@ describe("NotificationHistory (#596)", () => {
     const history = await screen.findByRole("list", { name: "Starší upozornění, seznam" })
     expect(within(history).getAllByRole("link")).toHaveLength(1)
     expect(within(history).getByRole("link")).toHaveTextContent("Starší zpráva")
+  })
+  it("a page of only waiting ones leaves no empty list behind (review #703)", async () => {
+    const asked = note("n50", "Eva ti posílá žádost o přátelství.")
+    serve({
+      newest: { items: [note("n1", "Nejnovější")], hasMore: true },
+      history: { n1: { items: [asked], hasMore: false } },
+      waiting: [asked],
+    })
+    await show()
+
+    await userEvent.click(await screen.findByRole("button", { name: "Starší upozornění" }))
+
+    expect(await screen.findByRole("heading", { name: "Starší upozornění" })).toBeInTheDocument()
+    expect(
+      screen.queryByRole("list", { name: "Starší upozornění, seznam" }),
+    ).not.toBeInTheDocument()
   })
 })

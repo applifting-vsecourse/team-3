@@ -34,7 +34,7 @@ export type Centre = {
   hasMore: boolean;
   /**
    * „Čeká na tebe“ (N13, #596): every upozornění still waiting for the user, newest first,
-   * whether it is among `items` or older. The same on every page.
+   * whether it is among `items` or older. On the first page only: a page of the history has none.
    */
   waiting: CentreItem[];
   /** The bell's number: how many of `waiting` are unread. */
@@ -70,7 +70,8 @@ export class NotificationCenterService {
       // one more than shown, to know whether there is a next page
       this.repository.list(userId, NOTIFICATION_LIST_LIMIT + 1, beforeId),
       this.repository.countUnread(userId),
-      this.waitingRepository.findWaiting(userId, now),
+      // a page of the history doesn't show them: the first page has them already
+      beforeId ? [] : this.waitingRepository.findWaiting(userId, now),
     ]);
     return {
       items: rows.slice(0, NOTIFICATION_LIST_LIMIT).map(toItem),

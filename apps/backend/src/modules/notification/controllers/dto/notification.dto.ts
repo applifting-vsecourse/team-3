@@ -75,7 +75,7 @@ export class NotificationListResponseDto implements Centre {
   @ApiProperty({
     type: [NotificationItemDto],
     description:
-      '„Čeká na tebe“ (#596): every one still waiting for me – a pending request to my event or group, for my friendship, a freed place I wait for – newest first, also older than `items`',
+      '„Čeká na tebe“ (#596): every one still waiting for me – a pending request to my event or group, for my friendship, a freed place I wait for – newest first, also older than `items`; empty on a page of the history (`before`)',
   })
   waiting!: CentreItem[];
   @ApiProperty({ description: 'How many of `waiting` are unread: the bell' })

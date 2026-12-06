@@ -32,6 +32,7 @@ const row = (
 });
 
 const free = {
+  startsAt: new Date('2026-11-28T10:00:00.000Z'),
   maxParticipants: 8,
   offAppCount: 1,
   _count: { participations: 6 },
@@ -117,7 +118,17 @@ describe('NotificationWaitingRepository (N13, #596)', () => {
         event: {
           status: 'published',
           startsAt: { gt: now },
-          organizerUserId: 'u1',
+          // a group's event waits for its admins too (QA-A330)
+          OR: [
+            { organizerUserId: 'u1' },
+            {
+              group: {
+                members: {
+                  some: { userId: 'u1', role: 'admin', status: 'active' },
+                },
+              },
+            },
+          ],
         },
         user: { blockedAt: null },
       },

@@ -1,4 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { hasFreePlace } from '@/modules/notification/domain/place-freed';
 import {
   ACTIONABLE_TYPES,
   ActionableType,
@@ -19,14 +20,6 @@ type Candidate = StoredNotification & {
   type: ActionableType;
   actorId: string | null;
 };
-
-const hasFreePlace = (event: {
-  maxParticipants: number | null;
-  offAppCount: number;
-  _count: { participations: number };
-}): boolean =>
-  event.maxParticipants === null ||
-  event._count.participations + event.offAppCount < event.maxParticipants;
 
 const unique = (values: (string | null)[]): string[] => [
   ...new Set(values.filter((value): value is string => value !== null)),
@@ -91,12 +84,22 @@ export class NotificationWaitingRepository {
               status: 'pending',
               eventId: { in: unique(eventAsks.map((c) => c.targetId)) },
               userId: { in: unique(eventAsks.map((c) => c.actorId)) },
-              // a request to an event that started no longer waits (#465); after a handover
-              // (#466) it waits for the new organizer, not the old one
+              // a request to an event that started no longer waits (#465); it waits for who
+              // manages the event now: its organizer, for a group's event the group's admins
+              // too (QA-A330), not the one who handed it over (#466)
               event: {
                 status: 'published',
                 startsAt: { gt: now },
-                organizerUserId: userId,
+                OR: [
+                  { organizerUserId: userId },
+                  {
+                    group: {
+                      members: {
+                        some: { userId, role: 'admin', status: 'active' },
+                      },
+                    },
+                  },
+                ],
               },
               user: { blockedAt: null },
             },
@@ -144,6 +147,7 @@ export class NotificationWaitingRepository {
               eventId: true,
               event: {
                 select: {
+                  startsAt: true,
                   maxParticipants: true,
                   offAppCount: true,
                   _count: {
@@ -166,7 +170,12 @@ export class NotificationWaitingRepository {
       // full again: the place went to someone else meanwhile
       waitlistedEvents: new Set(
         waitlist
-          .filter(({ event }) => hasFreePlace(event))
+          .filter(({ event: { _count, ...event } }) =>
+            hasFreePlace(
+              { ...event, approvedCount: _count.participations },
+              now,
+            ),
+          )
           .map((w) => w.eventId),
       ),
     };

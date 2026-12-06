@@ -118,6 +118,13 @@ export function useSetRecruitingPaused(groupId: string) {
  */
 const HOME_KEY = ["events", "list", "home"] as const
 
+/**
+ * The notifications feature's `notificationKeys.all()` (a feature can't import from another): a
+ * request decided, an applicant blocked or the admin handed over no longer waits on the bell
+ * (#596) — also after a refusal, when another admin decided it meanwhile.
+ */
+const NOTIFICATIONS_KEY = ["notifications"] as const
+
 function useMembershipMutation<Variables = void>(
   groupId: string,
   request: (variables: Variables) => Promise<unknown>,
@@ -131,6 +138,7 @@ function useMembershipMutation<Variables = void>(
         queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
         queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: eventsKey }),
+        queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
       ]),
   })
 }
@@ -152,23 +160,13 @@ export const useJoinGroup = (groupId: string) =>
 export const useLeaveGroup = (groupId: string) =>
   useMembershipMutation(groupId, () => api.post(`groups/${groupId}/leave`), ["events"])
 
-/**
- * The notifications feature's `notificationKeys.all()` (a feature can't import from another): a
- * decided request no longer waits on the bell (#596).
- */
-const NOTIFICATIONS_KEY = ["notifications"] as const
-
 /** An admin approves or rejects a request (D-07); rejecting removes it. */
-export function useDecideRequest(groupId: string) {
-  const queryClient = useQueryClient()
-  return useMembershipMutation(
+export const useDecideRequest = (groupId: string) =>
+  useMembershipMutation(
     groupId,
-    async ({ userId, decision }: { userId: string; decision: "approve" | "reject" }) => {
-      await api.post(`groups/${groupId}/requests/${userId}/${decision}`)
-      void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY })
-    },
+    ({ userId, decision }: { userId: string; decision: "approve" | "reject" }) =>
+      api.post(`groups/${groupId}/requests/${userId}/${decision}`),
   )
-}
 
 /**
  * „Předat správcovství“ (#466): the member becomes the group's admin and the viewer a member,
