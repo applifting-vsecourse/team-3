@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { X } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
@@ -118,6 +118,8 @@ export type ProfileEditorProps = {
    * right, so the form doesn't leave half the page empty; the wizard's dialog stays one column.
    */
   hasColumns?: boolean
+  /** Whether something isn't saved yet (a field or a picked photo), for useConfirmLeave (QA-A038). */
+  onDirtyChange?: (isDirty: boolean) => void
   onboarding?: {
     minimumInterests: number
     onBack: (draft: ProfileDraft) => void
@@ -195,6 +197,7 @@ export function ProfileEditor({
   interestChoice,
   onSave,
   hasColumns = false,
+  onDirtyChange,
   onboarding,
 }: ProfileEditorProps) {
   const [photo, setPhoto] = useState(draft?.photo)
@@ -213,6 +216,11 @@ export function ProfileEditor({
     defaultValues: { ...DEFAULT_VISIBILITY, ...initial, ...draft?.settings },
   })
   const values = useWatch({ control: form.control })
+  // a changed field or a newly picked photo, not saved yet (QA-A038)
+  const isDirty = form.formState.isDirty || photo !== undefined
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
   const isBusy = form.formState.isSubmitting || isSaving
   const allActivities = categories.flatMap(({ activities }) => activities)
   const interestName = (id: string) =>

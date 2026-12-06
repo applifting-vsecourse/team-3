@@ -1,9 +1,11 @@
-import { useId, type ReactNode } from "react"
+import { useId, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { ROUTES } from "@/app/routes"
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
@@ -27,9 +29,16 @@ type ProfileEditPageProps = {
  */
 export function ProfileEditPage({ viewerId, interestChoice, onSaved }: ProfileEditPageProps) {
   const query = useQuery(profileQueryOptions(viewerId))
+  // changed and not saved: leaving asks first (QA-A038); a save resets the form
+  const [isDirty, setIsDirty] = useState(false)
+  const leaveGuard = useConfirmLeave(isDirty)
   return (
     <>
       <Seo title="Upravit profil" />
+      <ConfirmLeaveDialog
+        guard={leaveGuard}
+        description="Neuložené změny profilu se ztratí."
+      />
       <PageBand
         title="Upravit profil"
         description="Jak tě uvidí ostatní."
@@ -46,6 +55,7 @@ export function ProfileEditPage({ viewerId, interestChoice, onSaved }: ProfileEd
           <Column title="Údaje">
             <ProfileForm
               profile={query.data}
+              onDirtyChange={setIsDirty}
               onSaved={onSaved}
               interestChoice={interestChoice}
             />

@@ -1,10 +1,13 @@
+import { useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { useCatalog } from "@/hooks/useCatalog"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
@@ -28,10 +31,17 @@ function NewGroupPage() {
   const openSavedGroup = useOpenSavedGroup()
   const { catalog, queries } = useCatalog()
   const createGroup = useCreateGroup()
+  // something typed and not saved: leaving asks first, also after a failed save (QA-A038)
+  const [isDirty, setIsDirty] = useState(false)
+  const leaveGuard = useConfirmLeave(isDirty && !createGroup.isPending)
 
   return (
     <>
       <Seo title="Nová skupina" />
+      <ConfirmLeaveDialog
+        guard={leaveGuard}
+        description="Rozepsaná skupina se ztratí."
+      />
       <PageBand
         title="Nová skupina"
         description={"Parta, která se schází pravidelně. Stačí název, aktivita a lokalita."}
@@ -42,6 +52,7 @@ function NewGroupPage() {
         <div className={FORM}>
           {catalog ? (
             <GroupForm
+              onDirtyChange={setIsDirty}
               catalog={catalog}
               initialValues={newGroupPrefill(search, catalog)}
               submitLabel="Založit skupinu"

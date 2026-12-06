@@ -34,9 +34,12 @@ export function ProfileForm({
   profile,
   onSaved,
   interestChoice,
+  onDirtyChange,
 }: {
   profile: SelfProfile
   onSaved?: () => Promise<void>
+  /** Something not saved yet, for the page's useConfirmLeave (QA-A038). */
+  onDirtyChange?: (isDirty: boolean) => void
   /** The onboarding's picker by category (the route puts it in): PO 26. 11. */
   interestChoice: (choice: InterestChoice) => ReactNode
 }) {
@@ -63,6 +66,7 @@ export function ProfileForm({
       localities={localities.data}
       knownInterests={profile.interests}
       interestChoice={interestChoice}
+      onDirtyChange={onDirtyChange}
       hasColumns
       onSave={async (settings, photo) => {
         const next = await save.mutateAsync(photo ? { settings, photo } : settings)

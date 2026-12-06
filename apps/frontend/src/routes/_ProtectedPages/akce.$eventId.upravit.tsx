@@ -1,12 +1,15 @@
+import { useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCatalog } from "@/hooks/useCatalog"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { imageUrl } from "@/lib/image"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
@@ -38,6 +41,9 @@ function EditEventPage() {
   )
   const { catalog, queries } = useCatalog()
   const updateEvent = useUpdateEvent(eventId, session.user?.id ?? "")
+  // something typed and not saved: leaving asks first, also after a failed save (QA-A038)
+  const [isDirty, setIsDirty] = useState(false)
+  const leaveGuard = useConfirmLeave(isDirty && !updateEvent.isPending)
   // back to the detail, the organizer's management included (#557), the superadmin's too (#308)
   const leaveForm = useLeaveEditForm(eventId)
 
@@ -46,6 +52,10 @@ function EditEventPage() {
   return (
     <>
       <Seo title="Upravit akci" />
+      <ConfirmLeaveDialog
+        guard={leaveGuard}
+        description="Neuložené změny akce se ztratí."
+      />
       <PageBand
         title="Upravit akci"
         description={event?.title}
@@ -81,6 +91,7 @@ function EditEventPage() {
             </Alert>
           ) : catalog ? (
             <EventForm
+              onDirtyChange={setIsDirty}
               mode="edit"
               catalog={catalog}
               approvedCount={event.approvedCount}
