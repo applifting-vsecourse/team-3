@@ -64,7 +64,7 @@ describe("„Lidé, které znám“ on Můj profil (Figma B-05f, #307)", () => {
     await show(lists({ incoming: [request(7), request(6), request(5)] }))
 
     const requests = await screen.findByRole("group", { name: "Žádosti o přátelství (3)" })
-    expect(within(requests).getAllByRole("button", { name: "Přijmout" })).toHaveLength(2)
+    expect(within(requests).getAllByRole("button", { name: /^Přijmout/ })).toHaveLength(2)
     expect(within(requests).queryByText("Člověk 5")).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Všechny žádosti (3)" })).toHaveAttribute(
       "href",
@@ -94,7 +94,7 @@ describe("„Lidé, které znám“ on Můj profil (Figma B-05f, #307)", () => {
       "href",
       "/profil/pratele?tab=zadosti",
     )
-    expect(screen.queryByRole("button", { name: "Zrušit žádost" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Zrušit žádost/ })).not.toBeInTheDocument()
     expect(
       screen.getByText("Zatím tu nikoho nemáš. Přátele si přidáš na jejich profilu."),
     ).toBeInTheDocument()
@@ -141,7 +141,7 @@ describe("„Lidé, které znám“ on Můj profil (Figma B-05f, #307)", () => {
     await show(lists({ incoming: [request(7)] }), onRequestDecided)
 
     const requests = await screen.findByRole("group", { name: "Žádosti o přátelství (1)" })
-    await userEvent.click(within(requests).getByRole("button", { name: "Přijmout" }))
+    await userEvent.click(within(requests).getByRole("button", { name: /^Přijmout/ }))
     await waitFor(() => expect(onRequestDecided).toHaveBeenCalled())
     expect(api.post).toHaveBeenCalledWith("friends/p7")
   })
