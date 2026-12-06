@@ -872,10 +872,26 @@ describe('EventRepository: the waitlist is told again once the event is full (re
     }
     return prisma;
   };
+  // who was told in the last 12 hours stays marked (QA-A023)
   const rearmed = {
-    where: { eventId: 'e1', notifiedAt: { not: null } },
+    where: { eventId: 'e1', notifiedAt: { lt: expect.any(Date) } },
     data: { notifiedAt: null },
   };
+
+  it('keeps the marks of the last 12 hours: leaving and joining back is no news (QA-A023)', async () => {
+    const prisma = setup([5, 6]);
+    const before = Date.now();
+    await new EventRepository(prisma, premiumOn).join('e1', 'u9', null, () => ({
+      ok: true,
+      status: 'approved',
+    }));
+    const [args] = prisma.eventWaitlist.updateMany.mock.calls[0]!;
+    const cutoff = (args as { where: { notifiedAt: { lt: Date } } }).where
+      .notifiedAt.lt;
+    const hours = (before - cutoff.getTime()) / 3_600_000;
+    expect(hours).toBeGreaterThan(11.99);
+    expect(hours).toBeLessThan(12.01);
+  });
 
   it('a join taking the last place clears notifiedAt, in the same transaction', async () => {
     const prisma = setup([5, 6]);
