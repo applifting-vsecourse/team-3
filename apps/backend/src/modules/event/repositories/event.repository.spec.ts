@@ -908,14 +908,18 @@ describe('EventRepository: the waitlist is told again once the event is full (re
     }
     return prisma;
   };
-  // who was told in the last 12 hours stays marked (QA-A023)
+  // a place taken by someone new: everyone hears of the next one again (review #696, QA-A205)
   const rearmed = {
-    where: { eventId: 'e1', notifiedAt: { lt: expect.any(Date) } },
+    where: { eventId: 'e1', notifiedAt: { not: null } },
     data: { notifiedAt: null },
   };
 
-  it('keeps the marks of the last 12 hours: leaving and joining back is no news (QA-A023)', async () => {
+  it('keeps the marks of the last 12 hours only when the place goes back to who just left it (QA-A023)', async () => {
     const prisma = setup([5, 6]);
+    prisma.participation.findUnique.mockResolvedValue({
+      status: 'withdrawn',
+      updatedAt: new Date(),
+    } as never);
     const before = Date.now();
     await new EventRepository(prisma, premiumOn).join('e1', 'u9', null, () => ({
       ok: true,

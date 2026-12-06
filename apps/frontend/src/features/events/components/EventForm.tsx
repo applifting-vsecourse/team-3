@@ -914,7 +914,7 @@ export function EventForm({
                             <Checkbox
                               ref={emailField.ref}
                               name={emailField.name}
-                              checked={emailField.value && !hasRequestEmailsOff}
+                              checked={emailField.value}
                               disabled={hasRequestEmailsOff}
                               onCheckedChange={(checked) => emailField.onChange(checked === true)}
                               onBlur={emailField.onBlur}

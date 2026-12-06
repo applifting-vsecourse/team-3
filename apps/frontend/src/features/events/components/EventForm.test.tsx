@@ -519,6 +519,7 @@ describe("EventForm", () => {
 
       const email = screen.getByRole("checkbox", { name: "Posílat mi e-mail ke každé přihlášce" })
       expect(email).toBeDisabled()
+      // what will be saved, shown as it is: turning the e-mails on later sends just that (review #696)
       expect(email).not.toBeChecked()
       expect(email).toHaveAccessibleDescription(
         "E-maily o žádostech a přihláškách máš vypnuté v Nastavení.",

@@ -79,14 +79,17 @@ import { buildPublicEventsWhere } from './public-events-where';
  * review #550), in the transaction that took the last place or lowered the
  * maximum: the place they were told of is gone, so the next freed one is
  * news to all of them again. While the announced place stays free nothing
- * changes, so places freed one by one tell each of them once. Who was told in the
- * last 12 hours stays marked (QA-A023): leaving and joining back doesn't send the
- * waitlist the same news again; `claimWaitlist` tells them once those hours are over.
+ * changes, so places freed one by one tell each of them once. Only when the place
+ * went back to someone who left it in the last 12 hours (`isTakenBack`, QA-A023) do
+ * those told in those hours stay marked: leaving and joining back over and over
+ * doesn't send the waitlist the same news again. A place taken by anyone else
+ * rearms everyone, so the next freed one is news again (review #696, QA-A205).
  */
 async function rearmWaitlistWhenFull(
   tx: Prisma.TransactionClient,
   eventId: string,
   now: Date = new Date(),
+  isTakenBack = false,
 ): Promise<void> {
   const event = await tx.event.findUnique({
     where: { id: eventId },
@@ -106,7 +109,9 @@ async function rearmWaitlistWhenFull(
     return;
   }
   await tx.eventWaitlist.updateMany({
-    where: { eventId, notifiedAt: { lt: waitlistToldBefore(now) } },
+    where: isTakenBack
+      ? { eventId, notifiedAt: { lt: waitlistToldBefore(now) } }
+      : { eventId, notifiedAt: { not: null } },
     data: { notifiedAt: null },
   });
 }
@@ -736,7 +741,16 @@ export class EventRepository {
       const decision = decide(state);
       if (!decision.ok) return decision;
 
-      const approvedAt = decision.status === 'approved' ? new Date() : null;
+      const now = new Date();
+      const approvedAt = decision.status === 'approved' ? now : null;
+      // back on a place they left in the last 12 hours (QA-A023, review #696)
+      const before = await tx.participation.findUnique({
+        where: { eventId_userId: { eventId, userId } },
+        select: { status: true, updatedAt: true },
+      });
+      const isTakenBack =
+        before?.status === 'withdrawn' &&
+        before.updatedAt >= waitlistToldBefore(now);
       // the message goes only with a request (#175); a new request replaces
       // the one of a withdrawn request
       const data = {
@@ -754,7 +768,7 @@ export class EventRepository {
       await tx.eventWaitlist.deleteMany({ where: { eventId, userId } });
       // the last place taken: the others wait for the next one (review #550)
       if (decision.status === 'approved') {
-        await rearmWaitlistWhenFull(tx, eventId);
+        await rearmWaitlistWhenFull(tx, eventId, now, isTakenBack);
       }
       return decision;
     });
