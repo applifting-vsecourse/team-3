@@ -147,7 +147,9 @@ describe("public profile", () => {
       "/akce/public-event",
     )
     expect(
-      screen.getByText("Další hodnocení jsou z neveřejných akcí, počítají se jen do průměru."),
+      screen.getByText(
+        "Další hodnocení se počítají jen do průměru: jsou z neveřejných akcí, nebo je člověk neukazuje.",
+      ),
     ).toBeInTheDocument()
     const organized = screen.getByRole("heading", { level: 2, name: "Pořádané akce" })
     expect(organized.querySelector(".highlight-keyword")).toHaveTextContent("Pořádané")

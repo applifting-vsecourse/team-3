@@ -259,6 +259,18 @@ describe('a group that blocked the viewer (#63, review #610)', () => {
   it('its events are not listed among the ratings, the average still counts them', async () => {
     const { repository, friendships, service } = setup();
     friendships.state.mockResolvedValue('none');
+    // the list is for whom the person shows their visited events to (#594, BE-3)
+    repository.getPublicUser.mockResolvedValue({
+      id: 'petra',
+      name: 'Petra Nováková',
+      nickname: 'Petra N.',
+      interests: [],
+      bio: null,
+      photoImageKey: null,
+      photoVisibility: 'everyone',
+      bioVisibility: 'everyone',
+      pastEventsVisibility: 'everyone',
+    });
     repository.details.mockResolvedValue({
       received: [rating('r1', 'e-blocked', 1), rating('r2', 'e-other', 5)],
       personal: [],
@@ -284,6 +296,110 @@ describe('a group that blocked the viewer (#63, review #610)', () => {
     await service.getPublicProfile('petra', null);
 
     expect(repository.eventsHiddenFrom).not.toHaveBeenCalled();
+  });
+});
+
+describe('the ratings from organizers follow „Navštívené akce“ (#594, BE-3)', () => {
+  const past = new Date('2026-11-01T17:00:00.000Z');
+  const received = (id: string, eventId: string, stars: number): object => ({
+    id,
+    stars,
+    comment: 'Skvělá spoluhráčka.',
+    createdAt: past,
+    deletedAt: null,
+    event: {
+      id: eventId,
+      title: `Akce ${eventId}`,
+      visibility: 'public',
+      status: 'published',
+      startsAt: past,
+      endsAt: null,
+      organizer: {
+        id: 'tomas',
+        name: 'Tomáš',
+        deletedAt: null,
+        blockedAt: null,
+      },
+    },
+  });
+  const setupFor = (
+    pastEventsVisibility: 'everyone' | 'friends' | 'organizers' | 'nobody',
+  ): ReturnType<typeof setup> => {
+    const context = setup();
+    context.repository.getPublicUser.mockResolvedValue({
+      id: 'petra',
+      name: 'Petra Nováková',
+      nickname: 'Petra N.',
+      interests: [],
+      bio: null,
+      photoImageKey: null,
+      photoVisibility: 'everyone',
+      bioVisibility: 'everyone',
+      pastEventsVisibility,
+    });
+    context.repository.details.mockResolvedValue({
+      received: [received('r1', 'e1', 5), received('r2', 'e2', 3)],
+      personal: [],
+      events: [],
+    } as never);
+    context.repository.isOrganizerFor.mockResolvedValue(false);
+    return context;
+  };
+
+  it.each(['friends', 'organizers', 'nobody'] as const)(
+    'set to %s, a stranger gets no list of the events, only the average of every rating',
+    async (visibility) => {
+      const { repository, friendships, service } = setupFor(visibility);
+      friendships.state.mockResolvedValue('none');
+
+      const profile = await service.getPublicProfile('petra', 'jakub');
+
+      expect(profile.participantRatings).toEqual([]);
+      expect(profile.participantSummary).toMatchObject({
+        count: 2,
+        average: 4,
+      });
+      // nothing to hide from them: not even asked
+      expect(repository.eventsHiddenFrom).not.toHaveBeenCalled();
+    },
+  );
+
+  it('a visitor who is not signed in gets none of the list for „friends“ either', async () => {
+    const { service } = setupFor('friends');
+
+    const profile = await service.getPublicProfile('petra', null);
+
+    expect(profile.participantRatings).toEqual([]);
+    expect(profile.participantSummary).toMatchObject({ count: 2 });
+  });
+
+  it('a friend sees the list when the person shows visited events to friends', async () => {
+    const { friendships, service } = setupFor('friends');
+    friendships.state.mockResolvedValue('friends');
+
+    const profile = await service.getPublicProfile('petra', 'jakub');
+
+    expect(profile.participantRatings.map((rating) => rating.event.id)).toEqual(
+      ['e1', 'e2'],
+    );
+  });
+
+  it('everyone sees it when the person shows visited events to everyone', async () => {
+    const { friendships, service } = setupFor('everyone');
+    friendships.state.mockResolvedValue('none');
+
+    const profile = await service.getPublicProfile('petra', null);
+
+    expect(profile.participantRatings).toHaveLength(2);
+  });
+
+  it('the person sees their own, whatever they set', async () => {
+    const { friendships, service } = setupFor('nobody');
+    friendships.state.mockResolvedValue('self');
+
+    const profile = await service.getPublicProfile('petra', 'petra');
+
+    expect(profile.participantRatings).toHaveLength(2);
   });
 });
 

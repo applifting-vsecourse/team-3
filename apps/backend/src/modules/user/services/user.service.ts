@@ -56,13 +56,16 @@ export class UserService {
         ...details.received.map((row) => row.event.organizer.id),
       ]),
     ]);
+    // visited events (#64) are for whom the person shows them: the events an organizer rated
+    // them at are the same list (#594, BE-3), so the ratings follow the same setting
+    const mayListVisited = canSee(user.pastEventsVisibility, viewer);
     // „Kam jde“ is asked for only once friendship is known: nobody else's query sees the events
     const [upcomingEvents, attended] = await Promise.all([
       viewerId && friendship === 'friends'
         ? this.repository.friendUpcomingEvents(userId, viewerId, now)
         : null,
-      // visited events (#64) are loaded only for whom the person shows them
-      canSee(user.pastEventsVisibility, viewer)
+      // loaded only for whom the person shows them
+      mayListVisited
         ? this.repository.attendedEvents(userId, now, viewerId)
         : null,
     ]);
@@ -76,15 +79,20 @@ export class UserService {
     );
     // a group that blocked the viewer (#63, review #610): its events aren't listed, since
     // their detail is 404 for them; the averages still count every rating
-    const hidden = viewerId
-      ? await this.repository.eventsHiddenFrom(
-          viewerId,
-          profile.participantRatings.map((rating) => rating.event.id),
-        )
-      : new Set<string>();
+    // The ratings from organizers name the event they were given at, so who may not see the
+    // visited events gets only the average (`participantSummary`, still every rating): never
+    // the list, not even the ratings of public events, as „Navštívené akce: nikdo“ says (#594).
+    const listed = mayListVisited ? profile.participantRatings : [];
+    const hidden =
+      viewerId && listed.length > 0
+        ? await this.repository.eventsHiddenFrom(
+            viewerId,
+            listed.map((rating) => rating.event.id),
+          )
+        : new Set<string>();
     return {
       ...profile,
-      participantRatings: profile.participantRatings.filter(
+      participantRatings: listed.filter(
         (rating) => !hidden.has(rating.event.id),
       ),
       ...visibleDetails(user, viewer, attended, now),
