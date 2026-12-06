@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { Ban, Check, Crown, RefreshCw, UserMinus, X } from "lucide-react"
+import { Ban, Check, Crown, Loader2, RefreshCw, UserMinus, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { ManagementTabs } from "@/components/ManagementTabs/ManagementTabs"
@@ -10,6 +10,16 @@ import { formatRequestTime } from "@/components/RequestDecision/formatRequestTim
 import { RejectRequestDialog } from "@/components/RequestDecision/RejectRequestDialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
@@ -313,6 +323,27 @@ function RequestList({
       )
   }
 
+  // „Schválit všechny“ (QA-A046), as an event's requests have it: one after another, one toast
+  const [isApproveAllOpen, setIsApproveAllOpen] = useState(false)
+  const [isApprovingAll, setIsApprovingAll] = useState(false)
+  const approveAll = async () => {
+    setIsApprovingAll(true)
+    let approved = 0
+    for (const request of requests) {
+      try {
+        await decide.mutateAsync({ userId: request.userId, decision: "approve" })
+        approved++
+      } catch {
+        // withdrawn or decided meanwhile: the list reloads and shows what is left
+      }
+    }
+    setIsApprovingAll(false)
+    setIsApproveAllOpen(false)
+    if (approved === requests.length) toast.success(`Schváleno žádostí: ${approved}`)
+    else toast.error(`Schváleno ${approved} z ${requests.length}, ostatní se mezitím změnily.`)
+    listRef.current?.focus()
+  }
+
   return (
     // named, so a screen reader says where the focus came back to after a rejection
     <div
@@ -322,6 +353,43 @@ function RequestList({
       aria-label="Žádosti o členství"
       className="outline-none"
     >
+      {requests.length > 1 ? (
+        <Dialog
+          open={isApproveAllOpen}
+          onOpenChange={setIsApproveAllOpen}
+        >
+          <DialogTrigger asChild>
+            <Button
+              variant="outline"
+              className="mb-2"
+              disabled={isApprovingAll || deciding.size > 0}
+            >
+              Schválit všechny ({requests.length})
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Schválit všechny žádosti?</DialogTitle>
+              <DialogDescription>
+                Do skupiny se přidá {requests.length} lidí a každý dostane upozornění. Koho nechceš,
+                zamítni nejdřív zvlášť.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Zpět</Button>
+              </DialogClose>
+              <Button
+                disabled={isApprovingAll}
+                onClick={() => void approveAll()}
+              >
+                {isApprovingAll ? <Loader2 className="size-4 animate-spin" /> : null}
+                Schválit všechny
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {requests.length === 0 ? (
         <p className="py-6 text-sm text-muted-foreground">Žádné žádosti o členství teď nečekají.</p>
       ) : (

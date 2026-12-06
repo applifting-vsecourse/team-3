@@ -289,6 +289,20 @@ describe("GroupManagement", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
+  it("„Schválit všechny“ asks first, then approves every request (QA-A046)", async () => {
+    const user = userEvent.setup()
+    await renderManagement()
+
+    await user.click(await screen.findByRole("button", { name: "Schválit všechny (2)" }))
+    const dialog = await screen.findByRole("dialog", { name: "Schválit všechny žádosti?" })
+    expect(dialog).toHaveTextContent("Do skupiny se přidá 2 lidí")
+    await user.click(within(dialog).getByRole("button", { name: "Schválit všechny" }))
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+    expect(api.post).toHaveBeenCalledWith("groups/g-florbal/requests/u-jakub/approve")
+    expect(api.post).toHaveBeenCalledWith("groups/g-florbal/requests/u-petr/approve")
+  })
+
   it("rejecting asks first and says what the applicant will see (#304, as D-03a)", async () => {
     await renderManagement()
 
