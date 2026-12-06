@@ -1,4 +1,5 @@
 import { NotificationCenterRepository } from '@/modules/notification/repositories/notification-center.repository';
+import { NotificationWaitingRepository } from '@/modules/notification/repositories/notification-waiting.repository';
 import { NotFoundException } from '@nestjs/common';
 import { mock, MockProxy } from 'jest-mock-extended';
 import {
@@ -10,10 +11,17 @@ const createdAt = new Date('2026-11-21T09:00:00.000Z');
 
 const setup = (): {
   repository: MockProxy<NotificationCenterRepository>;
+  waiting: MockProxy<NotificationWaitingRepository>;
   service: NotificationCenterService;
 } => {
   const repository = mock<NotificationCenterRepository>();
-  return { repository, service: new NotificationCenterService(repository) };
+  const waiting = mock<NotificationWaitingRepository>();
+  waiting.findWaiting.mockResolvedValue([]);
+  return {
+    repository,
+    waiting,
+    service: new NotificationCenterService(repository, waiting),
+  };
 };
 
 describe('NotificationCenterService (#86)', () => {
@@ -69,6 +77,72 @@ describe('NotificationCenterService (#86)', () => {
       ],
       unreadCount: 61,
       hasMore: false,
+      waiting: [],
+      waitingUnreadCount: 0,
+    });
+  });
+
+  describe('„Čeká na tebe“ and the bell (N13, #596)', () => {
+    const now = new Date('2026-11-21T10:00:00.000Z');
+    const asks = [
+      {
+        id: 'n9',
+        type: 'friend_request' as const,
+        targetId: 'u7',
+        text: 'Petr Malý ti posílá žádost o přátelství.',
+        createdAt,
+        readAt: null,
+      },
+      {
+        id: 'n3',
+        type: 'request_received' as const,
+        targetId: 'e1',
+        text: 'Jana se chce zúčastnit akce „Deskovky“.',
+        createdAt,
+        readAt: createdAt,
+      },
+    ];
+
+    it('lists what still waits, where each leads, and counts the unread of them', async () => {
+      const { repository, waiting, service } = setup();
+      repository.list.mockResolvedValue([]);
+      repository.countUnread.mockResolvedValue(4);
+      waiting.findWaiting.mockResolvedValue(asks);
+
+      const centre = await service.list('u1', undefined, now);
+
+      expect(waiting.findWaiting).toHaveBeenCalledWith('u1', now);
+      expect(centre.waiting.map((item) => item.path)).toEqual([
+        '/profil/pratele?tab=zadosti',
+        '/akce/e1#zadosti',
+      ]);
+      expect(centre.waitingUnreadCount).toBe(1);
+      // „Označit vše“ still sees every unread
+      expect(centre.unreadCount).toBe(4);
+    });
+
+    it('a page of the history doesn’t look for them again (review #703)', async () => {
+      const { repository, waiting, service } = setup();
+      repository.list.mockResolvedValue([]);
+      repository.countUnread.mockResolvedValue(4);
+
+      const page = await service.list('u1', 'n50', now);
+
+      expect(waiting.findWaiting).not.toHaveBeenCalled();
+      expect(page.waiting).toEqual([]);
+      expect(page.waitingUnreadCount).toBe(0);
+    });
+
+    it('the bell counts only the unread that still wait; „Označit vše“ all unread', async () => {
+      const { repository, waiting, service } = setup();
+      repository.countUnread.mockResolvedValue(4);
+      waiting.findWaiting.mockResolvedValue(asks);
+
+      await expect(service.bellCounts('u1', now)).resolves.toEqual({
+        waitingUnread: 1,
+        unread: 4,
+      });
+      expect(waiting.findWaiting).toHaveBeenCalledWith('u1', now);
     });
   });
 

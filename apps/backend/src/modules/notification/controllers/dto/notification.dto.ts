@@ -72,6 +72,14 @@ export class NotificationListResponseDto implements Centre {
     description: 'Older ones follow: ask again with `before` = the last id',
   })
   hasMore!: boolean;
+  @ApiProperty({
+    type: [NotificationItemDto],
+    description:
+      '„Čeká na tebe“ (#596): every one still waiting for me – a pending request to my event or group, for my friendship, a freed place I wait for – newest first, also older than `items`; empty on a page of the history (`before`)',
+  })
+  waiting!: CentreItem[];
+  @ApiProperty({ description: 'How many of `waiting` are unread: the bell' })
+  waitingUnreadCount!: number;
 }
 
 /** GET /api/notifications?before=: the history, 50 at a time. */
@@ -85,9 +93,17 @@ export class ListNotificationsQueryDto {
   before?: string;
 }
 
-/** GET /api/notifications/unread-count: the bell's number. */
+/** GET /api/notifications/unread-count: the bell's numbers (#596). */
 export class UnreadCountResponseDto {
-  @ApiProperty() count!: number;
+  @ApiProperty({
+    description:
+      'The bell’s number: unread upozornění that still wait for me (see `waiting`)',
+  })
+  count!: number;
+  @ApiProperty({
+    description: 'All unread, for „Označit vše jako přečtené“',
+  })
+  unread!: number;
 }
 
 /** POST /api/notifications/read-all. */

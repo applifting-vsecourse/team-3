@@ -7,7 +7,11 @@ import {
   InAppType,
   notificationPath,
 } from '@/modules/notification/domain/in-app';
-import { NotificationCenterRepository } from '@/modules/notification/repositories/notification-center.repository';
+import {
+  NotificationCenterRepository,
+  StoredNotification,
+} from '@/modules/notification/repositories/notification-center.repository';
+import { NotificationWaitingRepository } from '@/modules/notification/repositories/notification-waiting.repository';
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 /** How many the centre shows at once, and a page of the history (docs/navrh-upozorneni.md › Chování centra). */
@@ -28,38 +32,69 @@ export type Centre = {
   unreadCount: number;
   /** Older ones follow: ask again with `before` = the last item's id. */
   hasMore: boolean;
+  /**
+   * „Čeká na tebe“ (N13, #596): every upozornění still waiting for the user, newest first,
+   * whether it is among `items` or older. On the first page only: a page of the history has none.
+   */
+  waiting: CentreItem[];
+  /** The bell's number: how many of `waiting` are unread. */
+  waitingUnreadCount: number;
 };
+
+/** The bell (#596): its number counts what waits for the user, „Označit vše“ every unread. */
+export type BellCounts = { waitingUnread: number; unread: number };
+
+const toItem = ({ targetId, ...row }: StoredNotification): CentreItem => ({
+  ...row,
+  path: notificationPath(row.type, targetId),
+});
 
 /** The centre of upozornění (#86, B-044): always the signed-in user's own. */
 @Injectable()
 export class NotificationCenterService {
-  constructor(private readonly repository: NotificationCenterRepository) {}
+  constructor(
+    private readonly repository: NotificationCenterRepository,
+    private readonly waitingRepository: NotificationWaitingRepository,
+  ) {}
 
   /**
    * The newest 50, or with `beforeId` the 50 before that one (the history), and how many of all
    * of them are unread (more may be unread than listed).
    */
-  async list(userId: string, beforeId?: string): Promise<Centre> {
-    const [rows, unreadCount] = await Promise.all([
+  async list(
+    userId: string,
+    beforeId?: string,
+    now: Date = new Date(),
+  ): Promise<Centre> {
+    const [rows, unreadCount, waiting] = await Promise.all([
       // one more than shown, to know whether there is a next page
       this.repository.list(userId, NOTIFICATION_LIST_LIMIT + 1, beforeId),
       this.repository.countUnread(userId),
+      // a page of the history doesn't show them: the first page has them already
+      beforeId ? [] : this.waitingRepository.findWaiting(userId, now),
     ]);
     return {
-      items: rows
-        .slice(0, NOTIFICATION_LIST_LIMIT)
-        .map(({ targetId, ...row }) => ({
-          ...row,
-          path: notificationPath(row.type, targetId),
-        })),
+      items: rows.slice(0, NOTIFICATION_LIST_LIMIT).map(toItem),
       unreadCount,
       hasMore: rows.length > NOTIFICATION_LIST_LIMIT,
+      waiting: waiting.map(toItem),
+      waitingUnreadCount: waiting.filter((row) => row.readAt === null).length,
     };
   }
 
-  /** For the bell's number, asked for often: a count, no list. */
-  unreadCount(userId: string): Promise<number> {
-    return this.repository.countUnread(userId);
+  /** For the bell, asked for often: counts, no list. */
+  async bellCounts(
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<BellCounts> {
+    const [waiting, unread] = await Promise.all([
+      this.waitingRepository.findWaiting(userId, now),
+      this.repository.countUnread(userId),
+    ]);
+    return {
+      waitingUnread: waiting.filter((row) => row.readAt === null).length,
+      unread,
+    };
   }
 
   /** 404 when the user has no such upozornění: somebody else's is never confirmed to exist. */

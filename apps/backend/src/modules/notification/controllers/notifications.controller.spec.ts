@@ -29,20 +29,25 @@ describe('NotificationsController (#86)', () => {
       items: [],
       unreadCount: 0,
       hasMore: false,
+      waiting: [],
+      waitingUnreadCount: 0,
     });
-    centre.unreadCount.mockResolvedValue(2);
+    centre.bellCounts.mockResolvedValue({ waitingUnread: 2, unread: 5 });
     centre.markAllRead.mockResolvedValue(2);
     const controller = new NotificationsController(centre);
 
     await controller.list(jana, {});
     await controller.list(jana, { before: 'n9' });
-    await expect(controller.unreadCount(jana)).resolves.toEqual({ count: 2 });
+    await expect(controller.unreadCount(jana)).resolves.toEqual({
+      count: 2,
+      unread: 5,
+    });
     await expect(controller.markAllRead(jana)).resolves.toEqual({ marked: 2 });
     await controller.markRead(jana, 'n1');
 
     expect(centre.list).toHaveBeenCalledWith('u2', undefined);
     expect(centre.list).toHaveBeenCalledWith('u2', 'n9');
-    expect(centre.unreadCount).toHaveBeenCalledWith('u2');
+    expect(centre.bellCounts).toHaveBeenCalledWith('u2');
     expect(centre.markAllRead).toHaveBeenCalledWith('u2');
     expect(centre.markRead).toHaveBeenCalledWith('u2', 'n1');
   });

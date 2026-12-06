@@ -68,11 +68,15 @@ export class NotificationsController {
   }
 
   @Get('unread-count')
-  @ApiOperation({ summary: 'How many of my upozornění are unread (the bell)' })
+  @ApiOperation({
+    summary:
+      'The bell: how many unread upozornění still wait for me, and how many are unread at all (#596)',
+  })
   @ApiResponse({ status: 200, type: UnreadCountResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })
   async unreadCount(@User() user: Identity): Promise<UnreadCountResponseDto> {
-    return { count: await this.centre.unreadCount(user.id) };
+    const { waitingUnread, unread } = await this.centre.bellCounts(user.id);
+    return { count: waitingUnread, unread };
   }
 
   @Get('email-preferences')

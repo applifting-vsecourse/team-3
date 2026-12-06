@@ -13,13 +13,15 @@ import { NotificationList } from "@/features/notifications/components/Notificati
 import { bellLabel, unreadBadge } from "@/features/notifications/lib/notifications"
 
 /**
- * The bell in the header (#86, Figma Zvonek, C-07b, C-07d): the number of unread upozornění in
- * the lime badge, „9+“ over 9. On a phone it leads to /upozorneni (C-07); on desktop it opens
- * the panel under it. The number is asked for every minute and on returning to the tab.
+ * The bell in the header (#86, Figma Zvonek, C-07b, C-07d): in the lime badge the number of
+ * unread upozornění that wait for the user (#596: a request, a freed place — not news), „9+“
+ * over 9. On a phone it leads to /upozorneni (C-07); on desktop it opens the panel under it.
+ * The number is asked for every minute and on returning to the tab.
  */
 export function NotificationBell({ viewerId }: { viewerId: string }) {
   const [isOpen, setIsOpen] = useState(false)
-  const count = useQuery(unreadCountQueryOptions(viewerId)).data ?? 0
+  const counts = useQuery(unreadCountQueryOptions(viewerId)).data
+  const count = counts?.waiting ?? 0
   const label = bellLabel(count)
   const badge = unreadBadge(count)
   const icon = (
@@ -76,7 +78,10 @@ export function NotificationBell({ viewerId }: { viewerId: string }) {
         >
           <div className="flex items-center justify-between gap-2 pt-3 pr-2 pb-1 pl-4">
             <h2 className="text-base font-semibold">Upozornění</h2>
-            {count > 0 ? <MarkAllReadButton label="Označit vše jako přečtené" /> : null}
+            {/* news can be unread while nothing waits */}
+            {(counts?.unread ?? 0) > 0 ? (
+              <MarkAllReadButton label="Označit vše jako přečtené" />
+            ) : null}
           </div>
           <div className="min-h-0 overflow-y-auto px-4 pb-2">
             {/* the list loads when the panel opens, not with every page */}

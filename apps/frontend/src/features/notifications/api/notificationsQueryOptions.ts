@@ -6,6 +6,7 @@ import {
   emailPreferencesSchema,
   notificationListSchema,
   unreadCountSchema,
+  type BellCounts,
 } from "./notificationsSchemas"
 
 // private data: keyed by its owner, so nobody else gets it from the cache
@@ -43,12 +44,19 @@ export const notificationHistoryQueryOptions = (viewerId: string, firstBefore: s
     getNextPageParam: (last) => (last.hasMore ? last.items.at(-1)?.id : undefined),
   })
 
-/** The bell's number (Figma Zvonek): a count, no list, asked for every minute. */
+/**
+ * The bell (Figma Zvonek, #596): how many unread still wait for the user (its number) and how
+ * many are unread at all („Označit vše“). Counts, no list, asked for every minute.
+ */
 export const unreadCountQueryOptions = (viewerId: string) =>
   queryOptions({
     queryKey: notificationKeys.unreadCount(viewerId),
-    queryFn: async () =>
-      unreadCountSchema.parse(await api.get("notifications/unread-count").json()).count,
+    queryFn: async (): Promise<BellCounts> => {
+      const { count, unread } = unreadCountSchema.parse(
+        await api.get("notifications/unread-count").json(),
+      )
+      return { waiting: count, unread }
+    },
     refetchInterval: UNREAD_REFRESH_MS,
   })
 
