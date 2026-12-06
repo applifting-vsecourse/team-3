@@ -4,6 +4,7 @@ import {
   DIRECTORY_PAGE_SIZE,
   eventDirectoryWhere,
   groupDirectoryWhere,
+  hiddenEventOrder,
   pageSegments,
   reasonCounts,
   reportsByResponsibleUser,
@@ -27,6 +28,8 @@ export type OpenReportsSummary = {
 /** A superadmin's intervention: when and who; the reason in the detail's history. */
 /** `by` is null for a block from before the history kept who (seed, older data). */
 export type Intervention = { at: Date; by: DirectoryPerson | null };
+/** With its reason: the block's lives only in `moderation_action` (review #676). */
+type InterventionWithReason = Intervention & { reason: string };
 
 export type DirectoryEvent = {
   id: string;
@@ -116,6 +119,8 @@ export type AdminEventDetail = DirectoryEvent & {
   organizerGroups: number;
   /** The organizer's other deactivated events („Organizátor: 1 deaktivovaná akce“). */
   organizerHidden: { id: string; title: string }[];
+  /** A blocked organizer's profile is „nenalezeno“ for everyone: no link to it. */
+  organizerBlocked: boolean;
   reports: ReportQuote[];
   history: HistoryEntry[];
 };
@@ -215,6 +220,8 @@ export class AdminDirectoryRepository {
     const where = (f: EventFilter): Prisma.EventWhereInput =>
       eventDirectoryWhere(f, search, reportedIds, localityId);
     const base = where(filter);
+    if (filter === 'hidden')
+      return this.listHiddenEvents(base, reportedIds, reasons, page, where);
     // reported on top, then the nearest date: the coming ones soonest first, then the past
     const segments: [
       Prisma.EventWhereInput,
@@ -277,6 +284,55 @@ export class AdminDirectoryRepository {
     };
   }
 
+  /**
+   * The deactivated events, the newest deactivation first (`hiddenEventOrder`): its date lives
+   * in `moderation_action`, so the order is made here and a page cut from it — there are few.
+   */
+  private async listHiddenEvents(
+    base: Prisma.EventWhereInput,
+    reportedIds: string[],
+    reasons: Map<string, string[]>,
+    page: number,
+    where: (f: EventFilter) => Prisma.EventWhereInput,
+  ): Promise<DirectoryPage<DirectoryEvent, EventFilter>> {
+    const all = await this.prisma.event.findMany({
+      where: base,
+      select: { id: true, startsAt: true },
+    });
+    const hiddenAt = new Map(
+      [
+        ...(await this.interventions(
+          'hide_event',
+          all.map((event) => event.id),
+        )),
+      ].map(([id, intervention]) => [id, intervention.at]),
+    );
+    const ordered = hiddenEventOrder(all, new Set(reportedIds), hiddenAt);
+    const pageIds = ordered.slice(
+      (page - 1) * DIRECTORY_PAGE_SIZE,
+      page * DIRECTORY_PAGE_SIZE,
+    );
+    const [rows, counts, hidden] = await Promise.all([
+      this.prisma.event.findMany({
+        where: { id: { in: pageIds } },
+        select: eventSelect,
+      }),
+      this.eventCounts(where),
+      this.interventions('hide_event', pageIds),
+    ]);
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return {
+      items: pageIds.flatMap((id) => {
+        const row = byId.get(id);
+        return row ? [toDirectoryEvent(row, reasons, hidden)] : [];
+      }),
+      total: ordered.length,
+      page,
+      pageSize: DIRECTORY_PAGE_SIZE,
+      counts,
+    };
+  }
+
   private async eventCounts(
     where: (filter: EventFilter) => Prisma.EventWhereInput,
   ): Promise<Record<EventFilter, number>> {
@@ -321,7 +377,13 @@ export class AdminDirectoryRepository {
             ? Promise.resolve([])
             : this.prisma.user.findMany({
                 where: w,
-                orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+                // the blocked: the newest block first, what a superadmin looks for (#441)
+                orderBy: [
+                  filter === 'blocked'
+                    ? { blockedAt: 'desc' as const }
+                    : { createdAt: 'desc' as const },
+                  { id: 'asc' },
+                ],
                 skip: cuts[index].skip,
                 take: cuts[index].take,
                 select: userSelect,
@@ -429,6 +491,7 @@ export class AdminDirectoryRepository {
             id: true,
             name: true,
             createdAt: true,
+            blockedAt: true,
             _count: {
               select: {
                 organizedEvents: { where: { status: { not: 'deleted' } } },
@@ -468,6 +531,7 @@ export class AdminDirectoryRepository {
       organizerEvents: row.organizer._count.organizedEvents,
       organizerGroups: row.organizer._count.groupMemberships,
       organizerHidden,
+      organizerBlocked: row.organizer.blockedAt !== null,
       reports,
       history,
     };
@@ -477,7 +541,7 @@ export class AdminDirectoryRepository {
   async userDetail(id: string, now: Date): Promise<AdminUserDetail | null> {
     const row = await this.prisma.user.findFirst({
       where: { id, deletedAt: null },
-      select: { ...userSelect, role: true, blockedReason: true },
+      select: { ...userSelect, role: true },
     });
     if (!row) return null;
     const [events, groups, refs, reports, sentReports, attention] =
@@ -552,7 +616,8 @@ export class AdminDirectoryRepository {
     ].sort((a, b) => b.openReports - a.openReports);
     return {
       ...toDirectoryUser(row, attention, blocked),
-      blockedReason: row.blockedReason,
+      // the block's reason is in its `moderation_action`, `User.blockedReason` stays empty
+      blockedReason: blocked.get(id)?.reason ?? null,
       isAdmin: row.role === 'admin',
       runs,
       reports,
@@ -608,17 +673,21 @@ export class AdminDirectoryRepository {
   private async interventions(
     type: 'hide_event' | 'block_user',
     targetIds: string[],
-  ): Promise<Map<string, Intervention>> {
+  ): Promise<Map<string, InterventionWithReason>> {
     if (targetIds.length === 0) return new Map();
     const actions = await this.prisma.moderationAction.findMany({
       where: { type, targetId: { in: targetIds }, revertedAt: null },
-      select: { targetId: true, createdAt: true, admin: person },
+      select: { targetId: true, createdAt: true, reason: true, admin: person },
       orderBy: { createdAt: 'desc' },
     });
-    const latest = new Map<string, Intervention>();
+    const latest = new Map<string, InterventionWithReason>();
     for (const action of actions)
       if (!latest.has(action.targetId))
-        latest.set(action.targetId, { at: action.createdAt, by: action.admin });
+        latest.set(action.targetId, {
+          at: action.createdAt,
+          by: action.admin,
+          reason: action.reason,
+        });
     return latest;
   }
 
@@ -771,8 +840,14 @@ const toDirectoryEvent = (
   organizer: row.organizer,
   group: row.group,
   openReports: summary(reasons.get(row.id)),
-  hidden: hidden.get(row.id) ?? null,
+  hidden: withoutReason(hidden.get(row.id)),
 });
+
+/** When and who; the reason stays for the panel that shows it. */
+const withoutReason = (
+  intervention: Intervention | undefined,
+): Intervention | null =>
+  intervention ? { at: intervention.at, by: intervention.by } : null;
 
 const toDirectoryUser = (
   row: UserRow,
@@ -788,6 +863,6 @@ const toDirectoryUser = (
   adminGroups: row._count.groupMemberships,
   attention: attention.get(row.id) ?? null,
   blocked: row.blockedAt
-    ? (blocked.get(row.id) ?? { at: row.blockedAt, by: null })
+    ? (withoutReason(blocked.get(row.id)) ?? { at: row.blockedAt, by: null })
     : null,
 });

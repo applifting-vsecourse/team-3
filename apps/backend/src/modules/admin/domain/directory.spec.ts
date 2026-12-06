@@ -1,6 +1,7 @@
 import {
   eventDirectoryWhere,
   groupDirectoryWhere,
+  hiddenEventOrder,
   normaliseSearch,
   pageSegments,
   reasonCounts,
@@ -158,5 +159,34 @@ describe('reasonCounts', () => {
       { reason: 'spam', count: 2 },
       { reason: 'other', count: 1 },
     ]);
+  });
+});
+
+describe('hiddenEventOrder (review #676)', () => {
+  const event = (
+    id: string,
+    startsAt: string,
+  ): { id: string; startsAt: Date } => ({
+    id,
+    startsAt: new Date(startsAt),
+  });
+
+  it('the reported first, then the newest deactivation, the unknown last by date', () => {
+    const order = hiddenEventOrder(
+      [
+        event('old', '2026-12-20T10:00:00Z'),
+        event('unknown', '2026-12-30T10:00:00Z'),
+        event('new', '2026-11-01T10:00:00Z'),
+        event('reported', '2026-10-01T10:00:00Z'),
+      ],
+      new Set(['reported']),
+      new Map([
+        ['old', new Date('2026-11-20T10:00:00Z')],
+        ['new', new Date('2026-12-05T10:00:00Z')],
+        ['reported', new Date('2026-11-01T10:00:00Z')],
+      ]),
+    );
+
+    expect(order).toEqual(['reported', 'new', 'old', 'unknown']);
   });
 });
