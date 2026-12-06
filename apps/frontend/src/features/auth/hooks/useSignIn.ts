@@ -17,7 +17,9 @@ export function useSignIn() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ email, password, rememberMe = false }: SignInInput) => {
+    // stays signed in like an account from Google or the verification link: closing the browser
+    // doesn't sign out one way of signing in but not the other (QA-A144)
+    mutationFn: async ({ email, password, rememberMe = true }: SignInInput) => {
       const { error } = await authClient.signIn.email({ email, password, rememberMe })
       if (error) throw toAuthRequestError(error, "Přihlášení se nepovedlo. Zkus to prosím znovu.")
     },

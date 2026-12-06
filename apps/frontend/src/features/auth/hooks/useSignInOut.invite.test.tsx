@@ -74,4 +74,16 @@ describe("the invite remembered in this browser (QA-A214)", () => {
 
     expect(localStorage.getItem(BROWSER_INVITE_KEY)).not.toBeNull()
   })
+
+  it("signing in with the password stays signed in, as with Google (QA-A144)", async () => {
+    const { result } = signInAs("2026-11-01T10:00:00.000Z")
+
+    await act(() => result.current.mutateAsync({ email: "a@b.cz", password: "x" }))
+
+    expect(authClient.signIn.email).toHaveBeenCalledWith({
+      email: "a@b.cz",
+      password: "x",
+      rememberMe: true,
+    })
+  })
 })
