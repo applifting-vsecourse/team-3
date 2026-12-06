@@ -880,6 +880,19 @@ describe("EventForm", () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
+  it("a date more than two years ahead can't be saved (QA-A029)", async () => {
+    const { onSubmit } = renderForm({
+      initialValues: {
+        startsAt: new Date(Date.now() + 3 * 365 * 86_400_000).toISOString(),
+      },
+    })
+
+    await submit()
+
+    expect(await screen.findByText("Termín může být nejvýš 2 roky dopředu")).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   it("an empty maximum is sent as no maximum (PO 26. 11.)", async () => {
     const { onSubmit } = renderForm({
       initialValues: {

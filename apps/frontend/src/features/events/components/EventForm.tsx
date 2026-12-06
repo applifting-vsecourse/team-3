@@ -59,6 +59,9 @@ import { offAppPlacesLeftHint } from "@/features/events/lib/offAppCount"
 import { LEVEL_LABELS } from "@/features/events/lib/practicalInfo"
 import { eventTimes, toPragueWallTime } from "@/features/events/lib/pragueTime"
 
+/** How far ahead an event may start, as the API (`MAX_START_AHEAD_DAYS`, QA-A029). */
+const MAX_START_AHEAD_MS = 730 * 24 * 60 * 60 * 1000
+
 const count = (name: string) =>
   z
     .string()
@@ -187,6 +190,15 @@ const buildSchema = (approvedCount: number, initialOffAppCount: number) =>
         normalizeClockTime(values.start) === null ||
         eventTimes(values.day, values.start, "").startsAt > new Date(),
       { message: "Termín musí být v budoucnosti", path: ["start"] },
+    )
+    // as the API (QA-A029): a hobby meet-up more than two years ahead is a typo
+    .refine(
+      (values) =>
+        !values.day ||
+        normalizeClockTime(values.start) === null ||
+        eventTimes(values.day, values.start, "").startsAt.getTime() <=
+          Date.now() + MAX_START_AHEAD_MS,
+      { message: "Termín může být nejvýš 2 roky dopředu", path: ["day"] },
     )
     .refine(
       (values) =>
