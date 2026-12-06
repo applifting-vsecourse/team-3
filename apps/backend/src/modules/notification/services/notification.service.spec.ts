@@ -169,6 +169,57 @@ describe('NotificationService.deliver', () => {
       expect(html).toContain(`${frontendUrl}/akce/e1`);
     });
 
+    it('a change by a group’s admin: the organizer hears of it, the admin does not (QA-A177)', async () => {
+      const { repository, email, service } = setup();
+      // tomas (u3) is the admin who changed it; findAudience leaves him out
+      repository.findAudience.mockResolvedValue([jana]);
+      repository.findRecipients.mockResolvedValue([organizer]);
+
+      await service.deliver({
+        type: 'event-changed',
+        eventId: 'e1',
+        change: {
+          when: null,
+          place: { from: 'Herna', to: 'Louvre' },
+          price: null,
+        },
+        byUserId: 'u3',
+      });
+
+      expect(repository.findAudience).toHaveBeenCalledWith('e1', 'u3');
+      expect(repository.findRecipients).toHaveBeenCalledWith(['u1']);
+      expect(sentTo(email)).toEqual([organizer.email, jana.email]);
+    });
+
+    it('a cancellation by a group’s admin: the organizer too, once even when signed up (QA-A177)', async () => {
+      const { repository, email, service } = setup();
+      repository.findAudience.mockResolvedValue([organizer, jana]);
+      repository.findRecipients.mockResolvedValue([organizer]);
+
+      await service.deliver({
+        type: 'event-cancelled',
+        eventId: 'e1',
+        byUserId: 'u3',
+      });
+
+      expect(repository.findAudience).toHaveBeenCalledWith('e1', 'u3');
+      expect(sentTo(email)).toEqual([organizer.email, jana.email]);
+    });
+
+    it('the organizer’s own change: nobody asks for the organizer separately', async () => {
+      const { repository, service } = setup();
+      repository.findAudience.mockResolvedValue([jana]);
+
+      await service.deliver({
+        type: 'event-cancelled',
+        eventId: 'e1',
+        byUserId: 'u1',
+      });
+
+      expect(repository.findAudience).toHaveBeenCalledWith('e1', 'u1');
+      expect(repository.findRecipients).not.toHaveBeenCalled();
+    });
+
     it('a new request: whoever runs the event, with the applicant and what they wrote', async () => {
       const { repository, email, service } = setup();
       repository.findEventManagers.mockResolvedValue([organizer]);

@@ -648,6 +648,26 @@ export class NotificationService {
   }
 
   /**
+   * Who hears of a change or a cancellation: everyone with a place or a
+   * request but its author, and the organizer when someone else made it — a
+   * group's admin or the superadmin (QA-A177). Without an author (account
+   * deletion), the organizer is the author.
+   */
+  private async changeAudience(
+    event: NotifiedEvent,
+    byUserId: string | undefined,
+  ): Promise<Recipient[]> {
+    const author = byUserId ?? event.organizerId;
+    const [audience, organizer] = await Promise.all([
+      this.repository.findAudience(event.id, author),
+      author === event.organizerId
+        ? Promise.resolve([])
+        : this.repository.findRecipients([event.organizerId]),
+    ]);
+    return withoutRepeats(organizer, audience);
+  }
+
+  /**
    * Who each kind goes to (B-041): the participants hear of the decision on
    * their request, of a change and of a cancellation; whoever runs the event
    * (its organizer, a group's admins) of a new request and of somebody leaving. Nobody gets a mail about what they did
@@ -694,19 +714,16 @@ export class NotificationService {
       // and is cleared, nothing to wait for any more (PO-08, review #550)
       case 'event-cancelled': {
         const [audience, waiting] = await Promise.all([
-          this.repository.findAudience(event.id, event.organizerId),
+          this.changeAudience(event, notification.byUserId),
           this.cancelledWaitlist(event.id),
         ]);
-        const known = new Set(audience.map(({ id }) => id));
-        return {
-          recipients: [
-            ...audience,
-            ...waiting.filter(({ id }) => !known.has(id)),
-          ],
-          person: null,
-        };
+        return { recipients: withoutRepeats(audience, waiting), person: null };
       }
       case 'event-changed':
+        return {
+          recipients: await this.changeAudience(event, notification.byUserId),
+          person: null,
+        };
       case 'event-hidden-participants':
         return {
           recipients: await this.repository.findAudience(
@@ -747,3 +764,12 @@ export class NotificationService {
     }
   }
 }
+
+/** Both lists, each person once, in the order given. */
+const withoutRepeats = (
+  first: Recipient[],
+  second: Recipient[],
+): Recipient[] => {
+  const known = new Set(first.map(({ id }) => id));
+  return [...first, ...second.filter(({ id }) => !known.has(id))];
+};
