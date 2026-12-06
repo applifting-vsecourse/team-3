@@ -2,7 +2,11 @@ import { ROUTES } from "@/app/routes"
 import { Button } from "@/components/ui/button"
 import { isPremiumEnabled as isPremiumOn } from "@/config/env"
 
-import { DAILY_LIMIT_REACHED, PLUS_LIMIT_HINT } from "@/features/partners/lib/partnerDeck"
+import {
+  DAILY_LIMIT_REACHED,
+  freeLimitReached,
+  PLUS_LIMIT_HINT,
+} from "@/features/partners/lib/partnerDeck"
 
 /**
  * Today's „Přidat“ is used up (#473, research › Limit): one quiet sentence under the buttons,
@@ -13,12 +17,15 @@ import { DAILY_LIMIT_REACHED, PLUS_LIMIT_HINT } from "@/features/partners/lib/pa
 export function DailyLimitReached({
   id,
   plan,
+  perDay,
   isPremiumEnabled = isPremiumOn,
 }: {
   /** What „Přidat“ names in its `aria-describedby`. */
   id: string
   /** The plan the limit comes from (`limit.plan`); only „free“ hears about Plus. */
   plan: "free" | "plus"
+  /** Today's limit (`limit.perDay`): on Free with the paid plan on, the free adds (#354). */
+  perDay?: number
   isPremiumEnabled?: boolean
 }) {
   const shouldUpsell = isPremiumEnabled && plan === "free"
@@ -28,7 +35,9 @@ export function DailyLimitReached({
         id={id}
         className="text-sm text-muted-foreground"
       >
-        {shouldUpsell ? `${DAILY_LIMIT_REACHED} ${PLUS_LIMIT_HINT}` : DAILY_LIMIT_REACHED}
+        {shouldUpsell
+          ? `${perDay === undefined ? DAILY_LIMIT_REACHED : freeLimitReached(perDay)} ${PLUS_LIMIT_HINT}`
+          : DAILY_LIMIT_REACHED}
       </p>
       {shouldUpsell ? (
         <Button

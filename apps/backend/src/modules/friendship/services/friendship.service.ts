@@ -20,6 +20,7 @@ import {
   shownMutualFriends,
 } from '@/modules/friendship/domain/mutual-friends';
 import {
+  deckRequestQuota,
   friendRequestLimit,
   type FriendRequestLimit,
 } from '@/modules/friendship/domain/request-limit';
@@ -110,6 +111,7 @@ export class FriendshipService {
     viewerId: string,
     otherId: string,
     now: Date = new Date(),
+    source: 'deck' | 'other' = 'other',
   ): Promise<FriendshipState> {
     if (viewerId !== otherId && !(await this.repository.isAvailable(otherId)))
       throw userNotFound();
@@ -122,13 +124,18 @@ export class FriendshipService {
       if (decision.action === 'accept') {
         done = await this.repository.accept(viewerId, otherId, now);
       } else {
+        const plan = await this.premium.planOf(viewerId, now);
         const written = await this.limits.limited(
           viewerId,
           otherId,
           decision.action,
           startOfPragueDayOf(now),
           now,
-          await this.premium.planOf(viewerId, now),
+          plan,
+          // Najdi parťáka has the quota of the plan (#354); a profile or an invite doesn't
+          source === 'deck'
+            ? { quota: deckRequestQuota(plan, this.premium.isEnabled) }
+            : undefined,
         );
         if (written === 'limit') throw dailyLimit();
         done = written === 'written';
@@ -156,15 +163,26 @@ export class FriendshipService {
   async requestLimit(
     viewerId: string,
     now: Date = new Date(),
+    source: 'deck' | 'other' = 'other',
   ): Promise<FriendRequestLimit> {
-    const [sentToday, plan] = await Promise.all([
-      this.limits.sentSince(viewerId, startOfPragueDayOf(now)),
+    const since = startOfPragueDayOf(now);
+    const [sentToday, deckSentToday, plan] = await Promise.all([
+      this.limits.sentSince(viewerId, since),
+      source === 'deck'
+        ? this.limits.sentSince(viewerId, since, undefined, true)
+        : Promise.resolve(0),
       this.premium.planOf(viewerId, now),
     ]);
     return friendRequestLimit(
       sentToday,
       plan,
       startOfNextPragueDay(pragueDayOf(now)),
+      source === 'deck'
+        ? {
+            sentToday: deckSentToday,
+            quota: deckRequestQuota(plan, this.premium.isEnabled),
+          }
+        : undefined,
     );
   }
 
