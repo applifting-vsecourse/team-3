@@ -158,6 +158,28 @@ describe("DirectoryView (#353)", () => {
     )
   })
 
+  it("a published event's reports are decided in its panel, as in Nahlášení (#71, Figma S-02d)", async () => {
+    await show({ typ: "akce", id: "e1" })
+
+    const panel = await screen.findByRole("complementary", { name: "Detail" })
+    const reports = (await within(panel).findByRole("heading", { name: "Nahlášení (1)" })).closest(
+      "section",
+    )!
+    expect(reports).toHaveTextContent("Rozhodnutí vyřídí nahlášení")
+    expect(within(reports).getByRole("button", { name: "Deaktivovat akci" })).toBeInTheDocument()
+    expect(within(panel).queryByRole("heading", { name: "Zásah" })).toBeNull()
+  })
+
+  it("without reports the intervention has its own section", async () => {
+    responses["admin/events/e1"] = { ...eventDetail, reports: [] }
+    await show({ typ: "akce", id: "e1" })
+
+    const panel = await screen.findByRole("complementary", { name: "Detail" })
+    expect(await within(panel).findByRole("heading", { name: "Zásah" })).toBeInTheDocument()
+    expect(panel).not.toHaveTextContent("Rozhodnutí vyřídí")
+    responses["admin/events/e1"] = eventDetail
+  })
+
   it("says so when nothing matches", async () => {
     responses["admin/events"] = page([])
     await show({ typ: "akce", q: "nic" })
