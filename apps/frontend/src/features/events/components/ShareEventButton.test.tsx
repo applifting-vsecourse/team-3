@@ -23,11 +23,11 @@ const anImage = (kind: ShareImage["kind"], label: string, height: number): Share
   height,
 })
 const images: ShareImage[] = [
-  anImage("sticker", "Nálepka", 1350),
-  anImage("story", "Story 9:16", 1920),
   anImage("card", "Karta", 1350),
+  anImage("story", "Story 9:16", 1920),
+  anImage("sticker", "Nálepka", 1350),
 ]
-const [sticker, story] = images as [ShareImage, ShareImage, ShareImage]
+const [card, story] = images as [ShareImage, ShareImage]
 let hookImages: ShareImage[] | undefined = images
 vi.mock("@/features/events/hooks/useShareImages", () => ({
   useShareImages: (_event: unknown, _url: string, isEnabled: boolean) =>
@@ -108,17 +108,18 @@ describe("ShareEventButton on a phone", () => {
 
     expect(within(sheet).getByRole("heading", { name: "Sdílet akci" })).toHaveFocus()
     // the slide in view is named; the others are hidden from a screen reader until swiped to
-    expect(within(sheet).getByRole("group", { name: "Nálepka, 1 ze 3" })).toBeVisible()
-    for (const name of ["Story 9:16, 2 ze 3", "Karta, 3 ze 3"]) {
+    expect(within(sheet).getByRole("group", { name: "Karta, 1 ze 3" })).toBeVisible()
+    for (const name of ["Story 9:16, 2 ze 3", "Nálepka, 3 ze 3"]) {
       expect(sheet.querySelector(`[aria-label="${name}"]`)).toHaveAttribute("aria-hidden", "true")
     }
-    expect(within(sheet).getByRole("img", { name: "Nálepka: Volejbal na Pankráci" })).toHaveClass(
+    // the opaque card first: the transparent sticker is for one's own story (QA-A065)
+    expect(sheet.querySelector('img[alt="Nálepka: Volejbal na Pankráci"]')).toHaveClass(
       "checkerboard",
     )
-    expect(within(sheet).getByText("Průhledné")).toBeVisible()
+    expect(within(sheet).getByText("Průhledné")).toBeInTheDocument()
 
     const dots = within(sheet).getByRole("radiogroup", { name: "Vybrat obrázek" })
-    expect(within(dots).getByRole("radio", { name: "Nálepka" })).toBeChecked()
+    expect(within(dots).getByRole("radio", { name: "Karta" })).toBeChecked()
     expect(within(dots).getAllByRole("radio")).toHaveLength(3)
 
     // no Web Share API: neither „Další“ nor the share sheet behind „Do příběhu“
@@ -156,9 +157,9 @@ describe("ShareEventButton on a phone", () => {
     const { user, sheet } = await openSheet()
     const dots = within(sheet).getByRole("radiogroup", { name: "Vybrat obrázek" })
 
-    await user.click(within(dots).getByRole("radio", { name: "Karta" }))
-    expect(within(dots).getByRole("radio", { name: "Karta" })).toBeChecked()
-    expect(within(sheet).getByRole("group", { name: "Karta, 3 ze 3" })).toBeVisible()
+    await user.click(within(dots).getByRole("radio", { name: "Nálepka" }))
+    expect(within(dots).getByRole("radio", { name: "Nálepka" })).toBeChecked()
+    expect(within(sheet).getByRole("group", { name: "Nálepka, 3 ze 3" })).toBeVisible()
     expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }))
 
     const strip = within(sheet).getByLabelText("Obrázky ke sdílení, šipkami vlevo a vpravo")
@@ -166,10 +167,10 @@ describe("ShareEventButton on a phone", () => {
     await user.keyboard("{ArrowLeft}")
     expect(within(dots).getByRole("radio", { name: "Story 9:16" })).toBeChecked()
     await user.keyboard("{Home}")
-    expect(within(dots).getByRole("radio", { name: "Nálepka" })).toBeChecked()
+    expect(within(dots).getByRole("radio", { name: "Karta" })).toBeChecked()
     // the first stays the first
     await user.keyboard("{ArrowLeft}")
-    expect(within(dots).getByRole("radio", { name: "Nálepka" })).toBeChecked()
+    expect(within(dots).getByRole("radio", { name: "Karta" })).toBeChecked()
   })
 
   it("sends the image in view to the story through the phone's share sheet", async () => {
@@ -185,9 +186,55 @@ describe("ShareEventButton on a phone", () => {
     await user.click(within(sheet).getByRole("button", { name: "Do příběhu" }))
 
     expect(share).toHaveBeenCalledWith({ files: [story.file] })
-    // the system's own sheet with the link is there too
+  })
+
+  it("sends the image in view with the message and the link through the phone's share sheet", async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    stubNavigator({ share, canShare: () => true })
+    const { user, sheet } = await openSheet()
+
+    // the sheet takes the picture, so no app button that would send the link alone
+    expect(targetNames(sheet)).toEqual([
+      "Poslat s obrázkem",
+      "Do příběhu",
+      "Kopírovat odkaz",
+      "Stáhnout obrázek",
+    ])
+    expect(within(sheet).queryByText(/neumí poslat obrázek/)).toBeNull()
+
+    await user.click(
+      within(within(sheet).getByRole("radiogroup", { name: "Vybrat obrázek" })).getByRole("radio", {
+        name: "Story 9:16",
+      }),
+    )
+    await user.click(within(sheet).getByRole("button", { name: "Poslat s obrázkem" }))
+
+    expect(share).toHaveBeenCalledWith({
+      files: [story.file],
+      title: "Volejbal na Pankráci",
+      text: `${message}\n${detailUrl}`,
+    })
+  })
+
+  it("keeps the apps' links, the system's link sheet and a hint where files can't be shared", async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    stubNavigator({ share, canShare: () => false })
+    const { user, sheet } = await openSheet()
+
+    expect(targetNames(sheet)).toEqual([
+      "Do příběhu",
+      "WhatsApp",
+      "Messenger",
+      "Zprávy",
+      "Facebook",
+      "Kopírovat odkaz",
+      "Stáhnout obrázek",
+      "Další",
+    ])
+    expect(within(sheet).getByText(/neumí poslat obrázek/)).toBeVisible()
+
     await user.click(within(sheet).getByRole("button", { name: "Další" }))
-    expect(share).toHaveBeenLastCalledWith({
+    expect(share).toHaveBeenCalledWith({
       title: "Volejbal na Pankráci",
       text: message,
       url: detailUrl,
@@ -201,7 +248,7 @@ describe("ShareEventButton on a phone", () => {
 
     await user.click(within(sheet).getByRole("button", { name: "Do příběhu" }))
 
-    expect(createObjectURL).toHaveBeenCalledWith(sticker.file)
+    expect(createObjectURL).toHaveBeenCalledWith(card.file)
     expect(click).toHaveBeenCalled()
     expect(toast.success).toHaveBeenCalledWith("Obrázek je stažený.", expect.anything())
   })
@@ -212,7 +259,7 @@ describe("ShareEventButton on a phone", () => {
     const { user, sheet } = await openSheet()
 
     await user.click(within(sheet).getByRole("button", { name: "Do příběhu" }))
-    await user.click(within(sheet).getByRole("button", { name: "Další" }))
+    await user.click(within(sheet).getByRole("button", { name: "Poslat s obrázkem" }))
 
     expect(share).toHaveBeenCalledTimes(2)
     expect(toast.error).not.toHaveBeenCalled()
@@ -252,7 +299,7 @@ describe("ShareEventButton on a phone", () => {
 
     await user.click(within(sheet).getByRole("button", { name: "Stáhnout obrázek" }))
 
-    expect(createObjectURL).toHaveBeenCalledWith(sticker.file)
+    expect(createObjectURL).toHaveBeenCalledWith(card.file)
   })
 })
 

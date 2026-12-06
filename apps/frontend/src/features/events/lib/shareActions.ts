@@ -61,6 +61,37 @@ export async function shareToStory(file: File): Promise<ShareOutcome | "download
   return outcome
 }
 
+/**
+ * „Poslat s obrázkem“: the image in view with the message and the link through the phone's share
+ * sheet, so what the preview shows is what arrives (WhatsApp, Messenger, Messages and the rest
+ * take the picture; a link target of ours could only ever send text). The link is in the text
+ * too: some apps drop `url` when a file comes with it. Where the sheet can't take the file the
+ * caller doesn't offer this (`shareTargetIds`), so it is never a silent downgrade to a link.
+ */
+export async function shareImageWithLink({
+  file,
+  title,
+  text,
+  url,
+}: {
+  file: File
+  title: string
+  text: string
+  url: string
+}): Promise<ShareOutcome> {
+  const data: ShareData = { files: [file], title, text: `${text}\n${url}` }
+  try {
+    if (typeof navigator.share !== "function" || !navigator.canShare?.(data)) return "unsupported"
+  } catch {
+    return "unsupported"
+  }
+  const outcome = await share(data)
+  if (outcome === "failed") {
+    toast.error("Sdílení se nepodařilo. Stáhni obrázek nebo zkopíruj odkaz.")
+  }
+  return outcome
+}
+
 /** „Další“: the link through the system's share sheet. */
 export async function shareLink(data: {
   title: string
@@ -177,17 +208,37 @@ export const shareTargets = {
 export type SharePlatform = "mobile" | "desktop"
 
 export type ShareTargetId =
-  "story" | "whatsApp" | "messenger" | "sms" | "facebook" | "copy" | "download" | "more" | "email"
+  | "send"
+  | "story"
+  | "whatsApp"
+  | "messenger"
+  | "sms"
+  | "facebook"
+  | "copy"
+  | "download"
+  | "more"
+  | "email"
 
 /**
- * Strava's „Share to“ row, in its order: on a phone the apps first (the story, the messengers),
- * then the link, the file and the system's sheet; on a computer only what works there — no
- * story, no app links, no SMS. „Kopírovat odkaz“ is the dialog's link field there.
+ * Strava's „Share to“ row, in its order. On a phone whose share sheet takes the image: „Poslat s
+ * obrázkem“ first (the sheet lists the apps and sends the picture, the message and the link),
+ * then the story, the link and the file — the app buttons that follow are left out, because
+ * their links carry text only and would send less than the preview shows. Where the sheet can't
+ * take a file, the apps' links, the link, the file and the system's sheet; on a computer only
+ * what works there — no story, no app links, no SMS. „Kopírovat odkaz“ is the dialog's link
+ * field there.
  */
 export function shareTargetIds(
   platform: SharePlatform,
-  { hasImage, canShareLink: hasShareSheet }: { hasImage: boolean; canShareLink: boolean },
+  {
+    hasImage,
+    canShareLink: hasShareSheet,
+    canShareImage = false,
+  }: { hasImage: boolean; canShareLink: boolean; canShareImage?: boolean },
 ): ShareTargetId[] {
+  if (platform === "mobile" && hasImage && canShareImage) {
+    return ["send", "story", "copy", "download"]
+  }
   const ids: (ShareTargetId | false)[] =
     platform === "mobile"
       ? [
