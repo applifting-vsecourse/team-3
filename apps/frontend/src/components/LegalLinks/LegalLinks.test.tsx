@@ -10,11 +10,11 @@ describe("LegalLinks (QA-A443)", () => {
     await renderWithRouter(<LegalLinks />)
 
     const nav = screen.getByRole("navigation", { name: "Právní informace" })
-    expect(within(nav).getByRole("link", { name: "Podmínky používání" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "Podmínky užívání" })).toHaveAttribute(
       "href",
       "/podminky",
     )
-    expect(within(nav).getByRole("link", { name: "Zásady zpracování údajů" })).toHaveAttribute(
+    expect(within(nav).getByRole("link", { name: "Zpracování osobních údajů" })).toHaveAttribute(
       "href",
       "/ochrana-osobnich-udaju",
     )

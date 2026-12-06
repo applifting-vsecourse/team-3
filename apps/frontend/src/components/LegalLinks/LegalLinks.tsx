@@ -4,7 +4,7 @@ import { ROUTES } from "@/app/routes"
 import { cn } from "@/lib/utils"
 
 /**
- * Podmínky and Zásady zpracování údajů, a click away wherever someone may want them (QA-A443,
+ * Podmínky and Zpracování osobních údajů, a click away wherever someone may want them (QA-A443,
  * GDPR art. 12(1), EDPB WP260: „easily accessible“ at any time): the landing page, Nastavení,
  * the account menu. Not only at the sign-up.
  */
@@ -18,13 +18,13 @@ export function LegalLinks({ className }: { className?: string }) {
         to={ROUTES.terms}
         className="underline underline-offset-4 hover:text-foreground"
       >
-        Podmínky používání
+        Podmínky užívání
       </Link>
       <Link
         to={ROUTES.privacy}
         className="underline underline-offset-4 hover:text-foreground"
       >
-        Zásady zpracování údajů
+        Zpracování osobních údajů
       </Link>
     </nav>
   )

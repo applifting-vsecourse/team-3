@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { FileText, LogOut, Settings2, ShieldCheck, UserRound } from "lucide-react"
+import { FileText, Lock, LogOut, Settings2, ShieldCheck, UserRound } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -117,14 +117,14 @@ export function HeaderMenu() {
         {/* the rules and the privacy notice from every page (QA-A443) */}
         <DropdownMenuItem asChild>
           <Link to={ROUTES.privacy}>
-            <FileText className="size-4" />
-            Zásady zpracování údajů
+            <Lock className="size-4" />
+            Zpracování osobních údajů
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link to={ROUTES.terms}>
             <FileText className="size-4" />
-            Podmínky používání
+            Podmínky užívání
           </Link>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
