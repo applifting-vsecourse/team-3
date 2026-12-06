@@ -64,8 +64,9 @@ const ratingSchema = z.object({
   comment: z.string().nullable(),
   createdAt: z.coerce.date(),
   event: z.object({ id: z.string(), title: z.string() }),
-  // #346: who rated me, the full name only when they are close to me
-  author: personSchema,
+  // #346: who rated me, the full name only when they are close to me; null for a deleted or
+  // blocked account, whose profile is 404 (QA-A135)
+  author: personSchema.nullable(),
 })
 export type ProfileRating = z.infer<typeof ratingSchema>
 const summarySchema = z.object({

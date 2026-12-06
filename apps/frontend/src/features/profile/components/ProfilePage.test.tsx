@@ -190,6 +190,35 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     expect(within(asParticipant).getByText("Zobrazeno 1 z 6")).toBeInTheDocument()
   })
 
+  it("an author whose account is gone is named by the role, not a link to a 404 profile (QA-A135)", async () => {
+    const gone = {
+      stars: 4,
+      comment: "Díky.",
+      createdAt: new Date("2026-10-30T10:00:00Z"),
+      event: { id: "p1", title: "Florbal" },
+      author: null,
+    }
+    respond({
+      ...empty,
+      participantRatings: [{ ...gone, id: "r1" }],
+      organizerRatings: [{ ...gone, id: "r2" }],
+      participantSummary: { average: 4, count: 1 },
+      organizerSummary: { average: 4, count: 1 },
+    })
+    await show()
+
+    const asParticipant = await screen.findByRole("region", { name: "Jako účastník" })
+    expect(within(asParticipant).getByText("Organizátor")).toBeInTheDocument()
+    const asOrganizer = screen.getByRole("region", { name: "Jako organizátor" })
+    expect(within(asOrganizer).getByText("Účastník")).toBeInTheDocument()
+    // only the event is a link in either row
+    expect(
+      within(asParticipant)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Florbal"])
+  })
+
   // #370: „Zobrazeno 3 z 7“ had no way to the rest
   const rating = (n: number) => ({
     id: `r${n}`,
