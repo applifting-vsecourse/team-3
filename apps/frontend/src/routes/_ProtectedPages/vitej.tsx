@@ -78,9 +78,12 @@ function OnboardingPage() {
 
     // came for something waiting (a group's invite, an event, a group): back to it, the invite
     // is accepted there (QA-A185). Any other page is only the fallback, and the explicit choice
-    // of Najdi parťáka always wins (QA-A420); a friend's invite was answered above (QA-A421)
+    // of Najdi parťáka wins over the rest (QA-A420); a friend's invite was answered above (QA-A421)
     const target = safeRedirect(from, "")
-    if (next !== "partners" && isWaitingTarget(target)) {
+    // a group's invite is accepted only on its page: it wins even over Najdi parťáka, or the
+    // newcomer never gets into the group (review #700)
+    const isGroupInvite = /^\/pozvanka-do-skupiny\/[^/?#]+/.test(target)
+    if (isGroupInvite || (next !== "partners" && isWaitingTarget(target))) {
       await navigate({ href: target, replace: true })
     } else if (hasSubmittedPreferences && next === "partners") {
       // „Nebo se podívej, kdo z okolí má stejné koníčky“ (#84)
