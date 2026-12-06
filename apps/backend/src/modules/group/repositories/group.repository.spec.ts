@@ -204,7 +204,11 @@ describe('GroupRepository', () => {
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(written).toEqual(['membership', 'participations']);
       expect(prisma.groupMember.deleteMany).toHaveBeenCalledWith({
-        where: { groupId: 'g1', userId: 'u-jakub' },
+        where: {
+          groupId: 'g1',
+          userId: 'u-jakub',
+          status: { in: ['active', 'pending'] },
+        },
       });
       expect(prisma.participation.updateMany).toHaveBeenCalledWith({
         where: {
@@ -214,6 +218,26 @@ describe('GroupRepository', () => {
         },
         data: { status: 'withdrawn', approvedAt: null },
       });
+    });
+  });
+
+  describe('leaveGroup against a block at the same moment (QA-A073)', () => {
+    it('a member an admin blocked meanwhile stays blocked, nothing is freed', async () => {
+      const prisma = mockDeep<PrismaService>();
+      // the transaction client is the same mock
+      prisma.$transaction.mockImplementation((async (
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => run(prisma)) as never);
+      // the row is `blocked` now, the status condition leaves it alone
+      prisma.groupMember.deleteMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        new GroupRepository(prisma).leaveGroup('g1', 'u-jakub', new Date()),
+      ).resolves.toEqual([]);
+
+      const [args] = prisma.groupMember.deleteMany.mock.calls[0];
+      expect(args?.where?.status).toEqual({ in: ['active', 'pending'] });
+      expect(prisma.participation.updateMany).not.toHaveBeenCalled();
     });
   });
 
