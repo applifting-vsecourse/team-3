@@ -26,6 +26,17 @@ describe('repeatKeyOf (QA-A022)', () => {
     ).toEqual({ type: 'participant_left', targetId: 'e1', actorId: 'u2' });
   });
 
+  it('a request to join a group is keyed by the group and the person (QA-A166)', () => {
+    expect(
+      repeatKeyOf({
+        type: 'group-join-request',
+        groupId: 'g1',
+        applicantId: 'u2',
+        message: null,
+      }),
+    ).toEqual({ type: 'group_join_request', targetId: 'g1', actorId: 'u2' });
+  });
+
   it('the rest always goes: a cancellation, a freed place, a decision', () => {
     expect(
       repeatKeyOf({ type: 'event-cancelled', eventId: 'e1' } as never),

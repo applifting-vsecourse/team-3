@@ -11,7 +11,10 @@ export const REPEAT_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export type RepeatKey = { type: InAppType; targetId: string; actorId: string };
 
-/** The kinds one person causes at an event, with what makes two of them the same; else null. */
+/**
+ * The kinds one person causes at an event or a group, with what makes two of them the same;
+ * else null.
+ */
 export const repeatKeyOf = (notification: Notification): RepeatKey | null => {
   switch (notification.type) {
     case 'request-received':
@@ -31,6 +34,13 @@ export const repeatKeyOf = (notification: Notification): RepeatKey | null => {
         type: 'participant_left',
         targetId: notification.eventId,
         actorId: notification.participantId,
+      };
+    // the same loop with a group's request: ask, withdraw, ask again (QA-A166)
+    case 'group-join-request':
+      return {
+        type: 'group_join_request',
+        targetId: notification.groupId,
+        actorId: notification.applicantId,
       };
     default:
       return null;
