@@ -4,6 +4,7 @@ import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
 import { api } from "@/lib/api-client"
+import { announceViewerChange } from "@/lib/viewerChange"
 
 import { exportFileName } from "@/features/auth/api/accountApi"
 import { authClient } from "@/features/auth/lib/auth-client"
@@ -47,6 +48,7 @@ export function useDeleteAccount() {
     onSuccess: async () => {
       // the session is gone already; this only clears its cookie
       await authClient.signOut().catch(() => undefined)
+      announceViewerChange()
       await navigate({ to: ROUTES.home })
       await queryClient.resetQueries()
       toast.success("Účet je smazaný. Kdykoli se můžeš zaregistrovat znovu.")

@@ -312,3 +312,13 @@ export function eventCountLabel(count: number, hasMore?: boolean): string {
   if (count >= 2 && count <= 4) return `${count} akce`
   return `${count} akcí`
 }
+
+/**
+ * The detail stays out of search results (QA-A431): „jen přes odkaz“ and members-only events,
+ * whose place, time and organizer only those with the link or in the group should find, and an
+ * event that isn't available (no soft 404). While it loads nothing is decided yet.
+ */
+export const isEventNoIndex = (
+  event: { visibility: "public" | "private" | "members" } | undefined,
+  isPending: boolean,
+): boolean => (event ? event.visibility !== "public" : !isPending)
