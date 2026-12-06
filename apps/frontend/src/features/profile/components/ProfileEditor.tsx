@@ -578,7 +578,7 @@ export function ProfileEditor({
             />
           </div>
         </fieldset>
-        {/* under the right column, after the interests (Figma B-06d) */}
+        {/* under both columns, after the interests across the full width (Figma B-06d) */}
         <div className="space-y-6">
           {errorMessage ? (
             <p

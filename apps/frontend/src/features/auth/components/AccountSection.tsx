@@ -3,7 +3,6 @@ import { Download, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
 
 import { accountSummaryQueryOptions } from "@/features/auth/api/accountApi"
 import { useDownloadMyData } from "@/features/auth/hooks/useAccountActions"
@@ -39,7 +38,6 @@ export function AccountSection({ viewerId }: { viewerId: string }) {
           Stáhnout moje data
         </Button>
       </div>
-      <Separator />
       <div className="flex flex-col gap-3">
         <h3 className="text-body font-semibold">Smazání účtu</h3>
         <p className="text-sm text-muted-foreground">

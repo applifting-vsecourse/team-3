@@ -60,7 +60,7 @@ export function AccountForms({ profile }: { profile: AccountProfile }) {
           id="password-heading"
           className="text-body font-semibold"
         >
-          Změna hesla
+          Heslo
         </h3>
         {profile.hasPassword ? (
           <ChangePasswordForm profile={profile} />
@@ -84,7 +84,7 @@ export function AccountForms({ profile }: { profile: AccountProfile }) {
           id="email-heading"
           className="text-body font-semibold"
         >
-          Změna e-mailu
+          E-mail
         </h3>
         <ChangeEmailForm />
       </section>
@@ -199,8 +199,10 @@ export function ChangePasswordForm({ profile }: { profile: AccountProfile }) {
             Heslo je změněné. Ostatní přihlášení jsou ukončená.
           </p>
         ) : null}
+        {/* outline like every button on Nastavení (Figma B-12d) */}
         <Button
           type="submit"
+          variant="outline"
           disabled={mutation.isPending || form.formState.isSubmitting}
         >
           {mutation.isPending ? "Měním heslo…" : "Změnit heslo"}
@@ -273,7 +275,7 @@ export function ChangeEmailForm() {
           variant="outline"
           disabled={mutation.isPending || form.formState.isSubmitting}
         >
-          {mutation.isPending ? "Odesílám…" : "Ověřit nový e-mail"}
+          {mutation.isPending ? "Odesílám…" : "Změnit e-mail"}
         </Button>
       </form>
     </Form>
