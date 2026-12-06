@@ -8,7 +8,7 @@ První nástřel superadmina: část B-063; fronta nahlášení (B-062) je dole,
 
 - `POST /api/admin/users/:id/block` `{ reason }` (PO 26. 11.): zablokování uživatele. Nastaví `blockedAt`, smaže jeho sessions (odhlásí ho všude), zapíše `block_user` s oříznutým důvodem. Sám sebe ani jiného superadmina ne (409 `CANNOT_BLOCK_SELF`, `CANNOT_BLOCK_ADMIN`), podruhé ne (409 `USER_ALREADY_BLOCKED`). Znovu se nepřihlásí: každé nové přihlášení (heslo, Google, odkaz z e-mailu) skončí 403 `USER_BLOCKED` (`refuseBlockedSessions` v BetterAuth, N-7), takže po smazání sessions nemá do přihlášené části přístup vůbec. Jeho profil je pro ostatní pryč. Jeho nadcházející akce se zatím **neruší** (B-063 to chce, odložené): zrušení posílá e-mail účastníkům a vrátit nejde, takže by odblokování akce nevrátilo; patří do vlastní issue s rozhodnutím PO.
 - `POST /api/admin/users/:id/unblock`: odblokování, u `block_user` se vyplní `revertedAt` a `revertedById` (409 `USER_NOT_BLOCKED`).
-- `GET /api/admin/overview`: stránka Správa HobbyHubu (`/sprava`, v uživatelském menu superadmina): deaktivované akce a zablokovaní uživatelé, nejnovější první, s posledním nevráceným důvodem (max. 100 od každého).
+- Deaktivované akce a zablokovaní uživatelé jsou ve Správě v záložce Akce a lidé pod svými filtry (#353, níže); dřívější `GET /api/admin/overview` ji nahradila.
 
 Deaktivace skupiny (B-051) zruší i její nadcházející deaktivované akce, stejně jako zveřejněné a se stejným důvodem; zrušenou akci obnovit nejde (409 `EVENT_NOT_HIDDEN`), takže obnovení nikdy nezveřejní akci neaktivní skupiny (review #380).
 

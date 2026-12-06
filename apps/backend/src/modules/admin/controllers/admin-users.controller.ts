@@ -1,4 +1,3 @@
-import { AdminOverview } from '@/modules/admin/repositories/user-moderation.repository';
 import { UserModerationService } from '@/modules/admin/services/user-moderation.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -7,7 +6,6 @@ import { WriteThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
 import {
   Body,
   Controller,
-  Get,
   HttpCode,
   Param,
   Post,
@@ -24,7 +22,7 @@ import {
 import { BlockUserDto } from './dto/block-user.dto';
 
 /**
- * The superadmin's interventions on users and their overview (PO 26. 11., B-063), behind
+ * The superadmin's interventions on users (PO 26. 11., B-063); their list is „Akce a lidé“ (#353). Behind
  * `AdminGuard` like `/admin/events`: 401 without a session, 403 `NOT_ADMIN` for anyone else.
  */
 @ApiTags('admin')
@@ -42,15 +40,6 @@ import { BlockUserDto } from './dto/block-user.dto';
 @Controller('admin')
 export class AdminUsersController {
   constructor(private readonly moderation: UserModerationService) {}
-
-  @Get('overview')
-  @ApiOperation({
-    summary:
-      'The superadmin’s Správa: deactivated events and blocked users, newest first, with the reasons',
-  })
-  overview(): Promise<AdminOverview> {
-    return this.moderation.overview();
-  }
 
   @Post('users/:id/block')
   @UseGuards(WriteThrottlerGuard)

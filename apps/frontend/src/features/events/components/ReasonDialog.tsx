@@ -33,7 +33,8 @@ export type ReasonDialogProps = {
   trigger: {
     label: string
     icon: ReactNode
-    variant?: "outline" | "ghost"
+    /** `default`: the panel's main action (the superadmin's „Deaktivovat akci“ in Správa, #353). */
+    variant?: "default" | "outline" | "ghost"
     className?: string
   }
   title: string

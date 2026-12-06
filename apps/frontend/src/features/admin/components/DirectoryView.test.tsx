@@ -1,0 +1,139 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { screen, within } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { renderWithRouter } from "@/test/renderWithRouter"
+
+import type { DirectorySearch } from "@/features/admin/lib/directory"
+
+import { DirectoryView } from "./DirectoryView"
+
+const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn() } }))
+vi.mock("@/lib/api-client", () => ({ api, HTTPError: Error }))
+
+const event = {
+  id: "e1",
+  title: "Zaručený výdělek",
+  activity: "Běh",
+  startsAt: "2026-12-06T08:00:00.000Z",
+  locality: "Praha 7",
+  approvedCount: 3,
+  maxParticipants: 20,
+  status: "published",
+  cancelledAt: null,
+  organizer: { id: "u1", name: "Marek Dvořák" },
+  group: null,
+  openReports: { count: 3, reasons: [{ reason: "spam", count: 2 }] },
+  hidden: null,
+}
+
+const eventDetail = {
+  ...event,
+  address: "Stromovka, Praha 7",
+  createdAt: "2026-11-30T10:00:00.000Z",
+  cancelReason: null,
+  organizerSince: "2026-10-12T10:00:00.000Z",
+  organizerEvents: 3,
+  organizerGroups: 1,
+  organizerHidden: [],
+  reports: [
+    {
+      reason: "spam",
+      note: "Odkaz v popisu vede na investiční web.",
+      createdAt: "2026-12-02T10:00:00.000Z",
+      reporter: { id: "u2", name: "Jiří Kolář" },
+    },
+  ],
+  history: [],
+}
+
+const page = (items: unknown[]) => ({
+  items,
+  total: items.length,
+  page: 1,
+  pageSize: 20,
+  counts: { all: 540, published: 520, hidden: 2, cancelled: 14, reported: 4 },
+})
+
+const responses: Record<string, unknown> = {
+  "admin/summary": { openReports: 9, events: 540, groups: 30, users: 189 },
+  "admin/events": page([event]),
+  "admin/events/e1": eventDetail,
+}
+
+const show = (search: DirectorySearch) =>
+  renderWithRouter(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <DirectoryView
+        viewerId="admin"
+        search={search}
+        eventActions={() => <button type="button">Deaktivovat akci</button>}
+        userActions={() => null}
+      />
+    </QueryClientProvider>,
+  )
+
+beforeEach(() => {
+  api.get.mockReset().mockImplementation((path: string) => ({
+    json: () => Promise.resolve(responses[path]),
+  }))
+})
+
+// Adela's design approved by the PO (Figma S-02d)
+describe("DirectoryView (#353)", () => {
+  it("counts the lists in the switch and the filters in the chips", async () => {
+    await show({ typ: "akce" })
+
+    expect(await screen.findByRole("tab", { name: /Akce 540/ })).toHaveAttribute(
+      "data-state",
+      "active",
+    )
+    expect(screen.getByRole("tab", { name: /Lidé 189/ })).toBeInTheDocument()
+    expect(await screen.findByRole("tab", { name: "Deaktivované · 2" })).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Vše · 540" })).toHaveAttribute("data-state", "active")
+  })
+
+  it("lists an event with why it needs attention, opening its panel", async () => {
+    await show({ typ: "akce" })
+
+    const row = await screen.findByRole("link", { name: /Zaručený výdělek/ })
+    expect(row).toHaveTextContent("3 nahlášení: spam 2×")
+    expect(row).toHaveTextContent("Zveřejněná")
+    expect(row.getAttribute("href")).toContain("id=e1")
+    expect(screen.getByText(/1–1 z 1/)).toBeInTheDocument()
+  })
+
+  it("asks the API for the chip and the page in the URL", async () => {
+    await show({ typ: "akce", stav: "deaktivovane", strana: 2, q: "běh" })
+
+    await screen.findByRole("tab", { name: /Akce/ })
+    expect(api.get).toHaveBeenCalledWith("admin/events", {
+      searchParams: { filter: "hidden", page: 2, q: "běh" },
+    })
+  })
+
+  it("shows the open row's panel with what people wrote and the intervention", async () => {
+    await show({ typ: "akce", id: "e1" })
+
+    const panel = await screen.findByRole("complementary", { name: "Detail" })
+    expect(
+      await within(panel).findByRole("heading", { name: "Zaručený výdělek" }),
+    ).toBeInTheDocument()
+    expect(within(panel).getByText("„Odkaz v popisu vede na investiční web.“")).toBeInTheDocument()
+    expect(within(panel).getByRole("button", { name: "Deaktivovat akci" })).toBeInTheDocument()
+    expect(within(panel).getByRole("link", { name: "Profil organizátora" })).toHaveAttribute(
+      "href",
+      "/uzivatele/u1",
+    )
+  })
+
+  it("says so when nothing matches", async () => {
+    responses["admin/events"] = page([])
+    await show({ typ: "akce", q: "nic" })
+
+    expect(await screen.findByText("Žádná akce neodpovídá hledání a filtru.")).toBeInTheDocument()
+    responses["admin/events"] = page([event])
+  })
+})
