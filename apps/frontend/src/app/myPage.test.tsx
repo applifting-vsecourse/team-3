@@ -194,6 +194,18 @@ describe("Moje › Akce › Proběhlé: the band's line", () => {
   })
 })
 
+// standup 1. 12. (#596): the nearest event has a section of its own, not the band's line
+describe("Moje › Akce › Přihlášen: the band's line", () => {
+  it("says what the tab holds, without the nearest event", async () => {
+    await renderMy("/moje/akce?tab=prihlasen", { attending: [going], organizing: [] })
+
+    expect(
+      await screen.findByText("Akce, kam jdeš, a ty, kde čekáš na schválení."),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Nejbližší:/)).not.toBeInTheDocument()
+  })
+})
+
 describe("Moje › Akce › Pořádám: „Vyžaduje pozornost“ (PO-12, #536)", () => {
   it("the events' requests to the detail's requests, the groups' to the group's management", async () => {
     await renderMy("/moje/akce?tab=poradam", {
