@@ -233,6 +233,21 @@ describe("/akce/:id/hodnoceni for a participant (Figma C-03, #66)", () => {
     ).toBeInTheDocument()
   })
 
+  it("says the rating is not anonymous, with who sees it (QA-A426)", async () => {
+    await renderPage()
+    expect(
+      await screen.findByText(/Organizátor uvidí tvé jméno, hvězdičky i komentář\./),
+    ).toBeInTheDocument()
+  })
+
+  it("for a group's event the group's admins see it too (QA-A426)", async () => {
+    answer = { ...fresh, event: { ...event, group: { id: "g1", name: "Volejbal Letná" } } }
+    await renderPage()
+    expect(
+      await screen.findByText(/Organizátor a správci skupiny uvidí tvé jméno/),
+    ).toBeInTheDocument()
+  })
+
   it("a refusal from the server keeps the stars and says why", async () => {
     const user = userEvent.setup()
     api.put.mockReturnValue({
