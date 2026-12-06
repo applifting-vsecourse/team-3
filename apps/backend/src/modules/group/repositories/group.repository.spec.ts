@@ -165,6 +165,51 @@ describe('GroupRepository', () => {
     });
   });
 
+  describe('updateGroup', () => {
+    const inTransaction = (): ReturnType<typeof mockDeep<PrismaService>> => {
+      const prisma = mockDeep<PrismaService>();
+      // the transaction client is the same mock
+      prisma.$transaction.mockImplementation((async (
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => run(prisma)) as never);
+      return prisma;
+    };
+
+    it('a group made public lets the waiting requests in and says who (QA-A094)', async () => {
+      const prisma = inTransaction();
+      prisma.groupMember.updateManyAndReturn.mockResolvedValue([
+        { userId: 'u-jakub' },
+      ] as never);
+
+      await expect(
+        new GroupRepository(prisma).updateGroup(
+          'g1',
+          { type: 'public' },
+          { approvePending: true },
+        ),
+      ).resolves.toEqual(['u-jakub']);
+
+      expect(prisma.group.update).toHaveBeenCalledWith({
+        where: { id: 'g1' },
+        data: { type: 'public' },
+      });
+      expect(prisma.groupMember.updateManyAndReturn).toHaveBeenCalledWith({
+        where: { groupId: 'g1', status: 'pending' },
+        data: { status: 'active' },
+        select: { userId: true },
+      });
+    });
+
+    it('any other change touches no request', async () => {
+      const prisma = inTransaction();
+
+      await expect(
+        new GroupRepository(prisma).updateGroup('g1', { name: 'Deskovky' }),
+      ).resolves.toEqual([]);
+      expect(prisma.groupMember.updateManyAndReturn).not.toHaveBeenCalled();
+    });
+  });
+
   describe('leaveGroup (#266)', () => {
     it("removes the membership and withdraws the places on the group's members-only events in one transaction", async () => {
       const prisma = mockDeep<PrismaService>();

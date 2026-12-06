@@ -52,6 +52,7 @@ const setup = (): {
   repository.approveRequest.mockResolvedValue(true);
   repository.rejectRequest.mockResolvedValue(true);
   repository.deactivateGroup.mockResolvedValue([]);
+  repository.updateGroup.mockResolvedValue([]);
   const notifications = mock<NotificationService>();
   return {
     repository,
@@ -219,6 +220,29 @@ describe('GroupsService', () => {
       { type: 'public' },
       { approvePending: true },
     );
+  });
+
+  it('who a public group let in hears of it, as from an admin (QA-A094)', async () => {
+    const { repository, notifications, service } = setup();
+    repository.findGroupById.mockResolvedValue(aGroup('g1'));
+    repository.isActiveAdmin.mockResolvedValue(true);
+    repository.updateGroup.mockResolvedValue(['u-jakub', 'u-eva']);
+
+    await service.updateGroup('g1', { type: 'public' }, 'u-petra');
+
+    expect(notifications.notify).toHaveBeenCalledTimes(2);
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'group-request-decided',
+      groupId: 'g1',
+      userId: 'u-jakub',
+      outcome: 'approved',
+    });
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'group-request-decided',
+      groupId: 'g1',
+      userId: 'u-eva',
+      outcome: 'approved',
+    });
   });
 
   describe('paused recruiting (#606)', () => {
