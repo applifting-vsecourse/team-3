@@ -24,7 +24,6 @@ import {
   useSavedEvents,
 } from "@/features/events/hooks/useMyEvents"
 import {
-  attendingLine,
   myEventsSearchSchema,
   organizingLine,
   type MyEventsTabName,
@@ -37,6 +36,11 @@ export const Route = createFileRoute("/_ProtectedPages/moje/akce")({
 })
 
 const TABS: readonly MyEventsTabName[] = ["prihlasen", "poradam", "probehle", "ulozene"]
+
+/** The band's line in Přihlášen: only what the tab holds. The nearest event isn't here any more
+ * (standup 1. 12., #596): its place is a section of its own on the home page, „Tvoje nejbližší
+ * akce“ (N42 in #599). */
+const ATTENDING_LINE = "Akce, kam jdeš, a ty, kde čekáš na schválení."
 
 /** The band's line on Proběhlé: what the tab holds and what to do there – for a participant
  * (the event) and an organizer (the participants, #436) alike. */
@@ -82,12 +86,12 @@ function MyEventsPage() {
   return (
     <MyPage
       section="akce"
-      // Figma C-01d, C-02d: the nearest event, or the requests waiting
+      // Figma C-01d, C-02d: what the tab holds, in Pořádám with the requests waiting
       description={
         tab === "poradam"
           ? organizingLine(organizing.events)
           : tab === "prihlasen"
-            ? attendingLine(attending.events, new Date())
+            ? ATTENDING_LINE
             : tab === "probehle"
               ? // PO 26. 11.: under „Moje“ there is always a line, Proběhlé too
                 PAST_LINE

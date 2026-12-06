@@ -1,7 +1,6 @@
 import { z } from "zod"
 
 import type { BadgeStatus } from "@/components/StatusBadge/StatusBadge"
-import { inSentence } from "@/lib/inSentence"
 import {
   missingLabel,
   occupancyBesideBadge,
@@ -11,11 +10,7 @@ import {
 import { requestCountLabel, requestsWaitingLabel, waitVerb } from "@/lib/requestCount"
 
 import type { MyEvent } from "@/features/events/api/eventSchemas"
-import {
-  capacityStatus,
-  formatStartInSentence,
-  isEventInProgress,
-} from "@/features/events/lib/formatEvent"
+import { capacityStatus, isEventInProgress } from "@/features/events/lib/formatEvent"
 
 /**
  * Přihlášen (C-01): requests waiting for approval on top, apart from the
@@ -174,19 +169,6 @@ export function organizingSections(events: MyEvent[]): {
     upcoming: events.filter((event) => event.status !== "cancelled"),
     cancelled: events.filter((event) => event.status === "cancelled"),
   }
-}
-
-/**
- * The band's line in Přihlášen (Figma C-01d): what the tab holds, and the nearest event I go
- * to or wait for — „Nejbližší: florbal v sobotu v 19:00.“ Cancelled ones don't count.
- */
-export function attendingLine(events: MyEvent[] | undefined, now: Date): string {
-  const line = "Akce, kam jdeš, a ty, kde čekáš na schválení."
-  const nearest = events
-    ?.filter((event) => event.status !== "cancelled" && event.startsAt > now)
-    .toSorted((a, b) => a.startsAt.getTime() - b.startsAt.getTime())[0]
-  if (!nearest) return line
-  return `${line} Nejbližší: ${inSentence(nearest.activity.name)} ${formatStartInSentence(nearest.startsAt, now)}.`
 }
 
 /** The band's line in Pořádám (Figma C-02d): „… Na schválení čekají 4 žádosti.“ when any wait. */
