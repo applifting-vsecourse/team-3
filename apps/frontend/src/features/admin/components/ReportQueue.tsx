@@ -295,7 +295,8 @@ function Rows({ data, search, isPlaceholder, isSelectable, decisions, onToggle }
         </div>
         <ul
           className={cn(
-            "flex flex-col divide-y divide-border border-b border-border",
+            // a phone: cards apart (Figma S-01); desktop: table rows
+            "flex flex-col gap-3 lg:gap-0 lg:divide-y lg:divide-border lg:border-b lg:border-border",
             // the next page is on its way: the old one stays, quieter
             isPlaceholder && "opacity-60",
           )}

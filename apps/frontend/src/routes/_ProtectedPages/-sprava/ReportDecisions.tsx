@@ -33,7 +33,8 @@ const failed = (error: Error) => {
 export function ReportDecisions({ target, viewerId }: { target: QueueTarget; viewerId: string }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap gap-2">
+      {/* a phone: full width one under another (Figma S-01) */}
+      <div className="grid gap-2 lg:flex lg:flex-wrap">
         <MainDecision
           target={target}
           viewerId={viewerId}

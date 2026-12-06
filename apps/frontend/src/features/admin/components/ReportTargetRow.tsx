@@ -51,7 +51,7 @@ type ReportTargetRowProps = {
 /**
  * One reported target of the queue (#71, Figma S-01d, S-01): what it is, why, how many, who
  * reported it and how long it waits; expanded, what people wrote, the context and the decision.
- * A table row on desktop, stacked lines on a phone. The chevron is the row's control, and its
+ * A table row on desktop, a card on a phone. The chevron is the row's control, and its
  * reach covers the row: a click anywhere but the links and the checkbox does the same.
  */
 export function ReportTargetRow({
@@ -65,12 +65,18 @@ export function ReportTargetRow({
   const detailId = useId()
   const name = targetName(target)
   return (
-    <li className={cn(isExpanded && "bg-accent")}>
+    <li
+      className={cn(
+        // a phone: one card per target (Figma S-01), the open one darker with a dark edge
+        "max-lg:rounded-2xl max-lg:border max-lg:border-card-border max-lg:bg-card max-lg:px-4",
+        isExpanded && "bg-accent max-lg:border-foreground max-lg:bg-accent",
+      )}
+    >
       <div
         className={cn(
-          "relative grid grid-cols-[minmax(0,1fr)_1.5rem] items-center gap-x-3 gap-y-1 py-3 text-sm lg:gap-y-0",
+          "relative grid grid-cols-[minmax(0,1fr)_1.5rem] items-center gap-x-3 gap-y-1 py-4 text-sm lg:gap-y-0 lg:py-3",
           QUEUE_GRID,
-          !isExpanded && "hover:bg-accent",
+          !isExpanded && "lg:hover:bg-accent",
         )}
       >
         <span className="hidden lg:flex lg:pl-1">
@@ -87,7 +93,7 @@ export function ReportTargetRow({
         <span className="col-start-1 flex min-w-0 items-center gap-2 lg:col-start-auto">
           <span
             aria-hidden
-            className="shrink-0 text-muted-foreground max-lg:hidden [&_svg]:size-4"
+            className="shrink-0 text-muted-foreground [&_svg]:size-4"
           >
             {ICONS[target.targetType]}
           </span>
