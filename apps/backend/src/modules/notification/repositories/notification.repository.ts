@@ -1,4 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { waitlistToldBefore } from '@/modules/event/domain/waitlist';
 import { InAppMessage } from '@/modules/notification/domain/in-app';
 import {
   NotifiedAnnouncement,
@@ -131,7 +132,15 @@ export class NotificationRepository {
       });
       if (!hasFreePlace({ ...event, approvedCount }, claimedAt)) return [];
       await tx.eventWaitlist.updateMany({
-        where: { eventId, user: deliverable, notifiedAt: null },
+        where: {
+          eventId,
+          user: deliverable,
+          // not told yet, or told so long ago it is news again (QA-A023)
+          OR: [
+            { notifiedAt: null },
+            { notifiedAt: { lt: waitlistToldBefore(claimedAt) } },
+          ],
+        },
         data: { notifiedAt: claimedAt },
       });
       // a failure here rolls the marks back with the transaction
