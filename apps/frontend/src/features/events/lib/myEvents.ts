@@ -44,17 +44,25 @@ export function attendingSections(events: MyEvent[]): {
 /**
  * The line under „Čekám na místo“ (PO-08, review #550): it claims the events are full only
  * while they are – once a place is free, it says so, so nobody skips the detail thinking it is
- * still full. First come, first served either way.
+ * still full. First come, first served, but not where the organizer approves (#53, review of the
+ * waiting list's texts): with such an event among them no place is promised to the first one.
  */
-export function waitlistNote(events: Pick<MyEvent, "isFull">[]): string {
+export function waitlistNote(
+  events: (Pick<MyEvent, "isFull"> & Partial<Pick<MyEvent, "approvalMode">>)[],
+): string {
+  const hasApproval = events.some((event) => event.approvalMode === "approval")
   const free = events.filter((event) => !event.isFull).length
   if (free === 0) {
     const full = events.length === 1 ? "Akce je plná" : "Akce jsou plné"
-    return `${full}. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.`
+    return hasApproval
+      ? `${full}. Až se místo uvolní, dáme ti vědět.`
+      : `${full}. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.`
   }
   const where =
     events.length === 1 ? "Na akci" : free === events.length ? "Na akcích" : "Na některé z akcí"
-  return `${where} se uvolnilo místo. Dostane ho, kdo se přihlásí první.`
+  return hasApproval
+    ? `${where} se uvolnilo místo.`
+    : `${where} se uvolnilo místo. Dostane ho, kdo se přihlásí první.`
 }
 
 /**
