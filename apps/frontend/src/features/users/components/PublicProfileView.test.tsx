@@ -465,6 +465,17 @@ describe("the full name (#346)", () => {
       />,
     )
     expect(screen.getByText("Jana Svobodová").closest(".on-hero")).not.toBeNull()
+
+    rerender(
+      <PublicProfileView
+        profile={profile({ nickname: "Jana Svobodová", fullName: "Jana Svobodová" })}
+        onRetry={vi.fn()}
+        renderOrganizedEvent={() => null}
+        renderUpcomingEvent={() => null}
+      />,
+    )
+    // the nickname is the full name: the title only, not the same line under it
+    expect(screen.getAllByText("Jana Svobodová")).toHaveLength(1)
   })
 })
 

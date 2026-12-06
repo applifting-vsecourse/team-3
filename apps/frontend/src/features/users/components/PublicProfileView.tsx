@@ -142,8 +142,11 @@ export function PublicProfileView({
             photoKey={profile.photoKey}
           />
         }
-        // #346: the full name only when the API sends it, i.e. the viewer is close to the person
-        description={profile.fullName ?? undefined}
+        // #346: the full name only when the API sends it, i.e. the viewer is close to the person,
+        // and not twice when the nickname is the full name (as /profil)
+        description={
+          profile.fullName && profile.fullName !== profile.nickname ? profile.fullName : undefined
+        }
         action={bandAction}
         tabs={
           <BandTabs aria-label="Profil">
