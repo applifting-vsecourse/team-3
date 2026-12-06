@@ -904,6 +904,8 @@ describe('GroupRepository: findActiveGroups in Czech order (#370)', () => {
       id: true,
       name: true,
       description: true,
+      // its activity's names too, as an event's on /akce (QA-A271)
+      activity: { select: { name: true, keywords: true } },
     });
   });
 
@@ -942,6 +944,7 @@ describe('GroupRepository: findActiveGroups in Czech order (#370)', () => {
       id: true,
       name: true,
       description: false,
+      activity: false,
     });
   });
 });
