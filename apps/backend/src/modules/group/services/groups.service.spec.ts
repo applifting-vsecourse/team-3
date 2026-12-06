@@ -120,6 +120,25 @@ describe('GroupsService', () => {
     );
   });
 
+  it('a group the superadmin deactivated is a 404 for everyone but them (#71)', async () => {
+    const { repository, service } = setup();
+    repository.findGroupById.mockResolvedValue({
+      ...aGroup('g1'),
+      status: 'hidden',
+    });
+    repository.isSuperadmin.mockImplementation(async (id) => id === 'admin');
+
+    await expect(service.getGroup('g1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(service.getGroup('g1', 'u9')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(service.getGroup('g1', 'admin')).resolves.toMatchObject({
+      status: 'hidden',
+    });
+  });
+
   describe('createGroup', () => {
     it('creates the group with the founder and returns it', async () => {
       const { repository, service } = setup();

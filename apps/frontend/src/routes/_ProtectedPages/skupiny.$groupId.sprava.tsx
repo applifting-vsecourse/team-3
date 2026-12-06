@@ -60,7 +60,7 @@ function ManageGroupPage() {
   const isAdmin =
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
   const openSavedGroup = useOpenSavedGroup()
-  const isManaging = group !== undefined && group.status !== "inactive" && isAdmin
+  const isManaging = group !== undefined && group.status === "active" && isAdmin
   // the same query as the lists below: one request, shared from the cache
   const membersQuery = useQuery({ ...groupMembersQueryOptions(groupId), enabled: isManaging })
   // one source for who is in: the members list, the group's count until it loads (review #382)
@@ -115,7 +115,7 @@ function ManageGroupPage() {
       ) : null}
       <div className={cn(PAGE, "gap-4")}>
         {isManaging || (isGroupPending && !isDesktop) ? null : <BackLink {...back} />}
-        {group?.status === "inactive" ? (
+        {(group !== undefined && group.status !== "active") ? (
           <InactiveGroupNotice />
         ) : group && !isAdmin ? (
           <AdminOnlyNotice

@@ -80,7 +80,7 @@ export function decideConfirmation(input: {
 export type AdminMembership = {
   groupId: string;
   groupName: string;
-  groupStatus: 'active' | 'inactive';
+  groupStatus: 'active' | 'inactive' | 'hidden';
   /** active admins of the group, the person included */
   activeAdminCount: number;
 };

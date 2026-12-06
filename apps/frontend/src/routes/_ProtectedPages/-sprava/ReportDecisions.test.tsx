@@ -145,15 +145,35 @@ describe("ReportDecisions (#71, Figma S-01d)", () => {
     expect(screen.queryByRole("button", { name: /^Zablokovat/ })).toBeNull()
   })
 
-  it("a group: no main intervention, „Zablokovat správce“", async () => {
+  it("a group: „Deaktivovat skupinu“ with the reason, and „Zablokovat správce“ (#71)", async () => {
+    api.post.mockResolvedValue(undefined)
     await show({
       ...event,
       targetType: "group",
+      targetId: "g1",
       context: { kind: "group", members: 12 },
       responsible: { ...organizer, role: "admin" },
     })
 
     expect(screen.queryByRole("button", { name: "Deaktivovat akci" })).toBeNull()
     expect(screen.getByRole("button", { name: "Zablokovat správce" })).toBeInTheDocument()
+    await decideWithReason("Deaktivovat skupinu", "Deaktivovat", "Prodej doplňků stravy.")
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("admin/groups/g1/hide", {
+        json: { reason: "Prodej doplňků stravy." },
+      }),
+    )
+  })
+
+  it("a deactivated group has nothing to deactivate", async () => {
+    await show({
+      ...event,
+      targetType: "group",
+      targetState: "deactivated",
+      context: { kind: "group", members: 12 },
+    })
+
+    expect(screen.queryByRole("button", { name: "Deaktivovat skupinu" })).toBeNull()
   })
 })

@@ -66,7 +66,7 @@ const directoryGroupSchema = z.object({
   activity: z.string(),
   locality: z.string(),
   type: z.enum(["public", "closed"]),
-  status: z.enum(["active", "inactive"]),
+  status: z.enum(["active", "inactive", "hidden"]),
   deactivatedAt: z.coerce.date().nullable(),
   members: z.number(),
   admins: z.array(personSchema),
@@ -95,7 +95,7 @@ export type GroupsPage = z.infer<typeof groupsPageSchema>
 
 const historyEntrySchema = z.object({
   id: z.string(),
-  type: z.enum(["block_user", "hide_event", "delete_event", "delete_rating", "dismiss_reports"]),
+  type: z.enum(["block_user", "hide_event", "hide_group", "delete_event", "delete_rating", "dismiss_reports"]),
   targetType: z.string(),
   targetId: z.string(),
   targetLabel: z.string().nullable(),

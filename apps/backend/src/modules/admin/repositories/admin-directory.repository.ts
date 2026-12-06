@@ -65,7 +65,7 @@ export type DirectoryGroup = {
   activity: string;
   locality: string;
   type: GroupType;
-  status: 'active' | 'inactive';
+  status: 'active' | 'inactive' | 'hidden';
   deactivatedAt: Date | null;
   members: number;
   admins: DirectoryPerson[];

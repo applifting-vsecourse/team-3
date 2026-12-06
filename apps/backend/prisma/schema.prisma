@@ -104,6 +104,8 @@ enum GroupType {
 enum GroupStatus {
   active
   inactive
+  /// Deaktivovaná superadminem (#71): mimo seznamy, stránka jen pro superadmina, jde vrátit.
+  hidden
 
   @@map("group_status")
 }
@@ -174,6 +176,8 @@ enum ModerationActionType {
   delete_rating
   /// Zamítnutí nahlášení (#71): v historii s nepovinným důvodem, vrátit nejde.
   dismiss_reports
+  /// Deaktivace skupiny superadminem (#71): její nadcházející akce se deaktivují pod ní.
+  hide_group
 
   @@map("moderation_action_type")
 }

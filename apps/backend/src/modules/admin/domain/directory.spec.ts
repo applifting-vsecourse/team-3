@@ -94,8 +94,9 @@ describe('userDirectoryWhere (#353)', () => {
 describe('groupDirectoryWhere (#353)', () => {
   it('lists inactive groups too and filters by status or an open report', () => {
     expect(groupDirectoryWhere('all', undefined, [])).toEqual({ AND: [] });
+    // deactivated by an admin or by the superadmin (#71)
     expect(groupDirectoryWhere('inactive', undefined, []).AND).toContainEqual({
-      status: 'inactive',
+      status: { in: ['inactive', 'hidden'] },
     });
     expect(
       groupDirectoryWhere('reported', undefined, ['g1']).AND,

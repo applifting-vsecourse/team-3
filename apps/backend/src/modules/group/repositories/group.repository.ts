@@ -33,6 +33,10 @@ import {
   refundGroupEventPromotions,
   refundGroupEventToppings,
 } from '@/modules/premium/repositories/topping-refund';
+import {
+  isSuperadmin,
+  SUPERADMIN_ACCOUNT_SELECT,
+} from '@/shared/auth/domain/superadmin';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import {
@@ -244,6 +248,15 @@ export class GroupRepository {
       admins: group.members.map((member) => member.user),
       viewerMembership,
     };
+  }
+
+  /** Whether the user is the superadmin (#71): only they see a group they deactivated. */
+  async isSuperadmin(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: SUPERADMIN_ACCOUNT_SELECT,
+    });
+    return isSuperadmin(user);
   }
 
   private findGroupRow(id: string): Promise<DetailRow | null> {
@@ -633,7 +646,7 @@ export class GroupRepository {
     input: AnnouncementInput,
     since: Date,
     decide: (state: {
-      groupStatus: 'active' | 'inactive';
+      groupStatus: 'active' | 'inactive' | 'hidden';
       sentToday: number;
     }) => { ok: true } | { ok: false; refusal: AnnouncementRefusal },
   ): Promise<

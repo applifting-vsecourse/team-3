@@ -46,7 +46,7 @@ function RunState({ run }: { run: AdminUserDetail["runs"][number] }) {
     <AdminBadge
       {...(run.type === "event"
         ? eventStatus(run.status as "cancelled" | "hidden")
-        : groupStatus(run.status as "inactive"))}
+        : groupStatus(run.status as "inactive" | "hidden"))}
     />
   )
 }

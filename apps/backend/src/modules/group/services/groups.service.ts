@@ -170,6 +170,13 @@ export class GroupsService {
   ): Promise<GroupDetail> {
     const group = await this.groupRepository.findGroupById(id, viewerId);
     if (!group) throw new NotFoundException('Skupina neexistuje');
+    // deactivated by the superadmin (#71): the same 404 as an unknown group, but for them
+    if (
+      group.status === 'hidden' &&
+      !(viewerId && (await this.groupRepository.isSuperadmin(viewerId)))
+    ) {
+      throw new NotFoundException('Skupina neexistuje');
+    }
     return group;
   }
 
