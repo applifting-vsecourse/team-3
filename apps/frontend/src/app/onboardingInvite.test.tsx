@@ -67,7 +67,7 @@ const fetchMock = vi.fn((input: Request | string) => {
   return reply([])
 })
 
-async function renderOnboarding() {
+async function renderOnboarding(url = "/vitej") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   queryClient.setQueryData(authKeys.session(), { user: newcomer })
   vi.mocked(authClient.getSession).mockResolvedValue({
@@ -77,7 +77,7 @@ async function renderOnboarding() {
   const app = createRouter({
     ...router.options,
     context: { queryClient },
-    history: createMemoryHistory({ initialEntries: ["/vitej"] }),
+    history: createMemoryHistory({ initialEntries: [url] }),
   })
   await app.load()
   render(
@@ -117,6 +117,17 @@ describe("the onboarding page (/vitej) and the invite (#406)", () => {
     )
     expect(urls.some((url) => url.includes("invites"))).toBe(false)
   })
+
+  it.each(["/pozvanka-do-skupiny/k0d", "/akce/e1"])(
+    "came for %s: after saving, back there, not to the general feed (QA-A185)",
+    async (from) => {
+      const app = await renderOnboarding(`/vitej?from=${encodeURIComponent(from)}`)
+
+      await userEvent.click(await screen.findByRole("button", { name: "Uložit a ukázat akce" }))
+
+      await waitFor(() => expect(app.state.location.pathname).toBe(from))
+    },
+  )
 
   it("with a remembered invite: the friend request is the last step after saving, then the events (#554)", async () => {
     rememberInvite(CODE)
