@@ -105,13 +105,42 @@ describe('NotificationRepository', () => {
       expect(prisma.notification.findFirst).toHaveBeenLastCalledWith(
         expect.objectContaining({
           where: {
-            userId: 'u2',
             targetId: 'e1',
-            type: { in: [...decisions] },
             createdAt: { gt: asked },
+            OR: [
+              { userId: 'u2', type: { in: [...decisions] } },
+              { actorId: 'u2', type: { in: [] } },
+            ],
           },
         }),
       );
+    });
+
+    it('joining after leaving is news: the opposite move answers the earlier one (review #694)', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.notification.findFirst
+        .mockResolvedValueOnce({ createdAt: asked } as never)
+        .mockResolvedValueOnce({ id: 'left' } as never);
+
+      await expect(
+        new NotificationRepository(prisma).hasUndecidedInAppSince(
+          { type: 'participant_joined', targetId: 'e1', actorId: 'u2' },
+          since,
+          [],
+          ['participant_left'],
+        ),
+      ).resolves.toBe(false);
+    });
+
+    it('a waiting request asked again lights the bell again (review #694)', async () => {
+      const prisma = mockDeep<PrismaService>();
+
+      await new NotificationRepository(prisma).reopenInApp(key, since);
+
+      expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+        where: { ...key, createdAt: { gte: since } },
+        data: { readAt: null },
+      });
     });
 
     it('decided since: a new request, not a repeat', async () => {

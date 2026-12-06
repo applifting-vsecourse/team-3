@@ -40,6 +40,7 @@ import {
 } from '@/modules/notification/domain/notification';
 import { hasFreePlace } from '@/modules/notification/domain/place-freed';
 import {
+  BROKEN_BY,
   DECISIONS_ON,
   REPEAT_WINDOW_MS,
   repeatKeyOf,
@@ -66,6 +67,8 @@ type Audience = {
 type Prepared = InAppOnly & {
   recipients: Recipient[];
   message: ComposedMessage;
+  /** The organizer's own copy, when someone else changed or cancelled their event (QA-A177). */
+  organizerCopy?: { userId: string; message: ComposedMessage };
 };
 
 /** An upozornění that goes only to the centre, without an e-mail (a rating, #432). */
@@ -226,18 +229,27 @@ export class NotificationService {
       );
       if (recipients.length === 0) return;
 
-      const { message } = prepared;
+      const { message, organizerCopy } = prepared;
+      const settingsUrl = emailSettingsUrl(this.config.frontendUrl);
       const html = await renderEmail(EventNotificationEmail, {
         ...message.email,
-        settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+        settingsUrl,
       });
+      const organizerHtml = organizerCopy
+        ? await renderEmail(EventNotificationEmail, {
+            ...organizerCopy.message.email,
+            settingsUrl,
+          })
+        : null;
       // one by one: the mail provider's rate limit counts, and nobody waits
       for (const recipient of recipients) {
+        const isOrganizer =
+          organizerCopy !== undefined && recipient.id === organizerCopy.userId;
         const sent = await this.send(
           notification,
           recipient,
-          message.subject,
-          html,
+          isOrganizer ? organizerCopy.message.subject : message.subject,
+          isOrganizer && organizerHtml ? organizerHtml : html,
         );
         // a freed place: claim → deliver → keep, or give the claim back (review #550)
         if (!sent && prepared.waitlistClaim) {
@@ -383,13 +395,26 @@ export class NotificationService {
       emailed = emailed.filter(({ id }) => !members.has(id));
     }
     try {
+      const context = { event, person, frontendUrl: this.config.frontendUrl };
+      const byUserId =
+        notification.type === 'event-changed' ||
+        notification.type === 'event-cancelled'
+          ? notification.byUserId
+          : undefined;
       return {
         recipients: emailed,
-        message: composeMessage(notification, {
-          event,
-          person,
-          frontendUrl: this.config.frontendUrl,
-        }),
+        message: composeMessage(notification, context),
+        ...(byUserId && byUserId !== event.organizerId
+          ? {
+              organizerCopy: {
+                userId: event.organizerId,
+                message: composeMessage(notification, {
+                  ...context,
+                  isForOrganizer: true,
+                }),
+              },
+            }
+          : {}),
         inApp: composeEventInApp(notification, event, person),
         inAppRecipientIds: recipients.map(({ id }) => id),
         waitlistClaim,
@@ -614,9 +639,19 @@ export class NotificationService {
     if (!key) return false;
     const since = new Date(Date.now() - REPEAT_WINDOW_MS);
     const decisions = DECISIONS_ON[key.type];
-    return decisions
-      ? this.repository.hasUndecidedInAppSince(key, since, decisions)
-      : this.repository.hasInAppSince(key, since);
+    const breakers = BROKEN_BY[key.type];
+    const isRepeat =
+      decisions || breakers
+        ? await this.repository.hasUndecidedInAppSince(
+            key,
+            since,
+            decisions ?? [],
+            breakers ?? [],
+          )
+        : await this.repository.hasInAppSince(key, since);
+    // a request still waiting: the bell lights again, without a second e-mail (review #694)
+    if (isRepeat && decisions) await this.repository.reopenInApp(key, since);
+    return isRepeat;
   }
 
   /** Writes the upozornění in the centre (#86); a failure is logged, the e-mails still go. */

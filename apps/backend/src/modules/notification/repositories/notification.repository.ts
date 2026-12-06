@@ -304,7 +304,6 @@ export class NotificationRepository {
     return admins.map((admin) => admin.user);
   }
 
-  /** One upozornění in the centre (#86) for each of these users, all at once. */
   /** Whether this upozornění was written since then (QA-A022): the same kind, target and person. */
   async hasInAppSince(
     key: { type: InAppMessage['type']; targetId: string; actorId: string },
@@ -318,13 +317,15 @@ export class NotificationRepository {
   }
 
   /**
-   * Like hasInAppSince, for a request: the earlier one counts only while no decision on it
-   * reached the applicant afterwards (QA-A207).
+   * Like hasInAppSince, but the earlier one counts only while nothing answered it afterwards: a
+   * decision that reached the applicant (QA-A207), or the opposite move of the same person
+   * (`breakers`: left after joined, review #694).
    */
   async hasUndecidedInAppSince(
     key: { type: InAppMessage['type']; targetId: string; actorId: string },
     since: Date,
     decisions: InAppMessage['type'][],
+    breakers: InAppMessage['type'][] = [],
   ): Promise<boolean> {
     const earlier = await this.prisma.notification.findFirst({
       where: { ...key, createdAt: { gte: since } },
@@ -332,18 +333,35 @@ export class NotificationRepository {
       orderBy: { createdAt: 'desc' },
     });
     if (!earlier) return false;
-    const decided = await this.prisma.notification.findFirst({
+    const answered = await this.prisma.notification.findFirst({
       where: {
-        userId: key.actorId,
         targetId: key.targetId,
-        type: { in: decisions },
         createdAt: { gt: earlier.createdAt },
+        OR: [
+          { userId: key.actorId, type: { in: decisions } },
+          { actorId: key.actorId, type: { in: breakers } },
+        ],
       },
       select: { id: true },
     });
-    return decided === null;
+    return answered === null;
   }
 
+  /**
+   * A request asked again while the earlier one waits (review #694): its upozornění lights the
+   * bell again, as a withdrawal marked it read on the organizer's behalf. No second e-mail.
+   */
+  async reopenInApp(
+    key: { type: InAppMessage['type']; targetId: string; actorId: string },
+    since: Date,
+  ): Promise<void> {
+    await this.prisma.notification.updateMany({
+      where: { ...key, createdAt: { gte: since } },
+      data: { readAt: null },
+    });
+  }
+
+  /** One upozornění in the centre (#86) for each of these users, all at once. */
   async createInApp(userIds: string[], message: InAppMessage): Promise<void> {
     if (userIds.length === 0) return;
     await this.prisma.notification.createMany({

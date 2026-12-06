@@ -189,6 +189,12 @@ describe('NotificationService.deliver', () => {
       expect(repository.findAudience).toHaveBeenCalledWith('e1', 'u3');
       expect(repository.findRecipients).toHaveBeenCalledWith(['u1']);
       expect(sentTo(email)).toEqual([organizer.email, jana.email]);
+      // the organizer's own copy: who changed it, no hint to sign out of their own event (review #694)
+      const [[, , toOrganizer], [, , toParticipant]] = email.sendEmail.mock
+        .calls as [string, string, string][];
+      expect(toOrganizer).toContain('Změnu udělal správce skupiny');
+      expect(toOrganizer).not.toContain('odhlas se z akce');
+      expect(toParticipant).toContain('odhlas se z akce');
     });
 
     it('a cancellation by a group’s admin: the organizer too, once even when signed up (QA-A177)', async () => {
@@ -268,6 +274,8 @@ describe('NotificationService.deliver', () => {
       expect(hours).toBeLessThan(24.01);
       expect(repository.createInApp).not.toHaveBeenCalled();
       expect(email.sendEmail).not.toHaveBeenCalled();
+      // still waiting: the bell lights again, without a second e-mail (review #694)
+      expect(repository.reopenInApp).toHaveBeenCalledWith(key, since);
     });
 
     it('a request asked again after a decision on the earlier one reaches the organizer (QA-A207)', async () => {

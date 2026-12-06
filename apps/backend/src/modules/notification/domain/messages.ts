@@ -19,6 +19,11 @@ export type MessageContext = {
   /** The person the notification is about (the applicant, the one who left). */
   person: { name: string } | null;
   frontendUrl: string;
+  /**
+   * The organizer's copy of a change or a cancellation someone else made (QA-A177, review
+   * #694): theirs to know of, not a hint to sign out of their own event.
+   */
+  isForOrganizer?: boolean;
 };
 
 /** One e-mail as the user will read it. */
@@ -99,7 +104,7 @@ export const whatChanged = (change: EventChange): string => {
  */
 export const composeMessage = (
   notification: EventNotification,
-  { event, person, frontendUrl }: MessageContext,
+  { event, person, frontendUrl, isForOrganizer = false }: MessageContext,
 ): ComposedMessage => {
   const title = quoted(event.title);
   const when = formatRange(event.startsAt, event.endsAt);
@@ -196,11 +201,16 @@ export const composeMessage = (
         subject: `Změna u akce: ${event.title}`,
         email: {
           preview: `U akce ${title} ${whatChanged(notification.change)}.`,
-          heading: 'Akce se změnila',
-          paragraphs: [
-            `U akce ${title} ${whatChanged(notification.change)}.`,
-            'Zkontroluj, jestli ti nové podmínky vyhovují. Když ne, odhlas se z akce nebo stáhni žádost.',
-          ],
+          heading: isForOrganizer ? 'Tvoje akce se změnila' : 'Akce se změnila',
+          paragraphs: isForOrganizer
+            ? [
+                `U tvé akce ${title} ${whatChanged(notification.change)}.`,
+                'Změnu udělal správce skupiny nebo správce HobbyHubu, ne ty. Účastníkům přišlo upozornění.',
+              ]
+            : [
+                `U akce ${title} ${whatChanged(notification.change)}.`,
+                'Zkontroluj, jestli ti nové podmínky vyhovují. Když ne, odhlas se z akce nebo stáhni žádost.',
+              ],
           details: changeDetails(notification.change),
           quote: null,
           action: { label: 'Zobrazit akci', url: page },
@@ -212,7 +222,11 @@ export const composeMessage = (
         email: {
           preview: `Akce ${title} byla zrušena.`,
           heading: 'Akce byla zrušena',
-          paragraphs: [`Akce ${title}, která měla být ${when}, byla zrušena.`],
+          paragraphs: isForOrganizer
+            ? [
+                `Tvoje akce ${title}, která měla být ${when}, byla zrušena. Zrušil ji správce skupiny, ne ty. Účastníkům přišlo upozornění.`,
+              ]
+            : [`Akce ${title}, která měla být ${when}, byla zrušena.`],
           details: [],
           quote: event.cancelReason
             ? { label: 'Důvod zrušení', text: event.cancelReason }
