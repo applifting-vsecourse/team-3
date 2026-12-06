@@ -1,34 +1,31 @@
 import {
-  OpenReportsQueue,
   ReportModerationRepository,
+  type QueueParams,
+  type ReportQueue,
 } from '@/modules/admin/repositories/report-moderation.repository';
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import type { ReportTarget } from '@/modules/admin/repositories/report-resolution';
+import { Injectable } from '@nestjs/common';
 
-/** The superadmin's queue of reports (#542): what is open, and „Vyřešeno“. */
+/**
+ * The superadmin's queue of reports (#542, #71): reported targets with their reports, and
+ * dismissing them. Interventions close them themselves (deactivation, block, deleting a rating).
+ */
 @Injectable()
 export class ReportModerationService {
   constructor(private readonly repository: ReportModerationRepository) {}
 
-  listOpen(): Promise<OpenReportsQueue> {
-    return this.repository.listOpen();
+  list(params: QueueParams): Promise<ReportQueue> {
+    return this.repository.listTargets(params);
   }
 
-  async resolve(
-    reportId: string,
+  /** Rejects the targets' open reports; how many it closed, zero when none was open. */
+  async dismiss(
+    targets: readonly ReportTarget[],
     adminId: string,
     now: Date = new Date(),
-  ): Promise<void> {
-    const outcome = await this.repository.resolve(reportId, adminId, now);
-    if (!outcome) throw new NotFoundException('Nahlášení neexistuje.');
-    if (outcome === 'not-open') {
-      throw new ConflictException({
-        code: 'REPORT_NOT_OPEN',
-        message: 'Nahlášení už je vyřešené.',
-      });
-    }
+  ): Promise<{ dismissed: number }> {
+    return {
+      dismissed: await this.repository.dismiss(targets, adminId, now),
+    };
   }
 }
