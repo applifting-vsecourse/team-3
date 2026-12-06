@@ -75,6 +75,17 @@ describe('public profile and friendship (#307)', () => {
     expect(repository.friendUpcomingEvents).not.toHaveBeenCalled();
   });
 
+  it('the superadmin sees the reported profile with the full name (QA-A252)', async () => {
+    const { friendships, service } = setup();
+    friendships.state.mockResolvedValue('none');
+
+    const profile = await service.getPublicProfile('petra', 'admin', {
+      isModerator: true,
+    });
+
+    expect(profile.fullName).not.toBeNull();
+  });
+
   it.each(['none', 'outgoing', 'incoming', 'self'] as const)(
     'not a friend (%s): the state, but Kam jde is never even asked for',
     async (state) => {

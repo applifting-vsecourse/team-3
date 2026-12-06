@@ -28,7 +28,10 @@ export class UsersController {
     @OptionalUser() viewer: Identity | null,
   ): Promise<PublicUserResponseDto> {
     return PublicUserResponseDto.fromView(
-      await this.users.getPublicProfile(userId, viewer?.id ?? null),
+      await this.users.getPublicProfile(userId, viewer?.id ?? null, {
+        // the superadmin reviews reports on the profile itself (QA-A252)
+        isModerator: viewer?.role === 'admin',
+      }),
     );
   }
 }
