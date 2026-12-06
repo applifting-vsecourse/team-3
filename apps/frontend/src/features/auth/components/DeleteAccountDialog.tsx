@@ -171,8 +171,8 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
             </DialogHeader>
             {shouldSignInAgain ? (
               <p>
-                Kvůli bezpečnosti se nejdřív znovu přihlas přes Google. Pak se vrátíš sem do
-                nastavení a účet smažeš.
+                Kvůli bezpečnosti se nejdřív znovu přihlas přes Google. Pak „Smazat účet“ otevři
+                znovu a účet smažeš.
               </p>
             ) : (
               <FormField

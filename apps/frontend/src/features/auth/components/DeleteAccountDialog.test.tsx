@@ -132,6 +132,8 @@ describe("Smazat účet (#64, B-080)", () => {
     const dialog = await open({ ...withPassword, hasPassword: false, needsReauthentication: true })
 
     expect(dialog).toHaveTextContent("Kvůli bezpečnosti se nejdřív znovu přihlas přes Google.")
+    // opened from the settings or the age gate alike: no promise of „sem do nastavení“ (QA-A354)
+    expect(dialog).toHaveTextContent("Pak „Smazat účet“ otevři znovu a účet smažeš.")
     expect(within(dialog).queryByLabelText(/Pro potvrzení/)).toBeNull()
     expect(within(dialog).queryByRole("button", { name: "Smazat účet" })).toBeNull()
 
