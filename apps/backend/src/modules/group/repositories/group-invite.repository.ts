@@ -243,6 +243,24 @@ export class GroupInviteRepository {
     return count > 0;
   }
 
+  /**
+   * Where the account on this address stands in the group, if there is one (QA-A096): a member
+   * or a blocked user gets no invite. The address is compared as the accept compares it.
+   */
+  async membershipOfEmail(
+    groupId: string,
+    email: string,
+  ): Promise<'active' | 'pending' | 'blocked' | null> {
+    const member = await this.prisma.groupMember.findFirst({
+      where: {
+        groupId,
+        user: { email: { equals: email, mode: 'insensitive' } },
+      },
+      select: { status: true },
+    });
+    return member?.status ?? null;
+  }
+
   /** Personal invites created for the group since a moment, revoked and used ones too. */
   async countEmailInvitesSince(groupId: string, since: Date): Promise<number> {
     return this.prisma.groupEmailInvite.count({

@@ -158,7 +158,8 @@ export class GroupInviteService {
    * „Poslat e-mailem“: a personal invite — its own code, valid 14 days, used once and only by an
    * account on this address (team 5. 12.). An earlier one to the same address stops working once
    * this e-mail went out — not when sending fails (review #631). At
-   * most 20 per group in 24 hours (429 GROUP_INVITE_EMAIL_LIMIT). The address is shown to the
+   * most 20 per group in 24 hours (429 GROUP_INVITE_EMAIL_LIMIT). Not to a member or someone
+   * blocked in the group (409 GROUP_INVITE_ALREADY_MEMBER / GROUP_INVITE_BLOCKED). The address is shown to the
    * group's admins in the list of waiting invites, never logged.
    */
   async sendByEmail(
@@ -182,6 +183,22 @@ export class GroupInviteService {
       );
     }
     const email = normalizeEmail(to);
+    // an e-mail promising what the accept would refuse doesn't go out (QA-A096); a waiting
+    // request is fine, the invite approves it
+    const membership = await this.invites.membershipOfEmail(groupId, email);
+    if (membership === 'blocked') {
+      throw new ConflictException({
+        code: 'GROUP_INVITE_BLOCKED',
+        message:
+          'Člověk na téhle adrese je ve skupině zablokovaný. Nejdřív ho odblokuj v seznamu Zablokovaní.',
+      });
+    }
+    if (membership === 'active') {
+      throw new ConflictException({
+        code: 'GROUP_INVITE_ALREADY_MEMBER',
+        message: 'Člověk na téhle adrese už je členem skupiny.',
+      });
+    }
     const expiresAt = groupInviteExpiresAt(
       now,
       GROUP_EMAIL_INVITE_VALID_DAYS * 24,
