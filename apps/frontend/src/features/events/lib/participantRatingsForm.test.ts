@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  applyCommonToAll,
   countUnsavedRatings,
   effectiveStars,
   initialForm,
+  ownRatedCount,
   reconcileRows,
   rowDescription,
   savedRows,
@@ -335,5 +337,49 @@ describe("what leaving D-05 loses, in the question (review #604)", () => {
     expect(unsavedRatingsLossLine(4)).toBe("4 neuložená hodnocení se ztratí.")
     expect(unsavedRatingsLossLine(5)).toBe("5 neuložených hodnocení se ztratí.")
     expect(unsavedRatingsLossLine(22)).toBe("22 neuložených hodnocení se ztratí.")
+  })
+})
+
+describe("„Použít pro všechny“ (QA-A039)", () => {
+  const aRow = (id: string, patch: Partial<ParticipantRow> = {}): ParticipantRow => ({
+    id,
+    name: id,
+    isDeleted: false,
+    isLeftOut: false,
+    mode: "common",
+    stars: 5,
+    comment: "",
+    isCommentOwn: false,
+    isCommentOpen: false,
+    isEdited: false,
+    ...patch,
+  })
+
+  it("counts who has their own stars or comment, not the removed or left out", () => {
+    const rows = [
+      aRow("a"),
+      aRow("b", { mode: "own", stars: 3 }),
+      aRow("c", { isCommentOwn: true, comment: "Super" }),
+      aRow("d", { mode: "own", isDeleted: true }),
+      aRow("e", { mode: "own", isLeftOut: true }),
+    ]
+    expect(ownRatedCount(rows)).toBe(2)
+    expect(ownRatedCount([aRow("a")])).toBe(0)
+  })
+
+  it("puts everyone still rated on the common rating, the rest stays", () => {
+    const left = aRow("e", { mode: "own", isLeftOut: true })
+    const [own, kept] = applyCommonToAll([
+      aRow("b", { mode: "own", isCommentOwn: true, comment: "Super", isCommentOpen: true }),
+      left,
+    ])
+    expect(own).toMatchObject({
+      mode: "common",
+      comment: "",
+      isCommentOwn: false,
+      isCommentOpen: false,
+      isEdited: true,
+    })
+    expect(kept).toBe(left)
   })
 })

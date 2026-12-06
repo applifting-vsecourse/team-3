@@ -8,16 +8,19 @@ import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { useCatalog } from "@/hooks/useCatalog"
 import { useConfirmLeave } from "@/hooks/useConfirmLeave"
-import { imageUrl } from "@/lib/image"
+import { imageUrl, type ImageChange } from "@/lib/image"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
+import type { GroupInput } from "@/features/groups/api/groupSchemas"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { GroupForm } from "@/features/groups/components/GroupForm"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
+import { MakePublicDialog } from "@/features/groups/components/MakePublicDialog"
+import { useFreshRequestCount } from "@/features/groups/hooks/useFreshRequestCount"
 import { useUpdateGroup } from "@/features/groups/hooks/useGroupMutations"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
 
@@ -45,6 +48,32 @@ function EditGroupPage() {
   const group = groupQuery.data
   const isAdmin =
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
+  // a closed group made public lets its waiting requests in: how many, to say so first (QA-A094),
+  // counted at the save (QA-A318)
+  const freshRequestCount = useFreshRequestCount(groupId)
+  const [isCounting, setIsCounting] = useState(false)
+  const [toConfirm, setToConfirm] = useState<{
+    input: GroupInput
+    image: ImageChange
+    requestCount: number | null
+  } | null>(null)
+  const save = (input: GroupInput, image: ImageChange) =>
+    updateGroup.mutate(
+      { input, image },
+      {
+        onSuccess: ({ imageError }) => {
+          if (imageError) {
+            // the rest is saved; the picked photo stays in the form to try again
+            toast.error(`Změny jsou uložené, fotka ale ne. ${imageError}`, {
+              duration: 10_000,
+            })
+            return
+          }
+          toast.success("Změny jsou uložené")
+          openSavedGroup(groupId)
+        },
+      },
+    )
 
   return (
     <>
@@ -82,30 +111,33 @@ function EditGroupPage() {
               }}
               initialImageSrc={group.imageKey ? imageUrl(group.imageKey) : null}
               submitLabel="Uložit změny"
-              isSubmitting={updateGroup.isPending}
+              isSubmitting={updateGroup.isPending || isCounting}
               errorMessage={updateGroup.error?.message}
-              onSubmit={(input, image) =>
-                updateGroup.mutate(
-                  { input, image },
-                  {
-                    onSuccess: ({ imageError }) => {
-                      if (imageError) {
-                        // the rest is saved; the picked photo stays in the form to try again
-                        toast.error(`Změny jsou uložené, fotka ale ne. ${imageError}`, {
-                          duration: 10_000,
-                        })
-                        return
-                      }
-                      toast.success("Změny jsou uložené")
-                      openSavedGroup(groupId)
-                    },
-                  },
-                )
-              }
+              onSubmit={async (input, image) => {
+                if (group.type === "closed" && input.type === "public") {
+                  setIsCounting(true)
+                  const requestCount = await freshRequestCount()
+                  setIsCounting(false)
+                  if (requestCount !== 0) {
+                    setToConfirm({ input, image, requestCount })
+                    return
+                  }
+                }
+                save(input, image)
+              }}
             />
           ) : (
             <CatalogState queries={[...queries, groupQuery]} />
           )}
+          <MakePublicDialog
+            requestCount={toConfirm?.requestCount ?? null}
+            isOpen={toConfirm !== null}
+            onCancel={() => setToConfirm(null)}
+            onConfirm={() => {
+              if (toConfirm) save(toConfirm.input, toConfirm.image)
+              setToConfirm(null)
+            }}
+          />
         </div>
       </div>
     </>

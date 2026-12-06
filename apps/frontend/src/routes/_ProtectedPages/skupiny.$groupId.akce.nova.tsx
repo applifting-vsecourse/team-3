@@ -25,6 +25,7 @@ import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
+import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
@@ -51,6 +52,7 @@ function NewGroupEventPage() {
 function NewGroupEventForm({ groupId }: { groupId: string }) {
   const navigate = useNavigate()
   const session = useSession()
+  const hasRequestEmailsOff = useHasRequestEmailsOff(session.user?.id)
   const user = session.user
   // undefined while the session loads; a failed check counts as a visitor
   const viewerId = session.isPending ? undefined : (user?.id ?? null)
@@ -115,6 +117,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
           ) : catalog && group && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
               onDirtyChange={setIsDirty}
+              hasRequestEmailsOff={hasRequestEmailsOff}
               catalog={catalog}
               group={{
                 id: group.id,

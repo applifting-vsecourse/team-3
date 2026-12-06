@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Catalog } from "@/lib/catalog/catalogSearch"
+import { renderWithRouter } from "@/test/renderWithRouter"
 
 import { EventForm, type EventFormValues } from "@/features/events/components/EventForm"
 import { CLOCK_TIME_ERROR } from "@/features/events/lib/clockTime"
@@ -504,6 +505,38 @@ describe("EventForm", () => {
       ).toBeInTheDocument()
     })
 
+    it("with request e-mails off in the settings, promises none and says where to turn them on (QA-A289)", async () => {
+      await renderWithRouter(
+        <QueryClientProvider client={new QueryClient()}>
+          <EventForm
+            catalog={catalog}
+            isSubmitting={false}
+            onSubmit={vi.fn()}
+            hasRequestEmailsOff
+          />
+        </QueryClientProvider>,
+      )
+
+      const email = screen.getByRole("checkbox", { name: "Posílat mi e-mail ke každé přihlášce" })
+      expect(email).toBeDisabled()
+      // what will be saved, shown as it is: turning the e-mails on later sends just that (review #696)
+      expect(email).not.toBeChecked()
+      expect(email).toHaveAccessibleDescription(
+        "E-maily o žádostech a přihláškách máš vypnuté v Nastavení.",
+      )
+      expect(screen.getByRole("link", { name: "Nastavení" })).toHaveAttribute(
+        "href",
+        "/profil/nastaveni",
+      )
+
+      await userEvent.click(screen.getByRole("radio", { name: /Schvaluji přihlášky/ }))
+
+      expect(screen.queryByText(/proto to vypnout nejde/)).toBeNull()
+      expect(screen.getByText(/Každá žádost ti přijde do upozornění\./)).toHaveTextContent(
+        "Každá žádost ti přijde do upozornění. E-maily o žádostech a přihláškách máš vypnuté v Nastavení.",
+      )
+    })
+
     it("isn't in a fellow group admin's edit: it is the organizer's (review #398)", async () => {
       const { onSubmit } = renderForm({
         mode: "edit",
@@ -891,6 +924,19 @@ describe("EventForm", () => {
 
     expect(await screen.findByText("Maximum nesmí být menší než minimum")).toBeInTheDocument()
     expect(screen.getByText("Termín musí být v budoucnosti")).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it("a date more than two years ahead can't be saved (QA-A029)", async () => {
+    const { onSubmit } = renderForm({
+      initialValues: {
+        startsAt: new Date(Date.now() + 3 * 365 * 86_400_000).toISOString(),
+      },
+    })
+
+    await submit()
+
+    expect(await screen.findByText("Termín může být nejvýš 2 roky dopředu")).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
   })
 

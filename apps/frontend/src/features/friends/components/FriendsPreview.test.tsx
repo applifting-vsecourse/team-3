@@ -143,6 +143,6 @@ describe("„Lidé, které znám“ on Můj profil (Figma B-05f, #307)", () => {
     const requests = await screen.findByRole("group", { name: "Žádosti o přátelství (1)" })
     await userEvent.click(within(requests).getByRole("button", { name: /^Přijmout/ }))
     await waitFor(() => expect(onRequestDecided).toHaveBeenCalled())
-    expect(api.post).toHaveBeenCalledWith("friends/p7")
+    expect(api.post).toHaveBeenCalledWith("friends/p7", { searchParams: { intent: "accept" } })
   })
 })

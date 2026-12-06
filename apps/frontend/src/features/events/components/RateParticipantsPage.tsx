@@ -12,6 +12,15 @@ import { RatingStars } from "@/components/RatingStars/RatingStars"
 import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
@@ -36,9 +45,11 @@ import { useRateParticipants } from "@/features/events/hooks/useRateParticipants
 import { formatUntilDay } from "@/features/events/lib/formatEvent"
 import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import {
+  applyCommonToAll,
   countUnsavedRatings,
   effectiveStars,
   initialForm,
+  ownRatedCount,
   reconcileRows,
   rowDescription,
   savedRows,
@@ -134,7 +145,9 @@ export function RateParticipantsPage({ eventId, viewerId, onSaved }: RatePartici
           />
         ) : query.data.participants.length === 0 ? (
           <RatingExplained title="Není koho hodnotit">
-            Na akci kromě tebe nikdo nebyl.{" "}
+            {event.offAppCount > 0
+              ? "Na akci byli kromě tebe jen lidé mimo aplikaci, ty se nehodnotí."
+              : "Na akci kromě tebe nikdo nebyl."}{" "}
             <Link
               to={ROUTES.eventDetail}
               params={{ eventId }}
@@ -329,30 +342,10 @@ function RateParticipantsForm({
                   : "Kdo nedostane vlastní komentář, uvidí u svého hodnocení tenhle."}
               </p>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              className="h-11 w-full"
-              onClick={() =>
-                setRows((current) =>
-                  current.map((row) =>
-                    row.isDeleted || row.isLeftOut
-                      ? row
-                      : {
-                          ...row,
-                          mode: "common",
-                          comment: "",
-                          isCommentOwn: false,
-                          isCommentOpen: false,
-                          isEdited: true,
-                        },
-                  ),
-                )
-              }
-            >
-              Použít pro všechny
-            </Button>
+            <ApplyToAllButton
+              ownCount={ownRatedCount(rows)}
+              onApply={() => setRows((current) => applyCommonToAll(current))}
+            />
           </section>
         </div>
         <section
@@ -587,5 +580,54 @@ function LoadError({ error, retry }: { error: Error | undefined; retry: () => vo
         Zkusit znovu
       </Button>
     </div>
+  )
+}
+
+const people = (count: number): string => (count === 1 ? "1 člověka" : `${count} lidí`)
+
+/**
+ * „Použít pro všechny“. When somebody has their own stars or comment, it asks first: applying
+ * overwrites them and there is no way back (QA-A039).
+ */
+function ApplyToAllButton({ ownCount, onApply }: { ownCount: number; onApply: () => void }) {
+  const [isOpen, setIsOpen] = useState(false)
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        className="h-11 w-full"
+        onClick={() => (ownCount > 0 ? setIsOpen(true) : onApply())}
+      >
+        Použít pro všechny
+      </Button>
+      <Dialog
+        open={isOpen}
+        onOpenChange={setIsOpen}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Přepsat vlastní hodnocení u {people(ownCount)}?</DialogTitle>
+            <DialogDescription>
+              Jejich vlastní hvězdičky a komentáře nahradí hodnocení pro všechny. Vrátit to nepůjde.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Zpět</Button>
+            </DialogClose>
+            <Button
+              onClick={() => {
+                onApply()
+                setIsOpen(false)
+              }}
+            >
+              Přepsat
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

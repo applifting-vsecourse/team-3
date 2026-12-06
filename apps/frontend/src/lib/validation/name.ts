@@ -2,10 +2,10 @@ import { z } from "zod"
 
 /**
  * #153, the same rule as the API's (shared/auth/domain/name-policy.ts): a name
- * has 2 to 60 characters — letters with their diacritics, a space, a hyphen,
+ * has 1 to 60 characters (QA-A033) — letters with their diacritics, a space, a hyphen,
  * an apostrophe and a dot. #346: a surname too, and a nickname (below).
  */
-export const NAME_MIN_LENGTH = 2
+export const NAME_MIN_LENGTH = 1
 export const NAME_MAX_LENGTH = 60
 
 // A decomposed accent comes as a separate mark; the apostrophe straight, or
@@ -40,7 +40,7 @@ export function nameProblem(name: string, part: NamePart = "firstName"): string 
       : `Znak „${stray}“ do ${of} nepatří. ${allowed}`
   }
   const length = [...name.trim()].length
-  if (length < NAME_MIN_LENGTH) return `${subject} musí mít aspoň 2 znaky.`
+  if (length < NAME_MIN_LENGTH) return `Vyplň ${subject.toLowerCase()}.`
   if (length > NAME_MAX_LENGTH) return `${subject} může mít nejvýš 60 znaků.`
   if (!LETTER.test(name)) return `${subject} musí obsahovat aspoň jedno písmeno.`
   return null

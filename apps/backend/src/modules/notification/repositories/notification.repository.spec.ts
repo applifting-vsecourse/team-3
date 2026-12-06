@@ -288,9 +288,16 @@ describe('NotificationRepository', () => {
       expect(prisma.participation.count).toHaveBeenCalledWith({
         where: { eventId: 'e1', status: 'approved' },
       });
-      // no time window: the mark is cleared once the event is full again
+      // not told yet, or told over 12 hours ago (QA-A023); a mark of the last 12 hours stays
       expect(prisma.eventWaitlist.updateMany).toHaveBeenCalledWith({
-        where: { eventId: 'e1', user: deliverable, notifiedAt: null },
+        where: {
+          eventId: 'e1',
+          user: deliverable,
+          OR: [
+            { notifiedAt: null },
+            { notifiedAt: { lt: new Date('2026-11-28T22:00:00.000Z') } },
+          ],
+        },
         data: { notifiedAt: now },
       });
       // only who this very delivery marked
@@ -375,7 +382,14 @@ describe('NotificationRepository', () => {
         jana,
       ]);
       expect(prisma.eventWaitlist.updateMany).toHaveBeenCalledWith({
-        where: { eventId: 'e1', user: deliverable, notifiedAt: null },
+        where: {
+          eventId: 'e1',
+          user: deliverable,
+          OR: [
+            { notifiedAt: null },
+            { notifiedAt: { lt: new Date('2026-11-28T23:00:00.000Z') } },
+          ],
+        },
         data: { notifiedAt: later },
       });
     });

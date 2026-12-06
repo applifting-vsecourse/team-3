@@ -30,13 +30,21 @@ function ProfileRoute() {
       bandActions={<BandInvite viewerId={user.id} />}
       // #67: a rating of me or my event that crosses the line goes to the superadmin
       renderRatingReport={(rating, role) =>
-        canReportRating({ authorId: rating.author.id }, user) ? (
+        // a deleted or blocked author is null (QA-A135): the comment is still shown, so it can
+        // still be reported, as on someone else's profile
+        canReportRating({ authorId: rating.author?.id ?? null }, user) ? (
           <ReportDialog
             targetType={role === "participant" ? "participant_rating" : "rating"}
             targetId={rating.id}
             label="Nahlásit"
             title="Nahlásit hodnocení"
-            triggerName={`Nahlásit hodnocení od ${personLabel(rating.author)}`}
+            triggerName={`Nahlásit hodnocení od ${
+              rating.author
+                ? personLabel(rating.author)
+                : role === "participant"
+                  ? "organizátora"
+                  : "účastníka"
+            }`}
             quote={rating.comment}
             stars={{ stars: rating.stars }}
             className="-ml-2"
