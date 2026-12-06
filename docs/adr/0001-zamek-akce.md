@@ -1,0 +1,25 @@
+# 0001 – Přihlášky, žádosti a úpravy akce serializuje zámek řádku akce
+
+Stav: přijato (zapsáno zpětně, #594).
+
+## Kontext
+
+Kapacita je pravidlo napříč řádky: počet schválených přihlášek proti `maxParticipants` (a minimum, schvalování, čekací listina). Dva požadavky naráz, třeba dvě přihlášení na poslední místo nebo odhlášení a schválení téže žádosti, by oba přečetly stejný stav a oba zapsaly. Unikátní klíč (`eventId_userId`) hlídá jen duplicitu jedné dvojice, ne součet.
+
+## Rozhodnutí
+
+Každá operace, která z počtu nebo stavu přihlášek rozhoduje nebo ho mění, běží v transakci a první věc udělá `SELECT 1 FROM "event" WHERE "id" = … FOR UPDATE`. Týká se `join` a `joinWaitlist` (přes `readJoinStateLocked`), `leave`, `removeParticipant`, `decideRequests`, `updateEvent`, `replaceImage` a `createMessage` v `EventRepository`. Pravidlo se rozhoduje čistou funkcí (`decideJoin`, `decideRequests`, `decideWaitlist`, `decideUpdate`) nad stavem přečteným pod zámkem; funkce je bez databáze a testuje se jednotkově, zámek jen zaručuje, že stav, nad kterým rozhodla, platí do commitu.
+
+U akce skupiny se před zámkem akce čte řádek členství s `FOR SHARE` (#266, #63): kdo se zrovna stává členem nebo je blokován, buď počká na přihlášení a pak je z akce stažen, nebo ho přihlášení uvidí. **Pořadí zámků je vždy členství, pak akce**, ať se dvě transakce nezamknou navzájem.
+
+## Důsledky
+
+- Operace na téže akci se řadí za sebe; na různých akcích se neblokují. Zámek drží jen krátkou transakci, žádné volání ven (e-mail se plánuje až po commitu přes `NotificationService.notify`).
+- Nová operace, která mění přihlášky nebo kapacitu, musí zámek vzít také a rozhodnout nad stavem přečteným po něm. Přečíst stav před transakcí a pak zapsat je přesně ta chyba, kterou zámek zavírá.
+- Souběh se v CI zkouší jen nad mockem Prismy (pořadí zámku před čtením). Skutečný souběh na databázi je cíl rozšíření testu hlavního toku (#467).
+
+## Zvažované jinak
+
+- **Optimistický zámek / verze řádku:** při konfliktu opakovat. Víc kódu na každé volání a pro zápis na poslední místo stejně potřebuje serializaci.
+- **Serializable izolace transakcí:** Postgres by konflikt odmítl chybou a opakovat by musela aplikace; zámek je jednodušší a čitelnější.
+- **Počítadlo kapacity ve sloupci:** další údaj, který se může rozejít s přihláškami.
