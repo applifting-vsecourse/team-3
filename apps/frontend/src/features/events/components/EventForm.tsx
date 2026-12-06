@@ -754,10 +754,10 @@ export function EventForm({
                       <FormLabel>Minimum</FormLabel>
                       <FormControl>
                         <Input
-                          type="number"
+                          // text, not number: „10-12“ or „15+“ stays what was typed and gets
+                          // „Zadej celé číslo“, never silently „bez omezení“ or 0 (QA-A422, GOV.UK)
+                          type="text"
                           inputMode="numeric"
-                          min={1}
-                          max={EVENT_MAX_PARTICIPANTS}
                           placeholder="např. 4"
                           className="h-11"
                           {...field}
@@ -775,10 +775,10 @@ export function EventForm({
                       <FormLabel>Maximum</FormLabel>
                       <FormControl>
                         <Input
-                          type="number"
+                          // text, not number: „10-12“ or „15+“ stays what was typed and gets
+                          // „Zadej celé číslo“, never silently „bez omezení“ or 0 (QA-A422, GOV.UK)
+                          type="text"
                           inputMode="numeric"
-                          min={1}
-                          max={EVENT_MAX_PARTICIPANTS}
                           placeholder="bez omezení"
                           className="h-11"
                           {...field}
@@ -799,10 +799,10 @@ export function EventForm({
                     <div className="grid grid-cols-2 gap-3">
                       <FormControl>
                         <Input
-                          type="number"
+                          // text, not number: „10-12“ or „15+“ stays what was typed and gets
+                          // „Zadej celé číslo“, never silently „bez omezení“ or 0 (QA-A422, GOV.UK)
+                          type="text"
                           inputMode="numeric"
-                          min={0}
-                          max={EVENT_MAX_PARTICIPANTS}
                           placeholder="0"
                           className="h-11"
                           {...field}
