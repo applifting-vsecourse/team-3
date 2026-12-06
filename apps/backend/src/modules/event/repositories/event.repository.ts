@@ -1072,6 +1072,15 @@ export class EventRepository {
    * active, `blocked` when an admin blocked them (#63) — they see none of
    * the group's events — and null for a pending or no membership.
    */
+  /** Whether the group exists at all, for its events' 404 like its detail's (QA-A067). */
+  async groupExists(groupId: string): Promise<boolean> {
+    const group = await this.prisma.group.findUnique({
+      where: { id: groupId },
+      select: { id: true },
+    });
+    return group !== null;
+  }
+
   async findGroupStanding(
     groupId: string,
     userId: string,
