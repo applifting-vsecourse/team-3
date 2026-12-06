@@ -1,0 +1,72 @@
+import {
+  normaliseSearch,
+  type EventFilter,
+  type GroupFilter,
+  type UserFilter,
+} from '@/modules/admin/domain/directory';
+import {
+  AdminDirectoryRepository,
+  type AdminEventDetail,
+  type AdminUserDetail,
+  type DirectoryEvent,
+  type DirectoryGroup,
+  type DirectoryPage,
+  type DirectoryUser,
+} from '@/modules/admin/repositories/admin-directory.repository';
+import { Injectable, NotFoundException } from '@nestjs/common';
+
+type ListQuery<Filter> = { filter: Filter; q?: string; page: number };
+
+/** „Akce a lidé“ (#353): the lists and the panels, with the time and what is not found. */
+@Injectable()
+export class AdminDirectoryService {
+  constructor(private readonly directory: AdminDirectoryRepository) {}
+
+  async summary(): Promise<{ openReports: number }> {
+    return { openReports: await this.directory.openReportCount() };
+  }
+
+  events(
+    query: ListQuery<EventFilter>,
+  ): Promise<DirectoryPage<DirectoryEvent, EventFilter>> {
+    return this.directory.listEvents(
+      query.filter,
+      normaliseSearch(query.q),
+      query.page,
+      new Date(),
+    );
+  }
+
+  users(
+    query: ListQuery<UserFilter>,
+  ): Promise<DirectoryPage<DirectoryUser, UserFilter>> {
+    return this.directory.listUsers(
+      query.filter,
+      normaliseSearch(query.q),
+      query.page,
+      new Date(),
+    );
+  }
+
+  groups(
+    query: ListQuery<GroupFilter>,
+  ): Promise<DirectoryPage<DirectoryGroup, GroupFilter>> {
+    return this.directory.listGroups(
+      query.filter,
+      normaliseSearch(query.q),
+      query.page,
+    );
+  }
+
+  async event(id: string): Promise<AdminEventDetail> {
+    const detail = await this.directory.eventDetail(id);
+    if (!detail) throw new NotFoundException('Akce neexistuje.');
+    return detail;
+  }
+
+  async user(id: string): Promise<AdminUserDetail> {
+    const detail = await this.directory.userDetail(id, new Date());
+    if (!detail) throw new NotFoundException('Uživatel neexistuje.');
+    return detail;
+  }
+}

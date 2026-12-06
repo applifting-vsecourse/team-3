@@ -26,3 +26,16 @@ Nahlásit (`POST /api/reports`), kdo co smí nahlásit a co se ukládá popisuje
 - `POST /api/admin/reports/:id/resolve`: vyřešeno (`status = resolved`, `resolvedAt`, `resolvedById`); podruhé 409 `REPORT_NOT_OPEN`. Pak může stejný člověk nahlásit totéž znovu.
 
 Export dat a smazání účtu: viz [`modules/report/README.md`](../report/README.md#osobní-údaje).
+
+## Akce a lidé (#353)
+
+Záložka Správy podle návrhu Adely (schválil PO): všechny akce, skupiny a lidé, i deaktivovaní a zablokovaní, s tím, co potřebuje pozornost. Jen čte; zásahy mají své endpointy výše. Logika filtrů a stránkování je v `domain/directory.ts` (čisté funkce s testy), dotazy v `AdminDirectoryRepository`.
+
+- `GET /api/admin/summary`: `{ openReports }` – počet otevřených nahlášení pro odznak u „Správa“ v liště.
+- `GET /api/admin/events?filter=&q=&page=`: akce kromě smazaných, 20 na stránku. `filter`: `all`, `published`, `hidden`, `cancelled`, `reported` (otevřené nahlášení). `q` hledá v názvu, adrese, lokalitě a přezdívce i jménu organizátora. Pořadí: nahlášené nahoře, pak nejbližší termín (nadcházející od nejbližší, pak proběhlé od nejnovější). Každá akce má souhrn otevřených nahlášení (počet a důvody, `fraud` jako spam) a u deaktivované kdy a kdo; `counts` jsou počty pro všechny filtry se stejným hledáním.
+- `GET /api/admin/events/:id`: panel akce – navíc adresa, organizátor (od kdy, kolik akcí a skupin, jeho další deaktivované akce), otevřená nahlášení s textem a nahlašujícím a historie zásahů na akci. Smazaná akce 404.
+- `GET /api/admin/users?filter=&q=&page=`: účty kromě smazaných. `filter`: `all`, `active`, `blocked`, `reported`, `new` (posledních 7 dní). `reported` a pole `attention` počítají otevřená nahlášení na uživatele i na to, za co odpovídá: jeho akce, skupiny, které spravuje, a hodnocení, která napsal (hodnocení účastníka píše organizátor). Nahoře ti s nahlášením, pak nejnovější.
+- `GET /api/admin/users/:id`: panel uživatele – co pořádá (akce od 30 dnů zpět) a spravuje, s počtem otevřených nahlášení, nahlášení profilu, počet odeslaných nahlášení a historie zásahů na něj i jeho akce a skupiny.
+- `GET /api/admin/groups?filter=&q=&page=`: všechny skupiny, i neaktivní. `filter`: `all`, `active`, `inactive`, `reported`; `q` v názvu a lokalitě. Nahlášené nahoře, pak podle názvu.
+
+Lidé jsou tu celým jménem jako ve frontě nahlášení: superadmin je jediný, kdo ho u všech vidí.
