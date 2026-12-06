@@ -4,8 +4,8 @@ import {
   UserModerationDecision,
 } from '@/modules/admin/domain/user-moderation';
 import {
+  answeredOpenTargets,
   closeOpenReports,
-  type ReportTarget,
 } from '@/modules/admin/repositories/report-resolution';
 import { Injectable } from '@nestjs/common';
 
@@ -22,8 +22,8 @@ export class UserModerationRepository {
 
   /**
    * Blocks the user, ends their sessions, writes `block_user` with the reason and resolves the
-   * open reports of the profile (#71), and of `alsoResolves`: the event, group or rating whose
-   * reports led to blocking its organizer, admin or author („Zablokovat organizátora“).
+   * open reports of the profile and of everything they answer for (#71, Figma S-02ud: „…nebo
+   * blokací vyřídíš všechna“): their events, the groups they run, the ratings they wrote.
    */
   async blockUser(
     userId: string,
@@ -31,7 +31,6 @@ export class UserModerationRepository {
     reason: string,
     now: Date,
     decide: Decide,
-    alsoResolves: readonly ReportTarget[] = [],
   ): Promise<UserModerationDecision | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
@@ -60,7 +59,10 @@ export class UserModerationRepository {
       });
       await closeOpenReports(
         tx,
-        [{ targetType: 'user', targetId: userId }, ...alsoResolves],
+        [
+          { targetType: 'user', targetId: userId },
+          ...(await answeredOpenTargets(tx, userId)),
+        ],
         'resolved',
         adminId,
         now,

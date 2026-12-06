@@ -29,7 +29,6 @@ describe('UserModerationService (PO 26. 11.)', () => {
       'spam',
       now,
       expect.any(Function),
-      [],
     );
   });
 

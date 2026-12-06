@@ -27,6 +27,7 @@ const setup = (
   ) => run(prisma)) as never);
   prisma.user.findUnique.mockResolvedValue(user as never);
   prisma.report.updateMany.mockResolvedValue({ count: 0 });
+  prisma.report.findMany.mockResolvedValue([]);
   return { prisma, repository: new UserModerationRepository(prisma) };
 };
 
@@ -34,19 +35,35 @@ const active: Row = { role: 'user', blockedAt: null, deletedAt: null };
 const blocked: Row = { role: 'user', blockedAt: now, deletedAt: null };
 
 describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
-  it('resolves the profile’s open reports and those of the target the block comes from (#71)', async () => {
+  it('resolves the open reports of the profile and of everything they answer for (#71)', async () => {
     const { prisma, repository } = setup(active);
-
-    await repository.blockUser('u1', 'admin1', 'Spam', now, decideBlock, [
+    prisma.report.findMany.mockResolvedValue([
       { targetType: 'event', targetId: 'e1' },
-    ]);
+      { targetType: 'event', targetId: 'someone-elses' },
+      { targetType: 'group', targetId: 'g1' },
+      { targetType: 'participant_rating', targetId: 'pr1' },
+    ] as never);
+    prisma.event.findMany.mockResolvedValue([{ id: 'e1' }] as never);
+    prisma.groupMember.findMany.mockResolvedValue([{ groupId: 'g1' }] as never);
+    prisma.rating.findMany.mockResolvedValue([]);
+    prisma.participantRating.findMany.mockResolvedValue([
+      { id: 'pr1' },
+    ] as never);
 
+    await repository.blockUser('u1', 'admin1', 'Spam', now, decideBlock);
+
+    expect(prisma.event.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['e1', 'someone-elses'] }, organizerUserId: 'u1' },
+      select: { id: true },
+    });
     expect(prisma.report.updateMany).toHaveBeenCalledWith({
       where: {
         status: 'open',
         OR: [
           { targetType: 'user', targetId: 'u1' },
           { targetType: 'event', targetId: 'e1' },
+          { targetType: 'group', targetId: 'g1' },
+          { targetType: 'participant_rating', targetId: 'pr1' },
         ],
       },
       data: { status: 'resolved', resolvedAt: now, resolvedById: 'admin1' },
