@@ -505,6 +505,42 @@ describe('EventRepository.join', () => {
       expect(prisma.participation.upsert).not.toHaveBeenCalled();
     });
 
+    it('an active admin of the group is told to decideJoin, they join as the organizer does (QA-A085)', async () => {
+      const { prisma } = setup(2);
+      membersOnly(prisma, [{ status: 'active', role: 'admin' }] as never);
+      const decide = jest
+        .fn()
+        .mockReturnValue({ ok: true, status: 'approved' });
+
+      await new EventRepository(prisma, premiumOn).join(
+        'e1',
+        'u9',
+        null,
+        decide,
+      );
+
+      expect(decide).toHaveBeenCalledWith(
+        expect.objectContaining({ isGroupAdmin: true, isOrganizer: false }),
+      );
+    });
+
+    it('a member is no admin, their request waits for approval as before', async () => {
+      const { prisma } = setup(2);
+      membersOnly(prisma, [{ status: 'active', role: 'member' }] as never);
+      const decide = jest.fn().mockReturnValue({ ok: true, status: 'pending' });
+
+      await new EventRepository(prisma, premiumOn).join(
+        'e1',
+        'u9',
+        null,
+        decide,
+      );
+
+      expect(decide).toHaveBeenCalledWith(
+        expect.objectContaining({ isGroupAdmin: false }),
+      );
+    });
+
     it('the organizer needs no membership: nothing is locked for it', async () => {
       const { prisma } = setup(2);
       membersOnly(prisma, [], 'u9');
@@ -872,10 +908,26 @@ describe('EventRepository: the waitlist is told again once the event is full (re
     }
     return prisma;
   };
+  // who was told in the last 12 hours stays marked (QA-A023)
   const rearmed = {
-    where: { eventId: 'e1', notifiedAt: { not: null } },
+    where: { eventId: 'e1', notifiedAt: { lt: expect.any(Date) } },
     data: { notifiedAt: null },
   };
+
+  it('keeps the marks of the last 12 hours: leaving and joining back is no news (QA-A023)', async () => {
+    const prisma = setup([5, 6]);
+    const before = Date.now();
+    await new EventRepository(prisma, premiumOn).join('e1', 'u9', null, () => ({
+      ok: true,
+      status: 'approved',
+    }));
+    const [args] = prisma.eventWaitlist.updateMany.mock.calls[0]!;
+    const cutoff = (args as { where: { notifiedAt: { lt: Date } } }).where
+      .notifiedAt.lt;
+    const hours = (before - cutoff.getTime()) / 3_600_000;
+    expect(hours).toBeGreaterThan(11.99);
+    expect(hours).toBeLessThan(12.01);
+  });
 
   it('a join taking the last place clears notifiedAt, in the same transaction', async () => {
     const prisma = setup([5, 6]);

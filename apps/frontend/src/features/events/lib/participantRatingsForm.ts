@@ -183,3 +183,29 @@ export function rowDescription(row: ParticipantRow): string {
       : " bez komentáře"
   return `${row.isEdited ? "Upraveno" : "Uloženo"}: ${starsWord(row.stars)}${comment}`
 }
+
+/** Rows „Použít pro všechny“ changes: everybody still rated, not the removed or left out. */
+const isApplicable = (row: ParticipantRow): boolean => !row.isDeleted && !row.isLeftOut
+
+/**
+ * How many of them have their own stars or their own comment (QA-A039): „Použít pro všechny“
+ * would overwrite those, so the page asks first, as Google Sheets does before overwriting
+ * filled cells.
+ */
+export const ownRatedCount = (rows: readonly ParticipantRow[]): number =>
+  rows.filter((row) => isApplicable(row) && (row.mode === "own" || row.isCommentOwn)).length
+
+/** „Použít pro všechny“: every applicable row takes the common stars and comment. */
+export const applyCommonToAll = (rows: readonly ParticipantRow[]): ParticipantRow[] =>
+  rows.map((row) =>
+    isApplicable(row)
+      ? {
+          ...row,
+          mode: "common",
+          comment: "",
+          isCommentOwn: false,
+          isCommentOpen: false,
+          isEdited: true,
+        }
+      : row,
+  )
