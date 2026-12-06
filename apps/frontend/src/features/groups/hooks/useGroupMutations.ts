@@ -171,11 +171,14 @@ export function useTransferAdmin(groupId: string) {
   return useMutation({
     mutationFn: (userId: string) =>
       api.post(`groups/${groupId}/members/${encodeURIComponent(userId)}/admin`),
-    onSettled: () =>
+    // handed over: the former admin may no longer read the members (QA-A331), so not those;
+    // refused (they left meanwhile): still the admin, the members are read again, so the one who
+    // left isn't offered again (QA-A344)
+    onSettled: (_data, error) =>
       Promise.all([
         queryClient.invalidateQueries({
           queryKey: groupKeys.detail(groupId),
-          predicate: (query) => query.queryKey[3] !== "members",
+          predicate: (query) => error !== null || query.queryKey[3] !== "members",
         }),
         queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: HOME_KEY }),
