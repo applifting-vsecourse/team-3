@@ -333,6 +333,8 @@ type EventFormProps = {
   initialImageSrc?: string | null
   isSubmitting: boolean
   errorMessage?: string | null
+  /** Whether something typed is unsaved, for the page's UnsavedChangesGuard (QA-A103). */
+  onDirtyChange?: (isDirty: boolean) => void
   /** `image`: what to do with the event's own image after saving it (#77). */
   onSubmit: (input: EventInput, image: ImageChange) => void | Promise<void>
 }
@@ -355,6 +357,7 @@ export function EventForm({
   initialImageSrc,
   isSubmitting,
   errorMessage,
+  onDirtyChange,
   onSubmit,
 }: EventFormProps) {
   const placeLabelId = useId()
@@ -420,6 +423,16 @@ export function EventForm({
       draftRef.current = null
     }
   }, [draftRef, form])
+
+  // saving, or saved: leaving then loses nothing (the page goes on to the event itself)
+  const hasUnsaved =
+    form.formState.isDirty &&
+    !form.formState.isSubmitting &&
+    !form.formState.isSubmitSuccessful &&
+    !isSubmitting
+  useEffect(() => {
+    onDirtyChange?.(hasUnsaved)
+  }, [hasUnsaved, onDirtyChange])
 
   const formRef = useRevealFormErrors(form, errorMessage)
   // the page's request, or its own work before it (a copied photo's download, PO-11): one submit
