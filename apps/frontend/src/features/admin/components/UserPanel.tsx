@@ -129,6 +129,8 @@ export function UserPanel({ viewerId, userId, search, actions }: UserPanelProps)
               </Link>
             </Button>
           )}
+          {/* Figma S-02ud: under the profile, before what they run */}
+          {answered ? <p className="text-sm text-muted-foreground">{answered}</p> : null}
           <PanelSection title="Co pořádá a spravuje">
             {user.runs.length === 0 ? (
               <p className="text-sm text-muted-foreground">Žádnou akci ani skupinu.</p>
@@ -171,7 +173,6 @@ export function UserPanel({ viewerId, userId, search, actions }: UserPanelProps)
                 ))}
               </ul>
             )}
-            {answered ? <p className="text-sm">{answered}</p> : null}
           </PanelSection>
           <PanelSection title="Nahlášení profilu">
             {/* Figma S-02ud: „Žádné. Odeslaná nahlášení: 0.“ on one line */}
