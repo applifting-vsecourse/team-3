@@ -122,6 +122,30 @@ describe("FriendshipAction (Figma B-07 · Stavy tlačítka přátelství, #307)"
     expect(api.delete).toHaveBeenCalledWith("friends/petra")
   })
 
+  it("friends in the band (N46): an icon, „Jste přátelé“ over the menu, reporting beside removing", async () => {
+    const onReport = vi.fn()
+    await renderWithRouter(
+      <QueryClientProvider client={new QueryClient()}>
+        <FriendshipAction
+          userId="petra"
+          name="Petra Nováková"
+          state="friends"
+          signInFrom="/uzivatele/petra"
+          isInBand
+          onReport={onReport}
+        />
+      </QueryClientProvider>,
+    )
+
+    const icon = screen.getByRole("button", { name: "Přátelé – možnosti" })
+    expect(icon).not.toHaveTextContent("Přátelé")
+    await userEvent.click(icon)
+    expect(screen.getByText("Jste přátelé")).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: "Odebrat z přátel" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("menuitem", { name: "Nahlásit uživatele" }))
+    expect(onReport).toHaveBeenCalledOnce()
+  })
+
   it("a refusal says why in the API's words", async () => {
     api.post.mockReturnValue({ json: () => Promise.reject(new Error("Žádost už je odeslaná.")) })
     await show("none")

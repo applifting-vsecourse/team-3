@@ -5,6 +5,7 @@ import { Ban, ExternalLink, EyeOff, RefreshCw } from "lucide-react"
 import { ROUTES } from "@/app/routes"
 import { ActivityPhoto } from "@/components/ActivityPhoto/ActivityPhoto"
 import { BackLink, type BackLinkProps } from "@/components/BackLink/BackLink"
+import type { Crumb } from "@/components/Breadcrumbs/Breadcrumbs"
 import { CapacityBar } from "@/components/CapacityBar/CapacityBar"
 import { DateTile } from "@/components/DateTile/DateTile"
 import { HappeningStamp } from "@/components/HappeningStamp/HappeningStamp"
@@ -57,6 +58,19 @@ export const EVENTS_BACK: EventBack = {
   label: "Akce",
 }
 
+/**
+ * Where the event sits (N27): a group's event under its group, any other under Akce — the
+ * event itself is the title right under them.
+ */
+export function eventCrumbs(event: Pick<EventDetail, "group">): Crumb[] {
+  return event.group
+    ? [
+        { label: "Skupiny", to: ROUTES.groups },
+        { label: event.group.name, to: ROUTES.groupDetail, params: { groupId: event.group.id } },
+      ]
+    : [{ label: "Akce", to: ROUTES.events }]
+}
+
 type EventDetailViewProps = {
   event?: EventDetail
   isLoading?: boolean
@@ -66,8 +80,12 @@ type EventDetailViewProps = {
   onRetry?: () => void
   /** The join / leave action (B-032): in the panel on desktop, in the bar above the navigation on a phone; the page builds it. */
   participation?: ReactNode
-  /** The organizer's and the superadmin's actions, e.g. „Zrušit akci“ (#52), „Deaktivovat“ (#308); the page builds them. */
+  /** The organizer's and the superadmin's actions in the panel, „Zopakovat akci“ (#534), „Deaktivovat“ (#308); the page builds them. */
   organizerActions?: ReactNode
+  /** „Upravit akci“ beside the title in the band (N39); the page builds it. */
+  editAction?: ReactNode
+  /** „Zrušit akci“ alone at the bottom of the content (N39, #52); the page builds it. */
+  cancelSection?: ReactNode
   /** For tests; the event is over once its end (or, without one, its start) is past it. */
   now?: Date
   /** For a group's event, the group's card and admins under „Pořádá“ (A-05g); the page builds it. */
@@ -108,6 +126,8 @@ export function EventDetailView({
   onRetry,
   participation,
   organizerActions,
+  editAction,
+  cancelSection,
   now = new Date(),
   organizerGroup,
   viewerId,
@@ -183,8 +203,9 @@ export function EventDetailView({
   const band = (
     <PageBand
       variant="detail"
-      back={EVENTS_BACK}
+      breadcrumbs={eventCrumbs(event)}
       title={event.title}
+      action={editAction}
       eyebrow={
         <BandActivity
           activity={event.activity}
@@ -379,6 +400,7 @@ export function EventDetailView({
               {messages}
               {participants}
               {organizer}
+              {cancelSection}
               {report}
             </div>
             {/* Figma: Panel akce — the buttons first, „Sdílet odkaz“ among them, the action's
@@ -465,6 +487,7 @@ export function EventDetailView({
         {messages}
         {participants}
         {organizer}
+        {cancelSection}
         {report}
         {/* Figma: Lišta s akcí — above the bottom navigation, it stays while
             scrolling; empty (a cancelled event for a visitor) it isn't drawn */}
@@ -559,7 +582,8 @@ function EventOrganizer({ event, group }: { event: EventDetail; group?: ReactNod
       >
         Pořádá
       </h2>
-      <div className="border-b border-border py-3">
+      {/* N39: no line under the person (Figma Person row) */}
+      <div className="py-3">
         {/* „Pořádá“ above already names the role, and every organizer has a
             verified e-mail (VerifiedUserGuard), so the second line says only
             what the viewer can't tell otherwise: who decides on a request.

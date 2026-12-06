@@ -79,14 +79,10 @@ describe("GroupManagement", () => {
     const user = userEvent.setup()
     await renderManagement()
 
-    // only members get the action, not the admin
-    expect(
-      screen.queryByRole("button", { name: "Předat správcovství: Tomáš Dvořák" }),
-    ).not.toBeInTheDocument()
-    await user.click(
-      await screen.findByRole("button", { name: "Předat správcovství: Ondřej Procházka" }),
-    )
+    // N39: one entry under the members; the only member (not the admin) is picked already
+    await user.click(await screen.findByRole("button", { name: "Předat správcovství…" }))
     const dialog = await screen.findByRole("dialog", { name: "Předat správcovství?" })
+    expect(within(dialog).queryByRole("radiogroup")).not.toBeInTheDocument()
     expect(dialog).toHaveTextContent("Ondřej Procházka bude správce skupiny a ty běžný člen.")
     expect(api.post).not.toHaveBeenCalled()
 
@@ -97,13 +93,43 @@ describe("GroupManagement", () => {
     )
   })
 
+  it("with more members the dialog asks to whom, the admins aren't offered (N39)", async () => {
+    const user = userEvent.setup()
+    api.get.mockReturnValue({
+      json: () =>
+        Promise.resolve({
+          ...members,
+          members: [
+            ...members.members,
+            { ...members.members[1], userId: "u-filip", nickname: "Filip Pokorný" },
+          ],
+        }),
+    })
+    await renderManagement()
+
+    await user.click(await screen.findByRole("button", { name: "Předat správcovství…" }))
+    const dialog = await screen.findByRole("dialog", { name: "Předat správcovství?" })
+    const choice = within(dialog).getByRole("radiogroup", { name: "Komu předat správcovství" })
+    expect(
+      within(choice)
+        .getAllByRole("radio")
+        .map((radio) => radio.id),
+    ).toEqual(["transfer-u-ondrej", "transfer-u-filip"])
+    expect(within(dialog).getByRole("button", { name: "Předat správcovství" })).toBeDisabled()
+
+    await user.click(within(choice).getByRole("radio", { name: "Filip Pokorný" }))
+    await user.click(within(dialog).getByRole("button", { name: "Předat správcovství" }))
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("groups/g-florbal/members/u-filip/admin"),
+    )
+  })
+
   it("„Ponechat“ hands nothing over", async () => {
     const user = userEvent.setup()
     await renderManagement()
 
-    await user.click(
-      await screen.findByRole("button", { name: "Předat správcovství: Ondřej Procházka" }),
-    )
+    await user.click(await screen.findByRole("button", { name: "Předat správcovství…" }))
     await user.click(await screen.findByRole("button", { name: "Ponechat" }))
 
     expect(api.post).not.toHaveBeenCalled()

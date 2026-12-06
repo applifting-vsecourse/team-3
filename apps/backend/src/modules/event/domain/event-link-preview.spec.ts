@@ -63,53 +63,39 @@ describe('event link preview (#511)', () => {
     expect(metaOf(html, 'twitter:card')).toBe('summary_large_image');
   });
 
-  it('its own photo, as an absolute URL on the same origin', () => {
-    const html = eventPreviewHtml({
-      ...urls,
-      id: ID,
-      event: event({ imageKey: 'b1c2d3e4-0000-4000-8000-000000000001' }),
-    });
-
-    expect(metaOf(html, 'og:image')).toBe(
-      'https://hobbyhub.test/api/images/b1c2d3e4-0000-4000-8000-000000000001',
-    );
-    expect(metaOf(html, 'twitter:image')).toBe(metaOf(html, 'og:image'));
-    expect(metaOf(html, 'og:image:alt')).toBe('Volejbal na Mírovém');
-    // an uploaded photo keeps its own shape: no made-up size
-    expect(metaOf(html, 'og:image:width')).toBeUndefined();
-  });
-
-  it('no upload: its activity’s photo, as the event card has it, 960 × 640', () => {
+  it('the card drawn for it (N44): JPEG 1200 × 630 from the API, with a fingerprint', () => {
     const html = eventPreviewHtml({ ...urls, id: ID, event: event() });
 
-    expect(metaOf(html, 'og:image')).toBe(
-      'https://hobbyhub.test/og/aktivity/volejbal.webp',
+    expect(metaOf(html, 'og:image')).toMatch(
+      new RegExp(
+        `^https://hobbyhub\\.test/api/events/${ID}/preview-image\\?v=[0-9a-f]{10}$`,
+      ),
     );
     expect(metaOf(html, 'twitter:image')).toBe(metaOf(html, 'og:image'));
-    expect(metaOf(html, 'og:image:type')).toBe('image/webp');
-    expect(metaOf(html, 'og:image:width')).toBe('960');
-    expect(metaOf(html, 'og:image:height')).toBe('640');
-    expect(metaOf(html, 'og:image:alt')).toBe('Volejbal');
-  });
-
-  it('no upload and an activity without a photo yet: the site’s picture, 1200 × 630', () => {
-    const html = eventPreviewHtml({
-      ...urls,
-      id: ID,
-      event: event({
-        activity: { ...event().activity, slug: 'nova-aktivita' },
-      }),
-    });
-
-    expect(metaOf(html, 'og:image')).toBe(
-      'https://hobbyhub.test/og-hobbyhub.png',
-    );
-    expect(metaOf(html, 'og:image:type')).toBe('image/png');
+    expect(metaOf(html, 'og:image:type')).toBe('image/jpeg');
     expect(metaOf(html, 'og:image:width')).toBe('1200');
     expect(metaOf(html, 'og:image:height')).toBe('630');
-    expect(metaOf(html, 'og:image:alt')).toBe(
-      'Logo HobbyHub na zeleném pozadí',
-    );
+    expect(metaOf(html, 'og:image:alt')).toBe('Volejbal na Mírovém');
+  });
+
+  it('a new count, a new photo or a new title: a new address, so chat apps fetch it again', () => {
+    const image = (overrides: Partial<EventPreviewFacts>) =>
+      metaOf(
+        eventPreviewHtml({ ...urls, id: ID, event: event(overrides) }),
+        'og:image',
+      );
+
+    const base = image({});
+    expect(image({})).toBe(base);
+    expect(
+      image({
+        capacity: { ...event().capacity, approvedCount: 5, missingToMin: 1 },
+      }),
+    ).not.toBe(base);
+    expect(
+      image({ imageKey: 'b1c2d3e4-0000-4000-8000-000000000001' }),
+    ).not.toBe(base);
+    expect(image({ title: 'Volejbal v hale' })).not.toBe(base);
   });
 
   it.each([
@@ -207,7 +193,9 @@ describe('event link preview (#511)', () => {
 
     // a crawler that follows it gets this page again, with the same og:url: the chain ends
     expect(metaOf(html, 'og:url')).toBe(`https://hobbyhub.test/akce/${ID}`);
-    expect(html).not.toContain('/api/events');
+    // the API appears only as the picture's address (N44), never as a link to follow
+    expect(html).not.toContain(`/api/events/${ID}/preview"`);
+    expect(html).not.toMatch(/url=[^"]*\/api\//);
   });
 
   it('a person goes on to the event with z=nahled, which nginx never sends back here', () => {

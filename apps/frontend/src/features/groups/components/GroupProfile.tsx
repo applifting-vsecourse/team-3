@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import { ROUTES } from "@/app/routes"
 import { ActivityPhoto } from "@/components/ActivityPhoto/ActivityPhoto"
 import type { BackLinkProps } from "@/components/BackLink/BackLink"
+import { CardTag } from "@/components/CardTag/CardTag"
 import { BandActivity } from "@/components/PageBand/BandActivity"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { SubBar } from "@/components/PageBand/SubBar"
@@ -78,10 +79,12 @@ export function GroupProfile({
   ) : null
 
   const line = groupBandLine(group)
+  const isMember =
+    group.viewerMembership?.status === "active" && group.viewerMembership.role === "member"
   const band = (
     <PageBand
       variant="detail"
-      back={GROUPS_BACK}
+      breadcrumbs={[{ label: "Skupiny", to: ROUTES.groups }]}
       title={group.name}
       eyebrow={
         <BandActivity
@@ -93,6 +96,13 @@ export function GroupProfile({
     >
       {/* a phone keeps the line in the band too (A-08), unlike the event detail */}
       {isDesktop ? null : <p className="text-body text-on-hero-muted">{line}</p>}
+      {/* N1: the member's state is a tag in the band, the bar keeps only what to do */}
+      {isMember ? (
+        <CardTag
+          kind="member"
+          className="w-fit border-on-hero-muted text-on-hero"
+        />
+      ) : null}
     </PageBand>
   )
   // its own photo (#77), or the activity's
