@@ -210,12 +210,17 @@ export function ParticipationAction({
             to={ROUTES.login}
             search={{ from: signInFrom }}
           >
-            Přihlásit se na akci
+            {event.approvalMode === "approval" ? "Poslat žádost o účast" : "Přihlásit se na akci"}
           </Link>
         </Button>
         {/* Figma A-05d; sign-up keeps the way back too (B-012). One line: the button already
-            says an account is needed, and the phone's bar took ~180 px with two (#469) */}
-        <Note>Po přihlášení nebo registraci tě vrátíme sem.</Note>
+            says an account is needed, and the phone's bar took ~180 px with two (#469). With
+            approval it is a request, as the home page's panel says (QA-A007) */}
+        <Note>
+          {event.approvalMode === "approval"
+            ? "Organizátor schvaluje účast. Po přihlášení tě vrátíme sem."
+            : "Po přihlášení nebo registraci tě vrátíme sem."}
+        </Note>
       </Row>
     )
   }

@@ -236,6 +236,17 @@ describe("ParticipationAction", () => {
     expect(link).toHaveAttribute("href", "/login?from=%2Fakce%2Fe1")
   })
 
+  it("with approval a visitor is offered the request, not a place (QA-A007)", async () => {
+    await renderAction({ approvalMode: "approval" }, { viewer: null })
+
+    const link = screen.getByRole("link", { name: "Poslat žádost o účast" })
+    expect(link).toHaveAttribute("href", "/login?from=%2Fakce%2Fe1")
+    expect(
+      screen.getByText("Organizátor schvaluje účast. Po přihlášení tě vrátíme sem."),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Přihlásit se na akci" })).not.toBeInTheDocument()
+  })
+
   it("with approval, „Poslat žádost“ asks first and then sends the request (A-05a, #53)", async () => {
     const { onJoin } = await renderAction({ approvalMode: "approval" })
 
