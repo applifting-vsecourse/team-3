@@ -86,8 +86,9 @@ export async function shareImageWithLink({
     return "unsupported"
   }
   const outcome = await share(data)
-  if (outcome === "failed")
-    {toast.error("Sdílení se nepodařilo. Stáhni obrázek nebo zkopíruj odkaz.")}
+  if (outcome === "failed") {
+    toast.error("Sdílení se nepodařilo. Stáhni obrázek nebo zkopíruj odkaz.")
+  }
   return outcome
 }
 
