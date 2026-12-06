@@ -4,6 +4,7 @@ import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
 import type { GroupDetail } from '@/modules/group/domain/group';
 import {
+  canSenderSendInviteEmail,
   canSendGroupInviteEmail,
   decideInviteJoin,
   GROUP_EMAIL_INVITE_VALID_DAYS,
@@ -158,7 +159,8 @@ export class GroupInviteService {
    * „Poslat e-mailem“: a personal invite — its own code, valid 14 days, used once and only by an
    * account on this address (team 5. 12.). An earlier one to the same address stops working once
    * this e-mail went out — not when sending fails (review #631). At
-   * most 20 per group in 24 hours (429 GROUP_INVITE_EMAIL_LIMIT). The address is shown to the
+   * most 20 per group and 30 per sender over all their groups in 24 hours (429
+   * GROUP_INVITE_EMAIL_LIMIT, QA-A024). The address is shown to the
    * group's admins in the list of waiting invites, never logged.
    */
   async sendByEmail(
@@ -168,11 +170,16 @@ export class GroupInviteService {
     now: Date = new Date(),
   ): Promise<PendingEmailInvite> {
     const group = await this.assertAdminOfActive(groupId, adminId);
-    const sentToday = await this.invites.countEmailInvitesSince(
-      groupId,
-      groupInviteEmailsSince(now),
-    );
-    if (!canSendGroupInviteEmail(sentToday)) {
+    const since = groupInviteEmailsSince(now);
+    const [sentToday, sentBySender] = await Promise.all([
+      this.invites.countEmailInvitesSince(groupId, since),
+      this.invites.countSenderEmailInvitesSince(adminId, since),
+    ]);
+    // per group, and per sender over all their groups (QA-A024)
+    if (
+      !canSendGroupInviteEmail(sentToday) ||
+      !canSenderSendInviteEmail(sentBySender)
+    ) {
       throw new HttpException(
         {
           code: 'GROUP_INVITE_EMAIL_LIMIT',
@@ -198,6 +205,7 @@ export class GroupInviteService {
         email,
         expiresAt,
         now,
+        adminId,
       );
     }
     if (!invite || !code) {
