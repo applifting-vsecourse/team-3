@@ -29,6 +29,8 @@ type GroupProfileProps = {
   inviteCode?: string
   /** The group's upcoming and past events (#70, A-08e); the page builds them. */
   events?: ReactNode
+  /** „Podobné skupiny“ (#361): other groups of the same activity, last; the page builds it. */
+  similar?: ReactNode
   /** The admins' announcements (#194, A-08e), only for members; the page builds them. */
   announcements?: ReactNode
   /**
@@ -61,6 +63,7 @@ export function GroupProfile({
   signInFrom,
   inviteCode,
   events,
+  similar,
   announcements,
   report,
 }: GroupProfileProps) {
@@ -124,6 +127,7 @@ export function GroupProfile({
               {action}
             </div>
           </article>
+          {similar ? <div className="mt-12">{similar}</div> : null}
         </div>
       </>
     )
@@ -144,6 +148,7 @@ export function GroupProfile({
         {announcements}
         {eventsOrNotice}
         {report}
+        {similar}
         {action ? (
           // Figma: Lišta s akcí — above the bottom navigation
           <div

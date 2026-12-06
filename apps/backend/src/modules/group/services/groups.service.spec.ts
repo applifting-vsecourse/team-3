@@ -1327,3 +1327,50 @@ describe('GroupsService', () => {
     });
   });
 });
+
+describe('GroupsService „Podobné skupiny“ (#361)', () => {
+  it('asks the repository and a visitor gets no membership', async () => {
+    const { repository, service } = setup();
+    repository.findSimilarGroups.mockResolvedValue([aGroup('g2')]);
+
+    await expect(service.getSimilarGroups('g1', null)).resolves.toEqual([
+      aGroup('g2'),
+    ]);
+    expect(repository.findSimilarGroups).toHaveBeenCalledWith('g1');
+    expect(repository.findViewerMemberships).not.toHaveBeenCalled();
+  });
+
+  it('a signed-in viewer gets their own membership on each, in one query', async () => {
+    const { repository, service } = setup();
+    repository.findSimilarGroups.mockResolvedValue([
+      aGroup('g2'),
+      aGroup('g3'),
+    ]);
+    repository.findViewerMemberships.mockResolvedValue(
+      new Map([['g2', { role: 'member', status: 'active' }]]),
+    );
+
+    const groups = await service.getSimilarGroups('g1', 'u9');
+
+    expect(groups.map((group) => group.viewerMembership)).toEqual([
+      { role: 'member', status: 'active' },
+      null,
+    ]);
+    expect(repository.findViewerMemberships).toHaveBeenCalledWith(
+      ['g2', 'g3'],
+      'u9',
+    );
+  });
+
+  it('nothing similar is an empty list, an unknown group is 404', async () => {
+    const { repository, service } = setup();
+    repository.findSimilarGroups.mockResolvedValueOnce([]);
+    await expect(service.getSimilarGroups('g1', 'u9')).resolves.toEqual([]);
+    expect(repository.findViewerMemberships).not.toHaveBeenCalled();
+
+    repository.findSimilarGroups.mockResolvedValueOnce(null);
+    await expect(service.getSimilarGroups('nope')).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+});

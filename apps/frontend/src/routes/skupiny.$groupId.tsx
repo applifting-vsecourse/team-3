@@ -22,6 +22,7 @@ import { GroupEvents } from "@/features/events/components/GroupEvents"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupAnnouncements } from "@/features/groups/components/GroupAnnouncements"
 import { GroupProfile, GROUPS_BACK } from "@/features/groups/components/GroupProfile"
+import { SimilarGroups } from "@/features/groups/components/SimilarGroups"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
 import { canReportGroup } from "@/features/reports/lib/canReport"
 
@@ -79,6 +80,15 @@ function GroupPage() {
                   label="Nahlásit skupinu"
                 />
               ) : null
+            }
+            similar={
+              // #361: not before the session is known: each card carries the viewer's membership
+              viewerId !== undefined ? (
+                <SimilarGroups
+                  groupId={groupId}
+                  viewerId={viewerId}
+                />
+              ) : undefined
             }
             events={
               <GroupEvents
