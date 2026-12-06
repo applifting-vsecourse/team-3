@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import type { UseQueryResult } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { ChevronLeft, ChevronRight, RefreshCw } from "lucide-react"
+import { Flag, RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { ChipTabs, ChipTabsItem } from "@/components/FilterChip/ChipTabs"
@@ -97,6 +97,13 @@ export function DirectoryList<Item>({
                 value={item.value}
                 count={data?.counts[item.filter]}
               >
+                {/* the reported ones carry the flag of the rows' „Proč pozornost“ (Figma S-02d) */}
+                {item.filter === "reported" ? (
+                  <Flag
+                    aria-hidden
+                    className="size-4"
+                  />
+                ) : null}
                 {item.label}
               </ChipTabsItem>
             ))}
@@ -174,6 +181,7 @@ export function DirectoryList<Item>({
   )
 }
 
+/** „Předchozí“ and „Další“ as words alone (Figma S-02d, S-02). */
 function Pages({
   search,
   page,
@@ -208,7 +216,6 @@ function Pages({
               to={ROUTES.adminDirectory}
               search={{ ...search, strana: page - 1 === 1 ? undefined : page - 1 }}
             >
-              <ChevronLeft />
               Předchozí
             </Link>
           </Button>
@@ -223,7 +230,6 @@ function Pages({
               search={{ ...search, strana: page + 1 }}
             >
               Další
-              <ChevronRight />
             </Link>
           </Button>
         ) : null}
