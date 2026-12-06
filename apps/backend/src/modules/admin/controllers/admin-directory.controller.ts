@@ -57,10 +57,19 @@ import {
 export class AdminDirectoryController {
   constructor(private readonly directory: AdminDirectoryService) {}
 
+  @Get('open-reports')
+  @ApiOperation({
+    summary:
+      'How many reports wait: the badge by „Správa“ in the header, asked on every page, so one count only',
+  })
+  openReports(): Promise<{ openReports: number }> {
+    return this.directory.openReports();
+  }
+
   @Get('summary')
   @ApiOperation({
     summary:
-      'How many reports wait (the badge by „Správa“ in the header) and how many events, groups and users „Akce a lidé“ lists',
+      'How many events, groups and users „Akce a lidé“ lists (its switch)',
   })
   summary(): Promise<DirectorySummary> {
     return this.directory.summary();

@@ -10,7 +10,7 @@ import { PAGE } from "@/lib/pageLayout"
 
 import { adminKeys, isSuperadmin } from "@/features/admin/api/adminApi"
 import {
-  adminSummaryQueryOptions,
+  adminOpenReportsQueryOptions,
   type AdminEventDetail,
   type AdminUserDetail,
 } from "@/features/admin/api/directoryApi"
@@ -59,14 +59,14 @@ function AdminDirectoryRoute() {
 }
 
 function AdminDirectory({ viewerId, search }: { viewerId: string; search: DirectorySearch }) {
-  const summary = useQuery(adminSummaryQueryOptions(viewerId))
+  const openReports = useQuery(adminOpenReportsQueryOptions(viewerId))
   return (
     <>
       <Seo title="Akce a lidé · Správa HobbyHubu" />
       <AdminPage
         tab="akce-a-lide"
         description="Všechny akce, skupiny a lidé včetně deaktivovaných a zablokovaných – najdeš, otevřeš, rozhodneš."
-        openReports={summary.data?.openReports}
+        openReports={openReports.data}
       >
         <DirectoryView
           viewerId={viewerId}

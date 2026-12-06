@@ -6,7 +6,7 @@ import { Seo } from "@/components/Seo"
 import { PAGE } from "@/lib/pageLayout"
 
 import { isSuperadmin } from "@/features/admin/api/adminApi"
-import { adminSummaryQueryOptions } from "@/features/admin/api/directoryApi"
+import { adminOpenReportsQueryOptions } from "@/features/admin/api/directoryApi"
 import { AdminPage } from "@/features/admin/components/AdminPage"
 import { AdminReports } from "@/features/admin/components/AdminReports"
 import { useSession } from "@/features/auth/hooks/useSession"
@@ -31,6 +31,7 @@ function AdminRoute() {
           <PageBand
             variant="section"
             title="Správa HobbyHubu"
+            hasMark={false}
           />
           <div className={PAGE}>
             <p className="text-muted-foreground">Sem má přístup jen správce HobbyHubu.</p>
@@ -42,12 +43,12 @@ function AdminRoute() {
 }
 
 function AdminReportsPage({ viewerId }: { viewerId: string }) {
-  const summary = useQuery(adminSummaryQueryOptions(viewerId))
+  const openReports = useQuery(adminOpenReportsQueryOptions(viewerId))
   return (
     <AdminPage
       tab="nahlaseni"
       description="Co lidé nahlásili, nejstarší nahoře. Deaktivované akce a zablokované účty najdeš v Akce a lidé."
-      openReports={summary.data?.openReports}
+      openReports={openReports.data}
       className="gap-10"
     >
       <AdminReports viewerId={viewerId} />

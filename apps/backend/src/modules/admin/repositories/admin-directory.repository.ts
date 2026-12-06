@@ -73,7 +73,6 @@ export type DirectoryGroup = {
 };
 
 export type DirectorySummary = {
-  openReports: number;
   events: number;
   groups: number;
   users: number;
@@ -131,6 +130,8 @@ export type AdminUserDetail = DirectoryUser & {
     title: string;
     /** „skupina · 41 členů“: the group's active members; null for an event. */
     members: number | null;
+    /** An event's date, so two of the same name tell apart; null for a group. */
+    startsAt: Date | null;
     status: 'published' | 'cancelled' | 'hidden' | 'active' | 'inactive';
     openReports: number;
   }[];
@@ -181,13 +182,14 @@ export class AdminDirectoryRepository {
     });
   }
 
-  /**
-   * How many reports wait (the header's badge by „Správa“) and how many events, groups and
-   * users the switch of „Akce a lidé“ has, as its lists count them.
-   */
+  /** How many reports wait: the badge by „Správa“ in the header, on every page. */
+  openReportCount(): Promise<number> {
+    return this.prisma.report.count({ where: { status: 'open' } });
+  }
+
+  /** How many events, groups and users the switch of „Akce a lidé“ has, as its lists count them. */
   async summary(now: Date): Promise<DirectorySummary> {
-    const [openReports, events, groups, users] = await Promise.all([
-      this.prisma.report.count({ where: { status: 'open' } }),
+    const [events, groups, users] = await Promise.all([
       this.prisma.event.count({
         where: eventDirectoryWhere('all', undefined, []),
       }),
@@ -198,7 +200,7 @@ export class AdminDirectoryRepository {
         where: userDirectoryWhere('all', undefined, [], now),
       }),
     ]);
-    return { openReports, events, groups, users };
+    return { events, groups, users };
   }
 
   async listEvents(
@@ -488,7 +490,7 @@ export class AdminDirectoryRepository {
               gte: new Date(now.getTime() - RUNS_SINCE_DAYS * DAY_MS),
             },
           },
-          select: { id: true, title: true, status: true },
+          select: { id: true, title: true, status: true, startsAt: true },
           orderBy: { startsAt: 'asc' },
           take: RUNS_TAKE,
         }),
@@ -534,6 +536,7 @@ export class AdminDirectoryRepository {
         id: event.id,
         title: event.title,
         members: null,
+        startsAt: event.startsAt,
         status: event.status as AdminUserDetail['runs'][number]['status'],
         openReports: openCount('event', event.id),
       })),
@@ -542,6 +545,7 @@ export class AdminDirectoryRepository {
         id: group.id,
         title: group.name,
         members: group._count.members,
+        startsAt: null,
         status: group.status,
         openReports: openCount('group', group.id),
       })),

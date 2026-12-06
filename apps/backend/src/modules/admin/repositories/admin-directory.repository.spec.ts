@@ -68,6 +68,21 @@ describe('AdminDirectoryRepository.listEvents (#353)', () => {
   });
 });
 
+describe('AdminDirectoryRepository.openReportCount (review #353)', () => {
+  it('counts only the open reports, with no other query: the header asks on every page', async () => {
+    const { prisma, repository } = setup();
+    prisma.report.count.mockResolvedValue(4);
+
+    await expect(repository.openReportCount()).resolves.toBe(4);
+    expect(prisma.report.count).toHaveBeenCalledWith({
+      where: { status: 'open' },
+    });
+    expect(prisma.event.count).not.toHaveBeenCalled();
+    expect(prisma.user.count).not.toHaveBeenCalled();
+    expect(prisma.group.count).not.toHaveBeenCalled();
+  });
+});
+
 describe('AdminDirectoryRepository.eventDetail (#353)', () => {
   it('is null for no such event or a deleted one', async () => {
     const { prisma, repository } = setup();

@@ -20,6 +20,11 @@ type PageBandProps = {
   /** `section`: „Plná parta“ where the page is about the groups you are in (Figma A-07, C-01). */
   isMarkFull?: boolean
   /**
+   * `section`: false leaves out the logo mark before the title, the motif stays — Správa
+   * HobbyHubu (Figma S-01–S-03, Popis obrazovky: „u nadpisu pásu bez loga“).
+   */
+  hasMark?: boolean
+  /**
    * `section`: the tabs run under the big motif on desktop (/akce, six quick picks), so it
    * rises from the tabs' top line instead of the band's bottom edge (#298). With an action
    * beside the title too (/akce, #420), the lifted motif moves left of the button
@@ -67,6 +72,7 @@ export function PageBand({
   description,
   variant = "sub",
   isMarkFull = false,
+  hasMark = true,
   isMotifAboveTabs = false,
   back,
   isCompactOnMobile = false,
@@ -106,7 +112,7 @@ export function PageBand({
         )}
       >
         <div className="flex min-w-0 items-center gap-3">
-          {isSection ? (
+          {isSection && hasMark ? (
             <LogoMark
               isOnHero
               isFull={isMarkFull}

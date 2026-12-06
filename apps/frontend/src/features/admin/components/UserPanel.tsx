@@ -22,6 +22,7 @@ import {
 import {
   countLabel,
   dateLabel,
+  eventDateLabel,
   eventStatus,
   groupStatus,
   userStatus,
@@ -86,8 +87,10 @@ export function UserPanel({ viewerId, userId, search, actions }: UserPanelProps)
             />
             <div className="flex min-w-0 flex-col">
               <h2 className="type-card-title">{user.name}</h2>
-              <p className="text-sm break-all text-muted-foreground">
-                {user.email} · účet od {dateLabel(user.createdAt)}
+              <p className="text-sm text-muted-foreground">
+                {/* a long address may break anywhere, the date never („6. 12. 2|026“) */}
+                <span className="break-all">{user.email}</span> ·{" "}
+                <span className="whitespace-nowrap">účet od {dateLabel(user.createdAt)}</span>
               </p>
             </div>
           </div>
@@ -153,7 +156,10 @@ export function UserPanel({ viewerId, userId, search, actions }: UserPanelProps)
                       )}
                       <span className="text-caption text-muted-foreground">
                         {run.type === "event"
-                          ? "akce"
+                          ? // two events of the same name (a repeated one) tell apart by the date
+                            run.startsAt
+                            ? `akce · ${eventDateLabel(run.startsAt)}`
+                            : "akce"
                           : `skupina · ${countLabel(run.members ?? 0, ["člen", "členové", "členů"])}`}
                       </span>
                     </div>
@@ -164,12 +170,19 @@ export function UserPanel({ viewerId, userId, search, actions }: UserPanelProps)
             )}
           </PanelSection>
           <PanelSection title="Nahlášení profilu">
+            {/* Figma S-02ud: „Žádné. Odeslaná nahlášení: 0.“ on one line */}
             {user.reports.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Žádné.</p>
+              <p className="text-sm text-muted-foreground">
+                Žádné. Odeslaná nahlášení: {user.sentReports}.
+              </p>
             ) : (
-              <ReportQuotes reports={user.reports} />
+              <>
+                <ReportQuotes reports={user.reports} />
+                <p className="text-sm text-muted-foreground">
+                  Odeslaná nahlášení: {user.sentReports}
+                </p>
+              </>
             )}
-            <p className="text-sm text-muted-foreground">Odeslaná nahlášení: {user.sentReports}</p>
           </PanelSection>
           <PanelSection title="Historie zásahů">
             <InterventionHistory

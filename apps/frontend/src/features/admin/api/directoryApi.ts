@@ -136,6 +136,7 @@ const userDetailSchema = directoryUserSchema.extend({
       id: z.string(),
       title: z.string(),
       members: z.number().nullable(),
+      startsAt: z.coerce.date().nullable(),
       status: z.enum(["published", "cancelled", "hidden", "active", "inactive"]),
       openReports: z.number(),
     }),
@@ -146,8 +147,9 @@ const userDetailSchema = directoryUserSchema.extend({
 })
 export type AdminUserDetail = z.infer<typeof userDetailSchema>
 
+const openReportsSchema = z.object({ openReports: z.number() })
+
 const summarySchema = z.object({
-  openReports: z.number(),
   events: z.number(),
   groups: z.number(),
   users: z.number(),
@@ -175,6 +177,7 @@ const searchParams = <Filter extends string>({
 })
 
 export const directoryKeys = {
+  openReports: (viewerId: string) => [...adminKeys.all(), "open-reports", viewerId] as const,
   summary: (viewerId: string) => [...adminKeys.all(), "summary", viewerId] as const,
   list: (viewerId: string, type: "events" | "users" | "groups", params: ListParams<string>) =>
     [...adminKeys.all(), type, viewerId, params] as const,
@@ -182,12 +185,25 @@ export const directoryKeys = {
   user: (viewerId: string, id: string) => [...adminKeys.all(), "user", viewerId, id] as const,
 }
 
+/**
+ * The waiting reports by „Správa“ in the header and in the tab Nahlášení. The header asks on
+ * every page, so one count only, not the whole summary (review #353).
+ */
+export const adminOpenReportsQueryOptions = (viewerId: string) =>
+  queryOptions({
+    queryKey: directoryKeys.openReports(viewerId),
+    queryFn: async () =>
+      openReportsSchema.parse(await api.get("admin/open-reports").json()).openReports,
+    // a minute is fresh enough, as each intervention (a decision, a deactivation, a block)
+    // invalidates adminKeys.all() and reads it again at once
+    staleTime: 60_000,
+  })
+
+/** How many events, groups and users the switch of „Akce a lidé“ has. */
 export const adminSummaryQueryOptions = (viewerId: string) =>
   queryOptions({
     queryKey: directoryKeys.summary(viewerId),
     queryFn: async () => summarySchema.parse(await api.get("admin/summary").json()),
-    // the header asks on every page: a minute is fresh enough, as each intervention (a decision,
-    // a deactivation, a block) invalidates adminKeys.all() and reads it again at once
     staleTime: 60_000,
   })
 

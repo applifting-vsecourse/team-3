@@ -17,7 +17,9 @@ describe("PageBand", () => {
       />,
     )
 
-    expect(screen.getByRole("heading", { level: 1, name: "Moje akce" })).toBeInTheDocument()
+    const heading = screen.getByRole("heading", { level: 1, name: "Moje akce" })
+    // a section page has the logo mark before its title
+    expect(heading.previousElementSibling?.tagName.toLowerCase()).toBe("svg")
     expect(screen.getByText("Akce, kam jdeš.")).toBeInTheDocument()
   })
 
@@ -44,6 +46,19 @@ describe("PageBand", () => {
 
     const heading = screen.getByRole("heading", { level: 1, name: "Jana Nová" })
     expect(heading.previousElementSibling).toHaveTextContent("JN")
+  })
+
+  it("Správa leaves out the logo mark before the title (Figma S-01–S-03)", async () => {
+    await renderWithRouter(
+      <PageBand
+        variant="section"
+        title="Správa HobbyHubu"
+        hasMark={false}
+      />,
+    )
+
+    const heading = screen.getByRole("heading", { level: 1, name: "Správa HobbyHubu" })
+    expect(heading.previousElementSibling).toBeNull()
   })
 
   it("the logo motif is decoration", async () => {

@@ -56,7 +56,7 @@ const page = (items: unknown[]) => ({
 })
 
 const responses: Record<string, unknown> = {
-  "admin/summary": { openReports: 9, events: 540, groups: 30, users: 189 },
+  "admin/summary": { events: 540, groups: 30, users: 189 },
   "admin/events": page([event]),
   "admin/events/e1": eventDetail,
   localities: [
