@@ -95,10 +95,9 @@ describe("PlansPage (#354)", () => {
     expect(screen.getByText("Ročně máš 2 měsíce zdarma.")).toBeVisible()
 
     await userEvent.click(screen.getByRole("radio", { name: "Ročně" }))
-    expect(screen.getByRole("link", { name: "Pořídit Plus na rok za 990\u00a0Kč" })).toHaveAttribute(
-      "href",
-      "/platba?produkt=plus-rocne",
-    )
+    expect(
+      screen.getByRole("link", { name: "Pořídit Plus na rok za 990\u00a0Kč" }),
+    ).toHaveAttribute("href", "/platba?produkt=plus-rocne")
   })
 
   it("with Plus running: until when, and a month more", async () => {

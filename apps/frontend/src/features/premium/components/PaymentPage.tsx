@@ -162,22 +162,22 @@ function Summary({
 }) {
   const points = isPlusProduct(product)
     ? [
-          `${plans.plusToppingsPerMonth} topování akce každý měsíc (nevyužitá se nepřevádějí)`,
-          `${plans.plusPromotionsPerMonth} propagace akce každý měsíc`,
-          `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka místo ${plans.friendRequestsPerDay.free}`,
-          plusMonthSentence(plusValidUntil, product),
+        `${plans.plusToppingsPerMonth} topování akce každý měsíc (nevyužitá se nepřevádějí)`,
+        `${plans.plusPromotionsPerMonth} propagace akce každý měsíc`,
+        `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka místo ${plans.friendRequestsPerDay.free}`,
+        plusMonthSentence(plusValidUntil, product),
+      ]
+    : product === "promotion"
+      ? [
+          promotionWhoSentence(plans.promotionRadiusKm),
+          `Propagovaná ${toppingDaysLabel(plans.promotionDays)}, nejdéle do začátku akce`,
+          "Nepropadá: použiješ ji, kdy budeš chtít",
         ]
-      : product === "promotion"
-        ? [
-            promotionWhoSentence(plans.promotionRadiusKm),
-            `Propagovaná ${toppingDaysLabel(plans.promotionDays)}, nejdéle do začátku akce`,
-            "Nepropadá: použiješ ji, kdy budeš chtít",
-          ]
-        : [
-            `${toppingFirstSentence(plans.toppingDays)}, nejdéle do začátku`,
-            "Se štítkem „Topováno“ a označená na mapě",
-            "Nepropadá: použiješ ho, kdy budeš chtít",
-          ]
+      : [
+          `${toppingFirstSentence(plans.toppingDays)}, nejdéle do začátku`,
+          "Se štítkem „Topováno“ a označená na mapě",
+          "Nepropadá: použiješ ho, kdy budeš chtít",
+        ]
   return (
     <section
       aria-labelledby="payment-summary"

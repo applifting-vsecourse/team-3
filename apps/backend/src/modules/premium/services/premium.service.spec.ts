@@ -227,13 +227,11 @@ describe('PremiumService payments (#354)', () => {
       eventId: null,
     });
 
-    repository.findPayment
-      .mockResolvedValueOnce(yearly)
-      .mockResolvedValueOnce({
-        ...yearly,
-        status: 'confirmed',
-        confirmedAt: now,
-      });
+    repository.findPayment.mockResolvedValueOnce(yearly).mockResolvedValueOnce({
+      ...yearly,
+      status: 'confirmed',
+      confirmedAt: now,
+    });
     repository.confirmPayment.mockResolvedValue('confirmed');
     repository.plusValidUntil.mockResolvedValue(
       new Date('2027-11-29T10:00:00.000Z'),
