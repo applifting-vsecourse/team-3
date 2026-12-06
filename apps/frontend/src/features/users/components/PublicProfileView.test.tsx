@@ -28,6 +28,8 @@ const profile = (changes: Partial<PublicProfile> = {}): PublicProfile => ({
   pastEvents: null,
   friendship: null,
   upcomingEvents: null,
+  mutualFriendsCount: null,
+  sharedEventsCount: null,
   ...changes,
 })
 
@@ -461,5 +463,32 @@ describe("„Nahlásit“ under a participant's rating (#67)", () => {
     const section = screen.getByRole("region", { name: "Jako účastník" })
     const [item] = within(section).getAllByRole("listitem")
     expect(within(item!).getByRole("button", { name: "Nahlásit pr1" })).toBeInTheDocument()
+  })
+
+  it("says what the viewer has in common with the person, in one line under the ratings (#608)", async () => {
+    await renderWithRouter(
+      <PublicProfileView
+        profile={profile({ mutualFriendsCount: 2, sharedEventsCount: 1 })}
+        onRetry={vi.fn()}
+        renderOrganizedEvent={card}
+        renderUpcomingEvent={upcomingCard}
+      />,
+    )
+
+    const line = screen.getByText("2 společní přátelé · Společně na 1 akci")
+    expect(line.closest(".on-hero")).not.toBeNull()
+  })
+
+  it("has no such line for a visitor, on one's own profile or when nothing is shared (#608)", async () => {
+    await renderWithRouter(
+      <PublicProfileView
+        profile={profile()}
+        onRetry={vi.fn()}
+        renderOrganizedEvent={card}
+        renderUpcomingEvent={upcomingCard}
+      />,
+    )
+
+    expect(screen.queryByText(/společn/i)).not.toBeInTheDocument()
   })
 })

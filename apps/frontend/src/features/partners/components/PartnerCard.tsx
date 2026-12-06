@@ -5,15 +5,10 @@ import { CalendarCheck, Check, UsersRound } from "lucide-react"
 import { ROUTES } from "@/app/routes"
 import { activityPhoto } from "@/assets/activity-photos"
 import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
+import { mutualFriendsLabel, sharedEventsLabel } from "@/lib/commonGround"
 
 import type { Partner } from "@/features/partners/api/partnersSchemas"
-import {
-  cardPhotoSlug,
-  CHIPS_SHOWN,
-  distanceLabel,
-  mutualFriendsLabel,
-  sharedEventsLabel,
-} from "@/features/partners/lib/partnerDeck"
+import { cardPhotoSlug, CHIPS_SHOWN, distanceLabel } from "@/features/partners/lib/partnerDeck"
 
 /**
  * One person in the deck (#84, brief › Obsah karty): a card in a list, so a border and no

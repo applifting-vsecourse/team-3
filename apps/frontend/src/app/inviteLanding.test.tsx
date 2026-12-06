@@ -29,6 +29,8 @@ const tomas = {
   bio: null,
   photoKey: null,
   pastEvents: null,
+  mutualFriendsCount: null,
+  sharedEventsCount: null,
 }
 const member = {
   id: "me",

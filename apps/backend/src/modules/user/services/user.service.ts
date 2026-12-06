@@ -25,6 +25,10 @@ export type PublicUserView = PublicUserProfile &
     friendship: FriendshipState | null;
     /** „Kam jde“, for a friend only; null for anyone else. */
     upcomingEvents: PublicEvent[] | null;
+    /** #608: společní přátelé, only how many and only from two (#473); null for a visitor and on one's own profile. */
+    mutualFriendsCount: number | null;
+    /** #608: past events together (#555), only how many, never which; null when none, for a visitor and for oneself. */
+    sharedEventsCount: number | null;
     /** #346: whose full name the viewer sees, for the organizers of Kam jde; not in the API. */
     close: ReadonlySet<string>;
   };
@@ -49,12 +53,13 @@ export class UserService {
       viewerId ? this.friendships.state(viewerId, userId) : null,
     ]);
     // #346: the person's own full name and those of the organizers who rated them
-    const [viewer, close] = await Promise.all([
+    const [viewer, close, common] = await Promise.all([
       this.viewer(user, viewerId, friendship),
       this.personNames.closeTo(viewerId, [
         user.id,
         ...details.received.map((row) => row.event.organizer.id),
       ]),
+      this.commonGround(userId, viewerId, now),
     ]);
     // „Kam jde“ is asked for only once friendship is known: nobody else's query sees the events
     const [upcomingEvents, attended] = await Promise.all([
@@ -89,11 +94,35 @@ export class UserService {
       ),
       ...visibleDetails(user, viewer, attended, now),
       friendship,
+      ...common,
       upcomingEvents,
       close: await this.personNames.closeTo(
         viewerId,
         peopleIds((upcomingEvents ?? []).map((event) => event.organizer)),
       ),
+    };
+  }
+
+  /**
+   * „Co vás spojuje“ (#608): the same two numbers as on a Najdi parťáka card, for a signed-in
+   * viewer looking at someone else. Counts only: the friend list isn't public, so a count of
+   * one friend would name them (`shownMutualFriends`), and which events would too (#555).
+   */
+  private async commonGround(
+    userId: string,
+    viewerId: string | null,
+    now: Date,
+  ): Promise<Pick<PublicUserView, 'mutualFriendsCount' | 'sharedEventsCount'>> {
+    if (viewerId === null || viewerId === userId) {
+      return { mutualFriendsCount: null, sharedEventsCount: null };
+    }
+    const [mutual, shared] = await Promise.all([
+      this.friendships.mutualFriendsCounts(viewerId, [userId]),
+      this.repository.sharedEventsCount(viewerId, userId, now),
+    ]);
+    return {
+      mutualFriendsCount: mutual.get(userId) ?? null,
+      sharedEventsCount: shared > 0 ? shared : null,
     };
   }
 

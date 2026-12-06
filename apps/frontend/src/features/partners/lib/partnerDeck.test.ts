@@ -9,9 +9,7 @@ import {
   distanceLabel,
   emptyDeck,
   moveDeck,
-  mutualFriendsLabel,
   requestsLeftLabel,
-  sharedEventsLabel,
   sharedInterestsLabel,
 } from "./partnerDeck"
 
@@ -138,34 +136,10 @@ describe("what a card and the deck say (#84)", () => {
   })
 })
 
-describe("sharedEventsLabel (PO 29. 11.)", () => {
-  it.each([
-    [1, "Společně na 1 akci"],
-    [2, "Společně na 2 akcích"],
-    [4, "Společně na 4 akcích"],
-    [5, "Společně na 5 akcích"],
-    [11, "Společně na 11 akcích"],
-    [21, "Společně na 21 akcích"],
-  ])("%i → %s", (count, label) => {
-    expect(sharedEventsLabel(count)).toBe(label)
-  })
-
+describe("sharedEventsLabel in the live region (PO 29. 11.)", () => {
   it("reads the next one's events together in the live region, before the interests", () => {
     expect(announce("skip", a, partner("b", { sharedEventsCount: 2 }))).toBe(
       "Přeskočeno. Další: Člověk b, asi 5 km, Společně na 2 akcích, 1 společný zájem.",
     )
-  })
-})
-
-describe("mutualFriendsLabel (#473)", () => {
-  it.each([
-    [2, "2 společní přátelé"],
-    [4, "4 společní přátelé"],
-    [5, "5 společných přátel"],
-    [21, "21 společných přátel"],
-    [22, "22 společných přátel"],
-    [25, "25 společných přátel"],
-  ])("%i → %s", (count, label) => {
-    expect(mutualFriendsLabel(count)).toBe(label)
   })
 })

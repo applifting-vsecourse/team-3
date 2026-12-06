@@ -108,6 +108,12 @@ export const publicProfileSchema = personSchema.extend({
   friendship: z.enum(["none", "outgoing", "incoming", "friends", "self"]).nullable(),
   /** „Kam jde“, for a friend only (at most 3 they could see themselves); null for anyone else. */
   upcomingEvents: z.array(upcomingEventSchema).nullable(),
+  /**
+   * „Co vás spojuje“ (#608): common friends (from two, never who) and past events together
+   * (from one, never which). Null for a visitor, on one's own profile and below the threshold.
+   */
+  mutualFriendsCount: z.number().int().nullable(),
+  sharedEventsCount: z.number().int().nullable(),
 })
 export type PublicProfile = z.infer<typeof publicProfileSchema>
 export type PublicSummary = PublicProfile["participantSummary"]
