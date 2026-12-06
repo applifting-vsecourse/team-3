@@ -107,6 +107,24 @@ const field = (value: unknown, key: string): unknown =>
     ? (value as Record<string, unknown>)[key]
     : undefined;
 
+/**
+ * The bell's number (#596, N13): unread upozornění that still wait for the user. The upozornění
+ * go out after the answer, so it is asked again for a while before it counts as wrong.
+ */
+const expectBell = async (client: Client, expected: number): Promise<void> => {
+  let count: unknown;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const bell = await client.request('GET', '/api/notifications/unread-count');
+    expectStatus('bell', bell, 200);
+    count = field(bell.json, 'count');
+    if (count === expected) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new StepFailed(
+    `the bell: expected ${expected}, got ${JSON.stringify(count)}`,
+  );
+};
+
 /** Signs up, follows the link from the simulated inbox and ends signed in. */
 const signUpAndVerify = async (
   client: Client,
@@ -268,6 +286,8 @@ const main = async (): Promise<void> => {
           `expected pending, got ${JSON.stringify(field(detail.json, 'myParticipation'))}`,
         );
       }
+      // the request waits for the organizer: the bell says so (#596, N13)
+      await expectBell(organizer, 1);
     });
 
     await step('organizer approves the request', async () => {
@@ -298,6 +318,8 @@ const main = async (): Promise<void> => {
           `expected approved, got ${JSON.stringify(field(detail.json, 'myParticipation'))}`,
         );
       }
+      // decided: it no longer waits, though the upozornění stays unread (#596, N13)
+      await expectBell(organizer, 0);
     });
 
     // #346 on a real database: who manages the event sees the applicant's full name,
