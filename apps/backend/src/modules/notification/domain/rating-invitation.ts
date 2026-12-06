@@ -33,6 +33,12 @@ export type InvitationEvent = {
   }[];
   /** Includes removed ratings, which the participant cannot give again. */
   ratings: { userId: string }[];
+  /**
+   * Approved participations, also of people the group blocked since (QA-A275): whether the
+   * event took place is counted as the rating API counts it, the block only takes them off
+   * the recipients. Without it, the participations given.
+   */
+  approvedCount?: number;
 };
 
 export type RatingInvitation = {
@@ -79,7 +85,7 @@ export function ratingInvitations(
       {
         ...event,
         eventStatus: event.status,
-        approvedCount: event.participations.length,
+        approvedCount: event.approvedCount ?? event.participations.length,
       },
       now,
     )

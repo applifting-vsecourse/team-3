@@ -39,6 +39,11 @@ import {
   Recipient,
 } from '@/modules/notification/domain/notification';
 import { hasFreePlace } from '@/modules/notification/domain/place-freed';
+import {
+  DECISIONS_ON,
+  REPEAT_WINDOW_MS,
+  repeatKeyOf,
+} from '@/modules/notification/domain/repeat';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
@@ -178,6 +183,7 @@ export class NotificationService {
   async deliver(notification: Notification): Promise<void> {
     let prepared: Prepared | null = null;
     try {
+      if (await this.isRepeat(notification)) return;
       if (notification.type === 'group-invite-joined') {
         const inAppOnly = await this.prepareGroupInviteJoined(notification);
         if (inAppOnly) await this.store(notification, inAppOnly);
@@ -598,6 +604,21 @@ export class NotificationService {
     };
   }
 
+  /**
+   * The same person joined, asked or left the same event in the last 24 hours and the organizer
+   * was told (QA-A022): no second upozornění or e-mail. Their list shows the current state. A
+   * request asked again after a decision is told (QA-A207).
+   */
+  private async isRepeat(notification: Notification): Promise<boolean> {
+    const key = repeatKeyOf(notification);
+    if (!key) return false;
+    const since = new Date(Date.now() - REPEAT_WINDOW_MS);
+    const decisions = DECISIONS_ON[key.type];
+    return decisions
+      ? this.repository.hasUndecidedInAppSince(key, since, decisions)
+      : this.repository.hasInAppSince(key, since);
+  }
+
   /** Writes the upozornění in the centre (#86); a failure is logged, the e-mails still go. */
   private async store(
     notification: Notification,
@@ -630,9 +651,29 @@ export class NotificationService {
   }
 
   /**
+   * Who hears of a change or a cancellation: everyone with a place or a
+   * request but its author, and the organizer when someone else made it — a
+   * group's admin or the superadmin (QA-A177). Without an author (account
+   * deletion), the organizer is the author.
+   */
+  private async changeAudience(
+    event: NotifiedEvent,
+    byUserId: string | undefined,
+  ): Promise<Recipient[]> {
+    const author = byUserId ?? event.organizerId;
+    const [audience, organizer] = await Promise.all([
+      this.repository.findAudience(event.id, author),
+      author === event.organizerId
+        ? Promise.resolve([])
+        : this.repository.findRecipients([event.organizerId]),
+    ]);
+    return withoutRepeats(organizer, audience);
+  }
+
+  /**
    * Who each kind goes to (B-041): the participants hear of the decision on
-   * their request, of a change and of a cancellation; the organizer of a new
-   * request and of somebody leaving. Nobody gets a mail about what they did
+   * their request, of a change and of a cancellation; whoever runs the event
+   * (its organizer, a group's admins) of a new request and of somebody leaving. Nobody gets a mail about what they did
    * themselves.
    */
   private async audienceOf(
@@ -676,19 +717,16 @@ export class NotificationService {
       // and is cleared, nothing to wait for any more (PO-08, review #550)
       case 'event-cancelled': {
         const [audience, waiting] = await Promise.all([
-          this.repository.findAudience(event.id, event.organizerId),
+          this.changeAudience(event, notification.byUserId),
           this.cancelledWaitlist(event.id),
         ]);
-        const known = new Set(audience.map(({ id }) => id));
-        return {
-          recipients: [
-            ...audience,
-            ...waiting.filter(({ id }) => !known.has(id)),
-          ],
-          person: null,
-        };
+        return { recipients: withoutRepeats(audience, waiting), person: null };
       }
       case 'event-changed':
+        return {
+          recipients: await this.changeAudience(event, notification.byUserId),
+          person: null,
+        };
       case 'event-hidden-participants':
         return {
           recipients: await this.repository.findAudience(
@@ -697,13 +735,9 @@ export class NotificationService {
           ),
           person: null,
         };
-      case 'request-received':
-      case 'participant-joined':
-      case 'participant-left': {
-        const personId =
-          notification.type === 'request-received'
-            ? notification.applicantId
-            : notification.participantId;
+      // a sign-up to an open event: the organizer's own choice of e-mail (#86), so theirs only
+      case 'participant-joined': {
+        const personId = notification.participantId;
         if (personId === event.organizerId) {
           return { recipients: [], person: null };
         }
@@ -713,6 +747,32 @@ export class NotificationService {
         ]);
         return { recipients, person: name ? { name } : null };
       }
+      // whoever can decide the request or fill the place, the group's admins too (QA-A330)
+      case 'request-received':
+      case 'participant-left': {
+        const personId =
+          notification.type === 'request-received'
+            ? notification.applicantId
+            : notification.participantId;
+        const recipients = (
+          await this.repository.findEventManagers(event.id)
+        ).filter(({ id }) => id !== personId);
+        if (recipients.length === 0) return { recipients, person: null };
+        const name = await this.personNameFor(
+          recipients.map(({ id }) => id),
+          personId,
+        );
+        return { recipients, person: name ? { name } : null };
+      }
     }
   }
 }
+
+/** Both lists, each person once, in the order given. */
+const withoutRepeats = (
+  first: Recipient[],
+  second: Recipient[],
+): Recipient[] => {
+  const known = new Set(first.map(({ id }) => id));
+  return [...first, ...second.filter(({ id }) => !known.has(id))];
+};

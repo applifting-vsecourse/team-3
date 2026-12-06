@@ -238,12 +238,12 @@ export const composeMessage = (
       };
     case 'event-hidden':
       return {
-        subject: `Akce skrytá správcem: ${event.title}`,
+        subject: `Akce skrytá správou HobbyHubu: ${event.title}`,
         email: {
-          preview: `Akci ${title} skryl správce HobbyHubu.`,
+          preview: `Akce ${title} je skrytá správou HobbyHubu.`,
           heading: 'Akce je skrytá',
           paragraphs: [
-            `Akci ${title}, která měla být ${when}, skryl správce HobbyHubu. Ostatní ji teď nevidí a přihlášení se dozvěděli, že už není dostupná.`,
+            `Akce ${title}, která měla být ${when}, je skrytá správou HobbyHubu. Ostatní ji teď nevidí a přihlášení se dozvěděli, že už není dostupná.`,
           ],
           details: [],
           quote: { label: 'Důvod', text: notification.reason },

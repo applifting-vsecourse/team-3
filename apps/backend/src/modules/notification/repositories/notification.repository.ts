@@ -80,6 +80,42 @@ export class NotificationRepository {
   }
 
   /**
+   * Who runs the event (canManageEvent): its organizer and, for a group's
+   * event, the group's active admins. They decide its requests, so they hear
+   * of them (QA-A330, as group-join-request goes to every admin).
+   */
+  async findEventManagers(eventId: string): Promise<Recipient[]> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { organizerUserId: true, groupId: true },
+    });
+    if (!event) return [];
+    return this.prisma.user.findMany({
+      where: {
+        ...deliverable,
+        OR: [
+          { id: event.organizerUserId },
+          ...(event.groupId
+            ? [
+                {
+                  groupMemberships: {
+                    some: {
+                      groupId: event.groupId,
+                      role: 'admin' as const,
+                      status: 'active' as const,
+                    },
+                  },
+                },
+              ]
+            : []),
+        ],
+      },
+      select: recipientSelect,
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  /**
    * Everyone with a place or a waiting request in the event (B-041), except
    * `exceptUserId`: the organizer who cancels or changes the event doesn't
    * need an e-mail about it, even when they signed up for their own event.
@@ -269,6 +305,45 @@ export class NotificationRepository {
   }
 
   /** One upozornění in the centre (#86) for each of these users, all at once. */
+  /** Whether this upozornění was written since then (QA-A022): the same kind, target and person. */
+  async hasInAppSince(
+    key: { type: InAppMessage['type']; targetId: string; actorId: string },
+    since: Date,
+  ): Promise<boolean> {
+    const found = await this.prisma.notification.findFirst({
+      where: { ...key, createdAt: { gte: since } },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
+  /**
+   * Like hasInAppSince, for a request: the earlier one counts only while no decision on it
+   * reached the applicant afterwards (QA-A207).
+   */
+  async hasUndecidedInAppSince(
+    key: { type: InAppMessage['type']; targetId: string; actorId: string },
+    since: Date,
+    decisions: InAppMessage['type'][],
+  ): Promise<boolean> {
+    const earlier = await this.prisma.notification.findFirst({
+      where: { ...key, createdAt: { gte: since } },
+      select: { createdAt: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!earlier) return false;
+    const decided = await this.prisma.notification.findFirst({
+      where: {
+        userId: key.actorId,
+        targetId: key.targetId,
+        type: { in: decisions },
+        createdAt: { gt: earlier.createdAt },
+      },
+      select: { id: true },
+    });
+    return decided === null;
+  }
+
   async createInApp(userIds: string[], message: InAppMessage): Promise<void> {
     if (userIds.length === 0) return;
     await this.prisma.notification.createMany({
