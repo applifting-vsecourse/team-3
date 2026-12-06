@@ -81,6 +81,143 @@ describe('NotificationRepository', () => {
     });
   });
 
+  describe('hasUndecidedInAppSince (QA-A207)', () => {
+    const key = {
+      type: 'request_received' as const,
+      targetId: 'e1',
+      actorId: 'u2',
+    };
+    const since = new Date('2026-12-05T10:00:00Z');
+    const decisions = ['request_approved', 'request_rejected'] as const;
+    const asked = new Date('2026-12-06T10:00:00Z');
+
+    it('an earlier request with no decision after it: a repeat', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.notification.findFirst
+        .mockResolvedValueOnce({ createdAt: asked } as never)
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        new NotificationRepository(prisma).hasUndecidedInAppSince(key, since, [
+          ...decisions,
+        ]),
+      ).resolves.toBe(true);
+      expect(prisma.notification.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            targetId: 'e1',
+            createdAt: { gt: asked },
+            OR: [
+              { userId: 'u2', type: { in: [...decisions] } },
+              { actorId: 'u2', type: { in: [] } },
+            ],
+          },
+        }),
+      );
+    });
+
+    it('joining after leaving is news: the opposite move answers the earlier one (review #694)', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.notification.findFirst
+        .mockResolvedValueOnce({ createdAt: asked } as never)
+        .mockResolvedValueOnce({ id: 'left' } as never);
+
+      await expect(
+        new NotificationRepository(prisma).hasUndecidedInAppSince(
+          { type: 'participant_joined', targetId: 'e1', actorId: 'u2' },
+          since,
+          [],
+          ['participant_left'],
+        ),
+      ).resolves.toBe(false);
+    });
+
+    it('a waiting request asked again lights the bell again (review #694)', async () => {
+      const prisma = mockDeep<PrismaService>();
+
+      await new NotificationRepository(prisma).reopenInApp(key, since);
+
+      expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+        where: { ...key, createdAt: { gte: since } },
+        data: { readAt: null },
+      });
+    });
+
+    it('decided since: a new request, not a repeat', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.notification.findFirst
+        .mockResolvedValueOnce({ createdAt: asked } as never)
+        .mockResolvedValueOnce({ id: 'n9' } as never);
+
+      await expect(
+        new NotificationRepository(prisma).hasUndecidedInAppSince(key, since, [
+          ...decisions,
+        ]),
+      ).resolves.toBe(false);
+    });
+
+    it('no earlier request: not a repeat, and no second question', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.notification.findFirst.mockResolvedValueOnce(null);
+
+      await expect(
+        new NotificationRepository(prisma).hasUndecidedInAppSince(key, since, [
+          ...decisions,
+        ]),
+      ).resolves.toBe(false);
+      expect(prisma.notification.findFirst).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('findEventManagers (QA-A330)', () => {
+    it('is the organizer and, for a group’s event, its active admins, never a blocked or deleted one', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findUnique.mockResolvedValue({
+        organizerUserId: 'u1',
+        groupId: 'g1',
+      } as never);
+      prisma.user.findMany.mockResolvedValue([] as never);
+
+      await new NotificationRepository(prisma).findEventManagers('e1');
+
+      expect(prisma.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            ...deliverable,
+            OR: [
+              { id: 'u1' },
+              {
+                groupMemberships: {
+                  some: { groupId: 'g1', role: 'admin', status: 'active' },
+                },
+              },
+            ],
+          },
+        }),
+      );
+    });
+
+    it('is the organizer alone for an event without a group, nobody for one that is gone', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findUnique.mockResolvedValueOnce({
+        organizerUserId: 'u1',
+        groupId: null,
+      } as never);
+      prisma.user.findMany.mockResolvedValue([] as never);
+      const repository = new NotificationRepository(prisma);
+
+      await repository.findEventManagers('e1');
+      expect(prisma.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { ...deliverable, OR: [{ id: 'u1' }] },
+        }),
+      );
+
+      prisma.event.findUnique.mockResolvedValueOnce(null);
+      await expect(repository.findEventManagers('nope')).resolves.toEqual([]);
+    });
+  });
+
   describe('findAudience (B-041)', () => {
     it('is those with a place or a waiting request, not the one excepted, not blocked or deleted', async () => {
       const prisma = mockDeep<PrismaService>();

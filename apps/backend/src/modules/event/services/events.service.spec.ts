@@ -2328,6 +2328,7 @@ describe('EventsService notifications (#177)', () => {
       expect(notifications.notify).toHaveBeenCalledWith({
         type: 'event-cancelled',
         eventId: 'e1',
+        byUserId: 'u1',
       });
     });
 
@@ -2425,6 +2426,7 @@ describe('EventsService notifications (#177)', () => {
           place: null,
           price: null,
         },
+        byUserId: 'u1',
       });
     });
 
@@ -2452,6 +2454,7 @@ describe('EventsService notifications (#177)', () => {
           },
           price: null,
         },
+        byUserId: 'u1',
       });
     });
 
@@ -2468,6 +2471,7 @@ describe('EventsService notifications (#177)', () => {
         type: 'event-changed',
         eventId: 'e1',
         change: { when: null, place: null, price: { from: 0, to: 150 } },
+        byUserId: 'u1',
       });
     });
 
