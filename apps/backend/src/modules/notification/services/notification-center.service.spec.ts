@@ -92,6 +92,12 @@ describe('NotificationCenterService (#86)', () => {
         text: 'Petr Malý ti posílá žádost o přátelství.',
         createdAt,
         readAt: null,
+        decision: {
+          kind: 'friend' as const,
+          targetId: 'u7',
+          userId: 'u7',
+          name: 'Petr Malý',
+        },
       },
       {
         id: 'n3',
@@ -100,6 +106,7 @@ describe('NotificationCenterService (#86)', () => {
         text: 'Jana se chce zúčastnit akce „Deskovky“.',
         createdAt,
         readAt: createdAt,
+        decision: null,
       },
     ];
 
@@ -116,6 +123,15 @@ describe('NotificationCenterService (#86)', () => {
         '/profil/pratele?tab=zadosti',
         '/akce/e1#zadosti',
       ]);
+      // the row's buttons know whose request they decide (N13)
+      expect(centre.waiting[0].decision).toEqual({
+        kind: 'friend',
+        targetId: 'u7',
+        userId: 'u7',
+        name: 'Petr Malý',
+      });
+      expect(centre.waiting[0]).not.toHaveProperty('targetId');
+      expect(centre.waiting[1].decision).toBeNull();
       expect(centre.waitingUnreadCount).toBe(1);
       // „Označit vše“ still sees every unread
       expect(centre.unreadCount).toBe(4);

@@ -2,6 +2,7 @@ import type { InAppType } from '@/modules/notification/domain/in-app';
 import type {
   Centre,
   CentreItem,
+  WaitingItem,
 } from '@/modules/notification/services/notification-center.service';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
@@ -59,6 +60,29 @@ class NotificationItemDto implements CentreItem {
   readAt!: Date | null;
 }
 
+class WaitingDecisionDto {
+  @ApiProperty({ enum: ['event', 'group', 'friend'] })
+  kind!: 'event' | 'group' | 'friend';
+  @ApiProperty({
+    description: 'The event or the group; for a friendship who asked',
+  })
+  targetId!: string;
+  @ApiProperty({ description: 'Who asked' })
+  userId!: string;
+  @ApiProperty({ example: 'Jana Nováková', description: 'Who asked, by name' })
+  name!: string;
+}
+
+class WaitingItemDto extends NotificationItemDto implements WaitingItem {
+  @ApiProperty({
+    type: WaitingDecisionDto,
+    nullable: true,
+    description:
+      "What the row's buttons decide (Schválit/Zamítnout, Přijmout/Zamítnout); null on a freed place, which is only a link",
+  })
+  decision!: WaitingItem['decision'];
+}
+
 /** GET /api/notifications: the centre (#86). */
 export class NotificationListResponseDto implements Centre {
   @ApiProperty({
@@ -73,11 +97,11 @@ export class NotificationListResponseDto implements Centre {
   })
   hasMore!: boolean;
   @ApiProperty({
-    type: [NotificationItemDto],
+    type: [WaitingItemDto],
     description:
       '„Čeká na tebe“ (#596): every one still waiting for me – a pending request to my event or group, for my friendship, a freed place I wait for – newest first, also older than `items`; empty on a page of the history (`before`)',
   })
-  waiting!: CentreItem[];
+  waiting!: WaitingItem[];
   @ApiProperty({ description: 'How many of `waiting` are unread: the bell' })
   waitingUnreadCount!: number;
 }

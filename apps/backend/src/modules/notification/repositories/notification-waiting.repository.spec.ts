@@ -13,6 +13,7 @@ const setup = (): {
   repository: NotificationWaitingRepository;
 } => {
   const prisma = mockDeep<PrismaService>();
+  prisma.user.findMany.mockResolvedValue([]);
   return { prisma, repository: new NotificationWaitingRepository(prisma) };
 };
 
@@ -93,6 +94,46 @@ describe('NotificationWaitingRepository (N13, #596)', () => {
 
     expect(waiting.map((item) => item.id)).toEqual(['n5', 'n2', 'n1']);
     expect(waiting[0]).not.toHaveProperty('actorId');
+  });
+
+  it('says what the row’s buttons decide and who asked, by name; a freed place has no buttons', async () => {
+    const { prisma, repository } = setup();
+    prisma.notification.findMany.mockResolvedValue([
+      row('n4', 'request_received', 'e1', 'jana'),
+      row('n3', 'group_join_request', 'g1', 'jana'),
+      row('n2', 'friend_invite_joined_request', 'petr', null),
+      row('n1', 'place_freed', 'e2', null),
+    ] as never);
+    prisma.participation.findMany.mockResolvedValue([
+      { eventId: 'e1', userId: 'jana' },
+    ] as never);
+    prisma.groupMember.findMany.mockResolvedValue([
+      { groupId: 'g1', userId: 'jana' },
+    ] as never);
+    prisma.friendship.findMany.mockResolvedValue([
+      { requesterId: 'petr' },
+    ] as never);
+    prisma.eventWaitlist.findMany.mockResolvedValue([
+      { eventId: 'e2', event: free },
+    ] as never);
+    prisma.user.findMany.mockResolvedValue([
+      { id: 'jana', name: 'Jana Nováková' },
+      { id: 'petr', name: 'Petr Malý' },
+    ] as never);
+
+    const waiting = await repository.findWaiting('u1', now);
+
+    expect(waiting.map((item) => item.decision)).toEqual([
+      { kind: 'event', targetId: 'e1', userId: 'jana', name: 'Jana Nováková' },
+      { kind: 'group', targetId: 'g1', userId: 'jana', name: 'Jana Nováková' },
+      { kind: 'friend', targetId: 'petr', userId: 'petr', name: 'Petr Malý' },
+      null,
+    ]);
+    // each asker looked up once
+    expect(prisma.user.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['jana', 'petr'] } },
+      select: { id: true, name: true },
+    });
   });
 
   it('asks only about pending requests, of upcoming events and active groups, to the user', async () => {

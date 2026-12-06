@@ -3,9 +3,11 @@ import { hasFreePlace } from '@/modules/notification/domain/place-freed';
 import {
   ACTIONABLE_TYPES,
   ActionableType,
+  decisionFor,
   OpenActions,
   pairKey,
   stillWaiting,
+  WaitingDecision,
 } from '@/modules/notification/domain/waiting';
 import { Injectable } from '@nestjs/common';
 import { StoredNotification } from './notification-center.repository';
@@ -15,6 +17,11 @@ import { StoredNotification } from './notification-center.repository';
  * request still open behind 200 newer ones is rare. Older ones don't wait here (README).
  */
 export const WAITING_CANDIDATE_LIMIT = 200;
+
+/** A waiting upozornění with what its buttons decide, and the name of who asked. */
+export type WaitingNotification = StoredNotification & {
+  decision: (WaitingDecision & { name: string }) | null;
+};
 
 type Candidate = StoredNotification & {
   type: ActionableType;
@@ -35,7 +42,7 @@ export class NotificationWaitingRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /** The ones still waiting, newest first. */
-  async findWaiting(userId: string, now: Date): Promise<StoredNotification[]> {
+  async findWaiting(userId: string, now: Date): Promise<WaitingNotification[]> {
     const candidates = (await this.prisma.notification.findMany({
       where: { userId, type: { in: [...ACTIONABLE_TYPES] } },
       select: {
@@ -52,16 +59,34 @@ export class NotificationWaitingRepository {
     })) as Candidate[];
     if (candidates.length === 0) return [];
     const open = await this.openActions(userId, candidates, now);
-    return stillWaiting(candidates, open).map(
-      ({ id, type, targetId, text, createdAt, readAt }) => ({
+    const waiting = stillWaiting(candidates, open);
+    const decisions = waiting.map(decisionFor);
+    const names = await this.namesOf(
+      unique(decisions.map((decision) => decision?.userId ?? null)),
+    );
+    return waiting.map(({ id, type, targetId, text, createdAt, readAt }, i) => {
+      const decision = decisions[i];
+      const name = decision ? names.get(decision.userId) : undefined;
+      return {
         id,
         type,
         targetId,
         text,
         createdAt,
         readAt,
-      }),
-    );
+        decision: decision && name !== undefined ? { ...decision, name } : null,
+      };
+    });
+  }
+
+  /** For the rejection's question and the toasts: „Zamítnuto: Jana Nováková“. */
+  private async namesOf(userIds: string[]): Promise<Map<string, string>> {
+    if (userIds.length === 0) return new Map();
+    const users = await this.prisma.user.findMany({
+      where: { id: { in: userIds } },
+      select: { id: true, name: true },
+    });
+    return new Map(users.map((user) => [user.id, user.name]));
   }
 
   private async openActions(

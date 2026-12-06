@@ -39,6 +39,40 @@ export type OpenActions = {
   waitlistedEvents: ReadonlySet<string>;
 };
 
+/**
+ * What the buttons in a „Čeká na tebe“ row decide (N13, #596): whose request, to what. A freed
+ * place has none: the row only leads to the event.
+ */
+export type WaitingDecision = {
+  kind: 'event' | 'group' | 'friend';
+  /** The event or the group; for a friendship the person who asked. */
+  targetId: string;
+  /** Who asked. */
+  userId: string;
+};
+
+/** The decision a waiting upozornění offers, null when it has none or doesn't know who asked. */
+export function decisionFor(
+  candidate: ActionCandidate,
+): WaitingDecision | null {
+  const { targetId, actorId } = candidate;
+  switch (candidate.type) {
+    case 'request_received':
+      return actorId === null
+        ? null
+        : { kind: 'event', targetId, userId: actorId };
+    case 'group_join_request':
+      return actorId === null
+        ? null
+        : { kind: 'group', targetId, userId: actorId };
+    case 'friend_request':
+    case 'friend_invite_joined_request':
+      return { kind: 'friend', targetId, userId: targetId };
+    case 'place_freed':
+      return null;
+  }
+}
+
 export const pairKey = (targetId: string, userId: string): string =>
   `${targetId}:${userId}`;
 

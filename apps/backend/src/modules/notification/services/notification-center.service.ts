@@ -7,11 +7,15 @@ import {
   InAppType,
   notificationPath,
 } from '@/modules/notification/domain/in-app';
+import { WaitingDecision } from '@/modules/notification/domain/waiting';
 import {
   NotificationCenterRepository,
   StoredNotification,
 } from '@/modules/notification/repositories/notification-center.repository';
-import { NotificationWaitingRepository } from '@/modules/notification/repositories/notification-waiting.repository';
+import {
+  NotificationWaitingRepository,
+  WaitingNotification,
+} from '@/modules/notification/repositories/notification-waiting.repository';
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 /** How many the centre shows at once, and a page of the history (docs/navrh-upozorneni.md › Chování centra). */
@@ -36,9 +40,14 @@ export type Centre = {
    * „Čeká na tebe“ (N13, #596): every upozornění still waiting for the user, newest first,
    * whether it is among `items` or older. On the first page only: a page of the history has none.
    */
-  waiting: CentreItem[];
+  waiting: WaitingItem[];
   /** The bell's number: how many of `waiting` are unread. */
   waitingUnreadCount: number;
+};
+
+/** A „Čeká na tebe“ row: what its buttons decide (N13, #596); null = only a link. */
+export type WaitingItem = CentreItem & {
+  decision: (WaitingDecision & { name: string }) | null;
 };
 
 /** The bell (#596): its number counts what waits for the user, „Označit vše“ every unread. */
@@ -71,13 +80,18 @@ export class NotificationCenterService {
       this.repository.list(userId, NOTIFICATION_LIST_LIMIT + 1, beforeId),
       this.repository.countUnread(userId),
       // a page of the history doesn't show them: the first page has them already
-      beforeId ? [] : this.waitingRepository.findWaiting(userId, now),
+      beforeId
+        ? ([] as WaitingNotification[])
+        : this.waitingRepository.findWaiting(userId, now),
     ]);
     return {
       items: rows.slice(0, NOTIFICATION_LIST_LIMIT).map(toItem),
       unreadCount,
       hasMore: rows.length > NOTIFICATION_LIST_LIMIT,
-      waiting: waiting.map(toItem),
+      waiting: waiting.map(({ decision, ...row }) => ({
+        ...toItem(row),
+        decision,
+      })),
       waitingUnreadCount: waiting.filter((row) => row.readAt === null).length,
     };
   }

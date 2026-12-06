@@ -1,4 +1,4 @@
-import { useEffect, useId } from "react"
+import { useEffect, useId, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Bell } from "lucide-react"
 
@@ -11,8 +11,13 @@ import {
   notificationKeys,
   notificationListQueryOptions,
 } from "@/features/notifications/api/notificationsQueryOptions"
-import type { AppNotification, BellCounts } from "@/features/notifications/api/notificationsSchemas"
+import type {
+  AppNotification,
+  BellCounts,
+  WaitingNotification,
+} from "@/features/notifications/api/notificationsSchemas"
 import { NotificationRow } from "@/features/notifications/components/NotificationRow"
+import { WaitingActions } from "@/features/notifications/components/WaitingActions"
 import { useOpenNotification } from "@/features/notifications/hooks/useOpenNotification"
 
 type NotificationListProps = {
@@ -51,6 +56,8 @@ export function NotificationList({
   const { open, openAux } = useOpenNotification(onNavigate)
   // the panel and the page can both be in the DOM: the headings' ids must differ
   const headingId = useId()
+  // a decided row leaves with its buttons: the focus goes to its list (review #318)
+  const waitingListRef = useRef<HTMLUListElement>(null)
   const now = new Date()
 
   if (query.error) {
@@ -99,7 +106,7 @@ export function NotificationList({
     )
   }
 
-  const rows = (list: AppNotification[]) =>
+  const rows = (list: (AppNotification | WaitingNotification)[]) =>
     list.map((item) => (
       <NotificationRow
         key={item.id}
@@ -107,6 +114,15 @@ export function NotificationList({
         now={now}
         onOpen={open}
         onOpenAux={openAux}
+        actions={
+          "decision" in item && item.decision ? (
+            <WaitingActions
+              id={item.id}
+              decision={item.decision}
+              fallbackFocusRef={waitingListRef}
+            />
+          ) : null
+        }
       />
     ))
   if (waiting.length === 0) return <ul aria-label="Upozornění">{rows(items)}</ul>
@@ -125,7 +141,14 @@ export function NotificationList({
         >
           Čeká na tebe ({waiting.length})
         </Heading>
-        <ul>{rows(waiting)}</ul>
+        <ul
+          ref={waitingListRef}
+          tabIndex={-1}
+          aria-labelledby={`${headingId}-waiting`}
+          className="outline-none"
+        >
+          {rows(waiting)}
+        </ul>
       </section>
       {others.length > 0 ? (
         <section aria-labelledby={`${headingId}-others`}>
