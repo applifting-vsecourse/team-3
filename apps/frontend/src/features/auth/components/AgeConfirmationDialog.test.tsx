@@ -40,6 +40,7 @@ beforeEach(() => {
         confirmationPhrase: "smazat účet",
         groupsRunAlone: [],
         upcomingOrganizedCount: 0,
+        needsReauthentication: false,
       }),
   })
 })
