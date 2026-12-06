@@ -53,6 +53,16 @@ export class UserModerationRepository {
       await tx.user.update({ where: { id: userId }, data: { blockedAt: now } });
       // signed out everywhere at once, not only refused on the next write
       await tx.session.deleteMany({ where: { userId } });
+      const reportCount = await closeOpenReports(
+        tx,
+        [
+          { targetType: 'user', targetId: userId },
+          ...(await answeredOpenTargets(tx, userId)),
+        ],
+        'resolved',
+        adminId,
+        now,
+      );
       const block = await tx.moderationAction.create({
         data: {
           type: 'block_user',
@@ -61,6 +71,7 @@ export class UserModerationRepository {
           reason: request.reason,
           reasonKind: request.reasonKind,
           adminId,
+          reportCount,
         },
         select: { id: true },
       });
@@ -74,16 +85,6 @@ export class UserModerationRepository {
           now,
         );
       }
-      await closeOpenReports(
-        tx,
-        [
-          { targetType: 'user', targetId: userId },
-          ...(await answeredOpenTargets(tx, userId)),
-        ],
-        'resolved',
-        adminId,
-        now,
-      );
       return decision;
     });
   }

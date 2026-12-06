@@ -18,14 +18,23 @@ export class ReportModerationService {
     return this.repository.listTargets(params);
   }
 
-  /** Rejects the targets' open reports; how many it closed, zero when none was open. */
+  /**
+   * Rejects the targets' open reports, with an optional reason for the history (#71); how many
+   * it closed, zero when none was open.
+   */
   async dismiss(
     targets: readonly ReportTarget[],
     adminId: string,
+    reason: string = '',
     now: Date = new Date(),
   ): Promise<{ dismissed: number }> {
     return {
-      dismissed: await this.repository.dismiss(targets, adminId, now),
+      dismissed: await this.repository.dismiss(
+        targets,
+        adminId,
+        reason.trim(),
+        now,
+      ),
     };
   }
 }

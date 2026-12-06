@@ -46,6 +46,7 @@ describe('EventModerationRepository.hideEvent (#308)', () => {
         targetId: 'e1',
         reason: 'Podvod',
         adminId: 'admin1',
+        reportCount: 0,
       },
     });
   });

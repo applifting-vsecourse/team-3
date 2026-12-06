@@ -41,6 +41,7 @@ describe('RatingModerationRepository.deleteRating (#71)', () => {
         targetId: 'r1',
         reason: 'Urážky',
         adminId: 'admin1',
+        reportCount: 2,
       },
     });
     expect(prisma.report.updateMany).toHaveBeenCalledWith({

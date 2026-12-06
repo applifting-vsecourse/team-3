@@ -1,3 +1,4 @@
+import { MODERATION_REASON_MAX_LENGTH } from '@/modules/admin/domain/event-moderation';
 import {
   QUEUE_SORTS,
   QUEUE_STATUSES,
@@ -7,7 +8,7 @@ import {
   type QueueType,
 } from '@/modules/admin/domain/report-queue';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -15,7 +16,9 @@ import {
   IsIn,
   IsInt,
   IsOptional,
+  IsString,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -65,4 +68,19 @@ export class DismissReportsDto {
   @ValidateNested({ each: true })
   @Type(() => ReportTargetDto)
   targets!: ReportTargetDto[];
+
+  @ApiPropertyOptional({
+    maxLength: MODERATION_REASON_MAX_LENGTH,
+    description: 'Optional (#71): the history shows it with the dismissal',
+    example: 'Bez konkrétního porušení pravidel.',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(MODERATION_REASON_MAX_LENGTH, {
+    message: `Důvod může mít nejvýš ${MODERATION_REASON_MAX_LENGTH} znaků.`,
+  })
+  reason?: string;
 }

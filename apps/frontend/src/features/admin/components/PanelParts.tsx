@@ -207,7 +207,8 @@ export function InterventionHistory({
             {INTERVENTION_LABELS[entry.type] ?? entry.type}
             {hasTarget && entry.targetLabel ? ` · ${entry.targetLabel}` : null}
           </p>
-          <p className="text-sm">„{entry.reason}“</p>
+          {/* a dismissal's reason is optional (#71) */}
+          {entry.reason ? <p className="text-sm">„{entry.reason}“</p> : null}
           <p className="text-caption text-muted-foreground">
             {entry.by.name} · {historyTime.format(entry.at).replace(",", "")} ·{" "}
             {entry.revertedAt ? `vráceno ${shortDateLabel(entry.revertedAt)}` : "platí"}

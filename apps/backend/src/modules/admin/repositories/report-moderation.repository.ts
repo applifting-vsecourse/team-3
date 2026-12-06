@@ -207,11 +207,34 @@ export class ReportModerationRepository {
   async dismiss(
     targets: readonly ReportTarget[],
     adminId: string,
+    reason: string,
     now: Date,
   ): Promise<number> {
-    return this.prisma.$transaction((tx) =>
-      closeOpenReports(tx, targets, 'rejected', adminId, now),
-    );
+    return this.prisma.$transaction(async (tx) => {
+      let dismissed = 0;
+      for (const target of targets) {
+        const reportCount = await closeOpenReports(
+          tx,
+          [target],
+          'rejected',
+          adminId,
+          now,
+        );
+        if (reportCount === 0) continue;
+        dismissed += reportCount;
+        // the history's „Zamítnutí nahlášení“, one row a target (#71)
+        await tx.moderationAction.create({
+          data: {
+            type: 'dismiss_reports',
+            ...target,
+            reason,
+            adminId,
+            reportCount,
+          },
+        });
+      }
+      return dismissed;
+    });
   }
 
   /** The page's reports of the status by target, oldest first. */
@@ -318,6 +341,8 @@ export class ReportModerationRepository {
     );
     const actions = await this.prisma.moderationAction.findMany({
       where: {
+        // a dismissal is no intervention: „Dřív: žádný zásah“ stays true
+        type: { not: 'dismiss_reports' },
         OR: [
           ...rows.map(({ ref }) => ({
             targetType: ref.targetType,

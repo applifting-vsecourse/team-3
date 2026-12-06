@@ -110,6 +110,7 @@ describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
         reason: 'Spam',
         reasonKind: 'spam',
         adminId: 'admin1',
+        reportCount: 0,
       },
       select: { id: true },
     });

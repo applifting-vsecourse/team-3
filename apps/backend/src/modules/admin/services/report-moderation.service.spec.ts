@@ -11,8 +11,18 @@ describe('ReportModerationService (#71)', () => {
     const targets = [{ targetType: 'event' as const, targetId: 'e1' }];
 
     await expect(
-      new ReportModerationService(repository).dismiss(targets, 'admin1', now),
+      new ReportModerationService(repository).dismiss(
+        targets,
+        'admin1',
+        '  Bez porušení. ',
+        now,
+      ),
     ).resolves.toEqual({ dismissed: 3 });
-    expect(repository.dismiss).toHaveBeenCalledWith(targets, 'admin1', now);
+    expect(repository.dismiss).toHaveBeenCalledWith(
+      targets,
+      'admin1',
+      'Bez porušení.',
+      now,
+    );
   });
 });

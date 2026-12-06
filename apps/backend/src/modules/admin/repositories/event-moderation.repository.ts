@@ -42,6 +42,13 @@ export class EventModerationRepository {
         where: { id: eventId },
         data: { status: 'hidden' },
       });
+      const reportCount = await closeOpenReports(
+        tx,
+        [{ targetType: 'event', targetId: eventId }],
+        'resolved',
+        adminId,
+        now,
+      );
       await tx.moderationAction.create({
         data: {
           type: 'hide_event',
@@ -49,15 +56,9 @@ export class EventModerationRepository {
           targetId: eventId,
           reason,
           adminId,
+          reportCount,
         },
       });
-      await closeOpenReports(
-        tx,
-        [{ targetType: 'event', targetId: eventId }],
-        'resolved',
-        adminId,
-        now,
-      );
       return decision;
     });
   }

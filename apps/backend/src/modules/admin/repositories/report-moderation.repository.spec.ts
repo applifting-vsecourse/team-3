@@ -561,9 +561,11 @@ describe('ReportModerationRepository: what became of the target (#542, #67)', ()
 });
 
 describe('ReportModerationRepository.dismiss (#71)', () => {
-  it('rejects every open report of the targets, by whom and when', async () => {
+  it('rejects every open report of each target and writes it to the history', async () => {
     const { prisma, repository } = setup();
-    prisma.report.updateMany.mockResolvedValue({ count: 3 });
+    prisma.report.updateMany
+      .mockResolvedValueOnce({ count: 3 })
+      .mockResolvedValueOnce({ count: 1 });
 
     await expect(
       repository.dismiss(
@@ -572,18 +574,39 @@ describe('ReportModerationRepository.dismiss (#71)', () => {
           { targetType: 'rating', targetId: 'r1' },
         ],
         'admin1',
+        'Bez porušení pravidel.',
         now,
       ),
-    ).resolves.toBe(3);
+    ).resolves.toBe(4);
     expect(prisma.report.updateMany).toHaveBeenCalledWith({
-      where: {
-        status: 'open',
-        OR: [
-          { targetType: 'event', targetId: 'e1' },
-          { targetType: 'rating', targetId: 'r1' },
-        ],
-      },
+      where: { status: 'open', OR: [{ targetType: 'event', targetId: 'e1' }] },
       data: { status: 'rejected', resolvedAt: now, resolvedById: 'admin1' },
     });
+    expect(prisma.moderationAction.create).toHaveBeenCalledWith({
+      data: {
+        type: 'dismiss_reports',
+        targetType: 'event',
+        targetId: 'e1',
+        reason: 'Bez porušení pravidel.',
+        adminId: 'admin1',
+        reportCount: 3,
+      },
+    });
+    expect(prisma.moderationAction.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('a target with nothing open leaves no row in the history', async () => {
+    const { prisma, repository } = setup();
+    prisma.report.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      repository.dismiss(
+        [{ targetType: 'user', targetId: 'u1' }],
+        'admin1',
+        '',
+        now,
+      ),
+    ).resolves.toBe(0);
+    expect(prisma.moderationAction.create).not.toHaveBeenCalled();
   });
 });

@@ -53,8 +53,15 @@ describe('AdminReportsController (#542, #71)', () => {
     const targets = [{ targetType: 'event' as const, targetId: 'e1' }];
 
     await expect(
-      new AdminReportsController(reports).dismiss({ targets }, admin),
+      new AdminReportsController(reports).dismiss(
+        { targets, reason: 'Bez porušení.' },
+        admin,
+      ),
     ).resolves.toEqual({ dismissed: 2 });
-    expect(reports.dismiss).toHaveBeenCalledWith(targets, 'admin1');
+    expect(reports.dismiss).toHaveBeenCalledWith(
+      targets,
+      'admin1',
+      'Bez porušení.',
+    );
   });
 });

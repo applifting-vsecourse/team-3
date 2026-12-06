@@ -219,4 +219,5 @@ export const INTERVENTION_LABELS: Record<string, string> = {
   block_user: "Blokace uživatele",
   delete_event: "Smazání akce",
   delete_rating: "Smazání hodnocení",
+  dismiss_reports: "Zamítnutí nahlášení",
 }

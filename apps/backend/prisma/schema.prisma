@@ -172,6 +172,8 @@ enum ModerationActionType {
   hide_event
   delete_event
   delete_rating
+  /// Zamítnutí nahlášení (#71): v historii s nepovinným důvodem, vrátit nejde.
+  dismiss_reports
 
   @@map("moderation_action_type")
 }
@@ -324,11 +326,11 @@ model User {
   // Pozvánka od kamaráda (#406): náhodný kód osobního odkazu /pozvanka/:code (128 bitů
   // z CSPRNG, bez osobních údajů), vzniká při prvním GET /api/invites/me, jde vyměnit.
   // invitedBy: kdo nového uživatele pozval (jen počet pro zvoucího a denní limit 20)
-  inviteCode   String?   @unique @db.VarChar(32)
+  inviteCode   String?       @unique @db.VarChar(32)
   invitedById  String?
-  invitedBy    User?     @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedBy    User?         @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
   invitedAt    DateTime?
-  invitedUsers User[]    @relation("UserInvitedBy")
+  invitedUsers User[]        @relation("UserInvitedBy")
   /// #352: odkazy s pozvánkou do skupin, které uživatel jako správce vytvořil
   groupInvites GroupInvite[]
 
@@ -639,23 +641,23 @@ model RatingInvitationSchedule {
 
 /// Skupina má právě jednu aktivitu a jednu lokalitu. Fotka je nahraný soubor (`imageKey`, #77), bez ní fotka aktivity.
 model Group {
-  id            String         @id @default(cuid())
-  name          String
-  description   String?        @db.Text
+  id               String         @id @default(cuid())
+  name             String
+  description      String?        @db.Text
   /// Fotka nahraná správcem (#77); bez ní fotka aktivity
-  imageKey      String?        @unique
-  image         UploadedImage? @relation(fields: [imageKey], references: [key], onDelete: SetNull)
-  activityId    String
-  activity      Activity       @relation(fields: [activityId], references: [id], onDelete: Restrict)
-  localityId    String
-  locality      Locality       @relation(fields: [localityId], references: [id], onDelete: Restrict)
-  type          GroupType
-  status        GroupStatus    @default(active)
-  deactivatedAt DateTime?
+  imageKey         String?        @unique
+  image            UploadedImage? @relation(fields: [imageKey], references: [key], onDelete: SetNull)
+  activityId       String
+  activity         Activity       @relation(fields: [activityId], references: [id], onDelete: Restrict)
+  localityId       String
+  locality         Locality       @relation(fields: [localityId], references: [id], onDelete: Restrict)
+  type             GroupType
+  status           GroupStatus    @default(active)
+  deactivatedAt    DateTime?
   /// „Nenabíráme nové členy“ (#606): mimo katalog a doporučení, nikdo nový se nepřidá
-  recruitingPaused Boolean     @default(false)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @default(now()) @updatedAt
+  recruitingPaused Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @default(now()) @updatedAt
 
   members       GroupMember[]
   events        Event[]
@@ -827,24 +829,26 @@ model Report {
 
 /// Zásah superadmina a jeho historie (B-063): kdo, co, kdy, důvod, vráceno.
 model ModerationAction {
-  id           String               @id @default(cuid())
+  id           String                @id @default(cuid())
   type         ModerationActionType
   targetType   ReportTargetType
   targetId     String
-  reason       String               @db.Text
+  reason       String                @db.Text
   adminId      String
-  admin        User                 @relation("ModerationAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+  admin        User                  @relation("ModerationAdmin", fields: [adminId], references: [id], onDelete: Restrict)
   revertedAt   DateTime?
   revertedById String?
-  revertedBy   User?                @relation("ModerationReverter", fields: [revertedById], references: [id], onDelete: SetNull)
+  revertedBy   User?                 @relation("ModerationReverter", fields: [revertedById], references: [id], onDelete: SetNull)
   /// Blokace (#71): volba v dialogu; u ostatních zásahů null.
   reasonKind   ModerationReasonKind?
   /// Zásah, který tenhle vyvolal: deaktivace akce blokovaného organizátora (#71, „Jen
   /// deaktivovat“) patří k jeho blokaci a s odblokováním se vrátí.
   parentId     String?
-  parent       ModerationAction?    @relation("ModerationParent", fields: [parentId], references: [id], onDelete: SetNull)
-  children     ModerationAction[]   @relation("ModerationParent")
-  createdAt    DateTime             @default(now())
+  parent       ModerationAction?     @relation("ModerationParent", fields: [parentId], references: [id], onDelete: SetNull)
+  children     ModerationAction[]    @relation("ModerationParent")
+  /// Kolik otevřených nahlášení zásah vyřídil (#71, sloupec „Nahlášení“ v historii).
+  reportCount  Int                   @default(0)
+  createdAt    DateTime              @default(now())
 
   @@index([targetType, targetId])
   @@index([createdAt])
