@@ -11,6 +11,7 @@ import { authKeys } from "@/lib/auth-keys"
 import { ResetPasswordForm } from "@/features/auth/components/ResetPasswordForm"
 import { useResetPassword } from "@/features/auth/hooks/usePasswordReset"
 import { AuthRequestError } from "@/features/auth/lib/auth-errors"
+import { takeResetFrom } from "@/features/auth/lib/resetReturn"
 
 // The link in the e-mail carries `token`; BetterAuth adds `error` to an
 // expired or invalid one.
@@ -45,7 +46,9 @@ function ResetPasswordPage() {
           // the reset signed out every session, including this browser's
           queryClient.setQueryData(authKeys.session(), null)
           toast.success("Heslo je změněné. Přihlas se novým heslem.")
-          void navigate({ to: ROUTES.login, replace: true })
+          // on to where signing in started before the e-mail (QA-A143)
+          const from = takeResetFrom()
+          void navigate({ to: ROUTES.login, search: from ? { from } : {}, replace: true })
         },
       },
     )

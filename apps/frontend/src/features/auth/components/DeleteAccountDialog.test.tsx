@@ -13,6 +13,10 @@ const { deleteAccount } = vi.hoisted(() => ({ deleteAccount: vi.fn() }))
 vi.mock("@/features/auth/hooks/useAccountActions", () => ({
   useDeleteAccount: () => useMutation({ mutationFn: deleteAccount }),
 }))
+const { googleSignIn } = vi.hoisted(() => ({ googleSignIn: vi.fn() }))
+vi.mock("@/features/auth/hooks/useGoogleSignIn", () => ({
+  useGoogleSignIn: () => useMutation({ mutationFn: googleSignIn }),
+}))
 // the API's refusal code, as ky's HTTPError carries it in `data`
 vi.mock("@/lib/api-client", () => ({
   apiErrorCode: (error: unknown) => (error as { code?: string }).code,
@@ -25,6 +29,7 @@ const withPassword: AccountSummary = {
   confirmationPhrase: "smazat účet",
   groupsRunAlone: [],
   upcomingOrganizedCount: 0,
+  needsReauthentication: false,
 }
 
 const open = async (summary: AccountSummary) => {
@@ -39,6 +44,7 @@ const open = async (summary: AccountSummary) => {
 
 beforeEach(() => {
   deleteAccount.mockReset()
+  googleSignIn.mockReset()
 })
 
 describe("Smazat účet (#64, B-080)", () => {
@@ -121,7 +127,21 @@ describe("Smazat účet (#64, B-080)", () => {
     expect(deleteAccount).toHaveBeenCalledWith({ confirmation: "Smazat účet" }, expect.anything())
   })
 
-  it("tells a Google account with an old sign-in to sign in again, at the field", async () => {
+  it("offers a Google account with an old sign-in to sign in again instead of the phrase (QA-A246)", async () => {
+    googleSignIn.mockReturnValue(new Promise(() => undefined))
+    const dialog = await open({ ...withPassword, hasPassword: false, needsReauthentication: true })
+
+    expect(dialog).toHaveTextContent("Kvůli bezpečnosti se nejdřív znovu přihlas přes Google.")
+    expect(within(dialog).queryByLabelText(/Pro potvrzení/)).toBeNull()
+    expect(within(dialog).queryByRole("button", { name: "Smazat účet" })).toBeNull()
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Přihlásit se přes Google" }))
+    // back to the settings, where the account is deleted with the fresh sign-in
+    expect(googleSignIn).toHaveBeenCalledWith("/profil/nastaveni", expect.anything())
+    expect(deleteAccount).not.toHaveBeenCalled()
+  })
+
+  it("turns into the same step when the sign-in grew old while the page was open", async () => {
     deleteAccount.mockRejectedValue(
       refusal(
         "REAUTHENTICATION_REQUIRED",
@@ -133,6 +153,10 @@ describe("Smazat účet (#64, B-080)", () => {
     await userEvent.type(within(dialog).getByLabelText(/Pro potvrzení/), "smazat účet")
     await userEvent.click(within(dialog).getByRole("button", { name: "Smazat účet" }))
 
-    expect(await within(dialog).findByText(/znovu přihlas přes Google/)).toBeInTheDocument()
+    expect(
+      await within(dialog).findByRole("button", { name: "Přihlásit se přes Google" }),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByLabelText(/Pro potvrzení/)).toBeNull()
+    expect(within(dialog).queryByRole("alert")).toBeNull()
   })
 })

@@ -4,8 +4,8 @@ import type {
   FriendRequest,
 } from '@/modules/friendship/domain/friend-list';
 import type { FriendshipState } from '@/modules/friendship/domain/friendship';
-import { ApiProperty } from '@nestjs/swagger';
-import { IsIn } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional } from 'class-validator';
 
 export const FRIENDSHIP_STATES: FriendshipState[] = [
   'none',
@@ -24,6 +24,36 @@ export class UpdateFriendshipDto {
   })
   @IsIn(['rejected'])
   status!: 'rejected';
+}
+
+/**
+ * POST /api/friends/:userId?intent=accept: „Přijmout“ only accepts the request waiting for me;
+ * when it is gone meanwhile, 409 NO_REQUEST instead of a new request of mine (QA-A109).
+ */
+export class RequestFriendshipQueryDto {
+  @ApiPropertyOptional({
+    enum: ['accept'],
+    description:
+      'accept: only accept the waiting request, never send one; without it „Přidat do přátel“',
+  })
+  @IsOptional()
+  @IsIn(['accept'])
+  intent?: 'accept';
+}
+
+/**
+ * DELETE /api/friends/:userId?intent=cancel|unfriend: what the button meant (QA-A108). „Zrušit
+ * žádost“ on a request accepted meanwhile is 409 ALREADY_FRIENDS, it doesn't end the friendship.
+ */
+export class RemoveFriendshipQueryDto {
+  @ApiPropertyOptional({
+    enum: ['cancel', 'unfriend'],
+    description:
+      'cancel: only my waiting request; unfriend: only an accepted friendship; without it either',
+  })
+  @IsOptional()
+  @IsIn(['cancel', 'unfriend'])
+  intent?: 'cancel' | 'unfriend';
 }
 
 /** How I stand to the other person after the action, for their profile's button. */
