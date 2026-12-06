@@ -229,7 +229,11 @@ describe('PremiumService payments (#354)', () => {
 
     repository.findPayment
       .mockResolvedValueOnce(yearly)
-      .mockResolvedValueOnce({ ...yearly, status: 'confirmed', confirmedAt: now });
+      .mockResolvedValueOnce({
+        ...yearly,
+        status: 'confirmed',
+        confirmedAt: now,
+      });
     repository.confirmPayment.mockResolvedValue('confirmed');
     repository.plusValidUntil.mockResolvedValue(
       new Date('2027-11-29T10:00:00.000Z'),
@@ -245,7 +249,11 @@ describe('PremiumService payments (#354)', () => {
     const { repository, service, email } = setup();
     repository.findPayment
       .mockResolvedValueOnce(pending)
-      .mockResolvedValueOnce({ ...pending, status: 'confirmed', confirmedAt: now });
+      .mockResolvedValueOnce({
+        ...pending,
+        status: 'confirmed',
+        confirmedAt: now,
+      });
     repository.confirmPayment.mockResolvedValue('confirmed');
     email.sendEmail.mockRejectedValue(new Error('SMTP down'));
 
@@ -258,7 +266,11 @@ describe('PremiumService payments (#354)', () => {
     const { repository, service, email } = setup();
     repository.findPayment
       .mockResolvedValueOnce(pending)
-      .mockResolvedValueOnce({ ...pending, status: 'confirmed', confirmedAt: now });
+      .mockResolvedValueOnce({
+        ...pending,
+        status: 'confirmed',
+        confirmedAt: now,
+      });
     repository.confirmPayment.mockResolvedValue('already-confirmed');
 
     await service.confirmPayment(org, 'p1', card, now);

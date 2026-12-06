@@ -40,10 +40,7 @@ export const PLUS_TOPPINGS_PER_MONTH = 3;
  * promotion of an event (#104) is `event_promotion`.
  */
 export type PaymentType =
-  | 'subscription'
-  | 'subscription_year'
-  | 'promotion'
-  | 'event_promotion';
+  'subscription' | 'subscription_year' | 'promotion' | 'event_promotion';
 
 export const PAYMENT_TYPE_OF: Record<Product, PaymentType> = {
   plus: 'subscription',

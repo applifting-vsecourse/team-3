@@ -359,11 +359,7 @@ export class PremiumService {
     if (existing.status !== 'confirmed') {
       const result = simulateCardPayment(card, now);
       if (!result.ok) throw cardRefused(result.refusal);
-      const confirmed = await this.repository.confirmPayment(
-        id,
-        payer.id,
-        now,
-      );
+      const confirmed = await this.repository.confirmPayment(id, payer.id, now);
       if (confirmed === 'not-found') throw paymentNotFound();
       // only the request that moved it from pending: a concurrent retry gets 'already-confirmed'
       isConfirmedNow = confirmed === 'confirmed';
@@ -388,7 +384,8 @@ export class PremiumService {
     premium: PremiumStatus,
   ): Promise<void> {
     try {
-      const isPlus = payment.product === 'plus' || payment.product === 'plus_year';
+      const isPlus =
+        payment.product === 'plus' || payment.product === 'plus_year';
       const message = composePaymentEmail({
         product: payment.product,
         amount: payment.amount,

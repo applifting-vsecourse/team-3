@@ -4,10 +4,10 @@ import {
   planOf,
   plusMonthsOf,
   plusValidUntilAfterPayment,
-  PRICES,
-  PRODUCTS,
-  productOf,
   pragueMonthOf,
+  PRICES,
+  productOf,
+  PRODUCTS,
   startOfNextPragueMonth,
   startOfPragueMonth,
 } from './plan';
