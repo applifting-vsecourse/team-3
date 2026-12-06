@@ -222,4 +222,61 @@ describe("EventList", () => {
       "/akce/e1",
     )
   })
+
+  describe("„Načíst další“ (#374)", () => {
+    const events = [anEvent({ id: "e1" }), anEvent({ id: "e2", title: "Deskovky po práci" })]
+
+    it("offers the next page and says the count isn't the whole list", async () => {
+      const onLoadMore = vi.fn()
+      await renderWithRouter(
+        <EventList
+          events={events}
+          hasMore
+          onLoadMore={onLoadMore}
+        />,
+      )
+
+      expect(screen.getByText("Víc než 2 akcí")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole("button", { name: "Načíst další" }))
+      expect(onLoadMore).toHaveBeenCalled()
+    })
+
+    it("has no button once everything is loaded", async () => {
+      await renderWithRouter(
+        <EventList
+          events={events}
+          hasMore={false}
+          onLoadMore={vi.fn()}
+        />,
+      )
+
+      expect(screen.getByText("2 akce")).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Načíst další" })).not.toBeInTheDocument()
+    })
+
+    it("says it is loading, and after a failure keeps the cards and offers a retry", async () => {
+      const { unmount } = await renderWithRouter(
+        <EventList
+          events={events}
+          hasMore
+          onLoadMore={vi.fn()}
+          isLoadingMore
+        />,
+      )
+      expect(screen.getByRole("button", { name: "Načítám…" })).toBeDisabled()
+      unmount()
+
+      await renderWithRouter(
+        <EventList
+          events={events}
+          hasMore
+          onLoadMore={vi.fn()}
+          hasLoadMoreFailed
+        />,
+      )
+      expect(screen.getByRole("alert")).toHaveTextContent("Další akce se nepodařilo načíst.")
+      expect(screen.getByRole("button", { name: "Zkusit znovu" })).toBeEnabled()
+      expect(screen.getAllByRole("listitem")).toHaveLength(2)
+    })
+  })
 })

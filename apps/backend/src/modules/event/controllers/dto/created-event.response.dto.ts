@@ -12,9 +12,10 @@ export class CreatedEventResponseDto extends EventDetailResponseDto {
   static fromCreated(
     event: EventDetailView,
     frontendUrl: string,
+    close: ReadonlySet<string>,
   ): CreatedEventResponseDto {
     return {
-      ...EventDetailResponseDto.fromDomain(event),
+      ...EventDetailResponseDto.fromDomain(event, close),
       shareUrl: new URL(`/akce/${event.id}`, frontendUrl).toString(),
     };
   }

@@ -30,11 +30,13 @@ export const reminderEvent = (): ReminderEvent => ({
   status: 'published',
   visibility: 'public',
   promotedUntil: null,
+  promotions: [],
   minParticipants: 4,
   offAppCount: 0,
   maxParticipants: 8,
   organizerUserId: 'organizer',
   organizer: reminderUser('organizer'),
+  pendingRequests: 0,
   participations: [
     reminderParticipation(reminderUser('alice')),
     reminderParticipation(reminderUser('bob')),

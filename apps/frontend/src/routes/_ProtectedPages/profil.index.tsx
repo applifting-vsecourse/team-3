@@ -2,8 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { isPremiumEnabled } from "@/config/env"
+import { personLabel } from "@/lib/person"
 
-import { AccountSection } from "@/features/auth/components/AccountSection"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { FriendsPreview } from "@/features/friends/components/FriendsPreview"
 import { InviteFriendButton } from "@/features/invites/components/InviteFriendButton"
@@ -14,6 +14,8 @@ import { PlanSection } from "@/features/premium/components/PlanSection"
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 import { ProfilePage } from "@/features/profile/components/ProfilePage"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
+import { ReportDialog } from "@/features/reports/components/ReportDialog"
+import { canReportRating } from "@/features/reports/lib/canReport"
 
 export const Route = createFileRoute("/_ProtectedPages/profil/")({ component: ProfileRoute })
 
@@ -26,7 +28,21 @@ function ProfileRoute() {
       viewerId={user.id}
       peopleContent={<People viewerId={user.id} />}
       bandActions={<BandInvite viewerId={user.id} />}
-      accountContent={<AccountSection viewerId={user.id} />}
+      // #67: a rating of me or my event that crosses the line goes to the superadmin
+      renderRatingReport={(rating, role) =>
+        canReportRating({ authorId: rating.author.id }, user) ? (
+          <ReportDialog
+            targetType={role === "participant" ? "participant_rating" : "rating"}
+            targetId={rating.id}
+            label="Nahlásit"
+            title="Nahlásit hodnocení"
+            triggerName={`Nahlásit hodnocení od ${personLabel(rating.author)}`}
+            quote={rating.comment}
+            stars={{ stars: rating.stars }}
+            className="-ml-2"
+          />
+        ) : null
+      }
     />
   ) : (
     <ProfileLoading />

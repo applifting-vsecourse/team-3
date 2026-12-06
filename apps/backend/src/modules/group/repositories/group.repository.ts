@@ -11,6 +11,7 @@ import {
   GroupDetail,
   GroupFilters,
   GroupInput,
+  GroupPatch,
   GroupSummary,
   Membership,
   MembershipStatus,
@@ -28,7 +29,10 @@ import {
   createImage,
   deleteImage,
 } from '@/modules/image/repositories/image.repository';
-import { refundGroupEventToppings } from '@/modules/premium/repositories/topping-refund';
+import {
+  refundGroupEventPromotions,
+  refundGroupEventToppings,
+} from '@/modules/premium/repositories/topping-refund';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import {
@@ -51,7 +55,7 @@ const detailInclude = {
   ...summaryInclude,
   members: {
     where: { role: 'admin', status: 'active' },
-    select: { user: { select: { id: true, name: true } } },
+    select: { user: { select: { id: true, name: true, nickname: true } } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   },
 } satisfies Prisma.GroupInclude;
@@ -63,7 +67,7 @@ const announcementSelect = {
   subject: true,
   body: true,
   createdAt: true,
-  sender: { select: { id: true, name: true } },
+  sender: { select: { id: true, name: true, nickname: true } },
 } satisfies Prisma.GroupAnnouncementSelect;
 
 const toSummary = (group: SummaryRow): GroupSummary => ({
@@ -88,6 +92,7 @@ const toSummary = (group: SummaryRow): GroupSummary => ({
   },
   memberCount: group._count.members,
   imageKey: group.imageKey,
+  recruitingPaused: group.recruitingPaused,
 });
 
 @Injectable()
@@ -413,15 +418,77 @@ export class GroupRepository {
   }
 
   /**
+   * „Odebrat ze skupiny“ (#63): the active member's row goes, as when they
+   * leave, and so do their places on the group's upcoming members-only events
+   * (#266) — in one transaction, only while they are still an active member
+   * (S-3): null and nothing written when they left, were blocked or became an
+   * admin meanwhile. Returns the events where an approved place was freed.
+   */
+  async removeMember(
+    groupId: string,
+    userId: string,
+    at: Date,
+  ): Promise<string[] | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.groupMember.deleteMany({
+        where: { groupId, userId, status: 'active', role: 'member' },
+      });
+      if (count === 0) return null;
+      return withdrawFromMembersOnlyEvents(tx, groupId, userId, at);
+    });
+  }
+
+  /**
+   * „Zablokovat“ (#63): an active member or a waiting request becomes
+   * `blocked`, and in the same transaction the user gives up every upcoming
+   * event of the group, public ones too: they no longer see them (team
+   * decision 4. 12.). Only while the row is still what the decision saw
+   * (S-3): null when it changed meanwhile. A request's message goes, it was
+   * for the admins' decision. Returns the events where an approved place
+   * was freed.
+   */
+  async blockMember(
+    groupId: string,
+    userId: string,
+    at: Date,
+  ): Promise<string[] | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.groupMember.updateMany({
+        where: {
+          groupId,
+          userId,
+          status: { in: ['active', 'pending'] },
+          role: 'member',
+        },
+        data: { status: 'blocked', message: null },
+      });
+      if (count === 0) return null;
+      return withdrawFromMembersOnlyEvents(tx, groupId, userId, at, 'all');
+    });
+  }
+
+  /**
+   * „Odblokovat“ (#63): the blocked row goes, so the user may join or ask
+   * again; false when another admin unblocked them meanwhile.
+   */
+  async unblockMember(groupId: string, userId: string): Promise<boolean> {
+    const { count } = await this.prisma.groupMember.deleteMany({
+      where: { groupId, userId, status: 'blocked' },
+    });
+    return count > 0;
+  }
+
+  /**
    * Deactivates the group, removes its waiting requests and cancels its
    * upcoming events with a reason (B-051, B-055), in one write. Past events
    * stay as they are, in the group's history. Upcoming events the superadmin
    * deactivated are cancelled too (#308, review #380): restoring one later
    * would publish an event of an inactive group, and a cancelled event can't
    * be restored (409 EVENT_NOT_HIDDEN). Returns the published events it
-   * cancelled, so their people hear of it as of any cancel (#463).
+   * cancelled, so their people hear of it as of any cancel (#463); null and
+   * nothing written when the group is not active (any more).
    */
-  async deactivateGroup(id: string, at: Date): Promise<string[]> {
+  async deactivateGroup(id: string, at: Date): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
       const upcoming = { groupId: id, startsAt: { gt: at } };
       const cancel = {
@@ -431,10 +498,13 @@ export class GroupRepository {
         // a cancelled event is no longer topped (#69), as in `EventRepository.cancelEvent`
         promotedUntil: null,
       } as const;
-      await tx.group.update({
-        where: { id },
+      // only an active group: two admins at the same moment deactivate it once,
+      // and its members hear of it once (#463)
+      const { count } = await tx.group.updateMany({
+        where: { id, status: 'active' },
         data: { status: 'inactive', deactivatedAt: at },
       });
+      if (count === 0) return null;
       await tx.groupMember.deleteMany({
         where: { groupId: id, status: 'pending' },
       });
@@ -450,8 +520,9 @@ export class GroupRepository {
         where: { ...upcoming, status: 'hidden' },
         data: cancel,
       });
-      // their running toppings go back to the organizers, as with any cancel (#69)
+      // their running toppings and promotions go back to the organizers, as with any cancel (#69, #104)
       await refundGroupEventToppings(tx, id, at);
+      await refundGroupEventPromotions(tx, id, at);
       return cancelled.map((event) => event.id);
     });
   }
@@ -480,16 +551,21 @@ export class GroupRepository {
     });
   }
 
-  /** Pending requests and active members for the group's management (D-07). */
+  /**
+   * Pending requests, active members and blocked users (#63) for the group's
+   * management (D-07).
+   */
   async findMembers(groupId: string): Promise<GroupMembers> {
     const rows = await this.prisma.groupMember.findMany({
-      where: { groupId, status: { in: ['pending', 'active'] } },
+      where: { groupId },
       select: {
         role: true,
         status: true,
         createdAt: true,
+        updatedAt: true,
         message: true,
-        user: { select: { id: true, name: true } },
+        joinedVia: true,
+        user: { select: { id: true, name: true, nickname: true } },
       },
       // admins first among members (D-07: „Správce skupiny“ on top)
       orderBy: [{ role: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
@@ -497,10 +573,13 @@ export class GroupRepository {
     const entry = (row: (typeof rows)[number]): GroupMemberEntry => ({
       userId: row.user.id,
       name: row.user.name,
+      nickname: row.user.nickname,
       role: row.role,
       since: row.createdAt,
       // the message belongs to the request; a member's old one stays unsaid
       message: row.status === 'pending' ? row.message : null,
+      // #352: only an active member's way in tells the admins anything
+      joinedVia: row.status === 'active' ? row.joinedVia : null,
     });
     return {
       requests: rows
@@ -508,6 +587,11 @@ export class GroupRepository {
         .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
         .map(entry),
       members: rows.filter((row) => row.status === 'active').map(entry),
+      // blocked when the row last changed; the newest block on top
+      blocked: rows
+        .filter((row) => row.status === 'blocked')
+        .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+        .map((row) => ({ ...entry(row), since: row.updatedAt })),
     };
   }
 
@@ -620,7 +704,7 @@ export class GroupRepository {
    */
   async updateGroup(
     id: string,
-    patch: Partial<GroupInput>,
+    patch: GroupPatch,
     { approvePending = false } = {},
   ): Promise<void> {
     await this.prisma.$transaction([

@@ -7,6 +7,7 @@ import { premiumKeys } from "@/features/premium/api/premiumQueryOptions"
 import {
   confirmedPaymentSchema,
   paymentSchema,
+  promotedSchema,
   toppedSchema,
   type Product,
 } from "@/features/premium/api/premiumSchemas"
@@ -62,6 +63,24 @@ export function useTopEvent(
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: premiumKeys.all() })
       onTopped?.()
+    },
+  })
+}
+
+/**
+ * „Propagovat“ in the dialog (#104): the event is recommended to the people it fits; they hear
+ * of it from the server's scheduler, not from this request.
+ */
+export function usePromoteEvent(eventId: string, onPromoted?: () => void) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async () =>
+      promotedSchema.parse(
+        await api.post(`events/${encodeURIComponent(eventId)}/promotion`).json(),
+      ),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: premiumKeys.all() })
+      onPromoted?.()
     },
   })
 }

@@ -1,9 +1,23 @@
+import type {
+  EventDetailView,
+  EventManagementView,
+} from '@/modules/event/domain/event';
+import {
+  decodeCursor,
+  NEXT_CURSOR_HEADER,
+} from '@/modules/event/domain/event-cursor';
+import type {
+  EventMessage,
+  EventMessages,
+} from '@/modules/event/domain/event-message';
 import { EventsService } from '@/modules/event/services/events.service';
 import {
   ImageUpload,
   uploadedBytes,
   type UploadedImageFile,
 } from '@/modules/image/controllers/image-upload';
+import { peopleIds } from '@/modules/person/domain/person-name';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { OptionalUser } from '@/shared/auth/decorators/optional-user.decorator';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -29,6 +43,7 @@ import {
   Post,
   Put,
   Query,
+  Res,
   UploadedFile,
   UseGuards,
   UsePipes,
@@ -41,6 +56,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { CancelEventDto } from './dto/cancel-event.dto';
 import { CreateEventDto } from './dto/create-event.dto';
 import { CreatedEventResponseDto } from './dto/created-event.response.dto';
@@ -73,7 +89,51 @@ export class EventsController {
   constructor(
     private readonly eventsService: EventsService,
     private readonly config: Config,
+    private readonly personNames: PersonNameService,
   ) {}
+
+  /** #346: the detail with the organizer and the participants named as the viewer may see them. */
+  private async detailResponse(
+    event: EventDetailView,
+    viewerId: string | null,
+  ): Promise<EventDetailResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      peopleIds([event.organizer], event.participants ?? []),
+    );
+    return EventDetailResponseDto.fromDomain(event, close);
+  }
+
+  /** #346: who manages the event sees the full names of its participants and applicants. */
+  private async managementResponse(
+    view: EventManagementView,
+    viewerId: string,
+  ): Promise<EventParticipantsResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      peopleIds(view.participants, view.requests),
+    );
+    return EventParticipantsResponseDto.fromDomain(view, close);
+  }
+
+  private async messagesResponse(
+    messages: EventMessages,
+    viewerId: string,
+  ): Promise<EventMessagesResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      peopleIds(messages.messages.map((message) => message.sender)),
+    );
+    return EventMessagesResponseDto.fromDomain(messages, close);
+  }
+
+  private async messageResponse(
+    message: EventMessage,
+    viewerId: string,
+  ): Promise<EventMessageDto> {
+    const close = await this.personNames.closeTo(viewerId, [message.sender.id]);
+    return EventMessageDto.fromDomain(message, close);
+  }
 
   @Get()
   @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
@@ -81,23 +141,39 @@ export class EventsController {
   @ApiOperation({
     summary:
       'Upcoming public events, soonest first or the most interest first (sort=popular), at most 200 (list, map and landing page); with past=true the events that are over, newest first (Proběhlé, #61)',
+    description:
+      'For a signed-in caller, the events of a group that blocked them are left out (#63).',
   })
   @ApiResponse({ status: 200, type: [PublicEventResponseDto] })
   @ApiResponse({ status: 400, description: 'Invalid filter' })
   async list(
     @Query() query: ListEventsQueryDto,
     @OptionalUser() viewer: Identity | null,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<PublicEventResponseDto[]> {
-    const events = await this.eventsService.getPublicEvents(
-      toPublicEventFilters(query),
-      { sort: query.sort, limit: query.limit },
+    const { events, nextCursor } = await this.eventsService.getPublicEventsPage(
+      // a group that blocked the viewer shows them none of its events (#63)
+      { ...toPublicEventFilters(query), viewerId: viewer?.id },
+      {
+        sort: query.sort,
+        limit: query.limit,
+        after: query.after ? decodeCursor(query.after) : undefined,
+      },
     );
+    if (nextCursor) response.setHeader(NEXT_CURSOR_HEADER, nextCursor);
     // the session only adds the viewer's own role on each card (QA-06)
     const withRoles = await this.eventsService.withViewerRoles(
       events,
       viewer?.id ?? null,
     );
-    return withRoles.map(PublicEventResponseDto.fromDomain);
+    // #346: whose full name the viewer sees among the organizers
+    const close = await this.personNames.closeTo(
+      viewer?.id ?? null,
+      peopleIds(withRoles.map((event) => event.organizer)),
+    );
+    return withRoles.map((event) =>
+      PublicEventResponseDto.fromDomain(event, close),
+    );
   }
 
   @Post()
@@ -152,7 +228,12 @@ export class EventsController {
       },
       user.id,
     );
-    return CreatedEventResponseDto.fromCreated(event, this.config.frontendUrl);
+    // the founder is the viewer: their own full name, nobody else's is in it yet
+    return CreatedEventResponseDto.fromCreated(
+      event,
+      this.config.frontendUrl,
+      await this.personNames.closeTo(user.id, [event.organizer.id]),
+    );
   }
 
   @Get(':id/preview')
@@ -184,7 +265,8 @@ export class EventsController {
     description:
       'Private events are returned (reachable through their link). Cancelled events are returned with their reason. ' +
       '`participants` (names) goes only to the organizer, a user with an approved place and, for a group event, ' +
-      "the group's active members and admins, decided from the session (#174); everyone else gets null and the occupancy in `capacity`.",
+      "the group's active members and admins, decided from the session (#174); everyone else gets null and the occupancy in `capacity`. " +
+      'A signed-in user blocked in the event’s group gets 404, a public event included (#63).',
   })
   @ApiResponse({ status: 200, type: EventDetailResponseDto })
   @ApiResponse({
@@ -198,7 +280,8 @@ export class EventsController {
   })
   @ApiResponse({
     status: 404,
-    description: 'Unknown, hidden or deleted event',
+    description:
+      'Unknown, hidden or deleted event; or an event of a group that blocked the caller (#63)',
   })
   async detail(
     @Param('id') id: string,
@@ -208,7 +291,7 @@ export class EventsController {
       id,
       viewer?.id ?? null,
     );
-    return EventDetailResponseDto.fromDomain(event);
+    return this.detailResponse(event, viewer?.id ?? null);
   }
 
   @Post(':id/cancel')
@@ -234,8 +317,9 @@ export class EventsController {
     @Body() body: CancelEventDto,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.cancelEvent(id, user.id, body.reason),
+      user.id,
     );
   }
 
@@ -264,8 +348,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventMessagesResponseDto> {
-    return EventMessagesResponseDto.fromDomain(
+    return this.messagesResponse(
       await this.eventsService.getMessages(id, user.id),
+      user.id,
     );
   }
 
@@ -304,11 +389,12 @@ export class EventsController {
     @Body() body: CreateEventMessageDto,
     @User() user: Identity,
   ): Promise<EventMessageDto> {
-    return EventMessageDto.fromDomain(
+    return this.messageResponse(
       await this.eventsService.sendMessage(id, user.id, {
         subject: body.subject,
         body: body.body,
       }),
+      user.id,
     );
   }
 
@@ -332,8 +418,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventParticipantsResponseDto> {
-    return EventParticipantsResponseDto.fromDomain(
+    return this.managementResponse(
       await this.eventsService.getParticipants(id, user.id),
+      user.id,
     );
   }
 
@@ -364,13 +451,14 @@ export class EventsController {
     @Body() body: DecideRequestsDto,
     @User() user: Identity,
   ): Promise<EventParticipantsResponseDto> {
-    return EventParticipantsResponseDto.fromDomain(
+    return this.managementResponse(
       await this.eventsService.decideRequests(
         id,
         user.id,
         body.userIds,
         'approve',
       ),
+      user.id,
     );
   }
 
@@ -401,13 +489,47 @@ export class EventsController {
     @Body() body: DecideRequestsDto,
     @User() user: Identity,
   ): Promise<EventParticipantsResponseDto> {
-    return EventParticipantsResponseDto.fromDomain(
+    return this.managementResponse(
       await this.eventsService.decideRequests(
         id,
         user.id,
         body.userIds,
         'reject',
       ),
+      user.id,
+    );
+  }
+
+  // Like rejecting: it takes no place, so a session is enough.
+  @Post(':id/participants/:userId/remove')
+  @HttpCode(200)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Remove a participant before the start (B-033, #60); the place is free again and they cannot join this event any more. Only who manages the event',
+  })
+  @ApiResponse({ status: 200, type: EventParticipantsResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  @ApiResponse({
+    status: 403,
+    description:
+      'NOT_ORGANIZER, or MEMBERS_ONLY (a members-only event, the caller is not a member)',
+  })
+  @ApiResponse({ status: 404, description: 'No such event for this user' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'NOT_APPROVED, CANNOT_REMOVE (the organizer or oneself), EVENT_CANCELLED, EVENT_UNAVAILABLE or EVENT_STARTED',
+  })
+  async removeParticipant(
+    @Param('id') id: string,
+    @Param('userId') participantId: string,
+    @User() user: Identity,
+  ): Promise<EventParticipantsResponseDto> {
+    return this.managementResponse(
+      await this.eventsService.removeParticipant(id, user.id, participantId),
+      user.id,
     );
   }
 
@@ -442,8 +564,9 @@ export class EventsController {
     @Body() body: RequestMessageDto,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.join(id, user.id, body.message ?? null),
+      user.id,
     );
   }
 
@@ -472,8 +595,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.joinWaitlist(id, user.id),
+      user.id,
     );
   }
 
@@ -497,8 +621,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.leaveWaitlist(id, user.id),
+      user.id,
     );
   }
 
@@ -524,8 +649,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.leave(id, user.id),
+      user.id,
     );
   }
 
@@ -553,8 +679,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.saveEvent(id, user.id),
+      user.id,
     );
   }
 
@@ -577,8 +704,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.unsaveEvent(id, user.id),
+      user.id,
     );
   }
 
@@ -611,7 +739,7 @@ export class EventsController {
     @Body() body: UpdateEventDto,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.updateEvent(id, user.id, {
         ...body,
         // an emptied description is no description
@@ -629,6 +757,7 @@ export class EventsController {
               ? null
               : new Date(body.endsAt),
       }),
+      user.id,
     );
   }
 
@@ -666,8 +795,9 @@ export class EventsController {
     @UploadedFile() file: UploadedImageFile | undefined,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.setEventImage(id, user.id, uploadedBytes(file)),
+      user.id,
     );
   }
 
@@ -692,8 +822,9 @@ export class EventsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
-    return EventDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.eventsService.setEventImage(id, user.id, null),
+      user.id,
     );
   }
 }

@@ -67,8 +67,8 @@ export class EventReminderRepository {
     });
   }
 
-  findEvent(eventId: string): Promise<ReminderEvent | null> {
-    return this.prisma.event.findUnique({
+  async findEvent(eventId: string): Promise<ReminderEvent | null> {
+    const event = await this.prisma.event.findUnique({
       where: { id: eventId },
       select: {
         id: true,
@@ -79,6 +79,11 @@ export class EventReminderRepository {
         status: true,
         visibility: true,
         promotedUntil: true,
+        // the overview offers promoting only without one running (#104)
+        promotions: {
+          where: { refundedAt: null },
+          select: { startsAt: true, endsAt: true, refundedAt: true },
+        },
         minParticipants: true,
         offAppCount: true,
         maxParticipants: true,
@@ -93,8 +98,15 @@ export class EventReminderRepository {
             user: { select: recipientSelect },
           },
         },
+        // the organizer's reminders count the undecided requests (#465)
+        _count: {
+          select: { participations: { where: { status: 'pending' } } },
+        },
       },
     });
+    if (!event) return null;
+    const { _count, ...rest } = event;
+    return { ...rest, pendingRequests: _count.participations };
   }
 
   findUnavailableKeys(eventId: string, now: Date): Promise<Set<string>> {

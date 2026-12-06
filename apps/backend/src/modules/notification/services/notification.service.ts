@@ -10,6 +10,9 @@ import {
   composeEventInApp,
   composeEventMessageInApp,
   composeFriendInApp,
+  composeGroupDeactivatedInApp,
+  composeGroupInviteJoinedInApp,
+  composeGroupMemberRemovedInApp,
   composeGroupRequestInApp,
   composeRatingInApp,
   InAppMessage,
@@ -19,12 +22,16 @@ import {
   ComposedMessage,
   composeEventMessage,
   composeFriendMessage,
+  composeGroupDeactivatedMessage,
+  composeGroupMemberRemovedMessage,
   composeGroupRequestMessage,
   composeMessage,
 } from '@/modules/notification/domain/messages';
 import {
   EventNotification,
   FriendNotification,
+  GroupInviteJoinedNotification,
+  GroupMemberRemovedNotification,
   GroupRequestNotification,
   Notification,
   NotifiedEvent,
@@ -33,6 +40,7 @@ import {
 } from '@/modules/notification/domain/notification';
 import { hasFreePlace } from '@/modules/notification/domain/place-freed';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
@@ -73,6 +81,11 @@ const aboutOf = (notification: Notification): string => {
       return `skupina ${notification.groupId}, žadatel ${notification.applicantId}`;
     case 'group-request-decided':
       return `skupina ${notification.groupId}, žadatel ${notification.userId}`;
+    case 'group-member-removed':
+    case 'group-invite-joined':
+      return `skupina ${notification.groupId}, člen ${notification.userId}`;
+    case 'group-deactivated':
+      return `skupina ${notification.groupId}`;
     case 'friend-request':
     case 'friend-accepted':
     case 'friend-invite-joined':
@@ -128,7 +141,27 @@ export class NotificationService {
     private readonly repository: NotificationRepository,
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
+    private readonly personNames: PersonNameService,
   ) {}
+
+  /**
+   * #346: how the e-mail and the upozornění name the person they are about: the full name when
+   * every recipient is close to them (an organizer of their application, an admin of their
+   * request, a friend), else the nickname. Null when the person is gone.
+   */
+  private async personNameFor(
+    recipientIds: string[],
+    personId: string,
+  ): Promise<string | null> {
+    const person = await this.repository.findPersonNames(personId);
+    if (!person) return null;
+    if (recipientIds.length === 0) return person.nickname;
+    // one lookup for all the recipients, however many (review #601)
+    const close = await this.personNames.viewersClose(recipientIds, personId);
+    return recipientIds.every((id) => close.has(id))
+      ? person.name
+      : person.nickname;
+  }
 
   /** Schedules delivery without waiting for mail or delaying the domain operation. */
   notify(notification: Notification): void {
@@ -145,6 +178,11 @@ export class NotificationService {
   async deliver(notification: Notification): Promise<void> {
     let prepared: Prepared | null = null;
     try {
+      if (notification.type === 'group-invite-joined') {
+        const inAppOnly = await this.prepareGroupInviteJoined(notification);
+        if (inAppOnly) await this.store(notification, inAppOnly);
+        return;
+      }
       if (
         notification.type === 'event-rated' ||
         notification.type === 'participant-rated'
@@ -165,7 +203,14 @@ export class NotificationService {
               : notification.type === 'group-join-request' ||
                   notification.type === 'group-request-decided'
                 ? await this.prepareGroupRequest(notification)
-                : await this.prepareEventNotification(notification);
+                : notification.type === 'group-member-removed'
+                  ? await this.prepareGroupMemberRemoved(notification)
+                  : notification.type === 'group-deactivated'
+                    ? await this.prepareGroupDeactivated(
+                        notification.groupId,
+                        notification.byUserId,
+                      )
+                    : await this.prepareEventNotification(notification);
       if (!prepared) return;
       // the centre first: it doesn't wait for the mail provider
       await this.store(notification, prepared);
@@ -220,6 +265,27 @@ export class NotificationService {
         `Zrušení akce ${eventId}: čekací listinu se nepodařilo přečíst: ${describeError(error)}`,
       );
       return [];
+    }
+  }
+
+  /**
+   * The active members of a deactivated group, who get its e-mail instead
+   * of one per cancelled event (#463). The waitlist is already taken by now,
+   * so like `cancelledWaitlist` this never throws: when the members can't be
+   * read, everybody gets the cancel by e-mail too, as before.
+   */
+  private async deactivatedGroupMembers(
+    groupId: string,
+    eventId: string,
+  ): Promise<Set<string>> {
+    try {
+      const members = await this.repository.findActiveMembers(groupId);
+      return new Set(members.map(({ id }) => id));
+    } catch (error) {
+      this.logger.warn(
+        `Zrušení akce ${eventId}: členy skupiny ${groupId} se nepodařilo přečíst, e-mail dostanou všichni: ${describeError(error)}`,
+      );
+      return new Set();
     }
   }
 
@@ -295,10 +361,21 @@ export class NotificationService {
     );
     if (recipients.length === 0) return null;
     // a sign-up to an open event is e-mailed only to an organizer who asked for it (#86)
-    const emailed =
+    let emailed =
       notification.type === 'participant-joined' && !event.emailOnJoin
         ? []
         : recipients;
+    // cancelled with its group: its members have the group's e-mail, one is enough (B-051, #463)
+    if (
+      notification.type === 'event-cancelled' &&
+      notification.deactivatedGroupId
+    ) {
+      const members = await this.deactivatedGroupMembers(
+        notification.deactivatedGroupId,
+        event.id,
+      );
+      emailed = emailed.filter(({ id }) => !members.has(id));
+    }
     try {
       return {
         recipients: emailed,
@@ -380,11 +457,12 @@ export class NotificationService {
     let recipients: Recipient[];
     let person: { name: string } | null = null;
     if (notification.type === 'group-join-request') {
-      const [admins, name] = await Promise.all([
-        this.repository.findGroupAdmins(group.id),
-        this.repository.findPersonName(notification.applicantId),
-      ]);
+      const admins = await this.repository.findGroupAdmins(group.id);
       recipients = admins.filter(({ id }) => id !== notification.applicantId);
+      const name = await this.personNameFor(
+        recipients.map(({ id }) => id),
+        notification.applicantId,
+      );
       person = name ? { name } : null;
     } else {
       recipients = await this.repository.findRecipients([notification.userId]);
@@ -403,6 +481,51 @@ export class NotificationService {
     };
   }
 
+  /** The group's admins (#352), in the centre only: who joined through the invite link. */
+  private async prepareGroupInviteJoined(
+    notification: GroupInviteJoinedNotification,
+  ): Promise<InAppOnly | null> {
+    const group = await this.repository.findGroup(notification.groupId);
+    if (!group) return null;
+    const admins = (await this.repository.findGroupAdmins(group.id)).filter(
+      ({ id }) => id !== notification.userId,
+    );
+    if (admins.length === 0) return null;
+    const recipientIds = admins.map(({ id }) => id);
+    const name = await this.personNameFor(recipientIds, notification.userId);
+    return {
+      inApp: composeGroupInviteJoinedInApp(
+        notification,
+        group,
+        name ? { name } : null,
+      ),
+      inAppRecipientIds: recipientIds,
+    };
+  }
+
+  /**
+   * The group is no longer active (#463, B-051): every active member hears
+   * it, admins included, except `byUserId` who did it. Null when the group
+   * is gone or there is nobody else to tell.
+   */
+  private async prepareGroupDeactivated(
+    groupId: string,
+    byUserId: string,
+  ): Promise<Prepared | null> {
+    const group = await this.repository.findGroup(groupId);
+    if (!group) return null;
+    const recipients = (
+      await this.repository.findActiveMembers(group.id)
+    ).filter(({ id }) => id !== byUserId);
+    if (recipients.length === 0) return null;
+    return {
+      recipients,
+      message: composeGroupDeactivatedMessage(group, this.config.frontendUrl),
+      inApp: composeGroupDeactivatedInApp(group),
+      inAppRecipientIds: recipients.map(({ id }) => id),
+    };
+  }
+
   /**
    * Friends (#307, #86): the one asked hears of a request, the one who asked
    * of the acceptance; the e-mail names the other person. Null when either
@@ -413,7 +536,7 @@ export class NotificationService {
   ): Promise<Prepared | null> {
     const [recipients, name] = await Promise.all([
       this.repository.findRecipients([notification.toId]),
-      this.repository.findPersonName(notification.fromId),
+      this.personNameFor([notification.toId], notification.fromId),
     ]);
     if (recipients.length === 0 || name === null) return null;
     const person = { id: notification.fromId, name };
@@ -446,6 +569,31 @@ export class NotificationService {
     if (recipients.length === 0) return null;
     return {
       inApp: composeRatingInApp(notification, event),
+      inAppRecipientIds: recipients.map(({ id }) => id),
+    };
+  }
+
+  /**
+   * The removed or blocked user (#63), in the centre and by e-mail; no switch turns the e-mail
+   * off (decided 4. 12., as the group's end, #463).
+   */
+  private async prepareGroupMemberRemoved(
+    notification: GroupMemberRemovedNotification,
+  ): Promise<Prepared | null> {
+    const group = await this.repository.findGroup(notification.groupId);
+    if (!group) return null;
+    const recipients = await this.repository.findRecipients([
+      notification.userId,
+    ]);
+    if (recipients.length === 0) return null;
+    return {
+      recipients,
+      message: composeGroupMemberRemovedMessage(
+        notification,
+        group,
+        this.config.frontendUrl,
+      ),
+      inApp: composeGroupMemberRemovedInApp(notification, group),
       inAppRecipientIds: recipients.map(({ id }) => id),
     };
   }
@@ -497,6 +645,13 @@ export class NotificationService {
           recipients: await this.repository.findRecipients(
             notification.userIds,
           ),
+          person: null,
+        };
+      case 'participant-removed':
+        return {
+          recipients: await this.repository.findRecipients([
+            notification.participantId,
+          ]),
           person: null,
         };
       case 'event-hidden':
@@ -554,7 +709,7 @@ export class NotificationService {
         }
         const [recipients, name] = await Promise.all([
           this.repository.findRecipients([event.organizerId]),
-          this.repository.findPersonName(personId),
+          this.personNameFor([event.organizerId], personId),
         ]);
         return { recipients, person: name ? { name } : null };
       }

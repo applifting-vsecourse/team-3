@@ -15,7 +15,10 @@ describe('profile request boundary (#178)', () => {
     { role: 'admin' },
     { email: 'other@example.com' },
     { emailVerified: true },
-    { name: null },
+    // #346: the full name is made of the first name and surname, never sent
+    { name: 'Jana Nová' },
+    { firstName: null },
+    { nickname: 42 },
     { interestIds: null },
     { partnerDiscoverable: null },
     { partnerDiscoverable: 'yes' },

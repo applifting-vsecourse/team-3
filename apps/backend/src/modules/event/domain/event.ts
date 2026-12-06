@@ -1,3 +1,4 @@
+import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { LatLng } from '@/shared/geo/distance';
 import { BoundingBox } from './bounding-box';
@@ -33,6 +34,11 @@ export type PublicEventFilters = {
    * first, instead of the upcoming ones. Still only published public events.
    */
   past?: boolean;
+  /**
+   * The signed-in viewer, from the session, never from the request: the
+   * events of a group that blocked them are left out (#63).
+   */
+  viewerId?: string;
 };
 
 /**
@@ -63,7 +69,11 @@ export type PublicEvent = {
     category: { id: string; slug: string; name: string; icon: string };
   };
   locality: { id: string; slug: string; name: string };
-  organizer: { id: string; name: string };
+  /**
+   * #346: with the full name (`name`), which never leaves the server as it is: the response
+   * names the organizer by the viewer (`toPerson`, PublicEventResponseDto).
+   */
+  organizer: PersonNameRow;
   /** Set for a group's event (B-055); the group is then shown as the organizer. */
   group: { id: string; name: string } | null;
   minParticipants: number;
@@ -72,6 +82,11 @@ export type PublicEvent = {
   approvalMode: 'open' | 'approval';
   capacity: Capacity;
   isPromoted: boolean;
+  /**
+   * Promoted to the viewer (#104): only on their home page, in „Podle tvých zájmů“ and
+   * „Kousek od tebe“, when the event fits them; the card says „Propagováno“.
+   */
+  isRecommended?: boolean;
   /** The organizer's own image (#77), served at `/api/images/:key`; null = the activity's photo. */
   imageKey: string | null;
   /** From the filters' `point`, null without one (#57). */
@@ -92,16 +107,17 @@ export type PublicEvent = {
   organizerRating?: RatingSummary;
 };
 
-/** An approved participant, as listed on the event detail. */
-export type EventParticipant = { id: string; name: string };
+/**
+ * An approved participant, as listed on the event detail; #346: named by the
+ * viewer in the response (`toPerson`), the full name only to the close.
+ */
+export type EventParticipant = PersonNameRow;
 
 /**
  * A request waiting for the organizer (#53), with when it was sent and the
  * applicant's message (#175). Only the organizer's management gets it.
  */
-export type EventRequest = {
-  id: string;
-  name: string;
+export type EventRequest = PersonNameRow & {
   requestedAt: Date;
   message: string | null;
 };

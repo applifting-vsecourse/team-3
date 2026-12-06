@@ -33,7 +33,7 @@ describe("InviteBanner on the sign-up (#406)", () => {
       json: () =>
         Promise.resolve({
           id: "u1",
-          name: "Tomáš Novák",
+          nickname: "Tomáš Novák",
           interests: ["Volejbal", "Běh"],
           upcomingEventsCount: 2,
         }),

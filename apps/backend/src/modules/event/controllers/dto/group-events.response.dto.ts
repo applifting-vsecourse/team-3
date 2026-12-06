@@ -10,9 +10,12 @@ export class GroupEventResponseDto extends PublicEventResponseDto {
   })
   visibility!: 'public' | 'members';
 
-  static fromDomain(event: GroupEvent): GroupEventResponseDto {
+  static fromDomain(
+    event: GroupEvent,
+    close: ReadonlySet<string>,
+  ): GroupEventResponseDto {
     return {
-      ...PublicEventResponseDto.fromDomain(event),
+      ...PublicEventResponseDto.fromDomain(event, close),
       visibility: event.visibility,
     };
   }
@@ -33,10 +36,15 @@ export class GroupEventsResponseDto {
   })
   past!: GroupEventResponseDto[];
 
-  static fromDomain(events: GroupEvents): GroupEventsResponseDto {
+  static fromDomain(
+    events: GroupEvents,
+    close: ReadonlySet<string>,
+  ): GroupEventsResponseDto {
+    const toDto = (event: GroupEvent): GroupEventResponseDto =>
+      GroupEventResponseDto.fromDomain(event, close);
     return {
-      upcoming: events.upcoming.map(GroupEventResponseDto.fromDomain),
-      past: events.past.map(GroupEventResponseDto.fromDomain),
+      upcoming: events.upcoming.map(toDto),
+      past: events.past.map(toDto),
     };
   }
 }

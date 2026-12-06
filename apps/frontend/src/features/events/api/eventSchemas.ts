@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { personSchema } from "@/lib/person"
+
 export const publicEventSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -20,7 +22,8 @@ export const publicEventSchema = z.object({
     }),
   }),
   locality: z.object({ id: z.string(), slug: z.string(), name: z.string() }),
-  organizer: z.object({ id: z.string(), name: z.string() }),
+  // #346: the nickname, the full name only for whom the organizer is close to
+  organizer: personSchema,
   group: z.object({ id: z.string(), name: z.string() }).nullable(),
   minParticipants: z.number(),
   maxParticipants: z.number().nullable(),
@@ -33,6 +36,8 @@ export const publicEventSchema = z.object({
   freeSpots: z.number().nullable(),
   isFull: z.boolean(),
   isPromoted: z.boolean(),
+  // promoted to this viewer (#104): only in the home page's interests and nearby sections
+  isRecommended: z.boolean().optional(),
   // the start of the description for the map preview (#56); null without one
   summary: z.string().nullable(),
   // km from the chosen locality's centre when the request gave it (okolí, distance order; #57)
@@ -54,7 +59,8 @@ export const publicEventsSchema = z.array(publicEventSchema)
 
 export type PublicEvent = z.infer<typeof publicEventSchema>
 
-const eventParticipantSchema = z.object({ id: z.string(), name: z.string() })
+// #346: the nickname, the full name only for whom the participant is close to
+const eventParticipantSchema = personSchema
 
 export type EventParticipant = z.infer<typeof eventParticipantSchema>
 
@@ -119,7 +125,7 @@ export const eventMessageSchema = z.object({
   subject: z.string(),
   body: z.string(),
   createdAt: z.coerce.date(),
-  sender: z.object({ id: z.string(), name: z.string() }),
+  sender: personSchema,
 })
 
 /** GET /api/events/:id/messages, only for those who see „Kdo jde“ (#174, #176). */

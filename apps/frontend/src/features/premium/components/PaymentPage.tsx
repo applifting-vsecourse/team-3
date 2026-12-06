@@ -19,12 +19,17 @@ import {
 import type { Plans, PremiumStatus, Product } from "@/features/premium/api/premiumSchemas"
 import { usePay } from "@/features/premium/hooks/usePremiumMutations"
 import {
+  dialogSearchFor,
   formatPlanDay,
   formatPrice,
   plusMonthSentence,
   PRODUCT_NAMES,
+  promotionsLeftLabel,
+  promotionWhoSentence,
+  toppingDaysLabel,
   toppingFirstSentence,
   toppingsLeftLabel,
+  type DialogTabSearch,
 } from "@/features/premium/lib/premiumCopy"
 
 import { PaymentForm } from "./PaymentForm"
@@ -32,8 +37,10 @@ import { PaymentForm } from "./PaymentForm"
 type PaymentPageProps = {
   viewerId: string
   product: Product
-  /** From the topping dialog (#69): after paying, back to this event with the dialog open. */
+  /** From the event's dialog (#69, #104): after paying, back to this event with the dialog open. */
   eventId?: string
+  /** The dialog's tab the payment started from (#104); back to it. */
+  returnTab?: DialogTabSearch
   /** After paying: the page refreshes what the plan changes elsewhere (Najdi parťáka's limit). */
   onPaid?: () => void
 }
@@ -43,7 +50,7 @@ type PaymentPageProps = {
  * the one next step — back to the event to finish its topping, or to the profile. Two columns
  * on desktop (DESIGN.md › Layout: no big empty areas), one under the other on a phone.
  */
-export function PaymentPage({ viewerId, product, eventId, onPaid }: PaymentPageProps) {
+export function PaymentPage({ viewerId, product, eventId, returnTab, onPaid }: PaymentPageProps) {
   const plans = useQuery(plansQueryOptions())
   // paying early adds the month after the running one (review #567)
   const status = useQuery(premiumStatusQueryOptions(viewerId))
@@ -54,14 +61,20 @@ export function PaymentPage({ viewerId, product, eventId, onPaid }: PaymentPageP
     <>
       <Seo title="Platba" />
       <PageBand
-        title={product === "plus" ? "Pořídit Plus" : "Koupit topování"}
+        title={
+          product === "plus"
+            ? "Pořídit Plus"
+            : product === "promotion"
+              ? "Koupit propagaci"
+              : "Koupit topování"
+        }
         description="Simulovaná platba kartou, nic se neplatí."
         back={
           eventId
             ? {
                 to: ROUTES.eventDetail,
                 params: { eventId },
-                search: { topovat: 1 },
+                search: dialogSearchFor(product, returnTab),
                 fallbackLabel: "Zpět k akci",
               }
             : { to: ROUTES.plans, fallbackLabel: "Tarify", label: "Tarify" }
@@ -98,6 +111,7 @@ export function PaymentPage({ viewerId, product, eventId, onPaid }: PaymentPageP
             product={product}
             premium={pay.data.premium}
             eventId={eventId}
+            returnTab={returnTab}
           />
         ) : (
           <div className="grid items-start gap-8 md:grid-cols-2 md:gap-12">
@@ -131,14 +145,21 @@ function Summary({
     product === "plus"
       ? [
           `${plans.plusToppingsPerMonth} topování akce každý měsíc (nevyužitá se nepřevádějí)`,
+          `${plans.plusPromotionsPerMonth} propagace akce každý měsíc`,
           `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka místo ${plans.friendRequestsPerDay.free}`,
           plusMonthSentence(plusValidUntil),
         ]
-      : [
-          `${toppingFirstSentence(plans.toppingDays)}, nejdéle do začátku`,
-          "Se štítkem „Topováno“ a označená na mapě",
-          "Nepropadá: použiješ ho, kdy budeš chtít",
-        ]
+      : product === "promotion"
+        ? [
+            promotionWhoSentence(plans.promotionRadiusKm),
+            `Propagovaná ${toppingDaysLabel(plans.promotionDays)}, nejdéle do začátku akce`,
+            "Nepropadá: použiješ ji, kdy budeš chtít",
+          ]
+        : [
+            `${toppingFirstSentence(plans.toppingDays)}, nejdéle do začátku`,
+            "Se štítkem „Topováno“ a označená na mapě",
+            "Nepropadá: použiješ ho, kdy budeš chtít",
+          ]
   return (
     <section
       aria-labelledby="payment-summary"
@@ -171,17 +192,21 @@ function Paid({
   product,
   premium,
   eventId,
+  returnTab,
 }: {
   product: Product
   premium: PremiumStatus
   eventId?: string
+  returnTab?: DialogTabSearch
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
   const text =
     product === "plus" && premium.plusValidUntil
       ? `Plus máš do ${formatPlanDay(premium.plusValidUntil)}. ${toppingsLeftLabel(premium.toppings.total)}.`
-      : `${toppingsLeftLabel(premium.toppings.total)}.`
+      : product === "promotion"
+        ? `${promotionsLeftLabel(premium.promotions.total)}.`
+        : `${toppingsLeftLabel(premium.toppings.total)}.`
   return (
     <section
       aria-labelledby="paid-heading"
@@ -213,9 +238,11 @@ function Paid({
           <Link
             to={ROUTES.eventDetail}
             params={{ eventId }}
-            search={{ topovat: 1 }}
+            search={dialogSearchFor(product, returnTab)}
           >
-            Dokončit topování
+            {dialogSearchFor(product, returnTab).propagovat
+              ? "Dokončit propagaci"
+              : "Dokončit topování"}
           </Link>
         </Button>
       ) : (

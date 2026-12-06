@@ -1,3 +1,4 @@
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { RATING_WINDOW_DAYS } from '@/modules/rating/domain/rating-window';
 import { RatingService } from '@/modules/rating/services/rating.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
@@ -37,7 +38,22 @@ import {
   }),
 )
 export class ParticipantRatingsController {
-  constructor(private readonly ratingService: RatingService) {}
+  constructor(
+    private readonly ratingService: RatingService,
+    private readonly personNames: PersonNameService,
+  ) {}
+
+  /** #346: the organizer sees the full names of the approved participants. */
+  private async participantsResponse(
+    ratings: Parameters<typeof ParticipantRatingsResponseDto.fromDomain>[0],
+    viewerId: string,
+  ): Promise<ParticipantRatingsResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      ratings.participants.map((participant) => participant.id),
+    );
+    return ParticipantRatingsResponseDto.fromDomain(ratings, close);
+  }
 
   @Get(':id/participant-ratings')
   @UseGuards(AuthenticatedUserGuard)
@@ -60,8 +76,9 @@ export class ParticipantRatingsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<ParticipantRatingsResponseDto> {
-    return ParticipantRatingsResponseDto.fromDomain(
+    return this.participantsResponse(
       await this.ratingService.getParticipantRatings(id, user.id),
+      user.id,
     );
   }
 
@@ -101,7 +118,7 @@ export class ParticipantRatingsController {
     @Body() body: RateParticipantsDto,
     @User() user: Identity,
   ): Promise<ParticipantRatingsResponseDto> {
-    return ParticipantRatingsResponseDto.fromDomain(
+    return this.participantsResponse(
       await this.ratingService.rateParticipants(
         id,
         user.id,
@@ -111,6 +128,7 @@ export class ParticipantRatingsController {
           comment: comment ?? null,
         })),
       ),
+      user.id,
     );
   }
 }

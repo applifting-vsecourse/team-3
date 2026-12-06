@@ -1,11 +1,9 @@
 import { useState, type ReactNode } from "react"
-import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
 import { ActivityTag } from "@/components/ActivityTag/ActivityTag"
 import { PageBand } from "@/components/PageBand/PageBand"
-import { PersonRow } from "@/components/PersonRow/PersonRow"
-import { StarsShown } from "@/components/RatingStars/StarsShown"
+import { RatingRow } from "@/components/RatingRow/RatingRow"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { imageUrl } from "@/lib/image"
@@ -20,9 +18,6 @@ import {
   type PublicSummary,
   type PublicUpcomingEvent,
 } from "@/features/users/api/publicProfile"
-
-const date = (value: Date) =>
-  value.toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric" })
 
 // a shared link has no history: back to the events, as before
 const BACK = { to: ROUTES.events, fallbackLabel: "Všechny akce" } as const
@@ -45,6 +40,7 @@ export function PublicProfileView({
   renderUpcomingEvent,
   inviteWall,
   report,
+  renderRatingReport,
 }: {
   profile?: PublicProfile
   isLoading?: boolean
@@ -65,6 +61,8 @@ export function PublicProfileView({
   inviteWall?: ReactNode
   /** „Nahlásit uživatele“ (#542): quiet, under both columns; the route decides who gets it. */
   report?: ReactNode
+  /** „Nahlásit“ under a rating's comment (#67), from the reports feature; the route decides. */
+  renderRatingReport?: (rating: PublicProfile["participantRatings"][number]) => ReactNode
 }) {
   if (isNotFound) {
     return (
@@ -111,12 +109,12 @@ export function PublicProfileView({
   return (
     <>
       <PageBand
-        title={<span className="break-words">{profile.name}</span>}
+        title={<span className="break-words">{profile.nickname}</span>}
         back={BACK}
         // the photo when the person shows it to this viewer (#64), else the initials as on /profil
         leading={
           <BandAvatar
-            name={profile.name}
+            name={profile.nickname}
             photoKey={profile.photoKey}
           />
         }
@@ -125,6 +123,8 @@ export function PublicProfileView({
           organizer: profile.organizerSummary,
         })}
       >
+        {/* #346: the full name only when the API sends it, i.e. the viewer is close to the person */}
+        {profile.fullName ? <p className="text-on-hero-muted">{profile.fullName}</p> : null}
         <section
           aria-label="Zájmy"
           className="flex flex-wrap gap-2"
@@ -178,33 +178,12 @@ export function PublicProfileView({
             {profile.participantRatings.length ? (
               <ul className="flex flex-col divide-y divide-border">
                 {profile.participantRatings.map((rating) => (
-                  <li
+                  <RatingRow
                     key={rating.id}
-                    className="flex flex-col gap-2 py-4 first:pt-0"
-                  >
-                    {rating.author ? (
-                      <PersonRow
-                        name={rating.author.name}
-                        userId={rating.author.id}
-                      />
-                    ) : (
-                      <p className="text-sm text-muted-foreground">Organizátor</p>
-                    )}
-                    <p className="flex items-center gap-2 text-sm">
-                      <StarsShown stars={rating.stars} />
-                      <span className="text-muted-foreground">{date(rating.createdAt)}</span>
-                    </p>
-                    {rating.comment ? (
-                      <p className="break-words whitespace-pre-line">{rating.comment}</p>
-                    ) : null}
-                    <Link
-                      className="w-fit text-sm underline underline-offset-4"
-                      to={ROUTES.eventDetail}
-                      params={{ eventId: rating.event.id }}
-                    >
-                      {rating.event.title}
-                    </Link>
-                  </li>
+                    rating={rating}
+                    authorFallback="Organizátor"
+                    report={renderRatingReport?.(rating)}
+                  />
                 ))}
               </ul>
             ) : null}

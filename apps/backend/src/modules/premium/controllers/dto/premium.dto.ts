@@ -7,6 +7,13 @@ import {
   type Product,
 } from '@/modules/premium/domain/plan';
 import {
+  PLUS_PROMOTIONS_PER_MONTH,
+  PROMOTION_AUDIENCE_CAP,
+  PROMOTION_DAYS,
+  PROMOTION_RADIUS_KM,
+  PROMOTION_REFUSALS,
+} from '@/modules/premium/domain/promotion';
+import {
   TOPPING_DAYS,
   TOPPING_REFUSALS,
 } from '@/modules/premium/domain/topping';
@@ -25,6 +32,12 @@ class PricesDto {
 
   @ApiProperty({ example: PRICES.topping, description: 'Kč for one topping' })
   topping!: number;
+
+  @ApiProperty({
+    example: PRICES.promotion,
+    description: 'Kč for one promotion of an event (#104)',
+  })
+  promotion!: number;
 }
 
 /** GET /api/plans: what the plans cost and hold, for /tarify (public). */
@@ -41,6 +54,29 @@ export class PlansResponseDto {
       'How long a topping lasts at most; it always ends at the start',
   })
   toppingDays!: number;
+
+  @ApiProperty({ example: PLUS_PROMOTIONS_PER_MONTH })
+  plusPromotionsPerMonth!: number;
+
+  @ApiProperty({
+    example: PROMOTION_DAYS,
+    description:
+      'How long a promotion lasts at most; it always ends at the start',
+  })
+  promotionDays!: number;
+
+  @ApiProperty({
+    example: PROMOTION_RADIUS_KM,
+    description: 'The okolí: the home locality at most this far from the event',
+  })
+  promotionRadiusKm!: number;
+
+  @ApiProperty({
+    example: PROMOTION_AUDIENCE_CAP,
+    description:
+      'At most this many people get the upozornění, the nearest first',
+  })
+  promotionAudienceCap!: number;
 
   @ApiProperty({ example: { free: 20, plus: 50 } })
   friendRequestsPerDay!: Record<Plan, number>;
@@ -75,20 +111,27 @@ export class PremiumStatusResponseDto {
 
   @ApiProperty({ type: ToppingBalanceDto })
   toppings!: ToppingBalanceDto;
+
+  @ApiProperty({
+    type: ToppingBalanceDto,
+    description:
+      'Promotions (#104): 1 a month in Plus, bought ones never expire',
+  })
+  promotions!: ToppingBalanceDto;
 }
 
 /** POST /api/payments */
 export class CreatePaymentDto {
   @ApiProperty({
     enum: PRODUCTS,
-    description: 'A month of Plus or one topping',
+    description: 'A month of Plus, one topping or one promotion (#104)',
   })
-  @IsIn(PRODUCTS, { message: 'Vyber Plus, nebo topování.' })
+  @IsIn(PRODUCTS, { message: 'Vyber Plus, topování, nebo propagaci.' })
   product!: Product;
 
   @ApiPropertyOptional({
     description:
-      "The organizer's event the payment came from: the app returns to its detail to finish the topping (#69)",
+      "The organizer's event the payment came from: the app returns to its detail to finish the topping (#69) or the promotion (#104)",
   })
   @IsOptional()
   @IsString()
@@ -189,4 +232,46 @@ export class ToppedResponseDto {
 
   @ApiProperty({ type: ToppingBalanceDto })
   toppings!: ToppingBalanceDto;
+}
+
+/** GET /api/events/:eventId/promotion: what the organizer's dialog shows (#104). */
+export class PromotionStateResponseDto {
+  @ApiProperty({
+    enum: PROMOTION_REFUSALS,
+    nullable: true,
+    description: 'Why it cannot be promoted now; null = it can',
+  })
+  refusal!: (typeof PROMOTION_REFUSALS)[number] | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description: 'Until when it is recommended; null when no promotion runs',
+  })
+  recommendedUntil!: Date | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description:
+      'When a promotion started now would end: 3 days, at most the start',
+  })
+  endsAtIfPromotedNow!: Date | null;
+
+  @ApiProperty({ type: ToppingBalanceDto })
+  promotions!: ToppingBalanceDto;
+
+  @ApiProperty({ enum: PLANS })
+  plan!: Plan;
+}
+
+/** POST /api/events/:eventId/promotion */
+export class PromotedResponseDto {
+  @ApiProperty() recommendedUntil!: Date;
+
+  @ApiProperty({ enum: ['plan', 'purchased'] })
+  source!: 'plan' | 'purchased';
+
+  @ApiProperty({ type: ToppingBalanceDto })
+  promotions!: ToppingBalanceDto;
 }

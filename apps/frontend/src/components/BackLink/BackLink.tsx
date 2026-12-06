@@ -45,7 +45,8 @@ export function BackLink({
       asChild
       variant="ghost"
       size="sm"
-      className={cn("-ml-3 w-fit", isIconOnlyOnMobile && "size-10 md:h-8 md:w-fit")}
+      // 40 px on a phone (DESIGN › Accessibility), the kit's 32 px from desktop
+      className={cn("-ml-3 w-fit max-md:h-10", isIconOnlyOnMobile && "size-10 md:h-8 md:w-fit")}
     >
       {previous ? (
         // a plain anchor: the href is a whole path with its search, a click goes back

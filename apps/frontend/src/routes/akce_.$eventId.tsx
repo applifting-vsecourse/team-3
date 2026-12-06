@@ -9,6 +9,7 @@ import { BackLink } from "@/components/BackLink/BackLink"
 import { Seo } from "@/components/Seo"
 import { isPremiumEnabled } from "@/config/env"
 import { PAGE } from "@/lib/pageLayout"
+import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
@@ -46,15 +47,20 @@ import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
 import { EventTopping } from "@/features/premium/components/EventTopping"
-import { eventDetailSearchSchema, toppingSignInFrom } from "@/features/premium/lib/premiumSearch"
+import {
+  dialogSearchOnOpen,
+  dialogTabOf,
+  eventDetailSearchSchema,
+  toppingSignInFrom,
+} from "@/features/premium/lib/premiumSearch"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
-import { canReportEvent } from "@/features/reports/lib/canReport"
+import { canReportEvent, canReportRating } from "@/features/reports/lib/canReport"
 
 // `akce_`: not nested in /akce, whose page has no outlet. Public on purpose:
 // a shared link opens straight on the detail, without signing in (US-03).
 export const Route = createFileRoute("/akce_/$eventId")({
   component: EventDetailPage,
-  // ?topovat=1 opens the organizer's topping dialog (#69)
+  // ?topovat=1 opens the organizer's topping dialog (#69), ?propagovat=1 on its promotion tab (#104)
   validateSearch: eventDetailSearchSchema,
 })
 
@@ -107,11 +113,17 @@ function EventDetailPage() {
   // taken from the location (or a <Navigate> rendered on every pass) kept
   // sending the visitor to a login of the login.
   const navigate = useNavigate()
-  const { topovat } = Route.useSearch()
+  const { topovat, propagovat } = Route.useSearch()
   const queryClient = useQueryClient()
-  // The organizer's e-mail opens the topping dialog (?topovat=1, #69): a visitor signs in first
-  // and comes back to it (review #567).
-  const toppingFrom = toppingSignInFrom({ eventId, topovat, viewerId, isEnabled: isPremiumEnabled })
+  // The organizer's e-mail opens the dialog (?topovat=1, #69; ?propagovat=1, #104): a visitor
+  // signs in first and comes back to it (review #567).
+  const toppingFrom = toppingSignInFrom({
+    eventId,
+    topovat,
+    propagovat,
+    viewerId,
+    isEnabled: isPremiumEnabled,
+  })
   const signInTo = toppingFrom ?? (isSignInRequired ? `/akce/${encodeURIComponent(eventId)}` : null)
   useEffect(() => {
     if (signInTo) {
@@ -210,6 +222,24 @@ function EventDetailPage() {
                   event={event}
                   viewerId={viewerId}
                   state={management}
+                  // #67: a participant's rating the organizer finds offensive, spam or spiteful
+                  renderRatingReport={(rating) =>
+                    canReportRating({ authorId: rating.author.id }, session.user) ? (
+                      <ReportDialog
+                        targetType="rating"
+                        targetId={rating.id}
+                        label="Nahlásit"
+                        title="Nahlásit hodnocení"
+                        triggerName={`Nahlásit hodnocení od ${personLabel(rating.author)}`}
+                        quote={rating.comment}
+                        stars={{
+                          stars: rating.eventStars,
+                          organizerStars: rating.organizerStars,
+                        }}
+                        className="-ml-2"
+                      />
+                    ) : null
+                  }
                 />
               ) : undefined
             }
@@ -343,7 +373,9 @@ function EventDetailPage() {
                   <EventTopping
                     event={event}
                     viewerId={viewerId}
-                    isOpen={topovat === 1}
+                    isOpen={topovat === 1 || propagovat === 1}
+                    // a link or the payment names its tab (#104, review #579)
+                    initialTab={dialogTabOf({ topovat, propagovat })}
                     // on top of the lists and the landing page now, and the detail's own flag
                     onTopped={() => {
                       void queryClient.invalidateQueries({
@@ -357,7 +389,9 @@ function EventDetailPage() {
                     onOpenChange={(isOpen) =>
                       void navigate({
                         to: ".",
-                        search: { topovat: isOpen ? 1 : undefined },
+                        search: isOpen
+                          ? dialogSearchOnOpen(event.missingToMin ?? 0)
+                          : { topovat: undefined, propagovat: undefined },
                         replace: true,
                       })
                     }

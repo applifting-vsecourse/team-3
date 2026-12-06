@@ -7,7 +7,9 @@ import { authClient } from "@/features/auth/lib/auth-client"
 export type SessionUser = {
   id: string
   email: string
+  /** The full name, first name and surname (#346); others see `nickname`. */
   name: string
+  nickname: string
   username: string
   role?: string
   /** B-011: without it the user can't join or create events and groups. */
@@ -34,6 +36,7 @@ export const authSessionQueryOptions = () =>
 
       const user = data.user as typeof data.user & {
         username?: string | null
+        nickname?: string | null
         role?: string | null
         ageConfirmedAt?: string | Date | null
         onboardingCompletedAt?: string | Date | null
@@ -44,6 +47,7 @@ export const authSessionQueryOptions = () =>
           id: user.id,
           email: user.email,
           name: user.name,
+          nickname: user.nickname ?? user.name,
           username: user.username ?? "",
           role: user.role ?? undefined,
           emailVerified: Boolean(user.emailVerified),

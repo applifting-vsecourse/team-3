@@ -11,6 +11,7 @@ import { Injectable } from '@nestjs/common';
 const personSelect = {
   id: true,
   name: true,
+  nickname: true,
   deletedAt: true,
   blockedAt: true,
   interests: {

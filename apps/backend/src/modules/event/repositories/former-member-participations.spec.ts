@@ -98,6 +98,19 @@ describe('formerMemberEventsWhere (#266)', () => {
   });
 });
 
+describe("formerMemberEventsWhere with scope 'all' (#63)", () => {
+  it('a blocked user gives up every upcoming event of the group, public ones too', () => {
+    expect(formerMemberEventsWhere('g1', 'u-jakub', now, 'all')).toEqual({
+      groupId: 'g1',
+      startsAt: { gt: now },
+      organizerUserId: { not: 'u-jakub' },
+      participations: {
+        some: { userId: 'u-jakub', status: { in: ['approved', 'pending'] } },
+      },
+    });
+  });
+});
+
 describe('withdrawFromMembersOnlyEvents (#266)', () => {
   it('locks the events as joining does, then withdraws the places and requests', async () => {
     const tx = mockDeep<PrismaService>();
@@ -207,5 +220,28 @@ describe('withdrawFromMembersOnlyEvents (#266)', () => {
 
     expect(tx.$executeRaw).not.toHaveBeenCalled();
     expect(tx.participation.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("scope 'all' (#63): every upcoming event of the group, the waitlist too", async () => {
+    const tx = mockDeep<PrismaService>();
+    tx.event.findMany.mockResolvedValue([]);
+
+    await withdrawFromMembersOnlyEvents(tx, 'g1', 'u-jakub', now, 'all');
+
+    expect(tx.eventWaitlist.deleteMany).toHaveBeenCalledWith({
+      where: {
+        userId: 'u-jakub',
+        event: {
+          groupId: 'g1',
+          startsAt: { gt: now },
+          organizerUserId: { not: 'u-jakub' },
+        },
+      },
+    });
+    expect(tx.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: formerMemberEventsWhere('g1', 'u-jakub', now, 'all'),
+      }),
+    );
   });
 });

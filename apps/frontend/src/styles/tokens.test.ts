@@ -94,7 +94,8 @@ const EDGE_PAIRS: [string, string][] = [
   ["tile-on-hero", "hero"], // activity tile on the band
   ["hero", "card"], // the highlighted item of a menu (dropdown) is the dark band colour
   ["avatar-self", "card"],
-  ["foreground", "card"], // full rating star
+  ["foreground", "card"], // outline of a full rating star: the lime fill alone is 1.1:1 (#597)
+  ["foreground", "background"],
   ["ring", "background"], // focus ring
   ["ring", "card"],
   ["ring", "muted"], // a focused chip, row or tile on a quiet surface

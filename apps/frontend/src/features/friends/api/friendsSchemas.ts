@@ -12,7 +12,9 @@ export const friendshipChangeSchema = z.object({ state: friendshipStateSchema })
 
 const friendPersonSchema = z.object({
   id: z.string(),
-  name: z.string(),
+  // #346: a friend's full name; a request's only when the person is close otherwise
+  nickname: z.string(),
+  fullName: z.string().nullable(),
   interests: z.array(z.object({ id: z.string(), name: z.string() })),
 })
 export type FriendPerson = z.infer<typeof friendPersonSchema>

@@ -1,4 +1,9 @@
-import { keepPreviousData, queryOptions, skipToken } from "@tanstack/react-query"
+import {
+  infiniteQueryOptions,
+  keepPreviousData,
+  queryOptions,
+  skipToken,
+} from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 
@@ -68,17 +73,46 @@ export const toSearchParams = (filters: EventFilters): URLSearchParams => {
 export const eventsPath = (filters: EventFilters): string =>
   filters.interests || filters.wellRated || filters.notJoined ? "home/events" : "events"
 
-/** `filters` is undefined until the catalog has resolved the URL's slugs to ids. */
+/** A page of the list (#374); `nextCursor` null on the last one. */
+export const fetchEventsPage = async (filters: EventFilters, after?: string) => {
+  const searchParams = toSearchParams(filters)
+  if (after) searchParams.set("after", after)
+  const response = await api.get(eventsPath(filters), { searchParams })
+  return {
+    events: publicEventsSchema.parse(await response.json()),
+    nextCursor: response.headers?.get("X-Next-Cursor") ?? null,
+  }
+}
+
+/**
+ * The first page of the list; `data` is its events.
+ * `filters` is undefined until the catalog has resolved the URL's slugs to ids.
+ */
 export const eventsQueryOptions = (filters: EventFilters | undefined) =>
   queryOptions({
     queryKey: eventKeys.list(filters),
-    queryFn: filters
-      ? async () =>
-          publicEventsSchema.parse(
-            await api.get(eventsPath(filters), { searchParams: toSearchParams(filters) }).json(),
-          )
-      : skipToken,
+    queryFn: filters ? () => fetchEventsPage(filters) : skipToken,
+    select: (page) => page.events,
     // Keep the current list on screen while a changed filter loads.
+    placeholderData: keepPreviousData,
+  })
+
+/**
+ * The /akce list with „Načíst další“ (#374). The first page is the same cached query as
+ * `eventsQueryOptions` (the tab's count), so it isn't fetched twice; a refresh reloads the
+ * loaded pages one after another, each from the new end of the one before.
+ */
+export const eventPagesQueryOptions = (filters: EventFilters | undefined) =>
+  infiniteQueryOptions({
+    queryKey: [...eventKeys.list(filters), "pages"] as const,
+    queryFn: filters
+      ? ({ pageParam, client }) =>
+          pageParam
+            ? fetchEventsPage(filters, pageParam)
+            : client.fetchQuery(eventsQueryOptions(filters))
+      : skipToken,
+    initialPageParam: "",
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
     placeholderData: keepPreviousData,
   })
 

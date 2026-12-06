@@ -14,7 +14,8 @@ export const upcomingGroupEventWhere = (now: Date): Prisma.EventWhereInput => ({
 /**
  * Prisma `where` for the group list. A pure function so it can be tested
  * without a database (CI has none). Public and closed groups are both listed
- * (US-17: only joining a closed group needs approval); deactivated ones are not.
+ * (US-17: only joining a closed group needs approval); deactivated ones are not,
+ * nor the ones that paused recruiting (#606), so neither is the landing page's.
  * The text search (`q`) is not here: it ignores diacritics, which Postgres
  * can't without an extension, so the repository applies it (#535).
  */
@@ -23,7 +24,9 @@ export const buildActiveGroupsWhere = (
   now: Date = new Date(),
 ): Prisma.GroupWhereInput => {
   // The status rule is its own AND item, so no filter can loosen it.
-  const conditions: Prisma.GroupWhereInput[] = [{ status: 'active' }];
+  const conditions: Prisma.GroupWhereInput[] = [
+    { status: 'active', recruitingPaused: false },
+  ];
 
   // One level is enough: the catalog has cities and their districts, nothing deeper.
   if (filters.localityId) {

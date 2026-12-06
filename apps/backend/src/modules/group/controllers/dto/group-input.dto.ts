@@ -7,6 +7,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, TransformFnParams } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsNotEmpty,
   IsOptional,
@@ -70,7 +71,10 @@ export class CreateGroupDto {
   type!: GroupType;
 }
 
-/** PATCH /groups/:id (Figma D-07): any field of D-06, only the ones sent change. */
+/**
+ * PATCH /groups/:id (Figma D-07): any field of D-06 and the pause of recruiting
+ * (#606), only the ones sent change.
+ */
 export class UpdateGroupDto {
   @ApiPropertyOptional({ example: 'Deskovky Letná' })
   @ValidateIf(isPresent)
@@ -109,4 +113,12 @@ export class UpdateGroupDto {
   @ValidateIf(isPresent)
   @IsIn(GROUP_TYPES)
   type?: GroupType;
+
+  @ApiPropertyOptional({
+    description:
+      '„Nenabíráme nové členy“ (#606): the group leaves the list and takes nobody new; waiting requests stay',
+  })
+  @ValidateIf(isPresent)
+  @IsBoolean()
+  recruitingPaused?: boolean;
 }

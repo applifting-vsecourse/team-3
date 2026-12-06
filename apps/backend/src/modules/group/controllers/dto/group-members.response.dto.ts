@@ -2,6 +2,7 @@ import {
   GroupMemberEntry,
   GroupMembers,
 } from '@/modules/group/domain/membership';
+import { personName } from '@/modules/person/domain/person-name';
 import { ApiProperty } from '@nestjs/swagger';
 
 class GroupMemberEntryDto {
@@ -11,8 +12,17 @@ class GroupMemberEntryDto {
   })
   userId!: string;
 
-  @ApiProperty({ example: 'Jakub Král' })
-  name!: string;
+  @ApiProperty({ description: 'What everyone sees (#346)', example: 'Kuba' })
+  nickname!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'First name and surname (#346): an admin sees them of every member and applicant; of a blocked user (#63) only when close to them otherwise',
+    example: 'Jakub Král',
+  })
+  fullName!: string | null;
 
   @ApiProperty({ enum: ['admin', 'member'] })
   role!: 'admin' | 'member';
@@ -20,7 +30,8 @@ class GroupMemberEntryDto {
   @ApiProperty({
     type: String,
     format: 'date-time',
-    description: 'When they asked (a request) or joined (a member)',
+    description:
+      'When they asked (a request), joined (a member) or were blocked (#63)',
   })
   since!: Date;
 
@@ -33,14 +44,34 @@ class GroupMemberEntryDto {
   })
   message!: string | null;
 
-  static fromDomain({
-    userId,
-    name,
-    role,
-    since,
-    message,
-  }: GroupMemberEntry): GroupMemberEntryDto {
-    return { userId, name, role, since, message };
+  @ApiProperty({
+    enum: ['link', 'email'],
+    nullable: true,
+    description:
+      '#352: an active member who came through the shared link or a personal e-mail invite; null otherwise',
+  })
+  joinedVia!: 'link' | 'email' | null;
+
+  static fromDomain(
+    {
+      userId,
+      name,
+      nickname,
+      role,
+      since,
+      message,
+      joinedVia,
+    }: GroupMemberEntry,
+    close: ReadonlySet<string>,
+  ): GroupMemberEntryDto {
+    return {
+      userId,
+      ...personName({ id: userId, name, nickname }, close),
+      role,
+      since,
+      message,
+      joinedVia,
+    };
   }
 }
 
@@ -58,10 +89,23 @@ export class GroupMembersResponseDto {
   })
   members!: GroupMemberEntryDto[];
 
-  static fromDomain(members: GroupMembers): GroupMembersResponseDto {
+  @ApiProperty({
+    type: [GroupMemberEntryDto],
+    description: 'Blocked users (#63), the newest block first',
+  })
+  blocked!: GroupMemberEntryDto[];
+
+  /** `close`: whose full name the viewer sees (#346). */
+  static fromDomain(
+    members: GroupMembers,
+    close: ReadonlySet<string>,
+  ): GroupMembersResponseDto {
+    const toDto = (entry: GroupMemberEntry): GroupMemberEntryDto =>
+      GroupMemberEntryDto.fromDomain(entry, close);
     return {
-      requests: members.requests.map(GroupMemberEntryDto.fromDomain),
-      members: members.members.map(GroupMemberEntryDto.fromDomain),
+      requests: members.requests.map(toDto),
+      members: members.members.map(toDto),
+      blocked: members.blocked.map(toDto),
     };
   }
 }

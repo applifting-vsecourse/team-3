@@ -15,6 +15,9 @@ vi.mock("@/lib/api-client", () => ({ api }))
 const profile: SelfProfile = {
   id: "owner",
   name: "Jana Nová",
+  firstName: "Jana",
+  lastName: "Nová",
+  nickname: "Jana N.",
   email: "jana@example.com",
   emailVerified: true,
   hasPassword: true,
@@ -64,9 +67,11 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     respond({ ...empty, participantSummary: { average: 4.5, count: 6 } })
     await show()
 
-    const name = await screen.findByRole("heading", { level: 1, name: "Jana Nová" })
+    const name = await screen.findByRole("heading", { level: 1, name: "Jana N." })
     // who I am sits in the dark band (DESIGN.md › Layout); the avatar is decoration
     expect(name.closest(".on-hero")).not.toBeNull()
+    // #346: the nickname as others see it, the full name under it
+    expect(screen.getByText("Jana Nová").closest(".on-hero")).not.toBeNull()
     expect(screen.getByText("JN").closest("[aria-hidden='true']")).not.toBeNull()
     // which role the stars are for, as the public profile says it (#528)
     expect(
@@ -110,7 +115,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
       </QueryClientProvider>,
     )
 
-    await screen.findByRole("heading", { level: 1, name: "Jana Nová" })
+    await screen.findByRole("heading", { level: 1, name: "Jana N." })
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Lidé, které znám",
       "Moje hodnocení",
@@ -130,7 +135,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
       </QueryClientProvider>,
     )
 
-    await screen.findByRole("heading", { level: 1, name: "Jana Nová" })
+    await screen.findByRole("heading", { level: 1, name: "Jana N." })
     const invite = screen.getByRole("button", { name: "Pozvi kamaráda" })
     // in the dark band with the name, not tucked away under the people I know
     expect(invite.closest(".on-hero")).not.toBeNull()
@@ -141,7 +146,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
   it("without band actions the band has no empty row", async () => {
     respond(empty)
     await show()
-    await screen.findByRole("heading", { level: 1, name: "Jana Nová" })
+    await screen.findByRole("heading", { level: 1, name: "Jana N." })
     expect(screen.queryByRole("button", { name: "Pozvi kamaráda" })).not.toBeInTheDocument()
   })
 
@@ -149,7 +154,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     respond(empty)
     await show()
 
-    await screen.findByRole("heading", { level: 1, name: "Jana Nová" })
+    await screen.findByRole("heading", { level: 1, name: "Jana N." })
     expect(screen.getByText("Praha 7 · Zatím bez hodnocení")).toBeInTheDocument()
     expect(within(section("Jako účastník")).getByText("zatím bez hodnocení")).toBeInTheDocument()
     expect(within(section("Jako organizátor")).getByText("zatím bez hodnocení")).toBeInTheDocument()
@@ -165,7 +170,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
           comment: "Spolehlivě dorazí.",
           createdAt: new Date("2026-10-30T10:00:00Z"),
           event: { id: "p1", title: "Florbal" },
-          author: { id: "org", name: "Petr" },
+          author: { id: "org", nickname: "Petr", fullName: null },
         },
       ],
       participantSummary: { average: 4.5, count: 6 },
@@ -192,7 +197,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     comment: null,
     createdAt: new Date("2026-10-30T10:00:00Z"),
     event: { id: `e${n}`, title: `Akce ${n}` },
-    author: { id: "org", name: "Petr" },
+    author: { id: "org", nickname: "Petr", fullName: null },
   })
 
   it("shows the latest three ratings and the rest on „Zobrazit další“, a toggle", async () => {
@@ -242,6 +247,6 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     expect(alert).toHaveTextContent("Údaje se nepodařilo načíst.")
     respond(empty)
     await userEvent.setup().click(within(alert).getByRole("button", { name: "Zkusit znovu" }))
-    expect(await screen.findByRole("heading", { level: 1, name: "Jana Nová" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { level: 1, name: "Jana N." })).toBeInTheDocument()
   })
 })

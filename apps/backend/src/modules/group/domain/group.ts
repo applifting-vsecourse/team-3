@@ -1,3 +1,4 @@
+import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import { compareCzech } from '@/shared/text/czech-order';
 
 export const GROUP_TYPES = ['public', 'closed'] as const;
@@ -49,6 +50,8 @@ export type GroupSummary = {
    * členem“ instead of inviting them in; absent or null for a visitor.
    */
   viewerMembership?: Membership | null;
+  /** „Nenabíráme nové členy“ (#606): no new member or request until an admin turns it off. */
+  recruitingPaused: boolean;
 };
 
 /**
@@ -62,7 +65,7 @@ export type GroupDetail = GroupSummary & {
   description: string | null;
   status: 'active' | 'inactive';
   /** Active admins, first appointed first. */
-  admins: { id: string; name: string }[];
+  admins: PersonNameRow[];
   /** The signed-in viewer's own membership; null for a visitor or a non-member. */
   viewerMembership: Membership | null;
 };
@@ -75,6 +78,9 @@ export type GroupInput = {
   localityId: string;
   type: GroupType;
 };
+
+/** What an admin can change: the form's fields, and the pause of recruiting (#606). */
+export type GroupPatch = Partial<GroupInput> & { recruitingPaused?: boolean };
 
 /** A group on „Moje“ (B-056): my own membership comes with it. */
 export type MyGroup = GroupSummary & {

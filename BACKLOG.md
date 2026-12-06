@@ -764,8 +764,9 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
 `US-17` · FS · M · závisí na: B-052
 
 - Veřejná: `POST /api/groups/:id/join` → rovnou `active`.
+- Pozastavený nábor (#606): správce zapne „Nenabíráme nové členy“; skupina není v katalogu ani v doporučeních, join vrací `409 GROUP_NOT_RECRUITING`, čekající žádosti zůstávají. Automatické pozastavení a pořadník skupiny mimo rozsah.
 - Neveřejná: žádost s nepovinnou zprávou → `pending`; kterýkoli správce schválí / zamítne, žadatel dostane e-mail.
-- Správce: odebrat člena, zablokovat (blokovaný nevidí akce skupiny a nemůže se znovu přidat).
+- Správce: odebrat člena, zablokovat (blokovaný nevidí akce skupiny, ani veřejné, a nemůže se znovu přidat), odblokovat (seznam Zablokovaní); zablokovat jde i žadatele o členství. Odebraný i zablokovaný dostane upozornění v centru a e-mail, který nejde vypnout (#63, PO 5. 12.).
 - Člen: `POST /:id/leave` kdykoli (poslední správce nejdřív musí jmenovat jiného, viz B-054).
 - FE: tlačítka na stránce skupiny, záložka **Členové** a **Žádosti** pro správce.
 - **Oznámení členům (#194, vzor B-042):** `GET/POST /api/groups/:id/announcements`. Poslat smí jen správce aktivní skupiny, nejvýš 10 oznámení na skupinu za pražský kalendářní den (Figma D-08) (`429 ANNOUNCEMENT_LIMIT`, kontrola pod zámkem řádku skupiny). E-mail dostanou všichni aktivní členové včetně správců i autora (Figma D-08: „všem N aktivním členům“). Číst je smí jen aktivní členové a správci (`403 NOT_GROUP_MEMBER`), u deaktivované skupiny zůstanou ke čtení. FE: „Napsat členům“ ve správě (D-08), sekce „Oznámení“ na stránce skupiny (A-08e).
@@ -797,6 +798,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
 - U akce je jako organizátor uvedena skupina s proklikem.
 - Oprávnění správy akce (úprava, zrušení, účastníci, zprávy, docházka, topování) rozšiř na **všechny správce skupiny** – jedna sdílená funkce `canManageEvent(user, event)` použitá všude. Výjimka je hodnocení účastníků (B-060): hodnotí jen zakladatel akce (`organizerUserId`), i u akce skupiny – byl tam a akci vedl (review #215).
 - Členové dostanou e-mail o nové akci a hlásí se sami.
+- Když skupina nenabírá nové členy (#606), formulář nové akce předvybere „jen pro členy“; správce to může změnit.
 - „Pořádám“ v Mých akcích obsahuje akce mých skupin.
 - Při deaktivaci skupiny (B-051) se nadcházející akce skupiny zruší s důvodem „Skupina už není aktivní“ a standardními e-maily; proběhlé zůstanou beze změny.
 
@@ -853,6 +855,7 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
 - Model `Report`: `targetType` (`user` / `event` / `group` / `rating` / `participant_rating`), `targetId`, `reason` (`spam` / `fraud` / `inappropriate` / `dangerous` / `other`; `dangerous` přidalo #542), `comment?` (max. 500 znaků), `reporterId`, `status` (`open` / `rejected` / `resolved`).
 - `POST /api/reports` jen přihlášený. Nahlášení samo nic neskryje. Nahlášený se nedozví, kdo ho nahlásil (`reporterId` nikdy nejde ven mimo admin API).
 - FE: „Nahlásit“ (menu ⋯) u akce, profilu, skupiny a hodnocení, dialog s důvodem.
+  > Místo menu ⋯ tichý odkaz „Nahlásit akci / uživatele / skupinu“ na konci stránky a „Nahlásit“ jako poslední řádek každého hodnocení (pod hvězdičkami, komentářem a akcí), všude stejný dialog (#542, Figma A-05r a A-06a, stav 2. 12.; skupina a hodnocení #67).
 - Hodnocení účastníka má vlastní typ `participant_rating` (PO 4. 11.): je s komentářem na veřejném profilu a `targetId` bez cizího klíče by z `rating` nepoznal tabulku. Hotové nejpozději s komentáři na profilu.
 
 ---
@@ -950,7 +953,10 @@ Ve sprintu 5 se nedělá a zatím ani není placená funkce (#68, #82).
 
 `US-15` · FS · závisí na: B-071 · #104
 
-- Propagace akce = zobrazení relevantním uživatelům (PO 16. 11.), za paywallem (B-071). Jiná služba než topování ve výpisu (F-78). Kritéria doplní #104.
+- Propagace akce = zobrazení relevantním uživatelům (PO 16. 11.), za paywallem (B-071). Jiná služba než topování ve výpisu (F-78). Hlavně pro akci, které chybí lidé (US-15).
+- Návrh kritérií v #104 (potvrdí PO na Sprint Review): v detailu akce ve stejném dialogu jako topování (záložka „Propagovat“, u akce pod minimem otevřená jako první); 1 propagace měsíčně v Plus, jinak 99 Kč stejnou simulovanou platbou.
+- 3 dny (nejdéle do začátku) se akce ukazuje se štítkem „Propagováno“ v „Podle tvých zájmů“ a „Kousek od tebe“ lidem, kteří mají její aktivitu v zájmech a domov do 25 km; ne organizátorovi, ne těm, kdo už na akci jsou. Ti při spuštění dostanou jedno upozornění (nejvýš 200 nejbližších) a e-mail jen s vypínačem „Propagované akce v okolí“ (výchozí vypnutý, zapíná si ho každý sám), nejvýš jeden za 7 dní. Posílá plánovač, ne požadavek.
+- Zrušení akce propagaci ukončí a vrátí. S vypnutým `PREMIUM_ENABLED` není nic vidět. Export a smazání účtu propagace zahrnují.
 
 ---
 
@@ -1052,6 +1058,8 @@ Planning sprintu 5 (25. 11.). Zadání a akceptační kritéria jsou v issues; t
 `US-26` · FS · #346
 
 - Jméno, příjmení a přezdívka. Přezdívku vidí všichni; celé jméno jen organizátor akce, na kterou se uživatel přihlásil, správce skupiny, ve které je, a přátelé.
+- `User.firstName`, `lastName`, `nickname` (2–30 znaků, nemusí být unikátní); `name` = jméno a příjmení. Migrace: první slovo jména je jméno, přezdívka „jméno a iniciála příjmení“. Registrace e-mailem vyžaduje všechna tři pole, Google předvyplní přezdívku křestním jménem, průvodce /vitej nabízí přezdívku.
+- Rozhoduje backend, modul `person` (`PersonNameService.closeTo`): osoba v API je `{ id, nickname, fullName }`, `fullName` jen blízkým – člověk sám, přátelé, kdo spravuje akci, na kterou se kdy přihlásil (přihláška v jakémkoli stavu, i odhlášená, a i po akci), aktivní správce skupiny, kde je členem nebo o členství žádá (rozhodnutí týmu 2. 12.). E-maily a upozornění podle příjemce, Najdi parťáka a pozvánka jen přezdívka, superadmin v administraci celé jméno.
 
 ### B-094 Pozvánka do aplikace od kamaráda
 
@@ -1064,6 +1072,9 @@ Planning sprintu 5 (25. 11.). Zadání a akceptační kritéria jsou v issues; t
 `US-28` · FS · #352
 
 - Odkaz s pozvánkou do skupiny; kdo přijde přes pozvánku od správce, nemusí čekat na schválení.
+- Sdílený odkaz projde i s tím, komu ho někdo přeposlal, proto (tým 5. 12.): u odkazu správce v modalu zadá platnost (1 hodina až 14 dní, výchozí 7 dní) a kolik lidí se přes něj přidá (1–50, výchozí 10); skupina může mít víc odkazů vedle sebe a nový žádný neruší; pozvánka e-mailem je osobní – vlastní kód, platí 14 dní, jde použít jednou a jen s účtem na tutéž adresu; správa u člena ukáže, přes jakou pozvánku přišel.
+- API: `GET/POST /api/groups/:id/invite-links` a `DELETE /api/groups/:id/invite-links/:linkId` (jen aktivní správce aktivní skupiny; kód 16 bajtů z CSPRNG, `{ validHours, maxUses }`, u odkazu kdo ho vytvořil; prošlé a vyčerpané se smažou při vytvoření dalšího), `GET/POST /api/groups/:id/email-invites` (20 za 24 h na skupinu `429 GROUP_INVITE_EMAIL_LIMIT`, starší pozvánka na tutéž adresu přestane platit), `DELETE /api/groups/:id/email-invites/:inviteId`, `GET /api/group-invites/:code` (veřejné, `kind: link | email`, limit 60 dotazů / 10 min na IP), `GET /api/group-invites/:code/preview` (náhled pro WhatsApp aj.), `POST /api/group-invites/:code/accept` (ověřený e-mail; rovnou `active`, čekající žádost se schválí, místo odkazu se bere v transakci s členstvím; zablokovaný `403 MEMBER_BLOCKED`, osobní pozvánka z jiného účtu `403 GROUP_INVITE_OTHER_EMAIL`). Neznámý, vyměněný, zneplatněný, prošlý i vyčerpaný kód a deaktivovaná skupina = jedno `404 GROUP_INVITE_NOT_FOUND`. Správci dostanou upozornění v centru (`group-invite-joined`).
+- FE: `/pozvanka-do-skupiny/:kód` – přihlášený se rovnou přidá, návštěvník přijde na stránku skupiny s `?pozvanka=` a „Přidat se do skupiny“ ho vede přes přihlášení zpět; ve správě rozbalovací „Pozvat do skupiny“ místo „Sdílet pozvánku“ se třemi možnostmi „Sdílet stránku skupiny“, „Odkaz bez schvalování“ (modal se seznamem odkazů, vytvořením a odpočtem posledních 24 h) a „Osobní pozvánka e-mailem“ (modal s formulářem a čekajícími) (Figma D-07h, D-07hd, D-07h1, D-07hd1, D-07jd, D-07kd, D-07ld, D-07md, D-07id, A-08g, A-08gd). Pozvánky platí i když skupina nenabírá (#618, tým 5. 12.).
 
 ### B-096 Skupiny podle místa
 

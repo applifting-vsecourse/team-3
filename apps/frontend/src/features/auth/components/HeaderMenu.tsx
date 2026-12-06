@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { LogOut, ShieldCheck, UserRound } from "lucide-react"
+import { LogOut, Settings2, ShieldCheck, UserRound } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -13,32 +13,27 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { initials } from "@/lib/initials"
-import { cn } from "@/lib/utils"
 
 import { useAuthLinkFrom } from "@/features/auth/hooks/useAuthLinkFrom"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { useSignOut } from "@/features/auth/hooks/useSignOut"
 
-export function HeaderMenu({
-  isSignInOnMobile = false,
-}: {
-  /** The landing page keeps „Přihlásit se“ in the header on a phone too (Figma A-01). */
-  isSignInOnMobile?: boolean
-} = {}) {
+export function HeaderMenu() {
   const { user } = useSession()
   const signOut = useSignOut()
   // signing in or up from the header comes back to this page (#370)
   const from = useAuthLinkFrom()
 
-  // On mobile, signing in lives in the bottom navigation (but on the landing page, A-01).
-  // The header sits on the band (Figma Header/App desktop): cream ghost and outline buttons.
+  // On a phone, signing in lives in the bottom navigation („Přihlásit“) on every page, the
+  // landing page too: once, as Airbnb's mobile web does (#469; Figma A-01 had it in the header
+  // too). The header sits on the band (Figma Header/App desktop): cream ghost and outline buttons.
   if (!user) {
     return (
-      <div className={cn("items-center gap-2 md:flex", isSignInOnMobile ? "flex" : "hidden")}>
+      <div className="hidden items-center gap-2 md:flex">
         <Button
           asChild
           variant="ghost"
-          className="h-11 px-4 text-on-hero max-md:px-2"
+          className="h-11 px-4 text-on-hero"
         >
           <Link
             to={ROUTES.login}
@@ -50,7 +45,7 @@ export function HeaderMenu({
         <Button
           asChild
           variant="outline"
-          className="h-11 border-on-hero bg-transparent px-4 text-on-hero hover:bg-hero-pattern hover:text-on-hero max-md:hidden"
+          className="h-11 border-on-hero bg-transparent px-4 text-on-hero hover:bg-hero-pattern hover:text-on-hero"
         >
           <Link
             to={ROUTES.signup}
@@ -71,12 +66,13 @@ export function HeaderMenu({
           size="icon-lg"
           // the name says what the button shows (the initials) and whose menu it is: a label
           // without the visible text fails WCAG 2.5.3 Label in Name (#298)
-          aria-label={`${initials(user.name)} – ${user.name}, uživatelské menu`}
+          // #346: the nickname, as everyone else sees the user
+          aria-label={`${initials(user.nickname)} – ${user.nickname}, uživatelské menu`}
           className="rounded-full"
         >
           <Avatar className="size-10 border border-on-hero-muted">
             <AvatarFallback className="bg-secondary text-sm font-semibold text-secondary-foreground">
-              {initials(user.name)}
+              {initials(user.nickname)}
             </AvatarFallback>
           </Avatar>
         </Button>
@@ -86,12 +82,12 @@ export function HeaderMenu({
         className="w-56"
       >
         <DropdownMenuLabel>
-          <div className="flex flex-col">
-            <span className="text-sm leading-none font-medium">{user.name}</span>
-            {/* accounts made since #37 have no username: B-010 doesn't ask for one */}
-            {user.username ? (
-              <span className="mt-1 text-xs text-muted-foreground">@{user.username}</span>
-            ) : null}
+          {/* who is signed in, as Google's and GitHub's menus say it: the name others see and
+              the e-mail the account is; the full name and the rest are in Nastavení
+              (Verča 5. 12.: three lines in three styles read oddly) */}
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate text-sm font-semibold">{user.nickname}</span>
+            <span className="truncate text-sm font-normal text-muted-foreground">{user.email}</span>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -100,6 +96,13 @@ export function HeaderMenu({
           <Link to={ROUTES.profile}>
             <UserRound className="size-4" />
             Můj profil
+          </Link>
+        </DropdownMenuItem>
+        {/* the account apart from the profile (Verča 5. 12.), as GitHub's and Google's menus */}
+        <DropdownMenuItem asChild>
+          <Link to={ROUTES.settings}>
+            <Settings2 className="size-4" />
+            Nastavení
           </Link>
         </DropdownMenuItem>
         {/* PO 26. 11.: the superadmin's own section; the session's role, the API decides again */}

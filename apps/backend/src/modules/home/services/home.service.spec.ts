@@ -7,6 +7,7 @@ import {
 } from '@/modules/event/services/events.service';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { HomeRepository } from '@/modules/home/repositories/home.repository';
+import { Config } from '@/shared/config/config.service';
 import { BadRequestException } from '@nestjs/common';
 import { mock, MockProxy } from 'jest-mock-extended';
 import {
@@ -55,7 +56,7 @@ const anEvent = (
     category: { id: 'c-sport', slug: 'sport', name: 'Sport', icon: 'ball' },
   },
   locality: { id: PRAHA_3.id, slug: PRAHA_3.slug, name: PRAHA_3.name },
-  organizer: { id: 'u-org', name: 'Petra' },
+  organizer: { id: 'u-org', name: 'Petra', nickname: 'Petra' },
   group: null,
   minParticipants: 4,
   maxParticipants: 10,
@@ -76,6 +77,7 @@ describe('HomeService', () => {
   let groupRepository: MockProxy<GroupRepository>;
   let eventsService: MockProxy<EventsService>;
   let service: HomeService;
+  let config: { premiumEnabled: boolean };
 
   beforeEach(() => {
     homeRepository = mock<HomeRepository>();
@@ -89,11 +91,13 @@ describe('HomeService', () => {
     eventsService.getPublicEvents.mockResolvedValue([]);
     // the viewer's role is EventsService's (QA-06); here it passes the events through
     eventsService.withViewerRoles.mockImplementation(async (events) => events);
+    config = { premiumEnabled: false };
     service = new HomeService(
       homeRepository,
       eventRepository,
       groupRepository,
       eventsService,
+      config as Config,
     );
   });
 
@@ -209,12 +213,13 @@ describe('HomeService', () => {
 
     it("only the signed-in organizer's own event: widened, the locality is not empty", async () => {
       const own = anEvent('own', 1, {
-        organizer: { id: 'u-me', name: 'Já' },
+        organizer: { id: 'u-me', name: 'Já', nickname: 'Já' },
         distanceKm: 0.2,
       });
       homeRepository.findViewer.mockResolvedValue({
         homeLocalityId: null,
         interestActivityIds: [],
+        profileInterestActivityIds: [],
         joinedEventIds: [],
       });
       eventRepository.findPublicEvents.mockResolvedValue([own]);
@@ -300,6 +305,7 @@ describe('HomeService', () => {
     homeRepository.findViewer.mockResolvedValue({
       homeLocalityId: PRAHA_3.id,
       interestActivityIds: ['a-volejbal'],
+      profileInterestActivityIds: ['a-volejbal'],
       joinedEventIds: ['joined'],
     });
     homeRepository.findLocality.mockResolvedValue(PRAHA_3);
@@ -394,6 +400,7 @@ describe('HomeService', () => {
     homeRepository.findViewer.mockResolvedValue({
       homeLocalityId: PRAHA_3.id,
       interestActivityIds: [],
+      profileInterestActivityIds: [],
       joinedEventIds: [],
     });
 
@@ -402,7 +409,8 @@ describe('HomeService', () => {
     expect(home.locality).toBeNull();
     expect(homeRepository.findLocality).not.toHaveBeenCalled();
     expect(eventRepository.findPublicEvents).toHaveBeenCalledWith({
-      filters: { localityId: undefined },
+      // a group that blocked the viewer shows them none of its events (#63)
+      filters: { localityId: undefined, viewerId: 'u-jakub' },
       now,
       limit: SCAN_LIMIT,
     });
@@ -412,6 +420,7 @@ describe('HomeService', () => {
     homeRepository.findViewer.mockResolvedValue({
       homeLocalityId: 'l-brno',
       interestActivityIds: [],
+      profileInterestActivityIds: [],
       joinedEventIds: [],
     });
     homeRepository.findLocality.mockResolvedValue(PRAHA_3);
@@ -433,10 +442,10 @@ describe('HomeService', () => {
 
   it('asks for the ratings of personal organizers and of groups, each once', async () => {
     eventRepository.findPublicEvents.mockResolvedValue([
-      anEvent('e1', 4, { organizer: { id: 'u1', name: 'A' } }),
-      anEvent('e2', 4, { organizer: { id: 'u1', name: 'A' } }),
+      anEvent('e1', 4, { organizer: { id: 'u1', name: 'A', nickname: 'A' } }),
+      anEvent('e2', 4, { organizer: { id: 'u1', name: 'A', nickname: 'A' } }),
       anEvent('e3', 4, {
-        organizer: { id: 'u2', name: 'B' },
+        organizer: { id: 'u2', name: 'B', nickname: 'B' },
         group: { id: 'g1', name: 'Parta' },
       }),
     ]);
@@ -475,6 +484,7 @@ describe('HomeService', () => {
         locality: anEvent('x', 0).locality,
         memberCount: 3,
         imageKey: null,
+        recruitingPaused: false,
         nextEventAt: new Date('2026-11-05T10:00:00.000Z'),
       },
     ]);
@@ -493,9 +503,20 @@ describe('HomeService', () => {
   });
 
   describe('getPickedEvents (#250)', () => {
+    // the events service's page: what `keep` leaves, cut to the limit
+    const listed = (list: PublicEvent[]) =>
+      eventsService.getPublicEventsPage.mockImplementation(
+        async (_, { keep, limit } = {}) => ({
+          events: (await keep!(list)).slice(0, limit),
+          nextCursor: null,
+        }),
+      );
+
     it('asks the event list for the filters, then keeps what the pick wants, then cuts', async () => {
-      eventsService.getPublicEvents.mockResolvedValue([
-        anEvent('mine', 1, { organizer: { id: 'u-me', name: 'Já' } }),
+      listed([
+        anEvent('mine', 1, {
+          organizer: { id: 'u-me', name: 'Já', nickname: 'Já' },
+        }),
         anEvent('joined', 1),
         anEvent('tenis', 1, {
           activity: { ...anEvent('x', 1).activity, id: 'a-tenis' },
@@ -505,10 +526,11 @@ describe('HomeService', () => {
       homeRepository.findViewer.mockResolvedValue({
         homeLocalityId: null,
         interestActivityIds: ['a-volejbal'],
+        profileInterestActivityIds: ['a-volejbal'],
         joinedEventIds: ['joined'],
       });
 
-      const events = await service.getPickedEvents(
+      const { events } = await service.getPickedEvents(
         { capacity: 'missing' },
         { sort: 'distance', limit: 5 },
         { interests: true, notJoined: true },
@@ -517,9 +539,9 @@ describe('HomeService', () => {
       );
 
       expect(events.map((event) => event.id)).toEqual(['volejbal']);
-      expect(eventsService.getPublicEvents).toHaveBeenCalledWith(
-        { capacity: 'missing' },
-        { sort: 'distance', limit: SCAN_LIMIT },
+      expect(eventsService.getPublicEventsPage).toHaveBeenCalledWith(
+        { capacity: 'missing', viewerId: 'u-me' },
+        expect.objectContaining({ sort: 'distance', limit: 5 }),
         now,
       );
       expect(homeRepository.findRatingSummaries).not.toHaveBeenCalled();
@@ -531,9 +553,13 @@ describe('HomeService', () => {
     });
 
     it('keeps only the well rated, by the summaries of their organizers and groups', async () => {
-      eventsService.getPublicEvents.mockResolvedValue([
-        anEvent('great', 1, { organizer: { id: 'u-great', name: 'A' } }),
-        anEvent('new', 1, { organizer: { id: 'u-new', name: 'B' } }),
+      listed([
+        anEvent('great', 1, {
+          organizer: { id: 'u-great', name: 'A', nickname: 'A' },
+        }),
+        anEvent('new', 1, {
+          organizer: { id: 'u-new', name: 'B', nickname: 'B' },
+        }),
       ]);
       homeRepository.findRatingSummaries.mockResolvedValue(
         new Map([
@@ -542,7 +568,7 @@ describe('HomeService', () => {
         ]),
       );
 
-      const events = await service.getPickedEvents(
+      const { events } = await service.getPickedEvents(
         {},
         {},
         { wellRated: true },
@@ -556,10 +582,12 @@ describe('HomeService', () => {
 
     // PO-04 (#532): the card says why the event is in the pick
     it("gives the well rated the rating that put them there, the group's for a group event, from one query", async () => {
-      eventsService.getPublicEvents.mockResolvedValue([
-        anEvent('own', 1, { organizer: { id: 'u-great', name: 'A' } }),
+      listed([
+        anEvent('own', 1, {
+          organizer: { id: 'u-great', name: 'A', nickname: 'A' },
+        }),
         anEvent('of-group', 1, {
-          organizer: { id: 'u-new', name: 'B' },
+          organizer: { id: 'u-new', name: 'B', nickname: 'B' },
           group: { id: 'g-1', name: 'Běžci' },
         }),
       ]);
@@ -570,7 +598,7 @@ describe('HomeService', () => {
         ]),
       );
 
-      const events = await service.getPickedEvents(
+      const { events } = await service.getPickedEvents(
         {},
         {},
         { wellRated: true },
@@ -592,9 +620,9 @@ describe('HomeService', () => {
     });
 
     it('gives no rating to the other picks', async () => {
-      eventsService.getPublicEvents.mockResolvedValue([anEvent('e1', 1)]);
+      listed([anEvent('e1', 1)]);
 
-      const events = await service.getPickedEvents(
+      const { events } = await service.getPickedEvents(
         {},
         {},
         { interests: true },
@@ -603,6 +631,60 @@ describe('HomeService', () => {
       );
 
       expect(events[0].organizerRating).toBeUndefined();
+    });
+  });
+
+  describe('promoted to the viewer (#104)', () => {
+    const recommended = { ...anEvent('promoted', 4), isRecommended: true };
+    const signedInAtHome = (): void => {
+      homeRepository.findViewer.mockResolvedValue({
+        homeLocalityId: PRAHA_3.id,
+        profileInterestActivityIds: ['a-volejbal'],
+        interestActivityIds: ['a-volejbal', 'a-past'],
+        joinedEventIds: [],
+      });
+      homeRepository.findLocality.mockResolvedValue(PRAHA_3);
+      homeRepository.findRecommendedEvents.mockResolvedValue([recommended]);
+    };
+
+    it('on the page of the home locality: the profile’s interests around its centre, first', async () => {
+      config.premiumEnabled = true;
+      signedInAtHome();
+      eventRepository.findPublicEvents.mockResolvedValue([anEvent('e1', 4)]);
+
+      const home = await service.getHome({}, 'u-me', now);
+
+      expect(homeRepository.findRecommendedEvents).toHaveBeenCalledWith(
+        {
+          id: 'u-me',
+          interestActivityIds: ['a-volejbal'],
+          home: { lat: PRAHA_3.lat, lng: PRAHA_3.lng },
+        },
+        now,
+      );
+      expect(home.sections[0]).toEqual({
+        key: 'interests',
+        events: [recommended, anEvent('e1', 4)],
+      });
+    });
+
+    it('with PREMIUM_ENABLED off: nothing looked for, nothing recommended', async () => {
+      signedInAtHome();
+
+      const home = await service.getHome({}, 'u-me', now);
+
+      expect(homeRepository.findRecommendedEvents).not.toHaveBeenCalled();
+      expect(home.sections).toEqual([]);
+    });
+
+    it('on another locality’s page: none, the okolí is the home’s', async () => {
+      config.premiumEnabled = true;
+      signedInAtHome();
+      homeRepository.findLocality.mockResolvedValue(PRAHA);
+
+      await service.getHome({ localityId: PRAHA.id }, 'u-me', now);
+
+      expect(homeRepository.findRecommendedEvents).not.toHaveBeenCalled();
     });
   });
 });

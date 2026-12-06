@@ -7,6 +7,8 @@ import {
   Recipient,
 } from '@/modules/notification/domain/notification';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
+import { PersonRepository } from '@/modules/person/repositories/person.repository';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
 import { Logger } from '@nestjs/common';
 import { mock, MockProxy } from 'jest-mock-extended';
@@ -52,19 +54,34 @@ const setup = (): {
   repository: MockProxy<NotificationRepository>;
   email: MockProxy<EmailService>;
   service: NotificationService;
+  people: MockProxy<PersonRepository>;
 } => {
   const repository = mock<NotificationRepository>();
   repository.findEvent.mockResolvedValue(event);
   repository.findRecipients.mockResolvedValue([]);
   repository.findAudience.mockResolvedValue([]);
   repository.takeCancelledWaitlist.mockResolvedValue([]);
-  repository.findPersonName.mockResolvedValue('Jana Nováková');
+  repository.findPersonNames.mockResolvedValue({
+    name: 'Jana Nováková',
+    nickname: 'Jana Nováková',
+  });
   const email = mock<EmailService>();
   email.sendEmail.mockResolvedValue(undefined);
-  const service = new NotificationService(repository, email, {
-    frontendUrl,
-  } as Config);
-  return { repository, email, service };
+  // #346: by default every recipient is close to the person, so the texts carry the full name
+  const people = mock<PersonRepository>();
+  people.closeAmong.mockImplementation((_viewer, ids) =>
+    Promise.resolve(new Set(ids)),
+  );
+  people.closeViewers.mockImplementation((_person, viewers) =>
+    Promise.resolve(new Set(viewers)),
+  );
+  const service = new NotificationService(
+    repository,
+    email,
+    { frontendUrl } as Config,
+    new PersonNameService(people),
+  );
+  return { repository, email, service, people };
 };
 
 const sentTo = (email: MockProxy<EmailService>): string[] =>
@@ -90,7 +107,7 @@ describe('NotificationService.deliver', () => {
       expect(html).toContain(`${frontendUrl}/akce/e1`);
       // „Nastavení e-mailů“ in the footer (PO-13, review #553)
       expect(JSON.parse(html)).toMatchObject({
-        settingsUrl: `${frontendUrl}/profil/upravit`,
+        settingsUrl: `${frontendUrl}/profil/nastaveni`,
       });
     });
 
@@ -163,7 +180,7 @@ describe('NotificationService.deliver', () => {
       });
 
       expect(repository.findRecipients).toHaveBeenCalledWith(['u1']);
-      expect(repository.findPersonName).toHaveBeenCalledWith('u2');
+      expect(repository.findPersonNames).toHaveBeenCalledWith('u2');
       expect(sentTo(email)).toEqual([organizer.email]);
       const [, subject, html] = email.sendEmail.mock.calls[0]!;
       expect(subject).toBe('Nová žádost o účast: Deskovky ve středu');
@@ -188,6 +205,23 @@ describe('NotificationService.deliver', () => {
       expect(html).toContain('Jana Nováková');
       expect(html).toContain('3 z 6');
       expect(html).toContain(`${frontendUrl}/akce/e1#ucastnici`);
+    });
+
+    it('a removal: only the removed participant (#60)', async () => {
+      const { repository, email, service } = setup();
+      repository.findRecipients.mockResolvedValue([jana]);
+
+      await service.deliver({
+        type: 'participant-removed',
+        eventId: 'e1',
+        participantId: 'u2',
+      });
+
+      expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
+      expect(sentTo(email)).toEqual([jana.email]);
+      expect(email.sendEmail.mock.calls[0]![1]).toBe(
+        'Už nemáš místo na akci: Deskovky ve středu',
+      );
     });
 
     it('the organizer hears nothing of what they did themselves', async () => {
@@ -874,6 +908,28 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     expect(sentTo(email)).toEqual([organizer.email]);
   });
 
+  it('joined through the invite link: the admins, in the centre only, never the newcomer (#352)', async () => {
+    const { repository, email, service } = setup();
+    repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+    repository.findGroupAdmins.mockResolvedValue([organizer, tomas]);
+
+    await service.deliver({
+      type: 'group-invite-joined',
+      groupId: 'g1',
+      userId: 'u2',
+    });
+
+    expect(repository.findGroupAdmins).toHaveBeenCalledWith('g1');
+    expect(repository.createInApp).toHaveBeenCalledWith(['u1', 'u3'], {
+      type: 'group_invite_joined',
+      targetType: 'group',
+      targetId: 'g1',
+      text: 'Jana Nováková je nově ve skupině „Florbal“ přes pozvánku.',
+      actorId: 'u2',
+    });
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
   it('a decided request to join: the applicant', async () => {
     const { repository, email, service } = setup();
     repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
@@ -894,6 +950,133 @@ describe('NotificationService.deliver: the centre (#86)', () => {
     expect(sentTo(email)).toEqual([jana.email]);
   });
 
+  it.each([
+    ['removed' as const, 'group_member_removed'],
+    ['blocked' as const, 'group_member_blocked'],
+  ])(
+    'a member the admin %s hears of it in the centre and by e-mail, whatever the switches (#63)',
+    async (outcome, type) => {
+      const { repository, email, service } = setup();
+      repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+      // every switch off: no switch turns this one off (decided 4. 12., as #463)
+      repository.findRecipients.mockResolvedValue([
+        { ...jana, emailRequests: false, emailEventUpdates: false },
+      ]);
+
+      await service.deliver({
+        type: 'group-member-removed',
+        groupId: 'g1',
+        userId: 'u2',
+        outcome,
+      });
+
+      expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
+      expect(repository.createInApp).toHaveBeenCalledWith(
+        ['u2'],
+        expect.objectContaining({ type, targetType: 'group', targetId: 'g1' }),
+      );
+      expect(sentTo(email)).toEqual([jana.email]);
+      expect(email.sendEmail.mock.calls[0]![1]).toBe(
+        outcome === 'blocked'
+          ? 'Zablokování ve skupině: Florbal'
+          : 'Už nejsi ve skupině: Florbal',
+      );
+    },
+  );
+
+  it('a deactivated group: every active member, admins too, but not who deactivated it (#463)', async () => {
+    const { repository, email, service } = setup();
+    repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+    repository.findActiveMembers.mockResolvedValue([organizer, jana, tomas]);
+
+    await service.deliver({
+      type: 'group-deactivated',
+      groupId: 'g1',
+      byUserId: 'u1',
+    });
+
+    expect(repository.findActiveMembers).toHaveBeenCalledWith('g1');
+    expect(repository.createInApp).toHaveBeenCalledWith(['u2', 'u3'], {
+      type: 'group_deactivated',
+      targetType: 'group',
+      targetId: 'g1',
+      text: 'Skupina „Florbal“ už není aktivní.',
+    });
+    expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+    expect(email.sendEmail).toHaveBeenCalledWith(
+      jana.email,
+      'Skupina už není aktivní: Florbal',
+      expect.any(String),
+    );
+  });
+
+  // B-051, Figma E-01 type 10, decided 3. 12. (#598): one e-mail per member is enough
+  it('an event cancelled with its group: its members only in the centre, the others by e-mail too', async () => {
+    const { repository, email, service } = setup();
+    repository.findAudience.mockResolvedValue([jana, tomas]);
+    repository.findActiveMembers.mockResolvedValue([organizer, jana]);
+
+    await service.deliver({
+      type: 'event-cancelled',
+      eventId: 'e1',
+      deactivatedGroupId: 'g1',
+    });
+
+    expect(repository.findActiveMembers).toHaveBeenCalledWith('g1');
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2', 'u3'],
+      expect.objectContaining({ type: 'event_cancelled' }),
+    );
+    expect(sentTo(email)).toEqual([tomas.email]);
+  });
+
+  // the waitlist is taken by then: a failed read must not lose the cancel (review #600)
+  it('members that can’t be read: everybody still hears of the cancel, by e-mail too', async () => {
+    const { repository, email, service } = setup();
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    repository.findAudience.mockResolvedValue([jana, tomas]);
+    repository.findActiveMembers.mockRejectedValue(new Error('db down'));
+
+    await service.deliver({
+      type: 'event-cancelled',
+      eventId: 'e1',
+      deactivatedGroupId: 'g1',
+    });
+
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2', 'u3'],
+      expect.objectContaining({ type: 'event_cancelled' }),
+    );
+    expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('skupiny g1'));
+    warn.mockRestore();
+  });
+
+  it('an organizer’s cancel e-mails the members as before', async () => {
+    const { repository, email, service } = setup();
+    repository.findAudience.mockResolvedValue([jana]);
+
+    await service.deliver({ type: 'event-cancelled', eventId: 'e1' });
+
+    expect(repository.findActiveMembers).not.toHaveBeenCalled();
+    expect(sentTo(email)).toEqual([jana.email]);
+  });
+
+  it('a deactivated group with nobody else in it tells nobody (#463)', async () => {
+    const { repository, email, service } = setup();
+    repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+    repository.findActiveMembers.mockResolvedValue([organizer]);
+
+    await service.deliver({
+      type: 'group-deactivated',
+      groupId: 'g1',
+      byUserId: 'u1',
+    });
+
+    expect(repository.createInApp).not.toHaveBeenCalled();
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
   it('a group that is gone tells nobody', async () => {
     const { repository, email, service } = setup();
     repository.findGroup.mockResolvedValue(null);
@@ -912,12 +1095,15 @@ describe('NotificationService.deliver: the centre (#86)', () => {
   it('a friend request: the one asked, by e-mail and in the centre, naming who asks', async () => {
     const { repository, email, service } = setup();
     repository.findRecipients.mockResolvedValue([jana]);
-    repository.findPersonName.mockResolvedValue('Petra');
+    repository.findPersonNames.mockResolvedValue({
+      name: 'Petra',
+      nickname: 'Petra',
+    });
 
     await service.deliver({ type: 'friend-request', fromId: 'u1', toId: 'u2' });
 
     expect(repository.findRecipients).toHaveBeenCalledWith(['u2']);
-    expect(repository.findPersonName).toHaveBeenCalledWith('u1');
+    expect(repository.findPersonNames).toHaveBeenCalledWith('u1');
     expect(repository.findEvent).not.toHaveBeenCalled();
     expect(repository.createInApp).toHaveBeenCalledWith(['u2'], {
       type: 'friend_request',
@@ -989,7 +1175,10 @@ describe('NotificationService.deliver: the centre (#86)', () => {
   it('joining through an invite: the inviter, by e-mail and in the centre, with the request (#406, #554)', async () => {
     const { repository, email, service } = setup();
     repository.findRecipients.mockResolvedValue([jana]);
-    repository.findPersonName.mockResolvedValue('Petra');
+    repository.findPersonNames.mockResolvedValue({
+      name: 'Petra',
+      nickname: 'Petra',
+    });
 
     await service.deliver({
       type: 'friend-invite-joined',
@@ -1153,6 +1342,29 @@ describe('e-mail settings (PO-13)', () => {
 
     expect(sentTo(email)).toEqual([organizer.email]);
   });
+
+  // decided with the team (#463): a one-off that the group is over, no switch silences it
+  it('the e-mail that the group is no longer active ignores the switches', async () => {
+    const { repository, email, service } = setup();
+    repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+    repository.findActiveMembers.mockResolvedValue([
+      {
+        ...jana,
+        emailReminders: false,
+        emailEventUpdates: false,
+        emailRequests: false,
+        emailMessages: false,
+      },
+    ]);
+
+    await service.deliver({
+      type: 'group-deactivated',
+      groupId: 'g1',
+      byUserId: 'u1',
+    });
+
+    expect(sentTo(email)).toEqual([jana.email]);
+  });
 });
 
 describe('NotificationService.notify', () => {
@@ -1208,7 +1420,7 @@ describe('NotificationService.deliverOrThrow', () => {
     );
     expect(sentTo(email)).toEqual([jana.email]);
     expect(JSON.parse(email.sendEmail.mock.calls[0]![2])).toMatchObject({
-      settingsUrl: `${frontendUrl}/profil/upravit`,
+      settingsUrl: `${frontendUrl}/profil/nastaveni`,
     });
     expect(repository.createInApp.mock.invocationCallOrder[0]).toBeLessThan(
       email.sendEmail.mock.invocationCallOrder[0]!,
@@ -1270,5 +1482,69 @@ describe('NotificationService.deliverOrThrow', () => {
     ).resolves.toBe(false);
     expect(repository.createInApp).not.toHaveBeenCalled();
     expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('NotificationService: whose name the e-mail says (#346)', () => {
+  it('a friend request from somebody not close yet names them by the nickname', async () => {
+    const { repository, email, service, people } = setup();
+    repository.findRecipients.mockResolvedValue([jana]);
+    repository.findPersonNames.mockResolvedValue({
+      name: 'Petra Nováková',
+      nickname: 'Petra N.',
+    });
+    people.closeViewers.mockResolvedValue(new Set());
+
+    await service.deliver({ type: 'friend-request', fromId: 'u1', toId: 'u2' });
+
+    const [, subject, html] = email.sendEmail.mock.calls[0]!;
+    expect(subject).toBe('Žádost o přátelství: Petra N.');
+    expect(html).not.toContain('Petra Nováková');
+    expect(repository.createInApp).toHaveBeenCalledWith(
+      ['u2'],
+      expect.objectContaining({
+        text: 'Petra N. ti posílá žádost o přátelství.',
+      }),
+    );
+  });
+
+  it('an application names the applicant by the full name to the organizer, who is close', async () => {
+    const { repository, email, service, people } = setup();
+    repository.findRecipients.mockResolvedValue([organizer]);
+    repository.findPersonNames.mockResolvedValue({
+      name: 'Jana Nováková',
+      nickname: 'Jana N.',
+    });
+
+    await service.deliver({
+      type: 'request-received',
+      eventId: 'e1',
+      applicantId: 'u2',
+      message: null,
+    });
+
+    // one lookup: to which recipients is the applicant close
+    expect(people.closeViewers).toHaveBeenCalledWith('u2', ['u1']);
+    expect(email.sendEmail.mock.calls[0]![2]).toContain('Jana Nováková');
+  });
+});
+
+describe('NotificationService: one lookup for all recipients (review #601)', () => {
+  it('a request to a group with two admins asks once whom the applicant is close to', async () => {
+    const { repository, service, people } = setup();
+    const admin2 = { id: 'u3', name: 'Tomáš', email: 'tomas@example.com' };
+    repository.findGroup.mockResolvedValue({ id: 'g1', name: 'Florbal' });
+    repository.findGroupAdmins.mockResolvedValue([organizer, admin2]);
+
+    await service.deliver({
+      type: 'group-join-request',
+      groupId: 'g1',
+      applicantId: 'u2',
+      message: null,
+    });
+
+    expect(people.closeViewers).toHaveBeenCalledTimes(1);
+    expect(people.closeViewers).toHaveBeenCalledWith('u2', ['u1', 'u3']);
+    expect(people.closeAmong).not.toHaveBeenCalled();
   });
 });

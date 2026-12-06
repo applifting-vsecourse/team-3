@@ -6,7 +6,8 @@ import { friendsSearchSchema, initialFriendsTab, interestsLine, matchesName } fr
 
 const person = (name: string, interests: string[] = []): FriendPerson => ({
   id: name,
-  name,
+  nickname: name,
+  fullName: null,
   interests: interests.map((interest) => ({ id: interest, name: interest })),
 })
 const lists = (changes: Partial<FriendLists> = {}): FriendLists => ({

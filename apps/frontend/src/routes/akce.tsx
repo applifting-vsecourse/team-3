@@ -24,7 +24,11 @@ import { EventSearch } from "@/features/events/components/EventSearch"
 import { EventsMap } from "@/features/events/components/EventsMap"
 import { ListPanel, type PanelSnap } from "@/features/events/components/ListPanel"
 import { SortMenu } from "@/features/events/components/SortMenu"
-import { EventsViewerContext, useEvents, useNearestEvents } from "@/features/events/hooks/useEvents"
+import {
+  EventsViewerContext,
+  useEventPages,
+  useNearestEvents,
+} from "@/features/events/hooks/useEvents"
 import { usePickCounts } from "@/features/events/hooks/usePickCounts"
 import {
   effectiveSort,
@@ -85,7 +89,7 @@ function EventsPage() {
     withPickFilters({ ...urlSearch, lokalita: shownLocality.slug }, now),
     now,
   )
-  const { events, catalog, isPending, error, retry } = useEvents(search, {
+  const { events, catalog, isPending, error, retry, ...more } = useEventPages(search, {
     // nothing for all of Czechia first while the default locality loads
     isEnabled: shownLocality.slug !== undefined,
   })
@@ -359,6 +363,10 @@ function EventsPage() {
                 >
                   <EventList
                     events={events ?? []}
+                    hasMore={more.hasMore}
+                    onLoadMore={more.loadMore}
+                    isLoadingMore={more.isLoadingMore}
+                    hasLoadMoreFailed={more.hasLoadMoreFailed}
                     isLoading={isPending}
                     error={error}
                     // Only the error state offers a retry; refocusing the tab refetches.

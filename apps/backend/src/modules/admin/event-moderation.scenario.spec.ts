@@ -70,6 +70,8 @@ const inMemory = (
   // the group's deactivation reads and writes in one statement (#463, review #505)
   prisma.event.updateManyAndReturn.mockImplementation(((args: ManyArgs) =>
     Promise.resolve(writeMany(args).map(({ id }) => ({ id })))) as never);
+  // the group itself: active until deactivated, once (#463)
+  prisma.group.updateMany.mockResolvedValue({ count: 1 });
   return prisma;
 };
 

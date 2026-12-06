@@ -4,6 +4,11 @@ import {
   takenPlaces,
 } from '@/modules/event/domain/capacity';
 import { pragueDayOf } from '@/modules/event/domain/prague-day';
+import {
+  isPromotionRunning,
+  PROMOTION_RADIUS_KM,
+  promotionRefusal,
+} from '@/modules/premium/domain/promotion';
 import { toppingRefusal } from '@/modules/premium/domain/topping';
 import { emailAllowed, EmailPreferences } from './email-preferences';
 import { formatRange, formatWhen } from './format-when';
@@ -14,7 +19,8 @@ import { ComposedMessage } from './messages';
  * Scheduled e-mails before an event (#405, B-043): the participants'
  * reminder a day before, the organizer's „Zítra pořádáš“ a day before (#552),
  * and the organizer's overview 48 and 24 hours before while the event is
- * short of its minimum (instead of „Zítra pořádáš“ at 24 hours). Pure: the repository supplies the
+ * short of its minimum (instead of „Zítra pořádáš“ at 24 hours). Both of the
+ * organizer's count the requests still waiting (#465). Pure: the repository supplies the
  * event, the service decides nothing on its own.
  */
 
@@ -37,6 +43,8 @@ export type ReminderEvent = {
   visibility: 'public' | 'private' | 'members';
   /** Topped until then (#69); the overview offers topping only when it would work. */
   promotedUntil: Date | null;
+  /** Its promotions not given back (#104); the overview offers promoting only when it would work. */
+  promotions: { startsAt: Date; endsAt: Date; refundedAt: Date | null }[];
   minParticipants: number;
   /** People going outside the app (#556): with the approved they are the occupancy. */
   offAppCount: number;
@@ -44,6 +52,11 @@ export type ReminderEvent = {
   maxParticipants: number | null;
   organizerUserId: string;
   organizer: ReminderRecipient;
+  /**
+   * Requests still waiting for the organizer (#465): after the start they
+   * can't be decided, so the organizer's reminders count them.
+   */
+  pendingRequests: number;
   /**
    * Approved participations only; they and `offAppCount` are the occupancy (B-020).
    * `approvedAt` (else `createdAt`) is when the place was got.
@@ -256,6 +269,14 @@ export const peopleCount = (count: number): string =>
       ? `${count} lidé`
       : `${count} lidí`;
 
+/** „čeká 1 žádost“, „čekají 2 žádosti“, „čeká 5 žádostí“ (#465). */
+export const waitingRequests = (count: number): string =>
+  count === 1
+    ? 'čeká 1 žádost'
+    : count >= 2 && count <= 4
+      ? `čekají ${count} žádosti`
+      : `čeká ${count} žádostí`;
+
 /** „dnes“, „zítra“, „pozítří“ by the Prague calendar, else the date. */
 export const relativeDay = (startsAt: Date, now: Date): string => {
   const days = Math.round(
@@ -379,6 +400,47 @@ export const organizerReminderLine = (
 ): string =>
   `${capitalized(relativeDay(event.startsAt, now))} pořádáš: ${event.title}`;
 
+/**
+ * Requests left undecided expire at the start (#465), so the organizer's
+ * reminders say how many wait: „ · čekají 2 žádosti“ in the centre, whose
+ * click leads to the detail with „Vyřídit žádosti (N)“; in the e-mail a row,
+ * a sentence and a link to the requests in „Správa akce“ (#557).
+ */
+const pendingSuffix = (
+  event: Pick<ReminderEvent, 'pendingRequests'>,
+): string =>
+  event.pendingRequests > 0
+    ? ` · ${waitingRequests(event.pendingRequests)}`
+    : '';
+
+const pendingDetails = (
+  event: Pick<ReminderEvent, 'pendingRequests'>,
+): { label: string; value: string }[] =>
+  event.pendingRequests > 0
+    ? [{ label: 'Čekající žádosti', value: `${event.pendingRequests}` }]
+    : [];
+
+export const PENDING_REQUESTS_PARAGRAPH =
+  'Vyřiď čekající žádosti o účast do začátku akce, potom už to nepůjde.';
+
+const pendingParagraphs = (
+  event: Pick<ReminderEvent, 'pendingRequests'>,
+): string[] => (event.pendingRequests > 0 ? [PENDING_REQUESTS_PARAGRAPH] : []);
+
+const pendingLinks = (
+  event: Pick<ReminderEvent, 'id' | 'pendingRequests'>,
+  frontendUrl: string,
+): { label: string; url: string }[] =>
+  event.pendingRequests > 0
+    ? [
+        {
+          label: 'Vyřídit žádosti',
+          // the requests in the detail's „Správa akce“ (#557), as „Nová žádost o účast“
+          url: eventUrl(frontendUrl, event.id, '#zadosti'),
+        },
+      ]
+    : [];
+
 /** The organizer's reminder in the centre (#552); it leads to the event. */
 export const composeOrganizerReminderInApp = (
   event: Pick<
@@ -390,13 +452,14 @@ export const composeOrganizerReminderInApp = (
     | 'participations'
     | 'maxParticipants'
     | 'offAppCount'
+    | 'pendingRequests'
   >,
   now: Date,
 ): InAppMessage => ({
   type: 'organizer_reminder',
   targetType: 'event',
   targetId: event.id,
-  text: `${organizerReminderLine(event, now)} · v ${startTime.format(event.startsAt)} · ${event.address} · obsazenost ${occupancy(event)}`,
+  text: `${organizerReminderLine(event, now)} · v ${startTime.format(event.startsAt)} · ${event.address} · obsazenost ${occupancy(event)}${pendingSuffix(event)}`,
 });
 
 /**
@@ -415,7 +478,7 @@ export const composeOrganizerOverviewInApp = (
     type: 'organizer_reminder',
     targetType: 'event',
     targetId: event.id,
-    text: `Do minima chybí ${peopleCount(missingToMin(event))}: ${event.title} · v ${startTime.format(event.startsAt)} · ${when}`,
+    text: `Do minima chybí ${peopleCount(missingToMin(event))}: ${event.title} · v ${startTime.format(event.startsAt)} · ${when}${pendingSuffix(event)}`,
   };
 };
 
@@ -437,16 +500,19 @@ export function composeOrganizerReminder(
       heading: organizerReminderLine(event, now),
       paragraphs: [
         `Připomínáme, že ${day} pořádáš akci ${title}.`,
+        ...pendingParagraphs(event),
         'Kdyby se něco změnilo, napiš účastníkům ve správě akce, ať o tom vědí.',
       ],
       details: [
         { label: 'Termín', value: formatRange(event.startsAt, event.endsAt) },
         { label: 'Místo', value: event.address },
         { label: 'Obsazenost', value: occupancy(event) },
+        ...pendingDetails(event),
       ],
       quote: null,
       action: { label: 'Zobrazit akci', url: eventUrl(frontendUrl, event.id) },
       links: [
+        ...pendingLinks(event, frontendUrl),
         {
           label: 'Správa akce',
           // the management is a section of the detail (#557), no page of its own
@@ -460,11 +526,17 @@ export function composeOrganizerReminder(
 /**
  * The organizer's overview: how many are missing to the minimum, the link to
  * share (the event page, which has „Sdílet“), and the detail again to
- * cancel (#557). With the paid plan on (`PREMIUM_ENABLED`, #354) also „Topovat akci“
- * (#69, PO 29. 11.): the event's detail with the topping dialog open
- * (`?topovat=1`), where the organizer uses a topping or buys one. Only when
- * `toppingRefusal` would let the organizer top it: not for a members-only or
- * link-only event, nor one that's already topped.
+ * cancel (#557). With the paid plan on (`PREMIUM_ENABLED`, #354):
+ *
+ * - „Sdílet odkaz“ stays the button: the one next step of an event missing people
+ *   (DESIGN.md, Management pages), free and for everyone.
+ * - „Propagovat akci“ (#104) is a link when the event could be promoted
+ *   (`promotionRefusal`, US-15's case); the detail opens its dialog on the
+ *   promotion tab (`?propagovat=1`).
+ * - „Topovat akci“ (#69, PO 29. 11.) stays a link when the event could be
+ *   topped (`toppingRefusal`: public, not topped now), `?topovat=1`.
+ *
+ * One primary button always; a members-only or link-only event has neither paid link.
  */
 export function composeOrganizerOverview(
   event: ReminderEvent,
@@ -478,9 +550,18 @@ export function composeOrganizerOverview(
   // Upravit and Zrušit akci are in the detail's action panel, not in its „Správa akce“
   // section (#557), and the panel has no anchor: the detail itself
   const detail = eventUrl(frontendUrl, event.id);
+  const share = { label: 'Sdílet odkaz', url: detail };
   const offersTopping =
     isPremiumEnabled &&
     toppingRefusal(event, event.organizerUserId, now) === null;
+  const offersPromotion =
+    isPremiumEnabled &&
+    promotionRefusal(
+      { ...event, approvedCount: event.participations.length },
+      event.promotions.some((promotion) => isPromotionRunning(promotion, now)),
+      event.organizerUserId,
+      now,
+    ) === null;
   return {
     subject: `Do minima chybí ${missing}: ${event.title}`,
     email: {
@@ -488,7 +569,11 @@ export function composeOrganizerOverview(
       heading: `Do minima chybí ${missing}`,
       paragraphs: [
         `Akce ${title} je ${day} a do minima ještě chybí ${missing}.`,
-        'Pošli odkaz na akci kamarádům nebo ho sdílej ve skupině. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.',
+        // approving the requests may make up the missing people: before the advice to cancel
+        ...pendingParagraphs(event),
+        offersPromotion
+          ? `Pošli odkaz na akci kamarádům nebo ho sdílej ve skupině. Můžeš ji taky propagovat: ukážeme ji lidem, kteří mají její aktivitu v zájmech a bydlí do ${PROMOTION_RADIUS_KM} km. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.`
+          : 'Pošli odkaz na akci kamarádům nebo ho sdílej ve skupině. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.',
       ],
       details: [
         { label: 'Termín', value: formatRange(event.startsAt, event.endsAt) },
@@ -496,10 +581,21 @@ export function composeOrganizerOverview(
           label: 'Obsazenost',
           value: occupancyOfMin(event),
         },
+        ...pendingDetails(event),
       ],
       quote: null,
-      action: { label: 'Sdílet odkaz', url: detail },
+      action: share,
       links: [
+        ...pendingLinks(event, frontendUrl),
+        // the detail opens its dialog on the promotion tab on `?propagovat=1` (#104)
+        ...(offersPromotion
+          ? [
+              {
+                label: 'Propagovat akci',
+                url: eventUrl(frontendUrl, event.id, '?propagovat=1'),
+              },
+            ]
+          : []),
         // the detail opens the topping dialog on `?topovat=1` (#69)
         ...(offersTopping
           ? [

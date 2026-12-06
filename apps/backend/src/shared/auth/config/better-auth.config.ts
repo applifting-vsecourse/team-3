@@ -3,7 +3,7 @@ import { createAuthMiddleware } from 'better-auth/api';
 import { username } from 'better-auth/plugins';
 import { BetterAuthOptions } from 'better-auth/types';
 import { requireAdult, requireConsent, stampConsent } from './consent';
-import { rejectInvalidNames, trimSavedName } from './name-policy';
+import { personNames, rejectInvalidNames, trimSavedName } from './name-policy';
 import { rejectWeakPasswords } from './password-policy';
 
 export const betterAuthCoreConfig: BetterAuthOptions = {
@@ -60,16 +60,24 @@ export const betterAuthCoreConfig: BetterAuthOptions = {
         required: false,
         input: false,
       },
+      // #346: a sign-up sends them (rejectInvalidNames requires and checks
+      // them there, and refuses them in update-user); an account from Google
+      // gets them from personNames. The session carries the nickname too.
+      firstName: { type: 'string', required: false, input: true },
+      lastName: { type: 'string', required: false, input: true },
+      nickname: { type: 'string', required: false, input: true },
     },
   },
   // Every account BetterAuth writes: its name without the spaces around
-  // (#199) and, from a sign-up, the time of the consent (#153).
+  // (#199), its first name, surname and nickname (#346) and, from a sign-up,
+  // the time of the consent (#153).
   databaseHooks: {
     user: {
       create: {
         before: async (user, ctx) => ({
           data: {
             ...(await trimSavedName(user))?.data,
+            ...personNames(user),
             ...(await stampConsent(user, ctx))?.data,
             ...(ctx?.path === '/sign-up/email'
               ? { ageConfirmedAt: new Date() }

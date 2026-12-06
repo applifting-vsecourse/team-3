@@ -9,13 +9,15 @@ import { ManagedRequests } from "@/features/events/components/ManagedRequests"
 
 const jakub: EventRequest = {
   id: "u5",
-  name: "Jakub Král",
+  nickname: "Jakub K.",
+  fullName: "Jakub Král",
   requestedAt: new Date("2026-10-23T15:30:00.000Z"),
   message: "Brass jsem hrál dvakrát, rád si dám znovu.",
 }
 const eva: EventRequest = {
   id: "u6",
-  name: "Eva Malá",
+  nickname: "Eva M.",
+  fullName: "Eva Malá",
   requestedAt: new Date("2026-10-23T16:00:00.000Z"),
   message: null,
 }
@@ -32,6 +34,7 @@ const renderRequests = async (props: Partial<Parameters<typeof ManagedRequests>[
       onRetry={onRetry}
       canDecide
       isFull={false}
+      eventId="e1"
       isDeciding={false}
       onDecide={onDecide}
       {...props}
@@ -64,7 +67,9 @@ describe("ManagedRequests (#53)", () => {
   it("approves each request on its own, at one click", async () => {
     const { onDecide } = await renderRequests()
 
-    await userEvent.click(screen.getByRole("button", { name: "Schválit žádost: Jakub Král" }))
+    await userEvent.click(
+      screen.getByRole("button", { name: "Schválit žádost: Jakub K. (Jakub Král)" }),
+    )
 
     expect(onDecide).toHaveBeenCalledExactlyOnceWith(jakub, "approve")
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
@@ -73,11 +78,13 @@ describe("ManagedRequests (#53)", () => {
   it("rejecting asks first and says what the applicant will see (#185)", async () => {
     const { onDecide } = await renderRequests()
 
-    await userEvent.click(screen.getByRole("button", { name: "Zamítnout žádost: Eva Malá" }))
+    await userEvent.click(
+      screen.getByRole("button", { name: "Zamítnout žádost: Eva M. (Eva Malá)" }),
+    )
 
     const dialog = screen.getByRole("dialog", { name: "Zamítnout žádost?" })
     expect(dialog).toHaveAccessibleDescription(
-      "Eva Malá uvidí na detailu akce, že žádost byla zamítnuta, a novou na tuhle akci už poslat nepůjde.",
+      "Eva M. (Eva Malá) uvidí na detailu akce, že žádost byla zamítnuta, a novou na tuhle akci už poslat nepůjde.",
     )
     expect(onDecide).not.toHaveBeenCalled()
   })
@@ -85,7 +92,9 @@ describe("ManagedRequests (#53)", () => {
   it("„Zpět“ leaves the request waiting (#185)", async () => {
     const { onDecide } = await renderRequests()
 
-    await userEvent.click(screen.getByRole("button", { name: "Zamítnout žádost: Eva Malá" }))
+    await userEvent.click(
+      screen.getByRole("button", { name: "Zamítnout žádost: Eva M. (Eva Malá)" }),
+    )
     await userEvent.click(screen.getByRole("button", { name: "Zpět" }))
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
@@ -95,7 +104,9 @@ describe("ManagedRequests (#53)", () => {
   it("confirming rejects that one request and closes the dialog (#185)", async () => {
     const { onDecide } = await renderRequests()
 
-    await userEvent.click(screen.getByRole("button", { name: "Zamítnout žádost: Eva Malá" }))
+    await userEvent.click(
+      screen.getByRole("button", { name: "Zamítnout žádost: Eva M. (Eva Malá)" }),
+    )
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Zamítnout" }),
     )
@@ -108,7 +119,9 @@ describe("ManagedRequests (#53)", () => {
     const { onDecide } = await renderRequests()
     onDecide.mockRejectedValueOnce(new Error("Žádost už vyřízená."))
 
-    await userEvent.click(screen.getByRole("button", { name: "Zamítnout žádost: Jakub Král" }))
+    await userEvent.click(
+      screen.getByRole("button", { name: "Zamítnout žádost: Jakub K. (Jakub Král)" }),
+    )
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Zamítnout" }),
     )
@@ -119,7 +132,9 @@ describe("ManagedRequests (#53)", () => {
 
   it("while the rejection is on its way, it can't be confirmed twice", async () => {
     const { onDecide, rerender } = await renderRequests()
-    await userEvent.click(screen.getByRole("button", { name: "Zamítnout žádost: Jakub Král" }))
+    await userEvent.click(
+      screen.getByRole("button", { name: "Zamítnout žádost: Jakub K. (Jakub Král)" }),
+    )
 
     rerender(
       <ManagedRequests
@@ -128,6 +143,7 @@ describe("ManagedRequests (#53)", () => {
         onRetry={vi.fn()}
         canDecide
         isFull={false}
+        eventId="e1"
         isDeciding
         onDecide={onDecide}
       />,
@@ -146,7 +162,9 @@ describe("ManagedRequests (#53)", () => {
 
   it("while the rejection is on its way, the dialog can't be closed (review #262)", async () => {
     const { onDecide, rerender } = await renderRequests()
-    await userEvent.click(screen.getByRole("button", { name: "Zamítnout žádost: Jakub Král" }))
+    await userEvent.click(
+      screen.getByRole("button", { name: "Zamítnout žádost: Jakub K. (Jakub Král)" }),
+    )
     rerender(
       <ManagedRequests
         requests={[jakub, eva]}
@@ -154,6 +172,7 @@ describe("ManagedRequests (#53)", () => {
         onRetry={vi.fn()}
         canDecide
         isFull={false}
+        eventId="e1"
         isDeciding
         onDecide={onDecide}
       />,
@@ -184,13 +203,17 @@ describe("ManagedRequests (#53)", () => {
         },
       })
 
-      await userEvent.click(screen.getByRole("button", { name: "Schválit žádost: Jakub Král" }))
+      await userEvent.click(
+        screen.getByRole("button", { name: "Schválit žádost: Jakub K. (Jakub Král)" }),
+      )
       // Node reports an unhandled rejection only after the pending callbacks
       await new Promise((resolve) => setTimeout(resolve, 50))
 
       expect(decided).toHaveBeenCalledExactlyOnceWith(jakub, "approve")
       expect(unhandled).not.toHaveBeenCalled()
-      expect(screen.getByRole("button", { name: "Schválit žádost: Jakub Král" })).toBeEnabled()
+      expect(
+        screen.getByRole("button", { name: "Schválit žádost: Jakub K. (Jakub Král)" }),
+      ).toBeEnabled()
     } finally {
       process.off("unhandledRejection", unhandled)
     }
@@ -208,10 +231,18 @@ describe("ManagedRequests (#53)", () => {
     await renderRequests({ isFull: true })
 
     expect(
-      screen.getByText("Akce je plná. Schválit půjde, až se uvolní místo."),
+      screen.getByText(/Akce je plná\. Schválit půjde, až se uvolní místo/),
     ).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Schválit žádost: Jakub Král" })).toBeDisabled()
-    expect(screen.getByRole("button", { name: "Zamítnout žádost: Jakub Král" })).toBeEnabled()
+    expect(screen.getByRole("link", { name: "zvýšíš maximum" })).toHaveAttribute(
+      "href",
+      "/akce/e1/upravit",
+    )
+    expect(
+      screen.getByRole("button", { name: "Schválit žádost: Jakub K. (Jakub Král)" }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole("button", { name: "Zamítnout žádost: Jakub K. (Jakub Král)" }),
+    ).toBeEnabled()
   })
 
   it("says in one sentence that nothing is waiting", async () => {
@@ -238,10 +269,33 @@ describe("ManagedRequests (#53)", () => {
   it("each applicant's name leads to their public profile, to see who is asking (#289)", async () => {
     await renderRequests()
 
-    expect(screen.getByRole("link", { name: "Jakub Král" })).toHaveAttribute(
-      "href",
-      "/uzivatele/u5",
+    expect(screen.getByRole("link", { name: "Jakub K." })).toHaveAttribute("href", "/uzivatele/u5")
+    expect(screen.getByRole("link", { name: "Eva M." })).toHaveAttribute("href", "/uzivatele/u6")
+  })
+
+  it("approves the selected requests at once (#60)", async () => {
+    const onApproveMany = vi.fn(() => Promise.resolve())
+    await renderRequests({ onApproveMany, freeSpots: 5 })
+    expect(screen.getByRole("button", { name: "Schválit vybrané (0)" })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Vybrat všechny" }))
+    await userEvent.click(screen.getByRole("button", { name: "Schválit vybrané (2)" }))
+
+    expect(onApproveMany).toHaveBeenCalledExactlyOnceWith([jakub, eva])
+  })
+
+  it("a selection over the free places can't be approved and says why (#60)", async () => {
+    await renderRequests({ onApproveMany: vi.fn(() => Promise.resolve()), freeSpots: 1 })
+
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Vybrat žádost: Jakub K. (Jakub Král)" }),
     )
-    expect(screen.getByRole("link", { name: "Eva Malá" })).toHaveAttribute("href", "/uzivatele/u6")
+    expect(screen.getByRole("button", { name: "Schválit vybrané (1)" })).toBeEnabled()
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Vybrat žádost: Eva M. (Eva Malá)" }),
+    )
+
+    expect(screen.getByRole("button", { name: "Schválit vybrané (2)" })).toBeDisabled()
+    expect(screen.getByRole("status")).toHaveTextContent("Najednou se neschválí žádná")
   })
 })

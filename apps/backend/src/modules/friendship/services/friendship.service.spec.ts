@@ -2,6 +2,8 @@ import type { FriendshipRow } from '@/modules/friendship/domain/friendship';
 import { FriendshipRepository } from '@/modules/friendship/repositories/friendship.repository';
 import { FriendRequestLimitRepository } from '@/modules/friendship/repositories/request-limit.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PersonRepository } from '@/modules/person/repositories/person.repository';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { PremiumService } from '@/modules/premium/services/premium.service';
 import {
   BadRequestException,
@@ -38,13 +40,22 @@ const setup = (): {
   const limits = mock<FriendRequestLimitRepository>();
   limits.limited.mockResolvedValue('written');
   const premium = mock<PremiumService>();
+  // #346: who is close besides friends, for the requests' full names
+  const people = mock<PersonRepository>();
+  people.closeAmong.mockResolvedValue(new Set());
   premium.planOf.mockResolvedValue('free');
   return {
     repository,
     notifications,
     limits,
     premium,
-    service: new FriendshipService(repository, notifications, limits, premium),
+    service: new FriendshipService(
+      repository,
+      notifications,
+      limits,
+      premium,
+      new PersonNameService(people),
+    ),
   };
 };
 

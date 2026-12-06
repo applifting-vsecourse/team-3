@@ -57,6 +57,7 @@ export type RatableEvent = {
 export type ParticipantWithRating = {
   id: string;
   name: string;
+  nickname: string;
   rating: (GivenParticipantRating & { deletedAt: Date | null }) | null;
 };
 
@@ -203,8 +204,9 @@ export class RatingRepository {
       where: { eventId, deletedAt: null },
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       select: {
+        id: true,
         ...ratingSelect,
-        user: { select: { id: true, name: true } },
+        user: { select: { id: true, name: true, nickname: true } },
       },
     });
     return ratings.map(({ user, ...rating }) => ({ author: user, ...rating }));
@@ -315,6 +317,18 @@ export class RatingRepository {
   }
 }
 
+async function isBlockedInGroup(
+  client: Client,
+  groupId: string,
+  userId: string,
+): Promise<boolean> {
+  const member = await client.groupMember.findUnique({
+    where: { groupId_userId: { groupId, userId } },
+    select: { status: true },
+  });
+  return member?.status === 'blocked';
+}
+
 async function readSnapshot(
   client: Client,
   eventId: string,
@@ -337,6 +351,14 @@ async function readSnapshot(
     }),
   ]);
   if (!event) return null;
+  // a group that blocked the rater shows them none of its events (#63): as if it didn't exist
+  if (
+    event.groupId &&
+    event.organizerUserId !== userId &&
+    (await isBlockedInGroup(client, event.groupId, userId))
+  ) {
+    return null;
+  }
   return {
     state: {
       eventStatus: event.status,
@@ -376,13 +398,14 @@ async function readParticipants(
     where: { eventId, status: 'approved' },
     orderBy: [{ approvedAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
     select: {
-      user: { select: { id: true, name: true } },
+      user: { select: { id: true, name: true, nickname: true } },
       rating: { select: { ...participantRatingSelect, deletedAt: true } },
     },
   });
   return participations.map(({ user, rating }) => ({
     id: user.id,
     name: user.name,
+    nickname: user.nickname,
     rating,
   }));
 }
