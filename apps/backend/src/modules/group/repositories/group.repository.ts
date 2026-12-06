@@ -401,7 +401,8 @@ export class GroupRepository {
    * events where an approved place was freed, once the transaction has
    * committed. A request an admin rejected at the same moment is gone
    * already: that ends the same, with nothing freed, not a 500 (S-3,
-   * review #400).
+   * review #400). So is a block at the same moment: the row is only deleted
+   * while it is still a membership or a request, a block stays (QA-A073).
    */
   async leaveGroup(
     groupId: string,
@@ -410,7 +411,7 @@ export class GroupRepository {
   ): Promise<string[]> {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.groupMember.deleteMany({
-        where: { groupId, userId },
+        where: { groupId, userId, status: { in: ['active', 'pending'] } },
       });
       if (count === 0) return [];
       return withdrawFromMembersOnlyEvents(tx, groupId, userId, at);
