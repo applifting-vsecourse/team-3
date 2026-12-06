@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router"
 
 import { authKeys } from "@/lib/auth-keys"
 import { dropViewerScopedLists } from "@/lib/dropViewerScopedLists"
+import { announceViewerChange } from "@/lib/viewerChange"
 
 import { authClient } from "@/features/auth/lib/auth-client"
 
@@ -15,6 +16,7 @@ export function useSignOut() {
     onSuccess: async () => {
       dropViewerScopedLists(queryClient)
       await queryClient.invalidateQueries({ queryKey: authKeys.session() })
+      announceViewerChange()
       await navigate({ to: "/login" })
     },
   })
