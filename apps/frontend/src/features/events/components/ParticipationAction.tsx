@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { Check, ChevronDown, Info, Loader2, LogOut } from "lucide-react"
+import { Check, ChevronDown, Info, Loader2, LogOut, Plus } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { RequestDialog } from "@/components/RequestDialog/RequestDialog"
@@ -519,8 +519,9 @@ function JoinControl({
       // a refusal is the page's toast; the button stays to try again
       onClick={() => join().catch(() => undefined)}
     >
-      {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-      Přijdu
+      {isPending ? <Loader2 className="size-4 animate-spin" /> : isSecondary ? <Plus /> : null}
+      {/* beside the organizer's „Vyřídit žádosti“ it is clearly their own place (N39) */}
+      {isSecondary ? "Jdu taky" : "Přijdu"}
     </Button>
   )
 }

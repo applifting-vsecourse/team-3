@@ -168,11 +168,11 @@ describe("ParticipationAction", () => {
     expect(screen.queryByRole("button", { name: "Přijdu" })).not.toBeInTheDocument()
   })
 
-  it("the organizer: the next step is the primary action, „Přijdu“ outline beside it (#557)", async () => {
+  it("the organizer: the next step is the primary action, „Jdu taky“ outline beside it (#557, N39)", async () => {
     await renderAction({ canManage: true }, { viewer: organizer, organizerAction: nextStep })
 
     expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Přijdu" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Jdu taky" })).toHaveAttribute(
       "data-variant",
       "outline",
     )
@@ -206,14 +206,14 @@ describe("ParticipationAction", () => {
     expect(screen.queryByRole("link", { name: "Moje akce › Pořádám" })).toBeNull()
   })
 
-  it("the organizer sees the next step and next to it „Přijdu“, even with approval", async () => {
+  it("the organizer sees the next step and next to it „Jdu taky“, even with approval", async () => {
     const { onJoin } = await renderAction(
       { approvalMode: "approval", canManage: true },
       { viewer: organizer, organizerAction: nextStep },
     )
 
     expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole("button", { name: "Přijdu" }))
+    await userEvent.click(screen.getByRole("button", { name: "Jdu taky" }))
     expect(onJoin).toHaveBeenCalledOnce()
   })
 

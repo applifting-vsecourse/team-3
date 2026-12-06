@@ -64,9 +64,10 @@ describe("NextEvents (N42)", () => {
     // a phone has two
     expect(within(section).getAllByRole("listitem")[2]).toHaveClass("max-md:hidden")
     expect(within(section).getByText("Čeká na schválení")).toBeInTheDocument()
-    expect(
-      within(section).getAllByRole("link", { name: /Všechny moje akce/ })[0],
-    ).toHaveAttribute("href", "/moje/akce")
+    expect(within(section).getAllByRole("link", { name: /Všechny moje akce/ })[0]).toHaveAttribute(
+      "href",
+      "/moje/akce",
+    )
   })
 
   it("nothing to go to — only a full event waited for, or a cancelled one: no section", async () => {

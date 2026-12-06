@@ -582,7 +582,8 @@ function EventOrganizer({ event, group }: { event: EventDetail; group?: ReactNod
       >
         Pořádá
       </h2>
-      <div className="border-b border-border py-3">
+      {/* N39: no line under the person (Figma Person row) */}
+      <div className="py-3">
         {/* „Pořádá“ above already names the role, and every organizer has a
             verified e-mail (VerifiedUserGuard), so the second line says only
             what the viewer can't tell otherwise: who decides on a request.

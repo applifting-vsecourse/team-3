@@ -60,6 +60,8 @@ export function ManagementTabs({ tabs, defaultValue }: ManagementTabsProps) {
             key={tab.value}
             value={tab.value}
             hidden={tab.isHidden}
+            // N39 (Verča 4. 12.): no grey line under the tabs, the chosen one keeps its underline
+            className="border-transparent"
           >
             {tab.label}
           </TabBarItem>
