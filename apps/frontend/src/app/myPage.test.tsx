@@ -207,7 +207,9 @@ describe("Moje › Akce › Přihlášen: the band's line", () => {
 
     // the events are in: before them the line has no event to name either way
     expect(await screen.findByRole("link", { name: "Florbal" })).toBeInTheDocument()
-    expect(screen.getByText("Akce, kam jdeš, a ty, kde čekáš na schválení.")).toBeInTheDocument()
+    expect(
+      screen.getByText("Akce, kam jdeš, kde čekáš na schválení nebo na místo."),
+    ).toBeInTheDocument()
     expect(screen.queryByText(/Nejbližší:/)).not.toBeInTheDocument()
   })
 })
