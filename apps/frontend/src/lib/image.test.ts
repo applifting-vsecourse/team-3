@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { activityPhoto } from "@/assets/activity-photos"
 import { env } from "@/config/env"
-import { IMAGE_MAX_BYTES, IMAGE_MESSAGES, imageProblem, photoOf } from "@/lib/image"
+import { IMAGE_MAX_BYTES, IMAGE_MESSAGES, imageProblem, photoOf, prepareImage } from "@/lib/image"
 
 describe("imageProblem", () => {
   it.each(["image/jpeg", "image/png", "image/webp"])("takes %s up to 5 MB", (type) => {
@@ -38,5 +38,49 @@ describe("photoOf", () => {
   it("is the activity's photo without one", () => {
     expect(photoOf({ activity: { slug }, imageKey: null })).toBe(activityPhoto(slug))
     expect(photoOf({ activity: { slug } })).toBe(activityPhoto(slug))
+  })
+})
+
+describe("prepareImage: a big phone photo is shrunk, not refused (QA-A193)", () => {
+  const photo = (size: number) =>
+    new File([new Uint8Array(size)], "IMG_2041.jpeg", { type: "image/jpeg" })
+
+  it("shrinks 8160 × 6120 to 2400 px on the longer edge, as a JPEG", async () => {
+    const drawImage = vi.fn()
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(() => Promise.resolve({ width: 8160, height: 6120, close: vi.fn() })),
+    )
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue({ drawImage } as never)
+    const toBlob = vi
+      .spyOn(HTMLCanvasElement.prototype, "toBlob")
+      .mockImplementation((done) => done(new Blob(["x"], { type: "image/jpeg" })))
+
+    const shrunk = await prepareImage(photo(12 * 1024 * 1024))
+
+    expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 2400, 1800)
+    expect(shrunk.type).toBe("image/jpeg")
+    expect(shrunk.name).toBe("IMG_2041.jpg")
+    expect(imageProblem(shrunk)).toBeNull()
+    getContext.mockRestore()
+    toBlob.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
+  it("keeps a small photo, and any file where the browser can't shrink it", async () => {
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(() => Promise.resolve({ width: 1200, height: 800, close: vi.fn() })),
+    )
+    const small = photo(200_000)
+    expect(await prepareImage(small)).toBe(small)
+    vi.unstubAllGlobals()
+
+    vi.stubGlobal("createImageBitmap", undefined)
+    const big = photo(12 * 1024 * 1024)
+    expect(await prepareImage(big)).toBe(big)
+    vi.unstubAllGlobals()
   })
 })
