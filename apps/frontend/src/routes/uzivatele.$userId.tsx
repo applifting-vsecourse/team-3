@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useLocation } from "@tanstack/react-router"
 import { Ban } from "lucide-react"
@@ -74,10 +74,16 @@ function PublicUserPage() {
   const blockUser = useBlockUser(userId)
   const navigate = Route.useNavigate()
   const canBlock = isSuperadmin(session.user) && viewerId !== userId
-  // N46: between friends the icon beside the name, „Nahlásit uživatele“ in its menu
-  const isFriend = profile?.friendship === "friends"
+  // N46, #596 › Přátelé: the friendship is an icon beside the name; „Nahlásit uživatele“ goes in
+  // its menu whenever it has one (a request either way, friends), else stays at the bottom
   const canReport = canReportUser(userId, session.user)
+  const isReportInMenu =
+    canReport &&
+    (profile?.friendship === "friends" ||
+      profile?.friendship === "outgoing" ||
+      profile?.friendship === "incoming")
   const [isReportOpen, setIsReportOpen] = useState(false)
+  const friendshipIcon = useRef<HTMLButtonElement>(null)
   const refreshFriendship = () =>
     Promise.all([
       // the state and Kam jde change with the friendship
@@ -105,7 +111,8 @@ function PublicUserPage() {
             />
           )}
           bandAction={
-            profile && isFriend ? (
+            // a visitor who came through the invite has the wall's way to sign up instead
+            profile && !(isWallShown && pozvanka) ? (
               <>
                 <FriendshipAction
                   userId={userId}
@@ -113,61 +120,50 @@ function PublicUserPage() {
                   state={profile.friendship}
                   signInFrom={redirectFrom(location)}
                   onChanged={refreshFriendship}
-                  isInBand
-                  onReport={canReport ? () => setIsReportOpen(true) : undefined}
+                  onReport={isReportInMenu ? () => setIsReportOpen(true) : undefined}
+                  triggerRef={friendshipIcon}
                 />
-                {canReport ? (
+                {isReportInMenu ? (
                   <ReportDialog
                     targetType="user"
                     targetId={userId}
                     label="Nahlásit uživatele"
                     isOpen={isReportOpen}
                     onOpenChange={setIsReportOpen}
+                    returnFocusTo={friendshipIcon}
                   />
                 ) : null}
               </>
             ) : null
           }
-          friendshipAction={
-            profile && (!isFriend || canBlock) ? (
-              <div className="flex flex-col gap-3">
-                {isFriend ? null : (
-                  <FriendshipAction
-                    userId={userId}
-                    name={profile.nickname}
-                    state={profile.friendship}
-                    signInFrom={redirectFrom(location)}
-                    onChanged={refreshFriendship}
-                  />
-                )}
-                {canBlock ? (
-                  <ReasonDialog
-                    trigger={{ label: "Zablokovat uživatele", icon: <Ban /> }}
-                    title={`Zablokovat uživatele ${profile.nickname}?`}
-                    description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a jeho profil ostatní neuvidí. Odblokovat jde ve Správě HobbyHubu."
-                    label="Důvod zablokování *"
-                    placeholder="např. Opakovaně posílá spam do zpráv skupiny."
-                    requiredMessage="Napiš, proč uživatele blokuješ"
-                    submit={{ label: "Zablokovat", variant: "destructive" }}
-                    isPending={blockUser.isPending}
-                    onSubmit={(reason) =>
-                      blockUser.mutateAsync(reason).then(
-                        async () => {
-                          toast.success("Uživatel je zablokovaný.")
-                          await navigate({ to: ROUTES.admin })
-                          void queryClient.invalidateQueries({
-                            queryKey: publicUserKeys.person(userId),
-                          })
-                        },
-                        (error: Error) => {
-                          toast.error(error.message)
-                          throw error
-                        },
-                      )
-                    }
-                  />
-                ) : null}
-              </div>
+          blockAction={
+            // the superadmin's (#68): on top of every tab, the friendship is in the band (N46)
+            profile && canBlock ? (
+              <ReasonDialog
+                trigger={{ label: "Zablokovat uživatele", icon: <Ban /> }}
+                title={`Zablokovat uživatele ${profile.nickname}?`}
+                description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a jeho profil ostatní neuvidí. Odblokovat jde ve Správě HobbyHubu."
+                label="Důvod zablokování *"
+                placeholder="např. Opakovaně posílá spam do zpráv skupiny."
+                requiredMessage="Napiš, proč uživatele blokuješ"
+                submit={{ label: "Zablokovat", variant: "destructive" }}
+                isPending={blockUser.isPending}
+                onSubmit={(reason) =>
+                  blockUser.mutateAsync(reason).then(
+                    async () => {
+                      toast.success("Uživatel je zablokovaný.")
+                      await navigate({ to: ROUTES.admin })
+                      void queryClient.invalidateQueries({
+                        queryKey: publicUserKeys.person(userId),
+                      })
+                    },
+                    (error: Error) => {
+                      toast.error(error.message)
+                      throw error
+                    },
+                  )
+                }
+              />
             ) : null
           }
           inviteWall={
@@ -179,8 +175,8 @@ function PublicUserPage() {
             ) : undefined
           }
           report={
-            // PO-17 (#542): signed in, not one's own profile; a friend's is in the menu (N46)
-            canReport && !isFriend ? (
+            // PO-17 (#542): signed in, not one's own profile; in the icon's menu when it has one (N46)
+            canReport && !isReportInMenu ? (
               <ReportDialog
                 targetType="user"
                 targetId={userId}

@@ -40,7 +40,7 @@ export function PublicProfileView({
   error,
   onRetry,
   renderOrganizedEvent,
-  friendshipAction,
+  blockAction,
   bandAction,
   renderUpcomingEvent,
   inviteWall,
@@ -54,21 +54,21 @@ export function PublicProfileView({
   onRetry: () => void
   /** A past event as its card — organised, or visited (#64) — from the events feature (the route puts it in). */
   renderOrganizedEvent: (event: PublicOrganizedEvent) => ReactNode
-  /** The friendship's block by the viewer's relation (Figma B-07 · Stavy), from the friends feature. */
-  friendshipAction?: ReactNode
-  /** Beside the name in the band: between friends the icon with its menu (N46). */
+  /** The superadmin's „Zablokovat uživatele“ (#68), on top of every tab; the route decides. */
+  blockAction?: ReactNode
+  /** Beside the name in the band: the friendship's icon with its menu (N46), from the friends feature. */
   bandAction?: ReactNode
   /** An event of Kam jde as its card, from the events feature. */
   renderUpcomingEvent: (event: PublicUpcomingEvent) => ReactNode
   /**
    * A visitor who came through this person's invite (#554): the blurred „Kam jde“ with the way
-   * to sign up, from the invites feature. It takes the friendship block's place at the top (on
-   * a phone right under the band), and Kam jde below then isn't repeated.
+   * to sign up, from the invites feature. It sits at the top of every tab (on a phone right
+   * under the band), and Kam jde below then isn't repeated.
    */
   inviteWall?: ReactNode
   /**
    * „Nahlásit uživatele“ (#542): quiet, at the bottom of every tab; the route decides who gets
-   * it, and between friends puts it in the friendship's menu instead (N46).
+   * it, and puts it in the friendship's menu instead whenever that has one (N46).
    */
   report?: ReactNode
   /** „Nahlásit“ under a rating's comment (#67), from the reports feature; the route decides. */
@@ -117,9 +117,9 @@ export function PublicProfileView({
     )
   }
 
-  // the friendship's block or the invite's wall, on top of whichever tab is open
+  // the invite's wall or the superadmin's block, on top of whichever tab is open
   const notice =
-    inviteWall ?? (friendshipAction ? <div className="lg:max-w-105">{friendshipAction}</div> : null)
+    inviteWall ?? (blockAction ? <div className="lg:max-w-105">{blockAction}</div> : null)
   const tabPanel = cn(PAGE, "gap-12 pb-24")
   const hasNoRatings =
     profile.participantSummary.count === 0 &&

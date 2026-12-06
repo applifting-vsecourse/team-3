@@ -240,7 +240,7 @@ describe("friends on the public profile (#307, Figma B-07f, B-07g)", () => {
         onRetry={vi.fn()}
         renderOrganizedEvent={card}
         renderUpcomingEvent={upcomingCard}
-        friendshipAction={<button type="button">Přidat do přátel</button>}
+        bandAction={<button type="button">Přidat do přátel</button>}
       />,
     )
   const upcoming = () => screen.getByRole("region", { name: "Kam jde" })
@@ -328,7 +328,6 @@ describe("a visitor through the person's invite (#554)", () => {
         onRetry={vi.fn()}
         renderOrganizedEvent={card}
         renderUpcomingEvent={upcomingCard}
-        friendshipAction={<button type="button">Přidat do přátel</button>}
         inviteWall={
           <section aria-label="Pozvánka">
             <p>Chceš vidět, na jaké akce Jana S. chodí?</p>
@@ -343,7 +342,7 @@ describe("a visitor through the person's invite (#554)", () => {
     expect(screen.getByText("Běh")).toBeVisible()
   })
 
-  it("the wall takes the friendship block's place at the top, and Kam jde isn't repeated", async () => {
+  it("the wall sits at the top, and Kam jde isn't repeated", async () => {
     // rated, so the ratings' section shows (#528 hides it without any)
     await show({ participantSummary: { average: 5, count: 1 } })
     await openTab("Akce")
@@ -366,7 +365,7 @@ describe("a visitor through the person's invite (#554)", () => {
         onRetry={vi.fn()}
         renderOrganizedEvent={card}
         renderUpcomingEvent={upcomingCard}
-        friendshipAction={<button type="button">Přidat do přátel</button>}
+        bandAction={<button type="button">Přidat do přátel</button>}
       />,
     )
     expect(screen.getByRole("button", { name: "Přidat do přátel" })).toBeInTheDocument()
