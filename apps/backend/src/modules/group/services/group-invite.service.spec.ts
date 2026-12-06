@@ -79,6 +79,8 @@ const setup = (): {
   const groupsService = mockDeep<GroupsService>();
   const email = mockDeep<EmailService>();
   const notifications = mockDeep<NotificationService>();
+  // nothing sent by this admin yet today (QA-A024)
+  invites.countSenderEmailInvitesSince.mockResolvedValue(0);
   const config = { frontendUrl: 'https://hobbyhub.test' } as Config;
   const service = new GroupInviteService(
     invites,
@@ -483,6 +485,7 @@ describe('GroupInviteService (#352)', () => {
         'kamarad@example.cz',
         inTwoWeeks,
         now,
+        'admin',
       );
       expect(email.sendEmail).toHaveBeenCalledWith(
         'kamarad@example.cz',
@@ -521,6 +524,22 @@ describe('GroupInviteService (#352)', () => {
       await expect(
         codeOf(service.sendByEmail('g1', 'admin', 'a@b.cz', now)),
       ).resolves.toEqual({ status: 429, code: 'GROUP_INVITE_EMAIL_LIMIT' });
+      expect(invites.createEmailInvite).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('stops at 30 a day per sender over all their groups (QA-A024)', async () => {
+      const { service, invites, email } = setup();
+      invites.countEmailInvitesSince.mockResolvedValue(0);
+      invites.countSenderEmailInvitesSince.mockResolvedValue(30);
+
+      await expect(
+        codeOf(service.sendByEmail('g1', 'admin', 'a@b.cz', now)),
+      ).resolves.toEqual({ status: 429, code: 'GROUP_INVITE_EMAIL_LIMIT' });
+      expect(invites.countSenderEmailInvitesSince).toHaveBeenCalledWith(
+        'admin',
+        new Date(now.getTime() - 24 * 3_600_000),
+      );
       expect(invites.createEmailInvite).not.toHaveBeenCalled();
       expect(email.sendEmail).not.toHaveBeenCalled();
     });

@@ -184,9 +184,28 @@ describe('GroupInviteRepository (#352)', () => {
         'eva@example.cz',
         expiresAt,
         now,
+        'admin1',
       ),
     ).resolves.toEqual({ id: 'i2', email: 'eva@example.cz', expiresAt });
     expect(prisma.groupEmailInvite.updateMany).not.toHaveBeenCalled();
+    // who sent it: the sender's daily limit (QA-A024)
+    expect(prisma.groupEmailInvite.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ createdById: 'admin1' }),
+      }),
+    );
+  });
+
+  it("counts the sender's invites in all their groups (QA-A024)", async () => {
+    const { prisma, repository } = setup();
+    prisma.groupEmailInvite.count.mockResolvedValue(7);
+
+    await expect(
+      repository.countSenderEmailInvitesSince('admin1', now),
+    ).resolves.toBe(7);
+    expect(prisma.groupEmailInvite.count).toHaveBeenCalledWith({
+      where: { createdById: 'admin1', createdAt: { gte: now } },
+    });
   });
 
   it('after the send, the earlier invites to the address stop and lose it, the new one stays', async () => {

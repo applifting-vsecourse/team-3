@@ -174,10 +174,11 @@ export class GroupInviteRepository {
     email: string,
     expiresAt: Date,
     now: Date,
+    createdById: string,
   ): Promise<PendingEmailInvite | null> {
     try {
       const created = await this.prisma.groupEmailInvite.create({
-        data: { groupId, code, email, expiresAt, createdAt: now },
+        data: { groupId, code, email, expiresAt, createdAt: now, createdById },
         select: { id: true, expiresAt: true },
       });
       return { ...created, email };
@@ -244,6 +245,16 @@ export class GroupInviteRepository {
   }
 
   /** Personal invites created for the group since a moment, revoked and used ones too. */
+  /** The invites by e-mail this person sent since then, in any group (QA-A024). */
+  async countSenderEmailInvitesSince(
+    createdById: string,
+    since: Date,
+  ): Promise<number> {
+    return this.prisma.groupEmailInvite.count({
+      where: { createdById, createdAt: { gte: since } },
+    });
+  }
+
   async countEmailInvitesSince(groupId: string, since: Date): Promise<number> {
     return this.prisma.groupEmailInvite.count({
       where: { groupId, createdAt: { gte: since } },
