@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useId } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Bell } from "lucide-react"
 
@@ -10,6 +10,7 @@ import {
   notificationKeys,
   notificationListQueryOptions,
 } from "@/features/notifications/api/notificationsQueryOptions"
+import type { AppNotification, BellCounts } from "@/features/notifications/api/notificationsSchemas"
 import { NotificationRow } from "@/features/notifications/components/NotificationRow"
 import { useOpenNotification } from "@/features/notifications/hooks/useOpenNotification"
 
@@ -17,24 +18,38 @@ type NotificationListProps = {
   viewerId: string
   /** After a click on one, before it leads on: the panel closes (C-07d). */
   onNavigate?: () => void
+  /** The sections' headings: under the panel's h2 they are h3, under the page's h1 h2. */
+  headingLevel?: 2 | 3
 }
 
 /**
  * The upozornění (#86, Figma C-07, C-07d, Upozornění/Řádek): newest first, the unread with a
  * dot and bold text (colour alone is not enough). Each is a link to its detail and opening it
- * marks it read. Loading, empty and error, as every list (DESIGN.md).
+ * marks it read. What still waits for the user goes first under „Čeká na tebe (N)“, the rest
+ * under „Ostatní“ (N13, #596); with nothing waiting, one list without headings. Loading, empty
+ * and error, as every list (DESIGN.md).
  */
-export function NotificationList({ viewerId, onNavigate }: NotificationListProps) {
+export function NotificationList({
+  viewerId,
+  onNavigate,
+  headingLevel = 3,
+}: NotificationListProps) {
   const query = useQuery(notificationListQueryOptions(viewerId))
   const queryClient = useQueryClient()
   const unreadCount = query.data?.unreadCount
-  // the bell asks once a minute; the list's own count is fresher, so the two agree (review #398)
+  const waitingUnreadCount = query.data?.waitingUnreadCount
+  // the bell asks once a minute; the list's own counts are fresher, so the two agree (review #398)
   useEffect(() => {
-    if (unreadCount !== undefined) {
-      queryClient.setQueryData(notificationKeys.unreadCount(viewerId), unreadCount)
+    if (unreadCount !== undefined && waitingUnreadCount !== undefined) {
+      queryClient.setQueryData<BellCounts>(notificationKeys.unreadCount(viewerId), {
+        waiting: waitingUnreadCount,
+        unread: unreadCount,
+      })
     }
-  }, [queryClient, viewerId, unreadCount])
+  }, [queryClient, viewerId, unreadCount, waitingUnreadCount])
   const { open, openAux } = useOpenNotification(onNavigate)
+  // the panel and the page can both be in the DOM: the headings' ids must differ
+  const headingId = useId()
   const now = new Date()
 
   if (query.error) {
@@ -67,7 +82,8 @@ export function NotificationList({ viewerId, onNavigate }: NotificationListProps
       </div>
     )
   }
-  if (query.data.items.length === 0) {
+  const { items, waiting } = query.data
+  if (items.length === 0 && waiting.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
         <Bell
@@ -82,17 +98,43 @@ export function NotificationList({ viewerId, onNavigate }: NotificationListProps
     )
   }
 
+  const rows = (list: AppNotification[]) =>
+    list.map((item) => (
+      <NotificationRow
+        key={item.id}
+        item={item}
+        now={now}
+        onOpen={open}
+        onOpenAux={openAux}
+      />
+    ))
+  if (waiting.length === 0) return <ul aria-label="Upozornění">{rows(items)}</ul>
+
+  const waitingIds = new Set(waiting.map((item) => item.id))
+  const others = items.filter((item) => !waitingIds.has(item.id))
+  const Heading = headingLevel === 2 ? "h2" : "h3"
   return (
-    <ul aria-label="Upozornění">
-      {query.data.items.map((item) => (
-        <NotificationRow
-          key={item.id}
-          item={item}
-          now={now}
-          onOpen={open}
-          onOpenAux={openAux}
-        />
-      ))}
-    </ul>
+    <div className="flex flex-col">
+      <section aria-labelledby={`${headingId}-waiting`}>
+        <Heading
+          id={`${headingId}-waiting`}
+          className="pt-2 pb-1 text-sm font-semibold"
+        >
+          Čeká na tebe ({waiting.length})
+        </Heading>
+        <ul>{rows(waiting)}</ul>
+      </section>
+      {others.length > 0 ? (
+        <section aria-labelledby={`${headingId}-others`}>
+          <Heading
+            id={`${headingId}-others`}
+            className="pt-4 pb-1 text-sm font-semibold"
+          >
+            Ostatní
+          </Heading>
+          <ul>{rows(others)}</ul>
+        </section>
+      ) : null}
+    </div>
   )
 }

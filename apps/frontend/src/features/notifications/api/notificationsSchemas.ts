@@ -20,11 +20,27 @@ export const notificationListSchema = z.object({
   unreadCount: z.number().int().nonnegative(),
   /** Older ones follow (#596): ask for the page after the last one's id. */
   hasMore: z.boolean().default(false),
+  /**
+   * „Čeká na tebe“ (N13, #596): every one still waiting for the user — a request to their event
+   * or group, for their friendship, a freed place they wait for — also older than `items`.
+   */
+  waiting: z.array(notificationSchema).default([]),
+  /** How many of `waiting` are unread: the bell's number. */
+  waitingUnreadCount: z.number().int().nonnegative().default(0),
 })
 export type NotificationList = z.infer<typeof notificationListSchema>
 
-/** GET /api/notifications/unread-count: the bell's number. */
-export const unreadCountSchema = z.object({ count: z.number().int().nonnegative() })
+/**
+ * GET /api/notifications/unread-count (#596): `count` is the bell's number, the unread that
+ * still wait for the user; `unread` all unread, for „Označit vše jako přečtené“.
+ */
+export const unreadCountSchema = z.object({
+  count: z.number().int().nonnegative(),
+  unread: z.number().int().nonnegative(),
+})
+
+/** The bell's two numbers, as the cache keeps them. */
+export type BellCounts = { waiting: number; unread: number }
 
 /** GET/PATCH /api/notifications/email-preferences (PO-13): true = those e-mails go. */
 export const emailPreferencesSchema = z.object({

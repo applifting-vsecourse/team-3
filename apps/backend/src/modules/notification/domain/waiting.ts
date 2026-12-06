@@ -1,0 +1,71 @@
+import { InAppType } from './in-app';
+
+/**
+ * The upozornění that wait for their recipient (N13, #596, decided 6. 12.): a request to my
+ * event, to my group, for my friendship (also after joining by my invite), and a place freed
+ * on a full event I wait for. Only these raise the bell's number and stand under „Čeká na
+ * tebe“; the rest is news.
+ */
+export const ACTIONABLE_TYPES = [
+  'request_received',
+  'group_join_request',
+  'friend_request',
+  'friend_invite_joined_request',
+  'place_freed',
+] as const satisfies readonly InAppType[];
+export type ActionableType = (typeof ACTIONABLE_TYPES)[number];
+
+export const isActionable = (type: InAppType): type is ActionableType =>
+  (ACTIONABLE_TYPES as readonly InAppType[]).includes(type);
+
+/** An actionable upozornění as stored: what it is about and who asked. */
+export type ActionCandidate = {
+  type: ActionableType;
+  /** The event, the group, or for a friendship the person who asked. */
+  targetId: string;
+  /** Who asked to join an event or a group; null on the others. */
+  actorId: string | null;
+};
+
+/** What still waits for the recipient now, from the requests' own tables. */
+export type OpenActions = {
+  /** `eventId:userId` of pending requests to the recipient's events that haven't started. */
+  eventRequests: ReadonlySet<string>;
+  /** `groupId:userId` of pending requests to active groups the recipient runs. */
+  groupRequests: ReadonlySet<string>;
+  /** Who has a pending friendship request to the recipient. */
+  friendRequestsFrom: ReadonlySet<string>;
+  /** Events the recipient still waits on for a place, not started yet. */
+  waitlistedEvents: ReadonlySet<string>;
+};
+
+export const pairKey = (targetId: string, userId: string): string =>
+  `${targetId}:${userId}`;
+
+/**
+ * Whether it still waits: a request nobody decided yet (decided elsewhere, withdrawn or the
+ * event started → no longer), a place one still waits on. An upozornění can't tell this
+ * itself: it stays as it was written.
+ */
+export function isWaiting(
+  candidate: ActionCandidate,
+  open: OpenActions,
+): boolean {
+  switch (candidate.type) {
+    case 'request_received':
+      return (
+        candidate.actorId !== null &&
+        open.eventRequests.has(pairKey(candidate.targetId, candidate.actorId))
+      );
+    case 'group_join_request':
+      return (
+        candidate.actorId !== null &&
+        open.groupRequests.has(pairKey(candidate.targetId, candidate.actorId))
+      );
+    case 'friend_request':
+    case 'friend_invite_joined_request':
+      return open.friendRequestsFrom.has(candidate.targetId);
+    case 'place_freed':
+      return open.waitlistedEvents.has(candidate.targetId);
+  }
+}

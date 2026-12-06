@@ -33,9 +33,12 @@ export function notificationTime(createdAt: Date, now: Date): string {
 export const unreadBadge = (count: number): string | null =>
   count <= 0 ? null : count > 9 ? "9+" : String(count)
 
-/** The bell's name for a screen reader: „Upozornění, 3 nepřečtená“. */
+/**
+ * The bell's name for a screen reader (#596): its number is what waits for the user, so it says
+ * so — „Upozornění, 2 čekají na tebe“.
+ */
 export function bellLabel(count: number): string {
   if (count <= 0) return "Upozornění"
-  const word = count === 1 ? "nepřečtené" : count < 5 ? "nepřečtená" : "nepřečtených"
-  return `Upozornění, ${count} ${word}`
+  const verb = count >= 2 && count <= 4 ? "čekají" : "čeká"
+  return `Upozornění, ${count} ${verb} na tebe`
 }

@@ -20,6 +20,7 @@ import { useOpenNotification } from "@/features/notifications/hooks/useOpenNotif
 export function NotificationHistory({ viewerId }: { viewerId: string }) {
   const list = useQuery(notificationListQueryOptions(viewerId)).data
   const firstBefore = list?.hasMore ? list.items.at(-1)?.id : undefined
+  const waitingIds = new Set(list?.waiting.map((item) => item.id))
   const [isOpen, setIsOpen] = useState(false)
   const history = useInfiniteQuery({
     ...notificationHistoryQueryOptions(viewerId, firstBefore ?? ""),
@@ -87,6 +88,8 @@ export function NotificationHistory({ viewerId }: { viewerId: string }) {
       <ul aria-label="Starší upozornění, seznam">
         {history.data.pages
           .flatMap((page) => page.items)
+          // one still waiting stands under „Čeká na tebe“ already (#596)
+          .filter((item) => !waitingIds.has(item.id))
           .map((item) => (
             <NotificationRow
               key={item.id}

@@ -64,7 +64,7 @@ Připomínku den před akcí (PO-13) dostanou jen schválení, kteří mají mí
 
 ## Chování centra (Figma C-07, C-07a, C-07b, C-07d)
 
-- **Zvonek** v hlavičce přihlášeného uživatele, na desktopu před avatarem, na mobilu před akcí obrazovky. Počet nepřečtených v limetkovém odznaku, nad 9 „9+“, bez nepřečtených jen zvonek. Mobilní stránky s lištou Header/Sub (detail, správa, formuláře) hlavičku nemají, zvonek tam není.
+- **Zvonek** v hlavičce přihlášeného uživatele, na desktopu před avatarem, na mobilu před akcí obrazovky. V limetkovém odznaku počet nepřečtených, která **čekají na tebe** (6. 12., #596): nevyřízená žádost o účast na tvé akci, o vstup do tvé skupiny, o přátelství (i z pozvánky) a uvolněné místo na akci, na kterou čekáš – jen dokud pořád čekají (žádost vyřízená jinde už ne). Ostatní upozornění jsou informace a číslo nezvednou. Nad 9 „9+“, bez čekajících jen zvonek. V panelu i na `/upozorneni` jsou čekající nahoře pod „Čeká na tebe (N)“, zbytek pod „Ostatní“. Mobilní stránky s lištou Header/Sub (detail, správa, formuláře) hlavičku nemají, zvonek tam není.
 - **Desktop:** zvonek otevře panel pod sebou (400 px). **Mobil:** zvonek vede na stránku `/upozorneni`.
 - **Seznam** od nejnovějších, posledních 50 upozornění. Nepřečtená mají tečku a tučný text (barva sama nestačí, DESIGN.md). Prázdný stav: „Zatím tu nic není. Až se u tvých akcí, skupin nebo přátel něco stane, dáme ti vědět.“
 - **Obnovení:** počet nepřečtených se načte při otevření stránky, při návratu do okna a jednou za minutu. Živé spojení (WebSocket) v MVP neděláme.

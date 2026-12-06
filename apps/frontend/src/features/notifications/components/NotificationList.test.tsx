@@ -153,4 +153,61 @@ describe("NotificationList (#86, Figma C-07)", () => {
 
     expect(await screen.findByRole("list", { name: "Upozornění" })).toBeInTheDocument()
   })
+
+  describe("„Čeká na tebe“ (N13, #596)", () => {
+    const older = {
+      id: "n0",
+      type: "group_join_request",
+      text: "Eva chce do skupiny „Florbal Praha 9“.",
+      path: "/skupiny/g1/sprava",
+      createdAt: new Date(Date.now() - 40 * 24 * 3_600_000),
+      readAt: created,
+    }
+
+    it("what waits goes first under its heading, also older ones; the rest under „Ostatní“", async () => {
+      api.get.mockReturnValue(
+        asJson({
+          items,
+          unreadCount: 1,
+          // Jana's request waits; Petr's was answered meanwhile; Eva's is older than the 50
+          waiting: [items[0], older],
+          waitingUnreadCount: 1,
+        }),
+      )
+      await show()
+
+      const waiting = await screen.findByRole("region", { name: "Čeká na tebe (2)" })
+      expect(
+        within(waiting)
+          .getAllByRole("link")
+          .map((link) => link.getAttribute("href")),
+      ).toEqual(["/akce/e1#zadosti", "/skupiny/g1/sprava"])
+      const others = screen.getByRole("region", { name: "Ostatní" })
+      expect(
+        within(others)
+          .getAllByRole("link")
+          .map((link) => link.getAttribute("href")),
+      ).toEqual(["/profil/pratele?tab=zadosti"])
+      // under the panel's „Upozornění“ (h2)
+      expect(screen.getByRole("heading", { name: "Čeká na tebe (2)", level: 3 })).toBeVisible()
+    })
+
+    it("everything waits: no „Ostatní“", async () => {
+      api.get.mockReturnValue(
+        asJson({ items: [items[0]], unreadCount: 1, waiting: [items[0]], waitingUnreadCount: 1 }),
+      )
+      await show()
+
+      expect(await screen.findByRole("region", { name: "Čeká na tebe (1)" })).toBeInTheDocument()
+      expect(screen.queryByRole("region", { name: "Ostatní" })).toBeNull()
+    })
+
+    it("nothing waits: one list, no headings", async () => {
+      api.get.mockReturnValue(asJson({ items, unreadCount: 1, waiting: [], waitingUnreadCount: 0 }))
+      await show()
+
+      expect(await screen.findByRole("list", { name: "Upozornění" })).toBeInTheDocument()
+      expect(screen.queryByRole("heading")).toBeNull()
+    })
+  })
 })
