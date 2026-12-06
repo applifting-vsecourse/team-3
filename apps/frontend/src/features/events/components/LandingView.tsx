@@ -375,6 +375,9 @@ function sectionCopy({
   const area =
     home.isWidened && locality ? `v okolí lokality ${locality.name}` : areaPhrase(locality)
   const list = listSearch(home, localities)
+  const isInterestsRandom = home.sections.some(
+    (section) => section.key === "interests" && "isRandom" in section && section.isRandom === true,
+  )
   const events = (key: HomeEventSectionKey, search: Record<string, string> = {}): LinkProps => ({
     to: ROUTES.events,
     search: { ...listSearch(home, localities, key), ...search },
@@ -406,9 +409,14 @@ function sectionCopy({
     },
     interests: {
       heading: { before: "Podle tvých ", keyword: "zájmů" },
-      description: "Aktivity z tvého profilu a z akcí, na které chodíš",
+      // no interests to go by yet: said, with the way to add them, not a reason that isn't true
+      description: isInterestsRandom
+        ? "Zatím nevíme, co tě baví. Vyber si zájmy v profilu a ukážeme akce podle nich."
+        : "Aktivity z tvého profilu a z akcí, na které chodíš",
       label: "Podle tvých zájmů",
-      pickDescription: `aktivity z tvého profilu a z akcí, na které chodíš, ${area}.`,
+      pickDescription: isInterestsRandom
+        ? `zatím nevíme, co tě baví, tak tu jsou různé akce ${area}. Vyber si zájmy v profilu.`
+        : `aktivity z tvého profilu a z akcí, na které chodíš, ${area}.`,
       more: {
         to: ROUTES.events,
         search: pickSearch("podle-zajmu", listSearch(home, localities, "interests"), now),

@@ -43,6 +43,12 @@ export class HomeSectionDto {
   events?: PublicEventResponseDto[];
 
   @ApiPropertyOptional({
+    description:
+      'Only interests: true when the viewer has no interests yet and the events are a random pick',
+  })
+  isRandom?: boolean;
+
+  @ApiPropertyOptional({
     type: [GroupResponseDto],
     description: 'Only the groups section; at most 3',
   })
