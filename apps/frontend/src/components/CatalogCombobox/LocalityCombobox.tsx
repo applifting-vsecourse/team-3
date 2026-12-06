@@ -18,6 +18,7 @@ import {
   type OnlinePlace,
 } from "@/lib/catalog/placeSearch"
 import { foldText } from "@/lib/catalog/textSearch"
+import { DEBOUNCE_MS } from "@/lib/time"
 
 type LocalityComboboxProps = Omit<
   CatalogComboboxProps,
@@ -71,7 +72,6 @@ export function LocalityCombobox({ localities, onChange, ...props }: LocalityCom
   )
 }
 
-const DEBOUNCE_MS = 300
 /** A catalog locality of the same name this close is the same place, already in the list. */
 const SAME_PLACE_KM = 10
 

@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { PRAGUE_TZ } from "@/lib/time"
 
 import type { SimulatedEmail } from "@/features/auth/api/simulatedInbox"
 
@@ -90,12 +91,12 @@ export function SimulatedInboxDialog({
 }
 
 const dayMonthFormat = new Intl.DateTimeFormat("cs-CZ", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   day: "numeric",
   month: "numeric",
 })
 const timeFormat = new Intl.DateTimeFormat("cs-CZ", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   hour: "numeric",
   minute: "2-digit",
 })

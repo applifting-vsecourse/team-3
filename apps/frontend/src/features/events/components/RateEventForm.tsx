@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/form"
 import { Textarea } from "@/components/ui/textarea"
 import { personLabel } from "@/lib/person"
+import { PRAGUE_TZ } from "@/lib/time"
 import { cn } from "@/lib/utils"
 
 import {
@@ -218,7 +219,7 @@ export function RateEventForm({ data, isSaving, onSave }: RateEventFormProps) {
 
 // „6. 11.“ as in Figma C-03e: rating is open 14 days after the event, so it is this year's
 const ratingDayFormat = new Intl.DateTimeFormat("cs-CZ", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   day: "numeric",
   month: "numeric",
 })
