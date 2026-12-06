@@ -384,7 +384,10 @@ describe('HomeService', () => {
 
       const home = await service.getHome({ localityId: PRAHA.id }, null, now);
 
-      expect(eventIds(home)[0]).toBe('topped');
+      // not in the panel, which has no „Topováno“ tag (QA-A389): there the event closest to
+      // taking place; the sections' own order is home-sections.spec's
+      expect(eventIds(home)[0]).toBe('one-missing');
+      expect(eventIds(home)).toContain('topped');
     });
 
     it('all of Czechia without a locality keeps its own order, as /api/events', async () => {

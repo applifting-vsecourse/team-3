@@ -148,6 +148,21 @@ describe('buildHomeEventSections', () => {
     });
   });
 
+  it('the panel „Teď chybí jeden“ keeps the event closest to taking place, topped or not (QA-A389)', () => {
+    const events = [
+      anEvent('missing-1', { approved: 3 }),
+      { ...anEvent('missing-3-topped', { approved: 1 }), isPromoted: true },
+    ];
+
+    const sections = buildHomeEventSections(
+      input({ events, isPromoting: true }),
+    );
+
+    expect(idsIn(sections, 'highlight')).toEqual(['missing-1']);
+    // the section below still puts the topped one first, where its card says „Topováno“
+    expect(idsIn(sections, 'missing')).toEqual(['missing-3-topped']);
+  });
+
   it('a topped event goes first in the section it belongs to, on the page of a locality (#69)', () => {
     const events = [
       anEvent('weekend-sat', { startsAt: '2026-11-07T10:00:00.000Z' }),
