@@ -117,3 +117,18 @@ export function ratingOpensPhrase(event: { endsAt: Date | null }): string {
     ? `po skončení, od ${formatRequestEventStart(event.endsAt)}`
     : "po skončení dne akce"
 }
+
+/**
+ * What the detail's „Ohodnotit akci“ knows of the viewer's own rating (#528): the stars, null
+ * when not rated yet, undefined when there is no link to show — while it loads, and when the
+ * rating page would refuse anyway (QA-A086): a rating the superadmin deleted (`refusal`, as Moje
+ * › Proběhlé leaves it out) or a lookup that failed.
+ */
+export const myEventStarsOf = (query: {
+  isPending: boolean
+  isError: boolean
+  data?: { rating: { eventStars: number } | null; refusal: string | null }
+}): number | null | undefined => {
+  if (query.isPending || query.isError || query.data?.refusal) return undefined
+  return query.data?.rating?.eventStars ?? null
+}
