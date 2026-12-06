@@ -732,4 +732,16 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     expect(await screen.findByText("Není koho hodnotit")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Uložit hodnocení" })).not.toBeInTheDocument()
   })
+
+  it("only people off the app came besides the organizer: says they aren't rated (QA-A130)", async () => {
+    participants = { ...list, participants: [] }
+    api.get.mockImplementation((path: string) =>
+      path === "events/e1" ? asJson({ ...detail, offAppCount: 4 }) : asJson(participants),
+    )
+    await renderPage()
+
+    expect(
+      await screen.findByText(/Na akci byli kromě tebe jen lidé mimo aplikaci, ty se nehodnotí\./),
+    ).toBeInTheDocument()
+  })
 })

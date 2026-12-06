@@ -140,7 +140,9 @@ export function RateParticipantsPage({ eventId, viewerId, onSaved }: RatePartici
           />
         ) : query.data.participants.length === 0 ? (
           <RatingExplained title="Není koho hodnotit">
-            Na akci kromě tebe nikdo nebyl.{" "}
+            {event.offAppCount > 0
+              ? "Na akci byli kromě tebe jen lidé mimo aplikaci, ty se nehodnotí."
+              : "Na akci kromě tebe nikdo nebyl."}{" "}
             <Link
               to={ROUTES.eventDetail}
               params={{ eventId }}
