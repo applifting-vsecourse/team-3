@@ -15,7 +15,9 @@ export function useSignOut() {
     onSuccess: async () => {
       dropViewerScopedLists(queryClient)
       await queryClient.invalidateQueries({ queryKey: authKeys.session() })
-      await navigate({ to: "/login" })
+      // Signing out is a deliberate way out, and the session is gone by now: asking
+      // „Odejít bez uložení?“ (#332) here would offer a „Zůstat“ that can't save anything.
+      await navigate({ to: "/login", ignoreBlocker: true })
     },
   })
 }

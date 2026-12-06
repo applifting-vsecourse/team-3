@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  countUnsavedRatings,
   effectiveStars,
   initialForm,
   reconcileRows,
@@ -8,6 +9,7 @@ import {
   savedRows,
   snapshotKey,
   toInputs,
+  unsavedRatingsLossLine,
   type ParticipantRow,
 } from "./participantRatingsForm"
 
@@ -241,5 +243,97 @@ describe("the organizer's rating form (Figma D-05, #66)", () => {
     expect(rowDescription({ ...row, stars: 4, isCommentOwn: true })).toBe(
       "Upraveno: 4 hvězdy bez komentáře",
     )
+  })
+})
+
+describe("unsaved ratings: whether leaving the page asks (#332)", () => {
+  // two participants on every page here
+  const opened = (list: [ReturnType<typeof person>, ReturnType<typeof person>]) => {
+    const { common, rows } = initialForm(list)
+    return { common, rows: rows as [ParticipantRow, ParticipantRow], participants: list }
+  }
+  const own = (row: ParticipantRow, stars: number, comment?: string): ParticipantRow => ({
+    ...row,
+    mode: "own",
+    stars,
+    ...(comment === undefined ? {} : { comment, isCommentOwn: true, isCommentOpen: true }),
+    isEdited: true,
+  })
+
+  it("an untouched page has nothing to lose: nothing saved yet (5★ shown) or ratings saved", () => {
+    expect(countUnsavedRatings(opened([person("a", null), person("b", null)]))).toBe(0)
+    expect(countUnsavedRatings(opened([person("a", rated(4, "Díky")), person("b", null)]))).toBe(0)
+  })
+
+  it("a participant's stars or own comment, the common stars or comment: unsaved", () => {
+    const page = opened([person("a", null), person("b", rated(3, null))])
+    const [a, b] = page.rows
+    expect(countUnsavedRatings({ ...page, rows: [own(a, 2), b] })).toBeGreaterThan(0)
+    expect(countUnsavedRatings({ ...page, rows: [a, own(b, 3, "Fajn")] })).toBeGreaterThan(0)
+    expect(countUnsavedRatings({ ...page, common: { stars: 4, comment: "" } })).toBeGreaterThan(0)
+    expect(
+      countUnsavedRatings({ ...page, common: { stars: 5, comment: "Díky!" } }),
+    ).toBeGreaterThan(0)
+  })
+
+  it("changed and put back, or only spaces added: nothing to lose", () => {
+    const page = opened([person("a", null), person("b", rated(3, "Fajn"))])
+    const [a, b] = page.rows
+    // „Upraveno“, yet the same as saved
+    expect(countUnsavedRatings({ ...page, rows: [own(a, 5), own(b, 3, "Fajn \n")] })).toBe(0)
+    expect(countUnsavedRatings({ ...page, common: { stars: 5, comment: "  " } })).toBe(0)
+  })
+
+  it("once saved: what the list now says is what the page has", () => {
+    const page = opened([person("a", null), person("b", null)])
+    const common = { stars: 4, comment: "Díky za hru!" }
+    const rows = [own(page.rows[0], 2), page.rows[1]]
+    expect(countUnsavedRatings({ ...page, common, rows })).toBeGreaterThan(0)
+
+    const saved = [person("a", rated(2, "Díky za hru!")), person("b", rated(4, "Díky za hru!"))]
+    expect(countUnsavedRatings({ rows: savedRows(rows, saved), common, participants: saved })).toBe(
+      0,
+    )
+    // the answer couldn't be read and the list isn't read again yet: what was sent is saved
+    expect(countUnsavedRatings({ ...page, common, rows, lastSaved: toInputs(rows, common) })).toBe(
+      0,
+    )
+  })
+
+  it("only what saving would send counts: a participant left out or deleted has nothing to lose", () => {
+    const page = opened([person("a", null), person("b", null, true)])
+    const [a, b] = page.rows
+    expect(countUnsavedRatings({ ...page, rows: [{ ...own(a, 2), isLeftOut: true }, b] })).toBe(0)
+    expect(countUnsavedRatings({ ...page, rows: [a, own(b, 1)] })).toBe(0)
+  })
+
+  it("counts the ratings that would be lost: a new common comment counts who follows it", () => {
+    const list = [person("a", null), person("b", null), person("c", rated(2, "Vlastní"))]
+    const { common, rows } = initialForm(list)
+    const page = { common, rows, participants: list }
+    expect(countUnsavedRatings(page)).toBe(0)
+    // a and b follow „Všem stejně“; c has their own comment
+    expect(countUnsavedRatings({ ...page, common: { stars: 5, comment: "Díky!" } })).toBe(2)
+    const [a, b, c] = rows as [ParticipantRow, ParticipantRow, ParticipantRow]
+    expect(countUnsavedRatings({ ...page, rows: [a, b, own(c, 4)] })).toBe(1)
+  })
+
+  it("just saved: only what changed since counts, the rest is saved", () => {
+    const page = opened([person("a", null), person("b", null)])
+    const common = { stars: 4, comment: "" }
+    const sent = toInputs(page.rows, common)
+    const rows = [own(page.rows[0], 2), page.rows[1]]
+    expect(countUnsavedRatings({ ...page, common, rows })).toBe(2)
+    expect(countUnsavedRatings({ ...page, common, rows, lastSaved: sent })).toBe(1)
+  })
+})
+
+describe("what leaving D-05 loses, in the question (review #604)", () => {
+  it("one rating without a number, then the count in its Czech form", () => {
+    expect(unsavedRatingsLossLine(1)).toBe("Neuložené hodnocení se ztratí.")
+    expect(unsavedRatingsLossLine(2)).toBe("2 neuložená hodnocení se ztratí.")
+    expect(unsavedRatingsLossLine(4)).toBe("4 neuložená hodnocení se ztratí.")
+    expect(unsavedRatingsLossLine(5)).toBe("5 neuložených hodnocení se ztratí.")
+    expect(unsavedRatingsLossLine(22)).toBe("22 neuložených hodnocení se ztratí.")
   })
 })

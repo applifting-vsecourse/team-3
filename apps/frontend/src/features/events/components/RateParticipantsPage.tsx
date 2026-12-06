@@ -1,10 +1,11 @@
-import { memo, useCallback, useId, useState } from "react"
+import { memo, useCallback, useId, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Info, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { RatingStars } from "@/components/RatingStars/RatingStars"
@@ -14,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { apiErrorCode, HTTPError } from "@/lib/api-client"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
@@ -23,6 +25,7 @@ import { participantRatingsQueryOptions } from "@/features/events/api/ratingQuer
 import {
   RATING_COMMENT_MAX_LENGTH,
   RATING_WINDOW_DAYS,
+  type ParticipantRatingInput,
   type ParticipantRatings,
   type ParticipantRatingsRefusal,
 } from "@/features/events/api/ratingSchemas"
@@ -33,6 +36,7 @@ import { useRateParticipants } from "@/features/events/hooks/useRateParticipants
 import { formatUntilDay } from "@/features/events/lib/formatEvent"
 import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import {
+  countUnsavedRatings,
   effectiveStars,
   initialForm,
   reconcileRows,
@@ -40,6 +44,7 @@ import {
   savedRows,
   snapshotKey,
   toInputs,
+  unsavedRatingsLossLine,
   type CommonRating,
   type ParticipantRow,
 } from "@/features/events/lib/participantRatingsForm"
@@ -191,6 +196,16 @@ function RateParticipantsForm({
     )
   }
   const [isSubmitted, setIsSubmitted] = useState(false)
+  // what the last save sent: the page holds it, even before the list is read again
+  const [lastSaved, setLastSaved] = useState<ParticipantRatingInput[] | null>(null)
+  const unsavedCount = useMemo(
+    () => countUnsavedRatings({ rows, common, participants: data.participants, lastSaved }),
+    [rows, common, data.participants, lastSaved],
+  )
+  // the one save is for everyone: a profile link, „Zpět“ or the navigation would drop the
+  // ratings (#332); while saving there is nothing to ask, they are on their way
+  const leave = useConfirmLeave(unsavedCount > 0 && !save.isPending)
+  const unsavedId = useId()
   const commonQuestionId = useId()
   const commonCommentId = useId()
   const commonHintId = useId()
@@ -239,8 +254,10 @@ function RateParticipantsForm({
         setIsSubmitted(true)
         if (hasTooLong) return
         setRowErrors({})
-        save.mutateAsync(toInputs(rows, common)).then(
+        const inputs = toInputs(rows, common)
+        save.mutateAsync(inputs).then(
           (view) => {
+            setLastSaved(inputs)
             // „Jako všichni“ stays so; the own ones are „Uloženo“; a refusal keeps the edits.
             // Without a readable answer the list is read again and shows what is saved.
             setRows((current) => savedRows(current, view?.participants ?? []))
@@ -359,21 +376,38 @@ function RateParticipantsForm({
           </ul>
         </section>
       </div>
-      <Button
-        type="submit"
-        size="lg"
-        className="h-11 w-full md:w-fit"
-        disabled={save.isPending}
-      >
-        {save.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-        Uložit hodnocení
-      </Button>
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
+        <Button
+          type="submit"
+          size="lg"
+          className="h-11 w-full md:w-fit"
+          disabled={save.isPending}
+          aria-describedby={unsavedCount > 0 ? unsavedId : undefined}
+        >
+          {save.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+          Uložit hodnocení
+        </Button>
+        {/* what leaving would lose (#332), before the question asks; „hodnocení“ for any count */}
+        {unsavedCount > 0 ? (
+          <p
+            id={unsavedId}
+            className="text-sm text-muted-foreground"
+          >
+            Neuloženo: {unsavedCount} hodnocení
+          </p>
+        ) : null}
+      </div>
       <p className="text-sm text-muted-foreground">
         Hodnotit jde {RATING_WINDOW_DAYS} dní po akci, tedy {formatUntilDay(data.ratableUntil)}, a
         do té doby hodnocení změníš. Hodnocení i s komentářem se ukáže na veřejném profilu
         účastníka; sebe organizátor nehodnotí.
         {isGroupEvent ? " Hodnocení dáváš za sebe, ne za skupinu." : null}
       </p>
+      {/* in a portal, outside the form in the page: its buttons don't submit it */}
+      <ConfirmLeaveDialog
+        guard={leave}
+        description={unsavedRatingsLossLine(unsavedCount)}
+      />
     </form>
   )
 }
