@@ -117,7 +117,7 @@ describe("PageBand", () => {
     expect(title.parentElement!.querySelector("svg")).toBeNull()
   })
 
-  it("/akce: the action stays in the band on a phone, so the corner motif steps aside (review #421)", async () => {
+  it("/akce: the action beside the lifted motif keeps the line short; a phone keeps its corner motif (N19)", async () => {
     const { container } = await renderWithRouter(
       <Tabs value="vse">
         <PageBand
@@ -134,7 +134,8 @@ describe("PageBand", () => {
       </Tabs>,
     )
 
-    expect(motifBoxes(container)).toHaveLength(1)
+    // the button floats on a phone (N19): no lime button beside the corner's ring any more
+    expect(motifBoxes(container)).toHaveLength(2)
     // the line ends before the ring moved left of the button
     expect(screen.getByText("Akce s nejlepším hodnocením")).toHaveClass("xl:max-w-2xl")
   })

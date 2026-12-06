@@ -205,11 +205,9 @@ export function PageBand({
       {/* the landing page keeps it until its big motif shows (lg), the detail until md (review #263) */}
       {isDetail || isHero ? <CornerMotif isUntilLg={isHero} /> : null}
       {/* a section's band on a phone too (#298), above its tabs: the mark and the title are short */}
-      {/* /akce keeps its action in the band on a phone too: there the corner's lime ring would sit
-          behind the lime button (review #421); Moje's action floats on a phone, its motif stays */}
-      {isSection && !isActionBesideLiftedMotif ? (
-        <SectionCornerMotif isAboveTabs={hasTabs && isMotifAboveTabs} />
-      ) : null}
+      {/* every section's action floats on a phone or stays on desktop (N19: /akce's too), so
+          the corner's lime ring never sits behind a lime button (review #421) */}
+      {isSection ? <SectionCornerMotif isAboveTabs={hasTabs && isMotifAboveTabs} /> : null}
       <div
         className={cn(
           "relative mx-auto flex w-full max-w-7xl flex-col px-4 md:px-10",
