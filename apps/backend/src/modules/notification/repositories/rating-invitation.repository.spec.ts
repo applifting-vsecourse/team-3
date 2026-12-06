@@ -108,6 +108,8 @@ describe('rating invitation persistence', () => {
 
     expect(event?.participations.map(({ user }) => user.id)).toEqual(['alice']);
     expect(event).not.toHaveProperty('group');
+    // the event took place with both: counted before the block (QA-A275)
+    expect(event?.approvedCount).toBe(2);
   });
 
   it('claims one deterministic recipient key without replacing existing delivery records', async () => {
