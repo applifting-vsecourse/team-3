@@ -189,6 +189,44 @@ describe('NotificationService.deliver', () => {
       expect(html).toContain(`${frontendUrl}/akce/e1#zadosti`);
     });
 
+    it('the same person asking again within 24 hours: no second upozornění or e-mail (QA-A022)', async () => {
+      const { repository, email, service } = setup();
+      repository.findRecipients.mockResolvedValue([organizer]);
+      repository.hasInAppSince.mockResolvedValue(true);
+      const before = Date.now();
+
+      await service.deliver({
+        type: 'request-received',
+        eventId: 'e1',
+        applicantId: 'u2',
+        message: 'znovu',
+      });
+
+      const [key, since] = repository.hasInAppSince.mock.calls[0]!;
+      expect(key).toEqual({
+        type: 'request_received',
+        targetId: 'e1',
+        actorId: 'u2',
+      });
+      const hours = (before - since.getTime()) / 3_600_000;
+      expect(hours).toBeGreaterThan(23.99);
+      expect(hours).toBeLessThan(24.01);
+      expect(repository.createInApp).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+
+    it('a cancellation is never held back as a repeat', async () => {
+      const { repository, service } = setup();
+      repository.hasInAppSince.mockResolvedValue(true);
+
+      await service.deliver({
+        type: 'event-cancelled',
+        eventId: 'e1',
+      } as never);
+
+      expect(repository.hasInAppSince).not.toHaveBeenCalled();
+    });
+
     it('a participant leaving: only the organizer, with who is still in', async () => {
       const { repository, email, service } = setup();
       repository.findRecipients.mockResolvedValue([organizer]);

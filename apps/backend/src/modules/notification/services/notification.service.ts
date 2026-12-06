@@ -39,6 +39,10 @@ import {
   Recipient,
 } from '@/modules/notification/domain/notification';
 import { hasFreePlace } from '@/modules/notification/domain/place-freed';
+import {
+  REPEAT_WINDOW_MS,
+  repeatKeyOf,
+} from '@/modules/notification/domain/repeat';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
@@ -178,6 +182,7 @@ export class NotificationService {
   async deliver(notification: Notification): Promise<void> {
     let prepared: Prepared | null = null;
     try {
+      if (await this.isRepeat(notification)) return;
       if (notification.type === 'group-invite-joined') {
         const inAppOnly = await this.prepareGroupInviteJoined(notification);
         if (inAppOnly) await this.store(notification, inAppOnly);
@@ -596,6 +601,19 @@ export class NotificationService {
       inApp: composeGroupMemberRemovedInApp(notification, group),
       inAppRecipientIds: recipients.map(({ id }) => id),
     };
+  }
+
+  /**
+   * The same person joined, asked or left the same event in the last 24 hours and the organizer
+   * was told (QA-A022): no second upozornění or e-mail. Their list shows the current state.
+   */
+  private async isRepeat(notification: Notification): Promise<boolean> {
+    const key = repeatKeyOf(notification);
+    if (!key) return false;
+    return this.repository.hasInAppSince(
+      key,
+      new Date(Date.now() - REPEAT_WINDOW_MS),
+    );
   }
 
   /** Writes the upozornění in the centre (#86); a failure is logged, the e-mails still go. */
