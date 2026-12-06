@@ -92,16 +92,31 @@ export type Notification =
       userIds: string[];
       outcome: 'approved' | 'rejected' | 'expired';
     }
-  /** Everyone with a place or a request hears the time or the place changed. */
-  | { type: 'event-changed'; eventId: string; change: EventChange }
+  /**
+   * Everyone with a place or a request hears the time or the place changed.
+   * `byUserId`: who changed it; never told of it themselves, and the
+   * organizer is told when it was someone else (a group's admin, the
+   * superadmin; QA-A177).
+   */
+  | {
+      type: 'event-changed';
+      eventId: string;
+      change: EventChange;
+      byUserId?: string;
+    }
   /**
    * Everyone with a place or a request hears the event is cancelled, and why.
    * `deactivatedGroupId`: cancelled with its group (B-051); the group's active
    * members heard „Skupina už není aktivní“ by e-mail, so they get this one
    * in the centre only (#463); so does the admin who deactivated it, who
-   * did it themselves.
+   * did it themselves. `byUserId` as at event-changed (QA-A177).
    */
-  | { type: 'event-cancelled'; eventId: string; deactivatedGroupId?: string }
+  | {
+      type: 'event-cancelled';
+      eventId: string;
+      deactivatedGroupId?: string;
+      byUserId?: string;
+    }
   /**
    * The superadmin deactivated the event (#464, B-063): its organizer hears
    * why, by e-mail too; everyone with a place or a request only that it is
