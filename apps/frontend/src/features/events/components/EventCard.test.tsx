@@ -271,22 +271,61 @@ describe("EventCard", () => {
     },
   )
 
-  // QA-06: the viewer's own role beside the occupancy, never in its place
-  it.each([
-    ["organizer", "Pořádám"],
-    ["approved", "Jdu"],
-    ["pending", "Čekám na schválení"],
-  ] as const)("signed in as %s: „%s“ and the occupancy too", async (viewerRole, text) => {
-    await renderWithRouter(<EventCard event={anEvent({ viewerRole })} />)
+  // QA-06, N43: the viewer's own place has one fixed place on the card
+  it.each(["row", "grid", "responsive"] as const)(
+    "%s: going is a „Jdu“ sticker on the photo, said to a screen reader in the card",
+    async (variant) => {
+      const { container } = await renderWithRouter(
+        <EventCard
+          event={anEvent({ viewerRole: "approved" })}
+          variant={variant}
+        />,
+      )
 
-    expect(screen.getByText(text)).toHaveAttribute("data-slot", "card-tag")
+      const photo = container.querySelector<HTMLElement>("[data-slot=event-photo]")!
+      expect(within(photo).getByText("Jdu")).toHaveAttribute("data-slot", "going-sticker")
+      expect(photo).toHaveAttribute("aria-hidden")
+      expect(screen.getAllByText("Jdu").filter((node) => !photo.contains(node))).toHaveLength(1)
+    },
+  )
+
+  it("waiting for approval: „Čeká na schválení“ on a line of its own", async () => {
+    await renderWithRouter(<EventCard event={anEvent({ viewerRole: "pending" })} />)
+
+    expect(screen.getByText("Čeká na schválení").parentElement!.tagName).toBe("P")
+  })
+
+  it("the organizer: „Pořádám“ on a line of its own, the occupancy beside it stays", async () => {
+    await renderWithRouter(<EventCard event={anEvent({ viewerRole: "organizer" })} />)
+
+    expect(screen.getByText("Pořádám")).toHaveAttribute("data-slot", "card-tag")
     expect(screen.getByText("8 volných míst")).toBeInTheDocument()
+  })
+
+  // Verča 5. 12.: free spots aren't news to who goes or waits; people missing still are
+  it.each(["approved", "pending"] as const)(
+    "%s with enough people: no occupancy",
+    async (viewerRole) => {
+      const { container } = await renderWithRouter(<EventCard event={anEvent({ viewerRole })} />)
+
+      expect(screen.queryByText("8 volných míst")).toBeNull()
+      expect(container.querySelector("[data-slot=capacity-track]")).toBeNull()
+    },
+  )
+
+  it("going while people are missing: „Chybí N“ stays", async () => {
+    await renderWithRouter(
+      <EventCard event={anEvent({ viewerRole: "approved", missingToMin: 2, approvedCount: 2 })} />,
+    )
+
+    expect(screen.getByText("Chybí 2")).toBeInTheDocument()
   })
 
   it.each([null, undefined])("signed out (%s): nothing personal", async (viewerRole) => {
     const { container } = await renderWithRouter(<EventCard event={anEvent({ viewerRole })} />)
 
     expect(container.querySelector("[data-slot=card-tag]")).toBeNull()
+    expect(container.querySelector("[data-slot=going-sticker]")).toBeNull()
   })
 
   it("where the badge already is the user's place (Moje), no second „Jdu“", async () => {
@@ -298,6 +337,7 @@ describe("EventCard", () => {
     )
 
     expect(screen.getAllByText("Jdu")).toHaveLength(1)
+    expect(screen.queryByText("Jdu", { selector: "[data-slot=going-sticker]" })).toBeNull()
   })
 
   it("a past or cancelled event shows no role", async () => {
@@ -312,6 +352,7 @@ describe("EventCard", () => {
     )
 
     expect(container.querySelector("[data-slot=card-tag]")).toBeNull()
+    expect(container.querySelector("[data-slot=going-sticker]")).toBeNull()
   })
 
   // QA-13: from the data, never from the title
@@ -326,7 +367,9 @@ describe("EventCard", () => {
           variant={variant}
         />,
       )
-      expect(screen.getByText("Jen pro členy")).toHaveAttribute("data-slot", "card-tag")
+      expect(
+        screen.getByText("Jen pro členy").closest("[data-slot=event-properties]"),
+      ).toHaveAttribute("data-slot", "event-properties")
       unmount()
     }
   })
@@ -337,14 +380,17 @@ describe("EventCard", () => {
     expect(screen.queryByText("Jen pro členy")).toBeNull()
   })
 
-  it("role and visibility together, on a line of their own before the occupancy", async () => {
+  it("the properties are one line under the place, the viewer's place under them (N43)", async () => {
     await renderWithRouter(
-      <EventCard event={anEvent({ viewerRole: "pending", membersOnly: true })} />,
+      <EventCard event={anEvent({ viewerRole: "pending", membersOnly: true, isPromoted: true })} />,
     )
 
-    const line = screen.getByText("Čekám na schválení").parentElement!
-    expect(line).toHaveClass("basis-full")
-    expect(line).toHaveTextContent("Čekám na schváleníJen pro členy")
+    const properties = screen.getByText("Topováno").closest("[data-slot=event-properties]")!
+    expect(properties).toHaveTextContent("Topováno, Jen pro členy")
+    const place = screen.getByText("Čeká na schválení")
+    expect(
+      properties.compareDocumentPosition(place) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   // PO-04 (#532): „Od dobře hodnocených“ says why the event is there
@@ -362,18 +408,18 @@ describe("EventCard", () => {
     },
   )
 
-  it("the rating line goes under the tags and over the occupancy", async () => {
+  it("the rating line goes under the properties and over the occupancy", async () => {
     await renderWithRouter(
       <EventCard
         event={{
-          ...anEvent({ viewerRole: "pending", membersOnly: true }),
+          ...anEvent({ membersOnly: true }),
           organizerRating: { average: 4.6, count: 12 },
         }}
         variant="grid"
       />,
     )
 
-    const tags = screen.getByText("Čekám na schválení").parentElement!
+    const tags = screen.getByText("Jen pro členy")
     const rating = screen.getByText("Organizátor · ★ 4,6 (12 hodnocení)")
     const numbers = screen.getByText("8 volných míst")
     expect(rating).toHaveClass("basis-full", "text-muted-foreground")
@@ -387,7 +433,7 @@ describe("EventCard", () => {
     expect(screen.queryByText(/hodnocení/)).not.toBeInTheDocument()
   })
 
-  it("promoted to the viewer (#104) says „Propagováno“ at the top, one tag even when topped too", async () => {
+  it("promoted to the viewer (#104) says „Propagováno“, one paid label even when topped too", async () => {
     await renderWithRouter(
       <EventCard event={{ ...anEvent(), isPromoted: true, isRecommended: true }} />,
     )
