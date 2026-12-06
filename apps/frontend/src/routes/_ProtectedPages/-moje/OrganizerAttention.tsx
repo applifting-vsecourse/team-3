@@ -32,9 +32,14 @@ function RowText({ row }: { row: AttentionRow }) {
 export function OrganizerAttention({
   rows,
   toShare = [],
+  viewerId = "",
+  isPremiumEnabled,
 }: {
   rows: AttentionRow[]
   toShare?: MyEvent[]
+  viewerId?: string
+  /** For tests; the app reads VITE_PREMIUM_ENABLED. */
+  isPremiumEnabled?: boolean
 }) {
   const titleId = useId()
   if (rows.length === 0 && toShare.length === 0) return null
@@ -44,6 +49,8 @@ export function OrganizerAttention({
         <ShareOffer
           key={event.id}
           event={event}
+          viewerId={viewerId}
+          isEnabled={isPremiumEnabled}
         />
       ))}
       {rows.length > 0 ? (

@@ -5,6 +5,7 @@ import { TrendingUp } from "lucide-react"
 import { ROUTES } from "@/app/routes"
 import { BandButton } from "@/components/PageBand/BandButton"
 import { PlusOffer } from "@/components/PlusOffer/PlusOffer"
+import { isPremiumEnabled } from "@/config/env"
 
 import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
 import { formatPrice, TOPPING_WHERE, toppingDaysLabel } from "@/features/premium/lib/premiumCopy"
@@ -12,11 +13,12 @@ import { formatPrice, TOPPING_WHERE, toppingDaysLabel } from "@/features/premium
 /**
  * Before „Zveřejnit akci“ (N15b, Figma D-01, D-01d › Nabídka): topping is in sight, not behind a
  * paywall — what it does and what it costs, with the prices of GET /api/premium/plans. Topping
- * itself comes after publishing, on the detail. Until the prices load, nothing.
+ * itself comes after publishing, on the detail. Until the prices load, nothing; nothing at all
+ * while the paid plan is off (VITE_PREMIUM_ENABLED, as everything paid).
  */
-export function FormToppingOffer() {
-  const plans = useQuery(plansQueryOptions())
-  if (!plans.data) return null
+export function FormToppingOffer({ isEnabled = isPremiumEnabled }: { isEnabled?: boolean }) {
+  const plans = useQuery({ ...plansQueryOptions(), enabled: isEnabled })
+  if (!isEnabled || !plans.data) return null
   const { prices, toppingDays, plusToppingsPerMonth } = plans.data
   return (
     <PlusOffer

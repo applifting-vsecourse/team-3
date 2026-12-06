@@ -151,6 +151,7 @@ function MyEventsPage() {
                   <OrganizerAttention
                     rows={attention}
                     toShare={eventsToShare(organizing.events ?? [])}
+                    viewerId={user.id}
                   />
                 }
               />

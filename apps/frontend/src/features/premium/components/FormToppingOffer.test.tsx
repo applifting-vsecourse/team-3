@@ -25,7 +25,7 @@ describe("FormToppingOffer (N15b)", () => {
     api.get.mockReturnValue({ json: () => Promise.resolve(plans) })
     await renderWithRouter(
       <QueryClientProvider client={new QueryClient()}>
-        <FormToppingOffer />
+        <FormToppingOffer isEnabled />
       </QueryClientProvider>,
     )
 
@@ -35,5 +35,17 @@ describe("FormToppingOffer (N15b)", () => {
     )
     expect(offer).toHaveTextContent(/Jedno topování 49\sKč, s Plus máš 3 každý měsíc\./)
     expect(screen.getByRole("link", { name: "Co umí Plus" })).toHaveAttribute("href", "/tarify")
+  })
+
+  it("nothing while the paid plan is off", async () => {
+    api.get.mockClear()
+    const { container } = await renderWithRouter(
+      <QueryClientProvider client={new QueryClient()}>
+        <FormToppingOffer isEnabled={false} />
+      </QueryClientProvider>,
+    )
+
+    expect(container).toBeEmptyDOMElement()
+    expect(api.get).not.toHaveBeenCalled()
   })
 })

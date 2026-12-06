@@ -70,6 +70,8 @@ describe("OrganizerAttention (PO-12, #536)", () => {
         <OrganizerAttention
           rows={[]}
           toShare={[event]}
+          viewerId={event.organizer.id}
+          isPremiumEnabled
         />
       </QueryClientProvider>,
     )
@@ -87,6 +89,24 @@ describe("OrganizerAttention (PO-12, #536)", () => {
     )
     // no banner without rows
     expect(screen.queryByRole("region", { name: "Vyžaduje pozornost" })).not.toBeInTheDocument()
+  })
+
+  it("a group's other admin, or the paid plan off: only sharing, no topping (as EventTopping)", async () => {
+    const event = aMyEvent({ id: "e3", title: "Florbal", approvedCount: 2, missingToMin: 2 })
+    await renderWithRouter(
+      <QueryClientProvider client={new QueryClient()}>
+        <OrganizerAttention
+          rows={[]}
+          toShare={[event]}
+          viewerId="another-admin"
+          isPremiumEnabled
+        />
+      </QueryClientProvider>,
+    )
+
+    const offer = screen.getByRole("region", { name: /^Florbal:/ })
+    expect(within(offer).getByText("Pošli odkaz kamarádům.")).toBeInTheDocument()
+    expect(within(offer).queryByRole("link", { name: "Topovat akci" })).not.toBeInTheDocument()
   })
 
   it("renders nothing when nothing needs the organizer", async () => {
