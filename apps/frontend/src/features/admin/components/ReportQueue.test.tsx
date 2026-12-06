@@ -158,9 +158,12 @@ describe("ReportQueue (#71, Figma S-01d)", () => {
     )
     expect(screen.getByText("Vybráno 1")).toBeInTheDocument()
     await userEvent.click(bulk)
+    const dialog = await screen.findByRole("dialog", { name: "Zamítnout nahlášení?" })
+    await userEvent.type(within(dialog).getByRole("textbox"), "Bez porušení.")
+    await userEvent.click(within(dialog).getByRole("button", { name: "Zamítnout" }))
 
     expect(api.post).toHaveBeenCalledWith("admin/reports/dismiss", {
-      json: { targets: [{ targetType: "event", targetId: "e1" }] },
+      json: { targets: [{ targetType: "event", targetId: "e1" }], reason: "Bez porušení." },
     })
   })
 

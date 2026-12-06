@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { Loader2, RefreshCw, X } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -26,8 +26,8 @@ import {
   type ReportQueue as Queue,
   type QueueTarget,
 } from "@/features/admin/api/reportQueueApi"
+import { DismissDialog } from "@/features/admin/components/DismissDialog"
 import { QUEUE_GRID, ReportTargetRow } from "@/features/admin/components/ReportTargetRow"
-import { useDismissReports } from "@/features/admin/hooks/useReportDecisions"
 import { countLabel } from "@/features/admin/lib/directory"
 import {
   queueParams,
@@ -244,7 +244,6 @@ type RowsProps = {
 /** The heads, the rows and the pages, with the selection for „Zamítnout vybrané“. */
 function Rows({ data, search, isPlaceholder, isSelectable, decisions, onToggle }: RowsProps) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
-  const dismiss = useDismissReports()
   const now = new Date()
   const picked = data.targets.filter((target) => selected.has(targetKeyOf(target)))
   return (
@@ -253,24 +252,16 @@ function Rows({ data, search, isPlaceholder, isSelectable, decisions, onToggle }
         // bulk on desktop only (Figma S-01d): a phone decides one target at a time (S-01)
         <div className="flex items-center gap-3 max-lg:hidden">
           <span className="text-sm text-muted-foreground">Vybráno {picked.length}</span>
-          <Button
-            variant="outline"
-            disabled={picked.length === 0 || dismiss.isPending}
-            onClick={() =>
-              dismiss.mutate(picked, {
-                onSuccess: ({ dismissed }) => {
-                  toast.success(
-                    `Zamítnuto ${countLabel(dismissed, ["nahlášení", "nahlášení", "nahlášení"])}.`,
-                  )
-                  setSelected(new Set())
-                },
-                onError: (error) => toast.error(error.message),
-              })
-            }
-          >
-            {dismiss.isPending ? <Loader2 className="animate-spin" /> : <X />}
-            Zamítnout vybrané
-          </Button>
+          <DismissDialog
+            targets={picked}
+            label="Zamítnout vybrané"
+            onDismissed={(dismissed) => {
+              toast.success(
+                `Zamítnuto ${countLabel(dismissed, ["nahlášení", "nahlášení", "nahlášení"])}.`,
+              )
+              setSelected(new Set())
+            }}
+          />
         </div>
       ) : null}
       <p className="text-sm text-muted-foreground lg:hidden">

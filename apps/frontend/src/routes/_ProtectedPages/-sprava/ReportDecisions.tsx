@@ -1,17 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Loader2, Trash2, X } from "lucide-react"
+import { Trash2 } from "lucide-react"
 import { toast } from "sonner"
-
-import { Button } from "@/components/ui/button"
 
 import { adminKeys } from "@/features/admin/api/adminApi"
 import type { QueueTarget } from "@/features/admin/api/reportQueueApi"
 import { BlockUserDialog } from "@/features/admin/components/BlockUserDialog"
-import {
-  useDeleteRating,
-  useDismissReports,
-  type ReportRef,
-} from "@/features/admin/hooks/useReportDecisions"
+import { DismissDialog } from "@/features/admin/components/DismissDialog"
+import { useDeleteRating, type ReportRef } from "@/features/admin/hooks/useReportDecisions"
 import { blockLabel } from "@/features/admin/lib/reportQueue"
 import { HideEventDialog } from "@/features/events/components/HideEventDialog"
 import { ReasonDialog } from "@/features/events/components/ReasonDialog"
@@ -53,24 +48,15 @@ export function ReportDecisions({ target, viewerId }: { target: QueueTarget; vie
 
 /**
  * „Zamítnout nahlášení“ in Nahlášení, „Zamítnout“ in a panel of Akce a lidé (Figma S-02d): all
- * the target's open reports, with no reason (Figma).
+ * the target's open reports, with an optional reason for the history (#71).
  */
 export function DismissDecision({ target, label }: { target: ReportRef; label: string }) {
-  const dismiss = useDismissReports()
   return (
-    <Button
-      variant="outline"
-      disabled={dismiss.isPending}
-      onClick={() =>
-        dismiss.mutate([target], {
-          onSuccess: () => toast.success("Nahlášení je zamítnuté."),
-          onError: (error) => toast.error(error.message),
-        })
-      }
-    >
-      {dismiss.isPending ? <Loader2 className="animate-spin" /> : <X />}
-      {label}
-    </Button>
+    <DismissDialog
+      targets={[target]}
+      label={label}
+      onDismissed={() => toast.success("Nahlášení je zamítnuté.")}
+    />
   )
 }
 

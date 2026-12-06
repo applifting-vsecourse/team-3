@@ -92,6 +92,9 @@ describe("ReportDecisions (#71, Figma S-01d)", () => {
     expect(screen.getByRole("button", { name: "Deaktivovat akci" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Zablokovat organizátora" })).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Zamítnout nahlášení" }))
+    // the reason is optional: none, none sent
+    const dialog = await screen.findByRole("dialog", { name: "Zamítnout nahlášení?" })
+    await userEvent.click(within(dialog).getByRole("button", { name: "Zamítnout" }))
 
     expect(api.post).toHaveBeenCalledWith("admin/reports/dismiss", {
       json: { targets: [{ targetType: "event", targetId: "e1" }] },
