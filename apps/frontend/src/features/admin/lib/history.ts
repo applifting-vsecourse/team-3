@@ -96,3 +96,21 @@ export function targetLink(item: Pick<HistoryItem, "targetType" | "targetId" | "
         : null
   }
 }
+
+/**
+ * What „Vrátit“ does, in the confirmation (#71): a block back means the person is back, and
+ * the events it only deactivated with them; cancelled ones stay cancelled.
+ */
+export function revertConsequence(item: Pick<HistoryItem, "type" | "target">): string {
+  const name = item.target.label ?? ""
+  switch (item.type) {
+    case "block_user":
+      return `${name} se zase přihlásí a profil uvidí ostatní. Akce, které blokace jen deaktivovala, se znovu zveřejní; zrušené zůstanou zrušené.`
+    case "hide_event":
+      return `Akce ${name} bude zase veřejná ve výpisu, na mapě i na úvodní stránce.`
+    case "delete_rating":
+      return "Hodnocení se vrátí na akci, do profilu i do průměrů."
+    default:
+      return ""
+  }
+}

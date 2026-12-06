@@ -96,12 +96,17 @@ describe("ModerationHistory (#71, Figma S-01hd, S-01h)", () => {
     expect(within(rows[2]!).getAllByText("Vráceno 20. 11. 18:06").length).toBeGreaterThan(0)
   })
 
-  it("„Vrátit“ only where it can go back, and it reverts", async () => {
+  it("„Vrátit“ only where it can go back, and it reverts once confirmed", async () => {
     await show()
 
     const buttons = await screen.findAllByRole("button", { name: /^Vrátit/ })
     expect(buttons).toHaveLength(1)
     await userEvent.click(buttons[0]!)
+    // a confirmation first: undoing a block lets the person straight back in
+    const dialog = await screen.findByRole("dialog", { name: "Vrátit zásah?" })
+    expect(within(dialog).getByText(/Karel Svoboda se zase přihlásí/)).toBeInTheDocument()
+    expect(api.post).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole("button", { name: "Vrátit" }))
 
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("admin/actions/a1/revert"))
   })

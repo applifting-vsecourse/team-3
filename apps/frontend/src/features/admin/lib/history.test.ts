@@ -6,6 +6,7 @@ import {
   historyParams,
   historyStatus,
   reportCountCell,
+  revertConsequence,
   targetLink,
 } from "@/features/admin/lib/history"
 
@@ -73,5 +74,16 @@ describe("a row (Figma S-01hd, S-01h)", () => {
       }),
     ).toEqual({ to: "/akce/$eventId", params: { eventId: "e9" } })
     expect(targetLink({ ...item, target: { label: null, eventId: null } })).toBeNull()
+  })
+})
+
+describe("revertConsequence (#71)", () => {
+  it("says what comes back", () => {
+    expect(revertConsequence(item)).toBe(
+      "Karel Svoboda se zase přihlásí a profil uvidí ostatní. Akce, které blokace jen deaktivovala, se znovu zveřejní; zrušené zůstanou zrušené.",
+    )
+    expect(
+      revertConsequence({ type: "hide_event", target: { label: "Deskovky", eventId: "e1" } }),
+    ).toBe("Akce Deskovky bude zase veřejná ve výpisu, na mapě i na úvodní stránce.")
   })
 })

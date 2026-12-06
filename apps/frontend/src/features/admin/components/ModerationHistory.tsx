@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { Download, Loader2, RefreshCw, Undo2 } from "lucide-react"
+import { Download, Loader2, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -27,7 +27,7 @@ import {
 } from "@/features/admin/api/historyApi"
 import { AdminBadge } from "@/features/admin/components/AdminBadge"
 import { Pages } from "@/features/admin/components/Pages"
-import { useRevertAction } from "@/features/admin/hooks/useRevertAction"
+import { RevertDialog } from "@/features/admin/components/RevertDialog"
 import { countLabel } from "@/features/admin/lib/directory"
 import {
   actionLabel,
@@ -274,31 +274,9 @@ function HistoryRow({ item }: { item: HistoryItem }) {
         <span className="text-caption text-muted-foreground lg:hidden">
           {historyMetaLine(item)}
         </span>
-        {item.canRevert ? <RevertButton item={item} /> : null}
+        {item.canRevert ? <RevertDialog item={item} /> : null}
       </div>
     </li>
-  )
-}
-
-function RevertButton({ item }: { item: HistoryItem }) {
-  const revert = useRevertAction()
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="h-10 shrink-0"
-      disabled={revert.isPending}
-      aria-label={`Vrátit: ${actionLabel(item.type)}${item.target.label ? ` – ${item.target.label}` : ""}`}
-      onClick={() =>
-        revert.mutate(item.id, {
-          onSuccess: () => toast.success("Zásah je vrácený."),
-          onError: (error) => toast.error(error.message),
-        })
-      }
-    >
-      {revert.isPending ? <Loader2 className="animate-spin" /> : <Undo2 />}
-      Vrátit
-    </Button>
   )
 }
 
