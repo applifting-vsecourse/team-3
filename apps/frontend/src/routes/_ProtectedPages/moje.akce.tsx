@@ -38,7 +38,8 @@ export const Route = createFileRoute("/_ProtectedPages/moje/akce")({
 const TABS: readonly MyEventsTabName[] = ["prihlasen", "poradam", "probehle", "ulozene"]
 
 /** The band's line in Přihlášen: only what the tab holds. The nearest event isn't here any more
- * (standup 1. 12., #596): it has a section of its own, „Tvoje nejbližší akce“ on the home page. */
+ * (standup 1. 12., #596): its place is a section of its own on the home page, „Tvoje nejbližší
+ * akce“ (N42 in #599). */
 const ATTENDING_LINE = "Akce, kam jdeš, a ty, kde čekáš na schválení."
 
 /** The band's line on Proběhlé: what the tab holds and what to do there – for a participant
