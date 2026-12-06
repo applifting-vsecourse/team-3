@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { ROUTES } from "@/app/routes"
 import { ChipTabs, ChipTabsItem } from "@/components/FilterChip/ChipTabs"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
-import { attentionRows } from "@/routes/_ProtectedPages/-moje/attentionRows"
+import { attentionRows, eventsToShare } from "@/routes/_ProtectedPages/-moje/attentionRows"
 import { MyPage } from "@/routes/_ProtectedPages/-moje/MyPage"
 import { OrganizerAttention } from "@/routes/_ProtectedPages/-moje/OrganizerAttention"
 
@@ -147,7 +147,12 @@ function MyEventsPage() {
             <TabsContent value="poradam">
               <OrganizingEvents
                 viewerId={user.id}
-                attention={<OrganizerAttention rows={attention} />}
+                attention={
+                  <OrganizerAttention
+                    rows={attention}
+                    toShare={eventsToShare(organizing.events ?? [])}
+                  />
+                }
               />
             </TabsContent>
             <TabsContent value="probehle">
