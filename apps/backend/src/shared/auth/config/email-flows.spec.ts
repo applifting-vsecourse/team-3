@@ -3,9 +3,12 @@ import { Config } from '@/shared/config/config.service';
 import { mock } from 'jest-mock-extended';
 import { betterAuthCoreConfig } from './better-auth.config';
 import {
+  CHANGE_EMAIL_CONFIRM_SUBJECT,
+  CHANGE_EMAIL_VERIFY_SUBJECT,
   EMAIL_VERIFICATION_TTL_SECONDS,
   emailFlowOptions,
   EXISTING_ACCOUNT_SUBJECT,
+  isChangeEmailToken,
   PASSWORD_RESET_TTL_SECONDS,
   RESET_PASSWORD_SUBJECT,
   VERIFY_EMAIL_SUBJECT,
@@ -21,6 +24,9 @@ jest.mock('@/core/email/render', () => ({
 }));
 jest.mock('@/core/email/templates/reset-password', () => ({
   ResetPassword: 'ResetPassword',
+}));
+jest.mock('@/core/email/templates/change-email', () => ({
+  ChangeEmail: 'ChangeEmail',
 }));
 jest.mock('@/core/email/templates/existing-account', () => ({
   ExistingAccount: 'ExistingAccount',
@@ -99,6 +105,60 @@ describe('emailFlowOptions', () => {
     );
   });
 
+  // a JWT as BetterAuth makes it: only the payload matters here
+  const jwt = (payload: object): string =>
+    `x.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.y`;
+
+  it('a change of the e-mail is confirmed on the old address first (QA-A291)', async () => {
+    const email = mock<EmailService>();
+    const { changeEmail } = emailFlowOptions(config, email);
+
+    await changeEmail.sendChangeEmailConfirmation!(
+      {
+        user,
+        newEmail: 'novy@example.com',
+        url: 'https://api.example/verify?token=t',
+        token: 't',
+      },
+      undefined,
+    );
+
+    expect(email.sendEmail).toHaveBeenCalledWith(
+      'jakub@example.com',
+      CHANGE_EMAIL_CONFIRM_SUBJECT,
+      expect.stringContaining('https://api.example/verify?token=t'),
+    );
+  });
+
+  it("the new address gets its own e-mail, not the sign-up's „Vítej“ (QA-A291)", async () => {
+    const email = mock<EmailService>();
+    const { emailVerification } = emailFlowOptions(config, email);
+    const token = jwt({ requestType: 'change-email-verification' });
+
+    await emailVerification.sendVerificationEmail!(
+      {
+        user: { ...(user as object), email: 'novy@example.com' } as never,
+        url: 'https://api.example/verify?token=x',
+        token,
+      },
+      undefined,
+    );
+
+    expect(email.sendEmail).toHaveBeenCalledWith(
+      'novy@example.com',
+      CHANGE_EMAIL_VERIFY_SUBJECT,
+      expect.any(String),
+    );
+  });
+
+  it('tells a change token from a sign-up one, and anything else is a sign-up', () => {
+    expect(
+      isChangeEmailToken(jwt({ requestType: 'change-email-verification' })),
+    ).toBe(true);
+    expect(isChangeEmailToken(jwt({ email: 'a@b.cz' }))).toBe(false);
+    expect(isChangeEmailToken('nesmysl')).toBe(false);
+  });
+
   it('the verification e-mail carries the link BetterAuth made', async () => {
     const email = mock<EmailService>();
     const { emailVerification } = emailFlowOptions(config, email);
@@ -136,7 +196,11 @@ describe('withEmailFlows', () => {
     expect(options.emailAndPassword.enabled).toBe(true);
     expect(options.emailVerification.expiresIn).toBe(86_400);
     expect(options.emailVerification.autoSignInAfterVerification).toBe(true);
-    expect(options.user).toBe(core.user);
+    expect(options.user?.additionalFields).toBe(core.user.additionalFields);
+    // the change of the e-mail, confirmed on the old address (QA-A291)
+    expect(options.user?.changeEmail?.sendChangeEmailConfirmation).toBe(
+      flows.changeEmail.sendChangeEmailConfirmation,
+    );
   });
 
   it('a changed e-mail starts to count only once the new address is verified (B-015)', () => {
@@ -151,6 +215,8 @@ describe('withEmailFlows', () => {
     expect(options.user?.changeEmail).toEqual({
       enabled: true,
       updateEmailWithoutVerification: false,
+      // and the old address confirms it first (QA-A291)
+      sendChangeEmailConfirmation: expect.any(Function),
     });
     expect(options.emailVerification.sendVerificationEmail).toEqual(
       expect.any(Function),

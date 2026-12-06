@@ -266,8 +266,9 @@ export function ChangeEmailForm() {
             role="status"
             className="text-sm"
           >
-            Pokud lze novou adresu použít, přijde na ni ověřovací e-mail. Do ověření platí původní
-            adresa.
+            {/* the old address confirms first, then the new one (QA-A291) */}
+            Na tvou současnou adresu jsme poslali odkaz pro potvrzení změny. Pak přijde ověření na
+            novou adresu. Do té doby platí původní.
           </p>
         ) : null}
         <Button

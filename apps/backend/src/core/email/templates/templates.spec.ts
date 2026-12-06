@@ -1,6 +1,7 @@
 import { text } from 'node:stream/consumers';
 import * as React from 'react';
 import { prerenderToNodeStream } from 'react-dom/static';
+import { ChangeEmail } from './change-email';
 import { EventNotificationEmail } from './event-notification';
 import { ExistingAccount } from './existing-account';
 import { ResetPassword } from './reset-password';
@@ -55,6 +56,26 @@ describe('account e-mails', () => {
     ).toHaveLength(2);
     expect(html).toContain('background-color:rgb(185,245,60)');
     expect(html).not.toMatch(/Reset your password|Hi /);
+  });
+});
+
+describe('the change of the e-mail (QA-A291)', () => {
+  it('asks the old address first, then the new one, never with „Vítej“', async () => {
+    const confirm = await markup(ChangeEmail, {
+      url: 'https://hobbyhub.example/c',
+      newEmail: 'novy@example.com',
+      step: 'confirm',
+    });
+    const verify = await markup(ChangeEmail, {
+      url: 'https://hobbyhub.example/v',
+      newEmail: 'novy@example.com',
+      step: 'verify',
+    });
+
+    expect(confirm).toContain('změnit e-mail na novy@example.com');
+    expect(confirm).toContain('Potvrdit změnu');
+    expect(verify).toContain('Potvrď novou adresu');
+    expect(confirm + verify).not.toContain('Vítej');
   });
 });
 
