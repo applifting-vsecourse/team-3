@@ -89,6 +89,54 @@ describe('private profile queries (#178)', () => {
       /private@example|test-private-token/,
     );
   });
+  it('a deleted or blocked author is null, no link to a 404 profile (QA-A135)', async () => {
+    const author = (
+      id: string,
+      gone: Partial<Record<'deletedAt' | 'blockedAt', Date>>,
+    ) => ({
+      id,
+      name: id,
+      nickname: id,
+      deletedAt: null,
+      blockedAt: null,
+      ...gone,
+    });
+    prisma.rating.findMany.mockResolvedValue([
+      {
+        id: 'r1',
+        organizerStars: 4,
+        comment: null,
+        createdAt: new Date(),
+        user: author('deleted', { deletedAt: new Date() }),
+        event: { id: 'event', title: 'Volejbal' },
+      },
+      {
+        id: 'r2',
+        organizerStars: 5,
+        comment: null,
+        createdAt: new Date(),
+        user: author('blocked', { blockedAt: new Date() }),
+        event: { id: 'event', title: 'Volejbal' },
+      },
+      {
+        id: 'r3',
+        organizerStars: 5,
+        comment: null,
+        createdAt: new Date(),
+        user: author('eva', {}),
+        event: { id: 'event', title: 'Volejbal' },
+      },
+    ] as never);
+
+    const result = await repository.overview('owner');
+
+    expect(result.organizerRatings.map((rating) => rating.author)).toEqual([
+      null,
+      null,
+      { id: 'eva', name: 'eva', nickname: 'eva' },
+    ]);
+  });
+
   it('loads only a slice of the ratings, with the averages of everything (Figma B-05)', async () => {
     prisma.participantRating.aggregate.mockResolvedValue({
       _sum: { stars: 27 },

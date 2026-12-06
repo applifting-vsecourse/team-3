@@ -540,4 +540,35 @@ describe('ProfileService.overview names who rated me (#346)', () => {
       fullName: 'Jakub Král',
     });
   });
+
+  it('an author who is gone stays null and is not looked up (QA-A135)', async () => {
+    const repository = mock<ProfileRepository>();
+    const people = mock<PersonRepository>();
+    const service = new ProfileService(
+      repository,
+      new PersonNameService(people),
+    );
+    repository.get.mockResolvedValue(row());
+    const summary = { average: 5, count: 1 };
+    repository.overview.mockResolvedValue({
+      participantRatings: [
+        {
+          id: 'r1',
+          stars: 5,
+          comment: null,
+          createdAt: new Date('2026-11-10T16:00:00.000Z'),
+          event: { id: 'e1', title: 'Deskovky' },
+          author: null,
+        },
+      ],
+      organizerRatings: [],
+      participantSummary: summary,
+      organizerSummary: summary,
+    });
+    people.closeAmong.mockResolvedValue(new Set());
+
+    const overview = await service.overview('owner');
+
+    expect(overview.participantRatings[0].author).toBeNull();
+  });
 });

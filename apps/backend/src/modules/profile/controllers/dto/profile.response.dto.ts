@@ -64,7 +64,11 @@ class ProfileRatingResponseDto implements ProfileRating {
   @ApiProperty() createdAt!: Date;
   @ApiProperty({ type: ProfileEventReferenceDto })
   event!: ProfileRating['event'];
-  @ApiProperty({ type: PersonResponseDto })
+  @ApiProperty({
+    type: PersonResponseDto,
+    nullable: true,
+    description: 'Null for a deleted or blocked account (QA-A135)',
+  })
   author!: ProfileRating['author'];
 }
 class ProfileRatingSummaryDto implements RatingSummary {
