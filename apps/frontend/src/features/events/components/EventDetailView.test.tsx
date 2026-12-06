@@ -237,7 +237,7 @@ describe("EventDetailView", () => {
       />,
     )
 
-    const notice = screen.getByRole("alert")
+    const notice = document.querySelector<HTMLElement>("[data-slot=alert]")!
     expect(notice).toHaveTextContent("Akce je deaktivovaná")
     expect(notice).toHaveTextContent("Důvod: Placené doučování.")
     expect(notice).toHaveTextContent(
@@ -250,7 +250,7 @@ describe("EventDetailView", () => {
   it("without a reason the notice says no „Důvod“", async () => {
     await renderWithRouter(<EventDetailView event={anEventDetail({ status: "hidden" })} />)
 
-    expect(screen.getByRole("alert")).not.toHaveTextContent("Důvod")
+    expect(document.querySelector<HTMLElement>("[data-slot=alert]")!).not.toHaveTextContent("Důvod")
   })
 
   it("a published event has no such notice", async () => {
