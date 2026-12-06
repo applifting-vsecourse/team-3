@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Loader2 } from "lucide-react"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -13,12 +13,24 @@ import {
 } from "@/components/ui/dialog"
 import { api } from "@/lib/api-client"
 
+import { accountSummaryQueryOptions } from "@/features/auth/api/accountApi"
+import { DeleteAccountDialog } from "@/features/auth/components/DeleteAccountDialog"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { useSignOut } from "@/features/auth/hooks/useSignOut"
 
-/** Existing and Google accounts confirm once; e-mail sign-ups confirm in the form. */
+/**
+ * Existing and Google accounts confirm once; e-mail sign-ups confirm in the form. Who isn't 18
+ * deletes the account right here (QA-A245, GDPR art. 17): signing out alone would leave the
+ * name, e-mail and photo from Google behind, and nothing else is open before confirming.
+ */
 export function AgeConfirmationDialog() {
   const { user } = useSession()
+  const isAsking = user?.ageConfirmedAt === null
+  // what deleting would ask for (the password, or the phrase for a Google account)
+  const summary = useQuery({
+    ...accountSummaryQueryOptions(user?.id ?? ""),
+    enabled: isAsking && Boolean(user?.id),
+  })
   const queryClient = useQueryClient()
   const signOut = useSignOut()
   const confirm = useMutation({
@@ -29,7 +41,7 @@ export function AgeConfirmationDialog() {
   })
 
   return (
-    <Dialog open={user?.ageConfirmedAt === null}>
+    <Dialog open={isAsking}>
       <DialogContent
         showCloseButton={false}
         onEscapeKeyDown={(event) => event.preventDefault()}
@@ -67,6 +79,14 @@ export function AgeConfirmationDialog() {
             Potvrzuji, že mi je alespoň 18 let
           </Button>
         </DialogFooter>
+        {summary.data ? (
+          <div className="flex flex-col gap-2 border-t pt-4">
+            <p className="text-sm text-muted-foreground">
+              Není ti 18? Smaž účet i s údaji, které přišly z Googlu.
+            </p>
+            <DeleteAccountDialog summary={summary.data} />
+          </div>
+        ) : null}
       </DialogContent>
     </Dialog>
   )
