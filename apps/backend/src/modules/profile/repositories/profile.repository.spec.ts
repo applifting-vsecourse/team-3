@@ -135,6 +135,10 @@ describe('private profile queries (#178)', () => {
       null,
       { id: 'eva', name: 'eva', nickname: 'eva' },
     ]);
+    // a deleted one is named „Smazaný uživatel“ on the page, a blocked one only by the role (review #697)
+    expect(
+      result.organizerRatings.map((rating) => rating.isAuthorDeleted),
+    ).toEqual([true, false, false]);
   });
 
   it('loads only a slice of the ratings, with the averages of everything (Figma B-05)', async () => {

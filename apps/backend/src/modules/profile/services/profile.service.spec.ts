@@ -514,6 +514,7 @@ describe('ProfileService.overview names who rated me (#346)', () => {
       createdAt: new Date('2026-11-10T16:00:00.000Z'),
       event: { id: 'e1', title: 'Deskovky' },
       author,
+      isAuthorDeleted: false,
     });
     repository.overview.mockResolvedValue({
       participantRatings: [
@@ -559,6 +560,7 @@ describe('ProfileService.overview names who rated me (#346)', () => {
           createdAt: new Date('2026-11-10T16:00:00.000Z'),
           event: { id: 'e1', title: 'Deskovky' },
           author: null,
+          isAuthorDeleted: true,
         },
       ],
       organizerRatings: [],

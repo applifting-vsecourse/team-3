@@ -4,6 +4,8 @@ import { authKeys } from "@/lib/auth-keys"
 import { dropViewerScopedLists } from "@/lib/dropViewerScopedLists"
 
 const CHANNEL = "hobbyhub-auth"
+// this tab's own message comes back to its listener (another BroadcastChannel object): ignored
+const TAB_ID = Math.random().toString(36).slice(2)
 
 /**
  * Tells the app's other tabs the account changed here (signed in, out, deleted): they read the
@@ -13,7 +15,7 @@ const CHANNEL = "hobbyhub-auth"
 export function announceViewerChange(): void {
   if (typeof BroadcastChannel === "undefined") return
   const channel = new BroadcastChannel(CHANNEL)
-  channel.postMessage("changed")
+  channel.postMessage({ from: TAB_ID })
   channel.close()
 }
 
@@ -40,7 +42,9 @@ export function watchViewer(queryClient: QueryClient): () => void {
   })
   const channel = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel(CHANNEL)
   if (channel) {
-    channel.onmessage = () => {
+    channel.onmessage = (event: MessageEvent<{ from?: string }>) => {
+      // this tab read its own session already (review #697)
+      if (event.data.from === TAB_ID) return
       void queryClient.invalidateQueries({ queryKey: authKeys.session() })
     }
   }

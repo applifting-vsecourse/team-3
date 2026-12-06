@@ -271,6 +271,7 @@ export class ProfileRepository {
         event: { id: row.event.id, title: row.event.title },
         // a projection: nothing else the adapter hands over gets through
         author: shownAuthor(row.event.organizer),
+        isAuthorDeleted: row.event.organizer.deletedAt !== null,
       })),
       organizerRatings: organizer.map((row) => ({
         id: row.id,
@@ -279,6 +280,7 @@ export class ProfileRepository {
         createdAt: row.createdAt,
         event: { id: row.event.id, title: row.event.title },
         author: shownAuthor(row.user),
+        isAuthorDeleted: row.user.deletedAt !== null,
       })),
     };
   }

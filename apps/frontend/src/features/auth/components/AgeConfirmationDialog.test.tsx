@@ -120,7 +120,7 @@ describe("age confirmation", () => {
     renderDialog()
 
     expect(
-      await screen.findByText("Není ti 18? Smaž účet i s údaji, které přišly z Googlu."),
+      await screen.findByText("Není ti 18? Účet i s tvými údaji můžeš smazat."),
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Smazat účet" }))
     expect(await screen.findByRole("dialog", { name: "Smazat účet?" })).toBeInTheDocument()

@@ -1,9 +1,9 @@
 import { QueryClient } from "@tanstack/react-query"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { authKeys } from "@/lib/auth-keys"
 
-import { watchViewer } from "./viewerChange"
+import { announceViewerChange, watchViewer } from "./viewerChange"
 
 const session = (id: string) => ({ user: { id } })
 const lists = (queryClient: QueryClient) => {
@@ -53,5 +53,20 @@ describe("watchViewer (QA-A294)", () => {
     queryClient.setQueryData(authKeys.session(), session("anna"))
 
     expect(hasLists(queryClient)).toBe(true)
+  })
+
+  it("reads the session again for another tab's change, not for its own (review #697)", async () => {
+    const queryClient = new QueryClient()
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries")
+    stop = watchViewer(queryClient)
+
+    announceViewerChange()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(invalidate).not.toHaveBeenCalled()
+
+    const otherTab = new BroadcastChannel("hobbyhub-auth")
+    otherTab.postMessage({ from: "other-tab" })
+    await vi.waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1))
+    otherTab.close()
   })
 })

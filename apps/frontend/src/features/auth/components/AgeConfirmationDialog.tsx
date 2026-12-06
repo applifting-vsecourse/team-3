@@ -82,7 +82,7 @@ export function AgeConfirmationDialog() {
         {summary.data ? (
           <div className="flex flex-col gap-2 border-t pt-4">
             <p className="text-sm text-muted-foreground">
-              Není ti 18? Smaž účet i s údaji, které přišly z Googlu.
+              Není ti 18? Účet i s tvými údaji můžeš smazat.
             </p>
             <DeleteAccountDialog summary={summary.data} />
           </div>

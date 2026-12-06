@@ -154,7 +154,8 @@ function RatingList({
             <RatingRow
               key={rating.id}
               rating={rating}
-              authorFallback={authorFallback}
+              // a deleted account keeps the name the account module promises (review #697)
+              authorFallback={rating.isAuthorDeleted ? "Smazaný uživatel" : authorFallback}
               report={renderReport?.(rating)}
             />
           ))}

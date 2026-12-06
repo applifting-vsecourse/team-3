@@ -70,6 +70,11 @@ class ProfileRatingResponseDto implements ProfileRating {
     description: 'Null for a deleted or blocked account (QA-A135)',
   })
   author!: ProfileRating['author'];
+  @ApiProperty({
+    description:
+      'The author deleted the account: the page names them „Smazaný uživatel“ (review #697)',
+  })
+  isAuthorDeleted!: boolean;
 }
 class ProfileRatingSummaryDto implements RatingSummary {
   @ApiProperty({ type: Number, nullable: true }) average!: number | null;

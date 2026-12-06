@@ -74,7 +74,11 @@ const logger = new Logger('BreachedPasswords');
 
 const TIMED_OUT = Symbol('timed out');
 
-/** The plugin's error when the service couldn't be asked, not its refusal of a breached one. */
+/**
+ * The plugin's error when the service couldn't be asked, not its refusal of a breached one. Its
+ * text is better-auth 1.7's haveIBeenPwned plugin (`Failed to check password. Status: …`), the
+ * only way to tell the two apart: check it after upgrading better-auth (review #697).
+ */
 const isCheckFailure = (error: unknown): boolean =>
   error instanceof Error &&
   (error as { status?: unknown }).status === 'INTERNAL_SERVER_ERROR' &&
