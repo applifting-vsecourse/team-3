@@ -53,12 +53,19 @@ export function useUpdateGroup(id: string) {
     mutationFn: async ({
       input,
       image = { kind: "keep" },
+      expectedUpdatedAt,
     }: {
       input: GroupInput
       image?: ImageChange
+      /** The detail's `updatedAt` the form opened with (QA-A434): 409 when another admin saved since. */
+      expectedUpdatedAt?: Date
     }) => {
       const updated = groupDetailSchema.parse(
-        await api.patch(`groups/${id}`, { json: input }).json(),
+        await api
+          .patch(`groups/${id}`, {
+            json: { ...input, expectedUpdatedAt: expectedUpdatedAt?.toISOString() },
+          })
+          .json(),
       )
       try {
         const answer = await sendImageChange(groupImagePath(id), image)

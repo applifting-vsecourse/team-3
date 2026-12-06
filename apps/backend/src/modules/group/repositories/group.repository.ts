@@ -243,6 +243,7 @@ export class GroupRepository {
       status: group.status,
       admins: group.members.map((member) => member.user),
       viewerMembership,
+      updatedAt: group.updatedAt,
     };
   }
 
@@ -714,22 +715,35 @@ export class GroupRepository {
    * `approvePending`: the group became public, where only joining is approved,
    * so the waiting requests become members in the same write.
    */
+  /**
+   * Writes the change; false, writing nothing, when the group was saved since `expectedUpdatedAt`
+   * (QA-A434): another admin's newer change isn't silently undone.
+   */
   async updateGroup(
     id: string,
     patch: GroupPatch,
-    { approvePending = false } = {},
-  ): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.group.update({ where: { id }, data: patch }),
-      ...(approvePending
-        ? [
-            this.prisma.groupMember.updateMany({
-              where: { groupId: id, status: 'pending' },
-              data: { status: 'active' },
-            }),
-          ]
-        : []),
-    ]);
+    {
+      approvePending = false,
+      expectedUpdatedAt,
+    }: { approvePending?: boolean; expectedUpdatedAt?: Date } = {},
+  ): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.group.updateMany({
+        where: {
+          id,
+          ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}),
+        },
+        data: patch,
+      });
+      if (count === 0) return false;
+      if (approvePending) {
+        await tx.groupMember.updateMany({
+          where: { groupId: id, status: 'pending' },
+          data: { status: 'active' },
+        });
+      }
+      return true;
+    });
   }
 }
 

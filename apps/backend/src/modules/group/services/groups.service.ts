@@ -185,14 +185,23 @@ export class GroupsService {
     id: string,
     patch: GroupPatch,
     userId: string,
+    expectedUpdatedAt?: Date,
   ): Promise<GroupDetail> {
     const group = await this.getActiveGroup(id);
     await this.assertAdmin(id, userId, 'Skupinu může upravit jen její správce');
     await this.assertCatalogHas(patch);
-    await this.groupRepository.updateGroup(id, patch, {
+    const isSaved = await this.groupRepository.updateGroup(id, patch, {
       // in a public group only joining is approved, so nobody is left waiting
       approvePending: group.type === 'closed' && patch.type === 'public',
+      expectedUpdatedAt,
     });
+    if (!isSaved) {
+      throw new ConflictException({
+        code: 'GROUP_CHANGED_MEANWHILE',
+        message:
+          'Skupinu mezitím upravil jiný správce. Načti stránku znovu a své změny udělej ještě jednou.',
+      });
+    }
     return this.getGroup(id, userId);
   }
 

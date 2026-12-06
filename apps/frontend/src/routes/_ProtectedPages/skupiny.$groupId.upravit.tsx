@@ -75,7 +75,8 @@ function EditGroupPage() {
               errorMessage={updateGroup.error?.message}
               onSubmit={(input, image) =>
                 updateGroup.mutate(
-                  { input, image },
+                  // another admin's newer save isn't silently undone (QA-A434)
+                  { input, image, expectedUpdatedAt: group.updatedAt },
                   {
                     onSuccess: ({ imageError }) => {
                       if (imageError) {
