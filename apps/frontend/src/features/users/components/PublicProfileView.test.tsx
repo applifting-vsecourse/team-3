@@ -266,7 +266,7 @@ describe("friends on the public profile (#307, Figma B-07f, B-07g)", () => {
       "Běh",
     ])
     expect(
-      screen.getByText("Jen nadcházející akce, které jsou přístupné i tobě."),
+      screen.getByText("Jen akce, které ještě neskončily a jsou přístupné i tobě."),
     ).toBeInTheDocument()
     expect(upcoming().querySelector(".highlight-keyword")).toHaveTextContent("jde")
   })

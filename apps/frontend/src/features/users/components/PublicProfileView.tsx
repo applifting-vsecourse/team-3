@@ -319,7 +319,7 @@ function UpcomingEvents({
             ))}
           </ul>
           <p className="text-sm text-muted-foreground">
-            Jen nadcházející akce, které jsou přístupné i tobě.
+            Jen akce, které ještě neskončily a jsou přístupné i tobě.
           </p>
         </>
       )}
