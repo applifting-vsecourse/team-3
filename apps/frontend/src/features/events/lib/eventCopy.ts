@@ -96,7 +96,3 @@ export function copiedPhotoType(servedType: string, imageKey: string): string {
   const extension = imageKey.includes(".") ? imageKey.split(".").pop()!.toLowerCase() : ""
   return EXTENSION_TYPES[extension] ?? "image/jpeg"
 }
-
-/** The forms that create an event: „Pořádá“ switches between them and carries the draft (QA-11). */
-export const isEventCreatePath = (pathname: string): boolean =>
-  /^\/akce\/nova\/?$/.test(pathname) || /^\/skupiny\/[^/]+\/akce\/nova\/?$/.test(pathname)

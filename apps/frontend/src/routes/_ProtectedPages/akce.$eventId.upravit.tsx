@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { createFileRoute } from "@tanstack/react-router"
 import { toast } from "sonner"
 
@@ -7,7 +6,6 @@ import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
-import { UnsavedChangesGuard } from "@/components/UnsavedChangesGuard/UnsavedChangesGuard"
 import { useCatalog } from "@/hooks/useCatalog"
 import { imageUrl } from "@/lib/image"
 import { FORM, PAGE } from "@/lib/pageLayout"
@@ -33,8 +31,6 @@ export const Route = createFileRoute("/_ProtectedPages/akce/$eventId/upravit")({
 function EditEventPage() {
   const { eventId } = Route.useParams()
   const session = useSession()
-  // something typed and unsaved: leaving asks first (QA-A103)
-  const [isDirty, setIsDirty] = useState(false)
   const viewerId = session.isPending ? undefined : (session.user?.id ?? null)
   const { event, isPending, isNotFound, membersOnlyGroupId, error } = useEventDetail(
     eventId,
@@ -50,7 +46,6 @@ function EditEventPage() {
   return (
     <>
       <Seo title="Upravit akci" />
-      <UnsavedChangesGuard isDirty={isDirty} />
       <PageBand
         title="Upravit akci"
         description={event?.title}
@@ -96,7 +91,6 @@ function EditEventPage() {
                 </Alert>
               ) : null}
               <EventForm
-                onDirtyChange={setIsDirty}
                 mode="edit"
                 catalog={catalog}
                 approvedCount={event.approvedCount}
