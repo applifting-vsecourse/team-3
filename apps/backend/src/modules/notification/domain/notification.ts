@@ -141,7 +141,8 @@ export type Notification =
       type: 'group-request-decided';
       groupId: string;
       userId: string;
-      outcome: 'approved' | 'rejected' | 'admin';
+      /** `ended`: the group was deactivated with the request waiting (QA-A097). */
+      outcome: 'approved' | 'rejected' | 'admin' | 'ended';
     }
   /**
    * A member hears an admin removed them from the group, or blocked them —

@@ -9,10 +9,12 @@ import { stubResizableWindow } from "@/test/stubResizableWindow"
 
 import { GroupManagement } from "@/features/groups/components/GroupManagement"
 
-const { api } = vi.hoisted(() => ({
+const { api, toast } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn() },
 }))
 vi.mock("@/lib/api-client", () => ({ api }))
+vi.mock("sonner", () => ({ toast }))
 
 // Figma D-07: Tomáš's group with two requests and five members
 const members = {
@@ -69,6 +71,7 @@ afterEach(() => {
 })
 
 beforeEach(() => {
+  vi.clearAllMocks()
   api.get.mockReset().mockReturnValue({ json: () => Promise.resolve(members) })
   api.post.mockReset().mockResolvedValue(undefined)
 })
@@ -95,6 +98,12 @@ describe("GroupManagement", () => {
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("groups/g-florbal/members/u-ondrej/admin"),
     )
+    // said once it went through, whatever the refetched page shows (QA-A331)
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Správcem skupiny je teď Ondřej Procházka"),
+    )
+    // the members aren't asked for again: no admin any more, the API would answer 403
+    expect(api.get).toHaveBeenCalledTimes(1)
   })
 
   it("„Ponechat“ hands nothing over", async () => {
@@ -395,6 +404,16 @@ describe("GroupManagement", () => {
     await renderManagement()
 
     expect(await screen.findByText("Žádné žádosti o členství teď nečekají.")).toBeInTheDocument()
+  })
+
+  it("nothing waiting: a phone opens on the members, not an empty „Žádosti (0)“ (QA-A287)", async () => {
+    api.get.mockReturnValue({ json: () => Promise.resolve({ ...members, requests: [] }) })
+    await renderManagement()
+
+    expect(await screen.findByRole("tab", { name: "Členové (2)" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    )
   })
 
   it("the name of each applicant and member leads to their public profile (#289)", async () => {
