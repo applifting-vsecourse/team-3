@@ -4,20 +4,23 @@ import { AuthModule } from '@/shared/auth/auth.module';
 import { Module } from '@nestjs/common';
 import { AdminDirectoryController } from './controllers/admin-directory.controller';
 import { AdminEventsController } from './controllers/admin-events.controller';
+import { AdminRatingsController } from './controllers/admin-ratings.controller';
 import { AdminReportsController } from './controllers/admin-reports.controller';
 import { AdminUsersController } from './controllers/admin-users.controller';
 import { AdminDirectoryRepository } from './repositories/admin-directory.repository';
 import { EventModerationRepository } from './repositories/event-moderation.repository';
+import { RatingModerationRepository } from './repositories/rating-moderation.repository';
 import { ReportModerationRepository } from './repositories/report-moderation.repository';
 import { UserModerationRepository } from './repositories/user-moderation.repository';
 import { AdminDirectoryService } from './services/admin-directory.service';
 import { EventModerationService } from './services/event-moderation.service';
+import { RatingModerationService } from './services/rating-moderation.service';
 import { ReportModerationService } from './services/report-moderation.service';
 import { UserModerationService } from './services/user-moderation.service';
 
 /**
  * The superadmin (#308, B-063): deactivating and restoring events, blocking users,
- * the queue of reports (#542, B-062) and „Akce a lidé“ (#353). `/api/admin/*`, all behind
+ * deleting ratings, the queue of reports (#542, B-062) and „Akce a lidé“ (#353). `/api/admin/*`, all behind
  * `AdminGuard`.
  */
 @Module({
@@ -27,6 +30,7 @@ import { UserModerationService } from './services/user-moderation.service';
   controllers: [
     AdminEventsController,
     AdminUsersController,
+    AdminRatingsController,
     AdminReportsController,
     AdminDirectoryController,
   ],
@@ -35,6 +39,8 @@ import { UserModerationService } from './services/user-moderation.service';
     EventModerationRepository,
     UserModerationService,
     UserModerationRepository,
+    RatingModerationService,
+    RatingModerationRepository,
     ReportModerationService,
     ReportModerationRepository,
     AdminDirectoryService,

@@ -8,6 +8,7 @@ import {
   UserModerationDecision,
   UserModerationRefusal,
 } from '@/modules/admin/domain/user-moderation';
+import type { ReportTarget } from '@/modules/admin/repositories/report-resolution';
 import { UserModerationRepository } from '@/modules/admin/repositories/user-moderation.repository';
 import {
   BadRequestException,
@@ -52,6 +53,7 @@ export class UserModerationService {
     adminId: string,
     reason: string,
     now: Date = new Date(),
+    alsoResolves: readonly ReportTarget[] = [],
   ): Promise<void> {
     const checked = moderationReason(reason);
     if (!checked.ok) {
@@ -67,6 +69,7 @@ export class UserModerationService {
         checked.reason,
         now,
         decideBlock,
+        alsoResolves,
       ),
     );
   }

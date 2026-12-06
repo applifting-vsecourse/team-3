@@ -3,6 +3,10 @@ import {
   BlockState,
   UserModerationDecision,
 } from '@/modules/admin/domain/user-moderation';
+import {
+  closeOpenReports,
+  type ReportTarget,
+} from '@/modules/admin/repositories/report-resolution';
 import { Injectable } from '@nestjs/common';
 
 type Decide = (state: BlockState) => UserModerationDecision;
@@ -16,13 +20,18 @@ type Decide = (state: BlockState) => UserModerationDecision;
 export class UserModerationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Blocks the user, ends their sessions and writes `block_user` with the reason. */
+  /**
+   * Blocks the user, ends their sessions, writes `block_user` with the reason and resolves the
+   * open reports of the profile (#71), and of `alsoResolves`: the event, group or rating whose
+   * reports led to blocking its organizer, admin or author („Zablokovat organizátora“).
+   */
   async blockUser(
     userId: string,
     adminId: string,
     reason: string,
     now: Date,
     decide: Decide,
+    alsoResolves: readonly ReportTarget[] = [],
   ): Promise<UserModerationDecision | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
@@ -49,6 +58,13 @@ export class UserModerationRepository {
           adminId,
         },
       });
+      await closeOpenReports(
+        tx,
+        [{ targetType: 'user', targetId: userId }, ...alsoResolves],
+        'resolved',
+        adminId,
+        now,
+      );
       return decision;
     });
   }

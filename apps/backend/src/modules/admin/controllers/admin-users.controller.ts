@@ -46,7 +46,8 @@ export class AdminUsersController {
   @HttpCode(204)
   @ApiOperation({
     summary:
-      'Block the user with a reason: their sessions end and every signed-in action is 403 USER_BLOCKED; written to the history as block_user.',
+      'Block the user with a reason: their sessions end and every signed-in action is 403 USER_BLOCKED; written to the history as block_user. ' +
+      'Resolves the open reports of the profile and of `report`, the event, group or rating the block comes from (#71).',
   })
   @ApiResponse({ status: 204, description: 'Blocked' })
   @ApiResponse({ status: 400, description: 'Missing or too long reason' })
@@ -61,7 +62,13 @@ export class AdminUsersController {
     @Body() body: BlockUserDto,
     @User() user: Identity,
   ): Promise<void> {
-    await this.moderation.blockUser(id, user.id, body.reason);
+    await this.moderation.blockUser(
+      id,
+      user.id,
+      body.reason,
+      new Date(),
+      body.report ? [body.report] : [],
+    );
   }
 
   @Post('users/:id/unblock')

@@ -72,6 +72,8 @@ const inMemory = (
     Promise.resolve(writeMany(args).map(({ id }) => ({ id })))) as never);
   // the group itself: active until deactivated, once (#463)
   prisma.group.updateMany.mockResolvedValue({ count: 1 });
+  // the event's open reports resolved with the deactivation (#71)
+  prisma.report.updateMany.mockResolvedValue({ count: 0 });
   return prisma;
 };
 
