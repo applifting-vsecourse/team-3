@@ -199,6 +199,8 @@ export type GroupEvent = z.infer<typeof groupEventSchema>
 export const groupEventsSchema = z.object({
   upcoming: z.array(groupEventSchema),
   past: z.array(groupEventSchema),
+  /** Members-only events someone outside the group can't see, only how many (QA-A469). */
+  membersOnlyUpcoming: z.number().int().nonnegative().default(0),
 })
 
 /** POST /api/events answers with the detail and the link to share (B-021). */

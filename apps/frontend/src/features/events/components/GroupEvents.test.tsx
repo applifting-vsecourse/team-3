@@ -17,9 +17,15 @@ const aGroupEvent = (overrides: Partial<GroupEvent> = {}): GroupEvent => ({
   ...overrides,
 })
 
-const render = async (events: { upcoming: GroupEvent[]; past: GroupEvent[] }, now?: Date) => {
+const render = async (
+  events: { upcoming: GroupEvent[]; past: GroupEvent[]; membersOnlyUpcoming?: number },
+  now?: Date,
+) => {
   const queryClient = new QueryClient()
-  queryClient.setQueryData(groupEventsQueryOptions("g1", "u-jakub", "active").queryKey, events)
+  queryClient.setQueryData(groupEventsQueryOptions("g1", "u-jakub", "active").queryKey, {
+    membersOnlyUpcoming: 0,
+    ...events,
+  })
   await renderWithRouter(
     <QueryClientProvider client={queryClient}>
       <GroupEvents
@@ -34,6 +40,14 @@ const render = async (events: { upcoming: GroupEvent[]; past: GroupEvent[] }, no
 
 // Figma A-08e (#70)
 describe("GroupEvents", () => {
+  it("someone outside hears of the members-only events, not „nothing planned“ (QA-A469)", async () => {
+    await render({ upcoming: [], past: [], membersOnlyUpcoming: 2 })
+
+    expect(
+      screen.getByText("Skupina má 2 akce jen pro členy. Přidej se a uvidíš je."),
+    ).toBeInTheDocument()
+  })
+
   it("lists the upcoming and the past events; members-only ones say so", async () => {
     await render({
       upcoming: [

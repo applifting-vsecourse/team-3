@@ -460,7 +460,9 @@ export class EventsService {
       ? await this.eventRepository.findGroupStanding(groupId, viewerId)
       : null;
     // a group that blocked the viewer shows them none of its events (#63)
-    if (standing === 'blocked') return { upcoming: [], past: [] };
+    if (standing === 'blocked') {
+      return { upcoming: [], past: [], membersOnlyUpcoming: 0 };
+    }
     const includeMembersOnly = standing === 'admin' || standing === 'member';
     const query = {
       groupId,
@@ -468,9 +470,12 @@ export class EventsService {
       now,
       limit: GROUP_EVENTS_LIMIT,
     };
-    const [upcoming, past] = await Promise.all([
+    const [upcoming, past, membersOnlyUpcoming] = await Promise.all([
       this.eventRepository.findGroupEvents({ ...query, when: 'upcoming' }),
       this.eventRepository.findGroupEvents({ ...query, when: 'past' }),
+      includeMembersOnly
+        ? Promise.resolve(0)
+        : this.eventRepository.countMembersOnlyUpcoming(groupId, now),
     ]);
     // one query for both sections
     const withRoles = await this.withViewerRoles(
@@ -480,6 +485,7 @@ export class EventsService {
     return {
       upcoming: withRoles.slice(0, upcoming.length),
       past: withRoles.slice(upcoming.length),
+      membersOnlyUpcoming,
     };
   }
 

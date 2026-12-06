@@ -19,6 +19,7 @@ import {
   MessageInput,
   MessageRefusal,
 } from '@/modules/event/domain/event-message';
+import { eventNotOverWhere } from '@/modules/event/domain/event-over';
 import {
   UpdateDecision,
   UpdateRefusal,
@@ -444,6 +445,18 @@ export class EventRepository {
       // the group's events are public or members-only (createEvent)
       visibility: event.visibility === 'members' ? 'members' : 'public',
     }));
+  }
+
+  /** How many upcoming members-only events the group has, for someone outside it (QA-A469). */
+  async countMembersOnlyUpcoming(groupId: string, now: Date): Promise<number> {
+    return this.prisma.event.count({
+      where: {
+        AND: [
+          { groupId, status: 'published', visibility: 'members' },
+          eventNotOverWhere(now),
+        ],
+      },
+    });
   }
 
   /**
