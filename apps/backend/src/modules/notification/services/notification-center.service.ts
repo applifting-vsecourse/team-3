@@ -16,6 +16,8 @@ import {
   NotificationWaitingRepository,
   WaitingNotification,
 } from '@/modules/notification/repositories/notification-waiting.repository';
+import { Person, toPerson } from '@/modules/person/domain/person-name';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 /** How many the centre shows at once, and a page of the history (docs/navrh-upozorneni.md › Chování centra). */
@@ -47,7 +49,17 @@ export type Centre = {
 
 /** A „Čeká na tebe“ row: what its buttons decide (N13, #596); null = only a link. */
 export type WaitingItem = CentreItem & {
-  decision: (WaitingDecision & { name: string }) | null;
+  decision: CentreDecision | null;
+};
+
+/**
+ * Whose request, to what. Who asked as the user may see them (#346): the nickname, the full name
+ * only when close — a friend-to-be isn't yet. `recruitingPaused`: a rejected applicant to a group
+ * may ask again only once it recruits (#606).
+ */
+export type CentreDecision = Omit<WaitingDecision, 'userId'> & {
+  person: Person;
+  recruitingPaused: boolean;
 };
 
 /** The bell (#596): its number counts what waits for the user, „Označit vše“ every unread. */
@@ -64,6 +76,7 @@ export class NotificationCenterService {
   constructor(
     private readonly repository: NotificationCenterRepository,
     private readonly waitingRepository: NotificationWaitingRepository,
+    private readonly personNames: PersonNameService,
   ) {}
 
   /**
@@ -84,13 +97,22 @@ export class NotificationCenterService {
         ? ([] as WaitingNotification[])
         : this.waitingRepository.findWaiting(userId, now),
     ]);
+    const close = await this.personNames.closeTo(
+      userId,
+      waiting.flatMap(({ decision }) => (decision ? [decision.person.id] : [])),
+    );
     return {
       items: rows.slice(0, NOTIFICATION_LIST_LIMIT).map(toItem),
       unreadCount,
       hasMore: rows.length > NOTIFICATION_LIST_LIMIT,
       waiting: waiting.map(({ decision, ...row }) => ({
         ...toItem(row),
-        decision,
+        decision: decision && {
+          kind: decision.kind,
+          targetId: decision.targetId,
+          person: toPerson(decision.person, close),
+          recruitingPaused: decision.recruitingPaused,
+        },
       })),
       waitingUnreadCount: waiting.filter((row) => row.readAt === null).length,
     };

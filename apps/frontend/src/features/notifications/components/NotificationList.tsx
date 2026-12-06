@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from "react"
+import { useEffect, useId, useRef, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Bell } from "lucide-react"
 
@@ -56,9 +56,23 @@ export function NotificationList({
   const { open, openAux } = useOpenNotification(onNavigate)
   // the panel and the page can both be in the DOM: the headings' ids must differ
   const headingId = useId()
-  // a decided row leaves with its buttons: the focus goes to its list (review #318)
-  const waitingListRef = useRef<HTMLUListElement>(null)
+  // a decided row leaves with its buttons, the last one with its section: the focus goes to
+  // what stays, the whole list (review #318, #705)
+  const listRef = useRef<HTMLDivElement>(null)
   const now = new Date()
+
+  // named, so a screen reader says where the focus came back to after a decision
+  const frame = (content: ReactNode) => (
+    <div
+      ref={listRef}
+      tabIndex={-1}
+      role="region"
+      aria-label="Upozornění"
+      className="flex flex-col rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {content}
+    </div>
+  )
 
   if (query.error) {
     return (
@@ -92,7 +106,7 @@ export function NotificationList({
   }
   const { items, waiting } = query.data
   if (items.length === 0 && waiting.length === 0) {
-    return (
+    return frame(
       <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
         <Bell
           className="size-8 text-muted-foreground"
@@ -102,7 +116,7 @@ export function NotificationList({
         <p className="max-w-75 text-sm text-muted-foreground">
           Až se u tvých akcí, skupin nebo přátel něco stane, dáme ti vědět.
         </p>
-      </div>
+      </div>,
     )
   }
 
@@ -119,21 +133,21 @@ export function NotificationList({
             <WaitingActions
               id={item.id}
               decision={item.decision}
-              fallbackFocusRef={waitingListRef}
+              fallbackFocusRef={listRef}
             />
           ) : null
         }
       />
     ))
-  if (waiting.length === 0) return <ul aria-label="Upozornění">{rows(items)}</ul>
+  if (waiting.length === 0) return frame(<ul aria-label="Upozornění">{rows(items)}</ul>)
 
   const waitingIds = new Set(waiting.map((item) => item.id))
   const others = items.filter((item) => !waitingIds.has(item.id))
   const Heading = headingLevel === 2 ? "h2" : "h3"
   // on the page as „Starší upozornění“ under them; in the panel quieter, under its own heading
   const headingType = headingLevel === 2 ? "type-card-heading" : "text-sm font-semibold"
-  return (
-    <div className="flex flex-col">
+  return frame(
+    <>
       <section aria-labelledby={`${headingId}-waiting`}>
         <Heading
           id={`${headingId}-waiting`}
@@ -141,14 +155,7 @@ export function NotificationList({
         >
           Čeká na tebe ({waiting.length})
         </Heading>
-        <ul
-          ref={waitingListRef}
-          tabIndex={-1}
-          aria-labelledby={`${headingId}-waiting`}
-          className="outline-none"
-        >
-          {rows(waiting)}
-        </ul>
+        <ul aria-labelledby={`${headingId}-waiting`}>{rows(waiting)}</ul>
       </section>
       {others.length > 0 ? (
         <section aria-labelledby={`${headingId}-others`}>
@@ -161,6 +168,6 @@ export function NotificationList({
           <ul>{rows(others)}</ul>
         </section>
       ) : null}
-    </div>
+    </>,
   )
 }

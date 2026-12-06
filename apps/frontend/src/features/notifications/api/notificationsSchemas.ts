@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { personSchema } from "@/lib/person"
+
 /** One upozornění (#86): its short line, where it leads and whether it is read. */
 const notificationSchema = z.object({
   id: z.string(),
@@ -15,14 +17,15 @@ const notificationSchema = z.object({
 export type AppNotification = z.infer<typeof notificationSchema>
 
 /**
- * What the buttons of a „Čeká na tebe“ row decide (N13, #596): whose request (`userId`, by
- * `name`), to what — the event, the group, or for a friendship the person who asked.
+ * What the buttons of a „Čeká na tebe“ row decide (N13, #596): whose request (`person`, named as
+ * the viewer may see them, #346), to what — the event, the group, or for a friendship the person
+ * who asked. `recruitingPaused`: a group that doesn't take new members now (#606).
  */
 const waitingDecisionSchema = z.object({
   kind: z.enum(["event", "group", "friend"]),
   targetId: z.string(),
-  userId: z.string(),
-  name: z.string(),
+  person: personSchema,
+  recruitingPaused: z.boolean().default(false),
 })
 export type WaitingDecision = z.infer<typeof waitingDecisionSchema>
 

@@ -9,6 +9,10 @@ import {
   stillWaiting,
   WaitingDecision,
 } from '@/modules/notification/domain/waiting';
+import {
+  PersonNameRow,
+  personNameSelect,
+} from '@/modules/person/domain/person-name';
 import { Injectable } from '@nestjs/common';
 import { StoredNotification } from './notification-center.repository';
 
@@ -18,9 +22,18 @@ import { StoredNotification } from './notification-center.repository';
  */
 export const WAITING_CANDIDATE_LIMIT = 200;
 
-/** A waiting upozornění with what its buttons decide, and the name of who asked. */
+/**
+ * What a row's buttons decide, with who asked (to be named as the recipient may see them, #346)
+ * and, for a group, whether it recruits now (#606: what a rejected applicant can do).
+ */
+export type StoredDecision = WaitingDecision & {
+  person: PersonNameRow;
+  recruitingPaused: boolean;
+};
+
+/** A waiting upozornění with what its buttons decide. */
 export type WaitingNotification = StoredNotification & {
-  decision: (WaitingDecision & { name: string }) | null;
+  decision: StoredDecision | null;
 };
 
 type Candidate = StoredNotification & {
@@ -61,12 +74,15 @@ export class NotificationWaitingRepository {
     const open = await this.openActions(userId, candidates, now);
     const waiting = stillWaiting(candidates, open);
     const decisions = waiting.map(decisionFor);
-    const names = await this.namesOf(
-      unique(decisions.map((decision) => decision?.userId ?? null)),
-    );
+    const [people, pausedGroups] = await Promise.all([
+      this.peopleOf(unique(decisions.map((d) => d?.userId ?? null))),
+      this.pausedAmong(
+        unique(decisions.map((d) => (d?.kind === 'group' ? d.targetId : null))),
+      ),
+    ]);
     return waiting.map(({ id, type, targetId, text, createdAt, readAt }, i) => {
       const decision = decisions[i];
-      const name = decision ? names.get(decision.userId) : undefined;
+      const person = decision ? people.get(decision.userId) : undefined;
       return {
         id,
         type,
@@ -74,19 +90,40 @@ export class NotificationWaitingRepository {
         text,
         createdAt,
         readAt,
-        decision: decision && name !== undefined ? { ...decision, name } : null,
+        decision:
+          decision && person
+            ? {
+                ...decision,
+                person,
+                recruitingPaused:
+                  decision.kind === 'group' &&
+                  pausedGroups.has(decision.targetId),
+              }
+            : null,
       };
     });
   }
 
-  /** For the rejection's question and the toasts: „Zamítnuto: Jana Nováková“. */
-  private async namesOf(userIds: string[]): Promise<Map<string, string>> {
+  /** Who asked, for the toasts and the rejection's question: „Zamítnuto: Jana N.“. */
+  private async peopleOf(
+    userIds: string[],
+  ): Promise<Map<string, PersonNameRow>> {
     if (userIds.length === 0) return new Map();
     const users = await this.prisma.user.findMany({
       where: { id: { in: userIds } },
-      select: { id: true, name: true },
+      select: { id: true, ...personNameSelect },
     });
-    return new Map(users.map((user) => [user.id, user.name]));
+    return new Map(users.map((user) => [user.id, user]));
+  }
+
+  /** The groups among `groupIds` that don't recruit now (#606). */
+  private async pausedAmong(groupIds: string[]): Promise<ReadonlySet<string>> {
+    if (groupIds.length === 0) return new Set();
+    const groups = await this.prisma.group.findMany({
+      where: { id: { in: groupIds }, recruitingPaused: true },
+      select: { id: true },
+    });
+    return new Set(groups.map((group) => group.id));
   }
 
   private async openActions(

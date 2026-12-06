@@ -116,23 +116,46 @@ describe('NotificationWaitingRepository (N13, #596)', () => {
     prisma.eventWaitlist.findMany.mockResolvedValue([
       { eventId: 'e2', event: free },
     ] as never);
-    prisma.user.findMany.mockResolvedValue([
-      { id: 'jana', name: 'Jana Nováková' },
-      { id: 'petr', name: 'Petr Malý' },
-    ] as never);
+    const jana = { id: 'jana', nickname: 'Jana N.', name: 'Jana Nováková' };
+    const petr = { id: 'petr', nickname: 'Petr M.', name: 'Petr Malý' };
+    prisma.user.findMany.mockResolvedValue([jana, petr] as never);
+    // the group doesn't recruit now (#606)
+    prisma.group.findMany.mockResolvedValue([{ id: 'g1' }] as never);
 
     const waiting = await repository.findWaiting('u1', now);
 
     expect(waiting.map((item) => item.decision)).toEqual([
-      { kind: 'event', targetId: 'e1', userId: 'jana', name: 'Jana Nováková' },
-      { kind: 'group', targetId: 'g1', userId: 'jana', name: 'Jana Nováková' },
-      { kind: 'friend', targetId: 'petr', userId: 'petr', name: 'Petr Malý' },
+      {
+        kind: 'event',
+        targetId: 'e1',
+        userId: 'jana',
+        person: jana,
+        recruitingPaused: false,
+      },
+      {
+        kind: 'group',
+        targetId: 'g1',
+        userId: 'jana',
+        person: jana,
+        recruitingPaused: true,
+      },
+      {
+        kind: 'friend',
+        targetId: 'petr',
+        userId: 'petr',
+        person: petr,
+        recruitingPaused: false,
+      },
       null,
     ]);
     // each asker looked up once
     expect(prisma.user.findMany).toHaveBeenCalledWith({
       where: { id: { in: ['jana', 'petr'] } },
-      select: { id: true, name: true },
+      select: { id: true, nickname: true, name: true },
+    });
+    expect(prisma.group.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['g1'] }, recruitingPaused: true },
+      select: { id: true },
     });
   });
 

@@ -60,6 +60,19 @@ class NotificationItemDto implements CentreItem {
   readAt!: Date | null;
 }
 
+class WaitingPersonDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ example: 'Jana N.' }) nickname!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description:
+      '#346: only when close to me — who asks to my event or group is; who asks for friendship is not yet',
+  })
+  fullName!: string | null;
+}
+
 class WaitingDecisionDto {
   @ApiProperty({ enum: ['event', 'group', 'friend'] })
   kind!: 'event' | 'group' | 'friend';
@@ -67,10 +80,13 @@ class WaitingDecisionDto {
     description: 'The event or the group; for a friendship who asked',
   })
   targetId!: string;
-  @ApiProperty({ description: 'Who asked' })
-  userId!: string;
-  @ApiProperty({ example: 'Jana Nováková', description: 'Who asked, by name' })
-  name!: string;
+  @ApiProperty({ type: WaitingPersonDto, description: 'Who asked' })
+  person!: WaitingPersonDto;
+  @ApiProperty({
+    description:
+      'A group that does not recruit now (#606): a rejected applicant may ask again only later; false for the rest',
+  })
+  recruitingPaused!: boolean;
 }
 
 class WaitingItemDto extends NotificationItemDto implements WaitingItem {

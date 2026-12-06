@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { z } from "zod"
 
 import { api } from "@/lib/api-client"
 
@@ -8,27 +9,43 @@ import type { WaitingDecision } from "@/features/notifications/api/notifications
 export type Answer = "approve" | "reject"
 
 /**
- * The other features' query roots (`eventKeys.all()`, `groupKeys.all()`, `friendsKeys.all()`),
- * which a feature can't import from another: a decided request changes the event's or group's
- * management and the friends' lists.
+ * The other features' query roots (`eventKeys.all()`, `groupKeys.all()`, `friendsKeys.all()`,
+ * the public profile's `["public-users"]`), which a feature can't import from another: a decided
+ * request changes the event's or group's management, the friends' lists and the person's profile.
  */
-const DECIDED_ELSEWHERE = { event: ["events"], group: ["groups"], friend: ["friends"] } as const
+const DECIDED_ELSEWHERE = {
+  event: [["events"]],
+  group: [["groups"]],
+  friend: [["friends"], ["public-users"]],
+} as const
 
-const send = (decision: WaitingDecision, answer: Answer): Promise<unknown> => {
+/** How the viewer stands to the other afterwards (POST /friends/:id, #307). */
+const friendshipAnswerSchema = z.object({ state: z.string() })
+
+/**
+ * Sends the answer. For „Přijmout“ it says whether they are friends now: when the other withdrew
+ * meanwhile, the same request asks them instead (`outgoing`), and the toast must say so.
+ */
+const send = async (decision: WaitingDecision, answer: Answer): Promise<boolean> => {
   const target = encodeURIComponent(decision.targetId)
-  const user = encodeURIComponent(decision.userId)
+  const user = encodeURIComponent(decision.person.id)
   switch (decision.kind) {
     case "event":
-      return api.post(`events/${target}/participants/${answer}`, {
-        json: { userIds: [decision.userId] },
+      await api.post(`events/${target}/participants/${answer}`, {
+        json: { userIds: [decision.person.id] },
       })
+      return false
     case "group":
-      return api.post(`groups/${target}/requests/${user}/${answer}`)
+      await api.post(`groups/${target}/requests/${user}/${answer}`)
+      return false
     case "friend":
-      // „Přijmout“ is asking back, which makes friends (#307); „Zamítnout“ refuses quietly
-      return answer === "approve"
-        ? api.post(`friends/${user}`)
-        : api.patch(`friends/${user}`, { json: { status: "rejected" } })
+      if (answer === "reject") {
+        await api.patch(`friends/${user}`, { json: { status: "rejected" } })
+        return false
+      }
+      return (
+        friendshipAnswerSchema.parse(await api.post(`friends/${user}`).json()).state === "friends"
+      )
   }
 }
 
@@ -37,6 +54,7 @@ const send = (decision: WaitingDecision, answer: Answer): Promise<unknown> => {
  * the same requests as on the event's or group's management and in Parťáci. The upozornění is
  * then read; the row leaves „Čeká na tebe“ and the bell's number goes down. Also after a refusal
  * (decided meanwhile elsewhere) everything is asked again, so the row shows what is true now.
+ * Resolves with whether a friendship came of it.
  */
 export function useWaitingDecision() {
   const queryClient = useQueryClient()
@@ -50,14 +68,17 @@ export function useWaitingDecision() {
       decision: WaitingDecision
       answer: Answer
     }) => {
-      await send(decision, answer)
+      const isFriendNow = await send(decision, answer)
       // decided: nothing left to read in it; a failure here only leaves the dot on
       await api.post(`notifications/${encodeURIComponent(id)}/read`).catch(() => undefined)
+      return isFriendNow
     },
-    onSettled: (_data, _error, { decision }) =>
+    onSettled: (...[, , { decision }]) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: notificationKeys.all() }),
-        queryClient.invalidateQueries({ queryKey: DECIDED_ELSEWHERE[decision.kind] }),
+        ...DECIDED_ELSEWHERE[decision.kind].map((queryKey) =>
+          queryClient.invalidateQueries({ queryKey }),
+        ),
       ]),
   })
 }

@@ -4,6 +4,7 @@ import { toast } from "sonner"
 
 import { RejectRequestDialog } from "@/components/RequestDecision/RejectRequestDialog"
 import { Button } from "@/components/ui/button"
+import { personLabel } from "@/lib/person"
 
 import type { WaitingDecision } from "@/features/notifications/api/notificationsSchemas"
 import { useWaitingDecision, type Answer } from "@/features/notifications/hooks/useWaitingDecision"
@@ -15,15 +16,31 @@ type WaitingActionsProps = {
   fallbackFocusRef: RefObject<HTMLElement | null>
 }
 
-/** What the applicant sees after a rejection, as the management pages say it (Figma D-03a). */
-const rejectionNote = ({ kind, name }: WaitingDecision): string =>
-  kind === "event"
-    ? `${name} uvidí na detailu akce, že žádost byla zamítnuta, a novou na tuhle akci už poslat nepůjde.`
-    : `${name} o členství může požádat znovu.`
+/**
+ * What the applicant sees after a rejection, word for word as the management pages say it
+ * (Figma D-03a; a group that doesn't recruit, #606).
+ */
+const rejectionNote = (decision: WaitingDecision): string => {
+  const name = personLabel(decision.person)
+  if (decision.kind === "event") {
+    return `${name} uvidí na detailu akce, že žádost byla zamítnuta, a novou na tuhle akci už poslat nepůjde.`
+  }
+  return decision.recruitingPaused
+    ? `${name} uvidí na stránce skupiny, že teď nenabírá nové členy. Znovu požádat půjde, až nábor zapneš.`
+    : `${name} uvidí na stránce skupiny zase „Požádat o členství“ a o členství může požádat znovu.`
+}
 
-const doneToast = ({ kind, name }: WaitingDecision, answer: Answer): string => {
+/** The toasts of the management pages and of Parťáci, for the same decisions. */
+const doneToast = (
+  { kind, person }: WaitingDecision,
+  answer: Answer,
+  isFriendNow: boolean,
+): string => {
+  const name = personLabel(person)
   if (kind === "friend") {
-    return answer === "approve" ? `${name} je teď mezi přáteli.` : "Žádost zamítnuta."
+    if (answer === "reject") return "Žádost odmítnuta."
+    // they withdrew meanwhile: the same click asked them instead
+    return isFriendNow ? `${name} je teď mezi přáteli.` : "Žádost odeslána."
   }
   return answer === "approve" ? `Schváleno: ${name}` : `Zamítnuto: ${name}`
 }
@@ -37,15 +54,16 @@ export function WaitingActions({ id, decision, fallbackFocusRef }: WaitingAction
   const decide = useWaitingDecision()
   const [isRejectOpen, setIsRejectOpen] = useState(false)
   const [answering, setAnswering] = useState<Answer | null>(null)
+  const name = personLabel(decision.person)
 
   const answer = (choice: Answer) => {
     setAnswering(choice)
     return decide.mutateAsync({ id, decision, answer: choice }).then(
-      () => {
+      (isFriendNow) => {
         // the list is asked again before this: the row is gone already, or (decided elsewhere
         // meanwhile) still here to try again
         setAnswering(null)
-        toast.success(doneToast(decision, choice))
+        toast.success(doneToast(decision, choice, isFriendNow))
         // the row leaves „Čeká na tebe“ with its buttons: the focus stays in the list
         fallbackFocusRef.current?.focus()
       },
@@ -60,6 +78,12 @@ export function WaitingActions({ id, decision, fallbackFocusRef }: WaitingAction
   const answerQuietly = (choice: Answer) => void answer(choice).catch(() => undefined)
   const isPending = answering !== null
   const shouldAskFirst = decision.kind !== "friend"
+  const spinner = (
+    <Loader2
+      className="size-4 animate-spin"
+      aria-hidden
+    />
+  )
 
   return (
     <div className="flex gap-2 pb-3 pl-5">
@@ -69,12 +93,8 @@ export function WaitingActions({ id, decision, fallbackFocusRef }: WaitingAction
         disabled={isPending}
         onClick={() => (shouldAskFirst ? setIsRejectOpen(true) : answerQuietly("reject"))}
       >
-        {answering === "reject" && !shouldAskFirst ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <X aria-hidden />
-        )}
-        Zamítnout<span className="sr-only">: {decision.name}</span>
+        {answering === "reject" && !shouldAskFirst ? spinner : <X aria-hidden />}
+        Zamítnout<span className="sr-only">: {name}</span>
       </Button>
       <Button
         variant="outline"
@@ -82,13 +102,9 @@ export function WaitingActions({ id, decision, fallbackFocusRef }: WaitingAction
         disabled={isPending}
         onClick={() => answerQuietly("approve")}
       >
-        {answering === "approve" ? (
-          <Loader2 className="size-4 animate-spin" />
-        ) : (
-          <Check aria-hidden />
-        )}
+        {answering === "approve" ? spinner : <Check aria-hidden />}
         {decision.kind === "friend" ? "Přijmout" : "Schválit"}
-        <span className="sr-only">: {decision.name}</span>
+        <span className="sr-only">: {name}</span>
       </Button>
       {shouldAskFirst ? (
         <RejectRequestDialog
