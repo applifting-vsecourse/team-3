@@ -444,7 +444,7 @@ function JoinControl({
             variant="outline"
             label="Stáhnout žádost"
             title="Stáhnout žádost o účast?"
-            description="Organizátor ji pak už neuvidí."
+            description="Organizátor ji pak už nebude moct schválit."
             isPending={isPending}
             onConfirm={change(onLeave)}
           />

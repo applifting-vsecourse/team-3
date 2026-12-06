@@ -209,3 +209,47 @@ export const applyCommonToAll = (rows: readonly ParticipantRow[]): ParticipantRo
         }
       : row,
   )
+/** The ratings saving would send: stars and comment by participant. */
+const ratingsKey = (inputs: ParticipantRatingInput[]): Map<string, string> =>
+  new Map(inputs.map((one) => [one.participantId, `${one.stars}:${one.comment ?? ""}`]))
+
+type UnsavedRatingsArgs = {
+  rows: ParticipantRow[]
+  common: CommonRating
+  participants: RatedParticipant[]
+  lastSaved?: ParticipantRatingInput[] | null
+}
+
+/**
+ * How many ratings leaving the page would lose (#332): the participants whose rating saving would
+ * send differs from what the page shows when it opens again — the ratings as saved, read back as
+ * `initialForm` does. So an untouched page has none (5★ for everyone shown, nothing saved, is what
+ * it opens with again), nor stars changed and put back, nor a comment typed and deleted; a new
+ * common comment counts everyone who follows it. Only what saving would send counts: a
+ * participant left out after a refusal or with a deleted rating isn't sent, so there is nothing of
+ * theirs to lose. `lastSaved` is what was just saved: until the list is read again (an answer that
+ * couldn't be read), that is what the page shows when it opens.
+ */
+export function countUnsavedRatings({
+  rows,
+  common,
+  participants,
+  lastSaved = null,
+}: UnsavedRatingsArgs): number {
+  const reopened = initialForm(participants)
+  const saved = ratingsKey(toInputs(reopened.rows, reopened.common))
+  const justSaved = lastSaved === null ? null : ratingsKey(lastSaved)
+  return [...ratingsKey(toInputs(rows, common))].filter(
+    ([id, rating]) => saved.get(id) !== rating && justSaved?.get(id) !== rating,
+  ).length
+}
+
+/**
+ * What „Odejít bez uložení?“ on D-05 says is lost, by the same count as „Neuloženo: N hodnocení“
+ * (review #604): an organizer rating ten people sees at once whether it is one rating or all.
+ */
+export function unsavedRatingsLossLine(count: number): string {
+  if (count === 1) return "Neuložené hodnocení se ztratí."
+  const word = count >= 2 && count <= 4 ? "neuložená" : "neuložených"
+  return `${count} ${word} hodnocení se ztratí.`
+}

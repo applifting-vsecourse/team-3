@@ -103,7 +103,7 @@ describe('composeEventInApp', () => {
     [
       { type: 'event-hidden', eventId: 'e1', reason: 'Podvodná akce' },
       'event_hidden_organizer',
-      'Akci „Deskovky ve středu“ skryl správce HobbyHubu. Důvod: Podvodná akce',
+      'Akce „Deskovky ve středu“ je skrytá správou HobbyHubu. Důvod: Podvodná akce',
     ],
     [
       { type: 'event-hidden-participants', eventId: 'e1' },
