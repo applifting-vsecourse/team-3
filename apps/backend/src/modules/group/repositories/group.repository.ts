@@ -402,13 +402,35 @@ export class GroupRepository {
    * committed. A request an admin rejected at the same moment is gone
    * already: that ends the same, with nothing freed, not a 500 (S-3,
    * review #400).
+   *
+   * Under the group's lock, as `transferAdmin` (#594, BE-1): of two admins
+   * leaving at once the first writes, and the second counts the admins left
+   * only after it — `null` when this one is the last active admin, nothing
+   * written (the service answers LAST_ADMIN). The check before the call is
+   * only the quick answer; this one decides.
    */
   async leaveGroup(
     groupId: string,
     userId: string,
     at: Date,
-  ): Promise<string[]> {
+  ): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
+      const own = await tx.groupMember.findUnique({
+        where: { groupId_userId: { groupId, userId } },
+        select: { role: true, status: true },
+      });
+      if (own?.role === 'admin' && own.status === 'active') {
+        const others = await tx.groupMember.count({
+          where: {
+            groupId,
+            role: 'admin',
+            status: 'active',
+            userId: { not: userId },
+          },
+        });
+        if (others === 0) return null;
+      }
       const { count } = await tx.groupMember.deleteMany({
         where: { groupId, userId },
       });
