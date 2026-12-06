@@ -89,11 +89,21 @@ describe("ModerationHistory (#71, Figma S-01hd, S-01h)", () => {
       "href",
       "/uzivatele/u1",
     )
-    expect(within(rows[0]!).getByText("„Výhrůžky účastníkům na akci.“")).toBeInTheDocument()
+    expect(rows[0]).toHaveTextContent("Důvod: „Výhrůžky účastníkům na akci.“")
     expect(within(rows[0]!).getAllByText("Platí").length).toBeGreaterThan(0)
     expect(within(rows[1]!).getByText("Zamítnutí nahlášení")).toBeInTheDocument()
-    expect(within(rows[1]!).getByText("bez důvodu")).toBeInTheDocument()
+    expect(rows[1]).toHaveTextContent("Důvod: bez důvodu")
     expect(within(rows[2]!).getAllByText("Vráceno 20. 11. 18:06").length).toBeGreaterThan(0)
+  })
+
+  it("a screen reader hears the column names the header row only shows", async () => {
+    await show()
+
+    const rows = await screen.findAllByRole("listitem")
+    expect(rows[0]).toHaveTextContent("Kdy:")
+    expect(rows[0]).toHaveTextContent("Kdo:")
+    expect(rows[0]).toHaveTextContent("Nahlášení:")
+    expect(rows[0]).toHaveTextContent("Stav: Platí")
   })
 
   it("„Vrátit“ only where it can go back, and it reverts once confirmed", async () => {

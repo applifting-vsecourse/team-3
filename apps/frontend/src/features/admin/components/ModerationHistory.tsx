@@ -241,9 +241,13 @@ function HistoryRow({ item }: { item: HistoryItem }) {
     </span>
   )
   const reason = item.reason ? (
-    <p className="text-sm break-words">„{item.reason}“</p>
+    <p className="text-sm break-words">
+      <ColumnName>Důvod</ColumnName>„{item.reason}“
+    </p>
   ) : (
-    <p className="text-sm text-muted-foreground">bez důvodu</p>
+    <p className="text-sm text-muted-foreground">
+      <ColumnName>Důvod</ColumnName>bez důvodu
+    </p>
   )
   return (
     <li
@@ -254,19 +258,30 @@ function HistoryRow({ item }: { item: HistoryItem }) {
       )}
     >
       {/* desktop: the cells in the columns */}
-      <span className="text-sm max-lg:hidden">{historyTimeLabel(item.at)}</span>
-      <span className="text-sm max-lg:hidden">{item.by.name}</span>
+      <span className="text-sm max-lg:hidden">
+        <ColumnName>Kdy</ColumnName>
+        {historyTimeLabel(item.at)}
+      </span>
+      <span className="text-sm max-lg:hidden">
+        <ColumnName>Kdo</ColumnName>
+        {item.by.name}
+      </span>
       <div className="flex items-start justify-between gap-3">
         <span className="text-sm font-semibold">{actionLabel(item.type)}</span>
         <span className="whitespace-nowrap lg:hidden">
+          <ColumnName>Stav</ColumnName>
           <AdminBadge {...status} />
         </span>
       </div>
       {target}
       {reason}
-      <span className="text-sm max-lg:hidden">{reportCountCell(item.reportCount)}</span>
+      <span className="text-sm max-lg:hidden">
+        <ColumnName>Nahlášení</ColumnName>
+        {reportCountCell(item.reportCount)}
+      </span>
       {/* „Vráceno 20. 11. 18:06“ on one line (Figma S-01hd) */}
       <span className="whitespace-nowrap max-lg:hidden">
+        <ColumnName>Stav</ColumnName>
         <AdminBadge {...status} />
       </span>
       {/* a phone: the meta line with „Vrátit“ beside it */}
@@ -278,6 +293,14 @@ function HistoryRow({ item }: { item: HistoryItem }) {
       </div>
     </li>
   )
+}
+
+/**
+ * The column name for a screen reader: the header row is visual only (aria-hidden),
+ * so without it a row reads as bare „3“, „Platí“.
+ */
+function ColumnName({ children }: { children: string }) {
+  return <span className="sr-only">{children}: </span>
 }
 
 /** „Období ▾“ (Figma S-01hd): the last 7, 30, 90 days or all of it. */
