@@ -118,6 +118,9 @@ describe("labels of a row (#353, Figma S-02)", () => {
     expect(userAttention({ ...user, attention: { reports: 4, targets: 3 } })).toBe(
       "4 nahlášení na 3 cíle",
     )
+    expect(userAttention({ ...user, attention: { reports: 7, targets: 5 } })).toBe(
+      "7 nahlášení na 5 cílů",
+    )
     expect(userAttention({ ...user, attention: { reports: 2, targets: 1 } })).toBe("2 nahlášení")
     expect(
       userAttention({ ...user, blocked: { at: new Date("2026-11-28T08:00:00Z"), by: null } }),

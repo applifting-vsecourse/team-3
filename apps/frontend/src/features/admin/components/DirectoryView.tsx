@@ -252,7 +252,11 @@ function EventsList({ viewerId, search, searchField, panel }: ListProps) {
         />
       )}
       emptyText="Žádná akce neodpovídá hledání a filtru."
-      orderText="nahlášené nahoře, pak nejbližší termín"
+      orderText={
+        chip.filter === "hidden"
+          ? "nahlášené nahoře, pak nejnovější deaktivace"
+          : "nahlášené nahoře, pak nejbližší termín"
+      }
     />
   )
 }
@@ -335,7 +339,11 @@ function UsersList({ viewerId, search, searchField, panel }: ListProps) {
         />
       )}
       emptyText="Nikdo neodpovídá hledání a filtru."
-      orderText="s nahlášením nahoře, pak nejnovější"
+      orderText={
+        chip.filter === "blocked"
+          ? "s nahlášením nahoře, pak nejnovější blokace"
+          : "s nahlášením nahoře, pak nejnovější"
+      }
     />
   )
 }

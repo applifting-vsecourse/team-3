@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
@@ -33,6 +33,7 @@ const eventDetail = {
   createdAt: "2026-11-30T10:00:00.000Z",
   cancelReason: null,
   organizerSince: "2026-10-12T10:00:00.000Z",
+  organizerBlocked: false,
   organizerEvents: 3,
   organizerGroups: 1,
   organizerHidden: [],
@@ -178,6 +179,50 @@ describe("DirectoryView (#353)", () => {
     expect(await within(panel).findByRole("heading", { name: "Zásah" })).toBeInTheDocument()
     expect(panel).not.toHaveTextContent("Rozhodnutí vyřídí")
     responses["admin/events/e1"] = eventDetail
+  })
+
+  it("leaves out the organizer's profile when it is blocked: it isn't public (review #676)", async () => {
+    responses["admin/events/e1"] = { ...eventDetail, organizerBlocked: true }
+    await show({ typ: "akce", id: "e1" })
+
+    const panel = await screen.findByRole("complementary", { name: "Detail" })
+    expect(await within(panel).findByRole("link", { name: "Detail akce" })).toBeInTheDocument()
+    expect(within(panel).queryByRole("link", { name: "Profil organizátora" })).toBeNull()
+    responses["admin/events/e1"] = eventDetail
+  })
+
+  it("says the order of the deactivated: the newest deactivation first (review #676)", async () => {
+    await show({ typ: "akce", stav: "deaktivovane" })
+
+    expect(
+      await screen.findByText(/nahlášené nahoře, pak nejnovější deaktivace/),
+    ).toBeInTheDocument()
+  })
+
+  it("goes back to the last page when the one in the URL is past the end (review #676)", async () => {
+    responses["admin/events"] = { ...page([]), total: 21, page: 9 }
+    const { router } = await show({ typ: "akce", strana: 9 })
+
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ strana: 2 }))
+    expect(screen.queryByText("Žádná akce neodpovídá hledání a filtru.")).toBeNull()
+    responses["admin/events"] = page([event])
+  })
+
+  it("says the API's reason when it refuses, with no retry: it isn't the connection (review #676)", async () => {
+    api.get.mockImplementation((path: string) => ({
+      json: () =>
+        path === "admin/events"
+          ? Promise.reject(
+              Object.assign(new Error("Správa je jen pro dospělé."), {
+                response: { status: 403 },
+              }),
+            )
+          : Promise.resolve(responses[path]),
+    }))
+    await show({ typ: "akce" })
+
+    expect(await screen.findByText("Správa je jen pro dospělé.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Zkusit znovu" })).toBeNull()
   })
 
   it("says so when nothing matches", async () => {
