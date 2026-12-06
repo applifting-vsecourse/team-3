@@ -262,7 +262,6 @@ export class GroupInviteRepository {
     return member?.status ?? null;
   }
 
-  /** Personal invites created for the group since a moment, revoked and used ones too. */
   /** The invites by e-mail this person sent since then, in any group (QA-A024). */
   async countSenderEmailInvitesSince(
     createdById: string,
@@ -273,6 +272,7 @@ export class GroupInviteRepository {
     });
   }
 
+  /** Personal invites created for the group since a moment, revoked and used ones too. */
   async countEmailInvitesSince(groupId: string, since: Date): Promise<number> {
     return this.prisma.groupEmailInvite.count({
       where: { groupId, createdAt: { gte: since } },
