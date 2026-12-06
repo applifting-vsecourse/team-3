@@ -1,11 +1,12 @@
 import { z } from "zod"
 
 /**
- * `/platba?produkt=plus|topovani|propagace&akce=<eventId>` (#354): what is bought, and the event
- * whose dialog the payment came from (#69, #104). Anything else is Plus without an event.
+ * `/platba?produkt=plus|plus-rocne|topovani|propagace&akce=<eventId>` (#354): what is bought (a
+ * month or a year of Plus, a topping, a promotion), and the event whose dialog the payment came
+ * from (#69, #104). Anything else is a month of Plus without an event.
  */
 export const paymentSearchSchema = z.object({
-  produkt: z.enum(["plus", "topovani", "propagace"]).optional().catch(undefined),
+  produkt: z.enum(["plus", "plus-rocne", "topovani", "propagace"]).optional().catch(undefined),
   akce: z.string().min(1).max(64).optional().catch(undefined),
   /**
    * The dialog's tab the payment started from (#104): Plus bought from „Propagovat“ comes back

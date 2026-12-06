@@ -178,7 +178,10 @@ enum ModerationActionType {
 
 /// B-070
 enum PaymentType {
+  /// měsíc tarifu Plus
   subscription
+  /// rok tarifu Plus (#354): 12 kalendářních měsíců
+  subscription_year
   /// jedno dokoupené topování (#69); název zůstal z B-070
   promotion
   /// jedna dokoupená propagace akce (#104)

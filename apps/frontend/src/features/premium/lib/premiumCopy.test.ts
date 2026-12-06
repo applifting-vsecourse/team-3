@@ -5,6 +5,8 @@ import {
   formatPrice,
   formatToppingEnd,
   plusMonthSentence,
+  plusPriceLabel,
+  plusYearSavingLabel,
   productFromSearch,
   promotionsLeftLabel,
   toppingDaysLabel,
@@ -75,6 +77,8 @@ describe("premium copy (#354, #69)", () => {
     expect(productFromSearch("topovani")).toBe("topping")
     expect(productFromSearch("propagace")).toBe("promotion")
     expect(productFromSearch("plus")).toBe("plus")
+    expect(productFromSearch("plus-rocne")).toBe("plus_year")
+    expect(productFromSearch("cokoli")).toBe("plus")
   })
 
   it("how long a topping lasts: 1 den, 2–4 dny, 5 dní (review #567)", () => {
@@ -100,6 +104,22 @@ describe("premium copy (#354, #69)", () => {
     expect(plusMonthSentence(new Date("2026-12-29T10:00:00Z"))).toBe(
       "Prodlouží Plus o měsíc po 29. 12. 2026, sám se neobnoví",
     )
+  })
+
+  it("a year of Plus (#354): a year from paying, or after the running period", () => {
+    expect(plusMonthSentence(null, "plus_year")).toBe("Platí rok od zaplacení, sám se neobnoví")
+    expect(plusMonthSentence(new Date("2026-12-29T10:00:00Z"), "plus_year")).toBe(
+      "Prodlouží Plus o rok po 29. 12. 2026, sám se neobnoví",
+    )
+  })
+
+  it("what a year saves, from the API's prices", () => {
+    const prices = { plus: 99, plus_year: 990, topping: 49, promotion: 99 }
+    expect(plusYearSavingLabel(prices)).toBe("2 měsíce zdarma")
+    expect(plusYearSavingLabel({ ...prices, plus_year: 99 * 11 })).toBe("1 měsíc zdarma")
+    expect(plusYearSavingLabel({ ...prices, plus_year: 99 * 7 })).toBe("5 měsíců zdarma")
+    expect(plusYearSavingLabel({ ...prices, plus_year: 99 * 12 })).toBeNull()
+    expect(plusPriceLabel("plus_year", prices)).toBe("990\u00a0Kč ročně")
   })
 })
 

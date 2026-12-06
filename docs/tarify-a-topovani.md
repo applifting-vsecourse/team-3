@@ -13,7 +13,7 @@ PREMIUM_ENABLED=true
 VITE_PREMIUM_ENABLED=true
 ```
 
-Po změně jsou potřeba migrace `20261130140000_premium_toppings` a `20261204000000_event_promotions` (`pnpm backend prisma:migrations:run`, `pnpm dev` ji pustí sám) a restart obou serverů (Vite čte `VITE_` proměnné při startu).
+Po změně jsou potřeba migrace `20261130140000_premium_toppings`, `20261204000000_event_promotions` a `20261206020000_payment_type_subscription_year` (`pnpm backend prisma:migrations:run`, `pnpm dev` ji pustí sám) a restart obou serverů (Vite čte `VITE_` proměnné při startu).
 
 ## Staging
 
@@ -28,5 +28,6 @@ Backend dostane `PREMIUM_ENABLED`, frontend `VITE_PREMIUM_ENABLED` ze stejné pr
 
 - **Platba je simulovaná, nic se neplatí.** Projde jen testovací karta `4242 4242 4242 4242`, platnost libovolná budoucí (např. `12/34`), CVC libovolné tři číslice. `4000 0000 0000 0002` banka zamítne. Jiné číslo aplikace odmítne, aby do dema nikdo nezadával svou kartu. Čísla jsou z dokumentace Stripe (https://docs.stripe.com/testing).
 - Údaje z karty se nikde neukládají ani nelogují; v databázi je jen platba (částka, typ, stav).
-- Průchod: Můj profil › Tarif › Zobrazit tarify › Pořídit Plus › zaplatit → v profilu Plus a 3 topování. Na detailu vlastní akce „Topovat akci“ › Potvrdit → akce je v seznamu Akce s lokalitou a na úvodní stránce té lokality první se štítkem „Topováno“. Bez topování dialog nabídne Plus nebo jedno topování; po zaplacení se vrátí na detail s otevřeným dialogem.
+- Průchod: Můj profil › Tarif › Zobrazit tarify › Měsíčně / Ročně › Pořídit Plus › zaplatit → v profilu „Plus do …“ a 3 topování. Ročně (990 Kč, návrh pro PO) prodlouží Plus o 12 kalendářních měsíců, měsíčně (99 Kč) o jeden; volba jde přepnout i na stránce platby.
+- Po zaplacení přijde e-mail „Platba proběhla“: co se koupilo, částka a u Plus do kdy platí, s poznámkou, že platba byla simulovaná. Lokálně bez `RESEND_API_KEY` a SMTP ho backend jen vypíše do konzole. Opakované potvrzení stejné platby druhý e-mail nepošle a nepovedené odeslání platbu nezruší (jen varování v logu). Na detailu vlastní akce „Topovat akci“ › Potvrdit → akce je v seznamu Akce s lokalitou a na úvodní stránce té lokality první se štítkem „Topováno“. Bez topování dialog nabídne Plus nebo jedno topování; po zaplacení se vrátí na detail s otevřeným dialogem.
 - Propagace (#104): na detailu vlastní akce „Zviditelnit akci“ › záložka „Propagovat“ (u akce, které chybí lidé, je otevřená jako první) › Propagovat. Plus má 1 propagaci měsíčně, jinak jde jedna koupit za 99 Kč. Lidé, kteří mají aktivitu akce v zájmech a domovskou lokalitu do 25 km, ji 3 dny vidí na úvodní stránce své lokality v „Podle tvých zájmů“ (případně „Kousek od tebe“) se štítkem „Propagováno“ a dostanou upozornění „Propagovaná akce podle tvých zájmů kousek od tebe: …“ (nejvýš 200 nejbližších). E-mail jen se zapnutým „Propagované akce v okolí“ v nastavení e-mailů (výchozí vypnutý) a nejvýš jeden za 7 dní. Upozornění a e-maily posílá plánovač hned po propagaci a pak každých 15 minut.

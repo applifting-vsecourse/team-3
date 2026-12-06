@@ -1,7 +1,12 @@
 import {
   nextRefillAt,
+  PAYMENT_TYPE_OF,
   planOf,
+  plusMonthsOf,
   plusValidUntilAfterPayment,
+  PRICES,
+  PRODUCTS,
+  productOf,
   pragueMonthOf,
   startOfNextPragueMonth,
   startOfPragueMonth,
@@ -80,6 +85,43 @@ describe('plusValidUntilAfterPayment', () => {
     expect(
       plusValidUntilAfterPayment(null, at('2027-01-31T10:00:00.000Z')),
     ).toEqual(at('2027-02-28T10:00:00.000Z'));
+  });
+
+  it('a year: 12 calendar months from now', () => {
+    expect(plusValidUntilAfterPayment(null, now, 12)).toEqual(
+      at('2027-11-29T10:00:00.000Z'),
+    );
+  });
+
+  it('a year paid early: from the end of the running period, no day lost', () => {
+    expect(
+      plusValidUntilAfterPayment(at('2026-12-10T08:00:00.000Z'), now, 12),
+    ).toEqual(at('2027-12-10T08:00:00.000Z'));
+  });
+
+  it('a year from 29. 2. ends on 28. 2.', () => {
+    expect(
+      plusValidUntilAfterPayment(null, at('2028-02-29T10:00:00.000Z'), 12),
+    ).toEqual(at('2029-02-28T10:00:00.000Z'));
+  });
+});
+
+describe('products and payment types (#354)', () => {
+  it('every product maps to its own type and back', () => {
+    for (const product of PRODUCTS) {
+      expect(productOf(PAYMENT_TYPE_OF[product])).toBe(product);
+    }
+  });
+
+  it('a month of Plus adds 1 month, a year 12, a topping or promotion none', () => {
+    expect(plusMonthsOf('subscription')).toBe(1);
+    expect(plusMonthsOf('subscription_year')).toBe(12);
+    expect(plusMonthsOf('promotion')).toBe(0);
+    expect(plusMonthsOf('event_promotion')).toBe(0);
+  });
+
+  it('a year costs ten months: 2 months free', () => {
+    expect(PRICES.plus_year).toBe(PRICES.plus * 10);
   });
 });
 
