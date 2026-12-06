@@ -55,8 +55,8 @@ describe("blockConsequences (#71, Figma S-02b „Co se stane“)", () => {
 describe("cancelHint", () => {
   it("says who gets the e-mail only when someone does", () => {
     expect(cancelHint(23)).toBe(
-      "E-mail o zrušení dostanou všichni přihlášení (23 lidí). Zrušení se s odblokováním nevrátí.",
+      "e-mail o zrušení dostanou všichni přihlášení (23 lidí). Zrušení se s odblokováním nevrátí.",
     )
-    expect(cancelHint(0)).toBe("Zrušení se s odblokováním nevrátí.")
+    expect(cancelHint(0)).toBe("zrušení se s odblokováním nevrátí.")
   })
 })

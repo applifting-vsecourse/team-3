@@ -69,9 +69,9 @@ export function blockConsequences(preview: BlockPreview): string[] {
   return lines
 }
 
-/** „Zrušit – …“: who gets the e-mail, when anyone does. */
+/** „Zrušit – …“: who gets the e-mail, when anyone does; lower case after the dash. */
 export function cancelHint(signedUp: number): string {
-  const mail =
-    signedUp > 0 ? `E-mail o zrušení dostanou všichni přihlášení (${peopleLabel(signedUp)}). ` : ""
-  return `${mail}Zrušení se s odblokováním nevrátí.`
+  return signedUp > 0
+    ? `e-mail o zrušení dostanou všichni přihlášení (${peopleLabel(signedUp)}). Zrušení se s odblokováním nevrátí.`
+    : "zrušení se s odblokováním nevrátí."
 }
