@@ -18,6 +18,30 @@ describe("Header", () => {
     expect(screen.getByRole("link", { name: "Moje" })).toHaveAttribute("href", "/moje")
   })
 
+  // Adela's design (#353): the superadmin's Správa with the waiting reports
+  it("offers „Správa“ with its open reports to the superadmin only", async () => {
+    const { rerender } = await renderWithRouter(
+      <Header
+        userMenu={null}
+        isSignedIn
+        admin={{ openReports: 3 }}
+      />,
+    )
+
+    expect(screen.getByRole("link", { name: "Správa, 3 nahlášení" })).toHaveAttribute(
+      "href",
+      "/sprava",
+    )
+
+    rerender(
+      <Header
+        userMenu={null}
+        isSignedIn
+      />,
+    )
+    expect(screen.queryByRole("link", { name: /Správa/ })).not.toBeInTheDocument()
+  })
+
   it("not to a visitor", async () => {
     await renderWithRouter(<Header userMenu={null} />)
 
