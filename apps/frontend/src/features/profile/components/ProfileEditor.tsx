@@ -243,9 +243,11 @@ export function ProfileEditor({
           ...(changed("firstName") ? { firstName } : {}),
           ...(changed("lastName") ? { lastName } : {}),
           ...(onboarding || changed("bio") ? { bio } : {}),
-          ...(changed("photoVisibility") ? { photoVisibility } : {}),
-          ...(changed("bioVisibility") ? { bioVisibility } : {}),
-          ...(changed("pastEventsVisibility") ? { pastEventsVisibility } : {}),
+          // the onboarding always says who sees what: a choice brought back after „Zpět“ is the
+          // form's starting value, not a change, and would be dropped (QA-A359)
+          ...(onboarding || changed("photoVisibility") ? { photoVisibility } : {}),
+          ...(onboarding || changed("bioVisibility") ? { bioVisibility } : {}),
+          ...(onboarding || changed("pastEventsVisibility") ? { pastEventsVisibility } : {}),
         },
         photo,
       )
