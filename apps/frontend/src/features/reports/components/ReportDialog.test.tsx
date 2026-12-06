@@ -1,3 +1,4 @@
+import { useRef, useState } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -243,5 +244,45 @@ describe("ReportDialog at a rating without a comment (#67, review #605)", () => 
     expect(screen.queryByRole("button", { name: "Nahlásit uživatele" })).not.toBeInTheDocument()
     await userEvent.keyboard("{Escape}")
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it("closed, it gives the focus back to the menu's button, not to <body> (review #429)", async () => {
+    const client = new QueryClient()
+    function FromMenu() {
+      const [isOpen, setIsOpen] = useState(false)
+      const opener = useRef<HTMLButtonElement>(null)
+      return (
+        <QueryClientProvider client={client}>
+          <button
+            ref={opener}
+            type="button"
+          >
+            Přátelé – možnosti
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsOpen(true)}
+          >
+            Menu item
+          </button>
+          <ReportDialog
+            targetType="user"
+            targetId="u1"
+            label="Nahlásit uživatele"
+            isOpen={isOpen}
+            onOpenChange={setIsOpen}
+            returnFocusTo={opener}
+          />
+        </QueryClientProvider>
+      )
+    }
+    render(<FromMenu />)
+
+    await userEvent.click(screen.getByRole("button", { name: "Menu item" }))
+    await userEvent.keyboard("{Escape}")
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Přátelé – možnosti" })).toHaveFocus(),
+    )
   })
 })

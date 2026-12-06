@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useState, type RefObject } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Flag, Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
@@ -88,6 +88,11 @@ type ReportDialogProps = {
    */
   isOpen?: boolean
   onOpenChange?: (isOpen: boolean) => void
+  /**
+   * Opened from a menu, whose item is gone once the dialog closes: the focus goes back here, to
+   * the menu's button, not to <body> (review #429).
+   */
+  returnFocusTo?: RefObject<HTMLElement | null>
 }
 
 /**
@@ -108,6 +113,7 @@ export function ReportDialog({
   className,
   isOpen: isOpenFromOutside,
   onOpenChange,
+  returnFocusTo,
 }: ReportDialogProps) {
   const id = useId()
   const [isOwnOpen, setIsOwnOpen] = useState(false)
@@ -151,7 +157,16 @@ export function ReportDialog({
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={
+          returnFocusTo
+            ? (event) => {
+                event.preventDefault()
+                returnFocusTo.current?.focus()
+              }
+            : undefined
+        }
+      >
         {sent ? (
           <>
             <DialogHeader>
