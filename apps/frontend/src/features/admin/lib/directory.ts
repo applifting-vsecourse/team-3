@@ -3,6 +3,7 @@ import { z } from "zod"
 import { occupancyCount } from "@/lib/occupancy"
 
 import type {
+  AdminUserDetail,
   DirectoryEvent,
   DirectoryGroup,
   DirectoryUser,
@@ -132,6 +133,38 @@ export const userAttention = (user: DirectoryUser): string | null => {
   }
   if (user.blocked) return interventionLabel("Blokace", user.blocked)
   return null
+}
+
+/**
+ * Figma S-02ud: „Nahlášení míří na akci a skupinu, které pořádá – rozhodneš u nich, nebo blokací
+ * vyřídíš všechna 4.“ What else of the user's is reported besides the profile; the count is all
+ * the block resolves (#71). Null when only the profile is reported, or nothing.
+ */
+export const answeredLine = (
+  user: Pick<AdminUserDetail, "attention" | "runs" | "reports">,
+): string | null => {
+  if (!user.attention) return null
+  const reported = user.runs.filter((run) => run.openReports > 0)
+  const events = reported.filter((run) => run.type === "event").length
+  const groups = reported.length - events
+  const onRuns = reported.reduce((sum, run) => sum + run.openReports, 0)
+  const onRatings = user.attention.reports - onRuns - user.reports.length
+  const runs = [
+    events === 0 ? null : events === 1 ? "akci" : countLabel(events, ["akci", "akce", "akcí"]),
+    groups === 0
+      ? null
+      : groups === 1
+        ? "skupinu"
+        : countLabel(groups, ["skupinu", "skupiny", "skupin"]),
+  ].filter(Boolean)
+  const parts = [
+    runs.length > 0 ? `${runs.join(" a ")}, které pořádá` : null,
+    onRatings > 0 ? "hodnocení, která napsal(a)" : null,
+  ].filter(Boolean)
+  if (parts.length === 0) return null
+  return `Nahlášení míří na ${parts.join(", a na ")} – rozhodneš u nich, nebo blokací vyřídíš ${
+    user.attention.reports === 1 ? "i to" : `všechna ${user.attention.reports}`
+  }.`
 }
 
 /** „3 akce · 1 skupina“, „0 akcí“. */

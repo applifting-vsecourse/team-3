@@ -23,6 +23,8 @@ import { HideEventDialog } from "@/features/events/components/HideEventDialog"
 import { ReasonDialog } from "@/features/events/components/ReasonDialog"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
 
+import { DismissDecision } from "./-sprava/ReportDecisions"
+
 export const Route = createFileRoute("/_ProtectedPages/sprava_/akce-a-lide")({
   component: AdminDirectoryRoute,
   validateSearch: directorySearchSchema,
@@ -84,7 +86,10 @@ function AdminDirectory({ viewerId, search }: { viewerId: string; search: Direct
   )
 }
 
-/** Deaktivovat akci, or Obnovit for a deactivated one (#308): Správa reads its lists again. */
+/**
+ * Deaktivovat akci, or Obnovit for a deactivated one (#308): Správa reads its lists again. With
+ * open reports on a published event: Deaktivovat akci + Zamítnout, the reports' decision (#71).
+ */
 function EventActions({ event, viewerId }: { event: AdminEventDetail; viewerId: string }) {
   const queryClient = useQueryClient()
   const hide = useHideEvent(event.id, viewerId)
@@ -115,35 +120,53 @@ function EventActions({ event, viewerId }: { event: AdminEventDetail; viewerId: 
       </div>
     )
   }
+  const hideDialog = (
+    <HideEventDialog
+      isMainAction
+      isPending={hide.isPending}
+      onHide={(reason) =>
+        hide.mutateAsync(reason).then(
+          async () => {
+            toast.success(
+              event.reports.length > 0
+                ? "Akce je deaktivovaná a nahlášení vyřízená."
+                : "Akce je deaktivovaná.",
+            )
+            await refresh()
+          },
+          (error: Error) => {
+            toast.error(error.message)
+            throw error
+          },
+        )
+      }
+    />
+  )
+  if (event.reports.length > 0) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        {hideDialog}
+        <DismissDecision
+          target={{ targetType: "event", targetId: event.id }}
+          label="Zamítnout"
+        />
+      </div>
+    )
+  }
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm text-muted-foreground">
         Akce zmizí z výpisu, mapy i úvodní stránky. Organizátor dostane e-mail s důvodem. Akci jde
         kdykoli obnovit.
       </p>
-      <HideEventDialog
-        isMainAction
-        isPending={hide.isPending}
-        onHide={(reason) =>
-          hide.mutateAsync(reason).then(
-            async () => {
-              toast.success("Akce je deaktivovaná.")
-              await refresh()
-            },
-            (error: Error) => {
-              toast.error(error.message)
-              throw error
-            },
-          )
-        }
-      />
+      {hideDialog}
     </div>
   )
 }
 
 /**
  * Zablokovat, or Odblokovat a blocked user (PO 26. 11.), set apart at the bottom of the panel.
- * The dialog with „Zrušit / Jen deaktivovat“ for their events comes with #71.
+ * The block resolves the open reports of the profile and of all the user answers for (#71).
  */
 function UserActions({ user }: { user: AdminUserDetail }) {
   const block = useBlockUser(user.id)
@@ -185,7 +208,7 @@ function UserActions({ user }: { user: AdminUserDetail }) {
           className: "self-start text-destructive hover:text-destructive",
         }}
         title={`Zablokovat uživatele ${user.name}?`}
-        description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Odblokovat jde tady ve Správě."
+        description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Blokace vyřídí i otevřená nahlášení na profil a na to, co pořádá, spravuje nebo napsal(a). Odblokovat jde tady ve Správě."
         label="Důvod zablokování *"
         placeholder="např. Opakovaně posílá spam do zpráv skupiny."
         requiredMessage="Napiš, proč uživatele blokuješ"

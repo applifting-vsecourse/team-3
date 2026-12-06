@@ -3,6 +3,10 @@ import {
   BlockState,
   UserModerationDecision,
 } from '@/modules/admin/domain/user-moderation';
+import {
+  answeredOpenTargets,
+  closeOpenReports,
+} from '@/modules/admin/repositories/report-resolution';
 import { Injectable } from '@nestjs/common';
 
 type Decide = (state: BlockState) => UserModerationDecision;
@@ -16,7 +20,11 @@ type Decide = (state: BlockState) => UserModerationDecision;
 export class UserModerationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Blocks the user, ends their sessions and writes `block_user` with the reason. */
+  /**
+   * Blocks the user, ends their sessions, writes `block_user` with the reason and resolves the
+   * open reports of the profile and of everything they answer for (#71, Figma S-02ud: „…nebo
+   * blokací vyřídíš všechna“): their events, the groups they run, the ratings they wrote.
+   */
   async blockUser(
     userId: string,
     adminId: string,
@@ -49,6 +57,16 @@ export class UserModerationRepository {
           adminId,
         },
       });
+      await closeOpenReports(
+        tx,
+        [
+          { targetType: 'user', targetId: userId },
+          ...(await answeredOpenTargets(tx, userId)),
+        ],
+        'resolved',
+        adminId,
+        now,
+      );
       return decision;
     });
   }

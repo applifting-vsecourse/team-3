@@ -1,16 +1,19 @@
-import { OpenReportsQueue } from '@/modules/admin/repositories/report-moderation.repository';
+import type { ReportQueue } from '@/modules/admin/repositories/report-moderation.repository';
 import { ReportModerationService } from '@/modules/admin/services/report-moderation.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
 import { AdminGuard } from '@/shared/auth/guards/admin.guard';
 import { WriteThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
-  Param,
   Post,
+  Query,
   UseGuards,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
@@ -18,9 +21,10 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { DismissReportsDto, ReportQueueQueryDto } from './dto/report-queue.dto';
 
 /**
- * The superadmin's queue of reports (#542, B-062), behind `AdminGuard` like the rest of
+ * The superadmin's queue of reports (#542, B-062, #71), behind `AdminGuard` like the rest of
  * `/admin`: 401 without a session, 403 `NOT_ADMIN` for anyone else. The only place the reporter
  * is named.
  */
@@ -29,6 +33,13 @@ import {
 @ApiResponse({ status: 401, description: 'Not signed in' })
 @ApiResponse({ status: 403, description: 'NOT_ADMIN: not the superadmin' })
 @UseGuards(AdminGuard)
+@UsePipes(
+  new ValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    transform: true,
+  }),
+)
 @Controller('admin/reports')
 export class AdminReportsController {
   constructor(private readonly reports: ReportModerationService) {}
@@ -36,27 +47,30 @@ export class AdminReportsController {
   @Get()
   @ApiOperation({
     summary:
-      'Open reports of events, users, groups and ratings, oldest first (at most 100), with what became of the target, ' +
-      'a rating’s text, author and rated participant and, in `reported`, its text as it was when reported (#67), the reason, the note and the reporter; openCount counts all open ones',
+      'Reported targets of a status and type, 20 a page: each with all its reports of that status (reason, note, reporter, a rating as reported), ' +
+      'what became of the target, its context, whom a block would hit, other open reports of that person and the last earlier intervention; ' +
+      'with the count of reports per status and the open ones of every type',
   })
-  list(): Promise<OpenReportsQueue> {
-    return this.reports.listOpen();
+  list(@Query() query: ReportQueueQueryDto): Promise<ReportQueue> {
+    return this.reports.list(query);
   }
 
-  @Post(':id/resolve')
+  @Post('dismiss')
   @UseGuards(WriteThrottlerGuard)
-  @HttpCode(204)
+  @HttpCode(200)
   @ApiOperation({
     summary:
-      'Mark the report resolved (who and when); the reporter may report the same target again',
+      'Dismiss: every open report of the targets becomes rejected, by whom and when. The reporters may report the same target again',
   })
-  @ApiResponse({ status: 204, description: 'Resolved' })
-  @ApiResponse({ status: 404, description: 'No such report' })
-  @ApiResponse({ status: 409, description: 'REPORT_NOT_OPEN' })
-  async resolve(
-    @Param('id') id: string,
+  @ApiResponse({
+    status: 200,
+    description:
+      '`dismissed`: how many reports it closed, 0 when none was open',
+  })
+  dismiss(
+    @Body() body: DismissReportsDto,
     @User() user: Identity,
-  ): Promise<void> {
-    await this.reports.resolve(id, user.id);
+  ): Promise<{ dismissed: number }> {
+    return this.reports.dismiss(body.targets, user.id);
   }
 }

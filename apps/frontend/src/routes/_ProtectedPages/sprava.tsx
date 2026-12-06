@@ -7,25 +7,40 @@ import { PAGE } from "@/lib/pageLayout"
 
 import { isSuperadmin } from "@/features/admin/api/adminApi"
 import { adminOpenReportsQueryOptions } from "@/features/admin/api/directoryApi"
+import { reportQueueQueryOptions } from "@/features/admin/api/reportQueueApi"
 import { AdminPage } from "@/features/admin/components/AdminPage"
-import { AdminReports } from "@/features/admin/components/AdminReports"
+import { ReportQueue } from "@/features/admin/components/ReportQueue"
+import {
+  bandLine,
+  queueParams,
+  reportQueueSearchSchema,
+  type ReportQueueSearch,
+} from "@/features/admin/lib/reportQueue"
 import { useSession } from "@/features/auth/hooks/useSession"
+
+import { ReportDecisions } from "./-sprava/ReportDecisions"
 
 export const Route = createFileRoute("/_ProtectedPages/sprava")({
   component: AdminRoute,
+  validateSearch: reportQueueSearchSchema,
 })
 
 /**
- * „Správa HobbyHubu“ (PO 26. 11.) › Nahlášení: only for the superadmin; the API refuses anyone
- * else too. What is deactivated or blocked is in Akce a lidé (#353), under its chips.
+ * „Správa HobbyHubu“ › Nahlášení (#71, Adela's design approved by the PO): only for the
+ * superadmin; the API refuses anyone else too. The decisions come from here: the events feature
+ * has the deactivation and the reason dialog, `features/admin` the rest.
  */
 function AdminRoute() {
   const { user } = useSession()
+  const search = Route.useSearch()
   return (
     <>
       <Seo title="Správa HobbyHubu" />
       {user && isSuperadmin(user) ? (
-        <AdminReportsPage viewerId={user.id} />
+        <AdminReportsPage
+          viewerId={user.id}
+          search={search}
+        />
       ) : (
         <>
           <PageBand
@@ -42,16 +57,26 @@ function AdminRoute() {
   )
 }
 
-function AdminReportsPage({ viewerId }: { viewerId: string }) {
+function AdminReportsPage({ viewerId, search }: { viewerId: string; search: ReportQueueSearch }) {
   const openReports = useQuery(adminOpenReportsQueryOptions(viewerId))
+  // the band counts the open ones of every type; the queue's own query has them
+  const queue = useQuery(reportQueueQueryOptions(viewerId, queueParams(search)))
   return (
     <AdminPage
       tab="nahlaseni"
-      description="Co lidé nahlásili, nejstarší nahoře. Deaktivované akce a zablokované účty najdeš v Akce a lidé."
+      description={queue.data ? bandLine(queue.data.open, new Date()) : "Co lidé nahlásili."}
       openReports={openReports.data}
-      className="gap-10"
     >
-      <AdminReports viewerId={viewerId} />
+      <ReportQueue
+        viewerId={viewerId}
+        search={search}
+        decisions={(target) => (
+          <ReportDecisions
+            target={target}
+            viewerId={viewerId}
+          />
+        )}
+      />
     </AdminPage>
   )
 }

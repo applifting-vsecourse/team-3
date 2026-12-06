@@ -46,7 +46,8 @@ export class AdminUsersController {
   @HttpCode(204)
   @ApiOperation({
     summary:
-      'Block the user with a reason: their sessions end and every signed-in action is 403 USER_BLOCKED; written to the history as block_user.',
+      'Block the user with a reason: their sessions end and every signed-in action is 403 USER_BLOCKED; written to the history as block_user. ' +
+      'Resolves the open reports of the profile and of everything the user answers for: their events, the groups they run, the ratings they wrote (#71).',
   })
   @ApiResponse({ status: 204, description: 'Blocked' })
   @ApiResponse({ status: 400, description: 'Missing or too long reason' })

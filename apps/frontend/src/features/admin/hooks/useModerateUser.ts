@@ -9,7 +9,8 @@ const adminUserPath = (userId: string, action: "block" | "unblock") =>
 
 /**
  * POST /api/admin/users/:id/block with the required reason (PO 26. 11.). `onChanged` lets the
- * page read again what depends on it (the profile is gone for others once blocked).
+ * page read again what depends on it (the profile is gone for others once blocked). The block
+ * resolves the open reports of the profile and of all the user answers for (#71).
  */
 export function useBlockUser(userId: string, onChanged?: () => Promise<unknown>) {
   const queryClient = useQueryClient()

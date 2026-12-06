@@ -16,28 +16,45 @@ jest.mock('@/shared/auth/providers/better-auth.provider', () => ({
 
 const admin = new Identity('admin1', 'admin@example.com', 'Správce', 'admin');
 
-describe('AdminReportsController (#542)', () => {
+describe('AdminReportsController (#542, #71)', () => {
   it('the whole queue is behind AdminGuard: a regular user gets 403', () => {
     expect(
       Reflect.getMetadata(GUARDS_METADATA, AdminReportsController),
     ).toEqual([AdminGuard]);
   });
 
-  it('lists the open reports', async () => {
+  it('lists by the chips', async () => {
     const reports = mock<ReportModerationService>();
-    reports.listOpen.mockResolvedValue({ reports: [], openCount: 0 });
+    const queue = {
+      targets: [],
+      total: 0,
+      page: 1,
+      pageSize: 20,
+      counts: { open: 0, resolved: 0, rejected: 0 },
+      open: { reports: 0, targets: 0, oldestAt: null },
+    };
+    reports.list.mockResolvedValue(queue);
+    const query = {
+      status: 'open' as const,
+      type: 'all' as const,
+      sort: 'oldest' as const,
+      page: 1,
+    };
 
-    await expect(new AdminReportsController(reports).list()).resolves.toEqual({
-      reports: [],
-      openCount: 0,
-    });
+    await expect(
+      new AdminReportsController(reports).list(query),
+    ).resolves.toEqual(queue);
+    expect(reports.list).toHaveBeenCalledWith(query);
   });
 
-  it('resolves as the signed-in admin', async () => {
+  it('dismisses as the signed-in admin (#71)', async () => {
     const reports = mock<ReportModerationService>();
+    reports.dismiss.mockResolvedValue({ dismissed: 2 });
+    const targets = [{ targetType: 'event' as const, targetId: 'e1' }];
 
-    await new AdminReportsController(reports).resolve('r1', admin);
-
-    expect(reports.resolve).toHaveBeenCalledWith('r1', 'admin1');
+    await expect(
+      new AdminReportsController(reports).dismiss({ targets }, admin),
+    ).resolves.toEqual({ dismissed: 2 });
+    expect(reports.dismiss).toHaveBeenCalledWith(targets, 'admin1');
   });
 });

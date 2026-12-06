@@ -3,6 +3,7 @@ import {
   ModeratedStatus,
   ModerationDecision,
 } from '@/modules/admin/domain/event-moderation';
+import { closeOpenReports } from '@/modules/admin/repositories/report-resolution';
 import { Injectable } from '@nestjs/common';
 
 type Decide = (status: ModeratedStatus) => ModerationDecision;
@@ -17,11 +18,15 @@ type Decide = (status: ModeratedStatus) => ModerationDecision;
 export class EventModerationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Deactivates the event and writes `hide_event` to the history. */
+  /**
+   * Deactivates the event, writes `hide_event` to the history and resolves the event's open
+   * reports (#71): the decision answers all of them, wherever it was made.
+   */
   async hideEvent(
     eventId: string,
     adminId: string,
     reason: string,
+    now: Date,
     decide: Decide,
   ): Promise<ModerationDecision | null> {
     return this.prisma.$transaction(async (tx) => {
@@ -46,6 +51,13 @@ export class EventModerationRepository {
           adminId,
         },
       });
+      await closeOpenReports(
+        tx,
+        [{ targetType: 'event', targetId: eventId }],
+        'resolved',
+        adminId,
+        now,
+      );
       return decision;
     });
   }

@@ -22,6 +22,7 @@ const setup = (
   prisma.event.findUnique.mockResolvedValue(
     (status ? { status } : null) as never,
   );
+  prisma.report.updateMany.mockResolvedValue({ count: 0 });
   return { prisma, repository: new EventModerationRepository(prisma) };
 };
 
@@ -30,7 +31,7 @@ describe('EventModerationRepository.hideEvent (#308)', () => {
     const { prisma, repository } = setup('published');
 
     await expect(
-      repository.hideEvent('e1', 'admin1', 'Podvod', decideHide),
+      repository.hideEvent('e1', 'admin1', 'Podvod', now, decideHide),
     ).resolves.toEqual({ ok: true });
 
     expect(prisma.$executeRaw).toHaveBeenCalled();
@@ -49,14 +50,29 @@ describe('EventModerationRepository.hideEvent (#308)', () => {
     });
   });
 
+  it('resolves the event’s open reports in the same transaction (#71)', async () => {
+    const { prisma, repository } = setup('published');
+
+    await repository.hideEvent('e1', 'admin1', 'Podvod', now, decideHide);
+
+    expect(prisma.report.updateMany).toHaveBeenCalledWith({
+      where: {
+        status: 'open',
+        OR: [{ targetType: 'event', targetId: 'e1' }],
+      },
+      data: { status: 'resolved', resolvedAt: now, resolvedById: 'admin1' },
+    });
+  });
+
   it('a refused deactivation writes nothing', async () => {
     const { prisma, repository } = setup('cancelled');
 
     await expect(
-      repository.hideEvent('e1', 'admin1', 'Podvod', decideHide),
+      repository.hideEvent('e1', 'admin1', 'Podvod', now, decideHide),
     ).resolves.toEqual({ ok: false, refusal: 'EVENT_CANCELLED' });
     expect(prisma.event.update).not.toHaveBeenCalled();
     expect(prisma.moderationAction.create).not.toHaveBeenCalled();
+    expect(prisma.report.updateMany).not.toHaveBeenCalled();
   });
 
   it.each([null, 'deleted'] as const)(
@@ -65,7 +81,7 @@ describe('EventModerationRepository.hideEvent (#308)', () => {
       const { prisma, repository } = setup(status);
 
       await expect(
-        repository.hideEvent('e1', 'admin1', 'Podvod', decideHide),
+        repository.hideEvent('e1', 'admin1', 'Podvod', now, decideHide),
       ).resolves.toBeNull();
       expect(prisma.moderationAction.create).not.toHaveBeenCalled();
     },
