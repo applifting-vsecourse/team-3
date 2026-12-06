@@ -113,12 +113,14 @@ function NewEventPage() {
                   .mutateAsync({ input, image: photo.file })
                   .catch(() => null)
                 if (!created) return
-                // the detail as before; the toast leads on to Moje akce › Pořádám (#188)
+                // the detail with „Akce je venku“ (N26); a toast only when the image failed
                 announcePublished(created.imageError ?? photo.error)
                 // replace: „Zpět“ from the new event goes where the user came from, not to an empty form
                 void navigate({
                   to: ROUTES.eventDetail,
                   params: { eventId: created.event.id },
+                  // „Akce je venku“ (N26)
+                  search: { zverejneno: 1 },
                   replace: true,
                 })
               }}

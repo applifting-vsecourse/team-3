@@ -1,0 +1,74 @@
+import type { ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
+import { Send } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+
+import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
+import { formatPrice, toppingDaysLabel } from "@/features/premium/lib/premiumCopy"
+
+/**
+ * Right after „Zveřejnit akci“ (N26, Figma Po zveřejnění akce; it used to be a toast): the new
+ * event's detail opens with this dark dialog — „Akce je venku“, send the link to the people, and
+ * when it doesn't fill, topping. `share` is the page's share button; `onTop` (only where topping
+ * is allowed, as `EventTopping`) opens the topping dialog. Without it, only sharing.
+ */
+export function PublishedDialog({
+  isOpen,
+  onClose,
+  share,
+  onTop,
+}: {
+  isOpen: boolean
+  onClose: () => void
+  share: ReactNode
+  onTop?: () => void
+}) {
+  const plans = useQuery({ ...plansQueryOptions(), enabled: isOpen && onTop !== undefined })
+  const topping = onTop && plans.data ? plans.data : null
+  return (
+    <Dialog
+      open={isOpen}
+      onOpenChange={(isNowOpen) => {
+        if (!isNowOpen) onClose()
+      }}
+    >
+      <DialogContent className="border-hero on-hero bg-hero text-on-hero sm:max-w-md">
+        <DialogHeader className="flex-row items-start gap-3 text-left">
+          <Send
+            aria-hidden
+            className="mt-0.5 size-5 shrink-0"
+          />
+          <div className="flex flex-col gap-1">
+            <DialogTitle className="text-base font-semibold">Akce je venku</DialogTitle>
+            <DialogDescription className="text-sm text-on-hero-muted">
+              {topping
+                ? `Pošli odkaz partě. Když se do 2 dnů nenaplní, můžeš ji topovat – ${toppingDaysLabel(topping.toppingDays)} první ve své lokalitě.`
+                : "Pošli odkaz partě. Akci najdeš v Moje akce › Pořádám."}
+            </DialogDescription>
+          </div>
+        </DialogHeader>
+        <div className="flex flex-wrap items-center gap-2 pl-8">
+          {share}
+          {topping && onTop ? (
+            <Button
+              variant="ghost"
+              size="lg"
+              className="h-11"
+              onClick={onTop}
+            >
+              Topovat za {formatPrice(topping.prices.topping)}
+            </Button>
+          ) : null}
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}

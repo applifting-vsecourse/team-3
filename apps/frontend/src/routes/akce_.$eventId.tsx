@@ -31,6 +31,7 @@ import {
 import { EventMessages } from "@/features/events/components/EventMessages"
 import { ParticipationAction } from "@/features/events/components/ParticipationAction"
 import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
+import { ShareEventButton } from "@/features/events/components/ShareEventButton"
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
@@ -51,6 +52,7 @@ import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
 import { EventTopping } from "@/features/premium/components/EventTopping"
+import { PublishedDialog } from "@/features/premium/components/PublishedDialog"
 import {
   dialogSearchOnOpen,
   dialogTabOf,
@@ -117,7 +119,7 @@ function EventDetailPage() {
   // taken from the location (or a <Navigate> rendered on every pass) kept
   // sending the visitor to a login of the login.
   const navigate = useNavigate()
-  const { topovat, propagovat } = Route.useSearch()
+  const { topovat, propagovat, zverejneno } = Route.useSearch()
   const queryClient = useQueryClient()
   // The organizer's e-mail opens the dialog (?topovat=1, #69; ?propagovat=1, #104): a visitor
   // signs in first and comes back to it (review #567).
@@ -380,6 +382,40 @@ function EventDetailPage() {
                         onSuccess: () => toast.success("Akce je zase zveřejněná."),
                         onError: (unhideError) => toast.error(unhideError.message),
                       })
+                    }
+                  />
+                  {/* N26: just published — „Akce je venku“, share it or top it */}
+                  <PublishedDialog
+                    isOpen={zverejneno === 1 && viewerId === event.organizer.id}
+                    onClose={() =>
+                      void navigate({
+                        to: ".",
+                        search: (prev) => ({ ...prev, zverejneno: undefined }),
+                        replace: true,
+                      })
+                    }
+                    share={
+                      <ShareEventButton
+                        event={event}
+                        label="Sdílet odkaz"
+                        variant="default"
+                        className="h-11"
+                      />
+                    }
+                    onTop={
+                      // the rules of EventTopping: the paid plan on, the organizer, a public
+                      // published event still ahead
+                      isPremiumEnabled &&
+                      event.status === "published" &&
+                      event.visibility === "public" &&
+                      event.startsAt > new Date()
+                        ? () =>
+                            void navigate({
+                              to: ".",
+                              search: (prev) => ({ ...prev, zverejneno: undefined, topovat: 1 }),
+                              replace: true,
+                            })
+                        : undefined
                     }
                   />
                   <EventTopping
