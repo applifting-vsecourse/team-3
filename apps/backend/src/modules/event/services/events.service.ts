@@ -160,6 +160,12 @@ const updateRefused = (refusal: UpdateRefusal): HttpException => {
     case 'INVALID_CAPACITY':
     case 'INVALID_END':
       return new BadRequestException([refusal.problem]);
+    case 'EVENT_CHANGED_MEANWHILE':
+      return new ConflictException({
+        code: refusal.code,
+        message:
+          'Akci mezitím upravil někdo jiný. Načti stránku znovu a své změny udělej ještě jednou.',
+      });
   }
 };
 
@@ -751,6 +757,7 @@ export class EventsService {
     userId: string,
     changes: EventChanges,
     now: Date = new Date(),
+    expectedUpdatedAt?: Date,
   ): Promise<EventDetailView> {
     const event = await this.getEventDetail(id, userId, now); // 404 or MEMBERS_ONLY first
     // the organizer, a group's admins and the superadmin (#308), by the same rules
@@ -775,7 +782,7 @@ export class EventsService {
         ? { ...others, emailOnJoin }
         : others;
     const decision = await this.eventRepository.updateEvent(id, (state) =>
-      decideUpdate(state, allowed, now),
+      decideUpdate(state, allowed, now, expectedUpdatedAt),
     );
     if (!decision) throw new NotFoundException('Akce neexistuje.');
     if (!decision.ok) throw updateRefused(decision.refusal);

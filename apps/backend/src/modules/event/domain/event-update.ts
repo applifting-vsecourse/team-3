@@ -8,7 +8,9 @@ export type UpdateRefusal =
   | { code: 'EVENT_HIDDEN' }
   | { code: 'EVENT_STARTED' }
   | { code: 'INVALID_CAPACITY'; problem: string }
-  | { code: 'INVALID_END'; problem: string };
+  | { code: 'INVALID_END'; problem: string }
+  /** Someone saved the event since the form opened (QA-A266). */
+  | { code: 'EVENT_CHANGED_MEANWHILE' };
 
 /** The stored event as a change sees it, read under the event's lock. */
 export type UpdateState = {
@@ -20,6 +22,8 @@ export type UpdateState = {
   approvedCount: number;
   /** People going outside the app (#556). */
   offAppCount: number;
+  /** When it was last saved, to tell a save over a newer change (QA-A266). */
+  updatedAt?: Date;
 };
 
 export type UpdateDecision =
@@ -54,9 +58,18 @@ export function decideUpdate(
   state: UpdateState,
   changes: EventChanges,
   now: Date,
+  expectedUpdatedAt?: Date,
 ): UpdateDecision {
   const refusal = lifecycleRefusal(state, now);
   if (refusal) return { ok: false, refusal };
+  // saved meanwhile by another editor: their change isn't silently undone (QA-A266)
+  if (
+    expectedUpdatedAt &&
+    state.updatedAt &&
+    state.updatedAt.getTime() !== expectedUpdatedAt.getTime()
+  ) {
+    return { ok: false, refusal: { code: 'EVENT_CHANGED_MEANWHILE' } };
+  }
   const problem = capacityChangeProblem(state, changes);
   if (problem) {
     return { ok: false, refusal: { code: 'INVALID_CAPACITY', problem } };

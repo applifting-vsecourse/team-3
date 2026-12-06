@@ -161,6 +161,11 @@ export type EventDetail = PublicEvent &
     /** `deleted` never leaves the service (404), `hidden` only to the superadmin (#308). */
     status: 'published' | 'cancelled' | 'hidden' | 'deleted';
     cancelReason: string | null;
+    /**
+     * When it was last changed: the edit form sends it back, so a save over someone else's
+     * newer change is refused instead of silently undoing it (QA-A266).
+     */
+    updatedAt?: Date;
   };
 
 /** The detail and, for those taking part, who is coming (#174, `canSeeParticipants`). */

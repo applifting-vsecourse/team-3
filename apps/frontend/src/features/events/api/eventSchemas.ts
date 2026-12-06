@@ -87,6 +87,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   /** `hidden`: deactivated by the superadmin (#308); only the superadmin gets it, anyone else a 404. */
   status: z.enum(["published", "cancelled", "hidden"]),
   cancelReason: z.string().nullable(),
+  /** When it was last saved; the edit form sends it back (QA-A266). */
+  updatedAt: z.coerce.date().optional(),
   /** The practical facts (#543), each null when not given: CZK per person, 0 = free. */
   priceCzk: z.number().int().nullish(),
   level: z.enum(EVENT_LEVELS).nullish(),

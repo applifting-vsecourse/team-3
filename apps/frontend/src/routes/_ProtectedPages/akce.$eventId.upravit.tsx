@@ -90,7 +90,8 @@ function EditEventPage() {
               errorMessage={updateEvent.error?.message}
               onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
                 updateEvent.mutate(
-                  { changes, image },
+                  // a save over someone else's newer change is refused, not undoing it (QA-A266)
+                  { changes, image, expectedUpdatedAt: event.updatedAt },
                   {
                     onSuccess: ({ imageError }) => {
                       if (imageError) {
