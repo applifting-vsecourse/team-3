@@ -19,6 +19,10 @@ import {
   isAfterCursor,
 } from '@/modules/event/domain/event-cursor';
 import {
+  durationProblem,
+  startAheadProblem,
+} from '@/modules/event/domain/event-dates';
+import {
   EVENT_ID_PATTERN,
   eventPreviewHtml,
 } from '@/modules/event/domain/event-link-preview';
@@ -664,6 +668,11 @@ export class EventsService {
       // shown as they are in the form, so in Czech (like the groups service)
       throw new BadRequestException(['Termín musí být v budoucnosti.']);
     }
+    // nor years ahead, nor for weeks (QA-A029)
+    const datesProblem =
+      startAheadProblem(event.startsAt, now) ??
+      durationProblem(event.startsAt, event.endsAt);
+    if (datesProblem) throw new BadRequestException([datesProblem]);
     const refs = await this.eventRepository.catalogRefsExist(
       event.activityId,
       event.localityId,
@@ -765,6 +774,11 @@ export class EventsService {
     if (refusal) throw updateRefused(refusal);
     if (changes.startsAt && changes.startsAt <= now) {
       throw new BadRequestException(['Termín musí být v budoucnosti.']);
+    }
+    // the length is decided under the lock (decideUpdate), with the stored end
+    if (changes.startsAt) {
+      const datesProblem = startAheadProblem(changes.startsAt, now);
+      if (datesProblem) throw new BadRequestException([datesProblem]);
     }
     if (changes.localityId) {
       const refs = await this.eventRepository.catalogRefsExist(

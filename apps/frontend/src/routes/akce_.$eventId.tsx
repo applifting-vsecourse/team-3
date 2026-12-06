@@ -41,7 +41,7 @@ import { useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
 import { isEventNoIndex, isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
-import { canRateEvent } from "@/features/events/lib/rating"
+import { canRateEvent, myEventStarsOf } from "@/features/events/lib/rating"
 import { canSaveEvent } from "@/features/events/lib/savedEvents"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
@@ -273,11 +273,7 @@ function EventDetailPage() {
                       />
                     ) : undefined
                   }
-                  myEventStars={
-                    myRatingQuery.isPending
-                      ? undefined
-                      : (myRatingQuery.data?.rating?.eventStars ?? null)
-                  }
+                  myEventStars={myEventStarsOf(myRatingQuery)}
                   outsideGroup={
                     isViewerOutsideGroup ? (
                       organizerGroup ? (
