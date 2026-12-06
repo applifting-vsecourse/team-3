@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { eventsPath, eventsQueryOptions, toSearchParams } from "./eventsQueryOptions"
+import {
+  eventsPath,
+  eventsQueryOptions,
+  similarEventsQueryOptions,
+  toSearchParams,
+} from "./eventsQueryOptions"
 
 const none = { activityIds: [], categoryIds: [] }
 
@@ -21,5 +26,16 @@ describe("events requests of the quick picks (#250)", () => {
       eventsQueryOptions({ ...filters, viewerId: "u2" }).queryKey,
     )
     expect(toSearchParams({ ...filters, viewerId: "u1" }).has("viewerId")).toBe(false)
+  })
+})
+
+describe("similar events (#351)", () => {
+  it("keeps each viewer's answer apart: a group that blocked them leaves its events out", () => {
+    expect(similarEventsQueryOptions("e1", "u1").queryKey).not.toEqual(
+      similarEventsQueryOptions("e1", "u2").queryKey,
+    )
+    expect(similarEventsQueryOptions("e1", null).queryKey).not.toEqual(
+      similarEventsQueryOptions("e2", null).queryKey,
+    )
   })
 })

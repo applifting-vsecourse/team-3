@@ -256,6 +256,37 @@ export class EventsController {
     return this.eventsService.getLinkPreview(id, this.config.frontendUrl);
   }
 
+  @Get(':id/similar')
+  @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
+  @ApiOperation({
+    summary:
+      'Podobné akce under the detail (#351): up to 4 upcoming public events of the same activity, then of the same category, nearest to this event first',
+    description:
+      'The same cards as the list. No cancelled, past or members-only events, and for a signed-in caller none of a group that blocked them (#63). The event itself is never in it; an empty array when there is nothing similar.',
+  })
+  @ApiResponse({ status: 200, type: [PublicEventResponseDto] })
+  @ApiResponse({ status: 404, description: 'Unknown, hidden or deleted event' })
+  async similar(
+    @Param('id') id: string,
+    @OptionalUser() viewer: Identity | null,
+  ): Promise<PublicEventResponseDto[]> {
+    const events = await this.eventsService.getSimilarEvents(
+      id,
+      viewer?.id ?? null,
+    );
+    const withRoles = await this.eventsService.withViewerRoles(
+      events,
+      viewer?.id ?? null,
+    );
+    const close = await this.personNames.closeTo(
+      viewer?.id ?? null,
+      peopleIds(withRoles.map((event) => event.organizer)),
+    );
+    return withRoles.map((event) =>
+      PublicEventResponseDto.fromDomain(event, close),
+    );
+  }
+
   // Keep below any fixed path like /events/facets, or `:id` would catch it.
   @Get(':id')
   @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)

@@ -3670,3 +3670,72 @@ describe('EventsService: saved events (PO-07, #546)', () => {
     expect(repository.unsaveEvent).toHaveBeenCalledWith('e1', 'u9');
   });
 });
+
+describe('EventsService „Podobné akce“ (#351)', () => {
+  const source = {
+    id: 'e1',
+    activityId: 'a-deskove-hry',
+    categoryId: 'c-hry',
+    lat: 50.1,
+    lng: 14.4,
+  };
+  const setup = (
+    found: PublicEvent[],
+  ): { repository: MockProxy<EventRepository>; service: EventsService } => {
+    const repository = mock<EventRepository>();
+    repository.findSimilarSource.mockResolvedValue(source);
+    repository.findPublicEvents.mockResolvedValue(found);
+    return {
+      repository,
+      service: new EventsService(repository, mock<NotificationService>()),
+    };
+  };
+
+  it('asks for the activity and its whole category near the event, for the viewer', async () => {
+    const { repository, service } = setup([]);
+
+    await service.getSimilarEvents('e1', 'u9', now);
+
+    expect(repository.findPublicEvents).toHaveBeenCalledWith({
+      filters: {
+        activityIds: ['a-deskove-hry'],
+        categoryIds: ['c-hry'],
+        point: { lat: 50.1, lng: 14.4 },
+        viewerId: 'u9',
+      },
+      now,
+      limit: SCAN_LIMIT,
+    });
+  });
+
+  it('without the event itself, the nearest first, at most four, a visitor without a viewer', async () => {
+    const found = [
+      anEvent('e1', 0),
+      anEvent('e2', 0),
+      anEvent('e3', 0),
+      anEvent('e4', 0),
+      anEvent('e5', 0),
+      anEvent('e6', 0),
+    ];
+    const { repository, service } = setup(found);
+
+    const similar = await service.getSimilarEvents('e1', null, now);
+
+    expect(similar.map((event) => event.id)).toEqual(['e2', 'e3', 'e4', 'e5']);
+    expect(repository.findPublicEvents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: expect.objectContaining({ viewerId: undefined }),
+      }),
+    );
+  });
+
+  it('an unknown, hidden or deleted event is 404, as its detail', async () => {
+    const { repository, service } = setup([]);
+    repository.findSimilarSource.mockResolvedValue(null);
+
+    await expect(service.getSimilarEvents('nope', null, now)).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(repository.findPublicEvents).not.toHaveBeenCalled();
+  });
+});
