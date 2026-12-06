@@ -48,6 +48,10 @@ export function PrivacyNotice() {
           <li>Upozornění a záznam o tom, jaké plánované e-maily ti odešly.</li>
           <li>Tarif, platby (jen simulované) a propagace tvých akcí.</li>
           <li>
+            Když tě někdo nahlásí nebo když tě zablokuje správce HobbyHubu či správce skupiny,
+            záznam o tom i s důvodem.
+          </li>
+          <li>
             Čas registrace, souhlasu s podmínkami užívání, potvrzení věku a dokončení úvodního
             nastavení.
           </li>
@@ -116,7 +120,11 @@ export function PrivacyNotice() {
       </LegalSection>
 
       <LegalSection title="Jak dlouho">
-        <p>Údaje máme, dokud máš účet. Jde o výukový projekt, takže se data můžou smazat i dřív.</p>
+        <p>
+          Údaje máme, dokud máš účet. Po smazání účtu zůstanou bez jména a e-mailu jen hodnocení,
+          zprávy, nahlášení a platby, protože na ně odkazují akce a ostatní uživatelé. Jde o výukový
+          projekt, takže se data můžou smazat i dřív.
+        </p>
       </LegalSection>
 
       <LegalSection title="Tvoje práva">
