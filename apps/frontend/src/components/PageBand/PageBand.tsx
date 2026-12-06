@@ -52,6 +52,12 @@ type PageBandProps = {
   /** Tabs on the band's bottom edge (BandTabs), or what follows the title (the „Koná se“ stamp). */
   children?: ReactNode
   /**
+   * `sub`: tabs on the band's bottom edge (BandTabs) — a profile's O mně / Přátelé / Hodnocení
+   * (N46). The band then has the motif as a detail does (desktop from xl, a phone's corner) and
+   * no room under the tabs.
+   */
+  tabs?: ReactNode
+  /**
    * `hero`: beside the title, its line and the children on desktop, under them on a phone —
    * the landing page's panel „Teď chybí jeden“ (Figma A-01, A-01d).
    */
@@ -76,6 +82,7 @@ export function PageBand({
   leading,
   action,
   children,
+  tabs,
   aside,
 }: PageBandProps) {
   const isSection = variant === "section"
@@ -83,6 +90,8 @@ export function PageBand({
   const isDetail = variant === "detail"
   // a section's children are the tabs on the band's bottom edge (BandTabs)
   const hasTabs = isSection && children != null
+  // a profile's tabs (N46)
+  const hasSubTabs = tabs != null
   // /akce (#420): an action beside the title and tabs under the lifted motif. It decides three
   // things together (review #421): the big motif moves left of the button (xl), the line ends
   // before its ring, and on a phone the button stays in the band and the corner motif steps aside
@@ -112,6 +121,9 @@ export function PageBand({
       <div
         className={cn(
           "flex items-center justify-between gap-6",
+          // a profile (N46): on desktop the action follows the name, 32 px from it, as in Figma;
+          // a phone keeps it at the edge
+          hasSubTabs && "md:justify-start md:gap-8",
           // the arrow and the title share one bar on a phone
           isCompactOnMobile && "absolute top-2 right-4 left-14 h-10 md:static md:h-auto",
         )}
@@ -171,6 +183,7 @@ export function PageBand({
       ) : (
         children
       )}
+      {tabs}
     </>
   )
 
@@ -194,7 +207,7 @@ export function PageBand({
         isPlainOnMobile && "max-md:border-b-0",
       )}
     >
-      {isDetail ? <LogoMotif /> : null}
+      {isDetail || hasSubTabs ? <LogoMotif /> : null}
       {isSection ? (
         <SectionMotif
           isAboveTabs={hasTabs && isMotifAboveTabs}
@@ -207,7 +220,9 @@ export function PageBand({
       {/* a section's band on a phone too (#298), above its tabs: the mark and the title are short */}
       {/* every section's action floats on a phone or stays on desktop (N19: /akce's too), so
           the corner's lime ring never sits behind a lime button (review #421) */}
-      {isSection ? <SectionCornerMotif isAboveTabs={hasTabs && isMotifAboveTabs} /> : null}
+      {isSection || hasSubTabs ? (
+        <SectionCornerMotif isAboveTabs={hasTabs && isMotifAboveTabs} />
+      ) : null}
       <div
         className={cn(
           "relative mx-auto flex w-full max-w-7xl flex-col px-4 md:px-10",
@@ -219,6 +234,8 @@ export function PageBand({
                   "gap-3 md:gap-3 md:pb-9",
                   // phone: one bar (Header/Sub), the title on the page (B-03) or the plain band
                   isCompactOnMobile ? "py-2" : isPlainOnMobile ? "pt-8 pb-0" : "pt-4 pb-5",
+                  // the tabs sit on the band's bottom edge (N46)
+                  hasSubTabs && "pb-0 md:pb-0",
                   // without a back link the title starts lower (Figma B-01d, B-03d)
                   back ? "md:pt-5" : "md:pt-12",
                 ),

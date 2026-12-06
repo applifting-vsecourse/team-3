@@ -1,14 +1,26 @@
+import type { ComponentProps } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Send } from "lucide-react"
 import { toast } from "sonner"
 
 import { BandButton } from "@/components/PageBand/BandButton"
 import { ShareLinkButton } from "@/components/ShareLinkButton/ShareLinkButton"
+import { Button } from "@/components/ui/button"
 
 import { myInviteQueryOptions } from "@/features/invites/api/invitesQueryOptions"
 import { inviteShareText } from "@/features/invites/lib/invite"
 
 const LABEL = "Pozvi kamaráda"
+
+/** On the page (N46, Můj profil › Přátelé): the dark main button, 40 px as its neighbours. */
+function PageButton(props: ComponentProps<typeof Button>) {
+  return (
+    <Button
+      size="lg"
+      {...props}
+    />
+  )
+}
 
 /**
  * „Pozvi kamaráda“ in the band of Můj profil (#554, PO 29. 11.: „viditelně v mém profilu jako
@@ -23,17 +35,22 @@ const LABEL = "Pozvi kamaráda"
 export function InviteFriendButton({
   viewerId,
   interests,
+  isOnPage = false,
 }: {
   viewerId: string
   /** My interests, for the share message („Hledám parťáky na volejbal…“). */
   interests: string[]
+  /** On the page under „Lidé, které znám“ (N46): the dark main button, not the band's outline. */
+  isOnPage?: boolean
 }) {
   const invite = useQuery(myInviteQueryOptions(viewerId))
+  const ButtonComponent = isOnPage ? PageButton : BandButton
+  const variant = isOnPage ? "default" : "outline"
   if (!invite.data) {
     const isLoading = !invite.isError || invite.isFetching
     return (
-      <BandButton
-        variant="outline"
+      <ButtonComponent
+        variant={variant}
         disabled={isLoading}
         aria-busy={isLoading || undefined}
         onClick={() =>
@@ -46,7 +63,7 @@ export function InviteFriendButton({
       >
         <Send aria-hidden />
         {LABEL}
-      </BandButton>
+      </ButtonComponent>
     )
   }
   const shared = {
@@ -54,9 +71,9 @@ export function InviteFriendButton({
     title: "Pozvánka na HobbyHub",
     text: inviteShareText(interests),
     label: LABEL,
-    variant: "outline",
+    variant,
     icon: Send,
-    button: BandButton,
+    button: ButtonComponent,
   } as const
   return (
     <>
