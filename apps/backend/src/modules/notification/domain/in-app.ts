@@ -145,7 +145,8 @@ export const composeEventInApp = (
     case 'event-hidden':
       return about(
         'event_hidden_organizer',
-        `Akci ${title} skryl správce HobbyHubu. Důvod: ${notification.reason}`,
+        // no gender: who decided is the team's „Správa“, not one man (QA-A051)
+        `Akce ${title} je skrytá správou HobbyHubu. Důvod: ${notification.reason}`,
       );
     case 'event-hidden-participants':
       return about('event_hidden', `Akce ${title} už není dostupná.`);

@@ -80,6 +80,42 @@ export class NotificationRepository {
   }
 
   /**
+   * Who runs the event (canManageEvent): its organizer and, for a group's
+   * event, the group's active admins. They decide its requests, so they hear
+   * of them (QA-A330, as group-join-request goes to every admin).
+   */
+  async findEventManagers(eventId: string): Promise<Recipient[]> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { organizerUserId: true, groupId: true },
+    });
+    if (!event) return [];
+    return this.prisma.user.findMany({
+      where: {
+        ...deliverable,
+        OR: [
+          { id: event.organizerUserId },
+          ...(event.groupId
+            ? [
+                {
+                  groupMemberships: {
+                    some: {
+                      groupId: event.groupId,
+                      role: 'admin' as const,
+                      status: 'active' as const,
+                    },
+                  },
+                },
+              ]
+            : []),
+        ],
+      },
+      select: recipientSelect,
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  /**
    * Everyone with a place or a waiting request in the event (B-041), except
    * `exceptUserId`: the organizer who cancels or changes the event doesn't
    * need an e-mail about it, even when they signed up for their own event.
@@ -266,6 +302,63 @@ export class NotificationRepository {
       orderBy: { id: 'asc' },
     });
     return admins.map((admin) => admin.user);
+  }
+
+  /** Whether this upozornění was written since then (QA-A022): the same kind, target and person. */
+  async hasInAppSince(
+    key: { type: InAppMessage['type']; targetId: string; actorId: string },
+    since: Date,
+  ): Promise<boolean> {
+    const found = await this.prisma.notification.findFirst({
+      where: { ...key, createdAt: { gte: since } },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
+  /**
+   * Like hasInAppSince, but the earlier one counts only while nothing answered it afterwards: a
+   * decision that reached the applicant (QA-A207), or the opposite move of the same person
+   * (`breakers`: left after joined, review #694).
+   */
+  async hasUndecidedInAppSince(
+    key: { type: InAppMessage['type']; targetId: string; actorId: string },
+    since: Date,
+    decisions: InAppMessage['type'][],
+    breakers: InAppMessage['type'][] = [],
+  ): Promise<boolean> {
+    const earlier = await this.prisma.notification.findFirst({
+      where: { ...key, createdAt: { gte: since } },
+      select: { createdAt: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!earlier) return false;
+    const answered = await this.prisma.notification.findFirst({
+      where: {
+        targetId: key.targetId,
+        createdAt: { gt: earlier.createdAt },
+        OR: [
+          { userId: key.actorId, type: { in: decisions } },
+          { actorId: key.actorId, type: { in: breakers } },
+        ],
+      },
+      select: { id: true },
+    });
+    return answered === null;
+  }
+
+  /**
+   * A request asked again while the earlier one waits (review #694): its upozornění lights the
+   * bell again, as a withdrawal marked it read on the organizer's behalf. No second e-mail.
+   */
+  async reopenInApp(
+    key: { type: InAppMessage['type']; targetId: string; actorId: string },
+    since: Date,
+  ): Promise<void> {
+    await this.prisma.notification.updateMany({
+      where: { ...key, createdAt: { gte: since } },
+      data: { readAt: null },
+    });
   }
 
   /** One upozornění in the centre (#86) for each of these users, all at once. */

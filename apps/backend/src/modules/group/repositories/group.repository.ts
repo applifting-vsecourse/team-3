@@ -413,6 +413,18 @@ export class GroupRepository {
         where: { groupId, userId },
       });
       if (count === 0) return [];
+      // a withdrawn request no longer lights the admins' bells (QA-A256); read, not deleted:
+      // the row still tells a request sent again that they heard of it (QA-A166)
+      await tx.notification.updateMany({
+        where: {
+          type: 'group_join_request',
+          targetType: 'group',
+          targetId: groupId,
+          actorId: userId,
+          readAt: null,
+        },
+        data: { readAt: at },
+      });
       return withdrawFromMembersOnlyEvents(tx, groupId, userId, at);
     });
   }

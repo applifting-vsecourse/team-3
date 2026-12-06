@@ -122,6 +122,8 @@ export class RatingInvitationRepository {
     const blocked = new Set(group?.members.map(({ userId }) => userId));
     return {
       ...rest,
+      // counted before the block filters them out: the event took place all the same (QA-A275)
+      approvedCount: rest.participations.length,
       participations: rest.participations.filter(
         ({ user }) => !blocked.has(user.id),
       ),
