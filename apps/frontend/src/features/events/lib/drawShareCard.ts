@@ -20,7 +20,7 @@ import {
  */
 export type ShareImageKind = "sticker" | "story" | "card"
 
-export const SHARE_IMAGE_KINDS: readonly ShareImageKind[] = ["sticker", "story", "card"]
+export const SHARE_IMAGE_KINDS: readonly ShareImageKind[] = ["card", "story", "sticker"]
 
 export const SHARE_IMAGE_SIZE: Record<ShareImageKind, { width: number; height: number }> = {
   sticker: { width: 1080, height: 1350 },
