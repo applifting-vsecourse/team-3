@@ -33,9 +33,23 @@ describe('GroupRepository', () => {
         return Promise.resolve({ count: 1 });
       }) as never);
 
+      prisma.groupMember.findMany.mockResolvedValue([
+        { userId: 'u-eva' },
+      ] as never);
+
       await expect(
         new GroupRepository(prisma).deactivateGroup('g1', at),
-      ).resolves.toEqual(['e1', 'e2']);
+      ).resolves.toEqual({ cancelled: ['e1', 'e2'], requesters: ['u-eva'] });
+      // who waited is read before the requests go, so they can hear it ended (QA-A097)
+      expect(prisma.groupMember.findMany).toHaveBeenCalledWith({
+        where: { groupId: 'g1', status: 'pending' },
+        select: { userId: true },
+      });
+      expect(
+        prisma.groupMember.findMany.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        prisma.groupMember.deleteMany.mock.invocationCallOrder[0]!,
+      );
 
       const data = {
         status: 'cancelled',

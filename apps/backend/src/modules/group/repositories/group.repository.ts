@@ -486,10 +486,14 @@ export class GroupRepository {
    * deactivated are cancelled too (#308, review #380): restoring one later
    * would publish an event of an inactive group, and a cancelled event can't
    * be restored (409 EVENT_NOT_HIDDEN). Returns the published events it
-   * cancelled, so their people hear of it as of any cancel (#463); null and
+   * cancelled, so their people hear of it as of any cancel (#463), and who
+   * was waiting with a request, so they hear it ended (QA-A097); null and
    * nothing written when the group is not active (any more).
    */
-  async deactivateGroup(id: string, at: Date): Promise<string[] | null> {
+  async deactivateGroup(
+    id: string,
+    at: Date,
+  ): Promise<{ cancelled: string[]; requesters: string[] } | null> {
     return this.prisma.$transaction(async (tx) => {
       const upcoming = { groupId: id, startsAt: { gt: at } };
       const cancel = {
@@ -506,6 +510,11 @@ export class GroupRepository {
         data: { status: 'inactive', deactivatedAt: at },
       });
       if (count === 0) return null;
+      // read before the delete: the rows are gone once the notification is prepared
+      const waiting = await tx.groupMember.findMany({
+        where: { groupId: id, status: 'pending' },
+        select: { userId: true },
+      });
       await tx.groupMember.deleteMany({
         where: { groupId: id, status: 'pending' },
       });
@@ -524,7 +533,10 @@ export class GroupRepository {
       // their running toppings and promotions go back to the organizers, as with any cancel (#69, #104)
       await refundGroupEventToppings(tx, id, at);
       await refundGroupEventPromotions(tx, id, at);
-      return cancelled.map((event) => event.id);
+      return {
+        cancelled: cancelled.map((event) => event.id),
+        requesters: waiting.map((member) => member.userId),
+      };
     });
   }
 

@@ -215,6 +215,13 @@ export const composeGroupRequestInApp = (
   if (notification.outcome === 'admin') {
     return about('group_admin_granted', `Jsi teď správce skupiny ${name}.`);
   }
+  if (notification.outcome === 'ended') {
+    // nobody decided it: the group ended, the request with it (QA-A097)
+    return about(
+      'group_request_rejected',
+      `Skupina ${name} skončila, tvoje žádost o vstup se zrušila.`,
+    );
+  }
   return notification.outcome === 'approved'
     ? about(
         'group_request_approved',
