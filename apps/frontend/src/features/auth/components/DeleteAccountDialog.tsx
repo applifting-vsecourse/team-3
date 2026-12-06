@@ -5,6 +5,7 @@ import { Loader2, Trash2 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
+import { ROUTES } from "@/app/routes"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -29,14 +30,10 @@ import { apiErrorCode } from "@/lib/api-client"
 
 import type { AccountSummary } from "@/features/auth/api/accountApi"
 import { useDeleteAccount } from "@/features/auth/hooks/useAccountActions"
+import { useGoogleSignIn } from "@/features/auth/hooks/useGoogleSignIn"
 
 // the API's refusals that belong to the one field of the dialog; anything else goes under it
-const FIELD_ERRORS = new Set([
-  "PASSWORD_REQUIRED",
-  "INVALID_PASSWORD",
-  "CONFIRMATION_MISMATCH",
-  "REAUTHENTICATION_REQUIRED",
-])
+const FIELD_ERRORS = new Set(["PASSWORD_REQUIRED", "INVALID_PASSWORD", "CONFIRMATION_MISMATCH"])
 
 const normalize = (text: string) => text.trim().replace(/\s+/g, " ").toLocaleLowerCase("cs")
 
@@ -45,12 +42,20 @@ const normalize = (text: string) => text.trim().replace(/\s+/g, " ").toLocaleLow
  * it does, and the proof that it is the owner (OWASP re-authentication) — the
  * password, or for an account without one (Google) the phrase. The server's
  * refusal shows at the field (DESIGN.md › Forms). Destructive only inside the
- * dialog, as „Deaktivovat skupinu“.
+ * dialog, as „Deaktivovat skupinu“. A Google account signed in too long ago
+ * gets one button to sign in again instead of a phrase the server would
+ * refuse (QA-A246, GitHub sudo mode / Google „Verify it's you“).
  */
 export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
   const [isOpen, setIsOpen] = useState(false)
   const remove = useDeleteAccount()
+  const googleSignIn = useGoogleSignIn(ROUTES.login)
   const { hasPassword, confirmationPhrase } = summary
+  // known beforehand from the summary, or only from the refusal when the page sat open past freshAge
+  const shouldSignInAgain =
+    !hasPassword &&
+    (summary.needsReauthentication ||
+      (remove.error !== null && apiErrorCode(remove.error) === "REAUTHENTICATION_REQUIRED"))
   const schema = z.object({
     secret: hasPassword
       ? z.string().min(1, "Napiš svoje heslo.")
@@ -65,8 +70,11 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
     resolver: zodResolver(schema),
     defaultValues: { secret: "" },
   })
-  const otherError =
-    remove.error && !FIELD_ERRORS.has(apiErrorCode(remove.error) ?? "") ? remove.error : null
+  const otherError = shouldSignInAgain
+    ? googleSignIn.error
+    : remove.error && !FIELD_ERRORS.has(apiErrorCode(remove.error) ?? "")
+      ? remove.error
+      : null
 
   const submit = form.handleSubmit(async ({ secret }) => {
     try {
@@ -161,25 +169,32 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
                 </div>
               </DialogDescription>
             </DialogHeader>
-            <FormField
-              control={form.control}
-              name="secret"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {hasPassword ? "Heslo" : `Pro potvrzení napiš „${confirmationPhrase}“`}
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      type={hasPassword ? "password" : "text"}
-                      autoComplete={hasPassword ? "current-password" : "off"}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {shouldSignInAgain ? (
+              <p>
+                Kvůli bezpečnosti se nejdřív znovu přihlas přes Google. Pak se vrátíš sem do
+                nastavení a účet smažeš.
+              </p>
+            ) : (
+              <FormField
+                control={form.control}
+                name="secret"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>
+                      {hasPassword ? "Heslo" : `Pro potvrzení napiš „${confirmationPhrase}“`}
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        type={hasPassword ? "password" : "text"}
+                        autoComplete={hasPassword ? "current-password" : "off"}
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             {otherError ? (
               <p
                 role="alert"
@@ -197,14 +212,25 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
                   Zpět
                 </Button>
               </DialogClose>
-              <Button
-                type="submit"
-                variant="destructive"
-                disabled={remove.isPending}
-              >
-                {remove.isPending ? <Loader2 className="animate-spin" /> : null}
-                Smazat účet
-              </Button>
+              {shouldSignInAgain ? (
+                <Button
+                  type="button"
+                  disabled={googleSignIn.isPending}
+                  onClick={() => googleSignIn.mutate(ROUTES.settings)}
+                >
+                  {googleSignIn.isPending ? <Loader2 className="animate-spin" /> : null}
+                  Přihlásit se přes Google
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  variant="destructive"
+                  disabled={remove.isPending}
+                >
+                  {remove.isPending ? <Loader2 className="animate-spin" /> : null}
+                  Smazat účet
+                </Button>
+              )}
             </DialogFooter>
           </form>
         </Form>

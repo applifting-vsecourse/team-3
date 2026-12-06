@@ -59,8 +59,11 @@ export class AccountController {
       'What deleting my account would do: how to confirm it, groups I run alone, events to cancel (#64)',
   })
   @ApiResponse({ status: 200, type: AccountSummaryResponseDto })
-  summary(@User() user: Identity): Promise<AccountSummaryResponseDto> {
-    return this.account.summary(user.id);
+  summary(
+    @User() user: Identity,
+    @Req() request: Request,
+  ): Promise<AccountSummaryResponseDto> {
+    return this.account.summary(user.id, request);
   }
 
   @Get('export')
