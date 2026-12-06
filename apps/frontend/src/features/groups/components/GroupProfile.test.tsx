@@ -104,6 +104,33 @@ describe("GroupProfile — „Nahlásit skupinu“ (#67)", () => {
     ).toBeTruthy()
   })
 
+  it("a member's state is a tag in the band (N1); a blocked one has none", async () => {
+    const { unmount } = await renderWithRouter(
+      withQueryClient(
+        <GroupProfile
+          group={{ ...group, viewerMembership: { role: "member", status: "active" } }}
+          isSignedIn
+          signInFrom="%2Fskupiny%2Fg-deskovky"
+        />,
+      ),
+    )
+    const tag = screen.getByText("Jsi členem")
+    expect(tag).toHaveAttribute("data-slot", "card-tag")
+    expect(tag.closest("[data-page-band]")).not.toBeNull()
+    unmount()
+
+    await renderWithRouter(
+      withQueryClient(
+        <GroupProfile
+          group={{ ...group, viewerMembership: { role: "member", status: "blocked" } }}
+          isSignedIn
+          signInFrom="%2Fskupiny%2Fg-deskovky"
+        />,
+      ),
+    )
+    expect(screen.queryByText("Jsi členem")).not.toBeInTheDocument()
+  })
+
   // #63: the upozornění about the block leads here; the page says why there are no events
   it("someone the group blocked sees why instead of its events, and no action", async () => {
     await renderWithRouter(
