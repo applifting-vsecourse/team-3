@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useState, type Ref, type RefObject } from "react"
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { ChevronDown, Loader2, Users } from "lucide-react"
 import { cs } from "react-day-picker/locale"
@@ -301,6 +309,8 @@ const COLUMN_HEADING = "hidden type-card-heading md:block"
 
 type EventFormProps = {
   catalog: Catalog
+  /** Before the submit button: the topping offer of a new event (N15b); the route builds it. */
+  offer?: ReactNode
   /**
    * `edit` (#41): the same form, but the activity and the way of joining stay
    * as they are (design decision for D-02), and the maximum can't go below
@@ -356,6 +366,7 @@ export function EventForm({
   isSubmitting,
   errorMessage,
   onSubmit,
+  offer,
 }: EventFormProps) {
   const placeLabelId = useId()
   const placeErrorId = useId()
@@ -1260,6 +1271,9 @@ export function EventForm({
             />
           </section>
         </div>
+
+        {/* N15b: in the left column's width on desktop, as Figma D-01d */}
+        {offer ? <div className="md:max-w-[calc(50%-1.5rem)]">{offer}</div> : null}
 
         <Button
           type="submit"

@@ -19,6 +19,7 @@ import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
 import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
+import { FormToppingOffer } from "@/features/premium/components/FormToppingOffer"
 
 export const Route = createFileRoute("/_ProtectedPages/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
@@ -93,6 +94,7 @@ function NewEventPage() {
           {catalog && shown.slug !== undefined && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
               catalog={catalog}
+              offer={<FormToppingOffer />}
               initialValues={
                 copy.values ?? (startLocality ? { localityId: startLocality.id } : undefined)
               }

@@ -22,6 +22,7 @@ import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
+import { FormToppingOffer } from "@/features/premium/components/FormToppingOffer"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
@@ -105,6 +106,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
           ) : catalog && group && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
               catalog={catalog}
+              offer={<FormToppingOffer />}
               group={{
                 id: group.id,
                 name: group.name,
