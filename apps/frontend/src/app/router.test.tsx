@@ -319,7 +319,7 @@ describe("router", () => {
       })
       await userEvent.type(await screen.findByLabelText("E-mail"), "jana@example.com")
       await userEvent.click(screen.getByRole("button", { name: /Poslat odkaz/ }))
-      await screen.findByRole("status")
+      await screen.findByText(/Pokud k e-mailu/)
 
       // the link in the e-mail: a new tab without `from`
       cleanup()
