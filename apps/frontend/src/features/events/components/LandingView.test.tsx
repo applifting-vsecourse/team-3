@@ -227,6 +227,18 @@ describe("LandingView", () => {
       )
     })
 
+    it("a section's „Zobrazit všechny“ opens its own quick pick, the same events (QA-A219)", async () => {
+      await renderLanding()
+
+      const section = (
+        await screen.findByRole("heading", { name: "Od dobře hodnocených organizátorů" })
+      ).closest("section")!
+      expect(within(section).getAllByRole("link", { name: /Zobrazit všechny/ })[0]).toHaveAttribute(
+        "href",
+        expect.stringContaining("vyber=od-hodnocenych"),
+      )
+    })
+
     it("a section the API left out is not on the page, not even its heading", async () => {
       await renderLanding()
 
