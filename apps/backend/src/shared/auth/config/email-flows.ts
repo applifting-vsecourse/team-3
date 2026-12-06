@@ -1,5 +1,6 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
+import { ExistingAccount } from '@/core/email/templates/existing-account';
 import { ResetPassword } from '@/core/email/templates/reset-password';
 import { VerifyEmail } from '@/core/email/templates/verify-email';
 import { Config } from '@/shared/config/config.service';
@@ -13,6 +14,7 @@ export const PASSWORD_RESET_TTL_SECONDS = 60 * 60;
 /** Subjects of the account e-mails: Czech and „ty“, like the app (DESIGN.md › Copy). */
 export const VERIFY_EMAIL_SUBJECT = 'Ověř si e-mail v HobbyHubu';
 export const RESET_PASSWORD_SUBJECT = 'Nové heslo do HobbyHubu';
+export const EXISTING_ACCOUNT_SUBJECT = 'Účet v HobbyHubu už máš';
 
 export type EmailFlowOptions = {
   emailAndPassword: NonNullable<BetterAuthOptions['emailAndPassword']>;
@@ -30,6 +32,14 @@ export const emailFlowOptions = (
     // a forgotten password is often reset because the account is at risk:
     // the new password signs out every other session
     revokeSessionsOnPasswordReset: true,
+    // QA-A384 (account pre-hijacking): a sign-up on a taken address keeps answering as any other
+    // (no telling which addresses have an account), but the owner hears how to get in: setting
+    // a password of their own, which replaces one set by someone who used their address
+    onExistingUserSignUp: async ({ user }): Promise<void> => {
+      const url = new URL('/zapomenute-heslo', config.frontendUrl).toString();
+      const html = await renderEmail(ExistingAccount, { url });
+      await emailProvider.sendEmail(user.email, EXISTING_ACCOUNT_SUBJECT, html);
+    },
     sendResetPassword: async ({ user, url }): Promise<void> => {
       // BetterAuth checks the link before redirecting to the form. Its
       // destination comes from our config, regardless of the request body.

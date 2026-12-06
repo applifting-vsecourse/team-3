@@ -5,6 +5,7 @@ import { betterAuthCoreConfig } from './better-auth.config';
 import {
   EMAIL_VERIFICATION_TTL_SECONDS,
   emailFlowOptions,
+  EXISTING_ACCOUNT_SUBJECT,
   PASSWORD_RESET_TTL_SECONDS,
   RESET_PASSWORD_SUBJECT,
   VERIFY_EMAIL_SUBJECT,
@@ -20,6 +21,9 @@ jest.mock('@/core/email/render', () => ({
 }));
 jest.mock('@/core/email/templates/reset-password', () => ({
   ResetPassword: 'ResetPassword',
+}));
+jest.mock('@/core/email/templates/existing-account', () => ({
+  ExistingAccount: 'ExistingAccount',
 }));
 jest.mock('@/core/email/templates/verify-email', () => ({
   VerifyEmail: 'VerifyEmail',
@@ -79,6 +83,19 @@ describe('emailFlowOptions', () => {
       expect.stringContaining(
         'https://api.example/api/auth/reset-password/t0k3n?callbackURL=https%3A%2F%2Fhobbyhub.example%2Freset-password',
       ),
+    );
+  });
+
+  it('a sign-up on a taken address tells its owner how to get in, with a password of their own (QA-A384)', async () => {
+    const email = mock<EmailService>();
+    const { emailAndPassword } = emailFlowOptions(config, email);
+
+    await emailAndPassword.onExistingUserSignUp!({ user }, undefined);
+
+    expect(email.sendEmail).toHaveBeenCalledWith(
+      'jakub@example.com',
+      EXISTING_ACCOUNT_SUBJECT,
+      expect.stringContaining('https://hobbyhub.example/zapomenute-heslo'),
     );
   });
 

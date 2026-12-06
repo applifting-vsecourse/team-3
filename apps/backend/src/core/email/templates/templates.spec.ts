@@ -2,6 +2,7 @@ import { text } from 'node:stream/consumers';
 import * as React from 'react';
 import { prerenderToNodeStream } from 'react-dom/static';
 import { EventNotificationEmail } from './event-notification';
+import { ExistingAccount } from './existing-account';
 import { ResetPassword } from './reset-password';
 import { VerifyEmail } from './verify-email';
 
@@ -54,6 +55,22 @@ describe('account e-mails', () => {
     ).toHaveLength(2);
     expect(html).toContain('background-color:rgb(185,245,60)');
     expect(html).not.toMatch(/Reset your password|Hi /);
+  });
+});
+
+describe('the e-mail on a taken address (QA-A384)', () => {
+  it('is Czech, says nothing was set up and leads to a new password', async () => {
+    const html = await markup(ExistingAccount, {
+      url: 'https://hobbyhub.example/zapomenute-heslo',
+    });
+
+    expect(html).toContain('<html dir="ltr" lang="cs">');
+    expect(html).toContain('Účet už máš');
+    expect(html).toContain('se nic nového nezaložilo a zadané heslo');
+    expect(html).toContain('Nastavit nové heslo');
+    expect(
+      html.match(/https:\/\/hobbyhub\.example\/zapomenute-heslo/g),
+    ).toHaveLength(2);
   });
 });
 

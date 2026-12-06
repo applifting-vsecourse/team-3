@@ -8,6 +8,7 @@ import { Module } from '@nestjs/common';
 import { AccountController } from './controllers/account.controller';
 import { AccountRepository } from './repositories/account.repository';
 import { AccountService } from './services/account.service';
+import { UnverifiedAccountCleanupService } from './services/unverified-account-cleanup.service';
 
 @Module({
   // EventModule: cancelling the events as „Zrušit akci“ does; GroupModule:
@@ -22,6 +23,11 @@ import { AccountService } from './services/account.service';
     PersonModule,
   ],
   controllers: [AccountController],
-  providers: [AccountRepository, AccountService],
+  providers: [
+    AccountRepository,
+    AccountService,
+    // QA-A384: an address nobody verified is free again after a day
+    UnverifiedAccountCleanupService,
+  ],
 })
 export class AccountModule {}
