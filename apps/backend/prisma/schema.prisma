@@ -176,6 +176,16 @@ enum ModerationActionType {
   @@map("moderation_action_type")
 }
 
+/// Druh důvodu blokace (#71, Figma S-02b): volba v dialogu, k ní text.
+enum ModerationReasonKind {
+  spam
+  dangerous
+  repeated
+  other
+
+  @@map("moderation_reason_kind")
+}
+
 /// B-070
 enum PaymentType {
   subscription
@@ -827,10 +837,18 @@ model ModerationAction {
   revertedAt   DateTime?
   revertedById String?
   revertedBy   User?                @relation("ModerationReverter", fields: [revertedById], references: [id], onDelete: SetNull)
+  /// Blokace (#71): volba v dialogu; u ostatních zásahů null.
+  reasonKind   ModerationReasonKind?
+  /// Zásah, který tenhle vyvolal: deaktivace akce blokovaného organizátora (#71, „Jen
+  /// deaktivovat“) patří k jeho blokaci a s odblokováním se vrátí.
+  parentId     String?
+  parent       ModerationAction?    @relation("ModerationParent", fields: [parentId], references: [id], onDelete: SetNull)
+  children     ModerationAction[]   @relation("ModerationParent")
   createdAt    DateTime             @default(now())
 
   @@index([targetType, targetId])
   @@index([createdAt])
+  @@index([parentId])
   @@map("moderation_action")
 }
 

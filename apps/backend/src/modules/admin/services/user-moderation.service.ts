@@ -1,18 +1,34 @@
+import type { EmailService } from '@/core/email/interfaces/email-service.interface';
+import { renderEmail } from '@/core/email/render';
+import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import {
+  BLOCK_CANCEL_REASON,
+  blockedEmail,
+} from '@/modules/admin/domain/blocked-email';
 import {
   moderationReason,
   ReasonRefusal,
 } from '@/modules/admin/domain/event-moderation';
 import {
+  BlockReasonKind,
   decideBlock,
   decideUnblock,
+  UpcomingChoice,
   UserModerationDecision,
   UserModerationRefusal,
 } from '@/modules/admin/domain/user-moderation';
-import { UserModerationRepository } from '@/modules/admin/repositories/user-moderation.repository';
+import {
+  BlockPreview,
+  UserModerationRepository,
+} from '@/modules/admin/repositories/user-moderation.repository';
+import { EventsService } from '@/modules/event/services/events.service';
+import { Config } from '@/shared/config/config.service';
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -39,36 +55,73 @@ const answer = (decision: UserModerationDecision | null): void => {
 };
 
 /**
- * The superadmin blocks and unblocks users and sees what is deactivated or blocked
- * (PO 26. 11., B-063). Blocking is written to the history (`block_user`) with its reason;
- * unblocking marks that row as reverted.
+ * The superadmin blocks and unblocks users (PO 26. 11., B-063, #71). Blocking is written to the
+ * history (`block_user`) with its reason and kind; the blocked user hears of it by e-mail, and
+ * their upcoming events are cancelled (the participants are e-mailed) or only deactivated.
+ * Unblocking marks the block as reverted and brings the deactivated events back.
  */
 @Injectable()
 export class UserModerationService {
-  constructor(private readonly repository: UserModerationRepository) {}
+  private readonly logger = new Logger(UserModerationService.name);
+
+  constructor(
+    private readonly repository: UserModerationRepository,
+    private readonly events: EventsService,
+    @Inject('EmailService') private readonly email: EmailService,
+    private readonly config: Config,
+  ) {}
+
+  /** „Co se stane“ of the block dialog (#71, Figma S-02b). */
+  async blockPreview(
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<Omit<BlockPreview, 'email'>> {
+    const preview = await this.repository.blockPreview(userId, now);
+    if (!preview) throw new NotFoundException('Uživatel neexistuje.');
+    // the address is only for the blocked user's e-mail, not for the answer
+    return {
+      name: preview.name,
+      upcomingEvents: preview.upcomingEvents,
+      signedUp: preview.signedUp,
+      groups: preview.groups,
+      openReports: preview.openReports,
+    };
+  }
 
   async blockUser(
     userId: string,
     adminId: string,
-    reason: string,
+    request: {
+      reason: string;
+      reasonKind: BlockReasonKind;
+      upcoming: UpcomingChoice;
+    },
     now: Date = new Date(),
   ): Promise<void> {
-    const checked = moderationReason(reason);
+    const checked = moderationReason(request.reason);
     if (!checked.ok) {
       throw new BadRequestException({
         code: checked.refusal,
         message: REASON_MESSAGES[checked.refusal],
       });
     }
+    const preview = await this.repository.blockPreview(userId, now);
     answer(
       await this.repository.blockUser(
         userId,
         adminId,
-        checked.reason,
+        { ...request, reason: checked.reason },
         now,
         decideBlock,
       ),
     );
+    // the same cancellation as a deleted account's (#64): published ones e-mail their people
+    if (request.upcoming === 'cancel') {
+      await this.events.cancelOrganizedEvents(userId, BLOCK_CANCEL_REASON, now);
+    }
+    if (preview) {
+      await this.tellBlocked(preview, { ...request, reason: checked.reason });
+    }
   }
 
   async unblockUser(
@@ -79,5 +132,29 @@ export class UserModerationService {
     answer(
       await this.repository.unblockUser(userId, adminId, now, decideUnblock),
     );
+  }
+
+  /** The block holds even when the e-mail can't be sent: it is logged and skipped. */
+  private async tellBlocked(
+    preview: BlockPreview,
+    request: {
+      reason: string;
+      reasonKind: BlockReasonKind;
+      upcoming: UpcomingChoice;
+    },
+  ): Promise<void> {
+    const message = blockedEmail({
+      ...request,
+      upcomingCount: preview.upcomingEvents,
+      frontendUrl: this.config.frontendUrl,
+    });
+    try {
+      const html = await renderEmail(EventNotificationEmail, message.email);
+      await this.email.sendEmail(preview.email, message.subject, html);
+    } catch (error) {
+      this.logger.warn(
+        `E-mail o blokaci se nepodařilo odeslat: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }

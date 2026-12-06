@@ -28,7 +28,15 @@ const setup = (
   prisma.user.findUnique.mockResolvedValue(user as never);
   prisma.report.updateMany.mockResolvedValue({ count: 0 });
   prisma.report.findMany.mockResolvedValue([]);
+  prisma.moderationAction.create.mockResolvedValue({ id: 'block1' } as never);
+  prisma.moderationAction.findMany.mockResolvedValue([]);
   return { prisma, repository: new UserModerationRepository(prisma) };
+};
+
+const spam = {
+  reason: 'Spam',
+  reasonKind: 'spam' as const,
+  upcoming: 'cancel' as const,
 };
 
 const active: Row = { role: 'user', blockedAt: null, deletedAt: null };
@@ -50,7 +58,7 @@ describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
       { id: 'pr1' },
     ] as never);
 
-    await repository.blockUser('u1', 'admin1', 'Spam', now, decideBlock);
+    await repository.blockUser('u1', 'admin1', spam, now, decideBlock);
 
     expect(prisma.event.findMany).toHaveBeenCalledWith({
       where: { id: { in: ['e1', 'someone-elses'] }, organizerUserId: 'u1' },
@@ -73,7 +81,7 @@ describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
   it('a refused block resolves nothing', async () => {
     const { prisma, repository } = setup(blocked);
 
-    await repository.blockUser('u1', 'admin1', 'Spam', now, decideBlock);
+    await repository.blockUser('u1', 'admin1', spam, now, decideBlock);
 
     expect(prisma.report.updateMany).not.toHaveBeenCalled();
   });
@@ -82,7 +90,7 @@ describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
     const { prisma, repository } = setup(active);
 
     await expect(
-      repository.blockUser('u1', 'admin1', 'Spam', now, decideBlock),
+      repository.blockUser('u1', 'admin1', spam, now, decideBlock),
     ).resolves.toEqual({ ok: true });
 
     expect(prisma.$executeRaw).toHaveBeenCalled();
@@ -100,8 +108,51 @@ describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
         targetType: 'user',
         targetId: 'u1',
         reason: 'Spam',
+        reasonKind: 'spam',
         adminId: 'admin1',
       },
+      select: { id: true },
+    });
+    // „Zrušit“ is the service's, after the commit
+    expect(prisma.event.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('„Jen deaktivovat“ hides the upcoming published events, each under the block (#71)', async () => {
+    const { prisma, repository } = setup(active);
+    prisma.event.findMany.mockResolvedValue([
+      { id: 'e1' },
+      { id: 'e2' },
+    ] as never);
+
+    await repository.blockUser(
+      'u1',
+      'admin1',
+      { ...spam, upcoming: 'deactivate' },
+      now,
+      decideBlock,
+    );
+
+    expect(prisma.event.findMany).toHaveBeenCalledWith({
+      where: {
+        organizerUserId: 'u1',
+        status: 'published',
+        startsAt: { gt: now },
+      },
+      select: { id: true },
+    });
+    expect(prisma.event.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['e1', 'e2'] }, status: 'published' },
+      data: { status: 'hidden' },
+    });
+    expect(prisma.moderationAction.createMany).toHaveBeenCalledWith({
+      data: ['e1', 'e2'].map((id) => ({
+        type: 'hide_event',
+        targetType: 'event',
+        targetId: id,
+        reason: 'Spam',
+        adminId: 'admin1',
+        parentId: 'block1',
+      })),
     });
   });
 
@@ -109,7 +160,7 @@ describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
     const { prisma, repository } = setup(blocked);
 
     await expect(
-      repository.blockUser('u1', 'admin1', 'Spam', now, decideBlock),
+      repository.blockUser('u1', 'admin1', spam, now, decideBlock),
     ).resolves.toEqual({ ok: false, refusal: 'USER_ALREADY_BLOCKED' });
     expect(prisma.user.update).not.toHaveBeenCalled();
     expect(prisma.session.deleteMany).not.toHaveBeenCalled();
@@ -124,7 +175,7 @@ describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
       const { prisma, repository } = setup(user);
 
       await expect(
-        repository.blockUser('u1', 'admin1', 'Spam', now, decideBlock),
+        repository.blockUser('u1', 'admin1', spam, now, decideBlock),
       ).resolves.toBeNull();
       expect(prisma.user.update).not.toHaveBeenCalled();
     }
@@ -143,13 +194,44 @@ describe('UserModerationRepository.unblockUser (PO 26. 11., B-063)', () => {
       where: { id: 'u1' },
       data: { blockedAt: null },
     });
-    expect(prisma.moderationAction.updateMany).toHaveBeenCalledWith({
+    expect(prisma.moderationAction.findMany).toHaveBeenCalledWith({
       where: {
         type: 'block_user',
         targetType: 'user',
         targetId: 'u1',
         revertedAt: null,
       },
+      select: { id: true },
+    });
+  });
+
+  it('publishes again the events the block only deactivated, and marks them reverted (#71)', async () => {
+    const { prisma, repository } = setup(blocked);
+    prisma.moderationAction.findMany
+      .mockResolvedValueOnce([{ id: 'block1' }] as never)
+      .mockResolvedValueOnce([{ id: 'h1', targetId: 'e1' }] as never);
+
+    await repository.unblockUser('u1', 'admin1', now, decideUnblock);
+
+    expect(prisma.moderationAction.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['block1'] } },
+      data: { revertedAt: now, revertedById: 'admin1' },
+    });
+    expect(prisma.moderationAction.findMany).toHaveBeenLastCalledWith({
+      where: {
+        parentId: { in: ['block1'] },
+        type: 'hide_event',
+        revertedAt: null,
+      },
+      select: { id: true, targetId: true },
+    });
+    // a cancelled one stays cancelled: only a still hidden event comes back
+    expect(prisma.event.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['e1'] }, status: 'hidden' },
+      data: { status: 'published' },
+    });
+    expect(prisma.moderationAction.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['h1'] } },
       data: { revertedAt: now, revertedById: 'admin1' },
     });
   });

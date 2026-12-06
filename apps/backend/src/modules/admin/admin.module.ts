@@ -1,4 +1,6 @@
+import { MailModule } from '@/core/email/mail.module';
 import { PrismaModule } from '@/core/prisma/prisma.module';
+import { EventModule } from '@/modules/event/event.module';
 import { NotificationModule } from '@/modules/notification/notification.module';
 import { AuthModule } from '@/shared/auth/auth.module';
 import { Module } from '@nestjs/common';
@@ -25,8 +27,15 @@ import { UserModerationService } from './services/user-moderation.service';
  */
 @Module({
   // AuthModule and PrismaModule: AdminGuard reads the session and the role;
-  // NotificationModule: a deactivated event's people hear of it (#464)
-  imports: [PrismaModule, AuthModule, NotificationModule],
+  // NotificationModule: a deactivated event's people hear of it (#464); EventModule: a block
+  // cancels the upcoming events as a deleted account does, MailModule e-mails the blocked (#71)
+  imports: [
+    PrismaModule,
+    AuthModule,
+    NotificationModule,
+    EventModule,
+    MailModule,
+  ],
   controllers: [
     AdminEventsController,
     AdminUsersController,
