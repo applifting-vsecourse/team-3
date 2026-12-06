@@ -37,6 +37,7 @@ import { formatUntilDay } from "@/features/events/lib/formatEvent"
 import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import {
   countUnsavedRatings,
+  unsavedRatingsLossLine,
   effectiveStars,
   initialForm,
   reconcileRows,
@@ -405,7 +406,7 @@ function RateParticipantsForm({
       {/* in a portal, outside the form in the page: its buttons don't submit it */}
       <ConfirmLeaveDialog
         guard={leave}
-        description="Neuložená hodnocení se ztratí."
+        description={unsavedRatingsLossLine(unsavedCount)}
       />
     </form>
   )

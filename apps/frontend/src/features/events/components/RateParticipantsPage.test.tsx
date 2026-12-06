@@ -728,7 +728,7 @@ describe("leaving D-05 with unsaved ratings (#332)", () => {
     await user.click(profileOf("Jakub Král"))
 
     const dialog = await screen.findByRole("dialog", { name: "Odejít bez uložení?" })
-    expect(dialog).toHaveTextContent("Neuložená hodnocení se ztratí.")
+    expect(dialog).toHaveTextContent("Neuložené hodnocení se ztratí.")
     await user.click(within(dialog).getByRole("button", { name: "Zůstat" }))
 
     await vi.waitFor(() => expect(question()).not.toBeInTheDocument())

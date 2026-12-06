@@ -218,3 +218,13 @@ export function countUnsavedRatings({
     ([id, rating]) => saved.get(id) !== rating && justSaved?.get(id) !== rating,
   ).length
 }
+
+/**
+ * What „Odejít bez uložení?“ on D-05 says is lost, by the same count as „Neuloženo: N hodnocení“
+ * (review #604): an organizer rating ten people sees at once whether it is one rating or all.
+ */
+export function unsavedRatingsLossLine(count: number): string {
+  if (count === 1) return "Neuložené hodnocení se ztratí."
+  const word = count >= 2 && count <= 4 ? "neuložená" : "neuložených"
+  return `${count} ${word} hodnocení se ztratí.`
+}

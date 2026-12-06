@@ -9,6 +9,7 @@ import {
   savedRows,
   snapshotKey,
   toInputs,
+  unsavedRatingsLossLine,
   type ParticipantRow,
 } from "./participantRatingsForm"
 
@@ -324,5 +325,15 @@ describe("unsaved ratings: whether leaving the page asks (#332)", () => {
     const rows = [own(page.rows[0], 2), page.rows[1]]
     expect(countUnsavedRatings({ ...page, common, rows })).toBe(2)
     expect(countUnsavedRatings({ ...page, common, rows, lastSaved: sent })).toBe(1)
+  })
+})
+
+describe("what leaving D-05 loses, in the question (review #604)", () => {
+  it("one rating without a number, then the count in its Czech form", () => {
+    expect(unsavedRatingsLossLine(1)).toBe("Neuložené hodnocení se ztratí.")
+    expect(unsavedRatingsLossLine(2)).toBe("2 neuložená hodnocení se ztratí.")
+    expect(unsavedRatingsLossLine(4)).toBe("4 neuložená hodnocení se ztratí.")
+    expect(unsavedRatingsLossLine(5)).toBe("5 neuložených hodnocení se ztratí.")
+    expect(unsavedRatingsLossLine(22)).toBe("22 neuložených hodnocení se ztratí.")
   })
 })
