@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Loader2 } from "lucide-react"
+import { Download, Loader2 } from "lucide-react"
+import { toast } from "sonner"
 
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -15,6 +16,7 @@ import { api } from "@/lib/api-client"
 
 import { accountSummaryQueryOptions } from "@/features/auth/api/accountApi"
 import { DeleteAccountDialog } from "@/features/auth/components/DeleteAccountDialog"
+import { useDownloadMyData } from "@/features/auth/hooks/useAccountActions"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { useSignOut } from "@/features/auth/hooks/useSignOut"
 
@@ -27,6 +29,7 @@ export function AgeConfirmationDialog() {
   const { user } = useSession()
   const isAsking = user?.ageConfirmedAt === null
   // what deleting would ask for (the password, or the phrase for a Google account)
+  const download = useDownloadMyData()
   const summary = useQuery({
     ...accountSummaryQueryOptions(user?.id ?? ""),
     enabled: isAsking && Boolean(user?.id),
@@ -82,9 +85,28 @@ export function AgeConfirmationDialog() {
         {summary.data ? (
           <div className="flex flex-col gap-2 border-t pt-4">
             <p className="text-sm text-muted-foreground">
-              Není ti 18? Účet i s tvými údaji můžeš smazat.
+              Není ti 18? Účet i s tvými údaji můžeš smazat. Data si předtím můžeš stáhnout.
             </p>
-            <DeleteAccountDialog summary={summary.data} />
+            <div className="flex flex-wrap gap-2">
+              {/* the deletion says „stáhni si je nejdřív“: the way to do it is here (QA-A348) */}
+              <Button
+                variant="outline"
+                disabled={download.isPending}
+                onClick={() =>
+                  download.mutate(undefined, {
+                    onError: (error) => toast.error(error.message),
+                  })
+                }
+              >
+                {download.isPending ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Download className="size-4" />
+                )}
+                Stáhnout moje data
+              </Button>
+              <DeleteAccountDialog summary={summary.data} />
+            </div>
           </div>
         ) : null}
       </DialogContent>
