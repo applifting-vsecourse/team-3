@@ -347,6 +347,12 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     await screen.findByText("Účastníci (3)")
 
     await user.click(screen.getByRole("button", { name: "Použít pro všechny" }))
+    // Lucie has her own comment: asked first, nothing changes before „Přepsat“ (QA-A039)
+    const dialog = await screen.findByRole("dialog", {
+      name: "Přepsat vlastní hodnocení u 1 člověka?",
+    })
+    expect(within(row("Lucie Horáková")).queryByText("Jako všichni")).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole("button", { name: "Přepsat" }))
     expect(within(row("Lucie Horáková")).getByText("Jako všichni")).toBeInTheDocument()
     expect(within(row("Lucie Horáková")).queryByRole("textbox")).not.toBeInTheDocument()
 
@@ -359,6 +365,20 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
         ],
       },
     })
+  })
+
+  it("„Zpět“ in the question keeps everyone's own rating (QA-A039)", async () => {
+    const user = userEvent.setup()
+    api.put.mockReturnValue(asJson(list))
+    await renderPage()
+    await screen.findByText("Účastníci (3)")
+
+    await user.click(screen.getByRole("button", { name: "Použít pro všechny" }))
+    const dialog = await screen.findByRole("dialog")
+    await user.click(within(dialog).getByRole("button", { name: "Zpět" }))
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(within(row("Lucie Horáková")).queryByText("Jako všichni")).not.toBeInTheDocument()
   })
 
   it("„Přidat vlastní komentář“ opens one for that participant", async () => {
