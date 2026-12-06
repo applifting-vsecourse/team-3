@@ -252,14 +252,16 @@ export function eventReminders(
 }
 
 /**
- * One log row per kind, event, user and start: a reminder is sent once even
- * across restarts, but an event moved to another date reminds again.
+ * One log row per kind, event, user and Prague day of the start: a reminder is
+ * sent once even across restarts, and an event moved to another date reminds
+ * again — but a start moved by a few minutes on the same day doesn't, its
+ * people heard of it in „Akce se změnila“ (QA-A169).
  */
 export const eventReminderKey = (
   event: Pick<ReminderEvent, 'id' | 'startsAt'>,
   reminder: Pick<EventReminder, 'kind' | 'userId'>,
 ): string =>
-  `event-reminder:${reminder.kind}:${event.id}:${reminder.userId}:${event.startsAt.toISOString()}`;
+  `event-reminder:${reminder.kind}:${event.id}:${reminder.userId}:${pragueDayOf(event.startsAt)}`;
 
 /** „1 člověk“, „2 lidé“, „5 lidí“ (with „chybí“, as the issue words it). */
 export const peopleCount = (count: number): string =>

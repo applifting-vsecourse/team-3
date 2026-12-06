@@ -338,7 +338,7 @@ function WithdrawRequestButton({
         <DialogHeader>
           <DialogTitle>Stáhnout žádost o členství?</DialogTitle>
           <DialogDescription>
-            Správce ji pak už neuvidí.{" "}
+            Správce ji pak už nebude moct schválit.{" "}
             {isRecruitingPaused
               ? "Skupina teď nenabírá, takže o členství zatím nepůjde požádat znovu."
               : "O členství půjde kdykoli požádat znovu."}

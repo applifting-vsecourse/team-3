@@ -206,6 +206,17 @@ describe('GroupRepository', () => {
       expect(prisma.groupMember.deleteMany).toHaveBeenCalledWith({
         where: { groupId: 'g1', userId: 'u-jakub' },
       });
+      // a withdrawn request no longer lights the admins' bells, the row stays (QA-A256)
+      expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+        where: {
+          type: 'group_join_request',
+          targetType: 'group',
+          targetId: 'g1',
+          actorId: 'u-jakub',
+          readAt: null,
+        },
+        data: { readAt: at },
+      });
       expect(prisma.participation.updateMany).toHaveBeenCalledWith({
         where: {
           userId: 'u-jakub',

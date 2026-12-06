@@ -701,7 +701,11 @@ export class EventsService {
     this.assertCancellable(event, now);
     if (await this.eventRepository.cancelEvent(id, reason, now)) {
       // only the cancel that wrote tells the participants (#177)
-      this.notifications.notify({ type: 'event-cancelled', eventId: id });
+      this.notifications.notify({
+        type: 'event-cancelled',
+        eventId: id,
+        byUserId: userId,
+      });
     } else {
       // changed between the check and the write (e.g. cancelled in another tab)
       this.assertCancellable(await this.getEventDetail(id, userId, now), now);
@@ -789,6 +793,7 @@ export class EventsService {
         type: 'event-changed',
         eventId: id,
         change,
+        byUserId: userId,
       });
     }
     // but the waiting want to know a place is free (PO-08, #547): a higher
