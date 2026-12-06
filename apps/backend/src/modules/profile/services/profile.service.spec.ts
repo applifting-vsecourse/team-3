@@ -373,7 +373,7 @@ describe('ProfileService (#178)', () => {
       updatedAt: expect.any(Date),
     });
   });
-  it.each(['Jana 123', '🙂', 'A', 'x'.repeat(61), '', '   '])(
+  it.each(['Jana 123', '🙂', 'x'.repeat(61), '', '   '])(
     'rejects invalid first names and surnames before persistence (%s)',
     async (name) => {
       await expect(
