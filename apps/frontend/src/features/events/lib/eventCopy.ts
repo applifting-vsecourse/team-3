@@ -28,8 +28,8 @@ export const canOrganizeFor = (group: CopyGroup): boolean =>
   group.viewerMembership.status === "active"
 
 /**
- * The form's starting values copied from `event`: what it is, where, for how many and how people
- * join. Never the date and time — the copy needs a new term, picked anew. `groupId`: the group
+ * The form's starting values copied from `event`: what it is, where, for how many, how people
+ * join and what it costs, for whom, what to bring. Never the date and time — the copy needs a new term, picked anew. `groupId`: the group
  * the form creates the event for (null for one's own); who sees it carries over only within the
  * same group, a group's activity is the group's (the form keeps it locked).
  */
@@ -45,6 +45,11 @@ export function eventCopyValues(event: EventDetail, groupId: string | null): Par
     minParticipants: event.minParticipants,
     maxParticipants: event.maxParticipants,
     approvalMode: event.approvalMode,
+    // the practical info too, as Meetup's „Copy event“ (QA-A104); the people off the app belong
+    // to the one term, not to the copy
+    priceCzk: event.priceCzk ?? null,
+    level: event.level ?? null,
+    whatToBring: event.whatToBring ?? null,
   }
   // the organizer's own setting (#86): null for a fellow group admin, who then starts with it off
   if (typeof event.emailOnJoin === "boolean") values.emailOnJoin = event.emailOnJoin
