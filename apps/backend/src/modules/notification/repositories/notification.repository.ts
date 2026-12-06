@@ -269,6 +269,18 @@ export class NotificationRepository {
   }
 
   /** One upozornění in the centre (#86) for each of these users, all at once. */
+  /** Whether this upozornění was written since then (QA-A022): the same kind, target and person. */
+  async hasInAppSince(
+    key: { type: InAppMessage['type']; targetId: string; actorId: string },
+    since: Date,
+  ): Promise<boolean> {
+    const found = await this.prisma.notification.findFirst({
+      where: { ...key, createdAt: { gte: since } },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
   async createInApp(userIds: string[], message: InAppMessage): Promise<void> {
     if (userIds.length === 0) return;
     await this.prisma.notification.createMany({
