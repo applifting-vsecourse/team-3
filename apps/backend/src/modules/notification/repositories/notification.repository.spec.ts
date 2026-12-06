@@ -81,6 +81,55 @@ describe('NotificationRepository', () => {
     });
   });
 
+  describe('findEventManagers (QA-A330)', () => {
+    it('is the organizer and, for a group’s event, its active admins, never a blocked or deleted one', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findUnique.mockResolvedValue({
+        organizerUserId: 'u1',
+        groupId: 'g1',
+      } as never);
+      prisma.user.findMany.mockResolvedValue([] as never);
+
+      await new NotificationRepository(prisma).findEventManagers('e1');
+
+      expect(prisma.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            ...deliverable,
+            OR: [
+              { id: 'u1' },
+              {
+                groupMemberships: {
+                  some: { groupId: 'g1', role: 'admin', status: 'active' },
+                },
+              },
+            ],
+          },
+        }),
+      );
+    });
+
+    it('is the organizer alone for an event without a group, nobody for one that is gone', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findUnique.mockResolvedValueOnce({
+        organizerUserId: 'u1',
+        groupId: null,
+      } as never);
+      prisma.user.findMany.mockResolvedValue([] as never);
+      const repository = new NotificationRepository(prisma);
+
+      await repository.findEventManagers('e1');
+      expect(prisma.user.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { ...deliverable, OR: [{ id: 'u1' }] },
+        }),
+      );
+
+      prisma.event.findUnique.mockResolvedValueOnce(null);
+      await expect(repository.findEventManagers('nope')).resolves.toEqual([]);
+    });
+  });
+
   describe('findAudience (B-041)', () => {
     it('is those with a place or a waiting request, not the one excepted, not blocked or deleted', async () => {
       const prisma = mockDeep<PrismaService>();
