@@ -47,9 +47,7 @@ export function attendingSections(events: MyEvent[]): {
  * still full. First come, first served, but not where the organizer approves (#53, review of the
  * waiting list's texts): with such an event among them no place is promised to the first one.
  */
-export function waitlistNote(
-  events: (Pick<MyEvent, "isFull"> & Partial<Pick<MyEvent, "approvalMode">>)[],
-): string {
+export function waitlistNote(events: Pick<MyEvent, "isFull" | "approvalMode">[]): string {
   const hasApproval = events.some((event) => event.approvalMode === "approval")
   const free = events.filter((event) => !event.isFull).length
   if (free === 0) {

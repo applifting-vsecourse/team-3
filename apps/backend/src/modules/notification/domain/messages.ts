@@ -229,11 +229,20 @@ export const composeMessage = (
           heading: 'Uvolnilo se místo',
           paragraphs: [
             `Na akci ${title}, která bude ${when}, se uvolnilo místo. Čekáš na něj, tak ti dáváme vědět.`,
-            'Místo dostane ten, kdo se přihlásí první – nikomu ho nedržíme.',
+            // with approval the organizer decides, nobody gets it for being first (review #628)
+            event.approvalMode === 'approval'
+              ? 'Pošli žádost o účast, rozhodne organizátor.'
+              : 'Místo dostane ten, kdo se přihlásí první – nikomu ho nedržíme.',
           ],
           details: [],
           quote: null,
-          action: { label: 'Přihlásit se na akci', url: page },
+          action: {
+            label:
+              event.approvalMode === 'approval'
+                ? 'Poslat žádost'
+                : 'Přihlásit se na akci',
+            url: page,
+          },
         },
       };
     case 'event-hidden':

@@ -42,6 +42,7 @@ export class NotificationRepository {
         offAppCount: true,
         organizerUserId: true,
         emailOnJoin: true,
+        approvalMode: true,
         _count: {
           select: { participations: { where: { status: 'approved' } } },
         },

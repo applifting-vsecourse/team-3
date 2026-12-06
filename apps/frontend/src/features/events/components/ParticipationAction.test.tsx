@@ -1036,6 +1036,22 @@ describe("ParticipationAction: waiting for a place", () => {
     expect(waitlist.onLeave).toHaveBeenCalledTimes(1)
   })
 
+  it("with approval nobody gets the place by being first: the request, the organizer decides (#455)", async () => {
+    await renderWaitlist({ ...full, approvalMode: "approval", isOnWaitlist: true })
+    expect(
+      screen.getByText(
+        "Až se místo uvolní, dáme ti vědět. Pak pošleš žádost a rozhodne organizátor.",
+      ),
+    ).toBeInTheDocument()
+    cleanup()
+
+    await renderWaitlist({ approvalMode: "approval", isOnWaitlist: true })
+    expect(
+      screen.getByText("Uvolnilo se místo. Pošli žádost, rozhodne organizátor."),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/přihlásí první/)).not.toBeInTheDocument()
+  })
+
   it("not waiting: a free place says nothing about a freed one", async () => {
     await renderWaitlist({ isOnWaitlist: false })
 
