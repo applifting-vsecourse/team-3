@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import type { ModerationBadge } from "@/components/StatusBadge/StatusBadge"
 import { occupancyCount } from "@/lib/occupancy"
 
 import type {
@@ -128,7 +129,9 @@ export const eventAttention = (event: DirectoryEvent): string | null => {
 export const userAttention = (user: DirectoryUser): string | null => {
   if (user.attention) {
     const { reports, targets } = user.attention
-    return targets > 1 ? `${reports} nahlášení na ${targets} cíle` : `${reports} nahlášení`
+    return targets > 1
+      ? `${reports} nahlášení na ${countLabel(targets, ["cíl", "cíle", "cílů"])}`
+      : `${reports} nahlášení`
   }
   if (user.blocked) return interventionLabel("Blokace", user.blocked)
   return null
@@ -157,7 +160,7 @@ export const eventOccupancy = (event: Pick<DirectoryEvent, "approvedCount" | "ma
     maxParticipants: event.maxParticipants,
   })
 
-export type BadgeTone = "outline" | "dark" | "quiet"
+export type BadgeTone = ModerationBadge["tone"]
 
 /** An event's state as the badge says it (Figma Badge/Stav). */
 export const eventStatus = (
