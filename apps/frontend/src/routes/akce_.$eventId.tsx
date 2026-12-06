@@ -17,7 +17,11 @@ import { redirectFrom } from "@/features/auth/lib/redirect"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { homeKeys } from "@/features/events/api/homeQueryOptions"
 import { myEventRatingQueryOptions } from "@/features/events/api/ratingQueryOptions"
-import { EventActions } from "@/features/events/components/EventActions"
+import {
+  EventActions,
+  EventCancelSection,
+  EventEditButton,
+} from "@/features/events/components/EventActions"
 import { EventDetailView, EVENTS_BACK } from "@/features/events/components/EventDetailView"
 import {
   EventManagement,
@@ -338,21 +342,29 @@ function EventDetailPage() {
                 />
               ) : null
             }
+            editAction={event ? <EventEditButton event={event} /> : null}
+            cancelSection={
+              event ? (
+                <EventCancelSection
+                  event={event}
+                  isCancelling={cancelEvent.isPending}
+                  onCancel={(reason) =>
+                    cancelEvent.mutateAsync(reason).then(
+                      () => toast.success("Akce je zrušená."),
+                      (cancelError: Error) => {
+                        toast.error(cancelError.message)
+                        throw cancelError
+                      },
+                    )
+                  }
+                />
+              ) : null
+            }
             organizerActions={
               event ? (
                 <>
                   <EventActions
                     event={event}
-                    isCancelling={cancelEvent.isPending}
-                    onCancel={(reason) =>
-                      cancelEvent.mutateAsync(reason).then(
-                        () => toast.success("Akce je zrušená."),
-                        (cancelError: Error) => {
-                          toast.error(cancelError.message)
-                          throw cancelError
-                        },
-                      )
-                    }
                     isModerating={hideEvent.isPending || unhideEvent.isPending}
                     onHide={(reason) =>
                       hideEvent.mutateAsync(reason).then(

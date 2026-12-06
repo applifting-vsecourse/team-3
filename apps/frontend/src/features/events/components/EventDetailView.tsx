@@ -80,8 +80,12 @@ type EventDetailViewProps = {
   onRetry?: () => void
   /** The join / leave action (B-032): in the panel on desktop, in the bar above the navigation on a phone; the page builds it. */
   participation?: ReactNode
-  /** The organizer's and the superadmin's actions, e.g. „Zrušit akci“ (#52), „Deaktivovat“ (#308); the page builds them. */
+  /** The organizer's and the superadmin's actions in the panel, „Zopakovat akci“ (#534), „Deaktivovat“ (#308); the page builds them. */
   organizerActions?: ReactNode
+  /** „Upravit akci“ beside the title in the band (N39); the page builds it. */
+  editAction?: ReactNode
+  /** „Zrušit akci“ alone at the bottom of the content (N39, #52); the page builds it. */
+  cancelSection?: ReactNode
   /** For tests; the event is over once its end (or, without one, its start) is past it. */
   now?: Date
   /** For a group's event, the group's card and admins under „Pořádá“ (A-05g); the page builds it. */
@@ -122,6 +126,8 @@ export function EventDetailView({
   onRetry,
   participation,
   organizerActions,
+  editAction,
+  cancelSection,
   now = new Date(),
   organizerGroup,
   viewerId,
@@ -199,6 +205,7 @@ export function EventDetailView({
       variant="detail"
       breadcrumbs={eventCrumbs(event)}
       title={event.title}
+      action={editAction}
       eyebrow={
         <BandActivity
           activity={event.activity}
@@ -393,6 +400,7 @@ export function EventDetailView({
               {messages}
               {participants}
               {organizer}
+              {cancelSection}
               {report}
             </div>
             {/* Figma: Panel akce — the buttons first, „Sdílet odkaz“ among them, the action's
@@ -479,6 +487,7 @@ export function EventDetailView({
         {messages}
         {participants}
         {organizer}
+        {cancelSection}
         {report}
         {/* Figma: Lišta s akcí — above the bottom navigation, it stays while
             scrolling; empty (a cancelled event for a visitor) it isn't drawn */}
