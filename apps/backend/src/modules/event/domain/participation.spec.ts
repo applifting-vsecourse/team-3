@@ -144,6 +144,15 @@ describe('decideJoin', () => {
       decideJoin(state({ isOrganizer: true, approvedCount: 6 }), now),
     ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
   });
+
+  it("an admin of the event's group joins approved too, no request to themselves (QA-A085)", () => {
+    expect(
+      decideJoin(state({ approvalMode: 'approval', isGroupAdmin: true }), now),
+    ).toEqual({ ok: true, status: 'approved' });
+    expect(
+      decideJoin(state({ isGroupAdmin: true, approvedCount: 6 }), now),
+    ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
+  });
 });
 
 describe('NO_NEW_REQUEST_STATUSES (#182)', () => {

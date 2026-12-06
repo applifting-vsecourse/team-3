@@ -120,11 +120,11 @@ async function membershipStatusLocked(
   tx: Prisma.TransactionClient,
   groupId: string,
   userId: string,
-): Promise<string | null> {
-  const rows = await tx.$queryRaw<{ status: string }[]>`
-    SELECT "status"::text AS "status" FROM "group_member"
+): Promise<{ status: string; role: string } | null> {
+  const rows = await tx.$queryRaw<{ status: string; role: string }[]>`
+    SELECT "status"::text AS "status", "role"::text AS "role" FROM "group_member"
     WHERE "groupId" = ${groupId} AND "userId" = ${userId} FOR SHARE`;
-  return rows[0]?.status ?? null;
+  return rows[0] ?? null;
 }
 
 // What the list and the detail both show of an event (and the profile's event cards, #178).
@@ -1139,10 +1139,12 @@ async function readJoinStateLocked(
     select: { visibility: true, groupId: true, organizerUserId: true },
   });
   if (!target) return null;
-  const membership =
+  const member =
     target.groupId && target.organizerUserId !== userId
       ? await membershipStatusLocked(tx, target.groupId, userId)
       : null;
+  const membership = member?.status ?? null;
+  const isGroupAdmin = membership === 'active' && member?.role === 'admin';
   const isOutsideGroup =
     membership === 'blocked' ||
     (target.visibility === 'members' &&
@@ -1175,6 +1177,7 @@ async function readJoinStateLocked(
     approvalMode: event.approvalMode,
     maxParticipants: event.maxParticipants,
     isOrganizer: event.organizerUserId === userId,
+    isGroupAdmin,
     isOutsideGroup,
     existingStatus: existing?.status ?? null,
     approvedCount,
