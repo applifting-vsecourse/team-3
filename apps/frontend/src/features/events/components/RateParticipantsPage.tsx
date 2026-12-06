@@ -37,7 +37,6 @@ import { formatUntilDay } from "@/features/events/lib/formatEvent"
 import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import {
   countUnsavedRatings,
-  unsavedRatingsLossLine,
   effectiveStars,
   initialForm,
   reconcileRows,
@@ -45,6 +44,7 @@ import {
   savedRows,
   snapshotKey,
   toInputs,
+  unsavedRatingsLossLine,
   type CommonRating,
   type ParticipantRow,
 } from "@/features/events/lib/participantRatingsForm"
