@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Check, RefreshCw } from "lucide-react"
@@ -20,10 +20,15 @@ import type { Plans } from "@/features/premium/api/premiumSchemas"
 import {
   formatPlanDay,
   formatPrice,
+  plusPriceLabel,
+  plusYearSavingLabel,
   PRODUCT_SEARCH,
   toppingDaysLabel,
   toppingFirstSentence,
+  type PlusProduct,
 } from "@/features/premium/lib/premiumCopy"
+
+import { PlusPeriodToggle } from "./PlusPeriodToggle"
 
 type Row = { label: string; free: ReactNode; plus: ReactNode }
 
@@ -55,7 +60,11 @@ const rowsOf = (plans: Plans): Row[] => [
     free: `${plans.friendRequestsPerDay.free}`,
     plus: `${plans.friendRequestsPerDay.plus}`,
   },
-  { label: "Cena", free: "Zdarma", plus: `${formatPrice(plans.prices.plus)} měsíčně` },
+  {
+    label: "Cena",
+    free: "Zdarma",
+    plus: `${plusPriceLabel("plus", plans.prices)} nebo ${plusPriceLabel("plus_year", plans.prices)}`,
+  },
 ]
 
 /** The questions a plan raises, answered beside the table on desktop (review #567). */
@@ -79,14 +88,15 @@ const questionsOf = (plans: Plans): { question: string; answer: string }[] => [
   {
     question: "Obnoví se Plus sám?",
     answer:
-      "Ne. Platí měsíc od zaplacení. Když ho prodloužíš dřív, měsíc se přidá až za konec toho, který ti běží.",
+      "Ne. Platí měsíc, nebo rok od zaplacení, jak si vybereš. Když ho prodloužíš dřív, nové období se přidá až za konec toho, které ti běží.",
   },
 ]
 
 /**
  * /tarify (#354): Free and Plus side by side as one table, row by feature (Strava's „Free vs
- * Subscription“ table), the price in the last row and the action under it. Plus is monthly and
- * never renews by itself; a topping can be bought without it (PO 29. 11.). On desktop the
+ * Subscription“ table), the price in the last row and the action under it. Plus is paid for a
+ * month or a year (#354, picked above the button) and never renews by itself; a topping can be
+ * bought without it (PO 29. 11.). On desktop the
  * questions it raises sit beside the table, so the page has no empty half (DESIGN.md › Layout).
  */
 export function PlansPage({ viewerId }: { viewerId: string | null }) {
@@ -96,6 +106,7 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
     enabled: viewerId !== null,
   })
   const plusUntil = status.data?.plan === "plus" ? status.data.plusValidUntil : null
+  const [plusProduct, setPlusProduct] = useState<PlusProduct>("plus")
 
   return (
     <>
@@ -186,6 +197,11 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
                 {plusUntil ? (
                   <p className="text-body">Plus máš do {formatPlanDay(plusUntil)}.</p>
                 ) : null}
+                <PlusPeriodToggle
+                  value={plusProduct}
+                  onChange={setPlusProduct}
+                  saving={plusYearSavingLabel(plans.data.prices)}
+                />
                 <div className="flex flex-wrap gap-3">
                   <Button
                     asChild
@@ -193,11 +209,13 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
                   >
                     <Link
                       to={ROUTES.payment}
-                      search={{ produkt: PRODUCT_SEARCH.plus }}
+                      search={{ produkt: PRODUCT_SEARCH[plusProduct] }}
                     >
                       {plusUntil
-                        ? "Prodloužit Plus o měsíc"
-                        : `Pořídit Plus za ${formatPrice(plans.data.prices.plus)}`}
+                        ? `Prodloužit Plus o ${plusProduct === "plus_year" ? "rok" : "měsíc"}`
+                        : plusProduct === "plus_year"
+                          ? `Pořídit Plus na rok za ${formatPrice(plans.data.prices.plus_year)}`
+                          : `Pořídit Plus za ${formatPrice(plans.data.prices.plus)}`}
                     </Link>
                   </Button>
                   <Button

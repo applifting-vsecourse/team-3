@@ -22,7 +22,9 @@ import {
   dialogSearchFor,
   formatPlanDay,
   formatPrice,
+  isPlusProduct,
   plusMonthSentence,
+  plusYearSavingLabel,
   PRODUCT_NAMES,
   promotionsLeftLabel,
   promotionWhoSentence,
@@ -30,9 +32,11 @@ import {
   toppingFirstSentence,
   toppingsLeftLabel,
   type DialogTabSearch,
+  type PlusProduct,
 } from "@/features/premium/lib/premiumCopy"
 
 import { PaymentForm } from "./PaymentForm"
+import { PlusPeriodToggle } from "./PlusPeriodToggle"
 
 type PaymentPageProps = {
   viewerId: string
@@ -43,6 +47,11 @@ type PaymentPageProps = {
   returnTab?: DialogTabSearch
   /** After paying: the page refreshes what the plan changes elsewhere (Najdi parťáka's limit). */
   onPaid?: () => void
+  /**
+   * „Měsíčně / Ročně“ (#354): the route puts the other Plus in the address, which is another
+   * payment (the page is keyed by the product). Without it the choice isn't offered.
+   */
+  onPlusProductChange?: (product: PlusProduct) => void
 }
 
 /**
@@ -50,7 +59,14 @@ type PaymentPageProps = {
  * the one next step — back to the event to finish its topping, or to the profile. Two columns
  * on desktop (DESIGN.md › Layout: no big empty areas), one under the other on a phone.
  */
-export function PaymentPage({ viewerId, product, eventId, returnTab, onPaid }: PaymentPageProps) {
+export function PaymentPage({
+  viewerId,
+  product,
+  eventId,
+  returnTab,
+  onPaid,
+  onPlusProductChange,
+}: PaymentPageProps) {
   const plans = useQuery(plansQueryOptions())
   // paying early adds the month after the running one (review #567)
   const status = useQuery(premiumStatusQueryOptions(viewerId))
@@ -62,7 +78,7 @@ export function PaymentPage({ viewerId, product, eventId, returnTab, onPaid }: P
       <Seo title="Platba" />
       <PageBand
         title={
-          product === "plus"
+          isPlusProduct(product)
             ? "Pořídit Plus"
             : product === "promotion"
               ? "Koupit propagaci"
@@ -119,6 +135,7 @@ export function PaymentPage({ viewerId, product, eventId, returnTab, onPaid }: P
               product={product}
               plans={plans.data}
               plusValidUntil={plusValidUntil}
+              onPlusProductChange={onPlusProductChange}
             />
             <PaymentForm
               amount={plans.data.prices[product]}
@@ -136,30 +153,31 @@ function Summary({
   product,
   plans,
   plusValidUntil,
+  onPlusProductChange,
 }: {
   product: Product
   plans: Plans
   plusValidUntil: Date | null
+  onPlusProductChange?: (product: PlusProduct) => void
 }) {
-  const points =
-    product === "plus"
+  const points = isPlusProduct(product)
+    ? [
+        `${plans.plusToppingsPerMonth} topování akce každý měsíc (nevyužitá se nepřevádějí)`,
+        `${plans.plusPromotionsPerMonth} propagace akce každý měsíc`,
+        `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka místo ${plans.friendRequestsPerDay.free}`,
+        plusMonthSentence(plusValidUntil, product),
+      ]
+    : product === "promotion"
       ? [
-          `${plans.plusToppingsPerMonth} topování akce každý měsíc (nevyužitá se nepřevádějí)`,
-          `${plans.plusPromotionsPerMonth} propagace akce každý měsíc`,
-          `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka místo ${plans.friendRequestsPerDay.free}`,
-          plusMonthSentence(plusValidUntil),
+          promotionWhoSentence(plans.promotionRadiusKm),
+          `Propagovaná ${toppingDaysLabel(plans.promotionDays)}, nejdéle do začátku akce`,
+          "Nepropadá: použiješ ji, kdy budeš chtít",
         ]
-      : product === "promotion"
-        ? [
-            promotionWhoSentence(plans.promotionRadiusKm),
-            `Propagovaná ${toppingDaysLabel(plans.promotionDays)}, nejdéle do začátku akce`,
-            "Nepropadá: použiješ ji, kdy budeš chtít",
-          ]
-        : [
-            `${toppingFirstSentence(plans.toppingDays)}, nejdéle do začátku`,
-            "Se štítkem „Topováno“ a označená na mapě",
-            "Nepropadá: použiješ ho, kdy budeš chtít",
-          ]
+      : [
+          `${toppingFirstSentence(plans.toppingDays)}, nejdéle do začátku`,
+          "Se štítkem „Topováno“ a označená na mapě",
+          "Nepropadá: použiješ ho, kdy budeš chtít",
+        ]
   return (
     <section
       aria-labelledby="payment-summary"
@@ -171,9 +189,17 @@ function Summary({
       >
         {PRODUCT_NAMES[product]}
       </h2>
+      {isPlusProduct(product) && onPlusProductChange ? (
+        <PlusPeriodToggle
+          value={product}
+          onChange={onPlusProductChange}
+          saving={plusYearSavingLabel(plans.prices)}
+        />
+      ) : null}
       <p className="type-feature">
         {formatPrice(plans.prices[product])}
         {product === "plus" ? <span className="text-body font-normal"> / měsíc</span> : null}
+        {product === "plus_year" ? <span className="text-body font-normal"> / rok</span> : null}
       </p>
       <ul className="flex list-disc flex-col gap-1 pl-5 text-body">
         {points.map((point) => (
@@ -202,7 +228,7 @@ function Paid({
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
   const text =
-    product === "plus" && premium.plusValidUntil
+    isPlusProduct(product) && premium.plusValidUntil
       ? `Plus máš do ${formatPlanDay(premium.plusValidUntil)}. ${toppingsLeftLabel(premium.toppings.total)}.`
       : product === "promotion"
         ? `${promotionsLeftLabel(premium.promotions.total)}.`
@@ -228,7 +254,7 @@ function Paid({
       </h2>
       <p className="text-body">{text}</p>
       <p className="text-sm text-muted-foreground">
-        Platba byla jen simulovaná, nic se nezaplatilo.
+        Platba byla jen simulovaná, nic se nezaplatilo. Potvrzení ti pošleme e-mailem.
       </p>
       {eventId ? (
         <Button

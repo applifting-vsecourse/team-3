@@ -1,3 +1,6 @@
+import type { EmailService } from '@/core/email/interfaces/email-service.interface';
+import { renderEmail } from '@/core/email/render';
+import { EventNotificationEmail } from '@/core/email/templates/event-notification';
 import { dailyRequestLimit } from '@/modules/friendship/domain/request-limit';
 import { PromotionNotificationService } from '@/modules/notification/services/promotion-notification.service';
 import {
@@ -5,6 +8,7 @@ import {
   type CardInput,
   type CardRefusal,
 } from '@/modules/premium/domain/card';
+import { composePaymentEmail } from '@/modules/premium/domain/payment-email';
 import {
   nextRefillAt,
   PAYMENT_TYPE_OF,
@@ -44,7 +48,9 @@ import {
   ForbiddenException,
   HttpException,
   HttpStatus,
+  Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -65,6 +71,9 @@ export type PaymentView = {
   createdAt: Date;
   confirmedAt: Date | null;
 };
+
+/** Who pays: the session's user, the confirmation e-mail goes to their address. */
+export type Payer = { id: string; email: string };
 
 export type ToppingState = {
   refusal: ToppingRefusal | null;
@@ -231,10 +240,13 @@ const toView = (row: PaymentRow): PaymentView => ({
  */
 @Injectable()
 export class PremiumService {
+  private readonly logger = new Logger(PremiumService.name);
+
   constructor(
     private readonly repository: PremiumRepository,
     private readonly config: Config,
     private readonly promotionNotifications: PromotionNotificationService,
+    @Inject('EmailService') private readonly email: EmailService,
   ) {}
 
   get isEnabled(): boolean {
@@ -333,27 +345,61 @@ export class PremiumService {
   /**
    * „Zaplatit“: the simulated card, then the payment confirmed once. Paying an already
    * confirmed payment again (a retry, a second tab) answers the same success and gives
-   * nothing more — the card isn't even looked at.
+   * nothing more — the card isn't even looked at, and no second e-mail goes out.
    */
   async confirmPayment(
-    userId: string,
+    payer: Payer,
     id: string,
     card: CardInput,
     now: Date = new Date(),
   ): Promise<{ payment: PaymentView; premium: PremiumStatus }> {
-    const existing = await this.repository.findPayment(id, userId);
+    const existing = await this.repository.findPayment(id, payer.id);
     if (!existing) throw paymentNotFound();
+    let isConfirmedNow = false;
     if (existing.status !== 'confirmed') {
       const result = simulateCardPayment(card, now);
       if (!result.ok) throw cardRefused(result.refusal);
-      const confirmed = await this.repository.confirmPayment(id, userId, now);
+      const confirmed = await this.repository.confirmPayment(id, payer.id, now);
       if (confirmed === 'not-found') throw paymentNotFound();
+      // only the request that moved it from pending: a concurrent retry gets 'already-confirmed'
+      isConfirmedNow = confirmed === 'confirmed';
     }
     const [payment, premium] = await Promise.all([
-      this.getPayment(userId, id),
-      this.status(userId, now),
+      this.getPayment(payer.id, id),
+      this.status(payer.id, now),
     ]);
+    // after the transaction committed; the payment stands whatever the e-mail does
+    if (isConfirmedNow) await this.sendPaymentEmail(payer, payment, premium);
     return { payment, premium };
+  }
+
+  /**
+   * „Platba proběhla“ (#354): what was bought, the amount and, for Plus, until when it lasts.
+   * Never the card (the service never had more than the payment). A failure only logs a
+   * warning with the payment's id, never the address.
+   */
+  private async sendPaymentEmail(
+    payer: Payer,
+    payment: PaymentView,
+    premium: PremiumStatus,
+  ): Promise<void> {
+    try {
+      const isPlus =
+        payment.product === 'plus' || payment.product === 'plus_year';
+      const message = composePaymentEmail({
+        product: payment.product,
+        amount: payment.amount,
+        confirmedAt: payment.confirmedAt ?? payment.createdAt,
+        plusValidUntil: isPlus ? premium.plusValidUntil : null,
+        profileUrl: new URL('/profil', this.config.frontendUrl).toString(),
+      });
+      const html = await renderEmail(EventNotificationEmail, message.email);
+      await this.email.sendEmail(payer.email, message.subject, html);
+    } catch (error) {
+      this.logger.warn(
+        `Potvrzení platby ${payment.id} se nepodařilo poslat e-mailem: ${error instanceof Error ? error.name : 'unknown error'}`,
+      );
+    }
   }
 
   /** What the organizer's dialog shows before topping (#69). */

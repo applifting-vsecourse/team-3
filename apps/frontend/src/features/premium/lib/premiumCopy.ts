@@ -1,4 +1,4 @@
-import type { Product, ToppingBalance } from "@/features/premium/api/premiumSchemas"
+import type { Plans, Product, ToppingBalance } from "@/features/premium/api/premiumSchemas"
 
 // The app's times are Prague's wherever the browser is (formatEvent.ts).
 const PRAGUE_TZ = "Europe/Prague"
@@ -68,14 +68,38 @@ export const TOPPING_WHERE = "v seznamu akcí ve své lokalitě a na úvodní st
 export const toppingFirstSentence = (days: number): string =>
   `Akce bude ${toppingDaysLabel(days)} první ${TOPPING_WHERE}`
 
+/** Plus bought for a month or for a year (#354). */
+export type PlusProduct = Extract<Product, "plus" | "plus_year">
+
+export const isPlusProduct = (product: Product): product is PlusProduct =>
+  product === "plus" || product === "plus_year"
+
+/** „měsíc“ or „rok“: what one payment of Plus adds. */
+const plusPeriodWord = (product: PlusProduct): string => (product === "plus_year" ? "rok" : "měsíc")
+
 /**
- * What one more paid month of Plus does: from the payment, or — paid early — a month after the
- * running one ends, never from the payment (`plusValidUntilAfterPayment` on the server).
+ * What one more paid month (or year) of Plus does: from the payment, or — paid early — after the
+ * running period ends, never from the payment (`plusValidUntilAfterPayment` on the server).
  */
-export const plusMonthSentence = (plusValidUntil: Date | null): string =>
+export const plusMonthSentence = (
+  plusValidUntil: Date | null,
+  product: PlusProduct = "plus",
+): string =>
   plusValidUntil
-    ? `Prodlouží Plus o měsíc po ${formatPlanDay(plusValidUntil)}, sám se neobnoví`
-    : "Platí měsíc od zaplacení, sám se neobnoví"
+    ? `Prodlouží Plus o ${plusPeriodWord(product)} po ${formatPlanDay(plusValidUntil)}, sám se neobnoví`
+    : `Platí ${plusPeriodWord(product)} od zaplacení, sám se neobnoví`
+
+/** „2 měsíce zdarma“: how many monthly payments a year of Plus saves; null when none. */
+export const plusYearSavingLabel = (prices: Plans["prices"]): string | null => {
+  if (prices.plus <= 0) return null
+  const months = Math.floor((prices.plus * 12 - prices.plus_year) / prices.plus)
+  if (months < 1) return null
+  return `${months} ${months === 1 ? "měsíc" : months <= 4 ? "měsíce" : "měsíců"} zdarma`
+}
+
+/** „99 Kč měsíčně“, „990 Kč ročně“: Plus's price with its period. */
+export const plusPriceLabel = (product: PlusProduct, prices: Plans["prices"]): string =>
+  `${formatPrice(prices[product])} ${product === "plus_year" ? "ročně" : "měsíčně"}`
 
 /** „Akce bude nahoře do 6. 12. v 18:00.“ */
 export const toppingUntilSentence = (endsAt: Date): string =>
@@ -109,18 +133,21 @@ export const refillSentence = (refillsAt: Date, perMonth: number): string =>
 
 export const PRODUCT_NAMES: Record<Product, string> = {
   plus: "Tarif Plus na měsíc",
+  plus_year: "Tarif Plus na rok",
   topping: "1 topování akce",
   promotion: "1 propagace akce",
 }
 
 /** The search value of /platba for each product, in Czech as the app's URLs are. */
-export const PRODUCT_SEARCH = { plus: "plus", topping: "topovani", promotion: "propagace" } as const
+export const PRODUCT_SEARCH = {
+  plus: "plus",
+  plus_year: "plus-rocne",
+  topping: "topovani",
+  promotion: "propagace",
+} as const satisfies Record<Product, string>
 export const productFromSearch = (value: string): Product =>
-  value === PRODUCT_SEARCH.topping
-    ? "topping"
-    : value === PRODUCT_SEARCH.promotion
-      ? "promotion"
-      : "plus"
+  (Object.keys(PRODUCT_SEARCH) as Product[]).find((product) => PRODUCT_SEARCH[product] === value) ??
+  "plus"
 
 /**
  * Who a promoted event is shown to (#104, US-15 „zobrazení relevantním uživatelům“): the same
