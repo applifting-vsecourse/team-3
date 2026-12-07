@@ -48,8 +48,9 @@ export function SaveEventToggle({
         // the state is the filled icon, not the kit's accent fill (1.29:1 on a card)
         "data-[state=on]:bg-transparent data-[state=on]:text-current",
         placement === "panel" && "border-control-border",
-        // above the card's stretched link, so it stays its own target
-        placement === "card" && "relative text-muted-foreground hover:text-foreground",
+        // above the card's stretched link, so it stays its own target; the icon in the text's
+        // colour, outlined or filled (Figma Karta akce/Záložka)
+        placement === "card" && "relative text-foreground",
         className,
       )}
     >
