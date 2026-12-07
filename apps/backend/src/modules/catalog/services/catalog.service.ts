@@ -2,6 +2,7 @@ import { ActivityCategory } from '@/modules/catalog/domain/activity';
 import { Locality } from '@/modules/catalog/domain/locality';
 import { CatalogRepository } from '@/modules/catalog/repositories/catalog.repository';
 import { distanceKm } from '@/shared/geo/distance';
+import { compareCzech } from '@/shared/text/czech-order';
 import { foldText } from '@/shared/text/fold-text';
 import { Injectable } from '@nestjs/common';
 
@@ -9,8 +10,6 @@ import { Injectable } from '@nestjs/common';
 // is limited: without a query the whole catalog comes back, because the /akce
 // locality filter resolves slugs from it and lists every locality.
 const LOCALITY_LIMIT = 50;
-
-const collator = new Intl.Collator('cs', { numeric: true });
 
 /** "Plzeň" -> "plzen", the same shape as Locality.slug. */
 export const toSlug = (value: string): string =>
@@ -42,7 +41,7 @@ export class CatalogService {
     return [...localities].sort(
       (a, b) =>
         Number(a.parentId !== null) - Number(b.parentId !== null) ||
-        collator.compare(a.name, b.name),
+        compareCzech(a.name, b.name),
     );
   }
 

@@ -1052,6 +1052,24 @@ describe("ParticipationAction: waiting for a place", () => {
     expect(waitlist.onLeave).toHaveBeenCalledTimes(1)
   })
 
+  it("while „Nečekat na místo“ runs, „Přijdu“ waits too (QA-A093)", async () => {
+    await renderWithRouter(
+      <ParticipationAction
+        event={anEventDetail({ isOnWaitlist: true })}
+        viewer={jakub}
+        signInFrom="/akce/e1"
+        isPending={false}
+        onJoin={vi.fn()}
+        onLeave={vi.fn()}
+        waitlist={{ isPending: true, onJoin: vi.fn(), onLeave: vi.fn() }}
+        myEventStars={null}
+        now={before}
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: "Přijdu" })).toBeDisabled()
+  })
+
   it("not waiting: a free place says nothing about a freed one", async () => {
     await renderWaitlist({ isOnWaitlist: false })
 

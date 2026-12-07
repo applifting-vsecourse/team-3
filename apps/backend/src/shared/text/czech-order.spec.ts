@@ -43,4 +43,12 @@ describe('Czech order (#370)', () => {
     byCzechName(list);
     expect(list.map(({ name }) => name)).toEqual(['B', 'A']);
   });
+
+  it('numbers by their value: „Volejbal 2“ before „Volejbal 10“ (QA-A274)', () => {
+    expect(names(['Volejbal Letná 10', 'Volejbal Letná 2'])).toEqual([
+      'Volejbal Letná 2',
+      'Volejbal Letná 10',
+    ]);
+    expect(compareCzech('Petr2', 'Petr10')).toBeLessThan(0);
+  });
 });

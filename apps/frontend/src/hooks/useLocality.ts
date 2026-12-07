@@ -45,21 +45,24 @@ export function useLocality(
     getRememberedLocality,
     () => undefined,
   )
-  // A remembered locality the catalog no longer has (removed, renamed) would leave the chip
-  // naming nothing and the list for all of Czechia: it counts as no pick. Until the catalog
-  // has loaded it holds — the lists wait for the catalog anyway.
+  // A locality the catalog no longer has (removed, renamed, a typo in a shared link) would leave
+  // the chip naming nothing and the list for all of Czechia: it counts as no pick, the URL's
+  // as well as the remembered one (QA-A153). Until the catalog has loaded it holds — the lists
+  // wait for the catalog anyway.
   const localities = useQuery({
     ...localitiesQueryOptions(),
-    enabled: urlSlug === undefined && stored !== undefined,
+    enabled: urlSlug !== undefined || stored !== undefined,
   })
-  const remembered =
-    stored === undefined ||
-    stored === ALL_LOCALITIES_SLUG ||
+  const known = (slug: string | undefined) =>
+    slug === undefined ||
+    slug === ALL_LOCALITIES_SLUG ||
     !localities.data ||
-    localities.data.some((locality) => locality.slug === stored)
-      ? stored
+    localities.data.some((locality) => locality.slug === slug)
+      ? slug
       : undefined
-  const isPicked = urlSlug !== undefined || remembered !== undefined
+  const fromUrl = known(urlSlug)
+  const remembered = fromUrl === undefined ? known(stored) : stored
+  const isPicked = fromUrl !== undefined || remembered !== undefined
   const defaultQuery = useQuery({
     ...defaultLocalityQueryOptions(userId ?? null),
     enabled: userId !== undefined && !isPicked,
@@ -72,9 +75,9 @@ export function useLocality(
       : undefined
 
   return {
-    slug: urlSlug ?? remembered ?? fallback,
+    slug: fromUrl ?? remembered ?? fallback,
     source:
-      urlSlug !== undefined
+      fromUrl !== undefined
         ? "url"
         : remembered !== undefined
           ? "remembered"
