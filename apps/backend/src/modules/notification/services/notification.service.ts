@@ -47,6 +47,10 @@ import {
   REPEAT_WINDOW_MS,
   repeatKeyOf,
 } from '@/modules/notification/domain/repeat';
+import {
+  sendPersonal,
+  unsubscribeSlotOf,
+} from '@/modules/notification/domain/unsubscribe';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
@@ -237,14 +241,17 @@ export class NotificationService {
 
       const { message, organizerCopy } = prepared;
       const settingsUrl = this.settingsUrlFor(notification.type);
+      const unsubscribeUrl = unsubscribeSlotOf(notification.type);
       const html = await renderEmail(EventNotificationEmail, {
         ...message.email,
         settingsUrl,
+        unsubscribeUrl,
       });
       const organizerHtml = organizerCopy
         ? await renderEmail(EventNotificationEmail, {
             ...organizerCopy.message.email,
             settingsUrl,
+            unsubscribeUrl,
           })
         : null;
       // one by one: the mail provider's rate limit counts, and nobody waits
@@ -373,9 +380,15 @@ export class NotificationService {
     const html = await renderEmail(EventNotificationEmail, {
       ...message.email,
       settingsUrl: this.settingsUrlFor(notification.type),
+      unsubscribeUrl: unsubscribeSlotOf(notification.type),
     });
     for (const recipient of recipients) {
-      await this.email.sendEmail(recipient.email, message.subject, html);
+      await sendPersonal(
+        this.email,
+        { to: recipient.email, subject: message.subject, html: html },
+        { type: notification.type, userId: recipient.id },
+        this.config,
+      );
     }
     return true;
   }
@@ -719,7 +732,13 @@ export class NotificationService {
     html: string,
   ): Promise<boolean> {
     try {
-      await this.email.sendEmail(recipient.email, subject, html);
+      // the recipient's own „Odhlásit tyhle e-maily“ and List-Unsubscribe (QA-A059)
+      await sendPersonal(
+        this.email,
+        { to: recipient.email, subject: subject, html: html },
+        { type: notification.type, userId: recipient.id },
+        this.config,
+      );
       return true;
     } catch (error) {
       this.logger.warn(

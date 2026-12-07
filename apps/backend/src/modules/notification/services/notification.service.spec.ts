@@ -80,7 +80,11 @@ const setup = (): {
   const service = new NotificationService(
     repository,
     email,
-    { frontendUrl } as Config,
+    {
+      frontendUrl,
+      backendUrl: frontendUrl,
+      betterAuthSecret: 'test-secret',
+    } as Config,
     new PersonNameService(people),
   );
   return { repository, email, service, people };
@@ -168,6 +172,17 @@ describe('NotificationService.deliver', () => {
       expect(subject).toBe('Akce zrušena: Deskovky ve středu');
       expect(html).toContain('Herna má zavřeno.');
       expect(html).toContain(`${frontendUrl}/akce/e1`);
+      // each their own „Odhlásit tyhle e-maily“ and List-Unsubscribe (QA-A059)
+      const [, , tomasHtml, tomasOptions] = email.sendEmail.mock.calls[1]!;
+      expect(html).toContain(
+        `${frontendUrl}/odhlasit-emaily/${jana.id}.emailEventUpdates.`,
+      );
+      expect(tomasHtml).toContain(
+        `${frontendUrl}/odhlasit-emaily/${tomas.id}.emailEventUpdates.`,
+      );
+      expect(tomasOptions?.headers?.['List-Unsubscribe']).toContain(
+        `/api/email-unsubscribe/${tomas.id}.emailEventUpdates.`,
+      );
     });
 
     it('who saved the event hears of a change in the centre, without an e-mail (#80)', async () => {

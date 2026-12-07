@@ -35,7 +35,9 @@ import {
 } from './events.service';
 
 // the real NotificationService is built in one test; its mails are never rendered here
-jest.mock('@/core/email/render', () => ({ renderEmail: jest.fn() }));
+jest.mock('@/core/email/render', () => ({
+  renderEmail: jest.fn().mockResolvedValue('<html>mail</html>'),
+}));
 
 const now = new Date('2026-10-23T08:00:00.000Z');
 
@@ -2905,7 +2907,11 @@ describe('EventsService notifications (#177)', () => {
     const notifications = new NotificationService(
       notificationRepository,
       email,
-      { frontendUrl: 'https://hobbyhub.example' } as Config,
+      {
+        frontendUrl: 'https://hobbyhub.example',
+        backendUrl: 'https://hobbyhub.example',
+        betterAuthSecret: 'test-secret',
+      } as Config,
       mock<PersonNameService>(),
     );
     const service = new EventsService(
@@ -3189,7 +3195,11 @@ describe('EventsService messages to the participants (#176)', () => {
         new NotificationService(
           notificationRepository,
           email,
-          { frontendUrl: 'https://hobbyhub.example' } as Config,
+          {
+            frontendUrl: 'https://hobbyhub.example',
+            backendUrl: 'https://hobbyhub.example',
+            betterAuthSecret: 'test-secret',
+          } as Config,
           mock<PersonNameService>(),
         ),
         mock<EventPreviewCardService>(),

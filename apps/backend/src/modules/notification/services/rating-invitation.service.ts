@@ -9,6 +9,10 @@ import {
   ratingInvitationKey,
   ratingInvitations,
 } from '@/modules/notification/domain/rating-invitation';
+import {
+  sendPersonal,
+  unsubscribeSlotOf,
+} from '@/modules/notification/domain/unsubscribe';
 import { RatingInvitationRepository } from '@/modules/notification/repositories/rating-invitation.repository';
 import { Config } from '@/shared/config/config.service';
 import {
@@ -132,8 +136,14 @@ export class RatingInvitationService implements OnApplicationBootstrap {
       const html = await renderEmail(EventNotificationEmail, {
         ...message.email,
         settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+        unsubscribeUrl: unsubscribeSlotOf('rating-invitation'),
       });
-      await this.email.sendEmail(current.email, message.subject, html);
+      await sendPersonal(
+        this.email,
+        { to: current.email, subject: message.subject, html: html },
+        { type: 'rating-invitation', userId: invitation.userId },
+        this.config,
+      );
       accepted = true;
       await this.repository.markSent(key, claimToken, new Date());
     } catch {
