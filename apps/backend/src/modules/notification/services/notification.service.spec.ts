@@ -632,6 +632,53 @@ describe('NotificationService.deliver', () => {
     });
   });
 
+  describe('a repeated event (QA-A062)', () => {
+    it('goes to who went to the past event, named after the new one’s organizer', async () => {
+      const { repository, email, service } = setup();
+      repository.findPastParticipants.mockResolvedValue([jana, tomas]);
+      repository.findPersonNames.mockResolvedValue({
+        name: 'Petra Nováková',
+        nickname: 'Petra N.',
+      });
+
+      await service.deliver({
+        type: 'event-repeated',
+        eventId: 'e1',
+        fromEventId: 'e0',
+      });
+
+      // the past event's people, left out those already on the new one
+      expect(repository.findPastParticipants).toHaveBeenCalledWith('e0', 'e1');
+      expect(repository.findPersonNames).toHaveBeenCalledWith('u1');
+      expect(repository.createInApp).toHaveBeenCalledWith(
+        ['u2', 'u3'],
+        expect.objectContaining({
+          type: 'event_repeated',
+          targetType: 'event',
+          targetId: 'e1',
+          text: expect.stringMatching(
+            /^Petra Nováková pořádá další termín akce .*Minule to bylo i s tebou\.$/,
+          ),
+        }),
+      );
+      expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+    });
+
+    it('nobody from last time: nothing written or sent', async () => {
+      const { repository, email, service } = setup();
+      repository.findPastParticipants.mockResolvedValue([]);
+
+      await service.deliver({
+        type: 'event-repeated',
+        eventId: 'e1',
+        fromEventId: 'e0',
+      });
+
+      expect(repository.createInApp).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+  });
+
   describe('when there is nothing to send', () => {
     it('an event that is gone sends nothing', async () => {
       const { repository, email, service } = setup();
