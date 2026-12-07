@@ -31,7 +31,7 @@ export const canReportUser = (userId: string, viewer: Viewer): boolean =>
  */
 export const canReportGroup = (
   group: {
-    status: "active" | "inactive"
+    status: "active" | "inactive" | "hidden"
     viewerMembership: { role: string; status: string } | null | undefined
   },
   viewer: Viewer,

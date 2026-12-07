@@ -287,7 +287,7 @@ export class ModerationHistoryRepository {
         }),
         this.prisma.group.findMany({
           where: { id: { in: ids('group') } },
-          select: { id: true, name: true },
+          select: { id: true, name: true, status: true },
         }),
         this.prisma.rating.findMany({
           where: { id: { in: ids('rating') } },
@@ -330,7 +330,8 @@ export class ModerationHistoryRepository {
       map.set(`group:${g.id}`, {
         label: g.name,
         eventId: null,
-        isUndoable: false,
+        // deactivated by the superadmin (#71); an admin's own deactivation can't be undone
+        isUndoable: g.status === 'hidden',
       });
     for (const r of ratings)
       map.set(`rating:${r.id}`, {

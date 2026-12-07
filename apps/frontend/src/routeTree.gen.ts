@@ -42,6 +42,7 @@ import { Route as ProtectedPagesProfilPrateleRouteImport } from './routes/_Prote
 import { Route as ProtectedPagesProfilUpravitRouteImport } from './routes/_ProtectedPages/profil.upravit'
 import { Route as ProtectedPagesSkupinyNovaRouteImport } from './routes/_ProtectedPages/skupiny.nova'
 import { Route as ProtectedPagesSpravaAkceALideRouteImport } from './routes/_ProtectedPages/sprava_.akce-a-lide'
+import { Route as ProtectedPagesSpravaStatistikyRouteImport } from './routes/_ProtectedPages/sprava_.statistiky'
 import { Route as ProtectedPagesAkceEventIdHodnoceniRouteImport } from './routes/_ProtectedPages/akce.$eventId.hodnoceni'
 import { Route as ProtectedPagesAkceEventIdHodnoceniUcastnikuRouteImport } from './routes/_ProtectedPages/akce.$eventId.hodnoceni-ucastniku'
 import { Route as ProtectedPagesAkceEventIdSpravaRouteImport } from './routes/_ProtectedPages/akce.$eventId.sprava'
@@ -222,6 +223,12 @@ const ProtectedPagesSpravaAkceALideRoute =
     path: '/sprava/akce-a-lide',
     getParentRoute: () => ProtectedPagesRoute,
   } as any)
+const ProtectedPagesSpravaStatistikyRoute =
+  ProtectedPagesSpravaStatistikyRouteImport.update({
+    id: '/sprava_/statistiky',
+    path: '/sprava/statistiky',
+    getParentRoute: () => ProtectedPagesRoute,
+  } as any)
 const ProtectedPagesAkceEventIdHodnoceniRoute =
   ProtectedPagesAkceEventIdHodnoceniRouteImport.update({
     id: '/akce/$eventId/hodnoceni',
@@ -296,6 +303,7 @@ export interface FileRoutesByFullPath {
   '/profil/upravit': typeof ProtectedPagesProfilUpravitRoute
   '/skupiny/nova': typeof ProtectedPagesSkupinyNovaRoute
   '/sprava/akce-a-lide': typeof ProtectedPagesSpravaAkceALideRoute
+  '/sprava/statistiky': typeof ProtectedPagesSpravaStatistikyRoute
   '/moje/': typeof ProtectedPagesMojeIndexRoute
   '/profil/': typeof ProtectedPagesProfilIndexRoute
   '/akce/$eventId/hodnoceni': typeof ProtectedPagesAkceEventIdHodnoceniRoute
@@ -337,6 +345,7 @@ export interface FileRoutesByTo {
   '/profil/upravit': typeof ProtectedPagesProfilUpravitRoute
   '/skupiny/nova': typeof ProtectedPagesSkupinyNovaRoute
   '/sprava/akce-a-lide': typeof ProtectedPagesSpravaAkceALideRoute
+  '/sprava/statistiky': typeof ProtectedPagesSpravaStatistikyRoute
   '/moje': typeof ProtectedPagesMojeIndexRoute
   '/profil': typeof ProtectedPagesProfilIndexRoute
   '/akce/$eventId/hodnoceni': typeof ProtectedPagesAkceEventIdHodnoceniRoute
@@ -380,6 +389,7 @@ export interface FileRoutesById {
   '/_ProtectedPages/profil/upravit': typeof ProtectedPagesProfilUpravitRoute
   '/_ProtectedPages/skupiny/nova': typeof ProtectedPagesSkupinyNovaRoute
   '/_ProtectedPages/sprava_/akce-a-lide': typeof ProtectedPagesSpravaAkceALideRoute
+  '/_ProtectedPages/sprava_/statistiky': typeof ProtectedPagesSpravaStatistikyRoute
   '/_ProtectedPages/moje/': typeof ProtectedPagesMojeIndexRoute
   '/_ProtectedPages/profil/': typeof ProtectedPagesProfilIndexRoute
   '/_ProtectedPages/akce/$eventId/hodnoceni': typeof ProtectedPagesAkceEventIdHodnoceniRoute
@@ -423,6 +433,7 @@ export interface FileRouteTypes {
     | '/profil/upravit'
     | '/skupiny/nova'
     | '/sprava/akce-a-lide'
+    | '/sprava/statistiky'
     | '/moje/'
     | '/profil/'
     | '/akce/$eventId/hodnoceni'
@@ -464,6 +475,7 @@ export interface FileRouteTypes {
     | '/profil/upravit'
     | '/skupiny/nova'
     | '/sprava/akce-a-lide'
+    | '/sprava/statistiky'
     | '/moje'
     | '/profil'
     | '/akce/$eventId/hodnoceni'
@@ -506,6 +518,7 @@ export interface FileRouteTypes {
     | '/_ProtectedPages/profil/upravit'
     | '/_ProtectedPages/skupiny/nova'
     | '/_ProtectedPages/sprava_/akce-a-lide'
+    | '/_ProtectedPages/sprava_/statistiky'
     | '/_ProtectedPages/moje/'
     | '/_ProtectedPages/profil/'
     | '/_ProtectedPages/akce/$eventId/hodnoceni'
@@ -771,6 +784,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedPagesSpravaAkceALideRouteImport
       parentRoute: typeof ProtectedPagesRoute
     }
+    '/_ProtectedPages/sprava_/statistiky': {
+      id: '/_ProtectedPages/sprava_/statistiky'
+      path: '/sprava/statistiky'
+      fullPath: '/sprava/statistiky'
+      preLoaderRoute: typeof ProtectedPagesSpravaStatistikyRouteImport
+      parentRoute: typeof ProtectedPagesRoute
+    }
     '/_ProtectedPages/akce/$eventId/hodnoceni': {
       id: '/_ProtectedPages/akce/$eventId/hodnoceni'
       path: '/akce/$eventId/hodnoceni'
@@ -837,6 +857,7 @@ interface ProtectedPagesRouteChildren {
   ProtectedPagesProfilUpravitRoute: typeof ProtectedPagesProfilUpravitRoute
   ProtectedPagesSkupinyNovaRoute: typeof ProtectedPagesSkupinyNovaRoute
   ProtectedPagesSpravaAkceALideRoute: typeof ProtectedPagesSpravaAkceALideRoute
+  ProtectedPagesSpravaStatistikyRoute: typeof ProtectedPagesSpravaStatistikyRoute
   ProtectedPagesMojeIndexRoute: typeof ProtectedPagesMojeIndexRoute
   ProtectedPagesProfilIndexRoute: typeof ProtectedPagesProfilIndexRoute
   ProtectedPagesAkceEventIdHodnoceniRoute: typeof ProtectedPagesAkceEventIdHodnoceniRoute
@@ -862,6 +883,7 @@ const ProtectedPagesRouteChildren: ProtectedPagesRouteChildren = {
   ProtectedPagesProfilUpravitRoute: ProtectedPagesProfilUpravitRoute,
   ProtectedPagesSkupinyNovaRoute: ProtectedPagesSkupinyNovaRoute,
   ProtectedPagesSpravaAkceALideRoute: ProtectedPagesSpravaAkceALideRoute,
+  ProtectedPagesSpravaStatistikyRoute: ProtectedPagesSpravaStatistikyRoute,
   ProtectedPagesMojeIndexRoute: ProtectedPagesMojeIndexRoute,
   ProtectedPagesProfilIndexRoute: ProtectedPagesProfilIndexRoute,
   ProtectedPagesAkceEventIdHodnoceniRoute:

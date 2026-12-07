@@ -107,11 +107,11 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               onSwitch={carryTo}
             />
           ) : null}
-          <CarriedDraftNote note={isAdmin && group?.status !== "inactive" ? fitted?.note : null} />
-          {copy.note && isAdmin && group?.status !== "inactive" ? (
+          <CarriedDraftNote note={isAdmin && group?.status === "active" ? fitted?.note : null} />
+          {copy.note && isAdmin && group?.status === "active" ? (
             <p className="text-sm text-muted-foreground">{copy.note}</p>
           ) : null}
-          {group?.status === "inactive" ? (
+          {group !== undefined && group.status !== "active" ? (
             <InactiveGroupNotice />
           ) : catalog && group && !isAdmin ? (
             <AdminOnlyNotice groupId={groupId} />

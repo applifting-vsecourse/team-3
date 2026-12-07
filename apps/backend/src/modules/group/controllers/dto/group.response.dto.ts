@@ -125,8 +125,8 @@ export class GroupDetailResponseDto extends GroupResponseDto {
   @ApiProperty({ type: String, nullable: true })
   description!: string | null;
 
-  @ApiProperty({ enum: ['active', 'inactive'] })
-  status!: 'active' | 'inactive';
+  @ApiProperty({ enum: ['active', 'inactive', 'hidden'] })
+  status!: 'active' | 'inactive' | 'hidden';
 
   @ApiProperty({ type: [GroupAdminDto] })
   admins!: GroupAdminDto[];

@@ -259,6 +259,16 @@ describe("EventDetailView", () => {
     expect(document.querySelector<HTMLElement>("[data-slot=alert]")!).not.toHaveTextContent("Důvod")
   })
 
+  it("an event of a deactivated group says it comes back with the group (review #706)", async () => {
+    await renderWithRouter(
+      <EventDetailView event={anEventDetail({ status: "hidden", hiddenWithGroup: true })} />,
+    )
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Deaktivovaná je i její skupina, takže akci teď obnovit nejde. Skupinu obnovíš v historii zásahů.",
+    )
+  })
+
   it("a published event has no such notice", async () => {
     await renderWithRouter(<EventDetailView event={anEventDetail()} />)
 
