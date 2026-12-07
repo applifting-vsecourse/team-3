@@ -83,7 +83,7 @@ type GroupFormProps = {
   /** The photo the group already has (#77), when editing. */
   initialImageSrc?: string | null
   submitLabel: string
-  /** Under the fields, e.g. „Zakladatel se stane správcem skupiny.“ */
+  /** Under the fields, e.g. „Skupinu budeš spravovat ty.“ */
   note?: string
   isSubmitting: boolean
   errorMessage?: string | null

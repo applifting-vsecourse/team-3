@@ -53,8 +53,8 @@ export function EmailInviteDialog({
       <DialogContent className="border-card-border">
         <DialogTitle>Osobní pozvánka e-mailem</DialogTitle>
         <DialogDescription>
-          Pozvaný je rovnou členem bez schvalování, ale jen on: pozvánka platí pro jednu adresu, 14
-          dní a jde použít jednou. Funguje i pro někoho, kdo ještě nemá účet.
+          Komu ji pošleš, bude rovnou členem bez schvalování. Pozvánka platí jen pro jednu adresu,
+          14 dní a jde použít jednou. Funguje i pro někoho, kdo ještě nemá účet.
         </DialogDescription>
         <form
           className="flex flex-col gap-2"

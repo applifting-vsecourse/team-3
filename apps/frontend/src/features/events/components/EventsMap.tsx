@@ -53,6 +53,8 @@ type EventsMapProps = {
   /** Proběhlé (#61): the events are over, their pins hollow. */
   isPast?: boolean
   className?: string
+  /** What the map fits to, e.g. the filters (QA-A280); see MapView. */
+  fitKey?: string
 }
 
 /**
@@ -71,10 +73,12 @@ export function EventsMap({
   hasZoomControl,
   isPast = false,
   className,
+  fitKey,
 }: EventsMapProps) {
   return (
     <MapView
       pins={events.map(isPast ? toPastPin : toPin)}
+      fitKey={fitKey}
       highlightedId={highlightedId}
       selectedId={selectedId}
       center={center}

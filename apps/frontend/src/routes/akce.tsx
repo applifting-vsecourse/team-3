@@ -454,6 +454,15 @@ function EventsPage() {
                   <div className="relative size-full overflow-hidden md:rounded-2xl md:border md:border-card-border">
                     <EventsMap
                       events={shownEvents}
+                      // fit to the search, not to the pins: „Načíst další“ or a refetch leaves a
+                      // map the user moved alone (QA-A280); the list arriving, the nearest instead
+                      // of it, or the nearest under it is a new view
+                      fitKey={[
+                        JSON.stringify(search),
+                        isListEmpty ? "nearest" : "list",
+                        shownEvents.length > 0,
+                        beyond.length > 0,
+                      ].join("|")}
                       highlightedId={highlightedId}
                       selectedId={selectedEvent?.id}
                       onSelect={setSelectedId}

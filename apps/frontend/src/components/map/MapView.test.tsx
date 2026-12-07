@@ -248,6 +248,14 @@ describe("viewKey: what a user's move belongs to (review #276)", () => {
     )
   })
 
+  it("with a fitKey (the filters) more pins of the same search keep it, so the button stays (QA-A280)", () => {
+    const fitKey = "lokalita=praha-8"
+    expect(viewKey({ ...view, pins: [pin("a"), pin("b"), pin("c")], fitKey })).toBe(
+      viewKey({ ...view, fitKey }),
+    )
+    expect(viewKey({ ...view, fitKey: "lokalita=brno" })).not.toBe(viewKey({ ...view, fitKey }))
+  })
+
   it("in a searched area is the area, not the pins it found", () => {
     const area = { west: 14.3, south: 50, east: 14.6, north: 50.15 }
     expect(viewKey({ ...view, area })).toBe(viewKey({ ...view, pins: [pin("c")], area }))
