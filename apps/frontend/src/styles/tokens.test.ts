@@ -227,6 +227,19 @@ describe("light mode only", () => {
     expect(colors).toEqual([tokens.hero])
     expect(html).not.toMatch(/prefers-color-scheme/i)
   })
+
+  // QA-A037: the static band shown before the JavaScript arrives is the real header's colours
+  it("index.html's loading band is the page's --background and the band's --hero, --on-hero, --primary", () => {
+    const html = readFileSync(resolve(process.cwd(), "index.html"), "utf8").toLowerCase()
+    expect(html).toMatch(new RegExp(`body \\{[^}]*background: ${tokens.background};`))
+    expect(html).toMatch(
+      new RegExp(
+        `\\.boot-band \\{[^}]*background: ${tokens.hero};[^}]*color: ${tokens["on-hero"]};`,
+      ),
+    )
+    expect(html).toContain(`fill="${tokens["on-hero"]}"`)
+    expect(html).toContain(`stroke="${tokens.primary}"`)
+  })
 })
 
 // #447, review #471: the bounce is turned off for a trackpad or a mouse (a Mac, also in a narrow

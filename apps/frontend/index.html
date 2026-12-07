@@ -2,29 +2,157 @@
 <html lang="cs">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
     <!-- Browser chrome colour = --hero (global.css): the header sits on the band. Light mode only; tokens.test.ts keeps it in sync. -->
-    <meta name="theme-color" content="#0f3626" />
-    <meta name="description" content="HobbyHub – najdi partu na sport, hry a další koníčky ve svém okolí." />
+    <meta
+      name="theme-color"
+      content="#0f3626"
+    />
+    <meta
+      name="description"
+      content="HobbyHub – najdi partu na sport, hry a další koníčky ve svém okolí."
+    />
     <!-- HobbyHub mark (Figma Logo/Mark); the .ico is the same image for older browsers. -->
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link
+      rel="icon"
+      href="/favicon.svg"
+      type="image/svg+xml"
+    />
+    <link
+      rel="icon"
+      href="/favicon.ico"
+      sizes="32x32"
+    />
+    <link
+      rel="apple-touch-icon"
+      href="/apple-touch-icon.png"
+    />
     <title>HobbyHub</title>
     <!-- Link previews (WhatsApp, Messenger, iMessage, X…, #475): crawlers run no JavaScript, so these are static. og:image is absolute from the VITE_PUBLIC_URL build arg. An invite link and a public event's link get their own preview from the backend (nginx.conf). -->
-    <meta property="og:site_name" content="HobbyHub" />
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content="cs_CZ" />
-    <meta property="og:title" content="HobbyHub – akce a parťáci na koníčky" />
-    <meta property="og:description" content="HobbyHub – najdi partu na sport, hry a další koníčky ve svém okolí." />
-    <meta property="og:image" content="%VITE_PUBLIC_URL%/og-hobbyhub.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Logo HobbyHub na zeleném pozadí" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      property="og:site_name"
+      content="HobbyHub"
+    />
+    <meta
+      property="og:type"
+      content="website"
+    />
+    <meta
+      property="og:locale"
+      content="cs_CZ"
+    />
+    <meta
+      property="og:title"
+      content="HobbyHub – akce a parťáci na koníčky"
+    />
+    <meta
+      property="og:description"
+      content="HobbyHub – najdi partu na sport, hry a další koníčky ve svém okolí."
+    />
+    <meta
+      property="og:image"
+      content="%VITE_PUBLIC_URL%/og-hobbyhub.png"
+    />
+    <meta
+      property="og:image:width"
+      content="1200"
+    />
+    <meta
+      property="og:image:height"
+      content="630"
+    />
+    <meta
+      property="og:image:alt"
+      content="Logo HobbyHub na zeleném pozadí"
+    />
+    <meta
+      name="twitter:card"
+      content="summary_large_image"
+    />
+    <!-- QA-A037: what a phone shows before the JavaScript arrives — the page's cream and the band
+         with the logo, the real header's size (h-14, md:h-18), instead of a blank white screen.
+         React replaces it on its first render; tokens.test.ts keeps the colours in sync. -->
+    <style>
+      body {
+        margin: 0;
+        background: #f4f1e8;
+      }
+      .boot-band {
+        background: #0f3626;
+        color: #f6f3ea;
+      }
+      .boot-band > div {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        max-width: 80rem;
+        height: 3.5rem;
+        margin: 0 auto;
+        padding: 0 1rem;
+        font:
+          700 1.25rem/1.5rem "Bricolage Grotesque Variable",
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.02em;
+      }
+      @media (min-width: 48rem) {
+        .boot-band > div {
+          height: 4.5rem;
+          padding: 0 2.5rem;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="root">
+      <div
+        class="boot-band"
+        aria-hidden="true"
+      >
+        <div>
+          <svg
+            viewBox="0 0 28 28"
+            width="28"
+            height="28"
+          >
+            <circle
+              cx="7"
+              cy="7"
+              r="5"
+              fill="#f6f3ea"
+            />
+            <circle
+              cx="21"
+              cy="7"
+              r="5"
+              fill="#f6f3ea"
+            />
+            <circle
+              cx="7"
+              cy="21"
+              r="5"
+              fill="#f6f3ea"
+            />
+            <circle
+              cx="21"
+              cy="21"
+              r="3.9"
+              fill="none"
+              stroke="#b9f53c"
+              stroke-width="2.2"
+            />
+          </svg>
+          HobbyHub
+        </div>
+      </div>
+    </div>
+    <script
+      type="module"
+      src="/src/main.tsx"
+    ></script>
   </body>
 </html>
