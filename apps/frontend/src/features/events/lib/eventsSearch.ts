@@ -164,8 +164,11 @@ export function toEventFilters(search: EventsSearch, catalog: Catalog): EventFil
     capacity: isPast ? undefined : search.obsazenost && CAPACITY_OF[search.obsazenost],
     bbox: search.oblast,
     q: search.q,
-    // the centre only when something needs it: the circle, or the distance order
-    ...(center && (radiusKm || sort === "vzdalenost") ? { lat: center.lat, lng: center.lng } : {}),
+    // the centre only when something needs it: the circle, the distances of all of Czechia from
+    // the locality (#327, soonest first too), or the distance order
+    ...(center && (radiusKm || isWholeCountry || sort === "vzdalenost")
+      ? { lat: center.lat, lng: center.lng }
+      : {}),
     radiusKm,
     sort: sort === "vzdalenost" ? "distance" : undefined,
     // a pick's personal parts are about events still to come; Proběhlé leaves the pick anyway,

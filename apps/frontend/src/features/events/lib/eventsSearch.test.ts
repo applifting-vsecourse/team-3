@@ -238,6 +238,15 @@ describe("search, okolí and order (#57)", () => {
       sort: "distance",
     })
     expect(effectiveSort({ lokalita: "praha-8", okoli: "vse" }, catalog)).toBe("vzdalenost")
+    // soonest first still measures from the locality: the cards keep their distances
+    const soonest = toEventFilters({ lokalita: "praha-8", okoli: "vse", razeni: "termin" }, catalog)
+    expect(soonest).toMatchObject({
+      localityId: undefined,
+      lat: praha8.lat,
+      lng: praha8.lng,
+      radiusKm: undefined,
+    })
+    expect(soonest.sort).toBeUndefined()
     // without a centre nothing to measure from: just all of Czechia
     expect(toEventFilters({ lokalita: "cele-cesko", okoli: "vse" }, catalog)).toMatchObject({
       radiusKm: undefined,
