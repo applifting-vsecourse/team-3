@@ -1,18 +1,33 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { mockDeep } from 'jest-mock-extended';
 import {
+  NOTIFICATION_RETENTION_DAYS,
   NotificationCleanupRepository,
-  READ_NOTIFICATION_RETENTION_DAYS,
   staleNotificationsWhere,
 } from './notification-cleanup.repository';
 
 const now = new Date('2026-12-05T12:00:00.000Z');
 
 describe('staleNotificationsWhere (#399)', () => {
-  it('keeps 90 days from when it was read', () => {
-    expect(READ_NOTIFICATION_RETENTION_DAYS).toBe(90);
-    expect(staleNotificationsWhere(now)).toEqual({
-      readAt: { lt: new Date('2026-09-06T12:00:00.000Z') },
+  it('90 days from when it came, read or unread (Figma C-07)', () => {
+    expect(NOTIFICATION_RETENTION_DAYS).toBe(90);
+    const where = staleNotificationsWhere(now);
+    expect(where.createdAt).toEqual({
+      lt: new Date('2026-09-06T12:00:00.000Z'),
+    });
+    // nothing about readAt: an unread one goes too, the promise holds for everyone
+    expect(where).not.toHaveProperty('readAt');
+  });
+
+  it('keeps what may still wait for an answer (review #633)', () => {
+    expect(staleNotificationsWhere(now).type).toEqual({
+      notIn: [
+        'request_received',
+        'group_join_request',
+        'friend_request',
+        'friend_invite_joined_request',
+        'place_freed',
+      ],
     });
   });
 });

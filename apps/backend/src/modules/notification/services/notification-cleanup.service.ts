@@ -3,8 +3,9 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 
 /**
- * Read upozornění older than 90 days are deleted, so the table doesn't grow
- * without limit (#399). The centre shows the 50 newest anyway. Once a day at
+ * Upozornění older than 90 days are deleted, read or not, so the table doesn't
+ * grow without limit (#399, Figma C-07); those on a request or a freed place
+ * stay. The centre pages by 50 anyway. Once a day at
  * night; deleting is idempotent, so two instances running it do no harm.
  */
 @Injectable()
@@ -25,7 +26,7 @@ export class NotificationCleanupService {
     try {
       const deleted = await this.repository.deleteStale(new Date());
       if (deleted > 0) {
-        this.logger.log(`Deleted ${deleted} read upozornění past retention`);
+        this.logger.log(`Deleted ${deleted} upozornění past retention`);
       }
     } catch {
       // The next night tries again; error text could carry connection details.
