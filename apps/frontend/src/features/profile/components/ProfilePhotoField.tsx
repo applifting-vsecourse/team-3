@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react"
-import { Camera, X } from "lucide-react"
+import { Camera, Loader2, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { IMAGE_ACCEPT, imageProblem, prepareImage } from "@/lib/image"
@@ -15,6 +15,7 @@ export function ProfilePhotoField({
   isDisabled,
   error,
   onChange,
+  onPreparingChange,
 }: {
   name: string
   photoKey?: string | null
@@ -22,10 +23,13 @@ export function ProfilePhotoField({
   isDisabled?: boolean
   error?: string
   onChange: (value: PhotoChange | undefined) => void
+  /** A picked photo is being made ready (shrunk, QA-A193): saving waits for it (review #704). */
+  onPreparingChange?: (isPreparing: boolean) => void
 }) {
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
   const [invalid, setInvalid] = useState<string>()
+  const [isPreparing, setIsPreparing] = useState(false)
   const [preview, setPreview] = useState<{ file: File; url: string }>()
   const file = value?.type === "replace" ? value.file : undefined
   const message = invalid ?? error
@@ -68,12 +72,20 @@ export function ProfilePhotoField({
               const chosen = event.currentTarget.files?.[0]
               event.currentTarget.value = ""
               if (!chosen) return
-              // a big phone photo is shrunk here, not refused (QA-A193)
-              const selected = await prepareImage(chosen)
-              const problem =
-                selected.size === 0 ? "Soubor s fotkou je prázdný." : imageProblem(selected)
-              setInvalid(problem ?? undefined)
-              if (!problem) onChange({ type: "replace", file: selected })
+              // a big phone photo is shrunk here, not refused (QA-A193); that takes seconds on a
+              // phone, so the button says so meanwhile and saving waits (review #704)
+              setIsPreparing(true)
+              onPreparingChange?.(true)
+              try {
+                const selected = await prepareImage(chosen)
+                const problem =
+                  selected.size === 0 ? "Soubor s fotkou je prázdný." : imageProblem(selected)
+                setInvalid(problem ?? undefined)
+                if (!problem) onChange({ type: "replace", file: selected })
+              } finally {
+                setIsPreparing(false)
+                onPreparingChange?.(false)
+              }
             }}
           />
           <div className="flex flex-wrap gap-2">
@@ -82,9 +94,22 @@ export function ProfilePhotoField({
               variant="outline"
               aria-describedby={`${id}-hint${message ? ` ${id}-error` : ""}`}
               className="min-h-11"
+              disabled={isPreparing}
               onClick={() => input.current?.click()}
             >
-              <Camera aria-hidden /> {photoKey || file ? "Vyměnit fotku" : "Nahrát fotku"}
+              {isPreparing ? (
+                <Loader2
+                  aria-hidden
+                  className="animate-spin"
+                />
+              ) : (
+                <Camera aria-hidden />
+              )}{" "}
+              {isPreparing
+                ? "Připravujeme fotku…"
+                : photoKey || file
+                  ? "Vyměnit fotku"
+                  : "Nahrát fotku"}
             </Button>
             {value ? (
               <Button

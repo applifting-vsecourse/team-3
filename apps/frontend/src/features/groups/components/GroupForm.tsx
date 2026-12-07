@@ -1,4 +1,4 @@
-import { useEffect, useId } from "react"
+import { useEffect, useId, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
@@ -127,6 +127,8 @@ export function GroupForm({
     },
   })
   const formRef = useRevealFormErrors(form, errorMessage)
+  // a picked photo still being made ready: saving now would leave it out (review #704)
+  const [isPreparingImage, setIsPreparingImage] = useState(false)
   useEffect(() => {
     if (imageRefusal) {
       form.setError("image", { message: imageRefusal.imageError }, { shouldFocus: true })
@@ -264,6 +266,7 @@ export function GroupForm({
                         form.clearErrors("image")
                       }}
                       onRefuse={(message) => form.setError("image", { message })}
+                      onPreparingChange={setIsPreparingImage}
                       addLabel="Přidat fotku skupiny"
                       labelId={imageLabelId}
                     />
@@ -340,7 +343,7 @@ export function GroupForm({
           size="lg"
           // D-06d: under both columns, as wide as its label on desktop
           className="h-11 w-full md:w-auto md:self-start"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isPreparingImage}
         >
           {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : null}
           {submitLabel}

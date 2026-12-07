@@ -203,6 +203,8 @@ export function ProfileEditor({
   const [photoError, setPhotoError] = useState<string>()
   const [isSaved, setSaved] = useState(false)
   const [isSaving, setSaving] = useState(false)
+  // a picked photo still being made ready: saving now would leave it out (review #704)
+  const [isPreparingPhoto, setPreparingPhoto] = useState(false)
   const isPending = useRef(false)
   const visibilityId = useId()
   const schema = onboarding
@@ -313,6 +315,7 @@ export function ProfileEditor({
                 setSaved(false)
                 setPhotoError(undefined)
               }}
+              onPreparingChange={setPreparingPhoto}
             />
             {/* #346: the wizard offers the nickname alone, the first name and surname are here */}
             {onboarding ? null : (
@@ -637,7 +640,7 @@ export function ProfileEditor({
             <Button
               type="submit"
               className="min-h-11"
-              disabled={isBusy}
+              disabled={isBusy || isPreparingPhoto}
             >
               {isBusy ? "Ukládám…" : onboarding ? "Uložit a ukázat akce" : "Uložit změny"}
             </Button>
