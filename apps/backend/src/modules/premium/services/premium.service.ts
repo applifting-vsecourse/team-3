@@ -1,7 +1,10 @@
 import type { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
-import { dailyRequestLimit } from '@/modules/friendship/domain/request-limit';
+import {
+  dailyRequestLimit,
+  deckRequestQuota,
+} from '@/modules/friendship/domain/request-limit';
 import { PromotionNotificationService } from '@/modules/notification/services/promotion-notification.service';
 import {
   simulateCardPayment,
@@ -273,7 +276,8 @@ export class PremiumService {
       promotionRadiusKm: PROMOTION_RADIUS_KM,
       promotionAudienceCap: PROMOTION_AUDIENCE_CAP,
       friendRequestsPerDay: {
-        free: dailyRequestLimit('free'),
+        // /api/plans exists only with the paid plans on: Free's deck quota, Plus's spam limit
+        free: deckRequestQuota('free', true) ?? dailyRequestLimit('free'),
         plus: dailyRequestLimit('plus'),
       },
     };

@@ -192,6 +192,7 @@ describe('GroupRepository', () => {
 
     it('a group made public lets the waiting requests in and says who (QA-A094)', async () => {
       const prisma = inTransaction();
+      prisma.group.updateMany.mockResolvedValue({ count: 1 });
       prisma.groupMember.updateManyAndReturn.mockResolvedValue([
         { userId: 'u-jakub' },
       ] as never);
@@ -204,7 +205,7 @@ describe('GroupRepository', () => {
         ),
       ).resolves.toEqual(['u-jakub']);
 
-      expect(prisma.group.update).toHaveBeenCalledWith({
+      expect(prisma.group.updateMany).toHaveBeenCalledWith({
         where: { id: 'g1' },
         data: { type: 'public' },
       });
@@ -217,10 +218,29 @@ describe('GroupRepository', () => {
 
     it('any other change touches no request', async () => {
       const prisma = inTransaction();
+      prisma.group.updateMany.mockResolvedValue({ count: 1 });
 
       await expect(
         new GroupRepository(prisma).updateGroup('g1', { name: 'Deskovky' }),
       ).resolves.toEqual([]);
+      expect(prisma.groupMember.updateManyAndReturn).not.toHaveBeenCalled();
+    });
+    it('saved since the form was opened: null, nothing written, nobody let in (QA-A434)', async () => {
+      const prisma = inTransaction();
+      prisma.group.updateMany.mockResolvedValue({ count: 0 });
+      const opened = new Date('2026-12-06T10:00:00.000Z');
+
+      await expect(
+        new GroupRepository(prisma).updateGroup(
+          'g1',
+          { type: 'public' },
+          { approvePending: true, expectedUpdatedAt: opened },
+        ),
+      ).resolves.toBeNull();
+      expect(prisma.group.updateMany).toHaveBeenCalledWith({
+        where: { id: 'g1', updatedAt: opened },
+        data: { type: 'public' },
+      });
       expect(prisma.groupMember.updateManyAndReturn).not.toHaveBeenCalled();
     });
   });

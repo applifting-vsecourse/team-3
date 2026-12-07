@@ -1013,6 +1013,8 @@ model FriendRequestLog {
   requesterId String
   requester   User     @relation(fields: [requesterId], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now())
+  /// Žádost z Najdi parťáka: jen ty se počítají do denní kvóty zdarma (#354).
+  fromDeck    Boolean  @default(false)
 
   @@index([requesterId, createdAt])
   @@map("friend_request_log")
