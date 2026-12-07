@@ -1037,8 +1037,8 @@ export function EventForm({
                     />
                   </FormControl>
                   <FormDescription>
-                    Nepovinné. JPEG, PNG nebo WebP, nejvýš 5 MB. Bez vlastního obrázku se u akce
-                    ukáže fotka aktivity.
+                    Nepovinné. JPEG, PNG nebo WebP, velký obrázek zmenšíme. Bez vlastního obrázku se
+                    u akce ukáže fotka aktivity.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

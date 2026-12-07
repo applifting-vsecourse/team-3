@@ -269,8 +269,8 @@ export function GroupForm({
                     />
                   </FormControl>
                   <FormDescription>
-                    Nepovinné. JPEG, PNG nebo WebP, nejvýš 5 MB. Bez vlastní fotky se u skupiny
-                    ukáže fotka aktivity.
+                    Nepovinné. JPEG, PNG nebo WebP, velkou fotku zmenšíme. Bez vlastní fotky se u
+                    skupiny ukáže fotka aktivity.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

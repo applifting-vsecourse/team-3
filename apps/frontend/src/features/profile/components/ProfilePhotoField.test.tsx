@@ -82,7 +82,7 @@ describe("profile photo field (#64)", () => {
     expect(view.getGroup().getByText("JN")).toBeVisible()
     expect(
       view.getGroup().getByRole("button", { name: "Nahrát fotku" }),
-    ).toHaveAccessibleDescription(/JPEG, PNG nebo WebP do 5 MB.*Kdo fotku uvidí/i)
+    ).toHaveAccessibleDescription(/JPEG, PNG nebo WebP, velkou fotku zmenšíme.*Kdo fotku uvidí/i)
   })
 
   it("shows the uploaded photo from the image module and falls back if it stops loading", () => {

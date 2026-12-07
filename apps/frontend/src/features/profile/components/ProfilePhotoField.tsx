@@ -117,7 +117,7 @@ export function ProfilePhotoField({
             id={`${id}-hint`}
             className="text-xs text-muted-foreground"
           >
-            JPEG, PNG nebo WebP do 5 MB. Kdo fotku uvidí, nastavíš níž.
+            JPEG, PNG nebo WebP, velkou fotku zmenšíme. Kdo fotku uvidí, nastavíš níž.
           </p>
         </div>
       </div>
