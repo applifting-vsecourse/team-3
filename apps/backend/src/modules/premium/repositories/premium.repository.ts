@@ -241,15 +241,6 @@ export class PremiumRepository {
   }
 
   /** The user's own payment; someone else's is as good as none. */
-  /** Where the payment's confirmation goes (#354); null for a deleted account. */
-  async findUserEmail(userId: string): Promise<string | null> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { email: true, deletedAt: true },
-    });
-    return user && user.deletedAt === null ? user.email : null;
-  }
-
   findPayment(id: string, userId: string): Promise<PaymentRow | null> {
     return this.prisma.payment.findFirst({
       where: { id, userId },
