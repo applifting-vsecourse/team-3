@@ -65,8 +65,8 @@ export class AdminUsersController {
   @ApiOperation({
     summary:
       'Block the user with a reason and its kind: their sessions end and every signed-in action is 403 USER_BLOCKED; written to the history as block_user, and the user gets an e-mail with the reason. ' +
-      'Their upcoming events are cancelled (the people signed up are e-mailed) or deactivated quietly, as `upcoming` says (#71). ' +
-      'Resolves the open reports of the profile and of everything the user answers for: their events, the groups they run, the ratings they wrote.',
+      'Their upcoming events are cancelled (the people signed up are e-mailed) or deactivated (they get a notice, and the events come back with unblocking), as `upcoming` says, in the same transaction (#71, QA-A025). ' +
+      'Resolves the open reports of the profile and of the upcoming published events the user organizes (the ones the block cancels or deactivates). Reports on their groups, ratings and past events stay open.',
   })
   @ApiResponse({ status: 204, description: 'Blocked' })
   @ApiResponse({
