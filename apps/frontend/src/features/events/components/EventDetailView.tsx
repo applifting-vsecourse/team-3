@@ -271,7 +271,8 @@ export function EventDetailView({
         </p>
         {event.hiddenWithGroup ? (
           <p>
-            Deaktivovaná je i její skupina, takže akci teď obnovit nejde. Skupinu obnovíš v historii zásahů.
+            Deaktivovaná je i její skupina, takže akci teď obnovit nejde. Skupinu obnovíš v historii
+            zásahů.
           </p>
         ) : null}
       </AlertDescription>
