@@ -28,6 +28,19 @@ describe("ResetPasswordForm", () => {
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
+  it("says the rule before an error does, as at sign-up (QA-A015)", () => {
+    render(
+      <ResetPasswordForm
+        isLoading={false}
+        onSubmit={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByLabelText("Nové heslo")).toHaveAccessibleDescription(
+      /Aspoň 10 znaků, písmeno a číslice\./,
+    )
+  })
+
   it("rejects passwords that don't match", async () => {
     const onSubmit = vi.fn()
     render(

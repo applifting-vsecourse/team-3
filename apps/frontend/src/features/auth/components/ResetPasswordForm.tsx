@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -15,6 +16,8 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 
+import { PasswordStrength } from "@/features/auth/components/PasswordStrength"
+import { preloadPasswordChecker } from "@/features/auth/lib/load-password-checker"
 import { passwordSchema } from "@/features/auth/lib/password"
 
 const schema = z
@@ -67,8 +70,15 @@ export function ResetPasswordForm({ isLoading, errorMessage, onSubmit }: ResetPa
                   autoComplete="new-password"
                   className="h-11"
                   {...field}
+                  onFocus={preloadPasswordChecker}
                 />
               </FormControl>
+              {/* the rule and the meter as at sign-up, before an error teaches them (QA-A015) */}
+              <PasswordStrength
+                password={field.value}
+                userInputs={[]}
+              />
+              <FormDescription>Aspoň 10 znaků, písmeno a číslice.</FormDescription>
               <FormMessage />
             </FormItem>
           )}
