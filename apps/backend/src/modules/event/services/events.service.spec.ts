@@ -1478,7 +1478,7 @@ describe('EventsService.updateEvent', () => {
 
     expect(error).toBeInstanceOf(BadRequestException);
     expect(JSON.stringify(error.getResponse())).toContain(
-      'Maximum nejde snížit pod počet přihlášených (2).',
+      'Maximum nejde snížit pod počet přihlášených (2). Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce.',
     );
   });
 

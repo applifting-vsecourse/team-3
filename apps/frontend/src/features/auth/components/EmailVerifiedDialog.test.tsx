@@ -106,11 +106,25 @@ describe("EmailVerifiedDialog", () => {
     expect(screen.getByRole("dialog", { name: "E-mail je ověřený" })).toBeInTheDocument()
   })
 
-  it("directs an expired email-change link back to the profile", async () => {
+  it("an expired email-change link on Nastavení points to the form under it (QA-A136)", async () => {
+    await renderDialog({
+      url: "/profil/nastaveni",
+      result: { error: "TOKEN_EXPIRED" },
+      user: verified,
+    })
+    const dialog = screen.getByRole("dialog", { name: "E-mail se nepodařilo ověřit" })
+    expect(dialog).toHaveTextContent("Nový odkaz ke změně e-mailu si vyžádej tady v Nastavení.")
+    expect(dialog).not.toHaveTextContent("nic dalšího dělat nemusíš")
+  })
+
+  it("an older email-change link on the profile leads on to Nastavení (QA-A136)", async () => {
     await renderDialog({ url: "/profil", result: { error: "TOKEN_EXPIRED" }, user: verified })
     const dialog = screen.getByRole("dialog", { name: "E-mail se nepodařilo ověřit" })
-    expect(dialog).toHaveTextContent("Nový odkaz ke změně e-mailu si vyžádej v profilu.")
-    expect(dialog).not.toHaveTextContent("nic dalšího dělat nemusíš")
+    expect(dialog).toHaveTextContent("Nový odkaz ke změně e-mailu si vyžádej v Nastavení.")
+    expect(within(dialog).getByRole("link", { name: "Otevřít Nastavení" })).toHaveAttribute(
+      "href",
+      "/profil/nastaveni",
+    )
   })
 
   it("a failed link stays a failure even if another verified account is signed in", async () => {

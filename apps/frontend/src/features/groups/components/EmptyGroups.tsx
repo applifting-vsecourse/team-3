@@ -23,6 +23,11 @@ type EmptyGroupsProps = {
   onSearchChange: (patch: Partial<GroupsSearch>) => void
   /** The nearest groups with the same other filters (`nearestGroups`, #469); the page loads them. */
   nearest?: NearGroup[]
+  /**
+   * How many groups the whole country has with the same other filters, undefined until known:
+   * „Hledat v celém Česku“ only when it finds some (QA-A154).
+   */
+  countryCount?: number
 }
 
 /**
@@ -40,10 +45,14 @@ export function EmptyGroups({
   isVisitor,
   onSearchChange,
   nearest = [],
+  countryCount,
 }: EmptyGroupsProps) {
   const isEverywhere = search.lokalita === ALL_LOCALITIES_SLUG
   const hasActivity = search.kategorie !== undefined || search.aktivita !== undefined
   const isUpcomingOnly = search.akce !== undefined
+  const canWidenToCountry = !isEverywhere && countryCount !== undefined && countryCount > 0
+  const isLocalityOnly = search.q === undefined && !hasActivity && !isUpcomingOnly
+  const canWiden = canWidenToCountry || !isLocalityOnly
   const filters = catalog
     ? [
         // the searched text is a filter too, and the narrowest one, as on /akce (QA-12, #535)
@@ -64,10 +73,19 @@ export function EmptyGroups({
 
   return (
     <div className="flex flex-col items-start gap-3 py-6">
-      <div className="flex flex-col gap-1">
-        <p className="text-body">Žádná skupina zatím neodpovídá filtrům:</p>
-        {filters ? <p className="text-sm font-semibold">{filters}</p> : null}
-      </div>
+      {/* the locality alone isn't a filter: one sentence, as /akce says it (DESIGN.md, QA-A017) */}
+      {isLocalityOnly ? (
+        <p className="text-body">
+          {isEverywhere
+            ? "Zatím tu žádná skupina není."
+            : `V lokalitě ${filtersLocality} zatím žádná skupina není.`}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <p className="text-body">Žádná skupina zatím neodpovídá filtrům:</p>
+          {filters ? <p className="text-sm font-semibold">{filters}</p> : null}
+        </div>
+      )}
       {nearest.length > 0 ? (
         <section
           aria-labelledby="nearest-groups"
@@ -93,73 +111,72 @@ export function EmptyGroups({
           </ul>
         </section>
       ) : null}
-      {/* the searched text first: it is what the visitor typed last (QA-12, #535) */}
-      {search.q !== undefined ? (
-        <Button
-          variant="outline"
-          size="lg"
-          onClick={() => onSearchChange({ q: undefined })}
-        >
-          Zrušit hledání
-        </Button>
-      ) : null}
-      {isEverywhere ? null : (
-        <Button
-          variant="outline"
-          size="lg"
-          onClick={() => onSearchChange({ lokalita: ALL_LOCALITIES_SLUG })}
-        >
-          Hledat v celém Česku
-        </Button>
-      )}
-      {hasActivity ? (
-        <Button
-          variant="outline"
-          size="lg"
-          onClick={() => onSearchChange({ kategorie: undefined, aktivita: undefined })}
-        >
-          Zrušit typ aktivity
-        </Button>
-      ) : null}
-      {isUpcomingOnly ? (
-        <Button
-          variant="outline"
-          size="lg"
-          onClick={() => onSearchChange({ akce: undefined })}
-        >
-          Ukázat i skupiny bez akce
-        </Button>
-      ) : null}
-      {/* a button like the ones above (#469: ghost read as plain text, off their edge); the
+      {/* the ways on in a row, as in EmptyEvents (QA-A017) */}
+      <div className="flex flex-wrap gap-3">
+        {/* the searched text first: it is what the visitor typed last (QA-12, #535) */}
+        {search.q !== undefined ? (
+          <Button
+            variant="outline"
+            size="lg"
+            onClick={() => onSearchChange({ q: undefined })}
+          >
+            Zrušit hledání
+          </Button>
+        ) : null}
+        {canWidenToCountry ? (
+          <Button
+            variant="outline"
+            size="lg"
+            onClick={() => onSearchChange({ lokalita: ALL_LOCALITIES_SLUG })}
+          >
+            Hledat v celém Česku
+          </Button>
+        ) : null}
+        {hasActivity ? (
+          <Button
+            variant="outline"
+            size="lg"
+            onClick={() => onSearchChange({ kategorie: undefined, aktivita: undefined })}
+          >
+            Zrušit typ aktivity
+          </Button>
+        ) : null}
+        {isUpcomingOnly ? (
+          <Button
+            variant="outline"
+            size="lg"
+            onClick={() => onSearchChange({ akce: undefined })}
+          >
+            Ukázat i skupiny bez akce
+          </Button>
+        ) : null}
+        {/* a button like the ones above (#469: ghost read as plain text, off their edge); the
           main one when there is nothing to widen, as „Založit akci“ in EmptyEvents */}
-      <Button
-        asChild
-        variant={
-          isEverywhere && !hasActivity && search.q === undefined && !isUpcomingOnly
-            ? "default"
-            : "outline"
-        }
-        size="lg"
-      >
-        {isVisitor ? (
-          // the router encodes `from` once; the way back keeps the prefill
-          <Link
-            to={ROUTES.signup}
-            search={{
-              from: prefillQuery ? `/skupiny/nova?${prefillQuery}` : "/skupiny/nova",
-            }}
-          >
-            Založit skupinu
-          </Link>
-        ) : (
-          <Link
-            to="/skupiny/nova"
-            search={prefill}
-          >
-            Založit skupinu
-          </Link>
-        )}
-      </Button>
+        <Button
+          asChild
+          variant={canWiden ? "outline" : "default"}
+          size="lg"
+        >
+          {isVisitor ? (
+            // the router encodes `from` once; the way back keeps the prefill
+            <Link
+              to={ROUTES.signup}
+              search={{
+                from: prefillQuery ? `/skupiny/nova?${prefillQuery}` : "/skupiny/nova",
+              }}
+            >
+              Založit skupinu
+            </Link>
+          ) : (
+            <Link
+              to="/skupiny/nova"
+              search={prefill}
+            >
+              Založit skupinu
+            </Link>
+          )}
+        </Button>
+      </div>
     </div>
   )
 }

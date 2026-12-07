@@ -111,6 +111,9 @@ const offAppNumber = (value: string): number | null =>
  * Why the maximum can't go lower (#41, #556), the API's words: the approved alone, or everyone
  * who goes with how many from the app and how many outside it.
  */
+/** What the organizer can do when the people in don't fit a lower maximum (QA-A269). */
+const MAX_FLOOR_NEXT_STEP = "Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce."
+
 const maxFloorMessage = (approvedCount: number, offAppCount: number): string =>
   offAppCount === 0
     ? `Maximum nejde snížit pod počet přihlášených (${approvedCount})`
@@ -246,7 +249,8 @@ const buildSchema = (approvedCount: number, initialOffAppCount: number) =>
       context.addIssue({
         code: "custom",
         path: ["maxParticipants"],
-        message: maxFloorMessage(approvedCount, offApp),
+        // and what to do instead, as the API says it (QA-A269)
+        message: `${maxFloorMessage(approvedCount, offApp)}. ${MAX_FLOOR_NEXT_STEP}`,
       })
     })
 
