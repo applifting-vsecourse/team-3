@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { aMyEvent, anEventDetail } from "@/features/events/test/anEvent"
 
-import { savedStatus } from "./myEvents"
+import { savedSections, savedStatus } from "./myEvents"
 import { canSaveEvent } from "./savedEvents"
 
 // the fixture starts Fri 23. 10. 2026, 17:30 Prague time
@@ -57,5 +57,24 @@ describe("savedStatus (PO-07, #546)", () => {
     expect(
       savedStatus(aMyEvent({ myParticipation: null }), new Date("2026-10-23T16:00:00.000Z")),
     ).toEqual({ kind: "in-progress" })
+  })
+})
+
+describe("Uložené keep past and cancelled events, apart (#80, decided 7. 12.)", () => {
+  it("a cancelled one says „Zrušeno“, one that is over whether it took place", () => {
+    expect(savedStatus(aMyEvent({ status: "cancelled" }), before)).toEqual({ kind: "cancelled" })
+    expect(savedStatus(aMyEvent({ missingToMin: 0 }), after)).toEqual({ kind: "past" })
+    expect(savedStatus(aMyEvent({ missingToMin: 2 }), after)).toEqual({ kind: "not-held" })
+  })
+
+  it("splits what is still ahead from what is over or cancelled", () => {
+    const ahead = aMyEvent({ id: "ahead" })
+    const cancelled = aMyEvent({ id: "cancelled", status: "cancelled" })
+    const over = aMyEvent({ id: "over", startsAt: new Date("2026-10-20T16:00:00.000Z") })
+
+    const sections = savedSections([ahead, cancelled, over], before)
+
+    expect(sections.ahead.map((event) => event.id)).toEqual(["ahead"])
+    expect(sections.gone.map((event) => event.id)).toEqual(["cancelled", "over"])
   })
 })

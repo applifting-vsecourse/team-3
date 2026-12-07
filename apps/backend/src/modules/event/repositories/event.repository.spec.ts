@@ -1,5 +1,9 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { MY_EVENTS_TABS } from '@/modules/event/domain/event';
+import {
+  eventNotOverWhere,
+  eventOverWhere,
+} from '@/modules/event/domain/event-over';
 import { decideUpdate } from '@/modules/event/domain/event-update';
 import {
   decideJoin,
@@ -1340,6 +1344,47 @@ describe('EventRepository.findMyEvents', () => {
         take: 200,
       }),
     );
+  });
+
+  it('saved: what is ahead the soonest first, then what is over the latest first (#80)', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.event.findMany
+      .mockResolvedValueOnce([
+        { ...aRow([]), id: 'ahead-1' },
+        { ...aRow([]), id: 'ahead-2' },
+      ] as never)
+      .mockResolvedValueOnce([
+        { ...aRow([], 'cancelled'), id: 'over-1' },
+        { ...aRow([]), id: 'over-2' },
+      ] as never);
+
+    const events = await new EventRepository(prisma, premiumOn).findMyEvents({
+      tab: 'saved',
+      userId: 'u1',
+      now,
+      limit: 3,
+    });
+
+    // at most the limit, the upcoming ones first
+    expect(events.map((event) => event.id)).toEqual([
+      'ahead-1',
+      'ahead-2',
+      'over-1',
+    ]);
+    expect(events[2]?.status).toBe('cancelled');
+    const [ahead, over] = prisma.event.findMany.mock.calls.map(
+      ([args]) => args,
+    );
+    expect(ahead).toMatchObject({
+      where: { AND: expect.arrayContaining([eventNotOverWhere(now)]) },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: 3,
+    });
+    expect(over).toMatchObject({
+      where: { AND: expect.arrayContaining([eventOverWhere(now)]) },
+      orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+      take: 3,
+    });
   });
 
   it('a members-only event says so on its card (QA-13)', async () => {

@@ -7,6 +7,7 @@ import {
   occupancyBesideBadge,
   occupancyCount,
   occupancySummary,
+  wasHeld,
 } from "@/lib/occupancy"
 import { requestCountLabel, requestsWaitingLabel, waitVerb } from "@/lib/requestCount"
 
@@ -15,6 +16,7 @@ import {
   capacityStatus,
   formatStartInSentence,
   isEventInProgress,
+  isEventOver,
 } from "@/features/events/lib/formatEvent"
 
 /**
@@ -198,11 +200,30 @@ export function organizingLine(events: MyEvent[] | undefined, now: Date = new Da
 }
 
 /**
+ * Uložené (PO-07, #546; #80, decided 7. 12.): what is still ahead, and apart what is over or
+ * cancelled — it stays, so a bookmark is found again after the event, but it is no longer
+ * something to go to. The tab counts only the first.
+ */
+export function savedSections(
+  events: MyEvent[],
+  now: Date = new Date(),
+): { ahead: MyEvent[]; gone: MyEvent[] } {
+  const isGone = (event: MyEvent) => event.status === "cancelled" || isEventOver(event, now)
+  return {
+    ahead: events.filter((event) => !isGone(event)),
+    gone: events.filter(isGone),
+  }
+}
+
+/**
  * Uložené (PO-07, #546): a saved event is not mine yet, so its card shows the occupancy like
  * /akce (undefined: the card's own badge) — unless I have a place or a request there after all,
- * then „Jdu“ / „Čeká na schválení“ as in Přihlášen, and „Probíhá“ while it runs (#272).
+ * then „Jdu“ / „Čeká na schválení“ as in Přihlášen, and „Probíhá“ while it runs (#272). A
+ * cancelled one says so, one that is over whether it took place, as on its detail (#80).
  */
 export function savedStatus(event: MyEvent, now: Date = new Date()): BadgeStatus | undefined {
+  if (event.status === "cancelled") return { kind: "cancelled" }
+  if (isEventOver(event, now)) return { kind: wasHeld(event) ? "past" : "not-held" }
   if (isEventInProgress(event, now)) return { kind: "in-progress" }
   return event.myParticipation ? attendingStatus(event, now) : undefined
 }

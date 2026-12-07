@@ -84,4 +84,33 @@ describe("SavedEvents (Moje › Akce › Uložené, PO-07, #546)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
     expect(await screen.findByText(/Zatím nemáš nic uloženého/)).toBeInTheDocument()
   })
+
+  it("past and cancelled ones stay below, apart, with their label (#80)", async () => {
+    get.mockReturnValue(
+      asJson([
+        aMyEvent({ id: "s1", title: "Lezení", myParticipation: null }),
+        aMyEvent({ id: "s2", title: "Florbal", status: "cancelled" }),
+        aMyEvent({
+          id: "s3",
+          title: "Běh",
+          startsAt: new Date("2026-10-20T16:00:00.000Z"),
+          missingToMin: 0,
+        }),
+      ]),
+    )
+
+    await renderWithQuery(
+      <SavedEvents
+        viewerId="u1"
+        now={now}
+      />,
+    )
+
+    const ahead = await screen.findByRole("region", { name: "Uložené (1)" })
+    expect(within(ahead).getByRole("link", { name: "Lezení" })).toBeInTheDocument()
+    const gone = screen.getByRole("region", { name: "Proběhlé a zrušené (2)" })
+    const [florbal, beh] = within(gone).getAllByRole("listitem")
+    expect(within(florbal!).getByText("Zrušeno")).toBeInTheDocument()
+    expect(within(beh!).getByText("Proběhlo")).toBeInTheDocument()
+  })
 })

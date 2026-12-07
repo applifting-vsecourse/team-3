@@ -230,11 +230,14 @@ describe("Moje › Akce › Pořádám: „Vyžaduje pozornost“ (PO-12, #536)"
 
 // PO-07, #546: what I saved for later, beside Přihlášen, Pořádám and Proběhlé
 describe("Moje › Akce › Uložené", () => {
+  // the chip counts only what is still ahead (#80): past and cancelled sit in their own section
+  const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+
   it("the chip counts the saved events and its tab lists them under its line", async () => {
     await renderMy("/moje/akce?tab=ulozene", {
       attending: [],
       organizing: [],
-      saved: [aMyEvent({ id: "s1", title: "Lezení na Smíchově" })],
+      saved: [aMyEvent({ id: "s1", title: "Lezení na Smíchově", startsAt: nextWeek })],
     })
 
     expect(await tab(/^Uložené · 1$/)).toHaveAttribute("aria-selected", "true")
@@ -251,7 +254,7 @@ describe("Moje › Akce › Uložené", () => {
     await renderMy("/moje/akce", {
       attending: [going],
       organizing: [],
-      saved: [aMyEvent({ id: "s1" })],
+      saved: [aMyEvent({ id: "s1", startsAt: nextWeek })],
     })
 
     expect(await tab(/^Přihlášen · 1$/)).toHaveAttribute("aria-selected", "true")

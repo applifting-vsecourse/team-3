@@ -27,6 +27,7 @@ import {
   attendingLine,
   myEventsSearchSchema,
   organizingLine,
+  savedSections,
   type MyEventsTabName,
 } from "@/features/events/lib/myEvents"
 import { useMyGroups } from "@/features/groups/hooks/useMyGroups"
@@ -74,8 +75,10 @@ function MyEventsPage() {
     organizing.events && !myGroups.isPending
       ? attentionRows(organizing.events, myGroups.groups ?? [])
       : []
-  // what the tab lists: saved events still ahead (PO-07, #546)
-  const savedCount = useSavedEvents(viewerId).events?.length
+  // what the tab counts: saved events still ahead (PO-07, #546); past and cancelled ones below
+  // them don't count, as cancelled ones in the other tabs (#80)
+  const savedEvents = useSavedEvents(viewerId).events
+  const savedCount = savedEvents && savedSections(savedEvents).ahead.length
   // ?tab, else Pořádám when requests wait or there is only something to run (#188)
   const tab = useMyEventsTab(search.tab, attending, organizing)
 

@@ -20,6 +20,10 @@ import {
   MessageRefusal,
 } from '@/modules/event/domain/event-message';
 import {
+  eventNotOverWhere,
+  eventOverWhere,
+} from '@/modules/event/domain/event-over';
+import {
   UpdateDecision,
   UpdateRefusal,
   UpdateState,
@@ -375,41 +379,65 @@ export class EventRepository {
     limit: number;
   }): Promise<MyEvent[]> {
     const { tab, userId, now } = query;
-    const events = await this.prisma.event.findMany({
-      // a group that blocked me shows me none of its events (#63), my history
-      // and bookmarks included: their detail is 404 for me
-      where: {
-        AND: [
-          buildMyEventsWhere(tab, userId, now),
-          notBlockedInGroupWhere(userId),
-        ],
-      },
-      include: {
-        ...publicEventInclude,
-        participations: {
-          where:
-            tab === 'organizing'
-              ? { OR: [{ userId }, { status: 'pending' }] }
-              : { userId },
-          select: { userId: true, status: true },
-        },
-        // Přihlášen only: whether I wait for a place (PO-08, #547)
-        waitlist: tab === 'attending' && {
-          where: { userId },
-          select: { userId: true },
-        },
-        // Proběhlé only (#367): my own rating, a deleted one too – it can't be given again
-        ratings: tab === 'past' && {
-          where: { userId },
-          select: { eventStars: true, deletedAt: true },
-        },
-      },
-      orderBy:
-        tab === 'past'
-          ? [{ startsAt: 'desc' }, { id: 'desc' }]
-          : [{ startsAt: 'asc' }, { id: 'asc' }],
-      take: query.limit,
+    // a group that blocked me shows me none of its events (#63), my history
+    // and bookmarks included: their detail is 404 for me
+    const where = (when: Prisma.EventWhereInput): Prisma.EventWhereInput => ({
+      AND: [
+        buildMyEventsWhere(tab, userId, now),
+        notBlockedInGroupWhere(userId),
+        when,
+      ],
     });
+    const orderBy = (
+      order: Prisma.SortOrder,
+    ): Prisma.EventOrderByWithRelationInput[] => [
+      { startsAt: order },
+      { id: order },
+    ];
+    const include = {
+      ...publicEventInclude,
+      participations: {
+        where:
+          tab === 'organizing'
+            ? { OR: [{ userId }, { status: 'pending' as const }] }
+            : { userId },
+        select: { userId: true, status: true },
+      },
+      // Přihlášen only: whether I wait for a place (PO-08, #547)
+      waitlist: tab === 'attending' && {
+        where: { userId },
+        select: { userId: true },
+      },
+      // Proběhlé only (#367): my own rating, a deleted one too – it can't be given again
+      ratings: tab === 'past' && {
+        where: { userId },
+        select: { eventStars: true, deletedAt: true },
+      },
+    } satisfies Prisma.EventInclude;
+    const take = query.limit;
+    // Uložené (#80): what is still ahead the soonest first, then what is over the latest first
+    const events =
+      tab === 'saved'
+        ? [
+            ...(await this.prisma.event.findMany({
+              where: where(eventNotOverWhere(now)),
+              include,
+              orderBy: orderBy('asc'),
+              take,
+            })),
+            ...(await this.prisma.event.findMany({
+              where: where(eventOverWhere(now)),
+              include,
+              orderBy: orderBy('desc'),
+              take,
+            })),
+          ].slice(0, take)
+        : await this.prisma.event.findMany({
+            where: where({}),
+            include,
+            orderBy: orderBy(tab === 'past' ? 'desc' : 'asc'),
+            take,
+          });
     return events.map((event) => {
       const mine = event.participations.find(
         (participation) => participation.userId === userId,
