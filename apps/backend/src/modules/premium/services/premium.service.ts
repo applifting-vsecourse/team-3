@@ -1,3 +1,6 @@
+import { EmailService } from '@/core/email/interfaces/email-service.interface';
+import { renderEmail } from '@/core/email/render';
+import { EventNotificationEmail } from '@/core/email/templates/event-notification';
 import { dailyRequestLimit } from '@/modules/friendship/domain/request-limit';
 import { PromotionNotificationService } from '@/modules/notification/services/promotion-notification.service';
 import {
@@ -25,6 +28,7 @@ import {
   promotionRefusal,
   type PromotionRefusal,
 } from '@/modules/premium/domain/promotion';
+import { composePaymentReceipt } from '@/modules/premium/domain/receipt';
 import {
   TOPPING_DAYS,
   toppingBalance,
@@ -44,7 +48,9 @@ import {
   ForbiddenException,
   HttpException,
   HttpStatus,
+  Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -231,10 +237,13 @@ const toView = (row: PaymentRow): PaymentView => ({
  */
 @Injectable()
 export class PremiumService {
+  private readonly logger = new Logger(PremiumService.name);
+
   constructor(
     private readonly repository: PremiumRepository,
     private readonly config: Config,
     private readonly promotionNotifications: PromotionNotificationService,
+    @Inject('EmailService') private readonly email: EmailService,
   ) {}
 
   get isEnabled(): boolean {
@@ -343,17 +352,48 @@ export class PremiumService {
   ): Promise<{ payment: PaymentView; premium: PremiumStatus }> {
     const existing = await this.repository.findPayment(id, userId);
     if (!existing) throw paymentNotFound();
+    let isNewlyConfirmed = false;
     if (existing.status !== 'confirmed') {
       const result = simulateCardPayment(card, now);
       if (!result.ok) throw cardRefused(result.refusal);
       const confirmed = await this.repository.confirmPayment(id, userId, now);
       if (confirmed === 'not-found') throw paymentNotFound();
+      isNewlyConfirmed = confirmed === 'confirmed';
     }
     const [payment, premium] = await Promise.all([
       this.getPayment(userId, id),
       this.status(userId, now),
     ]);
+    // once, after the answer is ready; a failed e-mail doesn't undo the payment
+    if (isNewlyConfirmed) void this.sendReceipt(userId, payment, premium, now);
     return { payment, premium };
+  }
+
+  /** „Po zaplacení přijde potvrzovací e-mail“ (#354); ids only in the log. */
+  private async sendReceipt(
+    userId: string,
+    payment: PaymentView,
+    premium: PremiumStatus,
+    now: Date,
+  ): Promise<void> {
+    try {
+      const to = await this.repository.findUserEmail(userId);
+      if (!to) return;
+      const message = composePaymentReceipt(
+        {
+          id: payment.id,
+          product: payment.product,
+          amount: payment.amount,
+          confirmedAt: payment.confirmedAt ?? now,
+          plusValidUntil: premium.plusValidUntil,
+        },
+        this.config.frontendUrl,
+      );
+      const html = await renderEmail(EventNotificationEmail, message.email);
+      await this.email.sendEmail(to, message.subject, html);
+    } catch {
+      this.logger.warn(`Payment receipt failed: payment ${payment.id}`);
+    }
   }
 
   /** What the organizer's dialog shows before topping (#69). */

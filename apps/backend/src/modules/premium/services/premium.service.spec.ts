@@ -1,9 +1,14 @@
+import type { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { PromotionNotificationService } from '@/modules/notification/services/promotion-notification.service';
 import { PremiumRepository } from '@/modules/premium/repositories/premium.repository';
 import type { Config } from '@/shared/config/config.service';
 import { HttpException } from '@nestjs/common';
 import { mock, type MockProxy } from 'jest-mock-extended';
 import { PremiumService } from './premium.service';
+
+jest.mock('@/core/email/render', () => ({
+  renderEmail: jest.fn().mockResolvedValue('<html>Platba proběhla</html>'),
+}));
 
 const now = new Date('2026-11-29T10:00:00.000Z');
 const inDays = (days: number): Date =>
@@ -15,7 +20,9 @@ const setup = (
   repository: MockProxy<PremiumRepository>;
   service: PremiumService;
   notifier: MockProxy<PromotionNotificationService>;
+  email: MockProxy<EmailService>;
 } => {
+  const email = mock<EmailService>();
   const repository = mock<PremiumRepository>();
   const notifier = mock<PromotionNotificationService>();
   repository.plusValidUntil.mockResolvedValue(null);
@@ -41,10 +48,15 @@ const setup = (
   return {
     repository,
     notifier,
+    email,
     service: new PremiumService(
       repository,
-      { premiumEnabled: isEnabled } as Config,
+      {
+        premiumEnabled: isEnabled,
+        frontendUrl: 'https://hobbyhub.example/',
+      } as Config,
       notifier,
+      email,
     ),
   };
 };
@@ -182,6 +194,49 @@ describe('PremiumService payments (#354)', () => {
       service.confirmPayment('org', 'p1', card, now),
     ).resolves.toMatchObject({ payment: { status: 'confirmed' } });
     expect(repository.confirmPayment).toHaveBeenCalledWith('p1', 'org', now);
+  });
+
+  it('a confirmed payment sends the receipt once, a repeat sends nothing (#354)', async () => {
+    const { repository, service, email } = setup();
+    repository.findUserEmail.mockResolvedValue('org@example.com');
+    repository.findPayment
+      .mockResolvedValueOnce(pending)
+      .mockResolvedValue({ ...pending, status: 'confirmed', confirmedAt: now });
+    repository.confirmPayment.mockResolvedValue('confirmed');
+
+    await service.confirmPayment('org', 'p1', card, now);
+    // the receipt goes after the answer; rendering it takes a few ticks
+    for (
+      let tick = 0;
+      tick < 100 && !email.sendEmail.mock.calls.length;
+      tick++
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    await service.confirmPayment('org', 'p1', card, now);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+    expect(email.sendEmail).toHaveBeenCalledWith(
+      'org@example.com',
+      expect.stringMatching(/^Potvrzení platby: /),
+      expect.stringContaining('Platba proběhla'),
+    );
+  });
+
+  it('a failed receipt e-mail leaves the payment confirmed (#354)', async () => {
+    const { repository, service, email } = setup();
+    repository.findUserEmail.mockResolvedValue('org@example.com');
+    email.sendEmail.mockRejectedValue(new Error('provider down'));
+    repository.findPayment
+      .mockResolvedValueOnce(pending)
+      .mockResolvedValue({ ...pending, status: 'confirmed', confirmedAt: now });
+    repository.confirmPayment.mockResolvedValue('confirmed');
+
+    await expect(
+      service.confirmPayment('org', 'p1', card, now),
+    ).resolves.toMatchObject({ payment: { status: 'confirmed' } });
+    await new Promise(setImmediate);
   });
 
   it('the decline card: 402 CARD_DECLINED, the payment stays pending to try again', async () => {
