@@ -1039,6 +1039,27 @@ describe('EventsService.createEvent', () => {
       expect(repository.createEvent).not.toHaveBeenCalled();
       expect(notifications.notify).not.toHaveBeenCalled();
     });
+
+    it('refuses a cancelled event, though its time is over: it never took place', async () => {
+      const repository = setup().repository;
+      const notifications = mock<NotificationService>();
+      const service = new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      );
+      withSource(repository, {
+        ...past('u1'),
+        status: 'cancelled',
+        cancelReason: 'Prší',
+      });
+
+      await expect(
+        service.createEvent(newEvent(), 'u1', now, 'e-old'),
+      ).rejects.toThrow(BadRequestException);
+      expect(repository.createEvent).not.toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
   });
 
   it('creates the event with the signed-in user as organizer and returns its detail', async () => {

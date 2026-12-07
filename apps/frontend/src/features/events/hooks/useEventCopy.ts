@@ -92,9 +92,10 @@ export function useEventCopy(
           ? COPY_REFUSED
           : COPY_FAILED
 
-  // QA-A062: who went to the copied event, once it is over, besides the viewer who runs the copy
+  // QA-A062: who went to the copied event, once it is over, besides the viewer who runs the copy;
+  // a cancelled one never took place, nobody went (the API refuses it too)
   const pastPeople =
-    copied?.participants && isEventOver(copied, new Date())
+    copied?.participants && copied.status === "published" && isEventOver(copied, new Date())
       ? copied.participants.filter(({ id }) => id !== viewerId).length
       : 0
 

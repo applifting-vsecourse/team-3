@@ -138,6 +138,24 @@ describe("useEventCopy › pastPeople (QA-A062)", () => {
     expect(result.current.pastPeople).toBe(2)
   })
 
+  it("a cancelled event, though its time is over: it never took place, nobody to tell", async () => {
+    answer({
+      event: anEventDetail({
+        canManage: true,
+        imageKey: null,
+        startsAt: new Date("2020-01-01T17:00:00Z"),
+        endsAt: null,
+        participants: people,
+        status: "cancelled",
+        cancelReason: "Prší",
+      }),
+    })
+    const { result } = renderCopy()
+
+    await waitFor(() => expect(result.current.values).toBeDefined())
+    expect(result.current.pastPeople).toBe(0)
+  })
+
   it("an event still ahead: nobody to tell", async () => {
     answer({
       event: anEventDetail({

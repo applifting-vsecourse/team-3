@@ -1045,7 +1045,8 @@ export class EventsService {
   /**
    * „Dát vědět lidem z minula“ (QA-A062, as Partiful's „Invite past guests“): only from an event
    * the creator runs (its organizer or, for a group's, an admin) and that is over — its people
-   * are the ones from last time, not those still to come.
+   * are the ones from last time, not those still to come. A cancelled one never took place, so
+   * „minule to bylo i s tebou“ wouldn't be true (as „Příště“, #548).
    */
   private async assertCanNotifyPastOf(
     fromEventId: string,
@@ -1057,7 +1058,7 @@ export class EventsService {
       source,
       'Lidem z minula dá vědět jen ten, kdo minulou akci pořádal.',
     );
-    if (!isEventOver(source, now)) {
+    if (source.status !== 'published' || !isEventOver(source, now)) {
       throw new BadRequestException([
         'Lidem z minula jde dát vědět jen u akce, která už proběhla.',
       ]);
