@@ -58,6 +58,41 @@ describe('UnknownErrorFilter (#51, review #614)', () => {
     });
   });
 
+  it("in production logs a Prisma error's code and frames, not its multi-line message", () => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'production',
+    });
+    const log = jest
+      .spyOn(ConsoleLogger.prototype, 'error')
+      .mockImplementation();
+    const { host } = httpHost({ requestId: 'req-3' });
+    // Prisma starts the message with a new line and quotes the query's values
+    const error = Object.assign(
+      new Error(
+        '\nInvalid `prisma.user.create()` invocation:\n\n{\n  data: {\n    email: "person@example.com"\n  }\n}\n\nUnique constraint failed on the fields: (`email`)',
+      ),
+      { name: 'PrismaClientKnownRequestError', code: 'P2002' },
+    );
+
+    new UnknownErrorFilter({} as HttpAdapterHost['httpAdapter']).catch(
+      error,
+      host,
+    );
+
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'http_error',
+        requestId: 'req-3',
+        error: 'PrismaClientKnownRequestError',
+        code: 'P2002',
+        stack: expect.stringMatching(/^\s+at /),
+      }),
+    );
+    expect(JSON.stringify(log.mock.calls)).not.toContain('person@');
+    expect(JSON.stringify(log.mock.calls)).not.toContain('prisma.user');
+  });
+
   it('leaves an HTTP exception to Nest as it was', () => {
     const log = jest
       .spyOn(ConsoleLogger.prototype, 'error')

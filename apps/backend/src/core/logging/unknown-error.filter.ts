@@ -6,22 +6,9 @@ import {
 } from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 import type { Response } from 'express';
+import { errorDetails } from './error-details';
 
 const logger = new ConsoleLogger('HTTP', { json: true });
-
-/**
- * The stack without its first line in production: the frames say where, the
- * message may carry what a user sent (a Prisma error quotes the values).
- */
-function stackOf(exception: unknown): string | undefined {
-  if (!(exception instanceof Error) || exception.stack === undefined) {
-    return undefined;
-  }
-  if (process.env.NODE_ENV !== 'production') {
-    return exception.stack;
-  }
-  return exception.stack.split('\n').slice(1).join('\n');
-}
 
 /**
  * An error no handler turned into an HTTP answer: Nest's own handler prints it
@@ -46,8 +33,7 @@ export class UnknownErrorFilter extends BaseExceptionFilter {
       event: 'http_error',
       requestId: (response.locals as { requestId?: string } | undefined)
         ?.requestId,
-      error: exception instanceof Error ? exception.name : typeof exception,
-      stack: stackOf(exception),
+      ...errorDetails(exception),
     });
     if (!response.headersSent) {
       response
