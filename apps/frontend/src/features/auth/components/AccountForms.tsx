@@ -251,7 +251,8 @@ export function ChangeEmailForm() {
           )}
         />
         <p className="text-sm text-muted-foreground">
-          Nová adresa začne platit až po ověření odkazem v e-mailu.
+          Změnu nejdřív potvrdíš odkazem na současné adrese, pak ověříš novou. Do té doby platí
+          původní.
         </p>
         {mutation.error ? (
           <p
@@ -266,8 +267,8 @@ export function ChangeEmailForm() {
             role="status"
             className="text-sm"
           >
-            Pokud lze novou adresu použít, přijde na ni ověřovací e-mail. Do ověření platí původní
-            adresa.
+            Pokud lze novou adresu použít, přijde na tvou současnou adresu odkaz pro potvrzení
+            změny. Po něm přijde ověřovací e-mail na novou adresu.
           </p>
         ) : null}
         <Button
