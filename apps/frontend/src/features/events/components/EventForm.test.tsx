@@ -1730,7 +1730,7 @@ describe("EventForm", () => {
       expect(screen.getByRole("button", { name: "Uložit změny" })).toBeDisabled()
 
       // small enough: it goes as it is
-      decode({ width: 800, height: 600, close: vi.fn() } as unknown as ImageBitmap)
+      decode({ width: 800, height: 600, close: vi.fn() })
       await screen.findByRole("button", { name: "Vyměnit obrázek Plakát nebo fotka" })
       expect(screen.getByRole("button", { name: "Uložit změny" })).toBeEnabled()
       await save()

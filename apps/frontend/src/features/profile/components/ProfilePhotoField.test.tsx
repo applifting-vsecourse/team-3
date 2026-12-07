@@ -103,7 +103,7 @@ describe("profile photo field (#64)", () => {
     expect(onPreparingChange).toHaveBeenLastCalledWith(true)
 
     // small enough: it goes as it is
-    decode({ width: 800, height: 600, close: vi.fn() } as unknown as ImageBitmap)
+    decode({ width: 800, height: 600, close: vi.fn() })
     await waitFor(() => expect(view.getPreview()).toHaveAttribute("src", "blob://portrait-1"))
     expect(view.getGroup().getByRole("button", { name: "Vyměnit fotku" })).toBeEnabled()
     expect(onPreparingChange).toHaveBeenLastCalledWith(false)

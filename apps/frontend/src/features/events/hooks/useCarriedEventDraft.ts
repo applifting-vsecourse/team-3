@@ -16,18 +16,18 @@ import {
  * `copyId`: the event this form copies (`?z=`); it goes along with the draft, and so does the one
  * the carried draft was a copy of (`carriedCopyId`), so its photo can be uploaded on any form.
  * `carryTo`'s `shouldNotifyPast` is the copy's „Dát vědět lidem z minula“ (QA-A062): the next form
- * starts with it as it was left (`carriedNotifyPast`).
+ * starts with it as it was left (`shouldNotifyPastCarried`).
  */
 export function useCarriedEventDraft(target: DraftTarget, copyId?: string) {
   const draftRef = useRef<(() => EventFormValues) | null>(null)
   const [carried] = useState(() => peekEventDraft(target))
   const [carriedCopyId] = useState(() => peekEventDraftCopyId(target))
-  const [carriedNotifyPast] = useState(() => peekEventDraftNotifyPast(target))
+  const [shouldNotifyPastCarried] = useState(() => peekEventDraftNotifyPast(target))
   // read: it is this form's now, a later visit starts empty
   useEffect(() => clearEventDraft(), [])
   const carryTo = (next: DraftTarget, shouldNotifyPast?: boolean) => {
     const read = draftRef.current
     if (read) carryEventDraft(next, read(), copyId ?? carriedCopyId, shouldNotifyPast)
   }
-  return { draftRef, carried, carriedCopyId, carriedNotifyPast, carryTo }
+  return { draftRef, carried, carriedCopyId, shouldNotifyPastCarried, carryTo }
 }
