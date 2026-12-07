@@ -6,8 +6,8 @@ import {
   UserModerationDecision,
 } from '@/modules/admin/domain/user-moderation';
 import {
-  answeredOpenTargets,
   closeOpenReports,
+  upcomingEventTargets,
 } from '@/modules/admin/repositories/report-resolution';
 import { Injectable } from '@nestjs/common';
 
@@ -24,9 +24,8 @@ export class UserModerationRepository {
 
   /**
    * Blocks the user, ends their sessions, writes `block_user` with the reason and its kind and
-   * resolves the open reports of the profile and of everything they answer for (#71, Figma
-   * S-02ud: „…nebo blokací vyřídíš všechna“): their events, the groups they run, the ratings they
-   * wrote. „Jen deaktivovat“ hides their upcoming published events in the same transaction, each
+   * resolves the open reports of the profile and of the upcoming events the block cancels or
+   * deactivates (#71, Figma S-02b); reports on their groups, ratings and past events stay open. „Jen deaktivovat“ hides their upcoming published events in the same transaction, each
    * with its `hide_event` under the block, so unblocking brings them back; „Zrušit“ is the
    * service's, after this commits (the cancellation of a deleted account, with its e-mails).
    */
@@ -57,7 +56,7 @@ export class UserModerationRepository {
         tx,
         [
           { targetType: 'user', targetId: userId },
-          ...(await answeredOpenTargets(tx, userId)),
+          ...(await upcomingEventTargets(tx, userId, now)),
         ],
         'resolved',
         adminId,
@@ -250,7 +249,7 @@ export class UserModerationRepository {
         },
         orderBy: { group: { name: 'asc' } },
       }),
-      answeredOpenTargets(this.prisma, userId),
+      upcomingEventTargets(this.prisma, userId, now),
     ]);
     const openReports = await this.prisma.report.count({
       where: {

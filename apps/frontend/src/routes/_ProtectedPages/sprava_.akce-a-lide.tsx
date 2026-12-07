@@ -166,7 +166,7 @@ function EventActions({ event, viewerId }: { event: AdminEventDetail; viewerId: 
 
 /**
  * Zablokovat, or Odblokovat a blocked user (PO 26. 11.), set apart at the bottom of the panel.
- * The block resolves the open reports of the profile and of all the user answers for (#71).
+ * The block resolves the open reports of the profile and of the upcoming events it takes down (#71).
  */
 function UserActions({ user }: { user: AdminUserDetail }) {
   const unblock = useUnblockUser()

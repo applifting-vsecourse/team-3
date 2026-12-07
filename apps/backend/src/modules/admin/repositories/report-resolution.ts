@@ -28,64 +28,27 @@ export const closeOpenReports = async (
 };
 
 /**
- * The open reported targets a user answers for (#71, Figma S-02ud: „…nebo blokací vyřídíš
- * všechna“): the events they organize, the groups they run, the ratings they wrote (a
- * participant's rating is written by the event's organizer). As „Akce a lidé“ counts them.
+ * The events whose open reports a block resolves (#71, Figma S-02b „…na profil a na nadcházející
+ * akce se vyřídí“): the upcoming published events the user organizes – the ones the block cancels
+ * or deactivates, so they leave the catalog. Reports on their groups, on the ratings they wrote
+ * and on past events stay open: those stay visible, the superadmin decides on them („rozhodneš u
+ * nich“, S-02ud).
  */
-export const answeredOpenTargets = async (
+export const upcomingEventTargets = async (
   tx: Prisma.TransactionClient,
   userId: string,
+  now: Date,
 ): Promise<ReportTarget[]> => {
-  const open = await tx.report.findMany({
+  const events = await tx.event.findMany({
     where: {
-      status: 'open',
-      targetType: { in: ['event', 'group', 'rating', 'participant_rating'] },
+      organizerUserId: userId,
+      status: 'published',
+      startsAt: { gt: now },
     },
-    select: { targetType: true, targetId: true },
-    distinct: ['targetType', 'targetId'],
+    select: { id: true },
   });
-  const ids = (type: ReportTargetType): string[] =>
-    open.filter((ref) => ref.targetType === type).map((ref) => ref.targetId);
-  if (open.length === 0) return [];
-  const [events, groups, ratings, participantRatings] = await Promise.all([
-    tx.event.findMany({
-      where: { id: { in: ids('event') }, organizerUserId: userId },
-      select: { id: true },
-    }),
-    tx.groupMember.findMany({
-      where: {
-        groupId: { in: ids('group') },
-        userId,
-        role: 'admin',
-        status: 'active',
-      },
-      select: { groupId: true },
-    }),
-    tx.rating.findMany({
-      where: { id: { in: ids('rating') }, userId },
-      select: { id: true },
-    }),
-    tx.participantRating.findMany({
-      where: {
-        id: { in: ids('participant_rating') },
-        event: { organizerUserId: userId },
-      },
-      select: { id: true },
-    }),
-  ]);
-  return [
-    ...events.map(({ id }) => ({ targetType: 'event' as const, targetId: id })),
-    ...groups.map(({ groupId }) => ({
-      targetType: 'group' as const,
-      targetId: groupId,
-    })),
-    ...ratings.map(({ id }) => ({
-      targetType: 'rating' as const,
-      targetId: id,
-    })),
-    ...participantRatings.map(({ id }) => ({
-      targetType: 'participant_rating' as const,
-      targetId: id,
-    })),
-  ];
+  return events.map(({ id }) => ({
+    targetType: 'event' as const,
+    targetId: id,
+  }));
 };

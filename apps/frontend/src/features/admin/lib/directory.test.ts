@@ -148,19 +148,17 @@ describe("answeredLine (#71, Figma S-02ud)", () => {
   })
   const quote = { reason: "spam", comment: null, createdAt: new Date(), reporter: null }
 
-  it("says what is reported and that a block resolves all of it", () => {
+  it("says what is reported and that the superadmin decides there", () => {
     expect(
       answeredLine({
         attention: { reports: 4, targets: 2 },
         runs: [run("event", 3), run("group", 1)],
         reports: [],
       }),
-    ).toBe(
-      "Nahlášení míří na akci a skupinu, které pořádá – rozhodneš u nich, nebo blokací vyřídíš všechna 4.",
-    )
+    ).toBe("Nahlášení míří na akci a skupinu, které pořádá – rozhodneš u nich.")
   })
 
-  it("counts the profile in the total and names ratings the user wrote", () => {
+  it("names ratings the user wrote", () => {
     expect(
       answeredLine({
         attention: { reports: 4, targets: 3 },
@@ -168,7 +166,7 @@ describe("answeredLine (#71, Figma S-02ud)", () => {
         reports: [quote] as never,
       }),
     ).toBe(
-      "Nahlášení míří na 2 akce, které pořádá, a na hodnocení, která napsal(a) – rozhodneš u nich, nebo blokací vyřídíš všechna 4.",
+      "Nahlášení míří na 2 akce, které pořádá, a na hodnocení, která napsal(a) – rozhodneš u nich.",
     )
   })
 

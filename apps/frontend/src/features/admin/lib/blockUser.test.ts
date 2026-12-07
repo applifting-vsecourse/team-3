@@ -28,7 +28,7 @@ describe("blockConsequences (#71, Figma S-02b „Co se stane“)", () => {
       }),
     ).toEqual([
       "Marek Dvořák se odhlásí všude a znovu se nepřihlásí, profil zmizí.",
-      "4 otevřená nahlášení na profil a na to, co pořádá, spravuje nebo napsal(a), se vyřídí.",
+      "4 otevřená nahlášení na profil a na nadcházející akce se vyřídí.",
       "Pořádá 2 nadcházející akce (přihlášených: 23) a spravuje skupinu Běžci investoři (členů: 41).",
     ])
   })
@@ -46,9 +46,21 @@ describe("blockConsequences (#71, Figma S-02b „Co se stane“)", () => {
         ],
       }).slice(1),
     ).toEqual([
-      "5 otevřených nahlášení na profil a na to, co pořádá, spravuje nebo napsal(a), se vyřídí.",
+      "5 otevřených nahlášení na profil a na nadcházející akce se vyřídí.",
       "Pořádá 1 nadcházející akci a spravuje skupiny A (členů: 1), B (členů: 2) a C (členů: 3).",
     ])
+  })
+})
+
+describe("blockConsequences – reports without upcoming events", () => {
+  it("only the profile's reports: says so", () => {
+    expect(
+      blockConsequences({
+        ...quiet,
+        openReports: 1,
+        groups: [{ id: "g1", name: "A", members: 1 }],
+      })[1],
+    ).toBe("1 otevřené nahlášení na profil se vyřídí.")
   })
 })
 

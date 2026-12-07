@@ -28,6 +28,7 @@ const setup = (
   prisma.user.findUnique.mockResolvedValue(user as never);
   prisma.report.updateMany.mockResolvedValue({ count: 0 });
   prisma.report.findMany.mockResolvedValue([]);
+  prisma.event.findMany.mockResolvedValue([]);
   prisma.moderationAction.create.mockResolvedValue({ id: 'block1' } as never);
   prisma.moderationAction.findMany.mockResolvedValue([]);
   return { prisma, repository: new UserModerationRepository(prisma) };
@@ -43,25 +44,23 @@ const active: Row = { role: 'user', blockedAt: null, deletedAt: null };
 const blocked: Row = { role: 'user', blockedAt: now, deletedAt: null };
 
 describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
-  it('resolves the open reports of the profile and of everything they answer for (#71)', async () => {
+  it('resolves the open reports of the profile and of the upcoming events it takes down (#71, S-02b)', async () => {
     const { prisma, repository } = setup(active);
-    prisma.report.findMany.mockResolvedValue([
-      { targetType: 'event', targetId: 'e1' },
-      { targetType: 'event', targetId: 'someone-elses' },
-      { targetType: 'group', targetId: 'g1' },
-      { targetType: 'participant_rating', targetId: 'pr1' },
+    prisma.event.findMany.mockResolvedValue([
+      { id: 'e1' },
+      { id: 'e2' },
     ] as never);
-    prisma.event.findMany.mockResolvedValue([{ id: 'e1' }] as never);
-    prisma.groupMember.findMany.mockResolvedValue([{ groupId: 'g1' }] as never);
-    prisma.rating.findMany.mockResolvedValue([]);
-    prisma.participantRating.findMany.mockResolvedValue([
-      { id: 'pr1' },
-    ] as never);
+    prisma.report.updateMany.mockResolvedValue({ count: 3 });
 
     await repository.blockUser('u1', 'admin1', spam, now, decideBlock);
 
+    // only the upcoming published events they organize: those leave the catalog
     expect(prisma.event.findMany).toHaveBeenCalledWith({
-      where: { id: { in: ['e1', 'someone-elses'] }, organizerUserId: 'u1' },
+      where: {
+        organizerUserId: 'u1',
+        status: 'published',
+        startsAt: { gt: now },
+      },
       select: { id: true },
     });
     expect(prisma.report.updateMany).toHaveBeenCalledWith({
@@ -70,12 +69,31 @@ describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
         OR: [
           { targetType: 'user', targetId: 'u1' },
           { targetType: 'event', targetId: 'e1' },
-          { targetType: 'group', targetId: 'g1' },
-          { targetType: 'participant_rating', targetId: 'pr1' },
+          { targetType: 'event', targetId: 'e2' },
         ],
       },
       data: { status: 'resolved', resolvedAt: now, resolvedById: 'admin1' },
     });
+    expect(prisma.moderationAction.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ reportCount: 3 }),
+      }),
+    );
+  });
+
+  it('leaves the reports on their groups, ratings and past events open: the superadmin decides on them (S-02ud)', async () => {
+    const { prisma, repository } = setup(active);
+
+    await repository.blockUser('u1', 'admin1', spam, now, decideBlock);
+
+    expect(prisma.report.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { status: 'open', OR: [{ targetType: 'user', targetId: 'u1' }] },
+      }),
+    );
+    expect(prisma.groupMember.findMany).not.toHaveBeenCalled();
+    expect(prisma.rating.findMany).not.toHaveBeenCalled();
+    expect(prisma.participantRating.findMany).not.toHaveBeenCalled();
   });
 
   it('a refused block resolves nothing', async () => {
@@ -245,5 +263,37 @@ describe('UserModerationRepository.unblockUser (PO 26. 11., B-063)', () => {
     ).resolves.toEqual({ ok: false, refusal: 'USER_NOT_BLOCKED' });
     expect(prisma.user.update).not.toHaveBeenCalled();
     expect(prisma.moderationAction.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('UserModerationRepository.blockPreview (#71, S-02b „Co se stane“)', () => {
+  it('counts the open reports a block resolves: the profile and the upcoming events', async () => {
+    const { prisma, repository } = setup(active);
+    prisma.user.findUnique.mockResolvedValue({
+      name: 'Marek',
+      email: 'marek@example.com',
+      deletedAt: null,
+    } as never);
+    prisma.event.findMany.mockResolvedValue([
+      { id: 'e1', _count: { participations: 2 } },
+    ] as never);
+    prisma.groupMember.findMany.mockResolvedValue([]);
+    prisma.report.count.mockResolvedValue(3);
+
+    await expect(repository.blockPreview('u1', now)).resolves.toMatchObject({
+      upcomingEvents: 1,
+      signedUp: 2,
+      openReports: 3,
+    });
+
+    expect(prisma.report.count).toHaveBeenCalledWith({
+      where: {
+        status: 'open',
+        OR: [
+          { targetType: 'user', targetId: 'u1' },
+          { targetType: 'event', targetId: 'e1' },
+        ],
+      },
+    });
   });
 });
