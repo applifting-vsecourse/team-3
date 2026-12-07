@@ -104,14 +104,14 @@ export function PrivacyNotice() {
       <LegalSection title="Tvoje práva">
         <p>
           Můžeš chtít vědět, jaké údaje o tobě máme, nechat je opravit nebo je smazat i s účtem.
-          Údaje opravíš v{" "}
+          Jméno, přezdívku a fotku opravíš v{" "}
           <Link
             to={ROUTES.editProfile}
             className="font-medium text-foreground underline underline-offset-4"
           >
             úpravě profilu
           </Link>
-          , stáhneš je a účet smažeš v{" "}
+          , e-mail a heslo změníš, údaje stáhneš a účet smažeš v{" "}
           <Link
             to={ROUTES.settings}
             className="font-medium text-foreground underline underline-offset-4"

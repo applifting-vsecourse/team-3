@@ -94,7 +94,8 @@ describe('decideUpdate', () => {
       ok: false,
       refusal: {
         code: 'INVALID_CAPACITY',
-        problem: 'Maximum nejde snížit pod počet přihlášených (5).',
+        problem:
+          'Maximum nejde snížit pod počet přihlášených (5). Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce.',
       },
     });
   });

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
+import { ROUTES } from "@/app/routes"
 import { authKeys } from "@/lib/auth-keys"
 
 import { authClient } from "@/features/auth/lib/auth-client"
@@ -29,7 +30,7 @@ export function useChangeEmail() {
   return useMutation({
     mutationFn: async (newEmail: string) => {
       const result = await authClient
-        .changeEmail({ newEmail, callbackURL: afterVerificationUrl("/profil") })
+        .changeEmail({ newEmail, callbackURL: afterVerificationUrl(ROUTES.settings) })
         .catch(() => {
           throw new Error(
             "Ověřovací e-mail se nepodařilo odeslat. Zkontroluj připojení a zkus to znovu.",
@@ -41,7 +42,8 @@ export function useChangeEmail() {
           "O změnu e-mailu se nepodařilo požádat. Přihlas se znovu a zkus to ještě jednou.",
         )
       }
-      // The old e-mail stays in the profile until BetterAuth verifies the new one.
+      // The old e-mail stays until BetterAuth verifies the new one; the link leads back to
+      // Nastavení, where the e-mail is (QA-A136).
     },
   })
 }

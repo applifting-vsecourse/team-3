@@ -1522,7 +1522,9 @@ describe("EventForm", () => {
       await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
 
       expect(
-        await screen.findByText("Maximum nejde snížit pod počet přihlášených (4)"),
+        await screen.findByText(
+          "Maximum nejde snížit pod počet přihlášených (4). Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce.",
+        ),
       ).toBeInTheDocument()
       expect(onSubmit).not.toHaveBeenCalled()
     })
@@ -1572,7 +1574,7 @@ describe("EventForm", () => {
       await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
 
       const error = await screen.findByText(
-        "Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni)",
+        "Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni). Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce.",
       )
       expect(screen.getByLabelText("Maximum")).toHaveAttribute("aria-invalid", "true")
       expect(error).toBeInTheDocument()
