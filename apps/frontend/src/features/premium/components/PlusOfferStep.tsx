@@ -11,13 +11,20 @@ import {
   plusDialogPoints,
   plusMonthSentence,
   plusYearSavingLabel,
+  type PlusPoint,
   type PlusProduct,
 } from "@/features/premium/lib/premiumCopy"
 
 import { PlusPeriodToggle } from "./PlusPeriodToggle"
 
-// one icon per line of plusDialogPoints, in its order (Figma T-04)
-const POINT_ICONS: LucideIcon[] = [TrendingUp, Send, Lock, UserPlus, CirclePlus]
+// each line's icon by what it is about (Figma T-04)
+const POINT_ICONS: Record<PlusPoint["id"], LucideIcon> = {
+  toppings: TrendingUp,
+  promotions: Send,
+  membersOnly: Lock,
+  partners: UserPlus,
+  extras: CirclePlus,
+}
 
 type PlusOfferStepProps = {
   plans: Plans
@@ -70,18 +77,18 @@ export function PlusOfferStep({
           </p>
         </div>
         <ul className="flex flex-col gap-3 text-body">
-          {plusDialogPoints(plans).map((point, index) => {
-            const Icon = POINT_ICONS[index] ?? CirclePlus
+          {plusDialogPoints(plans).map(({ id, text }) => {
+            const Icon = POINT_ICONS[id]
             return (
               <li
-                key={point}
+                key={id}
                 className="flex gap-2.5"
               >
                 <Icon
                   aria-hidden
                   className="mt-0.5 size-5 shrink-0"
                 />
-                {point}
+                {text}
               </li>
             )
           })}

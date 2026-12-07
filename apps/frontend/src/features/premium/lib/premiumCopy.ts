@@ -211,11 +211,26 @@ export const plusIntroSentence = (context: PlusDialogContext, plans: Plans): str
   }
 }
 
+/** One line of Plus in the dialog's card; `id` says what it is about, so its icon follows it. */
+export type PlusPoint = {
+  id: "toppings" | "promotions" | "membersOnly" | "partners" | "extras"
+  text: string
+}
+
 /** What Plus holds, as the dialog's card lists it (Figma T-04). */
-export const plusDialogPoints = (plans: Plans): string[] => [
-  `${plans.plusToppingsPerMonth} topování každý měsíc v ceně`,
-  `${promotionsCount(plans.plusPromotionsPerMonth, "propagace")} každý měsíc v ceně`,
-  "Akce skupiny jen pro členy",
-  `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka`,
-  `Další topování za ${formatPrice(plans.prices.topping)}, propagace za ${formatPrice(plans.prices.promotion)}`,
+export const plusDialogPoints = (plans: Plans): PlusPoint[] => [
+  { id: "toppings", text: `${plans.plusToppingsPerMonth} topování každý měsíc v ceně` },
+  {
+    id: "promotions",
+    text: `${promotionsCount(plans.plusPromotionsPerMonth, "propagace")} každý měsíc v ceně`,
+  },
+  { id: "membersOnly", text: "Akce skupiny jen pro členy" },
+  {
+    id: "partners",
+    text: `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka`,
+  },
+  {
+    id: "extras",
+    text: `Další topování za ${formatPrice(plans.prices.topping)}, propagace za ${formatPrice(plans.prices.promotion)}`,
+  },
 ]

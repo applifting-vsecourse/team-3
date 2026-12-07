@@ -1,4 +1,3 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Loader2, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
@@ -30,7 +29,7 @@ import {
   refillSentence,
 } from "@/features/premium/lib/premiumCopy"
 
-import { PurchaseSteps, type PurchaseStep } from "./PurchaseSteps"
+import type { PurchaseStep } from "./PurchaseSteps"
 
 /** „Akci chybí 2 lidé.“ — why promoting is the way for this event (US-15). */
 export const missingSentence = (missing: number): string =>
@@ -48,33 +47,20 @@ export function PromoteEventBody({
   missingToMin,
   onPromoted,
   onDone,
+  onBuy,
 }: {
   eventId: string
   viewerId: string
   missingToMin: number
   onPromoted?: () => void
   onDone: () => void
+  /** None left: the purchase takes the dialog's place (PurchaseSteps in TopEventDialog). */
+  onBuy: (step: PurchaseStep) => void
 }) {
   const state = useQuery(promotionStateQueryOptions(eventId, viewerId))
   const plans = useQuery(plansQueryOptions())
   const radiusKm = plans.data?.promotionRadiusKm ?? 25
   const why = `${missingToMin > 0 ? `${missingSentence(missingToMin)} ` : ""}${promotionWhoSentence(radiusKm)}.`
-  // buying inside the dialog (PO 7. 12.); after paying the state behind says what is true now
-  const [purchase, setPurchase] = useState<PurchaseStep | null>(null)
-
-  if (purchase) {
-    return (
-      <PurchaseSteps
-        viewerId={viewerId}
-        step={purchase}
-        onStepChange={setPurchase}
-        context="promotion"
-        eventId={eventId}
-        continueLabel="Propagovat akci"
-        onContinue={() => setPurchase(null)}
-      />
-    )
-  }
 
   if (state.isPending) {
     return (
@@ -139,8 +125,8 @@ export function PromoteEventBody({
     <BuyPromotion
       state={promotion}
       why={why}
-      onBuy={(product) => setPurchase({ kind: "pay", product, back: null })}
-      onShowPlus={() => setPurchase({ kind: "offer", product: "plus" })}
+      onBuy={(product) => onBuy({ kind: "pay", product, back: null })}
+      onShowPlus={() => onBuy({ kind: "offer", product: "plus" })}
     />
   )
 }
@@ -292,7 +278,7 @@ function BuyPromotion({
           Platba je jen simulovaná, nic se neplatí.{" "}
           <Button
             variant="link"
-            className="h-auto p-0 font-medium"
+            className="h-auto p-0 font-medium text-foreground underline underline-offset-4"
             onClick={onShowPlus}
           >
             Co obsahuje Plus

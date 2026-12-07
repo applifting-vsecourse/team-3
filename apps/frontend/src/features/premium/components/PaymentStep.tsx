@@ -1,9 +1,11 @@
 import { useEffect, useRef } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, RefreshCw } from "lucide-react"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Skeleton } from "@/components/ui/skeleton"
 
 import {
   plansQueryOptions,
@@ -87,7 +89,22 @@ export function PaymentStep({
           Simulovaná platba kartou, nic se neplatí.
         </DialogDescription>
       </DialogHeader>
-      {plans.data ? (
+      {plans.isError ? (
+        <Alert variant="destructive">
+          <AlertTitle>Platbu se nepodařilo načíst</AlertTitle>
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+            <span>{plans.error.message}</span>
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => void plans.refetch()}
+            >
+              <RefreshCw aria-hidden />
+              Zkusit znovu
+            </Button>
+          </AlertDescription>
+        </Alert>
+      ) : plans.data ? (
         <>
           <Summary
             product={product}
@@ -101,7 +118,16 @@ export function PaymentStep({
             onPay={async (card) => onPaid((await pay.mutateAsync(card)).premium)}
           />
         </>
-      ) : null}
+      ) : (
+        <div
+          aria-busy
+          aria-label="Načítám platbu"
+          className="flex flex-col gap-3"
+        >
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      )}
     </>
   )
 }

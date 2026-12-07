@@ -408,12 +408,35 @@ describe("TopEventDialog: propagace (#104, US-15)", () => {
     await userEvent.click(screen.getByRole("button", { name: /Pořídit Plus/ }))
     // straight from the choice: the period is picked in the payment
     expect(await screen.findByRole("radio", { name: "Měsíčně" })).toBeChecked()
+    // while buying the tabs step aside: switching them can't drop the payment (review #727)
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument()
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99 Kč" }))
 
     expect(await screen.findByText("Plus máš do 7. 1. 2027. Zbývají 3 topování.")).toBeVisible()
     await userEvent.click(screen.getByRole("button", { name: "Propagovat akci" }))
     expect(await screen.findByRole("button", { name: "Propagovat" })).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Propagovat", selected: true })).toBeInTheDocument()
+  })
+
+  it("a purchase started on the tab picked by hand comes back to that tab (review #727)", async () => {
+    let promotions = balance(0)
+    promotionAnswer = () => answer(promotionState({ promotions, plan: "free" }))
+    api.post.mockImplementation((url: string) => {
+      if (url === "payments/p1/confirm") promotions = balance(1)
+      return postAnswers("promotion", { ...freeStatus, promotions: balance(1) })(url)
+    })
+    await renderDialog({ isInitiallyOpen: true })
+
+    await userEvent.click(await screen.findByRole("tab", { name: "Propagovat" }))
+    await userEvent.click(await screen.findByRole("button", { name: /Koupit 1 propagaci/ }))
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 99/ }))
+    await userEvent.click(await screen.findByRole("button", { name: "Propagovat akci" }))
+
+    expect(
+      await screen.findByRole("tab", { name: "Propagovat", selected: true }),
+    ).toBeInTheDocument()
   })
 
   it("already promoted: until when, nothing to spend", async () => {

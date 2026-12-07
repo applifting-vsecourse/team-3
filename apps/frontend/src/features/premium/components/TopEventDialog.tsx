@@ -66,9 +66,10 @@ type TopEventDialogProps = {
  * (the page decides). One button, one dialog with two tabs, so promoting never becomes a second
  * big call to action: „Propagovat“ (shown to the people with the same interest near, #104) and
  * „Topovat“ (on top of the list, #69). An event missing people opens on „Propagovat“. Topping: with a topping left „Použít 1 ze 3 topování? Akce
- * bude nahoře do …“ and Potvrdit / Zrušit; without one the way to Plus or to one topping,
- * whose payment comes back here with the dialog open. The kit's Dialog keeps the focus inside
- * and gives it back to the button.
+ * bude nahoře do …“ and Potvrdit / Zrušit; without one the way to Plus or to one topping, paid
+ * for right here (PurchaseSteps, PO 7. 12.): while buying the tabs step aside, so switching
+ * them can't drop a payment, and after it the tab it started from comes back. The kit's Dialog
+ * keeps the focus inside and gives it back to the button.
  */
 export function TopEventDialog({
   eventId,
@@ -108,47 +109,103 @@ export function TopEventDialog({
       </DialogTrigger>
       <DialogContent className={PURCHASE_DIALOG_CLASS}>
         {isOpen ? (
-          <Tabs
-            defaultValue={defaultTab}
-            className="gap-4"
-          >
-            <TabsList className="w-full">
-              {tabs.map(({ value, label }) => (
-                <TabsTrigger
-                  key={value}
-                  value={value}
-                >
-                  {label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            <TabsContent
-              value="topping"
-              className="flex flex-col gap-4"
-            >
-              <TopEventBody
-                eventId={eventId}
-                viewerId={viewerId}
-                onTopped={onTopped}
-                onDone={() => onOpenChange(false)}
-              />
-            </TabsContent>
-            <TabsContent
-              value="promotion"
-              className="flex flex-col gap-4"
-            >
-              <PromoteEventBody
-                eventId={eventId}
-                viewerId={viewerId}
-                missingToMin={missingToMin}
-                onPromoted={onTopped}
-                onDone={() => onOpenChange(false)}
-              />
-            </TabsContent>
-          </Tabs>
+          <VisibilityTabs
+            eventId={eventId}
+            viewerId={viewerId}
+            defaultTab={defaultTab}
+            tabs={tabs}
+            missingToMin={missingToMin}
+            onTopped={onTopped}
+            onDone={() => onOpenChange(false)}
+          />
         ) : null}
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * The dialog's inside, mounted while it is open (each opening starts on `defaultTab`): the two
+ * tabs, or a purchase started in one of them in their place.
+ */
+function VisibilityTabs({
+  eventId,
+  viewerId,
+  defaultTab,
+  tabs,
+  missingToMin,
+  onTopped,
+  onDone,
+}: {
+  eventId: string
+  viewerId: string
+  defaultTab: VisibilityTab
+  tabs: { value: VisibilityTab; label: string }[]
+  missingToMin: number
+  onTopped?: () => void
+  onDone: () => void
+}) {
+  const [tab, setTab] = useState<VisibilityTab>(defaultTab)
+  // buying inside the dialog (PO 7. 12.); after paying the tab behind says what is true now
+  const [purchase, setPurchase] = useState<PurchaseStep | null>(null)
+  const buy = (step: PurchaseStep) => setPurchase(step)
+
+  if (purchase) {
+    return (
+      <PurchaseSteps
+        viewerId={viewerId}
+        step={purchase}
+        onStepChange={setPurchase}
+        context={tab}
+        eventId={eventId}
+        continueLabel={tab === "promotion" ? "Propagovat akci" : "Topovat akci"}
+        onContinue={() => setPurchase(null)}
+      />
+    )
+  }
+
+  return (
+    <Tabs
+      value={tab}
+      onValueChange={(value) => setTab(value as VisibilityTab)}
+      className="gap-4"
+    >
+      <TabsList className="w-full">
+        {tabs.map(({ value, label }) => (
+          <TabsTrigger
+            key={value}
+            value={value}
+          >
+            {label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      <TabsContent
+        value="topping"
+        className="flex flex-col gap-4"
+      >
+        <TopEventBody
+          eventId={eventId}
+          viewerId={viewerId}
+          onTopped={onTopped}
+          onDone={onDone}
+          onBuy={buy}
+        />
+      </TabsContent>
+      <TabsContent
+        value="promotion"
+        className="flex flex-col gap-4"
+      >
+        <PromoteEventBody
+          eventId={eventId}
+          viewerId={viewerId}
+          missingToMin={missingToMin}
+          onPromoted={onTopped}
+          onDone={onDone}
+          onBuy={buy}
+        />
+      </TabsContent>
+    </Tabs>
   )
 }
 
@@ -157,29 +214,16 @@ function TopEventBody({
   viewerId,
   onTopped,
   onDone,
+  onBuy,
 }: {
   eventId: string
   viewerId: string
   onTopped?: () => void
   onDone: () => void
+  /** None left: the purchase takes the dialog's place (PurchaseSteps). */
+  onBuy: (step: PurchaseStep) => void
 }) {
   const state = useQuery(toppingStateQueryOptions(eventId, viewerId))
-  // buying inside the dialog (PO 7. 12.); after paying the state behind says what is true now
-  const [purchase, setPurchase] = useState<PurchaseStep | null>(null)
-
-  if (purchase) {
-    return (
-      <PurchaseSteps
-        viewerId={viewerId}
-        step={purchase}
-        onStepChange={setPurchase}
-        context="topping"
-        eventId={eventId}
-        continueLabel="Topovat akci"
-        onContinue={() => setPurchase(null)}
-      />
-    )
-  }
 
   if (state.isPending) {
     return (
@@ -251,8 +295,8 @@ function TopEventBody({
   return (
     <BuyTopping
       state={topping}
-      onBuy={(product) => setPurchase({ kind: "pay", product, back: null })}
-      onShowPlus={() => setPurchase({ kind: "offer", product: "plus" })}
+      onBuy={(product) => onBuy({ kind: "pay", product, back: null })}
+      onShowPlus={() => onBuy({ kind: "offer", product: "plus" })}
     />
   )
 }
@@ -400,7 +444,7 @@ function BuyTopping({
           Platba je jen simulovaná, nic se neplatí.{" "}
           <Button
             variant="link"
-            className="h-auto p-0 font-medium"
+            className="h-auto p-0 font-medium text-foreground underline underline-offset-4"
             onClick={onShowPlus}
           >
             Co obsahuje Plus
