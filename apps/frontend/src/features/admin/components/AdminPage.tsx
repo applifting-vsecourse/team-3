@@ -42,8 +42,8 @@ export function AdminPage({ tab, description, openReports, children, className }
       <PageBand
         variant="section"
         title="Správa HobbyHubu"
-        // Figma S-01–S-03: the band's title without the logo mark
-        hasMark={false}
+        // Figma S-02, S-02u: the band without the phone's corner motif
+        hasCornerMotif={false}
         description={description}
       >
         <BandTabs>

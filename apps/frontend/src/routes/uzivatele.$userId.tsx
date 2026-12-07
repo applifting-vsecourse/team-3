@@ -1,3 +1,4 @@
+import { useRef, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useLocation } from "@tanstack/react-router"
 import { toast } from "sonner"
@@ -14,6 +15,7 @@ import { isSuperadmin } from "@/features/admin/api/adminApi"
 import { BlockUserDialog } from "@/features/admin/components/BlockUserDialog"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
+import { CardSave } from "@/features/events/components/CardSave"
 import { EventCard } from "@/features/events/components/EventCard"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
 import { FriendshipAction } from "@/features/friends/components/FriendshipAction"
@@ -71,6 +73,23 @@ function PublicUserPage() {
   // with Odblokovat (#353).
   const navigate = Route.useNavigate()
   const canBlock = isSuperadmin(session.user) && viewerId !== userId
+  // N46, #596 › Přátelé: the friendship is an icon beside the name; „Nahlásit uživatele“ goes in
+  // its menu whenever it has one (a request either way, friends), else stays at the bottom
+  const canReport = canReportUser(userId, session.user)
+  const isReportInMenu =
+    canReport &&
+    (profile?.friendship === "friends" ||
+      profile?.friendship === "outgoing" ||
+      profile?.friendship === "incoming")
+  const [isReportOpen, setIsReportOpen] = useState(false)
+  const friendshipIcon = useRef<HTMLButtonElement>(null)
+  const refreshFriendship = () =>
+    Promise.all([
+      // the state and Kam jde change with the friendship
+      queryClient.invalidateQueries({ queryKey: publicUserKeys.person(userId) }),
+      // a decided request takes its upozornění along (#430)
+      queryClient.invalidateQueries({ queryKey: notificationKeys.all() }),
+    ])
   return (
     <>
       <Seo title={profile?.nickname ?? "Profil uživatele"} />
@@ -84,47 +103,61 @@ function PublicUserPage() {
           error={query.error ?? undefined}
           onRetry={() => void query.refetch()}
           renderOrganizedEvent={(event) => (
-            <PastEventCard
-              event={event}
-              // a visitor's own rating isn't part of the public profile: the event's average instead
-              detail={ratingSummaryLabel(event.rating)}
-            />
+            <CardSave event={event}>
+              {(save) => (
+                <PastEventCard
+                  event={event}
+                  // a visitor's own rating isn't part of the public profile: the event's average instead
+                  detail={ratingSummaryLabel(event.rating)}
+                  save={save}
+                />
+              )}
+            </CardSave>
           )}
-          friendshipAction={
-            profile ? (
-              <div className="flex flex-col gap-3">
+          bandAction={
+            // a visitor who came through the invite has the wall's way to sign up instead
+            profile && !(isWallShown && pozvanka) ? (
+              <>
                 <FriendshipAction
                   userId={userId}
                   name={profile.nickname}
                   state={profile.friendship}
                   signInFrom={redirectFrom(location)}
-                  // the state and Kam jde change with the friendship
-                  onChanged={() =>
-                    Promise.all([
-                      queryClient.invalidateQueries({ queryKey: publicUserKeys.person(userId) }),
-                      // a decided request takes its upozornění along (#430)
-                      queryClient.invalidateQueries({ queryKey: notificationKeys.all() }),
-                    ])
-                  }
+                  onChanged={refreshFriendship}
+                  onReport={isReportInMenu ? () => setIsReportOpen(true) : undefined}
+                  triggerRef={friendshipIcon}
                 />
-                {canBlock ? (
-                  <BlockUserDialog
-                    userId={userId}
-                    trigger={{ label: "Zablokovat uživatele" }}
-                    onBlocked={async () => {
-                      toast.success("Uživatel je zablokovaný.")
-                      await navigate({
-                        to: ROUTES.adminDirectory,
-                        search: { typ: "lide", stav: "zablokovani", id: userId },
-                      })
-                      void queryClient.invalidateQueries({
-                        queryKey: publicUserKeys.person(userId),
-                      })
-                    }}
-                    onFailed={(error) => toast.error(error.message)}
+                {isReportInMenu ? (
+                  <ReportDialog
+                    targetType="user"
+                    targetId={userId}
+                    label="Nahlásit uživatele"
+                    isOpen={isReportOpen}
+                    onOpenChange={setIsReportOpen}
+                    returnFocusTo={friendshipIcon}
                   />
                 ) : null}
-              </div>
+              </>
+            ) : null
+          }
+          blockAction={
+            // the superadmin's (#68): on top of every tab, the friendship is in the band (N46)
+            profile && canBlock ? (
+              <BlockUserDialog
+                userId={userId}
+                trigger={{ label: "Zablokovat uživatele" }}
+                onBlocked={async () => {
+                  toast.success("Uživatel je zablokovaný.")
+                  await navigate({
+                    to: ROUTES.adminDirectory,
+                    search: { typ: "lide", stav: "zablokovani", id: userId },
+                  })
+                  void queryClient.invalidateQueries({
+                    queryKey: publicUserKeys.person(userId),
+                  })
+                }}
+                onFailed={(error) => toast.error(error.message)}
+              />
             ) : null
           }
           inviteWall={
@@ -136,8 +169,8 @@ function PublicUserPage() {
             ) : undefined
           }
           report={
-            // PO-17 (#542): signed in, not one's own profile
-            canReportUser(userId, session.user) ? (
+            // PO-17 (#542): signed in, not one's own profile; in the icon's menu when it has one (N46)
+            canReport && !isReportInMenu ? (
               <ReportDialog
                 targetType="user"
                 targetId={userId}
@@ -163,12 +196,17 @@ function PublicUserPage() {
           renderUpcomingEvent={(event) => (
             // Figma B-07f, B-07fd: the row card (Foto řádek) in its column, also on desktop — the
             // occupancy on it, not the viewer's place
-            <EventCard
-              event={event}
-              variant="row"
-              isGroupShown
-              titleAs="h3"
-            />
+            <CardSave event={event}>
+              {(save) => (
+                <EventCard
+                  event={event}
+                  variant="row"
+                  isGroupShown
+                  titleAs="h3"
+                  save={save}
+                />
+              )}
+            </CardSave>
           )}
         />
       </main>

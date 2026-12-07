@@ -46,7 +46,7 @@ function AdminRoute() {
           <PageBand
             variant="section"
             title="Správa HobbyHubu"
-            hasMark={false}
+            hasCornerMotif={false}
           />
           <div className={PAGE}>
             <p className="text-muted-foreground">Sem má přístup jen správce HobbyHubu.</p>

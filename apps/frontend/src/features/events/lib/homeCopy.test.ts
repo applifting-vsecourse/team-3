@@ -6,6 +6,8 @@ import {
   missingNowAction,
   missingNowLabel,
   missingNowSentence,
+  nextEventDay,
+  nextEventWhen,
   startsIn,
   weekendDays,
   weekendLabel,
@@ -115,5 +117,34 @@ describe("areaPhrase", () => {
     expect(areaPhrase(null)).toBe("v celém Česku")
     expect(areaPhrase({ name: "Brno", isDistrict: false })).toBe("v lokalitě Brno")
     expect(areaPhrase({ name: "Praha 3", isDistrict: true })).toBe("v okolí lokality Praha 3")
+  })
+})
+
+describe("Tvoje nejbližší akce (N42)", () => {
+  // Thursday 22. 10. 2026, as in Figma A-01p
+  const now = new Date("2026-10-22T10:00:00.000Z")
+
+  it("the day in full: „Sobota 24.“, in Prague's calendar", () => {
+    expect(nextEventDay(new Date("2026-10-24T16:00:00.000Z"))).toBe("Sobota 24.")
+    // 23:30 UTC is already Thursday in Prague
+    expect(nextEventDay(new Date("2026-10-28T23:30:00.000Z"))).toBe("Čtvrtek 29.")
+  })
+
+  it.each([
+    ["2026-10-23T16:00:00.000Z", "zítra"],
+    ["2026-10-24T16:00:00.000Z", "za 2 dny"],
+    ["2026-10-25T16:00:00.000Z", "za 3 dny"],
+    ["2026-10-26T16:00:00.000Z", "příští týden"],
+    ["2026-10-29T16:00:00.000Z", "příští týden"],
+    ["2026-11-01T16:00:00.000Z", "příští týden"],
+    ["2026-11-03T16:00:00.000Z", "za 12 dní"],
+  ])("%s → %s", (startsAt, label) => {
+    expect(nextEventWhen(new Date(startsAt), now)).toBe(label)
+  })
+
+  it("on Sunday, Monday is „zítra“, not next week", () => {
+    expect(
+      nextEventWhen(new Date("2026-10-26T16:00:00.000Z"), new Date("2026-10-25T10:00:00.000Z")),
+    ).toBe("zítra")
   })
 })
