@@ -5,7 +5,7 @@ import {
 } from '@/modules/event/domain/event';
 import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
 import { toPerson } from '@/modules/person/domain/person-name';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { NextEventResponseDto } from './next-event.response.dto';
 import { PublicEventResponseDto } from './public-event.response.dto';
 
@@ -120,6 +120,12 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
   canModerate!: boolean;
 
   @ApiProperty({
+    description:
+      'The superadmin deactivated its group too: restoring the event alone is 409 EVENT_GROUP_HIDDEN, restoring the group brings it back (#71). False for anyone but the superadmin',
+  })
+  hiddenWithGroup!: boolean;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     description:
@@ -140,6 +146,12 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       '„Příště“ (#548): the next upcoming published event of the same group (a group event) or organizer, the same activity first, that the user may see; only for an approved participant of an event that is over, not its organizer. Null otherwise or when there is none.',
   })
   nextEvent!: NextEventResponseDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'When it was last saved; the edit form sends it back as expectedUpdatedAt (QA-A266)',
+  })
+  updatedAt?: Date;
 
   /** `close`: whose full name the viewer sees (#346): the organizer's and the participants'. */
   static fromDomain(
@@ -171,8 +183,10 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       canEdit: event.canEdit,
       canModerate: event.canModerate,
       hiddenReason: event.hiddenReason,
+      hiddenWithGroup: event.hiddenWithGroup,
       saved: event.saved,
       nextEvent: NextEventResponseDto.fromDomain(event.nextEvent),
+      updatedAt: event.updatedAt,
     };
   }
 }

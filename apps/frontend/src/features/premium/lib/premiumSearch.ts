@@ -8,7 +8,7 @@ export const paymentSearchSchema = z.object({
   produkt: z.enum(["plus", "topovani", "propagace"]).optional().catch(undefined),
   akce: z.string().min(1).max(64).optional().catch(undefined),
   /**
-   * The dialog's tab the payment started from (#104): Plus bought from „Propagovat“ comes back
+   * The dialog's tab the payment started from (#104): Plus bought from „Promovat“ comes back
    * to that tab, not to topping. Without it, the tab of what is bought.
    */
   zalozka: z.enum(["topovani", "propagace"]).optional().catch(undefined),
@@ -24,6 +24,8 @@ export const eventDetailSearchSchema = z.object({
   topovat: z.literal(1).optional().catch(undefined),
   /** The same dialog on its promotion tab (#104): the way back from paying for a promotion. */
   propagovat: z.literal(1).optional().catch(undefined),
+  /** Just published (N26): the detail opens „Akce je venku“; the form's redirect sets it. */
+  zverejneno: z.literal(1).optional().catch(undefined),
 })
 export type EventDetailSearch = z.infer<typeof eventDetailSearchSchema>
 

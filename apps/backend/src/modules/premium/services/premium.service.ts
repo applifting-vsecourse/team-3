@@ -1,4 +1,7 @@
-import { dailyRequestLimit } from '@/modules/friendship/domain/request-limit';
+import {
+  dailyRequestLimit,
+  deckRequestQuota,
+} from '@/modules/friendship/domain/request-limit';
 import { PromotionNotificationService } from '@/modules/notification/services/promotion-notification.service';
 import {
   simulateCardPayment,
@@ -156,38 +159,38 @@ export const promotionRefused = (
     case 'NOT_ORGANIZER':
       return new ForbiddenException({
         code: refusal,
-        message: 'Propagovat může jen organizátor akce.',
+        message: 'Promovat může jen organizátor akce.',
       });
     case 'EVENT_NOT_PUBLISHED':
       return new ConflictException({
         code: refusal,
-        message: 'Zrušenou akci propagovat nejde.',
+        message: 'Zrušenou akci promovat nejde.',
       });
     case 'EVENT_STARTED':
       return new ConflictException({
         code: refusal,
-        message: 'Akce už začala, propagovat ji nejde.',
+        message: 'Akce už začala, promovat ji nejde.',
       });
     case 'EVENT_NOT_PUBLIC':
       return new ConflictException({
         code: refusal,
-        message: 'Propagovat jde jen veřejnou akci.',
+        message: 'Promovat jde jen veřejnou akci.',
       });
     case 'ALREADY_RECOMMENDED':
       return new ConflictException({
         code: refusal,
-        message: 'Akce už je propagovaná.',
+        message: 'Akce už je promovaná.',
       });
     case 'EVENT_FULL':
       return new ConflictException({
         code: refusal,
-        message: 'Akce je plná, propagovat ji nejde.',
+        message: 'Akce je plná, promovat ji nejde.',
       });
     case 'NO_PROMOTIONS':
       return new HttpException(
         {
           code: refusal,
-          message: 'Propagace ti došla. Pořiď si Plus, nebo jednu dokup.',
+          message: 'Promování ti došlo. Pořiď si Plus, nebo jedno dokup.',
         },
         HttpStatus.PAYMENT_REQUIRED,
       );
@@ -261,7 +264,8 @@ export class PremiumService {
       promotionRadiusKm: PROMOTION_RADIUS_KM,
       promotionAudienceCap: PROMOTION_AUDIENCE_CAP,
       friendRequestsPerDay: {
-        free: dailyRequestLimit('free'),
+        // /api/plans exists only with the paid plans on: Free's deck quota, Plus's spam limit
+        free: deckRequestQuota('free', true) ?? dailyRequestLimit('free'),
         plus: dailyRequestLimit('plus'),
       },
     };
@@ -432,7 +436,7 @@ export class PremiumService {
   }
 
   /**
-   * „Propagovat“ in the dialog: one promotion spent, the event recommended until it ends. The
+   * „Promovat“ in the dialog: one promotion spent, the event recommended until it ends. The
    * people it fits hear of it from the scheduler, started right after this answer, never in it.
    */
   async promoteEvent(

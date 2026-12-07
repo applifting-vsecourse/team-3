@@ -30,6 +30,8 @@ export type CardTagKind =
   | "promoted"
   // promoted to the viewer (#104): their interest, near their home; paid, so it says so too
   | "recommended"
+  // Správa HobbyHubu (#353): open reports on it, „3 nahlášení“ (the caller's `label`)
+  | "reported"
 
 const TAGS: Record<CardTagKind, { label: string; icon: LucideIcon }> = {
   organizer: { label: "Pořádám", icon: Flag },
@@ -39,14 +41,24 @@ const TAGS: Record<CardTagKind, { label: string; icon: LucideIcon }> = {
   member: { label: "Jsi členem", icon: Check },
   "members-only": { label: "Jen pro členy", icon: Lock },
   promoted: { label: "Topováno", icon: TrendingUp },
-  recommended: { label: "Propagováno", icon: Sparkles },
+  recommended: { label: "Promováno", icon: Sparkles },
+  reported: { label: "Nahlášeno", icon: Flag },
 }
 
 /**
  * An outline pill with an icon: never filled, so it never reads as the occupancy's
  * `StatusBadge` beside it.
  */
-export function CardTag({ kind, className }: { kind: CardTagKind; className?: string }) {
+export function CardTag({
+  kind,
+  label: ownLabel,
+  className,
+}: {
+  kind: CardTagKind
+  /** Words of its own, with a count: „3 nahlášení“. */
+  label?: string
+  className?: string
+}) {
   const { label, icon: Icon } = TAGS[kind]
   return (
     <span
@@ -60,7 +72,7 @@ export function CardTag({ kind, className }: { kind: CardTagKind; className?: st
         aria-hidden
         className="size-3.5 shrink-0"
       />
-      {label}
+      {ownLabel ?? label}
     </span>
   )
 }
