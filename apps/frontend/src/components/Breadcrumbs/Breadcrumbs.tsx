@@ -2,6 +2,13 @@ import { Fragment, useState } from "react"
 import { Link, useCanGoBack, useLocation, useRouter, type LinkProps } from "@tanstack/react-router"
 
 import { previousEntry } from "@/components/BackLink/backTarget"
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb"
 import { cn } from "@/lib/utils"
 
 export type Crumb = Pick<LinkProps, "to" | "params" | "search"> & { label: string }
@@ -15,18 +22,19 @@ export const CRUMB_MAX_LENGTH = 28
  * its middle into „…“, a button that opens the rest: on a phone from three parts, from `md`
  * from four, so it stays one line. The first part comes back to the list as it was left —
  * filters included — when the user came from there (as `BackLink`, QA-02).
- * On the dark band: `on-hero` text, underlined, every part a 40 px target.
+ * On the dark band: `on-hero` text, underlined, every part a 40 px target. Built from the kit's
+ * breadcrumb (AGENTS.md › UI controls come from the kit, review #599).
  */
 export function Breadcrumbs({ crumbs, className }: { crumbs: Crumb[]; className?: string }) {
   const [isOpen, setIsOpen] = useState(false)
   const isFoldable = crumbs.length > 2 && !isOpen
 
   return (
-    <nav
+    <Breadcrumb
       aria-label="Drobečková navigace"
       className={className}
     >
-      <ol className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-sm text-on-hero">
+      <BreadcrumbList className="min-w-0 gap-x-1.5 gap-y-0 text-on-hero sm:gap-x-1.5">
         {crumbs.map((crumb, index) => {
           const isMiddle = index > 0 && index < crumbs.length - 1
           // the middle folds on a phone from three parts, from `md` from four (N27)
@@ -35,46 +43,43 @@ export function Breadcrumbs({ crumbs, className }: { crumbs: Crumb[]; className?
           return (
             <Fragment key={`${index}-${crumb.label}`}>
               {isFolded && index === 1 ? (
-                <li
-                  className={cn(
-                    "flex items-center gap-x-1.5",
-                    crumbs.length > 3 ? null : "md:hidden",
-                  )}
-                >
-                  <Separator />
-                  <button
-                    type="button"
-                    aria-label="Zobrazit celou cestu"
-                    onClick={() => setIsOpen(true)}
-                    className="inline-flex min-h-10 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-                  >
-                    …
-                  </button>
-                </li>
+                <>
+                  <Separator className={crumbs.length > 3 ? null : "md:hidden"} />
+                  <BreadcrumbItem className={crumbs.length > 3 ? undefined : "md:hidden"}>
+                    <button
+                      type="button"
+                      aria-label="Zobrazit celou cestu"
+                      onClick={() => setIsOpen(true)}
+                      className={CRUMB_TARGET}
+                    >
+                      …
+                    </button>
+                  </BreadcrumbItem>
+                </>
               ) : null}
-              <li className={cn("flex min-w-0 items-center gap-x-1.5", foldClass)}>
-                {index > 0 ? <Separator /> : null}
+              {index > 0 ? <Separator className={foldClass} /> : null}
+              <BreadcrumbItem className={cn("min-w-0", foldClass)}>
                 <CrumbLink
                   crumb={crumb}
                   isFirst={index === 0}
                 />
-              </li>
+              </BreadcrumbItem>
             </Fragment>
           )
         })}
-      </ol>
-    </nav>
+      </BreadcrumbList>
+    </Breadcrumb>
   )
 }
 
-function Separator() {
+/** Every part a 40 px target, underlined on the dark band (N27). */
+const CRUMB_TARGET =
+  "inline-flex min-h-10 min-w-0 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+
+/** „›“ as in Figma Drobečky, only for the eye (the kit's separator is hidden from a screen reader). */
+function Separator({ className }: { className?: string | null }) {
   return (
-    <span
-      aria-hidden
-      className="text-on-hero-muted"
-    >
-      ›
-    </span>
+    <BreadcrumbSeparator className={cn("text-on-hero-muted", className)}>›</BreadcrumbSeparator>
   )
 }
 
@@ -90,8 +95,8 @@ function CrumbLink({ crumb, isFirst }: { crumb: Crumb; isFirst: boolean }) {
   const canGoBack = useCanGoBack()
   const index = useLocation({ select: (location) => location.state.__TSR_index })
   const short = shortCrumbLabel(crumb.label)
-  const className =
-    "inline-flex min-h-10 min-w-0 items-center rounded-sm underline underline-offset-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+  // the kit's hover colour is for a light page: the band keeps its own
+  const className = cn(CRUMB_TARGET, "hover:text-on-hero")
   const text = short ? (
     <>
       <span aria-hidden>{short}</span>
@@ -106,29 +111,33 @@ function CrumbLink({ crumb, isFirst }: { crumb: Crumb; isFirst: boolean }) {
   const target = router.buildLocation({ to: crumb.to, params: crumb.params })
   if (previous?.pathname === target.pathname) {
     return (
-      <a
-        href={previous.href}
-        title={short ? crumb.label : undefined}
-        className={className}
-        onClick={(e) => {
-          if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-          e.preventDefault()
-          router.history.back()
-        }}
-      >
-        {text}
-      </a>
+      <BreadcrumbLink asChild>
+        <a
+          href={previous.href}
+          title={short ? crumb.label : undefined}
+          className={className}
+          onClick={(e) => {
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+            e.preventDefault()
+            router.history.back()
+          }}
+        >
+          {text}
+        </a>
+      </BreadcrumbLink>
     )
   }
   return (
-    <Link
-      to={crumb.to}
-      params={crumb.params}
-      search={crumb.search}
-      title={short ? crumb.label : undefined}
-      className={className}
-    >
-      {text}
-    </Link>
+    <BreadcrumbLink asChild>
+      <Link
+        to={crumb.to}
+        params={crumb.params}
+        search={crumb.search}
+        title={short ? crumb.label : undefined}
+        className={className}
+      >
+        {text}
+      </Link>
+    </BreadcrumbLink>
   )
 }
