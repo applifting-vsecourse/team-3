@@ -71,6 +71,8 @@ Přes sdílený `EmailService` jako ověřovací e-maily: Resend nebo SMTP, kdy�
 
 Každá událost výše zapíše před odesláním e-mailů i upozornění do centra (tabulka `notification`): stejným příjemcům, se dvěma výjimkami: oznámení skupiny do centra nedostane jeho autor, pro něj to není novinka (e-mail dostane dál); a hodnocení (`event-rated`, `participant-rated`) jde jen do centra, e-mail nemá. Krátká zpráva je první řádek e-mailu (náhled), skládá ji `domain/in-app.ts`; proklik podle druhu určí `notificationPath` (správa akce pro organizátora, detail akce, stránka nebo správa skupiny, žádosti o přátelství, profil). Zpráva se ukládá hotová, pozdější přejmenování akce ji nezmění. Když se zápis do centra nepovede, zaloguje se a e-maily odejdou dál. Druhy, texty a otevřené otázky: [`docs/navrh-upozorneni.md`](../../../../../docs/navrh-upozorneni.md).
 
+Seznam i počet nepřečtených vynechají upozornění o někom, koho superadmin zablokoval (QA-A110), a starší upozornění k akci, kterou superadmin skryl (QA-A111): vedla by na „Akce není dostupná“. „Akce už není dostupná“ zůstává. Vynechaná nejsou smazaná, odblokování nebo obnovení akce je vrátí.
+
 API (jen přihlášený, vždy jen vlastní upozornění: dotazy jsou omezené na uživatele ze session, cizí id vrátí 404 `NOTIFICATION_NOT_FOUND`, stejně jako neexistující):
 
 | Endpoint                              | Co vrátí                                                                                                 |

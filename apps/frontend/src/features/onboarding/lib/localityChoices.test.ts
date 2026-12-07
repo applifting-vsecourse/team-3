@@ -7,6 +7,7 @@ import {
   enterChoice,
   findCatalogLocalities,
   listOnlineLocalities,
+  rememberedCatalogLocality,
 } from "./localityChoices"
 
 function locality(id: string, name: string, parentId: string | null = null): Locality {
@@ -89,6 +90,15 @@ describe("unified locality choices", () => {
     expect(result[0]).toMatchObject({ key: "praha", detail: "Odhad podle připojení" })
     expect(result.filter(({ key }) => key === "praha")).toHaveLength(1)
     expect(result.some(({ key }) => key === "brno")).toBe(true)
+  })
+
+  it("the locality picked in this browser comes first, a guess only without it (QA-A238)", () => {
+    expect(rememberedCatalogLocality(places, "brno")).toBe(brno)
+    // a removed place or „Celé Česko“ isn't one to offer
+    expect(rememberedCatalogLocality(places, "cele-cesko")).toBeNull()
+    expect(rememberedCatalogLocality(places, undefined)).toBeNull()
+    const result = browseLocalities(places, rememberedCatalogLocality(places, "brno"), prague)
+    expect(result[0]).toMatchObject({ key: "brno", detail: "Poslední výběr" })
   })
 
   it("can browse a smaller catalog without the usual cities", () => {
