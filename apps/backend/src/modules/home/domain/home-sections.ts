@@ -119,6 +119,11 @@ const RECOMMENDING_SECTIONS: ReadonlySet<HomeEventSectionKey> = new Set([
 export type HomeEventSection = {
   key: HomeEventSectionKey;
   events: PublicEvent[];
+  /**
+   * „Podle tvých zájmů“ with nothing to go by (no interests, no events gone to): a random pick,
+   * which the page then doesn't present as the viewer's interests (QA-A221).
+   */
+  isRandom?: boolean;
 };
 
 /** Soonest first, then by id, so every cut-off is stable. */
@@ -311,6 +316,9 @@ export const buildHomeEventSections = (
     events.forEach((event) => used.add(event.id));
     sections.push({
       key,
+      ...(key === 'interests' && interests.size === 0
+        ? { isRandom: true }
+        : {}),
       // the card says why the event is there, as on /akce (PO-04, #532): the
       // summary that chose it, no query more
       events:
