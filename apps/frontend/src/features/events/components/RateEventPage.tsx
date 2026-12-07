@@ -10,7 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { apiErrorCode, HTTPError } from "@/lib/api-client"
-import { PAGE } from "@/lib/pageLayout"
+import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
@@ -102,7 +102,7 @@ export function RateEventPage({ eventId, viewerId, onSaved }: RateEventPageProps
         // a form: on a phone one bar with the arrow and the title (Figma C-03, Header/Sub)
         isCompactOnMobile
       />
-      <div className={cn(PAGE, "gap-6 pb-24")}>
+      <div className={cn(PAGE_WITH_NAV, "gap-6")}>
         {/* a 403 waits for the event's detail, so its card doesn't jump in above the notice
             once it loads (review #395) */}
         {isNotParticipant && detail.isPending ? (

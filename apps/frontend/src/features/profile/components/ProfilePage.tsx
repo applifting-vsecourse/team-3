@@ -8,7 +8,7 @@ import { ActivityTag } from "@/components/ActivityTag/ActivityTag"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
-import { PAGE } from "@/lib/pageLayout"
+import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { ratingRolesLabel } from "@/lib/ratingSummary"
 import { cn } from "@/lib/utils"
 
@@ -50,7 +50,7 @@ export function ProfilePage({
       {error ? (
         <>
           <PageBand title="Můj profil" />
-          <div className={cn(PAGE, "pb-24")}>
+          <div className={PAGE_WITH_NAV}>
             <ProfileError
               retry={() => {
                 if (profile.error) void profile.refetch()
@@ -62,7 +62,7 @@ export function ProfilePage({
       ) : !profile.data || !overview.data ? (
         <>
           <PageBand title="Můj profil" />
-          <div className={cn(PAGE, "pb-24")}>
+          <div className={PAGE_WITH_NAV}>
             <ProfileLoading />
           </div>
         </>
@@ -73,7 +73,7 @@ export function ProfilePage({
             overview={overview.data}
             actions={bandActions}
           />
-          <div className={cn(PAGE, "gap-12 pb-24")}>
+          <div className={cn(PAGE_WITH_NAV, "gap-12")}>
             {profile.data.bio ? (
               <section
                 aria-labelledby="profile-about"

@@ -6,7 +6,7 @@ import { PageBand } from "@/components/PageBand/PageBand"
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { Seo } from "@/components/Seo"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { PAGE } from "@/lib/pageLayout"
+import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import {
@@ -52,7 +52,7 @@ export function PartnersPage({
         description="Lidi z okolí, které baví to co tebe."
         back={{ to: ROUTES.profile, fallbackLabel: "Můj profil", label: "Můj profil" }}
       />
-      <div className={cn(PAGE, "gap-6 pb-24")}>
+      <div className={cn(PAGE_WITH_NAV, "gap-6")}>
         <div className="flex flex-wrap items-center gap-3">
           <p
             id={radiusLabelId}

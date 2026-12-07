@@ -9,7 +9,7 @@ import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { PAGE } from "@/lib/pageLayout"
+import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import {
@@ -104,7 +104,7 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
         title="Tarify"
         description="Všechno podstatné je zdarma. Plus přidá topování akcí a víc lidí v Najdi parťáka."
       />
-      <div className={cn(PAGE, "gap-8 pb-24")}>
+      <div className={cn(PAGE_WITH_NAV, "gap-8")}>
         {plans.isPending ? (
           <div
             aria-busy

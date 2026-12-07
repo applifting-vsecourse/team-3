@@ -4,8 +4,7 @@ import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { SubBar } from "@/components/PageBand/SubBar"
 import { Seo } from "@/components/Seo"
-import { PAGE } from "@/lib/pageLayout"
-import { cn } from "@/lib/utils"
+import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 
 import { unreadCountQueryOptions } from "@/features/notifications/api/notificationsQueryOptions"
 import { MarkAllReadButton } from "@/features/notifications/components/MarkAllReadButton"
@@ -46,7 +45,7 @@ export function NotificationsPage({ viewerId }: { viewerId: string }) {
           action={unread > 0 ? <MarkAllReadButton label="Označit vše jako přečtené" /> : undefined}
         />
       </div>
-      <div className={cn(PAGE, "pb-24")}>
+      <div className={PAGE_WITH_NAV}>
         {/* a line of text reads in a column, aligned with the band's title */}
         <div className="w-full max-w-180">
           <NotificationList viewerId={viewerId} />
