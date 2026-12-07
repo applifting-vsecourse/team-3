@@ -54,7 +54,7 @@ describe("DailyLimitReached (#473)", () => {
     )
 
     expect(document.getElementById("limit")).toHaveTextContent(
-      "Dnešní 3 přidání zdarma máš za sebou. Další lidi můžeš přidat zítra od 0:00. S tarifem Plus jich přidáš až 50 denně.",
+      "Dnešní 3 přidání zdarma máš za sebou. Tady můžeš zase přidávat zítra od 0:00. S tarifem Plus jich přidáš až 50 denně.",
     )
     expect(screen.getByRole("link", { name: "Zobrazit tarify" })).toHaveAttribute("href", "/tarify")
   })
