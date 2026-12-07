@@ -867,7 +867,7 @@ model Payment {
   @@map("payment")
 }
 
-/// Tarif Plus (B-071, #354): potvrzená platba `subscription` prodlouží `validUntil` o kalendářní měsíc.
+/// Tarif Plus (B-071, #354): potvrzená platba `subscription` prodlouží `validUntil` o kalendářní měsíc, `subscription_year` o 12 měsíců.
 model Subscription {
   id         String   @id @default(cuid())
   userId     String   @unique
