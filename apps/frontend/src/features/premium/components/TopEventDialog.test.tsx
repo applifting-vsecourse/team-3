@@ -436,9 +436,7 @@ describe("TopEventDialog: promování (#104, US-15)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 99/ }))
     await userEvent.click(await screen.findByRole("button", { name: "Promovat akci" }))
 
-    expect(
-      await screen.findByRole("tab", { name: "Promovat", selected: true }),
-    ).toBeInTheDocument()
+    expect(await screen.findByRole("tab", { name: "Promovat", selected: true })).toBeInTheDocument()
   })
 
   it("already promoted: until when, nothing to spend", async () => {
