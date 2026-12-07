@@ -327,12 +327,26 @@ describe('who gets a reminder', () => {
 });
 
 describe('send log key', () => {
-  it('is unique per kind, event, user and start; a new date reminds again', () => {
+  it('is unique per kind, event, user and day of the start; a new date reminds again', () => {
     const event = reminderEvent();
     const reminder = { kind: 'participant', userId: 'alice' } as const;
     expect(eventReminderKey(event, reminder)).toBe(
-      'event-reminder:participant:event-1:alice:2026-11-28T17:00:00.000Z',
+      'event-reminder:participant:event-1:alice:2026-11-28',
     );
+    // 18:00 → 18:15 the same day: the reminder sent already isn't sent again (QA-A169)
+    expect(
+      eventReminderKey(
+        { ...event, startsAt: new Date('2026-11-28T17:15:00Z') },
+        reminder,
+      ),
+    ).toBe(eventReminderKey(event, reminder));
+    // the Prague day, not UTC's: 00:30 in Prague is the day after
+    expect(
+      eventReminderKey(
+        { ...event, startsAt: new Date('2026-11-28T23:30:00Z') },
+        reminder,
+      ),
+    ).toBe('event-reminder:participant:event-1:alice:2026-11-29');
     expect(
       eventReminderKey(
         { ...event, startsAt: new Date('2026-12-05T17:00:00Z') },

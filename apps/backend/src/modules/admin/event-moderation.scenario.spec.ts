@@ -72,6 +72,8 @@ const inMemory = (
     Promise.resolve(writeMany(args).map(({ id }) => ({ id })))) as never);
   // the group itself: active until deactivated, once (#463)
   prisma.group.updateMany.mockResolvedValue({ count: 1 });
+  // nobody waits with a request to join (QA-A097)
+  prisma.groupMember.findMany.mockResolvedValue([]);
   return prisma;
 };
 

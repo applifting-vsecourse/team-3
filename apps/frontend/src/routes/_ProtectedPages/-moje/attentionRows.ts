@@ -1,15 +1,12 @@
-import { occupancyInBand, occupancyState } from "@/lib/occupancy"
+import { occupancyInBand } from "@/lib/occupancy"
 import { requestCountLabel, requestsWaitingLabel, waitVerb } from "@/lib/requestCount"
 
 import type { MyEvent } from "@/features/events/api/eventSchemas"
 import { formatStartInSentence } from "@/features/events/lib/formatEvent"
 import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
-import { requestsToDecide } from "@/features/events/lib/myEvents"
+import { isShortSoon, requestsToDecide } from "@/features/events/lib/myEvents"
 import type { MyGroup } from "@/features/groups/api/groupSchemas"
 import { myGroupsSections } from "@/features/groups/lib/myGroups"
-
-/** How soon an event below its minimum needs the organizer (PO-12, #536). */
-export const SOON_MS = 48 * 60 * 60 * 1000
 
 /**
  * A row of „Vyžaduje pozornost“ on Pořádám (#536): what it is about, why it is there, and — for
@@ -27,17 +24,6 @@ export type AttentionRow = {
    * the requests when some wait, otherwise the management's top. None for a group.
    */
   anchor?: (typeof MANAGEMENT_ANCHORS)["requests" | "section"]
-}
-
-/** Starts within 48 h, hasn't started yet and is still below its minimum. */
-const isShortSoon = (event: MyEvent, now: Date): boolean => {
-  const untilStart = event.startsAt.getTime() - now.getTime()
-  return (
-    event.status !== "cancelled" &&
-    untilStart > 0 &&
-    untilStart <= SOON_MS &&
-    occupancyState(event) === "missing"
-  )
 }
 
 function eventRow(event: MyEvent, now: Date): AttentionRow | undefined {

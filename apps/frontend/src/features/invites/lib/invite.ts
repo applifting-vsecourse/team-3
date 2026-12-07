@@ -1,3 +1,4 @@
+import { BROWSER_INVITE_KEY, forgetBrowserInvite } from "@/lib/browserInvite"
 import { inSentence } from "@/lib/inSentence"
 
 /**
@@ -7,7 +8,7 @@ import { inSentence } from "@/lib/inSentence"
  * wandering off before signing up. Either may be missing: then the invite is simply not shown.
  */
 
-const KEY = "hobbyhub.invite"
+const KEY = BROWSER_INVITE_KEY
 const KEPT_MS = 30 * 24 * 60 * 60 * 1000
 // the backend's INVITE_CODE_PATTERN: 16 random bytes as base64url
 const CODE = /^[A-Za-z0-9_-]{22}$/
@@ -66,7 +67,7 @@ export const pendingInvite = (from: string | undefined, now = Date.now()): strin
 
 /** „Poslat žádost o přátelství“ or „Teď ne“ (or no such invite): the browser forgets the code. */
 export const answerInvite = () => {
-  write(null)
+  forgetBrowserInvite()
 }
 
 /**

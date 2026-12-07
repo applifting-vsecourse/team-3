@@ -18,7 +18,11 @@ import {
 import { useSession } from "@/features/auth/hooks/useSession"
 import { groupInviteLookupQueryOptions } from "@/features/groups/api/groupInviteQueryOptions"
 import { useAcceptGroupInvite } from "@/features/groups/hooks/useGroupInvite"
-import { GROUP_INVITE_INVALID, groupInvitePath } from "@/features/groups/lib/groupInvite"
+import {
+  GROUP_INVITE_INVALID,
+  groupInvitePath,
+  isInviteInvalidAtOnce,
+} from "@/features/groups/lib/groupInvite"
 import { InviteInvalid } from "@/features/invites/components/InviteInvalid"
 
 /**
@@ -29,7 +33,8 @@ import { InviteInvalid } from "@/features/invites/components/InviteInvalid"
  * - Signed in, coming here is the yes (AC: „je po přihlášení rovnou členem“): they join at once,
  *   also a closed group, and land on the group's page. A waiting request is approved.
  * - A new account finishes the onboarding first and comes back here.
- * - A code that leads nowhere (replaced, revoked, expired, a deactivated group) says so.
+ * - A code that leads nowhere (replaced, revoked, expired, a deactivated group) says so; a member
+ *   it already let in opening it again lands on their group instead.
  */
 export const Route = createFileRoute("/pozvanka-do-skupiny/$code")({
   beforeLoad: async ({ context, params, location }) => {
@@ -42,7 +47,7 @@ export const Route = createFileRoute("/pozvanka-do-skupiny/$code")({
     const invite = await context.queryClient
       .ensureQueryData(groupInviteLookupQueryOptions(params.code))
       .catch(() => undefined)
-    if (invite === null) return { isInvalid: true }
+    if (isInviteInvalidAtOnce(invite, Boolean(session))) return { isInvalid: true }
     if (!session) {
       // an expired verification link comes through here: its dialog goes along (#155)
       if (invite) {
