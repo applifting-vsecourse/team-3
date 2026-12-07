@@ -23,6 +23,7 @@ import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
+import { useIsMembersOnlyLocked } from "@/features/premium/hooks/useIsMembersOnlyLocked"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
@@ -56,6 +57,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   const { catalog, queries } = useCatalog()
   const groupQuery = useQuery(groupQueryOptions(groupId, viewerId))
   const createEvent = useCreateEvent()
+  const isMembersOnlyLocked = useIsMembersOnlyLocked(user?.id)
   const group = groupQuery.data
   const isAdmin =
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
@@ -107,6 +109,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
           ) : catalog && group && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
               hasRequestEmailsOff={hasRequestEmailsOff}
+              isMembersOnlyLocked={isMembersOnlyLocked}
               catalog={catalog}
               group={{
                 id: group.id,
@@ -120,7 +123,10 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
                 localityId: group.locality.id,
                 ...copy.values,
                 // while recruiting is paused even a copy starts members-only (#606)
-                ...(group.recruitingPaused ? { visibility: "members" as const } : {}),
+                // (without Plus members-only is locked, so it starts public, #354)
+                ...(group.recruitingPaused && !isMembersOnlyLocked
+                  ? { visibility: "members" as const }
+                  : {}),
                 activityId: group.activity.id,
               }}
               draft={fitted?.draft}

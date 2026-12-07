@@ -55,6 +55,8 @@ const rowsOf = (plans: Plans): Row[] => [
     free: `Dokoupíš po 1 za ${formatPrice(plans.prices.promotion)}`,
     plus: `${plans.plusPromotionsPerMonth} každý měsíc v ceně, další za ${formatPrice(plans.prices.promotion)}`,
   },
+  // #354, sprint 5: a new members-only event of a group is Plus; public events stay free
+  { label: "Akce skupiny jen pro členy", free: "Jen dříve založené", plus: yes },
   {
     label: "Noví lidé denně v Najdi parťáka",
     free: `${plans.friendRequestsPerDay.free}`,
@@ -86,6 +88,10 @@ const questionsOf = (plans: Plans): { question: string; answer: string }[] => [
     answer: "Topování i propagace, které ještě běží, se ti vrátí.",
   },
   {
+    question: "Co když nemám Plus a skupina už akce jen pro členy má?",
+    answer: "Zůstanou, jak jsou. S Plus jde zakládat nové, veřejné akce skupiny založíš i bez něj.",
+  },
+  {
     question: "Obnoví se Plus sám?",
     answer:
       "Ne. Platí měsíc, nebo rok od zaplacení, jak si vybereš. Když ho prodloužíš dřív, nové období se přidá až za konec toho, které ti běží.",
@@ -113,7 +119,7 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
       <Seo title="Tarify" />
       <PageBand
         title="Tarify"
-        description="Všechno podstatné je zdarma. Plus přidá topování akcí a víc lidí v Najdi parťáka."
+        description="Všechno podstatné je zdarma. Plus přidá topování akcí, akce skupiny jen pro členy a víc lidí v Najdi parťáka."
       />
       <div className={cn(PAGE, "gap-8 pb-24")}>
         {plans.isPending ? (

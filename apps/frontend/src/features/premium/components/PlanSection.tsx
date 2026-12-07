@@ -88,8 +88,8 @@ export function PlanSummary({ status }: { status: PremiumStatus }) {
       ) : null}
       {isPlus ? null : (
         <p className="text-sm text-muted-foreground">
-          S Plus máš {perMonth} topování akcí a propagaci každý měsíc a víc lidí denně v Najdi
-          parťáka.
+          S Plus máš {perMonth} topování akcí a propagaci každý měsíc, akce skupiny jen pro členy a
+          víc lidí denně v Najdi parťáka.
         </p>
       )}
       <div className="flex flex-wrap gap-3">

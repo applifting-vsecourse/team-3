@@ -1477,6 +1477,50 @@ describe("EventForm", () => {
       )
     })
 
+    it("without Plus members-only names the plan, refuses at the field and starts public (#354)", async () => {
+      const onSubmit = vi.fn()
+      const start = new Date(Date.now() + 3 * 86_400_000)
+      start.setSeconds(0, 0)
+      await renderWithRouter(
+        <QueryClientProvider client={new QueryClient()}>
+          <EventForm
+            catalog={catalog}
+            isSubmitting={false}
+            onSubmit={onSubmit}
+            group={{ ...group, recruitingPaused: true }}
+            isMembersOnlyLocked
+            initialValues={{
+              activityId: "a-deskove-hry",
+              localityId: "l-praha-8",
+              startsAt: start.toISOString(),
+            }}
+          />
+        </QueryClientProvider>,
+      )
+
+      // a paused group's event starts members-only (#606), not while it is locked
+      expect(screen.getByRole("radio", { name: /Veřejná/ })).toBeChecked()
+      expect(
+        screen.getByRole("radio", { name: /Jen pro členy skupiny · Plus/ }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole("link", { name: "Co obsahuje Plus" })).toHaveAttribute(
+        "href",
+        "/tarify",
+      )
+
+      await userEvent.type(screen.getByLabelText("Název akce *"), "Středeční deskovky")
+      await userEvent.click(screen.getByRole("button", { name: "Umístit špendlík do středu mapy" }))
+      await userEvent.type(screen.getByLabelText("Adresa *"), "Herna Karlín, Křižíkova 52, Praha 8")
+      await userEvent.type(screen.getByLabelText("Minimum"), "3")
+      await userEvent.click(screen.getByRole("radio", { name: /Jen pro členy skupiny/ }))
+      await submit()
+
+      expect(
+        await screen.findByText("Akce jen pro členy jde založit s tarifem Plus."),
+      ).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
     it("a person's own event doesn't ask who sees it", () => {
       renderForm()
 
