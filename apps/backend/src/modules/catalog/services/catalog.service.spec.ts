@@ -1,3 +1,4 @@
+import { Prisma } from '@/generated/prisma/client';
 import { ActivityCategory } from '@/modules/catalog/domain/activity';
 import { Locality } from '@/modules/catalog/domain/locality';
 import { CatalogRepository } from '@/modules/catalog/repositories/catalog.repository';
@@ -191,6 +192,48 @@ describe('toSlug', () => {
         slug: 'lhota-kladno',
         name: 'Lhota (Kladno)',
       });
+    });
+
+    const slugTaken = (): Prisma.PrismaClientKnownRequestError =>
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+      });
+
+    it('a race for the same new place: the second request takes the first one’s locality', async () => {
+      const { service, repository } = setup([]);
+      const winner = aLocality({
+        id: 'l-privrat',
+        slug: 'privrat',
+        name: 'Přívrat',
+        lat: 49.925,
+        lng: 16.398,
+      });
+      repository.createLocality.mockRejectedValueOnce(slugTaken());
+      repository.findLocalitiesNamed
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([winner]);
+
+      expect(await service.addPlace(privrat)).toBe(winner);
+      expect(repository.createLocality).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives up after a few lost races instead of looping', async () => {
+      const { service, repository } = setup([]);
+      repository.createLocality.mockRejectedValue(slugTaken());
+
+      await expect(service.addPlace(privrat)).rejects.toBeInstanceOf(
+        Prisma.PrismaClientKnownRequestError,
+      );
+      expect(repository.createLocality).toHaveBeenCalledTimes(3);
+    });
+
+    it('any other error is not retried', async () => {
+      const { service, repository } = setup([]);
+      repository.createLocality.mockRejectedValue(new Error('db down'));
+
+      await expect(service.addPlace(privrat)).rejects.toThrow('db down');
+      expect(repository.createLocality).toHaveBeenCalledTimes(1);
     });
 
     it('a taken slug gets a number', async () => {
