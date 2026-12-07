@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { Link, useLocation, type LinkProps } from "@tanstack/react-router"
-import { Bookmark, List, LogIn, User, Users } from "lucide-react"
+import { Bookmark, List, LogIn, User, UserPlus, Users } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { navSection, type NavSection } from "@/components/navSection"
@@ -17,16 +17,18 @@ type BottomNavProps = {
 }
 
 /**
- * Mobile navigation (Figma: Nav/Bottom). The map is part of /akce, not a
- * separate item. A visitor gets Akce, Skupiny, Přihlásit; a signed-in user
- * Akce, Skupiny, Moje, Profil. Moje holds events and groups (#304), so its icon is a
- * bookmark, not the calendar of Moje akce.
+ * Mobile navigation (Figma: Nav/Bottom v2, N38): dark, and nothing moves — every item is as wide
+ * as the others with its icon over its label, and the active one is a lime pill, icon and label
+ * together. The map is part of /akce, not a separate item. A visitor gets Akce, Skupiny,
+ * Přihlásit; a signed-in user Akce, Skupiny, Parťáci in the middle (#596: Najdi parťáka isn't
+ * hidden), Moje, Profil. Moje holds events and groups (#304), so its icon is a bookmark, not the
+ * calendar of Moje akce.
  */
 export function BottomNav({ isSignedIn, isSessionPending, signInFrom }: BottomNavProps) {
   return (
     <nav
       aria-label="Hlavní navigace"
-      className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center border-t border-border bg-background pt-1 pb-2 md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex h-16 on-hero px-2 pt-2 pb-2.5 md:hidden"
     >
       <BottomNavLink
         to={ROUTES.events}
@@ -46,6 +48,13 @@ export function BottomNav({ isSignedIn, isSessionPending, signInFrom }: BottomNa
         <span className="flex-1" />
       ) : isSignedIn ? (
         <>
+          <BottomNavLink
+            to={ROUTES.partners}
+            section="partners"
+            icon={<UserPlus className="size-5" />}
+          >
+            Parťáci
+          </BottomNavLink>
           <BottomNavLink
             to={ROUTES.my}
             section="my"
@@ -91,16 +100,11 @@ function BottomNavLink({ section, icon, children, ...props }: BottomNavLinkProps
       activeOptions={{ exact: true }}
       data-status={isActive ? "active" : undefined}
       aria-current={isActive ? "page" : undefined}
-      // Same data-status approach as HeaderNavLink: the indicator pill and the
-      // label react to the router's active state via group-data variants. The
-      // icon inherits this colour: inactive icon and label are both muted (Figma Nav/Bottom).
-      className="group flex flex-1 flex-col items-center gap-0.5 text-caption font-medium text-muted-foreground data-[status=active]:font-semibold data-[status=active]:text-foreground"
+      // the lime pill follows the router's active state via data-status, as in HeaderNavLink;
+      // the icon inherits the label's colour (Figma Nav/Bottom v2)
+      className="flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-2xl px-1 py-1.5 text-caption font-medium text-on-hero-muted outline-none focus-visible:ring-[3px] focus-visible:ring-ring data-[status=active]:bg-primary data-[status=active]:font-semibold data-[status=active]:text-primary-foreground"
     >
-      {/* lime on the light page carries its primary-edge outline (DESIGN.md › Colour); the border
-          is there inactive too, transparent, so the pill does not shift */}
-      <span className="flex h-7 w-13 items-center justify-center rounded-full border border-transparent group-data-[status=active]:border-primary-edge group-data-[status=active]:bg-primary group-data-[status=active]:text-primary-foreground">
-        {icon}
-      </span>
+      {icon}
       {children}
     </Link>
   )

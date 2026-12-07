@@ -44,6 +44,7 @@ import {
   Put,
   Query,
   Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UsePipes,
@@ -256,6 +257,27 @@ export class EventsController {
   @ApiResponse({ status: 429, description: 'Too many requests from one IP' })
   preview(@Param('id') id: string): Promise<string> {
     return this.eventsService.getLinkPreview(id, this.config.frontendUrl);
+  }
+
+  @Get(':id/preview-image')
+  @UseGuards(PublicReadThrottlerGuard)
+  // the address changes with what is on the card (`?v=`), so a cached copy is never wrong for long
+  @Header('Cache-Control', 'public, max-age=600')
+  @ApiOperation({
+    summary: 'The picture of an event’s link preview (JPEG 1200 × 630, N44)',
+    description:
+      'The event’s photo with its title, start, locality, occupancy and „Chybí N“ drawn over it, for og:image. Only for an event the preview names (public, published or cancelled).',
+  })
+  @ApiProduces('image/jpeg')
+  @ApiResponse({ status: 200, description: 'The picture' })
+  @ApiResponse({ status: 404, description: 'No such event, or not public' })
+  @ApiResponse({ status: 429, description: 'Too many requests from one IP' })
+  async previewImage(@Param('id') id: string): Promise<StreamableFile> {
+    const image = await this.eventsService.getLinkPreviewImage(
+      id,
+      this.config.frontendUrl,
+    );
+    return new StreamableFile(image, { type: 'image/jpeg' });
   }
 
   // Keep below any fixed path like /events/facets, or `:id` would catch it.

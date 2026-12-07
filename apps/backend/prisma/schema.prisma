@@ -172,8 +172,20 @@ enum ModerationActionType {
   hide_event
   delete_event
   delete_rating
+  /// Zamítnutí nahlášení (#71): v historii s nepovinným důvodem, vrátit nejde.
+  dismiss_reports
 
   @@map("moderation_action_type")
+}
+
+/// Druh důvodu blokace (#71, Figma S-02b): volba v dialogu, k ní text.
+enum ModerationReasonKind {
+  spam
+  dangerous
+  repeated
+  other
+
+  @@map("moderation_reason_kind")
 }
 
 /// B-070
@@ -566,7 +578,8 @@ model SavedEvent {
 
 /// Čekací listina plné akce (PO-08, #547). Úmyslně mimo Participation: čekající
 /// není účastník a nesmí se dostat do žádného počtu, seznamu ani kapacity.
-/// Uvolněné místo se dozví všichni čekající, kdo se přihlásí první, má ho;
+/// Uvolněné místo se dozví všichni čekající, kdo se přihlásí první, má ho
+/// (u akce se schvalováním pošle žádost a rozhodne organizátor, #455);
 /// přihlášením (i žádostí) záznam zmizí. `notifiedAt` = kdy mu přišlo „uvolnilo se
 /// místo“ o právě volném místě: dokud je volné, druhé nedostane; jakmile je akce
 /// znovu plná, vynuluje se a další uvolněné místo mu přijde znovu (review #550).
@@ -812,6 +825,8 @@ model Report {
   resolvedById   String?
   resolvedBy     User?            @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
   resolvedAt     DateTime?
+  /// Proč superadmin nahlášení vyřešil nebo zamítl (#596): důvod zamítnutí, u zásahu jeho důvod; null u otevřených a u starších
+  resolutionNote String?          @db.VarChar(500)
   createdAt      DateTime         @default(now())
   updatedAt      DateTime         @default(now()) @updatedAt
 
@@ -823,20 +838,30 @@ model Report {
 
 /// Zásah superadmina a jeho historie (B-063): kdo, co, kdy, důvod, vráceno.
 model ModerationAction {
-  id           String               @id @default(cuid())
+  id           String                @id @default(cuid())
   type         ModerationActionType
   targetType   ReportTargetType
   targetId     String
-  reason       String               @db.Text
+  reason       String                @db.Text
   adminId      String
-  admin        User                 @relation("ModerationAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+  admin        User                  @relation("ModerationAdmin", fields: [adminId], references: [id], onDelete: Restrict)
   revertedAt   DateTime?
   revertedById String?
-  revertedBy   User?                @relation("ModerationReverter", fields: [revertedById], references: [id], onDelete: SetNull)
-  createdAt    DateTime             @default(now())
+  revertedBy   User?                 @relation("ModerationReverter", fields: [revertedById], references: [id], onDelete: SetNull)
+  /// Blokace (#71): volba v dialogu; u ostatních zásahů null.
+  reasonKind   ModerationReasonKind?
+  /// Zásah, který tenhle vyvolal: deaktivace akce blokovaného organizátora (#71, „Jen
+  /// deaktivovat“) patří k jeho blokaci a s odblokováním se vrátí.
+  parentId     String?
+  parent       ModerationAction?     @relation("ModerationParent", fields: [parentId], references: [id], onDelete: SetNull)
+  children     ModerationAction[]    @relation("ModerationParent")
+  /// Kolik otevřených nahlášení zásah vyřídil (#71, sloupec „Nahlášení“ v historii).
+  reportCount  Int                   @default(0)
+  createdAt    DateTime              @default(now())
 
   @@index([targetType, targetId])
   @@index([createdAt])
+  @@index([parentId])
   @@map("moderation_action")
 }
 

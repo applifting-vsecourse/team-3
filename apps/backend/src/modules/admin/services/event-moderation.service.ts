@@ -57,6 +57,7 @@ export class EventModerationService {
     eventId: string,
     adminId: string,
     reason: string,
+    now: Date = new Date(),
   ): Promise<void> {
     // trimmed and checked here too (review #380): a blank reason never reaches the history
     const checked = moderationReason(reason);
@@ -71,6 +72,7 @@ export class EventModerationService {
         eventId,
         adminId,
         checked.reason,
+        now,
         decideHide,
       ),
     );

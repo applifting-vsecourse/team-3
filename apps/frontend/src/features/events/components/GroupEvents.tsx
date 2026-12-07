@@ -8,6 +8,7 @@ import { wasHeld } from "@/lib/occupancy"
 
 import type { GroupEvent } from "@/features/events/api/eventSchemas"
 import { groupEventsQueryOptions } from "@/features/events/api/eventsQueryOptions"
+import { CardSave } from "@/features/events/components/CardSave"
 import { EventCard } from "@/features/events/components/EventCard"
 import { EventCardSkeleton } from "@/features/events/components/EventList"
 import { isEventInProgress, pastEventFacts } from "@/features/events/lib/formatEvent"
@@ -110,19 +111,24 @@ function EventsSection({
         <ul className="flex flex-col gap-3">
           {events.map((event) => (
             <li key={event.id}>
-              <EventCard
-                event={event}
-                titleAs="h3"
-                status={
-                  isPast
-                    ? { kind: wasHeld(event) ? "past" : "not-held" }
-                    : // still upcoming until it's over (#272): one going on now says so
-                      isEventInProgress(event, now)
-                      ? { kind: "in-progress" }
-                      : undefined
-                }
-                rowTail={isPast ? pastEventFacts(event) : undefined}
-              />
+              <CardSave event={event}>
+                {(save) => (
+                  <EventCard
+                    event={event}
+                    titleAs="h3"
+                    save={save}
+                    status={
+                      isPast
+                        ? { kind: wasHeld(event) ? "past" : "not-held" }
+                        : // still upcoming until it's over (#272): one going on now says so
+                          isEventInProgress(event, now)
+                          ? { kind: "in-progress" }
+                          : undefined
+                    }
+                    rowTail={isPast ? pastEventFacts(event) : undefined}
+                  />
+                )}
+              </CardSave>
             </li>
           ))}
         </ul>
