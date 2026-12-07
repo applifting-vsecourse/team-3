@@ -33,7 +33,7 @@ import {
 } from "@/features/events/components/MissingOnePanel"
 import { NothingForYou } from "@/features/events/components/NothingForYou"
 import { PickedForYou, type QuickPick } from "@/features/events/components/PickedForYou"
-import { pickSearch, type Radius } from "@/features/events/lib/eventsSearch"
+import { pickSearch, type Okoli } from "@/features/events/lib/eventsSearch"
 import { areaPhrase, weekendLabel } from "@/features/events/lib/homeCopy"
 import { widenedOkoli } from "@/features/events/lib/widenedOkoli"
 
@@ -347,7 +347,7 @@ function listSearch(
   home: Home,
   localities: Locality[] | undefined,
   key?: HomeEventSectionKey,
-): { lokalita: string; okoli?: Radius } {
+): { lokalita: string; okoli?: Okoli } {
   if (home.isWidened && home.locality) {
     return { lokalita: home.locality.slug, okoli: widenedOkoli(home, key) }
   }

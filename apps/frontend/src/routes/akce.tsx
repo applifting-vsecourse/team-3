@@ -46,11 +46,12 @@ import {
   pickSearch,
   toMapArea,
   toOblast,
+  WHOLE_COUNTRY,
   withPickFilters,
   withPicksOkoli,
   type EventsSearch,
+  type Okoli,
   type QuickPick,
-  type Radius,
 } from "@/features/events/lib/eventsSearch"
 
 // DESIGN.md › Quick picks, in this order (Figma A-02d)
@@ -119,7 +120,12 @@ function EventsPage() {
   const order = isPast ? ", od nejnovější" : ""
   // the range the list really covers (QA-14): an okolí, also the one a pick turns on by itself,
   // reaches past the locality, so the line says so rather than „v lokalitě X“ alone
-  const reach = search.okoli && locality ? ` a okolí do ${search.okoli} km` : ""
+  const reach =
+    search.okoli && locality
+      ? search.okoli === WHOLE_COUNTRY
+        ? " a celé Česko, nejbližší první"
+        : ` a okolí do ${search.okoli} km`
+      : ""
   // lowered sheet: what is below its edge is out of the Tab order
   const listInertAfter = isDesktop || isListExpanded ? undefined : panelSnap === "map" ? 0 : 1
 
@@ -152,7 +158,7 @@ function EventsPage() {
     void navigate({ search: pickSearch(pick, urlSearch, now), replace: true })
   }
   // a pick in the locality chip: remembered in this browser (#55), with its okolí (#57)
-  const pickLocality = (lokalita: string, okoli?: Radius) => {
+  const pickLocality = (lokalita: string, okoli?: Okoli) => {
     shownLocality.pick(lokalita)
     setSearch({ lokalita, okoli })
   }
