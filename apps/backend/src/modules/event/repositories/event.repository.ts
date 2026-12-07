@@ -208,6 +208,7 @@ export const toPublicEvent = (
   isPromoted: premiumEnabled && isPromotedAt(event, now),
   imageKey: event.imageKey,
   membersOnly: event.visibility === 'members',
+  isPrivate: event.visibility === 'private',
 });
 
 /**

@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useState, type RefObject } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Flag, Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
@@ -82,6 +82,17 @@ type ReportDialogProps = {
    */
   stars?: { stars: number; organizerStars?: number | null }
   className?: string
+  /**
+   * Opened from elsewhere, e.g. the friendship menu on a profile (N46): then it has no trigger of
+   * its own, the menu item is the way in.
+   */
+  isOpen?: boolean
+  onOpenChange?: (isOpen: boolean) => void
+  /**
+   * Opened from a menu, whose item is gone once the dialog closes: the focus goes back here, to
+   * the menu's button, not to <body> (review #429).
+   */
+  returnFocusTo?: RefObject<HTMLElement | null>
 }
 
 /**
@@ -100,9 +111,18 @@ export function ReportDialog({
   quote,
   stars,
   className,
+  isOpen: isOpenFromOutside,
+  onOpenChange,
+  returnFocusTo,
 }: ReportDialogProps) {
   const id = useId()
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOwnOpen, setIsOwnOpen] = useState(false)
+  const isControlled = isOpenFromOutside !== undefined
+  const isOpen = isOpenFromOutside ?? isOwnOpen
+  const setIsOpen = (isNowOpen: boolean) => {
+    setIsOwnOpen(isNowOpen)
+    onOpenChange?.(isNowOpen)
+  }
   /** What the dialog says once sent: thanks, or that it was reported already (#67). */
   const [sent, setSent] = useState<"new" | "already" | null>(null)
   const report = useReport()
@@ -124,18 +144,29 @@ export function ReportDialog({
         }
       }}
     >
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          aria-label={triggerName}
-          // quiet, but a 40 px target on a phone (DESIGN.md › Accessibility)
-          className={cn("h-10 self-start px-2 text-muted-foreground", className)}
-        >
-          <Flag />
-          {label}
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
+      {isControlled ? null : (
+        <DialogTrigger asChild>
+          <Button
+            variant="ghost"
+            aria-label={triggerName}
+            // quiet, but a 40 px target on a phone (DESIGN.md › Accessibility)
+            className={cn("h-10 self-start px-2 text-muted-foreground", className)}
+          >
+            <Flag />
+            {label}
+          </Button>
+        </DialogTrigger>
+      )}
+      <DialogContent
+        onCloseAutoFocus={
+          returnFocusTo
+            ? (event) => {
+                event.preventDefault()
+                returnFocusTo.current?.focus()
+              }
+            : undefined
+        }
+      >
         {sent ? (
           <>
             <DialogHeader>

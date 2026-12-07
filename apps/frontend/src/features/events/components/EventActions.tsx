@@ -1,7 +1,12 @@
 import { Link } from "@tanstack/react-router"
-import { Eye, Loader2 } from "lucide-react"
+import { Eye, Loader2, Pencil } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import {
+  DESTRUCTIVE_TRIGGER_CLASS,
+  DestructiveSection,
+} from "@/components/DestructiveSection/DestructiveSection"
+import { BandButton } from "@/components/PageBand/BandButton"
 import { Button } from "@/components/ui/button"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
@@ -12,8 +17,6 @@ import { editRefusal } from "@/features/events/lib/editRefusal"
 
 type EventActionsProps = {
   event: EventDetail
-  isCancelling: boolean
-  onCancel: (reason: string) => Promise<unknown>
   isModerating: boolean
   onHide: (reason: string) => Promise<unknown>
   onUnhide: () => void
@@ -22,72 +25,99 @@ type EventActionsProps = {
 }
 
 /**
- * What the viewer may do with the event on its detail, under the panel's
- * buttons: „Upravit“ for whoever may edit it (#41, the superadmin too, #308),
- * „Zrušit akci“ for who manages it (#52), and for the superadmin
- * „Deaktivovat“, or „Obnovit“ on a deactivated event (#308). Who manages it
- * may „Zopakovat akci“ (PO-11, #534), a past one too. Nothing for anyone else.
+ * What the viewer may do with the event in the detail's panel, under its buttons: who manages
+ * it may „Zopakovat akci“ (PO-11, #534), a past one too — a row (N39) — and the superadmin
+ * „Deaktivovat“, or „Obnovit“ on a deactivated event (#308). „Upravit akci“ is in the band
+ * (`EventEditButton`), „Zrušit akci“ at the bottom (`EventCancelSection`). Nothing for anyone
+ * else.
  */
-export function EventActions({
-  event,
-  isCancelling,
-  onCancel,
-  isModerating,
-  onHide,
-  onUnhide,
-  now = new Date(),
-}: EventActionsProps) {
-  const canEditNow = editRefusal(event, now) === null
-  const canCancelNow = event.canManage && canEditNow
+export function EventActions({ event, isModerating, onHide, onUnhide }: EventActionsProps) {
   const canHide = event.canModerate && event.status === "published"
   const canUnhide = event.canModerate && event.status === "hidden"
   const canRepeat = event.canManage && event.status !== "hidden"
-  if (!canEditNow && !canCancelNow && !canHide && !canUnhide && !canRepeat) return null
+  if (!canHide && !canUnhide && !canRepeat) return null
 
   return (
-    <div className="flex flex-wrap gap-3">
-      {canEditNow ? (
-        <Button
-          asChild
-          variant="outline"
-        >
-          <Link
-            to={ROUTES.editEvent}
-            params={{ eventId: event.id }}
-          >
-            Upravit
-          </Link>
-        </Button>
-      ) : null}
+    <div className="flex flex-col gap-3">
       {canRepeat ? (
-        // DESIGN › Accessibility: a 40 px target on a phone
         <RepeatEventButton
           eventId={event.id}
-          className="min-h-10"
+          isRow
         />
       ) : null}
-      {canCancelNow ? (
-        <CancelEventDialog
-          isPending={isCancelling}
-          onCancel={onCancel}
-        />
-      ) : null}
-      {canHide ? (
-        <HideEventDialog
-          isPending={isModerating}
-          onHide={onHide}
-        />
-      ) : null}
-      {canUnhide ? (
-        <Button
-          variant="outline"
-          disabled={isModerating}
-          onClick={onUnhide}
-        >
-          {isModerating ? <Loader2 className="size-4 animate-spin" /> : <Eye />}
-          Obnovit
-        </Button>
+      {canHide || canUnhide ? (
+        <div className="flex flex-wrap gap-3">
+          {canHide ? (
+            <HideEventDialog
+              isPending={isModerating}
+              onHide={onHide}
+            />
+          ) : null}
+          {canUnhide ? (
+            <Button
+              variant="outline"
+              disabled={isModerating}
+              onClick={onUnhide}
+            >
+              {isModerating ? <Loader2 className="size-4 animate-spin" /> : <Eye />}
+              Obnovit
+            </Button>
+          ) : null}
+        </div>
       ) : null}
     </div>
+  )
+}
+
+/**
+ * „Upravit akci“ beside the title in the band (N39, Figma A-05od): for whoever may edit it now
+ * (#41, the superadmin too, #308) — a lime button on desktop, its pencil alone on a phone.
+ */
+export function EventEditButton({ event, now = new Date() }: { event: EventDetail; now?: Date }) {
+  if (editRefusal(event, now) !== null) return null
+  return (
+    <BandButton
+      asChild
+      className="max-md:size-11 max-md:px-0"
+    >
+      <Link
+        to={ROUTES.editEvent}
+        params={{ eventId: event.id }}
+      >
+        <Pencil />
+        <span className="max-md:sr-only">Upravit akci</span>
+      </Link>
+    </BandButton>
+  )
+}
+
+/**
+ * „Zrušit akci“ for who manages it while it can still change (#52), alone at the bottom of the
+ * content (N39, Figma A-05od): what follows in one sentence, the dialog asks for the reason.
+ */
+export function EventCancelSection({
+  event,
+  isCancelling,
+  onCancel,
+  now = new Date(),
+}: {
+  event: EventDetail
+  isCancelling: boolean
+  onCancel: (reason: string) => Promise<unknown>
+  now?: Date
+}) {
+  if (!event.canManage || editRefusal(event, now) !== null) return null
+  return (
+    <DestructiveSection
+      title="Zrušit akci"
+      description="Akce zmizí ze seznamu a z mapy. Přes odkaz zůstane vidět se štítkem „Zrušeno“ a s tvým důvodem."
+    >
+      <CancelEventDialog
+        isPending={isCancelling}
+        onCancel={onCancel}
+        triggerVariant="ghost"
+        className={DESTRUCTIVE_TRIGGER_CLASS}
+      />
+    </DestructiveSection>
   )
 }
