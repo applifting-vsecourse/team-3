@@ -159,6 +159,31 @@ describe('NotificationWaitingRepository (N13, #596)', () => {
     });
   });
 
+  it('for the bell only counts: no asker and no paused group looked up (review #705)', async () => {
+    const { prisma, repository } = setup();
+    prisma.notification.findMany.mockResolvedValue([
+      row('n4', 'request_received', 'e1', 'jana'),
+      row('n3', 'group_join_request', 'g1', 'jana'),
+    ] as never);
+    prisma.participation.findMany.mockResolvedValue([
+      { eventId: 'e1', userId: 'jana' },
+    ] as never);
+    prisma.groupMember.findMany.mockResolvedValue([
+      { groupId: 'g1', userId: 'jana' },
+    ] as never);
+
+    const waiting = await repository.findWaiting('u1', now, {
+      withDecisions: false,
+    });
+
+    expect(waiting.map((item) => [item.id, item.decision])).toEqual([
+      ['n4', null],
+      ['n3', null],
+    ]);
+    expect(prisma.user.findMany).not.toHaveBeenCalled();
+    expect(prisma.group.findMany).not.toHaveBeenCalled();
+  });
+
   it('asks only about pending requests, of upcoming events and active groups, to the user', async () => {
     const { prisma, repository } = setup();
     prisma.notification.findMany.mockResolvedValue([

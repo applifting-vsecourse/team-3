@@ -188,7 +188,10 @@ describe('NotificationCenterService (#86)', () => {
         waitingUnread: 1,
         unread: 4,
       });
-      expect(waiting.findWaiting).toHaveBeenCalledWith('u1', now);
+      // only counted: who asked and the paused groups aren't read every minute (review #705)
+      expect(waiting.findWaiting).toHaveBeenCalledWith('u1', now, {
+        withDecisions: false,
+      });
     });
   });
 

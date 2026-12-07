@@ -54,8 +54,16 @@ const unique = (values: (string | null)[]): string[] => [
 export class NotificationWaitingRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The ones still waiting, newest first. */
-  async findWaiting(userId: string, now: Date): Promise<WaitingNotification[]> {
+  /**
+   * The ones still waiting, newest first. The bell asks every minute only to count them
+   * (review #705): `withDecisions: false` leaves out who asked and the paused groups, two
+   * queries its number doesn't need, and every `decision` is null then.
+   */
+  async findWaiting(
+    userId: string,
+    now: Date,
+    { withDecisions = true }: { withDecisions?: boolean } = {},
+  ): Promise<WaitingNotification[]> {
     const candidates = (await this.prisma.notification.findMany({
       where: { userId, type: { in: [...ACTIONABLE_TYPES] } },
       select: {
@@ -73,6 +81,17 @@ export class NotificationWaitingRepository {
     if (candidates.length === 0) return [];
     const open = await this.openActions(userId, candidates, now);
     const waiting = stillWaiting(candidates, open);
+    if (!withDecisions) {
+      return waiting.map(({ id, type, targetId, text, createdAt, readAt }) => ({
+        id,
+        type,
+        targetId,
+        text,
+        createdAt,
+        readAt,
+        decision: null,
+      }));
+    }
     const decisions = waiting.map(decisionFor);
     const [people, pausedGroups] = await Promise.all([
       this.peopleOf(unique(decisions.map((d) => d?.userId ?? null))),

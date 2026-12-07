@@ -124,7 +124,8 @@ export class NotificationCenterService {
     now: Date = new Date(),
   ): Promise<BellCounts> {
     const [waiting, unread] = await Promise.all([
-      this.waitingRepository.findWaiting(userId, now),
+      // only counted: without who asked and the paused groups (review #705)
+      this.waitingRepository.findWaiting(userId, now, { withDecisions: false }),
       this.repository.countUnread(userId),
     ]);
     return {
