@@ -44,7 +44,7 @@ describe("OrganizerAttention (PO-12, #536)", () => {
     ])
   })
 
-  it("an event short of people soon is an offer card: share it, or top it on its detail (N26)", async () => {
+  it("an event short of people soon is an offer card: share it, or promote it on its detail (N26, review #599)", async () => {
     api.get.mockReturnValue({
       json: () =>
         Promise.resolve({
@@ -79,19 +79,41 @@ describe("OrganizerAttention (PO-12, #536)", () => {
     const offer = screen.getByRole("region", { name: /^Volejbal na Letné: do minima chybí 2, / })
     expect(
       await within(offer).findByText(
-        "Pošli odkaz kamarádům. Topování ji navíc na 3 dny dá první v seznamu akcí ve své lokalitě a na úvodní stránce.",
+        "Pošli odkaz kamarádům. Ukážeme ji se štítkem „Propagováno“ lidem, kteří mají její aktivitu v zájmech a bydlí do 25 km, a jednou jim o ní dáme vědět.",
       ),
     ).toBeInTheDocument()
     expect(within(offer).getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
-    expect(within(offer).getByRole("link", { name: "Topovat akci" })).toHaveAttribute(
+    // short of people: the detail's dialog on promoting, as the detail itself does (review #579)
+    expect(within(offer).getByRole("link", { name: "Promovat akci" })).toHaveAttribute(
       "href",
-      "/akce/e2?topovat=1",
+      "/akce/e2?propagovat=1",
     )
     // no banner without rows
     expect(screen.queryByRole("region", { name: "Vyžaduje pozornost" })).not.toBeInTheDocument()
   })
 
-  it("a group's other admin, or the paid plan off: only sharing, no topping (as EventTopping)", async () => {
+  it.each([
+    ["only through its link", { isPrivate: true }],
+    ["members-only", { membersOnly: true }],
+  ])("an event %s: only sharing, no promotion it couldn't get (review #599)", async (_, kind) => {
+    const event = aMyEvent({ id: "e4", title: "Šachy", approvedCount: 2, missingToMin: 2, ...kind })
+    await renderWithRouter(
+      <QueryClientProvider client={new QueryClient()}>
+        <OrganizerAttention
+          rows={[]}
+          toShare={[event]}
+          viewerId={event.organizer.id}
+          isPremiumEnabled
+        />
+      </QueryClientProvider>,
+    )
+
+    const offer = screen.getByRole("region", { name: /^Šachy:/ })
+    expect(within(offer).getByText("Pošli odkaz kamarádům.")).toBeInTheDocument()
+    expect(within(offer).queryByRole("link", { name: "Promovat akci" })).not.toBeInTheDocument()
+  })
+
+  it("a group's other admin, or the paid plan off: only sharing, no promotion (as EventTopping)", async () => {
     const event = aMyEvent({ id: "e3", title: "Florbal", approvedCount: 2, missingToMin: 2 })
     await renderWithRouter(
       <QueryClientProvider client={new QueryClient()}>
@@ -106,7 +128,7 @@ describe("OrganizerAttention (PO-12, #536)", () => {
 
     const offer = screen.getByRole("region", { name: /^Florbal:/ })
     expect(within(offer).getByText("Pošli odkaz kamarádům.")).toBeInTheDocument()
-    expect(within(offer).queryByRole("link", { name: "Topovat akci" })).not.toBeInTheDocument()
+    expect(within(offer).queryByRole("link", { name: "Promovat akci" })).not.toBeInTheDocument()
   })
 
   it("renders nothing when nothing needs the organizer", async () => {
