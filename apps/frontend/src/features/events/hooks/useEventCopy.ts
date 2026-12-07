@@ -2,6 +2,7 @@ import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { api, HTTPError } from "@/lib/api-client"
 import { imageUrl, type ImageChange } from "@/lib/image"
+import { EVENTS_ROOT } from "@/lib/query-roots"
 
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import {
@@ -35,7 +36,7 @@ const copiedPhotoQueryOptions = (imageKey: string) =>
 /** Whether the viewer still runs the old event's group. */
 const copyGroupQueryOptions = (groupId: string, viewerId: string | null | undefined) =>
   queryOptions({
-    queryKey: ["events", "copy-group", groupId, viewerId ?? null] as const,
+    queryKey: [...EVENTS_ROOT, "copy-group", groupId, viewerId ?? null] as const,
     queryFn: async () =>
       copyGroupSchema.parse(await api.get(`groups/${encodeURIComponent(groupId)}`).json()),
     enabled: groupId !== "" && viewerId !== undefined,
