@@ -3,11 +3,9 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { authKeys } from "@/lib/auth-keys"
 
-import { AccountForms } from "@/features/auth/components/AccountForms"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { groupKeys } from "@/features/groups/api/groupsQueryOptions"
-import { EmailPreferences } from "@/features/notifications/components/EmailPreferences"
 import { InterestBrowser } from "@/features/onboarding/components/InterestPicker"
 import { partnersKeys } from "@/features/partners/api/partnersQueryOptions"
 import { ProfileEditPage } from "@/features/profile/components/ProfileEditPage"
@@ -36,12 +34,6 @@ function EditProfileRoute() {
       key={user.id}
       viewerId={user.id}
       onSaved={refreshRelated}
-      accountContent={(profile) => (
-        <div className="flex flex-col gap-8">
-          <AccountForms profile={profile} />
-          <EmailPreferences viewerId={user.id} />
-        </div>
-      )}
       interestChoice={(choice) => <InterestBrowser {...choice} />}
     />
   ) : (

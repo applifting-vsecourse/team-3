@@ -166,8 +166,9 @@ function EventActions({ event, viewerId }: { event: AdminEventDetail; viewerId: 
 
 /**
  * Zablokovat, or Odblokovat a blocked user (PO 26. 11.), set apart at the bottom of the panel.
- * The block resolves the open reports of the profile only (review #698): what they run or wrote
- * stays public, so its reports stay open.
+ * The block deactivates the upcoming events they organize (QA-A025) and resolves the open
+ * reports of the profile and of those events only (review #698): groups, ratings and past
+ * events stay public, so their reports stay open.
  */
 function UserActions({ user }: { user: AdminUserDetail }) {
   const block = useBlockUser(user.id)
@@ -209,7 +210,7 @@ function UserActions({ user }: { user: AdminUserDetail }) {
           className: "self-start text-destructive hover:text-destructive",
         }}
         title={`Zablokovat uživatele ${user.name}?`}
-        description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Blokace vyřídí otevřená nahlášení profilu, o tom, co pořádá, spravuje nebo napsal(a), rozhodneš zvlášť. Odblokovat jde tady ve Správě."
+        description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Nadcházející akce, které pořádá, se deaktivují. Blokace vyřídí otevřená nahlášení profilu a těch akcí, o skupinách, hodnoceních a proběhlých akcích rozhodneš zvlášť. Odblokovat jde tady ve Správě."
         label="Důvod zablokování *"
         placeholder="např. Opakovaně posílá spam do zpráv skupiny."
         requiredMessage="Napiš, proč uživatele blokuješ"

@@ -70,7 +70,8 @@ function RunState({ run }: { run: AdminUserDetail["runs"][number] }) {
 export function UserPanel({ viewerId, userId, search, actions }: UserPanelProps) {
   const query = useQuery(adminUserDetailQueryOptions(viewerId, userId))
   const user = query.data
-  // the block resolves the profile's reports only (review #698): the rest waits, blocked or not
+  // a block resolves only the profile's and its deactivated events' reports (review #698):
+  // the rest waits, blocked or not
   const answered = user ? answeredLine(user) : null
   return (
     <PanelShell

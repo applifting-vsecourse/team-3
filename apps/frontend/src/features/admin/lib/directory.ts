@@ -140,7 +140,7 @@ export const userAttention = (user: DirectoryUser): string | null => {
 
 /**
  * Figma S-02ud: „Nahlášení míří na akci a skupinu, které pořádá – rozhodneš u nich.“ What else of
- * the user's is reported besides the profile: a block resolves only the profile's (review #698),
+ * the user's is reported besides the profile: a block resolves only what it takes down (review #698),
  * so these are decided where they are. Null when only the profile is reported, or nothing.
  */
 export const answeredLine = (

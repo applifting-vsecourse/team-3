@@ -6,15 +6,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { AgeConfirmationDialog } from "./AgeConfirmationDialog"
 
 const state = vi.hoisted(() => ({
-  user: null as null | { ageConfirmedAt: string | null },
+  user: null as null | { id?: string; ageConfirmedAt: string | null },
   post: vi.fn(),
+  get: vi.fn(),
   signOut: vi.fn(),
 }))
 vi.mock("@/features/auth/hooks/useSession", () => ({ useSession: () => ({ user: state.user }) }))
+const { download } = vi.hoisted(() => ({ download: vi.fn() }))
+vi.mock("@/features/auth/hooks/useAccountActions", async (original) => ({
+  ...(await original<object>()),
+  useDownloadMyData: () => ({ mutate: download, isPending: false }),
+}))
 vi.mock("@/features/auth/hooks/useSignOut", () => ({
   useSignOut: () => ({ mutate: state.signOut, isPending: false, error: null }),
 }))
-vi.mock("@/lib/api-client", () => ({ api: { post: state.post } }))
+vi.mock("@/lib/api-client", () => ({
+  api: { post: state.post, get: state.get },
+  apiErrorCode: () => undefined,
+}))
 
 const renderDialog = () =>
   render(
@@ -29,6 +38,16 @@ beforeEach(() => {
   state.user = null
   state.post.mockReset().mockReturnValue({ json: () => Promise.resolve({ confirmed: true }) })
   state.signOut.mockReset()
+  state.get.mockReset().mockReturnValue({
+    json: () =>
+      Promise.resolve({
+        hasPassword: false,
+        confirmationPhrase: "smazat účet",
+        groupsRunAlone: [],
+        upcomingOrganizedCount: 0,
+        needsReauthentication: false,
+      }),
+  })
 })
 
 describe("age confirmation", () => {
@@ -99,5 +118,27 @@ describe("age confirmation", () => {
       await screen.findByText("Potvrzení věku se nepovedlo. Zkus to prosím znovu."),
     ).toBeInTheDocument()
     expect(screen.queryByText(/network error/)).toBeNull()
+  })
+
+  it("lets someone under 18 delete the account instead (QA-A245)", async () => {
+    state.user = { id: "u1", ageConfirmedAt: null }
+    renderDialog()
+
+    expect(
+      await screen.findByText(
+        "Není ti 18? Účet i s tvými údaji můžeš smazat. Data si předtím můžeš stáhnout.",
+      ),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Smazat účet" }))
+    expect(await screen.findByRole("dialog", { name: "Smazat účet?" })).toBeInTheDocument()
+    expect(state.get).toHaveBeenCalledWith("me/account")
+  })
+
+  it("offers the data download the deletion asks for, right there (QA-A348)", async () => {
+    state.user = { id: "u1", ageConfirmedAt: null }
+    renderDialog()
+
+    await userEvent.click(await screen.findByRole("button", { name: "Stáhnout moje data" }))
+    expect(download).toHaveBeenCalled()
   })
 })

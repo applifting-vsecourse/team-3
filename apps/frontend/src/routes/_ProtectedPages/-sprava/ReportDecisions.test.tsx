@@ -48,6 +48,12 @@ const event: QueueTarget = {
   earlier: null,
 }
 
+// a past event: the block leaves it up, so its reports stay open
+const past: QueueTarget = {
+  ...event,
+  context: { ...event.context!, startsAt: new Date("2026-11-01T08:00:00Z") } as never,
+}
+
 const rating: QueueTarget = {
   ...event,
   targetType: "rating",
@@ -193,12 +199,12 @@ describe("ReportDecisions (#71, Figma S-01d)", () => {
     )
   })
 
-  it("blocking an event's organizer says the event's reports stay open (review #698)", async () => {
-    await show(event)
+  it("blocking a past event's organizer says the event's reports stay open (review #698)", async () => {
+    await show(past)
 
     await userEvent.click(screen.getByRole("button", { name: "Zablokovat organizátora" }))
     expect(await screen.findByRole("dialog")).toHaveTextContent(
-      "Blokace vyřídí nahlášení profilu, tohle zůstane otevřené a rozhodneš o něm zvlášť.",
+      "Blokace vyřídí nahlášení profilu a těch akcí, tohle zůstane otevřené a rozhodneš o něm zvlášť.",
     )
     await userEvent.keyboard("{Escape}")
     await decideWithReason("Zablokovat organizátora", "Zablokovat", "Podvodné akce.")
@@ -210,6 +216,24 @@ describe("ReportDecisions (#71, Figma S-01d)", () => {
     )
     expect(toast.success).toHaveBeenCalledWith(
       "Účet je zablokovaný. Nahlášení tady zůstává otevřené.",
+    )
+  })
+
+  it("blocking an upcoming event's organizer resolves it: the block deactivates it (QA-A025, review #698)", async () => {
+    await show({
+      ...event,
+      context: { ...event.context!, startsAt: new Date("2099-12-06T08:00:00Z") } as never,
+    })
+
+    await userEvent.click(screen.getByRole("button", { name: "Zablokovat organizátora" }))
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog).toHaveTextContent("Nadcházející akce, které pořádá, se deaktivují.")
+    expect(dialog).not.toHaveTextContent("tohle zůstane otevřené")
+    await userEvent.keyboard("{Escape}")
+    await decideWithReason("Zablokovat organizátora", "Zablokovat", "Podvodné akce.")
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Účet je zablokovaný a nahlášení vyřízená."),
     )
   })
 

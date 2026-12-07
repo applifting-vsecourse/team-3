@@ -301,13 +301,13 @@ export class ProfileService {
     // #346: who rated me, named as I may see them (participants of my events are close)
     const close = await this.personNames.closeTo(
       userId,
-      [...overview.participantRatings, ...overview.organizerRatings].map(
-        (rating) => rating.author.id,
+      [...overview.participantRatings, ...overview.organizerRatings].flatMap(
+        (rating) => (rating.author ? [rating.author.id] : []),
       ),
     );
     const named = (rating: ProfileRatingRecord): ProfileRating => ({
       ...rating,
-      author: toPerson(rating.author, close),
+      author: rating.author ? toPerson(rating.author, close) : null,
     });
     return {
       ...overview,

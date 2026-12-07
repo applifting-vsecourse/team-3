@@ -47,7 +47,7 @@ export function ReportDecisions({ target, viewerId }: { target: QueueTarget; vie
       {target.responsible && !target.responsible.isAdmin ? (
         <BlockDecision
           person={target.responsible}
-          isProfile={target.targetType === "user"}
+          isResolvedByBlock={isResolvedByBlock(target, new Date())}
         />
       ) : null}
     </div>
@@ -145,16 +145,24 @@ function DeleteRatingDecision({
 }
 
 /**
- * „Zablokovat organizátora / správce / autora / uživatele“: red, apart from the rest. The block
- * resolves the profile's reports only (review #698): what they run or wrote stays public, so
- * its reports stay open to be decided.
+ * Whether blocking the person behind the target resolves its reports (review #698): only what
+ * the block takes down — the profile, and an upcoming published event, which the block
+ * deactivates (QA-A025). A group, a rating or a past event stays public, its reports open.
  */
+const isResolvedByBlock = (target: QueueTarget, now: Date): boolean =>
+  target.targetType === "user" ||
+  (target.targetType === "event" &&
+    target.context?.kind === "event" &&
+    target.context.status === "published" &&
+    target.context.startsAt > now)
+
+/** „Zablokovat organizátora / správce / autora / uživatele“: red, apart from the rest. */
 function BlockDecision({
   person,
-  isProfile,
+  isResolvedByBlock,
 }: {
   person: NonNullable<QueueTarget["responsible"]>
-  isProfile: boolean
+  isResolvedByBlock: boolean
 }) {
   const block = useBlockUser(person.id)
   return (
@@ -166,8 +174,8 @@ function BlockDecision({
         className: "self-start text-destructive hover:text-destructive",
       }}
       title={`Zablokovat uživatele ${person.name}?`}
-      description={`Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Blokace vyřídí nahlášení profilu${
-        isProfile ? "" : ", tohle zůstane otevřené a rozhodneš o něm zvlášť"
+      description={`Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Nadcházející akce, které pořádá, se deaktivují. Blokace vyřídí nahlášení profilu a těch akcí${
+        isResolvedByBlock ? "" : ", tohle zůstane otevřené a rozhodneš o něm zvlášť"
       }. Odblokovat jde ve Správě v Akce a lidé.`}
       label="Důvod zablokování *"
       placeholder="např. Opakovaně zakládá podvodné akce."
@@ -180,7 +188,7 @@ function BlockDecision({
           .then(
             () =>
               toast.success(
-                isProfile
+                isResolvedByBlock
                   ? "Účet je zablokovaný a nahlášení vyřízená."
                   : "Účet je zablokovaný. Nahlášení tady zůstává otevřené.",
               ),

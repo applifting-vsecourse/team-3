@@ -103,7 +103,7 @@ describe('composeEventInApp', () => {
     [
       { type: 'event-hidden', eventId: 'e1', reason: 'Podvodná akce' },
       'event_hidden_organizer',
-      'Akci „Deskovky ve středu“ skryl správce HobbyHubu. Důvod: Podvodná akce',
+      'Akce „Deskovky ve středu“ je skrytá správou HobbyHubu. Důvod: Podvodná akce',
     ],
     [
       { type: 'event-hidden-participants', eventId: 'e1' },
@@ -276,6 +276,17 @@ describe('composeGroupRequestInApp (#86)', () => {
       },
       'group_admin_granted',
       'Jsi teď správce skupiny „Volejbal Pankrác“.',
+    ],
+    // QA-A097: the group was deactivated with the request waiting, nobody decided it
+    [
+      {
+        type: 'group-request-decided',
+        groupId: 'g1',
+        userId: 'u2',
+        outcome: 'ended',
+      },
+      'group_request_rejected',
+      'Skupina „Volejbal Pankrác“ skončila, tvoje žádost o vstup se zrušila.',
     ],
   ])(
     '%j says one line about the group, the e-mail’s first',
