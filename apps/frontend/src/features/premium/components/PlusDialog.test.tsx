@@ -115,6 +115,7 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     expect(dialog).toHaveAccessibleDescription("S Plus přidáš až 50 lidí denně místo 3.")
     const card = within(dialog).getByRole("region", { name: "Tarif Plus" })
     expect(card).toHaveTextContent(/99\sKč\s+měsíčně/)
+    expect(within(card).getByText("Pro organizátory")).toBeVisible()
     expect(within(card).getByText("Až 50 nových lidí denně v Najdi parťáka")).toBeVisible()
     expect(within(card).getByText("Další topování za 49 Kč, promování za 199 Kč")).toBeVisible()
     expect(within(dialog).getByRole("link", { name: "Všechny tarify" })).toHaveAttribute(
@@ -133,6 +134,8 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     await payWithTestCard()
 
     expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toHaveFocus()
+    // the dialog keeps its title, „Zaplaceno“ is under it (Figma T-04zd, review #727)
+    expect(screen.getByRole("dialog", { name: "HobbyHub Plus" })).toBeInTheDocument()
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
     // the page refreshes only once the dialog closes: its refresh would remove „Zaplaceno“
     expect(onPaid).not.toHaveBeenCalled()

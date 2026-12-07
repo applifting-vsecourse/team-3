@@ -16,33 +16,36 @@ type PaidStepProps = {
 }
 
 /**
- * Paid, inside the dialog (Figma T-04z): /platba's calm confirmation (the check scales in only
- * under `motion-safe:`), the title focused so a screen reader hears it, then one way on — back to
- * what was being done — and „Zavřít“.
+ * Paid, inside the dialog (Figma T-04z, T-04zd): the dialog keeps its title „HobbyHub Plus“, under
+ * it /platba's calm confirmation (the check scales in only under `motion-safe:`) with „Zaplaceno“
+ * focused so a screen reader hears it, then one way on — back to what was being done — and „Zavřít“.
  */
 export function PaidStep({ product, premium, continueLabel, onContinue }: PaidStepProps) {
-  const title = useRef<HTMLHeadingElement>(null)
-  useEffect(() => title.current?.focus(), [])
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus(), [])
   return (
     <>
-      <DialogHeader className="items-start gap-4">
+      <DialogHeader>
+        <DialogTitle>HobbyHub Plus</DialogTitle>
+      </DialogHeader>
+      <div className="flex flex-col items-start gap-4">
         <span
           aria-hidden
           className="flex size-14 items-center justify-center rounded-full border border-tile-border bg-secondary text-secondary-foreground motion-safe:duration-500 motion-safe:animate-in motion-safe:zoom-in-50"
         >
           <Check className="size-7" />
         </span>
-        <DialogTitle
-          ref={title}
+        <h3
+          ref={heading}
           tabIndex={-1}
           className="type-feature outline-none"
         >
           Zaplaceno
-        </DialogTitle>
+        </h3>
         <DialogDescription className="text-body text-foreground">
           {paidSentence(product, premium)}
         </DialogDescription>
-      </DialogHeader>
+      </div>
       <p className="text-sm text-muted-foreground">
         Platba byla jen simulovaná, nic se nezaplatilo. Potvrzení ti pošleme e-mailem.
       </p>

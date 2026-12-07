@@ -50,7 +50,7 @@ Všechno za `PREMIUM_ENABLED`; uživatel je vždy ze session, cenu určuje serve
 
 - `GET /api/plans` (veřejné): ceny (`prices.plus`, `prices.plus_year`, `prices.topping`, `prices.promotion`), 3 topování měsíčně, 3 dny, denní limit žádostí o přátelství (free 20, plus 50).
 - `GET /api/premium/me`: tarif, `plusValidUntil`, `toppings: { fromPlan, purchased, total, refillsAt }` (Můj profil).
-- `POST /api/payments` `{ product: "plus" | "plus_year" | "topping" | "promotion", eventId? }`: čekající platba. `eventId` musí být akce přihlášeného organizátora (jinak `404 EVENT_NOT_FOUND`); aplikace se po zaplacení vrátí na její detail.
+- `POST /api/payments` `{ product: "plus" | "plus_year" | "topping" | "promotion", eventId? }`: čekající platba. `eventId` musí být akce přihlášeného organizátora (jinak `404 EVENT_NOT_FOUND`); platí se v dialogu na jejím detailu, který zůstane otevřený (PO 7. 12.).
 - `GET /api/payments/:id`: vlastní platba (cizí je `404 PAYMENT_NOT_FOUND`).
 - `POST /api/payments/:id/confirm` `{ cardNumber, expiry, cvc }`: zaplatit a poslat e-mail „Platba proběhla“ (jednou). `200` s platbou a novým stavem tarifu; `400` u chybné karty a `TEST_CARD_ONLY`, `402 CARD_DECLINED`. Zamítnutá platba zůstane `pending`, jde zkusit jinou kartou.
 - `GET /api/events/:eventId/topping`: pro dialog: `refusal`, `promotedUntil`, `endsAtIfToppedNow`, zůstatek a tarif. Jen organizátor (`403 NOT_ORGANIZER`).

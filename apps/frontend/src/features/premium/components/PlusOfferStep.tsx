@@ -67,7 +67,11 @@ export function PlusOfferStep({
         aria-label="Tarif Plus"
         className="flex flex-col gap-5 rounded-xl on-hero p-6"
       >
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col items-start gap-1">
+          {/* the lime label above the name (Figma T-04d, review #727) */}
+          <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-primary-foreground">
+            Pro organizátory
+          </span>
           <p className="type-card-heading">Plus</p>
           <p className="type-feature">
             {formatPrice(plans.prices[product])}
