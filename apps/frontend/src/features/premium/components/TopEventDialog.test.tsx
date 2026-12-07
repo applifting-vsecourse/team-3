@@ -413,7 +413,9 @@ describe("TopEventDialog: propagace (#104, US-15)", () => {
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99 Kč" }))
 
-    expect(await screen.findByText("Plus máš do 7. 1. 2027. Zbývají 3 topování.")).toBeVisible()
+    expect(
+      await screen.findByText("Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 propagace."),
+    ).toBeVisible()
     await userEvent.click(screen.getByRole("button", { name: "Propagovat akci" }))
     expect(await screen.findByRole("button", { name: "Propagovat" })).toBeInTheDocument()
     expect(screen.getByRole("tab", { name: "Propagovat", selected: true })).toBeInTheDocument()

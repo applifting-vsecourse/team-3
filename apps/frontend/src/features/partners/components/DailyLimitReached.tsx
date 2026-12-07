@@ -1,4 +1,5 @@
 import type { ReactNode } from "react"
+import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
 import { Button } from "@/components/ui/button"
@@ -54,7 +55,7 @@ export function DailyLimitReached({
           variant="link"
           className="min-h-10 px-0"
         >
-          <a href={ROUTES.plans}>Zobrazit tarify</a>
+          <Link to={ROUTES.plans}>Zobrazit tarify</Link>
         </Button>
       ) : null}
     </div>

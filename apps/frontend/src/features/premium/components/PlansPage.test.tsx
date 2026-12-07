@@ -87,7 +87,9 @@ describe("PlansPage (#354)", () => {
     const questions = await screen.findByRole("region", { name: "Časté otázky" })
     expect(within(questions).getByText("Co topování udělá?")).toBeVisible()
     expect(within(questions).getByText(/^Akce bude 3 dny první/)).toBeVisible()
-    expect(within(questions).getByText(/^Prvního dne každého měsíce na 3/)).toBeVisible()
+    expect(
+      within(questions).getByText(/^Prvního dne každého měsíce.*topování na 3, promování na 1\./),
+    ).toBeVisible()
     expect(
       within(questions).getByText(/nové období se přidá až za konec toho, které ti běží/),
     ).toBeVisible()

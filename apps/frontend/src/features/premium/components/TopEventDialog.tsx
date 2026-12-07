@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Loader2, RefreshCw, TrendingUp } from "lucide-react"
 import { toast } from "sonner"
 
+import { PlusOffer } from "@/components/PlusOffer/PlusOffer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -18,6 +19,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiErrorCode } from "@/lib/api-client"
+import { peopleLabel } from "@/lib/occupancy"
 
 import {
   plansQueryOptions,
@@ -28,6 +30,7 @@ import { useTopEvent } from "@/features/premium/hooks/usePremiumMutations"
 import {
   formatPrice,
   formatToppingEnd,
+  promotionWhoSentence,
   refillSentence,
   TOPPING_WHERE,
   toppingDaysLabel,
@@ -82,6 +85,22 @@ export function TopEventDialog({
   initialTab,
 }: TopEventDialogProps) {
   const defaultTab: VisibilityTab = initialTab ?? (missingToMin > 0 ? "promotion" : "topping")
+  // N26: people missing and nothing bought yet — the button is an offer card in the panel, with
+  // what the promotion (the dialog's first tab then) does
+  const isOffer = missingToMin > 0 && !isPromoted
+  const plans = useQuery({ ...plansQueryOptions(), enabled: isOffer })
+  const trigger = (
+    <DialogTrigger asChild>
+      <Button
+        variant={isOffer ? "default" : "outline"}
+        size="lg"
+        className={isOffer ? "h-11" : "self-start"}
+      >
+        <TrendingUp aria-hidden />
+        {isPromoted ? "Zviditelnit akci · Topováno" : "Zviditelnit akci"}
+      </Button>
+    </DialogTrigger>
+  )
   const tabs: { value: VisibilityTab; label: string }[] =
     defaultTab === "promotion"
       ? [
@@ -97,16 +116,17 @@ export function TopEventDialog({
       open={isOpen}
       onOpenChange={onOpenChange}
     >
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="lg"
-          className="self-start"
+      {isOffer ? (
+        <PlusOffer
+          icon={TrendingUp}
+          title={`Chybí ${peopleLabel(missingToMin)} do minima`}
+          actions={trigger}
         >
-          <TrendingUp aria-hidden />
-          {isPromoted ? "Zviditelnit akci · Topováno" : "Zviditelnit akci"}
-        </Button>
-      </DialogTrigger>
+          {plans.data ? `${promotionWhoSentence(plans.data.promotionRadiusKm)}.` : null}
+        </PlusOffer>
+      ) : (
+        trigger
+      )}
       <DialogContent className={PURCHASE_DIALOG_CLASS}>
         {isOpen ? (
           <VisibilityTabs

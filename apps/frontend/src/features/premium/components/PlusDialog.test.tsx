@@ -136,7 +136,9 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
     // the page refreshes only once the dialog closes: its refresh would remove „Zaplaceno“
     expect(onPaid).not.toHaveBeenCalled()
-    expect(screen.getByText("Plus máš do 7. 1. 2027. Zbývají 3 topování.")).toBeVisible()
+    expect(
+      screen.getByText("Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 propagace."),
+    ).toBeVisible()
 
     await userEvent.click(screen.getByRole("button", { name: "Hledat dál" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())

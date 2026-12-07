@@ -177,12 +177,12 @@ export const promotionsLeftLabel = (total: number): string => {
 }
 
 /**
- * After paying, what the purchase gave: „Plus máš do 7. 1. 2027. Zbývají 3 topování.“ The same
+ * After paying, what the purchase gave: „Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 propagace.“ The same
  * words on /platba and in the HobbyHub Plus dialog.
  */
 export const paidSentence = (product: Product, premium: PremiumStatus): string =>
   isPlusProduct(product) && premium.plusValidUntil
-    ? `Plus máš do ${formatPlanDay(premium.plusValidUntil)}. ${toppingsLeftLabel(premium.toppings.total)}.`
+    ? `Plus máš do ${formatPlanDay(premium.plusValidUntil)}. ${toppingsLeftLabel(premium.toppings.total)}. ${promotionsLeftLabel(premium.promotions.total)}.`
     : product === "promotion"
       ? `${promotionsLeftLabel(premium.promotions.total)}.`
       : `${toppingsLeftLabel(premium.toppings.total)}.`

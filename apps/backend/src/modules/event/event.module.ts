@@ -8,6 +8,7 @@ import { EventsController } from './controllers/events.controller';
 import { GroupEventsController } from './controllers/group-events.controller';
 import { MyEventsController } from './controllers/my-events.controller';
 import { EventRepository } from './repositories/event.repository';
+import { EventPreviewCardService } from './services/event-preview-card.service';
 import { EventsService } from './services/events.service';
 
 @Module({
@@ -23,7 +24,7 @@ import { EventsService } from './services/events.service';
     PremiumModule,
   ],
   controllers: [EventsController, GroupEventsController, MyEventsController],
-  providers: [EventsService, EventRepository],
+  providers: [EventsService, EventRepository, EventPreviewCardService],
   exports: [EventsService, EventRepository],
 })
 export class EventModule {}

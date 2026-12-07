@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { ChevronDown, ChevronRight, Link2, Mail, Share, UserPlus } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import { ACTION_ROW_CLASS, ActionRowContent } from "@/components/ActionRow/ActionRow"
 import { shareLink } from "@/components/ShareLinkButton/ShareLinkButton"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -31,7 +32,7 @@ import { useNow } from "@/features/groups/hooks/useNow"
  * The lists live in the dialogs, not on the page. It always starts closed, also as the alone
  * admin's next step (uživatelka 5. 12.).
  */
-export function GroupInviteMenu({ group }: { group: GroupDetail }) {
+export function GroupInviteMenu({ group, isRow = false }: { group: GroupDetail; isRow?: boolean }) {
   const [isOpen, setIsOpen] = useState(false)
   const [dialog, setDialog] = useState<"links" | "email" | null>(null)
   const links = useQuery(groupInviteLinksQueryOptions(group.id))
@@ -48,17 +49,23 @@ export function GroupInviteMenu({ group }: { group: GroupDetail }) {
       className="flex flex-col"
     >
       <CollapsibleTrigger asChild>
+        {/* among the group's actions a row (N39); the alone admin's next step an outline */}
         <Button
-          variant="outline"
-          size="lg"
-          className="h-11 w-full justify-start"
+          variant={isRow ? "ghost" : "outline"}
+          size={isRow ? undefined : "lg"}
+          className={isRow ? ACTION_ROW_CLASS : "h-11 w-full justify-start"}
         >
-          <UserPlus />
-          <span className="flex-1 text-left">Pozvat do skupiny</span>
-          <ChevronDown
-            aria-hidden
-            className={cn("transition-transform", isOpen && "rotate-180")}
-          />
+          <ActionRowContent
+            icon={UserPlus}
+            trailing={
+              <ChevronDown
+                aria-hidden
+                className={cn("size-4 transition-transform", isOpen && "rotate-180")}
+              />
+            }
+          >
+            Pozvat do skupiny
+          </ActionRowContent>
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent>
