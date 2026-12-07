@@ -272,8 +272,10 @@ function Panel({ home, isSignedIn, localities, now }: SectionsContext & { isSign
   return (
     <EmptyMissingOnePanel
       hasOtherEvents={home.sections.some((section) => "events" in section)}
-      // the locality has nothing to join (isWidened): there may be events, just none to join
-      isNothingToJoin={home.isWidened}
+      // the locality has nothing to join (isWidened): there may be events, just none to join;
+      // all of Czechia isn't widened, its own events and full ones still count (QA-A224)
+      isNothingToJoin={home.isWidened || (home.locality === null && home.hasLocalityEvents)}
+      isWholeCountry={home.locality === null}
       isSignedIn={isSignedIn}
       eventsSearch={listSearch(home, localities)}
     />

@@ -143,6 +143,8 @@ type EmptyPanelProps = {
    * review #321): the panel then says the former.
    */
   isNothingToJoin?: boolean
+  /** All of Czechia, no locality: „V Česku“, there is no okolí to speak of (QA-A224). */
+  isWholeCountry?: boolean
   isSignedIn: boolean
   /** /akce of the page's locality. */
   eventsSearch: Record<string, string | undefined>
@@ -156,9 +158,11 @@ type EmptyPanelProps = {
 export function EmptyMissingOnePanel({
   hasOtherEvents,
   isNothingToJoin = false,
+  isWholeCountry = false,
   isSignedIn,
   eventsSearch,
 }: EmptyPanelProps) {
+  const where = isWholeCountry ? "V Česku" : "V okolí"
   return (
     <div className={cn(PANEL, "gap-2 px-6 pt-5.5 pb-6")}>
       {hasOtherEvents ? (
@@ -185,13 +189,13 @@ export function EmptyMissingOnePanel({
       ) : (
         <>
           <PanelLabel>
-            {isNothingToJoin ? "V okolí teď není kam se přidat" : "V okolí teď nic není"}
+            {isNothingToJoin ? `${where} teď není kam se přidat` : `${where} teď nic není`}
           </PanelLabel>
           <h2 className="type-feature">Buď první</h2>
           <p className="text-body">
             {isNothingToJoin
-              ? "V okolí teď není akce, kam se dá přidat. Založ vlastní a dej o ní vědět – lidi se přidají."
-              : "V okolí teď žádná akce není. Založ ji a dej o ní vědět – lidi se přidají."}
+              ? `${where} teď není akce, kam se dá přidat. Založ vlastní a dej o ní vědět – lidi se přidají.`
+              : `${where} teď žádná akce není. Založ ji a dej o ní vědět – lidi se přidají.`}
           </p>
           <PanelButton>
             {isSignedIn ? (

@@ -462,6 +462,15 @@ describe("LandingView", () => {
     })
   })
 
+  it("all of Czechia with only one's own or full events: nothing to join, said of Czechia (QA-A224)", async () => {
+    home = { locality: null, sections: [], hasLocalityEvents: true }
+    await renderLanding({ session: "signedIn" })
+
+    expect(await screen.findByText("V Česku teď není kam se přidat")).toBeInTheDocument()
+    expect(screen.queryByText(/V okolí teď/)).toBeNull()
+    expect(screen.queryByText(/žádná akce není/)).toBeNull()
+  })
+
   it("a failed refetch keeps the loaded panel and sections (review #263)", async () => {
     await renderLanding()
     await screen.findByRole("heading", { name: "Tady chybíš" })
