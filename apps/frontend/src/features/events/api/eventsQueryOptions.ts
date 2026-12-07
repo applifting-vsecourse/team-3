@@ -29,6 +29,8 @@ export const eventKeys = {
   // leaving the group changes `membership`, and so the answer
   group: (groupId: string, viewerId: string | null, membership: string | null) =>
     [...eventKeys.lists(), "group", groupId, viewerId, membership] as const,
+  // the cards' bookmark (#80); the viewer's own, so with them
+  savedIds: (viewerId: string) => [...eventKeys.all(), "saved-ids", viewerId] as const,
   details: () => [...eventKeys.all(), "detail"] as const,
   // The viewer is part of the key, and it must stay the user, not just
   // signed-in vs. visitor: whether the names come depends on the viewer's

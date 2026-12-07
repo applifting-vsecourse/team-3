@@ -2,14 +2,16 @@ import { useState, type ReactNode } from "react"
 
 import { ROUTES } from "@/app/routes"
 import { ActivityTag } from "@/components/ActivityTag/ActivityTag"
+import { BandTabs, BandTabsItem } from "@/components/PageBand/BandTabs"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { RatingRow } from "@/components/RatingRow/RatingRow"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { imageUrl } from "@/lib/image"
 import { initials } from "@/lib/initials"
 import { PAGE } from "@/lib/pageLayout"
-import { formatAverage, ratingRolesLabel } from "@/lib/ratingSummary"
+import { formatAverage } from "@/lib/ratingSummary"
 import { cn } from "@/lib/utils"
 
 import {
@@ -22,12 +24,14 @@ import {
 // a shared link has no history: back to the events, as before
 const BACK = { to: ROUTES.events, fallbackLabel: "Všechny akce" } as const
 
+type PublicTab = "o-mne" | "akce" | "hodnoceni"
+
 /**
- * /uzivatele/:userId (#179): who someone is in the band — name, ratings, interests — and
- * below in two columns on desktop (DESIGN.md › Layout) the ratings as a participant, and as
- * an organizer with the past events they organised. Friends (#307, Figma B-07f, B-07g): the
- * friendship's block tops the first column, „Kam jde“ the second — on a phone that is the
- * block under the band and Kam jde before the organised events, as in Figma.
+ * /uzivatele/:userId (#179, N46): who someone is in the band — the name, between friends the
+ * friendship's icon beside it (`bandAction`) — and three tabs on its edge: O mně (what they
+ * wrote, their interests), Akce (Kam jde; the visited and the organised events, two columns on
+ * desktop) and Hodnocení (as a participant and as an organizer). Any other friendship state
+ * (#307, Figma B-07 · Stavy) is a block on top of every tab.
  */
 export function PublicProfileView({
   profile,
@@ -36,7 +40,8 @@ export function PublicProfileView({
   error,
   onRetry,
   renderOrganizedEvent,
-  friendshipAction,
+  blockAction,
+  bandAction,
   renderUpcomingEvent,
   inviteWall,
   report,
@@ -49,21 +54,27 @@ export function PublicProfileView({
   onRetry: () => void
   /** A past event as its card — organised, or visited (#64) — from the events feature (the route puts it in). */
   renderOrganizedEvent: (event: PublicOrganizedEvent) => ReactNode
-  /** The friendship's block by the viewer's relation (Figma B-07 · Stavy), from the friends feature. */
-  friendshipAction?: ReactNode
+  /** The superadmin's „Zablokovat uživatele“ (#68), on top of every tab; the route decides. */
+  blockAction?: ReactNode
+  /** Beside the name in the band: the friendship's icon with its menu (N46), from the friends feature. */
+  bandAction?: ReactNode
   /** An event of Kam jde as its card, from the events feature. */
   renderUpcomingEvent: (event: PublicUpcomingEvent) => ReactNode
   /**
    * A visitor who came through this person's invite (#554): the blurred „Kam jde“ with the way
-   * to sign up, from the invites feature. It takes the friendship block's place at the top (on
-   * a phone right under the band), and Kam jde below then isn't repeated.
+   * to sign up, from the invites feature. It sits at the top of every tab (on a phone right
+   * under the band), and Kam jde below then isn't repeated.
    */
   inviteWall?: ReactNode
-  /** „Nahlásit uživatele“ (#542): quiet, under both columns; the route decides who gets it. */
+  /**
+   * „Nahlásit uživatele“ (#542): quiet, at the bottom of every tab; the route decides who gets
+   * it, and puts it in the friendship's menu instead whenever that has one (N46).
+   */
   report?: ReactNode
   /** „Nahlásit“ under a rating's comment (#67), from the reports feature; the route decides. */
   renderRatingReport?: (rating: PublicProfile["participantRatings"][number]) => ReactNode
 }) {
+  const [tab, setTab] = useState<PublicTab>("o-mne")
   if (isNotFound) {
     return (
       <State title="Profil nenalezen">
@@ -106,8 +117,21 @@ export function PublicProfileView({
     )
   }
 
+  // the invite's wall or the superadmin's block, on top of whichever tab is open
+  const notice =
+    inviteWall ?? (blockAction ? <div className="lg:max-w-105">{blockAction}</div> : null)
+  const tabPanel = cn(PAGE, "gap-12 pb-24")
+  const hasNoRatings =
+    profile.participantSummary.count === 0 &&
+    profile.organizerSummary.count === 0 &&
+    profile.eventSummary.count === 0
+
   return (
-    <>
+    <Tabs
+      value={tab}
+      onValueChange={(value) => setTab(value === "akce" || value === "hodnoceni" ? value : "o-mne")}
+      className="gap-0"
+    >
       <PageBand
         title={<span className="break-words">{profile.nickname}</span>}
         back={BACK}
@@ -118,40 +142,31 @@ export function PublicProfileView({
             photoKey={profile.photoKey}
           />
         }
-        description={ratingRolesLabel({
-          participant: profile.participantSummary,
-          organizer: profile.organizerSummary,
-        })}
+        // #346: the full name only when the API sends it, i.e. the viewer is close to the person,
+        // and not twice when the nickname is the full name (as /profil)
+        description={
+          profile.fullName && profile.fullName !== profile.nickname ? profile.fullName : undefined
+        }
+        action={bandAction}
+        tabs={
+          <BandTabs aria-label="Profil">
+            <BandTabsItem value="o-mne">O mně</BandTabsItem>
+            <BandTabsItem value="akce">Akce</BandTabsItem>
+            <BandTabsItem value="hodnoceni">Hodnocení</BandTabsItem>
+          </BandTabs>
+        }
+      />
+      <TabsContent
+        value="o-mne"
+        className={tabPanel}
       >
-        {/* #346: the full name only when the API sends it, i.e. the viewer is close to the person */}
-        {profile.fullName ? <p className="text-on-hero-muted">{profile.fullName}</p> : null}
+        {notice}
         <section
-          aria-label="Zájmy"
-          className="flex flex-wrap gap-2"
+          className="flex min-w-0 flex-col gap-6"
+          aria-labelledby="about"
         >
-          {profile.interests.length ? (
-            profile.interests.map((interest) => (
-              <ActivityTag
-                key={interest.id}
-                name={interest.name}
-                className="border border-tile-border"
-              />
-            ))
-          ) : (
-            <p className="text-sm text-on-hero-muted">Zájmy zatím nejsou vyplněné.</p>
-          )}
-        </section>
-      </PageBand>
-      {/* two columns on desktop, so no half of the screen stays empty (DESIGN.md › Layout) */}
-      <div className={cn(PAGE, "grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16")}>
-        <div className="flex min-w-0 flex-col gap-12">
-          {inviteWall ??
-            (friendshipAction ? <div className="lg:max-w-105">{friendshipAction}</div> : null)}
           {profile.bio ? (
-            <section
-              className="flex min-w-0 flex-col gap-2"
-              aria-labelledby="about"
-            >
+            <div className="flex flex-col gap-2">
               <h2
                 id="about"
                 className="type-feature"
@@ -160,11 +175,117 @@ export function PublicProfileView({
               </h2>
               {/* written by the person: as they wrote it (DESIGN.md › Copy) */}
               <p className="max-w-2xl break-words whitespace-pre-line">{profile.bio}</p>
-            </section>
-          ) : null}
+            </div>
+          ) : (
+            <h2
+              id="about"
+              className="sr-only"
+            >
+              O mně
+            </h2>
+          )}
+          <div className="flex flex-col gap-3">
+            <h3
+              id="interests"
+              className="text-sm font-semibold"
+            >
+              Koníčky
+            </h3>
+            {profile.interests.length ? (
+              <ul
+                aria-labelledby="interests"
+                className="flex flex-wrap gap-2"
+              >
+                {profile.interests.map((interest) => (
+                  <li key={interest.id}>
+                    <ActivityTag
+                      name={interest.name}
+                      className="border border-tile-border"
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">Zájmy zatím nejsou vyplněné.</p>
+            )}
+          </div>
+        </section>
+        {report}
+      </TabsContent>
+      <TabsContent
+        value="akce"
+        className={tabPanel}
+      >
+        {notice}
+        {/* two columns on desktop, so no half of the screen stays empty (DESIGN.md › Layout) */}
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
+          {inviteWall ? null : (
+            <div className="flex min-w-0 flex-col gap-12">
+              <UpcomingEvents
+                profile={profile}
+                renderUpcomingEvent={renderUpcomingEvent}
+              />
+            </div>
+          )}
+          <div className="flex min-w-0 flex-col gap-12">
+            {profile.pastEvents ? (
+              <section
+                className="flex flex-col gap-4"
+                aria-labelledby="past-events"
+              >
+                <h2
+                  id="past-events"
+                  className="type-feature"
+                >
+                  <span className="highlight-keyword">Navštívené</span> akce
+                </h2>
+                {profile.pastEvents.length ? (
+                  <ul className="grid grid-cols-1 gap-3">
+                    {profile.pastEvents.map((event) => (
+                      <li key={event.id}>{renderOrganizedEvent(event)}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-muted-foreground">Zatím žádná proběhlá veřejná akce.</p>
+                )}
+              </section>
+            ) : null}
+            {profile.organizedEvents.length ? (
+              <section
+                className="flex flex-col gap-4"
+                aria-labelledby="organized-events"
+              >
+                <h2
+                  id="organized-events"
+                  className="type-feature"
+                >
+                  <span className="highlight-keyword">Pořádané</span> akce
+                </h2>
+                {/* grid-cols-1 = minmax(0, 1fr): a long title truncates instead of widening the column */}
+                <ul className="grid grid-cols-1 gap-3">
+                  {profile.organizedEvents.map((event) => (
+                    <li key={event.id}>{renderOrganizedEvent(event)}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
+        </div>
+        {report}
+      </TabsContent>
+      <TabsContent
+        value="hodnoceni"
+        className={tabPanel}
+      >
+        {notice}
+        {/* nothing to show yet: one line, as the band said it before (#528) */}
+        {hasNoRatings ? <p className="text-muted-foreground">Zatím bez hodnocení.</p> : null}
+        <div
+          className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16"
+          hidden={hasNoRatings}
+        >
           <section
             className="flex min-w-0 flex-col gap-4"
-            // nothing to show yet: the band says „zatím bez hodnocení“ once (#528)
             hidden={profile.participantSummary.count === 0}
             aria-labelledby="participant-ratings"
           >
@@ -196,36 +317,6 @@ export function PublicProfileView({
               </p>
             ) : null}
           </section>
-          {profile.pastEvents ? (
-            <section
-              className="flex flex-col gap-4"
-              aria-labelledby="past-events"
-            >
-              <h2
-                id="past-events"
-                className="type-feature"
-              >
-                <span className="highlight-keyword">Navštívené</span> akce
-              </h2>
-              {profile.pastEvents.length ? (
-                <ul className="grid grid-cols-1 gap-3">
-                  {profile.pastEvents.map((event) => (
-                    <li key={event.id}>{renderOrganizedEvent(event)}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-muted-foreground">Zatím žádná proběhlá veřejná akce.</p>
-              )}
-            </section>
-          ) : null}
-        </div>
-        <div className="flex min-w-0 flex-col gap-12">
-          {inviteWall ? null : (
-            <UpcomingEvents
-              profile={profile}
-              renderUpcomingEvent={renderUpcomingEvent}
-            />
-          )}
           <section
             className="flex flex-col gap-4"
             hidden={profile.organizerSummary.count === 0 && profile.eventSummary.count === 0}
@@ -255,29 +346,10 @@ export function PublicProfileView({
               Hodnocení se vztahuje k osobně pořádaným akcím.
             </p>
           </section>
-          {profile.organizedEvents.length ? (
-            <section
-              className="flex flex-col gap-4"
-              aria-labelledby="organized-events"
-            >
-              <h2
-                id="organized-events"
-                className="type-feature"
-              >
-                <span className="highlight-keyword">Pořádané</span> akce
-              </h2>
-              {/* grid-cols-1 = minmax(0, 1fr): a long title truncates instead of widening the column */}
-              <ul className="grid grid-cols-1 gap-3">
-                {profile.organizedEvents.map((event) => (
-                  <li key={event.id}>{renderOrganizedEvent(event)}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
         </div>
-        {report ? <div className="lg:col-span-2">{report}</div> : null}
-      </div>
-    </>
+        {report}
+      </TabsContent>
+    </Tabs>
   )
 }
 

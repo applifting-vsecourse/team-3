@@ -57,6 +57,8 @@ describe('NotificationModule', () => {
       organizerUserId: 'u1',
       _count: { participations: 1 },
     } as never);
+    // nobody saved it (#80)
+    prisma.savedEvent.findMany.mockResolvedValue([]);
     prisma.participation.findMany.mockResolvedValue([
       { user: { id: 'u2', name: 'Jana', email: 'jana@example.com' } },
     ] as never);

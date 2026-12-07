@@ -8,6 +8,7 @@ import { NotificationsController } from './controllers/notifications.controller'
 import { EventReminderRepository } from './repositories/event-reminder.repository';
 import { ExpiredRequestRepository } from './repositories/expired-request.repository';
 import { NotificationCenterRepository } from './repositories/notification-center.repository';
+import { NotificationCleanupRepository } from './repositories/notification-cleanup.repository';
 import { NotificationRepository } from './repositories/notification.repository';
 import { PromotionNotificationRepository } from './repositories/promotion-notification.repository';
 import { RatingInvitationRepository } from './repositories/rating-invitation.repository';
@@ -15,6 +16,7 @@ import { EmailUnsubscribeService } from './services/email-unsubscribe.service';
 import { EventReminderService } from './services/event-reminder.service';
 import { ExpiredRequestService } from './services/expired-request.service';
 import { NotificationCenterService } from './services/notification-center.service';
+import { NotificationCleanupService } from './services/notification-cleanup.service';
 import { NotificationService } from './services/notification.service';
 import { PromotionNotificationService } from './services/promotion-notification.service';
 import { RatingInvitationService } from './services/rating-invitation.service';
@@ -33,6 +35,8 @@ import { RatingInvitationService } from './services/rating-invitation.service';
     NotificationCenterService,
     NotificationCenterRepository,
     EmailUnsubscribeService,
+    NotificationCleanupService,
+    NotificationCleanupRepository,
     NotificationService,
     NotificationRepository,
     RatingInvitationService,
