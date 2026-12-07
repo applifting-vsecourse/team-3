@@ -176,7 +176,9 @@ describe("DirectoryView (#353)", () => {
 
     const panel = await screen.findByRole("complementary", { name: "Detail" })
     expect(
-      await within(panel).findByText(/Akci obnov, až ho odblokuješ, jinak ji nebude mít kdo spravovat/),
+      await within(panel).findByText(
+        /Akci obnov, až ho odblokuješ, jinak ji nebude mít kdo spravovat/,
+      ),
     ).toBeInTheDocument()
     responses["admin/events/e1"] = eventDetail
   })
