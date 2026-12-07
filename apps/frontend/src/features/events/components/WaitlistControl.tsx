@@ -16,7 +16,7 @@ export type WaitlistActions = {
 }
 
 type WaitlistControlProps = WaitlistActions & {
-  event: Pick<EventDetail, "isOnWaitlist">
+  event: Pick<EventDetail, "isOnWaitlist" | "approvalMode">
 }
 
 /**
@@ -56,7 +56,10 @@ export function WaitlistControl({ event, isPending, onJoin, onLeave }: WaitlistC
         >
           <StatusBadge status={{ kind: "waitlisted" }} />
           <span className="text-muted-foreground">
-            Až se místo uvolní, dáme ti vědět. Dostane ho, kdo se přihlásí první.
+            Až se místo uvolní, dáme ti vědět.{" "}
+            {event.approvalMode === "approval"
+              ? "Pak pošleš žádost a rozhodne organizátor."
+              : "Dostane ho, kdo se přihlásí první."}
           </span>
         </p>
         <Button

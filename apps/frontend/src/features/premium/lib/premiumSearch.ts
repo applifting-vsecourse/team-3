@@ -26,6 +26,8 @@ export const eventDetailSearchSchema = z.object({
   propagovat: z.literal(1).optional().catch(undefined),
   /** QA-A008: back from signing in at a full event, the visitor goes on its waitlist. */
   cekat: z.literal(1).optional().catch(undefined),
+  /** Just published (N26): the detail opens „Akce je venku“; the form's redirect sets it. */
+  zverejneno: z.literal(1).optional().catch(undefined),
 })
 export type EventDetailSearch = z.infer<typeof eventDetailSearchSchema>
 

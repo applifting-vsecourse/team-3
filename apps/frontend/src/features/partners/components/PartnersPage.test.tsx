@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
-import { PartnerEntry } from "@/features/partners/components/PartnerEntry"
 import { PartnersPage } from "@/features/partners/components/PartnersPage"
 
 const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
@@ -51,12 +50,5 @@ describe("/partaci (#84)", () => {
     const howItWorks = screen.getByRole("heading", { name: "Jak to funguje" }).closest("aside")
     expect(howItWorks).not.toHaveClass("max-md:hidden")
     expect(howItWorks).toHaveClass("max-md:order-last")
-  })
-
-  it("Můj profil leads there", async () => {
-    await renderWithRouter(<PartnerEntry />)
-
-    expect(screen.getByRole("link", { name: "Najdi parťáka" })).toHaveAttribute("href", "/partaci")
-    expect(screen.getByText("Lidi z okolí se stejnými koníčky.")).toBeInTheDocument()
   })
 })

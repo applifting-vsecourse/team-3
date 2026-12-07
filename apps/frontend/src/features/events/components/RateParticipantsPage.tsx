@@ -39,6 +39,7 @@ import {
   type ParticipantRatingsRefusal,
 } from "@/features/events/api/ratingSchemas"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
+import { RATE_CRUMBS } from "@/features/events/components/RateEventPage"
 import { RatingExplained } from "@/features/events/components/RatingExplained"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useRateParticipants } from "@/features/events/hooks/useRateParticipants"
@@ -97,6 +98,7 @@ export function RateParticipantsPage({ eventId, viewerId, onSaved }: RatePartici
         // Figma D-05d: „Volejbal na Letné · Po 19. 10. · Sportovní areál Letná, Praha 7 · …“
         description={event ? ratingBandLine(event) : undefined}
         back={back}
+        breadcrumbs={RATE_CRUMBS}
         // a form: on a phone one bar with the arrow and the title (Figma D-05, Header/Sub)
         isCompactOnMobile
       />

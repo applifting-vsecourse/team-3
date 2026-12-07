@@ -43,6 +43,7 @@ export class NotificationRepository {
         offAppCount: true,
         organizerUserId: true,
         emailOnJoin: true,
+        approvalMode: true,
         _count: {
           select: { participations: { where: { status: 'approved' } } },
         },
@@ -136,6 +137,61 @@ export class NotificationRepository {
       orderBy: { id: 'asc' },
     });
     return participations.map((participation) => participation.user);
+  }
+
+  /**
+   * Who saved the event for later (#80, PO-07 #546), except `exceptUserId` (who changed or
+   * cancelled it), while they may still see it: a members-only event only for its organizer and
+   * the group's active members, nobody the group blocked, as Moje › Uložené lists it. A bookmark gets the upozornění in
+   * the centre, not an e-mail.
+   */
+  async findSaverIds(eventId: string, exceptUserId: string): Promise<string[]> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { visibility: true, organizerUserId: true, groupId: true },
+    });
+    if (!event) return [];
+    const saved = await this.prisma.savedEvent.findMany({
+      where: {
+        eventId,
+        userId: { not: exceptUserId },
+        user: {
+          ...deliverable,
+          // a group that blocked them shows them none of its events (#63)
+          ...(event.groupId
+            ? {
+                groupMemberships: {
+                  none: { groupId: event.groupId, status: 'blocked' as const },
+                },
+              }
+            : {}),
+        },
+        ...(event.visibility === 'members'
+          ? {
+              OR: [
+                { userId: event.organizerUserId },
+                ...(event.groupId
+                  ? [
+                      {
+                        user: {
+                          groupMemberships: {
+                            some: {
+                              groupId: event.groupId,
+                              status: 'active' as const,
+                            },
+                          },
+                        },
+                      },
+                    ]
+                  : []),
+              ],
+            }
+          : {}),
+      },
+      select: { userId: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return saved.map(({ userId }) => userId);
   }
 
   /**
