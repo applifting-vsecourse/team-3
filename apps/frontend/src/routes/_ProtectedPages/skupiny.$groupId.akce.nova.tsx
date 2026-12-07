@@ -109,7 +109,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             <EventForm
               hasRequestEmailsOff={hasRequestEmailsOff}
               catalog={catalog}
-              offer={<FormToppingOffer />}
+              offer={user ? <FormToppingOffer viewerId={user.id} /> : undefined}
               group={{
                 id: group.id,
                 name: group.name,

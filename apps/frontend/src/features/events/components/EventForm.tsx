@@ -497,6 +497,8 @@ export function EventForm({
   })
   const endHint = nextDayEndHint(watchedDay, watchedStart, watchedEnd)
   const priceKind = useWatch({ control: form.control, name: "priceKind" })
+  // a members-only event never shows in the lists a topping lifts (review #599)
+  const visibility = useWatch({ control: form.control, name: "visibility" })
   const [didChangeLocality, setDidChangeLocality] = useState(false)
   const [isPickingLocality, setIsPickingLocality] = useState(false)
   const selectedLocality = catalog.localities.find((l) => l.id === localityId)
@@ -1321,7 +1323,9 @@ export function EventForm({
         </div>
 
         {/* N15b: in the left column's width on desktop, as Figma D-01d */}
-        {offer ? <div className="md:max-w-[calc(50%-1.5rem)]">{offer}</div> : null}
+        {offer && visibility !== "members" ? (
+          <div className="md:max-w-[calc(50%-1.5rem)]">{offer}</div>
+        ) : null}
 
         <Button
           type="submit"

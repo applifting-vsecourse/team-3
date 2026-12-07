@@ -20,12 +20,27 @@ const plans = {
   friendRequestsPerDay: { free: 20, plus: 50 },
 }
 
+const status = (plan: "free" | "plus", total: number) => ({
+  plan,
+  plusValidUntil: null,
+  toppings: { fromPlan: plan === "plus" ? total : 0, purchased: 0, total, refillsAt: null },
+  promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+})
+/** GET /api/premium/plans and /api/premium/me, as the URL asks. */
+const serve = (me: unknown) =>
+  api.get.mockImplementation((url: string) => ({
+    json: () => Promise.resolve(url === "premium/me" ? me : plans),
+  }))
+
 describe("FormToppingOffer (N15b)", () => {
   it("says what topping does and costs, with the API's prices, and leads to Plus", async () => {
-    api.get.mockReturnValue({ json: () => Promise.resolve(plans) })
+    serve(status("free", 0))
     await renderWithRouter(
       <QueryClientProvider client={new QueryClient()}>
-        <FormToppingOffer isEnabled />
+        <FormToppingOffer
+          viewerId="jakub"
+          isEnabled
+        />
       </QueryClientProvider>,
     )
 
@@ -37,11 +52,33 @@ describe("FormToppingOffer (N15b)", () => {
     expect(screen.getByRole("link", { name: "Co umí Plus" })).toHaveAttribute("href", "/tarify")
   })
 
+  it("with Plus: how many toppings are left, no price and no way to Plus (review #599)", async () => {
+    serve(status("plus", 2))
+    await renderWithRouter(
+      <QueryClientProvider client={new QueryClient()}>
+        <FormToppingOffer
+          viewerId="jakub"
+          isEnabled
+        />
+      </QueryClientProvider>,
+    )
+
+    const offer = await screen.findByRole("region", { name: "Chceš, aby ji vidělo víc lidí?" })
+    expect(offer).toHaveTextContent(
+      "Po zveřejnění ji můžeš topovat: 3 dny bude první v seznamu akcí ve své lokalitě a na úvodní stránce. Zbývají 2 topování.",
+    )
+    expect(offer).not.toHaveTextContent(/Kč/)
+    expect(screen.queryByRole("link", { name: "Co umí Plus" })).not.toBeInTheDocument()
+  })
+
   it("nothing while the paid plan is off", async () => {
     api.get.mockClear()
     const { container } = await renderWithRouter(
       <QueryClientProvider client={new QueryClient()}>
-        <FormToppingOffer isEnabled={false} />
+        <FormToppingOffer
+          viewerId="jakub"
+          isEnabled={false}
+        />
       </QueryClientProvider>,
     )
 

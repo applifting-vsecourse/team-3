@@ -387,6 +387,7 @@ function EventDetailPage() {
                   />
                   {/* N26: just published — „Akce je venku“, share it or top it */}
                   <PublishedDialog
+                    viewerId={event.organizer.id}
                     isOpen={zverejneno === 1 && viewerId === event.organizer.id}
                     onClose={() =>
                       void navigate({

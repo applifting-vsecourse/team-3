@@ -21,10 +21,23 @@ const plans = {
   friendRequestsPerDay: { free: 20, plus: 50 },
 }
 
+const status = (plan: "free" | "plus", total: number) => ({
+  plan,
+  plusValidUntil: null,
+  toppings: { fromPlan: plan === "plus" ? total : 0, purchased: 0, total, refillsAt: null },
+  promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+})
+/** GET /api/premium/plans and /api/premium/me, as the URL asks. */
+const serve = (me: unknown) =>
+  api.get.mockImplementation((url: string) => ({
+    json: () => Promise.resolve(url === "premium/me" ? me : plans),
+  }))
+
 const renderDialog = (onTop?: () => void) =>
   renderWithRouter(
     <QueryClientProvider client={new QueryClient()}>
       <PublishedDialog
+        viewerId="jakub"
         isOpen
         onClose={() => undefined}
         share={<button type="button">Sdílet odkaz</button>}
@@ -35,7 +48,7 @@ const renderDialog = (onTop?: () => void) =>
 
 describe("PublishedDialog (N26)", () => {
   it("„Akce je venku“: share it, and topping with its price from the API", async () => {
-    api.get.mockReturnValue({ json: () => Promise.resolve(plans) })
+    serve(status("free", 0))
     const onTop = vi.fn()
     await renderDialog(onTop)
 
@@ -44,6 +57,17 @@ describe("PublishedDialog (N26)", () => {
     await userEvent.click(await within(dialog).findByRole("button", { name: /^Topovat za 49/ }))
     expect(onTop).toHaveBeenCalledOnce()
     expect(dialog).toHaveTextContent("Když se do 2 dnů nenaplní, můžeš ji topovat – 3 dny první")
+  })
+
+  it("with toppings left (Plus): topping without a price (review #599)", async () => {
+    serve(status("plus", 3))
+    const onTop = vi.fn()
+    await renderDialog(onTop)
+
+    const dialog = screen.getByRole("dialog", { name: "Akce je venku" })
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Topovat akci" }))
+    expect(onTop).toHaveBeenCalledOnce()
+    expect(within(dialog).queryByRole("button", { name: /Kč/ })).not.toBeInTheDocument()
   })
 
   it("without topping (the plan off, not the organizer's to top): only sharing", async () => {

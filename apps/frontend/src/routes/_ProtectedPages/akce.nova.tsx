@@ -97,7 +97,7 @@ function NewEventPage() {
             <EventForm
               hasRequestEmailsOff={hasRequestEmailsOff}
               catalog={catalog}
-              offer={<FormToppingOffer />}
+              offer={user ? <FormToppingOffer viewerId={user.id} /> : undefined}
               initialValues={
                 copy.values ?? (startLocality ? { localityId: startLocality.id } : undefined)
               }

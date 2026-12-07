@@ -11,28 +11,39 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
+import {
+  plansQueryOptions,
+  premiumStatusQueryOptions,
+} from "@/features/premium/api/premiumQueryOptions"
 import { formatPrice, toppingDaysLabel } from "@/features/premium/lib/premiumCopy"
 
 /**
  * Right after „Zveřejnit akci“ (N26, Figma Po zveřejnění akce; it used to be a toast): the new
  * event's detail opens with this dark dialog — „Akce je venku“, send the link to the people, and
  * when it doesn't fill, topping. `share` is the page's share button; `onTop` (only where topping
- * is allowed, as `EventTopping`) opens the topping dialog. Without it, only sharing.
+ * is allowed, as `EventTopping`) opens the topping dialog. Without it, only sharing. Who has
+ * toppings left (Plus, or bought) tops without a price on the button (review #599).
  */
 export function PublishedDialog({
   isOpen,
   onClose,
   share,
   onTop,
+  viewerId,
 }: {
+  viewerId: string
   isOpen: boolean
   onClose: () => void
   share: ReactNode
   onTop?: () => void
 }) {
   const plans = useQuery({ ...plansQueryOptions(), enabled: isOpen && onTop !== undefined })
-  const topping = onTop && plans.data ? plans.data : null
+  const status = useQuery({
+    ...premiumStatusQueryOptions(viewerId),
+    enabled: isOpen && onTop !== undefined,
+  })
+  const topping = onTop && plans.data && status.data ? plans.data : null
+  const hasToppings = (status.data?.toppings.total ?? 0) > 0
   return (
     <Dialog
       open={isOpen}
@@ -64,7 +75,7 @@ export function PublishedDialog({
               className="h-11"
               onClick={onTop}
             >
-              Topovat za {formatPrice(topping.prices.topping)}
+              {hasToppings ? "Topovat akci" : `Topovat za ${formatPrice(topping.prices.topping)}`}
             </Button>
           ) : null}
         </div>
