@@ -264,9 +264,13 @@ describe("EventDetailView", () => {
       <EventDetailView event={anEventDetail({ status: "hidden", hiddenWithGroup: true })} />,
     )
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Deaktivovaná je i její skupina, takže akci teď obnovit nejde. Skupinu obnovíš v historii zásahů.",
-    )
+    // a state, not an error: read in its place, no role=alert (QA-A174)
+    expect(
+      screen.getByText(
+        "Deaktivovaná je i její skupina, takže akci teď obnovit nejde. Skupinu obnovíš v historii zásahů.",
+        { exact: false },
+      ),
+    ).toBeInTheDocument()
   })
 
   it("a published event has no such notice", async () => {
