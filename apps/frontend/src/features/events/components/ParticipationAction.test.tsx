@@ -662,9 +662,10 @@ describe("ParticipationAction", () => {
     )
 
     expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
-    // they decide the requests, so no request to themselves: „Přijdu“ outline beside the step
+    // they decide the requests, so no request to themselves: „Jdu taky“ outline beside the step,
+    // as the organizer's (N39)
     expect(screen.queryByRole("button", { name: "Poslat žádost" })).toBeNull()
-    const join = screen.getByRole("button", { name: "Přijdu" })
+    const join = screen.getByRole("button", { name: "Jdu taky" })
     expect(join).toHaveAttribute("data-variant", "outline")
     await userEvent.click(join)
     expect(onJoin).toHaveBeenCalledOnce()
