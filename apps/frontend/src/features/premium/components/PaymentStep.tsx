@@ -111,6 +111,7 @@ export function PaymentStep({
             plans={plans.data}
             plusValidUntil={plusValidUntil}
             onPlusProductChange={onPlusProductChange}
+            isPaying={pay.isPending}
           />
           <PaymentForm
             amount={plans.data.prices[product]}
@@ -137,11 +138,14 @@ function Summary({
   plans,
   plusValidUntil,
   onPlusProductChange,
+  isPaying,
 }: {
   product: Product
   plans: Plans
   plusValidUntil: Date | null
   onPlusProductChange?: (product: PlusProduct) => void
+  /** While paying the period stays as it is: the payment is for the one picked (review #727, as #669 on /platba). */
+  isPaying: boolean
 }) {
   const sentence = isPlusProduct(product)
     ? plusMonthSentence(plusValidUntil, product)
@@ -155,6 +159,8 @@ function Summary({
           value={product}
           onChange={onPlusProductChange}
           saving={plusYearSavingLabel(plans.prices)}
+          yearPrice={formatPrice(plans.prices.plus_year)}
+          isDisabled={isPaying}
         />
       ) : null}
       <p className="type-card-heading">{PRODUCT_NAMES[product]}</p>
