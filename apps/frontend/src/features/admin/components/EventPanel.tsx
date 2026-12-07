@@ -42,6 +42,22 @@ type EventPanelProps = {
 }
 
 /**
+ * Restoring a blocked organizer's event leaves an event nobody runs: the organizer can't sign in
+ * (review #676, README: actions come back one by one after unblocking). Shown beside the
+ * intervention wherever it is: in Zásah, or in the reports' decision.
+ */
+function BlockedOrganizerNote({ event }: { event: AdminEventDetail }) {
+  if (!event.organizerBlocked) return null
+  return (
+    <p className="text-sm text-muted-foreground">
+      {event.status === "hidden"
+        ? "Organizátor je zablokovaný. Akci obnov, až ho odblokuješ, jinak ji nebude mít kdo spravovat."
+        : "Organizátor je zablokovaný."}
+    </p>
+  )
+}
+
+/**
  * An event's panel in „Akce a lidé“ (#353, Figma S-02d): the facts, who organizes it, the open
  * reports with what people wrote, the intervention and its history. With open reports on a
  * published event the intervention is their decision, as in Nahlášení (#71): it answers them all.
@@ -145,13 +161,17 @@ export function EventPanel({ viewerId, eventId, search, actions }: EventPanelPro
                       ? "nahlášení"
                       : `všechna ${event.reports.length} nahlášení`}
                   </p>
+                  <BlockedOrganizerNote event={event} />
                   {actions(event)}
                 </div>
               ) : null}
             </PanelSection>
           ) : null}
           {event.status === "cancelled" || hasReportDecision ? null : (
-            <PanelSection title="Zásah">{actions(event)}</PanelSection>
+            <PanelSection title="Zásah">
+              <BlockedOrganizerNote event={event} />
+              {actions(event)}
+            </PanelSection>
           )}
           <PanelSection title="Historie zásahů">
             <InterventionHistory

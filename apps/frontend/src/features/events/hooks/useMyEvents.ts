@@ -63,8 +63,8 @@ export function usePastEvents(viewerId: string) {
 }
 
 /**
- * Uložené (PO-07, #546): the events I saved for later that are still ahead or going on,
- * soonest first; past and cancelled ones drop out on the server.
+ * Uložené (PO-07, #546): the events I saved for later, those still ahead the soonest first, then
+ * past and cancelled ones the latest first (#80).
  */
 export function useSavedEvents(viewerId: string) {
   return useMyEvents("saved", viewerId)

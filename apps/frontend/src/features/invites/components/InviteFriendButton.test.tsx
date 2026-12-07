@@ -32,7 +32,7 @@ const show = () =>
     </QueryClientProvider>,
   )
 
-describe("„Pozvi kamaráda“ in the band of Můj profil (#554)", () => {
+describe("„Pozvi kamaráda“ on Můj profil (#554, N46)", () => {
   const share = vi.fn()
   const writeText = vi.fn()
 

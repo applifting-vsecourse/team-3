@@ -1,7 +1,7 @@
-import type { ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react"
 
 import { BackLink, type BackLinkProps } from "@/components/BackLink/BackLink"
-import { LogoMark } from "@/components/Logo/Logo"
+import { Breadcrumbs, type Crumb } from "@/components/Breadcrumbs/Breadcrumbs"
 import { cn } from "@/lib/utils"
 
 type PageBandProps = {
@@ -9,31 +9,32 @@ type PageBandProps = {
   /** One supporting line (Figma Body/Intro). */
   description?: ReactNode
   /**
-   * `section` – a top-level page (Akce, Skupiny, Moje akce): the logo mark before the title
-   * and on desktop the big logo motif. `sub` – a page under one of them (detail, form,
+   * `section` – a top-level page (Akce, Skupiny, Moje akce): the logo motif rising from the
+   * band's bottom edge, no logo by the title — the header has it right above (Verča 5. 12.). `sub` – a page under one of them (detail, form,
    * management, account): a back link instead of the mark. `hero` – the landing page: the
    * Hero-size title and its line, with the motif. `detail` – an event's detail (Figma A-05,
    * A-05d): as `sub` with the motif; on a phone the page puts its own bar and the photo above
    * the band, so the back link and the line show from `md` only.
    */
   variant?: "section" | "sub" | "hero" | "detail"
-  /** `section`: „Plná parta“ where the page is about the groups you are in (Figma A-07, C-01). */
-  isMarkFull?: boolean
   /**
-   * `section`: false leaves out the logo mark before the title and the phone's corner motif;
-   * the desktop's big motif stays — Správa HobbyHubu (Figma S-01–S-03 and their phone frames,
-   * Popis obrazovky: „u nadpisu pásu bez loga“).
+  /**
+   * `section`: false leaves out the phone's corner motif; the desktop's motif stays — Správa
+   * HobbyHubu (Figma S-02, S-02u, review #353).
    */
-  hasMark?: boolean
+  hasCornerMotif?: boolean
   /**
-   * `section`: the tabs run under the big motif on desktop (/akce, six quick picks), so it
-   * rises from the tabs' top line instead of the band's bottom edge (#298). With an action
-   * beside the title too (/akce, #420), the lifted motif moves left of the button
-   * (`LogoMotif` › `hasAction`), so the ring never reaches it — keep both.
+   * `section`: the tabs run under the motif on desktop (/akce, six quick picks), so it rises
+   * from the tabs' top line instead of the band's bottom edge (#298).
    */
   isMotifAboveTabs?: boolean
   /** `sub`, `detail`: where the arrow leads. */
   back?: Omit<BackLinkProps, "isIconOnlyOnMobile">
+  /**
+   * `sub`, `detail`: the pages above this one (N27), in place of the back link. A detail shows
+   * them on a phone too, over the activity; a compact band's phone bar keeps its arrow.
+   */
+  breadcrumbs?: Crumb[]
   /**
    * `sub`: on a phone only the arrow and the title in one bar (Figma Header/Sub) — forms
    * and management, where the content should start right away.
@@ -46,7 +47,7 @@ type PageBandProps = {
   isPlainOnMobile?: boolean
   /** Above the title, e.g. the activity of an event (Figma A-05d). */
   eyebrow?: ReactNode
-  /** Before the title where a section page has the logo mark, e.g. the avatar on /profil (#178). */
+  /** Before the title, e.g. the avatar on /profil (#178). */
   leading?: ReactNode
   /**
    * The page's one main action, beside the title on desktop (Založit akci, Založit skupinu); a
@@ -56,6 +57,12 @@ type PageBandProps = {
   action?: ReactNode
   /** Tabs on the band's bottom edge (BandTabs), or what follows the title (the „Koná se“ stamp). */
   children?: ReactNode
+  /**
+   * `sub`: tabs on the band's bottom edge (BandTabs) — a profile's O mně / Přátelé / Hodnocení
+   * (N46). The band then has the motif as a detail does (desktop from xl, a phone's corner) and
+   * no room under the tabs.
+   */
+  tabs?: ReactNode
   /**
    * `hero`: beside the title, its line and the children on desktop, under them on a phone —
    * the landing page's panel „Teď chybí jeden“ (Figma A-01, A-01d).
@@ -72,16 +79,17 @@ export function PageBand({
   title,
   description,
   variant = "sub",
-  isMarkFull = false,
-  hasMark = true,
+  hasCornerMotif = true,
   isMotifAboveTabs = false,
   back,
+  breadcrumbs,
   isCompactOnMobile = false,
   isPlainOnMobile = false,
   eyebrow,
   leading,
   action,
   children,
+  tabs,
   aside,
 }: PageBandProps) {
   const isSection = variant === "section"
@@ -89,15 +97,27 @@ export function PageBand({
   const isDetail = variant === "detail"
   // a section's children are the tabs on the band's bottom edge (BandTabs)
   const hasTabs = isSection && children != null
+  // a profile's tabs (N46)
+  const hasSubTabs = tabs != null
   // /akce (#420): an action beside the title and tabs under the lifted motif. It decides three
   // things together (review #421): the big motif moves left of the button (xl), the line ends
   // before its ring, and on a phone the button stays in the band and the corner motif steps aside
   const isActionBesideLiftedMotif = action != null && hasTabs && isMotifAboveTabs
+  // the section motif stands left of the action, however wide it is (N41)
+  const actionRef = useRef<HTMLDivElement>(null)
+  const actionWidth = useWidth(actionRef, isSection && action != null)
 
   const content = (
     <>
-      {back ? (
-        <div className={cn(isDetail && "hidden md:block")}>
+      {breadcrumbs ? (
+        <Breadcrumbs
+          crumbs={breadcrumbs}
+          className={cn("-my-2.5", (isCompactOnMobile || isPlainOnMobile) && "hidden md:block")}
+        />
+      ) : null}
+      {/* with breadcrumbs, the arrow stays only in a compact band's phone bar */}
+      {back && (!breadcrumbs || isCompactOnMobile || isPlainOnMobile) ? (
+        <div className={cn(breadcrumbs ? "md:hidden" : isDetail && "hidden md:block")}>
           <BackLink
             {...back}
             isIconOnlyOnMobile={isCompactOnMobile}
@@ -108,18 +128,14 @@ export function PageBand({
       <div
         className={cn(
           "flex items-center justify-between gap-6",
+          // a profile (N46): on desktop the action follows the name, 32 px from it, as in Figma;
+          // a phone keeps it at the edge
+          hasSubTabs && "md:justify-start md:gap-8",
           // the arrow and the title share one bar on a phone
           isCompactOnMobile && "absolute top-2 right-4 left-14 h-10 md:static md:h-auto",
         )}
       >
         <div className="flex min-w-0 items-center gap-3">
-          {isSection && hasMark ? (
-            <LogoMark
-              isOnHero
-              isFull={isMarkFull}
-              className="size-8 md:size-11"
-            />
-          ) : null}
           {leading}
           <h1
             className={cn(
@@ -141,7 +157,14 @@ export function PageBand({
         {/* beside the title; on a phone most pages float their button above the bottom
               navigation instead and pass none here, /akce keeps it in the band (DESIGN.md ›
               Založit akci) */}
-        {action ? <div className="shrink-0">{action}</div> : null}
+        {action ? (
+          <div
+            ref={actionRef}
+            className="shrink-0"
+          >
+            {action}
+          </div>
+        ) : null}
       </div>
       {description ? (
         <p
@@ -167,6 +190,7 @@ export function PageBand({
       ) : (
         children
       )}
+      {tabs}
     </>
   )
 
@@ -190,23 +214,21 @@ export function PageBand({
         isPlainOnMobile && "max-md:border-b-0",
       )}
     >
-      {isSection || isDetail ? (
-        <LogoMotif
+      {isDetail || hasSubTabs ? <LogoMotif /> : null}
+      {isSection ? (
+        <SectionMotif
           isAboveTabs={hasTabs && isMotifAboveTabs}
-          isClearingAction={isActionBesideLiftedMotif}
+          actionWidth={actionWidth}
         />
       ) : null}
       {/* a phone has the corner motif on the landing page too (Figma A-01 › Motiv loga (návrh 16)) */}
       {/* the landing page keeps it until its big motif shows (lg), the detail until md (review #263) */}
       {isDetail || isHero ? <CornerMotif isUntilLg={isHero} /> : null}
       {/* a section's band on a phone too (#298), above its tabs: the mark and the title are short */}
-      {/* /akce keeps its action in the band on a phone too: there the corner's lime ring would sit
-          behind the lime button (review #421); Moje's action floats on a phone, its motif stays */}
-      {isSection && hasMark && !isActionBesideLiftedMotif ? (
-        <CornerMotif
-          isSection
-          isAboveTabs={hasTabs}
-        />
+      {/* every section's action floats on a phone or stays on desktop (N19: /akce's too), so
+          the corner's lime ring never sits behind a lime button (review #421) */}
+      {(isSection && hasCornerMotif) || hasSubTabs ? (
+        <SectionCornerMotif isAboveTabs={hasTabs && isMotifAboveTabs} />
       ) : null}
       <div
         className={cn(
@@ -214,15 +236,18 @@ export function PageBand({
           isHero
             ? "gap-4 pt-8 pb-10 md:gap-6 md:pt-16 md:pb-16"
             : isSection
-              ? "gap-3 pt-1 md:gap-5 md:pt-6"
+              ? "gap-3 pt-1 md:gap-2.5 md:pt-5"
               : cn(
                   "gap-3 md:gap-3 md:pb-9",
                   // phone: one bar (Header/Sub), the title on the page (B-03) or the plain band
                   isCompactOnMobile ? "py-2" : isPlainOnMobile ? "pt-8 pb-0" : "pt-4 pb-5",
+                  // the tabs sit on the band's bottom edge (N46)
+                  hasSubTabs && "pb-0 md:pb-0",
                   // without a back link the title starts lower (Figma B-01d, B-03d)
                   back ? "md:pt-5" : "md:pt-12",
                 ),
-          isSection && !children && "pb-6 md:pb-9",
+          // without tabs on its edge the band keeps room under its line (N41)
+          isSection && !children && "pb-5 md:pb-9",
         )}
       >
         {aside ? (
@@ -300,44 +325,22 @@ function HeroMotif() {
 /**
  * On a phone the detail's band has the logo's faint dots in its top-right corner, the ring
  * past the edge (Figma A-05 › Motiv loga (návrh 16)); from `md` the big motif takes over (xl).
- * On a phone's section band (`isSection`: Akce, Skupiny, Moje akce) the lower dot and the ring
- * rise from the tabs' top line instead, and the motif hides under 360 px (#298).
  * Decoration — hidden from assistive tech.
  */
-function CornerMotif({
-  isUntilLg = false,
-  isSection = false,
-  isAboveTabs = false,
-}: {
-  isUntilLg?: boolean
-  /** A section's band (Akce, Skupiny, Moje akce, #298). */
-  isSection?: boolean
-  /** The motif ends where the band's tabs start, so no tab runs over it (#298). */
-  isAboveTabs?: boolean
-}) {
+function CornerMotif({ isUntilLg = false }: { isUntilLg?: boolean }) {
   return (
     <div
       aria-hidden="true"
       className={cn(
-        // bottom-band-tabs: the height of BandTabsItem, the same token
-        "pointer-events-none absolute inset-x-0 top-0 overflow-hidden",
-        isAboveTabs ? "bottom-band-tabs" : "bottom-0",
+        "pointer-events-none absolute inset-0 overflow-hidden",
         isUntilLg ? "lg:hidden" : "md:hidden",
-        // under 360 px the lower dot would reach the end of „Moje akce“
-        isSection && "max-xs:hidden",
       )}
     >
       <svg
         viewBox="0 0 194 194"
         width={194}
         height={194}
-        className={cn(
-          "absolute",
-          // a section's band is low (the mark, the title, the tabs): the lower dot and the ring
-          // rise from its bottom line, as the big motif does on desktop; elsewhere the dots sit
-          // in the top-right corner and the ring past the edge (Figma A-05)
-          isSection ? "-right-12 -bottom-10" : "-top-4 -right-22",
-        )}
+        className="absolute -top-4 -right-22"
       >
         <circle
           cx="45"
@@ -370,40 +373,22 @@ function CornerMotif({
 }
 
 /**
- * The big logo rising from the band's bottom edge (Figma „Motiv loga (vychází zespodu)“):
- * three faint dots and the lime ring, the missing one. Only from xl, where it stays right of
- * the title, the line and the tabs as in Figma — narrower, the ring would run under the text.
+ * The detail's big logo rising from the band's bottom edge (Figma „Motiv loga (vychází
+ * zespodu)“): three faint dots and the lime ring, the missing one. Only from xl, where it stays
+ * right of the title and the line as in Figma — narrower, the ring would run under the text.
  * Decoration — hidden from assistive tech.
  */
-function LogoMotif({
-  isAboveTabs = false,
-  isClearingAction = false,
-}: {
-  isAboveTabs?: boolean
-  /**
-   * Lifted above the tabs with the band's action on the right (/akce, #420), the ring would run
-   * under the action beside the title (review #421): it moves left by the button's width and a
-   * gap, so it ends before „Založit akci“ (only the faint dots may reach the line under the
-   * title, as on the landing page).
-   */
-  isClearingAction?: boolean
-}) {
+function LogoMotif() {
   return (
     <div
       aria-hidden="true"
-      className={cn(
-        "pointer-events-none absolute inset-x-0 top-0 mx-auto hidden max-w-7xl overflow-hidden xl:block",
-        // with tabs on the band's edge it rises from the tabs' top line instead: six quick picks
-        // on /akce reach under the ring and the dots (#298); bottom-band-tabs: the height of
-        // BandTabsItem, the same token
-        isAboveTabs ? "bottom-band-tabs" : "bottom-0",
-      )}
+      className="pointer-events-none absolute inset-0 mx-auto hidden max-w-7xl overflow-hidden xl:block"
     >
       <svg
         viewBox="0 -298 744 484"
         width={744}
         height={484}
-        className={cn("absolute bottom-0", isClearingAction ? "right-46" : "right-4")}
+        className="absolute right-4 bottom-0"
       >
         <circle
           cx="180"
@@ -433,4 +418,132 @@ function LogoMotif({
       </svg>
     </div>
   )
+}
+
+/** The four circles of the logo in a box of `size`: three faint dots and the lime ring. */
+function MotifCircles({ size, gap, stroke }: { size: number; gap: number; stroke: number }) {
+  const r = size / 2
+  const far = size + gap + r
+  return (
+    <>
+      <circle
+        cx={r}
+        cy={r}
+        r={r}
+        className="fill-hero-pattern"
+      />
+      <circle
+        cx={far}
+        cy={r}
+        r={r}
+        className="fill-hero-pattern"
+      />
+      <circle
+        cx={r}
+        cy={far}
+        r={r}
+        className="fill-hero-pattern"
+      />
+      <circle
+        cx={far}
+        cy={far}
+        r={r - stroke / 2}
+        strokeWidth={stroke}
+        className="fill-none stroke-primary"
+      />
+    </>
+  )
+}
+
+/**
+ * A section band's logo motif on desktop (N41, Figma C-01d › Motiv loga (vychází zespodu)):
+ * 235 px circles rising from the band's bottom edge, 67 px of the lower row showing, the ring
+ * 20 px left of the band's action — wherever its width puts it — or at the content's right edge.
+ * The faint dots may lie behind the line, the lime ring never under text. Only from xl, where
+ * the title and its line stay clear of the ring. Decoration — hidden from assistive tech.
+ */
+function SectionMotif({
+  isAboveTabs,
+  actionWidth,
+}: {
+  /** It rises from the tabs' top line, so no quick pick runs under it (/akce, #298). */
+  isAboveTabs: boolean
+  actionWidth: number
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        // bottom-band-tabs: the height of BandTabsItem, the same token
+        "pointer-events-none absolute inset-x-0 top-0 hidden overflow-hidden xl:block",
+        isAboveTabs ? "bottom-band-tabs" : "bottom-0",
+      )}
+    >
+      <div className="relative mx-auto h-full max-w-7xl px-10">
+        <svg
+          viewBox="0 0 484 484"
+          width={484}
+          height={484}
+          className="absolute -bottom-42"
+          style={{ right: 40 + (actionWidth > 0 ? actionWidth + 20 : 0) }}
+        >
+          <MotifCircles
+            size={235}
+            gap={14}
+            stroke={5}
+          />
+        </svg>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A section band's motif on a phone (N41, Figma C-01 › Motiv loga (nad záložkami)): the whole
+ * logo, small, in the bottom right corner — 34 px dots, the ring 60 % above the band's edge, so
+ * the cut reads as meant. Under 360 px it would reach a long title, so it hides.
+ */
+function SectionCornerMotif({
+  isAboveTabs,
+}: {
+  /** /akce: six quick picks scroll on a phone, so it ends above them (#298). */
+  isAboveTabs: boolean
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn(
+        "pointer-events-none absolute inset-x-0 top-0 overflow-hidden max-xs:hidden md:hidden",
+        isAboveTabs ? "bottom-band-tabs" : "bottom-0",
+      )}
+    >
+      <svg
+        viewBox="0 0 71 71"
+        width={71}
+        height={71}
+        className="absolute right-4 -bottom-3.5"
+      >
+        <MotifCircles
+          size={34}
+          gap={3}
+          stroke={2}
+        />
+      </svg>
+    </div>
+  )
+}
+
+/** The element's width, followed as it changes; 0 until known or while `isOn` is false. */
+function useWidth(ref: RefObject<HTMLElement | null>, isOn: boolean): number {
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!isOn || !element) return
+    setWidth(element.offsetWidth)
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(() => setWidth(element.offsetWidth))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref, isOn])
+  return isOn ? width : 0
 }
