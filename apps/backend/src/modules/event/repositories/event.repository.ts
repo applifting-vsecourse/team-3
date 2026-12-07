@@ -570,7 +570,7 @@ export class EventRepository {
     userId: string,
   ): Promise<{
     activityId: string;
-    status: 'active' | 'inactive';
+    status: 'active' | 'inactive' | 'hidden';
     role: 'admin' | 'member' | null;
   } | null> {
     const group = await this.prisma.group.findUnique({

@@ -75,7 +75,7 @@ export type GroupInviteByCode =
       kind: 'link';
       id: string;
       groupId: string;
-      groupStatus: 'active' | 'inactive';
+      groupStatus: 'active' | 'inactive' | 'hidden';
       expiresAt: Date;
       useCount: number;
       maxUses: number;
@@ -86,7 +86,7 @@ export type GroupInviteByCode =
       kind: 'email';
       id: string;
       groupId: string;
-      groupStatus: 'active' | 'inactive';
+      groupStatus: 'active' | 'inactive' | 'hidden';
       expiresAt: Date;
       /** Null once it was used, revoked or expired: the address is kept only while it waits. */
       email: string | null;

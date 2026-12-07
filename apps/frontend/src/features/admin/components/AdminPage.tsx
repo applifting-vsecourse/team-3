@@ -8,11 +8,12 @@ import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
-export type AdminTab = "nahlaseni" | "akce-a-lide"
+export type AdminTab = "nahlaseni" | "akce-a-lide" | "statistiky"
 
 const TAB_ROUTES = {
   nahlaseni: ROUTES.admin,
   "akce-a-lide": ROUTES.adminDirectory,
+  statistiky: ROUTES.adminStats,
 } as const
 
 type AdminPageProps = {
@@ -27,8 +28,8 @@ type AdminPageProps = {
 
 /**
  * „Správa HobbyHubu“ (Adela's design approved by the PO, #353, #71): the band with the tabs
- * Nahlášení and Akce a lidé, each its own address (/sprava, /sprava/akce-a-lide), like Moje.
- * Statistiky come with their own PR (#353).
+ * Nahlášení, Akce a lidé and Statistiky, each its own address (/sprava, /sprava/akce-a-lide,
+ * /sprava/statistiky), like Moje.
  */
 export function AdminPage({ tab, description, openReports, children, className }: AdminPageProps) {
   const navigate = useNavigate()
@@ -54,6 +55,7 @@ export function AdminPage({ tab, description, openReports, children, className }
             Nahlášení
           </BandTabsItem>
           <BandTabsItem value="akce-a-lide">Akce a lidé</BandTabsItem>
+          <BandTabsItem value="statistiky">Statistiky</BandTabsItem>
         </BandTabs>
       </PageBand>
       <TabsContent

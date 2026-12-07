@@ -537,30 +537,36 @@ export class EventsService {
       now,
       { asModerator: true },
     );
-    const [participants, hiddenReason, saved, isOnWaitlist, nextEvents] =
-      await Promise.all([
-        canSeeParticipants(viewer)
-          ? this.eventRepository.findApprovedParticipants(event.id)
-          : null,
-        // only the superadmin gets a deactivated event, and why (review #380)
-        isAdmin && event.status === 'hidden'
-          ? this.eventRepository.findHideReason(event.id)
-          : null,
-        viewerId
-          ? this.eventRepository.isEventSaved(event.id, viewerId)
-          : false,
-        viewerId
-          ? this.eventRepository.isOnWaitlist(event.id, viewerId)
-          : false,
-        // „Příště“ (#548): for who went to it, once it is over; not its organizer
-        viewerId &&
-        viewer?.participation === 'approved' &&
-        !viewer.isOrganizer &&
-        event.status === 'published' &&
-        isEventOver(event, now)
-          ? this.findNextEvents([event], viewerId, now)
-          : null,
-      ]);
+    const [
+      participants,
+      hiddenReason,
+      hiddenGroup,
+      saved,
+      isOnWaitlist,
+      nextEvents,
+    ] = await Promise.all([
+      canSeeParticipants(viewer)
+        ? this.eventRepository.findApprovedParticipants(event.id)
+        : null,
+      // only the superadmin gets a deactivated event, and why (review #380)
+      isAdmin && event.status === 'hidden'
+        ? this.eventRepository.findHideReason(event.id)
+        : null,
+      // and whether its group is deactivated too: then only the group brings it back (review #706)
+      isAdmin && viewerId && event.status === 'hidden' && event.group
+        ? this.eventRepository.findGroupForEvent(event.group.id, viewerId)
+        : null,
+      viewerId ? this.eventRepository.isEventSaved(event.id, viewerId) : false,
+      viewerId ? this.eventRepository.isOnWaitlist(event.id, viewerId) : false,
+      // „Příště“ (#548): for who went to it, once it is over; not its organizer
+      viewerId &&
+      viewer?.participation === 'approved' &&
+      !viewer.isOrganizer &&
+      event.status === 'published' &&
+      isEventOver(event, now)
+        ? this.findNextEvents([event], viewerId, now)
+        : null,
+    ]);
     // someone who withdrew is simply not in
     const mine = viewer?.participation ?? null;
     const myParticipation = mine === 'withdrawn' ? null : mine;
@@ -575,6 +581,7 @@ export class EventsService {
       canEdit: canManageEvent(viewer) || isAdmin,
       canModerate: isAdmin,
       hiddenReason,
+      hiddenWithGroup: hiddenGroup?.status === 'hidden',
       saved,
       nextEvent: nextEvents?.get(event.id) ?? null,
     };
