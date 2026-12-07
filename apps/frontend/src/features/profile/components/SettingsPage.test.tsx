@@ -58,11 +58,36 @@ describe("/profil/nastaveni (Verča 5. 12.)", () => {
     ).not.toBeNull()
     expect(screen.getByRole("link", { name: "Můj profil" })).toHaveAttribute("href", "/profil")
 
-    const account = await screen.findByRole("region", { name: "Účet" })
-    expect(within(account).getByText("Účet pro jana@example.com")).toBeInTheDocument()
+    const account = screen.getByRole("region", { name: "Účet" })
+    expect(await within(account).findByText("Účet pro jana@example.com")).toBeInTheDocument()
     const other = screen.getByRole("region", { name: "E-maily a data" })
     expect(within(other).getByText("E-maily a smazání účtu")).toBeInTheDocument()
     // two columns from md, one under the other on a phone: deleting the account comes last
     expect(account.parentElement).toHaveClass("md:grid-cols-2")
+  })
+
+  it("a failed profile hides only Účet, e-mails and deleting the account stay (QA-A137)", async () => {
+    api.get.mockImplementation((path: string) => {
+      if (path === "me/profile") return { json: () => Promise.reject(new Error("offline")) }
+      throw new Error(`unexpected ${path}`)
+    })
+    await renderWithRouter(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <SettingsPage
+          viewerId="owner"
+          accountContent={(account) => <p>Účet pro {account.email}</p>}
+          otherContent={<p>E-maily a smazání účtu</p>}
+        />
+      </QueryClientProvider>,
+    )
+
+    const account = screen.getByRole("region", { name: "Účet" })
+    expect(await within(account).findByRole("alert")).toHaveTextContent(
+      "Údaje se nepodařilo načíst.",
+    )
+    const other = screen.getByRole("region", { name: "E-maily a data" })
+    expect(within(other).getByText("E-maily a smazání účtu")).toBeInTheDocument()
   })
 })

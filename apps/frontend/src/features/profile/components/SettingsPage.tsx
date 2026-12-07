@@ -40,16 +40,20 @@ export function SettingsPage({
         isCompactOnMobile
       />
       <div className={cn(PAGE, "gap-6 pb-24")}>
-        {query.error ? (
-          <ProfileError retry={() => void query.refetch()} />
-        ) : !query.data ? (
-          <ProfileLoading />
-        ) : (
-          <div className="grid gap-12 md:grid-cols-2 md:gap-16">
-            <Column title="Účet">{accountContent(query.data)}</Column>
-            <Column title="E-maily a data">{otherContent}</Column>
-          </div>
-        )}
+        {/* only Účet needs the profile; e-mails, the data and deleting the account load on
+            their own, so a failed profile doesn't hide them (QA-A137) */}
+        <div className="grid gap-12 md:grid-cols-2 md:gap-16">
+          <Column title="Účet">
+            {query.error ? (
+              <ProfileError retry={() => void query.refetch()} />
+            ) : !query.data ? (
+              <ProfileLoading />
+            ) : (
+              accountContent(query.data)
+            )}
+          </Column>
+          <Column title="E-maily a data">{otherContent}</Column>
+        </div>
       </div>
     </>
   )

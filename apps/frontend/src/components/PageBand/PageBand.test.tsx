@@ -46,6 +46,23 @@ describe("PageBand", () => {
     expect(heading.previousElementSibling).toHaveTextContent("JN")
   })
 
+  it("Správa leaves out the phone's corner motif (Figma S-02, S-02u)", async () => {
+    const { container } = await renderWithRouter(
+      <PageBand
+        variant="section"
+        title="Správa HobbyHubu"
+        hasCornerMotif={false}
+      />,
+    )
+
+    const heading = screen.getByRole("heading", { level: 1, name: "Správa HobbyHubu" })
+    expect(heading.previousElementSibling).toBeNull()
+    // the desktop's big motif stays, the phone's corner one (md:hidden) is gone
+    const motifs = motifBoxes(container)
+    expect(motifs).toHaveLength(1)
+    expect(motifs[0]).not.toHaveClass("md:hidden")
+  })
+
   it("the logo motif is decoration", async () => {
     const { container } = await renderWithRouter(
       <PageBand
@@ -61,9 +78,9 @@ describe("PageBand", () => {
 
   // #298: the motifs never run under the band's tabs. jsdom has no layout, so this checks the
   // motif boxes end the tab strip's height (the band-tabs token BandTabsItem is) above the band's edge.
-  const motifBoxes = (container: HTMLElement) =>
-    // the motifs' boxes, not the logo mark before the title
-    [...container.querySelectorAll("div.absolute[aria-hidden='true']")]
+  const motifBoxes = (container: HTMLElement) => [
+    ...container.querySelectorAll("div.absolute[aria-hidden='true']"),
+  ]
 
   it("on /akce the big motif and the phone's corner motif end above the tabs", async () => {
     const { container } = await renderWithRouter(
@@ -85,7 +102,7 @@ describe("PageBand", () => {
     for (const box of boxes) expect(box).toHaveClass("bottom-band-tabs")
   })
 
-  it("elsewhere the big motif rises from the band's edge, so it keeps clear of the action", async () => {
+  it("elsewhere the motifs rise from the band's edge (N41)", async () => {
     const { container } = await renderWithRouter(
       <Tabs value="poradam">
         <PageBand
@@ -102,11 +119,22 @@ describe("PageBand", () => {
 
     const [big, corner] = motifBoxes(container)
     expect(big).toHaveClass("xl:block", "bottom-0")
-    // on a phone the tabs scroll under any motif, so the corner one ends above them anyway
-    expect(corner).toHaveClass("md:hidden", "bottom-band-tabs")
+    expect(corner).toHaveClass("md:hidden", "bottom-0")
   })
 
-  it("/akce: the action stays in the band on a phone, so the corner motif steps aside (review #421)", async () => {
+  it("no logo by a section's title: the header has it right above (Verča 5. 12.)", async () => {
+    await renderWithRouter(
+      <PageBand
+        variant="section"
+        title="Skupiny"
+      />,
+    )
+
+    const title = screen.getByRole("heading", { name: "Skupiny" })
+    expect(title.parentElement!.querySelector("svg")).toBeNull()
+  })
+
+  it("/akce: the action beside the lifted motif keeps the line short; a phone keeps its corner motif (N19)", async () => {
     const { container } = await renderWithRouter(
       <Tabs value="vse">
         <PageBand
@@ -123,7 +151,8 @@ describe("PageBand", () => {
       </Tabs>,
     )
 
-    expect(motifBoxes(container)).toHaveLength(1)
+    // the button floats on a phone (N19): no lime button beside the corner's ring any more
+    expect(motifBoxes(container)).toHaveLength(2)
     // the line ends before the ring moved left of the button
     expect(screen.getByText("Akce s nejlepším hodnocením")).toHaveClass("xl:max-w-2xl")
   })

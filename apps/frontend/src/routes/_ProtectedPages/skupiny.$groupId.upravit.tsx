@@ -58,10 +58,9 @@ function EditGroupPage() {
       {
         onSuccess: ({ imageError }) => {
           if (imageError) {
-            // the rest is saved; the picked photo stays in the form to try again
-            toast.error(`Změny jsou uložené, fotka ale ne. ${imageError}`, {
-              duration: 10_000,
-            })
+            // the rest is saved; the picked photo stays in the form with why at its field
+            // (QA-A196)
+            toast.error("Změny jsou uložené, fotka ale ne.")
             return
           }
           toast.success("Změny jsou uložené")
@@ -103,6 +102,7 @@ function EditGroupPage() {
               submitLabel="Uložit změny"
               isSubmitting={updateGroup.isPending || isCounting}
               errorMessage={updateGroup.error?.message}
+              imageRefusal={updateGroup.data?.imageError ? updateGroup.data : null}
               onSubmit={async (input, image) => {
                 if (group.type === "closed" && input.type === "public") {
                   setIsCounting(true)

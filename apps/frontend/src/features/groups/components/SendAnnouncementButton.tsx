@@ -1,11 +1,13 @@
 import { useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useQuery } from "@tanstack/react-query"
-import { Loader2 } from "lucide-react"
+import { Loader2, MessageSquareText } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
+import { ACTION_ROW_CLASS, ActionRowContent } from "@/components/ActionRow/ActionRow"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -28,6 +30,7 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
+import { subjectBodyErrorsOf } from "@/lib/subjectBodyErrors"
 import { cn } from "@/lib/utils"
 
 import {
@@ -72,6 +75,8 @@ type SendAnnouncementButtonProps = {
   memberCount: number
   /** The management's next step makes it the primary button (#371). */
   variant?: "default" | "outline"
+  /** Among the group's other actions: a row with its icon and arrow (N39). */
+  isRow?: boolean
   className?: string
 }
 
@@ -87,6 +92,7 @@ export function SendAnnouncementButton({
   viewerId,
   memberCount,
   variant = "outline",
+  isRow = false,
   className,
 }: SendAnnouncementButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
@@ -99,34 +105,57 @@ export function SendAnnouncementButton({
     resolver: zodResolver(schema),
     defaultValues: { subject: "", body: "" },
   })
+  // a refusal not about one field (the daily limit, a deactivated group): in the dialog, which
+  // keeps the text to try again, as „Napsat účastníkům“ (DESIGN.md › Forms, QA-A182)
+  const [refusal, setRefusal] = useState<string | null>(null)
 
   return (
     <Dialog
       open={isOpen}
       onOpenChange={(isNowOpen) => {
         setIsOpen(isNowOpen)
-        if (!isNowOpen) form.reset()
+        if (!isNowOpen) {
+          form.reset()
+          setRefusal(null)
+        }
       }}
     >
       <DialogTrigger asChild>
-        <Button
-          variant={variant}
-          size="lg"
-          className={cn("h-11", className)}
-        >
-          Napsat členům
-        </Button>
+        {isRow ? (
+          <Button
+            variant="ghost"
+            className={cn(ACTION_ROW_CLASS, className)}
+          >
+            <ActionRowContent icon={MessageSquareText}>Napsat členům</ActionRowContent>
+          </Button>
+        ) : (
+          <Button
+            variant={variant}
+            size="lg"
+            className={cn("h-11", className)}
+          >
+            Napsat členům
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <Form {...form}>
           <form
             noValidate
             onSubmit={form.handleSubmit(async (values) => {
+              setRefusal(null)
               try {
                 await send.mutateAsync(values)
               } catch (error) {
                 // the text stays in the dialog to try again
-                toast.error((error as Error).message)
+                const { errors, rest } = subjectBodyErrorsOf(error)
+                const fieldErrors = Object.entries(errors) as [keyof FormInput, string][]
+                fieldErrors.forEach(([field, message], i) =>
+                  form.setError(field, { message }, { shouldFocus: i === 0 }),
+                )
+                if (!fieldErrors.length || rest.length) {
+                  setRefusal(rest.length ? rest.join(", ") : (error as Error).message)
+                }
                 return
               }
               toast.success("Oznámení je odeslané")
@@ -176,6 +205,11 @@ export function SendAnnouncementButton({
                 </FormItem>
               )}
             />
+            {refusal ? (
+              <Alert variant="destructive">
+                <AlertDescription>{refusal}</AlertDescription>
+              </Alert>
+            ) : null}
             <DialogFooter className="flex-row justify-end">
               <DialogClose asChild>
                 <Button
