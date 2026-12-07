@@ -43,6 +43,22 @@ describe("DailyLimitReached (#473)", () => {
     expect(link).toHaveAttribute("data-variant", "link")
   })
 
+  it("Free with the paid plan: the free adds of the day are used up, and Plus adds more (#354)", async () => {
+    await renderWithRouter(
+      <DailyLimitReached
+        id="limit"
+        plan="free"
+        perDay={3}
+        isPremiumEnabled
+      />,
+    )
+
+    expect(document.getElementById("limit")).toHaveTextContent(
+      "Dnešní 3 přidání zdarma máš za sebou. Další lidi můžeš přidat zítra od 0:00. S tarifem Plus jich přidáš až 50 denně.",
+    )
+    expect(screen.getByRole("link", { name: "Zobrazit tarify" })).toHaveAttribute("href", "/tarify")
+  })
+
   it("who already has Plus: no upsell, only when it comes back", () => {
     render(
       <DailyLimitReached

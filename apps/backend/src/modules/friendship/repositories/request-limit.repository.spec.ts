@@ -55,7 +55,7 @@ describe('FriendRequestLimitRepository (#84)', () => {
     ).resolves.toBe('written');
     expect(order).toEqual(['lock', 'count', 'write', 'log']);
     expect(prisma.friendRequestLog.create).toHaveBeenCalledWith({
-      data: { requesterId: 'a', createdAt: now },
+      data: { requesterId: 'a', createdAt: now, fromDeck: false },
     });
     expect(prisma.friendship.createMany).toHaveBeenCalledWith({
       data: [{ requesterId: 'a', addresseeId: 'b', pairKey: 'a:b' }],
@@ -120,7 +120,7 @@ describe('FriendRequestLimitRepository (#84)', () => {
       },
     });
     expect(prisma.friendRequestLog.create).toHaveBeenCalledWith({
-      data: { requesterId: 'b', createdAt: now },
+      data: { requesterId: 'b', createdAt: now, fromDeck: false },
     });
   });
 
@@ -153,5 +153,50 @@ describe('FriendRequestLimitRepository (#84)', () => {
 
     expect(results.sort()).toEqual(['limit', 'written']);
     expect(rows).toBe(20);
+  });
+
+  it('from Najdi parťáka: the deck’s quota counts only deck requests and logs the request as one (#354)', async () => {
+    const { prisma, repository } = setup();
+    prisma.friendRequestLog.count
+      .mockResolvedValueOnce(5) // all of today's, under the spam limit
+      .mockResolvedValueOnce(2); // from the deck, under the quota of 3
+
+    await expect(
+      repository.limited('a', 'b', 'create', since, now, 'free', { quota: 3 }),
+    ).resolves.toBe('written');
+    expect(prisma.friendRequestLog.count).toHaveBeenLastCalledWith({
+      where: { requesterId: 'a', createdAt: { gte: since }, fromDeck: true },
+    });
+    expect(prisma.friendRequestLog.create).toHaveBeenCalledWith({
+      data: { requesterId: 'a', createdAt: now, fromDeck: true },
+    });
+  });
+
+  it('from Najdi parťáka: the quota used up is the limit, nothing written', async () => {
+    const { prisma, repository } = setup();
+    prisma.friendRequestLog.count
+      .mockResolvedValueOnce(3)
+      .mockResolvedValueOnce(3);
+
+    await expect(
+      repository.limited('a', 'b', 'create', since, now, 'free', { quota: 3 }),
+    ).resolves.toBe('limit');
+    expect(prisma.friendship.createMany).not.toHaveBeenCalled();
+    expect(prisma.friendRequestLog.create).not.toHaveBeenCalled();
+  });
+
+  it('from Najdi parťáka without a quota (Plus): only the spam limit, still logged as from the deck', async () => {
+    const { prisma, repository } = setup();
+    prisma.friendRequestLog.count.mockResolvedValue(10);
+
+    await expect(
+      repository.limited('a', 'b', 'create', since, now, 'plus', {
+        quota: null,
+      }),
+    ).resolves.toBe('written');
+    expect(prisma.friendRequestLog.count).toHaveBeenCalledTimes(1);
+    expect(prisma.friendRequestLog.create).toHaveBeenCalledWith({
+      data: { requesterId: 'a', createdAt: now, fromDeck: true },
+    });
   });
 });

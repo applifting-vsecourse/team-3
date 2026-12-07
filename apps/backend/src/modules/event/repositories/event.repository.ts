@@ -517,6 +517,7 @@ export class EventRepository {
       priceCzk: event.priceCzk,
       level: event.level,
       whatToBring: event.whatToBring,
+      updatedAt: event.updatedAt,
     };
   }
 
@@ -1037,6 +1038,7 @@ export class EventRepository {
           minParticipants: true,
           maxParticipants: true,
           offAppCount: true,
+          updatedAt: true,
         },
       });
       if (!event) return null;

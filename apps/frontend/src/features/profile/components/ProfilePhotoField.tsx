@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react"
 import { Camera, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { IMAGE_ACCEPT, imageProblem } from "@/lib/image"
+import { IMAGE_ACCEPT, imageProblem, prepareImage } from "@/lib/image"
 
 import type { PhotoChange } from "@/features/profile/api/profileUpload"
 
@@ -64,10 +64,12 @@ export function ProfilePhotoField({
             aria-label="Soubor profilové fotky"
             accept={IMAGE_ACCEPT}
             className="hidden"
-            onChange={(event) => {
-              const selected = event.currentTarget.files?.[0]
+            onChange={async (event) => {
+              const chosen = event.currentTarget.files?.[0]
               event.currentTarget.value = ""
-              if (!selected) return
+              if (!chosen) return
+              // a big phone photo is shrunk here, not refused (QA-A193)
+              const selected = await prepareImage(chosen)
               const problem =
                 selected.size === 0 ? "Soubor s fotkou je prázdný." : imageProblem(selected)
               setInvalid(problem ?? undefined)

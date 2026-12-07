@@ -668,6 +668,21 @@ describe('HomeService', () => {
       });
     });
 
+    it('an empty home locality still widens to the nearest events; the promoted one stays too (QA-A220)', async () => {
+      config.premiumEnabled = true;
+      signedInAtHome();
+      eventRepository.findPublicEvents.mockResolvedValue([]);
+      eventsService.getPublicEvents.mockResolvedValue([anEvent('near', 3)]);
+
+      const home = await service.getHome({}, 'u-me', now);
+
+      expect(home.isWidened).toBe(true);
+      const ids = home.sections.flatMap((section) =>
+        'events' in section ? section.events.map((event) => event.id) : [],
+      );
+      expect(ids).toEqual(expect.arrayContaining(['near', 'promoted']));
+    });
+
     it('with PREMIUM_ENABLED off: nothing looked for, nothing recommended', async () => {
       signedInAtHome();
 

@@ -229,13 +229,22 @@ export class GroupsController {
   @ApiResponse({ status: 401, description: 'Not signed in' })
   @ApiResponse({ status: 403, description: 'Not an admin of the group' })
   @ApiResponse({ status: 404, description: 'No such group' })
-  @ApiResponse({ status: 409, description: 'GROUP_INACTIVE' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'GROUP_INACTIVE, or GROUP_CHANGED_MEANWHILE (saved by another admin since expectedUpdatedAt, QA-A434)',
+  })
   async update(
     @Param('id') id: string,
-    @Body() body: UpdateGroupDto,
+    @Body() { expectedUpdatedAt, ...body }: UpdateGroupDto,
     @User() user: Identity,
   ): Promise<GroupDetailResponseDto> {
-    const group = await this.groupsService.updateGroup(id, body, user.id);
+    const group = await this.groupsService.updateGroup(
+      id,
+      body,
+      user.id,
+      expectedUpdatedAt ? new Date(expectedUpdatedAt) : undefined,
+    );
     return this.detailResponse(group, user.id);
   }
 
