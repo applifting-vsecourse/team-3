@@ -265,7 +265,7 @@ describe("EventDetailView", () => {
     )
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Deaktivovaná je i její skupina. Akce se vrátí s ní: skupinu obnovíš v historii zásahů.",
+      "Deaktivovaná je i její skupina, takže akci teď obnovit nejde. Skupinu obnovíš v historii zásahů.",
     )
   })
 
