@@ -102,7 +102,8 @@ export function PastEventCard({
     .join(" · ")
 
   return (
-    <article className="relative flex items-center gap-3 rounded-2xl border border-card-border bg-card p-3 text-card-foreground has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring">
+    // isolate: the bookmark's z-1 stays inside the card, as in EventCard (review #730)
+    <article className="relative isolate flex items-center gap-3 rounded-2xl border border-card-border bg-card p-3 text-card-foreground has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring">
       <EventPhoto
         event={event}
         variant="past"
