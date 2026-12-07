@@ -5,6 +5,7 @@ import { ROUTES } from "@/app/routes"
 import { Seo } from "@/components/Seo"
 
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
+import { SessionExpiredDialog } from "@/features/auth/components/SessionExpiredDialog"
 import { redirectFrom } from "@/features/auth/lib/redirect"
 
 export const Route = createFileRoute("/_ProtectedPages")({
@@ -31,6 +32,7 @@ function Layout() {
       <main className="flex-1">
         <Outlet />
       </main>
+      <SessionExpiredDialog />
     </>
   )
 }

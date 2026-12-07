@@ -39,4 +39,15 @@ describe('matchesGroupSearch (#535)', () => {
     expect(matchesGroupSearch(group('Florbal'), '')).toBe(true);
     expect(matchesGroupSearch(group('Florbal'), '   ')).toBe(true);
   });
+
+  it("finds a group by its activity and the activity's other names, as /akce does (QA-A271)", () => {
+    const sokol: SearchableGroup = {
+      name: 'Sokol Vinohrady',
+      description: null,
+      activity: { name: 'Stolní tenis', keywords: ['pinčes', 'ping pong'] },
+    };
+    expect(matchesGroupSearch(sokol, 'pinces')).toBe(true);
+    expect(matchesGroupSearch(sokol, 'stolni tenis vinohrady')).toBe(true);
+    expect(matchesGroupSearch(sokol, 'volejbal')).toBe(false);
+  });
 });

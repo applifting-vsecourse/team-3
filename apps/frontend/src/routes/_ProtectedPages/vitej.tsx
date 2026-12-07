@@ -6,6 +6,7 @@ import { z } from "zod"
 import { ROUTES } from "@/app/routes"
 import { authKeys } from "@/lib/auth-keys"
 import { defaultLocalityQueryOptions } from "@/lib/catalog/defaultLocality"
+import { forgetLocality } from "@/lib/catalog/rememberedLocality"
 
 import {
   authSessionQueryOptions,
@@ -72,8 +73,19 @@ function OnboardingPage() {
     void queryClient.invalidateQueries({ queryKey: defaultLocalityQueryOptions(viewerId).queryKey })
     void queryClient.invalidateQueries({ queryKey: profileKeys.self(viewerId) })
     void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
+    // the home just picked beats a pick made here before signing up (QA-A236)
+    if (hasSubmittedPreferences && localitySlug) forgetLocality()
 
-    if (hasSubmittedPreferences && next === "partners") {
+    // came for something waiting (a group's invite, an event, a group): back to it, the invite
+    // is accepted there (QA-A185). Any other page is only the fallback, and the explicit choice
+    // of Najdi parťáka wins over the rest (QA-A420); a friend's invite was answered above (QA-A421)
+    const target = safeRedirect(from, "")
+    // a group's invite is accepted only on its page: it wins even over Najdi parťáka, or the
+    // newcomer never gets into the group (review #700)
+    const isGroupInvite = /^\/pozvanka-do-skupiny\/[^/?#]+/.test(target)
+    if (isGroupInvite || (next !== "partners" && isWaitingTarget(target))) {
+      await navigate({ href: target, replace: true })
+    } else if (hasSubmittedPreferences && next === "partners") {
       // „Nebo se podívej, kdo z okolí má stejné koníčky“ (#84)
       await navigate({ to: ROUTES.partners, replace: true })
     } else if (hasSubmittedPreferences && localitySlug && hasInterests) {
@@ -140,5 +152,15 @@ function OnboardingPage() {
       />
       {invite.step}
     </>
+  )
+}
+
+/** A page where something waits for the newcomer: a group's invite, an event or a group. */
+const isWaitingTarget = (target: string): boolean => {
+  const pathname = target.split(/[?#]/)[0] ?? ""
+  return (
+    /^\/pozvanka-do-skupiny\/[^/]+\/?$/.test(pathname) ||
+    /^\/akce\/(?!nova\/?$)[^/]+\/?$/.test(pathname) ||
+    /^\/skupiny\/(?!nova\/?$)[^/]+\/?$/.test(pathname)
   )
 }

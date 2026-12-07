@@ -20,6 +20,9 @@ export const groupKeys = {
   details: () => [...groupKeys.all(), "detail"] as const,
   detail: (id: string) => [...groupKeys.details(), id] as const,
   members: (id: string) => [...groupKeys.detail(id), "members"] as const,
+  // under lists(): joining or leaving a group refreshes its siblings' „Jsi členem“ too (#361)
+  similar: (id: string, viewerId: string | null) =>
+    [...groupKeys.lists(), "similar", id, viewerId] as const,
   // under detail(id): joining or leaving refreshes them with the group
   announcements: (id: string, viewerId: string | null) =>
     [...groupKeys.detail(id), "announcements", viewerId] as const,
@@ -98,4 +101,17 @@ export const groupAnnouncementsQueryOptions = (
         ? async () =>
             groupAnnouncementsSchema.parse(await api.get(`groups/${id}/announcements`).json())
         : skipToken,
+  })
+
+/**
+ * „Podobné skupiny“ on a group's page (#361): up to four active groups of the same activity,
+ * the same locality first. With the viewer in the key: each card carries their own membership.
+ * An error is not shown (the section is an extra), so no retry.
+ */
+export const similarGroupsQueryOptions = (id: string, viewerId: string | null) =>
+  queryOptions({
+    queryKey: groupKeys.similar(id, viewerId),
+    queryFn: async () =>
+      groupsSchema.parse(await api.get(`groups/${encodeURIComponent(id)}/similar`).json()),
+    retry: false,
   })
