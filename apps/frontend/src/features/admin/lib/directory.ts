@@ -139,9 +139,9 @@ export const userAttention = (user: DirectoryUser): string | null => {
 }
 
 /**
- * Figma S-02ud: „Nahlášení míří na akci a skupinu, které pořádá – rozhodneš u nich, nebo blokací
- * vyřídíš všechna 4.“ What else of the user's is reported besides the profile; the count is all
- * the block resolves (#71). Null when only the profile is reported, or nothing.
+ * Figma S-02ud: „Nahlášení míří na akci a skupinu, které pořádá – rozhodneš u nich.“ What else of
+ * the user's is reported besides the profile: a block resolves only the profile's (review #698),
+ * so these are decided where they are. Null when only the profile is reported, or nothing.
  */
 export const answeredLine = (
   user: Pick<AdminUserDetail, "attention" | "runs" | "reports">,
@@ -165,9 +165,7 @@ export const answeredLine = (
     onRatings > 0 ? "hodnocení, která napsal(a)" : null,
   ].filter(Boolean)
   if (parts.length === 0) return null
-  return `Nahlášení míří na ${parts.join(", a na ")} – rozhodneš u nich, nebo blokací vyřídíš ${
-    user.attention.reports === 1 ? "i to" : `všechna ${user.attention.reports}`
-  }.`
+  return `Nahlášení míří na ${parts.join(", a na ")} – rozhodneš u nich.`
 }
 
 /** „3 akce · 1 skupina“, „0 akcí“. */

@@ -1,8 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Ban, Loader2, Trash2, X } from "lucide-react"
+import { Ban, Trash2, X } from "lucide-react"
 import { toast } from "sonner"
-
-import { Button } from "@/components/ui/button"
 
 import { adminKeys } from "@/features/admin/api/adminApi"
 import type { QueueTarget } from "@/features/admin/api/reportQueueApi"
@@ -12,6 +10,8 @@ import {
   useDismissReports,
   type ReportRef,
 } from "@/features/admin/hooks/useReportDecisions"
+import { countLabel } from "@/features/admin/lib/directory"
+import { DISMISS_DIALOG, dismissedToast } from "@/features/admin/lib/dismissal"
 import { blockLabel } from "@/features/admin/lib/reportQueue"
 import { HideEventDialog } from "@/features/events/components/HideEventDialog"
 import { ReasonDialog } from "@/features/events/components/ReasonDialog"
@@ -45,7 +45,10 @@ export function ReportDecisions({ target, viewerId }: { target: QueueTarget; vie
         />
       </div>
       {target.responsible && !target.responsible.isAdmin ? (
-        <BlockDecision person={target.responsible} />
+        <BlockDecision
+          person={target.responsible}
+          isProfile={target.targetType === "user"}
+        />
       ) : null}
     </div>
   )
@@ -53,24 +56,23 @@ export function ReportDecisions({ target, viewerId }: { target: QueueTarget; vie
 
 /**
  * „Zamítnout nahlášení“ in Nahlášení, „Zamítnout“ in a panel of Akce a lidé (Figma S-02d): all
- * the target's open reports, with no reason (Figma).
+ * the target's open reports, with why (#596), confirmed in a dialog.
  */
 export function DismissDecision({ target, label }: { target: ReportRef; label: string }) {
   const dismiss = useDismissReports()
   return (
-    <Button
-      variant="outline"
-      disabled={dismiss.isPending}
-      onClick={() =>
-        dismiss.mutate([target], {
-          onSuccess: () => toast.success("Nahlášení je zamítnuté."),
-          onError: (error) => toast.error(error.message),
-        })
+    <ReasonDialog
+      trigger={{ label, icon: <X />, variant: "outline", className: "" }}
+      title="Zamítnout nahlášení?"
+      {...DISMISS_DIALOG}
+      submit={{ label: "Zamítnout", variant: "default" }}
+      isPending={dismiss.isPending}
+      onSubmit={(note) =>
+        dismiss
+          .mutateAsync({ targets: [target], note })
+          .then(({ dismissed }) => dismissedToast(dismissed, "Nahlášení je zamítnuté."), failed)
       }
-    >
-      {dismiss.isPending ? <Loader2 className="animate-spin" /> : <X />}
-      {label}
-    </Button>
+    />
   )
 }
 
@@ -142,8 +144,18 @@ function DeleteRatingDecision({
   )
 }
 
-/** „Zablokovat organizátora / správce / autora / uživatele“: red, apart from the rest. */
-function BlockDecision({ person }: { person: NonNullable<QueueTarget["responsible"]> }) {
+/**
+ * „Zablokovat organizátora / správce / autora / uživatele“: red, apart from the rest. The block
+ * resolves the profile's reports only (review #698): what they run or wrote stays public, so
+ * its reports stay open to be decided.
+ */
+function BlockDecision({
+  person,
+  isProfile,
+}: {
+  person: NonNullable<QueueTarget["responsible"]>
+  isProfile: boolean
+}) {
   const block = useBlockUser(person.id)
   return (
     <ReasonDialog
@@ -154,7 +166,9 @@ function BlockDecision({ person }: { person: NonNullable<QueueTarget["responsibl
         className: "self-start text-destructive hover:text-destructive",
       }}
       title={`Zablokovat uživatele ${person.name}?`}
-      description="Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Blokace vyřídí tato nahlášení i všechna další na to, co pořádá, spravuje nebo napsal(a). Odblokovat jde ve Správě v Akce a lidé."
+      description={`Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Blokace vyřídí nahlášení profilu${
+        isProfile ? "" : ", tohle zůstane otevřené a rozhodneš o něm zvlášť"
+      }. Odblokovat jde ve Správě v Akce a lidé.`}
       label="Důvod zablokování *"
       placeholder="např. Opakovaně zakládá podvodné akce."
       requiredMessage="Napiš, proč uživatele blokuješ"
@@ -163,7 +177,50 @@ function BlockDecision({ person }: { person: NonNullable<QueueTarget["responsibl
       onSubmit={(reason) =>
         block
           .mutateAsync(reason)
-          .then(() => toast.success("Účet je zablokovaný a nahlášení vyřízená."), failed)
+          .then(
+            () =>
+              toast.success(
+                isProfile
+                  ? "Účet je zablokovaný a nahlášení vyřízená."
+                  : "Účet je zablokovaný. Nahlášení tady zůstává otevřené.",
+              ),
+            failed,
+          )
+      }
+    />
+  )
+}
+
+/** „Zamítnout vybrané“ (#71, Figma S-01d): the picked targets' open reports, with why (#596). */
+export function DismissSelectedDecision({
+  picked,
+  onDone,
+}: {
+  picked: readonly ReportRef[]
+  onDone: () => void
+}) {
+  const dismiss = useDismissReports()
+  return (
+    <ReasonDialog
+      trigger={{
+        label: "Zamítnout vybrané",
+        icon: <X />,
+        variant: "outline",
+        className: "",
+        disabled: picked.length === 0,
+      }}
+      title={`Zamítnout nahlášení u ${countLabel(picked.length, ["cíle", "cílů", "cílů"])}?`}
+      {...DISMISS_DIALOG}
+      submit={{ label: "Zamítnout", variant: "default" }}
+      isPending={dismiss.isPending}
+      onSubmit={(note) =>
+        dismiss.mutateAsync({ targets: picked, note }).then(({ dismissed }) => {
+          dismissedToast(
+            dismissed,
+            `Zamítnuto ${countLabel(dismissed, ["nahlášení", "nahlášení", "nahlášení"])}.`,
+          )
+          onDone()
+        }, failed)
       }
     />
   )

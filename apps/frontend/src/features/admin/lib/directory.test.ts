@@ -158,9 +158,7 @@ describe("answeredLine (#71, Figma S-02ud)", () => {
         runs: [run("event", 3), run("group", 1)],
         reports: [],
       }),
-    ).toBe(
-      "Nahlášení míří na akci a skupinu, které pořádá – rozhodneš u nich, nebo blokací vyřídíš všechna 4.",
-    )
+    ).toBe("Nahlášení míří na akci a skupinu, které pořádá – rozhodneš u nich.")
   })
 
   it("counts the profile in the total and names ratings the user wrote", () => {
@@ -171,7 +169,7 @@ describe("answeredLine (#71, Figma S-02ud)", () => {
         reports: [quote] as never,
       }),
     ).toBe(
-      "Nahlášení míří na 2 akce, které pořádá, a na hodnocení, která napsal(a) – rozhodneš u nich, nebo blokací vyřídíš všechna 4.",
+      "Nahlášení míří na 2 akce, které pořádá, a na hodnocení, která napsal(a) – rozhodneš u nich.",
     )
   })
 

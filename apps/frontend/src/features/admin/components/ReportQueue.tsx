@@ -1,8 +1,7 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { Loader2, RefreshCw, X } from "lucide-react"
-import { toast } from "sonner"
+import { RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { ChipTabs, ChipTabsItem } from "@/components/FilterChip/ChipTabs"
@@ -27,8 +26,8 @@ import {
   type QueueTarget,
 } from "@/features/admin/api/reportQueueApi"
 import { QUEUE_GRID, ReportTargetRow } from "@/features/admin/components/ReportTargetRow"
-import { useDismissReports } from "@/features/admin/hooks/useReportDecisions"
 import { countLabel } from "@/features/admin/lib/directory"
+import { isRefused } from "@/features/admin/lib/isRefused"
 import {
   queueParams,
   SORTS,
@@ -43,6 +42,8 @@ type ReportQueueProps = {
   search: ReportQueueSearch
   /** The decisions of an open target's expanded row: the interventions come from the route. */
   decisions: (target: QueueTarget) => ReactNode
+  /** „Zamítnout vybrané“ of the picked rows, with its dialog; `onDone` clears the pick. */
+  dismissSelected: (picked: QueueTarget[], onDone: () => void) => ReactNode
 }
 
 /**
@@ -51,7 +52,7 @@ type ReportQueueProps = {
  * wrote, the context and the decision, which answers all its reports. On desktop open targets
  * can be dismissed in bulk. Everything but the selection is in the URL.
  */
-export function ReportQueue({ viewerId, search, decisions }: ReportQueueProps) {
+export function ReportQueue({ viewerId, search, decisions, dismissSelected }: ReportQueueProps) {
   const navigate = useNavigate()
   const params = queueParams(search)
   const query = useQuery(reportQueueQueryOptions(viewerId, params))
@@ -60,6 +61,19 @@ export function ReportQueue({ viewerId, search, decisions }: ReportQueueProps) {
   const go = (next: Partial<ReportQueueSearch>) =>
     void navigate({ to: ROUTES.admin, search: { ...search, ...next }, replace: true })
   const statusChip = STATUS_CHIPS.find((item) => item.status === params.status)!
+  // a page past the end — all of page 2 dismissed, an old link `?strana=9` — would say „Nic
+  // nečeká“ while page 1 has rows (review #698): back to the last page that has them
+  const isPastEnd =
+    data !== undefined && !query.isPlaceholderData && data.targets.length === 0 && data.page > 1
+  const lastPage = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
+  useEffect(() => {
+    if (!isPastEnd) return
+    void navigate({
+      to: ROUTES.admin,
+      search: { ...search, strana: lastPage === 1 ? undefined : lastPage },
+      replace: true,
+    })
+  }, [isPastEnd, lastPage, navigate, search])
 
   return (
     <Tabs
@@ -116,17 +130,22 @@ export function ReportQueue({ viewerId, search, decisions }: ReportQueueProps) {
         {query.error ? (
           <Alert variant="destructive">
             <AlertTitle>Nahlášení se nepodařilo načíst</AlertTitle>
-            <AlertDescription className="flex items-center justify-between gap-3">
-              <span>Zkontroluj připojení a zkus to znovu.</span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void query.refetch()}
-              >
-                <RefreshCw className="size-4" />
-                Zkusit znovu
-              </Button>
-            </AlertDescription>
+            {isRefused(query.error) ? (
+              // the API's reason: trying again won't help, it isn't the connection (#441)
+              <AlertDescription>{query.error.message}</AlertDescription>
+            ) : (
+              <AlertDescription className="flex items-center justify-between gap-3">
+                <span>Zkontroluj připojení a zkus to znovu.</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void query.refetch()}
+                >
+                  <RefreshCw className="size-4" />
+                  Zkusit znovu
+                </Button>
+              </AlertDescription>
+            )}
           </Alert>
         ) : !data ? (
           <div
@@ -138,7 +157,7 @@ export function ReportQueue({ viewerId, search, decisions }: ReportQueueProps) {
             <Skeleton className="h-14 w-full" />
             <Skeleton className="h-14 w-full" />
           </div>
-        ) : data.targets.length === 0 ? (
+        ) : isPastEnd ? null : data.targets.length === 0 ? (
           <p className="text-muted-foreground">
             {isOpenStatus
               ? "Nic nečeká. Co lidé nahlásí u akce, profilu, skupiny nebo hodnocení, objeví se tady."
@@ -153,6 +172,7 @@ export function ReportQueue({ viewerId, search, decisions }: ReportQueueProps) {
             isPlaceholder={query.isPlaceholderData}
             isSelectable={isOpenStatus}
             decisions={decisions}
+            dismissSelected={dismissSelected}
             onToggle={(key) => go({ otevreny: search.otevreny === key ? undefined : key })}
           />
         )}
@@ -238,13 +258,21 @@ type RowsProps = {
   isPlaceholder: boolean
   isSelectable: boolean
   decisions: (target: QueueTarget) => ReactNode
+  dismissSelected: ReportQueueProps["dismissSelected"]
   onToggle: (key: string) => void
 }
 
 /** The heads, the rows and the pages, with the selection for „Zamítnout vybrané“. */
-function Rows({ data, search, isPlaceholder, isSelectable, decisions, onToggle }: RowsProps) {
+function Rows({
+  data,
+  search,
+  isPlaceholder,
+  isSelectable,
+  decisions,
+  dismissSelected,
+  onToggle,
+}: RowsProps) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
-  const dismiss = useDismissReports()
   const now = new Date()
   const picked = data.targets.filter((target) => selected.has(targetKeyOf(target)))
   return (
@@ -253,24 +281,7 @@ function Rows({ data, search, isPlaceholder, isSelectable, decisions, onToggle }
         // bulk on desktop only (Figma S-01d): a phone decides one target at a time (S-01)
         <div className="flex items-center gap-3 max-lg:hidden">
           <span className="text-sm text-muted-foreground">Vybráno {picked.length}</span>
-          <Button
-            variant="outline"
-            disabled={picked.length === 0 || dismiss.isPending}
-            onClick={() =>
-              dismiss.mutate(picked, {
-                onSuccess: ({ dismissed }) => {
-                  toast.success(
-                    `Zamítnuto ${countLabel(dismissed, ["nahlášení", "nahlášení", "nahlášení"])}.`,
-                  )
-                  setSelected(new Set())
-                },
-                onError: (error) => toast.error(error.message),
-              })
-            }
-          >
-            {dismiss.isPending ? <Loader2 className="animate-spin" /> : <X />}
-            Zamítnout vybrané
-          </Button>
+          {dismissSelected(picked, () => setSelected(new Set()))}
         </div>
       ) : null}
       <p className="text-sm text-muted-foreground lg:hidden">

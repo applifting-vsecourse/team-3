@@ -9,16 +9,19 @@ export type ReportRef = Pick<QueueTarget, "targetType" | "targetId">
 
 /**
  * POST /api/admin/reports/dismiss (#71): „Zamítnout nahlášení“ of one target, or „Zamítnout
- * vybrané“. Every admin list reads again: the queue, the counts, the header's badge.
+ * vybrané“, with why when written (#596, review #698). Every admin list reads again: the queue, the counts,
+ * the header's badge.
  */
 export function useDismissReports() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (targets: readonly ReportRef[]) =>
+    mutationFn: async ({ targets, note }: { targets: readonly ReportRef[]; note: string }) =>
       api
         .post("admin/reports/dismiss", {
           json: {
             targets: targets.map(({ targetType, targetId }) => ({ targetType, targetId })),
+            // optional (Figma S-01zd): none written, none sent
+            ...(note ? { note } : {}),
           },
         })
         .json<{ dismissed: number }>(),
