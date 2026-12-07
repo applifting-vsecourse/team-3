@@ -227,6 +227,8 @@ export class EventsController {
         whatToBring: body.whatToBring || null,
       },
       user.id,
+      new Date(),
+      body.notifyPastOf,
     );
     // the founder is the viewer: their own full name, nobody else's is in it yet
     return CreatedEventResponseDto.fromCreated(

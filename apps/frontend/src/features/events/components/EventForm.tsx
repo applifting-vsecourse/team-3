@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useState, type Ref, type RefObject } from "react"
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link } from "@tanstack/react-router"
 import { ChevronDown, Loader2, Users } from "lucide-react"
@@ -366,6 +374,8 @@ type EventFormProps = {
    * (QA-A289), and says where to turn them on.
    */
   hasRequestEmailsOff?: boolean
+  /** What the page adds just above „Zveřejnit akci“, e.g. „Dát vědět lidem z minula“ (QA-A062). */
+  beforeSubmit?: ReactNode
   isSubmitting: boolean
   errorMessage?: string | null
   /** `image`: what to do with the event's own image after saving it (#77). */
@@ -389,6 +399,7 @@ export function EventForm({
   initialMapCenter,
   initialImageSrc,
   hasRequestEmailsOff = false,
+  beforeSubmit,
   isSubmitting,
   errorMessage,
   onSubmit,
@@ -1309,6 +1320,7 @@ export function EventForm({
           </section>
         </div>
 
+        {beforeSubmit}
         <Button
           type="submit"
           size="lg"

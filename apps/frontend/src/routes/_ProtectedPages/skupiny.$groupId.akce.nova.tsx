@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
@@ -12,6 +13,7 @@ import { useSession } from "@/features/auth/hooks/useSession"
 import { announcePublished } from "@/features/events/components/announcePublished"
 import { CarriedDraftNote } from "@/features/events/components/CarriedDraftNote"
 import { EventForm } from "@/features/events/components/EventForm"
+import { NotifyPastPeople } from "@/features/events/components/NotifyPastPeople"
 import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
 import { useCarriedCopyPhoto, useEventCopy } from "@/features/events/hooks/useEventCopy"
@@ -68,6 +70,9 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
       : undefined
 
   const copy = useEventCopy(copyId, viewerId, groupId)
+  // QA-A062: on by default, the copied event's people hear of the new one
+  const [shouldNotifyPast, setShouldNotifyPast] = useState(true)
+  const notifyPastOf = copyId && copy.pastPeople > 0 && shouldNotifyPast ? copyId : undefined
   // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534)
   const carriedPhoto = useCarriedCopyPhoto(copyId ? undefined : carriedCopyId, viewerId)
   const photoSource = copyId ? copy : carriedPhoto
@@ -126,6 +131,15 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               draft={fitted?.draft}
               draftRef={draftRef}
               initialImageSrc={photoSource.imageSrc}
+              beforeSubmit={
+                copy.pastPeople > 0 ? (
+                  <NotifyPastPeople
+                    count={copy.pastPeople}
+                    isChecked={shouldNotifyPast}
+                    onCheckedChange={setShouldNotifyPast}
+                  />
+                ) : null
+              }
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}
               // awaited to the end, the copied photo's download too: the form stays submitting,
@@ -134,7 +148,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
                 const photo = await photoSource.imageFor(image)
                 // a failure is the form's error (createEvent.error)
                 const created = await createEvent
-                  .mutateAsync({ input, image: photo.file })
+                  .mutateAsync({ input, image: photo.file, notifyPastOf })
                   .catch(() => null)
                 if (!created) return
                 // the detail as before; the toast leads on to Moje akce › Pořádám (#188)

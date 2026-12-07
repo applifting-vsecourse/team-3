@@ -662,6 +662,7 @@ export class EventsService {
     event: NewEvent,
     organizerId: string,
     now: Date = new Date(),
+    notifyPastOf?: string,
   ): Promise<EventDetailView> {
     // a date in the past can't be saved (the DTO can't know „now“ in tests)
     if (event.startsAt <= now) {
@@ -685,10 +686,21 @@ export class EventsService {
       throw new BadRequestException(problems);
     }
     await this.assertCanCreateFor(event, organizerId);
+    if (notifyPastOf !== undefined) {
+      await this.assertCanNotifyPastOf(notifyPastOf, organizerId, now);
+    }
 
     const id = await this.eventRepository.createEvent(event, organizerId);
     // deactivated between the check and the write (e.g. in another tab)
     if (id === null) throw groupInactive();
+    if (notifyPastOf !== undefined) {
+      // after the write, never failing it: who went last time hears of the next one (QA-A062)
+      this.notifications.notify({
+        type: 'event-repeated',
+        eventId: id,
+        fromEventId: notifyPastOf,
+      });
+    }
     return this.getEventDetail(id, organizerId, now);
   }
 
@@ -988,6 +1000,28 @@ export class EventsService {
   private assertCanManage(event: EventDetailView, message: string): void {
     if (!event.canManage) {
       throw new ForbiddenException({ code: 'NOT_ORGANIZER', message });
+    }
+  }
+
+  /**
+   * „Dát vědět lidem z minula“ (QA-A062, as Partiful's „Invite past guests“): only from an event
+   * the creator runs (its organizer or, for a group's, an admin) and that is over — its people
+   * are the ones from last time, not those still to come.
+   */
+  private async assertCanNotifyPastOf(
+    fromEventId: string,
+    userId: string,
+    now: Date,
+  ): Promise<void> {
+    const source = await this.getEventDetail(fromEventId, userId, now);
+    this.assertCanManage(
+      source,
+      'Lidem z minula dá vědět jen ten, kdo minulou akci pořádal.',
+    );
+    if (!isEventOver(source, now)) {
+      throw new BadRequestException([
+        'Lidem z minula jde dát vědět jen u akce, která už proběhla.',
+      ]);
     }
   }
 

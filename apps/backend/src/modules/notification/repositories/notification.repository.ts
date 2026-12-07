@@ -139,6 +139,46 @@ export class NotificationRepository {
   }
 
   /**
+   * Who took part in `fromEventId` and may hear of its next event `eventId` (QA-A062): an
+   * approved place there, the account still reachable, not who runs the new event, nobody
+   * already in it (a place, a request or the waitlist), and for a group's event never someone the
+   * group blocked; a members-only event only to its active members.
+   */
+  async findPastParticipants(
+    fromEventId: string,
+    eventId: string,
+  ): Promise<Recipient[]> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { organizerUserId: true, groupId: true, visibility: true },
+    });
+    if (!event) return [];
+    const participations = await this.prisma.participation.findMany({
+      where: {
+        eventId: fromEventId,
+        status: 'approved',
+        userId: { not: event.organizerUserId },
+        user: {
+          ...deliverable,
+          participations: { none: { eventId } },
+          waitlists: { none: { eventId } },
+          ...(event.groupId
+            ? {
+                groupMemberships:
+                  event.visibility === 'members'
+                    ? { some: { groupId: event.groupId, status: 'active' } }
+                    : { none: { groupId: event.groupId, status: 'blocked' } },
+              }
+            : {}),
+        },
+      },
+      select: { user: { select: recipientSelect } },
+      orderBy: { id: 'asc' },
+    });
+    return participations.map((participation) => participation.user);
+  }
+
+  /**
    * Claims everyone waiting for a place on the event who wasn't told of the
    * current free place yet (PO-08, #547, review #550), the earliest first.
    * Only when a place is really free at `claimedAt`: in one transaction the

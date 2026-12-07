@@ -1059,6 +1059,8 @@ enum NotificationType {
   participant_removed
   /// #352: někdo se přidal do skupiny přes odkaz s pozvánkou (správcům, jen v centru)
   group_invite_joined
+  /// QA-A062: lidem z minulé akce, že organizátor pořádá její další termín („Zopakovat akci“)
+  event_repeated
 
   @@map("notification_type")
 }

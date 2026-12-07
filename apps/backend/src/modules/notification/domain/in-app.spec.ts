@@ -145,6 +145,24 @@ describe('composeEventInApp', () => {
     });
   });
 
+  it('the next event to who went last time names who organizes it (QA-A062)', () => {
+    const message = composeEventInApp(
+      { type: 'event-repeated', eventId: 'e1', fromEventId: 'e0' },
+      event,
+      jana,
+    );
+
+    expect(message).toMatchObject({
+      type: 'event_repeated',
+      targetType: 'event',
+      targetId: 'e1',
+    });
+    expect(message.text).toMatch(
+      /^Jana .* pořádá další termín akce „Deskovky ve středu“, .+\. Minule to bylo i s tebou\.$/,
+    );
+    expect(notificationPath('event_repeated', 'e1')).toBe('/akce/e1');
+  });
+
   it('is the first line of the matching e-mail, so the two read as one', () => {
     const kinds: EventNotification[] = [
       {

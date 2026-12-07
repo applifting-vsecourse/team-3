@@ -42,6 +42,28 @@ const textOf = (message: ReturnType<typeof composeMessage>): string =>
     message.email.quote?.text ?? '',
   ].join('\n');
 
+describe('the next event to who went last time (QA-A062)', () => {
+  it('says who organizes it, when and where, and why the e-mail came', () => {
+    const message = composeMessage(
+      { type: 'event-repeated', eventId: 'e1', fromEventId: 'e0' },
+      context(),
+    );
+
+    expect(message.subject).toBe('Další termín: Deskovky ve středu');
+    expect(message.email.paragraphs[0]).toBe(
+      'Jana Nováková pořádá další termín akce „Deskovky ve středu“. Dáváme ti vědět, protože minule to bylo i s tebou.',
+    );
+    expect(message.email.details.map(({ label }) => label)).toEqual([
+      'Termín',
+      'Místo',
+    ]);
+    expect(message.email.action).toEqual({
+      label: 'Zobrazit akci',
+      url: 'https://hobbyhub.example/akce/e1',
+    });
+  });
+});
+
 describe('composeMessage', () => {
   it('an approved request says the user has a place, with the time and the place', () => {
     const message = composeMessage(
@@ -463,6 +485,10 @@ describe('composeMessage', () => {
       ),
       composeMessage({ type: 'event-cancelled', eventId: 'e1' }, context()),
       composeMessage({ type: 'place-freed', eventId: 'e1' }, context()),
+      composeMessage(
+        { type: 'event-repeated', eventId: 'e1', fromEventId: 'e0' },
+        context(),
+      ),
       composeMessage(
         {
           type: 'request-received',
