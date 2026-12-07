@@ -77,6 +77,11 @@ type LandingViewProps = {
    * partners feature's section, passed in by the route. It decides itself whether it is there.
    */
   partnersSection?: ReactNode
+  /**
+   * „Tvoje nejbližší akce“ (N42), signed in only, before „Pro tebe“: passed in by the route,
+   * it decides itself whether it is there.
+   */
+  nextEventsSection?: ReactNode
   /** For the dates in the sections' lines; now by default. */
   now?: Date
   /**
@@ -112,6 +117,7 @@ export function LandingView({
   localitySlug,
   renderGroups,
   partnersSection,
+  nextEventsSection,
   now = new Date(),
   localityControl,
 }: LandingViewProps) {
@@ -211,6 +217,7 @@ export function LandingView({
               now={now}
               renderGroups={renderGroups}
               partnersSection={partnersSection}
+              nextEventsSection={nextEventsSection}
             />
           ) : homeQuery.isError ? (
             isVisitor ? (
@@ -280,8 +287,11 @@ function Sections({
   now,
   renderGroups,
   partnersSection,
+  nextEventsSection,
 }: SectionsContext &
-  Pick<LandingViewProps, "renderGroups" | "partnersSection"> & { isVisitor: boolean }) {
+  Pick<LandingViewProps, "renderGroups" | "partnersSection" | "nextEventsSection"> & {
+    isVisitor: boolean
+  }) {
   const copy = sectionCopy({ home, localities, now })
   const groups = home.sections.find(
     (section): section is HomeGroupsSection => section.key === "groups",
@@ -298,7 +308,10 @@ function Sections({
         description={description}
         more={{ label: "Zobrazit všechny", link: more }}
       >
-        <HomeEventGrid events={events} />
+        <HomeEventGrid
+          events={events}
+          hasSave
+        />
       </HomeSection>
     )
   }
@@ -323,6 +336,7 @@ function Sections({
         </>
       ) : (
         <>
+          {nextEventsSection}
           <PickedForYou picks={picks} />
           {partnersSection}
         </>

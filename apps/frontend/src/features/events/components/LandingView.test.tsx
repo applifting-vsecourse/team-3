@@ -137,6 +137,7 @@ const renderLanding = ({
         localityControl={localityControl}
         renderGroups={(groups) => <p>{groups.length} skupin z API</p>}
         partnersSection={<p>Parťáci z partners</p>}
+        nextEventsSection={<p>Nejbližší z events</p>}
         // Sunday 8. 11. 2026, so „Tento víkend“ is just today
         now={new Date("2026-11-08T10:00:00.000Z")}
       />
@@ -265,11 +266,12 @@ describe("LandingView", () => {
       expect(await screen.findByText("1 skupin z API")).toBeInTheDocument()
     })
 
-    it("a visitor has no „Parťáci v okolí“ (#474)", async () => {
+    it("a visitor has no „Parťáci v okolí“ (#474) nor „Tvoje nejbližší akce“ (N42)", async () => {
       await renderLanding()
 
       await screen.findByText("1 skupin z API")
       expect(screen.queryByText("Parťáci z partners")).not.toBeInTheDocument()
+      expect(screen.queryByText("Nejbližší z events")).not.toBeInTheDocument()
     })
 
     it("without a locality lets the API decide; with ?lokalita= asks for its id", async () => {
@@ -363,6 +365,16 @@ describe("LandingView", () => {
       ).toBeTruthy()
       expect(
         partners.compareDocumentPosition(groups) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
+
+    it("„Tvoje nejbližší akce“ come first, before „Pro tebe“ (N42)", async () => {
+      await renderLanding({ session: "signedIn" })
+
+      const picks = await screen.findByRole("heading", { name: "Pro tebe" })
+      expect(
+        screen.getByText("Nejbližší z events").compareDocumentPosition(picks) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
     })
 
