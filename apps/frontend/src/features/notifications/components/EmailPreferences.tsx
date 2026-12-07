@@ -25,7 +25,7 @@ const RECOMMENDATIONS: { group: EmailGroup; label: string } = {
 }
 
 /**
- * E-maily on /profil/upravit (PO-13): one switch per group, all on by default. Each saves on
+ * E-maily on /profil/nastaveni (PO-13): one switch per group, all on by default. Each saves on
  * its own; the upozornění in the app stay whatever is switched off. Verification and password
  * e-mails are not here, they always go.
  */

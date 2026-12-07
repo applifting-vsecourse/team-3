@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
-import { render, screen, waitFor } from "@testing-library/react"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -19,23 +19,24 @@ vi.mock("@/features/onboarding/components/OnboardingWizard", () => ({
   OnboardingWizard: ({
     onFinish,
   }: {
-    onFinish: (result: OnboardingResult, hasSubmittedPreferences: boolean) => Promise<void>
-  }) => (
-    <button
-      onClick={() =>
-        void onFinish(
-          {
-            onboardingCompletedAt: "2026-11-23T10:00:00.000Z",
-            localitySlug: "praha",
-            hasInterests: true,
-          },
-          true,
-        )
-      }
-    >
-      Uložit a ukázat akce
-    </button>
-  ),
+    onFinish: (
+      result: OnboardingResult,
+      hasSubmittedPreferences: boolean,
+      next?: "events" | "partners",
+    ) => Promise<void>
+  }) => {
+    const result = {
+      onboardingCompletedAt: "2026-11-23T10:00:00.000Z",
+      localitySlug: "praha",
+      hasInterests: true,
+    }
+    return (
+      <>
+        <button onClick={() => void onFinish(result, true)}>Uložit a ukázat akce</button>
+        <button onClick={() => void onFinish(result, true, "partners")}>Najdi parťáka</button>
+      </>
+    )
+  },
 }))
 
 const CODE = "q3Zr1hXkE0bLw9yT2vNcAa"
@@ -67,7 +68,7 @@ const fetchMock = vi.fn((input: Request | string) => {
   return reply([])
 })
 
-async function renderOnboarding() {
+async function renderOnboarding(url = "/vitej") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   queryClient.setQueryData(authKeys.session(), { user: newcomer })
   vi.mocked(authClient.getSession).mockResolvedValue({
@@ -77,7 +78,7 @@ async function renderOnboarding() {
   const app = createRouter({
     ...router.options,
     context: { queryClient },
-    history: createMemoryHistory({ initialEntries: ["/vitej"] }),
+    history: createMemoryHistory({ initialEntries: [url] }),
   })
   await app.load()
   render(
@@ -116,6 +117,43 @@ describe("the onboarding page (/vitej) and the invite (#406)", () => {
       typeof input === "string" ? input : input.url,
     )
     expect(urls.some((url) => url.includes("invites"))).toBe(false)
+  })
+
+  it.each(["/", "/skupiny"])(
+    "came from %s: nothing waits there, so the events of the new interests (QA-A420, QA-A421)",
+    async (from) => {
+      const app = await renderOnboarding(`/vitej?from=${encodeURIComponent(from)}`)
+
+      await userEvent.click(await screen.findByRole("button", { name: "Uložit a ukázat akce" }))
+
+      await waitFor(() => expect(app.state.location.pathname).toBe("/akce"))
+      expect(app.state.location.search).toMatchObject({ vyber: "podle-zajmu" })
+    },
+  )
+
+  it.each(["/pozvanka-do-skupiny/k0d", "/akce/e1", "/skupiny/g1"])(
+    "came for %s: after saving, back there, not to the general feed (QA-A185)",
+    async (from) => {
+      const app = await renderOnboarding(`/vitej?from=${encodeURIComponent(from)}`)
+
+      await userEvent.click(await screen.findByRole("button", { name: "Uložit a ukázat akce" }))
+
+      await waitFor(() => expect(app.state.location.pathname).toBe(from))
+    },
+  )
+
+  it("„Najdi parťáka“ wins over an event, never over a group's invite (QA-A420, review #700)", async () => {
+    const fromEvent = await renderOnboarding(`/vitej?from=${encodeURIComponent("/akce/e1")}`)
+    await userEvent.click(await screen.findByRole("button", { name: "Najdi parťáka" }))
+    await waitFor(() => expect(fromEvent.state.location.pathname).not.toBe("/vitej"))
+    expect(fromEvent.state.location.pathname).not.toBe("/akce/e1")
+    cleanup()
+
+    const fromInvite = await renderOnboarding(
+      `/vitej?from=${encodeURIComponent("/pozvanka-do-skupiny/k0d")}`,
+    )
+    await userEvent.click(await screen.findByRole("button", { name: "Najdi parťáka" }))
+    await waitFor(() => expect(fromInvite.state.location.pathname).toBe("/pozvanka-do-skupiny/k0d"))
   })
 
   it("with a remembered invite: the friend request is the last step after saving, then the events (#554)", async () => {

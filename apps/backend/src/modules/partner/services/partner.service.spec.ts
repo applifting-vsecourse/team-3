@@ -121,7 +121,7 @@ describe('PartnerService.suggestions (#84)', () => {
     const page = await service.suggestions('me', 10, undefined, now);
 
     expect(page.limit).toEqual(limit(5));
-    expect(friendships.requestLimit).toHaveBeenCalledWith('me', now);
+    expect(friendships.requestLimit).toHaveBeenCalledWith('me', now, 'deck');
   });
 
   it('gives the page’s cards their mutual friends, null where the module says so (#473)', async () => {
@@ -268,7 +268,12 @@ describe('PartnerService.request („Přidat“, #84)', () => {
       state: 'outgoing',
       limit: limit(15),
     });
-    expect(friendships.request).toHaveBeenCalledWith('me', 'other', now);
+    expect(friendships.request).toHaveBeenCalledWith(
+      'me',
+      'other',
+      now,
+      { source: 'deck' },
+    );
   });
 
   it('their request waiting for me is accepted: the match', async () => {

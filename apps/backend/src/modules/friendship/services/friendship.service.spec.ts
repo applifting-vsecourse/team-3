@@ -78,6 +78,7 @@ describe('FriendshipService.request („Přidat do přátel“, #307)', () => {
       pragueMidnight,
       now,
       'free',
+      undefined,
     );
   });
 
@@ -88,6 +89,68 @@ describe('FriendshipService.request („Přidat do přátel“, #307)', () => {
 
     await expect(service.request(B, A, now)).resolves.toBe('friends');
     expect(repository.accept).toHaveBeenCalledWith(B, A, now);
+  });
+
+  it('from Najdi parťáka Free has the deck’s quota of 3 while the paid plans are on (#354)', async () => {
+    const { limits, premium, service } = setup();
+    Object.defineProperty(premium, 'isEnabled', { get: () => true });
+
+    await service.request(A, B, now, { source: 'deck' });
+    expect(limits.limited).toHaveBeenCalledWith(
+      A,
+      B,
+      'create',
+      pragueMidnight,
+      now,
+      'free',
+      { quota: 3 },
+    );
+
+    premium.planOf.mockResolvedValue('plus');
+    await service.request(A, B, now, { source: 'deck' });
+    expect(limits.limited).toHaveBeenLastCalledWith(
+      A,
+      B,
+      'create',
+      pragueMidnight,
+      now,
+      'plus',
+      { quota: null },
+    );
+  });
+
+  it('from Najdi parťáka with the paid plans off there is no quota, only the spam limit', async () => {
+    const { limits, premium, service } = setup();
+    Object.defineProperty(premium, 'isEnabled', { get: () => false });
+
+    await service.request(A, B, now, { source: 'deck' });
+    expect(limits.limited).toHaveBeenCalledWith(
+      A,
+      B,
+      'create',
+      pragueMidnight,
+      now,
+      'free',
+      { quota: null },
+    );
+  });
+
+  it('the deck’s limit shows the quota: 2 left of 3 after one add from the deck', async () => {
+    const { limits, premium, service } = setup();
+    Object.defineProperty(premium, 'isEnabled', { get: () => true });
+    limits.sentSince.mockResolvedValueOnce(4).mockResolvedValueOnce(1);
+
+    await expect(service.requestLimit(A, now, 'deck')).resolves.toMatchObject({
+      left: 2,
+      perDay: 3,
+      plan: 'free',
+    });
+    expect(limits.sentSince).toHaveBeenLastCalledWith(
+      A,
+      pragueMidnight,
+      undefined,
+      true,
+    );
   });
 
   it('the one who rejected asks themselves', async () => {
@@ -102,6 +165,7 @@ describe('FriendshipService.request („Přidat do přátel“, #307)', () => {
       pragueMidnight,
       now,
       'free',
+      undefined,
     );
   });
 
@@ -186,6 +250,7 @@ describe('FriendshipService.request („Přidat do přátel“, #307)', () => {
       pragueMidnight,
       now,
       'plus',
+      undefined,
     );
   });
 
@@ -370,5 +435,53 @@ describe('FriendshipService.state and lists', () => {
       outgoing: [],
     });
     expect(repository.list).toHaveBeenCalledWith(A);
+  });
+});
+
+describe('what the button meant (QA-A108, QA-A109)', () => {
+  it('„Přijmout“ on a request withdrawn meanwhile is 409 NO_REQUEST, no request of mine goes out', async () => {
+    const { repository, limits, notifications, service } = setup();
+    repository.findPair.mockResolvedValue(null);
+
+    expect(await code(service.request(B, A, now, { intent: 'accept' }))).toBe(
+      'NO_REQUEST',
+    );
+    expect(limits.limited).not.toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('„Přijmout“ on a waiting request accepts it', async () => {
+    const { repository, service } = setup();
+    repository.findPair.mockResolvedValue(fromAtoB('pending'));
+    repository.accept.mockResolvedValue(true);
+
+    await expect(
+      service.request(B, A, now, { intent: 'accept' }),
+    ).resolves.toBe('friends');
+  });
+
+  it('„Zrušit žádost“ on a request accepted meanwhile is 409 ALREADY_FRIENDS, the friendship stays', async () => {
+    const { repository, service } = setup();
+    repository.findPair.mockResolvedValue(fromAtoB('accepted'));
+
+    expect(await code(service.remove(A, B, 'cancel'))).toBe('ALREADY_FRIENDS');
+    expect(repository.remove).not.toHaveBeenCalled();
+  });
+
+  it('„Zrušit žádost“ on my waiting request cancels it', async () => {
+    const { repository, service } = setup();
+    repository.findPair.mockResolvedValue(fromAtoB('pending'));
+    repository.remove.mockResolvedValue(true);
+
+    await expect(service.remove(A, B, 'cancel')).resolves.toBe('none');
+    expect(repository.remove).toHaveBeenCalledWith(A, B, 'cancel');
+  });
+
+  it('„Odebrat z přátel“ where only my request waits removes nothing', async () => {
+    const { repository, service } = setup();
+    repository.findPair.mockResolvedValue(fromAtoB('pending'));
+
+    expect(await code(service.remove(A, B, 'unfriend'))).toBe('NO_FRIENDSHIP');
+    expect(repository.remove).not.toHaveBeenCalled();
   });
 });

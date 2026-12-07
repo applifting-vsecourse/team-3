@@ -20,6 +20,7 @@ import {
   shownMutualFriends,
 } from '@/modules/friendship/domain/mutual-friends';
 import {
+  deckRequestQuota,
   friendRequestLimit,
   type FriendRequestLimit,
 } from '@/modules/friendship/domain/request-limit';
@@ -105,11 +106,23 @@ export class FriendshipService {
     private readonly personNames: PersonNameService,
   ) {}
 
-  /** „Přidat do přátel“: a request, or accepting the other's (one row per pair). */
+  /**
+   * „Přidat do přátel“: a request, or accepting the other's (one row per pair). With
+   * `intent: 'accept'` („Přijmout“) only accepting: a request withdrawn meanwhile is 409
+   * NO_REQUEST, not a new request the viewer never meant to send (QA-A109).
+   */
   async request(
     viewerId: string,
     otherId: string,
     now: Date = new Date(),
+    {
+      source = 'other',
+      intent,
+    }: {
+      /** Najdi parťáka has the plan's daily quota (#354); a profile or an invite doesn't. */
+      source?: 'deck' | 'other';
+      intent?: 'accept';
+    } = {},
   ): Promise<FriendshipState> {
     if (viewerId !== otherId && !(await this.repository.isAvailable(otherId)))
       throw userNotFound();
@@ -117,18 +130,26 @@ export class FriendshipService {
       const row = await this.repository.findPair(viewerId, otherId);
       const decision = decideRequest(row, viewerId, otherId);
       if (!decision.ok) throw REFUSALS[decision.refusal]();
+      if (intent === 'accept' && decision.action !== 'accept') {
+        throw REFUSALS.NO_REQUEST();
+      }
       // a new request (also one sent again) only while today's limit lasts (#84); accepting always
       let done: boolean;
       if (decision.action === 'accept') {
         done = await this.repository.accept(viewerId, otherId, now);
       } else {
+        const plan = await this.premium.planOf(viewerId, now);
         const written = await this.limits.limited(
           viewerId,
           otherId,
           decision.action,
           startOfPragueDayOf(now),
           now,
-          await this.premium.planOf(viewerId, now),
+          plan,
+          // Najdi parťáka has the quota of the plan (#354); a profile or an invite doesn't
+          source === 'deck'
+            ? { quota: deckRequestQuota(plan, this.premium.isEnabled) }
+            : undefined,
         );
         if (written === 'limit') throw dailyLimit();
         done = written === 'written';
@@ -156,15 +177,26 @@ export class FriendshipService {
   async requestLimit(
     viewerId: string,
     now: Date = new Date(),
+    source: 'deck' | 'other' = 'other',
   ): Promise<FriendRequestLimit> {
-    const [sentToday, plan] = await Promise.all([
-      this.limits.sentSince(viewerId, startOfPragueDayOf(now)),
+    const since = startOfPragueDayOf(now);
+    const [sentToday, deckSentToday, plan] = await Promise.all([
+      this.limits.sentSince(viewerId, since),
+      source === 'deck'
+        ? this.limits.sentSince(viewerId, since, undefined, true)
+        : Promise.resolve(0),
       this.premium.planOf(viewerId, now),
     ]);
     return friendRequestLimit(
       sentToday,
       plan,
       startOfNextPragueDay(pragueDayOf(now)),
+      source === 'deck'
+        ? {
+            sentToday: deckSentToday,
+            quota: deckRequestQuota(plan, this.premium.isEnabled),
+          }
+        : undefined,
     );
   }
 
@@ -195,11 +227,24 @@ export class FriendshipService {
     return 'none';
   }
 
-  /** „Zrušit žádost“ or „Odebrat z přátel“; then a request may be sent again. */
-  async remove(viewerId: string, otherId: string): Promise<FriendshipState> {
+  /**
+   * „Zrušit žádost“ or „Odebrat z přátel“; then a request may be sent again. `intent` is what
+   * the button meant (QA-A108): „Zrušit žádost“ on a request accepted meanwhile is 409
+   * ALREADY_FRIENDS, never a friendship ended without „Odebrat z přátel?“.
+   */
+  async remove(
+    viewerId: string,
+    otherId: string,
+    intent?: 'cancel' | 'unfriend',
+  ): Promise<FriendshipState> {
     const row = await this.repository.findPair(viewerId, otherId);
     const decision = decideRemove(row, viewerId, otherId);
     if (!decision.ok) throw REFUSALS[decision.refusal]();
+    if (intent && decision.action !== intent) {
+      throw decision.action === 'unfriend'
+        ? REFUSALS.ALREADY_FRIENDS()
+        : REFUSALS.NO_FRIENDSHIP();
+    }
     if (!(await this.repository.remove(viewerId, otherId, decision.action)))
       throw REFUSALS.NO_FRIENDSHIP();
     return 'none';

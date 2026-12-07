@@ -505,6 +505,42 @@ describe('EventRepository.join', () => {
       expect(prisma.participation.upsert).not.toHaveBeenCalled();
     });
 
+    it('an active admin of the group is told to decideJoin, they join as the organizer does (QA-A085)', async () => {
+      const { prisma } = setup(2);
+      membersOnly(prisma, [{ status: 'active', role: 'admin' }] as never);
+      const decide = jest
+        .fn()
+        .mockReturnValue({ ok: true, status: 'approved' });
+
+      await new EventRepository(prisma, premiumOn).join(
+        'e1',
+        'u9',
+        null,
+        decide,
+      );
+
+      expect(decide).toHaveBeenCalledWith(
+        expect.objectContaining({ isGroupAdmin: true, isOrganizer: false }),
+      );
+    });
+
+    it('a member is no admin, their request waits for approval as before', async () => {
+      const { prisma } = setup(2);
+      membersOnly(prisma, [{ status: 'active', role: 'member' }] as never);
+      const decide = jest.fn().mockReturnValue({ ok: true, status: 'pending' });
+
+      await new EventRepository(prisma, premiumOn).join(
+        'e1',
+        'u9',
+        null,
+        decide,
+      );
+
+      expect(decide).toHaveBeenCalledWith(
+        expect.objectContaining({ isGroupAdmin: false }),
+      );
+    });
+
     it('the organizer needs no membership: nothing is locked for it', async () => {
       const { prisma } = setup(2);
       membersOnly(prisma, [], 'u9');
@@ -872,10 +908,30 @@ describe('EventRepository: the waitlist is told again once the event is full (re
     }
     return prisma;
   };
+  // a place taken by someone new: everyone hears of the next one again (review #696, QA-A205)
   const rearmed = {
     where: { eventId: 'e1', notifiedAt: { not: null } },
     data: { notifiedAt: null },
   };
+
+  it('keeps the marks of the last 12 hours only when the place goes back to who just left it (QA-A023)', async () => {
+    const prisma = setup([5, 6]);
+    prisma.participation.findUnique.mockResolvedValue({
+      status: 'withdrawn',
+      updatedAt: new Date(),
+    } as never);
+    const before = Date.now();
+    await new EventRepository(prisma, premiumOn).join('e1', 'u9', null, () => ({
+      ok: true,
+      status: 'approved',
+    }));
+    const [args] = prisma.eventWaitlist.updateMany.mock.calls[0]!;
+    const cutoff = (args as { where: { notifiedAt: { lt: Date } } }).where
+      .notifiedAt.lt;
+    const hours = (before - cutoff.getTime()) / 3_600_000;
+    expect(hours).toBeGreaterThan(11.99);
+    expect(hours).toBeLessThan(12.01);
+  });
 
   it('a join taking the last place clears notifiedAt, in the same transaction', async () => {
     const prisma = setup([5, 6]);
@@ -1569,6 +1625,37 @@ describe('EventRepository.leave', () => {
       where: { eventId_userId: { eventId: 'e1', userId: 'u5' } },
       data: { status: 'withdrawn', approvedAt: null },
     });
+    // the withdrawn request no longer lights the organizer's bell, the row stays (QA-A256)
+    expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+      where: {
+        type: 'request_received',
+        targetType: 'event',
+        targetId: 'e1',
+        actorId: 'u5',
+        readAt: null,
+      },
+      data: { readAt: expect.any(Date) },
+    });
+    expect(prisma.notification.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('leaving with a place touches no upozornění', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.$transaction.mockImplementation(((
+      run: (tx: PrismaService) => Promise<unknown>,
+    ) => run(prisma)) as never);
+    prisma.event.findUnique.mockResolvedValue({
+      startsAt: new Date('2026-10-25T16:00:00.000Z'),
+    } as never);
+    prisma.participation.findUnique.mockResolvedValue({
+      status: 'approved',
+    } as never);
+
+    await new EventRepository(prisma, premiumOn).leave('e1', 'u5', () => ({
+      ok: true,
+    }));
+
+    expect(prisma.notification.updateMany).not.toHaveBeenCalled();
   });
 });
 

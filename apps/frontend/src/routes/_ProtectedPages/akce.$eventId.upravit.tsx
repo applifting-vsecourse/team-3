@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -19,6 +19,7 @@ import { useUpdateEvent } from "@/features/events/hooks/useUpdateEvent"
 import { editFormValues } from "@/features/events/lib/editFormValues"
 import { editRefusal } from "@/features/events/lib/editRefusal"
 import { CatalogState } from "@/features/groups/components/CatalogState"
+import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 
 export const Route = createFileRoute("/_ProtectedPages/akce/$eventId/upravit")({
   component: EditEventPage,
@@ -31,8 +32,9 @@ export const Route = createFileRoute("/_ProtectedPages/akce/$eventId/upravit")({
 function EditEventPage() {
   const { eventId } = Route.useParams()
   const session = useSession()
+  const hasRequestEmailsOff = useHasRequestEmailsOff(session.user?.id)
   const viewerId = session.isPending ? undefined : (session.user?.id ?? null)
-  const { event, isPending, isNotFound, membersOnlyGroupId, error } = useEventDetail(
+  const { event, isPending, isNotFound, membersOnlyGroupId, error, retry } = useEventDetail(
     eventId,
     viewerId,
   )
@@ -62,57 +64,97 @@ function EditEventPage() {
           {isNotFound ? (
             <Alert>
               <AlertTitle>Akce není dostupná</AlertTitle>
+              {/* every dead end with a next step (DESIGN.md › Copy, QA-A044) */}
+              <AlertDescription>
+                <Link
+                  to={ROUTES.events}
+                  className="font-medium underline underline-offset-4"
+                >
+                  Prohlédnout akce
+                </Link>
+              </AlertDescription>
             </Alert>
-          ) : error ? (
-            <Alert variant="destructive">
-              <AlertTitle>Akci se nepodařilo načíst</AlertTitle>
-              <AlertDescription>Zkontroluj připojení a zkus to znovu.</AlertDescription>
-            </Alert>
+          ) : // a failed refresh in the background keeps the form and what is typed (QA-A102)
+          error && !event ? (
+            <CatalogState
+              queries={[{ error, refetch: retry }]}
+              errorTitle="Akci se nepodařilo načíst"
+            />
           ) : membersOnlyGroupId ? (
             // a members-only event of a group the user isn't in
             <Alert>
               <AlertTitle>Upravit akci může jen její organizátor nebo správce skupiny.</AlertTitle>
+              <AlertDescription>
+                <BackToDetail eventId={eventId} />
+              </AlertDescription>
             </Alert>
           ) : isPending || !event ? (
             <Skeleton className="h-96 w-full" />
           ) : refusal ? (
             <Alert>
               <AlertTitle>{refusal}</AlertTitle>
+              <AlertDescription>
+                <BackToDetail eventId={eventId} />
+              </AlertDescription>
             </Alert>
           ) : catalog ? (
-            <EventForm
-              mode="edit"
-              catalog={catalog}
-              approvedCount={event.approvedCount}
-              initialValues={editFormValues(event)}
-              initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
-              isSubmitting={updateEvent.isPending}
-              errorMessage={updateEvent.error?.message}
-              onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
-                updateEvent.mutate(
-                  { changes, image },
-                  {
-                    onSuccess: ({ imageError }) => {
-                      if (imageError) {
-                        // the rest is saved; the picked image stays in the form to try again
-                        toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
-                          duration: 10_000,
-                        })
-                        return
-                      }
-                      toast.success("Změny jsou uložené.")
-                      // the detail reads the saved event from the cache
-                      leaveForm()
+            <>
+              {error ? (
+                <Alert variant="destructive">
+                  <AlertTitle>Akci se nepodařilo znovu načíst</AlertTitle>
+                  <AlertDescription>
+                    Co máš rozepsané, zůstává. Zkontroluj připojení a ulož znovu.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              <EventForm
+                hasRequestEmailsOff={hasRequestEmailsOff}
+                mode="edit"
+                catalog={catalog}
+                approvedCount={event.approvedCount}
+                initialValues={editFormValues(event)}
+                initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
+                isSubmitting={updateEvent.isPending}
+                errorMessage={updateEvent.error?.message}
+                onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
+                  updateEvent.mutate(
+                    { changes, image },
+                    {
+                      onSuccess: ({ imageError }) => {
+                        if (imageError) {
+                          // the rest is saved; the picked image stays in the form to try again
+                          toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
+                            duration: 10_000,
+                          })
+                          return
+                        }
+                        toast.success("Změny jsou uložené.")
+                        // the detail reads the saved event from the cache
+                        leaveForm()
+                      },
                     },
-                  },
-                )
-              }
-            />
+                  )
+                }
+              />
+            </>
           ) : (
             <CatalogState queries={queries} />
           )}
         </div>
       </div>
     </>
+  )
+}
+
+/** The way on from a refusal: the event's detail, where its management is (#557). */
+function BackToDetail({ eventId }: { eventId: string }) {
+  return (
+    <Link
+      to={ROUTES.eventDetail}
+      params={{ eventId }}
+      className="font-medium underline underline-offset-4"
+    >
+      Zpět na detail akce
+    </Link>
   )
 }

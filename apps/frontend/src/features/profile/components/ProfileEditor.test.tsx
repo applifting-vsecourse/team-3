@@ -359,6 +359,10 @@ describe("the common profile editor", () => {
     expect(await within(photoGroup).findByRole("alert")).toHaveTextContent("Zkus jiný soubor.")
     expect(controls().bio).toHaveValue("Ahoj, mám ráda běh.")
     expect(screen.getByRole("button", { name: "Uložit a ukázat akce" })).toBeEnabled()
+    // nothing saved: said at the button too, where the user is (QA-A195)
+    expect(
+      screen.getByText("Profil se neuložil, fotku nejde použít. Zkus jiný soubor."),
+    ).toHaveAttribute("role", "alert")
   })
 
   it("reuses the same fields in normal editing with nullable choices and dirty-only bio", async () => {

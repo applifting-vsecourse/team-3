@@ -20,6 +20,9 @@ type Options = {
   setLocality: (value: string) => void
 }
 
+export const PIN_STAYS =
+  "Špendlík a lokalita zůstaly na původním místě. Vyber adresu z návrhů, nebo posuň špendlík na mapě."
+
 /** Reverse lookup describes the picked point; it never snaps the pin to a nearby building. */
 export function useEventLocation({
   localities,
@@ -110,6 +113,8 @@ export function useEventLocation({
       cancelLookup()
       source.current = value.trim() ? "manual" : "empty"
       setAddress(value)
+      // typed text doesn't move the pin or the locality: said, not left to be found out (QA-A105)
+      if (value.trim() && getValues().place) setNotice(PIN_STAYS)
     },
     pickAddress: (suggestion: AddressSuggestion) => {
       cancelLookup()
