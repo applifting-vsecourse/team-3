@@ -336,7 +336,7 @@ function RequestList({
           {requests.map((request) => (
             <li
               key={request.userId}
-              className="border-b border-border py-3"
+              className="py-3"
             >
               <PersonRow
                 name={request.nickname}
@@ -451,14 +451,15 @@ function MemberList({
   // the focus comes back here after a removal: the row is gone (#63)
   const listRef = useRef<HTMLDivElement>(null)
   const transfer = useTransferAdmin(groupId)
-  const [handingTo, setHandingTo] = useState<GroupMemberEntry | null>(null)
-  // mutateAsync, not mutate's callbacks (QA-A331): the refetched group says the viewer is no
-  // admin any more, the page swaps this list for its notice, and a callback of an unmounted
-  // component would never run — no toast, no way on (as DeactivateGroupButton)
-  const confirm = async () => {
-    if (!handingTo) return
-    const { userId } = handingTo
-    const name = personLabel(handingTo)
+  const [isHandingOver, setIsHandingOver] = useState(false)
+  // N39 (N2): one „Předat správcovství…“ under the members, the dialog asks to whom
+  const candidates = members
+    .filter((member) => member.role === "member")
+    .map((member) => ({ userId: member.userId, name: personLabel(member) }))
+  // mutateAsync, not mutate's callbacks (QA-A331, as #690): the refetched group says the viewer
+  // is no admin any more, the page swaps this list for its notice, and a callback of an
+  // unmounted component would never run — no toast, no way on (as DeactivateGroupButton)
+  const confirm = async ({ userId, name }: { userId: string; name: string }) => {
     try {
       await transfer.mutateAsync(userId)
     } catch (error) {
@@ -466,7 +467,7 @@ function MemberList({
       toast.error((error as Error).message)
       return
     }
-    setHandingTo(null)
+    setIsHandingOver(false)
     toast.success(`Správcem skupiny je teď ${name}`)
     void navigate({ to: "/skupiny/$groupId", params: { groupId }, replace: true })
   }
@@ -478,11 +479,12 @@ function MemberList({
       aria-label="Členové skupiny"
       className="outline-none"
     >
-      <ul>
+      {/* N39: no lines between the rows; desktop three equal columns (Figma D-07d) */}
+      <ul className="grid grid-cols-1 gap-x-6 lg:grid-cols-3">
         {members.map((member) => (
           <li
             key={member.userId}
-            className="border-b border-border py-3"
+            className="min-w-0 py-3"
           >
             <PersonRow
               name={member.nickname}
@@ -492,16 +494,6 @@ function MemberList({
               actions={
                 member.role === "member" ? (
                   <>
-                    <Button
-                      variant="outline"
-                      size="lg"
-                      className="h-11"
-                      aria-label={`Předat správcovství: ${personLabel(member)}`}
-                      onClick={() => setHandingTo(member)}
-                    >
-                      <Crown />
-                      Předat správcovství
-                    </Button>
                     <MemberActionsMenu
                       userId={member.userId}
                       name={personLabel(member)}
@@ -537,11 +529,20 @@ function MemberList({
           </li>
         ))}
       </ul>
+      {candidates.length > 0 ? (
+        <Button
+          variant="ghost"
+          className="h-10 self-start px-2"
+          onClick={() => setIsHandingOver(true)}
+        >
+          <Crown />
+          Předat správcovství…
+        </Button>
+      ) : null}
       <TransferAdminDialog
-        memberName={handingTo ? personLabel(handingTo) : null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setHandingTo(null)
-        }}
+        candidates={candidates}
+        isOpen={isHandingOver}
+        onOpenChange={setIsHandingOver}
         isPending={transfer.isPending}
         onConfirm={confirm}
       />
@@ -602,7 +603,7 @@ function BlockedList({ groupId, blocked }: { groupId: string; blocked: GroupMemb
             {blocked.map((entry) => (
               <li
                 key={entry.userId}
-                className="border-b border-border py-3"
+                className="py-3"
               >
                 <PersonRow
                   name={entry.nickname}

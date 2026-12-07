@@ -81,6 +81,83 @@ describe('NotificationRepository', () => {
     });
   });
 
+  describe('findSaverIds (#80)', () => {
+    const repository = (
+      event: Record<string, unknown> | null,
+    ): {
+      prisma: ReturnType<typeof mockDeep<PrismaService>>;
+      repo: NotificationRepository;
+    } => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findUnique.mockResolvedValue(event as never);
+      prisma.savedEvent.findMany.mockResolvedValue([{ userId: 'u5' }] as never);
+      return { prisma, repo: new NotificationRepository(prisma) };
+    };
+
+    it('a public event: everyone who saved it but the author, never a blocked or deleted one', async () => {
+      const { prisma, repo } = repository({
+        visibility: 'public',
+        organizerUserId: 'u1',
+        groupId: null,
+      });
+
+      await expect(repo.findSaverIds('e1', 'u1')).resolves.toEqual(['u5']);
+
+      expect(prisma.savedEvent.findMany).toHaveBeenCalledWith({
+        where: {
+          eventId: 'e1',
+          userId: { not: 'u1' },
+          user: { blockedAt: null, deletedAt: null },
+        },
+        select: { userId: true },
+        orderBy: { createdAt: 'asc' },
+      });
+    });
+
+    it('a members-only group event: only the organizer and active members, nobody the group blocked', async () => {
+      const { prisma, repo } = repository({
+        visibility: 'members',
+        organizerUserId: 'u1',
+        groupId: 'g1',
+      });
+
+      await repo.findSaverIds('e1', 'u3');
+
+      expect(prisma.savedEvent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            eventId: 'e1',
+            userId: { not: 'u3' },
+            user: {
+              blockedAt: null,
+              deletedAt: null,
+              groupMemberships: {
+                none: { groupId: 'g1', status: 'blocked' },
+              },
+            },
+            OR: [
+              { userId: 'u1' },
+              {
+                user: {
+                  groupMemberships: {
+                    some: { groupId: 'g1', status: 'active' },
+                  },
+                },
+              },
+            ],
+          },
+        }),
+      );
+    });
+
+    it('an event that is gone: nobody, nothing asked', async () => {
+      const { prisma, repo } = repository(null);
+
+      await expect(repo.findSaverIds('e1', 'u1')).resolves.toEqual([]);
+      expect(prisma.savedEvent.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('hasUndecidedInAppSince (QA-A207)', () => {
     const key = {
       type: 'request_received' as const,
