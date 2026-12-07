@@ -33,8 +33,10 @@ describe("nameProblem (#153, the API's rule)", () => {
     }
   })
 
-  it("wants 2 to 60 characters and a letter", () => {
-    expect(nameProblem("J")).toBe("Jméno musí mít aspoň 2 znaky.")
+  it("wants 1 to 60 characters and a letter", () => {
+    // one letter is a name too (QA-A033); nothing is not
+    expect(nameProblem("Ý")).toBeNull()
+    expect(nameProblem(" ")).toBe("Vyplň jméno.")
     expect(nameProblem("a".repeat(61))).toBe("Jméno může mít nejvýš 60 znaků.")
     expect(nameProblem("--")).toBe("Jméno musí obsahovat aspoň jedno písmeno.")
   })

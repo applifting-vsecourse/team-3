@@ -99,11 +99,14 @@ export function RatingsSection({
       <div className="grid gap-8 md:grid-cols-2">
         <RatingList
           title="Jako účastník"
+          // a deleted or blocked author is no link, the role names them (QA-A135)
+          authorFallback="Organizátor"
           {...participant}
           renderReport={renderReport && ((rating) => renderReport(rating, "participant"))}
         />
         <RatingList
           title="Jako organizátor"
+          authorFallback="Účastník"
           {...organizer}
           renderReport={renderReport && ((rating) => renderReport(rating, "organizer"))}
         />
@@ -114,10 +117,15 @@ export function RatingsSection({
 
 function RatingList({
   title,
+  authorFallback,
   ratings,
   summary,
   renderReport,
-}: RatingGroup & { title: string; renderReport?: (rating: ProfileRating) => ReactNode }) {
+}: RatingGroup & {
+  title: string
+  authorFallback: string
+  renderReport?: (rating: ProfileRating) => ReactNode
+}) {
   const headingId = useId()
   const listId = useId()
   const [isExpanded, setIsExpanded] = useState(false)
@@ -146,6 +154,8 @@ function RatingList({
             <RatingRow
               key={rating.id}
               rating={rating}
+              // a deleted account keeps the name the account module promises (review #697)
+              authorFallback={rating.isAuthorDeleted ? "Smazaný uživatel" : authorFallback}
               report={renderReport?.(rating)}
             />
           ))}

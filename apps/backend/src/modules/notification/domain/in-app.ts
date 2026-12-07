@@ -145,13 +145,41 @@ export const composeEventInApp = (
     case 'event-hidden':
       return about(
         'event_hidden_organizer',
-        `Akci ${title} skryl správce HobbyHubu. Důvod: ${notification.reason}`,
+        // no gender: who decided is the team's „Správa“, not one man (QA-A051)
+        `Akce ${title} je skrytá správou HobbyHubu. Důvod: ${notification.reason}`,
       );
     case 'event-hidden-participants':
       return about('event_hidden', `Akce ${title} už není dostupná.`);
     case 'place-freed':
       return about('place_freed', `Na akci ${title} se uvolnilo místo.`);
   }
+};
+
+/**
+ * The same change or cancellation for someone who saved the event and isn't
+ * going (#80, Figma C-07): the line says it is the one they saved.
+ */
+export const composeSaverInApp = (
+  notification: Extract<
+    EventNotification,
+    { type: 'event-changed' | 'event-cancelled' }
+  >,
+  event: NotifiedEvent,
+): InAppMessage => {
+  const title = quoted(event.title);
+  return notification.type === 'event-changed'
+    ? {
+        type: 'event_changed',
+        targetType: 'event',
+        targetId: event.id,
+        text: `U uložené akce ${title} ${whatChanged(notification.change)}.`,
+      }
+    : {
+        type: 'event_cancelled',
+        targetType: 'event',
+        targetId: event.id,
+        text: `Uložená akce ${title} byla zrušena.`,
+      };
 };
 
 /** The organizer's message (#176): its subject, at its event. */
@@ -214,6 +242,13 @@ export const composeGroupRequestInApp = (
   }
   if (notification.outcome === 'admin') {
     return about('group_admin_granted', `Jsi teď správce skupiny ${name}.`);
+  }
+  if (notification.outcome === 'ended') {
+    // nobody decided it: the group ended, the request with it (QA-A097)
+    return about(
+      'group_request_rejected',
+      `Skupina ${name} skončila, tvoje žádost o vstup se zrušila.`,
+    );
   }
   return notification.outcome === 'approved'
     ? about(

@@ -124,6 +124,15 @@ describe("attendingStatus", () => {
 })
 
 describe("waitlistNote (PO-08, review #550)", () => {
+  it("with an approval event among them, promises no place to the first one (#455)", () => {
+    expect(waitlistNote([{ isFull: true, approvalMode: "approval" }])).toBe(
+      "Akce je plná. Až se místo uvolní, dáme ti vědět.",
+    )
+    expect(waitlistNote([{ isFull: false, approvalMode: "approval" }])).toBe(
+      "Na akci se uvolnilo místo.",
+    )
+  })
+
   const full = aMyEvent({ isFull: true })
   const free = aMyEvent({ isFull: false })
 
@@ -298,6 +307,20 @@ describe("initialMyEventsTab (#188)", () => {
     expect(
       initialMyEventsTab(loaded([aMyEvent({ myParticipation: "pending" })]), loaded([running])),
     ).toBe("prihlasen")
+  })
+
+  it("Pořádám for an event tomorrow short of people, even with events to go to (QA-A242)", () => {
+    const now = new Date("2026-10-22T18:00:00.000Z")
+    // the fixture starts on 23. 10. 15:30 UTC; 2 short of its minimum
+    const shortTomorrow = aMyEvent({ id: "o3", pendingRequests: 0, missingToMin: 2 })
+
+    expect(initialMyEventsTab(loaded([going]), loaded([shortTomorrow]), now)).toBe("poradam")
+  })
+
+  it("waiting for a place is something to go to: Přihlášen, where a freed place shows (QA-A241)", () => {
+    const waiting = aMyEvent({ myParticipation: null, isOnWaitlist: true, isFull: false })
+
+    expect(initialMyEventsTab(loaded([waiting]), loaded([running]))).toBe("prihlasen")
   })
 
   it("Přihlášen when there is nothing anywhere", () => {

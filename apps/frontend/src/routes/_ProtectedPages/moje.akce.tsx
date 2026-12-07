@@ -66,7 +66,11 @@ function MyEventsPage() {
   const organizing = useOrganizingEvents(viewerId)
   // the events I go to, without the cancelled ones (the count in Figma C-01)
   const attendingCount =
-    attending.sections && attending.sections.pending.length + attending.sections.approved.length
+    attending.sections &&
+    attending.sections.pending.length +
+      attending.sections.approved.length +
+      // „Čekám na místo“ is listed there too: the chip counts what it lists (QA-A241)
+      attending.sections.waitlisted.length
   // the upcoming ones, as in Přihlášen (Figma C-02: Nadcházející)
   const organizingCount = organizing.sections?.upcoming.length
   // all of the history, cancelled events too: the chip counts what it lists (Figma C-06)
@@ -79,7 +83,7 @@ function MyEventsPage() {
     organizing.events && !myGroups.isPending
       ? attentionRows(organizing.events, myGroups.groups ?? [])
       : []
-  // what the tab lists: saved events still ahead (PO-07, #546)
+  // every saved event, past and cancelled ones too (PO-07, #546; #80, Figma C-08)
   const savedCount = useSavedEvents(viewerId).events?.length
   // ?tab, else Pořádám when requests wait or there is only something to run (#188)
   const tab = useMyEventsTab(search.tab, attending, organizing)

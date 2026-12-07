@@ -109,7 +109,7 @@ describe('buildMyEventsWhere', () => {
 });
 
 describe('buildMyEventsWhere › groups (Z mých skupin, #304)', () => {
-  const [when, open, notOwn, mine, notGoing] = buildMyEventsWhere(
+  const [when, open, notOwn, mine, notGoing, notWaiting] = buildMyEventsWhere(
     'groups',
     'u1',
     now,
@@ -117,6 +117,10 @@ describe('buildMyEventsWhere › groups (Z mých skupin, #304)', () => {
 
   it('upcoming published events only: nothing to go to in a cancelled one', () => {
     expect(when).toEqual({ status: 'published', startsAt: { gt: now } });
+  });
+
+  it('not one I wait for a place on: that is under „Čekám na místo“ in attending (QA-A240)', () => {
+    expect(notWaiting).toEqual({ waitlist: { none: { userId: 'u1' } } });
   });
 
   it('public and members-only, never link-only', () => {
@@ -145,11 +149,11 @@ describe('buildMyEventsWhere › groups (Z mých skupin, #304)', () => {
     });
   });
 
-  it('saved: bookmarked events that are published and not over, members-only only while the user still sees them (PO-07, #546)', () => {
+  it('saved: bookmarked events, past and cancelled too (#80), members-only only while the user still sees them (PO-07, #546)', () => {
     expect(buildMyEventsWhere('saved', 'u1', now)).toEqual({
       AND: [
-        // cancelled and past drop out: nothing left to decide
-        { status: 'published', ...eventNotOverWhere(now) },
+        // past and cancelled stay with their label (#80, 7. 12.); hidden and deleted never
+        { status: { in: ['published', 'cancelled'] } },
         { savedBy: { some: { userId: 'u1' } } },
         {
           OR: [

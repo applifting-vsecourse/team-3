@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { screen, within } from "@testing-library/react"
+import { createBrowserHistory } from "@tanstack/react-router"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
+import { useReturnAfterRating } from "@/features/events/hooks/useReturnAfterRating"
 import { anEventDetail } from "@/features/events/test/anEvent"
 
 import { RateEventPage } from "./RateEventPage"
@@ -377,5 +379,116 @@ describe("/akce/:id/hodnoceni for a participant (Figma C-03, #66)", () => {
     await user.click(screen.getByRole("button", { name: "Zkusit znovu" }))
 
     expect(await screen.findByRole("button", { name: "Odeslat hodnocení" })).toBeInTheDocument()
+  })
+})
+
+/** The page as its route has it: saved, back where the user came from (#367). */
+function RatePageReturning() {
+  const returnAfterRating = useReturnAfterRating()
+  return (
+    <RateEventPage
+      eventId="e1"
+      viewerId="u-jakub"
+      onSaved={() => {
+        returnAfterRating()
+        return Promise.resolve()
+      }}
+    />
+  )
+}
+
+describe("leaving C-03 with an unsaved rating (#332)", () => {
+  afterEach(() => window.history.replaceState(null, "", "/"))
+
+  const question = () => screen.queryByRole("dialog", { name: "Odejít bez uložení?" })
+  // the real browser's history: its back reaches the blocker as the app's does
+  const renderReturning = async (previous: string | null) => {
+    window.history.replaceState(null, "", previous ?? "/akce/e1/hodnoceni")
+    const history = createBrowserHistory()
+    if (previous) history.push("/akce/e1/hodnoceni")
+    return renderWithRouter(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <RatePageReturning />
+      </QueryClientProvider>,
+      { history },
+    )
+  }
+  const rate = async (user: ReturnType<typeof userEvent.setup>) => {
+    const event = await screen.findByRole("radiogroup", { name: "Jak se akce povedla?" })
+    await user.click(within(event).getByRole("radio", { name: "5 z 5 hvězd" }))
+    const organizer = screen.getByRole("radiogroup", { name: "Jak hodnotíš organizátora?" })
+    await user.click(within(organizer).getByRole("radio", { name: "4 z 5 hvězd" }))
+  }
+
+  it("nothing changed: the way back leaves without a question", async () => {
+    const user = userEvent.setup()
+    const { router } = await renderPage()
+    await screen.findByRole("button", { name: "Odeslat hodnocení" })
+
+    await user.click(screen.getByRole("link", { name: "Proběhlé akce" }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/moje/akce"))
+    expect(question()).not.toBeInTheDocument()
+  })
+
+  it("stars given, not saved: the way back asks; „Zůstat“ keeps the page and the stars", async () => {
+    const user = userEvent.setup()
+    const { router } = await renderPage()
+    await rate(user)
+    const start = router.state.location.pathname
+
+    await user.click(screen.getByRole("link", { name: "Proběhlé akce" }))
+
+    const dialog = await screen.findByRole("dialog", { name: "Odejít bez uložení?" })
+    expect(dialog).toHaveTextContent("Neuložené hodnocení se ztratí.")
+    await user.click(within(dialog).getByRole("button", { name: "Zůstat" }))
+    await waitFor(() => expect(question()).not.toBeInTheDocument())
+    expect(router.state.location.pathname).toBe(start)
+    const event = screen.getByRole("radiogroup", { name: "Jak se akce povedla?" })
+    expect(within(event).getByRole("radio", { name: "5 z 5 hvězd" })).toBeChecked()
+
+    await user.click(screen.getByRole("link", { name: "Proběhlé akce" }))
+    await user.click(await screen.findByRole("button", { name: "Odejít" }))
+    await waitFor(() => expect(router.state.location.pathname).toBe("/moje/akce"))
+    expect(api.put).not.toHaveBeenCalled()
+  })
+
+  it("saved: back where the user came from, without a question", async () => {
+    const user = userEvent.setup()
+    api.put.mockReturnValue(asJson(given))
+    const { router } = await renderReturning("/akce/e1")
+    await rate(user)
+
+    await user.click(screen.getByRole("button", { name: "Odeslat hodnocení" }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/akce/e1"))
+    expect(question()).not.toBeInTheDocument()
+  })
+
+  it("saved, opened from the e-mail: Proběhlé, without a question", async () => {
+    const user = userEvent.setup()
+    api.put.mockReturnValue(asJson(given))
+    const { router } = await renderReturning(null)
+    await rate(user)
+
+    await user.click(screen.getByRole("button", { name: "Odeslat hodnocení" }))
+
+    await waitFor(() => expect(router.state.location.href).toBe("/moje/akce?tab=probehle"))
+    expect(question()).not.toBeInTheDocument()
+  })
+
+  it("while saving: no question, the rating is on its way", async () => {
+    const user = userEvent.setup()
+    api.put.mockReturnValue({ json: () => new Promise<never>(() => undefined) })
+    const { router } = await renderPage()
+    await rate(user)
+
+    await user.click(screen.getByRole("button", { name: "Odeslat hodnocení" }))
+    await user.click(screen.getByRole("link", { name: "Proběhlé akce" }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/moje/akce"))
+    expect(question()).not.toBeInTheDocument()
   })
 })

@@ -34,7 +34,7 @@ import {
 import { NothingForYou } from "@/features/events/components/NothingForYou"
 import { PickedForYou, type QuickPick } from "@/features/events/components/PickedForYou"
 import { pickSearch, type Radius } from "@/features/events/lib/eventsSearch"
-import { areaPhrase, isoDay, weekendDays, weekendLabel } from "@/features/events/lib/homeCopy"
+import { areaPhrase, weekendLabel } from "@/features/events/lib/homeCopy"
 import { widenedOkoli } from "@/features/events/lib/widenedOkoli"
 
 const VISITOR_TITLE = (
@@ -275,7 +275,10 @@ function Sections({
         description={description}
         more={{ label: "Zobrazit všechny", link: more }}
       >
-        <HomeEventGrid events={events} />
+        <HomeEventGrid
+          events={events}
+          hasSave
+        />
       </HomeSection>
     )
   }
@@ -375,7 +378,9 @@ function sectionCopy({
   const area =
     home.isWidened && locality ? `v okolí lokality ${locality.name}` : areaPhrase(locality)
   const list = listSearch(home, localities)
-  const weekend = weekendDays(now)
+  const isInterestsRandom = home.sections.some(
+    (section) => section.key === "interests" && "isRandom" in section && section.isRandom === true,
+  )
   const events = (key: HomeEventSectionKey, search: Record<string, string> = {}): LinkProps => ({
     to: ROUTES.events,
     search: { ...listSearch(home, localities, key), ...search },
@@ -399,14 +404,26 @@ function sectionCopy({
       description: `${weekendLabel(now)} ${area}`,
       label: "Tento víkend",
       pickDescription: `${weekendLabel(now)} ${area}.`,
-      more: events("weekend", { od: isoDay(weekend.from), do: isoDay(weekend.to) }),
+      // each section's „Zobrazit všechny“ is its quick pick, the same events (QA-A219, QA-01)
+      more: {
+        to: ROUTES.events,
+        search: pickSearch("tento-vikend", listSearch(home, localities, "weekend"), now),
+      },
     },
     interests: {
       heading: { before: "Podle tvých ", keyword: "zájmů" },
-      description: "Aktivity z tvého profilu a z akcí, na které chodíš",
+      // no interests to go by yet: said, with the way to add them, not a reason that isn't true
+      description: isInterestsRandom
+        ? "Zatím nevíme, co tě baví. Vyber si zájmy v profilu a ukážeme akce podle nich."
+        : "Aktivity z tvého profilu a z akcí, na které chodíš",
       label: "Podle tvých zájmů",
-      pickDescription: `aktivity z tvého profilu a z akcí, na které chodíš, ${area}.`,
-      more: events("interests"),
+      pickDescription: isInterestsRandom
+        ? `zatím nevíme, co tě baví, tak tu jsou různé akce ${area}. Vyber si zájmy v profilu.`
+        : `aktivity z tvého profilu a z akcí, na které chodíš, ${area}.`,
+      more: {
+        to: ROUTES.events,
+        search: pickSearch("podle-zajmu", listSearch(home, localities, "interests"), now),
+      },
     },
     nearby: {
       heading: { before: "Kousek ", keyword: "od tebe" },
@@ -418,9 +435,13 @@ function sectionCopy({
       more: {
         to: ROUTES.events,
         // the nearest are measured from the locality itself, also from a district
-        search: home.isWidened
-          ? listSearch(home, localities, "nearby")
-          : { lokalita: locality?.slug ?? list.lokalita },
+        search: pickSearch(
+          "kousek-od-tebe",
+          home.isWidened
+            ? listSearch(home, localities, "nearby")
+            : { lokalita: locality?.slug ?? list.lokalita },
+          now,
+        ),
       },
     },
     popular: {
@@ -435,7 +456,10 @@ function sectionCopy({
       description: "Pořádají je lidi a skupiny s průměrem aspoň 4,5 z nejméně 3 hodnocení",
       label: "Od dobře hodnocených",
       pickDescription: `pořádají je lidi a skupiny s průměrem aspoň 4,5 z nejméně 3 hodnocení, ${area}.`,
-      more: events("wellRated"),
+      more: {
+        to: ROUTES.events,
+        search: pickSearch("od-hodnocenych", listSearch(home, localities, "wellRated"), now),
+      },
     },
   }
 }
