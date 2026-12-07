@@ -380,6 +380,8 @@ type EventFormProps = {
    * (QA-A289), and says where to turn them on.
    */
   hasRequestEmailsOff?: boolean
+  /** What the page adds just above „Zveřejnit akci“, e.g. „Dát vědět lidem z minula“ (QA-A062). */
+  beforeSubmit?: ReactNode
   isSubmitting: boolean
   errorMessage?: string | null
   /**
@@ -408,6 +410,7 @@ export function EventForm({
   initialMapCenter,
   initialImageSrc,
   hasRequestEmailsOff = false,
+  beforeSubmit,
   isSubmitting,
   errorMessage,
   imageRefusal,
@@ -1358,6 +1361,7 @@ export function EventForm({
             Přihlášení ({approvedCount}) dostanou o změně upozornění.
           </p>
         ) : null}
+        {beforeSubmit}
         <Button
           type="submit"
           size="lg"

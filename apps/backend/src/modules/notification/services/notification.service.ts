@@ -864,6 +864,19 @@ export class NotificationService {
         ]);
         return { recipients, person: name ? { name } : null };
       }
+      // who went last time hears of the next one, from who organizes it (QA-A062)
+      case 'event-repeated': {
+        const recipients = await this.repository.findPastParticipants(
+          notification.fromEventId,
+          event.id,
+        );
+        if (recipients.length === 0) return { recipients, person: null };
+        const name = await this.personNameFor(
+          recipients.map(({ id }) => id),
+          event.organizerId,
+        );
+        return { recipients, person: name ? { name } : null };
+      }
       // whoever can decide the request or fill the place, the group's admins too (QA-A330)
       case 'request-received':
       case 'participant-left': {

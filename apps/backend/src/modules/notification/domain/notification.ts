@@ -144,6 +144,11 @@ export type Notification =
    * has it; nothing is reserved, so the event is never overbooked.
    */
   | { type: 'place-freed'; eventId: string }
+  /**
+   * „Zopakovat akci“ with „Dát vědět lidem z minula“ (QA-A062): who took part in the past event
+   * `fromEventId` hears of its next one, `eventId`, as Partiful's „Invite past guests“.
+   */
+  | { type: 'event-repeated'; eventId: string; fromEventId: string }
   /** Every active member of the group hears what its admin announced (#194). */
   | { type: 'group-announcement'; announcementId: string }
   /** Every approved participant hears what the organizer wrote them (#176). */

@@ -242,6 +242,20 @@ export const composeMessage = (
         },
       };
     // PO-08 (#547): first come, first served – the e-mail says so, the place isn't held
+    case 'event-repeated':
+      return {
+        subject: `Další termín: ${event.title}`,
+        email: {
+          preview: `${name} pořádá další termín akce ${title}.`,
+          heading: 'Další termín',
+          paragraphs: [
+            `${name} pořádá další termín akce ${title}. Dáváme ti vědět, protože minule to bylo i s tebou.`,
+          ],
+          details: [termin, { label: 'Místo', value: event.address }],
+          quote: null,
+          action: { label: 'Zobrazit akci', url: page },
+        },
+      };
     case 'place-freed':
       return {
         subject: `Uvolnilo se místo: ${event.title}`,

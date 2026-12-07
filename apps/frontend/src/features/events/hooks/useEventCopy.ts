@@ -14,6 +14,7 @@ import {
   eventCopyValues,
   type CopyFallback,
 } from "@/features/events/lib/eventCopy"
+import { isEventOver } from "@/features/events/lib/formatEvent"
 
 export const PHOTO_FAILED = "Fotku z původní akce se nepodařilo zkopírovat."
 
@@ -91,12 +92,20 @@ export function useEventCopy(
           ? COPY_REFUSED
           : COPY_FAILED
 
+  // QA-A062: who went to the copied event, once it is over, besides the viewer who runs the copy
+  const pastPeople =
+    copied?.participants && isEventOver(copied, new Date())
+      ? copied.participants.filter(({ id }) => id !== viewerId).length
+      : 0
+
   return {
     /** The form waits: it takes its starting values once. */
     isPending,
     groupToOpen,
     values: copied ? eventCopyValues(copied, groupId) : undefined,
     note,
+    /** How many of the copied past event may hear of the new one (QA-A062); 0: no offer. */
+    pastPeople,
     ...photo,
   }
 }

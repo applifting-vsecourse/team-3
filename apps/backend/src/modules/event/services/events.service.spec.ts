@@ -970,6 +970,77 @@ describe('EventsService.createEvent', () => {
     });
   });
 
+  describe('„Dát vědět lidem z minula“ (QA-A062)', () => {
+    const past = (organizerId: string) =>
+      aDetail({
+        id: 'e-old',
+        startsAt: new Date(now.getTime() - 7 * 86_400_000),
+        endsAt: new Date(now.getTime() - 7 * 86_400_000 + 7_200_000),
+        organizer: { id: organizerId, name: 'Petra', nickname: 'Petra' },
+      });
+    const withSource = (
+      repository: MockProxy<EventRepository>,
+      source: ReturnType<typeof aDetail>,
+    ): void => {
+      const created = aDetail({
+        id: 'e-new',
+        organizer: { id: 'u1', name: 'Petra', nickname: 'Petra' },
+      });
+      repository.findEventDetail.mockImplementation((id) =>
+        Promise.resolve(id === 'e-old' ? source : created),
+      );
+    };
+
+    it('tells who went to the past event, after the new one is written', async () => {
+      const repository = setup().repository;
+      const notifications = mock<NotificationService>();
+      const service = new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      );
+      withSource(repository, past('u1'));
+
+      await service.createEvent(newEvent(), 'u1', now, 'e-old');
+
+      expect(repository.createEvent).toHaveBeenCalled();
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'event-repeated',
+        eventId: 'e-new',
+        fromEventId: 'e-old',
+      });
+    });
+
+    it("refuses someone else's event, and one not over yet, before writing anything", async () => {
+      const repository = setup().repository;
+      const notifications = mock<NotificationService>();
+      const service = new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      );
+      withSource(repository, past('u2'));
+
+      await expect(
+        service.createEvent(newEvent(), 'u1', now, 'e-old'),
+      ).rejects.toMatchObject({ response: { code: 'NOT_ORGANIZER' } });
+
+      withSource(
+        repository,
+        aDetail({
+          id: 'e-old',
+          startsAt: new Date(now.getTime() + 86_400_000),
+          organizer: { id: 'u1', name: 'Petra', nickname: 'Petra' },
+        }),
+      );
+      await expect(
+        service.createEvent(newEvent(), 'u1', now, 'e-old'),
+      ).rejects.toThrow(BadRequestException);
+      expect(repository.createEvent).not.toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
+  });
+
   it('creates the event with the signed-in user as organizer and returns its detail', async () => {
     const { repository, service } = setup();
     const event = newEvent();

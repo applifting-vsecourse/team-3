@@ -53,7 +53,8 @@ export type InAppType =
   | 'organizer_reminder'
   | 'friend_invite_joined_request'
   | 'place_freed'
-  | 'event_promoted';
+  | 'event_promoted'
+  | 'event_repeated';
 
 export type InAppTargetType = 'event' | 'group' | 'user';
 
@@ -155,6 +156,11 @@ export const composeEventInApp = (
       return about('event_hidden', `Akce ${title} už není dostupná.`);
     case 'place-freed':
       return about('place_freed', `Na akci ${title} se uvolnilo místo.`);
+    case 'event-repeated':
+      return about(
+        'event_repeated',
+        `${name} pořádá další termín akce ${title}, ${formatShortWhen(event.startsAt)}. Minule to bylo i s tebou.`,
+      );
   }
 };
 
@@ -390,6 +396,7 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'organizer_reminder':
     case 'place_freed':
     case 'event_promoted':
+    case 'event_repeated':
       return `/akce/${id}`;
     // the event is the superadmin's only now, Moje included (#464, review #507)
     case 'event_hidden_organizer':
