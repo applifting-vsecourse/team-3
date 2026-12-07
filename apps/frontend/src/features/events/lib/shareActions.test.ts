@@ -325,14 +325,24 @@ describe("shareTargetIds", () => {
     ])
   })
 
-  it("offers a phone that can send the picture one button for it, and no app that would send less", () => {
+  it("puts „Poslat s obrázkem“ first on a phone that can send the picture, the apps stay (#511)", () => {
     const ids = shareTargetIds("mobile", {
       hasImage: true,
       canShareLink: true,
       canShareImage: true,
     })
 
-    expect(ids).toEqual(["send", "story", "copy", "download"])
+    expect(ids).toEqual([
+      "send",
+      "story",
+      "whatsApp",
+      "messenger",
+      "sms",
+      "facebook",
+      "copy",
+      "download",
+      "more",
+    ])
   })
 
   it("leaves out what a phone can't do", () => {

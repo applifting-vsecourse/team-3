@@ -64,7 +64,7 @@ export async function shareToStory(file: File): Promise<ShareOutcome | "download
 /**
  * „Poslat s obrázkem“: the image in view with the message and the link through the phone's share
  * sheet, so what the preview shows is what arrives (WhatsApp, Messenger, Messages and the rest
- * take the picture; a link target of ours could only ever send text). The link is in the text
+ * take the picture there; our app buttons beside it open their links, which carry text only). The link is in the text
  * too: some apps drop `url` when a file comes with it. Where the sheet can't take the file the
  * caller doesn't offer this (`shareTargetIds`), so it is never a silent downgrade to a link.
  */
@@ -222,13 +222,12 @@ export type ShareTargetId =
   | "email"
 
 /**
- * Strava's „Share to“ row, in its order. On a phone whose share sheet takes the image: „Poslat s
- * obrázkem“ first (the sheet lists the apps and sends the picture, the message and the link),
- * then the story, the link and the file — the app buttons that follow are left out, because
- * their links carry text only and would send less than the preview shows. Where the sheet can't
- * take a file, the apps' links, the link, the file and the system's sheet; on a computer only
- * what works there — no story, no app links, no SMS. „Kopírovat odkaz“ is the dialog's link
- * field there.
+ * Strava's „Share to“ row, in its order (Figma A-05t): on a phone the apps first (the story, the
+ * messengers), then the link, the file and the system's sheet. Where the phone's sheet takes the
+ * image, „Poslat s obrázkem“ comes before them: the app buttons stay, but their links carry text
+ * only, so it is the one way the picture in view arrives with the message and the link (#511).
+ * On a computer only what works there — no story, no app links, no SMS; „Kopírovat odkaz“ is the
+ * dialog's link field there.
  */
 export function shareTargetIds(
   platform: SharePlatform,
@@ -238,12 +237,10 @@ export function shareTargetIds(
     canShareImage = false,
   }: { hasImage: boolean; canShareLink: boolean; canShareImage?: boolean },
 ): ShareTargetId[] {
-  if (platform === "mobile" && hasImage && canShareImage) {
-    return ["send", "story", "copy", "download"]
-  }
   const ids: (ShareTargetId | false)[] =
     platform === "mobile"
       ? [
+          hasImage && canShareImage && "send",
           hasImage && "story",
           "whatsApp",
           "messenger",

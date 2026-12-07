@@ -192,14 +192,24 @@ describe("ShareEventButton on a phone", () => {
     stubNavigator({ share, canShare: () => true })
     const { user, sheet } = await openSheet()
 
-    // the sheet takes the picture, so no app button that would send the link alone
+    // the sheet takes the picture: „Poslat s obrázkem“ first, the apps of Figma A-05t stay
     expect(targetNames(sheet)).toEqual([
       "Poslat s obrázkem",
       "Do příběhu",
+      "WhatsApp",
+      "Messenger",
+      "Zprávy",
+      "Facebook",
       "Kopírovat odkaz",
       "Stáhnout obrázek",
+      "Další",
     ])
     expect(within(sheet).queryByText(/neumí poslat obrázek/)).toBeNull()
+    expect(
+      within(sheet).getByText(
+        "WhatsApp, Messenger, Zprávy a Facebook pošlou jen odkaz s textem. Obrázek pošleš přes „Poslat s obrázkem“.",
+      ),
+    ).toBeInTheDocument()
 
     await user.click(
       within(within(sheet).getByRole("radiogroup", { name: "Vybrat obrázek" })).getByRole("radio", {

@@ -81,7 +81,7 @@ export function ShareEventSheet({ platform, title, message, url, images }: Share
         url={url}
         platform={platform}
         isImageLinkOnly={image !== undefined && !canShareImage}
-        isSendBeside={platform === "desktop" && targets.includes("send")}
+        isSendBeside={targets.includes("send")}
       />
     </div>
   )
@@ -262,7 +262,7 @@ type ShareTargetsProps = Omit<ShareContent, "images"> & {
   platform: SharePlatform
   /** The system's sheet can't take the file: the apps below send the link, not the picture. */
   isImageLinkOnly: boolean
-  /** A computer with „Poslat s obrázkem“ beside links that send text only. */
+  /** „Poslat s obrázkem“ beside app links that send text only. */
   isSendBeside: boolean
 }
 
@@ -372,8 +372,10 @@ function ShareTargets({
         </p>
       ) : isSendBeside ? (
         <p className="text-caption text-muted-foreground">
-          WhatsApp, Facebook a e-mail pošlou jen odkaz s textem. Obrázek pošleš přes „Poslat s
-          obrázkem“.
+          {platform === "mobile"
+            ? "WhatsApp, Messenger, Zprávy a Facebook pošlou jen odkaz s textem."
+            : "WhatsApp, Facebook a e-mail pošlou jen odkaz s textem."}{" "}
+          Obrázek pošleš přes „Poslat s obrázkem“.
         </p>
       ) : null}
     </section>
