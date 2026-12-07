@@ -23,8 +23,10 @@ function PageButton(props: ComponentProps<typeof Button>) {
 }
 
 /**
- * „Pozvi kamaráda“ in the band of Můj profil (#554, PO 29. 11.: „viditelně v mém profilu jako
- * jeden z buttonů“): the same sharing as the block under „Lidé, které znám“ — on a phone the
+ * „Pozvi kamaráda“ on Můj profil (#554, PO 29. 11.: „viditelně v mém profilu jako jeden
+ * z buttonů“). Since N46 on top of the tab Přátelé rather than in the band; that moves it away
+ * from the PO's „neschovávat jen u lidí“, so it goes to the PO at the review (Verča 7. 12.).
+ * The same sharing as the block under „Lidé, které znám“ — on a phone the
  * share sheet with `inviteShareText`, on desktop a copy of the link with a toast (Strava sends
  * its invites through the phone's messaging apps too, #554). The block keeps the link itself,
  * how many joined and „Vytvořit nový odkaz“.
