@@ -155,11 +155,15 @@ describe("shareImageWithLink", () => {
     })
   })
 
-  it("is unsupported, and sends nothing, where the sheet can't take the file", async () => {
+  it("is unsupported, sends nothing and says what to do, where the sheet can't take the file with the text", async () => {
     const share = stubShare({ canShare: false, share: () => Promise.resolve() })
 
     expect(await shareImageWithLink(data)).toBe("unsupported")
     expect(share).not.toHaveBeenCalled()
+    // never a button that silently does nothing (review #657)
+    expect(toast.error).toHaveBeenCalledWith(
+      "Sdílení se nepodařilo. Stáhni obrázek nebo zkopíruj odkaz.",
+    )
   })
 
   it("is unsupported without the Web Share API or when canShare throws", async () => {

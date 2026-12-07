@@ -80,13 +80,15 @@ export async function shareImageWithLink({
   url: string
 }): Promise<ShareOutcome> {
   const data: ShareData = { files: [file], title, text: `${text}\n${url}` }
+  let canShare: boolean
   try {
-    if (typeof navigator.share !== "function" || !navigator.canShare?.(data)) return "unsupported"
+    canShare = typeof navigator.share === "function" && navigator.canShare?.(data) === true
   } catch {
-    return "unsupported"
+    canShare = false
   }
-  const outcome = await share(data)
-  if (outcome === "failed") {
+  const outcome = canShare ? await share(data) : "unsupported"
+  // the file alone passed `canShareFiles`, with the text it didn't: never a button that does nothing
+  if (outcome === "failed" || outcome === "unsupported") {
     toast.error("Sdílení se nepodařilo. Stáhni obrázek nebo zkopíruj odkaz.")
   }
   return outcome

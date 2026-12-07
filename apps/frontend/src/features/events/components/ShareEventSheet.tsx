@@ -96,7 +96,7 @@ type ShareCarouselProps = {
  * The images side by side, one in view, snapping as they are swiped (Strava's carousel), and
  * the dots under them. The strip is a stop of its own: ←/→ (Home/End) move it; the dots are a
  * single-choice group of the kit, so the arrows move between them too and a screen reader
- * hears which image is in view. Each slide is named „Karta, 1 ze 3“.
+ * hears which image is in view. Each slide is named „Nálepka, 1 ze 3“.
  */
 function ShareCarousel({ images, current, onCurrentChange }: ShareCarouselProps) {
   const stripRef = useRef<HTMLDivElement>(null)
