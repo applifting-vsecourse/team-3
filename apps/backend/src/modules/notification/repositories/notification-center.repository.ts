@@ -51,6 +51,30 @@ export class NotificationCenterRepository {
   }
 
   /**
+   * The recipient's upozornění without those about someone the superadmin blocked (QA-A110):
+   * a request from them that is no longer in any list, a profile that answers 404. Left out,
+   * not deleted: unblocking brings them back. A deleted account deletes them already (B-080).
+   */
+  private async visibleWhere(
+    userId: string,
+  ): Promise<Prisma.NotificationWhereInput> {
+    const blocked = await this.prisma.user.findMany({
+      where: { blockedAt: { not: null } },
+      select: { id: true },
+    });
+    if (blocked.length === 0) return { userId };
+    const ids = blocked.map(({ id }) => id);
+    return {
+      userId,
+      AND: [
+        // spelled out: NOT IN alone would drop the rows without an actor (NULL)
+        { OR: [{ actorId: null }, { actorId: { notIn: ids } }] },
+        { OR: [{ targetType: { not: 'user' } }, { targetId: { notIn: ids } }] },
+      ],
+    };
+  }
+
+  /**
    * The newest first (the id breaks a tie within one write). `beforeId`: the page after that
    * upozornění of the user's own, for the history; one that is gone (cleaned up meanwhile, or
    * not theirs) has no page after it, so the result is empty, never someone else's.
@@ -74,8 +98,9 @@ export class NotificationCenterRepository {
         ],
       };
     }
+    const visible = await this.visibleWhere(userId);
     return this.prisma.notification.findMany({
-      where: { userId, ...after },
+      where: beforeId ? { AND: [visible, after] } : visible,
       select: {
         id: true,
         type: true,
@@ -89,8 +114,10 @@ export class NotificationCenterRepository {
     });
   }
 
-  countUnread(userId: string): Promise<number> {
-    return this.prisma.notification.count({ where: { userId, readAt: null } });
+  async countUnread(userId: string): Promise<number> {
+    return this.prisma.notification.count({
+      where: { ...(await this.visibleWhere(userId)), readAt: null },
+    });
   }
 
   /**

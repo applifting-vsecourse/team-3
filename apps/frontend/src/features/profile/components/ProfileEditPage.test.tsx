@@ -39,7 +39,7 @@ beforeEach(() => {
 })
 
 describe("/profil/upravit (#178, Figma B-06)", () => {
-  it("shows Údaje and Účet side by side, and leads back to the profile", async () => {
+  it("shows Údaje, without the account (Nastavení), and leads back to the profile", async () => {
     await renderWithRouter(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -47,8 +47,6 @@ describe("/profil/upravit (#178, Figma B-06)", () => {
         <ProfileEditPage
           viewerId="owner"
           onSaved={() => Promise.resolve()}
-          // the auth feature's AccountForms, whose texts AccountForms.test.tsx checks
-          accountContent={(account) => <p>Účet pro {account.email}</p>}
           // the onboarding's InterestPicker, which has its own tests
           interestChoice={() => <p>Výběr zájmů</p>}
         />
@@ -60,6 +58,11 @@ describe("/profil/upravit (#178, Figma B-06)", () => {
       screen.getByRole("heading", { level: 1, name: "Upravit profil" }).closest(".on-hero"),
     ).not.toBeNull()
     expect(screen.getByRole("link", { name: "Můj profil" })).toHaveAttribute("href", "/profil")
+    // older e-mails' „Nastavení e-mailů“ lands here: the way on to them (QA-A134)
+    expect(screen.getByRole("link", { name: "Nastavení" })).toHaveAttribute(
+      "href",
+      "/profil/nastaveni",
+    )
 
     const details = await screen.findByRole("region", { name: "Údaje" })
     expect(await within(details).findByLabelText("Jméno")).toHaveValue("Jana")
@@ -73,9 +76,7 @@ describe("/profil/upravit (#178, Figma B-06)", () => {
         .compareDocumentPosition(visibility) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
 
-    const account = screen.getByRole("region", { name: "Účet" })
-    expect(within(account).getByText("Účet pro jana@example.com")).toBeInTheDocument()
-    // the two columns side by side from md (Figma B-06d), one under the other on a phone
-    expect(details.parentElement).toHaveClass("md:grid-cols-2")
+    // Verča 5. 12.: the password, the e-mail and the data are on /profil/nastaveni
+    expect(screen.queryByRole("region", { name: "Účet" })).toBeNull()
   })
 })

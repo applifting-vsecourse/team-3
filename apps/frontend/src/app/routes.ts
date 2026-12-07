@@ -17,11 +17,15 @@ export const ROUTES = {
   groupDetail: "/skupiny/$groupId",
   profile: "/profil",
   editProfile: "/profil/upravit",
+  // Nastavení (Verča 5. 12.): the account — sign-in, password, e-mails, my data, deleting it
+  settings: "/profil/nastaveni",
   // „Lidé, které znám“ (#307, Figma B-09): the whole list behind the profile's preview
   friends: "/profil/pratele",
   userProfile: "/uzivatele/$userId",
   // Pozvánka od kamaráda (#406): a personal link; it only passes through to the sign-up
   invite: "/pozvanka/$code",
+  // Pozvánka do skupiny odkazem (#352): an admin's link; whoever comes through it joins at once
+  groupInvite: "/pozvanka-do-skupiny/$code",
   // Najdi parťáka (#84): a deck of people nearby who like the same, linked from Můj profil
   partners: "/partaci",
   // the centre of upozornění on a phone (#86, Figma C-07); on desktop the bell opens a panel

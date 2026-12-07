@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { LogOut, ShieldCheck, UserRound } from "lucide-react"
+import { LogOut, Settings2, ShieldCheck, UserRound } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -82,14 +82,12 @@ export function HeaderMenu() {
         className="w-56"
       >
         <DropdownMenuLabel>
-          <div className="flex flex-col">
-            <span className="text-sm leading-none font-medium">{user.nickname}</span>
-            {/* the full name, which only the user and the people close to them see */}
-            <span className="mt-1 text-xs text-muted-foreground">{user.name}</span>
-            {/* accounts made since #37 have no username: B-010 doesn't ask for one */}
-            {user.username ? (
-              <span className="mt-1 text-xs text-muted-foreground">@{user.username}</span>
-            ) : null}
+          {/* who is signed in, as Google's and GitHub's menus say it: the name others see and
+              the e-mail the account is; the full name and the rest are in Nastavení
+              (Verča 5. 12.: three lines in three styles read oddly) */}
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate text-sm font-semibold">{user.nickname}</span>
+            <span className="truncate text-sm font-normal text-muted-foreground">{user.email}</span>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -98,6 +96,13 @@ export function HeaderMenu() {
           <Link to={ROUTES.profile}>
             <UserRound className="size-4" />
             Můj profil
+          </Link>
+        </DropdownMenuItem>
+        {/* the account apart from the profile (Verča 5. 12.), as GitHub's and Google's menus */}
+        <DropdownMenuItem asChild>
+          <Link to={ROUTES.settings}>
+            <Settings2 className="size-4" />
+            Nastavení
           </Link>
         </DropdownMenuItem>
         {/* PO 26. 11.: the superadmin's own section; the session's role, the API decides again */}

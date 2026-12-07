@@ -28,6 +28,7 @@ export const IN_APP_TYPES: InAppType[] = [
   'group_deactivated',
   'group_member_removed',
   'group_member_blocked',
+  'group_invite_joined',
   'friend_request',
   'friend_accepted',
   'event_rated',

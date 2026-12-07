@@ -42,10 +42,10 @@ describe('rejectInvalidNames (#153, #346)', () => {
     await expect(
       rejectInvalidNames({
         path: '/sign-up/email',
-        body: { ...signUp, lastName: 'M' },
+        body: { ...signUp, lastName: 'Nová2' },
       }),
     ).rejects.toMatchObject({
-      body: { message: 'Příjmení musí mít aspoň 2 znaky.' },
+      body: { message: expect.stringMatching(/^Znak „2“ do příjmení/) },
     });
     await expect(
       rejectInvalidNames({
@@ -185,7 +185,7 @@ describe('a first name of spaces alone (#199)', () => {
       ).rejects.toMatchObject({
         body: {
           code: 'INVALID_NAME',
-          message: 'Jméno musí mít aspoň 2 znaky.',
+          message: 'Vyplň jméno.',
         },
       });
     }
