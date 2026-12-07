@@ -64,19 +64,26 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
   // QA-11: what was typed in the other form before „Pořádá“ switched to this group
   const { z: copyId } = Route.useSearch()
-  const { draftRef, carried, carriedCopyId, carryTo } = useCarriedEventDraft(groupId, copyId)
+  const { draftRef, carried, carriedCopyId, carriedNotifyPast, carryTo } = useCarriedEventDraft(
+    groupId,
+    copyId,
+  )
   const fitted =
     carried && group
       ? fitCarriedDraft(carried, { activityId: group.activity.id, localityId: group.locality.id })
       : undefined
 
   const copy = useEventCopy(copyId, viewerId, groupId)
-  // QA-A062: on by default, the copied event's people hear of the new one
-  const [shouldNotifyPast, setShouldNotifyPast] = useState(true)
-  const notifyPastOf = copyId && copy.pastPeople > 0 && shouldNotifyPast ? copyId : undefined
-  // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534)
+  // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534), and so does
+  // „Dát vědět lidem z minula“ (QA-A062)
   const carriedPhoto = useCarriedCopyPhoto(copyId ? undefined : carriedCopyId, viewerId)
   const photoSource = copyId ? copy : carriedPhoto
+  // QA-A062: on by default, the copied event's people hear of the new one; a carried draft keeps
+  // the choice made on the previous form
+  const [shouldNotifyPast, setShouldNotifyPast] = useState(carriedNotifyPast ?? true)
+  const pastOf = copyId ?? carriedCopyId
+  const pastPeople = copyId ? copy.pastPeople : carriedPhoto.pastPeople
+  const notifyPastOf = pastOf && pastPeople > 0 && shouldNotifyPast ? pastOf : undefined
 
   return (
     <>
@@ -99,7 +106,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             <EventOrganizerChoice
               viewerId={user.id}
               groupId={groupId}
-              onSwitch={carryTo}
+              onSwitch={(next) => carryTo(next, shouldNotifyPast)}
             />
           ) : null}
           <CarriedDraftNote note={isAdmin && group?.status !== "inactive" ? fitted?.note : null} />
@@ -134,9 +141,9 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               draftRef={draftRef}
               initialImageSrc={photoSource.imageSrc}
               beforeSubmit={
-                copy.pastPeople > 0 ? (
+                pastPeople > 0 ? (
                   <NotifyPastPeople
-                    count={copy.pastPeople}
+                    count={pastPeople}
                     isChecked={shouldNotifyPast}
                     onCheckedChange={setShouldNotifyPast}
                   />

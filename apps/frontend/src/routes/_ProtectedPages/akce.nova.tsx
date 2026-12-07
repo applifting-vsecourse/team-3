@@ -49,17 +49,24 @@ function NewEventPage() {
   const startLocality = shown.source === "ip" ? undefined : shownLocality
   // QA-11: what was typed in a group's form before „Pořádá: Já“
   const { z: copyId } = Route.useSearch()
-  const { draftRef, carried, carriedCopyId, carryTo } = useCarriedEventDraft(null, copyId)
+  const { draftRef, carried, carriedCopyId, carriedNotifyPast, carryTo } = useCarriedEventDraft(
+    null,
+    copyId,
+  )
   const fitted = carried ? fitCarriedDraft(carried, null) : undefined
 
   const viewerId = isPending ? undefined : (user?.id ?? null)
   const copy = useEventCopy(copyId, viewerId, null)
-  // QA-A062: on by default, the copied event's people hear of the new one
-  const [shouldNotifyPast, setShouldNotifyPast] = useState(true)
-  const notifyPastOf = copyId && copy.pastPeople > 0 && shouldNotifyPast ? copyId : undefined
-  // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534)
+  // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534), and so does
+  // „Dát vědět lidem z minula“ (QA-A062)
   const carriedPhoto = useCarriedCopyPhoto(copyId ? undefined : carriedCopyId, viewerId)
   const photoSource = copyId ? copy : carriedPhoto
+  // QA-A062: on by default, the copied event's people hear of the new one; a carried draft keeps
+  // the choice made on the previous form
+  const [shouldNotifyPast, setShouldNotifyPast] = useState(carriedNotifyPast ?? true)
+  const pastOf = copyId ?? carriedCopyId
+  const pastPeople = copyId ? copy.pastPeople : carriedPhoto.pastPeople
+  const notifyPastOf = pastOf && pastPeople > 0 && shouldNotifyPast ? pastOf : undefined
 
   if (copy.groupToOpen) {
     // a group's event the viewer still runs: copied on the group's form (PO-11, #534), with
@@ -91,7 +98,7 @@ function NewEventPage() {
             <EventOrganizerChoice
               viewerId={user.id}
               groupId={null}
-              onSwitch={carryTo}
+              onSwitch={(next) => carryTo(next, shouldNotifyPast)}
             />
           ) : null}
           <CarriedDraftNote note={fitted?.note} />
@@ -111,9 +118,9 @@ function NewEventPage() {
               draftRef={draftRef}
               initialImageSrc={photoSource.imageSrc}
               beforeSubmit={
-                copy.pastPeople > 0 ? (
+                pastPeople > 0 ? (
                   <NotifyPastPeople
-                    count={copy.pastPeople}
+                    count={pastPeople}
                     isChecked={shouldNotifyPast}
                     onCheckedChange={setShouldNotifyPast}
                   />

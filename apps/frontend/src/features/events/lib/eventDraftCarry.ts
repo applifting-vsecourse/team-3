@@ -9,18 +9,25 @@ import type { EventFormValues } from "@/features/events/components/EventForm"
 /** The form a switch leads to: a group's id, or null for one's own event. */
 export type DraftTarget = string | null
 
-let carried: { target: DraftTarget; values: EventFormValues; copyId?: string } | null = null
+let carried: {
+  target: DraftTarget
+  values: EventFormValues
+  copyId?: string
+  shouldNotifyPast?: boolean
+} | null = null
 
 /**
  * `copyId`: the event the draft is a copy of (PO-11, #534) — its photo is in the draft only as a
- * preview, the next form downloads it again to upload it with the new event.
+ * preview, the next form downloads it again to upload it with the new event. `shouldNotifyPast`:
+ * the copy's „Dát vědět lidem z minula“ (QA-A062), as it was left.
  */
 export function carryEventDraft(
   target: DraftTarget,
   values: EventFormValues,
   copyId?: string,
+  shouldNotifyPast?: boolean,
 ): void {
-  carried = { target, values, copyId }
+  carried = { target, values, copyId, shouldNotifyPast }
 }
 
 /** The draft carried to this form, if any; it stays until `clearEventDraft` (StrictMode reads twice). */
@@ -31,6 +38,11 @@ export function peekEventDraft(target: DraftTarget): EventFormValues | undefined
 /** The event the draft carried to this form is a copy of, if any. */
 export function peekEventDraftCopyId(target: DraftTarget): string | undefined {
   return carried?.target === target ? carried.copyId : undefined
+}
+
+/** The carried copy's „Dát vědět lidem z minula“, if the previous form had it (QA-A062). */
+export function peekEventDraftNotifyPast(target: DraftTarget): boolean | undefined {
+  return carried?.target === target ? carried.shouldNotifyPast : undefined
 }
 
 export function clearEventDraft(): void {

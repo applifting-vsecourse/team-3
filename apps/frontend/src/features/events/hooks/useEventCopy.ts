@@ -3,6 +3,7 @@ import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api, HTTPError } from "@/lib/api-client"
 import { imageUrl, type ImageChange } from "@/lib/image"
 
+import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import {
   canOrganizeFor,
@@ -92,13 +93,6 @@ export function useEventCopy(
           ? COPY_REFUSED
           : COPY_FAILED
 
-  // QA-A062: who went to the copied event, once it is over, besides the viewer who runs the copy;
-  // a cancelled one never took place, nobody went (the API refuses it too)
-  const pastPeople =
-    copied?.participants && copied.status === "published" && isEventOver(copied, new Date())
-      ? copied.participants.filter(({ id }) => id !== viewerId).length
-      : 0
-
   return {
     /** The form waits: it takes its starting values once. */
     isPending,
@@ -106,15 +100,25 @@ export function useEventCopy(
     values: copied ? eventCopyValues(copied, groupId) : undefined,
     note,
     /** How many of the copied past event may hear of the new one (QA-A062); 0: no offer. */
-    pastPeople,
+    pastPeople: pastPeopleOf(copied, viewerId),
     ...photo,
   }
 }
 
 /**
+ * QA-A062: who went to the copied event, once it is over, besides the viewer who runs the copy;
+ * a cancelled one never took place, nobody went (the API refuses it too).
+ */
+const pastPeopleOf = (event: EventDetail | undefined, viewerId: string | null | undefined) =>
+  event?.participants && event.status === "published" && isEventOver(event, new Date())
+    ? event.participants.filter(({ id }) => id !== viewerId).length
+    : 0
+
+/**
  * A copy's draft carried over by „Pořádá“ (#521 × #534): this form has no `?z=` (it would send
  * /akce/nova straight back to the group's form), so the photo the draft shows is downloaded here
- * again, from the event the draft was copied from. `isPending`: the form waits, as for a copy.
+ * again, from the event the draft was copied from, and its people from last time are counted
+ * again (QA-A062). `isPending`: the form waits, as for a copy.
  */
 export function useCarriedCopyPhoto(
   copyId: string | undefined,
@@ -124,6 +128,7 @@ export function useCarriedCopyPhoto(
   const event = copyId && detail.event?.canManage ? detail.event : undefined
   return {
     isPending: Boolean(copyId) && detail.isPending,
+    pastPeople: pastPeopleOf(event, viewerId),
     ...useCopiedPhoto(event?.imageKey ?? null),
   }
 }
