@@ -1,8 +1,11 @@
+import { Link } from "@tanstack/react-router"
 import { RefreshCw } from "lucide-react"
 
+import { ROUTES } from "@/app/routes"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { HTTPError } from "@/lib/api-client"
 
 type CatalogStateProps = {
   /** Queries the form waits for (the catalog, and the group when editing). */
@@ -10,11 +13,33 @@ type CatalogStateProps = {
   errorTitle?: string
 }
 
-/** What a group page shows until its data (the catalog, the group) has loaded, or why it couldn't. */
+/**
+ * What a group page shows until its data (the catalog, the group) has loaded, or why it couldn't.
+ * A 404 is the group that isn't there (the catalog is never missing): no retry that would get the
+ * same answer, the way to the groups instead, as „Akce není dostupná“ (QA-A106, QA-A187).
+ */
 export function CatalogState({
   queries,
   errorTitle = "Formulář se nepodařilo načíst",
 }: CatalogStateProps) {
+  if (queries.some(({ error }) => error instanceof HTTPError && error.response.status === 404)) {
+    return (
+      <Alert>
+        <AlertTitle>Skupina není dostupná</AlertTitle>
+        <AlertDescription>
+          <span>
+            Odkaz je neplatný, nebo skupina už neexistuje.{" "}
+            <Link
+              to={ROUTES.groups}
+              className="font-medium text-foreground underline underline-offset-4"
+            >
+              Prohlédnout skupiny
+            </Link>
+          </span>
+        </AlertDescription>
+      </Alert>
+    )
+  }
   if (queries.some((query) => query.error)) {
     return (
       <Alert variant="destructive">

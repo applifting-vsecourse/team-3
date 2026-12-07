@@ -17,6 +17,7 @@ import { eventDetailPath, ShareEventButton } from "@/features/events/components/
 import { useDecideRequest, useRemoveParticipant } from "@/features/events/hooks/useDecideRequest"
 import { useEventParticipants } from "@/features/events/hooks/useEventParticipants"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
+import { isEventOver } from "@/features/events/lib/formatEvent"
 import {
   eventEmptySteps,
   MANAGEMENT_ANCHORS,
@@ -49,7 +50,12 @@ export function useEventManagement(
 ): EventManagementState {
   // a deactivated event is the superadmin's to look at, nobody manages it (#308)
   const isManaging = event?.canManage === true && event.status !== "hidden" && Boolean(viewerId)
-  const participants = useEventParticipants(eventId, viewerId, isManaging)
+  const participants = useEventParticipants(
+    eventId,
+    viewerId,
+    isManaging,
+    event !== undefined && (event.status === "cancelled" || isEventOver(event, now)),
+  )
   const canWrite = event !== undefined && canWriteToParticipants(event, viewerId)
   const recipientCount =
     event && isManaging

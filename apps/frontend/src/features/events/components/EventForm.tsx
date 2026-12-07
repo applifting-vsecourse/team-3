@@ -855,7 +855,8 @@ export function EventForm({
                 )}
               />
               <p className="text-sm text-muted-foreground">
-                {isEdit
+                {/* the floor only where there is one: nobody in yet, the creation's words (QA-A107) */}
+                {isEdit && approvedCount + (offAppNumber(watchedOffApp) ?? initialOffAppCount) > 0
                   ? `${maxFloorMessage(approvedCount, offAppNumber(watchedOffApp) ?? initialOffAppCount)}. Bez maxima se může přihlásit kdokoli.`
                   : "U akce se ukáže „Chybí ještě X“. Maximum je nepovinné: po jeho naplnění se přihlašování zavře, bez něj se může přihlásit kdokoli. Organizátor se do počtu počítá, jen když se na akci sám přihlásí."}
               </p>

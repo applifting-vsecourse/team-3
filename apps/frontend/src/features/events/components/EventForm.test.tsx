@@ -1527,6 +1527,13 @@ describe("EventForm", () => {
       expect(onSubmit).not.toHaveBeenCalled()
     })
 
+    it("nobody in yet: no floor to speak of, the creation's words (QA-A107)", () => {
+      renderForm({ mode: "edit", initialValues: existing, approvedCount: 0 })
+
+      expect(screen.queryByText(/Maximum nejde snížit/)).not.toBeInTheDocument()
+      expect(screen.getByText(/Maximum je nepovinné/)).toBeInTheDocument()
+    })
+
     it("people off the app (#556): prefilled, they fit next to the approved only", async () => {
       const { onSubmit } = renderForm({
         mode: "edit",

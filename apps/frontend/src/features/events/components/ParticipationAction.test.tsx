@@ -457,7 +457,8 @@ describe("ParticipationAction", () => {
     )
 
     // the accessible name is the visible text
-    const link = screen.getByRole("link", { name: "Tvoje hodnocení ★ 5 · Upravit" })
+    // the star read as words (QA-A142)
+    const link = screen.getByRole("link", { name: "Tvoje hodnocení 5 z 5 hvězd · Upravit" })
     expect(link).toHaveAttribute("href", "/akce/e1/hodnoceni")
     expect(link).toHaveAttribute("data-variant", "outline")
     expect(screen.queryByRole("link", { name: "Ohodnotit akci" })).not.toBeInTheDocument()

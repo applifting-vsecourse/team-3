@@ -92,7 +92,16 @@ export function PromoteEventBody({
           <AlertTitle>Propagaci se nepodařilo načíst</AlertTitle>
           <AlertDescription>{state.error.message}</AlertDescription>
         </Alert>
+        {/* the same way out as the topping's tab (QA-A129) */}
         <DialogFooter>
+          <DialogClose asChild>
+            <Button
+              variant="outline"
+              size="lg"
+            >
+              Zavřít
+            </Button>
+          </DialogClose>
           <Button
             size="lg"
             onClick={() => void state.refetch()}

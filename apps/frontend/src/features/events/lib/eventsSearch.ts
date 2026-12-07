@@ -13,6 +13,15 @@ import type { EventFilters } from "@/features/events/api/eventSchemas"
 import { isoDay, weekendDays } from "@/features/events/lib/homeCopy"
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
+/** A day of the calendar, not only its shape: 2026-02-30 is dropped as the API would refuse it (QA-A152). */
+const isRealDay = (value: string): boolean => {
+  const [year, month, day] = value.split("-").map(Number) as [number, number, number]
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  )
+}
+const daySchema = z.string().regex(DAY).refine(isRealDay)
 // ?oblast=west,south,east,north — the map's area after „Hledat v této oblasti“ (#56).
 // The same shape and limits as the API's `bbox` (backend domain/bounding-box.ts): keep them in step.
 const NUMBER = String.raw`-?\d{1,3}(?:\.\d{1,8})?`
@@ -87,8 +96,8 @@ export const eventsSearchSchema = z.object({
   ...catalogSearchShape,
   // Proběhlé replaces the range (Figma A-02c: „ruší rozsah“)
   termin: z.literal(PAST_TERM).optional().catch(undefined),
-  od: z.string().regex(DAY).optional().catch(undefined),
-  do: z.string().regex(DAY).optional().catch(undefined),
+  od: daySchema.optional().catch(undefined),
+  do: daySchema.optional().catch(undefined),
   // volna = not full yet, chybi = still missing people (a subset of volna); see OCCUPANCY
   obsazenost: z.enum(OCCUPANCY).optional().catch(undefined),
   // a hand-edited area the API would refuse (corners swapped, off the Earth) is dropped, not a 400
