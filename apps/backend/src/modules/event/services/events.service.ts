@@ -25,6 +25,7 @@ import {
 import {
   EVENT_ID_PATTERN,
   eventPreviewHtml,
+  isPreviewable,
 } from '@/modules/event/domain/event-link-preview';
 import {
   canReadMessages,
@@ -38,6 +39,7 @@ import {
   remainingMessages,
 } from '@/modules/event/domain/event-message';
 import { isEventOver } from '@/modules/event/domain/event-over';
+import { previewCardFacts } from '@/modules/event/domain/event-preview-card';
 import { matchesSearch } from '@/modules/event/domain/event-search';
 import {
   decideUpdate,
@@ -75,6 +77,7 @@ import {
   WaitlistRefusal,
 } from '@/modules/event/domain/waitlist';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
+import { EventPreviewCardService } from '@/modules/event/services/event-preview-card.service';
 import { NewImage, prepareImage } from '@/modules/image/domain/uploaded-image';
 import { summarizeChange } from '@/modules/notification/domain/event-change';
 import { NotificationService } from '@/modules/notification/services/notification.service';
@@ -164,6 +167,12 @@ const updateRefused = (refusal: UpdateRefusal): HttpException => {
     case 'INVALID_CAPACITY':
     case 'INVALID_END':
       return new BadRequestException([refusal.problem]);
+    case 'EVENT_CHANGED_MEANWHILE':
+      return new ConflictException({
+        code: refusal.code,
+        message:
+          'Akci mezitím upravil někdo jiný. Načti stránku znovu a své změny udělej ještě jednou.',
+      });
   }
 };
 
@@ -232,6 +241,7 @@ export class EventsService {
   constructor(
     private readonly eventRepository: EventRepository,
     private readonly notifications: NotificationService,
+    private readonly previewCards: EventPreviewCardService,
   ) {}
 
   /**
@@ -394,6 +404,11 @@ export class EventsService {
     };
   }
 
+  /** The ids of the events the user saved, for the cards' bookmark (#80). */
+  async getSavedEventIds(userId: string): Promise<string[]> {
+    return this.eventRepository.findSavedEventIds(userId);
+  }
+
   /**
    * A tab of „Moje akce“ (B-035), soonest first. Personal lists stay short;
    * the limit only bounds the query.
@@ -522,30 +537,36 @@ export class EventsService {
       now,
       { asModerator: true },
     );
-    const [participants, hiddenReason, saved, isOnWaitlist, nextEvents] =
-      await Promise.all([
-        canSeeParticipants(viewer)
-          ? this.eventRepository.findApprovedParticipants(event.id)
-          : null,
-        // only the superadmin gets a deactivated event, and why (review #380)
-        isAdmin && event.status === 'hidden'
-          ? this.eventRepository.findHideReason(event.id)
-          : null,
-        viewerId
-          ? this.eventRepository.isEventSaved(event.id, viewerId)
-          : false,
-        viewerId
-          ? this.eventRepository.isOnWaitlist(event.id, viewerId)
-          : false,
-        // „Příště“ (#548): for who went to it, once it is over; not its organizer
-        viewerId &&
-        viewer?.participation === 'approved' &&
-        !viewer.isOrganizer &&
-        event.status === 'published' &&
-        isEventOver(event, now)
-          ? this.findNextEvents([event], viewerId, now)
-          : null,
-      ]);
+    const [
+      participants,
+      hiddenReason,
+      hiddenGroup,
+      saved,
+      isOnWaitlist,
+      nextEvents,
+    ] = await Promise.all([
+      canSeeParticipants(viewer)
+        ? this.eventRepository.findApprovedParticipants(event.id)
+        : null,
+      // only the superadmin gets a deactivated event, and why (review #380)
+      isAdmin && event.status === 'hidden'
+        ? this.eventRepository.findHideReason(event.id)
+        : null,
+      // and whether its group is deactivated too: then only the group brings it back (review #706)
+      isAdmin && viewerId && event.status === 'hidden' && event.group
+        ? this.eventRepository.findGroupForEvent(event.group.id, viewerId)
+        : null,
+      viewerId ? this.eventRepository.isEventSaved(event.id, viewerId) : false,
+      viewerId ? this.eventRepository.isOnWaitlist(event.id, viewerId) : false,
+      // „Příště“ (#548): for who went to it, once it is over; not its organizer
+      viewerId &&
+      viewer?.participation === 'approved' &&
+      !viewer.isOrganizer &&
+      event.status === 'published' &&
+      isEventOver(event, now)
+        ? this.findNextEvents([event], viewerId, now)
+        : null,
+    ]);
     // someone who withdrew is simply not in
     const mine = viewer?.participation ?? null;
     const myParticipation = mine === 'withdrawn' ? null : mine;
@@ -560,6 +581,7 @@ export class EventsService {
       canEdit: canManageEvent(viewer) || isAdmin,
       canModerate: isAdmin,
       hiddenReason,
+      hiddenWithGroup: hiddenGroup?.status === 'hidden',
       saved,
       nextEvent: nextEvents?.get(event.id) ?? null,
     };
@@ -579,6 +601,28 @@ export class EventsService {
       ? await this.eventRepository.findEventDetail(id, now)
       : null;
     return eventPreviewHtml({ id, event, frontendUrl, now });
+  }
+
+  /**
+   * The picture of that preview (N44): the card drawn over the event's photo, JPEG 1200 × 630.
+   * Only for an event the preview names (public, published or cancelled); 404 otherwise.
+   */
+  async getLinkPreviewImage(
+    id: string,
+    frontendUrl: string,
+    now: Date = new Date(),
+  ): Promise<Buffer> {
+    const event = EVENT_ID_PATTERN.test(id)
+      ? await this.eventRepository.findEventDetail(id, now)
+      : null;
+    if (!event || !isPreviewable(event)) {
+      throw new NotFoundException('Akce neexistuje.');
+    }
+    return this.previewCards.render(
+      previewCardFacts(event, now),
+      { imageKey: event.imageKey, activitySlug: event.activity.slug },
+      frontendUrl,
+    );
   }
 
   /**
@@ -765,6 +809,7 @@ export class EventsService {
     userId: string,
     changes: EventChanges,
     now: Date = new Date(),
+    expectedUpdatedAt?: Date,
   ): Promise<EventDetailView> {
     const event = await this.getEventDetail(id, userId, now); // 404 or MEMBERS_ONLY first
     // the organizer, a group's admins and the superadmin (#308), by the same rules
@@ -794,7 +839,7 @@ export class EventsService {
         ? { ...others, emailOnJoin }
         : others;
     const decision = await this.eventRepository.updateEvent(id, (state) =>
-      decideUpdate(state, allowed, now),
+      decideUpdate(state, allowed, now, expectedUpdatedAt),
     );
     if (!decision) throw new NotFoundException('Akce neexistuje.');
     if (!decision.ok) throw updateRefused(decision.refusal);

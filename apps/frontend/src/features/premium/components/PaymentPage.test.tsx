@@ -162,15 +162,15 @@ describe("PaymentPage: the simulated payment (#354)", () => {
   it("pays for one promotion and returns to the event's promotion tab (#104)", async () => {
     confirm = () => paid("promotion")
     await renderPage({ product: "promotion" })
-    expect(await screen.findByRole("heading", { name: "1 propagace akce" })).toBeVisible()
+    expect(await screen.findByRole("heading", { name: "1 promování akce" })).toBeVisible()
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 99/ }))
 
-    expect(await screen.findByText("Zbývá 1 propagace.")).toBeVisible()
+    expect(await screen.findByText("Zbývá 1 promování.")).toBeVisible()
     expect(api.post).toHaveBeenCalledWith("payments", {
       json: { product: "promotion", eventId: "e1" },
     })
-    expect(screen.getByRole("link", { name: "Dokončit propagaci" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Dokončit promování" })).toHaveAttribute(
       "href",
       "/akce/e1?propagovat=1",
     )
@@ -182,7 +182,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 99/ }))
 
-    expect(await screen.findByRole("link", { name: "Dokončit propagaci" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Dokončit promování" })).toHaveAttribute(
       "href",
       "/akce/e1?propagovat=1",
     )
@@ -194,7 +194,9 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99 Kč" }))
 
-    expect(await screen.findByText("Plus máš do 29. 12. 2026. Zbývají 3 topování.")).toBeVisible()
+    expect(
+      await screen.findByText("Plus máš do 29. 12. 2026. Zbývají 3 topování. Zbývá 1 promování."),
+    ).toBeVisible()
     expect(screen.getByRole("link", { name: "Zpět na profil" })).toHaveAttribute("href", "/profil")
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
   })

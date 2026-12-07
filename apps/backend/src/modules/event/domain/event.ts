@@ -84,7 +84,7 @@ export type PublicEvent = {
   isPromoted: boolean;
   /**
    * Promoted to the viewer (#104): only on their home page, in „Podle tvých zájmů“ and
-   * „Kousek od tebe“, when the event fits them; the card says „Propagováno“.
+   * „Kousek od tebe“, when the event fits them; the card says „Promováno“.
    */
   isRecommended?: boolean;
   /** The organizer's own image (#77), served at `/api/images/:key`; null = the activity's photo. */
@@ -95,6 +95,8 @@ export type PublicEvent = {
   rating?: RatingSummary;
   /** Only the group's members see it (B-055); every card says so (QA-13). */
   membersOnly?: boolean;
+  /** Only through its link (B-020): topping and promotion don't apply (review #599). */
+  isPrivate?: boolean;
   /**
    * The signed-in viewer's own role (QA-06), added by the service for the
    * lists that know the session; absent or null for a visitor.
@@ -161,6 +163,11 @@ export type EventDetail = PublicEvent &
     /** `deleted` never leaves the service (404), `hidden` only to the superadmin (#308). */
     status: 'published' | 'cancelled' | 'hidden' | 'deleted';
     cancelReason: string | null;
+    /**
+     * When it was last changed: the edit form sends it back, so a save over someone else's
+     * newer change is refused instead of silently undoing it (QA-A266).
+     */
+    updatedAt?: Date;
   };
 
 /** The detail and, for those taking part, who is coming (#174, `canSeeParticipants`). */
@@ -189,6 +196,11 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   canModerate: boolean;
   /** Why it was deactivated; only for the superadmin, null for anyone else (#308, review #380). */
   hiddenReason: string | null;
+  /**
+   * The superadmin deactivated its group too (#71, review #706): restoring the event alone is
+   * refused, restoring the group brings it back. False for anyone but the superadmin.
+   */
+  hiddenWithGroup: boolean;
   /** The signed-in viewer saved the event for later (PO-07, #546); false for a visitor. */
   saved: boolean;
   /**

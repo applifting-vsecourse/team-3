@@ -24,7 +24,7 @@ Schéma vzniklo v rámci #47 (testovací data), protože bez něj nešla data na
 | `GroupEmailInvite`  | `group_email_invite` | Osobní pozvánka e-mailem: jedna adresa, jednou, 14 dní (viz [Pozvánky do skupiny](#pozvánky-do-skupiny-352))                                    | B-095, #352         | ne       |
 | `Friendship`        | `friendship`         | Přátelství: jedna žádost na dvojici lidí a její stav (viz [Přátelé](#přátelé-307))                                                              | B-017, #307         | ne       |
 | `PartnerSkip`       | `partner_skip`       | „Teď ne“ v Najdi parťáka: koho jsem přeskočil (viz [Najdi parťáka](#najdi-parťáka-84))                                                          | #84                 | ne       |
-| `FriendRequestLog`  | `friend_request_log` | Kdy kdo poslal žádost o přátelství, pro denní limit (viz [Najdi parťáka](#najdi-parťáka-84))                                                    | #84                 | ne       |
+| `FriendRequestLog`  | `friend_request_log` | Kdy kdo poslal žádost o přátelství a jestli z balíčku (`fromDeck`), pro denní limity (viz [Najdi parťáka](#najdi-parťáka-84))                   | #84                 | ne       |
 | `Notification`      | `notification`       | Upozornění v centru (zvonek), nepřečtené mají `readAt` prázdné (viz [Upozornění](#upozornění-86))                                               | B-044, #86          | ne       |
 | `NotificationLog`   | `notification_log`   | Záznam o odeslaném plánovaném e-mailu, aby nepřišel dvakrát                                                                                     | B-043               | ne       |
 | `Rating`            | `rating`             | Hodnocení akce a organizátora od účastníka                                                                                                      | B-060               | ne       |
@@ -115,7 +115,7 @@ erDiagram
 
 ### Najdi parťáka (#84)
 
-`PartnerSkip` je jedno „Teď ne“: `skipperId` přeskočil `skippedId`, jeden řádek na směr dvojice (unikátní `(skipperId, skippedId)`), `createdAt` je poslední přeskočení. Člověk se mi 90 dní neukáže, na žádném zařízení; „Vrátit“ řádek smaže. Druhý se o přeskočení nikdy nedozví. „Přidat“ je žádost o přátelství (`Friendship`), vlastní tabulku nemá. `User.partnerDiscoverable` („Ukazovat mě v Najdi parťáka“, výchozí `true` pro nové účty od #555, stávající si nechaly svou hodnotu; zapne ho i tlačítko „Ukázat mě“) vypne, že se nabízím ostatním, a zároveň tím sám nikoho nevidím. `homeLocalityChangeDay` a `homeLocalityChangeCount` omezují změnu domovské lokality na tři za pražský den, aby se z pásem vzdálenosti nedala přesouváním domova dopočítat poloha. `partnersVisitedAt` a `partnersHomeHiddenUntil` jsou frekvenční strop bloku „Parťáci v okolí“ na úvodní stránce (#474): po návštěvě `/partaci` se 7 dní neukáže, po „Skrýt“ 30 dní. Je na serveru, takže platí na všech zařízeních. Denní limit nových žádostí o přátelství (20, s tarifem Plus 50, #473, #354) je v modulu friendship a počítá se z `FriendRequestLog` (jen kdo a kdy odeslal), protože zrušená žádost smaže řádek `Friendship` i své upozornění. Pravidla a API v [`modules/partner/README.md`](../apps/backend/src/modules/partner/README.md).
+`PartnerSkip` je jedno „Teď ne“: `skipperId` přeskočil `skippedId`, jeden řádek na směr dvojice (unikátní `(skipperId, skippedId)`), `createdAt` je poslední přeskočení. Člověk se mi 90 dní neukáže, na žádném zařízení; „Vrátit“ řádek smaže. Druhý se o přeskočení nikdy nedozví. „Přidat“ je žádost o přátelství (`Friendship`), vlastní tabulku nemá. `User.partnerDiscoverable` („Ukazovat mě v Najdi parťáka“, výchozí `true` pro nové účty od #555, stávající si nechaly svou hodnotu; zapne ho i tlačítko „Ukázat mě“) vypne, že se nabízím ostatním, a zároveň tím sám nikoho nevidím. `homeLocalityChangeDay` a `homeLocalityChangeCount` omezují změnu domovské lokality na tři za pražský den, aby se z pásem vzdálenosti nedala přesouváním domova dopočítat poloha. `partnersVisitedAt` a `partnersHomeHiddenUntil` jsou frekvenční strop bloku „Parťáci v okolí“ na úvodní stránce (#474): po návštěvě `/partaci` se 7 dní neukáže, po „Skrýt“ 30 dní. Je na serveru, takže platí na všech zařízeních. Denní limit nových žádostí o přátelství (ochrana proti spamu: 20, s tarifem Plus 50, #473) je v modulu friendship a počítá se z `FriendRequestLog` (jen kdo a kdy odeslal a `fromDeck`), protože zrušená žádost smaže řádek `Friendship` i své upozornění. Se zapnutými tarify přidá Free z balíčku Najdi parťáka jen 3 lidi denně (#354): `fromDeck` označí žádost poslanou z balíčku a do téhle kvóty se počítají jen takové, žádost z profilu nebo pozvánky ne. Plus kvótu nemá, jen limit proti spamu. Pravidla a API v [`modules/partner/README.md`](../apps/backend/src/modules/partner/README.md).
 
 ### Upozornění (#86)
 
@@ -198,7 +198,7 @@ erDiagram
         string activityId FK
         string localityId FK
         group_type type "public / closed"
-        group_status status "active / inactive"
+        group_status status "active / inactive / hidden (superadmin, #71)"
         datetime deactivatedAt
         boolean recruitingPaused "nenabírá nové členy (#606)"
     }
@@ -324,10 +324,13 @@ erDiagram
     }
     ModerationAction {
         string id PK
-        moderation_action_type type "block_user / hide_event / delete_event / delete_rating"
+        moderation_action_type type "block_user / hide_event / hide_group / delete_event / delete_rating / dismiss_reports"
         report_target_type targetType
         string targetId
-        string reason
+        string reason "u dismiss_reports nepovinný (prázdný)"
+        moderation_reason_kind reasonKind "jen block_user: spam / dangerous / repeated / other"
+        string parentId FK "deaktivace akce patřící k blokaci (Jen deaktivovat)"
+        int reportCount "kolik otevřených nahlášení zásah vyřídil"
         string adminId FK
         datetime revertedAt
         string revertedById FK

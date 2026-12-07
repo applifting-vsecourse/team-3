@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { renderWithRouter } from "@/test/renderWithRouter"
 import { stubResizableWindow } from "@/test/stubResizableWindow"
 
-import { GroupManagement } from "@/features/groups/components/GroupManagement"
+import { GroupManagement, joinCountSentence } from "@/features/groups/components/GroupManagement"
 
 const { api, toast } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn() },
@@ -82,14 +82,10 @@ describe("GroupManagement", () => {
     const user = userEvent.setup()
     await renderManagement()
 
-    // only members get the action, not the admin
-    expect(
-      screen.queryByRole("button", { name: "Předat správcovství: Tomáš Dvořák" }),
-    ).not.toBeInTheDocument()
-    await user.click(
-      await screen.findByRole("button", { name: "Předat správcovství: Ondřej Procházka" }),
-    )
+    // N39: one entry under the members; the only member (not the admin) is picked already
+    await user.click(await screen.findByRole("button", { name: "Předat správcovství…" }))
     const dialog = await screen.findByRole("dialog", { name: "Předat správcovství?" })
+    expect(within(dialog).queryByRole("radiogroup")).not.toBeInTheDocument()
     expect(dialog).toHaveTextContent("Ondřej Procházka bude správce skupiny a ty běžný člen.")
     expect(api.post).not.toHaveBeenCalled()
 
@@ -106,13 +102,43 @@ describe("GroupManagement", () => {
     expect(api.get).toHaveBeenCalledTimes(1)
   })
 
+  it("with more members the dialog asks to whom, the admins aren't offered (N39)", async () => {
+    const user = userEvent.setup()
+    api.get.mockReturnValue({
+      json: () =>
+        Promise.resolve({
+          ...members,
+          members: [
+            ...members.members,
+            { ...members.members[1], userId: "u-filip", nickname: "Filip Pokorný" },
+          ],
+        }),
+    })
+    await renderManagement()
+
+    await user.click(await screen.findByRole("button", { name: "Předat správcovství…" }))
+    const dialog = await screen.findByRole("dialog", { name: "Předat správcovství?" })
+    const choice = within(dialog).getByRole("radiogroup", { name: "Komu předat správcovství" })
+    expect(
+      within(choice)
+        .getAllByRole("radio")
+        .map((radio) => radio.id),
+    ).toEqual(["transfer-u-ondrej", "transfer-u-filip"])
+    expect(within(dialog).getByRole("button", { name: "Předat správcovství" })).toBeDisabled()
+
+    await user.click(within(choice).getByRole("radio", { name: "Filip Pokorný" }))
+    await user.click(within(dialog).getByRole("button", { name: "Předat správcovství" }))
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("groups/g-florbal/members/u-filip/admin"),
+    )
+  })
+
   it("„Ponechat“ hands nothing over", async () => {
     const user = userEvent.setup()
     await renderManagement()
 
-    await user.click(
-      await screen.findByRole("button", { name: "Předat správcovství: Ondřej Procházka" }),
-    )
+    await user.click(await screen.findByRole("button", { name: "Předat správcovství…" }))
     await user.click(await screen.findByRole("button", { name: "Ponechat" }))
 
     expect(api.post).not.toHaveBeenCalled()
@@ -296,6 +322,20 @@ describe("GroupManagement", () => {
 
     expect(api.post).toHaveBeenCalledExactlyOnceWith("groups/g-florbal/requests/u-jakub/approve")
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  it("„Schválit všechny“ asks first, then approves every request (QA-A046)", async () => {
+    const user = userEvent.setup()
+    await renderManagement()
+
+    await user.click(await screen.findByRole("button", { name: "Schválit všechny (2)" }))
+    const dialog = await screen.findByRole("dialog", { name: "Schválit všechny žádosti?" })
+    expect(dialog).toHaveTextContent("Do skupiny se přidají 2 lidé.")
+    await user.click(within(dialog).getByRole("button", { name: "Schválit všechny" }))
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+    expect(api.post).toHaveBeenCalledWith("groups/g-florbal/requests/u-jakub/approve")
+    expect(api.post).toHaveBeenCalledWith("groups/g-florbal/requests/u-petr/approve")
   })
 
   it("rejecting asks first and says what the applicant will see (#304, as D-03a)", async () => {
@@ -517,5 +557,15 @@ describe("GroupManagement", () => {
 
     expect(await screen.findByRole("tab", { name: "Žádosti (2)" })).toBeInTheDocument()
     expect(screen.queryByText("Jak to půjde dál")).not.toBeInTheDocument()
+  })
+})
+
+describe("joinCountSentence (review #704)", () => {
+  it.each([
+    [1, "Do skupiny se přidá 1 člověk."],
+    [3, "Do skupiny se přidají 3 lidé."],
+    [5, "Do skupiny se přidá 5 lidí."],
+  ])("%i", (count, sentence) => {
+    expect(joinCountSentence(count)).toBe(sentence)
   })
 })

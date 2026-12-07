@@ -1447,6 +1447,14 @@ describe("EventForm", () => {
       expect(screen.getByRole("radio", { name: /Veřejná/ })).toBeChecked()
     })
 
+    it("leaves the topping offer out of a members-only event: it can't be topped (review #599)", async () => {
+      renderForm({ group, offer: <p>Nabídka topování</p> })
+
+      expect(screen.getByText("Nabídka topování")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole("radio", { name: /Jen pro členy skupiny/ }))
+      expect(screen.queryByText("Nabídka topování")).not.toBeInTheDocument()
+    })
+
     it("sends the group and the visibility", async () => {
       const start = new Date(Date.now() + 3 * 86_400_000)
       start.setSeconds(0, 0)
@@ -1498,6 +1506,19 @@ describe("EventForm", () => {
       maxParticipants: 6,
       approvalMode: "approval" as const,
     }
+
+    it("a new time says the participants will hear of it, a new title doesn't (QA-A043)", async () => {
+      renderForm({ mode: "edit", initialValues: existing, approvedCount: 4 })
+      const notice = "Přihlášení (4) dostanou o změně upozornění."
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Název akce *" }), " a hry")
+      expect(screen.queryByText(notice)).toBeNull()
+
+      const start = screen.getByLabelText("Začátek *")
+      await userEvent.clear(start)
+      await userEvent.type(start, "19:30")
+      expect(screen.getByText(notice)).toBeInTheDocument()
+    })
 
     it("keeps the activity and the way of joining, and saves instead of publishing", () => {
       renderForm({ mode: "edit", initialValues: existing, approvedCount: 4 })

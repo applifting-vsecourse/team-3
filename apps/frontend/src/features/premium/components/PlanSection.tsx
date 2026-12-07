@@ -68,6 +68,7 @@ export function PlanSection({ viewerId }: { viewerId: string }) {
 export function PlanSummary({ status }: { status: PremiumStatus }) {
   const plans = useQuery(plansQueryOptions())
   const perMonth = plans.data?.plusToppingsPerMonth ?? 3
+  const promotionsPerMonth = plans.data?.plusPromotionsPerMonth ?? 1
   const { toppings } = status
   const detail = toppingsDetail(toppings)
   const isPlus = status.plan === "plus" && status.plusValidUntil !== null
@@ -82,13 +83,21 @@ export function PlanSummary({ status }: { status: PremiumStatus }) {
         {toppings.refillsAt ? ` ${refillSentence(toppings.refillsAt, perMonth)}` : ""}
         {isPlus && !toppings.refillsAt ? " Plus skončí dřív, než se topování doplní." : ""}
       </p>
-      {/* promotions (#104): only when there are some, the toppings' line stays the main one */}
-      {status.promotions.total > 0 ? (
-        <p className="text-body">{promotionsLeftLabel(status.promotions.total)}.</p>
+      {/* promotions (#104): with Plus even at 0, with when they refill; on Free only some */}
+      {isPlus || status.promotions.total > 0 ? (
+        <p className="text-body">
+          {promotionsLeftLabel(status.promotions.total)}.
+          {status.promotions.refillsAt
+            ? ` ${refillSentence(status.promotions.refillsAt, promotionsPerMonth)}`
+            : ""}
+          {isPlus && !status.promotions.refillsAt
+            ? " Plus skončí dřív, než se promování doplní."
+            : ""}
+        </p>
       ) : null}
       {isPlus ? null : (
         <p className="text-sm text-muted-foreground">
-          S Plus máš {perMonth} topování akcí a propagaci každý měsíc a víc lidí denně v Najdi
+          S Plus máš {perMonth} topování akcí a promování každý měsíc a víc lidí denně v Najdi
           parťáka.
         </p>
       )}
