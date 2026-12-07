@@ -338,12 +338,17 @@ describe("LandingView", () => {
       expect(screen.queryByText(/aktivity z tvého profilu/)).toBeNull()
     })
 
-    it("a failed home says so with a retry and keeps „Parťáci v okolí“ (QA-A223)", async () => {
+    it("a failed home says so with a retry and keeps „Tvoje nejbližší akce“ and „Parťáci v okolí“ (QA-A223)", async () => {
       home = new Error("offline")
       await renderLanding({ session: "signedIn" })
 
-      expect(await screen.findByText("Akce pro tebe se nepodařilo načíst")).toBeInTheDocument()
+      const failed = await screen.findByText("Akce pro tebe se nepodařilo načíst")
       expect(screen.getByText("Parťáci z partners")).toBeInTheDocument()
+      // first, as in the page that loaded (DESIGN.md › Tvoje nejbližší akce)
+      expect(
+        screen.getByText("Nejbližší z events").compareDocumentPosition(failed) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
       home = signedInHome
       const retries = screen.getAllByRole("button", { name: "Zkusit znovu" })
       await userEvent.click(retries[retries.length - 1]!)

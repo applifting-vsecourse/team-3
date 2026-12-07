@@ -224,8 +224,10 @@ export function LandingView({
               <HowItWorks />
             ) : (
               // signed in, the picks are the page: say they failed, with a retry, and keep
-              // „Parťáci v okolí“, which has its own query (QA-A223)
+              // „Tvoje nejbližší akce“ and „Parťáci v okolí“, which have their own queries
+              // (QA-A223), in the order of `Sections`
               <>
+                {nextEventsSection}
                 <Alert variant="destructive">
                   <AlertTitle>Akce pro tebe se nepodařilo načíst</AlertTitle>
                   <AlertDescription className="flex items-center justify-between gap-3">
