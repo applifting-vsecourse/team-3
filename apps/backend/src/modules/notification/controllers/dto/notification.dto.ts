@@ -2,6 +2,7 @@ import type { InAppType } from '@/modules/notification/domain/in-app';
 import type {
   Centre,
   CentreItem,
+  WaitingItem,
 } from '@/modules/notification/services/notification-center.service';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
@@ -60,6 +61,45 @@ class NotificationItemDto implements CentreItem {
   readAt!: Date | null;
 }
 
+class WaitingPersonDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ example: 'Jana N.' }) nickname!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: null,
+    description:
+      '#346: only when close to me — who asks to my event or group is; who asks for friendship is not yet',
+  })
+  fullName!: string | null;
+}
+
+class WaitingDecisionDto {
+  @ApiProperty({ enum: ['event', 'group', 'friend'] })
+  kind!: 'event' | 'group' | 'friend';
+  @ApiProperty({
+    description: 'The event or the group; for a friendship who asked',
+  })
+  targetId!: string;
+  @ApiProperty({ type: WaitingPersonDto, description: 'Who asked' })
+  person!: WaitingPersonDto;
+  @ApiProperty({
+    description:
+      'A group that does not recruit now (#606): a rejected applicant may ask again only later; false for the rest',
+  })
+  recruitingPaused!: boolean;
+}
+
+class WaitingItemDto extends NotificationItemDto implements WaitingItem {
+  @ApiProperty({
+    type: WaitingDecisionDto,
+    nullable: true,
+    description:
+      "What the row's buttons decide (Schválit/Zamítnout, Přijmout/Zamítnout); null on a freed place, which is only a link",
+  })
+  decision!: WaitingItem['decision'];
+}
+
 /** GET /api/notifications: the centre (#86). */
 export class NotificationListResponseDto implements Centre {
   @ApiProperty({
@@ -74,11 +114,11 @@ export class NotificationListResponseDto implements Centre {
   })
   hasMore!: boolean;
   @ApiProperty({
-    type: [NotificationItemDto],
+    type: [WaitingItemDto],
     description:
       '„Čeká na tebe“ (#596): every one still waiting for me – a pending request to my event or group, for my friendship, a freed place I wait for – newest first, also older than `items`; empty on a page of the history (`before`)',
   })
-  waiting!: CentreItem[];
+  waiting!: WaitingItem[];
   @ApiProperty({ description: 'How many of `waiting` are unread: the bell' })
   waitingUnreadCount!: number;
 }

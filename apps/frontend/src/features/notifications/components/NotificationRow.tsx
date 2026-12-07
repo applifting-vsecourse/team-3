@@ -1,4 +1,4 @@
-import type { MouseEvent } from "react"
+import type { MouseEvent, ReactNode } from "react"
 
 import { cn } from "@/lib/utils"
 
@@ -10,10 +10,12 @@ type NotificationRowProps = {
   now: Date
   onOpen: (event: MouseEvent<HTMLAnchorElement>, item: AppNotification) => void
   onOpenAux: (event: MouseEvent<HTMLAnchorElement>, item: AppNotification) => void
+  /** Under the link, outside it: the buttons of a „Čeká na tebe“ row (N13). */
+  actions?: ReactNode
 }
 
 /** One upozornění (Figma Upozornění/Řádek): unread = a dot and bold text, never colour alone. */
-export function NotificationRow({ item, now, onOpen, onOpenAux }: NotificationRowProps) {
+export function NotificationRow({ item, now, onOpen, onOpenAux, actions }: NotificationRowProps) {
   const isUnread = item.readAt === null
   return (
     <li className="border-b border-border">
@@ -45,6 +47,7 @@ export function NotificationRow({ item, now, onOpen, onOpenAux }: NotificationRo
           </time>
         </span>
       </a>
+      {actions}
     </li>
   )
 }

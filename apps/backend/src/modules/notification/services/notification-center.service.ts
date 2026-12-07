@@ -7,11 +7,17 @@ import {
   InAppType,
   notificationPath,
 } from '@/modules/notification/domain/in-app';
+import { WaitingDecision } from '@/modules/notification/domain/waiting';
 import {
   NotificationCenterRepository,
   StoredNotification,
 } from '@/modules/notification/repositories/notification-center.repository';
-import { NotificationWaitingRepository } from '@/modules/notification/repositories/notification-waiting.repository';
+import {
+  NotificationWaitingRepository,
+  WaitingNotification,
+} from '@/modules/notification/repositories/notification-waiting.repository';
+import { Person, toPerson } from '@/modules/person/domain/person-name';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 /** How many the centre shows at once, and a page of the history (docs/navrh-upozorneni.md › Chování centra). */
@@ -36,9 +42,24 @@ export type Centre = {
    * „Čeká na tebe“ (N13, #596): every upozornění still waiting for the user, newest first,
    * whether it is among `items` or older. On the first page only: a page of the history has none.
    */
-  waiting: CentreItem[];
+  waiting: WaitingItem[];
   /** The bell's number: how many of `waiting` are unread. */
   waitingUnreadCount: number;
+};
+
+/** A „Čeká na tebe“ row: what its buttons decide (N13, #596); null = only a link. */
+export type WaitingItem = CentreItem & {
+  decision: CentreDecision | null;
+};
+
+/**
+ * Whose request, to what. Who asked as the user may see them (#346): the nickname, the full name
+ * only when close — a friend-to-be isn't yet. `recruitingPaused`: a rejected applicant to a group
+ * may ask again only once it recruits (#606).
+ */
+export type CentreDecision = Omit<WaitingDecision, 'userId'> & {
+  person: Person;
+  recruitingPaused: boolean;
 };
 
 /** The bell (#596): its number counts what waits for the user, „Označit vše“ every unread. */
@@ -55,6 +76,7 @@ export class NotificationCenterService {
   constructor(
     private readonly repository: NotificationCenterRepository,
     private readonly waitingRepository: NotificationWaitingRepository,
+    private readonly personNames: PersonNameService,
   ) {}
 
   /**
@@ -71,13 +93,27 @@ export class NotificationCenterService {
       this.repository.list(userId, NOTIFICATION_LIST_LIMIT + 1, beforeId),
       this.repository.countUnread(userId),
       // a page of the history doesn't show them: the first page has them already
-      beforeId ? [] : this.waitingRepository.findWaiting(userId, now),
+      beforeId
+        ? ([] as WaitingNotification[])
+        : this.waitingRepository.findWaiting(userId, now),
     ]);
+    const close = await this.personNames.closeTo(
+      userId,
+      waiting.flatMap(({ decision }) => (decision ? [decision.person.id] : [])),
+    );
     return {
       items: rows.slice(0, NOTIFICATION_LIST_LIMIT).map(toItem),
       unreadCount,
       hasMore: rows.length > NOTIFICATION_LIST_LIMIT,
-      waiting: waiting.map(toItem),
+      waiting: waiting.map(({ decision, ...row }) => ({
+        ...toItem(row),
+        decision: decision && {
+          kind: decision.kind,
+          targetId: decision.targetId,
+          person: toPerson(decision.person, close),
+          recruitingPaused: decision.recruitingPaused,
+        },
+      })),
       waitingUnreadCount: waiting.filter((row) => row.readAt === null).length,
     };
   }
@@ -88,7 +124,8 @@ export class NotificationCenterService {
     now: Date = new Date(),
   ): Promise<BellCounts> {
     const [waiting, unread] = await Promise.all([
-      this.waitingRepository.findWaiting(userId, now),
+      // only counted: without who asked and the paused groups (review #705)
+      this.waitingRepository.findWaiting(userId, now, { withDecisions: false }),
       this.repository.countUnread(userId),
     ]);
     return {

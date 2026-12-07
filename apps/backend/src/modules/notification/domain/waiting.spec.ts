@@ -1,6 +1,7 @@
 import {
   ACTIONABLE_TYPES,
   ActionCandidate,
+  decisionFor,
   isWaiting,
   OpenActions,
   pairKey,
@@ -160,5 +161,44 @@ describe('upozornění that wait for their recipient (N13, #596)', () => {
       isWaiting(candidate, { ...none, waitlistedEvents: new Set(['e2']) }),
     ).toBe(true);
     expect(isWaiting(candidate, none)).toBe(false);
+  });
+
+  describe('what the row’s buttons decide', () => {
+    const ask = (
+      type: ActionCandidate['type'],
+      targetId: string,
+      actorId: string | null,
+    ): ActionCandidate => ({ type, targetId, actorId });
+
+    it('a request to an event or a group: whose, to what', () => {
+      expect(decisionFor(ask('request_received', 'e1', 'jana'))).toEqual({
+        kind: 'event',
+        targetId: 'e1',
+        userId: 'jana',
+      });
+      expect(decisionFor(ask('group_join_request', 'g1', 'jana'))).toEqual({
+        kind: 'group',
+        targetId: 'g1',
+        userId: 'jana',
+      });
+    });
+
+    it('a friendship: the one who asked, also after joining by an invite', () => {
+      for (const type of [
+        'friend_request',
+        'friend_invite_joined_request',
+      ] as const) {
+        expect(decisionFor(ask(type, 'petr', null))).toEqual({
+          kind: 'friend',
+          targetId: 'petr',
+          userId: 'petr',
+        });
+      }
+    });
+
+    it('none for a freed place, nor without knowing who asked', () => {
+      expect(decisionFor(ask('place_freed', 'e2', null))).toBeNull();
+      expect(decisionFor(ask('request_received', 'e1', null))).toBeNull();
+    });
   });
 });
