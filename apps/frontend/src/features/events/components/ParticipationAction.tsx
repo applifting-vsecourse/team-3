@@ -188,8 +188,9 @@ export function ParticipationAction({
 
   if (outsideGroup !== undefined) return outsideGroup === null ? null : <Row>{outsideGroup}</Row>
 
-  // A visitor isn't sent to sign in for a place there isn't (B-032: „Plno“);
-  // someone signed out who has a place or a request still gets back to it.
+  // A full event offers a visitor no place, only waiting for one, through signing in (QA-A008,
+  // past PO-08's „Plno“ for a visitor); someone signed out who has a place or a request still
+  // gets back to it.
   if (!viewer && event.isFull) {
     return (
       <Row>
