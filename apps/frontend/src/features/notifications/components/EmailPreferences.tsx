@@ -16,7 +16,7 @@ export const EMAIL_GROUP_LABELS: Record<EmailGroup, string> = {
   emailEventUpdates: "Změny a zrušení akcí, na které jdu",
   emailRequests: "Žádosti a přátelé",
   emailMessages: "Zprávy organizátorů a oznámení skupin",
-  emailRecommendations: "Propagované akce v okolí",
+  emailRecommendations: "Promované akce v okolí",
 }
 
 /** The switches in the order the API's groups are documented (PO-13). */

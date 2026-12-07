@@ -142,7 +142,7 @@ Přiřazení dělá čistá funkce `emailGroupOf` v `domain/email-preferences.ts
 
 ### Odhlášení jedním klikem (QA-A059)
 
-E-mail, který jde vypnout vypínačem, má v patičce i „Odhlásit tyhle e-maily“ a hlavičky `List-Unsubscribe` + `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058, Gmail a Yahoo je od 2/2024 chtějí po hromadných odesílatelích; propagovaná akce je obchodní sdělení podle § 7 zák. 480/2004 Sb.). Oba odkazy nesou podepsaný token `userId.vypínač.HMAC` (`domain/unsubscribe.ts`, klíč `BETTER_AUTH_SECRET`, bez expirace). Šablona se vykreslí jednou s `UNSUBSCRIBE_LINK_SLOT` a `sendPersonal` ho každému příjemci nahradí jeho odkazem.
+E-mail, který jde vypnout vypínačem, má v patičce i „Odhlásit tyhle e-maily“ a hlavičky `List-Unsubscribe` + `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058, Gmail a Yahoo je od 2/2024 chtějí po hromadných odesílatelích; promovaná akce je obchodní sdělení podle § 7 zák. 480/2004 Sb.). Oba odkazy nesou podepsaný token `userId.vypínač.HMAC` (`domain/unsubscribe.ts`, klíč `BETTER_AUTH_SECRET`, bez expirace). Šablona se vykreslí jednou s `UNSUBSCRIBE_LINK_SLOT` a `sendPersonal` ho každému příjemci nahradí jeho odkazem.
 
 - Patička vede na stránku `/odhlasit-emaily/:token`: otevření nic nemění (odkazy otevírají i skenery pošty), „Odhlásit“ vypne a „Vrátit“ zapne ten jeden vypínač.
 - Tlačítko „Odhlásit“ poštovního klienta posílá `POST /api/email-unsubscribe/:token` rovnou na API. `GET` vrací `{ group, isSubscribed }`, `POST` vypíná, `DELETE` zapíná. Bez session; neplatný token nebo smazaný účet vrací 404 `UNSUBSCRIBE_LINK_INVALID`.
