@@ -145,7 +145,7 @@ function EventsPage() {
     const withPick = pickPatch(urlSearch, withArea, now)
     void navigate({ search: (prev) => ({ ...prev, ...withPick }), replace: true })
   }
-  // a tab: the locality and okolí stay, the other filters give way to the pick's
+  // a pick in „Rychlé filtry“: the locality and okolí stay, the other filters give way to the pick's
   const selectPick = (pick: QuickPick | undefined) => {
     setSelectedId(undefined)
     void navigate({ search: pickSearch(pick, urlSearch, now), replace: true })

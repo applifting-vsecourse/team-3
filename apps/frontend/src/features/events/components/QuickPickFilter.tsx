@@ -80,10 +80,8 @@ export function QuickPickFilter({ options, value, onSelect }: QuickPickFilterPro
   // an option is named by its label and count, its line describes it: a screen reader hears
   // „Tady chybíš · 3“ first, not the whole sentence as the name
   const baseId = useId()
-  const aria = (option: QuickPickOption) => {
-    const id = `${baseId}-${option.pick ?? ALL_EVENTS}`
-    return { "aria-labelledby": id, "aria-describedby": `${id}-popis`, id }
-  }
+  // the label's id; the line's is `${id}-popis`
+  const optionId = (option: QuickPickOption) => `${baseId}-${option.pick ?? ALL_EVENTS}`
   const active = value === null ? undefined : options.find((option) => option.pick === value)
   // „Všechny akce“ is no pick to name: the chip then says what it is
   const shown = active?.pick ? withCount(active.label, active.count) : undefined
@@ -128,8 +126,8 @@ export function QuickPickFilter({ options, value, onSelect }: QuickPickFilterPro
               <DropdownMenuRadioItem
                 key={option.pick ?? ALL_EVENTS}
                 value={option.pick ?? ALL_EVENTS}
-                aria-labelledby={aria(option)["aria-labelledby"]}
-                aria-describedby={aria(option)["aria-describedby"]}
+                aria-labelledby={optionId(option)}
+                aria-describedby={`${optionId(option)}-popis`}
                 // the icon takes the check's place: the picked one is dark instead (Figma A-02rd);
                 // the kit's indicator is its first child
                 className={cn(
@@ -142,7 +140,7 @@ export function QuickPickFilter({ options, value, onSelect }: QuickPickFilterPro
               >
                 <OptionContent
                   option={option}
-                  id={aria(option).id}
+                  id={optionId(option)}
                 />
               </DropdownMenuRadioItem>
             ))}
@@ -188,13 +186,14 @@ export function QuickPickFilter({ options, value, onSelect }: QuickPickFilterPro
         <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto px-4 pb-6">
           {options.map((option) => {
             const isActive = value !== null && option.pick === value
+            const id = optionId(option)
             return (
               <li key={option.pick ?? ALL_EVENTS}>
                 <button
                   type="button"
                   aria-current={isActive ? "true" : undefined}
-                  aria-labelledby={aria(option)["aria-labelledby"]}
-                  aria-describedby={aria(option)["aria-describedby"]}
+                  aria-labelledby={id}
+                  aria-describedby={`${id}-popis`}
                   onClick={() => select(option.pick)}
                   className={cn(
                     "flex min-h-11 w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
@@ -203,7 +202,7 @@ export function QuickPickFilter({ options, value, onSelect }: QuickPickFilterPro
                 >
                   <OptionContent
                     option={option}
-                    id={aria(option).id}
+                    id={id}
                     isActive={isActive}
                   />
                 </button>
