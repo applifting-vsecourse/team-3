@@ -73,6 +73,7 @@ describe("DailyLimitReached (#473)", () => {
     expect(screen.queryByText(/tarif|Plus/i)).not.toBeInTheDocument()
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
   })
+
   it("with the route's HobbyHub Plus dialog: its trigger in place of the link (PO 7. 12.)", () => {
     render(
       <DailyLimitReached

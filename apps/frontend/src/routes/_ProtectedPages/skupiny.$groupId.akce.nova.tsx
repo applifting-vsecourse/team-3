@@ -5,6 +5,7 @@ import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
+import { isPremiumEnabled } from "@/config/env"
 import { useCatalog } from "@/hooks/useCatalog"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
@@ -114,10 +115,11 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               isMembersOnlyLocked={isMembersOnlyLocked}
               // Plus in a dialog: the form stays filled in, the option unlocks once paid (PO 7. 12.)
               membersOnlyPlus={
-                user ? (
+                user && isPremiumEnabled ? (
                   <PlusDialog
                     viewerId={user.id}
                     context="membersOnly"
+                    isTriggerHidden={!isMembersOnlyLocked}
                     trigger={
                       <Button
                         type="button"

@@ -399,8 +399,8 @@ type EventFormProps = {
   /** A new members-only event needs Plus (#354): the option says so and leads to the plans. */
   isMembersOnlyLocked?: boolean
   /**
-   * Under the locked option: the HobbyHub Plus dialog's trigger from the route (PO 7. 12.), so the
-   * form stays filled in; without it the link to /tarify.
+   * Under the option: the HobbyHub Plus dialog from the route (PO 7. 12.), so the form stays
+   * filled in; it hides its own trigger once unlocked. Without it, locked, the link to /tarify.
    */
   membersOnlyPlus?: ReactNode
   isSubmitting: boolean
@@ -1017,17 +1017,17 @@ export function EventForm({
                       />
                     </FormControl>
                     <FormMessage />
-                    {isMembersOnlyLocked && membersOnlyPlus ? (
-                      membersOnlyPlus
-                    ) : isMembersOnlyLocked ? (
-                      // the locked feature names the plan and leads to it (#354)
-                      <Link
-                        to={ROUTES.plans}
-                        className="self-start text-sm font-medium underline underline-offset-4"
-                      >
-                        Co obsahuje Plus
-                      </Link>
-                    ) : null}
+                    {/* the route's dialog stays mounted while unlocked too: paying unlocks the
+                        option under the open dialog; without it, locked, the link (#354) */}
+                    {membersOnlyPlus ??
+                      (isMembersOnlyLocked ? (
+                        <Link
+                          to={ROUTES.plans}
+                          className="self-start text-sm font-medium underline underline-offset-4"
+                        >
+                          Co obsahuje Plus
+                        </Link>
+                      ) : null)}
                   </FormItem>
                 )}
               />

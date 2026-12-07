@@ -132,11 +132,25 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
 
     expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toHaveFocus()
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
-    expect(onPaid).toHaveBeenCalledTimes(1)
+    // the page refreshes only once the dialog closes: its refresh would remove „Zaplaceno“
+    expect(onPaid).not.toHaveBeenCalled()
     expect(screen.getByText("Plus máš do 7. 1. 2027. Zbývají 3 topování.")).toBeVisible()
 
     await userEvent.click(screen.getByRole("button", { name: "Hledat dál" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(onPaid).toHaveBeenCalledTimes(1)
+  })
+
+  it("closed without paying, the page has nothing to refresh", async () => {
+    const onPaid = vi.fn()
+    await renderDialog({ onPaid })
+    await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
+    await screen.findByRole("dialog", { name: "HobbyHub Plus" })
+
+    await userEvent.keyboard("{Escape}")
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(onPaid).not.toHaveBeenCalled()
   })
 
   it("closed halfway, it opens again on the offer", async () => {
