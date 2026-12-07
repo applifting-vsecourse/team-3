@@ -35,7 +35,8 @@ export function PlusPeriodToggle({
           const period = periods.find((option) => option.product === next)
           if (period) onChange(period.product)
         }}
-        spacing={0}
+        // not 0: the kit squares the segments of a joined group, these stay rounded
+        spacing={1}
         className="grid w-full max-w-sm grid-cols-2 rounded-full border border-control-border bg-card p-1"
       >
         {periods.map((option) => (
