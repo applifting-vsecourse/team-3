@@ -70,7 +70,9 @@ export const authLinkFrom = (location: ParsedLocation): string | undefined => {
 const isPublicPage = (pathname: string) =>
   /^\/(?:akce|skupiny)?\/?$/.test(pathname) ||
   /^\/(?:akce|skupiny)\/(?!nova\/?$)[^/]+\/?$/.test(pathname) ||
-  /^\/uzivatele\/[^/]+\/?$/.test(pathname)
+  /^\/uzivatele\/[^/]+\/?$/.test(pathname) ||
+  // a group's invite (#352): a visitor goes on from it to the group's page
+  /^\/pozvanka-do-skupiny\/[^/]+\/?$/.test(pathname)
 
 /**
  * The back link of the sign-in and sign-up pages (#370, N9): with history it goes back and

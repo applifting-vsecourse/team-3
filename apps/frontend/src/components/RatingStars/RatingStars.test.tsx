@@ -43,16 +43,17 @@ describe("RatingStars (Figma Hodnocení/Hvězdičky)", () => {
 
     expect(screen.getByRole("radio", { name: "3 z 5 hvězd" })).toBeChecked()
     const icons = screen.getAllByRole("radio").map((radio) => radio.querySelector("svg"))
-    expect(icons.slice(0, 3).every((icon) => icon?.classList.contains("fill-foreground"))).toBe(
+    expect(icons.slice(0, 3).every((icon) => icon?.classList.contains("fill-primary"))).toBe(true)
+    expect(icons.slice(0, 3).every((icon) => icon?.classList.contains("text-foreground"))).toBe(
       true,
     )
-    // never lime: lime fails 3:1 (DESIGN.md › Rating stars)
+    // the full ones lime with a dark outline, the rest outlined only (DESIGN.md › Rating stars, #597)
     expect(icons.slice(3).every((icon) => icon?.classList.contains("text-control-border"))).toBe(
       true,
     )
   })
 
-  // #369: a lighter preview under the mouse, full black only for the pick
+  // #369: a lighter preview under the mouse, the lime fill only for the pick
   it("pointing at a star previews up to it, lighter than a pick; leaving restores the pick", async () => {
     const user = userEvent.setup()
     render(<Labelled initial={1} />)
@@ -67,7 +68,7 @@ describe("RatingStars (Figma Hodnocení/Hvězdičky)", () => {
     expect(icons()[4]).toHaveClass("fill-none")
 
     await user.unhover(screen.getByRole("radiogroup"))
-    expect(icons()[0]).toHaveClass("fill-foreground")
+    expect(icons()[0]).toHaveClass("fill-primary")
     expect(icons()[1]).toHaveClass("fill-none")
   })
 

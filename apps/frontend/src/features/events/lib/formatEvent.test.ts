@@ -17,6 +17,7 @@ import {
   formatStartInSentence,
   formatUntilDay,
   isEventInProgress,
+  isEventNoIndex,
   isEventOver,
   organizerRatingLabel,
   pastEventCountLabel,
@@ -290,5 +291,17 @@ describe("counts at the API's limit (#57)", () => {
     expect(eventCountLabel(200)).toBe("Víc než 200 akcí")
     expect(showEventsLabel(200)).toBe("Zobrazit víc než 200 akcí")
     expect(showEventsLabel(3)).toBe("Zobrazit 3 akce")
+  })
+})
+
+describe("isEventNoIndex (QA-A431)", () => {
+  it.each([
+    [{ visibility: "public" as const }, false, false],
+    [{ visibility: "private" as const }, false, true],
+    [{ visibility: "members" as const }, false, true],
+    [undefined, false, true],
+    [undefined, true, false],
+  ])("%o, loading %s: noindex %s", (event, isPending, isExpected) => {
+    expect(isEventNoIndex(event, isPending)).toBe(isExpected)
   })
 })

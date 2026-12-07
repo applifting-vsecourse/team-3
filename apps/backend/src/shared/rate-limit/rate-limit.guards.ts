@@ -60,6 +60,12 @@ export class CreateThrottlerGuard extends UserRateLimitGuard {
   protected readonly limits = ['create', 'write'] as const;
 }
 
+/** A report to the superadmin (#542): 20 an hour per user, and a write (QA-A232). */
+@Injectable()
+export class ReportThrottlerGuard extends UserRateLimitGuard {
+  protected readonly limits = ['report', 'write'] as const;
+}
+
 /** „Smazat účet“ (#64): 5 tries in 15 minutes per user, and a write. */
 @Injectable()
 export class AccountDeletionThrottlerGuard extends UserRateLimitGuard {

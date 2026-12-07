@@ -1,7 +1,7 @@
 import { ReportService } from '@/modules/report/services/report.service';
 import { Identity } from '@/shared/auth/domain/identity';
 import { VerifiedUserGuard } from '@/shared/auth/guards/verified-user.guard';
-import { WriteThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
+import { ReportThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
 import {
   ArgumentMetadata,
   BadRequestException,
@@ -24,10 +24,10 @@ jest.mock('@/shared/auth/providers/better-auth.provider', () => ({
 const user = new Identity('u1', 'eva@example.com', 'Eva', 'user');
 
 describe('ReportsController (#542)', () => {
-  it('only a signed-in, verified user reports, within the write limit', () => {
+  it('only a signed-in, verified user reports, within the report limit (QA-A232)', () => {
     expect(
       Reflect.getMetadata(GUARDS_METADATA, ReportsController.prototype.create),
-    ).toEqual([VerifiedUserGuard, WriteThrottlerGuard]);
+    ).toEqual([VerifiedUserGuard, ReportThrottlerGuard]);
   });
 
   it('reports as the signed-in user, without a note as null', async () => {

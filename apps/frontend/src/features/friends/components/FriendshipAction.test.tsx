@@ -73,7 +73,11 @@ describe("FriendshipAction (Figma B-07 · Stavy tlačítka přátelství, #307)"
     expect(screen.queryByRole("button", { name: "Přidat do přátel" })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Zrušit žádost" }))
 
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith("friends/petra"))
+    await waitFor(() =>
+      expect(api.delete).toHaveBeenCalledWith("friends/petra", {
+        searchParams: { intent: "cancel" },
+      }),
+    )
   })
 
   it("their request waits: accept or quietly reject, no „Přidat do přátel“", async () => {
@@ -90,7 +94,11 @@ describe("FriendshipAction (Figma B-07 · Stavy tlačítka přátelství, #307)"
     expect(toast.success).toHaveBeenCalledWith("Žádost odmítnuta.")
 
     await userEvent.click(screen.getByRole("button", { name: "Přijmout žádost" }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith("friends/petra"))
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("friends/petra", {
+        searchParams: { intent: "accept" },
+      }),
+    )
   })
 
   it("friends: removing asks first (B-07h), „Zpět“ keeps the friend", async () => {
@@ -119,7 +127,9 @@ describe("FriendshipAction (Figma B-07 · Stavy tlačítka přátelství, #307)"
       within(screen.getByRole("dialog")).getByRole("button", { name: "Odebrat" }),
     )
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Odebráno z přátel."))
-    expect(api.delete).toHaveBeenCalledWith("friends/petra")
+    expect(api.delete).toHaveBeenCalledWith("friends/petra", {
+      searchParams: { intent: "unfriend" },
+    })
   })
 
   it("a refusal says why in the API's words", async () => {

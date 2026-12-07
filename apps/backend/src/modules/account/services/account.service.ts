@@ -2,6 +2,7 @@ import {
   decideConfirmation,
   DELETE_CONFIRMATION_PHRASE,
   groupsRunAlone,
+  isSessionStale,
   ORGANIZER_DELETED_CANCEL_REASON,
   type DeletionRefusal,
 } from '@/modules/account/domain/account-deletion';
@@ -41,7 +42,21 @@ export type AccountSummary = {
   groupsRunAlone: { id: string; name: string }[];
   /** the person's events that will be cancelled */
   upcomingOrganizedCount: number;
+  /**
+   * Without a password and signed in too long ago: the dialog offers signing
+   * in again with Google instead of the phrase it would refuse (QA-A246).
+   */
+  needsReauthentication: boolean;
 };
+
+type SessionRequest = Request & {
+  session?: { session?: { createdAt?: unknown } };
+};
+
+const sessionCreatedAt = (request: SessionRequest): Date =>
+  new Date(
+    (request.session?.session?.createdAt as string | Date | undefined) ?? 0,
+  );
 
 /** Shown at the field in the dialog (the frontend maps the code to it). */
 const REFUSALS: Record<
@@ -86,7 +101,11 @@ export class AccountService {
   ) {}
 
   /** What the deletion dialog says will happen, before anything does. */
-  async summary(userId: string, now = new Date()): Promise<AccountSummary> {
+  async summary(
+    userId: string,
+    request: SessionRequest,
+    now = new Date(),
+  ): Promise<AccountSummary> {
     const account = await this.repository.findAccount(userId);
     if (!account) throw new UnauthorizedException();
     const [memberships, upcomingOrganizedCount] = await Promise.all([
@@ -98,6 +117,13 @@ export class AccountService {
       confirmationPhrase: DELETE_CONFIRMATION_PHRASE,
       groupsRunAlone: groupsRunAlone(memberships),
       upcomingOrganizedCount,
+      needsReauthentication:
+        !account.hasPassword &&
+        isSessionStale({
+          sessionCreatedAt: sessionCreatedAt(request),
+          now,
+          freshAgeSeconds: await sessionFreshAgeSeconds(this.betterAuth),
+        }),
     };
   }
 
@@ -126,7 +152,7 @@ export class AccountService {
   async delete(
     userId: string,
     input: { password?: string; confirmation?: string },
-    request: Request & { session?: { session?: { createdAt?: unknown } } },
+    request: SessionRequest,
     now = new Date(),
   ): Promise<void> {
     const account = await this.repository.findAccount(userId);
@@ -136,9 +162,7 @@ export class AccountService {
       hasPassword: account.hasPassword,
       password: input.password,
       confirmation: input.confirmation,
-      sessionCreatedAt: new Date(
-        (request.session?.session?.createdAt as string | Date | undefined) ?? 0,
-      ),
+      sessionCreatedAt: sessionCreatedAt(request),
       now,
       freshAgeSeconds: account.hasPassword
         ? 0

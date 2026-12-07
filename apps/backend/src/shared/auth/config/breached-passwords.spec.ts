@@ -2,6 +2,7 @@ import type { Config } from '@/shared/config/config.service';
 import { haveIBeenPwned } from 'better-auth/plugins';
 import {
   breachedPasswordsPlugin,
+  hashFailingOpen,
   pwnedPasswordsCheckEnabled,
 } from './breached-passwords';
 
@@ -97,5 +98,67 @@ describe('refusing passwords from data breaches (#153)', () => {
     expect(haveIBeenPwned).toHaveBeenLastCalledWith(
       expect.objectContaining({ enabled: false }),
     );
+  });
+});
+
+describe('an outage of Have I Been Pwned (QA-A034)', () => {
+  const plain = jest.fn(async (password: string) => `hash:${password}`);
+  /** The plugin's own error when the service couldn't be asked. */
+  const checkFailed = Object.assign(
+    new Error('Failed to check password. Status: 503'),
+    { status: 'INTERNAL_SERVER_ERROR' },
+  );
+  const breached = Object.assign(new Error('Tohle heslo se objevilo…'), {
+    status: 'BAD_REQUEST',
+  });
+
+  beforeEach(() => plain.mockClear());
+
+  it('checked and fine: the checked hash, the plain one not called', async () => {
+    const hash = hashFailingOpen(async () => 'checked', plain);
+    await expect(hash('heslo12345')).resolves.toBe('checked');
+    expect(plain).not.toHaveBeenCalled();
+  });
+
+  it('a breached password is still refused', async () => {
+    const hash = hashFailingOpen(() => Promise.reject(breached), plain);
+    await expect(hash('heslo12345')).rejects.toBe(breached);
+    expect(plain).not.toHaveBeenCalled();
+  });
+
+  it('the service down: the password is set without the check, not a 500', async () => {
+    const hash = hashFailingOpen(() => Promise.reject(checkFailed), plain);
+    await expect(hash('heslo12345')).resolves.toBe('hash:heslo12345');
+  });
+
+  it('the service slow: after the timeout, without the check', async () => {
+    const never = (): Promise<string> => new Promise(() => undefined);
+    const hash = hashFailingOpen(never, plain, 10);
+    await expect(hash('heslo12345')).resolves.toBe('hash:heslo12345');
+  });
+
+  it('any other error goes on as it was', async () => {
+    const other = new Error('scrypt failed');
+    const hash = hashFailingOpen(() => Promise.reject(other), plain);
+    await expect(hash('heslo12345')).rejects.toBe(other);
+  });
+
+  it('the plugin wraps the checked hash and keeps the plain one as the fallback', async () => {
+    const checkedHash = jest.fn(() => Promise.reject(checkFailed));
+    (haveIBeenPwned as jest.Mock).mockReturnValueOnce({
+      id: 'have-i-been-pwned',
+      init: () => ({ context: { password: { hash: checkedHash } } }),
+    });
+    const plugin = breachedPasswordsPlugin({ nodeEnv: 'production' });
+    const result = plugin.init!({
+      password: { hash: plain, verify: jest.fn() },
+    } as never) as {
+      context: { password: { hash: (p: string) => Promise<string> } };
+    };
+
+    await expect(result.context.password.hash('heslo12345')).resolves.toBe(
+      'hash:heslo12345',
+    );
+    expect(checkedHash).toHaveBeenCalledWith('heslo12345');
   });
 });

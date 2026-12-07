@@ -9,6 +9,8 @@ const setup = (): {
   repository: NotificationCenterRepository;
 } => {
   const prisma = mockDeep<PrismaService>();
+  // nobody blocked by the superadmin unless a test says so
+  prisma.user.findMany.mockResolvedValue([]);
   return { prisma, repository: new NotificationCenterRepository(prisma) };
 };
 
@@ -73,6 +75,36 @@ describe('NotificationCenterRepository (#86)', () => {
     await expect(repository.countUnread('u1')).resolves.toBe(3);
     expect(prisma.notification.count).toHaveBeenCalledWith({
       where: { userId: 'u1', readAt: null },
+    });
+  });
+
+  it('leaves out, in the list and the count, what is about someone the superadmin blocked (QA-A110)', async () => {
+    const { prisma, repository } = setup();
+    prisma.user.findMany.mockResolvedValue([{ id: 'x' }] as never);
+    prisma.notification.findMany.mockResolvedValue([]);
+    prisma.notification.count.mockResolvedValue(0);
+    const visible = {
+      userId: 'u1',
+      AND: [
+        { OR: [{ actorId: null }, { actorId: { notIn: ['x'] } }] },
+        {
+          OR: [{ targetType: { not: 'user' } }, { targetId: { notIn: ['x'] } }],
+        },
+      ],
+    };
+
+    await repository.list('u1', 50);
+    await repository.countUnread('u1');
+
+    expect(prisma.user.findMany).toHaveBeenCalledWith({
+      where: { blockedAt: { not: null } },
+      select: { id: true },
+    });
+    expect(prisma.notification.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: visible }),
+    );
+    expect(prisma.notification.count).toHaveBeenCalledWith({
+      where: { ...visible, readAt: null },
     });
   });
 
