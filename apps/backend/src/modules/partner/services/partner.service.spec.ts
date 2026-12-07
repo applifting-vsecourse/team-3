@@ -268,12 +268,9 @@ describe('PartnerService.request („Přidat“, #84)', () => {
       state: 'outgoing',
       limit: limit(15),
     });
-    expect(friendships.request).toHaveBeenCalledWith(
-      'me',
-      'other',
-      now,
-      { source: 'deck' },
-    );
+    expect(friendships.request).toHaveBeenCalledWith('me', 'other', now, {
+      source: 'deck',
+    });
   });
 
   it('their request waiting for me is accepted: the match', async () => {
