@@ -146,7 +146,18 @@ export function EventPanel({ viewerId, eventId, search, actions }: EventPanelPro
             </PanelSection>
           ) : null}
           {event.status === "cancelled" ? null : (
-            <PanelSection title="Zásah">{actions(event)}</PanelSection>
+            <PanelSection title="Zásah">
+              {/* restoring it now leaves an event nobody runs: the organizer can't sign in
+                  (review #676, README: actions come back one by one after unblocking) */}
+              {event.organizerBlocked ? (
+                <p className="text-sm text-muted-foreground">
+                  {event.status === "hidden"
+                    ? "Organizátor je zablokovaný. Akci obnov, až ho odblokuješ, jinak ji nebude mít kdo spravovat."
+                    : "Organizátor je zablokovaný."}
+                </p>
+              ) : null}
+              {actions(event)}
+            </PanelSection>
           )}
           <PanelSection title="Historie zásahů">
             <InterventionHistory
