@@ -35,6 +35,9 @@ export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nov
   component: NewGroupEventPage,
 })
 
+/** After the copy's note, when a members-only event is copied without Plus (#354). */
+const COPY_MADE_PUBLIC = "Akce jen pro členy jde založit s tarifem Plus, kopie bude veřejná."
+
 /**
  * Figma D-01g, D-01gd (B-055): the event form for a group, opened from the
  * group's page by one of its admins. The activity and the locality start as
@@ -61,7 +64,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   const { catalog, queries } = useCatalog()
   const groupQuery = useQuery(groupQueryOptions(groupId, viewerId))
   const createEvent = useCreateEvent()
-  const isMembersOnlyLocked = useIsMembersOnlyLocked(user?.id)
+  const membersOnly = useIsMembersOnlyLocked(user?.id)
   const group = groupQuery.data
   const isAdmin =
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
@@ -77,6 +80,8 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534)
   const carriedPhoto = useCarriedCopyPhoto(copyId ? undefined : carriedCopyId, viewerId)
   const photoSource = copyId ? copy : carriedPhoto
+  // without Plus a members-only event's copy starts public (#354), and its note says so
+  const isCopyMadePublic = membersOnly.isLocked && copy.values?.visibility === "members"
 
   return (
     <>
@@ -103,24 +108,31 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             />
           ) : null}
           <CarriedDraftNote note={isAdmin && group?.status === "active" ? fitted?.note : null} />
-          {copy.note && isAdmin && group?.status === "active" ? (
-            <p className="text-sm text-muted-foreground">{copy.note}</p>
+          {copy.note && !membersOnly.isPending && isAdmin && group?.status === "active" ? (
+            <p className="text-sm text-muted-foreground">
+              {isCopyMadePublic ? `${copy.note} ${COPY_MADE_PUBLIC}` : copy.note}
+            </p>
           ) : null}
           {group !== undefined && group.status !== "active" ? (
             <InactiveGroupNotice />
           ) : catalog && group && !isAdmin ? (
             <AdminOnlyNotice groupId={groupId} />
-          ) : catalog && group && !copy.isPending && !carriedPhoto.isPending ? (
+          ) : catalog &&
+            group &&
+            !copy.isPending &&
+            !carriedPhoto.isPending &&
+            // the form takes its starting values once: who sees the event depends on the plan
+            !membersOnly.isPending ? (
             <EventForm
               hasRequestEmailsOff={hasRequestEmailsOff}
-              isMembersOnlyLocked={isMembersOnlyLocked}
+              isMembersOnlyLocked={membersOnly.isLocked}
               // Plus in a dialog: the form stays filled in, the option unlocks once paid (PO 7. 12.)
               membersOnlyPlus={
                 user && isPremiumEnabled ? (
                   <PlusDialog
                     viewerId={user.id}
                     context="membersOnly"
-                    isTriggerHidden={!isMembersOnlyLocked}
+                    isTriggerHidden={!membersOnly.isLocked}
                     trigger={
                       <Button
                         type="button"
@@ -147,11 +159,13 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               initialValues={{
                 localityId: group.locality.id,
                 ...copy.values,
-                // while recruiting is paused even a copy starts members-only (#606)
-                // (without Plus members-only is locked, so it starts public, #354)
-                ...(group.recruitingPaused && !isMembersOnlyLocked
-                  ? { visibility: "members" as const }
-                  : {}),
+                // while recruiting is paused even a copy starts members-only (#606); without
+                // Plus members-only is locked, so it starts public, a copy too (#354)
+                ...(membersOnly.isLocked
+                  ? { visibility: "public" as const }
+                  : group.recruitingPaused
+                    ? { visibility: "members" as const }
+                    : {}),
                 activityId: group.activity.id,
               }}
               draft={fitted?.draft}
