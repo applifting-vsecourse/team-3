@@ -370,7 +370,7 @@ function OrganizingSection({ title, events }: { title: string; events: MyEvent[]
 /**
  * Uložené (PO-07, #546): the events I saved for later, soonest first — a bookmark, not a place.
  * A card opens the detail, where the event can be joined or taken out of Uložené. Past and
- * cancelled ones stay below, the latest first, with their label (#80, decided 7. 12.).
+ * cancelled ones stay below, the latest first, on the past card (#80, decided 7. 12., Figma C-08).
  */
 export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; now?: Date }) {
   const { events, isPending, error, retry } = useSavedEvents(viewerId)
@@ -394,32 +394,42 @@ export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; 
     )
   }
   const { ahead, gone } = savedSections(events, now)
-  const cards = (list: MyEvent[]) =>
-    list.map((event) => {
-      const status = savedStatus(event, now)
-      // a badge about the user or the event's end leaves „chybí N“ to the line (DESIGN.md)
-      const isAboutMe = status !== undefined && ahead.includes(event)
-      return (
-        <li key={event.id}>
-          <EventCard
-            event={event}
-            variant="responsive"
-            isGroupShown
-            status={status}
-            numbers={isAboutMe ? attendingNumbers(event, now) : undefined}
-            rowLead={isAboutMe ? attendingRowLead(event, now) : undefined}
-            titleAs="h3"
-          />
-        </li>
-      )
-    })
   return (
     <>
       {ahead.length > 0 ? (
-        <EventsSection title={`Uložené (${ahead.length})`}>{cards(ahead)}</EventsSection>
+        <EventsSection title={`Uložené (${ahead.length})`}>
+          {ahead.map((event) => {
+            const status = savedStatus(event, now)
+            return (
+              <li key={event.id}>
+                <EventCard
+                  event={event}
+                  variant="responsive"
+                  isGroupShown
+                  status={status}
+                  // a badge about the user leaves „chybí N“ to the line (DESIGN.md)
+                  numbers={status ? attendingNumbers(event, now) : undefined}
+                  rowLead={status ? attendingRowLead(event, now) : undefined}
+                  titleAs="h3"
+                />
+              </li>
+            )
+          })}
+        </EventsSection>
       ) : null}
+      {/* Figma C-08: the Proběhlá řádek card as in Proběhlé, without a rating – a bookmark
+          isn't a visit, there is nothing to rate */}
       {gone.length > 0 ? (
-        <EventsSection title={`Proběhlé a zrušené (${gone.length})`}>{cards(gone)}</EventsSection>
+        <EventsSection title={`Proběhlé a zrušené (${gone.length})`}>
+          {gone.map((event) => (
+            <li key={event.id}>
+              <PastEventCard
+                event={event}
+                now={now}
+              />
+            </li>
+          ))}
+        </EventsSection>
       ) : null}
     </>
   )

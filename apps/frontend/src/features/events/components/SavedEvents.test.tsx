@@ -85,7 +85,7 @@ describe("SavedEvents (Moje › Akce › Uložené, PO-07, #546)", () => {
     expect(await screen.findByText(/Zatím nemáš nic uloženého/)).toBeInTheDocument()
   })
 
-  it("past and cancelled ones stay below, apart, with their label (#80)", async () => {
+  it("past and cancelled ones stay below on the past card, without a rating (#80, Figma C-08)", async () => {
     get.mockReturnValue(
       asJson([
         aMyEvent({ id: "s1", title: "Lezení", myParticipation: null }),
@@ -111,6 +111,10 @@ describe("SavedEvents (Moje › Akce › Uložené, PO-07, #546)", () => {
     const gone = screen.getByRole("region", { name: "Proběhlé a zrušené (2)" })
     const [florbal, beh] = within(gone).getAllByRole("listitem")
     expect(within(florbal!).getByText("Zrušeno")).toBeInTheDocument()
+    expect(within(florbal!).getByText("Akce se nekonala")).toBeInTheDocument()
     expect(within(beh!).getByText("Proběhlo")).toBeInTheDocument()
+    expect(within(beh!).getByText(/^Sešl/)).toBeInTheDocument()
+    // a bookmark isn't a visit: nothing to rate
+    expect(within(gone).queryByText(/Ohodnotit|tvoje ★/)).not.toBeInTheDocument()
   })
 })

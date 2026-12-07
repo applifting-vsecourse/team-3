@@ -61,12 +61,6 @@ describe("savedStatus (PO-07, #546)", () => {
 })
 
 describe("Uložené keep past and cancelled events, apart (#80, decided 7. 12.)", () => {
-  it("a cancelled one says „Zrušeno“, one that is over whether it took place", () => {
-    expect(savedStatus(aMyEvent({ status: "cancelled" }), before)).toEqual({ kind: "cancelled" })
-    expect(savedStatus(aMyEvent({ missingToMin: 0 }), after)).toEqual({ kind: "past" })
-    expect(savedStatus(aMyEvent({ missingToMin: 2 }), after)).toEqual({ kind: "not-held" })
-  })
-
   it("splits what is still ahead from what is over or cancelled", () => {
     const ahead = aMyEvent({ id: "ahead" })
     const cancelled = aMyEvent({ id: "cancelled", status: "cancelled" })
