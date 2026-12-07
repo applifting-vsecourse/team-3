@@ -3,11 +3,9 @@ import { createFileRoute } from "@tanstack/react-router"
 import { Map as MapIcon, Search } from "lucide-react"
 
 import { AppHeader } from "@/app/AppHeader"
-import { BandTabs, BandTabsItem } from "@/components/PageBand/BandTabs"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { useElementHeight } from "@/hooks/useElementHeight"
 import { localityDefault, useLocality } from "@/hooks/useLocality"
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
@@ -23,6 +21,7 @@ import { EventMapPreview } from "@/features/events/components/EventMapPreview"
 import { EventSearch } from "@/features/events/components/EventSearch"
 import { EventsMap } from "@/features/events/components/EventsMap"
 import { ListPanel, type PanelSnap } from "@/features/events/components/ListPanel"
+import { QuickPickFilter } from "@/features/events/components/QuickPickFilter"
 import { SortMenu } from "@/features/events/components/SortMenu"
 import {
   EventsViewerContext,
@@ -52,13 +51,13 @@ import {
   type QuickPick,
   type Radius,
 } from "@/features/events/lib/eventsSearch"
+import { pickOptionDescription } from "@/features/events/lib/quickPickCopy"
 
-// DESIGN.md › Quick picks, in this order (Figma A-02d)
+// DESIGN.md › Quick picks, in this order (Figma A-02rd)
 const PICK_TABS: { pick: QuickPick | undefined; label: string }[] = [
   { pick: undefined, label: "Všechny akce" },
   ...PICKS.map((pick) => ({ pick, label: PICK_LABELS[pick] })),
 ]
-const ALL_EVENTS_TAB = "vsechny"
 
 // Celé Česko, and until the locality is known: the whole country in view
 const CZECHIA_CENTER = { lat: 49.8, lng: 15.5, zoom: 7 }
@@ -197,9 +196,22 @@ function EventsPage() {
   // show the nearest events — the tabs then go without a count (#469). Only when all are 0:
   // „Tady chybíš“ and „Kousek od tebe“ reach +10 km and may hold events the locality hasn't
   const isLocalityEmpty = counts.length > 0 && counts.every((count) => count === 0)
-  const activeTab = urlSearch.vyber ?? (isAllEvents(urlSearch) ? ALL_EVENTS_TAB : "")
-  // a hand-changed filter, or a pick whose tab is not shown: no tab names the panel
-  const hasActiveTrigger = tabs.some(({ pick }) => (pick ?? ALL_EVENTS_TAB) === activeTab)
+  // „Rychlé filtry“ (#349): the pick on, „Všechny akce“ (undefined), or none after a hand-changed
+  // filter (null)
+  const activePick = urlSearch.vyber ?? (isAllEvents(urlSearch) ? undefined : null)
+  // a pick whose option is not offered (no centre for „Kousek od tebe“) adds no sentence
+  const isPickOffered = tabs.some(({ pick }) => pick !== undefined && pick === urlSearch.vyber)
+  const pickOptions = tabs.map(({ pick, label }, index) => ({
+    pick,
+    label,
+    description: pickOptionDescription(pick, {
+      localityName: locality?.name,
+      isWholeCountry: search.lokalita === ALL_LOCALITIES_SLUG,
+      okoli: urlSearch.okoli,
+      now,
+    }),
+    count: isLocalityEmpty ? undefined : counts[index],
+  }))
   const title = urlSearch.vyber
     ? (PICK_TABS.find(({ pick }) => pick === urlSearch.vyber)?.label ?? "Akce")
     : isAllEvents(urlSearch)
@@ -257,238 +269,213 @@ function EventsPage() {
           rest of the viewport (basis-0 + min-h-0) */}
       <main className="flex flex-1 flex-col md:min-h-0 md:basis-0">
         {/* Figma A-02d: „Akce v Praze 3“ needs the locality in the locative, which the catalog
-            does not have; the line under the title names it in the nominative. The
-            quick picks come with #250. */}
-        {/* the quick picks as tabs on the band's edge (#250); a hand-changed filter leaves none active */}
-        <Tabs
-          value={activeTab}
-          onValueChange={(value) =>
-            selectPick(value === ALL_EVENTS_TAB ? undefined : (value as QuickPick))
-          }
-          // it holds the band and the rest of the page, so it takes the page's height as the
-          // rest did before (#298)
-          className="flex-1 gap-0 md:min-h-0 md:basis-0"
-        >
-          <PageBand
-            variant="section"
-            isMotifAboveTabs
-            title={title}
-            // a signed-in user's way to found one, as „Založit skupinu“ on /skupiny (PO 26. 11.)
-            action={session.user ? <CreateEventButton placement="band" /> : undefined}
-            description={`${
-              area
-                ? `${which} akce ve výřezu mapy${order}.`
-                : search.lokalita === ALL_LOCALITIES_SLUG
-                  ? `${which} akce v celém Česku${order}.`
-                  : locality
-                    ? // a guess says where it comes from (Figma A-02d, #299)
-                      `${which} akce v lokalitě ${locality.name}${reach}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
-                    : // the line keeps its place until the catalog names the locality
-                      " "
-            }${
-              // what the pick adds, so „Tady chybíš“ here and on the landing page read the same (QA-01)
-              urlSearch.vyber && hasActiveTrigger
-                ? ` ${PICK_DESCRIPTIONS[urlSearch.vyber]}${
-                    session.user && PICK_DESCRIPTION_SIGNED_IN[urlSearch.vyber]
-                      ? ` ${PICK_DESCRIPTION_SIGNED_IN[urlSearch.vyber]}`
-                      : ""
-                  }`
-                : ""
-            }`}
+            does not have; the line under the title names it in the nominative. The quick picks
+            were tabs on the band's edge (#250) until nobody noticed them: now they are the first
+            chip of the filters (#349, Figma A-02rd) */}
+        <PageBand
+          variant="section"
+          title={title}
+          // a signed-in user's way to found one, as „Založit skupinu“ on /skupiny (PO 26. 11.)
+          action={session.user ? <CreateEventButton placement="band" /> : undefined}
+          description={`${
+            area
+              ? `${which} akce ve výřezu mapy${order}.`
+              : search.lokalita === ALL_LOCALITIES_SLUG
+                ? `${which} akce v celém Česku${order}.`
+                : locality
+                  ? // a guess says where it comes from (Figma A-02d, #299)
+                    `${which} akce v lokalitě ${locality.name}${reach}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
+                  : // the line keeps its place until the catalog names the locality
+                    " "
+          }${
+            // what the pick adds, so „Tady chybíš“ here and on the landing page read the same (QA-01)
+            urlSearch.vyber && isPickOffered
+              ? ` ${PICK_DESCRIPTIONS[urlSearch.vyber]}${
+                  session.user && PICK_DESCRIPTION_SIGNED_IN[urlSearch.vyber]
+                    ? ` ${PICK_DESCRIPTION_SIGNED_IN[urlSearch.vyber]}`
+                    : ""
+                }`
+              : ""
+          }`}
+        />
+        {/* Desktop: the rest under the band, the list scrolls on its own and the map fills
+              the height beside it.
+              clip, not hidden: a hidden overflow is still a scroll box, and focus moving to the
+              pulled-up list's handle scrolled it by the sheet's 32 px tail, half under the
+              filters (QA-08) */}
+        <div className="relative flex flex-1 flex-col overflow-clip md:min-h-0 md:basis-0">
+          <div
+            // on a phone it floats over the map's top: „Hledat v této oblasti“ goes under it
+            ref={overlayRef}
+            className={cn(
+              // mobile: chips over the map, or a bar above the pulled-up list
+              "absolute inset-x-0 top-0 z-20",
+              // pb-1: the bar reaches the sheet below it (top-16), no strip of map between
+              isListExpanded && "border-b border-border bg-background pb-1",
+              // desktop: no hairline under the bar, the list and the map start below it; on the
+              // 1200 grid like the band (Figma A-02d)
+              "md:static md:mx-auto md:w-full md:max-w-7xl md:border-b-0 md:bg-background",
+            )}
           >
-            <BandTabs>
-              {tabs.map(({ pick, label }, index) => (
-                <BandTabsItem
-                  key={pick ?? ALL_EVENTS_TAB}
-                  value={pick ?? ALL_EVENTS_TAB}
-                  count={isLocalityEmpty ? undefined : counts[index]}
-                >
-                  {label}
-                </BandTabsItem>
-              ))}
-            </BandTabs>
-          </PageBand>
-          {/* Desktop: the rest under the band, the list scrolls on its own and the map fills
-              the height beside it. It is the tabs' panel, so the active tab points at what it
-              shows (aria-controls, #298). Without an active tab it is named by the title. */}
-          <TabsContent
-            value={activeTab}
-            asChild
-            {...(hasActiveTrigger ? {} : { "aria-labelledby": undefined, "aria-label": title })}
-          >
-            {/* clip, not hidden: a hidden overflow is still a scroll box, and focus moving to the
-                pulled-up list's handle scrolled it by the sheet's 32 px tail, half under the
-                tabs went the filters (QA-08) */}
-            <div className="relative flex flex-1 flex-col overflow-clip md:min-h-0 md:basis-0">
-              <div
-                // on a phone it floats over the map's top: „Hledat v této oblasti“ goes under it
-                ref={overlayRef}
-                className={cn(
-                  // mobile: chips over the map, or a bar above the pulled-up list
-                  "absolute inset-x-0 top-0 z-20",
-                  // pb-1: the bar reaches the sheet below it (top-16), no strip of map between
-                  isListExpanded && "border-b border-border bg-background pb-1",
-                  // desktop: no hairline under the bar, the list and the map start below it; on the
-                  // 1200 grid like the band (Figma A-02d)
-                  "md:static md:mx-auto md:w-full md:max-w-7xl md:border-b-0 md:bg-background",
-                )}
-              >
-                {hasSearchRow ? (
-                  <div className="px-4 pt-3 md:hidden">{searchField(isSearchOpened)}</div>
-                ) : null}
-                <EventFilters
-                  search={search}
-                  catalog={catalog}
-                  onChange={setSearch}
-                  onLocalityChange={pickLocality}
-                  onClearAll={canClear ? clear : undefined}
-                  clearAllLabel={clearLabel}
-                  localityDefault={localityDefault(shownLocality, clearLocality, pickLocality)}
-                  isFloating={!isDesktop && !isListExpanded}
-                  searchControl={isDesktop ? searchField() : undefined}
-                  // Chips scroll sideways on a phone without a visible scrollbar (Figma A-02);
-                  // on desktop they wrap instead, so nothing is cut off at ~1150 px (QA-07)
-                  className="[scrollbar-width:none] overflow-x-auto px-4 py-3 md:flex-wrap md:overflow-visible md:px-10 [&::-webkit-scrollbar]:hidden"
+            {hasSearchRow ? (
+              <div className="px-4 pt-3 md:hidden">{searchField(isSearchOpened)}</div>
+            ) : null}
+            <EventFilters
+              search={search}
+              catalog={catalog}
+              onChange={setSearch}
+              onLocalityChange={pickLocality}
+              onClearAll={canClear ? clear : undefined}
+              clearAllLabel={clearLabel}
+              localityDefault={localityDefault(shownLocality, clearLocality, pickLocality)}
+              isFloating={!isDesktop && !isListExpanded}
+              searchControl={isDesktop ? searchField() : undefined}
+              quickPicks={
+                <QuickPickFilter
+                  options={pickOptions}
+                  value={activePick}
+                  onSelect={selectPick}
                 />
-              </div>
+              }
+              // Chips scroll sideways on a phone without a visible scrollbar (Figma A-02);
+              // on desktop they wrap instead, so nothing is cut off at ~1150 px (QA-07)
+              className="[scrollbar-width:none] overflow-x-auto px-4 py-3 md:flex-wrap md:overflow-visible md:px-10 [&::-webkit-scrollbar]:hidden"
+            />
+          </div>
 
-              <div className="flex flex-1 md:mx-auto md:min-h-0 md:w-full md:max-w-7xl md:gap-8 md:px-10">
-                <ListPanel
-                  snap={panelSnap}
-                  onSnapChange={setPanelSnap}
-                  scrollResetKey={JSON.stringify(search)}
-                  onVisibleHeightChange={setPanelPeekHeight}
-                  isHidden={selectedEvent !== undefined}
-                  hasSearchRow={hasSearchRow}
-                >
-                  <EventList
-                    events={events ?? []}
-                    hasMore={more.hasMore}
-                    onLoadMore={more.loadMore}
-                    isLoadingMore={more.isLoadingMore}
-                    hasLoadMoreFailed={more.hasLoadMoreFailed}
-                    isLoading={isPending}
-                    error={error}
-                    // Only the error state offers a retry; refocusing the tab refetches.
-                    onRetry={retry}
-                    // desktop: the selected pin's card stays marked in the list (Figma A-03ad)
+          <div className="flex flex-1 md:mx-auto md:min-h-0 md:w-full md:max-w-7xl md:gap-8 md:px-10">
+            <ListPanel
+              snap={panelSnap}
+              onSnapChange={setPanelSnap}
+              scrollResetKey={JSON.stringify(search)}
+              onVisibleHeightChange={setPanelPeekHeight}
+              isHidden={selectedEvent !== undefined}
+              hasSearchRow={hasSearchRow}
+            >
+              <EventList
+                events={events ?? []}
+                hasMore={more.hasMore}
+                onLoadMore={more.loadMore}
+                isLoadingMore={more.isLoadingMore}
+                hasLoadMoreFailed={more.hasLoadMoreFailed}
+                isLoading={isPending}
+                error={error}
+                // Only the error state offers a retry; refocusing the tab refetches.
+                onRetry={retry}
+                // desktop: the selected pin's card stays marked in the list (Figma A-03ad)
+                highlightedId={highlightedId ?? selectedEvent?.id}
+                onHighlight={setHighlightedId}
+                onClearFilters={canClear ? clear : undefined}
+                clearFiltersLabel={clearLabel}
+                sortControl={
+                  <SortMenu
+                    value={sort}
+                    isDistanceAvailable={Boolean(center)}
+                    isPast={isPast}
+                    // the order okolí implies stays out of the URL
+                    onChange={(razeni) =>
+                      setSearch({
+                        razeni:
+                          razeni === (search.okoli ? "vzdalenost" : "termin") ? undefined : razeni,
+                      })
+                    }
+                  />
+                }
+                isDistanceShown={isDistanceShown}
+                isPast={isPast}
+                empty={
+                  <EmptyEvents
+                    search={search}
+                    catalog={catalog}
+                    isVisitor={!session.user && !session.isPending}
+                    onSearchChange={setSearch}
+                    nearest={nearest}
+                    inertAfter={listInertAfter}
                     highlightedId={highlightedId ?? selectedEvent?.id}
                     onHighlight={setHighlightedId}
-                    onClearFilters={canClear ? clear : undefined}
-                    clearFiltersLabel={clearLabel}
-                    sortControl={
-                      <SortMenu
-                        value={sort}
-                        isDistanceAvailable={Boolean(center)}
-                        isPast={isPast}
-                        // the order okolí implies stays out of the URL
-                        onChange={(razeni) =>
-                          setSearch({
-                            razeni:
-                              razeni === (search.okoli ? "vzdalenost" : "termin")
-                                ? undefined
-                                : razeni,
-                          })
-                        }
-                      />
-                    }
-                    isDistanceShown={isDistanceShown}
-                    isPast={isPast}
-                    empty={
-                      <EmptyEvents
-                        search={search}
-                        catalog={catalog}
-                        isVisitor={!session.user && !session.isPending}
-                        onSearchChange={setSearch}
-                        nearest={nearest}
-                        inertAfter={listInertAfter}
-                        highlightedId={highlightedId ?? selectedEvent?.id}
-                        onHighlight={setHighlightedId}
-                      />
-                    }
-                    inertAfter={listInertAfter}
                   />
-                </ListPanel>
+                }
+                inertAfter={listInertAfter}
+              />
+            </ListPanel>
 
-                <div
-                  // hidden, not unmounted, under the pulled-up list; inert keeps it out of Tab order
-                  aria-hidden={!isMapVisible}
-                  inert={!isMapVisible}
-                  // mobile: the OSM attribution sits bottom right just above the closed list
-                  // sheet, or above the preview that took its place, instead of hiding under it
-                  // (! because leaflet.css isn't layered)
-                  style={
-                    isDesktop
-                      ? undefined
-                      : ({ "--map-bottom-inset": `${mapBottomInset}px` } as CSSProperties)
+            <div
+              // hidden, not unmounted, under the pulled-up list; inert keeps it out of Tab order
+              aria-hidden={!isMapVisible}
+              inert={!isMapVisible}
+              // mobile: the OSM attribution sits bottom right just above the closed list
+              // sheet, or above the preview that took its place, instead of hiding under it
+              // (! because leaflet.css isn't layered)
+              style={
+                isDesktop
+                  ? undefined
+                  : ({ "--map-bottom-inset": `${mapBottomInset}px` } as CSSProperties)
+              }
+              className={cn(
+                "absolute inset-0 md:static md:min-w-0 md:flex-1 md:py-8",
+                !isDesktop && "[&_.leaflet-bottom]:bottom-(--map-bottom-inset)!",
+              )}
+            >
+              <div className="relative size-full overflow-hidden md:rounded-2xl md:border md:border-card-border">
+                <EventsMap
+                  events={shownEvents}
+                  highlightedId={highlightedId}
+                  selectedId={selectedEvent?.id}
+                  onSelect={setSelectedId}
+                  area={area}
+                  onAreaSearch={(searched) => {
+                    setSelectedId(undefined)
+                    void navigate({
+                      search: (prev) => ({ ...prev, oblast: toOblast(searched) }),
+                      replace: true,
+                    })
+                  }}
+                  center={
+                    search.lokalita === ALL_LOCALITIES_SLUG
+                      ? CZECHIA_CENTER
+                      : (locality ?? CZECHIA_CENTER)
                   }
-                  className={cn(
-                    "absolute inset-0 md:static md:min-w-0 md:flex-1 md:py-8",
-                    !isDesktop && "[&_.leaflet-bottom]:bottom-(--map-bottom-inset)!",
-                  )}
-                >
-                  <div className="relative size-full overflow-hidden md:rounded-2xl md:border md:border-card-border">
-                    <EventsMap
-                      events={shownEvents}
-                      highlightedId={highlightedId}
-                      selectedId={selectedEvent?.id}
-                      onSelect={setSelectedId}
-                      area={area}
-                      onAreaSearch={(searched) => {
-                        setSelectedId(undefined)
-                        void navigate({
-                          search: (prev) => ({ ...prev, oblast: toOblast(searched) }),
-                          replace: true,
-                        })
-                      }}
-                      center={
-                        search.lokalita === ALL_LOCALITIES_SLUG
-                          ? CZECHIA_CENTER
-                          : (locality ?? CZECHIA_CENTER)
-                      }
-                      // the phone's search and chips float over the map's top (#288)
-                      topInset={isDesktop ? 0 : overlayHeight}
-                      hasZoomControl={isDesktop}
-                      isPast={isPast}
-                    />
-                    {selectedEvent && isDesktop ? (
-                      <EventMapPreview
-                        event={selectedEvent}
-                        isDesktop
-                        isPast={isPast}
-                      />
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-
-              {selectedEvent && !isDesktop ? (
-                <EventMapPreview
-                  event={selectedEvent}
-                  isDesktop={false}
-                  onCoverChange={setPreviewCover}
+                  // the phone's search and chips float over the map's top (#288)
+                  topInset={isDesktop ? 0 : overlayHeight}
+                  hasZoomControl={isDesktop}
                   isPast={isPast}
                 />
-              ) : null}
-
-              {/* N19: a phone floats „Založit akci“ bottom right, out of the way of an open preview */}
-              {session.user && !(selectedEvent && !isDesktop) ? (
-                <CreateEventButton placement="floating" />
-              ) : null}
-              {isListExpanded ? (
-                // Figma: Map action „Mapa“ over the pulled-up list
-                <Button
-                  variant="outline"
-                  onClick={() => setPanelSnap("peek")}
-                  className="absolute bottom-4 left-4 z-20 h-11 bg-background shadow-md md:hidden"
-                >
-                  <MapIcon />
-                  Mapa
-                </Button>
-              ) : null}
+                {selectedEvent && isDesktop ? (
+                  <EventMapPreview
+                    event={selectedEvent}
+                    isDesktop
+                    isPast={isPast}
+                  />
+                ) : null}
+              </div>
             </div>
-          </TabsContent>
-        </Tabs>
+          </div>
+
+          {selectedEvent && !isDesktop ? (
+            <EventMapPreview
+              event={selectedEvent}
+              isDesktop={false}
+              onCoverChange={setPreviewCover}
+              isPast={isPast}
+            />
+          ) : null}
+
+          {/* N19: a phone floats „Založit akci“ bottom right, out of the way of an open preview */}
+          {session.user && !(selectedEvent && !isDesktop) ? (
+            <CreateEventButton placement="floating" />
+          ) : null}
+          {isListExpanded ? (
+            // Figma: Map action „Mapa“ over the pulled-up list
+            <Button
+              variant="outline"
+              onClick={() => setPanelSnap("peek")}
+              className="absolute bottom-4 left-4 z-20 h-11 bg-background shadow-md md:hidden"
+            >
+              <MapIcon />
+              Mapa
+            </Button>
+          ) : null}
+        </div>
       </main>
     </EventsViewerContext>
   )
