@@ -19,7 +19,6 @@ import {
   MessageInput,
   MessageRefusal,
 } from '@/modules/event/domain/event-message';
-import { eventNotOverWhere } from '@/modules/event/domain/event-over';
 import {
   eventNotOverWhere,
   eventOverWhere,
