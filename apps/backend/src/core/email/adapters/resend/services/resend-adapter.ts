@@ -7,15 +7,17 @@ import { Resend } from 'resend';
 /**
  * A refusal worth trying again (QA-A290): the rate limit (Resend's default is 2 requests a
  * second, a group announcement or a cancellation goes to dozens one after another) and the
- * provider's own failures. Anything else (an invalid address, a bad key) fails the same again.
+ * provider's own failures. Anything else (an invalid address, a bad key) fails the same again,
+ * and so does a used-up daily or monthly quota, which Resend answers with 429 too.
  */
 const isTransient = (error: {
   name: string;
   statusCode: number | null;
 }): boolean =>
-  error.name === 'rate_limit_exceeded' ||
-  error.statusCode === 429 ||
-  (error.statusCode !== null && error.statusCode >= 500);
+  !error.name.endsWith('_quota_exceeded') &&
+  (error.name === 'rate_limit_exceeded' ||
+    error.statusCode === 429 ||
+    (error.statusCode !== null && error.statusCode >= 500));
 
 const ATTEMPTS = 3;
 /** The wait before the next try when Resend doesn't say (`retry-after`): 1 s, then 2 s. */

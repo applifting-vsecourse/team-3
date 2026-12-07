@@ -123,5 +123,23 @@ describe('Resend sender', () => {
       expect(mockSend).toHaveBeenCalledTimes(1);
       expect(sleep).not.toHaveBeenCalled();
     });
+
+    it.each(['daily_quota_exceeded', 'monthly_quota_exceeded'])(
+      'does not try again a used-up quota, though it comes as 429 (%s)',
+      async (name) => {
+        mockSend.mockClear().mockResolvedValue(refusal(name, 429));
+        const sleep = jest.fn();
+        const adapter = new ResendAdapter(
+          { apiKey: 're', from: 'a@b.cz' },
+          sleep,
+        );
+
+        await expect(
+          adapter.sendEmail('r@example.com', 'Akce', '<p>x</p>'),
+        ).rejects.toThrow('Resend delivery failed');
+        expect(mockSend).toHaveBeenCalledTimes(1);
+        expect(sleep).not.toHaveBeenCalled();
+      },
+    );
   });
 });
