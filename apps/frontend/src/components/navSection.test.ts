@@ -19,6 +19,7 @@ describe("navSection", () => {
     ["/skupiny/g1/sprava", "my"],
     ["/skupiny/g1/upravit", "my"],
     ["/skupiny/g1/akce/nova", "my"],
+    ["/partaci", "partners"],
     ["/profil", "profile"],
     ["/login", "login"],
   ])("%s → %s", (pathname, section) => {
