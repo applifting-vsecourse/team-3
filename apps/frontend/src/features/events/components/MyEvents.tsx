@@ -7,6 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
 import type { MyEvent } from "@/features/events/api/eventSchemas"
+import { CardSave } from "@/features/events/components/CardSave"
 import { EventCard } from "@/features/events/components/EventCard"
 import { EventCardSkeleton } from "@/features/events/components/EventList"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
@@ -24,6 +25,7 @@ import {
   organizingNumbers,
   organizingRowTail,
   organizingStatus,
+  savedSections,
   savedStatus,
   waitlistNote,
 } from "@/features/events/lib/myEvents"
@@ -44,7 +46,9 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   const { sections, isPending, error, retry } = useAttendingEvents(viewerId)
   // a section on its own: while it loads or when it fails, the rest of the tab stays
   const groupsEvents = useGroupsEvents(viewerId)
-  const fromGroups = groupsEvents.events ?? []
+  // one card in one place: waiting for a place, it is under „Čekám na místo“ (QA-A240)
+  const waitingIds = new Set(sections?.waitlisted.map(({ id }) => id))
+  const fromGroups = (groupsEvents.events ?? []).filter(({ id }) => !waitingIds.has(id))
   if (error) return <MyEventsError onRetry={retry} />
   if (isPending || !sections) return <MyEventsLoading />
 
@@ -52,7 +56,7 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   return (
     <div className="flex flex-col gap-6">
       {/* nothing to go to, even when cancelled events are left below (#183) */}
-      {pending.length + approved.length === 0 ? (
+      {pending.length + approved.length + waitlisted.length === 0 ? (
         // Hlas aplikace: where people are missing is where to go next
         <MyEventsEmpty>
           <p>Zatím nejdeš na žádnou akci. Mrkni, komu v okolí chybí lidé.</p>
@@ -369,7 +373,7 @@ function OrganizingSection({ title, events }: { title: string; events: MyEvent[]
 /**
  * Uložené (PO-07, #546): the events I saved for later, soonest first — a bookmark, not a place.
  * A card opens the detail, where the event can be joined or taken out of Uložené. Past and
- * cancelled events have left the list on the server; nothing to decide there any more.
+ * cancelled ones stay below, the latest first, on the past card (#80, decided 7. 12., Figma C-08).
  */
 export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; now?: Date }) {
   const { events, isPending, error, retry } = useSavedEvents(viewerId)
@@ -380,8 +384,8 @@ export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; 
       // Hlas aplikace: what would be here, and how it gets here
       <MyEventsEmpty>
         <p>
-          Zatím nemáš nic uloženého. Akci, o které přemýšlíš, si ulož ikonou záložky na jejím
-          detailu – místo tím nezabereš.
+          Zatím nemáš nic uloženého. Akci, o které přemýšlíš, si ulož ikonou záložky na kartě nebo
+          na detailu – místo tím nezabereš.
         </p>
         <Button
           asChild
@@ -392,25 +396,54 @@ export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; 
       </MyEventsEmpty>
     )
   }
+  const { ahead, gone } = savedSections(events, now)
   return (
-    <EventsSection title={`Uložené (${events.length})`}>
-      {events.map((event) => {
-        const status = savedStatus(event, now)
-        return (
-          <li key={event.id}>
-            <EventCard
-              event={event}
-              variant="responsive"
-              isGroupShown
-              status={status}
-              // a badge that isn't the occupancy leaves „chybí N“ to the line (DESIGN.md)
-              numbers={status ? attendingNumbers(event, now) : undefined}
-              rowLead={status ? attendingRowLead(event, now) : undefined}
-              titleAs="h3"
-            />
-          </li>
-        )
-      })}
-    </EventsSection>
+    <div className="flex flex-col gap-6">
+      {ahead.length > 0 ? (
+        <EventsSection title={`Uložené (${ahead.length})`}>
+          {ahead.map((event) => {
+            const status = savedStatus(event, now)
+            return (
+              <li key={event.id}>
+                <CardSave event={event}>
+                  {(save) => (
+                    <EventCard
+                      event={event}
+                      variant="responsive"
+                      isGroupShown
+                      status={status}
+                      // a badge about the user leaves „chybí N“ to the line (DESIGN.md)
+                      numbers={status ? attendingNumbers(event, now) : undefined}
+                      rowLead={status ? attendingRowLead(event, now) : undefined}
+                      titleAs="h3"
+                      save={save}
+                    />
+                  )}
+                </CardSave>
+              </li>
+            )
+          })}
+        </EventsSection>
+      ) : null}
+      {/* Figma C-08: the Proběhlá řádek card as in Proběhlé, without a rating – a bookmark
+          isn't a visit, there is nothing to rate */}
+      {gone.length > 0 ? (
+        <EventsSection title={`Proběhlé a zrušené (${gone.length})`}>
+          {gone.map((event) => (
+            <li key={event.id}>
+              <CardSave event={event}>
+                {(save) => (
+                  <PastEventCard
+                    event={event}
+                    now={now}
+                    save={save}
+                  />
+                )}
+              </CardSave>
+            </li>
+          ))}
+        </EventsSection>
+      ) : null}
+    </div>
   )
 }

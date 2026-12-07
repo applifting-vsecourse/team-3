@@ -30,7 +30,7 @@ describe("the pages behind the sign-up's consents (#153)", () => {
     },
   )
 
-  // review #611: the export and the deletion are on Můj profil, not in the profile's edit
+  // review #611, #654: the export and the deletion are in Nastavení, not in the profile's edit
   it("sends each right where it really is", async () => {
     await renderWithRouter(<PrivacyNotice />)
 
@@ -38,7 +38,10 @@ describe("the pages behind the sign-up's consents (#153)", () => {
       "href",
       "/profil/upravit",
     )
-    expect(screen.getByRole("link", { name: "svém profilu" })).toHaveAttribute("href", "/profil")
+    expect(screen.getByRole("link", { name: "Nastavení" })).toHaveAttribute(
+      "href",
+      "/profil/nastaveni",
+    )
   })
 
   // #370: opened from the sign-up's consent in a new tab, without history

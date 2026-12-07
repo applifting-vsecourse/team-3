@@ -6,6 +6,7 @@ import {
   missingLabel,
   occupancyBesideBadge,
   occupancyCount,
+  occupancyState,
   occupancySummary,
 } from "@/lib/occupancy"
 import { requestCountLabel, requestsWaitingLabel, waitVerb } from "@/lib/requestCount"
@@ -15,6 +16,7 @@ import {
   capacityStatus,
   formatStartInSentence,
   isEventInProgress,
+  isEventOver,
 } from "@/features/events/lib/formatEvent"
 
 /**
@@ -44,17 +46,23 @@ export function attendingSections(events: MyEvent[]): {
 /**
  * The line under „Čekám na místo“ (PO-08, review #550): it claims the events are full only
  * while they are – once a place is free, it says so, so nobody skips the detail thinking it is
- * still full. First come, first served either way.
+ * still full. First come, first served, but not where the organizer approves (#53, review of the
+ * waiting list's texts): with such an event among them no place is promised to the first one.
  */
-export function waitlistNote(events: Pick<MyEvent, "isFull">[]): string {
+export function waitlistNote(events: Pick<MyEvent, "isFull" | "approvalMode">[]): string {
+  const hasApproval = events.some((event) => event.approvalMode === "approval")
   const free = events.filter((event) => !event.isFull).length
   if (free === 0) {
     const full = events.length === 1 ? "Akce je plná" : "Akce jsou plné"
-    return `${full}. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.`
+    return hasApproval
+      ? `${full}. Až se místo uvolní, dáme ti vědět.`
+      : `${full}. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.`
   }
   const where =
     events.length === 1 ? "Na akci" : free === events.length ? "Na akcích" : "Na některé z akcí"
-  return `${where} se uvolnilo místo. Dostane ho, kdo se přihlásí první.`
+  return hasApproval
+    ? `${where} se uvolnilo místo.`
+    : `${where} se uvolnilo místo. Dostane ho, kdo se přihlásí první.`
 }
 
 /**
@@ -117,12 +125,26 @@ export type MyEventsTabName = NonNullable<MyEventsSearch["tab"]>
 export const requestsToDecide = (event: MyEvent, now: Date = new Date()): number =>
   event.status === "cancelled" || isEventInProgress(event, now) ? 0 : (event.pendingRequests ?? 0)
 
+/** How soon an event below its minimum needs the organizer (PO-12, #536). */
+export const SOON_MS = 48 * 60 * 60 * 1000
+
+/** Starts within 48 h, hasn't started yet and is still below its minimum (#536). */
+export const isShortSoon = (event: MyEvent, now: Date): boolean => {
+  const untilStart = event.startsAt.getTime() - now.getTime()
+  return (
+    event.status !== "cancelled" &&
+    untilStart > 0 &&
+    untilStart <= SOON_MS &&
+    occupancyState(event) === "missing"
+  )
+}
+
 /** A tab's events as far as they are known: still loading, or loaded (`events`), or failed. */
 type TabData = { events?: MyEvent[]; isPending: boolean }
 
 /**
- * The chip `/moje/akce` opens on without `?tab` (#188, #304): Pořádám while requests wait there —
- * known as soon as Pořádám is, without waiting for Přihlášen — or when there is nothing to go
+ * The chip `/moje/akce` opens on without `?tab` (#188, #304): Pořádám while something there needs
+ * the organizer (requests, an event soon short of people) — known as soon as Pořádám is — or when there is nothing to go
  * to and something to run; otherwise Přihlášen. Undefined while it can't be told yet. The
  * „nothing“ and „something“ are what the tabs count (cancelled events left out); a tab that
  * failed to load counts as unknown, so it never sends anyone to Pořádám.
@@ -130,12 +152,18 @@ type TabData = { events?: MyEvent[]; isPending: boolean }
 export function initialMyEventsTab(
   attending: TabData,
   organizing: TabData,
+  now: Date = new Date(),
 ): MyEventsTabName | undefined {
-  if (organizing.events?.some((event) => requestsToDecide(event) > 0)) return "poradam"
+  // what „Vyžaduje pozornost“ lists: requests, or an event in 48 h short of people (QA-A242)
+  if (organizing.events?.some((event) => requestsToDecide(event) > 0 || isShortSoon(event, now))) {
+    return "poradam"
+  }
   if (attending.isPending || organizing.isPending) return undefined
   const going = attending.events && attendingSections(attending.events)
+  // waiting for a place is going somewhere too: a freed place is there (QA-A241)
   const isAttendingNothing =
-    going !== undefined && going.pending.length + going.approved.length === 0
+    going !== undefined &&
+    going.pending.length + going.approved.length + going.waitlisted.length === 0
   const isOrganizingSomething =
     organizing.events !== undefined && organizingSections(organizing.events).upcoming.length > 0
   return isAttendingNothing && isOrganizingSomething ? "poradam" : "prihlasen"
@@ -198,9 +226,26 @@ export function organizingLine(events: MyEvent[] | undefined, now: Date = new Da
 }
 
 /**
+ * Uložené (PO-07, #546; #80, decided 7. 12.): what is still ahead, and apart what is over or
+ * cancelled — it stays, so a bookmark is found again after the event, but it is no longer
+ * something to go to (Figma C-08: „Proběhlé a zrušené“). The tab counts both.
+ */
+export function savedSections(
+  events: MyEvent[],
+  now: Date = new Date(),
+): { ahead: MyEvent[]; gone: MyEvent[] } {
+  const isGone = (event: MyEvent) => event.status === "cancelled" || isEventOver(event, now)
+  return {
+    ahead: events.filter((event) => !isGone(event)),
+    gone: events.filter(isGone),
+  }
+}
+
+/**
  * Uložené (PO-07, #546): a saved event is not mine yet, so its card shows the occupancy like
  * /akce (undefined: the card's own badge) — unless I have a place or a request there after all,
- * then „Jdu“ / „Čeká na schválení“ as in Přihlášen, and „Probíhá“ while it runs (#272).
+ * then „Jdu“ / „Čeká na schválení“ as in Přihlášen, and „Probíhá“ while it runs (#272). Only
+ * for what is still ahead: a past or cancelled one has its own card (`savedSections`, #80).
  */
 export function savedStatus(event: MyEvent, now: Date = new Date()): BadgeStatus | undefined {
   if (isEventInProgress(event, now)) return { kind: "in-progress" }

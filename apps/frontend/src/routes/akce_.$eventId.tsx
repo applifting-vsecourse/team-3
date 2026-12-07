@@ -37,11 +37,11 @@ import {
   useLeaveWaitlist,
 } from "@/features/events/hooks/useParticipation"
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
-import { useSaveEvent } from "@/features/events/hooks/useSaveEvent"
+import { announceSaved, useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
-import { isEventOver } from "@/features/events/lib/formatEvent"
+import { isEventNoIndex, isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
-import { canRateEvent } from "@/features/events/lib/rating"
+import { canRateEvent, myEventStarsOf } from "@/features/events/lib/rating"
 import { canSaveEvent } from "@/features/events/lib/savedEvents"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
@@ -137,7 +137,12 @@ function EventDetailPage() {
 
   return (
     <>
-      <Seo title={event?.title ?? (isNotFound ? "Akce není dostupná" : "Akce")} />
+      <Seo
+        title={event?.title ?? (isNotFound ? "Akce není dostupná" : "Akce")}
+        // „jen přes odkaz“, members-only or unavailable: not for search results, where the place,
+        // the time and the organizer would be found by anyone (QA-A431)
+        isNoIndex={isEventNoIndex(event, isPending)}
+      />
       <AppHeader />
       <main className="flex-1">
         {membersOnlyGroupId ? (
@@ -166,12 +171,7 @@ function EventDetailPage() {
                     isPending: saveEvent.isPending,
                     onSavedChange: (shouldSave) =>
                       saveEvent.mutate(shouldSave, {
-                        onSuccess: (updated) =>
-                          updated.saved
-                            ? toast.success("Akce je uložená.", {
-                                description: "Najdeš ji v Moje › Akce › Uložené.",
-                              })
-                            : toast.success("Akce už není mezi uloženými."),
+                        onSuccess: (updated) => announceSaved(updated.saved),
                         // the API's 409 says why, in Czech (e.g. „Zrušenou akci uložit nejde.“)
                         onError: (saveError) => toast.error(saveError.message),
                       }),
@@ -268,11 +268,7 @@ function EventDetailPage() {
                       />
                     ) : undefined
                   }
-                  myEventStars={
-                    myRatingQuery.isPending
-                      ? undefined
-                      : (myRatingQuery.data?.rating?.eventStars ?? null)
-                  }
+                  myEventStars={myEventStarsOf(myRatingQuery)}
                   outsideGroup={
                     isViewerOutsideGroup ? (
                       organizerGroup ? (

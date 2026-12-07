@@ -22,13 +22,39 @@ export function PrivacyNotice() {
 
       <LegalSection title="Jaké údaje máme">
         <LegalList>
-          <li>Jméno a e-mail z registrace.</li>
+          <li>Jméno, příjmení, přezdívku a e-mail z registrace.</li>
           <li>
             Heslo, ale ne v čitelné podobě: jen jeho otisk (hash), ze kterého se heslo zpátky
             zjistit nedá.
           </li>
-          <li>Akce a skupiny, které zakládáš nebo na které se hlásíš.</li>
-          <li>Čas souhlasu s podmínkami užívání.</li>
+          <li>
+            Co doplníš do profilu: uživatelské jméno, text O mně, fotku, domovskou lokalitu a zájmy.
+          </li>
+          <li>
+            Nastavení: kdo vidí části profilu, jestli tě ukazuje Najdi parťáka a které e-maily
+            chceš.
+          </li>
+          <li>
+            Akce a skupiny, které zakládáš, na které se hlásíš nebo které si ukládáš, čekací listiny
+            a zprávy u žádostí.
+          </li>
+          <li>
+            Hodnocení, která dáváš a dostáváš, zprávy účastníkům a oznámení skupinám, která posíláš,
+            a tvoje nahlášení.
+          </li>
+          <li>
+            Přátelství, pozvánky, koho v Najdi parťáka přeskočíš a kdy posíláš žádosti o přátelství.
+          </li>
+          <li>Upozornění a záznam o tom, jaké plánované e-maily ti odešly.</li>
+          <li>Tarif, platby (jen simulované) a promování tvých akcí.</li>
+          <li>
+            Když tě někdo nahlásí nebo když tě zablokuje správce HobbyHubu či správce skupiny,
+            záznam o tom i s důvodem.
+          </li>
+          <li>
+            Čas registrace, souhlasu s podmínkami užívání, potvrzení věku a dokončení úvodního
+            nastavení.
+          </li>
           <li>
             Když se přihlašuješ přes Google, jméno, e-mail a profilovou fotku z tvého účtu Google a
             přihlašovací údaje, které nám k tomu Google předá. Heslo k Googlu nevidíme.
@@ -53,9 +79,13 @@ export function PrivacyNotice() {
 
       <LegalSection title="Kdo je uvidí">
         <LegalList>
-          <li>Tvoje jméno uvidí ostatní uživatelé u akcí a skupin, kterých se účastníš.</li>
+          <li>Ostatní uživatelé tě u akcí a skupin uvidí pod přezdívkou.</li>
           <li>
-            V Najdi parťáka tě uvidí lidé z okolí se stejnými koníčky: jméno, zájmy, přibližnou
+            Celé jméno uvidí jen lidé, kteří k tobě mají blízko: tvoji přátelé, kdo spravuje akci,
+            na kterou se přihlásíš, a správci skupiny, kde jsi členem nebo o členství žádáš.
+          </li>
+          <li>
+            V Najdi parťáka tě uvidí lidé z okolí se stejnými koníčky: přezdívku, zájmy, přibližnou
             vzdálenost a počet společných proběhlých akcí, nikdy které. Je to zapnuté, vypnout to
             jde v úpravě profilu.
           </li>
@@ -94,7 +124,11 @@ export function PrivacyNotice() {
       </LegalSection>
 
       <LegalSection title="Jak dlouho">
-        <p>Údaje máme, dokud máš účet. Jde o výukový projekt, takže se data můžou smazat i dřív.</p>
+        <p>
+          Údaje máme, dokud máš účet. Po smazání účtu zůstanou bez jména a e-mailu jen hodnocení,
+          zprávy, nahlášení, záznamy o zásazích správce a platby, protože na ně odkazují akce a
+          ostatní uživatelé. Jde o výukový projekt, takže se data můžou smazat i dřív.
+        </p>
         <p>
           Adresu z pozvánky do skupiny máme jen, dokud pozvánka čeká: po přijetí nebo zrušení ji
           smažeme hned, nepoužitou nejpozději hodinu po vypršení (pozvánka platí 14 dní).
@@ -111,14 +145,14 @@ export function PrivacyNotice() {
           >
             úpravě profilu
           </Link>
-          , stáhneš je a účet smažeš na{" "}
+          , stáhneš je a účet smažeš v{" "}
           <Link
-            to={ROUTES.profile}
+            to={ROUTES.settings}
             className="font-medium text-foreground underline underline-offset-4"
           >
-            svém profilu
-          </Link>{" "}
-          v části Můj účet.
+            Nastavení
+          </Link>
+          .
         </p>
       </LegalSection>
     </LegalArticle>

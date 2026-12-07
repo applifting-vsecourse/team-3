@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api } from "@/lib/api-client"
@@ -134,10 +135,7 @@ describe("the organizer's part of the detail (#557)", () => {
     await renderParts(anEventDetail({ canManage: true, approvalMode: "approval" }))
 
     expect(await screen.findByText("2 žádosti čekají na tvoje rozhodnutí.")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Vyřídit žádosti (2)" })).toHaveAttribute(
-      "href",
-      "#zadosti",
-    )
+    expect(screen.getByRole("button", { name: "Vyřídit žádosti (2)" })).toBeInTheDocument()
     expect(screen.getByText("Karel Novák")).toBeInTheDocument()
     expect(screen.getByText(/Beru i míč\./)).toBeInTheDocument()
     expect(document.getElementById("zadosti")).not.toBeNull()
@@ -183,7 +181,7 @@ describe("the organizer's part of the detail (#557)", () => {
     )
 
     expect(await screen.findByText("Jana Svobodová")).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: /Vyřídit žádosti/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: /Vyřídit žádosti/ })).toBeNull()
     expect(screen.queryByRole("button", { name: "Sdílet odkaz" })).toBeNull()
     expect(document.getElementById("zadosti")).toBeNull()
   })
@@ -195,5 +193,54 @@ describe("the organizer's part of the detail (#557)", () => {
 
     expect(scrollIntoView).toHaveBeenCalled()
     expect(scrollIntoView.mock.contexts.at(-1)).toBe(document.getElementById("ucastnici"))
+  })
+
+  const twoRequests = {
+    participants: [{ id: "u2", nickname: "Jana Svobodová", fullName: null }],
+    requests: [
+      { id: "u7", nickname: "Karel Novák", fullName: null, requestedAt: now, message: null },
+      { id: "u8", nickname: "Eva Malá", fullName: null, requestedAt: now, message: null },
+    ],
+  }
+
+  it("„Vyřídit žádosti“ opens the requests on a phone, every tap, without a history entry (QA-A285, QA-A286)", async () => {
+    answer(twoRequests)
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
+    const { router } = await renderParts(
+      anEventDetail({ canManage: true, approvalMode: "approval" }),
+      organizer,
+      "/akce/e1#zadosti",
+    )
+    const length = router.history.length
+
+    await userEvent.click(await screen.findByRole("tab", { name: "Účastníci (1)" }))
+    expect(screen.getByRole("tab", { name: "Účastníci (1)" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Vyřídit žádosti (2)" }))
+
+    expect(screen.getByRole("tab", { name: "Žádosti (2)" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    )
+    await vi.waitFor(() =>
+      expect(scrollIntoView.mock.contexts.at(-1)).toBe(document.getElementById("zadosti")),
+    )
+    expect(router.history.length).toBe(length)
+    expect(router.state.location.hash).toBe("zadosti")
+  })
+
+  it("nothing waiting but people coming: the participants open first, not an empty tab (QA-A287)", async () => {
+    answer({
+      participants: [{ id: "u2", nickname: "Jana Svobodová", fullName: null }],
+      requests: [],
+    })
+    await renderParts(anEventDetail({ canManage: true, approvalMode: "approval" }))
+
+    expect(await screen.findByRole("tab", { name: "Účastníci (1)" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    )
   })
 })

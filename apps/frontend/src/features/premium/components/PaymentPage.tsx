@@ -229,7 +229,7 @@ function Paid({
   useEffect(() => heading.current?.focus(), [])
   const text =
     isPlusProduct(product) && premium.plusValidUntil
-      ? `Plus máš do ${formatPlanDay(premium.plusValidUntil)}. ${toppingsLeftLabel(premium.toppings.total)}.`
+      ? `Plus máš do ${formatPlanDay(premium.plusValidUntil)}. ${toppingsLeftLabel(premium.toppings.total)}. ${promotionsLeftLabel(premium.promotions.total)}.`
       : product === "promotion"
         ? `${promotionsLeftLabel(premium.promotions.total)}.`
         : `${toppingsLeftLabel(premium.toppings.total)}.`

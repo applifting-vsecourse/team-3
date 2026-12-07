@@ -1,19 +1,30 @@
-import { memo, useCallback, useId, useState } from "react"
+import { memo, useCallback, useId, useMemo, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Info, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { RatingStars } from "@/components/RatingStars/RatingStars"
 import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { apiErrorCode, HTTPError } from "@/lib/api-client"
 import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
@@ -23,6 +34,7 @@ import { participantRatingsQueryOptions } from "@/features/events/api/ratingQuer
 import {
   RATING_COMMENT_MAX_LENGTH,
   RATING_WINDOW_DAYS,
+  type ParticipantRatingInput,
   type ParticipantRatings,
   type ParticipantRatingsRefusal,
 } from "@/features/events/api/ratingSchemas"
@@ -33,13 +45,17 @@ import { useRateParticipants } from "@/features/events/hooks/useRateParticipants
 import { formatUntilDay } from "@/features/events/lib/formatEvent"
 import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import {
+  applyCommonToAll,
+  countUnsavedRatings,
   effectiveStars,
   initialForm,
+  ownRatedCount,
   reconcileRows,
   rowDescription,
   savedRows,
   snapshotKey,
   toInputs,
+  unsavedRatingsLossLine,
   type CommonRating,
   type ParticipantRow,
 } from "@/features/events/lib/participantRatingsForm"
@@ -129,7 +145,9 @@ export function RateParticipantsPage({ eventId, viewerId, onSaved }: RatePartici
           />
         ) : query.data.participants.length === 0 ? (
           <RatingExplained title="Není koho hodnotit">
-            Na akci kromě tebe nikdo nebyl.{" "}
+            {event.offAppCount > 0
+              ? "Na akci byli kromě tebe jen lidé mimo aplikaci, ty se nehodnotí."
+              : "Na akci kromě tebe nikdo nebyl."}{" "}
             <Link
               to={ROUTES.eventDetail}
               params={{ eventId }}
@@ -191,6 +209,16 @@ function RateParticipantsForm({
     )
   }
   const [isSubmitted, setIsSubmitted] = useState(false)
+  // what the last save sent: the page holds it, even before the list is read again
+  const [lastSaved, setLastSaved] = useState<ParticipantRatingInput[] | null>(null)
+  const unsavedCount = useMemo(
+    () => countUnsavedRatings({ rows, common, participants: data.participants, lastSaved }),
+    [rows, common, data.participants, lastSaved],
+  )
+  // the one save is for everyone: a profile link, „Zpět“ or the navigation would drop the
+  // ratings (#332); while saving there is nothing to ask, they are on their way
+  const leave = useConfirmLeave(unsavedCount > 0 && !save.isPending)
+  const unsavedId = useId()
   const commonQuestionId = useId()
   const commonCommentId = useId()
   const commonHintId = useId()
@@ -239,8 +267,10 @@ function RateParticipantsForm({
         setIsSubmitted(true)
         if (hasTooLong) return
         setRowErrors({})
-        save.mutateAsync(toInputs(rows, common)).then(
+        const inputs = toInputs(rows, common)
+        save.mutateAsync(inputs).then(
           (view) => {
+            setLastSaved(inputs)
             // „Jako všichni“ stays so; the own ones are „Uloženo“; a refusal keeps the edits.
             // Without a readable answer the list is read again and shows what is saved.
             setRows((current) => savedRows(current, view?.participants ?? []))
@@ -312,30 +342,10 @@ function RateParticipantsForm({
                   : "Kdo nedostane vlastní komentář, uvidí u svého hodnocení tenhle."}
               </p>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="lg"
-              className="h-11 w-full"
-              onClick={() =>
-                setRows((current) =>
-                  current.map((row) =>
-                    row.isDeleted || row.isLeftOut
-                      ? row
-                      : {
-                          ...row,
-                          mode: "common",
-                          comment: "",
-                          isCommentOwn: false,
-                          isCommentOpen: false,
-                          isEdited: true,
-                        },
-                  ),
-                )
-              }
-            >
-              Použít pro všechny
-            </Button>
+            <ApplyToAllButton
+              ownCount={ownRatedCount(rows)}
+              onApply={() => setRows((current) => applyCommonToAll(current))}
+            />
           </section>
         </div>
         <section
@@ -359,21 +369,38 @@ function RateParticipantsForm({
           </ul>
         </section>
       </div>
-      <Button
-        type="submit"
-        size="lg"
-        className="h-11 w-full md:w-fit"
-        disabled={save.isPending}
-      >
-        {save.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-        Uložit hodnocení
-      </Button>
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
+        <Button
+          type="submit"
+          size="lg"
+          className="h-11 w-full md:w-fit"
+          disabled={save.isPending}
+          aria-describedby={unsavedCount > 0 ? unsavedId : undefined}
+        >
+          {save.isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+          Uložit hodnocení
+        </Button>
+        {/* what leaving would lose (#332), before the question asks; „hodnocení“ for any count */}
+        {unsavedCount > 0 ? (
+          <p
+            id={unsavedId}
+            className="text-sm text-muted-foreground"
+          >
+            Neuloženo: {unsavedCount} hodnocení
+          </p>
+        ) : null}
+      </div>
       <p className="text-sm text-muted-foreground">
         Hodnotit jde {RATING_WINDOW_DAYS} dní po akci, tedy {formatUntilDay(data.ratableUntil)}, a
         do té doby hodnocení změníš. Hodnocení i s komentářem se ukáže na veřejném profilu
         účastníka; sebe organizátor nehodnotí.
         {isGroupEvent ? " Hodnocení dáváš za sebe, ne za skupinu." : null}
       </p>
+      {/* in a portal, outside the form in the page: its buttons don't submit it */}
+      <ConfirmLeaveDialog
+        guard={leave}
+        description={unsavedRatingsLossLine(unsavedCount)}
+      />
     </form>
   )
 }
@@ -553,5 +580,54 @@ function LoadError({ error, retry }: { error: Error | undefined; retry: () => vo
         Zkusit znovu
       </Button>
     </div>
+  )
+}
+
+const people = (count: number): string => (count === 1 ? "1 člověka" : `${count} lidí`)
+
+/**
+ * „Použít pro všechny“. When somebody has their own stars or comment, it asks first: applying
+ * overwrites them and there is no way back (QA-A039).
+ */
+function ApplyToAllButton({ ownCount, onApply }: { ownCount: number; onApply: () => void }) {
+  const [isOpen, setIsOpen] = useState(false)
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="lg"
+        className="h-11 w-full"
+        onClick={() => (ownCount > 0 ? setIsOpen(true) : onApply())}
+      >
+        Použít pro všechny
+      </Button>
+      <Dialog
+        open={isOpen}
+        onOpenChange={setIsOpen}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Přepsat vlastní hodnocení u {people(ownCount)}?</DialogTitle>
+            <DialogDescription>
+              Jejich vlastní hvězdičky a komentáře nahradí hodnocení pro všechny. Vrátit to nepůjde.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Zpět</Button>
+            </DialogClose>
+            <Button
+              onClick={() => {
+                onApply()
+                setIsOpen(false)
+              }}
+            >
+              Přepsat
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }

@@ -37,6 +37,7 @@ import { Route as ProtectedPagesMojeIndexRouteImport } from './routes/_Protected
 import { Route as ProtectedPagesMojeAkceRouteImport } from './routes/_ProtectedPages/moje.akce'
 import { Route as ProtectedPagesMojeSkupinyRouteImport } from './routes/_ProtectedPages/moje.skupiny'
 import { Route as ProtectedPagesProfilIndexRouteImport } from './routes/_ProtectedPages/profil.index'
+import { Route as ProtectedPagesProfilNastaveniRouteImport } from './routes/_ProtectedPages/profil.nastaveni'
 import { Route as ProtectedPagesProfilPrateleRouteImport } from './routes/_ProtectedPages/profil.pratele'
 import { Route as ProtectedPagesProfilUpravitRouteImport } from './routes/_ProtectedPages/profil.upravit'
 import { Route as ProtectedPagesSkupinyNovaRouteImport } from './routes/_ProtectedPages/skupiny.nova'
@@ -190,6 +191,12 @@ const ProtectedPagesProfilIndexRoute =
     path: '/profil/',
     getParentRoute: () => ProtectedPagesRoute,
   } as any)
+const ProtectedPagesProfilNastaveniRoute =
+  ProtectedPagesProfilNastaveniRouteImport.update({
+    id: '/profil/nastaveni',
+    path: '/profil/nastaveni',
+    getParentRoute: () => ProtectedPagesRoute,
+  } as any)
 const ProtectedPagesProfilPrateleRoute =
   ProtectedPagesProfilPrateleRouteImport.update({
     id: '/profil/pratele',
@@ -277,6 +284,7 @@ export interface FileRoutesByFullPath {
   '/akce/nova': typeof ProtectedPagesAkceNovaRoute
   '/moje/akce': typeof ProtectedPagesMojeAkceRoute
   '/moje/skupiny': typeof ProtectedPagesMojeSkupinyRoute
+  '/profil/nastaveni': typeof ProtectedPagesProfilNastaveniRoute
   '/profil/pratele': typeof ProtectedPagesProfilPrateleRoute
   '/profil/upravit': typeof ProtectedPagesProfilUpravitRoute
   '/skupiny/nova': typeof ProtectedPagesSkupinyNovaRoute
@@ -316,6 +324,7 @@ export interface FileRoutesByTo {
   '/akce/nova': typeof ProtectedPagesAkceNovaRoute
   '/moje/akce': typeof ProtectedPagesMojeAkceRoute
   '/moje/skupiny': typeof ProtectedPagesMojeSkupinyRoute
+  '/profil/nastaveni': typeof ProtectedPagesProfilNastaveniRoute
   '/profil/pratele': typeof ProtectedPagesProfilPrateleRoute
   '/profil/upravit': typeof ProtectedPagesProfilUpravitRoute
   '/skupiny/nova': typeof ProtectedPagesSkupinyNovaRoute
@@ -357,6 +366,7 @@ export interface FileRoutesById {
   '/_ProtectedPages/akce/nova': typeof ProtectedPagesAkceNovaRoute
   '/_ProtectedPages/moje/akce': typeof ProtectedPagesMojeAkceRoute
   '/_ProtectedPages/moje/skupiny': typeof ProtectedPagesMojeSkupinyRoute
+  '/_ProtectedPages/profil/nastaveni': typeof ProtectedPagesProfilNastaveniRoute
   '/_ProtectedPages/profil/pratele': typeof ProtectedPagesProfilPrateleRoute
   '/_ProtectedPages/profil/upravit': typeof ProtectedPagesProfilUpravitRoute
   '/_ProtectedPages/skupiny/nova': typeof ProtectedPagesSkupinyNovaRoute
@@ -398,6 +408,7 @@ export interface FileRouteTypes {
     | '/akce/nova'
     | '/moje/akce'
     | '/moje/skupiny'
+    | '/profil/nastaveni'
     | '/profil/pratele'
     | '/profil/upravit'
     | '/skupiny/nova'
@@ -437,6 +448,7 @@ export interface FileRouteTypes {
     | '/akce/nova'
     | '/moje/akce'
     | '/moje/skupiny'
+    | '/profil/nastaveni'
     | '/profil/pratele'
     | '/profil/upravit'
     | '/skupiny/nova'
@@ -477,6 +489,7 @@ export interface FileRouteTypes {
     | '/_ProtectedPages/akce/nova'
     | '/_ProtectedPages/moje/akce'
     | '/_ProtectedPages/moje/skupiny'
+    | '/_ProtectedPages/profil/nastaveni'
     | '/_ProtectedPages/profil/pratele'
     | '/_ProtectedPages/profil/upravit'
     | '/_ProtectedPages/skupiny/nova'
@@ -710,6 +723,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedPagesProfilIndexRouteImport
       parentRoute: typeof ProtectedPagesRoute
     }
+    '/_ProtectedPages/profil/nastaveni': {
+      id: '/_ProtectedPages/profil/nastaveni'
+      path: '/profil/nastaveni'
+      fullPath: '/profil/nastaveni'
+      preLoaderRoute: typeof ProtectedPagesProfilNastaveniRouteImport
+      parentRoute: typeof ProtectedPagesRoute
+    }
     '/_ProtectedPages/profil/pratele': {
       id: '/_ProtectedPages/profil/pratele'
       path: '/profil/pratele'
@@ -792,6 +812,7 @@ interface ProtectedPagesRouteChildren {
   ProtectedPagesAkceNovaRoute: typeof ProtectedPagesAkceNovaRoute
   ProtectedPagesMojeAkceRoute: typeof ProtectedPagesMojeAkceRoute
   ProtectedPagesMojeSkupinyRoute: typeof ProtectedPagesMojeSkupinyRoute
+  ProtectedPagesProfilNastaveniRoute: typeof ProtectedPagesProfilNastaveniRoute
   ProtectedPagesProfilPrateleRoute: typeof ProtectedPagesProfilPrateleRoute
   ProtectedPagesProfilUpravitRoute: typeof ProtectedPagesProfilUpravitRoute
   ProtectedPagesSkupinyNovaRoute: typeof ProtectedPagesSkupinyNovaRoute
@@ -815,6 +836,7 @@ const ProtectedPagesRouteChildren: ProtectedPagesRouteChildren = {
   ProtectedPagesAkceNovaRoute: ProtectedPagesAkceNovaRoute,
   ProtectedPagesMojeAkceRoute: ProtectedPagesMojeAkceRoute,
   ProtectedPagesMojeSkupinyRoute: ProtectedPagesMojeSkupinyRoute,
+  ProtectedPagesProfilNastaveniRoute: ProtectedPagesProfilNastaveniRoute,
   ProtectedPagesProfilPrateleRoute: ProtectedPagesProfilPrateleRoute,
   ProtectedPagesProfilUpravitRoute: ProtectedPagesProfilUpravitRoute,
   ProtectedPagesSkupinyNovaRoute: ProtectedPagesSkupinyNovaRoute,

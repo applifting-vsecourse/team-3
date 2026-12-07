@@ -11,6 +11,7 @@ import {
   useDeactivateGroup,
   useJoinGroup,
   useLeaveGroup,
+  useTransferAdmin,
 } from "@/features/groups/hooks/useGroupMutations"
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
@@ -58,5 +59,31 @@ describe("deactivating a group", () => {
 
     expect(queryClient.getQueryState(groupKeys.detail("g1"))?.isInvalidated).toBe(true)
     expect(queryClient.getQueryState(groupKeys.members("g1"))?.isInvalidated).toBe(false)
+  })
+})
+
+describe("handing the group over (QA-A331, QA-A344)", () => {
+  const membersQuery = groupKeys.members("g1")
+  const run = async (outcome: "ok" | "refused") => {
+    vi.mocked(api.post).mockImplementation((() =>
+      outcome === "ok"
+        ? Promise.resolve({})
+        : Promise.reject(new Error("Už není členem."))) as never)
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(membersQuery, { members: [], requests: [] })
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    const { result } = renderHook(() => useTransferAdmin("g1"), { wrapper })
+    await act(() => result.current.mutateAsync("u2").catch(() => undefined))
+    return queryClient.getQueryState(membersQuery)?.isInvalidated
+  }
+
+  it("handed over: the members aren't read again, the former admin may not", async () => {
+    expect(await run("ok")).toBe(false)
+  })
+
+  it("refused (the member left meanwhile): the members are read again, so they aren't offered", async () => {
+    expect(await run("refused")).toBe(true)
   })
 })
