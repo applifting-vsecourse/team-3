@@ -1,6 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { mockDeep } from 'jest-mock-extended';
 import { AdminDirectoryRepository } from './admin-directory.repository';
+import { BLOCKED_ORGANIZER_REASON } from './user-moderation.repository';
 
 const now = new Date('2026-12-06T10:00:00.000Z');
 
@@ -121,6 +122,36 @@ describe('AdminDirectoryRepository.listEvents › Deaktivované (review #676)', 
         }),
       }),
     );
+  });
+  it('lists an event a block deactivated (QA-A025) with when and who: the block writes the same `hide_event` (review #676)', async () => {
+    const { prisma, repository } = setup();
+    prisma.report.findMany.mockResolvedValue([]);
+    prisma.event.count.mockResolvedValue(1);
+    prisma.event.findMany
+      .mockResolvedValueOnce([
+        { id: 'blocked', startsAt: new Date('2026-12-20T10:00:00Z') },
+      ] as never)
+      .mockResolvedValueOnce([row('blocked')] as never);
+    // what UserModerationRepository.blockUser writes for each upcoming event it hides
+    prisma.moderationAction.findMany.mockResolvedValue([
+      {
+        targetId: 'blocked',
+        createdAt: new Date('2026-12-06T09:00:00Z'),
+        reason: `${BLOCKED_ORGANIZER_REASON} Spam`,
+        admin: { id: 'a', name: 'Ondřej Vlk' },
+      },
+    ] as never);
+
+    const page = await repository.listEvents('hidden', undefined, 1, now);
+
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0]).toMatchObject({
+      id: 'blocked',
+      hidden: {
+        at: new Date('2026-12-06T09:00:00Z'),
+        by: { id: 'a', name: 'Ondřej Vlk' },
+      },
+    });
   });
 });
 

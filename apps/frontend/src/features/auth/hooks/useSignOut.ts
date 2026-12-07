@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 
 import { authKeys } from "@/lib/auth-keys"
+import { forgetBrowserInvite } from "@/lib/browserInvite"
 import { dropViewerScopedLists } from "@/lib/dropViewerScopedLists"
 import { announceViewerChange } from "@/lib/viewerChange"
 
@@ -15,6 +16,8 @@ export function useSignOut() {
     mutationFn: () => authClient.signOut().then(() => undefined),
     onSuccess: async () => {
       dropViewerScopedLists(queryClient)
+      // a code a visitor opened here isn't the next person's (QA-A214)
+      forgetBrowserInvite()
       await queryClient.invalidateQueries({ queryKey: authKeys.session() })
       announceViewerChange()
       // Signing out is a deliberate way out, and the session is gone by now: asking
