@@ -1,10 +1,10 @@
-import {
-  detectImageType,
-  IMAGE_MAX_BYTES,
-} from '@/modules/image/domain/uploaded-image';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import type { ProfileRow } from '@/modules/profile/domain/profile';
 import type { ProfileRepository } from '@/modules/profile/repositories/profile.repository';
+import {
+  detectImageType,
+  IMAGE_MAX_BYTES,
+} from '@/shared/image/uploaded-image';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { mock, mockReset } from 'jest-mock-extended';
 import * as sharp from 'sharp';

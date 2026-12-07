@@ -1,7 +1,4 @@
-import {
-  IMAGE_FIELD,
-  IMAGE_MAX_BYTES,
-} from '@/modules/image/domain/uploaded-image';
+import { IMAGE_FIELD, IMAGE_MAX_BYTES } from '@/shared/image/uploaded-image';
 import { applyDecorators, UseFilters, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiResponse } from '@nestjs/swagger';

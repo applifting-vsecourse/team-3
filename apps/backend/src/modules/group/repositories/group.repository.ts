@@ -28,15 +28,12 @@ import {
   rankSimilarGroups,
   SIMILAR_GROUPS_SHOWN,
 } from '@/modules/group/domain/similar-groups';
-import { NewImage } from '@/modules/image/domain/uploaded-image';
-import {
-  createImage,
-  deleteImage,
-} from '@/modules/image/repositories/image.repository';
 import {
   refundGroupEventPromotions,
   refundGroupEventToppings,
 } from '@/modules/premium/repositories/topping-refund';
+import { createImage, deleteImage } from '@/shared/image/image-records';
+import { NewImage } from '@/shared/image/uploaded-image';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import {

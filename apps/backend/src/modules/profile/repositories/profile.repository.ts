@@ -1,11 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
-import type { NewImage } from '@/modules/image/domain/uploaded-image';
-import {
-  copyImage,
-  createImage,
-  deleteImage,
-} from '@/modules/image/repositories/image.repository';
 import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import {
   PROFILE_OVERVIEW_TAKE,
@@ -14,6 +8,12 @@ import {
   type ProfileRow,
 } from '@/modules/profile/domain/profile';
 import { summarizeTotals } from '@/modules/rating/domain/rating-summary';
+import {
+  copyImage,
+  createImage,
+  deleteImage,
+} from '@/shared/image/image-records';
+import type { NewImage } from '@/shared/image/uploaded-image';
 import { Injectable } from '@nestjs/common';
 
 const onboardingSelect = {

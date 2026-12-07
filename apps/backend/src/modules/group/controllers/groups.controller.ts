@@ -5,11 +5,6 @@ import type {
 import type { GroupDetail } from '@/modules/group/domain/group';
 import type { GroupMembers } from '@/modules/group/domain/membership';
 import { GroupsService } from '@/modules/group/services/groups.service';
-import {
-  ImageUpload,
-  uploadedBytes,
-  type UploadedImageFile,
-} from '@/modules/image/controllers/image-upload';
 import { peopleIds } from '@/modules/person/domain/person-name';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { OptionalUser } from '@/shared/auth/decorators/optional-user.decorator';
@@ -18,6 +13,11 @@ import { Identity } from '@/shared/auth/domain/identity';
 import { AuthenticatedUserGuard } from '@/shared/auth/guards/authenticated-user.guard';
 import { OptionalUserGuard } from '@/shared/auth/guards/optional-user.guard';
 import { VerifiedUserGuard } from '@/shared/auth/guards/verified-user.guard';
+import {
+  ImageUpload,
+  uploadedBytes,
+  type UploadedImageFile,
+} from '@/shared/image/image-upload';
 import {
   CreateThrottlerGuard,
   PublicReadThrottlerGuard,
