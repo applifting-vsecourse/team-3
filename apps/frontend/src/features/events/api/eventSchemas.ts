@@ -51,6 +51,8 @@ export const publicEventSchema = z.object({
   imageKey: z.string().nullish(),
   // only the group's members see it (B-055): every card says „Jen pro členy“ (QA-13)
   membersOnly: z.boolean().optional(),
+  // only through its link (B-020): Pořádám offers no promotion then (review #599)
+  isPrivate: z.boolean().optional(),
   // the signed-in viewer's own role (QA-06): „Pořádám“, „Jdu“, „Čekám na schválení“; null for a visitor
   viewerRole: z.enum(["organizer", "approved", "pending"]).nullish(),
 })
@@ -87,6 +89,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   /** `hidden`: deactivated by the superadmin (#308); only the superadmin gets it, anyone else a 404. */
   status: z.enum(["published", "cancelled", "hidden"]),
   cancelReason: z.string().nullable(),
+  /** When it was last saved; the edit form sends it back (QA-A266). */
+  updatedAt: z.coerce.date().optional(),
   /** The practical facts (#543), each null when not given: CZK per person, 0 = free. */
   priceCzk: z.number().int().nullish(),
   level: z.enum(EVENT_LEVELS).nullish(),
@@ -108,6 +112,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   canModerate: z.boolean(),
   /** Why the superadmin deactivated it; only for the superadmin on a hidden event, null otherwise (#308). */
   hiddenReason: z.string().nullable(),
+  /** The superadmin deactivated its group too (#71): only restoring the group brings it back. */
+  hiddenWithGroup: z.boolean(),
   /** The signed-in user saved it for later (PO-07, #546): a bookmark, no place; false for a visitor. */
   saved: z.boolean(),
   /** „Příště“ (#548): for who went to the event once it is over, else null. */
@@ -164,7 +170,7 @@ export const eventParticipantsSchema = z.object({
  * groups I run too (#70); `groups` the events of the groups I am a member of
  * where I don't go yet — Z mých skupin (#304); `past` the events that are over where I had an
  * approved place, the latest first — Proběhlé (#367); `saved` the events I saved for later that
- * are still ahead (or going on) and that I may see — Uložené (PO-07, #546).
+ * I may see, past and cancelled ones after those still ahead — Uložené (PO-07, #546, #80).
  */
 export type MyEventsTab = "attending" | "organizing" | "groups" | "past" | "saved"
 

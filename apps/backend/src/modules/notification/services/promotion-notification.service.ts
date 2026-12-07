@@ -25,7 +25,7 @@ import { Cron } from '@nestjs/schedule';
  *
  * 1. the upozornění, once, in one transaction with marking the promotion told
  *    (`notifyAudience`): at most 200 people, the nearest first;
- * 2. the e-mails to those of them with „Propagované akce v okolí“ on, at most one promotion
+ * 2. the e-mails to those of them with „Promované akce v okolí“ on, at most one promotion
  *    e-mail per person in 7 days (`promotionEmailDecision`, claimed under a per-user lock),
  *    one by one through the shared send log (claim → send → keep, release on a failure, at
  *    most three attempts); when nothing is left to retry, the promotion's e-mails are done.

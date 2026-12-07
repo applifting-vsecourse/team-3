@@ -19,6 +19,8 @@ const REFUSAL_MESSAGES: Record<ModerationRefusal, string> = {
   EVENT_CANCELLED: 'Zrušenou akci deaktivovat nejde.',
   EVENT_ALREADY_HIDDEN: 'Akce už je deaktivovaná.',
   EVENT_NOT_HIDDEN: 'Akce není deaktivovaná.',
+  EVENT_GROUP_HIDDEN:
+    'Skupina akce je deaktivovaná. Akci vrátíš obnovením skupiny v historii zásahů.',
 };
 
 const REASON_MESSAGES: Record<ReasonRefusal, string> = {
@@ -57,6 +59,7 @@ export class EventModerationService {
     eventId: string,
     adminId: string,
     reason: string,
+    now: Date = new Date(),
   ): Promise<void> {
     // trimmed and checked here too (review #380): a blank reason never reaches the history
     const checked = moderationReason(reason);
@@ -71,6 +74,7 @@ export class EventModerationService {
         eventId,
         adminId,
         checked.reason,
+        now,
         decideHide,
       ),
     );

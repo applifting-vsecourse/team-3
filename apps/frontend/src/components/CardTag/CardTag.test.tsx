@@ -13,7 +13,7 @@ describe("CardTag", () => {
     ["members-only", "Jen pro členy"],
     ["promoted", "Topováno"],
     // promoted to the viewer (#104): the same quiet outline, never an advert
-    ["recommended", "Propagováno"],
+    ["recommended", "Promováno"],
   ])("%s reads „%s“", (kind, text) => {
     render(<CardTag kind={kind} />)
 

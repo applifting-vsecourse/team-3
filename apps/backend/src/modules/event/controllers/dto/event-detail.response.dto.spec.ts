@@ -50,6 +50,7 @@ const aView = (overrides: Partial<EventDetailView> = {}): EventDetailView => ({
   canEdit: false,
   canModerate: false,
   hiddenReason: null,
+  hiddenWithGroup: false,
   saved: false,
   ...overrides,
 });

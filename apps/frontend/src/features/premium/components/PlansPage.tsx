@@ -46,7 +46,7 @@ const rowsOf = (plans: Plans): Row[] => [
     plus: `${plans.plusToppingsPerMonth} každý měsíc v ceně, další za ${formatPrice(plans.prices.topping)}`,
   },
   {
-    label: `Propagace akce (${toppingDaysLabel(plans.promotionDays)} ukázaná lidem se stejným zájmem v okolí se štítkem „Propagováno“)`,
+    label: `Promování akce (${toppingDaysLabel(plans.promotionDays)} ukázaná lidem se stejným zájmem v okolí se štítkem „Promováno“)`,
     free: `Dokoupíš po 1 za ${formatPrice(plans.prices.promotion)}`,
     plus: `${plans.plusPromotionsPerMonth} každý měsíc v ceně, další za ${formatPrice(plans.prices.promotion)}`,
   },
@@ -65,16 +65,16 @@ const questionsOf = (plans: Plans): { question: string; answer: string }[] => [
     answer: `${toppingFirstSentence(plans.toppingDays)}, nejdéle do svého začátku, se štítkem „Topováno“ a značkou na mapě. Topovat jde jen veřejnou akci.`,
   },
   {
-    question: "Čím se liší propagace od topování?",
-    answer: `Topování dá akci nahoru v seznamu. Propagace ji ukáže lidem, kterým sedí: mají její aktivitu v zájmech a bydlí do ${plans.promotionRadiusKm} km. Uvidí ji na úvodní stránce se štítkem „Propagováno“ a jednou jim o ní dáme vědět (nejvýš ${plans.promotionAudienceCap} nejbližším). Hodí se hlavně akci, které chybí lidé.`,
+    question: "Čím se liší promování od topování?",
+    answer: `Topování dá akci nahoru v seznamu. Promování ji ukáže lidem, kterým sedí: mají její aktivitu v zájmech a bydlí do ${plans.promotionRadiusKm} km. Uvidí ji na úvodní stránce se štítkem „Promováno“ a jednou jim o ní dáme vědět (nejvýš ${plans.promotionAudienceCap} nejbližším). Hodí se hlavně akci, které chybí lidé.`,
   },
   {
-    question: "Kdy se topování z Plus doplní?",
-    answer: `Prvního dne každého měsíce na ${plans.plusToppingsPerMonth}, dokud máš Plus. Nevyužitá se do dalšího měsíce nepřevádějí, dokoupená nepropadají.`,
+    question: "Kdy se topování a promování z Plus doplní?",
+    answer: `Prvního dne každého měsíce, dokud máš Plus: topování na ${plans.plusToppingsPerMonth}, promování na ${plans.plusPromotionsPerMonth}. Nevyužité se do dalšího měsíce nepřevádějí, dokoupené nepropadají.`,
   },
   {
     question: "Co když topovanou akci zruším?",
-    answer: "Topování i propagace, které ještě běží, se ti vrátí.",
+    answer: "Topování i promování, která ještě běží, se ti vrátí.",
   },
   {
     question: "Obnoví se Plus sám?",
@@ -102,7 +102,7 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
       <Seo title="Tarify" />
       <PageBand
         title="Tarify"
-        description="Všechno podstatné je zdarma. Plus přidá topování akcí a víc lidí v Najdi parťáka."
+        description="Všechno podstatné je zdarma. Plus přidá topování a promování akcí a víc lidí v Najdi parťáka."
       />
       <div className={cn(PAGE, "gap-8 pb-24")}>
         {plans.isPending ? (
@@ -214,7 +214,8 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
                   </Button>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Platba je jen simulovaná, nic se neplatí. Topování použiješ v detailu své akce.
+                  Platba je jen simulovaná, nic se neplatí. Topování i promování použiješ v detailu
+                  své akce.
                 </p>
               </div>
             </div>

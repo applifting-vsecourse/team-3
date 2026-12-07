@@ -105,10 +105,10 @@ describe("premium copy (#354, #69)", () => {
 
 describe("promotion copy (#104)", () => {
   it.each([
-    [0, "Žádná propagace ti nezbývá"],
-    [1, "Zbývá 1 propagace"],
-    [2, "Zbývají 2 propagace"],
-    [5, "Zbývá 5 propagací"],
+    [0, "Žádné promování ti nezbývá"],
+    [1, "Zbývá 1 promování"],
+    [2, "Zbývají 2 promování"],
+    [5, "Zbývá 5 promování"],
   ])("%i: „%s“", (total, label) => {
     expect(promotionsLeftLabel(total)).toBe(label)
   })
@@ -116,7 +116,7 @@ describe("promotion copy (#104)", () => {
   it("the way back from paying opens the tab of what was bought", () => {
     expect(dialogSearchFor("promotion")).toEqual({ propagovat: 1 })
     expect(dialogSearchFor("topping")).toEqual({ topovat: 1 })
-    // Plus bought from „Propagovat“ goes back to that tab
+    // Plus bought from „Promovat“ goes back to that tab
     expect(dialogSearchFor("plus", "propagace")).toEqual({ propagovat: 1 })
     expect(dialogSearchFor("plus")).toEqual({ topovat: 1 })
   })

@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useState, type Ref, type RefObject } from "react"
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link } from "@tanstack/react-router"
 import { ChevronDown, Loader2, Users } from "lucide-react"
@@ -331,6 +339,8 @@ function RequestEmailsOffNote() {
 
 type EventFormProps = {
   catalog: Catalog
+  /** Before the submit button: the topping offer of a new event (N15b); the route builds it. */
+  offer?: ReactNode
   /**
    * `edit` (#41): the same form, but the activity and the way of joining stay
    * as they are (design decision for D-02), and the maximum can't go below
@@ -392,6 +402,7 @@ export function EventForm({
   isSubmitting,
   errorMessage,
   onSubmit,
+  offer,
 }: EventFormProps) {
   const placeLabelId = useId()
   const placeErrorId = useId()
@@ -486,6 +497,13 @@ export function EventForm({
   })
   const endHint = nextDayEndHint(watchedDay, watchedStart, watchedEnd)
   const priceKind = useWatch({ control: form.control, name: "priceKind" })
+  // what the API tells the participants of (#177, #543): the time, the place, the price
+  const { dirtyFields } = form.formState
+  const isNewsForParticipants = (
+    ["day", "start", "end", "address", "place", "priceKind", "price"] as const
+  ).some((name) => dirtyFields[name] === true || typeof dirtyFields[name] === "object")
+  // a members-only event never shows in the lists a topping lifts (review #599)
+  const visibility = useWatch({ control: form.control, name: "visibility" })
   const [didChangeLocality, setDidChangeLocality] = useState(false)
   const [isPickingLocality, setIsPickingLocality] = useState(false)
   const selectedLocality = catalog.localities.find((l) => l.id === localityId)
@@ -1309,6 +1327,21 @@ export function EventForm({
           </section>
         </div>
 
+        {/* N15b: in the left column's width on desktop, as Figma D-01d */}
+        {offer && visibility !== "members" ? (
+          <div className="md:max-w-[calc(50%-1.5rem)]">{offer}</div>
+        ) : null}
+
+        {/* a new time, place or price reaches those coming: said before the save (QA-A043, as
+            Google Calendar asks before mailing the guests) */}
+        {isEdit && approvedCount > 0 && isNewsForParticipants ? (
+          <p
+            role="status"
+            className="text-sm text-muted-foreground"
+          >
+            Přihlášení ({approvedCount}) dostanou o změně upozornění.
+          </p>
+        ) : null}
         <Button
           type="submit"
           size="lg"
