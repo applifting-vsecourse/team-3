@@ -111,72 +111,70 @@ export function EmptyGroups({
           </ul>
         </section>
       ) : null}
-      {/* the ways on in a row, as in EmptyEvents (QA-A017) */}
-      <div className="flex flex-wrap gap-3">
-        {/* the searched text first: it is what the visitor typed last (QA-12, #535) */}
-        {search.q !== undefined ? (
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={() => onSearchChange({ q: undefined })}
-          >
-            Zrušit hledání
-          </Button>
-        ) : null}
-        {canWidenToCountry ? (
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={() => onSearchChange({ lokalita: ALL_LOCALITIES_SLUG })}
-          >
-            Hledat v celém Česku
-          </Button>
-        ) : null}
-        {hasActivity ? (
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={() => onSearchChange({ kategorie: undefined, aktivita: undefined })}
-          >
-            Zrušit typ aktivity
-          </Button>
-        ) : null}
-        {isUpcomingOnly ? (
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={() => onSearchChange({ akce: undefined })}
-          >
-            Ukázat i skupiny bez akce
-          </Button>
-        ) : null}
-        {/* a button like the ones above (#469: ghost read as plain text, off their edge); the
-          main one when there is nothing to widen, as „Založit akci“ in EmptyEvents */}
+      {/* the ways on under each other, as Figma A-07e draws them */}
+      {/* the searched text first: it is what the visitor typed last (QA-12, #535) */}
+      {search.q !== undefined ? (
         <Button
-          asChild
-          variant={canWiden ? "outline" : "default"}
+          variant="outline"
           size="lg"
+          onClick={() => onSearchChange({ q: undefined })}
         >
-          {isVisitor ? (
-            // the router encodes `from` once; the way back keeps the prefill
-            <Link
-              to={ROUTES.signup}
-              search={{
-                from: prefillQuery ? `/skupiny/nova?${prefillQuery}` : "/skupiny/nova",
-              }}
-            >
-              Založit skupinu
-            </Link>
-          ) : (
-            <Link
-              to="/skupiny/nova"
-              search={prefill}
-            >
-              Založit skupinu
-            </Link>
-          )}
+          Zrušit hledání
         </Button>
-      </div>
+      ) : null}
+      {canWidenToCountry ? (
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={() => onSearchChange({ lokalita: ALL_LOCALITIES_SLUG })}
+        >
+          Hledat v celém Česku
+        </Button>
+      ) : null}
+      {hasActivity ? (
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={() => onSearchChange({ kategorie: undefined, aktivita: undefined })}
+        >
+          Zrušit typ aktivity
+        </Button>
+      ) : null}
+      {isUpcomingOnly ? (
+        <Button
+          variant="outline"
+          size="lg"
+          onClick={() => onSearchChange({ akce: undefined })}
+        >
+          Ukázat i skupiny bez akce
+        </Button>
+      ) : null}
+      {/* a button like the ones above (#469: ghost read as plain text, off their edge); the
+          main one when there is nothing to widen, as „Založit akci“ in EmptyEvents */}
+      <Button
+        asChild
+        variant={canWiden ? "outline" : "default"}
+        size="lg"
+      >
+        {isVisitor ? (
+          // the router encodes `from` once; the way back keeps the prefill
+          <Link
+            to={ROUTES.signup}
+            search={{
+              from: prefillQuery ? `/skupiny/nova?${prefillQuery}` : "/skupiny/nova",
+            }}
+          >
+            Založit skupinu
+          </Link>
+        ) : (
+          <Link
+            to="/skupiny/nova"
+            search={prefill}
+          >
+            Založit skupinu
+          </Link>
+        )}
+      </Button>
     </div>
   )
 }
