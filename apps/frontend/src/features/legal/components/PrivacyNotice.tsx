@@ -46,7 +46,7 @@ export function PrivacyNotice() {
             Přátelství, pozvánky, koho v Najdi parťáka přeskočíš a kdy posíláš žádosti o přátelství.
           </li>
           <li>Upozornění a záznam o tom, jaké plánované e-maily ti odešly.</li>
-          <li>Tarif, platby (jen simulované) a propagace tvých akcí.</li>
+          <li>Tarif, platby (jen simulované) a promování tvých akcí.</li>
           <li>
             Když tě někdo nahlásí nebo když tě zablokuje správce HobbyHubu či správce skupiny,
             záznam o tom i s důvodem.

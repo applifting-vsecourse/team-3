@@ -81,7 +81,7 @@ describe("PlansPage (#354)", () => {
     expect(within(questions).getByText("Co topování udělá?")).toBeVisible()
     expect(within(questions).getByText(/^Akce bude 3 dny první/)).toBeVisible()
     expect(
-      within(questions).getByText(/^Prvního dne každého měsíce.*topování na 3, propagace na 1\./),
+      within(questions).getByText(/^Prvního dne každého měsíce.*topování na 3, promování na 1\./),
     ).toBeVisible()
     expect(
       within(questions).getByText(/měsíc se přidá až za konec toho, který ti běží/),

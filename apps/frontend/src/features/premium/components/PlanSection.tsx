@@ -91,7 +91,7 @@ export function PlanSummary({ status }: { status: PremiumStatus }) {
             ? ` ${refillSentence(status.promotions.refillsAt, promotionsPerMonth)}`
             : ""}
           {isPlus && !status.promotions.refillsAt
-            ? " Plus skončí dřív, než se propagace doplní."
+            ? " Plus skončí dřív, než se promování doplní."
             : ""}
         </p>
       ) : null}
