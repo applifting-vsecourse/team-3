@@ -9,6 +9,8 @@ import {
 import {
   FRIEND_UPCOMING_TAKE,
   friendUpcomingEventsWhere,
+  ORGANIZING_TAKE,
+  organizingEventsWhere,
 } from '@/modules/user/domain/friend-events';
 import {
   finishedEventWhere,
@@ -93,6 +95,23 @@ export class UserRepository {
       include: publicEventInclude,
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       take: FRIEND_UPCOMING_TAKE,
+    });
+    return events.map((event) =>
+      toPublicEvent(event, now, this.config.premiumEnabled),
+    );
+  }
+
+  /** „Pořádá“ (QA-A013): the nearest upcoming public events the person organizes. */
+  async organizingEvents(
+    personId: string,
+    viewerId: string | null,
+    now: Date,
+  ): Promise<PublicEvent[]> {
+    const events = await this.prisma.event.findMany({
+      where: organizingEventsWhere(personId, viewerId, now),
+      include: publicEventInclude,
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: ORGANIZING_TAKE,
     });
     return events.map((event) =>
       toPublicEvent(event, now, this.config.premiumEnabled),

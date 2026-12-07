@@ -52,6 +52,29 @@ export function publicUpcomingEventsWhere(
   };
 }
 
+/** „Pořádá“ on a profile shows the nearest few, like „Kam jde“ (QA-A013). */
+export const ORGANIZING_TAKE = 3;
+
+/**
+ * „Pořádá“ on anyone's profile (QA-A013, Luma „Hosting“, Meetup organizer page): the upcoming
+ * public events the person organizes — already public on /akce and the map. Never a members-only
+ * or link-only one, nor one of a group that blocked the viewer (#63).
+ */
+export function organizingEventsWhere(
+  personId: string,
+  viewerId: string | null,
+  now: Date,
+): Prisma.EventWhereInput {
+  return {
+    AND: [
+      upcomingWhere(now),
+      { organizerUserId: personId },
+      { visibility: 'public' },
+      ...(viewerId ? [notBlockedInGroupWhere(viewerId)] : []),
+    ],
+  };
+}
+
 const upcomingWhere = (now: Date): Prisma.EventWhereInput => ({
   status: 'published',
   ...eventNotOverWhere(now),

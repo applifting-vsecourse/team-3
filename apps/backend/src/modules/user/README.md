@@ -15,3 +15,5 @@ Seznam přijatých hodnocení obsahuje jen hodnocení z veřejných akcí. Hodno
 Vlastní profil a změny účtu řeší samostatná #178.
 
 Počet účastníků se načítá filtrovaným databázovým `_count`; pro historii se jména, ID ani samotné záznamy účastníků nenačítají a neposílají. Čekající žádosti se do počtu nezahrnují.
+
+**Pořádá (QA-A013):** `organizingEvents` dostane každý, i návštěvník: nejvýš 3 nejbližší nadcházející veřejné akce, které člověk pořádá (`organizingEventsWhere`). Nikdy akce jen pro členy ani přes odkaz, ani akce skupiny, která návštěvníka zablokovala. Jsou to akce, které už jsou veřejně na /akce a na mapě. Kamarád je vidí i v „Kam jde“, frontend je tam podruhé neukáže.

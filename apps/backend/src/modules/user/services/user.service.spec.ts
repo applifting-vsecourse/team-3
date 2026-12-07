@@ -35,6 +35,7 @@ const setup = (): {
     events: [],
   });
   repository.eventsHiddenFrom.mockResolvedValue(new Set());
+  repository.organizingEvents.mockResolvedValue([]);
   return {
     repository,
     friendships,
@@ -105,6 +106,32 @@ describe('public profile and friendship (#307)', () => {
       upcomingEvents: events,
     });
     expect(repository.friendUpcomingEvents).toHaveBeenCalledWith(
+      'petra',
+      'jakub',
+      expect.any(Date),
+    );
+  });
+});
+
+describe('Pořádá (QA-A013)', () => {
+  it('everyone gets what the person organizes, a visitor too, asked with the viewer', async () => {
+    const { repository, service } = setup();
+    const events = [{ id: 'e1' }] as PublicEvent[];
+    repository.organizingEvents.mockResolvedValue(events);
+
+    await expect(
+      service.getPublicProfile('petra', null),
+    ).resolves.toMatchObject({
+      organizingEvents: events,
+    });
+    expect(repository.organizingEvents).toHaveBeenCalledWith(
+      'petra',
+      null,
+      expect.any(Date),
+    );
+
+    await service.getPublicProfile('petra', 'jakub');
+    expect(repository.organizingEvents).toHaveBeenLastCalledWith(
       'petra',
       'jakub',
       expect.any(Date),
