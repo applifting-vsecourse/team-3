@@ -1,6 +1,7 @@
 import { useId } from "react"
 
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
+import { CardSave } from "@/features/events/components/CardSave"
 import { EventCard } from "@/features/events/components/EventCard"
 
 /** Fewer than this in the list: the nearest events outside it follow (QA-A004). */
@@ -41,16 +42,22 @@ export function NearestBeyond({
       <ul className="flex flex-col gap-3">
         {beyond.map((event) => (
           <li key={event.id}>
-            <EventCard
-              event={event}
-              // under the section's heading (h2), as in „Nejbližší akce“ (review #321)
-              titleAs="h3"
-              // ordered by distance: the cards say how far (DESIGN.md › Okolí)
-              distanceKm={event.distanceKm}
-              isHighlighted={event.id === highlightedId}
-              onMouseEnter={() => onHighlight?.(event.id)}
-              onMouseLeave={() => onHighlight?.(undefined)}
-            />
+            {/* with the bookmark, as the list's own cards (#80) */}
+            <CardSave event={event}>
+              {(save) => (
+                <EventCard
+                  event={event}
+                  save={save}
+                  // under the section's heading (h2), as in „Nejbližší akce“ (review #321)
+                  titleAs="h3"
+                  // ordered by distance: the cards say how far (DESIGN.md › Okolí)
+                  distanceKm={event.distanceKm}
+                  isHighlighted={event.id === highlightedId}
+                  onMouseEnter={() => onHighlight?.(event.id)}
+                  onMouseLeave={() => onHighlight?.(undefined)}
+                />
+              )}
+            </CardSave>
           </li>
         ))}
       </ul>

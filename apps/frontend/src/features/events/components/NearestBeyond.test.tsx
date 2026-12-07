@@ -1,8 +1,11 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
+import { authKeys } from "@/lib/auth-keys"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
+import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { NearestBeyond } from "@/features/events/components/NearestBeyond"
 import { anEvent } from "@/features/events/test/anEvent"
 
@@ -24,6 +27,25 @@ describe("NearestBeyond (QA-A004)", () => {
     const section = screen.getByRole("region", { name: "Další akce v okolí" })
     const titles = Array.from(section.querySelectorAll("h3"), (title) => title.textContent)
     expect(titles).toEqual(["Volejbal v Ústí", "Deskovky v Lanškrouně"])
+  })
+
+  it("a signed-in viewer's cards carry the bookmark, as the list's own (#80)", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    queryClient.setQueryData(authKeys.session(), { user: { id: "u1" } })
+    queryClient.setQueryData(eventKeys.savedIds("u1"), ["n1"])
+
+    await renderWithRouter(
+      <QueryClientProvider client={queryClient}>
+        <NearestBeyond
+          events={nearest}
+          shown={new Set(["in-list"])}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(
+      await screen.findByRole("button", { name: "Uložit akci Volejbal v Ústí", pressed: true }),
+    ).toBeEnabled()
   })
 
   it("nothing beyond the list, or not loaded yet: no section", async () => {
