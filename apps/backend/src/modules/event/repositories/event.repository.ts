@@ -248,12 +248,15 @@ export class EventRepository {
         { startsAt: after.startsAt, id: { [next]: after.id } },
       ],
     };
-    // A later page of a promoting list: the topped ones have a query of their own, so this one
-    // leaves them out, or those shown on the first page would come again. Behind a topped event
-    // every other one still follows.
+    // A later page behind the topped ones: every event in its place, a topped one too, as an
+    // ordinary one (QA-A080) — one topped between two pages would otherwise be on none. One the
+    // first page showed on top comes again here; the list keeps it once (`useEvents`).
+    const isPastPromoted = Boolean(after && !after.isPromoted);
+    // A page still among the topped ones: they have a query of their own, so this one leaves
+    // them out and starts the ordinary ones from the beginning.
     const rest: Prisma.EventWhereInput[] = !later
       ? []
-      : !isPromoting
+      : !isPromoting || isPastPromoted
         ? [later]
         : [
             {
@@ -262,7 +265,6 @@ export class EventRepository {
                 { promotedUntil: { lte: query.now } },
               ],
             },
-            ...(after!.isPromoted ? [] : [later]),
           ];
     const [events, promoted] = await Promise.all([
       this.prisma.event.findMany({
@@ -274,7 +276,7 @@ export class EventRepository {
       }),
       // topped events go first (#69), also those the limit would cut off; only in a list with a
       // place, never in Proběhlé
-      !isPromoting || (after && !after.isPromoted)
+      !isPromoting || isPastPromoted
         ? []
         : this.prisma.event.findMany({
             where: {
@@ -289,8 +291,10 @@ export class EventRepository {
             take: query.limit,
           }),
     ]);
-    const toEvent = (event: PublicEventRow): PublicEvent =>
-      toPublicEvent(event, query.now, this.config.premiumEnabled);
+    const toEvent = (event: PublicEventRow): PublicEvent => {
+      const shown = toPublicEvent(event, query.now, this.config.premiumEnabled);
+      return isPromoting && isPastPromoted ? { ...shown, isPromoted: false } : shown;
+    };
     return withPromoted(
       events.map(toEvent),
       promoted.map(toEvent),

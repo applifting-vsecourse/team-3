@@ -31,7 +31,8 @@ export const emailPreferencesSchema = z.object({
   emailRequests: z.boolean(),
   emailMessages: z.boolean(),
   /** „Propagované akce v okolí“ (#104): at most one a week. */
-  emailRecommendations: z.boolean().default(true),
+  // off when missing, as the API and the database default it: an offer nobody asked for (review #579)
+  emailRecommendations: z.boolean().default(false),
 })
 export type EmailPreferences = z.infer<typeof emailPreferencesSchema>
 export type EmailGroup = keyof EmailPreferences

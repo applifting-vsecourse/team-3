@@ -410,6 +410,24 @@ describe('composeMessage', () => {
     });
   });
 
+  it('a place the group’s admins took says so, not „už nejde“ (QA-A077)', () => {
+    const message = composeMessage(
+      {
+        type: 'participant-left',
+        eventId: 'e1',
+        participantId: 'u2',
+        reason: 'removed',
+      },
+      context(),
+    );
+
+    expect(message.subject).toBe('Odebrání z akce: Deskovky ve středu');
+    expect(message.email.heading).toBe('Odebrání z akce');
+    expect(message.email.paragraphs[0]).toBe(
+      'Jana Nováková: přihlášku na akci „Deskovky ve středu“ odebrala správa skupiny. Místo je zase volné.',
+    );
+  });
+
   it('the people off the app (#556) take places in the count, and the e-mail says how many', () => {
     const message = composeMessage(
       { type: 'participant-left', eventId: 'e1', participantId: 'u2' },
@@ -839,6 +857,26 @@ describe('composeGroupMemberRemovedMessage (#63, Figma E-01 types 16 and 17)', (
       label: 'Stránka skupiny',
       url: 'https://hobbyhub.example/skupiny/g1',
     });
+  });
+
+  it('a removal while recruiting is paused promises no way back for now (QA-A081)', () => {
+    const { email } = composeGroupMemberRemovedMessage(
+      {
+        type: 'group-member-removed',
+        groupId: 'g1',
+        userId: 'u1',
+        outcome: 'removed',
+      },
+      { ...group, recruitingPaused: true },
+      'https://hobbyhub.example/',
+    );
+    expect(email.paragraphs[1]).toContain(
+      'Skupina teď nové členy nepřijímá, vrátit se půjde, až nábor zase otevře.',
+    );
+    expect(email.paragraphs[1]).not.toContain('stejně jako kdokoli jiný');
+    expect(of('removed').email.paragraphs[1]).toContain(
+      'Do skupiny se můžeš vrátit stejně jako kdokoli jiný.',
+    );
   });
 
   it('a block: no way back, so it leads to other groups', () => {
