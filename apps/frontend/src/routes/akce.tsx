@@ -456,13 +456,17 @@ function EventsPage() {
                       events={shownEvents}
                       // fit to the search, not to the pins: „Načíst další“ or a refetch leaves a
                       // map the user moved alone (QA-A280); the list arriving, the nearest instead
-                      // of it, or the nearest under it is a new view
-                      fitKey={[
-                        JSON.stringify(search),
-                        isListEmpty ? "nearest" : "list",
-                        shownEvents.length > 0,
-                        beyond.length > 0,
-                      ].join("|")}
+                      // of it, or the nearest under it is a new view. Without pins the pins decide
+                      // as before: the default locality loading is no new view of an empty map
+                      fitKey={
+                        shownEvents.length > 0
+                          ? [
+                              JSON.stringify(search),
+                              isListEmpty ? "nearest" : "list",
+                              beyond.length > 0,
+                            ].join("|")
+                          : undefined
+                      }
                       highlightedId={highlightedId}
                       selectedId={selectedEvent?.id}
                       onSelect={setSelectedId}

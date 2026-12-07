@@ -47,6 +47,10 @@ describe("/partaci (#84)", () => {
       await screen.findByRole("heading", { name: "V okolí 25 km teď nikdo další není." }),
     ).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith("partners/suggestions", { searchParams: { radiusKm: 25 } })
+    // on a phone too, under the deck (QA-A053)
+    const howItWorks = screen.getByRole("heading", { name: "Jak to funguje" }).closest("aside")
+    expect(howItWorks).not.toHaveClass("max-md:hidden")
+    expect(howItWorks).toHaveClass("max-md:order-last")
   })
 
   it("Můj profil leads there", async () => {
