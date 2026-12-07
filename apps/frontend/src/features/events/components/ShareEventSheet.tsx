@@ -9,6 +9,7 @@ import {
   MessageCircle,
   MessageSquareText,
   MessagesSquare,
+  Send,
   ThumbsUp,
 } from "lucide-react"
 
@@ -21,10 +22,12 @@ import { cn } from "@/lib/utils"
 
 import type { ShareImage } from "@/features/events/hooks/useShareImages"
 import {
+  canShareFiles,
   canShareLink,
   copyLink,
   downloadBlob,
   openAppOrWeb,
+  shareImageWithLink,
   shareLink,
   shareTargetIds,
   shareTargets,
@@ -55,9 +58,11 @@ type ShareEventSheetProps = ShareContent & {
 export function ShareEventSheet({ platform, title, message, url, images }: ShareEventSheetProps) {
   const [current, setCurrent] = useState(0)
   const image = images?.[Math.min(current, images.length - 1)]
+  const canShareImage = image !== undefined && canShareFiles(image.file)
   const targets = shareTargetIds(platform, {
     hasImage: image !== undefined,
     canShareLink: canShareLink(),
+    canShareImage,
   })
 
   return (
@@ -75,6 +80,8 @@ export function ShareEventSheet({ platform, title, message, url, images }: Share
         message={message}
         url={url}
         platform={platform}
+        isImageLinkOnly={image !== undefined && !canShareImage}
+        isSendBeside={targets.includes("send")}
       />
     </div>
   )
@@ -253,6 +260,10 @@ type ShareTargetsProps = Omit<ShareContent, "images"> & {
   targets: ShareTargetId[]
   image: ShareImage | undefined
   platform: SharePlatform
+  /** The system's sheet can't take the file: the apps below send the link, not the picture. */
+  isImageLinkOnly: boolean
+  /** „Poslat s obrázkem“ beside app links that send text only. */
+  isSendBeside: boolean
 }
 
 type Target = { icon: ComponentType<{ className?: string }>; label: string } & (
@@ -260,10 +271,28 @@ type Target = { icon: ComponentType<{ className?: string }>; label: string } & (
 )
 
 /** „Sdílet do“: Strava's grid of round targets, four in a row. */
-function ShareTargets({ targets, image, title, message, url, platform }: ShareTargetsProps) {
+function ShareTargets({
+  targets,
+  image,
+  title,
+  message,
+  url,
+  platform,
+  isImageLinkOnly,
+  isSendBeside,
+}: ShareTargetsProps) {
   const headingId = useId()
   const target = (id: ShareTargetId): Target | null => {
     switch (id) {
+      case "send":
+        return image
+          ? {
+              icon: Send,
+              label: "Poslat s obrázkem",
+              onClick: () =>
+                void shareImageWithLink({ file: image.file, title, text: message, url }),
+            }
+          : null
       case "story":
         return image
           ? {
@@ -336,6 +365,19 @@ function ShareTargets({ targets, image, title, message, url, platform }: ShareTa
           ) : null
         })}
       </ul>
+      {isImageLinkOnly ? (
+        <p className="text-caption text-muted-foreground">
+          Tenhle prohlížeč neumí poslat obrázek přímo. Aplikace výše pošlou odkaz s textem, obrázek
+          si stáhni a přilož.
+        </p>
+      ) : isSendBeside ? (
+        <p className="text-caption text-muted-foreground">
+          {platform === "mobile"
+            ? "WhatsApp, Messenger, Zprávy a Facebook pošlou jen odkaz s textem."
+            : "WhatsApp, Facebook a e-mail pošlou jen odkaz s textem."}{" "}
+          Obrázek pošleš přes „Poslat s obrázkem“.
+        </p>
+      ) : null}
     </section>
   )
 }
