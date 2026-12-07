@@ -266,9 +266,10 @@ export function ChangeEmailForm() {
             role="status"
             className="text-sm"
           >
-            {/* the old address confirms first, then the new one (QA-A291) */}
-            Na tvou současnou adresu jsme poslali odkaz pro potvrzení změny. Pak přijde ověření na
-            novou adresu. Do té doby platí původní.
+            {/* the old address confirms first, then the new one (QA-A291); a taken address gets
+                no e-mail and the answer is the same, so nobody learns who has an account */}
+            Pokud novou adresu lze použít, přijde na tvou současnou adresu odkaz pro potvrzení
+            změny. Pak přijde ověření na novou adresu. Do té doby platí původní.
           </p>
         ) : null}
         <Button
