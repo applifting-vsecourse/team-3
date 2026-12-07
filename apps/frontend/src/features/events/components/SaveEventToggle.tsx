@@ -1,5 +1,4 @@
 import { Bookmark } from "lucide-react"
-import { toast } from "sonner"
 
 import { Toggle } from "@/components/ui/toggle"
 import { cn } from "@/lib/utils"
@@ -60,13 +59,4 @@ export function SaveEventToggle({
       />
     </Toggle>
   )
-}
-
-/** What saving or taking it back says, the same on the detail and on a card (#546, #80). */
-export function announceSaved(isSaved: boolean) {
-  if (isSaved) {
-    toast.success("Akce je uložená.", { description: "Najdeš ji v Moje › Akce › Uložené." })
-  } else {
-    toast.success("Akce už není mezi uloženými.")
-  }
 }

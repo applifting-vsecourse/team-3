@@ -26,7 +26,6 @@ import {
 } from "@/features/events/components/EventManagement"
 import { EventMessages } from "@/features/events/components/EventMessages"
 import { ParticipationAction } from "@/features/events/components/ParticipationAction"
-import { announceSaved } from "@/features/events/components/SaveEventToggle"
 import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
@@ -38,7 +37,7 @@ import {
   useLeaveWaitlist,
 } from "@/features/events/hooks/useParticipation"
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
-import { useSaveEvent } from "@/features/events/hooks/useSaveEvent"
+import { announceSaved, useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
 import { isEventNoIndex, isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"

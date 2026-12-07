@@ -6,9 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api } from "@/lib/api-client"
 import type * as ApiClient from "@/lib/api-client"
+import { authKeys } from "@/lib/auth-keys"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
-import { SavedEvents } from "@/features/events/components/MyEvents"
+import { PastEvents, SavedEvents } from "@/features/events/components/MyEvents"
 import { aMyEvent } from "@/features/events/test/anEvent"
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
@@ -116,5 +117,48 @@ describe("SavedEvents (Moje › Akce › Uložené, PO-07, #546)", () => {
     expect(within(beh!).getByText(/^Sešl/)).toBeInTheDocument()
     // a bookmark isn't a visit: nothing to rate
     expect(within(gone).queryByText(/Ohodnotit|tvoje ★/)).not.toBeInTheDocument()
+  })
+
+  it("a signed-in viewer's cards carry the bookmark, pressed; Moje's other tabs have none (#80)", async () => {
+    const events = [
+      aMyEvent({ id: "s1", title: "Lezení", myParticipation: null }),
+      aMyEvent({ id: "s2", title: "Florbal", status: "cancelled" }),
+    ]
+    get.mockImplementation(
+      (url) => (url === "me/events/saved-ids" ? asJson(["s1", "s2"]) : asJson(events)),
+    )
+    const signedIn = () => {
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 0 } } })
+      queryClient.setQueryData(authKeys.session(), { user: { id: "u1" } })
+      return queryClient
+    }
+
+    const saved = await renderWithRouter(
+      <QueryClientProvider client={signedIn()}>
+        <SavedEvents
+          viewerId="u1"
+          now={now}
+        />
+      </QueryClientProvider>,
+    )
+    expect(
+      await screen.findByRole("button", { name: "Uložit akci Lezení", pressed: true }),
+    ).toBeEnabled()
+    // the cancelled one below, on the past card: it can be taken back
+    expect(
+      await screen.findByRole("button", { name: "Uložit akci Florbal", pressed: true }),
+    ).toBeEnabled()
+    saved.unmount()
+
+    await renderWithRouter(
+      <QueryClientProvider client={signedIn()}>
+        <PastEvents
+          viewerId="u1"
+          now={now}
+        />
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByRole("link", { name: "Lezení" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Uložit akci/ })).not.toBeInTheDocument()
   })
 })
