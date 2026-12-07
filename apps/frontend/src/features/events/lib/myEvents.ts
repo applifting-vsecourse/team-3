@@ -204,7 +204,11 @@ export function organizingSections(events: MyEvent[]): {
 export function attendingLine(events: MyEvent[] | undefined, now: Date): string {
   const line = "Akce, kam jdeš, a ty, kde čekáš na schválení."
   const nearest = events
-    ?.filter((event) => event.status !== "cancelled" && event.startsAt > now)
+    // only a place or a request: an event I just wait for a place at isn't where I go (QA-A132)
+    ?.filter(
+      (event) =>
+        event.status !== "cancelled" && event.startsAt > now && event.myParticipation !== null,
+    )
     .toSorted((a, b) => a.startsAt.getTime() - b.startsAt.getTime())[0]
   if (!nearest) return line
   return `${line} Nejbližší: ${inSentence(nearest.activity.name)} ${formatStartInSentence(nearest.startsAt, now)}.`

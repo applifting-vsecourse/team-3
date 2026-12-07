@@ -1,11 +1,14 @@
 import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, type LinkProps } from "@tanstack/react-router"
+import { RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { HomeSection } from "@/components/HomeSection/HomeSection"
 import { BandButton } from "@/components/PageBand/BandButton"
 import { PageBand } from "@/components/PageBand/PageBand"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { LocalityState } from "@/hooks/useLocality"
 import { localitiesQueryOptions } from "@/lib/catalog/catalogQueryOptions"
@@ -212,7 +215,27 @@ export function LandingView({
           ) : homeQuery.isError ? (
             isVisitor ? (
               <HowItWorks />
-            ) : null
+            ) : (
+              // signed in, the picks are the page: say they failed, with a retry, and keep
+              // „Parťáci v okolí“, which has its own query (QA-A223)
+              <>
+                <Alert variant="destructive">
+                  <AlertTitle>Akce pro tebe se nepodařilo načíst</AlertTitle>
+                  <AlertDescription className="flex items-center justify-between gap-3">
+                    <span>Zkontroluj připojení a zkus to znovu.</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void homeQuery.refetch()}
+                    >
+                      <RefreshCw className="size-4" />
+                      Zkusit znovu
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+                {partnersSection}
+              </>
+            )
           ) : (
             <SectionSkeleton />
           )}

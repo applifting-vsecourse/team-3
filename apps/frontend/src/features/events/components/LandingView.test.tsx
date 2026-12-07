@@ -336,6 +336,18 @@ describe("LandingView", () => {
       expect(screen.queryByText(/aktivity z tvého profilu/)).toBeNull()
     })
 
+    it("a failed home says so with a retry and keeps „Parťáci v okolí“ (QA-A223)", async () => {
+      home = new Error("offline")
+      await renderLanding({ session: "signedIn" })
+
+      expect(await screen.findByText("Akce pro tebe se nepodařilo načíst")).toBeInTheDocument()
+      expect(screen.getByText("Parťáci z partners")).toBeInTheDocument()
+      home = signedInHome
+      const retries = screen.getAllByRole("button", { name: "Zkusit znovu" })
+      await userEvent.click(retries[retries.length - 1]!)
+      expect(await screen.findByRole("heading", { name: "Pro tebe" })).toBeInTheDocument()
+    })
+
     it("„Parťáci v okolí“ come after „Pro tebe“ and before the groups (#474)", async () => {
       home = {
         ...signedInHome,

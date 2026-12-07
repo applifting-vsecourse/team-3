@@ -266,6 +266,20 @@ describe("band lines (Figma C-01d, C-02d)", () => {
     )
   })
 
+  it("an event I only wait for a place at isn't the nearest one I go to (QA-A132)", () => {
+    const waiting = aMyEvent({
+      id: "w",
+      myParticipation: null,
+      isOnWaitlist: true,
+      startsAt: new Date("2026-10-20T16:30:00.000Z"),
+    })
+
+    expect(attendingLine([waiting], monday)).toBe("Akce, kam jdeš, a ty, kde čekáš na schválení.")
+    expect(attendingLine([waiting, aMyEvent()], monday)).toMatch(
+      /Nejbližší: jazykový tandem v pátek/,
+    )
+  })
+
   it("keeps an acronym in the activity's name („RPG“, review #269)", () => {
     const rpg = aMyEvent({
       activity: { ...aMyEvent().activity, name: "RPG (D&D apod.)" },
