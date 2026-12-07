@@ -91,6 +91,8 @@ const queueTargetSchema = z.object({
     .object({
       at: z.coerce.date(),
       by: z.object({ id: z.string(), name: z.string() }).nullable(),
+      /** Why (#596): the dismissal's reason or the intervention's; null for older ones. */
+      note: z.string().nullable(),
     })
     .nullable(),
   /** Open reports of the responsible person's other things. */

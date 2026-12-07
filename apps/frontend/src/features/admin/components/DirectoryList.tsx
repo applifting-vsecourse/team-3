@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
 import type { UseQueryResult } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { Flag, RefreshCw } from "lucide-react"
@@ -12,6 +12,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 
 import type { DirectorySearch } from "@/features/admin/lib/directory"
+import { isRefused } from "@/features/admin/lib/isRefused"
 
 type Chip = { value: string; label: string; filter: string }
 
@@ -66,6 +67,19 @@ export function DirectoryList<Item>({
 }: DirectoryListProps<Item>) {
   const data = query.data
   const navigate = useNavigate()
+  // a page past the end — the last row of the last page acted on, an old link `?strana=9` —
+  // would be an empty list without „Předchozí“: back to the last page that has rows
+  const isPastEnd =
+    data !== undefined && !query.isPlaceholderData && data.items.length === 0 && data.page > 1
+  const lastPage = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
+  useEffect(() => {
+    if (!isPastEnd) return
+    void navigate({
+      to: ROUTES.adminDirectory,
+      search: { ...search, strana: lastPage === 1 ? undefined : lastPage },
+      replace: true,
+    })
+  }, [isPastEnd, lastPage, navigate, search])
   return (
     <Tabs
       value={chip.value}
@@ -119,17 +133,22 @@ export function DirectoryList<Item>({
           {query.error ? (
             <Alert variant="destructive">
               <AlertTitle>Seznam se nepodařilo načíst</AlertTitle>
-              <AlertDescription className="flex items-center justify-between gap-3">
-                <span>Zkontroluj připojení a zkus to znovu.</span>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void query.refetch()}
-                >
-                  <RefreshCw className="size-4" />
-                  Zkusit znovu
-                </Button>
-              </AlertDescription>
+              {isRefused(query.error) ? (
+                // the API's reason: trying again won't help, it isn't the connection (#441)
+                <AlertDescription>{query.error.message}</AlertDescription>
+              ) : (
+                <AlertDescription className="flex items-center justify-between gap-3">
+                  <span>Zkontroluj připojení a zkus to znovu.</span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void query.refetch()}
+                  >
+                    <RefreshCw className="size-4" />
+                    Zkusit znovu
+                  </Button>
+                </AlertDescription>
+              )}
             </Alert>
           ) : !data ? (
             <div
@@ -141,7 +160,7 @@ export function DirectoryList<Item>({
               <Skeleton className="h-14 w-full" />
               <Skeleton className="h-14 w-full" />
             </div>
-          ) : data.items.length === 0 ? (
+          ) : data.items.length === 0 && !isPastEnd ? (
             <p className="text-muted-foreground">{emptyText}</p>
           ) : (
             <>

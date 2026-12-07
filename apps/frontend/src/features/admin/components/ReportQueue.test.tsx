@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -80,6 +80,17 @@ const decisions = vi.fn((target: { targetId: string }) => (
   <button type="button">Rozhodnout {target.targetId}</button>
 ))
 
+// the route's dialog stands in: what it gets picked, and clearing the pick when done
+const dismissSelected = vi.fn((picked: { targetId: string }[], onDone: () => void) => (
+  <button
+    type="button"
+    disabled={picked.length === 0}
+    onClick={onDone}
+  >
+    Zamítnout vybrané
+  </button>
+))
+
 const show = (search: ReportQueueSearch = {}) =>
   renderWithRouter(
     <QueryClientProvider
@@ -89,6 +100,7 @@ const show = (search: ReportQueueSearch = {}) =>
         viewerId="admin"
         search={search}
         decisions={decisions}
+        dismissSelected={dismissSelected}
       />
     </QueryClientProvider>,
   )
@@ -99,6 +111,7 @@ beforeEach(() => {
     .mockReturnValue({ json: () => Promise.resolve(queue([eventTarget, userTarget])) })
   api.post.mockReset().mockReturnValue({ json: () => Promise.resolve({ dismissed: 4 }) })
   decisions.mockClear()
+  dismissSelected.mockClear()
 })
 
 describe("ReportQueue (#71, Figma S-01d)", () => {
@@ -148,26 +161,24 @@ describe("ReportQueue (#71, Figma S-01d)", () => {
     expect(within(event!).getByRole("button", { name: "Rozhodnout e1" })).toBeInTheDocument()
   })
 
-  it("„Zamítnout vybrané“ dismisses the picked targets at once", async () => {
+  it("„Zamítnout vybrané“ gets the picked targets, and clears them once done", async () => {
     await show()
 
-    const bulk = await screen.findByRole("button", { name: "Zamítnout vybrané" })
-    expect(bulk).toBeDisabled()
+    expect(await screen.findByRole("button", { name: "Zamítnout vybrané" })).toBeDisabled()
     await userEvent.click(
       screen.getByRole("checkbox", { name: "Vybrat: Zaručený výdělek – běh pro investory" }),
     )
     expect(screen.getByText("Vybráno 1")).toBeInTheDocument()
-    await userEvent.click(bulk)
-    const dialog = await screen.findByRole("dialog", { name: "Zamítnout nahlášení?" })
-    await userEvent.type(within(dialog).getByRole("textbox"), "Bez porušení.")
-    await userEvent.click(within(dialog).getByRole("button", { name: "Zamítnout" }))
+    expect(dismissSelected).toHaveBeenLastCalledWith(
+      [expect.objectContaining({ targetType: "event", targetId: "e1" })],
+      expect.any(Function),
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Zamítnout vybrané" }))
 
-    expect(api.post).toHaveBeenCalledWith("admin/reports/dismiss", {
-      json: { targets: [{ targetType: "event", targetId: "e1" }], reason: "Bez porušení." },
-    })
+    expect(screen.getByText("Vybráno 0")).toBeInTheDocument()
   })
 
-  it("Vyřízená: when it was decided and by whom, no checkboxes and no decision", async () => {
+  it("Vyřízená: what was decided, when and by whom, no checkboxes and no decision", async () => {
     api.get.mockReturnValue({
       json: () =>
         Promise.resolve(
@@ -175,7 +186,18 @@ describe("ReportQueue (#71, Figma S-01d)", () => {
             [
               {
                 ...eventTarget,
-                closed: { at: "2026-12-05T09:00:00Z", by: { id: "a", name: "Správce" } },
+                closed: {
+                  at: "2026-12-05T09:00:00Z",
+                  by: { id: "a", name: "Správce" },
+                  note: "Placené služby, akce deaktivovaná.",
+                },
+                // the decision itself: never „Dřív:“ (review #698)
+                earlier: {
+                  type: "hide_event",
+                  at: "2026-12-05T09:00:00Z",
+                  revertedAt: null,
+                  isOnPerson: false,
+                },
               },
             ],
             "resolved",
@@ -185,7 +207,9 @@ describe("ReportQueue (#71, Figma S-01d)", () => {
     await show({ stav: "vyrizena", otevreny: "event:e1" })
 
     const [event] = await screen.findAllByRole("listitem")
+    expect(event).toHaveTextContent("„Placené služby, akce deaktivovaná.“")
     expect(event).toHaveTextContent("Rozhodnuto 5. 12. 2026 · Správce")
+    expect(event).not.toHaveTextContent("Dřív")
     expect(screen.queryByRole("checkbox")).toBeNull()
     expect(screen.queryByRole("button", { name: "Zamítnout vybrané" })).toBeNull()
     expect(decisions).not.toHaveBeenCalled()
@@ -232,6 +256,39 @@ describe("ReportQueue (#71, Figma S-01d)", () => {
       "href",
       "/uzivatele/p2",
     )
+  })
+
+  it("a page past the end goes back to the last page with rows (review #698)", async () => {
+    api.get.mockReturnValue({
+      json: () => Promise.resolve({ ...queue([]), total: 21, page: 3 }),
+    })
+    const { router } = await show({ strana: 3 })
+
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ strana: 2 }))
+    expect(screen.queryByText(/^Nic nečeká/)).toBeNull()
+  })
+
+  it("a failure offers to try again (review #698)", async () => {
+    api.get.mockReturnValue({
+      json: () => Promise.reject(Object.assign(new Error("Server"), { response: { status: 503 } })),
+    })
+    await show()
+
+    expect(await screen.findByText("Zkontroluj připojení a zkus to znovu.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Zkusit znovu" })).toBeInTheDocument()
+  })
+
+  it("a refusal says the API's reason, with no retry (#441)", async () => {
+    api.get.mockReturnValue({
+      json: () =>
+        Promise.reject(
+          Object.assign(new Error("Správa je jen pro dospělé."), { response: { status: 403 } }),
+        ),
+    })
+    await show()
+
+    expect(await screen.findByText("Správa je jen pro dospělé.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Zkusit znovu" })).toBeNull()
   })
 
   it("nothing waiting says where reports come from", async () => {

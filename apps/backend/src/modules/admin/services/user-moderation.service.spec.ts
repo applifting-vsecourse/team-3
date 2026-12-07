@@ -1,6 +1,6 @@
 import type { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { UserModerationRepository } from '@/modules/admin/repositories/user-moderation.repository';
-import { EventsService } from '@/modules/event/services/events.service';
+import { NotificationService } from '@/modules/notification/services/notification.service';
 import { Config } from '@/shared/config/config.service';
 import {
   BadRequestException,
@@ -21,13 +21,13 @@ const now = new Date('2026-11-27T10:00:00.000Z');
 
 describe('UserModerationService (PO 26. 11.)', () => {
   let repository: MockProxy<UserModerationRepository>;
-  let events: MockProxy<EventsService>;
+  let notifications: MockProxy<NotificationService>;
   let email: MockProxy<EmailService>;
   let service: UserModerationService;
 
   beforeEach(() => {
     repository = mock<UserModerationRepository>();
-    events = mock<EventsService>();
+    notifications = mock<NotificationService>();
     email = mock<EmailService>();
     repository.blockPreview.mockResolvedValue({
       name: 'Marek Dvořák',
@@ -37,7 +37,7 @@ describe('UserModerationService (PO 26. 11.)', () => {
       groups: [],
       openReports: 4,
     });
-    service = new UserModerationService(repository, events, email, {
+    service = new UserModerationService(repository, notifications, email, {
       frontendUrl: 'https://hobbyhub.test',
     } as Config);
   });
@@ -69,16 +69,22 @@ describe('UserModerationService (PO 26. 11.)', () => {
     );
   });
 
-  it('„Zrušit“ cancels the upcoming events after the block, and the blocked user is e-mailed the reason (#71)', async () => {
-    repository.blockUser.mockResolvedValue({ ok: true });
+  it('„Zrušit“: the people of the published events it cancelled get the cancellation, the blocked user the reason (#71)', async () => {
+    repository.blockUser.mockResolvedValue({
+      ok: true,
+      cancelledEventIds: ['e1', 'e2'],
+      announcedEventIds: ['e1'],
+      hiddenEventIds: [],
+    });
 
     await service.blockUser('u2', 'admin', request('Odkazy na půjčky.'), now);
 
-    expect(events.cancelOrganizedEvents).toHaveBeenCalledWith(
-      'u2',
-      'Akci zrušil správce HobbyHubu.',
-      now,
-    );
+    // e2 was deactivated already: nobody to tell
+    expect(notifications.notify).toHaveBeenCalledTimes(1);
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'event-cancelled',
+      eventId: 'e1',
+    });
     expect(email.sendEmail).toHaveBeenCalledWith(
       'marek@example.com',
       'Tvůj účet na HobbyHubu je zablokovaný',
@@ -86,19 +92,37 @@ describe('UserModerationService (PO 26. 11.)', () => {
     );
   });
 
-  it('„Jen deaktivovat“ cancels nothing; a refused block e-mails nobody', async () => {
-    repository.blockUser.mockResolvedValueOnce({ ok: true });
-    await service.blockUser('u2', 'admin', request('spam', 'deactivate'), now);
-    expect(events.cancelOrganizedEvents).not.toHaveBeenCalled();
+  it('„Jen deaktivovat“: people at the deactivated events hear it, one notice per event (QA-A025)', async () => {
+    repository.blockUser.mockResolvedValue({
+      ok: true,
+      cancelledEventIds: [],
+      announcedEventIds: [],
+      hiddenEventIds: ['e1', 'e2'],
+    });
 
-    email.sendEmail.mockClear();
-    repository.blockUser.mockResolvedValueOnce({
+    await service.blockUser('u2', 'admin', request('spam', 'deactivate'), now);
+
+    expect(notifications.notify).toHaveBeenCalledTimes(2);
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'event-hidden-participants',
+      eventId: 'e1',
+    });
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'event-hidden-participants',
+      eventId: 'e2',
+    });
+  });
+
+  it('a refused block notifies and e-mails nobody', async () => {
+    repository.blockUser.mockResolvedValue({
       ok: false,
       refusal: 'USER_ALREADY_BLOCKED',
     });
+
     await expect(
       service.blockUser('u2', 'admin', request('spam'), now),
     ).rejects.toBeInstanceOf(ConflictException);
+    expect(notifications.notify).not.toHaveBeenCalled();
     expect(email.sendEmail).not.toHaveBeenCalled();
   });
 

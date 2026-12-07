@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { z } from "zod"
 
 import { ROUTES } from "@/app/routes"
 import { AuthLayout } from "@/components/AuthLayout"
@@ -7,12 +8,16 @@ import { Seo } from "@/components/Seo"
 
 import { ForgotPasswordForm } from "@/features/auth/components/ForgotPasswordForm"
 import { useRequestPasswordReset } from "@/features/auth/hooks/usePasswordReset"
+import { rememberResetFrom } from "@/features/auth/lib/resetReturn"
 
 export const Route = createFileRoute("/zapomenute-heslo")({
   component: ForgotPasswordPage,
+  // where signing in started (QA-A143); a number or anything else is dropped
+  validateSearch: z.object({ from: z.string().optional().catch(undefined) }),
 })
 
 function ForgotPasswordPage() {
+  const { from } = Route.useSearch()
   const request = useRequestPasswordReset()
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -21,6 +26,7 @@ function ForgotPasswordPage() {
     setErrorMessage(null)
     try {
       await request.mutateAsync(email)
+      rememberResetFrom(from)
       setSentTo(email)
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Odkaz se nepodařilo odeslat")
@@ -36,6 +42,7 @@ function ForgotPasswordPage() {
         footer={
           <Link
             to={ROUTES.login}
+            search={from ? { from } : {}}
             className="font-medium text-foreground underline underline-offset-4"
           >
             Zpět na přihlášení

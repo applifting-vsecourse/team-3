@@ -22,4 +22,9 @@ export class AccountSummaryResponseDto implements AccountSummary {
   groupsRunAlone!: GroupReferenceDto[];
   @ApiProperty({ description: 'Upcoming events cancelled on deletion' })
   upcomingOrganizedCount!: number;
+  @ApiProperty({
+    description:
+      'Without a password and signed in longer ago than the session freshAge: deleting needs a new Google sign-in first',
+  })
+  needsReauthentication!: boolean;
 }

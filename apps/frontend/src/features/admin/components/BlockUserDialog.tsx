@@ -66,6 +66,11 @@ type BlockUserDialogProps = {
   onBlocked: () => unknown
   /** Shown when the block fails; the dialog stays open with what was filled in. */
   onFailed: (error: Error) => void
+  /**
+   * One more sentence under what the block does, where it opens from — a report the block
+   * leaves open (review #698): „Tohle nahlášení zůstane otevřené…“.
+   */
+  note?: string
 }
 
 /**
@@ -74,7 +79,13 @@ type BlockUserDialogProps = {
  * cancelled with an e-mail to the people signed up or only deactivated, to come back with an
  * unblock. Správa's report queue and panel and the user's profile open the same dialog.
  */
-export function BlockUserDialog({ userId, trigger, onBlocked, onFailed }: BlockUserDialogProps) {
+export function BlockUserDialog({
+  userId,
+  trigger,
+  onBlocked,
+  onFailed,
+  note,
+}: BlockUserDialogProps) {
   const [isOpen, setIsOpen] = useState(false)
   const block = useBlockUser(userId)
   const preview = useQuery({ ...blockPreviewQueryOptions(userId), enabled: isOpen })
@@ -127,6 +138,7 @@ export function BlockUserDialog({ userId, trigger, onBlocked, onFailed }: BlockU
               isLoading={preview.isPending}
               isError={preview.isError}
             />
+            {note ? <p className="text-sm">{note}</p> : null}
             <FormField
               control={form.control}
               name="reasonKind"

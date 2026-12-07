@@ -4,13 +4,14 @@ import { Link } from "@tanstack/react-router"
 import { CalendarDays, UserRound } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import { CardTag } from "@/components/CardTag/CardTag"
+import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { Button } from "@/components/ui/button"
 
 import {
   adminEventDetailQueryOptions,
   type AdminEventDetail,
 } from "@/features/admin/api/directoryApi"
-import { AdminBadge, ReportsTag } from "@/features/admin/components/AdminBadge"
 import {
   InterventionHistory,
   PanelSection,
@@ -73,9 +74,12 @@ export function EventPanel({ viewerId, eventId, search, actions }: EventPanelPro
         <>
           <h2 className="type-card-title">{event.title}</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <AdminBadge {...eventStatus(event.status)} />
+            <StatusBadge status={{ kind: "moderation", ...eventStatus(event.status) }} />
             {event.openReports ? (
-              <ReportsTag label={`${event.openReports.count} nahlášení`} />
+              <CardTag
+                kind="reported"
+                label={`${event.openReports.count} nahlášení`}
+              />
             ) : null}
           </div>
           <div className="flex flex-col gap-1 text-sm">
@@ -114,18 +118,20 @@ export function EventPanel({ viewerId, eventId, search, actions }: EventPanelPro
                 Detail akce
               </Link>
             </Button>
-            <Button
-              variant="ghost"
-              asChild
-            >
-              <Link
-                to={ROUTES.userProfile}
-                params={{ userId: event.organizer.id }}
+            {event.organizerBlocked ? null : (
+              <Button
+                variant="ghost"
+                asChild
               >
-                <UserRound />
-                Profil organizátora
-              </Link>
-            </Button>
+                <Link
+                  to={ROUTES.userProfile}
+                  params={{ userId: event.organizer.id }}
+                >
+                  <UserRound />
+                  Profil organizátora
+                </Link>
+              </Button>
+            )}
           </div>
           {event.reports.length > 0 ? (
             <PanelSection title={`Nahlášení (${event.reports.length})`}>

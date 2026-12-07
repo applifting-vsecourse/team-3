@@ -7,9 +7,13 @@ import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { QueueTarget } from "@/features/admin/api/reportQueueApi"
 
-import { ReportDecisions } from "./ReportDecisions"
+import { DismissSelectedDecision, ReportDecisions } from "./ReportDecisions"
 
-const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn() } }))
+const { api, toast } = vi.hoisted(() => ({
+  api: { get: vi.fn(), post: vi.fn() },
+  toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
+}))
+vi.mock("sonner", () => ({ toast }))
 vi.mock("@/lib/api-client", () => ({ api, HTTPError: Error }))
 
 const organizer = {
@@ -42,6 +46,12 @@ const event: QueueTarget = {
   closed: null,
   otherOpen: 0,
   earlier: null,
+}
+
+// a past event: the block leaves it up, so its reports stay open
+const past: QueueTarget = {
+  ...event,
+  context: { ...event.context!, startsAt: new Date("2026-11-01T08:00:00Z") } as never,
 }
 
 const rating: QueueTarget = {
@@ -83,7 +93,16 @@ const decideWithReason = async (trigger: string, submit: string, reason: string)
 
 beforeEach(() => {
   api.post.mockReset().mockReturnValue({ json: () => Promise.resolve({ dismissed: 3 }) })
+  vi.clearAllMocks()
 })
+
+const preview = {
+  name: "Marek Dvořák",
+  upcomingEvents: 0,
+  signedUp: 0,
+  groups: [],
+  openReports: 3,
+}
 
 describe("ReportDecisions (#71, Figma S-01d)", () => {
   it("a published event: deactivate, dismiss, and block its organizer apart", async () => {
@@ -91,13 +110,81 @@ describe("ReportDecisions (#71, Figma S-01d)", () => {
 
     expect(screen.getByRole("button", { name: "Deaktivovat akci" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Zablokovat organizátora" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Zamítnout nahlášení" })).toBeInTheDocument()
+  })
+
+  it("dismissing asks first, the reason is optional (Figma S-01zd, review #698)", async () => {
+    await show(event)
+
     await userEvent.click(screen.getByRole("button", { name: "Zamítnout nahlášení" }))
-    // the reason is optional: none, none sent
     const dialog = await screen.findByRole("dialog", { name: "Zamítnout nahlášení?" })
+    expect(api.post).not.toHaveBeenCalled()
+    expect(dialog).toHaveTextContent("Zůstane jen v historii zásahů.")
     await userEvent.click(within(dialog).getByRole("button", { name: "Zamítnout" }))
 
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("admin/reports/dismiss", {
+        json: { targets: [{ targetType: "event", targetId: "e1" }] },
+      }),
+    )
+  })
+
+  it("a written reason goes with the dismissal (#596)", async () => {
+    await show(event)
+
+    await userEvent.click(screen.getByRole("button", { name: "Zamítnout nahlášení" }))
+    const dialog = await screen.findByRole("dialog", { name: "Zamítnout nahlášení?" })
+    await userEvent.type(within(dialog).getByRole("textbox"), "Nic urážlivého.")
+    await userEvent.click(within(dialog).getByRole("button", { name: "Zamítnout" }))
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("admin/reports/dismiss", {
+        json: { targets: [{ targetType: "event", targetId: "e1" }], note: "Nic urážlivého." },
+      }),
+    )
+    expect(toast.success).toHaveBeenCalledWith("Nahlášení je zamítnuté.")
+  })
+
+  it("says when another superadmin decided first: nothing was left open (review #698)", async () => {
+    api.post.mockReturnValue({ json: () => Promise.resolve({ dismissed: 0 }) })
+    await show(event)
+
+    await decideWithReason("Zamítnout nahlášení", "Zamítnout", "Nic urážlivého.")
+
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith("Tohle nahlášení už mezitím vyřídil jiný správce."),
+    )
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("„Zamítnout vybrané“ dismisses the picked targets with one reason", async () => {
+    const onDone = vi.fn()
+    await renderWithRouter(
+      <QueryClientProvider client={new QueryClient()}>
+        <DismissSelectedDecision
+          picked={[
+            { targetType: "event", targetId: "e1" },
+            { targetType: "user", targetId: "u9" },
+          ]}
+          onDone={onDone}
+        />
+      </QueryClientProvider>,
+    )
+
+    await userEvent.click(screen.getByRole("button", { name: "Zamítnout vybrané" }))
+    const dialog = await screen.findByRole("dialog", { name: "Zamítnout nahlášení u 2 cílů?" })
+    await userEvent.type(within(dialog).getByRole("textbox"), "Spor mezi hráči, nic dalšího.")
+    await userEvent.click(within(dialog).getByRole("button", { name: "Zamítnout" }))
+
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
     expect(api.post).toHaveBeenCalledWith("admin/reports/dismiss", {
-      json: { targets: [{ targetType: "event", targetId: "e1" }] },
+      json: {
+        targets: [
+          { targetType: "event", targetId: "e1" },
+          { targetType: "user", targetId: "u9" },
+        ],
+        note: "Spor mezi hráči, nic dalšího.",
+      },
     })
   })
 
@@ -121,16 +208,7 @@ describe("ReportDecisions (#71, Figma S-01d)", () => {
   })
 
   it("„Zablokovat organizátora“ opens the block dialog for the organizer", async () => {
-    api.get.mockReturnValue({
-      json: () =>
-        Promise.resolve({
-          name: "Marek Dvořák",
-          upcomingEvents: 0,
-          signedUp: 0,
-          groups: [],
-          openReports: 3,
-        }),
-    })
+    api.get.mockReturnValue({ json: () => Promise.resolve(preview) })
     await show(event)
 
     await userEvent.click(screen.getByRole("button", { name: "Zablokovat organizátora" }))
@@ -138,6 +216,31 @@ describe("ReportDecisions (#71, Figma S-01d)", () => {
     const dialog = await screen.findByRole("dialog", { name: "Zablokovat uživatele?" })
     expect(await within(dialog).findByText(/Marek Dvořák se odhlásí všude/)).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith("admin/users/org/block-preview")
+  })
+
+  it("blocking a past event's organizer says the event's reports stay open (review #698)", async () => {
+    api.get.mockReturnValue({ json: () => Promise.resolve(preview) })
+    await show(past)
+
+    await userEvent.click(screen.getByRole("button", { name: "Zablokovat organizátora" }))
+
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "Tohle nahlášení blokace nevyřídí: zůstane otevřené a rozhodneš o něm zvlášť.",
+    )
+  })
+
+  it("blocking an upcoming event's organizer resolves it: the block takes it down (QA-A025, review #698)", async () => {
+    api.get.mockReturnValue({ json: () => Promise.resolve(preview) })
+    await show({
+      ...event,
+      context: { ...event.context!, startsAt: new Date("2099-12-06T08:00:00Z") } as never,
+    })
+
+    await userEvent.click(screen.getByRole("button", { name: "Zablokovat organizátora" }))
+
+    const dialog = await screen.findByRole("dialog")
+    await within(dialog).findByText(/Marek Dvořák se odhlásí všude/)
+    expect(dialog).not.toHaveTextContent("zůstane otevřené")
   })
 
   it("no block for a superadmin or when nobody is left to block", async () => {

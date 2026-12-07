@@ -71,16 +71,24 @@ export const tookPlace = (event: HeldEvent, now: Date): boolean =>
 /**
  * Whether to offer „Ohodnotit účastníky“ (D-05, #66): the API's rules for the organizer — the
  * one who created the event, not a group's other admin (NOT_ORGANIZER) — at an event that took
- * place, while the window is open.
+ * place, while the window is open, with someone in the app to rate.
  */
 export function canRateParticipants(
-  event: HeldEvent & { organizer: { id: string } },
+  event: HeldEvent & {
+    organizer: { id: string }
+    /** The organizer's own place: it counts in `approvedCount`, but they don't rate themselves. */
+    myParticipation?: string | null
+  },
   viewerId: string | null,
   now: Date,
 ): boolean {
+  // somebody in the app to rate besides the organizer: people off the app (#556) aren't rated,
+  // as the API's rating invitation skips such an event (QA-A130)
+  const others = event.approvedCount - (event.myParticipation === "approved" ? 1 : 0)
   return (
     viewerId !== null &&
     event.organizer.id === viewerId &&
+    others > 0 &&
     tookPlace(event, now) &&
     now <= ratingDeadline(event)
   )
@@ -116,4 +124,19 @@ export function ratingOpensPhrase(event: { endsAt: Date | null }): string {
   return event.endsAt
     ? `po skončení, od ${formatRequestEventStart(event.endsAt)}`
     : "po skončení dne akce"
+}
+
+/**
+ * What the detail's „Ohodnotit akci“ knows of the viewer's own rating (#528): the stars, null
+ * when not rated yet, undefined when there is no link to show — while it loads, and when the
+ * rating page would refuse anyway (QA-A086): a rating the superadmin deleted (`refusal`, as Moje
+ * › Proběhlé leaves it out) or a lookup that failed.
+ */
+export const myEventStarsOf = (query: {
+  isPending: boolean
+  isError: boolean
+  data?: { rating: { eventStars: number } | null; refusal: string | null }
+}): number | null | undefined => {
+  if (query.isPending || query.isError || query.data?.refusal) return undefined
+  return query.data?.rating?.eventStars ?? null
 }

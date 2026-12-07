@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import type { ModerationBadge } from "@/components/StatusBadge/StatusBadge"
 import { occupancyCount } from "@/lib/occupancy"
 
 import type {
@@ -129,16 +130,18 @@ export const eventAttention = (event: DirectoryEvent): string | null => {
 export const userAttention = (user: DirectoryUser): string | null => {
   if (user.attention) {
     const { reports, targets } = user.attention
-    return targets > 1 ? `${reports} nahlášení na ${targets} cíle` : `${reports} nahlášení`
+    return targets > 1
+      ? `${reports} nahlášení na ${countLabel(targets, ["cíl", "cíle", "cílů"])}`
+      : `${reports} nahlášení`
   }
   if (user.blocked) return interventionLabel("Blokace", user.blocked)
   return null
 }
 
 /**
- * Figma S-02ud: „Nahlášení míří na akci a skupinu, které pořádá – rozhodneš u nich, nebo blokací
- * vyřídíš všechna 4.“ What else of the user's is reported besides the profile; the count is all
- * the block resolves (#71). Null when only the profile is reported, or nothing.
+ * Figma S-02ud: „Nahlášení míří na akci a skupinu, které pořádá – rozhodneš u nich.“ What else of
+ * the user's is reported besides the profile: a block resolves only what it takes down (review #698),
+ * so these are decided where they are. Null when only the profile is reported, or nothing.
  */
 export const answeredLine = (
   user: Pick<AdminUserDetail, "attention" | "runs" | "reports">,
@@ -162,9 +165,7 @@ export const answeredLine = (
     onRatings > 0 ? "hodnocení, která napsal(a)" : null,
   ].filter(Boolean)
   if (parts.length === 0) return null
-  return `Nahlášení míří na ${parts.join(", a na ")} – rozhodneš u nich, nebo blokací vyřídíš ${
-    user.attention.reports === 1 ? "i to" : `všechna ${user.attention.reports}`
-  }.`
+  return `Nahlášení míří na ${parts.join(", a na ")} – rozhodneš u nich.`
 }
 
 /** „3 akce · 1 skupina“, „0 akcí“. */
@@ -190,7 +191,7 @@ export const eventOccupancy = (event: Pick<DirectoryEvent, "approvedCount" | "ma
     maxParticipants: event.maxParticipants,
   })
 
-export type BadgeTone = "outline" | "dark" | "quiet"
+export type BadgeTone = ModerationBadge["tone"]
 
 /** An event's state as the badge says it (Figma Badge/Stav). */
 export const eventStatus = (
