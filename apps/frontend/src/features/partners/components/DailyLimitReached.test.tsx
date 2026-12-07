@@ -43,8 +43,8 @@ describe("DailyLimitReached (#473)", () => {
     expect(link).toHaveAttribute("data-variant", "link")
   })
 
-  it("Free with the paid plan: the free adds of the day are used up, and Plus adds more (#354)", () => {
-    render(
+  it("Free with the paid plan: the free adds of the day are used up, and Plus adds more (#354)", async () => {
+    await renderWithRouter(
       <DailyLimitReached
         id="limit"
         plan="free"
