@@ -410,6 +410,16 @@ describe('composeMessage', () => {
     });
   });
 
+  it('without a maximum there is no place to free, so it says nothing of one (QA-A160)', () => {
+    const message = composeMessage(
+      { type: 'participant-left', eventId: 'e1', participantId: 'u2' },
+      context({ event: { ...event, maxParticipants: null } }),
+    );
+    expect(message.email.paragraphs[0]).toBe(
+      'Jana Nováková už na akci „Deskovky ve středu“ nejde.',
+    );
+  });
+
   it('a place the group’s admins took says so, not „už nejde“ (QA-A077)', () => {
     const message = composeMessage(
       {

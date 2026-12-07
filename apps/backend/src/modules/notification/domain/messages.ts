@@ -325,7 +325,12 @@ export const composeMessage = (
         email: {
           preview: first,
           heading: isRemoved ? 'Odebrání z akce' : 'Odhlášení z akce',
-          paragraphs: [`${first} Místo je zase volné.`],
+          // a place to fill only where there is a maximum (QA-A160)
+          paragraphs: [
+            event.maxParticipants === null
+              ? first
+              : `${first} Místo je zase volné.`,
+          ],
           details: [
             termin,
             {
