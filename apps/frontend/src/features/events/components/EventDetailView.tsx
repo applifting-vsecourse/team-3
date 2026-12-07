@@ -356,6 +356,8 @@ export function EventDetailView({
     <ActivityPhoto
       slug={event.activity.slug}
       photo={photoOf(event)}
+      // a poster carries its programme: the organizer's own image opens whole (QA-A194)
+      fullLabel={event.imageKey ? `Obrázek akce ${event.title}` : undefined}
     >
       <DateTile
         weekday={date.weekday}

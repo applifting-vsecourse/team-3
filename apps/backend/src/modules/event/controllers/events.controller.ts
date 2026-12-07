@@ -756,31 +756,42 @@ export class EventsController {
   @ApiResponse({ status: 404, description: 'No such event for this user' })
   @ApiResponse({
     status: 409,
-    description: 'EVENT_CANCELLED, or EVENT_HIDDEN (deactivated, #308)',
+    description:
+      'EVENT_CANCELLED, EVENT_HIDDEN (deactivated, #308), or EVENT_CHANGED_MEANWHILE (saved by someone else since `expectedUpdatedAt`, QA-A266)',
   })
   async update(
     @Param('id') id: string,
-    @Body() body: UpdateEventDto,
+    @Body() { expectedUpdatedAt, ...body }: UpdateEventDto,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
     return this.detailResponse(
-      await this.eventsService.updateEvent(id, user.id, {
-        ...body,
-        // an emptied description is no description
-        description:
-          body.description === undefined ? undefined : body.description || null,
-        // likewise an emptied „Co s sebou“ (#543); null clears it
-        whatToBring:
-          body.whatToBring === undefined ? undefined : body.whatToBring || null,
-        startsAt: body.startsAt ? new Date(body.startsAt) : undefined,
-        // null clears the end, a missing field keeps it
-        endsAt:
-          body.endsAt === undefined
-            ? undefined
-            : body.endsAt === null
-              ? null
-              : new Date(body.endsAt),
-      }),
+      await this.eventsService.updateEvent(
+        id,
+        user.id,
+        {
+          ...body,
+          // an emptied description is no description
+          description:
+            body.description === undefined
+              ? undefined
+              : body.description || null,
+          // likewise an emptied „Co s sebou“ (#543); null clears it
+          whatToBring:
+            body.whatToBring === undefined
+              ? undefined
+              : body.whatToBring || null,
+          startsAt: body.startsAt ? new Date(body.startsAt) : undefined,
+          // null clears the end, a missing field keeps it
+          endsAt:
+            body.endsAt === undefined
+              ? undefined
+              : body.endsAt === null
+                ? null
+                : new Date(body.endsAt),
+        },
+        new Date(),
+        expectedUpdatedAt ? new Date(expectedUpdatedAt) : undefined,
+      ),
       user.id,
     );
   }

@@ -76,7 +76,7 @@ export class PartnerService {
     }
     const viewer = await this.repository.viewer(viewerId);
     if (!viewer) throw userNotFound();
-    const limit = await this.friendships.requestLimit(viewerId, now);
+    const limit = await this.friendships.requestLimit(viewerId, now, 'deck');
     const { home, interestIds } = viewer;
     const missing: PartnerSetupGap[] = [];
     if (!viewer.hasOnboarded) missing.push('onboarding');
@@ -162,10 +162,12 @@ export class PartnerService {
     otherId: string,
     now: Date = new Date(),
   ): Promise<PartnerRequestResult> {
-    const state = await this.friendships.request(viewerId, otherId, now);
+    const state = await this.friendships.request(viewerId, otherId, now, {
+      source: 'deck',
+    });
     return {
       state,
-      limit: await this.friendships.requestLimit(viewerId, now),
+      limit: await this.friendships.requestLimit(viewerId, now, 'deck'),
     };
   }
 
