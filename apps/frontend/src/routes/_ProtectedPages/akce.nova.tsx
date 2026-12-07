@@ -19,8 +19,8 @@ import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
 import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
-import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 import { FormToppingOffer } from "@/features/premium/components/FormToppingOffer"
+import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 
 export const Route = createFileRoute("/_ProtectedPages/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)

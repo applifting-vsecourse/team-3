@@ -158,6 +158,27 @@ export class GroupsService {
     }));
   }
 
+  /**
+   * „Podobné skupiny“ on a group's page (#361): see `GroupRepository.findSimilarGroups`; a
+   * signed-in viewer gets their own membership on each, as in the list (QA-05).
+   */
+  async getSimilarGroups(
+    groupId: string,
+    viewerId: string | null = null,
+  ): Promise<GroupSummary[]> {
+    const groups = await this.groupRepository.findSimilarGroups(groupId);
+    if (!groups) throw new NotFoundException('Skupina neexistuje');
+    if (!viewerId || groups.length === 0) return groups;
+    const memberships = await this.groupRepository.findViewerMemberships(
+      groups.map((group) => group.id),
+      viewerId,
+    );
+    return groups.map((group) => ({
+      ...group,
+      viewerMembership: memberships.get(group.id) ?? null,
+    }));
+  }
+
   /** `viewerId`: the signed-in viewer, whose own membership the page shows. */
   /** „Moje skupiny“ (B-056): my waiting requests on top, then my groups, by name. */
   async getMyGroups(userId: string): Promise<MyGroup[]> {

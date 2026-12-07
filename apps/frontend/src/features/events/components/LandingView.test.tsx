@@ -71,7 +71,7 @@ const group = {
   memberCount: 8,
 }
 
-type Section = { key: string; events?: PublicEvent[]; groups?: unknown[] }
+type Section = { key: string; events?: PublicEvent[]; groups?: unknown[]; isRandom?: boolean }
 type HomeBody = {
   locality: unknown
   sections: Section[]
@@ -228,6 +228,18 @@ describe("LandingView", () => {
       )
     })
 
+    it("a section's „Zobrazit všechny“ opens its own quick pick, the same events (QA-A219)", async () => {
+      await renderLanding()
+
+      const section = (
+        await screen.findByRole("heading", { name: "Od dobře hodnocených organizátorů" })
+      ).closest("section")!
+      expect(within(section).getAllByRole("link", { name: /Zobrazit všechny/ })[0]).toHaveAttribute(
+        "href",
+        expect.stringContaining("vyber=od-hodnocenych"),
+      )
+    })
+
     it("a section the API left out is not on the page, not even its heading", async () => {
       await renderLanding()
 
@@ -309,6 +321,21 @@ describe("LandingView", () => {
       expect(screen.queryByRole("heading", { name: "Jak to funguje" })).not.toBeInTheDocument()
       expect(screen.queryByRole("link", { name: "Zaregistrovat se" })).not.toBeInTheDocument()
       expect(screen.getByRole("link", { name: "Moje akce" })).toHaveAttribute("href", "/moje/akce")
+    })
+
+    it("„Podle tvých zájmů“ with no interests yet says so, not a reason that isn't true (QA-A221)", async () => {
+      home = {
+        ...signedInHome,
+        sections: signedInHome.sections.map((section) =>
+          section.key === "interests" ? { ...section, isRandom: true } : section,
+        ),
+      }
+      await renderLanding({ session: "signedIn" })
+
+      await userEvent.click(await screen.findByRole("tab", { name: /Podle tvých zájmů/ }))
+
+      expect(await screen.findByText(/zatím nevíme, co tě baví/)).toBeInTheDocument()
+      expect(screen.queryByText(/aktivity z tvého profilu/)).toBeNull()
     })
 
     it("„Parťáci v okolí“ come after „Pro tebe“ and before the groups (#474)", async () => {

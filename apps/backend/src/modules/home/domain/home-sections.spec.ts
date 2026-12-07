@@ -310,6 +310,9 @@ describe('buildHomeEventSections', () => {
         'deskovky',
         'deskovky-later',
       ]);
+      expect(
+        sections.find(({ key }) => key === 'interests'),
+      ).not.toHaveProperty('isRandom');
     });
 
     it('without interests and past events a random pick of what is left', () => {
@@ -322,6 +325,10 @@ describe('buildHomeEventSections', () => {
       );
 
       expect(idsIn(sections, 'interests')).toEqual(['e2', 'e3', 'e4']);
+      // said so: the page doesn't call a random pick the viewer's interests (QA-A221)
+      expect(sections.find(({ key }) => key === 'interests')?.isRandom).toBe(
+        true,
+      );
     });
 
     it('a visitor never gets it', () => {
