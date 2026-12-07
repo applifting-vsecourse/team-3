@@ -23,6 +23,7 @@ import { EventMapPreview } from "@/features/events/components/EventMapPreview"
 import { EventSearch } from "@/features/events/components/EventSearch"
 import { EventsMap } from "@/features/events/components/EventsMap"
 import { ListPanel, type PanelSnap } from "@/features/events/components/ListPanel"
+import { NearestBeyond, SHORT_LIST } from "@/features/events/components/NearestBeyond"
 import { SortMenu } from "@/features/events/components/SortMenu"
 import {
   EventsViewerContext,
@@ -95,9 +96,22 @@ function EventsPage() {
   })
   // an empty list shows the nearest events instead (#299): only then are they fetched
   const isListEmpty = !isPending && !error && events?.length === 0
-  const nearest = useNearestEvents(search, { isEnabled: isListEmpty })
-  // the map shows what the list shows: the nearest events when the locality has none
-  const shownEvents = (isListEmpty ? nearest.events : events) ?? []
+  // …and a short one has them under it (QA-A004): never under the past, nor while more can load
+  const isListShort =
+    !isPending &&
+    !error &&
+    search.termin !== PAST_TERM &&
+    !more.hasMore &&
+    events !== undefined &&
+    events.length > 0 &&
+    events.length < SHORT_LIST
+  const nearest = useNearestEvents(search, { isEnabled: isListEmpty || isListShort })
+  const listedIds = new Set((events ?? []).map((event) => event.id))
+  const beyond = isListShort
+    ? (nearest.events ?? []).filter((event) => !listedIds.has(event.id))
+    : []
+  // the map shows what the list shows: the nearest events when the locality has none, or below
+  const shownEvents = (isListEmpty ? nearest.events : [...(events ?? []), ...beyond]) ?? []
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const [overlayRef, overlayHeight] = useElementHeight<HTMLDivElement>()
   const [panelSnap, setPanelSnap] = useState<PanelSnap>("peek")
@@ -394,6 +408,16 @@ function EventsPage() {
                     }
                     isDistanceShown={isDistanceShown}
                     isPast={isPast}
+                    after={
+                      isListShort ? (
+                        <NearestBeyond
+                          events={nearest.events}
+                          shown={listedIds}
+                          highlightedId={highlightedId ?? selectedEvent?.id}
+                          onHighlight={setHighlightedId}
+                        />
+                      ) : null
+                    }
                     empty={
                       <EmptyEvents
                         search={search}
