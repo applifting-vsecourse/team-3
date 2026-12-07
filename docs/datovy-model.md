@@ -324,10 +324,13 @@ erDiagram
     }
     ModerationAction {
         string id PK
-        moderation_action_type type "block_user / hide_event / delete_event / delete_rating"
+        moderation_action_type type "block_user / hide_event / delete_event / delete_rating / dismiss_reports"
         report_target_type targetType
         string targetId
-        string reason
+        string reason "u dismiss_reports nepovinný (prázdný)"
+        moderation_reason_kind reasonKind "jen block_user: spam / dangerous / repeated / other"
+        string parentId FK "deaktivace akce patřící k blokaci (Jen deaktivovat)"
+        int reportCount "kolik otevřených nahlášení zásah vyřídil"
         string adminId FK
         datetime revertedAt
         string revertedById FK

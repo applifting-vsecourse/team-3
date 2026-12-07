@@ -16,6 +16,11 @@ import { ACTIVITY_PHOTO_SIZE, activityPhotoPath } from './activity-photo';
 import { takenPlaces } from './capacity';
 import type { EventDetail } from './event';
 import { isEventOver } from './event-over';
+import {
+  PREVIEW_CARD_SIZE,
+  previewCardFacts,
+  previewCardVersion,
+} from './event-preview-card';
 
 /** The site's own preview, as `apps/frontend/index.html` has it. */
 export const EVENT_PREVIEW_GENERIC_TITLE =
@@ -122,7 +127,7 @@ export type PreviewImage = {
   /** Known for the library's and the site's pictures; an uploaded one keeps its own shape (#77). */
   size: { width: number; height: number } | null;
   /** So a crawler needn't guess it from the address (review #577). */
-  type: 'image/webp' | 'image/png';
+  type: 'image/webp' | 'image/png' | 'image/jpeg';
 };
 
 /**
@@ -166,6 +171,32 @@ export const eventPreviewImage = (
   };
 };
 
+/**
+ * The card drawn for a shown event (N44, `event-preview-card.ts`): its photo with the title, the
+ * line and „Chybí 1“ over it. The address carries a fingerprint of what is on it, so a chat app
+ * that keeps pictures by URL gets a new one once the count changes.
+ */
+export const eventPreviewCard = (
+  id: string,
+  event: EventPreviewFacts,
+  frontendUrl: string,
+  now: Date,
+): PreviewImage => {
+  const version = previewCardVersion(previewCardFacts(event, now), {
+    imageKey: event.imageKey,
+    activitySlug: event.activity.slug,
+  });
+  return {
+    url: new URL(
+      `/api/events/${id}/preview-image?v=${version}`,
+      frontendUrl,
+    ).toString(),
+    alt: event.title,
+    size: PREVIEW_CARD_SIZE,
+    type: 'image/jpeg',
+  };
+};
+
 export const eventPreviewHtml = ({
   id,
   event,
@@ -186,7 +217,9 @@ export const eventPreviewHtml = ({
   const target = isWellFormed
     ? new URL(`/akce/${id}?z=nahled`, frontendUrl).toString()
     : canonical;
-  const image = eventPreviewImage(shown, frontendUrl);
+  const image = shown
+    ? eventPreviewCard(id, shown, frontendUrl, now)
+    : eventPreviewImage(null, frontendUrl);
 
   const title = escapeHtml(shown ? shown.title : EVENT_PREVIEW_GENERIC_TITLE);
   const description = escapeHtml(

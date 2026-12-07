@@ -7,6 +7,7 @@ import { useLocality } from "@/hooks/useLocality"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { LandingView, pageLocalitySlug } from "@/features/events/components/LandingView"
+import { NextEvents } from "@/features/events/components/NextEvents"
 import { RecruitingGroups } from "@/features/groups/components/RecruitingGroups"
 import { PartnersNearby } from "@/features/partners/components/PartnersNearby"
 
@@ -59,6 +60,7 @@ function LandingPage() {
           },
         }}
         partnersSection={user ? <PartnersNearby viewerId={user.id} /> : null}
+        nextEventsSection={user ? <NextEvents viewerId={user.id} /> : null}
         renderGroups={(groups, groupsLokalita) => (
           <RecruitingGroups
             groups={groups}

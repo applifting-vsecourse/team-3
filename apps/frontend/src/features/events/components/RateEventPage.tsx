@@ -4,6 +4,7 @@ import { Link, Navigate } from "@tanstack/react-router"
 import { Info } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import type { Crumb } from "@/components/Breadcrumbs/Breadcrumbs"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -99,6 +100,7 @@ export function RateEventPage({ eventId, viewerId, onSaved }: RateEventPageProps
           fallbackLabel: "Proběhlé akce",
           label: "Proběhlé akce",
         }}
+        breadcrumbs={RATE_CRUMBS}
         // a form: on a phone one bar with the arrow and the title (Figma C-03, Header/Sub)
         isCompactOnMobile
       />
@@ -270,3 +272,12 @@ function RateEventError({
     </div>
   )
 }
+
+/**
+ * Where rating sits (N27, Figma C-03ed, D-05d): Moje › Proběhlé — the page itself is the title
+ * under them. Not the event: a former member of its group gets a 403 on its detail (#315).
+ */
+export const RATE_CRUMBS: Crumb[] = [
+  { label: "Moje", to: ROUTES.myEvents },
+  { label: "Proběhlé", to: ROUTES.myEvents, search: { tab: "probehle" } },
+]

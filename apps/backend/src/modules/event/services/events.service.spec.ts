@@ -24,6 +24,7 @@ import {
 } from '@nestjs/common';
 import { mock, MockProxy } from 'jest-mock-extended';
 import * as sharp from 'sharp';
+import { EventPreviewCardService } from './event-preview-card.service';
 import {
   EventsService,
   GROUP_EVENTS_LIMIT,
@@ -75,7 +76,11 @@ describe('EventsService', () => {
     const events = [anEvent('e1', 2)];
     repository.findPublicEvents.mockResolvedValue(events);
 
-    const service = new EventsService(repository, mock<NotificationService>());
+    const service = new EventsService(
+      repository,
+      mock<NotificationService>(),
+      mock<EventPreviewCardService>(),
+    );
     const filters = { localityId: 'l-praha', dateFrom: '2026-10-24' };
 
     await expect(service.getPublicEvents(filters, {}, now)).resolves.toEqual(
@@ -101,7 +106,11 @@ describe('EventsService', () => {
       );
       return {
         repository,
-        service: new EventsService(repository, mock<NotificationService>()),
+        service: new EventsService(
+          repository,
+          mock<NotificationService>(),
+          mock<EventPreviewCardService>(),
+        ),
       };
     };
     const events = ['a', 'b', 'c', 'd', 'e'].map((id) => anEvent(id, 1));
@@ -159,7 +168,11 @@ describe('EventsService', () => {
       new Map([['rated', { average: 4.5, count: 2 }]]),
     );
 
-    const service = new EventsService(repository, mock<NotificationService>());
+    const service = new EventsService(
+      repository,
+      mock<NotificationService>(),
+      mock<EventPreviewCardService>(),
+    );
     const result = await service.getPublicEvents({ past: true }, {}, now);
 
     expect(repository.eventRatings).toHaveBeenCalledWith(['rated', 'unrated']);
@@ -174,7 +187,11 @@ describe('EventsService', () => {
     repository.findPublicEvents.mockResolvedValue([anEvent('full', 6)]);
     repository.eventRatings.mockResolvedValue(new Map());
 
-    const service = new EventsService(repository, mock<NotificationService>());
+    const service = new EventsService(
+      repository,
+      mock<NotificationService>(),
+      mock<EventPreviewCardService>(),
+    );
     const result = await service.getPublicEvents(
       { past: true, capacity: 'free' },
       {},
@@ -188,7 +205,11 @@ describe('EventsService', () => {
     const repository = mock<EventRepository>();
     repository.findPublicEvents.mockResolvedValue([anEvent('e1', 2)]);
 
-    const service = new EventsService(repository, mock<NotificationService>());
+    const service = new EventsService(
+      repository,
+      mock<NotificationService>(),
+      mock<EventPreviewCardService>(),
+    );
     const [event] = await service.getPublicEvents({}, {}, now);
 
     expect(event.rating).toBeUndefined();
@@ -204,7 +225,11 @@ describe('EventsService', () => {
       anEvent('full', 6),
     ]);
 
-    const service = new EventsService(repository, mock<NotificationService>());
+    const service = new EventsService(
+      repository,
+      mock<NotificationService>(),
+      mock<EventPreviewCardService>(),
+    );
     const result = await service.getPublicEvents(
       { capacity: 'missing' },
       {},
@@ -226,7 +251,11 @@ describe('EventsService', () => {
       anEvent('full', 6),
     ]);
 
-    const service = new EventsService(repository, mock<NotificationService>());
+    const service = new EventsService(
+      repository,
+      mock<NotificationService>(),
+      mock<EventPreviewCardService>(),
+    );
     const result = await service.getPublicEvents({ capacity: 'free' }, {}, now);
 
     expect(result.map((event) => event.id)).toEqual([
@@ -271,6 +300,7 @@ describe('EventsService', () => {
       const service = new EventsService(
         repository,
         mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
       );
 
       const byTitle = await service.getPublicEvents({ q: 'BEH letn' }, {}, now);
@@ -295,6 +325,7 @@ describe('EventsService', () => {
       const service = new EventsService(
         repository,
         mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
       );
 
       const result = await service.getPublicEvents(
@@ -320,6 +351,7 @@ describe('EventsService', () => {
       const service = new EventsService(
         repository,
         mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
       );
 
       const result = await service.getPublicEvents(
@@ -342,6 +374,7 @@ describe('EventsService', () => {
       const service = new EventsService(
         repository,
         mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
       );
 
       const result = await service.getPublicEvents(
@@ -364,6 +397,7 @@ describe('EventsService', () => {
       const service = new EventsService(
         repository,
         mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
       );
 
       const result = await service.getPublicEvents({ point: praha8 }, {}, now);
@@ -385,7 +419,11 @@ describe('EventsService', () => {
     );
     repository.findPublicEvents.mockResolvedValue([...complete, ...missing]);
 
-    const service = new EventsService(repository, mock<NotificationService>());
+    const service = new EventsService(
+      repository,
+      mock<NotificationService>(),
+      mock<EventPreviewCardService>(),
+    );
     const result = await service.getPublicEvents(
       { capacity: 'missing' },
       {},
@@ -405,7 +443,11 @@ describe('EventsService', () => {
     const repository = mock<EventRepository>();
     repository.findPublicEvents.mockResolvedValue([anEvent('e1', 2)]);
 
-    const service = new EventsService(repository, mock<NotificationService>());
+    const service = new EventsService(
+      repository,
+      mock<NotificationService>(),
+      mock<EventPreviewCardService>(),
+    );
     await service.getPublicEvents({}, { limit: 6 }, now);
 
     expect(repository.findPublicEvents).toHaveBeenCalledWith({
@@ -435,6 +477,7 @@ describe('EventsService', () => {
       const service = new EventsService(
         repository,
         mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
       );
       const result = await service.getPublicEvents(
         filters,
@@ -469,6 +512,7 @@ describe('EventsService', () => {
       const service = new EventsService(
         repository,
         mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
       );
       const result = await service.getPublicEvents(
         { capacity: 'free' },
@@ -518,7 +562,11 @@ describe('EventsService.getEventDetail', () => {
     repository.findGroupStanding.mockResolvedValue(null);
     return {
       repository,
-      service: new EventsService(repository, mock<NotificationService>()),
+      service: new EventsService(
+        repository,
+        mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -790,7 +838,11 @@ describe('EventsService.getLinkPreview (link preview, #511)', () => {
     repository.findEventDetail.mockResolvedValue(detail);
     return {
       repository,
-      service: new EventsService(repository, mock<NotificationService>()),
+      service: new EventsService(
+        repository,
+        mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -882,7 +934,11 @@ describe('EventsService.createEvent', () => {
     repository.findApprovedParticipants.mockResolvedValue([]);
     return {
       repository,
-      service: new EventsService(repository, mock<NotificationService>()),
+      service: new EventsService(
+        repository,
+        mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -1079,7 +1135,11 @@ describe('EventsService.cancelEvent', () => {
     return {
       repository,
       notifications,
-      service: new EventsService(repository, notifications),
+      service: new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -1171,7 +1231,11 @@ describe('EventsService participation', () => {
     return {
       repository,
       notifications,
-      service: new EventsService(repository, notifications),
+      service: new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -1314,7 +1378,11 @@ describe('EventsService.updateEvent', () => {
     return {
       repository,
       notifications,
-      service: new EventsService(repository, notifications),
+      service: new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -1548,7 +1616,11 @@ describe('EventsService: the waitlist (PO-08, #547)', () => {
     return {
       repository,
       notifications,
-      service: new EventsService(repository, notifications),
+      service: new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -1690,7 +1762,11 @@ describe('EventsService.getParticipants', () => {
     repository.findPendingRequests.mockResolvedValue(requests);
     return {
       repository,
-      service: new EventsService(repository, mock<NotificationService>()),
+      service: new EventsService(
+        repository,
+        mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -1763,7 +1839,11 @@ describe('EventsService.getGroupEvents (B-055)', () => {
     repository.groupExists.mockResolvedValue(true);
     return {
       repository,
-      service: new EventsService(repository, mock<NotificationService>()),
+      service: new EventsService(
+        repository,
+        mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -1872,11 +1952,11 @@ describe('EventsService.getMyEvents', () => {
     repository.findMyEvents.mockResolvedValue(events);
 
     await expect(
-      new EventsService(repository, mock<NotificationService>()).getMyEvents(
-        'u1',
-        'attending',
-        now,
-      ),
+      new EventsService(
+        repository,
+        mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
+      ).getMyEvents('u1', 'attending', now),
     ).resolves.toEqual(events);
     expect(repository.findMyEvents).toHaveBeenCalledWith({
       tab: 'attending',
@@ -1924,7 +2004,11 @@ describe('EventsService „Příště“ (#548, PO-15)', () => {
       repository.findNextEventCandidates.mockResolvedValue(candidates);
       return {
         repository,
-        service: new EventsService(repository, mock<NotificationService>()),
+        service: new EventsService(
+          repository,
+          mock<NotificationService>(),
+          mock<EventPreviewCardService>(),
+        ),
       };
     };
 
@@ -2034,6 +2118,7 @@ describe('EventsService „Příště“ (#548, PO-15)', () => {
       const result = await new EventsService(
         repository,
         mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
       ).getMyEvents('u9', 'past', later);
 
       expect(repository.findNextEventCandidates).toHaveBeenCalledTimes(1);
@@ -2061,6 +2146,7 @@ describe('EventsService „Příště“ (#548, PO-15)', () => {
       const result = await new EventsService(
         repository,
         mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
       ).getMyEvents('u9', 'past', later);
 
       expect(result[0].nextEvent).toBeNull();
@@ -2074,6 +2160,7 @@ describe('EventsService „Příště“ (#548, PO-15)', () => {
       await new EventsService(
         repository,
         mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
       ).getMyEvents('u9', 'attending', later);
 
       expect(repository.findNextEventCandidates).not.toHaveBeenCalled();
@@ -2110,7 +2197,11 @@ describe('EventsService.decideRequests (#53)', () => {
     return {
       repository,
       notifications,
-      service: new EventsService(repository, notifications),
+      service: new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -2349,7 +2440,11 @@ describe('EventsService notifications (#177)', () => {
     return {
       repository,
       notifications,
-      service: new EventsService(repository, notifications),
+      service: new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -2813,7 +2908,11 @@ describe('EventsService notifications (#177)', () => {
       { frontendUrl: 'https://hobbyhub.example' } as Config,
       mock<PersonNameService>(),
     );
-    const service = new EventsService(repository, notifications);
+    const service = new EventsService(
+      repository,
+      notifications,
+      mock<EventPreviewCardService>(),
+    );
 
     await expect(
       service.cancelEvent('e1', 'u1', 'Herna má zavřeno.', now),
@@ -2865,7 +2964,11 @@ describe('EventsService messages to the participants (#176)', () => {
     return {
       repository,
       notifications,
-      service: new EventsService(repository, notifications),
+      service: new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -3089,6 +3192,7 @@ describe('EventsService messages to the participants (#176)', () => {
           { frontendUrl: 'https://hobbyhub.example' } as Config,
           mock<PersonNameService>(),
         ),
+        mock<EventPreviewCardService>(),
       );
 
       await expect(
@@ -3145,7 +3249,11 @@ describe('EventsService.setEventImage (#77)', () => {
     return {
       repository,
       notifications,
-      service: new EventsService(repository, notifications),
+      service: new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -3315,7 +3423,11 @@ describe('EventsService and the superadmin (#308)', () => {
     });
     return {
       repository,
-      service: new EventsService(repository, mock<NotificationService>()),
+      service: new EventsService(
+        repository,
+        mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -3521,7 +3633,11 @@ describe('EventsService.withViewerRoles (QA-06)', () => {
     const repository = mock<EventRepository>();
     return {
       repository,
-      service: new EventsService(repository, mock<NotificationService>()),
+      service: new EventsService(
+        repository,
+        mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -3586,7 +3702,11 @@ describe('EventsService: saved events (PO-07, #546)', () => {
     repository.isEventSaved.mockResolvedValue(false);
     return {
       repository,
-      service: new EventsService(repository, mock<NotificationService>()),
+      service: new EventsService(
+        repository,
+        mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 

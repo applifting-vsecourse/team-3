@@ -1,5 +1,6 @@
 import { AccountRepository } from '@/modules/account/repositories/account.repository';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
+import { EventPreviewCardService } from '@/modules/event/services/event-preview-card.service';
 import { EventsService } from '@/modules/event/services/events.service';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { GroupsService } from '@/modules/group/services/groups.service';
@@ -185,7 +186,11 @@ describe('AccountService.delete (B-080, #64)', () => {
     repository.deleteAccount.mockResolvedValue([]);
     const service = new AccountService(
       repository,
-      new EventsService(eventRepository, notifications),
+      new EventsService(
+        eventRepository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      ),
       new GroupsService(groupRepository, notifications),
       notifications,
       mock<BetterAuth>(),
