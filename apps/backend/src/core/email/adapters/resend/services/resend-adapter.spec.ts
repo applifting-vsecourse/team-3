@@ -30,4 +30,26 @@ describe('Resend sender', () => {
     );
     expect(mockSend.mock.calls[0]![0].text).toContain('Ověř si e-mail');
   });
+
+  it('passes the List-Unsubscribe headers on (QA-A059)', async () => {
+    mockSend.mockClear().mockResolvedValue({ error: null });
+    const adapter = new ResendAdapter({ apiKey: 're_test', from: 'a@b.cz' });
+    const headers = {
+      'List-Unsubscribe': '<https://api.example.com/api/email-unsubscribe/t>',
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    };
+
+    await adapter.sendEmail('r@example.com', 'Akce', '<p>x</p>', { headers });
+
+    expect(mockSend.mock.calls[0]![0].headers).toEqual(headers);
+  });
+
+  it('sends no headers when none are given', async () => {
+    mockSend.mockClear().mockResolvedValue({ error: null });
+    const adapter = new ResendAdapter({ apiKey: 're_test', from: 'a@b.cz' });
+
+    await adapter.sendEmail('r@example.com', 'Ověření', '<p>x</p>');
+
+    expect(mockSend.mock.calls[0]![0]).not.toHaveProperty('headers');
+  });
 });

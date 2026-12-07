@@ -16,7 +16,7 @@ export class ResendAdapter extends EmailSender {
   protected async sendContent(
     to: string,
     subject: string,
-    { html, text }: EmailContent,
+    { html, text, headers }: EmailContent,
   ): Promise<void> {
     const { error } = await this.client.emails.send({
       from: this.config.from,
@@ -24,6 +24,7 @@ export class ResendAdapter extends EmailSender {
       subject,
       html,
       text,
+      ...(headers ? { headers } : {}),
     });
 
     if (error) {

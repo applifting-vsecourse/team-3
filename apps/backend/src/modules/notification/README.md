@@ -140,6 +140,15 @@ Uživatel si v Nastavení (`/profil/nastaveni`, sloupec „E-maily a data“) vy
 
 Přiřazení dělá čistá funkce `emailGroupOf` v `domain/email-preferences.ts`; `emailAllowed` ji `NotificationService`, `EventReminderService` i výzva k hodnocení volají před každým e-mailem. Druh, který v tabulce není (nový, např. `place-freed`), se posílá vždy, dokud ho někdo do skupiny nezařadí. Záměrně mimo skupiny je `event-hidden`: zpráva superadmina organizátorovi s důvodem deaktivace, `group-deactivated`: jednorázová zpráva, že skupina skončila (rozhodnutí týmu, #463), a `group-member-removed`: zpráva, že člověk ze skupiny vypadl (rozhodnutí týmu 4. 12., #63). `participant-joined` navíc dál potřebuje `emailOnJoin` u akce.
 
+### Odhlášení jedním klikem (QA-A059)
+
+E-mail, který jde vypnout vypínačem, má v patičce i „Odhlásit tyhle e-maily“ a hlavičky `List-Unsubscribe` + `List-Unsubscribe-Post: List-Unsubscribe=One-Click` (RFC 8058, Gmail a Yahoo je od 2/2024 chtějí po hromadných odesílatelích; propagovaná akce je obchodní sdělení podle § 7 zák. 480/2004 Sb.). Oba odkazy nesou podepsaný token `userId.vypínač.HMAC` (`domain/unsubscribe.ts`, klíč `BETTER_AUTH_SECRET`, bez expirace). Šablona se vykreslí jednou s `UNSUBSCRIBE_LINK_SLOT` a `sendPersonal` ho každému příjemci nahradí jeho odkazem.
+
+- Patička vede na stránku `/odhlasit-emaily/:token`: otevření nic nemění (odkazy otevírají i skenery pošty), „Odhlásit“ vypne a „Vrátit“ zapne ten jeden vypínač.
+- Tlačítko „Odhlásit“ poštovního klienta posílá `POST /api/email-unsubscribe/:token` rovnou na API. `GET` vrací `{ group, isSubscribed }`, `POST` vypíná, `DELETE` zapíná. Bez session; neplatný token nebo smazaný účet vrací 404 `UNSUBSCRIBE_LINK_INVALID`.
+- `sameOriginWrites` pouští jen ten `POST` i bez Origin: přichází ze serverů poskytovatele a cookie se tam nepoužívá.
+- E-maily bez vypínače (`event-hidden`, odebrání ze skupiny, ověření, heslo) odkaz ani hlavičky nemají.
+
 ## Nevyřízená žádost po začátku akce (#465)
 
 Žádost, kterou organizátor nevyřídil do začátku akce, už vyřídit nejde (`EVENT_STARTED`). Organizátor o čekajících žádostech ví předem z připomínek před akcí (viz výše). `ExpiredRequestService` běží stejným plánovačem jako výzva k hodnocení a připomínky (každých 15 minut a jednou po startu) a hledá čekající žádosti (`pending`) u publikovaných akcí, které začaly **za posledních 24 hodin** (`EXPIRED_REQUEST_LOOKBACK_MS`): to pokryje restart nebo výpadek, ale po nasazení nepřijde upozornění ke starým akcím.
