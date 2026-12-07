@@ -1,10 +1,12 @@
 import { useEffect, useId, useMemo, useState, type Ref, type RefObject } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { Link } from "@tanstack/react-router"
 import { ChevronDown, Loader2, Users } from "lucide-react"
 import { cs } from "react-day-picker/locale"
 import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
+import { ROUTES } from "@/app/routes"
 import { ActivityCombobox } from "@/components/CatalogCombobox/ActivityCombobox"
 import { LocalityCombobox } from "@/components/CatalogCombobox/LocalityCombobox"
 import {
@@ -58,6 +60,9 @@ import { formatDay } from "@/features/events/lib/formatEvent"
 import { offAppPlacesLeftHint } from "@/features/events/lib/offAppCount"
 import { LEVEL_LABELS } from "@/features/events/lib/practicalInfo"
 import { eventTimes, toPragueWallTime } from "@/features/events/lib/pragueTime"
+
+/** How far ahead an event may start, as the API (`MAX_START_AHEAD_DAYS`, QA-A029). */
+const MAX_START_AHEAD_MS = 730 * 24 * 60 * 60 * 1000
 
 const count = (name: string) =>
   z
@@ -188,6 +193,15 @@ const buildSchema = (approvedCount: number, initialOffAppCount: number) =>
         eventTimes(values.day, values.start, "").startsAt > new Date(),
       { message: "Termín musí být v budoucnosti", path: ["start"] },
     )
+    // as the API (QA-A029): a hobby meet-up more than two years ahead is a typo
+    .refine(
+      (values) =>
+        !values.day ||
+        normalizeClockTime(values.start) === null ||
+        eventTimes(values.day, values.start, "").startsAt.getTime() <=
+          Date.now() + MAX_START_AHEAD_MS,
+      { message: "Termín může být nejvýš 2 roky dopředu", path: ["day"] },
+    )
     .refine(
       (values) =>
         !values.end ||
@@ -299,6 +313,22 @@ const splitWallTime = (iso: string | null | undefined): [string, string] => {
 const COLUMN = "contents md:flex md:flex-col md:gap-5"
 const COLUMN_HEADING = "hidden type-card-heading md:block"
 
+/** The e-mails the settings turned off, and where to turn them on (QA-A289). */
+function RequestEmailsOffNote() {
+  return (
+    <>
+      E-maily o žádostech a přihláškách máš vypnuté v{" "}
+      <Link
+        to={ROUTES.settings}
+        className="underline underline-offset-4"
+      >
+        Nastavení
+      </Link>
+      .
+    </>
+  )
+}
+
 type EventFormProps = {
   catalog: Catalog
   /**
@@ -331,6 +361,11 @@ type EventFormProps = {
   initialMapCenter?: { lat: number; lng: number }
   /** The image the event already has (#77), when editing. */
   initialImageSrc?: string | null
+  /**
+   * „Žádosti a přátelé“ is off in the settings: the form doesn't promise e-mails that won't come
+   * (QA-A289), and says where to turn them on.
+   */
+  hasRequestEmailsOff?: boolean
   isSubmitting: boolean
   errorMessage?: string | null
   /** `image`: what to do with the event's own image after saving it (#77). */
@@ -353,6 +388,7 @@ export function EventForm({
   draftRef,
   initialMapCenter,
   initialImageSrc,
+  hasRequestEmailsOff = false,
   isSubmitting,
   errorMessage,
   onSubmit,
@@ -879,6 +915,7 @@ export function EventForm({
                               ref={emailField.ref}
                               name={emailField.name}
                               checked={emailField.value}
+                              disabled={hasRequestEmailsOff}
                               onCheckedChange={(checked) => emailField.onChange(checked === true)}
                               onBlur={emailField.onBlur}
                             />
@@ -887,7 +924,11 @@ export function EventForm({
                             Posílat mi e-mail ke každé přihlášce
                           </FormLabel>
                           <FormDescription className="col-start-2">
-                            Upozornění v aplikaci dostaneš vždy.
+                            {hasRequestEmailsOff ? (
+                              <RequestEmailsOffNote />
+                            ) : (
+                              "Upozornění v aplikaci dostaneš vždy."
+                            )}
                           </FormDescription>
                         </FormItem>
                       )}
@@ -896,8 +937,13 @@ export function EventForm({
                     // a request waits for the organizer, so it is e-mailed always
                     // (NotificationService: request-received); QA-12 says why there is no choice
                     <p className="text-sm text-muted-foreground">
-                      Každá žádost ti přijde do upozornění i e-mailem – čeká na tvé rozhodnutí,
-                      proto to vypnout nejde.
+                      {hasRequestEmailsOff ? (
+                        <>
+                          Každá žádost ti přijde do upozornění. <RequestEmailsOffNote />
+                        </>
+                      ) : (
+                        "Každá žádost ti přijde do upozornění i e-mailem – čeká na tvé rozhodnutí, proto to vypnout nejde."
+                      )}
                     </p>
                   )}
                   {isEdit ? (

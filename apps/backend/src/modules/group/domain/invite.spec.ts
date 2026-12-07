@@ -1,4 +1,5 @@
 import {
+  canSenderSendInviteEmail,
   canSendGroupInviteEmail,
   decideInviteJoin,
   GROUP_INVITE_CODE_PATTERN,
@@ -11,6 +12,7 @@ import {
   isGroupInviteUsedUp,
   isInviteForAccount,
   normalizeEmail,
+  SENDER_INVITE_EMAILS_PER_DAY,
   type GroupInviteByCode,
 } from './invite';
 
@@ -142,6 +144,13 @@ describe('group invite (#352)', () => {
         error: 'MEMBER_BLOCKED',
       });
     });
+  });
+
+  it('allows 30 e-mails per sender in 24 hours (QA-A024)', () => {
+    expect(canSenderSendInviteEmail(SENDER_INVITE_EMAILS_PER_DAY - 1)).toBe(
+      true,
+    );
+    expect(canSenderSendInviteEmail(SENDER_INVITE_EMAILS_PER_DAY)).toBe(false);
   });
 
   it('allows 20 e-mails per group in 24 hours', () => {

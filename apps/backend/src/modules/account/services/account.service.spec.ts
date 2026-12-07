@@ -156,7 +156,7 @@ describe('AccountService.delete (B-080, #64)', () => {
         (id) => status[id] === 'published',
       );
       for (const id of cancelled) status[id] = 'cancelled';
-      return cancelled;
+      return { cancelled, requesters: [] };
     });
     const eventRepository = mock<EventRepository>();
     eventRepository.findUpcomingOrganized.mockImplementation(async () =>
