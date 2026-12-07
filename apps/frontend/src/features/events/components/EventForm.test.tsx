@@ -1461,6 +1461,14 @@ describe("EventForm", () => {
       expect(screen.getByRole("radio", { name: /Veřejná/ })).toBeChecked()
     })
 
+    it("leaves the topping offer out of a members-only event: it can't be topped (review #599)", async () => {
+      renderForm({ group, offer: <p>Nabídka topování</p> })
+
+      expect(screen.getByText("Nabídka topování")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole("radio", { name: /Jen pro členy skupiny/ }))
+      expect(screen.queryByText("Nabídka topování")).not.toBeInTheDocument()
+    })
+
     it("sends the group and the visibility", async () => {
       const start = new Date(Date.now() + 3 * 86_400_000)
       start.setSeconds(0, 0)

@@ -16,9 +16,10 @@ const date = (value: Date) =>
   value.toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric" })
 const showError = (error: Error) => toast.error(error.message)
 
-// rows under one another on a phone, two side by side from md (Figma B-05fd, B-09d)
-export const ROWS = "grid grid-cols-1 gap-x-12 divide-y divide-border md:grid-cols-2 md:divide-y-0"
-const ROW = "py-3 md:border-b md:border-border"
+// rows under one another on a phone, two side by side from md (Figma B-05fd, B-09d); no lines
+// between people, the space separates them (N46)
+export const ROWS = "grid grid-cols-1 gap-x-12 md:grid-cols-2"
+const ROW = "py-3"
 
 /** A friend: avatar, name to their profile, interests (Figma Person row, Member). */
 export function FriendRow({ person, className }: { person: FriendPerson; className?: string }) {

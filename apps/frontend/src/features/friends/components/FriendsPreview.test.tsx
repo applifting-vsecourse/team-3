@@ -1,5 +1,6 @@
+import type { ReactNode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { screen, waitFor, within } from "@testing-library/react"
+import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -29,13 +30,13 @@ const lists = (changes: Partial<FriendLists> = {}): FriendLists => ({
   ...changes,
 })
 
-const show = (data: FriendLists, onRequestDecided?: () => Promise<unknown>) => {
+const show = (data: FriendLists, actions?: ReactNode) => {
   api.get.mockReturnValue({ json: () => Promise.resolve(JSON.parse(JSON.stringify(data))) })
   return renderWithRouter(
     <QueryClientProvider client={new QueryClient()}>
       <FriendsPreview
         viewerId="jakub"
-        onRequestDecided={onRequestDecided}
+        actions={actions}
       />
     </QueryClientProvider>,
   )
@@ -43,7 +44,7 @@ const show = (data: FriendLists, onRequestDecided?: () => Promise<unknown>) => {
 const friendLinks = () =>
   within(screen.getByRole("list", { name: "Přátelé" })).getAllByRole("listitem")
 
-describe("„Lidé, které znám“ on Můj profil (Figma B-05f, #307)", () => {
+describe("„Lidé, které znám“, Můj profil › Přátelé (N46, Figma B-05, #307)", () => {
   beforeEach(() => vi.clearAllMocks())
 
   it("nobody yet: one sentence, no links", async () => {
@@ -52,7 +53,7 @@ describe("„Lidé, které znám“ on Můj profil (Figma B-05f, #307)", () => {
     expect(
       await screen.findByText("Zatím tu nikoho nemáš. Přátele si přidáš na jejich profilu."),
     ).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: /Všechn|Odeslané/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: /žádost/ })).not.toBeInTheDocument()
     expect(
       screen
         .getByRole("heading", { level: 2, name: "Lidé, které znám" })
@@ -60,34 +61,23 @@ describe("„Lidé, které znám“ on Můj profil (Figma B-05f, #307)", () => {
     ).toHaveTextContent("znám")
   })
 
-  it("the two newest requests waiting for me, then all of them on /profil/pratele", async () => {
-    await show(lists({ incoming: [request(7), request(6), request(5)] }))
+  it("the ways to new friends on top, under the heading", async () => {
+    await show(lists(), <button type="button">Pozvi kamaráda</button>)
 
-    const requests = await screen.findByRole("group", { name: "Žádosti o přátelství (3)" })
-    expect(within(requests).getAllByRole("button", { name: /^Přijmout/ })).toHaveLength(2)
-    expect(within(requests).queryByText("Člověk 5")).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Všechny žádosti (3)" })).toHaveAttribute(
-      "href",
-      "/profil/pratele?tab=zadosti",
-    )
+    expect(await screen.findByRole("button", { name: "Pozvi kamaráda" })).toBeInTheDocument()
   })
 
-  // review #517 (Figma B-05f): the sent ones have their own link, so they aren't counted twice
-  it("„Všechny žádosti“ counts the incoming ones, „Odeslané žádosti“ the sent ones", async () => {
-    await show(lists({ incoming: [request(7), request(6), request(5)], outgoing: [request(4)] }))
+  it("the requests waiting for me as one row to the page where they are answered", async () => {
+    await show(lists({ incoming: [request(7), request(6), request(5), request(4)] }))
 
-    expect(await screen.findByRole("link", { name: "Všechny žádosti (3)" })).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Odeslané žádosti (1)" })).toBeInTheDocument()
+    const row = await screen.findByRole("link", { name: /4 žádosti o přátelství/ })
+    expect(row).toHaveAttribute("href", "/profil/pratele?tab=zadosti")
+    expect(row).toHaveTextContent("Člověk 7, Člověk 6 a další 2")
+    // answered on the page, not here
+    expect(screen.queryByRole("button", { name: "Přijmout" })).not.toBeInTheDocument()
   })
 
-  it("two requests or fewer: no link to all of them", async () => {
-    await show(lists({ incoming: [request(7), request(6)] }))
-
-    await screen.findByRole("group", { name: "Žádosti o přátelství (2)" })
-    expect(screen.queryByRole("link", { name: /Všechny žádosti/ })).not.toBeInTheDocument()
-  })
-
-  it("my own requests only as a link, with the sentence when there are no friends yet (B-05 · Jen odeslaná žádost)", async () => {
+  it("my own requests only as a link, with the sentence when there are no friends yet", async () => {
     await show(lists({ outgoing: [request(6)] }))
 
     expect(await screen.findByRole("link", { name: "Odeslané žádosti (1)" })).toHaveAttribute(
@@ -100,49 +90,25 @@ describe("„Lidé, které znám“ on Můj profil (Figma B-05f, #307)", () => {
     ).toBeInTheDocument()
   })
 
-  it("six friends at most, the fifth and sixth hidden on a phone, then all of them", async () => {
+  it("six friends, the rest on „Všichni přátelé“, a toggle", async () => {
     await show(lists({ friends: [1, 2, 3, 4, 5, 6, 7, 8].map(person) }))
 
     await screen.findByRole("group", { name: "Přátelé (8)" })
-    const rows = friendLinks()
-    expect(rows).toHaveLength(6)
-    expect(rows.map((row) => row.classList.contains("max-md:hidden"))).toEqual([
-      false,
-      false,
-      false,
-      false,
-      true,
-      true,
-    ])
-    const all = screen.getByRole("link", { name: "Všichni přátelé (8)" })
-    expect(all).toHaveAttribute("href", "/profil/pratele?tab=pratele")
-    expect(all).not.toHaveClass("md:hidden")
+    expect(friendLinks()).toHaveLength(6)
+    const all = screen.getByRole("button", { name: "Všichni přátelé (8)" })
+    expect(all).toHaveAttribute("aria-expanded", "false")
+    await userEvent.click(all)
+
+    expect(friendLinks()).toHaveLength(8)
+    expect(all).toHaveTextContent("Zobrazit méně")
+    expect(all).toHaveAttribute("aria-expanded", "true")
   })
 
-  it("five or six friends: a desktop shows them all, so the link is the phone's only", async () => {
-    await show(lists({ friends: [1, 2, 3, 4, 5].map(person) }))
-
-    expect(await screen.findByRole("link", { name: "Všichni přátelé (5)" })).toHaveClass(
-      "md:hidden",
-    )
-  })
-
-  it("four friends or fewer: all of them, no link", async () => {
+  it("six friends or fewer: all of them, no toggle", async () => {
     await show(lists({ friends: [1, 2, 3].map(person) }))
 
     await screen.findByRole("group", { name: "Přátelé (3)" })
     expect(friendLinks()).toHaveLength(3)
-    expect(screen.queryByRole("link", { name: /Všichni přátelé/ })).not.toBeInTheDocument()
-  })
-
-  it("a request decided here lets the route refresh the bell too (#430)", async () => {
-    api.post.mockReturnValue({ json: () => Promise.resolve({ state: "friends" }) })
-    const onRequestDecided = vi.fn().mockResolvedValue(undefined)
-    await show(lists({ incoming: [request(7)] }), onRequestDecided)
-
-    const requests = await screen.findByRole("group", { name: "Žádosti o přátelství (1)" })
-    await userEvent.click(within(requests).getByRole("button", { name: /^Přijmout/ }))
-    await waitFor(() => expect(onRequestDecided).toHaveBeenCalled())
-    expect(api.post).toHaveBeenCalledWith("friends/p7", { searchParams: { intent: "accept" } })
+    expect(screen.queryByRole("button", { name: /Všichni přátelé/ })).not.toBeInTheDocument()
   })
 })

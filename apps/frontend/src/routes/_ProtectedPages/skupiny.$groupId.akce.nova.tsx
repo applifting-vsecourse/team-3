@@ -26,6 +26,7 @@ import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
+import { FormToppingOffer } from "@/features/premium/components/FormToppingOffer"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
@@ -119,6 +120,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               onDirtyChange={setIsDirty}
               hasRequestEmailsOff={hasRequestEmailsOff}
               catalog={catalog}
+              offer={user ? <FormToppingOffer viewerId={user.id} /> : undefined}
               group={{
                 id: group.id,
                 name: group.name,
@@ -148,12 +150,14 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
                   .mutateAsync({ input, image: photo.file })
                   .catch(() => null)
                 if (!created) return
-                // the detail as before; the toast leads on to Moje akce › Pořádám (#188)
+                // the detail with „Akce je venku“ (N26); a toast only when the image failed
                 announcePublished(created.imageError ?? photo.error)
                 // replace: „Zpět“ from the new event goes back to the group, not to an empty form
                 void navigate({
                   to: ROUTES.eventDetail,
                   params: { eventId: created.event.id },
+                  // „Akce je venku“ (N26)
+                  search: { zverejneno: 1 },
                   replace: true,
                   // saved: nothing to ask about (QA-A038)
                   ignoreBlocker: true,

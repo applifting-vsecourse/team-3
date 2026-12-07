@@ -25,6 +25,7 @@ import {
 import {
   EVENT_ID_PATTERN,
   eventPreviewHtml,
+  isPreviewable,
 } from '@/modules/event/domain/event-link-preview';
 import {
   canReadMessages,
@@ -38,6 +39,7 @@ import {
   remainingMessages,
 } from '@/modules/event/domain/event-message';
 import { isEventOver } from '@/modules/event/domain/event-over';
+import { previewCardFacts } from '@/modules/event/domain/event-preview-card';
 import { matchesSearch } from '@/modules/event/domain/event-search';
 import {
   decideUpdate,
@@ -75,6 +77,7 @@ import {
   WaitlistRefusal,
 } from '@/modules/event/domain/waitlist';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
+import { EventPreviewCardService } from '@/modules/event/services/event-preview-card.service';
 import { NewImage, prepareImage } from '@/modules/image/domain/uploaded-image';
 import { summarizeChange } from '@/modules/notification/domain/event-change';
 import { NotificationService } from '@/modules/notification/services/notification.service';
@@ -232,6 +235,7 @@ export class EventsService {
   constructor(
     private readonly eventRepository: EventRepository,
     private readonly notifications: NotificationService,
+    private readonly previewCards: EventPreviewCardService,
   ) {}
 
   /**
@@ -392,6 +396,11 @@ export class EventsService {
       ).slice(0, limit),
       positionOf: position,
     };
+  }
+
+  /** The ids of the events the user saved, for the cards' bookmark (#80). */
+  async getSavedEventIds(userId: string): Promise<string[]> {
+    return this.eventRepository.findSavedEventIds(userId);
   }
 
   /**
@@ -585,6 +594,28 @@ export class EventsService {
       ? await this.eventRepository.findEventDetail(id, now)
       : null;
     return eventPreviewHtml({ id, event, frontendUrl, now });
+  }
+
+  /**
+   * The picture of that preview (N44): the card drawn over the event's photo, JPEG 1200 × 630.
+   * Only for an event the preview names (public, published or cancelled); 404 otherwise.
+   */
+  async getLinkPreviewImage(
+    id: string,
+    frontendUrl: string,
+    now: Date = new Date(),
+  ): Promise<Buffer> {
+    const event = EVENT_ID_PATTERN.test(id)
+      ? await this.eventRepository.findEventDetail(id, now)
+      : null;
+    if (!event || !isPreviewable(event)) {
+      throw new NotFoundException('Akce neexistuje.');
+    }
+    return this.previewCards.render(
+      previewCardFacts(event, now),
+      { imageKey: event.imageKey, activitySlug: event.activity.slug },
+      frontendUrl,
+    );
   }
 
   /**
