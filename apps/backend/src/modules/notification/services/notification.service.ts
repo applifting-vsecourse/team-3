@@ -355,6 +355,7 @@ export class NotificationService {
         prepared.inAppRecipientIds,
         prepared.inApp,
       );
+      // no caller with a change or a cancellation yet; kept so the two paths write the same
       if (prepared.saversInApp) {
         await this.repository.createInApp(
           prepared.saversInApp.recipientIds,
@@ -682,18 +683,21 @@ export class NotificationService {
     notification: Notification,
     { inApp, inAppRecipientIds, saversInApp }: InAppOnly,
   ): Promise<void> {
-    try {
-      await this.repository.createInApp(inAppRecipientIds, inApp);
-      if (saversInApp) {
-        await this.repository.createInApp(
-          saversInApp.recipientIds,
-          saversInApp.inApp,
+    // each batch on its own: the participants' failing leaves who saved it told, and back
+    const batches = [
+      { userIds: inAppRecipientIds, message: inApp },
+      ...(saversInApp
+        ? [{ userIds: saversInApp.recipientIds, message: saversInApp.inApp }]
+        : []),
+    ];
+    for (const { userIds, message } of batches) {
+      try {
+        await this.repository.createInApp(userIds, message);
+      } catch (error) {
+        this.logger.error(
+          `Upozornění ${notification.type} (${aboutOf(notification)}) se nepodařilo uložit do centra: ${describeError(error)}`,
         );
       }
-    } catch (error) {
-      this.logger.error(
-        `Upozornění ${notification.type} (${aboutOf(notification)}) se nepodařilo uložit do centra: ${describeError(error)}`,
-      );
     }
   }
 
@@ -852,16 +856,16 @@ export class NotificationService {
 }
 
 /** Both lists, each person once, in the order given. */
-/** Who saved it and isn't among the recipients already (a participant who saved it too). */
-const notToldYet = (savers: string[], recipients: Recipient[]): string[] => {
-  const told = new Set(recipients.map(({ id }) => id));
-  return savers.filter((id) => !told.has(id));
-};
-
 const withoutRepeats = (
   first: Recipient[],
   second: Recipient[],
 ): Recipient[] => {
   const known = new Set(first.map(({ id }) => id));
   return [...first, ...second.filter(({ id }) => !known.has(id))];
+};
+
+/** Who saved it and isn't among the recipients already (a participant who saved it too). */
+const notToldYet = (savers: string[], recipients: Recipient[]): string[] => {
+  const told = new Set(recipients.map(({ id }) => id));
+  return savers.filter((id) => !told.has(id));
 };

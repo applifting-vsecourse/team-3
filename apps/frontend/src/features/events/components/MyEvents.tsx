@@ -395,7 +395,7 @@ export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; 
   }
   const { ahead, gone } = savedSections(events, now)
   return (
-    <>
+    <div className="flex flex-col gap-6">
       {ahead.length > 0 ? (
         <EventsSection title={`Uložené (${ahead.length})`}>
           {ahead.map((event) => {
@@ -431,6 +431,6 @@ export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; 
           ))}
         </EventsSection>
       ) : null}
-    </>
+    </div>
   )
 }

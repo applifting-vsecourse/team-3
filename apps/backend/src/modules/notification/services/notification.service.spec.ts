@@ -203,6 +203,22 @@ describe('NotificationService.deliver', () => {
       expect(sentTo(email)).toEqual([jana.email]);
     });
 
+    it('who saved it is told even when the participants’ upozornění fails to save (review #710)', async () => {
+      const { repository, service } = setup();
+      repository.findAudience.mockResolvedValue([jana]);
+      repository.findSaverIds.mockResolvedValue(['u7']);
+      repository.createInApp.mockRejectedValueOnce(new Error('db down'));
+
+      await service.deliver({ type: 'event-cancelled', eventId: 'e1' });
+
+      expect(repository.createInApp).toHaveBeenLastCalledWith(
+        ['u7'],
+        expect.objectContaining({
+          text: 'Uložená akce „Deskovky ve středu“ byla zrušena.',
+        }),
+      );
+    });
+
     it('a cancellation reaches who saved it, even with nobody signed up (#80)', async () => {
       const { repository, email, service } = setup();
       repository.findSaverIds.mockResolvedValue(['u7']);

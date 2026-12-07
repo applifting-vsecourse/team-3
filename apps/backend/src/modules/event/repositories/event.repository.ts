@@ -415,18 +415,23 @@ export class EventRepository {
       },
     } satisfies Prisma.EventInclude;
     const take = query.limit;
-    // Uložené (#80): what is still ahead the soonest first, then what is over the latest first
+    // Uložené (#80): what is still ahead the soonest first, then what is over or cancelled the
+    // latest first – a cancelled one still to come too, or it would come first in its section
     const events =
       tab === 'saved'
         ? [
             ...(await this.prisma.event.findMany({
-              where: where(eventNotOverWhere(now)),
+              where: where({
+                AND: [eventNotOverWhere(now), { status: 'published' }],
+              }),
               include,
               orderBy: orderBy('asc'),
               take,
             })),
             ...(await this.prisma.event.findMany({
-              where: where(eventOverWhere(now)),
+              where: where({
+                OR: [eventOverWhere(now), { status: 'cancelled' }],
+              }),
               include,
               orderBy: orderBy('desc'),
               take,

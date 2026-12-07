@@ -74,7 +74,7 @@ function MyEventsPage() {
     organizing.events && !myGroups.isPending
       ? attentionRows(organizing.events, myGroups.groups ?? [])
       : []
-  // what the tab lists: saved events still ahead (PO-07, #546)
+  // every saved event, past and cancelled ones too (PO-07, #546; #80, Figma C-08)
   const savedCount = useSavedEvents(viewerId).events?.length
   // ?tab, else Pořádám when requests wait or there is only something to run (#188)
   const tab = useMyEventsTab(search.tab, attending, organizing)

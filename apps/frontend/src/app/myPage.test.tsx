@@ -230,7 +230,7 @@ describe("Moje › Akce › Pořádám: „Vyžaduje pozornost“ (PO-12, #536)"
 
 // PO-07, #546: what I saved for later, beside Přihlášen, Pořádám and Proběhlé
 describe("Moje › Akce › Uložené", () => {
-  // the chip counts only what is still ahead (#80): past and cancelled sit in their own section
+  // still ahead, so it sits under „Uložené“, not „Proběhlé a zrušené“ (#80)
   const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
 
   it("the chip counts the saved events and its tab lists them under its line", async () => {

@@ -1346,7 +1346,7 @@ describe('EventRepository.findMyEvents', () => {
     );
   });
 
-  it('saved: what is ahead the soonest first, then what is over the latest first (#80)', async () => {
+  it('saved: what is ahead the soonest first, then what is over or cancelled the latest first (#80)', async () => {
     const prisma = mockDeep<PrismaService>();
     prisma.event.findMany
       .mockResolvedValueOnce([
@@ -1375,13 +1375,22 @@ describe('EventRepository.findMyEvents', () => {
     const [ahead, over] = prisma.event.findMany.mock.calls.map(
       ([args]) => args,
     );
+    // a cancelled one still to come goes with the over ones, the latest first (review #710)
     expect(ahead).toMatchObject({
-      where: { AND: expect.arrayContaining([eventNotOverWhere(now)]) },
+      where: {
+        AND: expect.arrayContaining([
+          { AND: [eventNotOverWhere(now), { status: 'published' }] },
+        ]),
+      },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       take: 3,
     });
     expect(over).toMatchObject({
-      where: { AND: expect.arrayContaining([eventOverWhere(now)]) },
+      where: {
+        AND: expect.arrayContaining([
+          { OR: [eventOverWhere(now), { status: 'cancelled' }] },
+        ]),
+      },
       orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
       take: 3,
     });
