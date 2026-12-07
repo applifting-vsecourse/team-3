@@ -233,6 +233,24 @@ export class GroupInvitesController {
     await this.invites.revokeEmailInvite(id, user.id, inviteId);
   }
 
+  @Get('groups/:id/preview')
+  // shared from „Sdílet stránku skupiny“: crawlers ask per share, the public-read limit
+  @UseGuards(PublicReadThrottlerGuard)
+  @Header('Content-Type', 'text/html; charset=utf-8')
+  @Header('Cache-Control', 'public, max-age=300')
+  @ApiOperation({
+    summary:
+      'Link preview of a group’s page for WhatsApp, Messenger, iMessage… (Open Graph HTML, QA-A018)',
+    description:
+      'nginx sends link-preview crawlers of /skupiny/:id here. An active group gets its name, activity, locality, member count and photo; an unknown or deactivated one the generic page, also 200. A person is sent on to /skupiny/:id?z=nahled by a meta refresh.',
+  })
+  @ApiProduces('text/html')
+  @ApiResponse({ status: 200, description: 'The preview page' })
+  @ApiResponse({ status: 429, description: 'Too many requests from one IP' })
+  pagePreview(@Param('id') id: string): Promise<string> {
+    return this.invites.pagePreview(id);
+  }
+
   @Get('group-invites/:code/preview')
   // crawlers of Meta and Apple come from many IPs and ask again per share: the generous
   // public-read limit, as the friend's invite preview (#475)

@@ -2,6 +2,8 @@ import {
   GROUP_INVITE_PREVIEW_GENERIC_TITLE,
   groupInvitePreviewDescription,
   groupInvitePreviewHtml,
+  groupPagePreviewDescription,
+  groupPagePreviewHtml,
   type GroupInvitePreviewFacts,
 } from './invite-preview';
 
@@ -80,5 +82,34 @@ describe('group invite preview (#352)', () => {
     expect(html).not.toContain('&quot;&gt;');
     expect(html).toContain(`content="${frontendUrl}/skupiny"`);
     expect(html).not.toContain('Florbal');
+  });
+});
+
+describe('group page preview (QA-A018)', () => {
+  const id = 'cmx0wgljn00263jogqkt2ro0x';
+
+  it('names the group, its activity, locality and members, and leads to its page', () => {
+    const html = groupPagePreviewHtml({ id, group, frontendUrl });
+
+    expect(html).toContain(
+      '<meta property="og:title" content="Florbal &lt;Praha 9&gt;" />',
+    );
+    expect(html).toContain(groupPagePreviewDescription(group));
+    expect(html).not.toContain('bez schvalování');
+    expect(html).toContain(
+      `<meta property="og:url" content="https://hobbyhub.test/skupiny/${id}" />`,
+    );
+    expect(html).toContain(`url=https://hobbyhub.test/skupiny/${id}?z=nahled`);
+  });
+
+  it('an unknown or deactivated group, or a malformed id: the generic page to the groups', () => {
+    for (const html of [
+      groupPagePreviewHtml({ id, group: null, frontendUrl }),
+      groupPagePreviewHtml({ id: '"><script>', group, frontendUrl }),
+    ]) {
+      expect(html).toContain('<title>Skupiny na HobbyHubu</title>');
+      expect(html).toContain('url=https://hobbyhub.test/skupiny"');
+      expect(html).not.toContain('<script>');
+    }
   });
 });

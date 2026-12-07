@@ -132,8 +132,16 @@ describe("which event links nginx sends to the event's preview (#511)", () => {
     expect(previewOf("/pozvanka-do-skupiny/kratky")).toBeUndefined()
   })
 
+  it("a group's page has its own preview, its management and edit stay the SPA's (QA-A018)", () => {
+    expect(previewOf(`/skupiny/${CUID}`)).toBe(`/api/groups/${CUID}/preview`)
+    expect(previewOf(`/skupiny/${UUID}/`)).toBe(`/api/groups/${UUID}/preview`)
+    expect(previewOf("/skupiny")).toBeUndefined()
+    expect(previewOf("/skupiny/nova")).toBeUndefined()
+    expect(previewOf(`/skupiny/${CUID}/sprava`)).toBeUndefined()
+  })
+
   it("all go by the same map, so z=nahled never redirects", () => {
-    expect(locations).toHaveLength(3)
+    expect(locations).toHaveLength(4)
     for (const { block } of locations) expect(block).toContain("if ($link_to_preview) {")
   })
 })

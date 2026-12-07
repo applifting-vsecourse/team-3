@@ -84,6 +84,23 @@ export const groupInvitePreviewHtml = ({
       ? groupInvitePreviewDescription(shown)
       : GROUP_INVITE_PREVIEW_GENERIC_DESCRIPTION,
   );
+  return previewPage({ title, description, canonical, target, image });
+};
+
+/** The Open Graph page with a meta refresh to the SPA; title and description already escaped. */
+const previewPage = ({
+  title,
+  description,
+  canonical,
+  target,
+  image,
+}: {
+  title: string;
+  description: string;
+  canonical: string;
+  target: string;
+  image: ReturnType<typeof eventPreviewImage>;
+}): string => {
   const imageUrl = escapeHtml(image.url);
   const imageSize = image.size
     ? `
@@ -119,4 +136,62 @@ export const groupInvitePreviewHtml = ({
   </body>
 </html>
 `;
+};
+
+export type GroupPagePreviewInput = {
+  id: string;
+  /** The active group, or null for an unknown or deactivated one. */
+  group: GroupInvitePreviewFacts | null;
+  frontendUrl: string;
+};
+
+export const GROUP_PAGE_PREVIEW_GENERIC_TITLE = 'Skupiny na HobbyHubu';
+
+/** „Florbal · Praha 9 · 5 členů“: what the group's public page says first. */
+export const groupPagePreviewDescription = (
+  group: GroupInvitePreviewFacts,
+): string =>
+  `${group.activity.name} · ${group.locality.name} · ${membersOf(group.memberCount)}`;
+
+/**
+ * The link preview of a group's page `/skupiny/:id` (QA-A018): shared from „Sdílet stránku
+ * skupiny“ it named nothing but the site, so nobody knew which group it was (Meetup, Strava
+ * clubs: name, sport, members, photo). The same page as the invite's, without the invite's
+ * promise of joining without approval. An unknown or deactivated group gets the generic one.
+ */
+export const groupPagePreviewHtml = ({
+  id,
+  group,
+  frontendUrl,
+}: GroupPagePreviewInput): string => {
+  const isWellFormed = /^[0-9a-z-]{20,40}$/.test(id);
+  const shown = isWellFormed ? group : null;
+  const canonical = new URL(
+    shown ? `/skupiny/${id}` : '/skupiny',
+    frontendUrl,
+  ).toString();
+  const target = shown
+    ? new URL(`/skupiny/${id}?z=nahled`, frontendUrl).toString()
+    : canonical;
+  const image = eventPreviewImage(
+    shown
+      ? {
+          title: shown.name,
+          imageKey: shown.imageKey,
+          activity: shown.activity,
+        }
+      : null,
+    frontendUrl,
+  );
+  return previewPage({
+    title: escapeHtml(shown ? shown.name : GROUP_PAGE_PREVIEW_GENERIC_TITLE),
+    description: escapeHtml(
+      shown
+        ? groupPagePreviewDescription(shown)
+        : GROUP_INVITE_PREVIEW_GENERIC_DESCRIPTION,
+    ),
+    canonical,
+    target,
+    image,
+  });
 };
