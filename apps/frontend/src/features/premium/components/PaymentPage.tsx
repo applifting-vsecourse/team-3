@@ -136,6 +136,7 @@ export function PaymentPage({
               plans={plans.data}
               plusValidUntil={plusValidUntil}
               onPlusProductChange={onPlusProductChange}
+              isPaying={pay.isPending}
             />
             <PaymentForm
               amount={plans.data.prices[product]}
@@ -154,11 +155,13 @@ function Summary({
   plans,
   plusValidUntil,
   onPlusProductChange,
+  isPaying,
 }: {
   product: Product
   plans: Plans
   plusValidUntil: Date | null
   onPlusProductChange?: (product: PlusProduct) => void
+  isPaying: boolean
 }) {
   const points = isPlusProduct(product)
     ? [
@@ -195,6 +198,7 @@ function Summary({
           onChange={onPlusProductChange}
           saving={plusYearSavingLabel(plans.prices)}
           yearPrice={formatPrice(plans.prices.plus_year)}
+          disabled={isPaying}
         />
       ) : null}
       <p className="type-feature">

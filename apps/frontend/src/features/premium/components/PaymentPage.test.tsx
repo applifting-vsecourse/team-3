@@ -239,6 +239,18 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     expect(onPlusProductChange).toHaveBeenCalledWith("plus_year")
   })
 
+  it("while paying, Měsíčně / Ročně can't be switched: the payment is for the period picked (review)", async () => {
+    confirm = () => ({ json: () => new Promise(() => undefined) })
+    await renderPage({ product: "plus", eventId: undefined, onPlusProductChange: vi.fn() })
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99\u00a0Kč" }))
+
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Ročně · 990\u00a0Kč" })).toBeDisabled(),
+    )
+    expect(screen.getByRole("radio", { name: "Měsíčně" })).toBeDisabled()
+  })
+
   it("a topping offers no Měsíčně / Ročně", async () => {
     await renderPage({ onPlusProductChange: vi.fn() })
     await screen.findByRole("heading", { name: "1 topování akce" })

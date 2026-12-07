@@ -13,12 +13,15 @@ export function PlusPeriodToggle({
   onChange,
   saving,
   yearPrice,
+  disabled,
 }: {
   value: PlusProduct
   onChange: (product: PlusProduct) => void
   saving: string | null
   /** „990 Kč“: a year of Plus, from the API's prices. */
   yearPrice: string
+  /** While paying: the payment under way is for the period picked when „Zaplatit“ was clicked. */
+  disabled?: boolean
 }) {
   const periods: { product: PlusProduct; label: string }[] = [
     { product: "plus", label: "Měsíčně" },
@@ -30,6 +33,7 @@ export function PlusPeriodToggle({
         type="single"
         aria-label="Platit měsíčně, nebo ročně"
         value={value}
+        disabled={disabled}
         // a single group can be emptied by a second click; the period stays then
         onValueChange={(next) => {
           const period = periods.find((option) => option.product === next)
