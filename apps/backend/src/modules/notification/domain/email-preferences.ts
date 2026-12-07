@@ -12,7 +12,7 @@ export const EMAIL_GROUPS = [
   'emailEventUpdates',
   /** „Žádosti a přátelé“ */
   'emailRequests',
-  /** „Zprávy organizátorů a oznámení skupin“ */
+  /** „Zprávy organizátorů, oznámení a nové akce skupin“ */
   'emailMessages',
   /** „Propagované akce v okolí“ (#104) */
   'emailRecommendations',
@@ -61,6 +61,8 @@ const GROUP_OF: Record<string, EmailGroup> = {
   // somebody's own words (#176, #194)
   'event-message': 'emailMessages',
   'group-announcement': 'emailMessages',
+  // a group's new event to its members (#362), as its announcements
+  'group-event-created': 'emailMessages',
   // an event somebody promoted to the people it fits (#104), at most one a week
   'event-promoted': 'emailRecommendations',
 };

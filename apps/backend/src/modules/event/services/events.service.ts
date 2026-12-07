@@ -689,7 +689,17 @@ export class EventsService {
     const id = await this.eventRepository.createEvent(event, organizerId);
     // deactivated between the check and the write (e.g. in another tab)
     if (id === null) throw groupInactive();
-    return this.getEventDetail(id, organizerId, now);
+    const created = await this.getEventDetail(id, organizerId, now);
+    if (created.group) {
+      // after the write, never failing it: the group's members hear of its new event (#362)
+      this.notifications.notify({
+        type: 'group-event-created',
+        eventId: id,
+        groupId: created.group.id,
+        groupName: created.group.name,
+      });
+    }
+    return created;
   }
 
   /**

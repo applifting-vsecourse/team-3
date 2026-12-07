@@ -869,8 +869,10 @@ describe('EventsService.createEvent', () => {
   ): {
     repository: MockProxy<EventRepository>;
     service: EventsService;
+    notifications: MockProxy<NotificationService>;
   } => {
     const repository = mock<EventRepository>();
+    const notifications = mock<NotificationService>();
     repository.catalogRefsExist.mockResolvedValue(refs);
     repository.createEvent.mockResolvedValue('e-new');
     repository.findEventDetail.mockResolvedValue(
@@ -882,7 +884,8 @@ describe('EventsService.createEvent', () => {
     repository.findApprovedParticipants.mockResolvedValue([]);
     return {
       repository,
-      service: new EventsService(repository, mock<NotificationService>()),
+      service: new EventsService(repository, notifications),
+      notifications,
     };
   };
 
@@ -996,6 +999,36 @@ describe('EventsService.createEvent', () => {
 
       expect(repository.findGroupForEvent).toHaveBeenCalledWith('g1', 'u1');
       expect(repository.createEvent).toHaveBeenCalledWith(event, 'u1');
+    });
+
+    it("tells the group's members of its new event, after the write (#362)", async () => {
+      const { repository, service, notifications } = setup();
+      repository.findGroupForEvent.mockResolvedValue(group);
+      repository.findEventDetail.mockResolvedValue(
+        groupEventDetail({ id: 'e-new', visibility: 'public' }),
+      );
+
+      await service.createEvent(
+        groupEvent({ visibility: 'public' }),
+        'u1',
+        now,
+      );
+
+      expect(notifications.notify).toHaveBeenCalledTimes(1);
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'group-event-created',
+        eventId: 'e-new',
+        groupId: 'g1',
+        groupName: 'Deskovkáři Karlín',
+      });
+    });
+
+    it("a person's own event tells nobody (#362)", async () => {
+      const { service, notifications } = setup();
+
+      await service.createEvent(newEvent(), 'u1', now);
+
+      expect(notifications.notify).not.toHaveBeenCalled();
     });
 
     it.each([

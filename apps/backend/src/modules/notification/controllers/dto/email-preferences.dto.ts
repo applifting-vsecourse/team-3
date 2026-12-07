@@ -10,7 +10,7 @@ export class EmailPreferencesResponseDto implements EmailPreferences {
   emailEventUpdates!: boolean;
   @ApiProperty({ description: 'Žádosti a přátelé' })
   emailRequests!: boolean;
-  @ApiProperty({ description: 'Zprávy organizátorů a oznámení skupin' })
+  @ApiProperty({ description: 'Zprávy organizátorů, oznámení a nové akce skupin' })
   emailMessages!: boolean;
   @ApiProperty({
     description:
@@ -37,7 +37,7 @@ export class UpdateEmailPreferencesDto implements Partial<EmailPreferences> {
   emailRequests?: boolean;
 
   @ApiPropertyOptional({
-    description: 'Zprávy organizátorů a oznámení skupin',
+    description: 'Zprávy organizátorů, oznámení a nové akce skupin',
   })
   @ValidateIf((_object, value) => value !== undefined)
   @IsBoolean()

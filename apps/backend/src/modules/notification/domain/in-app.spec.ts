@@ -145,6 +145,29 @@ describe('composeEventInApp', () => {
     });
   });
 
+  it("a group's new event names the group and when (#362)", () => {
+    const message = composeEventInApp(
+      {
+        type: 'group-event-created',
+        eventId: 'e1',
+        groupId: 'g1',
+        groupName: 'Deskovkáři Karlín',
+      },
+      event,
+      null,
+    );
+
+    expect(message).toMatchObject({
+      type: 'group_event_created',
+      targetType: 'event',
+      targetId: 'e1',
+    });
+    expect(message.text).toMatch(
+      /^Skupina „Deskovkáři Karlín“ má novou akci „Deskovky ve středu“, .+\.$/,
+    );
+    expect(notificationPath('group_event_created', 'e1')).toBe('/akce/e1');
+  });
+
   it('is the first line of the matching e-mail, so the two read as one', () => {
     const kinds: EventNotification[] = [
       {

@@ -15,7 +15,7 @@ const GROUPS: { group: EmailGroup; label: string }[] = [
   { group: "emailReminders", label: "Připomínky akcí" },
   { group: "emailEventUpdates", label: "Změny a zrušení akcí, na které jdu" },
   { group: "emailRequests", label: "Žádosti a přátelé" },
-  { group: "emailMessages", label: "Zprávy organizátorů a oznámení skupin" },
+  { group: "emailMessages", label: "Zprávy organizátorů, oznámení a nové akce skupin" },
 ]
 
 /** Promoted events (#104) exist only with the paid plan on; so does their switch. */

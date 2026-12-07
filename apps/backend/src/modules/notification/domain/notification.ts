@@ -136,6 +136,16 @@ export type Notification =
    * has it; nothing is reserved, so the event is never overbooked.
    */
   | { type: 'place-freed'; eventId: string }
+  /**
+   * A group's new event (#362): its active members hear of it, the one who created it not,
+   * as Meetup's „New event“ to a group's members. `groupName` says whose it is.
+   */
+  | {
+      type: 'group-event-created';
+      eventId: string;
+      groupId: string;
+      groupName: string;
+    }
   /** Every active member of the group hears what its admin announced (#194). */
   | { type: 'group-announcement'; announcementId: string }
   /** Every approved participant hears what the organizer wrote them (#176). */

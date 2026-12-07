@@ -42,6 +42,35 @@ const textOf = (message: ReturnType<typeof composeMessage>): string =>
     message.email.quote?.text ?? '',
   ].join('\n');
 
+describe("a group's new event (#362)", () => {
+  it('names the group, says why it came, when and where', () => {
+    const message = composeMessage(
+      {
+        type: 'group-event-created',
+        eventId: 'e1',
+        groupId: 'g1',
+        groupName: 'Deskovkáři Karlín',
+      },
+      context(),
+    );
+
+    expect(message.subject).toBe(
+      'Nová akce skupiny Deskovkáři Karlín: Deskovky ve středu',
+    );
+    expect(message.email.paragraphs[0]).toBe(
+      'Skupina „Deskovkáři Karlín“ má novou akci „Deskovky ve středu“. Dáváme ti vědět, protože jsi jejím členem.',
+    );
+    expect(message.email.details.map(({ label }) => label)).toEqual([
+      'Termín',
+      'Místo',
+    ]);
+    expect(message.email.action).toEqual({
+      label: 'Zobrazit akci',
+      url: 'https://hobbyhub.example/akce/e1',
+    });
+  });
+});
+
 describe('composeMessage', () => {
   it('an approved request says the user has a place, with the time and the place', () => {
     const message = composeMessage(

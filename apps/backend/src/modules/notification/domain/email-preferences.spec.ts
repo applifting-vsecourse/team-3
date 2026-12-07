@@ -8,6 +8,7 @@ import {
 // The kinds NotificationService e-mailed when the switches came (PO-13); a
 // kind added later is sent until somebody puts it in a group.
 const KNOWN_TYPES = [
+  'group-event-created',
   'request-decided',
   'event-changed',
   'event-cancelled',
@@ -47,6 +48,8 @@ describe('which switch decides an e-mail (PO-13)', () => {
     ['friend-invite-joined', 'emailRequests'],
     ['event-message', 'emailMessages'],
     ['group-announcement', 'emailMessages'],
+    // #362: a group's new event to its members
+    ['group-event-created', 'emailMessages'],
     // #104: its own switch, „Propagované akce v okolí“ isn't news of an event I go to
     ['event-promoted', 'emailRecommendations'],
   ])('%s → %s', (type, group) => {

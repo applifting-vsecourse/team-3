@@ -1050,6 +1050,7 @@ enum NotificationType {
   place_freed
   /// #104: akce podle zájmů kousek od tebe, při spuštění propagace
   event_promoted
+  group_event_created
   /// #463: skupina už není aktivní (aktivním členům kromě toho, kdo ji deaktivoval)
   group_deactivated
   /// #63: správce člena ze skupiny odebral / zablokoval (člena i žadatele)

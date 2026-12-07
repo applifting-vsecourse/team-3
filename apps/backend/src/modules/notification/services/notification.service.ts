@@ -770,6 +770,14 @@ export class NotificationService {
           ),
           person: null,
         };
+      // #362: the group's active members, not who created it
+      case 'group-event-created':
+        return {
+          recipients: (
+            await this.repository.findActiveMembers(notification.groupId)
+          ).filter(({ id }) => id !== event.organizerId),
+          person: null,
+        };
       // a sign-up to an open event: the organizer's own choice of e-mail (#86), so theirs only
       case 'participant-joined': {
         const personId = notification.participantId;

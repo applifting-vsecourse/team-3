@@ -151,6 +151,29 @@ describe('NotificationService.deliver', () => {
       expect(html).toContain('Louvre');
     });
 
+    it("a group's new event: its active members, not who created it, in the centre and by e-mail (#362)", async () => {
+      const { repository, email, service } = setup();
+      repository.findActiveMembers.mockResolvedValue([organizer, jana, tomas]);
+
+      await service.deliver({
+        type: 'group-event-created',
+        eventId: 'e1',
+        groupId: 'g1',
+        groupName: 'Deskovkáři Karlín',
+      });
+
+      expect(repository.findActiveMembers).toHaveBeenCalledWith('g1');
+      expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+      expect(repository.createInApp).toHaveBeenCalledWith(
+        ['u2', 'u3'],
+        expect.objectContaining({ type: 'group_event_created' }),
+      );
+      const [, subject] = email.sendEmail.mock.calls[0]!;
+      expect(subject).toBe(
+        'Nová akce skupiny Deskovkáři Karlín: Deskovky ve středu',
+      );
+    });
+
     it('a cancellation: the same people, with the reason', async () => {
       const { repository, email, service } = setup();
       repository.findEvent.mockResolvedValue({

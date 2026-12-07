@@ -234,6 +234,23 @@ export const composeMessage = (
           action: { label: 'Zobrazit akci', url: page },
         },
       };
+    // #362: a member hears of the group's new event, with when and where
+    case 'group-event-created': {
+      const group = quoted(notification.groupName);
+      return {
+        subject: `Nová akce skupiny ${notification.groupName}: ${event.title}`,
+        email: {
+          preview: `Skupina ${group} má novou akci ${title}.`,
+          heading: 'Nová akce ve skupině',
+          paragraphs: [
+            `Skupina ${group} má novou akci ${title}. Dáváme ti vědět, protože jsi jejím členem.`,
+          ],
+          details: [termin, { label: 'Místo', value: event.address }],
+          quote: null,
+          action: { label: 'Zobrazit akci', url: page },
+        },
+      };
+    }
     // PO-08 (#547): first come, first served – the e-mail says so, the place isn't held
     case 'place-freed':
       return {

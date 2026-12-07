@@ -62,7 +62,7 @@ describe("EmailPreferences (PO-13)", () => {
     expect(screen.getByRole("switch", { name: "Změny a zrušení akcí, na které jdu" })).toBeChecked()
     expect(screen.getByRole("switch", { name: "Žádosti a přátelé" })).toBeChecked()
     expect(
-      screen.getByRole("switch", { name: "Zprávy organizátorů a oznámení skupin" }),
+      screen.getByRole("switch", { name: "Zprávy organizátorů, oznámení a nové akce skupin" }),
     ).not.toBeChecked()
     expect(screen.getAllByRole("switch")).toHaveLength(4)
     expect(screen.getByRole("heading", { name: "E-maily" })).toBeInTheDocument()
@@ -107,7 +107,7 @@ describe("EmailPreferences (PO-13)", () => {
     show()
 
     const messages = await screen.findByRole("switch", {
-      name: "Zprávy organizátorů a oznámení skupin",
+      name: "Zprávy organizátorů, oznámení a nové akce skupin",
     })
     await user.click(messages)
 
