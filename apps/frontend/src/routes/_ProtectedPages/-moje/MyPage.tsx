@@ -46,7 +46,6 @@ export function MyPage({ section, description, create, children }: MyPageProps) 
       >
         <PageBand
           variant="section"
-          isMarkFull
           title={title}
           description={description}
           action={
