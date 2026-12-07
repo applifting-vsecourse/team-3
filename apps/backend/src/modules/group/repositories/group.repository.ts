@@ -37,6 +37,10 @@ import {
   refundGroupEventPromotions,
   refundGroupEventToppings,
 } from '@/modules/premium/repositories/topping-refund';
+import {
+  isSuperadmin,
+  SUPERADMIN_ACCOUNT_SELECT,
+} from '@/shared/auth/domain/superadmin';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import {
@@ -311,7 +315,17 @@ export class GroupRepository {
       status: group.status,
       admins: group.members.map((member) => member.user),
       viewerMembership,
+      updatedAt: group.updatedAt,
     };
+  }
+
+  /** Whether the user is the superadmin (#71): only they see a group they deactivated. */
+  async isSuperadmin(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: SUPERADMIN_ACCOUNT_SELECT,
+    });
+    return isSuperadmin(user);
   }
 
   private findGroupRow(id: string): Promise<DetailRow | null> {
@@ -742,7 +756,7 @@ export class GroupRepository {
     input: AnnouncementInput,
     since: Date,
     decide: (state: {
-      groupStatus: 'active' | 'inactive';
+      groupStatus: 'active' | 'inactive' | 'hidden';
       sentToday: number;
     }) => { ok: true } | { ok: false; refusal: AnnouncementRefusal },
   ): Promise<
@@ -810,15 +824,27 @@ export class GroupRepository {
   /**
    * `approvePending`: the group became public, where only joining is approved,
    * so the waiting requests become members in the same write. Returns who
-   * was let in that way, so each of them hears of it (QA-A094).
+   * was let in that way, so each of them hears of it (QA-A094); null, writing
+   * nothing, when the group was saved since `expectedUpdatedAt` (QA-A434):
+   * another admin's newer change isn't silently undone.
    */
   async updateGroup(
     id: string,
     patch: GroupPatch,
-    { approvePending = false } = {},
-  ): Promise<string[]> {
+    {
+      approvePending = false,
+      expectedUpdatedAt,
+    }: { approvePending?: boolean; expectedUpdatedAt?: Date } = {},
+  ): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
-      await tx.group.update({ where: { id }, data: patch });
+      const { count } = await tx.group.updateMany({
+        where: {
+          id,
+          ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}),
+        },
+        data: patch,
+      });
+      if (count === 0) return null;
       if (!approvePending) return [];
       const approved = await tx.groupMember.updateManyAndReturn({
         where: { groupId: id, status: 'pending' },

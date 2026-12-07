@@ -15,6 +15,27 @@ const aState = (overrides: Partial<UpdateState> = {}): UpdateState => ({
 });
 
 describe('decideUpdate', () => {
+  it("a save over someone else's newer change is refused, not undoing it (QA-A266)", () => {
+    const opened = new Date('2026-10-22T10:00:00.000Z');
+    const savedSince = new Date('2026-10-22T10:05:00.000Z');
+
+    expect(
+      decideUpdate(
+        aState({ updatedAt: savedSince }),
+        { title: 'X' },
+        now,
+        opened,
+      ),
+    ).toEqual({ ok: false, refusal: { code: 'EVENT_CHANGED_MEANWHILE' } });
+    expect(
+      decideUpdate(aState({ updatedAt: opened }), { title: 'X' }, now, opened),
+    ).toEqual({ ok: true, data: { title: 'X' } });
+    // an older client that sends nothing still saves, as before
+    expect(
+      decideUpdate(aState({ updatedAt: savedSince }), { title: 'X' }, now),
+    ).toEqual({ ok: true, data: { title: 'X' } });
+  });
+
   it('writes the changes as they are when the start stays', () => {
     expect(
       decideUpdate(aState(), { title: 'Deskovky ve středu' }, now),

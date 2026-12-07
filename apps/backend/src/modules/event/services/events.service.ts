@@ -169,6 +169,12 @@ const updateRefused = (refusal: UpdateRefusal): HttpException => {
     case 'INVALID_CAPACITY':
     case 'INVALID_END':
       return new BadRequestException([refusal.problem]);
+    case 'EVENT_CHANGED_MEANWHILE':
+      return new ConflictException({
+        code: refusal.code,
+        message:
+          'Akci mezitím upravil někdo jiný. Načti stránku znovu a své změny udělej ještě jednou.',
+      });
   }
 };
 
@@ -535,30 +541,36 @@ export class EventsService {
       now,
       { asModerator: true },
     );
-    const [participants, hiddenReason, saved, isOnWaitlist, nextEvents] =
-      await Promise.all([
-        canSeeParticipants(viewer)
-          ? this.eventRepository.findApprovedParticipants(event.id)
-          : null,
-        // only the superadmin gets a deactivated event, and why (review #380)
-        isAdmin && event.status === 'hidden'
-          ? this.eventRepository.findHideReason(event.id)
-          : null,
-        viewerId
-          ? this.eventRepository.isEventSaved(event.id, viewerId)
-          : false,
-        viewerId
-          ? this.eventRepository.isOnWaitlist(event.id, viewerId)
-          : false,
-        // „Příště“ (#548): for who went to it, once it is over; not its organizer
-        viewerId &&
-        viewer?.participation === 'approved' &&
-        !viewer.isOrganizer &&
-        event.status === 'published' &&
-        isEventOver(event, now)
-          ? this.findNextEvents([event], viewerId, now)
-          : null,
-      ]);
+    const [
+      participants,
+      hiddenReason,
+      hiddenGroup,
+      saved,
+      isOnWaitlist,
+      nextEvents,
+    ] = await Promise.all([
+      canSeeParticipants(viewer)
+        ? this.eventRepository.findApprovedParticipants(event.id)
+        : null,
+      // only the superadmin gets a deactivated event, and why (review #380)
+      isAdmin && event.status === 'hidden'
+        ? this.eventRepository.findHideReason(event.id)
+        : null,
+      // and whether its group is deactivated too: then only the group brings it back (review #706)
+      isAdmin && viewerId && event.status === 'hidden' && event.group
+        ? this.eventRepository.findGroupForEvent(event.group.id, viewerId)
+        : null,
+      viewerId ? this.eventRepository.isEventSaved(event.id, viewerId) : false,
+      viewerId ? this.eventRepository.isOnWaitlist(event.id, viewerId) : false,
+      // „Příště“ (#548): for who went to it, once it is over; not its organizer
+      viewerId &&
+      viewer?.participation === 'approved' &&
+      !viewer.isOrganizer &&
+      event.status === 'published' &&
+      isEventOver(event, now)
+        ? this.findNextEvents([event], viewerId, now)
+        : null,
+    ]);
     // someone who withdrew is simply not in
     const mine = viewer?.participation ?? null;
     const myParticipation = mine === 'withdrawn' ? null : mine;
@@ -573,6 +585,7 @@ export class EventsService {
       canEdit: canManageEvent(viewer) || isAdmin,
       canModerate: isAdmin,
       hiddenReason,
+      hiddenWithGroup: hiddenGroup?.status === 'hidden',
       saved,
       nextEvent: nextEvents?.get(event.id) ?? null,
     };
@@ -800,6 +813,7 @@ export class EventsService {
     userId: string,
     changes: EventChanges,
     now: Date = new Date(),
+    expectedUpdatedAt?: Date,
   ): Promise<EventDetailView> {
     const event = await this.getEventDetail(id, userId, now); // 404 or MEMBERS_ONLY first
     // the organizer, a group's admins and the superadmin (#308), by the same rules
@@ -829,7 +843,7 @@ export class EventsService {
         ? { ...others, emailOnJoin }
         : others;
     const decision = await this.eventRepository.updateEvent(id, (state) =>
-      decideUpdate(state, allowed, now),
+      decideUpdate(state, allowed, now, expectedUpdatedAt),
     );
     if (!decision) throw new NotFoundException('Akce neexistuje.');
     if (!decision.ok) throw updateRefused(decision.refusal);

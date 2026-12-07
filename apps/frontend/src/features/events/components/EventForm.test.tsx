@@ -1583,6 +1583,19 @@ describe("EventForm", () => {
       approvalMode: "approval" as const,
     }
 
+    it("a new time says the participants will hear of it, a new title doesn't (QA-A043)", async () => {
+      renderForm({ mode: "edit", initialValues: existing, approvedCount: 4 })
+      const notice = "Přihlášení (4) dostanou o změně upozornění."
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Název akce *" }), " a hry")
+      expect(screen.queryByText(notice)).toBeNull()
+
+      const start = screen.getByLabelText("Začátek *")
+      await userEvent.clear(start)
+      await userEvent.type(start, "19:30")
+      expect(screen.getByText(notice)).toBeInTheDocument()
+    })
+
     it("keeps the activity and the way of joining, and saves instead of publishing", () => {
       renderForm({ mode: "edit", initialValues: existing, approvedCount: 4 })
 

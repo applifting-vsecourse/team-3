@@ -3,7 +3,7 @@ import { ImagePlus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { IMAGE_ACCEPT, imageProblem, type ImageChange } from "@/lib/image"
+import { IMAGE_ACCEPT, imageProblem, prepareImage, type ImageChange } from "@/lib/image"
 
 /**
  * An event's or a group's own image in its form (#77): none (the activity's
@@ -90,11 +90,13 @@ export function ImageField({
       // the button is the control and opens it; `hidden`, not `sr-only`: the kit's `w-full`
       // beat its 1 px and the page scrolled sideways by the field's offset
       className="hidden"
-      onChange={(event) => {
-        const picked = event.target.files?.[0]
+      onChange={async (event) => {
+        const chosen = event.target.files?.[0]
         // the same file again must fire a change next time too
         event.target.value = ""
-        if (!picked) return
+        if (!chosen) return
+        // a big phone photo is shrunk here, not refused (QA-A193)
+        const picked = await prepareImage(chosen)
         const problem = imageProblem(picked)
         if (problem) onRefuse(problem)
         else onChange({ kind: "file", file: picked })
