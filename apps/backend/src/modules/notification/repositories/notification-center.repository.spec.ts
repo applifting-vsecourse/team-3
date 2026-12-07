@@ -47,11 +47,16 @@ describe('NotificationCenterRepository (#86)', () => {
       });
       expect(prisma.notification.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
+          // AND, not a spread: the visible rows' own OR (hidden events) must stay
           where: {
-            userId: 'u1',
-            OR: [
-              { createdAt: { lt: at } },
-              { createdAt: at, id: { lt: 'n7' } },
+            AND: [
+              { userId: 'u1' },
+              {
+                OR: [
+                  { createdAt: { lt: at } },
+                  { createdAt: at, id: { lt: 'n7' } },
+                ],
+              },
             ],
           },
           take: 51,
