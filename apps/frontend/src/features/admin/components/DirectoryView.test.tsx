@@ -188,6 +188,20 @@ describe("DirectoryView (#353)", () => {
     const panel = await screen.findByRole("complementary", { name: "Detail" })
     expect(await within(panel).findByRole("link", { name: "Detail akce" })).toBeInTheDocument()
     expect(within(panel).queryByRole("link", { name: "Profil organizátora" })).toBeNull()
+    expect(within(panel).getByText("Organizátor je zablokovaný.")).toBeInTheDocument()
+    responses["admin/events/e1"] = eventDetail
+  })
+
+  it("asks to restore a blocked organizer's event only after unblocking (review #676)", async () => {
+    responses["admin/events/e1"] = { ...eventDetail, status: "hidden", organizerBlocked: true }
+    await show({ typ: "akce", id: "e1" })
+
+    const panel = await screen.findByRole("complementary", { name: "Detail" })
+    expect(
+      await within(panel).findByText(
+        /Akci obnov, až ho odblokuješ, jinak ji nebude mít kdo spravovat/,
+      ),
+    ).toBeInTheDocument()
     responses["admin/events/e1"] = eventDetail
   })
 
