@@ -1,5 +1,6 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { mockDeep } from 'jest-mock-extended';
+import { buildActiveGroupsWhere } from './active-groups-where';
 import { GroupRepository } from './group.repository';
 
 describe('GroupRepository', () => {
@@ -1096,5 +1097,79 @@ describe('GroupRepository.findViewerMemberships (QA-05)', () => {
       new GroupRepository(prisma).findViewerMemberships([], 'u1'),
     ).resolves.toEqual(new Map());
     expect(prisma.groupMember.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('GroupRepository: findSimilarGroups (#361)', () => {
+  const place = { lat: 50.1, lng: 14.4 };
+  const row = (id: string, name: string): object => ({
+    id,
+    name,
+    type: 'public',
+    activity: {
+      id: 'a1',
+      slug: 'volejbal',
+      name: 'Volejbal',
+      category: { id: 'c1', slug: 'sport', name: 'Sport', icon: 'ball' },
+    },
+    locality: { id: 'l1', slug: 'praha-7', name: 'Praha 7' },
+    _count: { members: 3 },
+  });
+
+  it('looks among the catalog’s groups of the same activity, never the group itself', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.group.findUnique.mockResolvedValue({
+      id: 'g1',
+      activityId: 'a1',
+      localityId: 'l1',
+      locality: place,
+    } as never);
+    prisma.group.findMany.mockResolvedValueOnce([] as never);
+
+    await expect(
+      new GroupRepository(prisma).findSimilarGroups('g1'),
+    ).resolves.toEqual([]);
+
+    expect(prisma.group.findMany.mock.calls[0]?.[0]?.where).toEqual({
+      AND: [
+        buildActiveGroupsWhere({ activityIds: ['a1'] }),
+        { id: { not: 'g1' } },
+      ],
+    });
+  });
+
+  it('the same locality first, loaded in that order', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.group.findUnique.mockResolvedValue({
+      id: 'g1',
+      activityId: 'a1',
+      localityId: 'l1',
+      locality: place,
+    } as never);
+    prisma.group.findMany
+      .mockResolvedValueOnce([
+        {
+          id: 'daleko',
+          name: 'A',
+          localityId: 'l9',
+          locality: { lat: 49.2, lng: 16.6 },
+        },
+        { id: 'tady', name: 'B', localityId: 'l1', locality: place },
+      ] as never)
+      .mockResolvedValueOnce([row('daleko', 'A'), row('tady', 'B')] as never);
+
+    const groups = await new GroupRepository(prisma).findSimilarGroups('g1');
+
+    expect(groups?.map(({ id }) => id)).toEqual(['tady', 'daleko']);
+  });
+
+  it('an unknown group → null', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.group.findUnique.mockResolvedValue(null);
+
+    await expect(
+      new GroupRepository(prisma).findSimilarGroups('nope'),
+    ).resolves.toBeNull();
+    expect(prisma.group.findMany).not.toHaveBeenCalled();
   });
 });
