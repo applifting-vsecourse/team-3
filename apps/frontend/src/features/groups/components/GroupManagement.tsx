@@ -374,8 +374,8 @@ function RequestList({
             <DialogHeader>
               <DialogTitle>Schválit všechny žádosti?</DialogTitle>
               <DialogDescription>
-                Do skupiny se přidá {requests.length} lidí a každý dostane upozornění. Koho nechceš,
-                zamítni nejdřív zvlášť.
+                {joinCountSentence(requests.length)} Každý dostane upozornění. Koho nechceš, zamítni
+                nejdřív zvlášť.
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
@@ -706,3 +706,11 @@ const formatBlockedSince = (since: Date, now: Date = new Date()): string => {
     timeZone: "Europe/Prague",
   })
 }
+
+/** „Do skupiny se přidají 2 lidé.“ with the Czech plural (review #704). */
+export const joinCountSentence = (count: number): string =>
+  count === 1
+    ? "Do skupiny se přidá 1 člověk."
+    : count >= 2 && count <= 4
+      ? `Do skupiny se přidají ${count} lidé.`
+      : `Do skupiny se přidá ${count} lidí.`

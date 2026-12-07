@@ -17,13 +17,13 @@ export function OfflineBanner() {
   return (
     <p
       role="status"
-      className="sticky top-0 z-50 flex items-center justify-center gap-2 bg-foreground px-4 py-2 text-sm text-background"
+      className="flex items-center justify-center gap-2 bg-foreground px-4 py-2 text-sm text-background"
     >
       <WifiOff
         aria-hidden
         className="size-4"
       />
-      Nejsi připojený k internetu. Ukazujeme naposledy načtená data.
+      Chybí připojení k internetu. Ukazujeme naposledy načtená data.
     </p>
   )
 }

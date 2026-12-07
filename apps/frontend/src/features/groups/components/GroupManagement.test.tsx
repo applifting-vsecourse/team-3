@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { renderWithRouter } from "@/test/renderWithRouter"
 import { stubResizableWindow } from "@/test/stubResizableWindow"
 
-import { GroupManagement } from "@/features/groups/components/GroupManagement"
+import { GroupManagement, joinCountSentence } from "@/features/groups/components/GroupManagement"
 
 const { api, toast } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn() },
@@ -304,7 +304,7 @@ describe("GroupManagement", () => {
 
     await user.click(await screen.findByRole("button", { name: "Schválit všechny (2)" }))
     const dialog = await screen.findByRole("dialog", { name: "Schválit všechny žádosti?" })
-    expect(dialog).toHaveTextContent("Do skupiny se přidá 2 lidí")
+    expect(dialog).toHaveTextContent("Do skupiny se přidají 2 lidé.")
     await user.click(within(dialog).getByRole("button", { name: "Schválit všechny" }))
 
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
@@ -531,5 +531,15 @@ describe("GroupManagement", () => {
 
     expect(await screen.findByRole("tab", { name: "Žádosti (2)" })).toBeInTheDocument()
     expect(screen.queryByText("Jak to půjde dál")).not.toBeInTheDocument()
+  })
+})
+
+describe("joinCountSentence (review #704)", () => {
+  it.each([
+    [1, "Do skupiny se přidá 1 člověk."],
+    [3, "Do skupiny se přidají 3 lidé."],
+    [5, "Do skupiny se přidá 5 lidí."],
+  ])("%i", (count, sentence) => {
+    expect(joinCountSentence(count)).toBe(sentence)
   })
 })

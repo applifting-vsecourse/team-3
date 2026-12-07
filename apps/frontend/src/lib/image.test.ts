@@ -69,6 +69,29 @@ describe("prepareImage: a big phone photo is shrunk, not refused (QA-A193)", () 
     vi.unstubAllGlobals()
   })
 
+  it("a big PNG stays transparent: it is asked for as WebP, never JPEG (review #704)", async () => {
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(() => Promise.resolve({ width: 6000, height: 3000, close: vi.fn() })),
+    )
+    const getContext = vi
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue({ drawImage: vi.fn() } as never)
+    const toBlob = vi
+      .spyOn(HTMLCanvasElement.prototype, "toBlob")
+      .mockImplementation((done, type) => done(new Blob(["x"], { type })))
+    const poster = new File([new Uint8Array(9 * 1024 * 1024)], "plakat.png", { type: "image/png" })
+
+    const shrunk = await prepareImage(poster)
+
+    expect(toBlob).toHaveBeenCalledWith(expect.any(Function), "image/webp", 0.85)
+    expect(shrunk.type).toBe("image/webp")
+    expect(shrunk.name).toBe("plakat.webp")
+    getContext.mockRestore()
+    toBlob.mockRestore()
+    vi.unstubAllGlobals()
+  })
+
   it("keeps a small photo, and any file where the browser can't shrink it", async () => {
     vi.stubGlobal(
       "createImageBitmap",

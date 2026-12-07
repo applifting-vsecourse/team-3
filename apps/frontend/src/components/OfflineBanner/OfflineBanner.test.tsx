@@ -13,7 +13,7 @@ describe("OfflineBanner (QA-A083)", () => {
 
     act(() => onlineManager.setOnline(false))
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Nejsi připojený k internetu. Ukazujeme naposledy načtená data.",
+      "Chybí připojení k internetu. Ukazujeme naposledy načtená data.",
     )
 
     act(() => onlineManager.setOnline(true))

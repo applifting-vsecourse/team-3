@@ -29,7 +29,7 @@ export const IMAGE_SHRINK_EDGE = 2400
 
 /**
  * A phone's photo as the upload takes it (QA-A193): a 48–50 Mpx picture of 8–15 MB is shrunk
- * here to 2400 px on its longer edge (JPEG 0.85), as Luma does, instead of „Nahraj nejvýš 5 MB“
+ * here to 2400 px on its longer edge (JPEG 0.85, a PNG or WebP as WebP), as Luma does, instead of „Nahraj nejvýš 5 MB“
  * the user has nothing on the phone to act on. The server still resizes to 1600 px and keeps its
  * own limits. The file as it was where the browser can't do it (no createImageBitmap or canvas),
  * for a type that isn't a picture, and for one already small enough.
@@ -55,11 +55,16 @@ export async function prepareImage(file: File): Promise<File> {
     }
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     bitmap.close()
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", 0.85),
-    )
+    // a PNG or WebP may be transparent (a poster, a group's logo): WebP keeps that, JPEG would
+    // paint it black (review #704); a browser that can't encode WebP gives PNG, named so
+    const type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp"
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85))
     if (!blob) return file
-    return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.jpg`, { type: "image/jpeg" })
+    const extension = { "image/jpeg": "jpg", "image/webp": "webp", "image/png": "png" }[blob.type]
+    if (!extension) return file
+    return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.${extension}`, {
+      type: blob.type,
+    })
   } catch {
     // a picture the browser can't decode: the API says why
     return file
