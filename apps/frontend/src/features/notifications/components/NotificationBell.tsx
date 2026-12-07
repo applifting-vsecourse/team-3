@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router"
 import { Bell } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import { MoreLink } from "@/components/HomeSection/HomeSection"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
@@ -15,7 +16,8 @@ import { bellLabel, unreadBadge } from "@/features/notifications/lib/notificatio
 /**
  * The bell in the header (#86, Figma Zvonek, C-07b, C-07d): in the lime badge the number of
  * unread upozornění that wait for the user (#596: a request, a freed place — not news), „9+“
- * over 9. On a phone it leads to /upozorneni (C-07); on desktop it opens the panel under it.
+ * over 9. On a phone it leads to /upozorneni (C-07); on desktop it opens the panel under it, whose
+ * „Všechna upozornění“ leads there too: the page has the older ones (#596), the panel only the newest.
  * The number is asked for every minute and on returning to the tab.
  */
 export function NotificationBell({ viewerId }: { viewerId: string }) {
@@ -91,6 +93,14 @@ export function NotificationBell({ viewerId }: { viewerId: string }) {
                 onNavigate={() => setIsOpen(false)}
               />
             ) : null}
+          </div>
+          {/* the history is on the page only (#596): without this a desktop never gets to it */}
+          <div className="px-4 pt-1 pb-3">
+            <MoreLink
+              label="Všechna upozornění"
+              link={{ to: ROUTES.notifications }}
+              onClick={() => setIsOpen(false)}
+            />
           </div>
         </PopoverContent>
       </Popover>

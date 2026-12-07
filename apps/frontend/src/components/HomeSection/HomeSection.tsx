@@ -92,10 +92,16 @@ export function HomeSection({
 type MoreLinkProps = { label: string; link: LinkProps }
 
 /** „Zobrazit všechny →“ (Figma Label/Large): beside the heading on desktop, under the cards on a phone. */
-export function MoreLink({ label, link, className }: MoreLinkProps & { className?: string }) {
+export function MoreLink({
+  label,
+  link,
+  className,
+  onClick,
+}: MoreLinkProps & { className?: string; onClick?: () => void }) {
   return (
     <Link
       {...link}
+      onClick={onClick}
       className={cn(
         "self-start rounded-lg text-body font-semibold text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring",
         className,

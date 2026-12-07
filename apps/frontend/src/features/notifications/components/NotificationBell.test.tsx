@@ -87,6 +87,17 @@ describe("NotificationBell (#86, Figma Zvonek)", () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("notifications/read-all"))
   })
 
+  it("the panel leads to /upozorneni, where the older ones are, and closes (#596)", async () => {
+    answer(1)
+    await show()
+
+    await userEvent.click(await screen.findByRole("button", { name: "Upozornění, 1 čeká na tebe" }))
+    const all = await screen.findByRole("link", { name: /Všechna upozornění/ })
+    expect(all).toHaveAttribute("href", "/upozorneni")
+    await userEvent.click(all)
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Upozornění" })).toBeNull())
+  })
+
   it("opening the panel brings the bell's number up to the list's (review #398)", async () => {
     api.get.mockImplementation((path: string) =>
       asJson(
