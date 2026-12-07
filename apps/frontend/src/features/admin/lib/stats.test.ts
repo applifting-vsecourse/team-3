@@ -32,10 +32,7 @@ describe("Statistiky texts (#353, Figma S-03)", () => {
   it("the open reports: on how many targets, the oldest", () => {
     const now = new Date("2026-12-09T12:00:00Z")
     expect(
-      openReportsLine(
-        { count: 9, targets: 6, oldestAt: new Date("2026-12-05T10:00:00Z") },
-        now,
-      ),
+      openReportsLine({ count: 9, targets: 6, oldestAt: new Date("2026-12-05T10:00:00Z") }, now),
     ).toBe("na 6 cílech · nejstarší 4 dny")
     expect(
       openReportsLine({ count: 1, targets: 1, oldestAt: new Date("2026-12-09T08:00:00Z") }, now),

@@ -115,7 +115,7 @@ function ManageGroupPage() {
       ) : null}
       <div className={cn(PAGE, "gap-4")}>
         {isManaging || (isGroupPending && !isDesktop) ? null : <BackLink {...back} />}
-        {(group !== undefined && group.status !== "active") ? (
+        {group !== undefined && group.status !== "active" ? (
           <InactiveGroupNotice />
         ) : group && !isAdmin ? (
           <AdminOnlyNotice

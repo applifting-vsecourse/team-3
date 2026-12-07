@@ -95,7 +95,14 @@ export type GroupsPage = z.infer<typeof groupsPageSchema>
 
 const historyEntrySchema = z.object({
   id: z.string(),
-  type: z.enum(["block_user", "hide_event", "hide_group", "delete_event", "delete_rating", "dismiss_reports"]),
+  type: z.enum([
+    "block_user",
+    "hide_event",
+    "hide_group",
+    "delete_event",
+    "delete_rating",
+    "dismiss_reports",
+  ]),
   targetType: z.string(),
   targetId: z.string(),
   targetLabel: z.string().nullable(),

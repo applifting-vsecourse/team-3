@@ -98,7 +98,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
           {copy.note && isAdmin && group?.status === "active" ? (
             <p className="text-sm text-muted-foreground">{copy.note}</p>
           ) : null}
-          {(group !== undefined && group.status !== "active") ? (
+          {group !== undefined && group.status !== "active" ? (
             <InactiveGroupNotice />
           ) : catalog && group && !isAdmin ? (
             <AdminOnlyNotice groupId={groupId} />

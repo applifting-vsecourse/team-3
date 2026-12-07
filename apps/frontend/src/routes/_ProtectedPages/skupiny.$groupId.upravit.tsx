@@ -55,7 +55,7 @@ function EditGroupPage() {
       />
       <div className={cn(PAGE, "gap-4")}>
         <div className={FORM}>
-          {(group !== undefined && group.status !== "active") ? (
+          {group !== undefined && group.status !== "active" ? (
             <InactiveGroupNotice />
           ) : catalog && group && !isAdmin ? (
             <AdminOnlyNotice groupId={groupId} />

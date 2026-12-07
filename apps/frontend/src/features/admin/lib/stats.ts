@@ -55,10 +55,16 @@ export function usersLine({ total, blocked }: AdminStats["newUsers"]): string {
 /** „6 deaktivací · 3 blokace · 5 zamítnutí“, only the kinds there were. */
 export function decisionsLine(d: AdminStats["decisions"]): string {
   return [
-    d.deactivations > 0 ? countLabel(d.deactivations, ["deaktivace", "deaktivace", "deaktivací"]) : null,
+    d.deactivations > 0
+      ? countLabel(d.deactivations, ["deaktivace", "deaktivace", "deaktivací"])
+      : null,
     d.blocks > 0 ? countLabel(d.blocks, ["blokace", "blokace", "blokací"]) : null,
     d.deletedRatings > 0
-      ? countLabel(d.deletedRatings, ["smazané hodnocení", "smazaná hodnocení", "smazaných hodnocení"])
+      ? countLabel(d.deletedRatings, [
+          "smazané hodnocení",
+          "smazaná hodnocení",
+          "smazaných hodnocení",
+        ])
       : null,
     d.dismissals > 0 ? countLabel(d.dismissals, ["zamítnutí", "zamítnutí", "zamítnutí"]) : null,
   ]
