@@ -37,14 +37,14 @@ describe("EmailPreferences (PO-13)", () => {
     vi.clearAllMocks()
   })
 
-  it("with the paid plan on: „Propagované akce v okolí“ too, saved on its own (#104)", async () => {
+  it("with the paid plan on: „Promované akce v okolí“ too, saved on its own (#104)", async () => {
     const user = userEvent.setup()
     api.get.mockReturnValue(asJson({ ...allOn, emailRecommendations: true }))
     api.patch.mockReturnValue(asJson({ ...allOn, emailRecommendations: false }))
     show(true)
 
     const recommendations = await screen.findByRole("switch", {
-      name: "Propagované akce v okolí (nejvýš jednou týdně)",
+      name: "Promované akce v okolí (nejvýš jednou týdně)",
     })
     expect(recommendations).toBeChecked()
     expect(screen.getAllByRole("switch")).toHaveLength(5)

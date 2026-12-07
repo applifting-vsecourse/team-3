@@ -116,7 +116,7 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     const card = within(dialog).getByRole("region", { name: "Tarif Plus" })
     expect(card).toHaveTextContent(/99\sKč\s+měsíčně/)
     expect(within(card).getByText("Až 50 nových lidí denně v Najdi parťáka")).toBeVisible()
-    expect(within(card).getByText("Další topování za 49 Kč, propagace za 199 Kč")).toBeVisible()
+    expect(within(card).getByText("Další topování za 49 Kč, promování za 199 Kč")).toBeVisible()
     expect(within(dialog).getByRole("link", { name: "Všechny tarify" })).toHaveAttribute(
       "href",
       "/tarify",
@@ -137,7 +137,7 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     // the page refreshes only once the dialog closes: its refresh would remove „Zaplaceno“
     expect(onPaid).not.toHaveBeenCalled()
     expect(
-      screen.getByText("Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 propagace."),
+      screen.getByText("Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 promování."),
     ).toBeVisible()
 
     await userEvent.click(screen.getByRole("button", { name: "Hledat dál" }))

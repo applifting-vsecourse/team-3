@@ -124,10 +124,10 @@ describe("premium copy (#354, #69)", () => {
 
 describe("promotion copy (#104)", () => {
   it.each([
-    [0, "Žádná propagace ti nezbývá"],
-    [1, "Zbývá 1 propagace"],
-    [2, "Zbývají 2 propagace"],
-    [5, "Zbývá 5 propagací"],
+    [0, "Žádné promování ti nezbývá"],
+    [1, "Zbývá 1 promování"],
+    [2, "Zbývají 2 promování"],
+    [5, "Zbývá 5 promování"],
   ])("%i: „%s“", (total, label) => {
     expect(promotionsLeftLabel(total)).toBe(label)
   })

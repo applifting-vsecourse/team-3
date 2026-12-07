@@ -161,11 +161,11 @@ describe("PaymentPage: the simulated payment (#354)", () => {
   it("pays for one promotion (#104)", async () => {
     confirm = () => paid("promotion")
     await renderPage({ product: "promotion" })
-    expect(await screen.findByRole("heading", { name: "1 propagace akce" })).toBeVisible()
+    expect(await screen.findByRole("heading", { name: "1 promování akce" })).toBeVisible()
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 99/ }))
 
-    expect(await screen.findByText("Zbývá 1 propagace.")).toBeVisible()
+    expect(await screen.findByText("Zbývá 1 promování.")).toBeVisible()
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "promotion" } })
   })
 
@@ -176,7 +176,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99 Kč" }))
 
     expect(
-      await screen.findByText("Plus máš do 29. 12. 2026. Zbývají 3 topování. Zbývá 1 propagace."),
+      await screen.findByText("Plus máš do 29. 12. 2026. Zbývají 3 topování. Zbývá 1 promování."),
     ).toBeVisible()
     expect(screen.getByRole("link", { name: "Zpět na profil" })).toHaveAttribute("href", "/profil")
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
@@ -195,7 +195,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Zaplatit 990\u00a0Kč" }))
 
     expect(
-      await screen.findByText("Plus máš do 29. 11. 2027. Zbývají 3 topování. Zbývá 1 propagace."),
+      await screen.findByText("Plus máš do 29. 11. 2027. Zbývají 3 topování. Zbývá 1 promování."),
     ).toBeVisible()
     expect(screen.getByText(/Potvrzení ti pošleme e-mailem/)).toBeVisible()
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus_year" } })

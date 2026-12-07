@@ -97,7 +97,7 @@ export function PlanSummary({ status }: { status: PremiumStatus }) {
       ) : null}
       {isPlus ? null : (
         <p className="text-sm text-muted-foreground">
-          S Plus máš {perMonth} topování akcí a propagaci každý měsíc, akce skupiny jen pro členy a
+          S Plus máš {perMonth} topování akcí a promování každý měsíc, akce skupiny jen pro členy a
           víc lidí denně v Najdi parťáka.
         </p>
       )}

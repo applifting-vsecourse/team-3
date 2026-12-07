@@ -7,7 +7,7 @@ export const PRODUCT_NAMES: Record<Product, string> = {
   plus: 'Tarif Plus na měsíc',
   plus_year: 'Tarif Plus na rok',
   topping: '1 topování akce',
-  promotion: '1 propagace akce',
+  promotion: '1 promování akce',
 };
 
 const dayOf = new Intl.DateTimeFormat('cs-CZ', {
@@ -36,7 +36,7 @@ const nextStepOf = (product: Product): string =>
   product === 'topping'
     ? 'Topování použiješ v detailu své akce, kdy budeš chtít. Nepropadá.'
     : product === 'promotion'
-      ? 'Propagaci použiješ v detailu své akce, kdy budeš chtít. Nepropadá.'
+      ? 'Promování použiješ v detailu své akce, kdy budeš chtít. Nepropadá.'
       : 'Plus se sám neobnoví. Až bude končit, můžeš ho prodloužit v profilu.';
 
 /**

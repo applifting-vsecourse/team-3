@@ -28,7 +28,7 @@ import {
 } from './dto/premium.dto';
 import { PremiumEnabledGuard } from './premium-enabled.guard';
 
-/** „Propagovat akci“ (#104): only the organizer, from the event's detail, beside topping. */
+/** „Promovat akci“ (#104): only the organizer, from the event's detail, beside topping. */
 @ApiTags('premium')
 @Controller('events/:eventId/promotion')
 @ApiCookieAuth()
@@ -57,7 +57,7 @@ export class PromotionsController {
   @HttpCode(200)
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiOperation({
-    summary: `Promote the event with one promotion (the plan’s first): for ${PROMOTION_DAYS} days, at most until it starts, „Propagováno“ on the home page of people with its activity in their interests living within ${PROMOTION_RADIUS_KM} km, who also get one upozornění (and an e-mail at most once a week) from the scheduler`,
+    summary: `Promote the event with one promotion (the plan’s first): for ${PROMOTION_DAYS} days, at most until it starts, „Promováno“ on the home page of people with its activity in their interests living within ${PROMOTION_RADIUS_KM} km, who also get one upozornění (and an e-mail at most once a week) from the scheduler`,
   })
   @ApiResponse({ status: 200, type: PromotedResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })

@@ -18,7 +18,7 @@ export type PaymentSearch = z.infer<typeof paymentSearchSchema>
  */
 export const eventDetailSearchSchema = z.object({
   topovat: z.literal(1).optional().catch(undefined),
-  /** The same dialog on its promotion tab (#104): the e-mail's „Propagovat akci“ (#405). */
+  /** The same dialog on its promotion tab (#104): the e-mail's „Promovat akci“ (#405). */
   propagovat: z.literal(1).optional().catch(undefined),
   /** Just published (N26): the detail opens „Akce je venku“; the form's redirect sets it. */
   zverejneno: z.literal(1).optional().catch(undefined),

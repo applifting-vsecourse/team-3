@@ -31,7 +31,7 @@ const TITLES: Record<Product, string> = {
   plus: "Pořídit Plus",
   plus_year: "Pořídit Plus",
   topping: "Koupit topování",
-  promotion: "Koupit propagaci",
+  promotion: "Koupit promování",
 }
 
 type PaymentStepProps = {

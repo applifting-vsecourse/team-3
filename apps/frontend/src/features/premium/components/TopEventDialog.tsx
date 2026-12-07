@@ -67,8 +67,8 @@ type TopEventDialogProps = {
 /**
  * „Zviditelnit akci“ (#69, #104, PO 29. 11.): only on the event's detail, only for its organizer
  * (the page decides). One button, one dialog with two tabs, so promoting never becomes a second
- * big call to action: „Propagovat“ (shown to the people with the same interest near, #104) and
- * „Topovat“ (on top of the list, #69). An event missing people opens on „Propagovat“. Topping: with a topping left „Použít 1 ze 3 topování? Akce
+ * big call to action: „Promovat“ (shown to the people with the same interest near, #104) and
+ * „Topovat“ (on top of the list, #69). An event missing people opens on „Promovat“. Topping: with a topping left „Použít 1 ze 3 topování? Akce
  * bude nahoře do …“ and Potvrdit / Zrušit; without one the way to Plus or to one topping, paid
  * for right here (PurchaseSteps, PO 7. 12.): while buying the tabs step aside, so switching
  * them can't drop a payment, and after it the tab it started from comes back. The kit's Dialog
@@ -104,12 +104,12 @@ export function TopEventDialog({
   const tabs: { value: VisibilityTab; label: string }[] =
     defaultTab === "promotion"
       ? [
-          { value: "promotion", label: "Propagovat" },
+          { value: "promotion", label: "Promovat" },
           { value: "topping", label: "Topovat" },
         ]
       : [
           { value: "topping", label: "Topovat" },
-          { value: "promotion", label: "Propagovat" },
+          { value: "promotion", label: "Promovat" },
         ]
   return (
     <Dialog
@@ -178,7 +178,7 @@ function VisibilityTabs({
         onStepChange={setPurchase}
         context={tab}
         eventId={eventId}
-        continueLabel={tab === "promotion" ? "Propagovat akci" : "Topovat akci"}
+        continueLabel={tab === "promotion" ? "Promovat akci" : "Topovat akci"}
         onContinue={() => setPurchase(null)}
       />
     )

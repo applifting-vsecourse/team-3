@@ -140,7 +140,7 @@ export const PRODUCT_NAMES: Record<Product, string> = {
   plus: "Tarif Plus na měsíc",
   plus_year: "Tarif Plus na rok",
   topping: "1 topování akce",
-  promotion: "1 propagace akce",
+  promotion: "1 promování akce",
 }
 
 /** The search value of /platba for each product, in Czech as the app's URLs are. */
@@ -159,25 +159,25 @@ export const productFromSearch = (value: string): Product =>
  * words in the dialog, on /tarify and /platba.
  */
 export const promotionWhoSentence = (radiusKm: number): string =>
-  `Ukážeme ji se štítkem „Propagováno“ lidem, kteří mají její aktivitu v zájmech a bydlí do ${radiusKm} km, a jednou jim o ní dáme vědět`
+  `Ukážeme ji se štítkem „Promováno“ lidem, kteří mají její aktivitu v zájmech a bydlí do ${radiusKm} km, a jednou jim o ní dáme vědět`
 
-/** „Akce bude propagovaná do 6. 12. v 18:00.“ */
+/** „Akce bude promovaná do 6. 12. v 18:00.“ */
 export const promotionUntilSentence = (endsAt: Date): string =>
-  `Akce bude propagovaná do ${formatToppingEnd(endsAt)}.`
+  `Akce bude promovaná do ${formatToppingEnd(endsAt)}.`
 
-/** The dialog's question: „Použít propagaci z Plus?“ or the bought ones. */
+/** The dialog's question: „Použít promování z Plus?“ or the bought ones. */
 export const promotionQuestion = (total: number): string =>
-  total === 1 ? "Použít tvoji poslední propagaci?" : `Použít 1 ${zOrZe(total)} ${total} propagací?`
+  total === 1 ? "Použít tvoje poslední promování?" : `Použít 1 ${zOrZe(total)} ${total} promování?`
 
-/** „Zbývá 1 propagace“, „Zbývají 2 propagace“, „Zbývá 5 propagací“, „Žádná propagace ti nezbývá“. */
+/** „Zbývá 1 promování“, „Zbývají 2 promování“, „Zbývá 5 promování“, „Žádné promování ti nezbývá“. */
 export const promotionsLeftLabel = (total: number): string => {
-  if (total === 0) return "Žádná propagace ti nezbývá"
-  if (total === 1) return "Zbývá 1 propagace"
-  return total <= 4 ? `Zbývají ${total} propagace` : `Zbývá ${total} propagací`
+  if (total === 0) return "Žádné promování ti nezbývá"
+  if (total === 1) return "Zbývá 1 promování"
+  return total <= 4 ? `Zbývají ${total} promování` : `Zbývá ${total} promování`
 }
 
 /**
- * After paying, what the purchase gave: „Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 propagace.“ The same
+ * After paying, what the purchase gave: „Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 promování.“ The same
  * words on /platba and in the HobbyHub Plus dialog.
  */
 export const paidSentence = (product: Product, premium: PremiumStatus): string =>
@@ -187,9 +187,8 @@ export const paidSentence = (product: Product, premium: PremiumStatus): string =
       ? `${promotionsLeftLabel(premium.promotions.total)}.`
       : `${toppingsLeftLabel(premium.toppings.total)}.`
 
-/** „1 propagace“ (or „1 propagaci“ as an object), „2 propagace“, „5 propagací“. */
-const promotionsCount = (count: number, one: "propagace" | "propagaci"): string =>
-  `${count} ${count === 1 ? one : count >= 2 && count <= 4 ? "propagace" : "propagací"}`
+/** „1 promování“, „2 promování“, „5 promování“: the word doesn't change with the count. */
+const promotionsCount = (count: number): string => `${count} promování`
 
 /** Where the HobbyHub Plus dialog was opened from (Figma T-04): its first sentence follows it. */
 export type PlusDialogContext = "topping" | "promotion" | "membersOnly" | "partners"
@@ -203,7 +202,7 @@ export const plusIntroSentence = (context: PlusDialogContext, plans: Plans): str
     case "topping":
       return `S Plus máš ${plans.plusToppingsPerMonth} topování každý měsíc v ceně.`
     case "promotion":
-      return `S Plus máš ${promotionsCount(plans.plusPromotionsPerMonth, "propagaci")} každý měsíc v ceně.`
+      return `S Plus máš ${promotionsCount(plans.plusPromotionsPerMonth)} každý měsíc v ceně.`
     case "membersOnly":
       return "S Plus můžeš pořádat akce jen pro členy skupiny."
     case "partners":
@@ -222,7 +221,7 @@ export const plusDialogPoints = (plans: Plans): PlusPoint[] => [
   { id: "toppings", text: `${plans.plusToppingsPerMonth} topování každý měsíc v ceně` },
   {
     id: "promotions",
-    text: `${promotionsCount(plans.plusPromotionsPerMonth, "propagace")} každý měsíc v ceně`,
+    text: `${promotionsCount(plans.plusPromotionsPerMonth)} každý měsíc v ceně`,
   },
   { id: "membersOnly", text: "Akce skupiny jen pro členy" },
   {
@@ -231,6 +230,6 @@ export const plusDialogPoints = (plans: Plans): PlusPoint[] => [
   },
   {
     id: "extras",
-    text: `Další topování za ${formatPrice(plans.prices.topping)}, propagace za ${formatPrice(plans.prices.promotion)}`,
+    text: `Další topování za ${formatPrice(plans.prices.topping)}, promování za ${formatPrice(plans.prices.promotion)}`,
   },
 ]

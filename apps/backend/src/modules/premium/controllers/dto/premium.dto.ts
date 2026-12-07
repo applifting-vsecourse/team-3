@@ -133,7 +133,7 @@ export class CreatePaymentDto {
     description:
       'A month of Plus, a year of Plus, one topping or one promotion (#104)',
   })
-  @IsIn(PRODUCTS, { message: 'Vyber Plus, topování, nebo propagaci.' })
+  @IsIn(PRODUCTS, { message: 'Vyber Plus, topování, nebo promování.' })
   product!: Product;
 
   @ApiPropertyOptional({

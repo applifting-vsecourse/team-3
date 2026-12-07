@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { PageBand } from "@/components/PageBand/PageBand"
@@ -5,26 +6,47 @@ import { Seo } from "@/components/Seo"
 import { PAGE } from "@/lib/pageLayout"
 
 import { isSuperadmin } from "@/features/admin/api/adminApi"
-import { AdminOverviewPage } from "@/features/admin/components/AdminOverviewPage"
+import { adminOpenReportsQueryOptions } from "@/features/admin/api/directoryApi"
+import { reportQueueQueryOptions } from "@/features/admin/api/reportQueueApi"
+import { AdminPage } from "@/features/admin/components/AdminPage"
+import { ReportQueue } from "@/features/admin/components/ReportQueue"
+import {
+  bandLine,
+  queueParams,
+  reportQueueSearchSchema,
+  type ReportQueueSearch,
+} from "@/features/admin/lib/reportQueue"
 import { useSession } from "@/features/auth/hooks/useSession"
+
+import { DismissSelectedDecision, ReportDecisions } from "./-sprava/ReportDecisions"
 
 export const Route = createFileRoute("/_ProtectedPages/sprava")({
   component: AdminRoute,
+  validateSearch: reportQueueSearchSchema,
 })
 
-/** „Správa HobbyHubu“ (PO 26. 11.): only for the superadmin; the API refuses anyone else too. */
+/**
+ * „Správa HobbyHubu“ › Nahlášení (#71, Adela's design approved by the PO): only for the
+ * superadmin; the API refuses anyone else too. The decisions come from here: the events feature
+ * has the deactivation and the reason dialog, `features/admin` the rest.
+ */
 function AdminRoute() {
   const { user } = useSession()
+  const search = Route.useSearch()
   return (
     <>
       <Seo title="Správa HobbyHubu" />
       {user && isSuperadmin(user) ? (
-        <AdminOverviewPage viewerId={user.id} />
+        <AdminReportsPage
+          viewerId={user.id}
+          search={search}
+        />
       ) : (
         <>
           <PageBand
             variant="section"
             title="Správa HobbyHubu"
+            hasCornerMotif={false}
           />
           <div className={PAGE}>
             <p className="text-muted-foreground">Sem má přístup jen správce HobbyHubu.</p>
@@ -32,5 +54,42 @@ function AdminRoute() {
         </>
       )}
     </>
+  )
+}
+
+function AdminReportsPage({ viewerId, search }: { viewerId: string; search: ReportQueueSearch }) {
+  const openReports = useQuery(adminOpenReportsQueryOptions(viewerId))
+  // the band counts the open ones of every type; the queue's own query has them
+  const queue = useQuery(reportQueueQueryOptions(viewerId, queueParams(search)))
+  return (
+    <AdminPage
+      tab="nahlaseni"
+      description={
+        search.stav === "historie"
+          ? // Figma S-01hd
+            "Každý zásah: kdo, kdy, proč a jestli platí."
+          : queue.data
+            ? bandLine(queue.data.open, new Date())
+            : "Co lidé nahlásili."
+      }
+      openReports={openReports.data}
+    >
+      <ReportQueue
+        viewerId={viewerId}
+        search={search}
+        decisions={(target) => (
+          <ReportDecisions
+            target={target}
+            viewerId={viewerId}
+          />
+        )}
+        dismissSelected={(picked, onDone) => (
+          <DismissSelectedDecision
+            picked={picked}
+            onDone={onDone}
+          />
+        )}
+      />
+    </AdminPage>
   )
 }
