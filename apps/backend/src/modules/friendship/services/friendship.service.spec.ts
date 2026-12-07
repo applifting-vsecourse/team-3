@@ -95,7 +95,7 @@ describe('FriendshipService.request („Přidat do přátel“, #307)', () => {
     const { limits, premium, service } = setup();
     Object.defineProperty(premium, 'isEnabled', { get: () => true });
 
-    await service.request(A, B, now, 'deck');
+    await service.request(A, B, now, { source: 'deck' });
     expect(limits.limited).toHaveBeenCalledWith(
       A,
       B,
@@ -107,7 +107,7 @@ describe('FriendshipService.request („Přidat do přátel“, #307)', () => {
     );
 
     premium.planOf.mockResolvedValue('plus');
-    await service.request(A, B, now, 'deck');
+    await service.request(A, B, now, { source: 'deck' });
     expect(limits.limited).toHaveBeenLastCalledWith(
       A,
       B,
@@ -123,7 +123,7 @@ describe('FriendshipService.request („Přidat do přátel“, #307)', () => {
     const { limits, premium, service } = setup();
     Object.defineProperty(premium, 'isEnabled', { get: () => false });
 
-    await service.request(A, B, now, 'deck');
+    await service.request(A, B, now, { source: 'deck' });
     expect(limits.limited).toHaveBeenCalledWith(
       A,
       B,
@@ -435,5 +435,53 @@ describe('FriendshipService.state and lists', () => {
       outgoing: [],
     });
     expect(repository.list).toHaveBeenCalledWith(A);
+  });
+});
+
+describe('what the button meant (QA-A108, QA-A109)', () => {
+  it('„Přijmout“ on a request withdrawn meanwhile is 409 NO_REQUEST, no request of mine goes out', async () => {
+    const { repository, limits, notifications, service } = setup();
+    repository.findPair.mockResolvedValue(null);
+
+    expect(await code(service.request(B, A, now, { intent: 'accept' }))).toBe(
+      'NO_REQUEST',
+    );
+    expect(limits.limited).not.toHaveBeenCalled();
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('„Přijmout“ on a waiting request accepts it', async () => {
+    const { repository, service } = setup();
+    repository.findPair.mockResolvedValue(fromAtoB('pending'));
+    repository.accept.mockResolvedValue(true);
+
+    await expect(
+      service.request(B, A, now, { intent: 'accept' }),
+    ).resolves.toBe('friends');
+  });
+
+  it('„Zrušit žádost“ on a request accepted meanwhile is 409 ALREADY_FRIENDS, the friendship stays', async () => {
+    const { repository, service } = setup();
+    repository.findPair.mockResolvedValue(fromAtoB('accepted'));
+
+    expect(await code(service.remove(A, B, 'cancel'))).toBe('ALREADY_FRIENDS');
+    expect(repository.remove).not.toHaveBeenCalled();
+  });
+
+  it('„Zrušit žádost“ on my waiting request cancels it', async () => {
+    const { repository, service } = setup();
+    repository.findPair.mockResolvedValue(fromAtoB('pending'));
+    repository.remove.mockResolvedValue(true);
+
+    await expect(service.remove(A, B, 'cancel')).resolves.toBe('none');
+    expect(repository.remove).toHaveBeenCalledWith(A, B, 'cancel');
+  });
+
+  it('„Odebrat z přátel“ where only my request waits removes nothing', async () => {
+    const { repository, service } = setup();
+    repository.findPair.mockResolvedValue(fromAtoB('pending'));
+
+    expect(await code(service.remove(A, B, 'unfriend'))).toBe('NO_FRIENDSHIP');
+    expect(repository.remove).not.toHaveBeenCalled();
   });
 });

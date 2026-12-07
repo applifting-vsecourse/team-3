@@ -162,12 +162,9 @@ export class PartnerService {
     otherId: string,
     now: Date = new Date(),
   ): Promise<PartnerRequestResult> {
-    const state = await this.friendships.request(
-      viewerId,
-      otherId,
-      now,
-      'deck',
-    );
+    const state = await this.friendships.request(viewerId, otherId, now, {
+      source: 'deck',
+    });
     return {
       state,
       limit: await this.friendships.requestLimit(viewerId, now, 'deck'),

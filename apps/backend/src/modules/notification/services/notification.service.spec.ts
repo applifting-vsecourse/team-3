@@ -59,6 +59,7 @@ const setup = (): {
   const repository = mock<NotificationRepository>();
   repository.findEvent.mockResolvedValue(event);
   repository.findRecipients.mockResolvedValue([]);
+  repository.findEventManagers.mockResolvedValue([]);
   repository.findAudience.mockResolvedValue([]);
   repository.takeCancelledWaitlist.mockResolvedValue([]);
   repository.findPersonNames.mockResolvedValue({
@@ -107,7 +108,7 @@ describe('NotificationService.deliver', () => {
       expect(html).toContain(`${frontendUrl}/akce/e1`);
       // „Nastavení e-mailů“ in the footer (PO-13, review #553)
       expect(JSON.parse(html)).toMatchObject({
-        settingsUrl: `${frontendUrl}/profil/upravit`,
+        settingsUrl: `${frontendUrl}/profil/nastaveni`,
       });
     });
 
@@ -168,9 +169,66 @@ describe('NotificationService.deliver', () => {
       expect(html).toContain(`${frontendUrl}/akce/e1`);
     });
 
-    it('a new request: only the organizer, with the applicant and what they wrote', async () => {
+    it('a change by a group’s admin: the organizer hears of it, the admin does not (QA-A177)', async () => {
       const { repository, email, service } = setup();
+      // tomas (u3) is the admin who changed it; findAudience leaves him out
+      repository.findAudience.mockResolvedValue([jana]);
       repository.findRecipients.mockResolvedValue([organizer]);
+
+      await service.deliver({
+        type: 'event-changed',
+        eventId: 'e1',
+        change: {
+          when: null,
+          place: { from: 'Herna', to: 'Louvre' },
+          price: null,
+        },
+        byUserId: 'u3',
+      });
+
+      expect(repository.findAudience).toHaveBeenCalledWith('e1', 'u3');
+      expect(repository.findRecipients).toHaveBeenCalledWith(['u1']);
+      expect(sentTo(email)).toEqual([organizer.email, jana.email]);
+      // the organizer's own copy: who changed it, no hint to sign out of their own event (review #694)
+      const [[, , toOrganizer], [, , toParticipant]] = email.sendEmail.mock
+        .calls as [string, string, string][];
+      expect(toOrganizer).toContain('Změnu udělal správce skupiny');
+      expect(toOrganizer).not.toContain('odhlas se z akce');
+      expect(toParticipant).toContain('odhlas se z akce');
+    });
+
+    it('a cancellation by a group’s admin: the organizer too, once even when signed up (QA-A177)', async () => {
+      const { repository, email, service } = setup();
+      repository.findAudience.mockResolvedValue([organizer, jana]);
+      repository.findRecipients.mockResolvedValue([organizer]);
+
+      await service.deliver({
+        type: 'event-cancelled',
+        eventId: 'e1',
+        byUserId: 'u3',
+      });
+
+      expect(repository.findAudience).toHaveBeenCalledWith('e1', 'u3');
+      expect(sentTo(email)).toEqual([organizer.email, jana.email]);
+    });
+
+    it('the organizer’s own change: nobody asks for the organizer separately', async () => {
+      const { repository, service } = setup();
+      repository.findAudience.mockResolvedValue([jana]);
+
+      await service.deliver({
+        type: 'event-cancelled',
+        eventId: 'e1',
+        byUserId: 'u1',
+      });
+
+      expect(repository.findAudience).toHaveBeenCalledWith('e1', 'u1');
+      expect(repository.findRecipients).not.toHaveBeenCalled();
+    });
+
+    it('a new request: whoever runs the event, with the applicant and what they wrote', async () => {
+      const { repository, email, service } = setup();
+      repository.findEventManagers.mockResolvedValue([organizer]);
 
       await service.deliver({
         type: 'request-received',
@@ -179,7 +237,7 @@ describe('NotificationService.deliver', () => {
         message: 'Hraju rád a pozvu kamaráda.',
       });
 
-      expect(repository.findRecipients).toHaveBeenCalledWith(['u1']);
+      expect(repository.findEventManagers).toHaveBeenCalledWith('e1');
       expect(repository.findPersonNames).toHaveBeenCalledWith('u2');
       expect(sentTo(email)).toEqual([organizer.email]);
       const [, subject, html] = email.sendEmail.mock.calls[0]!;
@@ -189,9 +247,68 @@ describe('NotificationService.deliver', () => {
       expect(html).toContain(`${frontendUrl}/akce/e1#zadosti`);
     });
 
-    it('a participant leaving: only the organizer, with who is still in', async () => {
+    it('the same person asking again within 24 hours: no second upozornění or e-mail (QA-A022)', async () => {
       const { repository, email, service } = setup();
-      repository.findRecipients.mockResolvedValue([organizer]);
+      repository.findEventManagers.mockResolvedValue([organizer]);
+      repository.hasUndecidedInAppSince.mockResolvedValue(true);
+      const before = Date.now();
+
+      await service.deliver({
+        type: 'request-received',
+        eventId: 'e1',
+        applicantId: 'u2',
+        message: 'znovu',
+      });
+
+      const [key, since, decisions] =
+        repository.hasUndecidedInAppSince.mock.calls[0]!;
+      // asked again after a decision, it is a new request (QA-A207)
+      expect(decisions).toEqual(['request_approved', 'request_rejected']);
+      expect(key).toEqual({
+        type: 'request_received',
+        targetId: 'e1',
+        actorId: 'u2',
+      });
+      const hours = (before - since.getTime()) / 3_600_000;
+      expect(hours).toBeGreaterThan(23.99);
+      expect(hours).toBeLessThan(24.01);
+      expect(repository.createInApp).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+      // still waiting: the bell lights again, without a second e-mail (review #694)
+      expect(repository.reopenInApp).toHaveBeenCalledWith(key, since);
+    });
+
+    it('a request asked again after a decision on the earlier one reaches the organizer (QA-A207)', async () => {
+      const { repository, email, service } = setup();
+      repository.findEventManagers.mockResolvedValue([organizer]);
+      repository.hasUndecidedInAppSince.mockResolvedValue(false);
+
+      await service.deliver({
+        type: 'request-received',
+        eventId: 'e1',
+        applicantId: 'u2',
+        message: null,
+      });
+
+      expect(repository.hasInAppSince).not.toHaveBeenCalled();
+      expect(sentTo(email)).toEqual([organizer.email]);
+    });
+
+    it('a cancellation is never held back as a repeat', async () => {
+      const { repository, service } = setup();
+      repository.hasInAppSince.mockResolvedValue(true);
+
+      await service.deliver({
+        type: 'event-cancelled',
+        eventId: 'e1',
+      } as never);
+
+      expect(repository.hasInAppSince).not.toHaveBeenCalled();
+    });
+
+    it('a participant leaving: whoever runs the event, with who is still in', async () => {
+      const { repository, email, service } = setup();
+      repository.findEventManagers.mockResolvedValue([organizer]);
 
       await service.deliver({
         type: 'participant-left',
@@ -205,6 +322,51 @@ describe('NotificationService.deliver', () => {
       expect(html).toContain('Jana Nováková');
       expect(html).toContain('3 z 6');
       expect(html).toContain(`${frontendUrl}/akce/e1#ucastnici`);
+    });
+
+    it('a group event: its admins hear of a request too, the applicant never (QA-A330)', async () => {
+      const { repository, email, service } = setup();
+      const admin = {
+        ...organizer,
+        id: 'u3',
+        name: 'Tomáš',
+        email: 'tomas@example.com',
+      };
+      const applicantAdmin = { ...jana, id: 'u2' };
+      repository.findEventManagers.mockResolvedValue([
+        organizer,
+        applicantAdmin,
+        admin,
+      ]);
+
+      await service.deliver({
+        type: 'request-received',
+        eventId: 'e1',
+        applicantId: 'u2',
+        message: null,
+      });
+
+      expect(sentTo(email).sort()).toEqual(
+        [organizer.email, admin.email].sort(),
+      );
+      expect(repository.createInApp).toHaveBeenCalledWith(
+        ['u1', 'u3'],
+        expect.objectContaining({ type: 'request_received' }),
+      );
+    });
+
+    it('a sign-up to an open event stays the organizer’s alone (#86)', async () => {
+      const { repository, service } = setup();
+      repository.findRecipients.mockResolvedValue([organizer]);
+
+      await service.deliver({
+        type: 'participant-joined',
+        eventId: 'e1',
+        participantId: 'u2',
+      });
+
+      expect(repository.findRecipients).toHaveBeenCalledWith(['u1']);
+      expect(repository.findEventManagers).not.toHaveBeenCalled();
     });
 
     it('a removal: only the removed participant (#60)', async () => {
@@ -817,7 +979,7 @@ describe('NotificationService.deliver: the centre (#86)', () => {
 
   it('the organizer hears of a request with the applicant’s name', async () => {
     const { repository, service } = setup();
-    repository.findRecipients.mockResolvedValue([organizer]);
+    repository.findEventManagers.mockResolvedValue([organizer]);
 
     await service.deliver({
       type: 'request-received',
@@ -1420,7 +1582,7 @@ describe('NotificationService.deliverOrThrow', () => {
     );
     expect(sentTo(email)).toEqual([jana.email]);
     expect(JSON.parse(email.sendEmail.mock.calls[0]![2])).toMatchObject({
-      settingsUrl: `${frontendUrl}/profil/upravit`,
+      settingsUrl: `${frontendUrl}/profil/nastaveni`,
     });
     expect(repository.createInApp.mock.invocationCallOrder[0]).toBeLessThan(
       email.sendEmail.mock.invocationCallOrder[0]!,
@@ -1510,7 +1672,7 @@ describe('NotificationService: whose name the e-mail says (#346)', () => {
 
   it('an application names the applicant by the full name to the organizer, who is close', async () => {
     const { repository, email, service, people } = setup();
-    repository.findRecipients.mockResolvedValue([organizer]);
+    repository.findEventManagers.mockResolvedValue([organizer]);
     repository.findPersonNames.mockResolvedValue({
       name: 'Jana Nováková',
       nickname: 'Jana N.',

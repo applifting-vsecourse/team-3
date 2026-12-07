@@ -498,6 +498,15 @@ describe("withPickFilters", () => {
     expect([weekend.od, weekend.do].every(Boolean)).toBe(true)
   })
 
+  it("„Tento víkend“ is this weekend, also from a link saved weeks ago (QA-A150)", () => {
+    const stale = withPickFilters(
+      { vyber: "tento-vikend", od: "2026-11-07", do: "2026-11-08" },
+      now,
+    )
+    // 25. 11. 2026 is a Wednesday: the weekend after it
+    expect([stale.od, stale.do]).toEqual(["2026-11-28", "2026-11-29"])
+  })
+
   it("keeps what the URL has, and leaves a search without a pick as it is", () => {
     const search = { vyber: "tady-chybis", obsazenost: "volna" } as const
     expect(withPickFilters(search, now)).toBe(search)

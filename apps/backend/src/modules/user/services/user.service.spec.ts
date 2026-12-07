@@ -258,7 +258,9 @@ describe('a group that blocked the viewer (#63, review #610)', () => {
 
   it('its events are not listed among the ratings, the average still counts them', async () => {
     const { repository, friendships, service } = setup();
-    friendships.state.mockResolvedValue('none');
+    // a friend, so the visited events (and the ratings) are shown at all
+    friendships.state.mockResolvedValue('friends');
+    repository.attendedEvents.mockResolvedValue([]);
     repository.details.mockResolvedValue({
       received: [rating('r1', 'e-blocked', 1), rating('r2', 'e-other', 5)],
       personal: [],
@@ -318,5 +320,63 @@ describe('the full name on the public profile (#346)', () => {
 
     expect(people.closeAmong).toHaveBeenCalledTimes(1);
     expect(people.closeAmong).toHaveBeenCalledWith('jakub', ['petra', 'host']);
+  });
+});
+
+describe('ratings as a participant name the events (QA-A165)', () => {
+  const rating = {
+    id: 'r1',
+    stars: 5,
+    comment: 'Skvělá nahrávka',
+    createdAt: new Date('2026-11-02T10:00:00.000Z'),
+    deletedAt: null,
+    event: {
+      id: 'e1',
+      title: 'Volejbal na Letné',
+      visibility: 'public',
+      status: 'published',
+      startsAt: new Date('2026-11-01T16:00:00.000Z'),
+      endsAt: new Date('2026-11-01T18:00:00.000Z'),
+      organizer: {
+        id: 'host',
+        name: 'Jana Hostová',
+        nickname: 'Jana',
+        deletedAt: null,
+        blockedAt: null,
+      },
+    },
+  };
+
+  it('whom the visited events are hidden from gets the average, not the events', async () => {
+    const { repository, service } = setup();
+    repository.details.mockResolvedValue({
+      received: [rating],
+      personal: [],
+      events: [],
+    } as never);
+
+    // a visitor, while Petra shows her visited events to friends only
+    const profile = await service.getPublicProfile('petra', null);
+
+    expect(profile.participantRatings).toEqual([]);
+    expect(profile.participantSummary.count).toBe(1);
+    expect(profile.pastEvents).toBeNull();
+  });
+
+  it('a friend, who sees the visited events, sees the ratings too', async () => {
+    const { repository, friendships, service } = setup();
+    friendships.state.mockResolvedValue('friends');
+    repository.attendedEvents.mockResolvedValue([]);
+    repository.details.mockResolvedValue({
+      received: [rating],
+      personal: [],
+      events: [],
+    } as never);
+
+    const profile = await service.getPublicProfile('petra', 'jakub');
+
+    expect(profile.participantRatings.map((r) => r.event.title)).toEqual([
+      'Volejbal na Letné',
+    ]);
   });
 });

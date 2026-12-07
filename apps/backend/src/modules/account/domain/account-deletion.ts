@@ -70,12 +70,25 @@ export function decideConfirmation(input: {
   ) {
     return { kind: 'refused', refusal: 'CONFIRMATION_MISMATCH' };
   }
-  const age = input.now.getTime() - input.sessionCreatedAt.getTime();
-  if (input.freshAgeSeconds > 0 && age >= input.freshAgeSeconds * 1000) {
+  if (isSessionStale(input)) {
     return { kind: 'refused', refusal: 'REAUTHENTICATION_REQUIRED' };
   }
   return { kind: 'confirmed' };
 }
+
+/**
+ * The session is older than BetterAuth's `freshAge` (0 = no limit): an
+ * account without a password has to sign in again before it is deleted.
+ * The summary says so before the phrase is typed (QA-A246).
+ */
+export const isSessionStale = (input: {
+  sessionCreatedAt: Date;
+  now: Date;
+  freshAgeSeconds: number;
+}): boolean =>
+  input.freshAgeSeconds > 0 &&
+  input.now.getTime() - input.sessionCreatedAt.getTime() >=
+    input.freshAgeSeconds * 1000;
 
 export type AdminMembership = {
   groupId: string;

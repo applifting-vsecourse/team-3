@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { reverseAddress, type AddressSuggestion } from "@/features/events/api/addressSearch"
-import { useEventLocation } from "@/features/events/hooks/useEventLocation"
+import { PIN_STAYS, useEventLocation } from "@/features/events/hooks/useEventLocation"
 
 vi.mock("@/features/events/api/addressSearch", async (original) => ({
   ...(await original<object>()),
@@ -43,6 +43,24 @@ const setup = (address = "", localityId = "praha") => {
 beforeEach(() => vi.resetAllMocks())
 
 describe("useEventLocation", () => {
+  it("typing over the address of a placed pin says the pin stayed (QA-A105)", () => {
+    const { result, values } = setup("Herna Karlín, Křižíkova 52")
+    values.place = first
+
+    act(() => result.current.typeAddress("Hospoda U Kocoura, Vinohrady"))
+
+    expect(values.place).toEqual(first)
+    expect(result.current.notice).toBe(PIN_STAYS)
+  })
+
+  it("typing with no pin yet says nothing about one", () => {
+    const { result } = setup()
+
+    act(() => result.current.typeAddress("Hospoda U Kocoura"))
+
+    expect(result.current.notice).toBe("")
+  })
+
   it("updates its own automatic address on the next map pick", async () => {
     vi.mocked(reverseAddress)
       .mockResolvedValueOnce(suggestion("První"))

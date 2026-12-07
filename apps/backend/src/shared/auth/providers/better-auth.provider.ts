@@ -2,7 +2,10 @@ import { apiDocsEnabled } from '@/core/api-docs/api-docs-enabled';
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { betterAuthCoreConfig } from '@/shared/auth/config/better-auth.config';
-import { refuseBlockedSessions } from '@/shared/auth/config/blocked-sign-in';
+import {
+  refuseBlockedBeforeVerification,
+  refuseBlockedSessions,
+} from '@/shared/auth/config/blocked-sign-in';
 import { breachedPasswordsPlugin } from '@/shared/auth/config/breached-passwords';
 import {
   emailFlowOptions,
@@ -12,9 +15,30 @@ import { rateLimitOptions } from '@/shared/auth/config/rate-limit';
 import { socialSignInOptions } from '@/shared/auth/config/social-sign-in';
 import { Config } from '@/shared/config/config.service';
 import { Inject, Provider } from '@nestjs/common';
-import { betterAuth } from 'better-auth';
+import { betterAuth, type BetterAuthPlugin } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
+import { createAuthMiddleware } from 'better-auth/api';
 import { openAPI } from 'better-auth/plugins';
+
+/** QA-A261: a blocked account with an unverified e-mail hears it is blocked, not „Ověř si e-mail“. */
+const blockedAccountsPlugin = (
+  prismaService: PrismaService,
+): BetterAuthPlugin => {
+  const refuse = refuseBlockedBeforeVerification(prismaService);
+  return {
+    id: 'blocked-accounts',
+    hooks: {
+      before: [
+        {
+          matcher: (ctx) =>
+            ctx.path === '/sign-in/email' ||
+            ctx.path === '/send-verification-email',
+          handler: createAuthMiddleware(async (ctx) => refuse(ctx)),
+        },
+      ],
+    },
+  };
+};
 
 const createAuth = (
   prismaService: PrismaService,
@@ -51,6 +75,7 @@ const createAuth = (
       ...(betterAuthCoreConfig.plugins ?? []),
       // passwords from data breaches are refused, in production (#153)
       breachedPasswordsPlugin(config),
+      blockedAccountsPlugin(prismaService),
       // the reference page at /api/auth/reference, off in production (N-9)
       ...(apiDocsEnabled(config) ? [openAPI()] : []),
     ],

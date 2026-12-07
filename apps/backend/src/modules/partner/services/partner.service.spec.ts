@@ -272,7 +272,7 @@ describe('PartnerService.request („Přidat“, #84)', () => {
       'me',
       'other',
       now,
-      'deck',
+      { source: 'deck' },
     );
   });
 

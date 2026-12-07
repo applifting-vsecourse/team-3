@@ -21,6 +21,8 @@ export type HomeEventSectionKey = (typeof HOME_EVENT_SECTION_KEYS)[number]
 const eventSectionSchema = z.object({
   key: z.enum(HOME_EVENT_SECTION_KEYS),
   events: z.array(publicEventSchema),
+  /** „Podle tvých zájmů“ without any interests yet: a random pick (QA-A221). */
+  isRandom: z.boolean().optional(),
 })
 
 // The groups are the groups feature's (GET /api/groups' shape): it checks and shows them, the

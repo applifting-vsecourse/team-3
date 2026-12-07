@@ -1,9 +1,9 @@
-import { useEffect, useId, type ReactNode } from "react"
+import { useEffect, useId, useState, type ReactNode } from "react"
 import { useLocation } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { ManagementSteps } from "@/components/ManagementSteps/ManagementSteps"
-import { ManagementTabs } from "@/components/ManagementTabs/ManagementTabs"
+import { ManagementTabs, openManagementTab } from "@/components/ManagementTabs/ManagementTabs"
 import { Button } from "@/components/ui/button"
 import { personLabel } from "@/lib/person"
 
@@ -84,11 +84,11 @@ export function OrganizerAction({
     const count = state.participants.requests?.length ?? 0
     return (
       <Button
-        asChild
         size="lg"
         className="flex-auto"
+        onClick={() => openManagementTab("requests", MANAGEMENT_ANCHORS.requests)}
       >
-        <a href={`#${MANAGEMENT_ANCHORS.requests}`}>Vyřídit žádosti ({count})</a>
+        Vyřídit žádosti ({count})
       </Button>
     )
   }
@@ -156,6 +156,17 @@ export function EventManagement({
     document.getElementById(hash)?.scrollIntoView({ block: "start" })
   }, [hash])
 
+  // nothing waiting but people coming: the participants, not an empty „Žádosti (0)“ (QA-A287);
+  // decided once the lists are here, so deciding the last request doesn't switch the tab
+  const [opensOn, setOpensOn] = useState<"requests" | "participants">()
+  if (!opensOn && participants.requests && participants.participants) {
+    setOpensOn(
+      participants.requests.length === 0 && participants.participants.length > 0
+        ? "participants"
+        : "requests",
+    )
+  }
+
   const isCancelled = event.status === "cancelled"
   const canShare = event.status === "published" && event.startsAt > now
   // nobody coming and nothing waiting: the link and what comes next (D-03d – nikdo nejde, #371);
@@ -220,7 +231,7 @@ export function EventManagement({
               ? "participants"
               : hash === MANAGEMENT_ANCHORS.requests
                 ? "requests"
-                : undefined
+                : opensOn
           }
           tabs={[
             {

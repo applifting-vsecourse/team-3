@@ -2,6 +2,7 @@ import {
   DEFAULT_EMAIL_PREFERENCES,
   emailAllowed,
   emailGroupOf,
+  emailSettingsUrl,
 } from './email-preferences';
 
 // The kinds NotificationService e-mailed when the switches came (PO-13); a
@@ -109,5 +110,14 @@ describe('whether an e-mail may go', () => {
         emailMessages: false,
       }),
     ).toBe(true);
+  });
+});
+
+// #654: the switches moved from Upravit profil to Nastavení; the footer goes where they are
+describe('emailSettingsUrl', () => {
+  it('leads to Nastavení', () => {
+    expect(emailSettingsUrl('https://hobbyhub.test')).toBe(
+      'https://hobbyhub.test/profil/nastaveni',
+    );
   });
 });

@@ -64,8 +64,17 @@ class ProfileRatingResponseDto implements ProfileRating {
   @ApiProperty() createdAt!: Date;
   @ApiProperty({ type: ProfileEventReferenceDto })
   event!: ProfileRating['event'];
-  @ApiProperty({ type: PersonResponseDto })
+  @ApiProperty({
+    type: PersonResponseDto,
+    nullable: true,
+    description: 'Null for a deleted or blocked account (QA-A135)',
+  })
   author!: ProfileRating['author'];
+  @ApiProperty({
+    description:
+      'The author deleted the account: the page names them „Smazaný uživatel“ (review #697)',
+  })
+  isAuthorDeleted!: boolean;
 }
 class ProfileRatingSummaryDto implements RatingSummary {
   @ApiProperty({ type: Number, nullable: true }) average!: number | null;
