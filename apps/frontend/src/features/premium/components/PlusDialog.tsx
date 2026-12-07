@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useRef, useState, type ReactNode } from "react"
 
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 
@@ -36,7 +36,9 @@ type PlusDialogProps = {
 /**
  * „HobbyHub Plus“ (Figma T-04, PO 7. 12.): where a paid feature is reached in the middle of
  * something — Najdi parťáka's daily limit, a members-only event — Plus opens here instead of
- * leading to /tarify, and is paid for here too, so the screen stays. Closing it starts over.
+ * leading to /tarify, and is paid for here too, so the screen stays. Closing it starts over; a
+ * payment that finishes after the dialog closed refreshes the page at once and leaves no
+ * „Zaplaceno“ waiting for the next opening.
  */
 export function PlusDialog({
   viewerId,
@@ -48,23 +50,36 @@ export function PlusDialog({
 }: PlusDialogProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [step, setStep] = useState<PurchaseStep>(FIRST_STEP)
+  // read by a payment finishing later, whose callback holds the render it started in
+  const isOpenNow = useRef(false)
+  const open = () => {
+    isOpenNow.current = true
+    setIsOpen(true)
+  }
   const close = () => {
+    isOpenNow.current = false
     setIsOpen(false)
     if (step.kind === "paid") onPaid?.()
     setStep(FIRST_STEP)
   }
+  const changeStep = (next: PurchaseStep | null) => {
+    // nothing comes before the offer here: out of the purchase is closing it
+    if (!next) return close()
+    // paid after the dialog was closed: the page refreshes now, the next opening is the offer
+    if (next.kind === "paid" && !isOpenNow.current) return onPaid?.()
+    setStep(next)
+  }
   return (
     <Dialog
       open={isOpen}
-      onOpenChange={(isNowOpen) => (isNowOpen ? setIsOpen(true) : close())}
+      onOpenChange={(isNowOpen) => (isNowOpen ? open() : close())}
     >
       {isTriggerHidden ? null : <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className={PURCHASE_DIALOG_CLASS}>
         <PurchaseSteps
           viewerId={viewerId}
           step={step}
-          // nothing comes before the offer here: out of the purchase is closing it
-          onStepChange={(next) => (next ? setStep(next) : close())}
+          onStepChange={changeStep}
           context={context}
           continueLabel={continueLabel}
           onContinue={close}

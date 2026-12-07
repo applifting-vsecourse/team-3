@@ -1521,6 +1521,38 @@ describe("EventForm", () => {
       expect(onSubmit).not.toHaveBeenCalled()
     })
 
+    it("the route's Plus dialog takes the link's place, also once unlocked (PO 7. 12.)", async () => {
+      const { rerender } = await renderWithRouter(
+        <QueryClientProvider client={new QueryClient()}>
+          <EventForm
+            catalog={catalog}
+            isSubmitting={false}
+            onSubmit={vi.fn()}
+            group={group}
+            isMembersOnlyLocked
+            membersOnlyPlus={<button type="button">Plus v dialogu</button>}
+          />
+        </QueryClientProvider>,
+      )
+
+      expect(screen.getByRole("button", { name: "Plus v dialogu" })).toBeInTheDocument()
+      expect(screen.queryByRole("link", { name: "Co obsahuje Plus" })).not.toBeInTheDocument()
+
+      // paying unlocks the option under the open dialog: the dialog must stay mounted
+      rerender(
+        <QueryClientProvider client={new QueryClient()}>
+          <EventForm
+            catalog={catalog}
+            isSubmitting={false}
+            onSubmit={vi.fn()}
+            group={group}
+            membersOnlyPlus={<button type="button">Plus v dialogu</button>}
+          />
+        </QueryClientProvider>,
+      )
+      expect(screen.getByRole("button", { name: "Plus v dialogu" })).toBeInTheDocument()
+    })
+
     it("a person's own event doesn't ask who sees it", () => {
       renderForm()
 

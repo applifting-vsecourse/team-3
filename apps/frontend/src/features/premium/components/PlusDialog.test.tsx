@@ -1,10 +1,12 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { Button } from "@/components/ui/button"
 import { renderWithRouter } from "@/test/renderWithRouter"
+
+import { premiumStatusQueryOptions } from "@/features/premium/api/premiumQueryOptions"
 
 import { PlusDialog } from "./PlusDialog"
 
@@ -175,5 +177,78 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
 
     expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toBeInTheDocument()
     expect(onParentSubmit).not.toHaveBeenCalled()
+  })
+
+  it("paying unlocks the feature under the dialog: „Zaplaceno“ stays, the trigger goes on closing", async () => {
+    // as the group's event form: the trigger is hidden once the plan is Plus (review #727)
+    function Unlockable() {
+      const plan = useQuery(premiumStatusQueryOptions("u1")).data?.plan
+      return (
+        <PlusDialog
+          viewerId="u1"
+          context="membersOnly"
+          isTriggerHidden={plan === "plus"}
+          trigger={<Button type="button">Co obsahuje Plus</Button>}
+          continueLabel="Zpět k akci"
+        />
+      )
+    }
+    let plan: "free" | "plus" = "free"
+    api.get.mockImplementation((url: string) =>
+      url === "plans" ? answer(plans) : answer(status(plan)),
+    )
+    await renderWithRouter(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <Unlockable />
+      </QueryClientProvider>,
+    )
+    await userEvent.click(await screen.findByRole("button", { name: "Co obsahuje Plus" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
+    plan = "plus"
+    await payWithTestCard()
+
+    expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toBeVisible()
+    // the paid status has come back and hidden the trigger, the dialog is still there
+    await waitFor(() =>
+      expect(api.get.mock.calls.filter(([url]) => url !== "plans").length).toBeGreaterThan(1),
+    )
+    expect(screen.getByRole("heading", { name: "Zaplaceno" })).toBeVisible()
+
+    await userEvent.click(screen.getByRole("button", { name: "Zpět k akci" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(screen.queryByRole("button", { name: "Co obsahuje Plus" })).not.toBeInTheDocument()
+  })
+
+  it("closed while the payment runs: the page refreshes once it is paid, the next opening is the offer", async () => {
+    let confirmPayment: () => void = () => undefined
+    api.post.mockImplementation((url: string) =>
+      url === "payments"
+        ? answer(payment("pending"))
+        : {
+            json: () =>
+              new Promise((resolve) => {
+                confirmPayment = () =>
+                  resolve({ payment: payment("confirmed"), premium: status("plus") })
+              }),
+          },
+    )
+    const onPaid = vi.fn()
+    await renderDialog({ onPaid })
+    await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
+    await payWithTestCard()
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(onPaid).not.toHaveBeenCalled()
+    confirmPayment()
+
+    await waitFor(() => expect(onPaid).toHaveBeenCalledTimes(1))
+    await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
+    expect(await screen.findByRole("dialog", { name: "HobbyHub Plus" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: "Zaplaceno" })).not.toBeInTheDocument()
   })
 })
