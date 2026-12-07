@@ -76,6 +76,8 @@ describe('the change of the e-mail (QA-A291)', () => {
     expect(confirm).toContain('Potvrdit změnu');
     expect(verify).toContain('Potvrď novou adresu');
     expect(confirm + verify).not.toContain('Vítej');
+    // gender-neutral (DESIGN.md › Copy, review #702)
+    expect(verify).toContain('Změna nebyla od tebe?');
   });
 });
 
@@ -92,6 +94,10 @@ describe('the e-mail on a taken address (QA-A384)', () => {
     expect(
       html.match(/https:\/\/hobbyhub\.example\/zapomenute-heslo/g),
     ).toHaveLength(2);
+    // gender-neutral (DESIGN.md › Copy, review #702)
+    expect(html).toContain('Registrace nebyla od tebe?');
+    expect(html).toContain('Jestli šlo o tebe, nastav si nové heslo');
+    expect(html).not.toMatch(/Neregistroval|byl ty/);
   });
 });
 

@@ -15,7 +15,7 @@ export const ExistingAccount = ({
 }: ExistingAccountProps): React.JSX.Element => (
   <EmailLayout
     preview="Účet s touhle adresou už máš."
-    footnote="Neregistroval ses? Tenhle e-mail klidně ignoruj."
+    footnote="Registrace nebyla od tebe? Tenhle e-mail klidně ignoruj."
   >
     <Heading className="text-2xl font-bold text-[#14201a] m-0">
       Účet už máš
@@ -26,7 +26,7 @@ export const ExistingAccount = ({
       se nepoužilo.
     </Text>
     <Text className="text-[#14201a] text-base leading-6">
-      Jestli jsi to byl ty, nastav si nové heslo a přihlas se. Platit bude jen
+      Jestli šlo o tebe, nastav si nové heslo a přihlas se. Platit bude jen
       heslo, které si nastavíš tady.
     </Text>
     <Section className="text-center my-8">

@@ -27,7 +27,7 @@ export const ChangeEmail = ({
     footnote={
       step === 'confirm'
         ? 'Nechceš nic měnit? Tenhle e-mail ignoruj a pro jistotu si změň heslo, adresa zůstane stejná.'
-        : 'Nic jsi neměnil? Tenhle e-mail klidně ignoruj.'
+        : 'Změna nebyla od tebe? Tenhle e-mail klidně ignoruj.'
     }
   >
     <Heading className="text-2xl font-bold text-[#14201a] m-0">
