@@ -32,6 +32,15 @@ It also adds its own `dark:` shades (`dark:bg-input/30`, `dark:aria-invalid:ring
 
 Its focus rings are translucent (`ring-ring/50`, `ring-destructive/20`, `outline-ring/50`): 2.45 : 1 and less, under the 3 : 1 a focus indicator needs. Make them full colour (`ring-ring`, `ring-destructive`, `outline-ring`); `tokens.test.ts` fails on the translucent ones anywhere in `src`.
 
+### Frontend code
+
+ESLint warns, not fails, on two things the code review of 30. 11. counted (#569, #593):
+
+- A function or component over 100 lines (`max-lines-per-function`; tests are exempt). Split it by what it shows or what it decides, into a named component or a pure function in `lib/`, and test the pure part. New code adds no such warning; an old one is split when you change that file anyway, not as a drive-by in files you don't touch, which only makes merge conflicts for open PRs.
+- More than one component in a file (`react/no-multi-comp`). One component per file; a second one gets its own file as soon as it grows or something else uses it.
+
+A comment says **why**, never what the spec says. Don't copy a Figma frame, an issue or a review number into a comment to explain the code: the PR and `git blame` already hold them, and the comment is wrong the day the spec changes. Keep a comment when the code can't show its reason: a constraint from outside (a browser quirk, an API limit), a bug the obvious version has, a rule whose source is [`DESIGN.md`](DESIGN.md) or an architecture decision record. An existing comment that only points to a frame or an issue goes when you change the line next to it.
+
 ### The app is already running
 
 Assume the dev servers are up. If something is listening on the app's ports, that is this application: use it. Don't start a second instance, don't restart it, don't run `pnpm dev`.
