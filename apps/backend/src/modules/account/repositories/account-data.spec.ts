@@ -42,6 +42,11 @@ const HANDLING: Record<string, typeof DELETED | string> = {
   Report: 'a report is the moderators’ record; the snapshots of ratings go',
   ModerationAction: 'the admin’s audit trail',
   Payment: 'accounting record (onDelete: Restrict)',
+  // only `createdById` points to the person, the row is the group's (#631); the anonymized
+  // account shows as „Smazaný uživatel“, and an e-mail invite holds the invitee's address,
+  // not the deleted person's
+  GroupInvite: 'the group’s invite link, its creator anonymized',
+  GroupEmailInvite: 'the group’s invitation, its sender anonymized',
 };
 
 const schema = readFileSync(
