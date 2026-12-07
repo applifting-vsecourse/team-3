@@ -16,6 +16,7 @@ import {
   capacityStatus,
   formatStartInSentence,
   isEventInProgress,
+  isEventOver,
 } from "@/features/events/lib/formatEvent"
 
 /**
@@ -219,9 +220,26 @@ export function organizingLine(events: MyEvent[] | undefined, now: Date = new Da
 }
 
 /**
+ * Uložené (PO-07, #546; #80, decided 7. 12.): what is still ahead, and apart what is over or
+ * cancelled — it stays, so a bookmark is found again after the event, but it is no longer
+ * something to go to (Figma C-08: „Proběhlé a zrušené“). The tab counts both.
+ */
+export function savedSections(
+  events: MyEvent[],
+  now: Date = new Date(),
+): { ahead: MyEvent[]; gone: MyEvent[] } {
+  const isGone = (event: MyEvent) => event.status === "cancelled" || isEventOver(event, now)
+  return {
+    ahead: events.filter((event) => !isGone(event)),
+    gone: events.filter(isGone),
+  }
+}
+
+/**
  * Uložené (PO-07, #546): a saved event is not mine yet, so its card shows the occupancy like
  * /akce (undefined: the card's own badge) — unless I have a place or a request there after all,
- * then „Jdu“ / „Čeká na schválení“ as in Přihlášen, and „Probíhá“ while it runs (#272).
+ * then „Jdu“ / „Čeká na schválení“ as in Přihlášen, and „Probíhá“ while it runs (#272). Only
+ * for what is still ahead: a past or cancelled one has its own card (`savedSections`, #80).
  */
 export function savedStatus(event: MyEvent, now: Date = new Date()): BadgeStatus | undefined {
   if (isEventInProgress(event, now)) return { kind: "in-progress" }
