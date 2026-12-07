@@ -45,6 +45,6 @@ export const ROUTES = {
   privacy: "/ochrana-osobnich-udaju",
   // Tarify Free / Plus (#354); with VITE_PREMIUM_ENABLED only, like everything paid
   plans: "/tarify",
-  // the simulated card payment (#354): ?produkt=plus|topovani, &akce= to return to its topping (#69)
+  // the simulated card payment (#354): ?produkt=plus|plus-rocne|topovani|propagace, from /tarify
   payment: "/platba",
 } as const

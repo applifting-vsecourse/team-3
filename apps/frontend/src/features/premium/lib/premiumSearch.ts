@@ -1,37 +1,32 @@
 import { z } from "zod"
 
 /**
- * `/platba?produkt=plus|plus-rocne|topovani|propagace&akce=<eventId>` (#354): what is bought (a
- * month or a year of Plus, a topping, a promotion), and the event whose dialog the payment came
- * from (#69, #104). Anything else is a month of Plus without an event.
+ * `/platba?produkt=plus|plus-rocne|topovani|propagace` (#354): what is bought — a month or a year
+ * of Plus, a topping, a promotion — on the way from /tarify and the profile. Anything else is a
+ * month of Plus. The event's dialog pays inside itself (PurchaseSteps, PO 7. 12.), so /platba
+ * belongs to no event; an old link's `akce` is simply dropped.
  */
 export const paymentSearchSchema = z.object({
   produkt: z.enum(["plus", "plus-rocne", "topovani", "propagace"]).optional().catch(undefined),
-  akce: z.string().min(1).max(64).optional().catch(undefined),
-  /**
-   * The dialog's tab the payment started from (#104): Plus bought from „Propagovat“ comes back
-   * to that tab, not to topping. Without it, the tab of what is bought.
-   */
-  zalozka: z.enum(["topovani", "propagace"]).optional().catch(undefined),
 })
 export type PaymentSearch = z.infer<typeof paymentSearchSchema>
 
 /**
  * The event detail's `?topovat=1` (#69): the topping dialog opens by itself — from the
- * organizer's e-mail (#405) and on the way back from paying. A typed-in `?topovat=1` arrives
+ * organizer's e-mail (#405) and from „Zviditelnit akci“ itself. A typed-in `?topovat=1` arrives
  * as a number, the app's own links too; anything else is no dialog.
  */
 export const eventDetailSearchSchema = z.object({
   topovat: z.literal(1).optional().catch(undefined),
-  /** The same dialog on its promotion tab (#104): the way back from paying for a promotion. */
+  /** The same dialog on its promotion tab (#104): the e-mail's „Propagovat akci“ (#405). */
   propagovat: z.literal(1).optional().catch(undefined),
 })
 export type EventDetailSearch = z.infer<typeof eventDetailSearchSchema>
 
 /**
- * The tab the address asks for. A link from outside (the e-mail, the way back from paying) names
- * it: `?topovat=1` is topping even for an event missing people, or a topping just bought would
- * open on a second purchase (review #579). Undefined while the dialog is closed.
+ * The tab the address asks for. A link from outside (the organizer's e-mail) names it:
+ * `?topovat=1` is topping even for an event missing people, as the e-mail's button said
+ * (review #579). Undefined while the dialog is closed.
  */
 export const dialogTabOf = ({
   topovat,

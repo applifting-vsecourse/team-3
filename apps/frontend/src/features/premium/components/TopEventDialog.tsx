@@ -47,7 +47,7 @@ type TopEventDialogProps = {
   viewerId: string
   /** Topped already: the button says so and the dialog says until when. */
   isPromoted: boolean
-  /** Open: by the button, or by the link `?topovat=1` (the e-mail, the way back from paying). */
+  /** Open: by the button, or by the link `?topovat=1` (the organizer's e-mail, #405). */
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
   /** After a topping or a promotion, done or refused: the page refreshes the event and the lists. */
@@ -57,7 +57,7 @@ type TopEventDialogProps = {
    * the promotion then, it brings the people who fit.
    */
   missingToMin?: number
-  /** The tab asked for by the link (`?propagovat=1` after paying for a promotion). */
+  /** The tab asked for by the link (the e-mail's `?propagovat=1`, #104). */
   initialTab?: VisibilityTab
 }
 

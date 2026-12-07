@@ -35,13 +35,11 @@ function PaymentRoute() {
   // the protected layout lets only a signed-in user in; the session is cached by then
   return user ? (
     <PaymentPage
-      // another product or event is another page; a month and a year of Plus share one, so the
-      // focus stays on „Měsíčně / Ročně“ (usePay makes another payment for the other one)
-      key={`${user.id}:${isPlusProduct(product) ? "plus" : product}:${search.akce ?? ""}`}
+      // another product is another page; a month and a year of Plus share one, so the focus
+      // stays on „Měsíčně / Ročně“ (usePay makes another payment for the other one)
+      key={`${user.id}:${isPlusProduct(product) ? "plus" : product}`}
       viewerId={user.id}
       product={product}
-      eventId={search.akce}
-      returnTab={search.zalozka}
       // Plus raises the daily limit of Najdi parťáka (#473)
       onPaid={() => void queryClient.invalidateQueries({ queryKey: partnersKeys.all() })}
       // „Měsíčně / Ročně“: the other Plus goes in the address, a reload keeps it

@@ -849,7 +849,7 @@ model ModerationAction {
 
 /// Simulovaná platba bez brány (#354): `subscription` = měsíc tarifu Plus, `promotion` =
 /// jedno dokoupené topování (#69). Údaje z karty se nikdy neukládají, jen částka, typ a stav.
-/// `eventId` jen u topování: akce, ze které platba vyšla (návrat na její detail).
+/// `eventId` jen u topování: akce, z jejíhož dialogu platba vyšla.
 /// `confirmedById` zůstává z návrhu B-070 (potvrzení superadminem); simulace ho nevyplňuje.
 model Payment {
   id            String        @id @default(cuid())

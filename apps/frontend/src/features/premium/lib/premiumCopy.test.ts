@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  dialogSearchFor,
   formatPrice,
   formatToppingEnd,
   plusMonthSentence,
@@ -131,13 +130,5 @@ describe("promotion copy (#104)", () => {
     [5, "Zbývá 5 propagací"],
   ])("%i: „%s“", (total, label) => {
     expect(promotionsLeftLabel(total)).toBe(label)
-  })
-
-  it("the way back from paying opens the tab of what was bought", () => {
-    expect(dialogSearchFor("promotion")).toEqual({ propagovat: 1 })
-    expect(dialogSearchFor("topping")).toEqual({ topovat: 1 })
-    // Plus bought from „Propagovat“ goes back to that tab
-    expect(dialogSearchFor("plus", "propagace")).toEqual({ propagovat: 1 })
-    expect(dialogSearchFor("plus")).toEqual({ topovat: 1 })
   })
 })

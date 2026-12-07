@@ -176,21 +176,6 @@ export const promotionsLeftLabel = (total: number): string => {
   return total <= 4 ? `Zbývají ${total} propagace` : `Zbývá ${total} propagací`
 }
 
-/** The dialog's tab in /platba's search (`zalozka`), in Czech as the app's URLs are. */
-export type DialogTabSearch = "topovani" | "propagace"
-
-/**
- * The way back from paying: the event's dialog on the tab the payment started from (Plus bought
- * from „Propagovat“ returns there, #104), else on the tab of what was bought.
- */
-export const dialogSearchFor = (
-  product: Product,
-  tab?: DialogTabSearch,
-): { topovat?: 1; propagovat?: 1 } =>
-  (tab ?? (product === "promotion" ? "propagace" : "topovani")) === "propagace"
-    ? { propagovat: 1 }
-    : { topovat: 1 }
-
 /**
  * After paying, what the purchase gave: „Plus máš do 7. 1. 2027. Zbývají 3 topování.“ The same
  * words on /platba and in the HobbyHub Plus dialog.
