@@ -253,6 +253,14 @@ export function shareTargetIds(
           hasImage && "download",
           hasShareSheet && "more",
         ]
-      : [hasImage && "download", "facebook", "whatsApp", "email"]
+      : // a computer whose system sheet takes the file (Windows, macOS) sends the picture too:
+        // the WhatsApp, Facebook and e-mail links only ever carry text
+        [
+          hasImage && canShareImage && "send",
+          hasImage && "download",
+          "facebook",
+          "whatsApp",
+          "email",
+        ]
   return ids.filter((id): id is ShareTargetId => id !== false)
 }

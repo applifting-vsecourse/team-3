@@ -349,6 +349,9 @@ describe("shareTargetIds", () => {
     const ids = shareTargetIds("desktop", { hasImage: true, canShareLink: true })
 
     expect(ids).toEqual(["download", "facebook", "whatsApp", "email"])
+    expect(
+      shareTargetIds("desktop", { hasImage: true, canShareLink: true, canShareImage: true }),
+    ).toEqual(["send", "download", "facebook", "whatsApp", "email"])
     for (const appOnly of ["story", "messenger", "sms", "more"] as const) {
       expect(ids).not.toContain(appOnly)
     }

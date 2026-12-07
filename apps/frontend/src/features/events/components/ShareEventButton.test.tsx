@@ -316,13 +316,15 @@ describe("ShareEventButton on desktop", () => {
 
   it("opens a dialog with the link and only the targets a computer has; Esc returns", async () => {
     // a desktop browser with the Web Share API still gets no app-only targets
-    stubNavigator({ share: vi.fn(), canShare: () => true })
+    stubNavigator({ share: vi.fn(), canShare: () => false })
     const { user, sheet: dialog } = await openSheet("Sdílet odkaz")
     const trigger = screen.getByRole("button", { name: "Sdílet odkaz", hidden: true })
 
     expect(within(dialog).getByRole("textbox", { name: "Odkaz na akci" })).toHaveValue(detailUrl)
     expect(within(dialog).getByRole("button", { name: "Kopírovat odkaz" })).toBeVisible()
     expect(targetNames(dialog)).toEqual(["Stáhnout obrázek", "Facebook", "WhatsApp", "E-mail"])
+    // WhatsApp Web's link carries text only: say so instead of silently dropping the picture
+    expect(within(dialog).getByText(/neumí poslat obrázek/)).toBeVisible()
     expect(within(dialog).getByRole("link", { name: "Facebook" })).toHaveAttribute(
       "href",
       `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(detailUrl)}`,
@@ -346,6 +348,27 @@ describe("ShareEventButton on desktop", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(trigger).toHaveFocus()
+  })
+
+  it("a computer whose system sheet takes files sends the picture in view (Windows, macOS)", async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    stubNavigator({ share, canShare: () => true })
+    const { user, sheet: dialog } = await openSheet("Sdílet odkaz")
+
+    expect(targetNames(dialog)).toEqual([
+      "Poslat s obrázkem",
+      "Stáhnout obrázek",
+      "Facebook",
+      "WhatsApp",
+      "E-mail",
+    ])
+    expect(within(dialog).getByText(/pošlou jen odkaz s textem/)).toBeVisible()
+
+    await user.click(within(dialog).getByRole("button", { name: "Poslat s obrázkem" }))
+
+    expect(share).toHaveBeenCalledWith(
+      expect.objectContaining({ files: [expect.any(File)], title: "Volejbal na Pankráci" }),
+    )
   })
 
   it("downloads the image picked by its dot", async () => {

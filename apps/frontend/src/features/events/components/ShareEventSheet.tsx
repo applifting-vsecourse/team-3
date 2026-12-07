@@ -80,7 +80,8 @@ export function ShareEventSheet({ platform, title, message, url, images }: Share
         message={message}
         url={url}
         platform={platform}
-        isImageLinkOnly={platform === "mobile" && image !== undefined && !canShareImage}
+        isImageLinkOnly={image !== undefined && !canShareImage}
+        isSendBeside={platform === "desktop" && targets.includes("send")}
       />
     </div>
   )
@@ -259,8 +260,10 @@ type ShareTargetsProps = Omit<ShareContent, "images"> & {
   targets: ShareTargetId[]
   image: ShareImage | undefined
   platform: SharePlatform
-  /** The phone's sheet can't take the file: the apps below send the link, not the picture. */
+  /** The system's sheet can't take the file: the apps below send the link, not the picture. */
   isImageLinkOnly: boolean
+  /** A computer with „Poslat s obrázkem“ beside links that send text only. */
+  isSendBeside: boolean
 }
 
 type Target = { icon: ComponentType<{ className?: string }>; label: string } & (
@@ -276,6 +279,7 @@ function ShareTargets({
   url,
   platform,
   isImageLinkOnly,
+  isSendBeside,
 }: ShareTargetsProps) {
   const headingId = useId()
   const target = (id: ShareTargetId): Target | null => {
@@ -365,6 +369,11 @@ function ShareTargets({
         <p className="text-caption text-muted-foreground">
           Tenhle prohlížeč neumí poslat obrázek přímo. Aplikace výše pošlou odkaz s textem, obrázek
           si stáhni a přilož.
+        </p>
+      ) : isSendBeside ? (
+        <p className="text-caption text-muted-foreground">
+          WhatsApp, Facebook a e-mail pošlou jen odkaz s textem. Obrázek pošleš přes „Poslat s
+          obrázkem“.
         </p>
       ) : null}
     </section>
