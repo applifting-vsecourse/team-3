@@ -124,8 +124,8 @@ describe("SavedEvents (Moje › Akce › Uložené, PO-07, #546)", () => {
       aMyEvent({ id: "s1", title: "Lezení", myParticipation: null }),
       aMyEvent({ id: "s2", title: "Florbal", status: "cancelled" }),
     ]
-    get.mockImplementation(
-      (url) => (url === "me/events/saved-ids" ? asJson(["s1", "s2"]) : asJson(events)),
+    get.mockImplementation((url) =>
+      url === "me/events/saved-ids" ? asJson(["s1", "s2"]) : asJson(events),
     )
     const signedIn = () => {
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 0 } } })
