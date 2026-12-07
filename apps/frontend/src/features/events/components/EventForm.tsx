@@ -368,6 +368,11 @@ type EventFormProps = {
   hasRequestEmailsOff?: boolean
   isSubmitting: boolean
   errorMessage?: string | null
+  /**
+   * The last save's refused image (`imageError`), the rest saved: shown at the image field
+   * until another is picked, not only in a toast (QA-A196). A new object for each save.
+   */
+  imageRefusal?: { imageError: string } | null
   /** `image`: what to do with the event's own image after saving it (#77). */
   onSubmit: (input: EventInput, image: ImageChange) => void | Promise<void>
 }
@@ -391,6 +396,7 @@ export function EventForm({
   hasRequestEmailsOff = false,
   isSubmitting,
   errorMessage,
+  imageRefusal,
   onSubmit,
 }: EventFormProps) {
   const placeLabelId = useId()
@@ -458,6 +464,11 @@ export function EventForm({
   }, [draftRef, form])
 
   const formRef = useRevealFormErrors(form, errorMessage)
+  useEffect(() => {
+    if (imageRefusal) {
+      form.setError("image", { message: imageRefusal.imageError }, { shouldFocus: true })
+    }
+  }, [form, imageRefusal])
   // the page's request, or its own work before it (a copied photo's download, PO-11): one submit
   const isBusy = isSubmitting || form.formState.isSubmitting
 

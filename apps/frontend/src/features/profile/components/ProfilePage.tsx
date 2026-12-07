@@ -49,7 +49,10 @@ export function ProfilePage({
       <Seo title="Můj profil" />
       {error ? (
         <>
-          <PageBand title="Můj profil" />
+          <PageBand
+            title="Můj profil"
+            action={<ProfileActions />}
+          />
           <div className={cn(PAGE, "pb-24")}>
             <ProfileError
               retry={() => {
@@ -61,7 +64,10 @@ export function ProfilePage({
         </>
       ) : !profile.data || !overview.data ? (
         <>
-          <PageBand title="Můj profil" />
+          <PageBand
+            title="Můj profil"
+            action={<ProfileActions />}
+          />
           <div className={cn(PAGE, "pb-24")}>
             <ProfileLoading />
           </div>
@@ -136,35 +142,7 @@ function ProfileBand({
       }
       // the ratings by role, as the public profile says them (#528)
       description={`${profile.homeLocality?.name ?? "Bez domovské lokality"} · ${ratingRolesLabel({ participant: overview.participantSummary, organizer: overview.organizerSummary })}`}
-      action={
-        <div className="flex gap-2">
-          {/* a phone has no avatar menu: Nastavení is reached from here, as Instagram's gear */}
-          <Button
-            asChild
-            size="lg"
-            variant="outline"
-            className="size-11 border-on-hero bg-transparent px-0 text-on-hero hover:bg-hero-pattern hover:text-on-hero md:hidden"
-          >
-            <Link
-              to={ROUTES.settings}
-              aria-label="Nastavení"
-            >
-              <Settings2 />
-            </Link>
-          </Button>
-          <Button
-            asChild
-            size="lg"
-            // a phone has only the pencil beside the name; the label stays the link's name
-            className="size-11 px-0 md:w-auto md:px-4"
-          >
-            <Link to={ROUTES.editProfile}>
-              <Pencil />
-              <span className="max-md:sr-only">Upravit profil</span>
-            </Link>
-          </Button>
-        </div>
-      }
+      action={<ProfileActions />}
     >
       <p className="text-on-hero-muted">{profile.name}</p>
       {profile.interests.length ? (
@@ -184,5 +162,42 @@ function ProfileBand({
       ) : null}
       {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}
     </PageBand>
+  )
+}
+
+/**
+ * Nastavení (the gear, on a phone the only way there) and „Upravit profil“: in the band
+ * whether the profile loaded or not, so a failed overview doesn't lock a phone out of
+ * Nastavení (QA-A137).
+ */
+function ProfileActions() {
+  return (
+    <div className="flex gap-2">
+      {/* a phone has no avatar menu: Nastavení is reached from here, as Instagram's gear */}
+      <Button
+        asChild
+        size="lg"
+        variant="outline"
+        className="size-11 border-on-hero bg-transparent px-0 text-on-hero hover:bg-hero-pattern hover:text-on-hero md:hidden"
+      >
+        <Link
+          to={ROUTES.settings}
+          aria-label="Nastavení"
+        >
+          <Settings2 />
+        </Link>
+      </Button>
+      <Button
+        asChild
+        size="lg"
+        // a phone has only the pencil beside the name; the label stays the link's name
+        className="size-11 px-0 md:w-auto md:px-4"
+      >
+        <Link to={ROUTES.editProfile}>
+          <Pencil />
+          <span className="max-md:sr-only">Upravit profil</span>
+        </Link>
+      </Button>
+    </div>
   )
 }

@@ -116,16 +116,16 @@ function EditEventPage() {
                 initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
                 isSubmitting={updateEvent.isPending}
                 errorMessage={updateEvent.error?.message}
+                imageRefusal={updateEvent.data?.imageError ? updateEvent.data : null}
                 onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
                   updateEvent.mutate(
                     { changes, image },
                     {
                       onSuccess: ({ imageError }) => {
                         if (imageError) {
-                          // the rest is saved; the picked image stays in the form to try again
-                          toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
-                            duration: 10_000,
-                          })
+                          // the rest is saved; the picked image stays in the form with why at
+                          // its field (QA-A196)
+                          toast.error("Změny jsou uložené, obrázek ale ne.")
                           return
                         }
                         toast.success("Změny jsou uložené.")

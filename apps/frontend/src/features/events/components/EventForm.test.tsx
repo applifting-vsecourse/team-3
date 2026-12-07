@@ -1726,3 +1726,14 @@ describe("EventForm", () => {
     })
   })
 })
+
+describe("a refused image after saving (QA-A196)", () => {
+  it("says why at the image field, not only in a toast", async () => {
+    renderForm({
+      mode: "edit",
+      imageRefusal: { imageError: "Obrázek má moc velké rozměry." },
+    })
+
+    expect(await screen.findByText("Obrázek má moc velké rozměry.")).toBeInTheDocument()
+  })
+})
