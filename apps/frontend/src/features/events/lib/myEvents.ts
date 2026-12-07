@@ -16,6 +16,7 @@ import {
   capacityStatus,
   formatStartInSentence,
   isEventInProgress,
+  isEventOver,
 } from "@/features/events/lib/formatEvent"
 
 /**
@@ -45,17 +46,23 @@ export function attendingSections(events: MyEvent[]): {
 /**
  * The line under „Čekám na místo“ (PO-08, review #550): it claims the events are full only
  * while they are – once a place is free, it says so, so nobody skips the detail thinking it is
- * still full. First come, first served either way.
+ * still full. First come, first served, but not where the organizer approves (#53, review of the
+ * waiting list's texts): with such an event among them no place is promised to the first one.
  */
-export function waitlistNote(events: Pick<MyEvent, "isFull">[]): string {
+export function waitlistNote(events: Pick<MyEvent, "isFull" | "approvalMode">[]): string {
+  const hasApproval = events.some((event) => event.approvalMode === "approval")
   const free = events.filter((event) => !event.isFull).length
   if (free === 0) {
     const full = events.length === 1 ? "Akce je plná" : "Akce jsou plné"
-    return `${full}. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.`
+    return hasApproval
+      ? `${full}. Až se místo uvolní, dáme ti vědět.`
+      : `${full}. Až se místo uvolní, dáme ti vědět – dostane ho, kdo se přihlásí první.`
   }
   const where =
     events.length === 1 ? "Na akci" : free === events.length ? "Na akcích" : "Na některé z akcí"
-  return `${where} se uvolnilo místo. Dostane ho, kdo se přihlásí první.`
+  return hasApproval
+    ? `${where} se uvolnilo místo.`
+    : `${where} se uvolnilo místo. Dostane ho, kdo se přihlásí první.`
 }
 
 /**
@@ -219,9 +226,26 @@ export function organizingLine(events: MyEvent[] | undefined, now: Date = new Da
 }
 
 /**
+ * Uložené (PO-07, #546; #80, decided 7. 12.): what is still ahead, and apart what is over or
+ * cancelled — it stays, so a bookmark is found again after the event, but it is no longer
+ * something to go to (Figma C-08: „Proběhlé a zrušené“). The tab counts both.
+ */
+export function savedSections(
+  events: MyEvent[],
+  now: Date = new Date(),
+): { ahead: MyEvent[]; gone: MyEvent[] } {
+  const isGone = (event: MyEvent) => event.status === "cancelled" || isEventOver(event, now)
+  return {
+    ahead: events.filter((event) => !isGone(event)),
+    gone: events.filter(isGone),
+  }
+}
+
+/**
  * Uložené (PO-07, #546): a saved event is not mine yet, so its card shows the occupancy like
  * /akce (undefined: the card's own badge) — unless I have a place or a request there after all,
- * then „Jdu“ / „Čeká na schválení“ as in Přihlášen, and „Probíhá“ while it runs (#272).
+ * then „Jdu“ / „Čeká na schválení“ as in Přihlášen, and „Probíhá“ while it runs (#272). Only
+ * for what is still ahead: a past or cancelled one has its own card (`savedSections`, #80).
  */
 export function savedStatus(event: MyEvent, now: Date = new Date()): BadgeStatus | undefined {
   if (isEventInProgress(event, now)) return { kind: "in-progress" }

@@ -17,19 +17,26 @@ export type SaveEventToggleProps = {
  * occupancy changes. The kit's toggle, so its state is `aria-pressed`; the name stays „Uložit
  * akci“ in both states (DESIGN.md: a toggle keeps its name, review #331) and the filled icon
  * and the tooltip say „Uloženo“. 40 × 40 px. `placement`: a ghost in the phone's top bar, an
- * outline beside „Sdílet odkaz“ in the desktop panel.
+ * outline beside „Sdílet odkaz“ in the desktop panel, a quiet ghost at the top right of a card
+ * (#80, Figma Karta akce/Záložka), where `label` names the event – a list has many of them.
  */
 export function SaveEventToggle({
   isSaved,
   isPending,
   onSavedChange,
   placement,
-}: SaveEventToggleProps & { placement: "bar" | "panel" }) {
+  label = "Uložit akci",
+  className,
+}: SaveEventToggleProps & {
+  placement: "bar" | "panel" | "card"
+  label?: string
+  className?: string
+}) {
   return (
     <Toggle
       size="lg"
       variant={placement === "panel" ? "outline" : "default"}
-      aria-label="Uložit akci"
+      aria-label={label}
       title={isSaved ? "Uloženo" : "Uložit akci"}
       pressed={isSaved}
       // a second click while the first is on its way would race it
@@ -41,6 +48,10 @@ export function SaveEventToggle({
         // the state is the filled icon, not the kit's accent fill (1.29:1 on a card)
         "data-[state=on]:bg-transparent data-[state=on]:text-current",
         placement === "panel" && "border-control-border",
+        // above the card's stretched link, so it stays its own target; the icon in the text's
+        // colour, outlined or filled (Figma Karta akce/Záložka)
+        placement === "card" && "relative text-foreground",
+        className,
       )}
     >
       <Bookmark

@@ -275,7 +275,10 @@ function Sections({
         description={description}
         more={{ label: "Zobrazit všechny", link: more }}
       >
-        <HomeEventGrid events={events} />
+        <HomeEventGrid
+          events={events}
+          hasSave
+        />
       </HomeSection>
     )
   }

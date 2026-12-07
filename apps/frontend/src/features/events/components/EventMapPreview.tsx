@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
+import { CardSave } from "@/features/events/components/CardSave"
 import { EventCard } from "@/features/events/components/EventCard"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
 import { eventRatingLabel } from "@/features/events/lib/formatEvent"
@@ -57,18 +58,28 @@ export function EventMapPreview({
       }
     >
       {isPast ? (
-        <PastEventCard
-          event={event}
-          detail={eventRatingLabel(event.rating)}
-          titleAs="h2"
-        />
+        <CardSave event={event}>
+          {(save) => (
+            <PastEventCard
+              event={event}
+              detail={eventRatingLabel(event.rating)}
+              titleAs="h2"
+              save={save}
+            />
+          )}
+        </CardSave>
       ) : (
-        <EventCard
-          event={event}
-          variant={isDesktop ? "grid" : "row"}
-          summary={event.summary}
-          titleAs="h2"
-        />
+        <CardSave event={event}>
+          {(save) => (
+            <EventCard
+              event={event}
+              variant={isDesktop ? "grid" : "row"}
+              summary={event.summary}
+              titleAs="h2"
+              save={save}
+            />
+          )}
+        </CardSave>
       )}
     </section>
   )
