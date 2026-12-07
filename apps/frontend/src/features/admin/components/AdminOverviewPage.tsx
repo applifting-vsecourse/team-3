@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { HTTPError } from "@/lib/api-client"
 import { PAGE } from "@/lib/pageLayout"
+import { PRAGUE_TZ } from "@/lib/time"
 import { cn } from "@/lib/utils"
 
 import { adminOverviewQueryOptions } from "@/features/admin/api/adminApi"
@@ -17,7 +18,7 @@ import { AdminReports } from "@/features/admin/components/AdminReports"
 import { useUnblockUser } from "@/features/admin/hooks/useModerateUser"
 
 const dateFormat = new Intl.DateTimeFormat("cs-CZ", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   day: "numeric",
   month: "numeric",
   year: "numeric",

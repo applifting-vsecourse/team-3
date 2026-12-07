@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { HTTPError } from "@/lib/api-client"
 import { REPORT_REASON_LABELS } from "@/lib/reportReasons"
+import { PRAGUE_TZ } from "@/lib/time"
 
 import {
   adminReportsQueryOptions,
@@ -19,7 +20,7 @@ import {
 import { useResolveReport } from "@/features/admin/hooks/useResolveReport"
 
 const dateFormat = new Intl.DateTimeFormat("cs-CZ", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   day: "numeric",
   month: "numeric",
   year: "numeric",

@@ -1,5 +1,6 @@
 import { inSentence } from "@/lib/inSentence"
 import { gatheredLabel, takenCount, wasHeld } from "@/lib/occupancy"
+import { DAY_MS, PRAGUE_TZ } from "@/lib/time"
 
 import { RATING_WINDOW_DAYS } from "@/features/events/api/ratingSchemas"
 import {
@@ -10,9 +11,8 @@ import {
   placeName,
 } from "@/features/events/lib/formatEvent"
 
-const DAY_MS = 24 * 60 * 60 * 1000
 const HOUR_MS = 60 * 60 * 1000
-const pragueDateFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague" })
+const pragueDateFormat = new Intl.DateTimeFormat("en-CA", { timeZone: PRAGUE_TZ })
 
 /**
  * The last moment to rate an event, as the API counts it (B-060, rating-window.ts): the end of

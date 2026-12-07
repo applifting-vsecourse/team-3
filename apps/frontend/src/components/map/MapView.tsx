@@ -470,8 +470,7 @@ function FitToArea({ area }: { area: MapArea }) {
       [area.south, area.west],
       [area.north, area.east],
     ])
-    // `key` stands for `area`
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `area`
   }, [key, map])
 
   return null
@@ -492,8 +491,7 @@ function FitToPins({ pins, center }: { pins: MapPinData[]; center: MapCenter }) 
     }
     const bounds = latLngBounds(pins.map((pin) => [pin.lat, pin.lng]))
     map.fitBounds(bounds, { padding: [48, 48], maxZoom: FIT_MAX_ZOOM })
-    // `key` stands for `pins`: refit only when the set of events changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `pins`: refit only when the set of events changes
   }, [key, map, center.lat, center.lng, center.zoom])
 
   return null

@@ -184,8 +184,7 @@ export function ListPanel({
       scroller.removeEventListener("touchend", onEnd)
       scroller.removeEventListener("touchcancel", onEnd)
     }
-    // settle only reads snap and offsets, which are deps already
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- settle only reads snap and offsets, which are deps already
   }, [isDesktop, snap, offsets])
 
   const restingOffset = offsets[snap]
