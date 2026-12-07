@@ -4,6 +4,11 @@ import type {
   GroupModerationDecision,
   ModeratedGroupStatus,
 } from '@/modules/admin/domain/group-moderation';
+import {
+  blockHolds,
+  lockUsers,
+  restoreUnlessHeld,
+} from '@/modules/admin/repositories/event-holds';
 import { closeOpenReports } from '@/modules/admin/repositories/report-resolution';
 import { Injectable } from '@nestjs/common';
 
@@ -116,6 +121,8 @@ export class GroupModerationRepository {
    * Activates the group again, marks its deactivation as reverted and publishes the events it
    * hid, those still hidden by it: one cancelled meanwhile stays so. None was restored by hand:
    * restoring an event of a deactivated group is refused (`EVENT_GROUP_HIDDEN`, review #706).
+   * One whose organizer is blocked meanwhile stays hidden and comes back with the unblocking
+   * (QA-A025, review #706): its `hide_event` moves under the block.
    */
   async unhideGroup(
     groupId: string,
@@ -159,17 +166,23 @@ export class GroupModerationRepository {
         select: { id: true, targetId: true },
       });
       if (hiddenEvents.length > 0) {
-        await tx.event.updateMany({
-          where: {
-            id: { in: hiddenEvents.map(({ targetId }) => targetId) },
-            status: 'hidden',
-          },
-          data: { status: 'published' },
+        const events = await tx.event.findMany({
+          where: { id: { in: hiddenEvents.map(({ targetId }) => targetId) } },
+          select: { id: true, organizerUserId: true },
         });
-        await tx.moderationAction.updateMany({
-          where: { id: { in: hiddenEvents.map(({ id }) => id) } },
-          data: { revertedAt: now, revertedById: adminId },
-        });
+        // the organizers after the group, as unblocking takes them: a block that holds is read
+        // as it is, not as it was (review #706)
+        await lockUsers(
+          tx,
+          events.map(({ organizerUserId }) => organizerUserId),
+        );
+        await restoreUnlessHeld(
+          tx,
+          hiddenEvents,
+          await blockHolds(tx, events),
+          adminId,
+          now,
+        );
       }
       return decision;
     });

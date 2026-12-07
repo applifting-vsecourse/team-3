@@ -138,7 +138,13 @@ describe('GroupModerationRepository.unhideGroup (#71)', () => {
       .mockResolvedValueOnce([
         { id: 'm2', targetId: 'e1' },
         { id: 'm3', targetId: 'e2' },
-      ] as never);
+      ] as never)
+      // no organizer is blocked
+      .mockResolvedValueOnce([] as never);
+    prisma.event.findMany.mockResolvedValue([
+      { id: 'e1', organizerUserId: 'u1' },
+      { id: 'e2', organizerUserId: 'u2' },
+    ] as never);
 
     await expect(
       repository.unhideGroup('g1', 'admin1', now, decideUnhideGroup),
@@ -160,6 +166,55 @@ describe('GroupModerationRepository.unhideGroup (#71)', () => {
     expect(prisma.moderationAction.updateMany).toHaveBeenCalledWith({
       where: { id: { in: ['m2', 'm3'] } },
       data: { revertedAt: now, revertedById: 'admin1' },
+    });
+  });
+
+  it('an event whose organizer was blocked meanwhile stays hidden and moves under the block (review #706)', async () => {
+    const { prisma, repository } = setup('hidden');
+    prisma.moderationAction.findMany
+      .mockResolvedValueOnce([{ id: 'm1' }] as never)
+      .mockResolvedValueOnce([
+        { id: 'm2', targetId: 'e1' },
+        { id: 'm3', targetId: 'e2' },
+      ] as never)
+      // u2 blocked with „Jen deaktivovat“ after the group was deactivated: e2 was hidden
+      // already, so the block didn't take it
+      .mockResolvedValueOnce([
+        { id: 'block1', targetId: 'u2', reason: 'Spam' },
+      ] as never);
+    prisma.event.findMany.mockResolvedValue([
+      { id: 'e1', organizerUserId: 'u1' },
+      { id: 'e2', organizerUserId: 'u2' },
+    ] as never);
+
+    await expect(
+      repository.unhideGroup('g1', 'admin1', now, decideUnhideGroup),
+    ).resolves.toEqual({ ok: true });
+
+    // the organizers' blocks read under their locks, after the group's
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
+    expect(prisma.moderationAction.findMany).toHaveBeenLastCalledWith({
+      where: {
+        type: 'block_user',
+        targetType: 'user',
+        targetId: { in: ['u1', 'u2'] },
+        revertedAt: null,
+      },
+      select: { id: true, targetId: true, reason: true },
+    });
+    // QA-A025: nobody signs up for a blocked organizer's event
+    expect(prisma.event.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['e1'] }, status: 'hidden' },
+      data: { status: 'published' },
+    });
+    expect(prisma.moderationAction.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['m2'] } },
+      data: { revertedAt: now, revertedById: 'admin1' },
+    });
+    // comes back with the unblocking, with the block's reason in the detail
+    expect(prisma.moderationAction.update).toHaveBeenCalledWith({
+      where: { id: 'm3' },
+      data: { parentId: 'block1', reason: 'Organizátor je zablokovaný: Spam' },
     });
   });
 
