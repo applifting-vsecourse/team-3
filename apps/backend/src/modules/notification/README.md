@@ -80,6 +80,8 @@ API (jen přihlášený, vždy jen vlastní upozornění: dotazy jsou omezené n
 | `POST /api/notifications/:id/read`    | 204; přečtené už jednou zůstane se svým časem                                                            |
 | `POST /api/notifications/read-all`    | `{ marked }`, kolik jich bylo nepřečtených                                                               |
 
+Upozornění starší než 90 dní maže `NotificationCleanupService` jednou denně ve 3:30 (#399), i nepřečtená; upozornění o žádostech (o účast, o vstup do skupiny, o přátelství) a o uvolněném místě zůstávají, aby nezmizela nevyřízená žádost.
+
 Nový druh do centra: přidej hodnotu do `notification_type` (migrace) a `InAppType`, text do `domain/in-app.ts` a cestu do `notificationPath`.
 
 ## Výzva k hodnocení po akci (#65, B-043)
