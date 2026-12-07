@@ -24,6 +24,12 @@ export type JoinState = {
   maxParticipants: number | null;
   isOrganizer: boolean;
   /**
+   * An active admin of the event's group (#466): they manage the event as
+   * the organizer does, so they join it at once too, no request to
+   * themselves (QA-A085).
+   */
+  isGroupAdmin?: boolean;
+  /**
    * A members-only event and the user, not its organizer, has no active
    * membership in its group – read under the lock, so someone who has just
    * left can't take a place (#266).
@@ -94,7 +100,9 @@ export function decideJoin(state: JoinState, now: Date): JoinDecision {
     return { ok: false, refusal: 'EVENT_FULL' };
   }
   const status =
-    state.isOrganizer || state.approvalMode === 'open' ? 'approved' : 'pending';
+    state.isOrganizer || state.isGroupAdmin || state.approvalMode === 'open'
+      ? 'approved'
+      : 'pending';
   return { ok: true, status };
 }
 

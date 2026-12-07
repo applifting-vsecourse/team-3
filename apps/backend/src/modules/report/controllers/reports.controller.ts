@@ -2,7 +2,7 @@ import { ReportService } from '@/modules/report/services/report.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
 import { VerifiedUserGuard } from '@/shared/auth/guards/verified-user.guard';
-import { WriteThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
+import { ReportThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
 import {
   Body,
   Controller,
@@ -34,7 +34,7 @@ export class ReportsController {
   constructor(private readonly reportService: ReportService) {}
 
   @Post()
-  @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
+  @UseGuards(VerifiedUserGuard, ReportThrottlerGuard)
   @ApiCookieAuth()
   @HttpCode(200)
   @ApiOperation({

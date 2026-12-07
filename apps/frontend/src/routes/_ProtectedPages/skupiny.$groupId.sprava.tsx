@@ -3,7 +3,6 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { Pencil, Plus } from "lucide-react"
 import { toast } from "sonner"
 
-import { ROUTES } from "@/app/routes"
 import { BackLink } from "@/components/BackLink/BackLink"
 import { ManagementSteps } from "@/components/ManagementSteps/ManagementSteps"
 import { BandActivity } from "@/components/PageBand/BandActivity"
@@ -24,11 +23,11 @@ import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { DeactivateGroupButton } from "@/features/groups/components/DeactivateGroupButton"
 import { GroupCard } from "@/features/groups/components/GroupCard"
+import { GroupInviteMenu } from "@/features/groups/components/GroupInviteMenu"
 import { GroupManagement } from "@/features/groups/components/GroupManagement"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 import { RecruitingPauseSwitch } from "@/features/groups/components/RecruitingPauseSwitch"
 import { SendAnnouncementButton } from "@/features/groups/components/SendAnnouncementButton"
-import { ShareGroupInviteButton } from "@/features/groups/components/ShareGroupInviteButton"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
 import { groupBandLine } from "@/features/groups/lib/formatGroup"
 import { groupEmptySteps, groupNextStep } from "@/features/groups/lib/manageGroup"
@@ -36,10 +35,6 @@ import { groupEmptySteps, groupNextStep } from "@/features/groups/lib/manageGrou
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/sprava")({
   component: ManageGroupPage,
 })
-
-/** The group's page, shared to invite people (#371). */
-const groupPath = (groupId: string) =>
-  ROUTES.groupDetail.replace("$groupId", encodeURIComponent(groupId))
 
 /**
  * Figma D-07 (mobile) and D-07d (desktop), the admin's entry from the group
@@ -71,7 +66,11 @@ function ManageGroupPage() {
   // one source for who is in: the members list, the group's count until it loads (review #382)
   const memberCount = membersQuery.data?.members.length ?? group?.memberCount ?? 0
   const nextStep = membersQuery.data
-    ? groupNextStep(membersQuery.data.requests.length, membersQuery.data.members.length)
+    ? groupNextStep(
+        membersQuery.data.requests.length,
+        membersQuery.data.members.length,
+        group?.recruitingPaused,
+      )
     : null
   const back = {
     to: "/skupiny/$groupId",
@@ -134,12 +133,8 @@ function ManageGroupPage() {
                 <div className="flex flex-col gap-3">
                   <p>{nextStep.text}</p>
                   {nextStep.action === "invite" ? (
-                    <ShareGroupInviteButton
-                      path={groupPath(groupId)}
-                      name={group.name}
-                      variant="default"
-                      className="h-11 w-full"
-                    />
+                    // #352: alone in the group, inviting is what comes next; closed until asked
+                    <GroupInviteMenu group={group} />
                   ) : nextStep.action === "write" && viewerId ? (
                     <SendAnnouncementButton
                       groupId={groupId}
@@ -158,14 +153,12 @@ function ManageGroupPage() {
                 groupId={groupId}
                 isRecruitingPaused={group.recruitingPaused}
                 aloneNextStep={
-                  <ManagementSteps
-                    steps={groupEmptySteps(group.type)}
-                    link={{
-                      path: groupPath(groupId),
-                      title: group.name,
-                      label: "Odkaz na skupinu",
-                    }}
-                  />
+                  // #352: no „Odkaz na skupinu“ here — inviting lives in „Pozvat do skupiny“ alone,
+                  // so sharing the page and the invites without approval don't read alike;
+                  // paused (#606): no steps about how people join, the next step says why
+                  group.recruitingPaused ? null : (
+                    <ManagementSteps steps={groupEmptySteps(group.type)} />
+                  )
                 }
               />
             </div>
@@ -183,13 +176,13 @@ function ManageGroupPage() {
               ) : null}
               {/* until the members are here the primary button is unknown: no button appears
                   only to move away (review #382) */}
+              {/* #352: „Pozvat do skupiny“ in place of „Sdílet pozvánku“, a row of its own as it
+                  opens below itself (Figma D-07hd); while recruiting is paused (#606) it leaves
+                  out sharing the page, the invites without approval still work (team 5. 12.) */}
               {nextStep && nextStep.action !== "invite" ? (
-                <ShareGroupInviteButton
-                  path={groupPath(groupId)}
-                  name={group.name}
-                  variant="outline"
-                  className="h-11 w-full md:w-auto"
-                />
+                <div className="w-full">
+                  <GroupInviteMenu group={group} />
+                </div>
               ) : null}
               {/* PO 26. 11.: „V detailu skupiny nejde založit akce“ — from the management too */}
               <Button

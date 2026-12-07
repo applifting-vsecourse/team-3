@@ -132,13 +132,18 @@ export type ProfileRating = {
   comment: string | null;
   createdAt: Date;
   event: { id: string; title: string };
-  /** #346: the nickname, the full name only to whom the author is close */
-  author: Person;
+  /**
+   * #346: the nickname, the full name only to whom the author is close. Null for a deleted or
+   * blocked account, whose profile is 404: as on someone else's profile (QA-A135)
+   */
+  author: Person | null;
+  /** The author deleted the account: named „Smazaný uživatel“, as the account module promises. */
+  isAuthorDeleted: boolean;
 };
 
 /** A rating as loaded: the author with the full name, which the service names by the viewer. */
 export type ProfileRatingRecord = Omit<ProfileRating, 'author'> & {
-  author: PersonNameRow;
+  author: PersonNameRow | null;
 };
 
 export type ProfileOverviewRecord = Omit<

@@ -1,4 +1,5 @@
 import { useState, type ComponentProps } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import { Check, Info, Loader2, LogOut, Plus, X } from "lucide-react"
 import { toast } from "sonner"
@@ -19,10 +20,13 @@ import {
 } from "@/components/ui/dialog"
 import { personLabel } from "@/lib/person"
 
+import { groupInviteLookupQueryOptions } from "@/features/groups/api/groupInviteQueryOptions"
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 import { ShareGroupInviteButton } from "@/features/groups/components/ShareGroupInviteButton"
+import { useAcceptGroupInvite } from "@/features/groups/hooks/useGroupInvite"
 import { useJoinGroup, useLeaveGroup } from "@/features/groups/hooks/useGroupMutations"
+import { groupInvitePath } from "@/features/groups/lib/groupInvite"
 
 type GroupMembershipActionProps = {
   group: GroupDetail
@@ -31,6 +35,8 @@ type GroupMembershipActionProps = {
   signInFrom: string
   /** The public group's join button; „Přidat se ke skupině“ away from its page (A-05i). */
   joinLabel?: string
+  /** An admin's invite code from the link (#352): joining needs no request, no approval. */
+  inviteCode?: string
 }
 
 const showError = (error: Error) => toast.error(error.message)
@@ -48,17 +54,36 @@ export function GroupMembershipAction({
   isSignedIn,
   signInFrom,
   joinLabel = "Přidat se",
+  inviteCode,
 }: GroupMembershipActionProps) {
   const join = useJoinGroup(group.id)
   const leave = useLeaveGroup(group.id)
   const membership = group.viewerMembership
+  // cached from the invite's page; null: the code leads nowhere (expired, used up, revoked)
+  const invite = useQuery({
+    ...groupInviteLookupQueryOptions(inviteCode ?? ""),
+    enabled: Boolean(inviteCode),
+  })
 
   if (group.status !== "active") return <InactiveGroupNotice />
   if (!hasMembershipAction(group)) return null
 
+  // #352: invited by an admin — in at once, also instead of a request that waits, and while
+  // the group recruits nobody else (#618, team 5. 12.): the admin invites on purpose. A code
+  // that leads nowhere leaves the usual ways to join (review #631)
+  if (inviteCode && invite.data !== null && membership?.status !== "active") {
+    return (
+      <InvitedJoin
+        code={inviteCode}
+        isSignedIn={isSignedIn}
+        isPersonal={invite.data?.kind === "email"}
+      />
+    )
+  }
+
   if (group.recruitingPaused && !membership) {
     return (
-      <Alert variant="info">
+      <Alert variant="neutral">
         <Info aria-hidden />
         <AlertTitle>{NOT_RECRUITING}</AlertTitle>
       </Alert>
@@ -66,15 +91,24 @@ export function GroupMembershipAction({
   }
 
   if (!isSignedIn) {
+    // the same words as for a signed-in user (QA-A012): a closed group is a request, not a place
+    const isClosed = group.type === "closed"
     return (
-      <MainButton asChild>
-        <Link
-          to={ROUTES.login}
-          search={{ from: signInFrom }}
-        >
-          Přidat se
-        </Link>
-      </MainButton>
+      <div className="flex flex-col gap-2">
+        <MainButton asChild>
+          <Link
+            to={ROUTES.login}
+            search={{ from: signInFrom }}
+          >
+            {isClosed ? "Požádat o členství" : joinLabel}
+          </Link>
+        </MainButton>
+        <p className="text-sm text-muted-foreground">
+          {isClosed
+            ? "Správce žádost schválí. Po přihlášení tě vrátíme sem."
+            : "Po přihlášení nebo registraci tě vrátíme sem."}
+        </p>
+      </div>
     )
   }
 
@@ -127,12 +161,15 @@ export function GroupMembershipAction({
           isPending={leave.isPending}
           onConfirm={() => leave.mutate(undefined, { onError: showError })}
         />
-        <ShareGroupInviteButton
-          path={ROUTES.groupDetail.replace("$groupId", encodeURIComponent(group.id))}
-          name={group.name}
-          variant="default"
-          className="h-11 grow"
-        />
+        {/* paused (#606): the invited couldn't join */}
+        {group.recruitingPaused ? null : (
+          <ShareGroupInviteButton
+            path={ROUTES.groupDetail.replace("$groupId", encodeURIComponent(group.id))}
+            name={group.name}
+            variant="default"
+            className="h-11 grow"
+          />
+        )}
       </div>
     )
   }
@@ -215,6 +252,55 @@ function approverSentence(admins: GroupDetail["admins"]): string {
     : "Schválí nebo zamítne ji správa skupiny."
 }
 
+/**
+ * „Přidat se do skupiny“ with an admin's invite (#352): no request, no approval. A visitor goes
+ * through signing in or up and back to the invite link, which then adds them (#37).
+ */
+function InvitedJoin({
+  code,
+  isSignedIn,
+  isPersonal,
+}: {
+  code: string
+  isSignedIn: boolean
+  /** A personal invite says whose account it needs. */
+  isPersonal: boolean
+}) {
+  const accept = useAcceptGroupInvite(code)
+  return (
+    <div className="flex flex-col gap-2">
+      {isSignedIn ? (
+        <MainButton
+          disabled={accept.isPending}
+          onClick={() =>
+            accept.mutate(undefined, {
+              onSuccess: () => toast.success("Jsi členem skupiny."),
+              onError: showError,
+            })
+          }
+        >
+          {accept.isPending ? <Loader2 className="animate-spin" /> : null}
+          Přidat se do skupiny
+        </MainButton>
+      ) : (
+        <MainButton asChild>
+          <Link
+            to={ROUTES.login}
+            search={{ from: groupInvitePath(code) }}
+          >
+            Přidat se do skupiny
+          </Link>
+        </MainButton>
+      )}
+      <p className="text-sm text-muted-foreground">
+        {isPersonal
+          ? "Máš osobní pozvánku od správce, přidáš se bez schvalování. Přihlas se nebo se zaregistruj s adresou, na kterou přišla."
+          : "Máš pozvánku od správce, přidáš se bez schvalování."}
+      </p>
+    </div>
+  )
+}
+
 function MainButton(props: ComponentProps<typeof Button>) {
   return (
     <Button
@@ -261,7 +347,7 @@ function WithdrawRequestButton({
         <DialogHeader>
           <DialogTitle>Stáhnout žádost o členství?</DialogTitle>
           <DialogDescription>
-            Správce ji pak už neuvidí.{" "}
+            Správce ji pak už nebude moct schválit.{" "}
             {isRecruitingPaused
               ? "Skupina teď nenabírá, takže o členství zatím nepůjde požádat znovu."
               : "O členství půjde kdykoli požádat znovu."}

@@ -63,6 +63,7 @@ export function ProfileForm({
       localities={localities.data}
       knownInterests={profile.interests}
       interestChoice={interestChoice}
+      hasColumns
       onSave={async (settings, photo) => {
         const next = await save.mutateAsync(photo ? { settings, photo } : settings)
         return { settings: toSettings(next), photoKey: next.photoKey }

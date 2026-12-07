@@ -61,6 +61,8 @@ const memberEntrySchema = z.object({
   since: z.coerce.date(),
   /** The applicant's message to the admins (#175); null for a member. */
   message: z.string().nullable(),
+  /** #352: a member who came through the shared link or a personal invite; null otherwise. */
+  joinedVia: z.enum(["link", "email"]).nullable().catch(null),
 })
 
 /** GET /api/groups/:id/members, only for an admin (Figma D-07). */

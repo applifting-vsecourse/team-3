@@ -1,5 +1,9 @@
-/** #153: a name has 2 to 60 characters (the messages below say so in words). */
-export const NAME_MIN_LENGTH = 2;
+/**
+ * #153: a name has 1 to 60 characters (the messages below say so in words). One letter is a
+ * whole name in some languages (Vietnamese „Ý“, the Korean surname „O“; GOV.UK: „don't set a
+ * minimum length“, QA-A033).
+ */
+export const NAME_MIN_LENGTH = 1;
 export const NAME_MAX_LENGTH = 60;
 
 // Letters of any alphabet with their diacritics (a decomposed accent comes as
@@ -40,7 +44,7 @@ export const nameProblem = (
       : `Znak „${stray}“ do ${of} nepatří. ${allowed}`;
   }
   const length = [...name.trim()].length;
-  if (length < NAME_MIN_LENGTH) return `${subject} musí mít aspoň 2 znaky.`;
+  if (length < NAME_MIN_LENGTH) return `Vyplň ${subject.toLowerCase()}.`;
   if (length > NAME_MAX_LENGTH) return `${subject} může mít nejvýš 60 znaků.`;
   if (!LETTER.test(name))
     return `${subject} musí obsahovat aspoň jedno písmeno.`;

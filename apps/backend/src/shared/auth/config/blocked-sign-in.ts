@@ -26,3 +26,69 @@ export const refuseBlockedSessions =
       });
     }
   };
+
+type BlockedCheckContext = {
+  path?: string;
+  body?: unknown;
+  json: (body: { status: boolean }) => unknown;
+  context: {
+    password: {
+      verify: (input: { hash: string; password: string }) => Promise<boolean>;
+    };
+  };
+};
+
+const emailOf = (body: unknown): string | null => {
+  const email = (body as { email?: unknown } | undefined)?.email;
+  return typeof email === 'string' ? email.trim().toLowerCase() : null;
+};
+
+/**
+ * QA-A261: BetterAuth refuses an unverified e-mail (EMAIL_NOT_VERIFIED) before it gets to the
+ * session that `refuseBlockedSessions` checks, so a blocked account that never verified its
+ * e-mail was offered „Ověř si e-mail“, and the link then ended on the backend's bare JSON.
+ * Before BetterAuth, for such an account only:
+ * - signing in with the right password is 403 USER_BLOCKED (after the password, so it doesn't
+ *   tell which addresses have an account);
+ * - „Poslat odkaz znovu“ answers as for any address and sends nothing.
+ */
+export const refuseBlockedBeforeVerification =
+  (prisma: Pick<PrismaService, 'user'>) =>
+  async (ctx: BlockedCheckContext): Promise<unknown> => {
+    if (
+      ctx.path !== '/sign-in/email' &&
+      ctx.path !== '/send-verification-email'
+    ) {
+      return undefined;
+    }
+    const email = emailOf(ctx.body);
+    if (!email) return undefined;
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      select: {
+        blockedAt: true,
+        emailVerified: true,
+        accounts: {
+          where: { providerId: 'credential' },
+          select: { password: true },
+        },
+      },
+    });
+    // a verified one gets to its session, refused there
+    if (!user?.blockedAt || user.emailVerified) return undefined;
+    if (ctx.path === '/send-verification-email')
+      return ctx.json({ status: true });
+    const password = (ctx.body as { password?: unknown }).password;
+    const hash = user.accounts[0]?.password;
+    if (
+      typeof password === 'string' &&
+      hash &&
+      (await ctx.context.password.verify({ hash, password }))
+    ) {
+      throw APIError.from('FORBIDDEN', {
+        code: 'USER_BLOCKED',
+        message: USER_BLOCKED_MESSAGE,
+      });
+    }
+    return undefined;
+  };

@@ -25,6 +25,8 @@ type GroupProfileProps = {
   isSignedIn: boolean
   /** Login's `from`, so a visitor who signs in to join comes back to the group. */
   signInFrom: string
+  /** An admin's invite code from the link (#352): joining needs no approval. */
+  inviteCode?: string
   /** The group's upcoming and past events (#70, A-08e); the page builds them. */
   events?: ReactNode
   /** The admins' announcements (#194, A-08e), only for members; the page builds them. */
@@ -57,6 +59,7 @@ export function GroupProfile({
   group,
   isSignedIn,
   signInFrom,
+  inviteCode,
   events,
   announcements,
   report,
@@ -70,6 +73,7 @@ export function GroupProfile({
       group={group}
       isSignedIn={isSignedIn}
       signInFrom={signInFrom}
+      inviteCode={inviteCode}
     />
   ) : null
 
@@ -79,7 +83,12 @@ export function GroupProfile({
       variant="detail"
       back={GROUPS_BACK}
       title={group.name}
-      eyebrow={<BandActivity activity={group.activity} />}
+      eyebrow={
+        <BandActivity
+          activity={group.activity}
+          listOf="groups"
+        />
+      }
       description={isDesktop ? line : undefined}
     >
       {/* a phone keeps the line in the band too (A-08), unlike the event detail */}
