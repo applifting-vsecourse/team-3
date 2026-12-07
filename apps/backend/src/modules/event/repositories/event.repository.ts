@@ -298,7 +298,9 @@ export class EventRepository {
     ]);
     const toEvent = (event: PublicEventRow): PublicEvent => {
       const shown = toPublicEvent(event, query.now, this.config.premiumEnabled);
-      return isPromoting && isPastPromoted ? { ...shown, isPromoted: false } : shown;
+      return isPromoting && isPastPromoted
+        ? { ...shown, isPromoted: false }
+        : shown;
     };
     return withPromoted(
       events.map(toEvent),
