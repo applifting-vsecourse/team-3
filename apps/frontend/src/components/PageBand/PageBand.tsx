@@ -23,11 +23,6 @@ type PageBandProps = {
    * HobbyHubu (Figma S-02, S-02u, review #353).
    */
   hasCornerMotif?: boolean
-  /**
-   * `section`: the tabs run under the motif on desktop (/akce, six quick picks), so it rises
-   * from the tabs' top line instead of the band's bottom edge (#298).
-   */
-  isMotifAboveTabs?: boolean
   /** `sub`, `detail`: where the arrow leads. */
   back?: Omit<BackLinkProps, "isIconOnlyOnMobile">
   /**
@@ -80,7 +75,6 @@ export function PageBand({
   description,
   variant = "sub",
   hasCornerMotif = true,
-  isMotifAboveTabs = false,
   back,
   breadcrumbs,
   isCompactOnMobile = false,
@@ -95,14 +89,8 @@ export function PageBand({
   const isSection = variant === "section"
   const isHero = variant === "hero"
   const isDetail = variant === "detail"
-  // a section's children are the tabs on the band's bottom edge (BandTabs)
-  const hasTabs = isSection && children != null
   // a profile's tabs (N46)
   const hasSubTabs = tabs != null
-  // /akce (#420): an action beside the title and tabs under the lifted motif. It decides three
-  // things together (review #421): the big motif moves left of the button (xl), the line ends
-  // before its ring, and on a phone the button stays in the band and the corner motif steps aside
-  const isActionBesideLiftedMotif = action != null && hasTabs && isMotifAboveTabs
   // the section motif stands left of the action, however wide it is (N41)
   const actionRef = useRef<HTMLDivElement>(null)
   const actionWidth = useWidth(actionRef, isSection && action != null)
@@ -173,9 +161,6 @@ export function PageBand({
             isHero ? "type-lead" : "text-body md:type-intro",
             // a section band on a phone is just the title and its tabs (Figma A-02, A-07, C-01)
             (isSection || isDetail || isCompactOnMobile || isPlainOnMobile) && "hidden md:block",
-            // the lifted motif moved left of the action (/akce): the line ends before its lime
-            // ring, which never sits under text (review #421)
-            isActionBesideLiftedMotif && "xl:max-w-2xl",
           )}
         >
           {description}
@@ -216,10 +201,7 @@ export function PageBand({
     >
       {isDetail || hasSubTabs ? <LogoMotif /> : null}
       {isSection ? (
-        <SectionMotif
-          isAboveTabs={hasTabs && isMotifAboveTabs}
-          actionWidth={actionWidth}
-        />
+        <SectionMotif actionWidth={actionWidth} />
       ) : null}
       {/* a phone has the corner motif on the landing page too (Figma A-01 › Motiv loga (návrh 16)) */}
       {/* the landing page keeps it until its big motif shows (lg), the detail until md (review #263) */}
@@ -228,7 +210,7 @@ export function PageBand({
       {/* every section's action floats on a phone or stays on desktop (N19: /akce's too), so
           the corner's lime ring never sits behind a lime button (review #421) */}
       {(isSection && hasCornerMotif) || hasSubTabs ? (
-        <SectionCornerMotif isAboveTabs={hasTabs && isMotifAboveTabs} />
+        <SectionCornerMotif />
       ) : null}
       <div
         className={cn(
@@ -462,22 +444,11 @@ function MotifCircles({ size, gap, stroke }: { size: number; gap: number; stroke
  * The faint dots may lie behind the line, the lime ring never under text. Only from xl, where
  * the title and its line stay clear of the ring. Decoration — hidden from assistive tech.
  */
-function SectionMotif({
-  isAboveTabs,
-  actionWidth,
-}: {
-  /** It rises from the tabs' top line, so no quick pick runs under it (/akce, #298). */
-  isAboveTabs: boolean
-  actionWidth: number
-}) {
+function SectionMotif({ actionWidth }: { actionWidth: number }) {
   return (
     <div
       aria-hidden="true"
-      className={cn(
-        // bottom-band-tabs: the height of BandTabsItem, the same token
-        "pointer-events-none absolute inset-x-0 top-0 hidden overflow-hidden xl:block",
-        isAboveTabs ? "bottom-band-tabs" : "bottom-0",
-      )}
+      className="pointer-events-none absolute inset-0 hidden overflow-hidden xl:block"
     >
       <div className="relative mx-auto h-full max-w-7xl px-10">
         <svg
@@ -503,19 +474,11 @@ function SectionMotif({
  * logo, small, in the bottom right corner — 34 px dots, the ring 60 % above the band's edge, so
  * the cut reads as meant. Under 360 px it would reach a long title, so it hides.
  */
-function SectionCornerMotif({
-  isAboveTabs,
-}: {
-  /** /akce: six quick picks scroll on a phone, so it ends above them (#298). */
-  isAboveTabs: boolean
-}) {
+function SectionCornerMotif() {
   return (
     <div
       aria-hidden="true"
-      className={cn(
-        "pointer-events-none absolute inset-x-0 top-0 overflow-hidden max-xs:hidden md:hidden",
-        isAboveTabs ? "bottom-band-tabs" : "bottom-0",
-      )}
+      className="pointer-events-none absolute inset-0 overflow-hidden max-xs:hidden md:hidden"
     >
       <svg
         viewBox="0 0 71 71"
