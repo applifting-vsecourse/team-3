@@ -2,7 +2,7 @@ import type { AccountExport } from '@/modules/account/domain/account-export';
 import { AccountService } from '@/modules/account/services/account.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
-import { AuthenticatedUserGuard } from '@/shared/auth/guards/authenticated-user.guard';
+import { SignedInUserGuard } from '@/shared/auth/guards/authenticated-user.guard';
 import {
   AccountDeletionThrottlerGuard,
   AccountExportThrottlerGuard,
@@ -35,12 +35,14 @@ export const exportFileName = (now: Date): string =>
 
 /**
  * The account itself (B-080, #64): its data to download and its deletion.
- * The owner is always the session's user, never an id from the request.
+ * The owner is always the session's user, never an id from the request. Also
+ * before the age is confirmed (QA-A245): who isn't 18 deletes the account
+ * instead of claiming to be.
  */
 @ApiTags('account')
 @ApiCookieAuth()
 @Controller('me')
-@UseGuards(AuthenticatedUserGuard)
+@UseGuards(SignedInUserGuard)
 @UsePipes(
   new ValidationPipe({
     whitelist: true,
@@ -57,8 +59,11 @@ export class AccountController {
       'What deleting my account would do: how to confirm it, groups I run alone, events to cancel (#64)',
   })
   @ApiResponse({ status: 200, type: AccountSummaryResponseDto })
-  summary(@User() user: Identity): Promise<AccountSummaryResponseDto> {
-    return this.account.summary(user.id);
+  summary(
+    @User() user: Identity,
+    @Req() request: Request,
+  ): Promise<AccountSummaryResponseDto> {
+    return this.account.summary(user.id, request);
   }
 
   @Get('export')

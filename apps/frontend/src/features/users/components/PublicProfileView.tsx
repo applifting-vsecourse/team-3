@@ -1,11 +1,9 @@
 import { useState, type ReactNode } from "react"
-import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
 import { ActivityTag } from "@/components/ActivityTag/ActivityTag"
 import { PageBand } from "@/components/PageBand/PageBand"
-import { PersonRow } from "@/components/PersonRow/PersonRow"
-import { StarsShown } from "@/components/RatingStars/StarsShown"
+import { RatingRow } from "@/components/RatingRow/RatingRow"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { commonGroundLine } from "@/lib/commonGround"
@@ -21,9 +19,6 @@ import {
   type PublicSummary,
   type PublicUpcomingEvent,
 } from "@/features/users/api/publicProfile"
-
-const date = (value: Date) =>
-  value.toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric" })
 
 // a shared link has no history: back to the events, as before
 const BACK = { to: ROUTES.events, fallbackLabel: "Všechny akce" } as const
@@ -188,41 +183,21 @@ export function PublicProfileView({
             {profile.participantRatings.length ? (
               <ul className="flex flex-col divide-y divide-border">
                 {profile.participantRatings.map((rating) => (
-                  <li
+                  <RatingRow
                     key={rating.id}
-                    className="flex flex-col gap-2 py-4 first:pt-0"
-                  >
-                    {rating.author ? (
-                      <PersonRow
-                        name={rating.author.nickname}
-                        fullName={rating.author.fullName}
-                        userId={rating.author.id}
-                      />
-                    ) : (
-                      <p className="text-sm text-muted-foreground">Organizátor</p>
-                    )}
-                    <p className="flex items-center gap-2 text-sm">
-                      <StarsShown stars={rating.stars} />
-                      <span className="text-muted-foreground">{date(rating.createdAt)}</span>
-                    </p>
-                    {rating.comment ? (
-                      <p className="break-words whitespace-pre-line">{rating.comment}</p>
-                    ) : null}
-                    <Link
-                      className="w-fit text-sm underline underline-offset-4"
-                      to={ROUTES.eventDetail}
-                      params={{ eventId: rating.event.id }}
-                    >
-                      {rating.event.title}
-                    </Link>
-                    {renderRatingReport?.(rating)}
-                  </li>
+                    rating={rating}
+                    authorFallback="Organizátor"
+                    report={renderRatingReport?.(rating)}
+                  />
                 ))}
               </ul>
             ) : null}
             {profile.participantSummary.count > profile.participantRatings.length ? (
               <p className="text-sm text-muted-foreground">
-                Další hodnocení jsou z neveřejných akcí, počítají se jen do průměru.
+                {/* the visited events hidden from this viewer hide the ratings too (QA-A165) */}
+                {profile.pastEvents === null
+                  ? "Jednotlivá hodnocení vidí jen ti, komu profil ukazuje navštívené akce. Počítají se do průměru."
+                  : "Další hodnocení jsou z neveřejných akcí, počítají se jen do průměru."}
               </p>
             ) : null}
           </section>
@@ -349,7 +324,7 @@ function UpcomingEvents({
             ))}
           </ul>
           <p className="text-sm text-muted-foreground">
-            Jen nadcházející akce, které jsou přístupné i tobě.
+            Jen akce, které ještě neskončily a jsou přístupné i tobě.
           </p>
         </>
       )}

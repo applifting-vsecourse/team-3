@@ -185,7 +185,12 @@ export function EventDetailView({
       variant="detail"
       back={EVENTS_BACK}
       title={event.title}
-      eyebrow={<BandActivity activity={event.activity} />}
+      eyebrow={
+        <BandActivity
+          activity={event.activity}
+          listOf="events"
+        />
+      }
       description={
         <>
           {/* before the line on desktop (A-05c); under the title on a phone (A-05) */}
@@ -357,6 +362,8 @@ export function EventDetailView({
         isFull={event.isFull}
         // a cancelled event never took place: no „Kdo byl“, it keeps who had signed up
         isOver={isOver && !isCancelled}
+        // nor one over below its minimum, „Nekonalo se“ (QA-A036)
+        isNotHeld={isOver && !isCancelled && !wasHeld(event)}
       />
     ))
 

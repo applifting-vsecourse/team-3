@@ -6,7 +6,10 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { mock } from 'jest-mock-extended';
-import { AuthenticatedUserGuard } from './authenticated-user.guard';
+import {
+  AuthenticatedUserGuard,
+  SignedInUserGuard,
+} from './authenticated-user.guard';
 
 jest.mock('@/shared/auth/utils/get-session-from-request', () => ({
   getSessionFromRequest: jest.fn(),
@@ -36,6 +39,23 @@ describe('AuthenticatedUserGuard age confirmation', () => {
   });
   it('allows an account that confirmed', async () => {
     const session = { user: { id: 'u1', ageConfirmedAt: new Date() } };
+    getSession.mockResolvedValue(session);
+    const request: Record<string, unknown> = {};
+    await expect(guard.canActivate(contextFor(request))).resolves.toBe(true);
+    expect(request.session).toEqual(session);
+  });
+});
+
+describe('SignedInUserGuard (QA-A245)', () => {
+  const guard = new SignedInUserGuard(mock<BetterAuth>());
+  it('still rejects visitors', async () => {
+    getSession.mockResolvedValue(null);
+    await expect(guard.canActivate(contextFor({}))).rejects.toThrow(
+      UnauthorizedException,
+    );
+  });
+  it('lets an account in before its age is confirmed, so it can be deleted', async () => {
+    const session = { user: { id: 'u1', ageConfirmedAt: null } };
     getSession.mockResolvedValue(session);
     const request: Record<string, unknown> = {};
     await expect(guard.canActivate(contextFor(request))).resolves.toBe(true);

@@ -46,9 +46,9 @@ export function FriendRequestRow({
   /** What else to refresh once it's decided: the bell, whose upozornění on it is gone (#430). */
   onDecided?: () => Promise<unknown>
 }) {
-  const accept = useFriendshipChange("request", onDecided)
+  const accept = useFriendshipChange("accept", onDecided)
   const reject = useFriendshipChange("reject", onDecided)
-  const cancel = useFriendshipChange("remove", onDecided)
+  const cancel = useFriendshipChange("cancel", onDecided)
   const isPending = accept.isPending || reject.isPending || cancel.isPending
   const { person } = request
   const isIncoming = direction === "incoming"

@@ -3,6 +3,7 @@ import ky, { HTTPError, NetworkError, TimeoutError } from "ky"
 import { env } from "@/config/env"
 import { queryClient } from "@/config/react-query"
 import { authKeys } from "@/lib/auth-keys"
+import { SESSION_EXPIRED_EVENT } from "@/lib/sessionExpired"
 
 // Single shared HTTP client. Per the Applifting frontend playbook:
 // - send credentials so better-auth's session cookie travels with every request
@@ -36,6 +37,8 @@ export const api = ky.create({
       ({ response }) => {
         if (response.status === 401) {
           void queryClient.invalidateQueries({ queryKey: authKeys.session() })
+          // the page offers signing in again where the user is (QA-A145)
+          window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
         }
       },
     ],

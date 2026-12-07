@@ -1,9 +1,25 @@
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 
 import { TabBar, TabBarItem } from "@/components/TabBar/TabBar"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { cn } from "@/lib/utils"
+
+const OPEN_TAB_EVENT = "hobbyhub:open-management-tab"
+
+/**
+ * Opens a tab of the page's management, wherever the asking button is (the detail's main action
+ * sits outside the section), and scrolls its list into view (QA-A285, QA-A286). A button, not a
+ * link to `#zadosti`: a native jump to a fragment writes a history entry the router can't read
+ * (state null), which broke „Zpět“, and a second tap on the same anchor changed nothing.
+ */
+export function openManagementTab(value: string, scrollToId: string) {
+  window.dispatchEvent(new CustomEvent<string>(OPEN_TAB_EVENT, { detail: value }))
+  // once the panel is shown: an inactive one is display:none on a phone
+  requestAnimationFrame(() => {
+    document.getElementById(scrollToId)?.scrollIntoView({ block: "start" })
+  })
+}
 
 type ManagementTab = {
   value: string
@@ -44,6 +60,16 @@ export function ManagementTabs({ tabs, defaultValue }: ManagementTabsProps) {
     setAskedFor(defaultValue)
     if (defaultValue) setValue(defaultValue)
   }
+  // openManagementTab: every tap switches, also to the tab the anchor asked for before
+  const shownValues = shown.map((tab) => tab.value).join(" ")
+  useEffect(() => {
+    const open = (event: Event) => {
+      const asked = (event as CustomEvent<string>).detail
+      if (shownValues.split(" ").includes(asked)) setValue(asked)
+    }
+    window.addEventListener(OPEN_TAB_EVENT, open)
+    return () => window.removeEventListener(OPEN_TAB_EVENT, open)
+  }, [shownValues])
   return (
     <Tabs
       value={value}

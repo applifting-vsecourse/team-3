@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { RatingStars } from "@/components/RatingStars/RatingStars"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -18,6 +19,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Textarea } from "@/components/ui/textarea"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
@@ -78,6 +80,9 @@ export function RateEventForm({ data, isSaving, onSave }: RateEventFormProps) {
       comment: rating?.comment ?? "",
     },
   })
+  // stars or a comment not saved yet: leaving asks (#332, as D-05). While saving there is nothing
+  // to ask; once saved the route leaves past the question (useReturnAfterRating)
+  const leave = useConfirmLeave(form.formState.isDirty && !isSaving)
   // for an event of a group the organizer stars count to the group (B-060)
   const rated = event.group
     ? { name: event.group.name, role: "skupina", average: "hodnocení skupiny" }
@@ -211,6 +216,11 @@ export function RateEventForm({ data, isSaving, onSave }: RateEventFormProps) {
             </div>
           </div>
         </div>
+        {/* in a portal, outside the form in the page: its buttons don't submit it */}
+        <ConfirmLeaveDialog
+          guard={leave}
+          description="Neuložené hodnocení se ztratí."
+        />
       </form>
     </Form>
   )

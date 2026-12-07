@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { HTTPError } from "@/lib/api-client"
 import { catalogKeys } from "@/lib/catalog/catalogQueryOptions"
+import { getRememberedLocality, rememberLocality } from "@/lib/catalog/rememberedLocality"
 
 import type { ProfileInput, SelfProfile } from "@/features/profile/api/profileSchemas"
 
@@ -104,6 +105,30 @@ describe("profile editing (#178)", () => {
       interestIds: [],
     })
   })
+  it("a new home forgets an older pick in this browser, so the lists show it (QA-A236)", async () => {
+    const user = userEvent.setup()
+    rememberLocality("cele-cesko")
+    show({ ...profile, homeLocality: null })
+
+    await user.click(screen.getByRole("button", { name: "Vybrat Prahu" }))
+    await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+
+    await vi.waitFor(() => expect(getRememberedLocality()).toBeUndefined())
+  })
+
+  it("saving without a new home keeps the pick", async () => {
+    const user = userEvent.setup()
+    rememberLocality("brno")
+    show()
+
+    await user.click(screen.getByRole("button", { name: "Odebrat zájem Běh" }))
+    await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+
+    await vi.waitFor(() => expect(save).toHaveBeenCalled())
+    expect(getRememberedLocality()).toBe("brno")
+    rememberLocality(undefined)
+  })
+
   // PO 29. 11.: the switch saves on its own (PartnerVisibilitySwitch); a form save that carried
   // a stale copy would put back what the switch just changed
   it("never sends „Ukazovat mě v Najdi parťáka“ with Uložit změny", async () => {
@@ -193,7 +218,7 @@ describe("profile editing (#178)", () => {
   })
   it.each([
     ["INVALID_NAME", "Jméno", "Do jména nepatří znak „#“."],
-    ["INVALID_LAST_NAME", "Příjmení", "Příjmení musí mít aspoň 2 znaky."],
+    ["INVALID_LAST_NAME", "Příjmení", "Příjmení může mít nejvýš 60 znaků."],
     ["INVALID_NICKNAME", "Přezdívka", "Znak „<“ do přezdívky nepatří."],
     ["UNKNOWN_LOCALITY", "Domovská lokalita", "Vyber domovskou lokalitu ze seznamu."],
     [

@@ -23,12 +23,36 @@ describe('FriendsController: the daily limit (#84)', () => {
     const controller = new FriendsController(friends);
 
     const error = (await controller
-      .request('other', { id: 'me' } as never)
+      .request('other', {}, { id: 'me' } as never)
       .catch((caught: unknown) => caught)) as HttpException;
 
     expect(error.getStatus()).toBe(429);
     expect(error.getResponse()).toMatchObject({
       code: 'FRIEND_REQUEST_DAILY_LIMIT',
     });
+  });
+});
+
+describe('FriendsController: the intent (QA-A108, QA-A109)', () => {
+  it('passes what the button meant on to the service', async () => {
+    const friends = mock<FriendshipService>();
+    friends.request.mockResolvedValue('friends');
+    friends.remove.mockResolvedValue('none');
+    const controller = new FriendsController(friends);
+
+    await controller.request('other', { intent: 'accept' }, {
+      id: 'me',
+    } as never);
+    await controller.remove('other', { intent: 'cancel' }, {
+      id: 'me',
+    } as never);
+
+    expect(friends.request).toHaveBeenCalledWith(
+      'me',
+      'other',
+      expect.any(Date),
+      'accept',
+    );
+    expect(friends.remove).toHaveBeenCalledWith('me', 'other', 'cancel');
   });
 });
