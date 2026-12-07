@@ -194,7 +194,9 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99 Kč" }))
 
-    expect(await screen.findByText("Plus máš do 29. 12. 2026. Zbývají 3 topování.")).toBeVisible()
+    expect(
+      await screen.findByText("Plus máš do 29. 12. 2026. Zbývají 3 topování. Zbývá 1 propagace."),
+    ).toBeVisible()
     expect(screen.getByRole("link", { name: "Zpět na profil" })).toHaveAttribute("href", "/profil")
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
   })

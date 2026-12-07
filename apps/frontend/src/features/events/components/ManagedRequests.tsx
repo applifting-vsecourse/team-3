@@ -209,7 +209,7 @@ export function ManagedRequests({
             {requests.map((request) => (
               <li
                 key={request.id}
-                className="flex items-start gap-1 border-b border-border py-3 last:border-b-0"
+                className="flex items-start gap-1 py-3"
               >
                 {canSelect ? (
                   <label
