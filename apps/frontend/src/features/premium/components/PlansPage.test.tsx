@@ -46,6 +46,13 @@ const renderPage = (viewerId: string | null = null) =>
   )
 
 describe("PlansPage (#354)", () => {
+  it("the title names the product, the pitch goes under it (PO 7. 12., Figma T-01)", async () => {
+    await renderPage()
+
+    expect(screen.getByRole("heading", { level: 1, name: "HobbyHub Plus" })).toBeInTheDocument()
+    expect(screen.getByText("Doplň lidi dřív, než musíš akci zrušit.")).toBeVisible()
+  })
+
   it("Free and Plus side by side, row by feature, with the API's numbers", async () => {
     await renderPage()
 

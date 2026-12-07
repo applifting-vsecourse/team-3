@@ -116,10 +116,11 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
 
   return (
     <>
-      <Seo title="Tarify" />
+      <Seo title="HobbyHub Plus" />
+      {/* PO 7. 12.: the title names the product, the pitch goes under it (Figma T-01) */}
       <PageBand
-        title="Tarify"
-        description="Všechno podstatné je zdarma. Plus přidá topování akcí, akce skupiny jen pro členy a víc lidí v Najdi parťáka."
+        title="HobbyHub Plus"
+        description="Doplň lidi dřív, než musíš akci zrušit."
       />
       <div className={cn(PAGE, "gap-8 pb-24")}>
         {plans.isPending ? (
