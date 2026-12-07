@@ -69,8 +69,15 @@ export type QueueTarget = Target & {
   reports: QueueReport[];
   /** The oldest report: how long the target waits. */
   oldestAt: Date;
-  /** Vyřízená and Zamítnutá: when and by whom; null while open. */
-  closed: { at: Date; by: { id: string; name: string } | null } | null;
+  /**
+   * Vyřízená and Zamítnutá: when, by whom and why (#596: the dismissal's reason or the
+   * intervention's; null for those closed before it was kept); null while open.
+   */
+  closed: {
+    at: Date;
+    by: { id: string; name: string } | null;
+    note: string | null;
+  } | null;
   /**
    * Open reports of the responsible person's other things: their profile, events they organize,
    * groups they run („…přišlo další 1 nahlášení“).
@@ -103,6 +110,7 @@ type TargetRef = { targetType: ReportTargetType; targetId: string };
 type ClosedFields = {
   closedAt: Date | null;
   closedBy: { id: string; name: string } | null;
+  closedNote: string | null;
 };
 
 type OpenGroup = TargetRef & {
@@ -202,15 +210,16 @@ export class ReportModerationRepository {
 
   /**
    * „Zamítnout nahlášení“ and „Zamítnout vybrané“ (#71): every open report of the targets is
-   * rejected, by whom and when. Returns how many; zero when they were all closed already.
+   * rejected, by whom, when and why (#596). Returns how many; zero when they were all closed already.
    */
   async dismiss(
     targets: readonly ReportTarget[],
+    note: string | null,
     adminId: string,
     now: Date,
   ): Promise<number> {
     return this.prisma.$transaction((tx) =>
-      closeOpenReports(tx, targets, 'rejected', adminId, now),
+      closeOpenReports(tx, targets, 'rejected', adminId, now, note),
     );
   }
 
@@ -235,6 +244,7 @@ export class ReportModerationRepository {
         targetSnapshot: true,
         createdAt: true,
         resolvedAt: true,
+        resolutionNote: true,
         reporter: { select: { id: true, name: true } },
         resolvedBy: { select: { id: true, name: true } },
       },
@@ -253,6 +263,7 @@ export class ReportModerationRepository {
           reported: toRatingSnapshot(row.targetSnapshot),
           closedAt: row.resolvedAt,
           closedBy: row.resolvedBy,
+          closedNote: row.resolutionNote,
         },
       ]);
     }
@@ -387,7 +398,9 @@ const closedOf = (
         : last,
     null,
   );
-  return latest?.closedAt ? { at: latest.closedAt, by: latest.closedBy } : null;
+  return latest?.closedAt
+    ? { at: latest.closedAt, by: latest.closedBy, note: latest.closedNote }
+    : null;
 };
 
 const openSummary = (open: readonly OpenGroup[]): ReportQueue['open'] => ({

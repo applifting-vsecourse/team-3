@@ -60,7 +60,7 @@ export class AdminReportsController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Dismiss: every open report of the targets becomes rejected, by whom and when. The reporters may report the same target again',
+      'Dismiss: every open report of the targets becomes rejected, by whom, when and why when written (`note`, optional, its `resolutionNote`). The reporters may report the same target again',
   })
   @ApiResponse({
     status: 200,
@@ -71,6 +71,6 @@ export class AdminReportsController {
     @Body() body: DismissReportsDto,
     @User() user: Identity,
   ): Promise<{ dismissed: number }> {
-    return this.reports.dismiss(body.targets, user.id);
+    return this.reports.dismiss(body.targets, body.note ?? null, user.id);
   }
 }

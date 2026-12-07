@@ -60,7 +60,12 @@ describe('EventModerationRepository.hideEvent (#308)', () => {
         status: 'open',
         OR: [{ targetType: 'event', targetId: 'e1' }],
       },
-      data: { status: 'resolved', resolvedAt: now, resolvedById: 'admin1' },
+      data: {
+        status: 'resolved',
+        resolvedAt: now,
+        resolvedById: 'admin1',
+        resolutionNote: 'Podvod',
+      },
     });
   });
 

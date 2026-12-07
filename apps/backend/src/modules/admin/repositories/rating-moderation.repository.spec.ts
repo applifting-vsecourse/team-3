@@ -48,7 +48,12 @@ describe('RatingModerationRepository.deleteRating (#71)', () => {
         status: 'open',
         OR: [{ targetType: 'rating', targetId: 'r1' }],
       },
-      data: { status: 'resolved', resolvedAt: now, resolvedById: 'admin1' },
+      data: {
+        status: 'resolved',
+        resolvedAt: now,
+        resolvedById: 'admin1',
+        resolutionNote: 'Urážky',
+      },
     });
   });
 

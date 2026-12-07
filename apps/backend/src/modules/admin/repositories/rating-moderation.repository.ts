@@ -73,6 +73,7 @@ export class RatingModerationRepository {
         'resolved',
         adminId,
         now,
+        reason,
       );
       return 'deleted';
     });

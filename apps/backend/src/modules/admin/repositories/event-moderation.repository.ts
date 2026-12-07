@@ -57,6 +57,7 @@ export class EventModerationRepository {
         'resolved',
         adminId,
         now,
+        reason,
       );
       return decision;
     });

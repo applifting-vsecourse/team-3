@@ -31,6 +31,7 @@ const report = (id: string, targetType: string, targetId: string): Row => ({
   targetSnapshot: null,
   createdAt: created,
   resolvedAt: null,
+  resolutionNote: null,
   reporter: { id: 'u1', name: 'Eva' },
   resolvedBy: null,
 });
@@ -283,7 +284,7 @@ describe('ReportModerationRepository.listTargets (#71)', () => {
     });
   });
 
-  it('Vyřízená says when and by whom the decision closed them', async () => {
+  it('Vyřízená says when, by whom and why the decision closed them (#596)', async () => {
     const { prisma, repository } = setup();
     const admin = { id: 'a1', name: 'Správce' };
     mockQueue(
@@ -294,7 +295,12 @@ describe('ReportModerationRepository.listTargets (#71)', () => {
           resolvedAt: created,
           resolvedBy: admin,
         },
-        { ...report('r2', 'user', 'u9'), resolvedAt: now, resolvedBy: admin },
+        {
+          ...report('r2', 'user', 'u9'),
+          resolvedAt: now,
+          resolvedBy: admin,
+          resolutionNote: 'Spam v profilu',
+        },
       ],
       [],
     );
@@ -304,7 +310,11 @@ describe('ReportModerationRepository.listTargets (#71)', () => {
       status: 'resolved',
     });
 
-    expect(targets[0]?.closed).toEqual({ at: now, by: admin });
+    expect(targets[0]?.closed).toEqual({
+      at: now,
+      by: admin,
+      note: 'Spam v profilu',
+    });
     expect(open).toEqual({ reports: 0, targets: 0, oldestAt: null });
   });
 });
@@ -561,7 +571,7 @@ describe('ReportModerationRepository: what became of the target (#542, #67)', ()
 });
 
 describe('ReportModerationRepository.dismiss (#71)', () => {
-  it('rejects every open report of the targets, by whom and when', async () => {
+  it('rejects every open report of the targets, by whom, when and why (#596)', async () => {
     const { prisma, repository } = setup();
     prisma.report.updateMany.mockResolvedValue({ count: 3 });
 
@@ -571,6 +581,7 @@ describe('ReportModerationRepository.dismiss (#71)', () => {
           { targetType: 'event', targetId: 'e1' },
           { targetType: 'rating', targetId: 'r1' },
         ],
+        'Nic urážlivého',
         'admin1',
         now,
       ),
@@ -583,7 +594,12 @@ describe('ReportModerationRepository.dismiss (#71)', () => {
           { targetType: 'rating', targetId: 'r1' },
         ],
       },
-      data: { status: 'rejected', resolvedAt: now, resolvedById: 'admin1' },
+      data: {
+        status: 'rejected',
+        resolvedAt: now,
+        resolvedById: 'admin1',
+        resolutionNote: 'Nic urážlivého',
+      },
     });
   });
 });
