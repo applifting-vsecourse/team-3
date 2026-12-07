@@ -24,6 +24,10 @@ import {
   GroupMemberEntry,
   GroupMembers,
 } from '@/modules/group/domain/membership';
+import {
+  rankSimilarGroups,
+  SIMILAR_GROUPS_SHOWN,
+} from '@/modules/group/domain/similar-groups';
 import { NewImage } from '@/modules/image/domain/uploaded-image';
 import {
   createImage,
@@ -115,30 +119,94 @@ export class GroupRepository {
     const isSearch = Boolean(q?.trim());
     const candidates = await this.prisma.group.findMany({
       where: buildActiveGroupsWhere(query.filters),
-      select: { id: true, name: true, description: isSearch },
+      select: {
+        id: true,
+        name: true,
+        description: isSearch,
+        activity: isSearch ? { select: { name: true, keywords: true } } : false,
+      },
     });
     const matching = isSearch
       ? candidates.filter((group) =>
           matchesGroupSearch(
-            { name: group.name, description: group.description ?? null },
+            {
+              name: group.name,
+              description: group.description ?? null,
+              activity: group.activity ?? undefined,
+            },
             q!,
           ),
         )
       : candidates;
-    const ids = orderGroupsByName(matching)
-      .slice(0, query.limit)
-      .map(({ id }) => id);
+    return this.summariesInOrder(
+      orderGroupsByName(matching)
+        .slice(0, query.limit)
+        .map(({ id }) => id),
+    );
+  }
+
+  /** The summaries of `ids`, in that order; a group deleted since drops out. */
+  private async summariesInOrder(ids: string[]): Promise<GroupSummary[]> {
     if (!ids.length) return [];
     const groups = await this.prisma.group.findMany({
       where: { id: { in: ids } },
       include: summaryInclude,
     });
     const byId = new Map(groups.map((group) => [group.id, group]));
-    // a group deleted between the two queries drops out
     return ids.flatMap((id) => {
       const group = byId.get(id);
       return group ? [toSummary(group)] : [];
     });
+  }
+
+  /**
+   * „Podobné skupiny“ (#361) of a group: the active groups of the same activity that recruit (the
+   * catalog's rule, `buildActiveGroupsWhere`), the same locality first, then the nearest, at most
+   * `SIMILAR_GROUPS_SHOWN` (`rankSimilarGroups`). Null for a group that doesn't exist; a
+   * deactivated group still has similar ones — they are the way on from its page.
+   */
+  async findSimilarGroups(groupId: string): Promise<GroupSummary[] | null> {
+    const source = await this.prisma.group.findUnique({
+      where: { id: groupId },
+      select: {
+        id: true,
+        activityId: true,
+        localityId: true,
+        locality: { select: { lat: true, lng: true } },
+      },
+    });
+    if (!source) return null;
+    const candidates = await this.prisma.group.findMany({
+      where: {
+        AND: [
+          buildActiveGroupsWhere({ activityIds: [source.activityId] }),
+          { id: { not: source.id } },
+        ],
+      },
+      select: {
+        id: true,
+        name: true,
+        localityId: true,
+        locality: { select: { lat: true, lng: true } },
+      },
+    });
+    return this.summariesInOrder(
+      rankSimilarGroups(
+        {
+          id: source.id,
+          activityId: source.activityId,
+          localityId: source.localityId,
+          place: source.locality,
+        },
+        candidates.map((group) => ({
+          id: group.id,
+          name: group.name,
+          localityId: group.localityId,
+          place: group.locality,
+        })),
+        SIMILAR_GROUPS_SHOWN,
+      ),
+    );
   }
 
   /**

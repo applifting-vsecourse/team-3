@@ -78,7 +78,8 @@ function EditEventPage() {
                 </Link>
               </AlertDescription>
             </Alert>
-          ) : error ? (
+          ) : // a failed refresh in the background keeps the form and what is typed (QA-A102)
+          error && !event ? (
             <CatalogState
               queries={[{ error, refetch: retry }]}
               errorTitle="Akci se nepodařilo načíst"
@@ -101,38 +102,48 @@ function EditEventPage() {
               </AlertDescription>
             </Alert>
           ) : catalog ? (
-            <EventForm
-              hasRequestEmailsOff={hasRequestEmailsOff}
-              mode="edit"
-              catalog={catalog}
-              approvedCount={event.approvedCount}
-              initialValues={editFormValues(event)}
-              initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
-              isSubmitting={updateEvent.isPending}
-              errorMessage={updateEvent.error?.message}
-              onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
-                updateEvent.mutate(
-                  // a save over someone else's newer change is refused, not undoing it (QA-A266)
-                  { changes, image, expectedUpdatedAt: version.opened },
-                  {
-                    onSuccess: ({ imageError }) => {
-                      // saved: the next save goes over this version
-                      version.renew()
-                      if (imageError) {
-                        // the rest is saved; the picked image stays in the form to try again
-                        toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
-                          duration: 10_000,
-                        })
-                        return
-                      }
-                      toast.success("Změny jsou uložené.")
-                      // the detail reads the saved event from the cache
-                      leaveForm()
+            <>
+              {error ? (
+                <Alert variant="destructive">
+                  <AlertTitle>Akci se nepodařilo znovu načíst</AlertTitle>
+                  <AlertDescription>
+                    Co máš rozepsané, zůstává. Zkontroluj připojení a ulož znovu.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              <EventForm
+                hasRequestEmailsOff={hasRequestEmailsOff}
+                mode="edit"
+                catalog={catalog}
+                approvedCount={event.approvedCount}
+                initialValues={editFormValues(event)}
+                initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
+                isSubmitting={updateEvent.isPending}
+                errorMessage={updateEvent.error?.message}
+                onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
+                  updateEvent.mutate(
+                    // a save over someone else's newer change is refused, not undoing it (QA-A266)
+                    { changes, image, expectedUpdatedAt: version.opened },
+                    {
+                      onSuccess: ({ imageError }) => {
+                        // saved: the next save goes over this version
+                        version.renew()
+                        if (imageError) {
+                          // the rest is saved; the picked image stays in the form to try again
+                          toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
+                            duration: 10_000,
+                          })
+                          return
+                        }
+                        toast.success("Změny jsou uložené.")
+                        // the detail reads the saved event from the cache
+                        leaveForm()
+                      },
                     },
-                  },
-                )
-              }
-            />
+                  )
+                }
+              />
+            </>
           ) : (
             <CatalogState queries={queries} />
           )}

@@ -48,7 +48,7 @@ export const NEAREST_POOL = 30;
 export const NEAR_KM = 100;
 
 export type HomeSection =
-  | { key: HomeEventSectionKey; events: PublicEvent[] }
+  | { key: HomeEventSectionKey; events: PublicEvent[]; isRandom?: boolean }
   | { key: 'groups'; groups: GroupSummary[] };
 
 export type HomeView = {

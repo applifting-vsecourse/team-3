@@ -151,6 +151,28 @@ export class GroupsController {
     return groups.map(GroupResponseDto.fromDomain);
   }
 
+  @Get(':id/similar')
+  @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Podobné skupiny on a group page (#361): up to 4 active groups of the same activity that recruit, the same locality first, then the nearest',
+    description:
+      'The same cards as the list, a signed-in viewer also gets their own membership on each. The group itself is never in it; an empty array when there is none.',
+  })
+  @ApiResponse({ status: 200, type: [GroupResponseDto] })
+  @ApiResponse({ status: 404, description: 'No such group' })
+  async similar(
+    @Param('id') id: string,
+    @OptionalUser() viewer: Identity | null,
+  ): Promise<GroupResponseDto[]> {
+    const groups = await this.groupsService.getSimilarGroups(
+      id,
+      viewer?.id ?? null,
+    );
+    return groups.map(GroupResponseDto.fromDomain);
+  }
+
   @Get(':id')
   @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
   @ApiOperation({

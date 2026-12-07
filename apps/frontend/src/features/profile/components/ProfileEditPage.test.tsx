@@ -58,6 +58,11 @@ describe("/profil/upravit (#178, Figma B-06)", () => {
       screen.getByRole("heading", { level: 1, name: "Upravit profil" }).closest(".on-hero"),
     ).not.toBeNull()
     expect(screen.getByRole("link", { name: "Můj profil" })).toHaveAttribute("href", "/profil")
+    // older e-mails' „Nastavení e-mailů“ lands here: the way on to them (QA-A134)
+    expect(screen.getByRole("link", { name: "Nastavení" })).toHaveAttribute(
+      "href",
+      "/profil/nastaveni",
+    )
 
     const details = await screen.findByRole("region", { name: "Údaje" })
     expect(await within(details).findByLabelText("Jméno")).toHaveValue("Jana")
