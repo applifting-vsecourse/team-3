@@ -339,6 +339,22 @@ describe("LocalityCombobox", () => {
     expect(await screen.findByRole("option", { name: /Přívrat/ })).toBeInTheDocument()
   })
 
+  it("offers no part of a town (Karlín), which saved alone would fall out of Praha (QA-A386)", async () => {
+    const karlin = {
+      ...privrat,
+      properties: { ...privrat.properties, name: "Karlín", osm_value: "suburb", city: "Praha" },
+    }
+    answerPlaces(karlin, privrat)
+    render(<Field onChange={vi.fn()} />)
+
+    await userEvent.click(field())
+    await userEvent.type(searchField(), "kar")
+
+    await screen.findByText("Obce a místa (OpenStreetMap)")
+    expect(await screen.findByRole("option", { name: /Přívrat/ })).toBeInTheDocument()
+    expect(screen.queryByRole("option", { name: /Karlín/ })).toBeNull()
+  })
+
   it("offers only Czech places, not a village over the border", async () => {
     answerPlaces(slovakPrivrat, privrat)
     render(<Field />)

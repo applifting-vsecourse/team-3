@@ -10,6 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCatalog } from "@/hooks/useCatalog"
 import { useConfirmLeave } from "@/hooks/useConfirmLeave"
+import { useOpenedVersion } from "@/hooks/useOpenedVersion"
 import { imageUrl } from "@/lib/image"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
@@ -48,6 +49,9 @@ function EditEventPage() {
   const leaveGuard = useConfirmLeave(isDirty && !updateEvent.isPending)
   // back to the detail, the organizer's management included (#557), the superadmin's too (#308)
   const leaveForm = useLeaveEditForm(eventId)
+  // the version the form opened with, not the refreshed one: a second „Uložit“ after a 409
+  // must be refused again (review #704)
+  const version = useOpenedVersion(event?.updatedAt)
 
   const refusal = event ? editRefusal(event) : null
 
@@ -129,9 +133,12 @@ function EditEventPage() {
                 errorMessage={updateEvent.error?.message}
                 onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
                   updateEvent.mutate(
-                    { changes, image },
+                    // a save over someone else's newer change is refused, not undoing it (QA-A266)
+                    { changes, image, expectedUpdatedAt: version.opened },
                     {
                       onSuccess: ({ imageError }) => {
+                        // saved: the next save goes over this version
+                        version.renew()
                         if (imageError) {
                           // the rest is saved; the picked image stays in the form to try again
                           toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {

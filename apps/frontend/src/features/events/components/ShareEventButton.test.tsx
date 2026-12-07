@@ -185,9 +185,65 @@ describe("ShareEventButton on a phone", () => {
     await user.click(within(sheet).getByRole("button", { name: "Do příběhu" }))
 
     expect(share).toHaveBeenCalledWith({ files: [story.file] })
-    // the system's own sheet with the link is there too
+  })
+
+  it("sends the image in view with the message and the link through the phone's share sheet", async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    stubNavigator({ share, canShare: () => true })
+    const { user, sheet } = await openSheet()
+
+    // the sheet takes the picture: „Poslat s obrázkem“ first, the apps of Figma A-05t stay
+    expect(targetNames(sheet)).toEqual([
+      "Poslat s obrázkem",
+      "Do příběhu",
+      "WhatsApp",
+      "Messenger",
+      "Zprávy",
+      "Facebook",
+      "Kopírovat odkaz",
+      "Stáhnout obrázek",
+      "Další",
+    ])
+    expect(within(sheet).queryByText(/neumí poslat obrázek/)).toBeNull()
+    expect(
+      within(sheet).getByText(
+        "WhatsApp, Messenger, Zprávy a Facebook pošlou jen odkaz s textem. Obrázek pošleš přes „Poslat s obrázkem“.",
+      ),
+    ).toBeInTheDocument()
+
+    await user.click(
+      within(within(sheet).getByRole("radiogroup", { name: "Vybrat obrázek" })).getByRole("radio", {
+        name: "Story 9:16",
+      }),
+    )
+    await user.click(within(sheet).getByRole("button", { name: "Poslat s obrázkem" }))
+
+    expect(share).toHaveBeenCalledWith({
+      files: [story.file],
+      title: "Volejbal na Pankráci",
+      text: `${message}\n${detailUrl}`,
+    })
+  })
+
+  it("keeps the apps' links, the system's link sheet and a hint where files can't be shared", async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    stubNavigator({ share, canShare: () => false })
+    const { user, sheet } = await openSheet()
+
+    expect(targetNames(sheet)).toEqual([
+      "Do příběhu",
+      "WhatsApp",
+      "Messenger",
+      "Zprávy",
+      "Facebook",
+      "Kopírovat odkaz",
+      "Stáhnout obrázek",
+      "Další",
+    ])
+    expect(within(sheet).getByText(/neumí poslat obrázek/)).toBeVisible()
+
     await user.click(within(sheet).getByRole("button", { name: "Další" }))
-    expect(share).toHaveBeenLastCalledWith({
+    expect(share).toHaveBeenCalledWith({
       title: "Volejbal na Pankráci",
       text: message,
       url: detailUrl,
@@ -212,7 +268,7 @@ describe("ShareEventButton on a phone", () => {
     const { user, sheet } = await openSheet()
 
     await user.click(within(sheet).getByRole("button", { name: "Do příběhu" }))
-    await user.click(within(sheet).getByRole("button", { name: "Další" }))
+    await user.click(within(sheet).getByRole("button", { name: "Poslat s obrázkem" }))
 
     expect(share).toHaveBeenCalledTimes(2)
     expect(toast.error).not.toHaveBeenCalled()
@@ -270,13 +326,15 @@ describe("ShareEventButton on desktop", () => {
 
   it("opens a dialog with the link and only the targets a computer has; Esc returns", async () => {
     // a desktop browser with the Web Share API still gets no app-only targets
-    stubNavigator({ share: vi.fn(), canShare: () => true })
+    stubNavigator({ share: vi.fn(), canShare: () => false })
     const { user, sheet: dialog } = await openSheet("Sdílet odkaz")
     const trigger = screen.getByRole("button", { name: "Sdílet odkaz", hidden: true })
 
     expect(within(dialog).getByRole("textbox", { name: "Odkaz na akci" })).toHaveValue(detailUrl)
     expect(within(dialog).getByRole("button", { name: "Kopírovat odkaz" })).toBeVisible()
     expect(targetNames(dialog)).toEqual(["Stáhnout obrázek", "Facebook", "WhatsApp", "E-mail"])
+    // WhatsApp Web's link carries text only: say so instead of silently dropping the picture
+    expect(within(dialog).getByText(/neumí poslat obrázek/)).toBeVisible()
     expect(within(dialog).getByRole("link", { name: "Facebook" })).toHaveAttribute(
       "href",
       `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(detailUrl)}`,
@@ -300,6 +358,27 @@ describe("ShareEventButton on desktop", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
     expect(trigger).toHaveFocus()
+  })
+
+  it("a computer whose system sheet takes files sends the picture in view (Windows, macOS)", async () => {
+    const share = vi.fn().mockResolvedValue(undefined)
+    stubNavigator({ share, canShare: () => true })
+    const { user, sheet: dialog } = await openSheet("Sdílet odkaz")
+
+    expect(targetNames(dialog)).toEqual([
+      "Poslat s obrázkem",
+      "Stáhnout obrázek",
+      "Facebook",
+      "WhatsApp",
+      "E-mail",
+    ])
+    expect(within(dialog).getByText(/pošlou jen odkaz s textem/)).toBeVisible()
+
+    await user.click(within(dialog).getByRole("button", { name: "Poslat s obrázkem" }))
+
+    expect(share).toHaveBeenCalledWith(
+      expect.objectContaining({ files: [expect.any(File)], title: "Volejbal na Pankráci" }),
+    )
   })
 
   it("downloads the image picked by its dot", async () => {

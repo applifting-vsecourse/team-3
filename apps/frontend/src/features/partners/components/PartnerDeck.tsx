@@ -620,6 +620,7 @@ export function PartnerDeck({
             <DailyLimitReached
               id={`${headingId}-limit`}
               plan={firstPage?.limit.plan ?? "free"}
+              perDay={firstPage?.limit.perDay}
             />
           ) : requestsLeftLabel(left) ? (
             <p className="text-caption text-muted-foreground">{requestsLeftLabel(left)}</p>
