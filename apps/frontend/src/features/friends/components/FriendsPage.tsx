@@ -66,7 +66,13 @@ export function FriendsPage({
       <PageBand
         title="Lidé, které znám"
         description="Přátelé a žádosti o přátelství."
-        back={{ to: ROUTES.profile, fallbackLabel: "Můj profil", label: "Můj profil" }}
+        // without history back to the tab Přátelé, where the page is reached from (N46)
+        back={{
+          to: ROUTES.profile,
+          search: { zalozka: "pratele" },
+          fallbackLabel: "Můj profil",
+          label: "Můj profil",
+        }}
         // a page under the profile: on a phone one bar with the arrow and the title (Header/Sub)
         isCompactOnMobile
       />
