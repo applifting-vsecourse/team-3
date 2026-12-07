@@ -99,7 +99,12 @@ describe('GroupModerationRepository.hideGroup (#71)', () => {
           { targetType: 'event', targetId: 'e2' },
         ],
       },
-      data: { status: 'resolved', resolvedAt: now, resolvedById: 'admin1' },
+      data: {
+        status: 'resolved',
+        resolvedAt: now,
+        resolvedById: 'admin1',
+        resolutionNote: 'Spam',
+      },
     });
   });
 

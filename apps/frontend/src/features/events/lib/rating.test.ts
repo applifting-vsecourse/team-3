@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { canRateEvent, canRateParticipants, ratingDeadline, ratingOpensPhrase } from "./rating"
+import {
+  canRateEvent,
+  canRateParticipants,
+  myEventStarsOf,
+  ratingDeadline,
+  ratingOpensPhrase,
+} from "./rating"
 
 // the same cases as the API's rating-window.spec.ts, so the button and the API agree
 describe("ratingDeadline (B-060, #66)", () => {
@@ -91,11 +97,27 @@ describe("canRateParticipants (#66)", () => {
     expect(canRateParticipants(event, "u-petra", new Date("2026-11-15T23:00:00.000Z"))).toBe(false)
   })
 
+  it("the organizer's own place doesn't count, one more person does (QA-A130)", () => {
+    expect(
+      canRateParticipants(
+        { ...event, approvedCount: 2, myParticipation: "approved" },
+        "u-petra",
+        dayAfter,
+      ),
+    ).toBe(true)
+  })
+
   it.each([
     ["a group's other admin, not its creator", { organizer: { id: "u-admin" } }],
     ["a cancelled event", { status: "cancelled" as const }],
     ["an event below its minimum (EVENT_NOT_HELD)", { approvedCount: 3, missingToMin: 1 }],
     ["an event not over yet", { endsAt: new Date("2026-11-02T20:00:00.000Z") }],
+    // QA-A130: only people off the app came, or the organizer alone besides them
+    ["an event with nobody in the app", { approvedCount: 0 }],
+    [
+      "an event where the organizer was the only one in the app",
+      { approvedCount: 1, myParticipation: "approved" },
+    ],
   ])("not for %s", (_who, overrides) => {
     expect(canRateParticipants({ ...event, ...overrides }, "u-petra", dayAfter)).toBe(false)
   })
@@ -118,5 +140,24 @@ describe("ratingOpensPhrase (PO 26. 11., #434)", () => {
 
   it("without an end: after the event's day", () => {
     expect(ratingOpensPhrase({ endsAt: null })).toBe("po skončení dne akce")
+  })
+})
+
+describe("myEventStarsOf: the detail's „Ohodnotit akci“ (#528, QA-A086)", () => {
+  const answered = (data: { rating: { eventStars: number } | null; refusal: string | null }) => ({
+    isPending: false,
+    isError: false,
+    data,
+  })
+
+  it("rated: the stars; not yet: null, so the link asks to rate", () => {
+    expect(myEventStarsOf(answered({ rating: { eventStars: 4 }, refusal: null }))).toBe(4)
+    expect(myEventStarsOf(answered({ rating: null, refusal: null }))).toBeNull()
+  })
+
+  it("no link while loading, after a failed lookup, or for a rating the superadmin deleted", () => {
+    expect(myEventStarsOf({ isPending: true, isError: false })).toBeUndefined()
+    expect(myEventStarsOf({ isPending: false, isError: true })).toBeUndefined()
+    expect(myEventStarsOf(answered({ rating: null, refusal: "RATING_DELETED" }))).toBeUndefined()
   })
 })

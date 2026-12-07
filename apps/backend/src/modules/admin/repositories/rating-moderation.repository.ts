@@ -64,6 +64,7 @@ export class RatingModerationRepository {
         'resolved',
         adminId,
         now,
+        reason,
       );
       await tx.moderationAction.create({
         data: {

@@ -116,4 +116,22 @@ describe('historyCsv', () => {
       '20. 11. 2026 18:00;Hana Kovářová;Zamítnutí nahlášení;Akce;–;"Řekl ""nic""";1;Vráceno 20. 11. 2026 18:06',
     );
   });
+  it('a cell that starts like a formula is text: Excel never runs it (review #701)', () => {
+    const csv = historyCsv([
+      {
+        at: new Date('2026-11-28T08:14:00.000Z'),
+        by: '@admin',
+        type: 'hide_event',
+        targetType: 'event',
+        targetLabel: '=HYPERLINK("https://x.test";"Klikni")',
+        reason: '+420 777 123 456',
+        reportCount: 1,
+        revertedAt: null,
+      },
+    ]);
+
+    expect(csv.split('\r\n')[1]).toBe(
+      `28. 11. 2026 9:14;'@admin;Deaktivace akce;Akce;"'=HYPERLINK(""https://x.test"";""Klikni"")";'+420 777 123 456;1;Platí`,
+    );
+  });
 });

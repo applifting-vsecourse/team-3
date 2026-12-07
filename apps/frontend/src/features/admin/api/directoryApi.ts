@@ -126,6 +126,8 @@ const eventDetailSchema = directoryEventSchema.extend({
   createdAt: z.coerce.date(),
   cancelReason: z.string().nullable(),
   organizerSince: z.coerce.date(),
+  // a blocked profile isn't public (#696): no „Profil organizátora“ to open
+  organizerBlocked: z.boolean(),
   organizerEvents: z.number(),
   organizerGroups: z.number(),
   organizerHidden: z.array(z.object({ id: z.string(), title: z.string() })),

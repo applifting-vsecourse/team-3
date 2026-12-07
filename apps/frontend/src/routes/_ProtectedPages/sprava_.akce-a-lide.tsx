@@ -166,7 +166,9 @@ function EventActions({ event, viewerId }: { event: AdminEventDetail; viewerId: 
 
 /**
  * Zablokovat, or Odblokovat a blocked user (PO 26. 11.), set apart at the bottom of the panel.
- * The block resolves the open reports of the profile and of all the user answers for (#71).
+ * The block cancels or deactivates the upcoming events they organize, as the dialog's choice
+ * says (#71, QA-A025), and resolves the open reports of the profile and of those events only
+ * (review #698): groups, ratings and past events stay public, so their reports stay open.
  */
 function UserActions({ user }: { user: AdminUserDetail }) {
   const unblock = useUnblockUser()

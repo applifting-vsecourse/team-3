@@ -34,7 +34,11 @@ const joinCzech = (parts: string[]): string =>
 
 const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
 
-/** „Co se stane“ (Figma S-02b): one line each, the ones that don't apply left out. */
+/**
+ * „Co se stane“ (Figma S-02b): one line each, the ones that don't apply left out. The block
+ * resolves the reports on the profile and on the upcoming events it cancels or deactivates; those
+ * on groups and ratings stay for the superadmin to decide (#71).
+ */
 export function blockConsequences(preview: BlockPreview): string[] {
   const lines = [`${preview.name} se odhlásí všude a znovu se nepřihlásí, profil zmizí.`]
   if (preview.openReports > 0) {
@@ -43,7 +47,7 @@ export function blockConsequences(preview: BlockPreview): string[] {
         "otevřené nahlášení",
         "otevřená nahlášení",
         "otevřených nahlášení",
-      ])} na profil a na to, co pořádá, spravuje nebo napsal(a), se vyřídí.`,
+      ])} ${preview.upcomingEvents > 0 ? "na profil a na nadcházející akce" : "na profil"} se vyřídí.`,
     )
   }
   const runs: string[] = []

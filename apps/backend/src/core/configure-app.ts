@@ -5,6 +5,7 @@ import { INestApplication } from '@nestjs/common';
 import { toNodeHandler } from 'better-auth/node';
 import * as cookieParser from 'cookie-parser';
 import * as express from 'express';
+import { rejectNullBytes } from './security/reject-null-bytes';
 import { sameOriginWrites } from './security/same-origin-writes';
 import { securityHeaders } from './security/security-headers';
 
@@ -40,6 +41,8 @@ export function configureApp(app: INestApplication, config: Config): void {
   // writes only from our own origins: other apps on the same site send our cookie too
   appInstance.use(sameOriginWrites([config.frontendUrl, config.backendUrl]));
   appInstance.use(express.json());
+  // a NUL byte Postgres can't store: 400 at the door, not a 500 from the query (QA-A066)
+  appInstance.use(rejectNullBytes());
 
   // Configure API prefix for all routes
   app.setGlobalPrefix('api');

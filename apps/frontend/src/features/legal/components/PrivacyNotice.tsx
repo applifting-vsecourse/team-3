@@ -111,14 +111,14 @@ export function PrivacyNotice() {
           >
             úpravě profilu
           </Link>
-          , stáhneš je a účet smažeš na{" "}
+          , stáhneš je a účet smažeš v{" "}
           <Link
-            to={ROUTES.profile}
+            to={ROUTES.settings}
             className="font-medium text-foreground underline underline-offset-4"
           >
-            svém profilu
-          </Link>{" "}
-          v části Můj účet.
+            Nastavení
+          </Link>
+          .
         </p>
       </LegalSection>
     </LegalArticle>

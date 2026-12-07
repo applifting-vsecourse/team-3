@@ -76,6 +76,7 @@ export class GroupModerationRepository {
         'resolved',
         adminId,
         now,
+        reason,
       );
       const action = await tx.moderationAction.create({
         data: {

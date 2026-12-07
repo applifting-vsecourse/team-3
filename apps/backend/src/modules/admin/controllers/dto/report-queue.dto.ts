@@ -59,7 +59,11 @@ export class ReportQueueQueryDto {
   page: number = 1;
 }
 
-/** POST /admin/reports/dismiss (#71): „Zamítnout nahlášení“ of one target or of the selected. */
+/**
+ * POST /admin/reports/dismiss (#71): „Zamítnout nahlášení“ of one target or of the selected, with
+ * why when the superadmin writes it (#596, review #698; optional, as in Figma S-01zd): the reports
+ * keep it (`resolutionNote`). Blank is no reason: it is stored as none.
+ */
 export class DismissReportsDto {
   @ApiProperty({ type: [ReportTargetDto], minItems: 1, maxItems: 100 })
   @IsArray()
@@ -71,16 +75,16 @@ export class DismissReportsDto {
 
   @ApiPropertyOptional({
     maxLength: MODERATION_REASON_MAX_LENGTH,
-    description: 'Optional (#71): the history shows it with the dismissal',
     example: 'Bez konkrétního porušení pravidel.',
   })
-  @IsOptional()
+  // trimmed; blank is no reason, so it becomes none
   @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
+    typeof value === 'string' ? value.trim() || undefined : value,
   )
-  @IsString()
+  @IsOptional()
+  @IsString({ message: 'Důvod musí být text.' })
   @MaxLength(MODERATION_REASON_MAX_LENGTH, {
     message: `Důvod může mít nejvýš ${MODERATION_REASON_MAX_LENGTH} znaků.`,
   })
-  reason?: string;
+  note?: string;
 }

@@ -157,8 +157,15 @@ const pragueTime = new Intl.DateTimeFormat('cs-CZ', {
 // Excel reads the file as UTF-8 only with it
 const BOM = String.fromCharCode(0xfeff);
 
-const csvCell = (value: string): string =>
-  /[";\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+/**
+ * A cell Excel reads as text: one that starts like a formula („=“, „+“, „-“, „@“, a tab or a
+ * carriage return — a title, a name or a reason someone else wrote) gets an apostrophe first,
+ * so opening the export never runs it (OWASP: CSV injection, review #701).
+ */
+const csvCell = (value: string): string => {
+  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[";\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+};
 
 /**
  * The export (#71: „export CSV“): semicolons and a BOM, so Excel in Czech opens it in columns

@@ -1,10 +1,7 @@
 import type { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
-import {
-  BLOCK_CANCEL_REASON,
-  blockedEmail,
-} from '@/modules/admin/domain/blocked-email';
+import { blockedEmail } from '@/modules/admin/domain/blocked-email';
 import {
   moderationReason,
   ReasonRefusal,
@@ -21,7 +18,7 @@ import {
   BlockPreview,
   UserModerationRepository,
 } from '@/modules/admin/repositories/user-moderation.repository';
-import { EventsService } from '@/modules/event/services/events.service';
+import { NotificationService } from '@/modules/notification/services/notification.service';
 import { Config } from '@/shared/config/config.service';
 import {
   BadRequestException,
@@ -66,7 +63,7 @@ export class UserModerationService {
 
   constructor(
     private readonly repository: UserModerationRepository,
-    private readonly events: EventsService,
+    private readonly notifications: NotificationService,
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
   ) {}
@@ -106,18 +103,22 @@ export class UserModerationService {
       });
     }
     const preview = await this.repository.blockPreview(userId, now);
-    answer(
-      await this.repository.blockUser(
-        userId,
-        adminId,
-        { ...request, reason: checked.reason },
-        now,
-        decideBlock,
-      ),
+    const result = await this.repository.blockUser(
+      userId,
+      adminId,
+      { ...request, reason: checked.reason },
+      now,
+      decideBlock,
     );
-    // the same cancellation as a deleted account's (#64): published ones e-mail their people
-    if (request.upcoming === 'cancel') {
-      await this.events.cancelOrganizedEvents(userId, BLOCK_CANCEL_REASON, now);
+    answer(result);
+    // after the commit, as when the organizer cancels or the superadmin deactivates (#464): the
+    // people of a cancelled event get its e-mail, of a deactivated one the notice; the organizer
+    // is signed out and blocked, so they get only the e-mail below
+    for (const eventId of result?.announcedEventIds ?? []) {
+      this.notifications.notify({ type: 'event-cancelled', eventId });
+    }
+    for (const eventId of result?.hiddenEventIds ?? []) {
+      this.notifications.notify({ type: 'event-hidden-participants', eventId });
     }
     if (preview) {
       await this.tellBlocked(preview, { ...request, reason: checked.reason });

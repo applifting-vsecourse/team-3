@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { ROUTES } from "@/app/routes"
 import { chip, chipDefault, FilterChip } from "@/components/FilterChip/FilterChip"
 import { SearchField } from "@/components/SearchField/SearchField"
+import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -25,7 +26,6 @@ import {
   historyQueryOptions,
   type HistoryItem,
 } from "@/features/admin/api/historyApi"
-import { AdminBadge } from "@/features/admin/components/AdminBadge"
 import { Pages } from "@/features/admin/components/Pages"
 import { RevertDialog } from "@/features/admin/components/RevertDialog"
 import { countLabel } from "@/features/admin/lib/directory"
@@ -270,7 +270,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
         <span className="text-sm font-semibold">{actionLabel(item.type)}</span>
         <span className="whitespace-nowrap lg:hidden">
           <ColumnName>Stav</ColumnName>
-          <AdminBadge {...status} />
+          <StatusBadge status={{ kind: "moderation", ...status }} />
         </span>
       </div>
       {target}
@@ -282,7 +282,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
       {/* „Vráceno 20. 11. 18:06“ on one line (Figma S-01hd) */}
       <span className="whitespace-nowrap max-lg:hidden">
         <ColumnName>Stav</ColumnName>
-        <AdminBadge {...status} />
+        <StatusBadge status={{ kind: "moderation", ...status }} />
       </span>
       {/* a phone: the meta line with „Vrátit“ beside it */}
       <div className="flex items-center justify-between gap-3 lg:justify-end">

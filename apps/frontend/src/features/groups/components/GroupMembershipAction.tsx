@@ -91,15 +91,24 @@ export function GroupMembershipAction({
   }
 
   if (!isSignedIn) {
+    // the same words as for a signed-in user (QA-A012): a closed group is a request, not a place
+    const isClosed = group.type === "closed"
     return (
-      <MainButton asChild>
-        <Link
-          to={ROUTES.login}
-          search={{ from: signInFrom }}
-        >
-          Přidat se
-        </Link>
-      </MainButton>
+      <div className="flex flex-col gap-2">
+        <MainButton asChild>
+          <Link
+            to={ROUTES.login}
+            search={{ from: signInFrom }}
+          >
+            {isClosed ? "Požádat o členství" : joinLabel}
+          </Link>
+        </MainButton>
+        <p className="text-sm text-muted-foreground">
+          {isClosed
+            ? "Správce žádost schválí. Po přihlášení tě vrátíme sem."
+            : "Po přihlášení nebo registraci tě vrátíme sem."}
+        </p>
+      </div>
     )
   }
 
@@ -338,7 +347,7 @@ function WithdrawRequestButton({
         <DialogHeader>
           <DialogTitle>Stáhnout žádost o členství?</DialogTitle>
           <DialogDescription>
-            Správce ji pak už neuvidí.{" "}
+            Správce ji pak už nebude moct schválit.{" "}
             {isRecruitingPaused
               ? "Skupina teď nenabírá, takže o členství zatím nepůjde požádat znovu."
               : "O členství půjde kdykoli požádat znovu."}

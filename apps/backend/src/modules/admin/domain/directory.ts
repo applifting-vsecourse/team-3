@@ -200,3 +200,24 @@ export const reasonCounts = (
     .map(([reason, count]) => ({ reason, count }))
     .sort((a, b) => b.count - a.count);
 };
+
+/**
+ * The deactivated events' order (review #676, as the former page, #441): the reported first,
+ * then the newest deactivation — what a superadmin looks for — and the ones without a known
+ * deactivation last, by their date. Ids, for one page to be cut from.
+ */
+export const hiddenEventOrder = (
+  events: readonly { id: string; startsAt: Date }[],
+  reported: ReadonlySet<string>,
+  hiddenAt: ReadonlyMap<string, Date>,
+): string[] =>
+  [...events]
+    .sort(
+      (a, b) =>
+        Number(reported.has(b.id)) - Number(reported.has(a.id)) ||
+        (hiddenAt.get(b.id)?.getTime() ?? -Infinity) -
+          (hiddenAt.get(a.id)?.getTime() ?? -Infinity) ||
+        b.startsAt.getTime() - a.startsAt.getTime() ||
+        a.id.localeCompare(b.id),
+    )
+    .map((event) => event.id);

@@ -47,21 +47,21 @@ describe('AdminReportsController (#542, #71)', () => {
     expect(reports.list).toHaveBeenCalledWith(query);
   });
 
-  it('dismisses as the signed-in admin (#71)', async () => {
+  it('dismisses as the signed-in admin, with why (#71, #596)', async () => {
     const reports = mock<ReportModerationService>();
     reports.dismiss.mockResolvedValue({ dismissed: 2 });
     const targets = [{ targetType: 'event' as const, targetId: 'e1' }];
 
     await expect(
       new AdminReportsController(reports).dismiss(
-        { targets, reason: 'Bez porušení.' },
+        { targets, note: 'Nic urážlivého' },
         admin,
       ),
     ).resolves.toEqual({ dismissed: 2 });
     expect(reports.dismiss).toHaveBeenCalledWith(
       targets,
+      'Nic urážlivého',
       'admin1',
-      'Bez porušení.',
     );
   });
 });

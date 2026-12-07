@@ -4,14 +4,15 @@ import { Link } from "@tanstack/react-router"
 import { UserRound } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import { CardTag } from "@/components/CardTag/CardTag"
 import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
+import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { Button } from "@/components/ui/button"
 
 import {
   adminUserDetailQueryOptions,
   type AdminUserDetail,
 } from "@/features/admin/api/directoryApi"
-import { AdminBadge, ReportsTag } from "@/features/admin/components/AdminBadge"
 import {
   InterventionHistory,
   PanelSection,
@@ -40,13 +41,23 @@ type UserPanelProps = {
 
 /** What a run says on its right: its reports, else a state that isn't the usual one. */
 function RunState({ run }: { run: AdminUserDetail["runs"][number] }) {
-  if (run.openReports > 0) return <ReportsTag label={`${run.openReports} nahlášení`} />
+  if (run.openReports > 0) {
+    return (
+      <CardTag
+        kind="reported"
+        label={`${run.openReports} nahlášení`}
+      />
+    )
+  }
   if (run.status === "published" || run.status === "active") return null
   return (
-    <AdminBadge
-      {...(run.type === "event"
-        ? eventStatus(run.status as "cancelled" | "hidden")
-        : groupStatus(run.status as "inactive" | "hidden"))}
+    <StatusBadge
+      status={{
+        kind: "moderation",
+        ...(run.type === "event"
+          ? eventStatus(run.status as "cancelled" | "hidden")
+          : groupStatus(run.status as "inactive" | "hidden")),
+      }}
     />
   )
 }
@@ -59,8 +70,9 @@ function RunState({ run }: { run: AdminUserDetail["runs"][number] }) {
 export function UserPanel({ viewerId, userId, search, actions }: UserPanelProps) {
   const query = useQuery(adminUserDetailQueryOptions(viewerId, userId))
   const user = query.data
-  // a blocked user's reports were resolved by the block; new ones are decided one by one
-  const answered = user && !user.blocked ? answeredLine(user) : null
+  // a block resolves only the profile's and its deactivated events' reports (review #698):
+  // the rest waits, blocked or not
+  const answered = user ? answeredLine(user) : null
   return (
     <PanelShell
       search={search}
@@ -98,14 +110,18 @@ export function UserPanel({ viewerId, userId, search, actions }: UserPanelProps)
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <AdminBadge {...userStatus(user)} />
+            <StatusBadge status={{ kind: "moderation", ...userStatus(user) }} />
             {user.isAdmin ? (
-              <AdminBadge
-                label="Správce HobbyHubu"
-                tone="quiet"
+              <StatusBadge
+                status={{ kind: "moderation", label: "Správce HobbyHubu", tone: "quiet" }}
               />
             ) : null}
-            {user.attention ? <ReportsTag label={`${user.attention.reports} nahlášení`} /> : null}
+            {user.attention ? (
+              <CardTag
+                kind="reported"
+                label={`${user.attention.reports} nahlášení`}
+              />
+            ) : null}
           </div>
           {user.blocked ? (
             <p className="text-sm">

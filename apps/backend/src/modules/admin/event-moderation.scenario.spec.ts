@@ -74,6 +74,8 @@ const inMemory = (
   prisma.group.updateMany.mockResolvedValue({ count: 1 });
   // the event's open reports resolved with the deactivation (#71)
   prisma.report.updateMany.mockResolvedValue({ count: 0 });
+  // nobody waits with a request to join (QA-A097)
+  prisma.groupMember.findMany.mockResolvedValue([]);
   return prisma;
 };
 

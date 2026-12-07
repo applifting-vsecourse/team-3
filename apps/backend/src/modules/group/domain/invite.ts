@@ -153,3 +153,13 @@ export const groupInviteEmailsSince = (now: Date): Date =>
 
 export const canSendGroupInviteEmail = (sentToday: number): boolean =>
   sentToday < GROUP_INVITE_EMAILS_PER_DAY;
+
+/**
+ * Invites by e-mail one person sends in 24 hours, over all their groups (QA-A024): the group's
+ * limit alone let one account found 20 groups and send 400 e-mails an hour from our domain.
+ * Luma and Meetup cap invites per account and day too.
+ */
+export const SENDER_INVITE_EMAILS_PER_DAY = 30;
+
+export const canSenderSendInviteEmail = (sentToday: number): boolean =>
+  sentToday < SENDER_INVITE_EMAILS_PER_DAY;

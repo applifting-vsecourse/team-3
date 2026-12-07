@@ -3,12 +3,13 @@ import { Link } from "@tanstack/react-router"
 import { CalendarDays, ChevronDown, ExternalLink, Star, UserRound, Users } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import { CardTag } from "@/components/CardTag/CardTag"
+import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { cn } from "@/lib/utils"
 
 import type { QueueTarget } from "@/features/admin/api/reportQueueApi"
-import { AdminBadge, ReportsTag } from "@/features/admin/components/AdminBadge"
 import { PersonLink, ReportedRatingText } from "@/features/admin/components/ReportedRating"
 import { countLabel, dateLabel, shortDateLabel } from "@/features/admin/lib/directory"
 import {
@@ -105,7 +106,10 @@ export function ReportTargetRow({
         </span>
         <span className="hidden min-w-0 lg:block">{reasonsLabel(target.reasons)}</span>
         <span className="col-start-1 lg:col-start-auto">
-          <ReportsTag label={`${target.count} nahlášení`} />
+          <CardTag
+            kind="reported"
+            label={`${target.count} nahlášení`}
+          />
         </span>
         <span className="col-start-1 min-w-0 text-muted-foreground lg:col-start-auto">
           {reportersLabel(target.reports)}
@@ -186,12 +190,7 @@ function TargetTitle({ target }: { target: QueueTarget }) {
       ) : (
         <TargetLink target={target}>{label}</TargetLink>
       )}
-      {state ? (
-        <AdminBadge
-          label={state}
-          tone="dark"
-        />
-      ) : null}
+      {state ? <StatusBadge status={{ kind: "moderation", label: state, tone: "dark" }} /> : null}
     </span>
   )
 }
@@ -275,13 +274,20 @@ function TargetDetail({
       <section className="flex flex-col gap-3">
         <h3 className="text-caption font-semibold text-muted-foreground">Souvislosti</h3>
         <Context target={target} />
-        <p>{earlierLabel(target)}</p>
+        {/* closed, the latest intervention may be the decision itself (review #698): it says
+            what was decided and why instead */}
+        {target.closed ? null : <p>{earlierLabel(target)}</p>}
         <TargetLinks target={target} />
         {target.closed ? (
-          <p className="text-muted-foreground">
-            Rozhodnuto {dateLabel(target.closed.at)}
-            {target.closed.by ? ` · ${target.closed.by.name}` : null}
-          </p>
+          <div className="flex flex-col gap-0.5">
+            {target.closed.note ? (
+              <p className="break-words whitespace-pre-line">„{target.closed.note}“</p>
+            ) : null}
+            <p className="text-muted-foreground">
+              Rozhodnuto {dateLabel(target.closed.at)}
+              {target.closed.by ? ` · ${target.closed.by.name}` : null}
+            </p>
+          </div>
         ) : decisions ? (
           <div className="flex flex-col gap-3 pt-2">
             <p className="text-caption font-semibold text-muted-foreground">

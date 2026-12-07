@@ -4,6 +4,7 @@ import { ChevronRight, Flag } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
+import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { cn } from "@/lib/utils"
 
 import type {
@@ -11,7 +12,6 @@ import type {
   DirectoryGroup,
   DirectoryUser,
 } from "@/features/admin/api/directoryApi"
-import { AdminBadge } from "@/features/admin/components/AdminBadge"
 import {
   countLabel,
   dateLabel,
@@ -123,7 +123,7 @@ export function EventRow({ event, search }: { event: DirectoryEvent; search: Dir
             />
           </span>
           <span className="order-1 lg:order-none">
-            <AdminBadge {...status} />
+            <StatusBadge status={{ kind: "moderation", ...status }} />
           </span>
         </Cell>
         <RowChevron />
@@ -165,7 +165,7 @@ export function UserRow({ user, search }: { user: DirectoryUser; search: Directo
             />
           </span>
           <span className="order-1 lg:order-none">
-            <AdminBadge {...userStatus(user)} />
+            <StatusBadge status={{ kind: "moderation", ...userStatus(user) }} />
           </span>
         </Cell>
         <RowChevron />
@@ -213,7 +213,7 @@ export function GroupRow({ group }: { group: DirectoryGroup }) {
             />
           </span>
           <span className="order-1 lg:order-none">
-            <AdminBadge {...groupStatus(group.status)} />
+            <StatusBadge status={{ kind: "moderation", ...groupStatus(group.status) }} />
           </span>
         </Cell>
         <RowChevron />

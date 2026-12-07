@@ -17,6 +17,8 @@ export const ROUTES = {
   groupDetail: "/skupiny/$groupId",
   profile: "/profil",
   editProfile: "/profil/upravit",
+  // Nastavení (Verča 5. 12.): the account — sign-in, password, e-mails, my data, deleting it
+  settings: "/profil/nastaveni",
   // „Lidé, které znám“ (#307, Figma B-09): the whole list behind the profile's preview
   friends: "/profil/pratele",
   userProfile: "/uzivatele/$userId",

@@ -48,6 +48,29 @@ const personal: GroupInviteByCode = {
 };
 
 describe('GroupInviteRepository (#352)', () => {
+  it('finds where the account on an address stands in the group, the address compared without case (QA-A096)', async () => {
+    const { prisma, repository } = setup();
+    prisma.groupMember.findFirst.mockResolvedValueOnce({
+      status: 'blocked',
+    } as never);
+
+    await expect(repository.membershipOfEmail('g1', 'petr@b.cz')).resolves.toBe(
+      'blocked',
+    );
+    expect(prisma.groupMember.findFirst).toHaveBeenCalledWith({
+      where: {
+        groupId: 'g1',
+        user: { email: { equals: 'petr@b.cz', mode: 'insensitive' } },
+      },
+      select: { status: true },
+    });
+
+    prisma.groupMember.findFirst.mockResolvedValueOnce(null);
+    await expect(
+      repository.membershipOfEmail('g1', 'nikdo@b.cz'),
+    ).resolves.toBeNull();
+  });
+
   it('a new link stands beside the others; only the dead ones go', async () => {
     const { prisma, repository } = setup();
     prisma.groupInvite.create.mockResolvedValue({ id: 'l2' } as never);
@@ -184,9 +207,28 @@ describe('GroupInviteRepository (#352)', () => {
         'eva@example.cz',
         expiresAt,
         now,
+        'admin1',
       ),
     ).resolves.toEqual({ id: 'i2', email: 'eva@example.cz', expiresAt });
     expect(prisma.groupEmailInvite.updateMany).not.toHaveBeenCalled();
+    // who sent it: the sender's daily limit (QA-A024)
+    expect(prisma.groupEmailInvite.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ createdById: 'admin1' }),
+      }),
+    );
+  });
+
+  it("counts the sender's invites in all their groups (QA-A024)", async () => {
+    const { prisma, repository } = setup();
+    prisma.groupEmailInvite.count.mockResolvedValue(7);
+
+    await expect(
+      repository.countSenderEmailInvitesSince('admin1', now),
+    ).resolves.toBe(7);
+    expect(prisma.groupEmailInvite.count).toHaveBeenCalledWith({
+      where: { createdById: 'admin1', createdAt: { gte: now } },
+    });
   });
 
   it('after the send, the earlier invites to the address stop and lose it, the new one stays', async () => {

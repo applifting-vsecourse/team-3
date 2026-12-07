@@ -109,7 +109,7 @@ describe('buildMyEventsWhere', () => {
 });
 
 describe('buildMyEventsWhere › groups (Z mých skupin, #304)', () => {
-  const [when, open, notOwn, mine, notGoing] = buildMyEventsWhere(
+  const [when, open, notOwn, mine, notGoing, notWaiting] = buildMyEventsWhere(
     'groups',
     'u1',
     now,
@@ -117,6 +117,10 @@ describe('buildMyEventsWhere › groups (Z mých skupin, #304)', () => {
 
   it('upcoming published events only: nothing to go to in a cancelled one', () => {
     expect(when).toEqual({ status: 'published', startsAt: { gt: now } });
+  });
+
+  it('not one I wait for a place on: that is under „Čekám na místo“ in attending (QA-A240)', () => {
+    expect(notWaiting).toEqual({ waitlist: { none: { userId: 'u1' } } });
   });
 
   it('public and members-only, never link-only', () => {

@@ -53,9 +53,11 @@ export function FriendshipAction({
   onChanged,
 }: FriendshipActionProps) {
   const request = useFriendshipChange("request", onChanged)
+  const accept = useFriendshipChange("accept", onChanged)
   const reject = useFriendshipChange("reject", onChanged)
-  const remove = useFriendshipChange("remove", onChanged)
-  const isPending = request.isPending || reject.isPending || remove.isPending
+  const cancel = useFriendshipChange("cancel", onChanged)
+  const unfriend = useFriendshipChange("unfriend", onChanged)
+  const isPending = [request, accept, reject, cancel, unfriend].some((change) => change.isPending)
 
   if (state === "self") return null
 
@@ -84,9 +86,9 @@ export function FriendshipAction({
     return (
       <RemoveFriendButton
         name={name}
-        isPending={remove.isPending}
+        isPending={unfriend.isPending}
         onConfirm={() =>
-          remove.mutate(userId, {
+          unfriend.mutate(userId, {
             onSuccess: () => toast.success("Odebráno z přátel."),
             onError: showError,
           })
@@ -109,13 +111,13 @@ export function FriendshipAction({
           className="h-11 w-full"
           disabled={isPending}
           onClick={() =>
-            remove.mutate(userId, {
+            cancel.mutate(userId, {
               onSuccess: () => toast.success("Žádost je zrušená."),
               onError: showError,
             })
           }
         >
-          {remove.isPending ? <Loader2 className="animate-spin" /> : <X aria-hidden />}
+          {cancel.isPending ? <Loader2 className="animate-spin" /> : <X aria-hidden />}
           Zrušit žádost
         </Button>
       </div>
@@ -150,9 +152,14 @@ export function FriendshipAction({
             size="lg"
             className="h-11"
             disabled={isPending}
-            onClick={sendRequest}
+            onClick={() =>
+              accept.mutate(userId, {
+                onSuccess: () => toast.success(`${name} je teď mezi přáteli.`),
+                onError: showError,
+              })
+            }
           >
-            {request.isPending ? <Loader2 className="animate-spin" /> : <Check aria-hidden />}
+            {accept.isPending ? <Loader2 className="animate-spin" /> : <Check aria-hidden />}
             Přijmout žádost
           </Button>
         </div>

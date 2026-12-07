@@ -18,7 +18,7 @@ import {
 } from "@/features/admin/lib/reportQueue"
 import { useSession } from "@/features/auth/hooks/useSession"
 
-import { ReportDecisions } from "./-sprava/ReportDecisions"
+import { DismissSelectedDecision, ReportDecisions } from "./-sprava/ReportDecisions"
 
 export const Route = createFileRoute("/_ProtectedPages/sprava")({
   component: AdminRoute,
@@ -81,6 +81,12 @@ function AdminReportsPage({ viewerId, search }: { viewerId: string; search: Repo
           <ReportDecisions
             target={target}
             viewerId={viewerId}
+          />
+        )}
+        dismissSelected={(picked, onDone) => (
+          <DismissSelectedDecision
+            picked={picked}
+            onDone={onDone}
           />
         )}
       />

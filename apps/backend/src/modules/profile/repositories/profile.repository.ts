@@ -6,6 +6,7 @@ import {
   createImage,
   deleteImage,
 } from '@/modules/image/repositories/image.repository';
+import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import {
   PROFILE_OVERVIEW_TAKE,
   profileSelect,
@@ -205,7 +206,15 @@ export class ProfileRepository {
               select: {
                 id: true,
                 title: true,
-                organizer: { select: { id: true, name: true, nickname: true } },
+                organizer: {
+                  select: {
+                    id: true,
+                    name: true,
+                    nickname: true,
+                    deletedAt: true,
+                    blockedAt: true,
+                  },
+                },
               },
             },
           },
@@ -224,7 +233,15 @@ export class ProfileRepository {
             organizerStars: true,
             comment: true,
             createdAt: true,
-            user: { select: { id: true, name: true, nickname: true } },
+            user: {
+              select: {
+                id: true,
+                name: true,
+                nickname: true,
+                deletedAt: true,
+                blockedAt: true,
+              },
+            },
             event: { select: { id: true, title: true } },
           },
           orderBy: { createdAt: 'desc' },
@@ -253,11 +270,8 @@ export class ProfileRepository {
         createdAt: row.createdAt,
         event: { id: row.event.id, title: row.event.title },
         // a projection: nothing else the adapter hands over gets through
-        author: {
-          id: row.event.organizer.id,
-          name: row.event.organizer.name,
-          nickname: row.event.organizer.nickname,
-        },
+        author: shownAuthor(row.event.organizer),
+        isAuthorDeleted: row.event.organizer.deletedAt !== null,
       })),
       organizerRatings: organizer.map((row) => ({
         id: row.id,
@@ -265,12 +279,24 @@ export class ProfileRepository {
         comment: row.comment,
         createdAt: row.createdAt,
         event: { id: row.event.id, title: row.event.title },
-        author: {
-          id: row.user.id,
-          name: row.user.name,
-          nickname: row.user.nickname,
-        },
+        author: shownAuthor(row.user),
+        isAuthorDeleted: row.user.deletedAt !== null,
       })),
     };
   }
+}
+
+/**
+ * Who wrote a rating, or null for a deleted or blocked account (QA-A135): its profile is 404,
+ * so it is no link, as on someone else's profile (`public-profile.ts`).
+ */
+function shownAuthor(person: {
+  id: string;
+  name: string;
+  nickname: string;
+  deletedAt: Date | null;
+  blockedAt: Date | null;
+}): PersonNameRow | null {
+  if (person.deletedAt || person.blockedAt) return null;
+  return { id: person.id, name: person.name, nickname: person.nickname };
 }

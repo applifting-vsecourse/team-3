@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router"
 import { ROUTES } from "@/app/routes"
 import { BandButton } from "@/components/PageBand/BandButton"
 import { PageBand } from "@/components/PageBand/PageBand"
+import { Seo } from "@/components/Seo"
 import { PAGE } from "@/lib/pageLayout"
 
 /**
@@ -15,6 +16,11 @@ import { PAGE } from "@/lib/pageLayout"
 export function NotFound({ more }: { more?: ReactNode } = {}) {
   return (
     <main className="flex-1">
+      {/* told apart from the home page in the tab, the history and search (QA-A011) */}
+      <Seo
+        title="Stránka nenalezena"
+        isNoIndex
+      />
       <PageBand
         title="Stránka nenalezena"
         description="Odkaz je neplatný, nebo stránka už neexistuje."
