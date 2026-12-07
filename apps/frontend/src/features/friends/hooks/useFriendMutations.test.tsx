@@ -30,8 +30,11 @@ describe("useFriendshipChange (#307)", () => {
 
   it.each([
     ["request", "post", undefined, "outgoing"],
+    // what the button meant goes along (QA-A108, QA-A109)
+    ["accept", "post", { searchParams: { intent: "accept" } }, "friends"],
     ["reject", "patch", { json: { status: "rejected" } }, "none"],
-    ["remove", "delete", undefined, "none"],
+    ["cancel", "delete", { searchParams: { intent: "cancel" } }, "none"],
+    ["unfriend", "delete", { searchParams: { intent: "unfriend" } }, "none"],
   ] as const)(
     "%s calls %s /api/friends/:userId and answers the new state",
     async (change, method, options, state) => {

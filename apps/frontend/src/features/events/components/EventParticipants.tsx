@@ -25,6 +25,11 @@ type EventParticipantsProps = {
   isFull?: boolean
   /** Over: who came, in the past tense, without the maximum nobody can fill any more (QA-13). */
   isOver?: boolean
+  /**
+   * Over below its minimum, „Nekonalo se“: nobody „was“ there (QA-A036), so „Přihlášení“ —
+   * who had signed up — and the names for them. A cancelled event keeps „Kdo jde“ (review #269).
+   */
+  isNotHeld?: boolean
 }
 
 /**
@@ -42,6 +47,7 @@ export function EventParticipants({
   isClosed = false,
   isFull = false,
   isOver = false,
+  isNotHeld = false,
 }: EventParticipantsProps) {
   const people = participants
     ? [
@@ -61,9 +67,11 @@ export function EventParticipants({
       {/* Figma A-05 has „Přihlášení (4)“, which on a page with „Přihlásit se“
           reads as signing in; „Kdo jde“ matches the viewer's „Jdu“ */}
       <h2 className="type-card-heading">
-        {isOver
-          ? `Kdo byl · ${takenCount({ approvedCount, offAppCount })}`
-          : `Kdo jde · ${occupancyCount({ approvedCount, offAppCount, maxParticipants })}`}
+        {isNotHeld
+          ? `Přihlášení · ${takenCount({ approvedCount, offAppCount })}`
+          : isOver
+            ? `Kdo byl · ${takenCount({ approvedCount, offAppCount })}`
+            : `Kdo jde · ${occupancyCount({ approvedCount, offAppCount, maxParticipants })}`}
       </h2>
       {/* nobody yet, whoever looks: no names to promise (review #269) */}
       {approvedCount === 0 ? (
@@ -79,13 +87,15 @@ export function EventParticipants({
         // Figma A-05d adds „Do minima chybí jeden.“; the bar and the band already say it.
         // Over or cancelled, nobody can join any more: no promise of the names (#370)
         <p className="text-sm text-muted-foreground">
-          {isClosed
-            ? "Jména vidí ti, kdo byli na akci."
-            : isWaitingForApproval
-              ? "Jména uvidíš, až tě organizátor schválí."
-              : isFull
-                ? "Jména vidí ti, kdo jdou."
-                : "Jména uvidíš, až se na akci přihlásíš."}
+          {isNotHeld
+            ? "Jména vidí ti, kdo se přihlásili."
+            : isClosed
+              ? "Jména vidí ti, kdo byli na akci."
+              : isWaitingForApproval
+                ? "Jména uvidíš, až tě organizátor schválí."
+                : isFull
+                  ? "Jména vidí ti, kdo jdou."
+                  : "Jména uvidíš, až se na akci přihlásíš."}
         </p>
       ) : (
         <>

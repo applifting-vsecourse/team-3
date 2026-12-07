@@ -210,10 +210,19 @@ export class GroupsService {
     const group = await this.getActiveGroup(id);
     await this.assertAdmin(id, userId, 'Skupinu může upravit jen její správce');
     await this.assertCatalogHas(patch);
-    await this.groupRepository.updateGroup(id, patch, {
+    const approved = await this.groupRepository.updateGroup(id, patch, {
       // in a public group only joining is approved, so nobody is left waiting
       approvePending: group.type === 'closed' && patch.type === 'public',
     });
+    // each of them hears they are in, as when an admin approves (QA-A094)
+    for (const memberId of approved) {
+      this.notifications.notify({
+        type: 'group-request-decided',
+        groupId: id,
+        userId: memberId,
+        outcome: 'approved',
+      });
+    }
     return this.getGroup(id, userId);
   }
 
@@ -546,19 +555,29 @@ export class GroupsService {
    * skupinu“ above and the deletion of the account of its only admin (#64,
    * review #514) both go through here, so the people of each cancelled event
    * hear of it the same way, and so do its members (#463), except `byUserId`
-   * who did it. Returns the events it cancelled; null, and nobody is told,
-   * when the group was deactivated meanwhile.
+   * who did it, and so do the requests it ended (QA-A097). Returns the
+   * events it cancelled; null, and nobody is told, when the group was
+   * deactivated meanwhile.
    */
   async deactivateAndNotify(
     groupId: string,
     at: Date,
     byUserId: string,
   ): Promise<string[] | null> {
-    const cancelled = await this.groupRepository.deactivateGroup(groupId, at);
+    const ended = await this.groupRepository.deactivateGroup(groupId, at);
     // deactivated meanwhile (another admin at the same moment): they told everybody
-    if (cancelled === null) return null;
+    if (ended === null) return null;
+    const { cancelled, requesters } = ended;
     // after the write, as the organizer's cancel (#177): only what really changed
     this.notifications.notify({ type: 'group-deactivated', groupId, byUserId });
+    for (const userId of requesters) {
+      this.notifications.notify({
+        type: 'group-request-decided',
+        groupId,
+        userId,
+        outcome: 'ended',
+      });
+    }
     for (const eventId of cancelled) {
       this.notifications.notify({
         type: 'event-cancelled',

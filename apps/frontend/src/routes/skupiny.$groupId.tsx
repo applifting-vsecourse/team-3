@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link, useLocation } from "@tanstack/react-router"
 import { RefreshCw } from "lucide-react"
+import { z } from "zod"
 
 import { AppHeader } from "@/app/AppHeader"
 import { ROUTES } from "@/app/routes"
@@ -26,12 +27,17 @@ import { ReportDialog } from "@/features/reports/components/ReportDialog"
 import { canReportGroup } from "@/features/reports/lib/canReport"
 
 export const Route = createFileRoute("/skupiny/$groupId")({
+  // `pozvanka`: the code of an admin's invite link (#352), for a visitor on the way to join
+  validateSearch: z.object({
+    pozvanka: z.string().optional().catch(undefined),
+  }),
   component: GroupPage,
 })
 
 /** Figma A-08, A-08d, A-08e. Public: visitors see the page without an account. */
 function GroupPage() {
   const { groupId } = Route.useParams()
+  const { pozvanka: inviteCode } = Route.useSearch()
   const session = useSession()
   const user = session.user
   // undefined while the session loads; a failed check counts as a visitor
@@ -47,7 +53,11 @@ function GroupPage() {
 
   return (
     <>
-      <Seo title={group?.name ?? (isNotFound ? "Skupina nenalezena" : "Skupina")} />
+      <Seo
+        title={group?.name ?? (isNotFound ? "Skupina nenalezena" : "Skupina")}
+        // a group that isn't there is no page for search results (QA-A431, soft 404)
+        isNoIndex={isNotFound}
+      />
       <AppHeader />
       <main className="flex-1">
         {group ? (
@@ -55,6 +65,7 @@ function GroupPage() {
             group={group}
             isSignedIn={Boolean(user)}
             signInFrom={redirectFrom(location)}
+            inviteCode={inviteCode}
             announcements={
               isMember && viewerId ? (
                 <GroupAnnouncements

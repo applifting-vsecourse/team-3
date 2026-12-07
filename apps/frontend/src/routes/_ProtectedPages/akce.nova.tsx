@@ -19,6 +19,7 @@ import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
 import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
+import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 
 export const Route = createFileRoute("/_ProtectedPages/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
@@ -39,6 +40,7 @@ function NewEventPage() {
   // a guess from the IP is often off (review #496), so it only centres the map. Never written to
   // the profile
   const { user, isPending } = useSession()
+  const hasRequestEmailsOff = useHasRequestEmailsOff(user?.id)
   const shown = useLocality(undefined, isPending ? undefined : (user?.id ?? null))
   const shownLocality = catalog?.localities.find(({ slug }) => slug === shown.slug)
   const startLocality = shown.source === "ip" ? undefined : shownLocality
@@ -90,6 +92,7 @@ function NewEventPage() {
               and for the event it copies */}
           {catalog && shown.slug !== undefined && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
+              hasRequestEmailsOff={hasRequestEmailsOff}
               catalog={catalog}
               initialValues={
                 copy.values ?? (startLocality ? { localityId: startLocality.id } : undefined)

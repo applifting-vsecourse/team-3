@@ -25,6 +25,8 @@ type GroupProfileProps = {
   isSignedIn: boolean
   /** Login's `from`, so a visitor who signs in to join comes back to the group. */
   signInFrom: string
+  /** An admin's invite code from the link (#352): joining needs no approval. */
+  inviteCode?: string
   /** The group's upcoming and past events (#70, A-08e); the page builds them. */
   events?: ReactNode
   /** „Podobné skupiny“ (#361): other groups of the same activity, last; the page builds it. */
@@ -59,6 +61,7 @@ export function GroupProfile({
   group,
   isSignedIn,
   signInFrom,
+  inviteCode,
   events,
   similar,
   announcements,
@@ -73,6 +76,7 @@ export function GroupProfile({
       group={group}
       isSignedIn={isSignedIn}
       signInFrom={signInFrom}
+      inviteCode={inviteCode}
     />
   ) : null
 

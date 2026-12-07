@@ -29,8 +29,21 @@ describe("eventCopyValues", () => {
       minParticipants: 4,
       maxParticipants: null,
       approvalMode: "approval",
+      priceCzk: null,
+      level: null,
+      whatToBring: null,
       emailOnJoin: true,
     })
+  })
+
+  it("copies the price, the level and what to bring (QA-A104)", () => {
+    const values = eventCopyValues(
+      anEventDetail({ priceCzk: 120, level: "beginner", whatToBring: "Sálová obuv" }),
+      null,
+    )
+
+    expect(values).toMatchObject({ priceCzk: 120, level: "beginner", whatToBring: "Sálová obuv" })
+    expect(values).not.toHaveProperty("offAppCount")
   })
 
   it("never copies the term, the people or the group's choice on one's own event", () => {

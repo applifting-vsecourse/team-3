@@ -96,7 +96,7 @@ describe('scheduled rating invitation delivery', () => {
     ).toEqual(
       Array(3).fill(
         expect.objectContaining({
-          settingsUrl: 'https://hobbyhub.test/profil/upravit',
+          settingsUrl: 'https://hobbyhub.test/profil/nastaveni',
         }),
       ),
     );

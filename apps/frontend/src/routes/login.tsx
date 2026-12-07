@@ -140,6 +140,8 @@ function LoginPage() {
         <p className="mt-4 text-sm">
           <Link
             to={ROUTES.forgotPassword}
+            // back on the page signing in started from, after the reset too (QA-A143)
+            search={from ? { from } : {}}
             className="font-medium text-foreground underline underline-offset-4"
           >
             Zapomenuté heslo?
