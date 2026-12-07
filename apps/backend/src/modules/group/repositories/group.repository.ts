@@ -115,12 +115,21 @@ export class GroupRepository {
     const isSearch = Boolean(q?.trim());
     const candidates = await this.prisma.group.findMany({
       where: buildActiveGroupsWhere(query.filters),
-      select: { id: true, name: true, description: isSearch },
+      select: {
+        id: true,
+        name: true,
+        description: isSearch,
+        activity: isSearch ? { select: { name: true, keywords: true } } : false,
+      },
     });
     const matching = isSearch
       ? candidates.filter((group) =>
           matchesGroupSearch(
-            { name: group.name, description: group.description ?? null },
+            {
+              name: group.name,
+              description: group.description ?? null,
+              activity: group.activity ?? undefined,
+            },
             q!,
           ),
         )

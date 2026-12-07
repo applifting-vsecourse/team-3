@@ -43,6 +43,12 @@ export class HomeSectionDto {
   events?: PublicEventResponseDto[];
 
   @ApiPropertyOptional({
+    description:
+      'Only interests: true when the viewer has no interests yet and the events are a random pick',
+  })
+  isRandom?: boolean;
+
+  @ApiPropertyOptional({
     type: [GroupResponseDto],
     description: 'Only the groups section; at most 3',
   })
@@ -99,6 +105,8 @@ export class HomeResponseDto {
               events: section.events.map((event) =>
                 PublicEventResponseDto.fromDomain(event, close),
               ),
+              // „Podle tvých zájmů“ with nothing to go by (QA-A221)
+              ...(section.isRandom ? { isRandom: true } : {}),
             },
       ),
     };

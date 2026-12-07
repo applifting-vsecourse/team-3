@@ -107,6 +107,8 @@ export const buildMyEventsWhere = (
             none: { userId, status: { in: NO_NEW_REQUEST_STATUSES } },
           },
         },
+        // waiting for a place, it is under „Čekám na místo“ in attending, once (QA-A240)
+        { waitlist: { none: { userId } } },
       ],
     };
   }

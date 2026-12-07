@@ -231,6 +231,11 @@ export function withPicksOkoli(search: EventsSearch, now: Date): EventsSearch {
  */
 export function withPickFilters(search: EventsSearch, now: Date): EventsSearch {
   if (!search.vyber) return search
+  // „Tento víkend“ is always this weekend: a link saved or shared last week lists today's, as its
+  // tab counts them (QA-A150). Its days changed by hand would have left the pick (pickPatch).
+  if (search.vyber === "tento-vikend") {
+    return { ...search, ...pickPreset("tento-vikend", undefined, now) }
+  }
   const missing = Object.entries(pickPreset(search.vyber, undefined, now)).filter(
     ([key]) => key !== "okoli" && search[key as keyof EventsSearch] === undefined,
   )

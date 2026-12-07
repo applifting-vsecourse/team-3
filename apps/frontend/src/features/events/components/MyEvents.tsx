@@ -44,7 +44,9 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   const { sections, isPending, error, retry } = useAttendingEvents(viewerId)
   // a section on its own: while it loads or when it fails, the rest of the tab stays
   const groupsEvents = useGroupsEvents(viewerId)
-  const fromGroups = groupsEvents.events ?? []
+  // one card in one place: waiting for a place, it is under „Čekám na místo“ (QA-A240)
+  const waitingIds = new Set(sections?.waitlisted.map(({ id }) => id))
+  const fromGroups = (groupsEvents.events ?? []).filter(({ id }) => !waitingIds.has(id))
   if (error) return <MyEventsError onRetry={retry} />
   if (isPending || !sections) return <MyEventsLoading />
 
@@ -52,7 +54,7 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   return (
     <div className="flex flex-col gap-6">
       {/* nothing to go to, even when cancelled events are left below (#183) */}
-      {pending.length + approved.length === 0 ? (
+      {pending.length + approved.length + waitlisted.length === 0 ? (
         // Hlas aplikace: where people are missing is where to go next
         <MyEventsEmpty>
           <p>Zatím nejdeš na žádnou akci. Mrkni, komu v okolí chybí lidé.</p>
