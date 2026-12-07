@@ -169,7 +169,11 @@ export function GroupMembershipAction({
   if (membership?.status === "pending") {
     return (
       <div className="flex flex-col gap-2">
-        <Alert variant="info">
+        {/* appears in place of the closed dialog's button, with no toast: read out (QA-A174) */}
+        <Alert
+          variant="info"
+          role="status"
+        >
           <Info aria-hidden />
           <AlertTitle>Žádost čeká na schválení</AlertTitle>
           <AlertDescription>{approverSentence(group.admins)}</AlertDescription>
