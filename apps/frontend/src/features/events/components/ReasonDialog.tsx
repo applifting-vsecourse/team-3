@@ -18,6 +18,7 @@ import {
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -36,14 +37,18 @@ export type ReasonDialogProps = {
     /** `default`: the panel's main action (the superadmin's „Deaktivovat akci“ in Správa, #353). */
     variant?: "default" | "outline" | "ghost"
     className?: string
+    /** Nothing to act on yet (no row picked for „Zamítnout vybrané“). */
+    disabled?: boolean
   }
   title: string
   description: ReactNode
-  /** The field's label, with its „*“. */
+  /** The field's label, with its „*“ (or „(nepovinné)“). */
   label: string
   placeholder: string
-  /** Under the field when it's left empty. */
-  requiredMessage: string
+  /** Under the field when it's left empty; without it the reason is optional (a dismissal, S-01zd). */
+  requiredMessage?: string
+  /** A line under the field: where the reason goes. */
+  hint?: string
   submit: { label: string; variant: "default" | "destructive" }
   isPending: boolean
   /**
@@ -66,6 +71,7 @@ export function ReasonDialog({
   label,
   placeholder,
   requiredMessage,
+  hint,
   submit,
   isPending,
   onSubmit,
@@ -75,7 +81,7 @@ export function ReasonDialog({
     reason: z
       .string()
       .trim()
-      .min(1, requiredMessage)
+      .min(requiredMessage === undefined ? 0 : 1, requiredMessage)
       .max(REASON_MAX_LENGTH, `Důvod může mít nejvýš ${REASON_MAX_LENGTH} znaků`),
   })
   const form = useForm<z.input<typeof schema>>({
@@ -95,6 +101,7 @@ export function ReasonDialog({
         <Button
           variant={trigger.variant ?? "outline"}
           className={trigger.className ?? "self-start"}
+          disabled={trigger.disabled}
         >
           {trigger.icon}
           {trigger.label}
@@ -131,6 +138,7 @@ export function ReasonDialog({
                       {...field}
                     />
                   </FormControl>
+                  {hint ? <FormDescription>{hint}</FormDescription> : null}
                   <FormMessage />
                 </FormItem>
               )}

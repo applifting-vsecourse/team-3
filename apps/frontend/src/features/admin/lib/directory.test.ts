@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { DirectoryEvent, DirectoryUser } from "@/features/admin/api/directoryApi"
 import {
+  answeredLine,
   chipOf,
   countLabel,
   directorySearchSchema,
@@ -135,5 +136,47 @@ describe("labels of a row (#353, Figma S-02)", () => {
   it("never says „Zablokovaný“: the state, not a gendered word", () => {
     expect(userStatus({ blocked: { at: new Date(), by: null } }).label).toBe("Zablokováno")
     expect(userStatus({ blocked: null }).label).toBe("Aktivní")
+  })
+})
+
+describe("answeredLine (#71, Figma S-02ud)", () => {
+  const run = (type: "event" | "group", openReports: number) => ({
+    type,
+    id: `${type}-${openReports}`,
+    title: "x",
+    status: type === "event" ? ("published" as const) : ("active" as const),
+    startsAt: null,
+    members: null,
+    openReports,
+  })
+  const quote = { reason: "spam", comment: null, createdAt: new Date(), reporter: null }
+
+  it("says what is reported and that the superadmin decides there", () => {
+    expect(
+      answeredLine({
+        attention: { reports: 4, targets: 2 },
+        runs: [run("event", 3), run("group", 1)],
+        reports: [],
+      }),
+    ).toBe("Nahlášení míří na akci a skupinu, které pořádá – rozhodneš u nich.")
+  })
+
+  it("names ratings the user wrote", () => {
+    expect(
+      answeredLine({
+        attention: { reports: 4, targets: 3 },
+        runs: [run("event", 1), run("event", 1)],
+        reports: [quote] as never,
+      }),
+    ).toBe(
+      "Nahlášení míří na 2 akce, které pořádá, a na hodnocení, která napsal(a) – rozhodneš u nich.",
+    )
+  })
+
+  it("nothing but the profile: no sentence", () => {
+    expect(
+      answeredLine({ attention: { reports: 1, targets: 1 }, runs: [], reports: [quote] as never }),
+    ).toBeNull()
+    expect(answeredLine({ attention: null, runs: [run("event", 0)], reports: [] })).toBeNull()
   })
 })

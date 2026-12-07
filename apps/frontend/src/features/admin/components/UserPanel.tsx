@@ -21,6 +21,7 @@ import {
   ReportQuotes,
 } from "@/features/admin/components/PanelParts"
 import {
+  answeredLine,
   countLabel,
   dateLabel,
   eventDateLabel,
@@ -69,6 +70,9 @@ function RunState({ run }: { run: AdminUserDetail["runs"][number] }) {
 export function UserPanel({ viewerId, userId, search, actions }: UserPanelProps) {
   const query = useQuery(adminUserDetailQueryOptions(viewerId, userId))
   const user = query.data
+  // a block resolves only the profile's and its deactivated events' reports (review #698):
+  // the rest waits, blocked or not
+  const answered = user ? answeredLine(user) : null
   return (
     <PanelShell
       search={search}
@@ -141,6 +145,8 @@ export function UserPanel({ viewerId, userId, search, actions }: UserPanelProps)
               </Link>
             </Button>
           )}
+          {/* Figma S-02ud: under the profile, before what they run */}
+          {answered ? <p className="text-sm text-muted-foreground">{answered}</p> : null}
           <PanelSection title="Co pořádá a spravuje">
             {user.runs.length === 0 ? (
               <p className="text-sm text-muted-foreground">Žádnou akci ani skupinu.</p>

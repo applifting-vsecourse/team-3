@@ -6,7 +6,6 @@ import { ROUTES } from "@/app/routes"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { REPORT_REASON_LABELS } from "@/lib/reportReasons"
 
 import type { HistoryEntry, ReportQuote } from "@/features/admin/api/directoryApi"
 import {
@@ -14,6 +13,7 @@ import {
   shortDateLabel,
   type DirectorySearch,
 } from "@/features/admin/lib/directory"
+import { reasonLabel } from "@/features/admin/lib/reportQueue"
 
 const historyTime = new Intl.DateTimeFormat("cs-CZ", {
   timeZone: "Europe/Prague",
@@ -22,11 +22,6 @@ const historyTime = new Intl.DateTimeFormat("cs-CZ", {
   hour: "numeric",
   minute: "2-digit",
 })
-
-const reasonLabel = (reason: string): string =>
-  reason === "fraud"
-    ? REPORT_REASON_LABELS.spam
-    : (REPORT_REASON_LABELS[reason as keyof typeof REPORT_REASON_LABELS] ?? reason)
 
 type PanelShellProps = {
   search: DirectorySearch
@@ -212,7 +207,8 @@ export function InterventionHistory({
             {INTERVENTION_LABELS[entry.type] ?? entry.type}
             {hasTarget && entry.targetLabel ? ` · ${entry.targetLabel}` : null}
           </p>
-          <p className="text-sm">„{entry.reason}“</p>
+          {/* a dismissal's reason is optional (#71) */}
+          {entry.reason ? <p className="text-sm">„{entry.reason}“</p> : null}
           <p className="text-caption text-muted-foreground">
             {entry.by.name} · {historyTime.format(entry.at).replace(",", "")} ·{" "}
             {entry.revertedAt ? `vráceno ${shortDateLabel(entry.revertedAt)}` : "platí"}

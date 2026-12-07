@@ -34,18 +34,38 @@ type EventPanelProps = {
   viewerId: string
   eventId: string
   search: DirectorySearch
-  /** Deaktivovat akci / Obnovit akci: the events feature's dialogs, from the route. */
+  /**
+   * Deaktivovat akci / Obnovit akci: the events feature's dialogs, from the route; with open
+   * reports on a published event also „Zamítnout“, as the reports' decision.
+   */
   actions: (event: AdminEventDetail) => ReactNode
 }
 
 /**
+ * Restoring a blocked organizer's event leaves an event nobody runs: the organizer can't sign in
+ * (review #676, README: actions come back one by one after unblocking). Shown beside the
+ * intervention wherever it is: in Zásah, or in the reports' decision.
+ */
+function BlockedOrganizerNote({ event }: { event: AdminEventDetail }) {
+  if (!event.organizerBlocked) return null
+  return (
+    <p className="text-sm text-muted-foreground">
+      {event.status === "hidden"
+        ? "Organizátor je zablokovaný. Akci obnov, až ho odblokuješ, jinak ji nebude mít kdo spravovat."
+        : "Organizátor je zablokovaný."}
+    </p>
+  )
+}
+
+/**
  * An event's panel in „Akce a lidé“ (#353, Figma S-02d): the facts, who organizes it, the open
- * reports with what people wrote, the intervention and its history. Deciding the reports
- * themselves stays in Nahlášení (#71).
+ * reports with what people wrote, the intervention and its history. With open reports on a
+ * published event the intervention is their decision, as in Nahlášení (#71): it answers them all.
  */
 export function EventPanel({ viewerId, eventId, search, actions }: EventPanelProps) {
   const query = useQuery(adminEventDetailQueryOptions(viewerId, eventId))
   const event = query.data
+  const hasReportDecision = event ? event.reports.length > 0 && event.status === "published" : false
   return (
     <PanelShell
       search={search}
@@ -133,29 +153,23 @@ export function EventPanel({ viewerId, eventId, search, actions }: EventPanelPro
             <PanelSection title={`Nahlášení (${event.reports.length})`}>
               <p className="text-sm text-muted-foreground">{reasonsSummary(event.reports)}</p>
               <ReportQuotes reports={event.reports} />
-              <p className="text-sm">
-                Rozhodneš o nich v záložce{" "}
-                <Link
-                  to={ROUTES.admin}
-                  className="underline underline-offset-4"
-                >
-                  Nahlášení
-                </Link>
-                .
-              </p>
+              {hasReportDecision ? (
+                <div className="flex flex-col gap-3 pt-2">
+                  <p className="text-caption font-semibold text-muted-foreground">
+                    Rozhodnutí vyřídí{" "}
+                    {event.reports.length === 1
+                      ? "nahlášení"
+                      : `všechna ${event.reports.length} nahlášení`}
+                  </p>
+                  <BlockedOrganizerNote event={event} />
+                  {actions(event)}
+                </div>
+              ) : null}
             </PanelSection>
           ) : null}
-          {event.status === "cancelled" ? null : (
+          {event.status === "cancelled" || hasReportDecision ? null : (
             <PanelSection title="Zásah">
-              {/* restoring it now leaves an event nobody runs: the organizer can't sign in
-                  (review #676, README: actions come back one by one after unblocking) */}
-              {event.organizerBlocked ? (
-                <p className="text-sm text-muted-foreground">
-                  {event.status === "hidden"
-                    ? "Organizátor je zablokovaný. Akci obnov, až ho odblokuješ, jinak ji nebude mít kdo spravovat."
-                    : "Organizátor je zablokovaný."}
-                </p>
-              ) : null}
+              <BlockedOrganizerNote event={event} />
               {actions(event)}
             </PanelSection>
           )}
