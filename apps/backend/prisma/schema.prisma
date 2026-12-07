@@ -566,7 +566,8 @@ model SavedEvent {
 
 /// Čekací listina plné akce (PO-08, #547). Úmyslně mimo Participation: čekající
 /// není účastník a nesmí se dostat do žádného počtu, seznamu ani kapacity.
-/// Uvolněné místo se dozví všichni čekající, kdo se přihlásí první, má ho;
+/// Uvolněné místo se dozví všichni čekající, kdo se přihlásí první, má ho
+/// (u akce se schvalováním pošle žádost a rozhodne organizátor, #455);
 /// přihlášením (i žádostí) záznam zmizí. `notifiedAt` = kdy mu přišlo „uvolnilo se
 /// místo“ o právě volném místě: dokud je volné, druhé nedostane; jakmile je akce
 /// znovu plná, vynuluje se a další uvolněné místo mu přijde znovu (review #550).

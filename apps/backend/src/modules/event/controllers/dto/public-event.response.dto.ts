@@ -208,6 +208,12 @@ export class PublicEventResponseDto {
   membersOnly!: boolean;
 
   @ApiProperty({
+    description:
+      'private: only through its link (B-020), never in the lists; Moje › Pořádám offers no topping or promotion then (review #599)',
+  })
+  isPrivate!: boolean;
+
+  @ApiProperty({
     enum: VIEWER_ROLES,
     nullable: true,
     description:
@@ -266,6 +272,7 @@ export class PublicEventResponseDto {
       organizerRating: event.organizerRating ?? null,
       imageKey: event.imageKey,
       membersOnly: event.membersOnly ?? false,
+      isPrivate: event.isPrivate ?? false,
       viewerRole: event.viewerRole ?? null,
     };
   }

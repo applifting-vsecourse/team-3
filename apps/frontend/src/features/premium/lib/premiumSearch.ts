@@ -24,6 +24,8 @@ export const eventDetailSearchSchema = z.object({
   topovat: z.literal(1).optional().catch(undefined),
   /** The same dialog on its promotion tab (#104): the way back from paying for a promotion. */
   propagovat: z.literal(1).optional().catch(undefined),
+  /** Just published (N26): the detail opens „Akce je venku“; the form's redirect sets it. */
+  zverejneno: z.literal(1).optional().catch(undefined),
 })
 export type EventDetailSearch = z.infer<typeof eventDetailSearchSchema>
 

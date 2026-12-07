@@ -155,6 +155,33 @@ export const composeEventInApp = (
   }
 };
 
+/**
+ * The same change or cancellation for someone who saved the event and isn't
+ * going (#80, Figma C-07): the line says it is the one they saved.
+ */
+export const composeSaverInApp = (
+  notification: Extract<
+    EventNotification,
+    { type: 'event-changed' | 'event-cancelled' }
+  >,
+  event: NotifiedEvent,
+): InAppMessage => {
+  const title = quoted(event.title);
+  return notification.type === 'event-changed'
+    ? {
+        type: 'event_changed',
+        targetType: 'event',
+        targetId: event.id,
+        text: `U uložené akce ${title} ${whatChanged(notification.change)}.`,
+      }
+    : {
+        type: 'event_cancelled',
+        targetType: 'event',
+        targetId: event.id,
+        text: `Uložená akce ${title} byla zrušena.`,
+      };
+};
+
 /** The organizer's message (#176): its subject, at its event. */
 export const composeEventMessageInApp = (
   message: NotifiedEventMessage,

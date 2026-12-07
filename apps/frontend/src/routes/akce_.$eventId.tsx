@@ -17,7 +17,11 @@ import { redirectFrom } from "@/features/auth/lib/redirect"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { homeKeys } from "@/features/events/api/homeQueryOptions"
 import { myEventRatingQueryOptions } from "@/features/events/api/ratingQueryOptions"
-import { EventActions } from "@/features/events/components/EventActions"
+import {
+  EventActions,
+  EventCancelSection,
+  EventEditButton,
+} from "@/features/events/components/EventActions"
 import { EventDetailView, EVENTS_BACK } from "@/features/events/components/EventDetailView"
 import {
   EventManagement,
@@ -27,6 +31,7 @@ import {
 import { EventMessages } from "@/features/events/components/EventMessages"
 import { ParticipationAction } from "@/features/events/components/ParticipationAction"
 import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
+import { ShareEventButton } from "@/features/events/components/ShareEventButton"
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
@@ -37,7 +42,7 @@ import {
   useLeaveWaitlist,
 } from "@/features/events/hooks/useParticipation"
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
-import { useSaveEvent } from "@/features/events/hooks/useSaveEvent"
+import { announceSaved, useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
 import { isEventNoIndex, isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
@@ -47,6 +52,7 @@ import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
 import { EventTopping } from "@/features/premium/components/EventTopping"
+import { PublishedDialog } from "@/features/premium/components/PublishedDialog"
 import {
   dialogSearchOnOpen,
   dialogTabOf,
@@ -113,7 +119,7 @@ function EventDetailPage() {
   // taken from the location (or a <Navigate> rendered on every pass) kept
   // sending the visitor to a login of the login.
   const navigate = useNavigate()
-  const { topovat, propagovat } = Route.useSearch()
+  const { topovat, propagovat, zverejneno } = Route.useSearch()
   const queryClient = useQueryClient()
   // The organizer's e-mail opens the dialog (?topovat=1, #69; ?propagovat=1, #104): a visitor
   // signs in first and comes back to it (review #567).
@@ -171,12 +177,7 @@ function EventDetailPage() {
                     isPending: saveEvent.isPending,
                     onSavedChange: (shouldSave) =>
                       saveEvent.mutate(shouldSave, {
-                        onSuccess: (updated) =>
-                          updated.saved
-                            ? toast.success("Akce je uložená.", {
-                                description: "Najdeš ji v Moje › Akce › Uložené.",
-                              })
-                            : toast.success("Akce už není mezi uloženými."),
+                        onSuccess: (updated) => announceSaved(updated.saved),
                         // the API's 409 says why, in Czech (e.g. „Zrušenou akci uložit nejde.“)
                         onError: (saveError) => toast.error(saveError.message),
                       }),
@@ -339,21 +340,29 @@ function EventDetailPage() {
                 />
               ) : null
             }
+            editAction={event ? <EventEditButton event={event} /> : null}
+            cancelSection={
+              event ? (
+                <EventCancelSection
+                  event={event}
+                  isCancelling={cancelEvent.isPending}
+                  onCancel={(reason) =>
+                    cancelEvent.mutateAsync(reason).then(
+                      () => toast.success("Akce je zrušená."),
+                      (cancelError: Error) => {
+                        toast.error(cancelError.message)
+                        throw cancelError
+                      },
+                    )
+                  }
+                />
+              ) : null
+            }
             organizerActions={
               event ? (
                 <>
                   <EventActions
                     event={event}
-                    isCancelling={cancelEvent.isPending}
-                    onCancel={(reason) =>
-                      cancelEvent.mutateAsync(reason).then(
-                        () => toast.success("Akce je zrušená."),
-                        (cancelError: Error) => {
-                          toast.error(cancelError.message)
-                          throw cancelError
-                        },
-                      )
-                    }
                     isModerating={hideEvent.isPending || unhideEvent.isPending}
                     onHide={(reason) =>
                       hideEvent.mutateAsync(reason).then(
@@ -369,6 +378,41 @@ function EventDetailPage() {
                         onSuccess: () => toast.success("Akce je zase zveřejněná."),
                         onError: (unhideError) => toast.error(unhideError.message),
                       })
+                    }
+                  />
+                  {/* N26: just published — „Akce je venku“, share it or top it */}
+                  <PublishedDialog
+                    viewerId={event.organizer.id}
+                    isOpen={zverejneno === 1 && viewerId === event.organizer.id}
+                    onClose={() =>
+                      void navigate({
+                        to: ".",
+                        search: (prev) => ({ ...prev, zverejneno: undefined }),
+                        replace: true,
+                      })
+                    }
+                    share={
+                      <ShareEventButton
+                        event={event}
+                        label="Sdílet odkaz"
+                        variant="default"
+                        className="h-11"
+                      />
+                    }
+                    onTop={
+                      // the rules of EventTopping: the paid plan on, the organizer, a public
+                      // published event still ahead
+                      isPremiumEnabled &&
+                      event.status === "published" &&
+                      event.visibility === "public" &&
+                      event.startsAt > new Date()
+                        ? () =>
+                            void navigate({
+                              to: ".",
+                              search: (prev) => ({ ...prev, zverejneno: undefined, topovat: 1 }),
+                              replace: true,
+                            })
+                        : undefined
                     }
                   />
                   <EventTopping
