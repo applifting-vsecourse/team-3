@@ -1,7 +1,7 @@
 import type { ReactElement } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { expectValidDescriptionList } from "@/test/expectValidDescriptionList"
 import { renderWithRouter } from "@/test/renderWithRouter"
@@ -43,6 +43,35 @@ const profile = (overrides: Partial<GroupDetail> = {}, report?: ReactElement) =>
   )
 
 describe("GroupProfile", () => {
+  it.each([true, false])(
+    "puts what the page gives as „similar“ last under the content, on desktop and on a phone (#361, %s)",
+    async (isDesktop) => {
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: isDesktop,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }))
+      await renderWithRouter(
+        withQueryClient(
+          <GroupProfile
+            group={group}
+            isSignedIn
+            signInFrom="%2Fskupiny%2Fg-deskovky"
+            similar={<section aria-label="Podobné skupiny">Podobné</section>}
+          />,
+        ),
+      )
+
+      const similar = screen.getByRole("region", { name: "Podobné skupiny" })
+      const about = screen.getByRole("heading", { name: /O skupině/ })
+      expect(about.compareDocumentPosition(similar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // not a part of this group's article, for a screen reader (review #637)
+      expect(similar.closest("article")).toBeNull()
+      vi.unstubAllGlobals()
+    },
+  )
+
   it("shows activity, locality, type, approved members, admins and description (A-08)", async () => {
     const { container } = await renderWithRouter(profile())
 

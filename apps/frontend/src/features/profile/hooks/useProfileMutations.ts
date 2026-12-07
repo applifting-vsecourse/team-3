@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
 import { authKeys } from "@/lib/auth-keys"
+import { UPLOAD_TIMEOUT_MS } from "@/lib/image"
 
 import { profileKeys } from "@/features/profile/api/profileQueryOptions"
 import { profileSchema, type ProfileInput } from "@/features/profile/api/profileSchemas"
@@ -16,7 +17,11 @@ export function useSaveProfile(viewerId: string, onSaved?: () => Promise<void>) 
     mutationFn: async (input: ProfileInput | { settings: ProfileInput; photo: PhotoChange }) => {
       const request =
         "photo" in input
-          ? api.patch("me/profile/details", { body: profileUpload(input.settings, input.photo) })
+          ? api.patch("me/profile/details", {
+              body: profileUpload(input.settings, input.photo),
+              // with the photo: as long as an upload may take (QA-A192)
+              timeout: UPLOAD_TIMEOUT_MS,
+            })
           : api.patch("me/profile", { json: input })
       return profileSchema.parse(await request.json())
     },
