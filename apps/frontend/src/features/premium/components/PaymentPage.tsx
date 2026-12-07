@@ -163,14 +163,14 @@ function Summary({
   const points = isPlusProduct(product)
     ? [
         `${plans.plusToppingsPerMonth} topování akce každý měsíc (nevyužitá se nepřevádějí)`,
-        `${plans.plusPromotionsPerMonth} propagace akce každý měsíc`,
+        `${plans.plusPromotionsPerMonth} promování akce každý měsíc`,
         `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka místo ${plans.friendRequestsPerDay.free}`,
         plusMonthSentence(plusValidUntil, product),
       ]
     : product === "promotion"
       ? [
           promotionWhoSentence(plans.promotionRadiusKm),
-          `Propagovaná ${toppingDaysLabel(plans.promotionDays)}, nejdéle do začátku akce`,
+          `Promovaná ${toppingDaysLabel(plans.promotionDays)}, nejdéle do začátku akce`,
           "Nepropadá: použiješ ji, kdy budeš chtít",
         ]
       : [

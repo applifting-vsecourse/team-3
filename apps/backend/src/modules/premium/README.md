@@ -7,7 +7,7 @@ Celé je to za přepínačem `PREMIUM_ENABLED` (frontend `VITE_PREMIUM_ENABLED`,
 ## Model
 
 - `Subscription` (`subscription`): do kdy je Plus zaplacené (`validUntil`). Potvrzená platba `subscription` ho prodlouží o kalendářní měsíc, `subscription_year` o 12 kalendářních měsíců, od teď, nebo od konce běžícího období (zaplatit dřív o nic nepřijde).
-- `Payment` (`payment`): `subscription` = měsíc Plus, `subscription_year` = rok Plus (produkt `plus_year`), `promotion` = jedno dokoupené topování (název zůstal z B-070), `event_promotion` = jedna dokoupená propagace akce (#104). Jen částka (Kč), typ, stav (`pending` → `confirmed`) a případně `eventId`, akce, ze které platba vyšla. **Údaje z karty se nikdy neukládají ani nelogují**: DTO je ověří, doména je zkontroluje a zahodí.
+- `Payment` (`payment`): `subscription` = měsíc Plus, `subscription_year` = rok Plus (produkt `plus_year`), `promotion` = jedno dokoupené topování (název zůstal z B-070), `event_promotion` = jedno dokoupené promování akce (#104). Jen částka (Kč), typ, stav (`pending` → `confirmed`) a případně `eventId`, akce, ze které platba vyšla. **Údaje z karty se nikdy neukládají ani nelogují**: DTO je ověří, doména je zkontroluje a zahodí.
 - `Topping` (`topping`): jedno použité topování akce. `source` je `plan` (z měsíčních 3, `period` = pražský měsíc „2026-11“) nebo `purchased`. `startsAt`/`endsAt` je doba topování, `refundedAt` vrácení při zrušení akce.
 - `Event.promotedUntil`: do kdy je akce nahoře. Akce je topovaná (`isPromoted`), když je zveřejněná, ještě nezačala a `promotedUntil` je v budoucnu ([`event/domain/promoted.ts`](../event/domain/promoted.ts)).
 
