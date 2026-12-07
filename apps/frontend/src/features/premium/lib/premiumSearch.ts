@@ -9,7 +9,7 @@ export const paymentSearchSchema = z.object({
   produkt: z.enum(["plus", "plus-rocne", "topovani", "propagace"]).optional().catch(undefined),
   akce: z.string().min(1).max(64).optional().catch(undefined),
   /**
-   * The dialog's tab the payment started from (#104): Plus bought from „Propagovat“ comes back
+   * The dialog's tab the payment started from (#104): Plus bought from „Promovat“ comes back
    * to that tab, not to topping. Without it, the tab of what is bought.
    */
   zalozka: z.enum(["topovani", "propagace"]).optional().catch(undefined),

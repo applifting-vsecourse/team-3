@@ -135,7 +135,7 @@ export const PRODUCT_NAMES: Record<Product, string> = {
   plus: "Tarif Plus na měsíc",
   plus_year: "Tarif Plus na rok",
   topping: "1 topování akce",
-  promotion: "1 propagace akce",
+  promotion: "1 promování akce",
 }
 
 /** The search value of /platba for each product, in Czech as the app's URLs are. */
@@ -154,21 +154,21 @@ export const productFromSearch = (value: string): Product =>
  * words in the dialog, on /tarify and /platba.
  */
 export const promotionWhoSentence = (radiusKm: number): string =>
-  `Ukážeme ji se štítkem „Propagováno“ lidem, kteří mají její aktivitu v zájmech a bydlí do ${radiusKm} km, a jednou jim o ní dáme vědět`
+  `Ukážeme ji se štítkem „Promováno“ lidem, kteří mají její aktivitu v zájmech a bydlí do ${radiusKm} km, a jednou jim o ní dáme vědět`
 
-/** „Akce bude propagovaná do 6. 12. v 18:00.“ */
+/** „Akce bude promovaná do 6. 12. v 18:00.“ */
 export const promotionUntilSentence = (endsAt: Date): string =>
-  `Akce bude propagovaná do ${formatToppingEnd(endsAt)}.`
+  `Akce bude promovaná do ${formatToppingEnd(endsAt)}.`
 
-/** The dialog's question: „Použít propagaci z Plus?“ or the bought ones. */
+/** The dialog's question: „Použít promování z Plus?“ or the bought ones. */
 export const promotionQuestion = (total: number): string =>
-  total === 1 ? "Použít tvoji poslední propagaci?" : `Použít 1 ${zOrZe(total)} ${total} propagací?`
+  total === 1 ? "Použít tvoje poslední promování?" : `Použít 1 ${zOrZe(total)} ${total} promování?`
 
-/** „Zbývá 1 propagace“, „Zbývají 2 propagace“, „Zbývá 5 propagací“, „Žádná propagace ti nezbývá“. */
+/** „Zbývá 1 promování“, „Zbývají 2 promování“, „Zbývá 5 promování“, „Žádné promování ti nezbývá“. */
 export const promotionsLeftLabel = (total: number): string => {
-  if (total === 0) return "Žádná propagace ti nezbývá"
-  if (total === 1) return "Zbývá 1 propagace"
-  return total <= 4 ? `Zbývají ${total} propagace` : `Zbývá ${total} propagací`
+  if (total === 0) return "Žádné promování ti nezbývá"
+  if (total === 1) return "Zbývá 1 promování"
+  return total <= 4 ? `Zbývají ${total} promování` : `Zbývá ${total} promování`
 }
 
 /** The dialog's tab in /platba's search (`zalozka`), in Czech as the app's URLs are. */
@@ -176,7 +176,7 @@ export type DialogTabSearch = "topovani" | "propagace"
 
 /**
  * The way back from paying: the event's dialog on the tab the payment started from (Plus bought
- * from „Propagovat“ returns there, #104), else on the tab of what was bought.
+ * from „Promovat“ returns there, #104), else on the tab of what was bought.
  */
 export const dialogSearchFor = (
   product: Product,

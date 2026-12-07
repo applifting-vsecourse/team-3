@@ -198,7 +198,7 @@ erDiagram
         string activityId FK
         string localityId FK
         group_type type "public / closed"
-        group_status status "active / inactive"
+        group_status status "active / inactive / hidden (superadmin, #71)"
         datetime deactivatedAt
         boolean recruitingPaused "nenabírá nové členy (#606)"
     }
@@ -324,7 +324,7 @@ erDiagram
     }
     ModerationAction {
         string id PK
-        moderation_action_type type "block_user / hide_event / delete_event / delete_rating / dismiss_reports"
+        moderation_action_type type "block_user / hide_event / hide_group / delete_event / delete_rating / dismiss_reports"
         report_target_type targetType
         string targetId
         string reason "u dismiss_reports nepovinný (prázdný)"

@@ -81,7 +81,7 @@ export function PaymentPage({
           isPlusProduct(product)
             ? "Pořídit Plus"
             : product === "promotion"
-              ? "Koupit propagaci"
+              ? "Koupit promování"
               : "Koupit topování"
         }
         description="Simulovaná platba kartou, nic se neplatí."
@@ -272,7 +272,7 @@ function Paid({
             search={dialogSearchFor(product, returnTab)}
           >
             {dialogSearchFor(product, returnTab).propagovat
-              ? "Dokončit propagaci"
+              ? "Dokončit promování"
               : "Dokončit topování"}
           </Link>
         </Button>
