@@ -21,12 +21,11 @@ jest.mock('@/core/email/render', () => ({
 
 // 23 hours before the fixture's start: participants and the 24 h overview
 const now = new Date('2026-11-27T18:00:00Z');
-const aliceKey =
-  'event-reminder:participant:event-1:alice:2026-11-28T17:00:00.000Z';
+const aliceKey = 'event-reminder:participant:event-1:alice:2026-11-28';
 const subject = 'Zítra v 18:00: Večer u deskovek · Herna Karlín, Praha';
 const inApp = `${subject}. Chceš na akci jít i s kamarádem? Pozvi ho.`;
 const organizerKey = (kind: string): string =>
-  `event-reminder:${kind}:event-1:organizer:2026-11-28T17:00:00.000Z`;
+  `event-reminder:${kind}:event-1:organizer:2026-11-28`;
 /** The fixture with its minimum reached: the organizer's „Zítra pořádáš“ (#552). */
 const reached = (): ReminderEvent => ({
   ...reminderEvent(),
@@ -134,7 +133,7 @@ describe('scheduled reminders before an event', () => {
       ],
     ]);
     expect(repository.markSent).toHaveBeenCalledWith(
-      'event-reminder:participant-in-app:event-1:alice:2026-11-28T17:00:00.000Z',
+      'event-reminder:participant-in-app:event-1:alice:2026-11-28',
       'owner',
       now,
     );
@@ -242,7 +241,7 @@ describe('scheduled reminders before an event', () => {
     repository.createInApp.mockRejectedValueOnce(new Error('DB unavailable'));
     await service.run();
     expect(repository.release).toHaveBeenCalledWith(
-      'event-reminder:participant-in-app:event-1:alice:2026-11-28T17:00:00.000Z',
+      'event-reminder:participant-in-app:event-1:alice:2026-11-28',
       'owner',
     );
     expect(email.sendEmail).toHaveBeenCalledTimes(3);

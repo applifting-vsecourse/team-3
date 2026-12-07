@@ -100,7 +100,9 @@ describe('composeMessage', () => {
       context({ person: null }),
     );
 
-    expect(message.subject).toBe('Akce skrytá správcem: Deskovky ve středu');
+    expect(message.subject).toBe(
+      'Akce skrytá správou HobbyHubu: Deskovky ve středu',
+    );
     expect(message.email.quote).toEqual({
       label: 'Důvod',
       text: 'Podvodná akce',

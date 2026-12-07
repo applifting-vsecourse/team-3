@@ -310,7 +310,10 @@ export function PublicProfileView({
             ) : null}
             {profile.participantSummary.count > profile.participantRatings.length ? (
               <p className="text-sm text-muted-foreground">
-                Další hodnocení jsou z neveřejných akcí, počítají se jen do průměru.
+                {/* the visited events hidden from this viewer hide the ratings too (QA-A165) */}
+                {profile.pastEvents === null
+                  ? "Jednotlivá hodnocení vidí jen ti, komu profil ukazuje navštívené akce. Počítají se do průměru."
+                  : "Další hodnocení jsou z neveřejných akcí, počítají se jen do průměru."}
               </p>
             ) : null}
           </section>
@@ -388,7 +391,7 @@ function UpcomingEvents({
             ))}
           </ul>
           <p className="text-sm text-muted-foreground">
-            Jen nadcházející akce, které jsou přístupné i tobě.
+            Jen akce, které ještě neskončily a jsou přístupné i tobě.
           </p>
         </>
       )}

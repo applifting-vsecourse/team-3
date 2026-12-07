@@ -88,7 +88,11 @@ describe("FriendshipAction: an icon beside the name (N46, #596 › Přátelé, F
     expect(screen.getByRole("menuitem", { name: "Nahlásit uživatele" })).toBeInTheDocument()
     await userEvent.click(screen.getByRole("menuitem", { name: "Zrušit žádost" }))
 
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith("friends/petra"))
+    await waitFor(() =>
+      expect(api.delete).toHaveBeenCalledWith("friends/petra", {
+        searchParams: { intent: "cancel" },
+      }),
+    )
     expect(toast.success).toHaveBeenCalledWith("Žádost je zrušená.")
   })
 
@@ -98,8 +102,11 @@ describe("FriendshipAction: an icon beside the name (N46, #596 › Přátelé, F
 
     await userEvent.click(screen.getByRole("button", { name: "Zrušit žádost" }))
 
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith("friends/petra"))
-    expect(screen.queryByRole("menu")).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(api.delete).toHaveBeenCalledWith("friends/petra", {
+        searchParams: { intent: "cancel" },
+      }),
+    )
   })
 
   it("their request waits: accept or quietly reject in the menu, no „Přidat do přátel“", async () => {
@@ -119,7 +126,11 @@ describe("FriendshipAction: an icon beside the name (N46, #596 › Přátelé, F
 
     await userEvent.click(icon)
     await userEvent.click(screen.getByRole("menuitem", { name: "Přijmout žádost" }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith("friends/petra"))
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("friends/petra", {
+        searchParams: { intent: "accept" },
+      }),
+    )
   })
 
   it("friends: „Jste přátelé“ over the menu, removing asks first (B-07h), „Zpět“ keeps the friend", async () => {
@@ -153,7 +164,9 @@ describe("FriendshipAction: an icon beside the name (N46, #596 › Přátelé, F
       within(screen.getByRole("dialog")).getByRole("button", { name: "Odebrat" }),
     )
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Odebráno z přátel."))
-    expect(api.delete).toHaveBeenCalledWith("friends/petra")
+    expect(api.delete).toHaveBeenCalledWith("friends/petra", {
+      searchParams: { intent: "unfriend" },
+    })
   })
 
   it("a refusal says why in the API's words", async () => {

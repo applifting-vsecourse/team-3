@@ -1,4 +1,5 @@
 import { UserModerationRepository } from '@/modules/admin/repositories/user-moderation.repository';
+import { NotificationService } from '@/modules/notification/services/notification.service';
 import {
   BadRequestException,
   ConflictException,
@@ -11,11 +12,44 @@ const now = new Date('2026-11-27T10:00:00.000Z');
 
 describe('UserModerationService (PO 26. 11.)', () => {
   let repository: MockProxy<UserModerationRepository>;
+  let notifications: MockProxy<NotificationService>;
   let service: UserModerationService;
 
   beforeEach(() => {
     repository = mock<UserModerationRepository>();
-    service = new UserModerationService(repository);
+    notifications = mock<NotificationService>();
+    service = new UserModerationService(repository, notifications);
+  });
+
+  it('people at the blocked organizer’s deactivated events hear it, one notice per event (QA-A025)', async () => {
+    repository.blockUser.mockResolvedValue({
+      ok: true,
+      hiddenEventIds: ['e1', 'e2'],
+    });
+
+    await service.blockUser('u2', 'admin', 'spam', now);
+
+    expect(notifications.notify).toHaveBeenCalledTimes(2);
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'event-hidden-participants',
+      eventId: 'e1',
+    });
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'event-hidden-participants',
+      eventId: 'e2',
+    });
+  });
+
+  it('a refused block notifies nobody', async () => {
+    repository.blockUser.mockResolvedValue({
+      ok: false,
+      refusal: 'USER_ALREADY_BLOCKED',
+    });
+
+    await expect(
+      service.blockUser('u2', 'admin', 'spam', now),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(notifications.notify).not.toHaveBeenCalled();
   });
 
   it('blocks with the trimmed reason, decided under the lock', async () => {

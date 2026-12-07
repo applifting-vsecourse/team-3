@@ -25,6 +25,13 @@ export const RATE_LIMITS = {
     ttl: HOUR_MS,
     message: 'Nových akcí a skupin je teď moc. Zkus to znovu později.',
   },
+  // reports to the superadmin (#542), per user: a flood of them would push real
+  // ones out of the queue's first page (QA-A232, OWASP API4:2023)
+  report: {
+    limit: 20,
+    ttl: HOUR_MS,
+    message: 'Nahlášení je teď moc. Zkus to znovu později.',
+  },
   // every other write (sign-ups, messages, edits, approvals…), per user
   write: {
     limit: 120,

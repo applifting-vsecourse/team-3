@@ -9,6 +9,8 @@ export const accountSummarySchema = z.object({
   confirmationPhrase: z.string(),
   groupsRunAlone: z.array(z.object({ id: z.string(), name: z.string() })),
   upcomingOrganizedCount: z.number().int().nonnegative(),
+  // QA-A246: an account without a password signed in too long ago signs in again first
+  needsReauthentication: z.boolean(),
 })
 export type AccountSummary = z.infer<typeof accountSummarySchema>
 

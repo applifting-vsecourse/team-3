@@ -52,7 +52,11 @@ function GroupPage() {
 
   return (
     <>
-      <Seo title={group?.name ?? (isNotFound ? "Skupina nenalezena" : "Skupina")} />
+      <Seo
+        title={group?.name ?? (isNotFound ? "Skupina nenalezena" : "Skupina")}
+        // a group that isn't there is no page for search results (QA-A431, soft 404)
+        isNoIndex={isNotFound}
+      />
       <AppHeader />
       <main className="flex-1">
         {group ? (

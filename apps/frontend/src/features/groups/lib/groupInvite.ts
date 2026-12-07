@@ -99,3 +99,13 @@ export const maxUsesSentence = (maxUses: number): string =>
     : maxUses >= 2 && maxUses <= 4
       ? `přidají se přes něj nejvýš ${maxUses} lidé`
       : `přidá se přes něj nejvýš ${maxUses} lidí`
+
+/**
+ * Whether the invite page says „Pozvánka už neplatí“ at once. Only to a visitor: signed in, a code
+ * the lookup no longer finds (used up, expired, revoked) still goes to the accept, which lands a
+ * member it already let in on their group (review #631) and answers anyone else with the 404
+ * that shows the same page (QA-A095). `invite` is null for no such invite, undefined when the
+ * lookup failed.
+ */
+export const isInviteInvalidAtOnce = (invite: unknown, isSignedIn: boolean): boolean =>
+  invite === null && !isSignedIn
