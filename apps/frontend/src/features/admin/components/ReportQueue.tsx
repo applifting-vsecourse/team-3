@@ -77,7 +77,9 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
   const isPastEnd =
     !isHistory &&
     data !== undefined &&
-    !query.isPlaceholderData && data.targets.length === 0 && data.page > 1
+    !query.isPlaceholderData &&
+    data.targets.length === 0 &&
+    data.page > 1
   const lastPage = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
   useEffect(() => {
     if (!isPastEnd) return

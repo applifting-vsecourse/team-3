@@ -32,12 +32,7 @@ import { UserModerationService } from './services/user-moderation.service';
   // AuthModule and PrismaModule: AdminGuard reads the session and the role;
   // NotificationModule: the people of a deactivated or cancelled event hear of it (#464, #71);
   // MailModule e-mails the blocked (#71)
-  imports: [
-    PrismaModule,
-    AuthModule,
-    NotificationModule,
-    MailModule,
-  ],
+  imports: [PrismaModule, AuthModule, NotificationModule, MailModule],
   controllers: [
     AdminEventsController,
     AdminUsersController,
