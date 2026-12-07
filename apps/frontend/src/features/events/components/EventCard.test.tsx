@@ -1,5 +1,6 @@
 import { screen, within } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import userEvent from "@testing-library/user-event"
+import { describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
@@ -416,5 +417,30 @@ describe("EventCard", () => {
     await renderWithRouter(<EventCard event={{ ...anEvent(), isPromoted: true }} />)
     expect(screen.getByText("Topováno")).toBeInTheDocument()
     expect(screen.queryByText("Propagováno")).not.toBeInTheDocument()
+  })
+})
+
+// #80, Figma Karta akce/Záložka: the bookmark beside the card's link, never inside it
+describe("EventCard: the bookmark (#80)", () => {
+  it("named by the event, pressed when saved, its own target outside the link", async () => {
+    const onSavedChange = vi.fn()
+    await renderWithRouter(
+      <EventCard
+        event={anEvent({ title: "Lezení" })}
+        save={{ isSaved: true, isPending: false, onSavedChange }}
+      />,
+    )
+
+    const bookmark = screen.getByRole("button", { name: "Uložit akci Lezení" })
+    expect(bookmark).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByRole("link", { name: "Lezení" })).not.toContainElement(bookmark)
+    await userEvent.click(bookmark)
+    expect(onSavedChange).toHaveBeenCalledWith(false)
+  })
+
+  it("none without it (a visitor, Moje's other tabs)", async () => {
+    await renderWithRouter(<EventCard event={anEvent({ title: "Lezení" })} />)
+
+    expect(screen.queryByRole("button", { name: /Uložit akci/ })).not.toBeInTheDocument()
   })
 })

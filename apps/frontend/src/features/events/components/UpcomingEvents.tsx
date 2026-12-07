@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils"
 
 import type { EventFilters } from "@/features/events/api/eventSchemas"
 import { eventsQueryOptions } from "@/features/events/api/eventsQueryOptions"
+import { CardSave } from "@/features/events/components/CardSave"
 import { EventCard } from "@/features/events/components/EventCard"
 import { EventCardSkeleton } from "@/features/events/components/EventList"
 import { HomeEventGrid } from "@/features/events/components/HomeEventGrid"
@@ -143,10 +144,15 @@ export function UpcomingEvents({
         <ul className="flex flex-col gap-3">
           {events.map((event) => (
             <li key={event.id}>
-              <EventCard
-                event={event}
-                titleAs="h3"
-              />
+              <CardSave event={event}>
+                {(save) => (
+                  <EventCard
+                    event={event}
+                    titleAs="h3"
+                    save={save}
+                  />
+                )}
+              </CardSave>
             </li>
           ))}
         </ul>

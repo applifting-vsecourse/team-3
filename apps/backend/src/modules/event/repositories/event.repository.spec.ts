@@ -2171,6 +2171,24 @@ describe('EventRepository: saved events (PO-07, #546)', () => {
     });
   });
 
+  it('the ids of what the user saved, for the cards’ bookmark (#80)', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.savedEvent.findMany.mockResolvedValue([
+      { eventId: 'e1' },
+      { eventId: 'e2' },
+    ] as never);
+
+    const ids = await new EventRepository(prisma, premiumOn).findSavedEventIds(
+      'u1',
+    );
+
+    expect(ids).toEqual(['e1', 'e2']);
+    expect(prisma.savedEvent.findMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+      select: { eventId: true },
+    });
+  });
+
   it('removing deletes just that user’s bookmark, none is fine too', async () => {
     const prisma = mockDeep<PrismaService>();
     prisma.savedEvent.deleteMany.mockResolvedValue({ count: 0 });

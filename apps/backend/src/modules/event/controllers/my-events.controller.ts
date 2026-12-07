@@ -61,4 +61,16 @@ export class MyEventsController {
     );
     return events.map((event) => MyEventResponseDto.fromDomain(event, close));
   }
+
+  @Get('saved-ids')
+  @ApiOperation({
+    summary: 'Uložené (#80): the ids of the events I saved',
+    description:
+      'Every event I saved for later, whatever happened to it since: the cards in the lists light their bookmark from these, so the lists themselves need not say it.',
+  })
+  @ApiResponse({ status: 200, type: [String] })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  async savedIds(@User() user: Identity): Promise<string[]> {
+    return this.eventsService.getSavedEventIds(user.id);
+  }
 }

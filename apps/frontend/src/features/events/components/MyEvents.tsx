@@ -7,6 +7,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
 import type { MyEvent } from "@/features/events/api/eventSchemas"
+import { CardSave } from "@/features/events/components/CardSave"
 import { EventCard } from "@/features/events/components/EventCard"
 import { EventCardSkeleton } from "@/features/events/components/EventList"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
@@ -381,8 +382,8 @@ export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; 
       // Hlas aplikace: what would be here, and how it gets here
       <MyEventsEmpty>
         <p>
-          Zatím nemáš nic uloženého. Akci, o které přemýšlíš, si ulož ikonou záložky na jejím
-          detailu – místo tím nezabereš.
+          Zatím nemáš nic uloženého. Akci, o které přemýšlíš, si ulož ikonou záložky na kartě nebo
+          na detailu – místo tím nezabereš.
         </p>
         <Button
           asChild
@@ -402,16 +403,21 @@ export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; 
             const status = savedStatus(event, now)
             return (
               <li key={event.id}>
-                <EventCard
-                  event={event}
-                  variant="responsive"
-                  isGroupShown
-                  status={status}
-                  // a badge about the user leaves „chybí N“ to the line (DESIGN.md)
-                  numbers={status ? attendingNumbers(event, now) : undefined}
-                  rowLead={status ? attendingRowLead(event, now) : undefined}
-                  titleAs="h3"
-                />
+                <CardSave event={event}>
+                  {(save) => (
+                    <EventCard
+                      event={event}
+                      variant="responsive"
+                      isGroupShown
+                      status={status}
+                      // a badge about the user leaves „chybí N“ to the line (DESIGN.md)
+                      numbers={status ? attendingNumbers(event, now) : undefined}
+                      rowLead={status ? attendingRowLead(event, now) : undefined}
+                      titleAs="h3"
+                      save={save}
+                    />
+                  )}
+                </CardSave>
               </li>
             )
           })}
@@ -423,10 +429,15 @@ export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; 
         <EventsSection title={`Proběhlé a zrušené (${gone.length})`}>
           {gone.map((event) => (
             <li key={event.id}>
-              <PastEventCard
-                event={event}
-                now={now}
-              />
+              <CardSave event={event}>
+                {(save) => (
+                  <PastEventCard
+                    event={event}
+                    now={now}
+                    save={save}
+                  />
+                )}
+              </CardSave>
             </li>
           ))}
         </EventsSection>

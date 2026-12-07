@@ -68,7 +68,7 @@ describe("SavedEvents (Moje › Akce › Uložené, PO-07, #546)", () => {
 
     expect(
       await screen.findByText(
-        "Zatím nemáš nic uloženého. Akci, o které přemýšlíš, si ulož ikonou záložky na jejím detailu – místo tím nezabereš.",
+        "Zatím nemáš nic uloženého. Akci, o které přemýšlíš, si ulož ikonou záložky na kartě nebo na detailu – místo tím nezabereš.",
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Projít akce" })).toHaveAttribute("href", "/akce")

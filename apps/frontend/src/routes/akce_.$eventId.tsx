@@ -26,6 +26,7 @@ import {
 } from "@/features/events/components/EventManagement"
 import { EventMessages } from "@/features/events/components/EventMessages"
 import { ParticipationAction } from "@/features/events/components/ParticipationAction"
+import { announceSaved } from "@/features/events/components/SaveEventToggle"
 import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
@@ -171,12 +172,7 @@ function EventDetailPage() {
                     isPending: saveEvent.isPending,
                     onSavedChange: (shouldSave) =>
                       saveEvent.mutate(shouldSave, {
-                        onSuccess: (updated) =>
-                          updated.saved
-                            ? toast.success("Akce je uložená.", {
-                                description: "Najdeš ji v Moje › Akce › Uložené.",
-                              })
-                            : toast.success("Akce už není mezi uloženými."),
+                        onSuccess: (updated) => announceSaved(updated.saved),
                         // the API's 409 says why, in Czech (e.g. „Zrušenou akci uložit nejde.“)
                         onError: (saveError) => toast.error(saveError.message),
                       }),

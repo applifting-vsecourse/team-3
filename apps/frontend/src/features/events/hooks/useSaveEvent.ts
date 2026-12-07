@@ -8,7 +8,8 @@ import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 /**
  * Saving an event for later and taking it back (PO-07, #546): PUT / DELETE
  * /api/events/:id/saved, both idempotent. The answer is the detail as the user
- * now sees it, so the button follows the server; Uložené in Moje refetches.
+ * now sees it, so the button follows the server; Uložené in Moje refetches and the cards'
+ * bookmark (#80) follows.
  * Nothing else moves: saving takes no place and changes no list's occupancy.
  */
 export function useSaveEvent(eventId: string, viewerId: string) {
@@ -24,6 +25,11 @@ export function useSaveEvent(eventId: string, viewerId: string) {
       await queryClient.cancelQueries({ queryKey: detailKey })
       queryClient.setQueryData(detailKey, event)
       void queryClient.invalidateQueries({ queryKey: eventKeys.mine("saved", viewerId) })
+      queryClient.setQueryData(eventKeys.savedIds(viewerId), (ids: string[] | undefined) =>
+        ids === undefined
+          ? undefined
+          : [...ids.filter((id) => id !== eventId), ...(event.saved ? [eventId] : [])],
+      )
     },
     // e.g. cancelled meanwhile: the cached detail is out of date
     onError: () => {

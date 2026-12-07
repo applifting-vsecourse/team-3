@@ -733,6 +733,18 @@ export class EventRepository {
     });
   }
 
+  /**
+   * The ids of every event the user saved (#80): the cards light their bookmark from them, so
+   * no list has to carry it. Ids only – what the user may still open the lists decide.
+   */
+  async findSavedEventIds(userId: string): Promise<string[]> {
+    const rows = await this.prisma.savedEvent.findMany({
+      where: { userId },
+      select: { eventId: true },
+    });
+    return rows.map(({ eventId }) => eventId);
+  }
+
   /** Forgets the saved event; one that wasn't saved is fine too (DELETE, #546). */
   async unsaveEvent(eventId: string, userId: string): Promise<void> {
     await this.prisma.savedEvent.deleteMany({ where: { userId, eventId } });
