@@ -12,7 +12,15 @@ První nástřel superadmina: část B-063; fronta nahlášení (B-062) je dole,
 - `POST /api/admin/users/:id/unblock`: odblokování, u `block_user` se vyplní `revertedAt` a `revertedById` (409 `USER_NOT_BLOCKED`). Akce, které blokace jen deaktivovala a které jsou pořád skryté, se znovu zveřejní a jejich `hide_event` se označí jako vrácené (#71); zrušené zůstanou zrušené.
 - Deaktivované akce a zablokovaní uživatelé jsou ve Správě v záložce Akce a lidé pod svými filtry (#353, níže); dřívější `GET /api/admin/overview` ji nahradila.
 
-Deaktivace skupiny (B-051) zruší i její nadcházející deaktivované akce, stejně jako zveřejněné a se stejným důvodem; zrušenou akci obnovit nejde (409 `EVENT_NOT_HIDDEN`), takže obnovení nikdy nezveřejní akci neaktivní skupiny (review #380).
+## Deaktivace skupiny (#71)
+
+Rozhodnutí týmu 7. 12., nad rámec návrhu Adely (v #353 deaktivace skupiny superadminem chyběla). Je to něco jiného než deaktivace správcem skupiny (B-051): ta je natrvalo a nadcházející akce ruší, tahle jde vrátit.
+
+- `POST /api/admin/groups/:id/hide` `{ reason }`: skupina dostane `status = hidden` a `deactivatedAt`. Jen aktivní skupina (409 `GROUP_INACTIVE` u deaktivované správcem, `GROUP_ALREADY_HIDDEN` podruhé). Důvod jako u akce (povinný, oříznutý, max. 500). V téže transakci zapíše `hide_group`, skryje nadcházející zveřejněné akce skupiny, každou s vlastním `hide_event` pod zásahem (`parentId`, jako „Jen deaktivovat“ u blokace), a vyřídí otevřená nahlášení skupiny i těch akcí. Aktivní správci skupiny dostanou e-mail s důvodem (když se nepovede odeslat, deaktivace platí); členové nic. Čekající žádosti zůstanou a s vrácením zase čekají.
+- `POST /api/admin/groups/:id/unhide`: skupina je zase `active`, `hide_group` a `hide_event` pod ní se označí jako vrácené a akce, které jsou pořád skryté, se znovu zveřejní (409 `GROUP_NOT_HIDDEN`). Nikomu nic nepošle. Totéž dělá „Vrátit“ v historii.
+- Skrytá skupina zmizí ze všech seznamů (katalog, úvodní stránka, Moje skupiny berou jen `active`), `GET /api/groups/:id` a vše nad ním je 404 pro každého kromě superadmina. V Akce a lidé je pod filtrem „Neaktivní“ se štítkem „Deaktivovaná“.
+
+Deaktivace skupiny správcem (B-051) zruší i její nadcházející deaktivované akce, stejně jako zveřejněné a se stejným důvodem; zrušenou akci obnovit nejde (409 `EVENT_NOT_HIDDEN`), takže obnovení nikdy nezveřejní akci neaktivní skupiny (review #380).
 
 Obojí běží pod zámkem řádku akce (jako přihlášení nebo úprava) a odpovídá 204. Deaktivace pošle organizátorovi upozornění a e-mail s důvodem, schváleným i čekajícím účastníkům bez důvodu (#464, [notification/README.md](../notification/README.md)); obnovení nic neposílá. Deaktivace není zrušení: zrušení (B-028) posílá e-mail účastníkům a vrátit nejde.
 
@@ -34,8 +42,21 @@ Export dat a smazání účtu: viz [`modules/report/README.md`](../report/README
 
 - Každý zásah má `reportCount`: kolik otevřených nahlášení vyřídil (u blokace všechna, na profil i na to, co pořádá, spravuje nebo napsal(a)).
 - `GET /api/admin/actions?filter&period&q&page`: 20 na stránku, nejnovější nahoře. `filter`: `all`, `event`, `group`, `user`, `rating` (obě hodnocení), `dismissed`, `reverted`; `period`: `all`, `7d`, `30d`, `90d`; `q` hledá v důvodu, jménu správce a názvu cíle (akce, člověk, skupina, jméno u hodnocení). Řádek má cíl s názvem (`target.label`, u hodnocení „autor · k akci X“, `target.eventId` pro odkaz), důvod, `reportCount`, stav (`revertedAt`, `revertedBy`) a `canRevert` – jen když jde zásah vrátit a cíl je pořád ve stavu, v jakém ho zásah nechal (akce skrytá, uživatel zablokovaný, hodnocení smazané; ne po pozdějším zrušení akce nebo smazání účtu). Akce deaktivované s blokací („Jen deaktivovat“, `parentId`) vlastní řádek nemají, vrátí se s odblokováním.
+- Akce skryté s deaktivací skupiny (`hide_event` pod `hide_group`) vlastní řádek nemají, vrátí se se skupinou.
 - `GET /api/admin/actions/export?filter&period&q`: totéž jako CSV (nejvýš 5000 řádků), středníky a BOM pro Excel, časy v pražském čase.
-- `POST /api/admin/actions/:id/revert` (204): blokace → odblokování (jako `unblock`), deaktivace → znovu zveřejnit (jako `unhide`), smazané hodnocení → zpátky (`deletedAt` null, zásah `revertedAt`). 409 `ALREADY_REVERTED`, `NOT_REVERTIBLE` (zamítnutí, smazaná akce, deaktivace patřící k blokaci) nebo odmítnutí odblokování / zveřejnění, 404 bez zásahu.
+- `POST /api/admin/actions/:id/revert` (204): blokace → odblokování (jako `unblock`), deaktivace → znovu zveřejnit (jako `unhide`), deaktivace skupiny → zase aktivní (jako `groups/:id/unhide`), smazané hodnocení → zpátky (`deletedAt` null, zásah `revertedAt`). 409 `ALREADY_REVERTED`, `NOT_REVERTIBLE` (zamítnutí, smazaná akce, deaktivace patřící k blokaci) nebo odmítnutí odblokování / zveřejnění, 404 bez zásahu.
+
+## Statistiky (#353, Figma S-03)
+
+`GET /api/admin/stats`: celá záložka jednou odpovědí (`AdminStatsRepository`, čisté funkce v `domain/admin-stats.ts`). „Akce“ jsou všechny kromě smazaných; týden je pondělí až neděle v pražském čase, „za 7 / 30 dní“ posledních 7 / 30 × 24 h.
+
+- `openReports`: počet otevřených nahlášení, na kolika cílech a kdy přišlo nejstarší.
+- `eventsThisWeek`: zveřejněné akce, které začínají tento týden, a minulý týden (pro „+12 % proti minulému týdnu“).
+- `newEvents`: akce založené za 7 dní; `organizers` jsou různí organizátoři akcí bez skupiny, `groups` různé skupiny (akce skupiny se počítá skupině, ne správci, který ji založil).
+- `newUsers`: noví za 7 dní, všichni nesmazaní, z nich zablokovaní.
+- `resolution`: nahlášení uzavřená (vyřízená i zamítnutá) za 30 dní: průměr hodin od nahlášení k rozhodnutí, kolik jich bylo a kolik do 48 h („Vyřízeno do 2 dnů“).
+- `weekly`: akce založené v každém z posledních 8 týdnů (i tento, zatím), od nejstaršího; `activities` a `places`: pět nejčastějších aktivit a měst akcí založených za 30 dní (městská část se počítá městu).
+- `decisions`: zásahy za 30 dní bez těch pod jiným (`parentId`), podle druhu (deaktivace akce i skupiny, blokace, zamítnutí, smazaná hodnocení) a kolik z nich je vrácených; `lastAction`: nejnovější řádek historie, jak ho ukazuje historie.
 
 ## Akce a lidé (#353)
 
