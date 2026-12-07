@@ -36,6 +36,8 @@ export const publicEventSchema = z.object({
   freeSpots: z.number().nullable(),
   isFull: z.boolean(),
   isPromoted: z.boolean(),
+  // promoted to this viewer (#104): only in the home page's interests and nearby sections
+  isRecommended: z.boolean().optional(),
   // the start of the description for the map preview (#56); null without one
   summary: z.string().nullable(),
   // km from the chosen locality's centre when the request gave it (okolí, distance order; #57)

@@ -1,7 +1,7 @@
 import { z } from "zod"
 
-/** What the simulated payment sells (#354): a month of Plus or one topping (#69). */
-export const PRODUCTS = ["plus", "topping"] as const
+/** What the simulated payment sells (#354): a month of Plus, one topping (#69) or one promotion (#104). */
+export const PRODUCTS = ["plus", "topping", "promotion"] as const
 export type Product = (typeof PRODUCTS)[number]
 
 export const PLANS = ["free", "plus"] as const
@@ -9,9 +9,14 @@ export type Plan = (typeof PLANS)[number]
 
 /** GET /api/plans — public, for /tarify. */
 export const plansSchema = z.object({
-  prices: z.object({ plus: z.number(), topping: z.number() }),
+  prices: z.object({ plus: z.number(), topping: z.number(), promotion: z.number() }),
   plusToppingsPerMonth: z.number(),
   toppingDays: z.number(),
+  /** Promotion (#104): 1 a month in Plus, 3 days, the okolí in km, at most this many people told. */
+  plusPromotionsPerMonth: z.number(),
+  promotionDays: z.number(),
+  promotionRadiusKm: z.number(),
+  promotionAudienceCap: z.number(),
   friendRequestsPerDay: z.object({ free: z.number(), plus: z.number() }),
 })
 export type Plans = z.infer<typeof plansSchema>
@@ -32,6 +37,8 @@ export const premiumStatusSchema = z.object({
   plan: z.enum(PLANS),
   plusValidUntil: z.coerce.date().nullable(),
   toppings: toppingBalanceSchema,
+  /** Promotions (#104), the same shape as the toppings. */
+  promotions: toppingBalanceSchema,
 })
 export type PremiumStatus = z.infer<typeof premiumStatusSchema>
 
@@ -78,3 +85,31 @@ export const toppedSchema = z.object({
   toppings: toppingBalanceSchema,
 })
 export type Topped = z.infer<typeof toppedSchema>
+
+export const PROMOTION_REFUSALS = [
+  "NOT_ORGANIZER",
+  "EVENT_NOT_PUBLISHED",
+  "EVENT_STARTED",
+  "EVENT_NOT_PUBLIC",
+  "ALREADY_RECOMMENDED",
+  "EVENT_FULL",
+] as const
+export type PromotionRefusal = (typeof PROMOTION_REFUSALS)[number]
+
+/** GET /api/events/:id/promotion — what the organizer's dialog shows (#104). */
+export const promotionStateSchema = z.object({
+  refusal: z.enum(PROMOTION_REFUSALS).nullable(),
+  recommendedUntil: z.coerce.date().nullable(),
+  endsAtIfPromotedNow: z.coerce.date().nullable(),
+  promotions: toppingBalanceSchema,
+  plan: z.enum(PLANS),
+})
+export type PromotionState = z.infer<typeof promotionStateSchema>
+
+/** POST /api/events/:id/promotion */
+export const promotedSchema = z.object({
+  recommendedUntil: z.coerce.date(),
+  source: z.enum(["plan", "purchased"]),
+  promotions: toppingBalanceSchema,
+})
+export type Promoted = z.infer<typeof promotedSchema>

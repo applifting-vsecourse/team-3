@@ -1,6 +1,6 @@
 import { isPremiumEnabled } from "@/config/env"
 
-import { TopEventDialog } from "./TopEventDialog"
+import { TopEventDialog, type VisibilityTab } from "./TopEventDialog"
 
 type EventToppingProps = {
   /** The detail's event (features/events `EventDetail`), as much of it as the rules need. */
@@ -11,12 +11,16 @@ type EventToppingProps = {
     visibility: string
     startsAt: Date
     isPromoted: boolean
+    /** People missing to the minimum: the dialog opens on promoting then (#104, US-15). */
+    missingToMin?: number
   }
   viewerId: string | null | undefined
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
-  /** After a topping: the page refreshes the event and the lists (they belong to features/events). */
+  /** After a topping or a promotion: the page refreshes the event and the lists (features/events). */
   onTopped?: () => void
+  /** `?propagovat=1`: the dialog opens on its promotion tab (#104). */
+  initialTab?: VisibilityTab
   /** For tests. */
   now?: Date
   /** For tests; the app reads VITE_PREMIUM_ENABLED. */
@@ -24,7 +28,7 @@ type EventToppingProps = {
 }
 
 /**
- * „Topovat akci“ on the event's detail (#69): only with the paid plan on, only for the event's
+ * „Zviditelnit akci“ on the event's detail: topping (#69) and promotion (#104) in one dialog: only with the paid plan on, only for the event's
  * organizer (not a group's other admins: the topping is paid from one person's plan), and only
  * while the event is published and ahead. Anyone else — also following `?topovat=1` — sees
  * nothing.
@@ -35,6 +39,7 @@ export function EventTopping({
   isOpen,
   onOpenChange,
   onTopped,
+  initialTab,
   now = new Date(),
   isEnabled = isPremiumEnabled,
 }: EventToppingProps) {
@@ -55,6 +60,8 @@ export function EventTopping({
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       onTopped={onTopped}
+      missingToMin={event.missingToMin ?? 0}
+      initialTab={initialTab}
     />
   )
 }

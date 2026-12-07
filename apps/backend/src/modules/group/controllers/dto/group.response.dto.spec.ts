@@ -14,6 +14,7 @@ const group: GroupDetail = {
   locality: { id: 'l1', slug: 'praha-2', name: 'Praha 2' },
   memberCount: 3,
   imageKey: null,
+  recruitingPaused: false,
   description: null,
   status: 'active',
   admins: [{ id: 'u1', name: 'Petra Nováková', nickname: 'Petra N.' }],

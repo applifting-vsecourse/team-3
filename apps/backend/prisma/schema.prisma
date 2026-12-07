@@ -117,6 +117,14 @@ enum GroupMemberRole {
 }
 
 /// B-050, B-053
+/// #352: odkaz, který správce sdílí, nebo osobní pozvánka e-mailem.
+enum GroupInviteKind {
+  link
+  email
+
+  @@map("group_invite_kind")
+}
+
 enum GroupMemberStatus {
   pending
   active
@@ -171,7 +179,10 @@ enum ModerationActionType {
 /// B-070
 enum PaymentType {
   subscription
+  /// jedno dokoupené topování (#69); název zůstal z B-070
   promotion
+  /// jedna dokoupená propagace akce (#104)
+  event_promotion
 
   @@map("payment_type")
 }
@@ -303,18 +314,24 @@ model User {
   // Pozvánka od kamaráda (#406): náhodný kód osobního odkazu /pozvanka/:code (128 bitů
   // z CSPRNG, bez osobních údajů), vzniká při prvním GET /api/invites/me, jde vyměnit.
   // invitedBy: kdo nového uživatele pozval (jen počet pro zvoucího a denní limit 20)
-  inviteCode   String?   @unique @db.VarChar(32)
-  invitedById  String?
-  invitedBy    User?     @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
-  invitedAt    DateTime?
-  invitedUsers User[]    @relation("UserInvitedBy")
+  inviteCode        String?            @unique @db.VarChar(32)
+  invitedById       String?
+  invitedBy         User?              @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedAt         DateTime?
+  invitedUsers      User[]             @relation("UserInvitedBy")
+  /// #352: odkazy s pozvánkou do skupin, které uživatel jako správce vytvořil
+  groupInvites      GroupInvite[]
+  /// osobní pozvánky do skupin, které poslal (limit na odesílatele, QA-A024)
+  groupEmailInvites GroupEmailInvite[]
 
-  // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/upravit, výchozí zapnuto.
+  // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/nastaveni, výchozí zapnuto.
   // Upozornění v centru zůstávají vždy; ověření e-mailu a heslo se nevypínají
-  emailReminders    Boolean @default(true)
-  emailEventUpdates Boolean @default(true)
-  emailRequests     Boolean @default(true)
-  emailMessages     Boolean @default(true)
+  emailReminders       Boolean @default(true)
+  emailEventUpdates    Boolean @default(true)
+  emailRequests        Boolean @default(true)
+  emailMessages        Boolean @default(true)
+  /// „Propagované akce v okolí“ (#104): e-mail o cizí placené akci, nejvýš jeden za 7 dní; jen kdo si ho sám zapne (zákon 480/2004 Sb., § 7)
+  emailRecommendations Boolean @default(false)
 
   organizedEvents        Event[]             @relation("EventOrganizer")
   participations         Participation[]
@@ -330,6 +347,7 @@ model User {
   confirmedPayments      Payment[]           @relation("PaymentConfirmer")
   subscription           Subscription?
   toppings               Topping[]
+  eventPromotions        EventPromotion[]
   sentEventMessages      EventMessage[]
   sentAnnouncements      GroupAnnouncement[]
   notificationLogs       NotificationLog[]
@@ -472,6 +490,7 @@ model Event {
   participantRatings ParticipantRating[]
   payments           Payment[]
   toppings           Topping[]
+  promotions         EventPromotion[]
   messages           EventMessage[]
   savedBy            SavedEvent[]
   notifications      NotificationLog[]
@@ -612,25 +631,29 @@ model RatingInvitationSchedule {
 
 /// Skupina má právě jednu aktivitu a jednu lokalitu. Fotka je nahraný soubor (`imageKey`, #77), bez ní fotka aktivity.
 model Group {
-  id            String         @id @default(cuid())
-  name          String
-  description   String?        @db.Text
+  id               String         @id @default(cuid())
+  name             String
+  description      String?        @db.Text
   /// Fotka nahraná správcem (#77); bez ní fotka aktivity
-  imageKey      String?        @unique
-  image         UploadedImage? @relation(fields: [imageKey], references: [key], onDelete: SetNull)
-  activityId    String
-  activity      Activity       @relation(fields: [activityId], references: [id], onDelete: Restrict)
-  localityId    String
-  locality      Locality       @relation(fields: [localityId], references: [id], onDelete: Restrict)
-  type          GroupType
-  status        GroupStatus    @default(active)
-  deactivatedAt DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @default(now()) @updatedAt
+  imageKey         String?        @unique
+  image            UploadedImage? @relation(fields: [imageKey], references: [key], onDelete: SetNull)
+  activityId       String
+  activity         Activity       @relation(fields: [activityId], references: [id], onDelete: Restrict)
+  localityId       String
+  locality         Locality       @relation(fields: [localityId], references: [id], onDelete: Restrict)
+  type             GroupType
+  status           GroupStatus    @default(active)
+  deactivatedAt    DateTime?
+  /// „Nenabíráme nové členy“ (#606): mimo katalog a doporučení, nikdo nový se nepřidá
+  recruitingPaused Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @default(now()) @updatedAt
 
   members       GroupMember[]
   events        Event[]
   announcements GroupAnnouncement[]
+  invites       GroupInvite[]
+  emailInvites  GroupEmailInvite[]
 
   @@index([status])
   @@index([activityId])
@@ -648,12 +671,59 @@ model GroupMember {
   role      GroupMemberRole   @default(member)
   status    GroupMemberStatus
   message   String?           @db.Text
+  /// #352: přes jakou pozvánku se přidal (správce to vidí ve správě); null = přidal se sám nebo ho schválil správce
+  joinedVia GroupInviteKind?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @default(now()) @updatedAt
 
   @@unique([groupId, userId])
   @@index([userId])
   @@map("group_member")
+}
+
+/// Odkaz s pozvánkou do skupiny (#352): kdo přijde přes něj, je po přihlášení rovnou členem, i
+/// neveřejné skupiny. Kód: 16 bajtů z CSPRNG jako base64url (jako pozvánka kamaráda #406). Skupina
+/// jich může mít víc vedle sebe (každý správce, každý chat), nový žádný jiný neruší (tým 5. 12.).
+/// Správce zadá platnost (1 hodina až 14 dní) a kolik lidí se přes odkaz přidá (1–50); „Zneplatnit“
+/// řádek smaže. Prošlé a vyčerpané se mažou při vytvoření dalšího.
+model GroupInvite {
+  id          String   @id @default(cuid())
+  groupId     String
+  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  code        String   @unique @db.VarChar(32)
+  expiresAt   DateTime
+  maxUses     Int
+  useCount    Int      @default(0)
+  /// kdo odkaz vytvořil (ostatní správci to vidí); null po smazání jeho účtu
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([groupId, expiresAt])
+  @@map("group_invite")
+}
+
+/// Osobní pozvánka do skupiny e-mailem (#352): vlastní kód, platí 14 dní, jde použít jednou a jen s
+/// účtem na tutéž adresu (`email`, malými písmeny), takže přeposlaný e-mail nikoho dalšího nepustí.
+/// Adresu držíme jen, dokud pozvánka čeká: po použití nebo zrušení se hned vymaže, po vypršení ji
+/// vymaže hodinová úloha (GDPR, minimalizace). Řádek bez adresy zůstává kvůli dennímu limitu skupiny.
+model GroupEmailInvite {
+  id          String    @id @default(cuid())
+  groupId     String
+  group       Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  code        String    @unique @db.VarChar(32)
+  email       String?   @db.VarChar(254)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  /// kdo pozvánku poslal: denní limit na odesílatele napříč skupinami (QA-A024); null po smazání účtu
+  createdById String?
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([groupId, createdAt])
+  @@index([createdById, createdAt])
+  @@map("group_email_invite")
 }
 
 /// Oznámení správce všem aktivním členům skupiny (#194). Je na stránce skupiny pro členy a správce,
@@ -842,6 +912,33 @@ model Topping {
   @@map("topping")
 }
 
+/// Jedna propagace akce (#104): akce se po `startsAt`–`endsAt` ukazuje se štítkem „Propagováno“
+/// v sekcích úvodní stránky lidem se stejným zájmem do 25 km a ti při spuštění dostanou jedno
+/// upozornění. Jiná služba než topování (`Topping`). Z tarifu (1 měsíčně, `period`) nebo
+/// dokoupená proti potvrzeným platbám `event_promotion`. `notifiedAt`: kdy plánovač zapsal
+/// upozornění (jednou), `emailedAt`: kdy dokončil e-maily. Zrušení akce ji vrátí (`refundedAt`).
+model EventPromotion {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId    String
+  event      Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  source     ToppingSource
+  /// „YYYY-MM“ pražského měsíce u propagace z tarifu, jinak null
+  period     String?       @db.VarChar(7)
+  startsAt   DateTime
+  endsAt     DateTime
+  refundedAt DateTime?
+  notifiedAt DateTime?
+  emailedAt  DateTime?
+  createdAt  DateTime      @default(now())
+
+  @@index([userId, source, period])
+  @@index([eventId])
+  @@index([endsAt])
+  @@map("event_promotion")
+}
+
 // ---------------------------------------------------------------------------
 // Přátelé (B-017, #307)
 // ---------------------------------------------------------------------------
@@ -951,8 +1048,17 @@ enum NotificationType {
   friend_invite_joined_request
   /// PO-08 (#547): čekajícím na plnou akci se uvolnilo místo
   place_freed
+  /// #104: akce podle zájmů kousek od tebe, při spuštění propagace
+  event_promoted
   /// #463: skupina už není aktivní (aktivním členům kromě toho, kdo ji deaktivoval)
   group_deactivated
+  /// #63: správce člena ze skupiny odebral / zablokoval (člena i žadatele)
+  group_member_removed
+  group_member_blocked
+  /// #60: organizátor účastníka odebral z akce
+  participant_removed
+  /// #352: někdo se přidal do skupiny přes odkaz s pozvánkou (správcům, jen v centru)
+  group_invite_joined
 
   @@map("notification_type")
 }

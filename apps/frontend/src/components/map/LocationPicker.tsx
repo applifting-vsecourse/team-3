@@ -141,7 +141,7 @@ export function LocationPicker({
         type="button"
         variant="outline"
         size="sm"
-        className="self-start"
+        className="self-start max-md:h-10"
         onClick={() => {
           const middle = mapRef.current?.getCenter()
           if (middle) pick({ lat: middle.lat, lng: middle.lng }, "center")

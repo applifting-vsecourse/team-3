@@ -16,7 +16,7 @@ const allOn = {
   emailMessages: true,
 }
 
-const show = () =>
+const show = (isRecommendationsShown = false) =>
   render(
     <QueryClientProvider
       client={
@@ -25,13 +25,33 @@ const show = () =>
         })
       }
     >
-      <EmailPreferences viewerId="jakub" />
+      <EmailPreferences
+        viewerId="jakub"
+        isRecommendationsShown={isRecommendationsShown}
+      />
     </QueryClientProvider>,
   )
 
 describe("EmailPreferences (PO-13)", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it("with the paid plan on: „Propagované akce v okolí“ too, saved on its own (#104)", async () => {
+    const user = userEvent.setup()
+    api.get.mockReturnValue(asJson({ ...allOn, emailRecommendations: true }))
+    api.patch.mockReturnValue(asJson({ ...allOn, emailRecommendations: false }))
+    show(true)
+
+    const recommendations = await screen.findByRole("switch", {
+      name: "Propagované akce v okolí (nejvýš jednou týdně)",
+    })
+    expect(recommendations).toBeChecked()
+    expect(screen.getAllByRole("switch")).toHaveLength(5)
+    await user.click(recommendations)
+    expect(api.patch).toHaveBeenCalledWith("notifications/email-preferences", {
+      json: { emailRecommendations: false },
+    })
   })
 
   it("shows one switch per group, named by its label, as the API has them", async () => {

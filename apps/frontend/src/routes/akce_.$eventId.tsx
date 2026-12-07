@@ -39,15 +39,20 @@ import {
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
 import { useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
-import { isEventOver } from "@/features/events/lib/formatEvent"
+import { isEventNoIndex, isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
-import { canRateEvent } from "@/features/events/lib/rating"
+import { canRateEvent, myEventStarsOf } from "@/features/events/lib/rating"
 import { canSaveEvent } from "@/features/events/lib/savedEvents"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
 import { EventTopping } from "@/features/premium/components/EventTopping"
-import { eventDetailSearchSchema, toppingSignInFrom } from "@/features/premium/lib/premiumSearch"
+import {
+  dialogSearchOnOpen,
+  dialogTabOf,
+  eventDetailSearchSchema,
+  toppingSignInFrom,
+} from "@/features/premium/lib/premiumSearch"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
 import { canReportEvent, canReportRating } from "@/features/reports/lib/canReport"
 
@@ -55,7 +60,7 @@ import { canReportEvent, canReportRating } from "@/features/reports/lib/canRepor
 // a shared link opens straight on the detail, without signing in (US-03).
 export const Route = createFileRoute("/akce_/$eventId")({
   component: EventDetailPage,
-  // ?topovat=1 opens the organizer's topping dialog (#69)
+  // ?topovat=1 opens the organizer's topping dialog (#69), ?propagovat=1 on its promotion tab (#104)
   validateSearch: eventDetailSearchSchema,
 })
 
@@ -108,11 +113,17 @@ function EventDetailPage() {
   // taken from the location (or a <Navigate> rendered on every pass) kept
   // sending the visitor to a login of the login.
   const navigate = useNavigate()
-  const { topovat } = Route.useSearch()
+  const { topovat, propagovat } = Route.useSearch()
   const queryClient = useQueryClient()
-  // The organizer's e-mail opens the topping dialog (?topovat=1, #69): a visitor signs in first
-  // and comes back to it (review #567).
-  const toppingFrom = toppingSignInFrom({ eventId, topovat, viewerId, isEnabled: isPremiumEnabled })
+  // The organizer's e-mail opens the dialog (?topovat=1, #69; ?propagovat=1, #104): a visitor
+  // signs in first and comes back to it (review #567).
+  const toppingFrom = toppingSignInFrom({
+    eventId,
+    topovat,
+    propagovat,
+    viewerId,
+    isEnabled: isPremiumEnabled,
+  })
   const signInTo = toppingFrom ?? (isSignInRequired ? `/akce/${encodeURIComponent(eventId)}` : null)
   useEffect(() => {
     if (signInTo) {
@@ -126,7 +137,12 @@ function EventDetailPage() {
 
   return (
     <>
-      <Seo title={event?.title ?? (isNotFound ? "Akce není dostupná" : "Akce")} />
+      <Seo
+        title={event?.title ?? (isNotFound ? "Akce není dostupná" : "Akce")}
+        // „jen přes odkaz“, members-only or unavailable: not for search results, where the place,
+        // the time and the organizer would be found by anyone (QA-A431)
+        isNoIndex={isEventNoIndex(event, isPending)}
+      />
       <AppHeader />
       <main className="flex-1">
         {membersOnlyGroupId ? (
@@ -257,11 +273,7 @@ function EventDetailPage() {
                       />
                     ) : undefined
                   }
-                  myEventStars={
-                    myRatingQuery.isPending
-                      ? undefined
-                      : (myRatingQuery.data?.rating?.eventStars ?? null)
-                  }
+                  myEventStars={myEventStarsOf(myRatingQuery)}
                   outsideGroup={
                     isViewerOutsideGroup ? (
                       organizerGroup ? (
@@ -362,7 +374,9 @@ function EventDetailPage() {
                   <EventTopping
                     event={event}
                     viewerId={viewerId}
-                    isOpen={topovat === 1}
+                    isOpen={topovat === 1 || propagovat === 1}
+                    // a link or the payment names its tab (#104, review #579)
+                    initialTab={dialogTabOf({ topovat, propagovat })}
                     // on top of the lists and the landing page now, and the detail's own flag
                     onTopped={() => {
                       void queryClient.invalidateQueries({
@@ -376,7 +390,9 @@ function EventDetailPage() {
                     onOpenChange={(isOpen) =>
                       void navigate({
                         to: ".",
-                        search: { topovat: isOpen ? 1 : undefined },
+                        search: isOpen
+                          ? dialogSearchOnOpen(event.missingToMin ?? 0)
+                          : { topovat: undefined, propagovat: undefined },
                         replace: true,
                       })
                     }

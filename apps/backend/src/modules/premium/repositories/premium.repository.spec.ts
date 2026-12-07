@@ -1,7 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { mockDeep, type DeepMockProxy } from 'jest-mock-extended';
 import { PremiumRepository } from './premium.repository';
-import { refundEventToppings } from './topping-refund';
+import { refundEventPromotions, refundEventToppings } from './topping-refund';
 
 const now = new Date('2026-11-29T10:00:00.000Z');
 const inDays = (days: number): Date =>
@@ -298,6 +298,118 @@ describe('refundEventToppings', () => {
 
     await refundEventToppings(prisma, 'e1', now);
     expect(prisma.topping.updateMany).toHaveBeenCalledWith({
+      where: { eventId: 'e1', refundedAt: null, endsAt: { gt: now } },
+      data: { refundedAt: now },
+    });
+  });
+});
+
+describe('PremiumRepository.promoteEvent (#104)', () => {
+  const promoting = (): ReturnType<typeof setup> => {
+    const context = setup();
+    context.prisma.eventPromotion.count.mockResolvedValue(0);
+    context.prisma.eventPromotion.findMany.mockResolvedValue([]);
+    context.prisma.eventPromotion.create.mockResolvedValue({
+      id: 'pr1',
+    } as never);
+    return context;
+  };
+
+  it('locks the user and the event, spends a bought one, never tells anyone itself', async () => {
+    const { prisma, repository } = promoting();
+    const order: string[] = [];
+    withEvent(prisma, anEvent, order);
+    prisma.payment.count.mockResolvedValue(1);
+
+    await expect(
+      repository.promoteEvent('e1', 'org', now, true),
+    ).resolves.toEqual({
+      ok: true,
+      id: 'pr1',
+      source: 'purchased',
+      endsAt: inDays(3),
+    });
+    expect(order).toEqual(['lock', 'event']);
+    // bought promotions are the confirmed payments of their own type, not a topping's
+    expect(prisma.payment.count).toHaveBeenCalledWith({
+      where: { userId: 'org', type: 'event_promotion', status: 'confirmed' },
+    });
+    expect(prisma.eventPromotion.create).toHaveBeenCalledWith({
+      data: {
+        userId: 'org',
+        eventId: 'e1',
+        source: 'purchased',
+        period: null,
+        startsAt: now,
+        endsAt: inDays(3),
+      },
+      select: { id: true },
+    });
+    // the scheduler tells the audience, not this transaction
+    expect(prisma.notification.createMany).not.toHaveBeenCalled();
+    // a promotion is not a topping: the lists' order stays
+    expect(prisma.event.update).not.toHaveBeenCalled();
+  });
+
+  it('Plus: the month’s one first, with its Prague month', async () => {
+    const { prisma, repository } = promoting();
+    withEvent(prisma, anEvent);
+    prisma.subscription.findUnique.mockResolvedValue({
+      validUntil: inDays(20),
+    } as never);
+
+    await expect(
+      repository.promoteEvent('e1', 'org', now, true),
+    ).resolves.toMatchObject({ ok: true, source: 'plan' });
+    expect(prisma.eventPromotion.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ source: 'plan', period: '2026-11' }),
+      }),
+    );
+  });
+
+  it('none left: NO_PROMOTIONS, nothing written', async () => {
+    const { prisma, repository } = promoting();
+    withEvent(prisma, anEvent);
+
+    await expect(
+      repository.promoteEvent('e1', 'org', now, true),
+    ).resolves.toEqual({ ok: false, refusal: 'NO_PROMOTIONS' });
+    expect(prisma.eventPromotion.create).not.toHaveBeenCalled();
+  });
+
+  it('one running already: ALREADY_RECOMMENDED, nothing spent', async () => {
+    const { prisma, repository } = promoting();
+    withEvent(prisma, anEvent);
+    prisma.payment.count.mockResolvedValue(1);
+    prisma.eventPromotion.findMany.mockResolvedValue([
+      { startsAt: inDays(-1), endsAt: inDays(2), refundedAt: null },
+    ] as never);
+
+    await expect(
+      repository.promoteEvent('e1', 'org', now, true),
+    ).resolves.toEqual({ ok: false, refusal: 'ALREADY_RECOMMENDED' });
+    expect(prisma.eventPromotion.create).not.toHaveBeenCalled();
+  });
+
+  it('Plus paid but the paid plan off: its promotion is not there', async () => {
+    const { prisma, repository } = promoting();
+    withEvent(prisma, anEvent);
+    prisma.subscription.findUnique.mockResolvedValue({
+      validUntil: inDays(20),
+    } as never);
+
+    await expect(
+      repository.promoteEvent('e1', 'org', now, false),
+    ).resolves.toEqual({ ok: false, refusal: 'NO_PROMOTIONS' });
+  });
+});
+
+describe('refundEventPromotions (#104)', () => {
+  it('gives back only the running promotion of the event, like a topping', async () => {
+    const { prisma } = setup();
+    await refundEventPromotions(prisma, 'e1', now);
+    expect(prisma.eventPromotion.updateMany).toHaveBeenCalledWith({
       where: { eventId: 'e1', refundedAt: null, endsAt: { gt: now } },
       data: { refundedAt: now },
     });

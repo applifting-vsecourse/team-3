@@ -34,6 +34,7 @@ const setup = (): {
     personal: [],
     events: [],
   });
+  repository.eventsHiddenFrom.mockResolvedValue(new Set());
   return {
     repository,
     friendships,
@@ -178,9 +179,11 @@ describe('who sees the photo, bio and visited events (B-014, #64)', () => {
       photoKey: 'photo-key',
       pastEvents: [],
     });
+    // the viewer goes along: a group that blocked them is left out (#63)
     expect(repository.attendedEvents).toHaveBeenCalledWith(
       'petra',
       expect.any(Date),
+      'organizer',
     );
   });
 
@@ -225,6 +228,67 @@ describe('who sees the photo, bio and visited events (B-014, #64)', () => {
   });
 });
 
+describe('a group that blocked the viewer (#63, review #610)', () => {
+  const past = new Date('2026-11-01T17:00:00.000Z');
+  const rating = (
+    id: string,
+    eventId: string,
+    stars: number,
+  ): Record<string, unknown> => ({
+    id,
+    stars,
+    comment: null,
+    createdAt: past,
+    deletedAt: null,
+    event: {
+      id: eventId,
+      title: `Akce ${eventId}`,
+      visibility: 'public',
+      status: 'published',
+      startsAt: past,
+      endsAt: null,
+      organizer: {
+        id: 'tomas',
+        name: 'Tomáš',
+        deletedAt: null,
+        blockedAt: null,
+      },
+    },
+  });
+
+  it('its events are not listed among the ratings, the average still counts them', async () => {
+    const { repository, friendships, service } = setup();
+    // a friend, so the visited events (and the ratings) are shown at all
+    friendships.state.mockResolvedValue('friends');
+    repository.attendedEvents.mockResolvedValue([]);
+    repository.details.mockResolvedValue({
+      received: [rating('r1', 'e-blocked', 1), rating('r2', 'e-other', 5)],
+      personal: [],
+      events: [],
+    } as never);
+    repository.eventsHiddenFrom.mockResolvedValue(new Set(['e-blocked']));
+
+    const profile = await service.getPublicProfile('petra', 'jakub');
+
+    expect(repository.eventsHiddenFrom).toHaveBeenCalledWith('jakub', [
+      'e-blocked',
+      'e-other',
+    ]);
+    expect(profile.participantRatings.map((r) => r.event.id)).toEqual([
+      'e-other',
+    ]);
+    expect(profile.participantSummary).toMatchObject({ count: 2 });
+  });
+
+  it('a visitor: nothing to look up', async () => {
+    const { repository, service } = setup();
+
+    await service.getPublicProfile('petra', null);
+
+    expect(repository.eventsHiddenFrom).not.toHaveBeenCalled();
+  });
+});
+
 describe('the full name on the public profile (#346)', () => {
   it('the person sees their own full name without asking who is close', async () => {
     const { friendships, service, people } = setup();
@@ -256,5 +320,63 @@ describe('the full name on the public profile (#346)', () => {
 
     expect(people.closeAmong).toHaveBeenCalledTimes(1);
     expect(people.closeAmong).toHaveBeenCalledWith('jakub', ['petra', 'host']);
+  });
+});
+
+describe('ratings as a participant name the events (QA-A165)', () => {
+  const rating = {
+    id: 'r1',
+    stars: 5,
+    comment: 'Skvělá nahrávka',
+    createdAt: new Date('2026-11-02T10:00:00.000Z'),
+    deletedAt: null,
+    event: {
+      id: 'e1',
+      title: 'Volejbal na Letné',
+      visibility: 'public',
+      status: 'published',
+      startsAt: new Date('2026-11-01T16:00:00.000Z'),
+      endsAt: new Date('2026-11-01T18:00:00.000Z'),
+      organizer: {
+        id: 'host',
+        name: 'Jana Hostová',
+        nickname: 'Jana',
+        deletedAt: null,
+        blockedAt: null,
+      },
+    },
+  };
+
+  it('whom the visited events are hidden from gets the average, not the events', async () => {
+    const { repository, service } = setup();
+    repository.details.mockResolvedValue({
+      received: [rating],
+      personal: [],
+      events: [],
+    } as never);
+
+    // a visitor, while Petra shows her visited events to friends only
+    const profile = await service.getPublicProfile('petra', null);
+
+    expect(profile.participantRatings).toEqual([]);
+    expect(profile.participantSummary.count).toBe(1);
+    expect(profile.pastEvents).toBeNull();
+  });
+
+  it('a friend, who sees the visited events, sees the ratings too', async () => {
+    const { repository, friendships, service } = setup();
+    friendships.state.mockResolvedValue('friends');
+    repository.attendedEvents.mockResolvedValue([]);
+    repository.details.mockResolvedValue({
+      received: [rating],
+      personal: [],
+      events: [],
+    } as never);
+
+    const profile = await service.getPublicProfile('petra', 'jakub');
+
+    expect(profile.participantRatings.map((r) => r.event.title)).toEqual([
+      'Volejbal na Letné',
+    ]);
   });
 });

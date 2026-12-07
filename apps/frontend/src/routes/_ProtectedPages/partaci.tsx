@@ -26,7 +26,7 @@ function PartnersRoute() {
     <PartnersPage
       key={user.id}
       viewerId={user.id}
-      viewerName={user.name}
+      viewerName={user.nickname}
       radiusKm={radiusFromSearch(search)}
       // replace: widening the okolí shouldn't fill the back button, as the filters of /akce
       onRadiusChange={(radius) => void navigate({ search: { okoli: `${radius}` }, replace: true })}

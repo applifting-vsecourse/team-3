@@ -1,7 +1,14 @@
-import { inviteJoinedText, whatChanged } from './messages';
+import { formatShortWhen } from './format-when';
+import {
+  groupMemberRemovedText,
+  inviteJoinedText,
+  whatChanged,
+} from './messages';
 import {
   EventNotification,
   FriendNotification,
+  GroupInviteJoinedNotification,
+  GroupMemberRemovedNotification,
   GroupRequestNotification,
   NotifiedAnnouncement,
   NotifiedEvent,
@@ -18,6 +25,7 @@ export type InAppType =
   | 'request_received'
   | 'participant_joined'
   | 'participant_left'
+  | 'participant_removed'
   | 'request_approved'
   | 'request_rejected'
   | 'request_expired'
@@ -32,6 +40,9 @@ export type InAppType =
   | 'group_request_rejected'
   | 'group_admin_granted'
   | 'group_deactivated'
+  | 'group_member_removed'
+  | 'group_member_blocked'
+  | 'group_invite_joined'
   | 'friend_request'
   | 'friend_accepted'
   | 'event_rated'
@@ -40,7 +51,8 @@ export type InAppType =
   | 'participant_reminder'
   | 'organizer_reminder'
   | 'friend_invite_joined_request'
-  | 'place_freed';
+  | 'place_freed'
+  | 'event_promoted';
 
 export type InAppTargetType = 'event' | 'group' | 'user';
 
@@ -102,6 +114,12 @@ export const composeEventInApp = (
         `${name} už na akci ${title} nejde.`,
         notification.participantId,
       );
+    case 'participant-removed':
+      // no gender and nobody named: the detail says the rest
+      return about(
+        'participant_removed',
+        `Tvoje přihláška na akci ${title} byla odebrána.`,
+      );
     case 'request-decided':
       return notification.outcome === 'approved'
         ? about(
@@ -127,7 +145,8 @@ export const composeEventInApp = (
     case 'event-hidden':
       return about(
         'event_hidden_organizer',
-        `Akci ${title} skryl správce HobbyHubu. Důvod: ${notification.reason}`,
+        // no gender: who decided is the team's „Správa“, not one man (QA-A051)
+        `Akce ${title} je skrytá správou HobbyHubu. Důvod: ${notification.reason}`,
       );
     case 'event-hidden-participants':
       return about('event_hidden', `Akce ${title} už není dostupná.`);
@@ -156,6 +175,22 @@ export const composeAnnouncementInApp = (
   text: `Nové oznámení ve skupině ${quoted(announcement.group.name)}: ${announcement.subject}`,
 });
 
+/**
+ * Someone joined through an admin's invite, the shared link or a personal one (#352): the admins hear who is new, as they
+ * would have approved a request. The name as an admin sees it (#346).
+ */
+export const composeGroupInviteJoinedInApp = (
+  notification: GroupInviteJoinedNotification,
+  group: NotifiedGroup,
+  person: { name: string } | null,
+): InAppMessage => ({
+  type: 'group_invite_joined',
+  targetType: 'group',
+  targetId: group.id,
+  text: `${person?.name ?? 'Někdo'} je nově ve skupině ${quoted(group.name)} přes pozvánku.`,
+  actorId: notification.userId,
+});
+
 /** A request to join a group (#86): to its admins, and the decision to the applicant. */
 export const composeGroupRequestInApp = (
   notification: GroupRequestNotification,
@@ -181,6 +216,13 @@ export const composeGroupRequestInApp = (
   if (notification.outcome === 'admin') {
     return about('group_admin_granted', `Jsi teď správce skupiny ${name}.`);
   }
+  if (notification.outcome === 'ended') {
+    // nobody decided it: the group ended, the request with it (QA-A097)
+    return about(
+      'group_request_rejected',
+      `Skupina ${name} skončila, tvoje žádost o vstup se zrušila.`,
+    );
+  }
   return notification.outcome === 'approved'
     ? about(
         'group_request_approved',
@@ -191,6 +233,25 @@ export const composeGroupRequestInApp = (
         `Tvoje žádost o vstup do skupiny ${name} nebyla přijata.`,
       );
 };
+
+/**
+ * An admin removed or blocked the user (#63). „Správa skupiny“, not „Správce“: the app
+ * doesn't know the admin's gender (as `approverSentence` on the group page). The group's page says the rest:
+ * „Přidat se“ again after a removal, „Do skupiny se nemůžeš znovu přidat“
+ * after a block.
+ */
+export const composeGroupMemberRemovedInApp = (
+  notification: GroupMemberRemovedNotification,
+  group: NotifiedGroup,
+): InAppMessage => ({
+  type:
+    notification.outcome === 'blocked'
+      ? 'group_member_blocked'
+      : 'group_member_removed',
+  targetType: 'group',
+  targetId: group.id,
+  text: groupMemberRemovedText(notification, group),
+});
 
 /** The group is no longer active (#463): its page says so. */
 export const composeGroupDeactivatedInApp = (
@@ -260,6 +321,21 @@ export const composeRatingInApp = (
       };
 
 /**
+ * A promoted event (#104) to the people it fits: the same interest, living near. Says why it is
+ * there, never „reklama“, and names nobody.
+ */
+export const composePromotionInApp = (event: {
+  id: string;
+  title: string;
+  startsAt: Date;
+}): InAppMessage => ({
+  type: 'event_promoted',
+  targetType: 'event',
+  targetId: event.id,
+  text: `Propagovaná akce podle tvých zájmů kousek od tebe: ${quoted(event.title)}, ${formatShortWhen(event.startsAt)}`,
+});
+
+/**
  * Where a click on the upozornění leads, in the frontend. The organizer's
  * kinds lead to the event's detail, to the anchor of its „Správa akce“ where
  * the request or the list is (#557: no separate management page);
@@ -273,6 +349,7 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'participant_joined':
     case 'participant_left':
       return `/akce/${id}#ucastnici`;
+    case 'participant_removed':
     case 'request_approved':
     case 'request_rejected':
     case 'request_expired':
@@ -282,19 +359,24 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'participant_reminder':
     case 'organizer_reminder':
     case 'place_freed':
+    case 'event_promoted':
       return `/akce/${id}`;
     // the event is the superadmin's only now, Moje included (#464, review #507)
     case 'event_hidden_organizer':
       return '/';
     case 'event_hidden':
       return '/akce';
+    // group_invite_joined: the new member is in the management's list (#352)
     case 'group_join_request':
     case 'group_admin_granted':
+    case 'group_invite_joined':
       return `/skupiny/${id}/sprava`;
     case 'group_request_approved':
     case 'group_request_rejected':
     case 'group_announcement':
     case 'group_deactivated':
+    case 'group_member_removed':
+    case 'group_member_blocked':
       return `/skupiny/${id}`;
     case 'friend_request':
       return '/profil/pratele?tab=zadosti';

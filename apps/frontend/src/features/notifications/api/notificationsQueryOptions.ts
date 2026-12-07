@@ -36,7 +36,7 @@ export const unreadCountQueryOptions = (viewerId: string) =>
     refetchInterval: UNREAD_REFRESH_MS,
   })
 
-/** The e-mail switches on /profil/upravit (PO-13). */
+/** The e-mail switches on /profil/nastaveni (PO-13). */
 export const emailPreferencesQueryOptions = (viewerId: string) =>
   queryOptions({
     queryKey: notificationKeys.emailPreferences(viewerId),

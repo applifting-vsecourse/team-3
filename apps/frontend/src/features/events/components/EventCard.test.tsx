@@ -15,6 +15,23 @@ const withActivity = (activity: typeof florbal) => {
 }
 
 describe("EventCard", () => {
+  it("a running event without a status of its own says „Probíhá“, no occupancy or bar (QA-A297)", async () => {
+    const hourAgo = new Date(Date.now() - 3_600_000)
+    const { container } = await renderWithRouter(
+      <EventCard
+        event={{
+          ...anEvent(),
+          startsAt: hourAgo,
+          endsAt: new Date(hourAgo.getTime() + 2 * 3_600_000),
+        }}
+      />,
+    )
+
+    expect(screen.getByText("Probíhá")).toBeInTheDocument()
+    expect(screen.queryByText(/Chybí|volná|volné|volných/)).toBeNull()
+    expect(container.querySelector("[data-slot=capacity-track]")).toBeNull()
+  })
+
   // Figma Karta akce/Foto řádek
   it("row: the activity photo with the small date tile, the line and the compact bar", async () => {
     const { container } = await renderWithRouter(<EventCard event={withActivity(florbal)} />)
@@ -385,5 +402,19 @@ describe("EventCard", () => {
     await renderWithRouter(<EventCard event={anEvent()} />)
 
     expect(screen.queryByText(/hodnocení/)).not.toBeInTheDocument()
+  })
+
+  it("promoted to the viewer (#104) says „Propagováno“ at the top, one tag even when topped too", async () => {
+    await renderWithRouter(
+      <EventCard event={{ ...anEvent(), isPromoted: true, isRecommended: true }} />,
+    )
+    expect(screen.getByText("Propagováno")).toBeInTheDocument()
+    expect(screen.queryByText("Topováno")).not.toBeInTheDocument()
+  })
+
+  it("a topped event without a recommendation keeps „Topováno“", async () => {
+    await renderWithRouter(<EventCard event={{ ...anEvent(), isPromoted: true }} />)
+    expect(screen.getByText("Topováno")).toBeInTheDocument()
+    expect(screen.queryByText("Propagováno")).not.toBeInTheDocument()
   })
 })

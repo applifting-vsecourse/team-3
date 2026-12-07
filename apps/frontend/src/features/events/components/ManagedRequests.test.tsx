@@ -34,6 +34,7 @@ const renderRequests = async (props: Partial<Parameters<typeof ManagedRequests>[
       onRetry={onRetry}
       canDecide
       isFull={false}
+      eventId="e1"
       isDeciding={false}
       onDecide={onDecide}
       {...props}
@@ -142,6 +143,7 @@ describe("ManagedRequests (#53)", () => {
         onRetry={vi.fn()}
         canDecide
         isFull={false}
+        eventId="e1"
         isDeciding
         onDecide={onDecide}
       />,
@@ -170,6 +172,7 @@ describe("ManagedRequests (#53)", () => {
         onRetry={vi.fn()}
         canDecide
         isFull={false}
+        eventId="e1"
         isDeciding
         onDecide={onDecide}
       />,
@@ -228,8 +231,12 @@ describe("ManagedRequests (#53)", () => {
     await renderRequests({ isFull: true })
 
     expect(
-      screen.getByText("Akce je plná. Schválit půjde, až se uvolní místo."),
+      screen.getByText(/Akce je plná\. Schválit půjde, až se uvolní místo/),
     ).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "zvýšíš maximum" })).toHaveAttribute(
+      "href",
+      "/akce/e1/upravit",
+    )
     expect(
       screen.getByRole("button", { name: "Schválit žádost: Jakub K. (Jakub Král)" }),
     ).toBeDisabled()
@@ -264,5 +271,31 @@ describe("ManagedRequests (#53)", () => {
 
     expect(screen.getByRole("link", { name: "Jakub K." })).toHaveAttribute("href", "/uzivatele/u5")
     expect(screen.getByRole("link", { name: "Eva M." })).toHaveAttribute("href", "/uzivatele/u6")
+  })
+
+  it("approves the selected requests at once (#60)", async () => {
+    const onApproveMany = vi.fn(() => Promise.resolve())
+    await renderRequests({ onApproveMany, freeSpots: 5 })
+    expect(screen.getByRole("button", { name: "Schválit vybrané (0)" })).toBeDisabled()
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Vybrat všechny" }))
+    await userEvent.click(screen.getByRole("button", { name: "Schválit vybrané (2)" }))
+
+    expect(onApproveMany).toHaveBeenCalledExactlyOnceWith([jakub, eva])
+  })
+
+  it("a selection over the free places can't be approved and says why (#60)", async () => {
+    await renderRequests({ onApproveMany: vi.fn(() => Promise.resolve()), freeSpots: 1 })
+
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Vybrat žádost: Jakub K. (Jakub Král)" }),
+    )
+    expect(screen.getByRole("button", { name: "Schválit vybrané (1)" })).toBeEnabled()
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Vybrat žádost: Eva M. (Eva Malá)" }),
+    )
+
+    expect(screen.getByRole("button", { name: "Schválit vybrané (2)" })).toBeDisabled()
+    expect(screen.getByRole("status")).toHaveTextContent("Najednou se neschválí žádná")
   })
 })

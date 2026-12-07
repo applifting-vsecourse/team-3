@@ -63,18 +63,35 @@ export class UserService {
         : null,
       // visited events (#64) are loaded only for whom the person shows them
       canSee(user.pastEventsVisibility, viewer)
-        ? this.repository.attendedEvents(userId, now)
+        ? this.repository.attendedEvents(userId, now, viewerId)
         : null,
     ]);
+    const profile = publicProfile(
+      user,
+      details.received,
+      details.personal,
+      details.events,
+      now,
+      close,
+    );
+    // a group that blocked the viewer (#63, review #610): its events aren't listed, since
+    // their detail is 404 for them; the averages still count every rating
+    const hidden = viewerId
+      ? await this.repository.eventsHiddenFrom(
+          viewerId,
+          profile.participantRatings.map((rating) => rating.event.id),
+        )
+      : new Set<string>();
+    // each rating names an event they were at: only for whom they show their visited events
+    // (QA-A165); the average names nobody and stays for everyone
+    const showsEvents = canSee(user.pastEventsVisibility, viewer);
     return {
-      ...publicProfile(
-        user,
-        details.received,
-        details.personal,
-        details.events,
-        now,
-        close,
-      ),
+      ...profile,
+      participantRatings: showsEvents
+        ? profile.participantRatings.filter(
+            (rating) => !hidden.has(rating.event.id),
+          )
+        : [],
       ...visibleDetails(user, viewer, attended, now),
       friendship,
       upcomingEvents,

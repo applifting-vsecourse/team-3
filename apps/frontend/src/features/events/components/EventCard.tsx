@@ -16,6 +16,7 @@ import {
   capacityStatus,
   eventDateParts,
   formatEventStart,
+  isEventInProgress,
   organizerRatingLabel,
   placeName,
 } from "@/features/events/lib/formatEvent"
@@ -97,6 +98,11 @@ export function EventCard({
   className,
 }: EventCardProps) {
   const isCancelled = event.status === "cancelled"
+  // without a status of its own (a friend's „Kam jde“), a running event still says „Probíhá“,
+  // not an occupancy to sign up for (QA-A297, #272)
+  const shownStatus: BadgeStatus =
+    status ??
+    (isEventInProgress(event, new Date()) ? { kind: "in-progress" } : capacityStatus(event))
   const { time } = eventDateParts(event.startsAt)
   const place = placeName(event.address)
   const organizerRating = organizerRatingLabel(event)
@@ -168,10 +174,12 @@ export function EventCard({
             {event.title}
           </Link>
         </Title>
-        {/* a topped event says so, at the top of the card (#69); after the title in the DOM */}
-        {event.isPromoted && !isCancelled ? (
+        {/* a topped event says so, at the top of the card (#69); after the title in the DOM.
+            Promoted to the viewer (#104) says „Propagováno“ instead: it is why the card is in
+            their section, and one paid tag is enough */}
+        {(event.isRecommended || event.isPromoted) && !isCancelled ? (
           <CardTag
-            kind="promoted"
+            kind={event.isRecommended ? "recommended" : "promoted"}
             className="order-first w-fit"
           />
         ) : null}
@@ -263,7 +271,7 @@ export function EventCard({
             </p>
           ) : null}
           <StatusBadge
-            status={status ?? capacityStatus(event)}
+            status={shownStatus}
             className="h-auto min-h-6 max-w-full py-0.5 leading-tight wrap-anywhere whitespace-normal"
           />
           {/* the row card draws the numbers only as the bar, so a screen reader still gets them
@@ -292,9 +300,9 @@ export function EventCard({
           {/* a cancelled, past or running event no longer fills up (#272) */}
           {!hasBar ||
           isCancelled ||
-          status?.kind === "past" ||
-          status?.kind === "not-held" ||
-          status?.kind === "in-progress" ? null : (
+          shownStatus.kind === "past" ||
+          shownStatus.kind === "not-held" ||
+          shownStatus.kind === "in-progress" ? null : (
             <CapacityBar
               variant="compact"
               approvedCount={event.approvedCount}

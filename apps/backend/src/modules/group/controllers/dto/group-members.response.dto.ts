@@ -19,7 +19,7 @@ class GroupMemberEntryDto {
     type: String,
     nullable: true,
     description:
-      'First name and surname (#346): an admin sees them of every member and applicant',
+      'First name and surname (#346): an admin sees them of every member and applicant; of a blocked user (#63) only when close to them otherwise',
     example: 'Jakub Král',
   })
   fullName!: string | null;
@@ -30,7 +30,8 @@ class GroupMemberEntryDto {
   @ApiProperty({
     type: String,
     format: 'date-time',
-    description: 'When they asked (a request) or joined (a member)',
+    description:
+      'When they asked (a request), joined (a member) or were blocked (#63)',
   })
   since!: Date;
 
@@ -43,8 +44,24 @@ class GroupMemberEntryDto {
   })
   message!: string | null;
 
+  @ApiProperty({
+    enum: ['link', 'email'],
+    nullable: true,
+    description:
+      '#352: an active member who came through the shared link or a personal e-mail invite; null otherwise',
+  })
+  joinedVia!: 'link' | 'email' | null;
+
   static fromDomain(
-    { userId, name, nickname, role, since, message }: GroupMemberEntry,
+    {
+      userId,
+      name,
+      nickname,
+      role,
+      since,
+      message,
+      joinedVia,
+    }: GroupMemberEntry,
     close: ReadonlySet<string>,
   ): GroupMemberEntryDto {
     return {
@@ -53,6 +70,7 @@ class GroupMemberEntryDto {
       role,
       since,
       message,
+      joinedVia,
     };
   }
 }
@@ -71,6 +89,12 @@ export class GroupMembersResponseDto {
   })
   members!: GroupMemberEntryDto[];
 
+  @ApiProperty({
+    type: [GroupMemberEntryDto],
+    description: 'Blocked users (#63), the newest block first',
+  })
+  blocked!: GroupMemberEntryDto[];
+
   /** `close`: whose full name the viewer sees (#346). */
   static fromDomain(
     members: GroupMembers,
@@ -81,6 +105,7 @@ export class GroupMembersResponseDto {
     return {
       requests: members.requests.map(toDto),
       members: members.members.map(toDto),
+      blocked: members.blocked.map(toDto),
     };
   }
 }

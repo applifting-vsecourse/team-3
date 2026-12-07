@@ -17,6 +17,7 @@ import {
   formatStartInSentence,
   formatUntilDay,
   isEventInProgress,
+  isEventNoIndex,
   isEventOver,
   organizerRatingLabel,
   pastEventCountLabel,
@@ -153,7 +154,7 @@ describe("pastEventFacts (#70)", () => {
 
 describe("pastEventCountLabel (#61)", () => {
   it("uses Czech plural forms", () => {
-    expect([1, 2, 4, 5, 200].map(pastEventCountLabel)).toEqual([
+    expect([1, 2, 4, 5, 200].map((n) => pastEventCountLabel(n))).toEqual([
       "1 proběhlá akce",
       "2 proběhlé akce",
       "4 proběhlé akce",
@@ -195,7 +196,7 @@ describe("organizerRatingLabel (PO-04, #532)", () => {
 
 describe("eventCountLabel", () => {
   it("uses Czech plural forms", () => {
-    expect([0, 1, 2, 4, 5, 24].map(eventCountLabel)).toEqual([
+    expect([0, 1, 2, 4, 5, 24].map((n) => eventCountLabel(n))).toEqual([
       "0 akcí",
       "1 akce",
       "2 akce",
@@ -290,5 +291,17 @@ describe("counts at the API's limit (#57)", () => {
     expect(eventCountLabel(200)).toBe("Víc než 200 akcí")
     expect(showEventsLabel(200)).toBe("Zobrazit víc než 200 akcí")
     expect(showEventsLabel(3)).toBe("Zobrazit 3 akce")
+  })
+})
+
+describe("isEventNoIndex (QA-A431)", () => {
+  it.each([
+    [{ visibility: "public" as const }, false, false],
+    [{ visibility: "private" as const }, false, true],
+    [{ visibility: "members" as const }, false, true],
+    [undefined, false, true],
+    [undefined, true, false],
+  ])("%o, loading %s: noindex %s", (event, isPending, isExpected) => {
+    expect(isEventNoIndex(event, isPending)).toBe(isExpected)
   })
 })

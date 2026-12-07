@@ -24,6 +24,12 @@ export type JoinState = {
   maxParticipants: number | null;
   isOrganizer: boolean;
   /**
+   * An active admin of the event's group (#466): they manage the event as
+   * the organizer does, so they join it at once too, no request to
+   * themselves (QA-A085).
+   */
+  isGroupAdmin?: boolean;
+  /**
    * A members-only event and the user, not its organizer, has no active
    * membership in its group – read under the lock, so someone who has just
    * left can't take a place (#266).
@@ -94,7 +100,9 @@ export function decideJoin(state: JoinState, now: Date): JoinDecision {
     return { ok: false, refusal: 'EVENT_FULL' };
   }
   const status =
-    state.isOrganizer || state.approvalMode === 'open' ? 'approved' : 'pending';
+    state.isOrganizer || state.isGroupAdmin || state.approvalMode === 'open'
+      ? 'approved'
+      : 'pending';
   return { ok: true, status };
 }
 
@@ -149,6 +157,41 @@ export function decideRequests(
     wouldOverfill(state.maxParticipants, state, state.requestStatuses.length)
   ) {
     return { ok: false, refusal: 'EVENT_FULL' };
+  }
+  return { ok: true };
+}
+
+/** Why removing a participant was refused; the API answers 409 with the code. */
+export type RemovalRefusal =
+  'EVENT_CANCELLED' | 'EVENT_UNAVAILABLE' | 'EVENT_STARTED' | 'NOT_APPROVED';
+
+export type RemovalDecision =
+  { ok: true } | { ok: false; refusal: RemovalRefusal };
+
+/**
+ * Whether who manages the event may remove a participant (B-033, #60): only
+ * someone with a place (a waiting request is rejected instead), only while the
+ * event is on and before it starts, like leaving. The participation becomes
+ * `removed`, so they can't join again (`decideJoin`). The caller runs it under
+ * a lock on the event.
+ */
+export function decideRemove(
+  state: {
+    eventStatus: JoinState['eventStatus'];
+    startsAt: Date;
+    existingStatus: ParticipationStatus | null;
+  },
+  now: Date,
+): RemovalDecision {
+  if (state.eventStatus === 'cancelled') {
+    return { ok: false, refusal: 'EVENT_CANCELLED' };
+  }
+  if (state.eventStatus !== 'published') {
+    return { ok: false, refusal: 'EVENT_UNAVAILABLE' };
+  }
+  if (state.startsAt <= now) return { ok: false, refusal: 'EVENT_STARTED' };
+  if (state.existingStatus !== 'approved') {
+    return { ok: false, refusal: 'NOT_APPROVED' };
   }
   return { ok: true };
 }

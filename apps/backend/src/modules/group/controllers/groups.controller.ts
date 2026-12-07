@@ -97,7 +97,9 @@ export class GroupsController {
   ): Promise<GroupMembersResponseDto> {
     const close = await this.personNames.closeTo(
       viewerId,
-      [...members.requests, ...members.members].map((entry) => entry.userId),
+      [...members.requests, ...members.members, ...members.blocked].map(
+        (entry) => entry.userId,
+      ),
     );
     return GroupMembersResponseDto.fromDomain(members, close);
   }
@@ -128,7 +130,7 @@ export class GroupsController {
   @ApiCookieAuth()
   @ApiOperation({
     summary:
-      'Active public and closed groups, by name, at most 200; a signed-in viewer also gets their own membership on each (QA-05)',
+      'Active public and closed groups that recruit (#606), by name, at most 200; a signed-in viewer also gets their own membership on each (QA-05)',
   })
   @ApiResponse({ status: 200, type: [GroupResponseDto] })
   @ApiResponse({ status: 400, description: 'Invalid filter' })
@@ -144,6 +146,28 @@ export class GroupsController {
         q: query.q,
         upcoming: query.upcoming,
       },
+      viewer?.id ?? null,
+    );
+    return groups.map(GroupResponseDto.fromDomain);
+  }
+
+  @Get(':id/similar')
+  @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Podobné skupiny on a group page (#361): up to 4 active groups of the same activity that recruit, the same locality first, then the nearest',
+    description:
+      'The same cards as the list, a signed-in viewer also gets their own membership on each. The group itself is never in it; an empty array when there is none.',
+  })
+  @ApiResponse({ status: 200, type: [GroupResponseDto] })
+  @ApiResponse({ status: 404, description: 'No such group' })
+  async similar(
+    @Param('id') id: string,
+    @OptionalUser() viewer: Identity | null,
+  ): Promise<GroupResponseDto[]> {
+    const groups = await this.groupsService.getSimilarGroups(
+      id,
       viewer?.id ?? null,
     );
     return groups.map(GroupResponseDto.fromDomain);
@@ -301,7 +325,7 @@ export class GroupsController {
   @ApiResponse({
     status: 409,
     description:
-      'GROUP_INACTIVE, or MEMBERSHIP_CHANGED (rare: a second join at the same moment lost, and the membership went again before it could be read; try again). A second join that loses the race otherwise answers 200 like the first (S-3)',
+      'GROUP_INACTIVE, GROUP_NOT_RECRUITING (#606: the group paused recruiting and the user is neither in nor waiting), or MEMBERSHIP_CHANGED (rare: a second join at the same moment lost, and the membership went again before it could be read; try again). A second join that loses the race otherwise answers 200 like the first (S-3)',
   })
   async join(
     @Param('id') id: string,
@@ -332,7 +356,8 @@ export class GroupsController {
   @UseGuards(AuthenticatedUserGuard)
   @ApiCookieAuth()
   @ApiOperation({
-    summary: 'Pending requests and active members; only an admin of the group',
+    summary:
+      'Pending requests, active members and blocked users (#63); only an admin of the group',
   })
   @ApiResponse({ status: 200, type: GroupMembersResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })
@@ -391,6 +416,73 @@ export class GroupsController {
     @User() user: Identity,
   ): Promise<void> {
     await this.groupsService.transferAdmin(id, user.id, userId);
+  }
+
+  @Post(':id/members/:userId/remove')
+  @HttpCode(204)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Remove an active member (#63): they give up the group’s upcoming members-only events and may join again',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, description: 'Not an admin of the group' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'NOT_REMOVABLE: not an active member (an admin, a request, a block, oneself, or left meanwhile); GROUP_INACTIVE',
+  })
+  async removeMember(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @User() user: Identity,
+  ): Promise<void> {
+    await this.groupsService.removeMember(id, user.id, userId);
+  }
+
+  @Post(':id/members/:userId/block')
+  @HttpCode(204)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Block an active member or an applicant (#63): they give up and no longer see any of the group’s events, and can’t join again until unblocked',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, description: 'Not an admin of the group' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'NOT_BLOCKABLE: an admin, oneself, blocked already, or not in the group (any more); GROUP_INACTIVE',
+  })
+  async blockMember(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @User() user: Identity,
+  ): Promise<void> {
+    await this.groupsService.blockMember(id, user.id, userId);
+  }
+
+  @Post(':id/members/:userId/unblock')
+  @HttpCode(204)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary: 'Unblock a user (#63): the block goes, they may join or ask again',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, description: 'Not an admin of the group' })
+  @ApiResponse({
+    status: 409,
+    description: 'NOT_BLOCKED: not blocked (any more); GROUP_INACTIVE',
+  })
+  async unblockMember(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @User() user: Identity,
+  ): Promise<void> {
+    await this.groupsService.unblockMember(id, user.id, userId);
   }
 
   @Post(':id/requests/:userId/reject')

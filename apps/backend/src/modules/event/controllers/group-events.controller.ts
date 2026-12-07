@@ -24,9 +24,10 @@ export class GroupEventsController {
     summary:
       "A group's upcoming and past events for its page (B-055), at most 50 each",
     description:
-      "Members-only events only for the group's active members and admins, decided from the session. Cancelled events are not listed.",
+      "Members-only events only for the group's active members and admins, decided from the session. A user the group blocked gets both lists empty (#63). Cancelled events are not listed.",
   })
   @ApiResponse({ status: 200, type: GroupEventsResponseDto })
+  @ApiResponse({ status: 404, description: 'Skupina neexistuje' })
   async list(
     @Param('groupId') groupId: string,
     @OptionalUser() viewer: Identity | null,

@@ -68,7 +68,7 @@ export class NotificationCenterService {
     return this.repository.markAllRead(userId, now);
   }
 
-  /** The e-mail settings (PO-13), all on unless switched off. */
+  /** The e-mail settings (PO-13), the defaults until switched. */
   async emailPreferences(userId: string): Promise<EmailPreferences> {
     return (
       (await this.repository.findEmailPreferences(userId)) ?? {

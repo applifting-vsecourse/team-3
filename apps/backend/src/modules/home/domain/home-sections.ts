@@ -103,11 +103,27 @@ export type HomeEventsInput = {
    * out the near ones (review #567).
    */
   isPromoting?: boolean;
+  /**
+   * Events promoted to the viewer (#104, `HomeRepository.findRecommendedEvents`), marked
+   * `isRecommended`; may lie outside the page's area (within 25 km of the viewer's home).
+   */
+  recommended?: PublicEvent[];
 };
+
+/** The sections a promoted event is recommended in (#104), first there, in this order. */
+const RECOMMENDING_SECTIONS: ReadonlySet<HomeEventSectionKey> = new Set([
+  'interests',
+  'nearby',
+]);
 
 export type HomeEventSection = {
   key: HomeEventSectionKey;
   events: PublicEvent[];
+  /**
+   * „Podle tvých zájmů“ with nothing to go by (no interests, no events gone to): a random pick,
+   * which the page then doesn't present as the viewer's interests (QA-A221).
+   */
+  isRandom?: boolean;
 };
 
 /** Soonest first, then by id, so every cut-off is stable. */
@@ -166,11 +182,16 @@ export const buildHomeEventSections = (
   const matchesInterests = (event: PublicEvent): boolean =>
     interests.has(event.activity.id);
 
+  const canJoin = (event: PublicEvent): boolean =>
+    !event.capacity.isFull &&
+    !joined.has(event.id) &&
+    event.organizer.id !== viewer?.id;
+  // promoted to the viewer (#104): kept for „Podle tvých zájmů“ and „Kousek od tebe“, where
+  // „Propagováno“ says why they are there, so no section above takes them first
+  const recommended = viewer ? (input.recommended ?? []).filter(canJoin) : [];
+  const recommendedIds = new Set(recommended.map((event) => event.id));
   const candidates = input.events.filter(
-    (event) =>
-      !event.capacity.isFull &&
-      !joined.has(event.id) &&
-      event.organizer.id !== viewer?.id,
+    (event) => canJoin(event) && !recommendedIds.has(event.id),
   );
 
   const weekend = pragueWeekendOf(now);
@@ -284,14 +305,20 @@ export const buildHomeEventSections = (
   for (const { key, limit, select } of selectors) {
     // topped events first in every section they belong to (#69), in the section's own order
     const chosen = select(candidates.filter((event) => !used.has(event.id)));
-    const events = (input.isPromoting ? promotedFirst(chosen) : chosen).slice(
-      0,
-      limit,
-    );
+    const ordered = input.isPromoting ? promotedFirst(chosen) : chosen;
+    // the events promoted to the viewer before everything else there (#104)
+    const events = (
+      RECOMMENDING_SECTIONS.has(key)
+        ? [...recommended.filter((event) => !used.has(event.id)), ...ordered]
+        : ordered
+    ).slice(0, limit);
     if (events.length === 0) continue;
     events.forEach((event) => used.add(event.id));
     sections.push({
       key,
+      ...(key === 'interests' && interests.size === 0
+        ? { isRandom: true }
+        : {}),
       // the card says why the event is there, as on /akce (PO-04, #532): the
       // summary that chose it, no query more
       events:

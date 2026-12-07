@@ -327,12 +327,26 @@ describe('who gets a reminder', () => {
 });
 
 describe('send log key', () => {
-  it('is unique per kind, event, user and start; a new date reminds again', () => {
+  it('is unique per kind, event, user and day of the start; a new date reminds again', () => {
     const event = reminderEvent();
     const reminder = { kind: 'participant', userId: 'alice' } as const;
     expect(eventReminderKey(event, reminder)).toBe(
-      'event-reminder:participant:event-1:alice:2026-11-28T17:00:00.000Z',
+      'event-reminder:participant:event-1:alice:2026-11-28',
     );
+    // 18:00 → 18:15 the same day: the reminder sent already isn't sent again (QA-A169)
+    expect(
+      eventReminderKey(
+        { ...event, startsAt: new Date('2026-11-28T17:15:00Z') },
+        reminder,
+      ),
+    ).toBe(eventReminderKey(event, reminder));
+    // the Prague day, not UTC's: 00:30 in Prague is the day after
+    expect(
+      eventReminderKey(
+        { ...event, startsAt: new Date('2026-11-28T23:30:00Z') },
+        reminder,
+      ),
+    ).toBe('event-reminder:participant:event-1:alice:2026-11-29');
     expect(
       eventReminderKey(
         { ...event, startsAt: new Date('2026-12-05T17:00:00Z') },
@@ -565,31 +579,84 @@ describe('Czech wording', () => {
     });
   });
 
-  it('with the paid plan on offers „Topovat akci“: the detail with the dialog open (#69)', () => {
+  it('with the paid plan on: sharing stays the one button, promoting and topping are links under it (#104, #69)', () => {
     const { email } = composeOrganizerOverview(
       reminderEvent(),
       before(23),
       'https://hobbyhub.test',
       true,
     );
+    expect(email.action).toEqual({
+      label: 'Sdílet odkaz',
+      url: 'https://hobbyhub.test/akce/event-1',
+    });
     expect(email.links).toEqual([
+      {
+        label: 'Propagovat akci',
+        url: 'https://hobbyhub.test/akce/event-1?propagovat=1',
+      },
       {
         label: 'Topovat akci',
         url: 'https://hobbyhub.test/akce/event-1?topovat=1',
       },
-      {
-        label: 'Zrušit akci',
-        url: 'https://hobbyhub.test/akce/event-1',
-      },
+      { label: 'Zrušit akci', url: 'https://hobbyhub.test/akce/event-1' },
     ]);
+    expect(email.paragraphs[1]).toContain('bydlí do 25 km');
+  });
+
+  it('a promotion running already: no promoting link, topping stays (#104)', () => {
+    const { email } = composeOrganizerOverview(
+      {
+        ...reminderEvent(),
+        promotions: [
+          {
+            startsAt: before(30),
+            endsAt: new Date(start.getTime() - HOUR),
+            refundedAt: null,
+          },
+        ],
+      },
+      before(23),
+      'https://hobbyhub.test',
+      true,
+    );
+    expect(email.action.label).toBe('Sdílet odkaz');
+    expect(email.links?.map((link) => link.label)).toEqual([
+      'Topovat akci',
+      'Zrušit akci',
+    ]);
+  });
+
+  it('topped already but not promoted: promoting is offered, topping not', () => {
+    const { email } = composeOrganizerOverview(
+      { ...reminderEvent(), promotedUntil: new Date(start.getTime() - HOUR) },
+      before(23),
+      'https://hobbyhub.test',
+      true,
+    );
+    expect(email.action.label).toBe('Sdílet odkaz');
+    expect(email.links?.map((link) => link.label)).toEqual([
+      'Propagovat akci',
+      'Zrušit akci',
+    ]);
+  });
+
+  it('with the paid plan off: only sharing and cancelling, as before', () => {
+    const { email } = composeOrganizerOverview(
+      reminderEvent(),
+      before(23),
+      'https://hobbyhub.test',
+      false,
+    );
+    expect(email.action.label).toBe('Sdílet odkaz');
+    expect(email.links?.map((link) => link.label)).toEqual(['Zrušit akci']);
   });
 
   it.each([
     ['members-only', { visibility: 'members' as const }],
     ['link-only', { visibility: 'private' as const }],
-    ['already topped', { promotedUntil: new Date(start.getTime() - HOUR) }],
   ])(
-    'with the paid plan on leaves „Topovat akci“ out for an event that can’t be topped: %s',
+    'with the paid plan on offers neither for an event only some can see: %s',
     (_, change) => {
       const { email } = composeOrganizerOverview(
         { ...reminderEvent(), ...change },
@@ -614,6 +681,7 @@ describe('Czech wording', () => {
       true,
     );
     expect(email.links?.map((link) => link.label)).toEqual([
+      'Propagovat akci',
       'Topovat akci',
       'Zrušit akci',
     ]);

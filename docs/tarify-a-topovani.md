@@ -1,6 +1,6 @@
-# Tarify a topování: zapnutí a demo (#354, #69)
+# Tarify, topování a propagace: zapnutí a demo (#354, #69, #104)
 
-Tarify Free a Plus, simulovaná platba kartou a topování akcí jsou za jedním přepínačem: `PREMIUM_ENABLED` v backendu a `VITE_PREMIUM_ENABLED` ve frontendu, oba vždy stejně. Pravidla a API popisuje [README modulu `premium`](../apps/backend/src/modules/premium/README.md).
+Tarify Free a Plus, simulovaná platba kartou, topování a propagace akcí jsou za jedním přepínačem: `PREMIUM_ENABLED` v backendu a `VITE_PREMIUM_ENABLED` ve frontendu, oba vždy stejně. Pravidla a API popisuje [README modulu `premium`](../apps/backend/src/modules/premium/README.md).
 
 ## Lokálně
 
@@ -13,7 +13,7 @@ PREMIUM_ENABLED=true
 VITE_PREMIUM_ENABLED=true
 ```
 
-Po změně je potřeba migrace `20261130140000_premium_toppings` (`pnpm backend prisma:migrations:run`, `pnpm dev` ji pustí sám) a restart obou serverů (Vite čte `VITE_` proměnné při startu).
+Po změně jsou potřeba migrace `20261130140000_premium_toppings` a `20261204000000_event_promotions` (`pnpm backend prisma:migrations:run`, `pnpm dev` ji pustí sám) a restart obou serverů (Vite čte `VITE_` proměnné při startu).
 
 ## Staging
 
@@ -22,10 +22,11 @@ Na stagingu je vypnuté, dokud ho tým nezapne. Proměnné se do obrazů zapéka
 1. GitHub › Settings › Secrets and variables › Actions › Variables › **New repository variable**: `PREMIUM_ENABLED` = `true`.
 2. Spustit workflow **Build & Deploy** (Actions › Build & Deploy › Run workflow), nebo počkat na další merge do `main`.
 
-Backend dostane `PREMIUM_ENABLED`, frontend `VITE_PREMIUM_ENABLED` ze stejné proměnné, takže se nerozjedou. Migrace proběhne při startu backendu (`migrate deploy`). Vypnutí: proměnnou smazat nebo dát `false` a nasadit znovu; zaplacené Plus a topování zůstanou v databázi, jen se neuplatní: všichni mají Free a žádná akce není „Topováno“ ani se v seznamech, na úvodní stránce a na mapě nepředřazuje (API vrací `isPromoted: false`). Po zapnutí topování, které ještě neuplynulo, zase platí.
+Backend dostane `PREMIUM_ENABLED`, frontend `VITE_PREMIUM_ENABLED` ze stejné proměnné, takže se nerozjedou. Migrace proběhne při startu backendu (`migrate deploy`). Vypnutí: proměnnou smazat nebo dát `false` a nasadit znovu; zaplacené Plus, topování a propagace zůstanou v databázi, jen se neuplatní: všichni mají Free, žádná akce není „Topováno“ ani „Propagováno“, nic se v seznamech, na úvodní stránce a na mapě nepředřazuje (API vrací `isPromoted: false` a `isRecommended: false`) a plánovač propagace nic neposílá. Po zapnutí topování a propagace, které ještě neuplynuly, zase platí.
 
 ## Demo
 
 - **Platba je simulovaná, nic se neplatí.** Projde jen testovací karta `4242 4242 4242 4242`, platnost libovolná budoucí (např. `12/34`), CVC libovolné tři číslice. `4000 0000 0000 0002` banka zamítne. Jiné číslo aplikace odmítne, aby do dema nikdo nezadával svou kartu. Čísla jsou z dokumentace Stripe (https://docs.stripe.com/testing).
 - Údaje z karty se nikde neukládají ani nelogují; v databázi je jen platba (částka, typ, stav).
 - Průchod: Můj profil › Tarif › Zobrazit tarify › Pořídit Plus › zaplatit → v profilu Plus a 3 topování. Na detailu vlastní akce „Topovat akci“ › Potvrdit → akce je v seznamu Akce s lokalitou a na úvodní stránce té lokality první se štítkem „Topováno“. Bez topování dialog nabídne Plus nebo jedno topování; po zaplacení se vrátí na detail s otevřeným dialogem.
+- Propagace (#104): na detailu vlastní akce „Zviditelnit akci“ › záložka „Propagovat“ (u akce, které chybí lidé, je otevřená jako první) › Propagovat. Plus má 1 propagaci měsíčně, jinak jde jedna koupit za 99 Kč. Lidé, kteří mají aktivitu akce v zájmech a domovskou lokalitu do 25 km, ji 3 dny vidí na úvodní stránce své lokality v „Podle tvých zájmů“ (případně „Kousek od tebe“) se štítkem „Propagováno“ a dostanou upozornění „Propagovaná akce podle tvých zájmů kousek od tebe: …“ (nejvýš 200 nejbližších). E-mail jen se zapnutým „Propagované akce v okolí“ v nastavení e-mailů (výchozí vypnutý) a nejvýš jeden za 7 dní. Upozornění a e-maily posílá plánovač hned po propagaci a pak každých 15 minut.

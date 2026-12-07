@@ -4,6 +4,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import {
   CreateThrottlerGuard,
   PublicReadThrottlerGuard,
+  ReportThrottlerGuard,
   WriteThrottlerGuard,
 } from './rate-limit.guards';
 import { RATE_LIMIT_OPTIONS, RATE_LIMITS } from './rate-limits';
@@ -55,6 +56,7 @@ describe('rate limit guards', () => {
   let create: ReturnType<typeof call>;
   let write: ReturnType<typeof call>;
   let read: ReturnType<typeof call>;
+  let report: ReturnType<typeof call>;
 
   beforeEach(async () => {
     moduleRef = await Test.createTestingModule({
@@ -63,12 +65,14 @@ describe('rate limit guards', () => {
         CreateThrottlerGuard,
         WriteThrottlerGuard,
         PublicReadThrottlerGuard,
+        ReportThrottlerGuard,
       ],
     }).compile();
     await moduleRef.init();
     create = call(moduleRef.get(CreateThrottlerGuard));
     write = call(moduleRef.get(WriteThrottlerGuard));
     read = call(moduleRef.get(PublicReadThrottlerGuard));
+    report = call(moduleRef.get(ReportThrottlerGuard));
   });
 
   afterEach(() => moduleRef.close());
@@ -112,6 +116,31 @@ describe('rate limit guards', () => {
       }
 
       await expect(write(EventsRoutes, 'join', user('eva'))).resolves.toBe(
+        true,
+      );
+    });
+  });
+
+  describe('reports (QA-A232)', () => {
+    const LIMIT = RATE_LIMITS.report.limit;
+
+    it('stop at 20 an hour per user with a Czech message; other writes go on', async () => {
+      for (let i = 0; i < LIMIT; i++) {
+        await expect(report(EventsRoutes, 'join', user('eva'))).resolves.toBe(
+          true,
+        );
+      }
+
+      const error = await rejection(report(EventsRoutes, 'join', user('eva')));
+
+      expect(error.getStatus()).toBe(429);
+      expect(error.message).toBe(
+        'Nahlášení je teď moc. Zkus to znovu později.',
+      );
+      await expect(write(EventsRoutes, 'join', user('eva'))).resolves.toBe(
+        true,
+      );
+      await expect(report(EventsRoutes, 'join', user('adam'))).resolves.toBe(
         true,
       );
     });

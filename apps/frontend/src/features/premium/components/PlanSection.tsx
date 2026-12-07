@@ -14,6 +14,7 @@ import type { PremiumStatus } from "@/features/premium/api/premiumSchemas"
 import {
   formatPlanDay,
   PRODUCT_SEARCH,
+  promotionsLeftLabel,
   refillSentence,
   toppingsDetail,
   toppingsLeftLabel,
@@ -81,9 +82,14 @@ export function PlanSummary({ status }: { status: PremiumStatus }) {
         {toppings.refillsAt ? ` ${refillSentence(toppings.refillsAt, perMonth)}` : ""}
         {isPlus && !toppings.refillsAt ? " Plus skončí dřív, než se topování doplní." : ""}
       </p>
+      {/* promotions (#104): only when there are some, the toppings' line stays the main one */}
+      {status.promotions.total > 0 ? (
+        <p className="text-body">{promotionsLeftLabel(status.promotions.total)}.</p>
+      ) : null}
       {isPlus ? null : (
         <p className="text-sm text-muted-foreground">
-          S Plus máš {perMonth} topování akcí každý měsíc a víc lidí denně v Najdi parťáka.
+          S Plus máš {perMonth} topování akcí a propagaci každý měsíc a víc lidí denně v Najdi
+          parťáka.
         </p>
       )}
       <div className="flex flex-wrap gap-3">

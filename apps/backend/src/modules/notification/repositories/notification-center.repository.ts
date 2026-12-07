@@ -1,4 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { Prisma } from '@/generated/prisma/client';
 import { EmailPreferences } from '@/modules/notification/domain/email-preferences';
 import { InAppType } from '@/modules/notification/domain/in-app';
 import { Injectable } from '@nestjs/common';
@@ -18,6 +19,7 @@ const emailPreferencesSelect = {
   emailEventUpdates: true,
   emailRequests: true,
   emailMessages: true,
+  emailRecommendations: true,
 } as const satisfies Record<keyof EmailPreferences, true>;
 
 /**
@@ -48,10 +50,34 @@ export class NotificationCenterRepository {
     });
   }
 
+  /**
+   * The recipient's upozornění without those about someone the superadmin blocked (QA-A110):
+   * a request from them that is no longer in any list, a profile that answers 404. Left out,
+   * not deleted: unblocking brings them back. A deleted account deletes them already (B-080).
+   */
+  private async visibleWhere(
+    userId: string,
+  ): Promise<Prisma.NotificationWhereInput> {
+    const blocked = await this.prisma.user.findMany({
+      where: { blockedAt: { not: null } },
+      select: { id: true },
+    });
+    if (blocked.length === 0) return { userId };
+    const ids = blocked.map(({ id }) => id);
+    return {
+      userId,
+      AND: [
+        // spelled out: NOT IN alone would drop the rows without an actor (NULL)
+        { OR: [{ actorId: null }, { actorId: { notIn: ids } }] },
+        { OR: [{ targetType: { not: 'user' } }, { targetId: { notIn: ids } }] },
+      ],
+    };
+  }
+
   /** The newest first (the id breaks a tie within one write). */
-  list(userId: string, limit: number): Promise<StoredNotification[]> {
+  async list(userId: string, limit: number): Promise<StoredNotification[]> {
     return this.prisma.notification.findMany({
-      where: { userId },
+      where: await this.visibleWhere(userId),
       select: {
         id: true,
         type: true,
@@ -65,8 +91,10 @@ export class NotificationCenterRepository {
     });
   }
 
-  countUnread(userId: string): Promise<number> {
-    return this.prisma.notification.count({ where: { userId, readAt: null } });
+  async countUnread(userId: string): Promise<number> {
+    return this.prisma.notification.count({
+      where: { ...(await this.visibleWhere(userId)), readAt: null },
+    });
   }
 
   /**
