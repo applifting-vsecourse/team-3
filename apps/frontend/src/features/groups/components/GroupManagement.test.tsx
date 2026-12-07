@@ -357,6 +357,63 @@ describe("GroupManagement", () => {
     expect(api.post).toHaveBeenCalledWith("groups/g-florbal/requests/u-petr/approve")
   })
 
+  it("„Schválit všechny“ stays open while the list reloads, and no row can go out twice (review #704)", async () => {
+    const user = userEvent.setup()
+    const withRequests = (requests: typeof members.requests) => ({
+      json: () => Promise.resolve({ ...members, requests }),
+    })
+    // each approval reloads the list: Jakub is gone from it before Petr's approval is through
+    api.get
+      .mockReturnValueOnce(withRequests(members.requests))
+      .mockReturnValueOnce(withRequests([members.requests[1]!]))
+      .mockReturnValue(withRequests([]))
+    let finishPetr!: () => void
+    api.post
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(new Promise<void>((resolve) => (finishPetr = resolve)))
+    await renderManagement()
+
+    await user.click(await screen.findByRole("button", { name: "Schválit všechny (2)" }))
+    const dialog = await screen.findByRole("dialog", { name: "Schválit všechny žádosti?" })
+    await user.click(within(dialog).getByRole("button", { name: "Schválit všechny" }))
+
+    await waitFor(() => expect(screen.queryByText("Jakub Král")).not.toBeInTheDocument())
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+    // one request left, and the dialog still waits for it
+    expect(dialog).toBeInTheDocument()
+    expect(within(dialog).getByRole("button", { name: "Zpět" })).toBeDisabled()
+    // Petr's approval is on its way: his row can't send another one
+    expect(
+      screen.getByRole("button", { name: "Schválit žádost: Petr Holub", hidden: true }),
+    ).toBeDisabled()
+
+    finishPetr()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Schváleno žádostí: 2"))
+    expect(api.post).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    // the button went with the requests: the focus is on the list, not <body> (review #318)
+    await waitFor(() =>
+      expect(screen.getByRole("region", { name: "Žádosti o členství" })).toHaveFocus(),
+    )
+  })
+
+  it("„Schválit všechny“ that doesn't get through says why, as one „Schválit“ does (review #704)", async () => {
+    const user = userEvent.setup()
+    api.post
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("Žádost už je vyřízená"))
+    await renderManagement()
+
+    await user.click(await screen.findByRole("button", { name: "Schválit všechny (2)" }))
+    const dialog = await screen.findByRole("dialog", { name: "Schválit všechny žádosti?" })
+    await user.click(within(dialog).getByRole("button", { name: "Schválit všechny" }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Schváleno 1 z 2. Žádost už je vyřízená"),
+    )
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
   it("rejecting asks first and says what the applicant will see (#304, as D-03a)", async () => {
     await renderManagement()
 
