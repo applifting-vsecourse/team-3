@@ -175,7 +175,7 @@ export function EventCard({
           </Link>
         </Title>
         {/* a topped event says so, at the top of the card (#69); after the title in the DOM.
-            Promoted to the viewer (#104) says „Propagováno“ instead: it is why the card is in
+            Promoted to the viewer (#104) says „Promováno“ instead: it is why the card is in
             their section, and one paid tag is enough */}
         {(event.isRecommended || event.isPromoted) && !isCancelled ? (
           <CardTag

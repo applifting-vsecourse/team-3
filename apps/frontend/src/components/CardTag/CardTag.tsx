@@ -39,7 +39,7 @@ const TAGS: Record<CardTagKind, { label: string; icon: LucideIcon }> = {
   member: { label: "Jsi členem", icon: Check },
   "members-only": { label: "Jen pro členy", icon: Lock },
   promoted: { label: "Topováno", icon: TrendingUp },
-  recommended: { label: "Propagováno", icon: Sparkles },
+  recommended: { label: "Promováno", icon: Sparkles },
 }
 
 /**

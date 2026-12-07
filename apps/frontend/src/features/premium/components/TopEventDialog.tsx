@@ -64,8 +64,8 @@ type TopEventDialogProps = {
 /**
  * „Zviditelnit akci“ (#69, #104, PO 29. 11.): only on the event's detail, only for its organizer
  * (the page decides). One button, one dialog with two tabs, so promoting never becomes a second
- * big call to action: „Propagovat“ (shown to the people with the same interest near, #104) and
- * „Topovat“ (on top of the list, #69). An event missing people opens on „Propagovat“. Topping: with a topping left „Použít 1 ze 3 topování? Akce
+ * big call to action: „Promovat“ (shown to the people with the same interest near, #104) and
+ * „Topovat“ (on top of the list, #69). An event missing people opens on „Promovat“. Topping: with a topping left „Použít 1 ze 3 topování? Akce
  * bude nahoře do …“ and Potvrdit / Zrušit; without one the way to Plus or to one topping,
  * whose payment comes back here with the dialog open. The kit's Dialog keeps the focus inside
  * and gives it back to the button.
@@ -84,12 +84,12 @@ export function TopEventDialog({
   const tabs: { value: VisibilityTab; label: string }[] =
     defaultTab === "promotion"
       ? [
-          { value: "promotion", label: "Propagovat" },
+          { value: "promotion", label: "Promovat" },
           { value: "topping", label: "Topovat" },
         ]
       : [
           { value: "topping", label: "Topovat" },
-          { value: "promotion", label: "Propagovat" },
+          { value: "promotion", label: "Promovat" },
         ]
   return (
     <Dialog

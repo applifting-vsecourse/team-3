@@ -532,7 +532,7 @@ export function composeOrganizerReminder(
  *
  * - „Sdílet odkaz“ stays the button: the one next step of an event missing people
  *   (DESIGN.md, Management pages), free and for everyone.
- * - „Propagovat akci“ (#104) is a link when the event could be promoted
+ * - „Promovat akci“ (#104) is a link when the event could be promoted
  *   (`promotionRefusal`, US-15's case); the detail opens its dialog on the
  *   promotion tab (`?propagovat=1`).
  * - „Topovat akci“ (#69, PO 29. 11.) stays a link when the event could be
@@ -574,7 +574,7 @@ export function composeOrganizerOverview(
         // approving the requests may make up the missing people: before the advice to cancel
         ...pendingParagraphs(event),
         offersPromotion
-          ? `Pošli odkaz na akci kamarádům nebo ho sdílej ve skupině. Můžeš ji taky propagovat: ukážeme ji lidem, kteří mají její aktivitu v zájmech a bydlí do ${PROMOTION_RADIUS_KM} km. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.`
+          ? `Pošli odkaz na akci kamarádům nebo ho sdílej ve skupině. Můžeš ji taky promovat: ukážeme ji lidem, kteří mají její aktivitu v zájmech a bydlí do ${PROMOTION_RADIUS_KM} km. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.`
           : 'Pošli odkaz na akci kamarádům nebo ho sdílej ve skupině. Když se akce konat nebude, zruš ji včas, ať to účastníci vědí.',
       ],
       details: [
@@ -593,7 +593,7 @@ export function composeOrganizerOverview(
         ...(offersPromotion
           ? [
               {
-                label: 'Propagovat akci',
+                label: 'Promovat akci',
                 url: eventUrl(frontendUrl, event.id, '?propagovat=1'),
               },
             ]

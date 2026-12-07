@@ -14,7 +14,7 @@ export const EMAIL_GROUPS = [
   'emailRequests',
   /** „Zprávy organizátorů a oznámení skupin“ */
   'emailMessages',
-  /** „Propagované akce v okolí“ (#104) */
+  /** „Promované akce v okolí“ (#104) */
   'emailRecommendations',
 ] as const;
 

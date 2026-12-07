@@ -126,7 +126,7 @@ export class CreatePaymentDto {
     enum: PRODUCTS,
     description: 'A month of Plus, one topping or one promotion (#104)',
   })
-  @IsIn(PRODUCTS, { message: 'Vyber Plus, topování, nebo propagaci.' })
+  @IsIn(PRODUCTS, { message: 'Vyber Plus, topování, nebo promování.' })
   product!: Product;
 
   @ApiPropertyOptional({

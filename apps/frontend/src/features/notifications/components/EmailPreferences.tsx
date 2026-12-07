@@ -21,7 +21,7 @@ const GROUPS: { group: EmailGroup; label: string }[] = [
 /** Promoted events (#104) exist only with the paid plan on; so does their switch. */
 const RECOMMENDATIONS: { group: EmailGroup; label: string } = {
   group: "emailRecommendations",
-  label: "Propagované akce v okolí (nejvýš jednou týdně)",
+  label: "Promované akce v okolí (nejvýš jednou týdně)",
 }
 
 /**
