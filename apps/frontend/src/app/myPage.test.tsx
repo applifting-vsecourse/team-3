@@ -291,11 +291,19 @@ describe("Moje: Akce and Skupiny (#304)", () => {
       groups: [deskovky, volejbal],
     })
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Moje" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { level: 1, name: "Moje akce" })).toBeInTheDocument()
     expect(await tab(/^Akce$/)).toHaveAttribute("aria-selected", "true")
     expect(await tab(/^Skupiny$/)).toHaveAttribute("aria-selected", "false")
     expect(await tab(/^Přihlášen · 2$/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Založit akci" })).toHaveAttribute("href", "/akce/nova")
+  })
+
+  it("the heading names the section: Moje akce, Moje skupiny (#596)", async () => {
+    await renderMy("/moje/skupiny", { attending: [], organizing: [], groups: [deskovky] })
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Moje skupiny" }),
+    ).toBeInTheDocument()
   })
 
   it("Skupiny opens on Spravuju while requests wait there, with „Založit skupinu“", async () => {

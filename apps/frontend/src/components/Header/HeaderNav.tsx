@@ -31,12 +31,21 @@ export function HeaderNav({ isSignedIn, admin }: HeaderNavProps) {
         Skupiny
       </HeaderNavLink>
       {isSignedIn ? (
-        <HeaderNavLink
-          to={ROUTES.my}
-          section="my"
-        >
-          Moje
-        </HeaderNavLink>
+        <>
+          {/* a big feature, so in the menu, not only behind Můj profil (#596) */}
+          <HeaderNavLink
+            to={ROUTES.partners}
+            section="partners"
+          >
+            Parťáci
+          </HeaderNavLink>
+          <HeaderNavLink
+            to={ROUTES.my}
+            section="my"
+          >
+            Moje
+          </HeaderNavLink>
+        </>
       ) : null}
       {admin ? (
         <HeaderNavLink
