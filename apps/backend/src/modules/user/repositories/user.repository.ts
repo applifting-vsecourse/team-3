@@ -177,10 +177,6 @@ export class UserRepository {
     return { received, personal, events };
   }
 
-  /**
-   * Whether the person has applied to an event the viewer organizes (B-014,
-   * #64): a pending or an approved application, at any time.
-   */
   /** Someone reported the person and the report is still open (QA-A252, review #702). */
   async hasOpenReport(personId: string): Promise<boolean> {
     const report = await this.prisma.report.findFirst({
@@ -190,6 +186,10 @@ export class UserRepository {
     return report !== null;
   }
 
+  /**
+   * Whether the person has applied to an event the viewer organizes (B-014,
+   * #64): a pending or an approved application, at any time.
+   */
   async isOrganizerFor(viewerId: string, personId: string): Promise<boolean> {
     const application = await this.prisma.participation.findFirst({
       where: {

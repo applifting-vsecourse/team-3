@@ -29,10 +29,10 @@ export type EmailFlowOptions = {
   changeEmail: Pick<ChangeEmailOptions, 'sendChangeEmailConfirmation'>;
 };
 
-/** E-mail verification and password reset: the links and the e-mails with them. */
 /** At most one „Účet už máš“ per address in this window (review #702): no inbox to flood. */
 export const EXISTING_ACCOUNT_EMAIL_EVERY_MS = 60 * 60 * 1000;
 
+/** E-mail verification and password reset: the links and the e-mails with them. */
 export const emailFlowOptions = (
   config: Config,
   emailProvider: EmailService,
