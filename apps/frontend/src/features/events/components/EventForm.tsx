@@ -119,6 +119,9 @@ const offAppNumber = (value: string): number | null =>
  * Why the maximum can't go lower (#41, #556), the API's words: the approved alone, or everyone
  * who goes with how many from the app and how many outside it.
  */
+/** What the organizer can do when the people in don't fit a lower maximum (QA-A269). */
+const MAX_FLOOR_NEXT_STEP = "Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce."
+
 const maxFloorMessage = (approvedCount: number, offAppCount: number): string =>
   offAppCount === 0
     ? `Maximum nejde snížit pod počet přihlášených (${approvedCount})`
@@ -254,7 +257,8 @@ const buildSchema = (approvedCount: number, initialOffAppCount: number) =>
       context.addIssue({
         code: "custom",
         path: ["maxParticipants"],
-        message: maxFloorMessage(approvedCount, offApp),
+        // and what to do instead, as the API says it (QA-A269)
+        message: `${maxFloorMessage(approvedCount, offApp)}. ${MAX_FLOOR_NEXT_STEP}`,
       })
     })
 
@@ -378,6 +382,11 @@ type EventFormProps = {
   hasRequestEmailsOff?: boolean
   isSubmitting: boolean
   errorMessage?: string | null
+  /**
+   * The last save's refused image (`imageError`), the rest saved: shown at the image field
+   * until another is picked, not only in a toast (QA-A196). A new object for each save.
+   */
+  imageRefusal?: { imageError: string } | null
   /** `image`: what to do with the event's own image after saving it (#77). */
   onSubmit: (input: EventInput, image: ImageChange) => void | Promise<void>
 }
@@ -401,6 +410,7 @@ export function EventForm({
   hasRequestEmailsOff = false,
   isSubmitting,
   errorMessage,
+  imageRefusal,
   onSubmit,
   offer,
 }: EventFormProps) {
@@ -469,6 +479,11 @@ export function EventForm({
   }, [draftRef, form])
 
   const formRef = useRevealFormErrors(form, errorMessage)
+  useEffect(() => {
+    if (imageRefusal) {
+      form.setError("image", { message: imageRefusal.imageError }, { shouldFocus: true })
+    }
+  }, [form, imageRefusal])
   // the page's request, or its own work before it (a copied photo's download, PO-11): one submit
   const isBusy = isSubmitting || form.formState.isSubmitting
 

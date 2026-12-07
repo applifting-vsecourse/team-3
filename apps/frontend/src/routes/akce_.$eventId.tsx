@@ -225,6 +225,9 @@ function EventDetailPage() {
                   eventId={eventId}
                   viewerId={viewerId}
                   isOrganizer={event.organizer.id === viewerId}
+                  canWrite={
+                    canWriteToParticipants(event, viewerId) && !isEventOver(event, new Date())
+                  }
                   // PO 26. 11.: writing from the detail too; not twice when writing is already
                   // the organizer's next step in the action (#557)
                   writeAction={

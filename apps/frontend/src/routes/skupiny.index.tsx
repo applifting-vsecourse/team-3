@@ -108,6 +108,7 @@ function GroupsPage() {
             isVisitor={!user}
             onSearchChange={setSearch}
             nearest={nearest}
+            countryCount={country.groups?.length}
           />
         }
       />

@@ -23,6 +23,11 @@ type EmptyGroupsProps = {
   onSearchChange: (patch: Partial<GroupsSearch>) => void
   /** The nearest groups with the same other filters (`nearestGroups`, #469); the page loads them. */
   nearest?: NearGroup[]
+  /**
+   * How many groups the whole country has with the same other filters, undefined until known:
+   * „Hledat v celém Česku“ only when it finds some (QA-A154).
+   */
+  countryCount?: number
 }
 
 /**
@@ -40,10 +45,14 @@ export function EmptyGroups({
   isVisitor,
   onSearchChange,
   nearest = [],
+  countryCount,
 }: EmptyGroupsProps) {
   const isEverywhere = search.lokalita === ALL_LOCALITIES_SLUG
   const hasActivity = search.kategorie !== undefined || search.aktivita !== undefined
   const isUpcomingOnly = search.akce !== undefined
+  const canWidenToCountry = !isEverywhere && countryCount !== undefined && countryCount > 0
+  const isLocalityOnly = search.q === undefined && !hasActivity && !isUpcomingOnly
+  const canWiden = canWidenToCountry || !isLocalityOnly
   const filters = catalog
     ? [
         // the searched text is a filter too, and the narrowest one, as on /akce (QA-12, #535)
@@ -64,10 +73,19 @@ export function EmptyGroups({
 
   return (
     <div className="flex flex-col items-start gap-3 py-6">
-      <div className="flex flex-col gap-1">
-        <p className="text-body">Žádná skupina zatím neodpovídá filtrům:</p>
-        {filters ? <p className="text-sm font-semibold">{filters}</p> : null}
-      </div>
+      {/* the locality alone isn't a filter: one sentence, as /akce says it (DESIGN.md, QA-A017) */}
+      {isLocalityOnly ? (
+        <p className="text-body">
+          {isEverywhere
+            ? "Zatím tu žádná skupina není."
+            : `V lokalitě ${filtersLocality} zatím žádná skupina není.`}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <p className="text-body">Žádná skupina zatím neodpovídá filtrům:</p>
+          {filters ? <p className="text-sm font-semibold">{filters}</p> : null}
+        </div>
+      )}
       {nearest.length > 0 ? (
         <section
           aria-labelledby="nearest-groups"
@@ -93,6 +111,7 @@ export function EmptyGroups({
           </ul>
         </section>
       ) : null}
+      {/* the ways on under each other, as Figma A-07e draws them */}
       {/* the searched text first: it is what the visitor typed last (QA-12, #535) */}
       {search.q !== undefined ? (
         <Button
@@ -103,7 +122,7 @@ export function EmptyGroups({
           Zrušit hledání
         </Button>
       ) : null}
-      {isEverywhere ? null : (
+      {canWidenToCountry ? (
         <Button
           variant="outline"
           size="lg"
@@ -111,7 +130,7 @@ export function EmptyGroups({
         >
           Hledat v celém Česku
         </Button>
-      )}
+      ) : null}
       {hasActivity ? (
         <Button
           variant="outline"
@@ -134,11 +153,7 @@ export function EmptyGroups({
           main one when there is nothing to widen, as „Založit akci“ in EmptyEvents */}
       <Button
         asChild
-        variant={
-          isEverywhere && !hasActivity && search.q === undefined && !isUpcomingOnly
-            ? "default"
-            : "outline"
-        }
+        variant={canWiden ? "outline" : "default"}
         size="lg"
       >
         {isVisitor ? (

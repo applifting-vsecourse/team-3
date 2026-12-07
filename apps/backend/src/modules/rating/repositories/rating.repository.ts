@@ -395,7 +395,8 @@ async function readParticipants(
   eventId: string,
 ): Promise<ParticipantWithRating[]> {
   const participations = await client.participation.findMany({
-    where: { eventId, status: 'approved' },
+    // a deleted account (Smazaný uživatel) is nobody to rate any more (QA-A170)
+    where: { eventId, status: 'approved', user: { deletedAt: null } },
     orderBy: [{ approvedAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
     select: {
       user: { select: { id: true, name: true, nickname: true } },

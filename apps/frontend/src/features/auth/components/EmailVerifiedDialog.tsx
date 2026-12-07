@@ -178,11 +178,20 @@ function VerificationOutcome({
         onDone={onDone}
       />
     )
+  } else if (user && location.pathname === ROUTES.settings) {
+    // the e-mail form is right under the dialog (QA-A136)
+    guidance = "Nový odkaz ke změně e-mailu si vyžádej tady v Nastavení."
+  } else if (user && location.pathname === ROUTES.profile) {
+    // a change link sent before QA-A136 still leads to the profile, where the form isn't
+    guidance = "Nový odkaz ke změně e-mailu si vyžádej v Nastavení."
+    action = (
+      <Button asChild>
+        <Link to={ROUTES.settings}>Otevřít Nastavení</Link>
+      </Button>
+    )
   } else if (user) {
     guidance =
-      location.pathname === ROUTES.profile
-        ? "Nový odkaz ke změně e-mailu si vyžádej v profilu."
-        : "Pokud odkaz patří aktuálnímu účtu, e-mail už máš ověřený a nic dalšího dělat nemusíš."
+      "Pokud odkaz patří aktuálnímu účtu, e-mail už máš ověřený a nic dalšího dělat nemusíš."
   }
 
   return (

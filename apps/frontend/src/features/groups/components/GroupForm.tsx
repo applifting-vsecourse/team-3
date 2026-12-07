@@ -1,4 +1,4 @@
-import { useId } from "react"
+import { useEffect, useId } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
@@ -87,6 +87,11 @@ type GroupFormProps = {
   note?: string
   isSubmitting: boolean
   errorMessage?: string | null
+  /**
+   * The last save's refused image (`imageError`), the rest saved: shown at the image field
+   * until another is picked, not only in a toast (QA-A196). A new object for each save.
+   */
+  imageRefusal?: { imageError: string } | null
   /** `image`: what to do with the group's own photo after saving it (#77). */
   onSubmit: (input: GroupInput, image: ImageChange) => void | Promise<void>
 }
@@ -100,6 +105,7 @@ export function GroupForm({
   note,
   isSubmitting,
   errorMessage,
+  imageRefusal,
   onSubmit,
 }: GroupFormProps) {
   const typeId = useId()
@@ -121,6 +127,11 @@ export function GroupForm({
     },
   })
   const formRef = useRevealFormErrors(form, errorMessage)
+  useEffect(() => {
+    if (imageRefusal) {
+      form.setError("image", { message: imageRefusal.imageError }, { shouldFocus: true })
+    }
+  }, [form, imageRefusal])
 
   return (
     <Form {...form}>

@@ -3,6 +3,7 @@ import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
 import {
   emailAllowed,
+  emailGroupOf,
   emailSettingsUrl,
 } from '@/modules/notification/domain/email-preferences';
 import {
@@ -235,7 +236,7 @@ export class NotificationService {
       if (recipients.length === 0) return;
 
       const { message, organizerCopy } = prepared;
-      const settingsUrl = emailSettingsUrl(this.config.frontendUrl);
+      const settingsUrl = this.settingsUrlFor(notification.type);
       const html = await renderEmail(EventNotificationEmail, {
         ...message.email,
         settingsUrl,
@@ -371,12 +372,22 @@ export class NotificationService {
     if (recipients.length === 0) return true;
     const html = await renderEmail(EventNotificationEmail, {
       ...message.email,
-      settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+      settingsUrl: this.settingsUrlFor(notification.type),
     });
     for (const recipient of recipients) {
       await this.email.sendEmail(recipient.email, message.subject, html);
     }
     return true;
+  }
+
+  /**
+   * „Nastavení e-mailů“ in the footer only where a switch there stops this e-mail; a freed place,
+   * a removal or the end of a group always go, and the link would promise otherwise (QA-A159).
+   */
+  private settingsUrlFor(type: string): string | undefined {
+    return emailGroupOf(type) === null
+      ? undefined
+      : emailSettingsUrl(this.config.frontendUrl);
   }
 
   /** Null when the event is gone or there is nobody to tell. */

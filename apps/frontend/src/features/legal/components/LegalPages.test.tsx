@@ -34,6 +34,11 @@ describe("the pages behind the sign-up's consents (#153)", () => {
   it("sends each right where it really is", async () => {
     await renderWithRouter(<PrivacyNotice />)
 
+    // the e-mail is changed only in Nastavení (QA-A138)
+    expect(
+      screen.getByText(/e-mail a heslo změníš, údaje stáhneš a účet smažeš v/),
+    ).toBeInTheDocument()
+
     expect(screen.getByRole("link", { name: "úpravě profilu" })).toHaveAttribute(
       "href",
       "/profil/upravit",

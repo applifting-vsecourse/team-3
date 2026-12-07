@@ -499,7 +499,7 @@ describe('Czech wording', () => {
         { ...reminderEvent(), startsAt: new Date('2026-11-28T23:30:00Z') },
         new Date('2026-11-28T03:00:00Z'),
       ).text,
-    ).toMatch(/^Zítra v 00:30: Večer u deskovek · Herna Karlín, Praha\. /);
+    ).toMatch(/^Zítra v 0:30: Večer u deskovek · Herna Karlín, Praha\. /);
   });
 
   it.each([

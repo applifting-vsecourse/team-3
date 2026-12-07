@@ -318,6 +318,12 @@ describe("/akce: the band's line names the range the list covers", () => {
       "Nadcházející akce v lokalitě Praha a okolí do 10 km.",
     ],
     ["/akce?lokalita=praha&okoli=%2250%22", "Nadcházející akce v lokalitě Praha a okolí do 50 km."],
+    // QA-A155: the order the cards are really in
+    ["/akce?lokalita=praha&termin=probehle", "Proběhlé akce v lokalitě Praha, od nejnovější."],
+    [
+      "/akce?lokalita=praha&okoli=%2210%22&termin=probehle",
+      "Proběhlé akce v lokalitě Praha a okolí do 10 km, nejbližší první.",
+    ],
   ])("%s: „%s“", async (url, line) => {
     stubMatchMedia(true)
     await renderEvents(url, [], { localities: [praha] })

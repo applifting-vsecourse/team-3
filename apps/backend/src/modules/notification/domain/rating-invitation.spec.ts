@@ -154,6 +154,18 @@ describe('rating invitation recipients', () => {
     ]);
   });
 
+  it('does not invite the organizer to rate only deleted accounts (QA-A170)', () => {
+    const event = invitationEvent();
+    for (const participation of event.participations) {
+      participation.rating =
+        participation.user.id === 'alice' ? null : { deletedAt: null };
+      if (participation.user.id === 'alice') {
+        participation.user = { ...participation.user, deletedAt: evening };
+      }
+    }
+    expect(ids(event)).not.toContain('organizer');
+  });
+
   it('does not invite an organizer to rate only themselves', () => {
     const event = invitationEvent();
     event.minParticipants = 1;
