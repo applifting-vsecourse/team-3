@@ -19,6 +19,9 @@ export function useCancelEvent(eventId: string, viewerId: string) {
       await queryClient.cancelQueries({ queryKey: eventKeys.detail(eventId, viewerId) })
       queryClient.setQueryData(eventKeys.detail(eventId, viewerId), event)
       void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
+      // its waiting requests no longer wait on the bell (#596, review #703); the notifications
+      // feature's `notificationKeys.all()`, which a feature can't import from another
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] })
     },
     // a refusal (already cancelled elsewhere, already started) means the
     // cached detail is out of date: refetch it, so „Zrušit akci“ goes away

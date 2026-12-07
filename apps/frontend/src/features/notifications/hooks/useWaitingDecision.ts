@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { z } from "zod"
 
 import { api } from "@/lib/api-client"
 
@@ -19,14 +18,12 @@ const DECIDED_ELSEWHERE = {
   friend: [["friends"], ["public-users"]],
 } as const
 
-/** How the viewer stands to the other afterwards (POST /friends/:id, #307). */
-const friendshipAnswerSchema = z.object({ state: z.string() })
-
 /**
- * Sends the answer. For „Přijmout“ it says whether they are friends now: when the other withdrew
- * meanwhile, the same request asks them instead (`outgoing`), and the toast must say so.
+ * Sends the answer. „Přijmout“ only accepts (QA-A108, as in Parťáci): a request the other
+ * withdrew meanwhile is 409 with the API's words, never a new request nobody meant (review #705),
+ * and the row is asked again either way.
  */
-const send = async (decision: WaitingDecision, answer: Answer): Promise<boolean> => {
+const send = async (decision: WaitingDecision, answer: Answer): Promise<void> => {
   const target = encodeURIComponent(decision.targetId)
   const user = encodeURIComponent(decision.person.id)
   switch (decision.kind) {
@@ -34,18 +31,16 @@ const send = async (decision: WaitingDecision, answer: Answer): Promise<boolean>
       await api.post(`events/${target}/participants/${answer}`, {
         json: { userIds: [decision.person.id] },
       })
-      return false
+      return
     case "group":
       await api.post(`groups/${target}/requests/${user}/${answer}`)
-      return false
+      return
     case "friend":
       if (answer === "reject") {
         await api.patch(`friends/${user}`, { json: { status: "rejected" } })
-        return false
+        return
       }
-      return (
-        friendshipAnswerSchema.parse(await api.post(`friends/${user}`).json()).state === "friends"
-      )
+      await api.post(`friends/${user}`, { searchParams: { intent: "accept" } })
   }
 }
 
@@ -54,7 +49,6 @@ const send = async (decision: WaitingDecision, answer: Answer): Promise<boolean>
  * the same requests as on the event's or group's management and in Parťáci. The upozornění is
  * then read; the row leaves „Čeká na tebe“ and the bell's number goes down. Also after a refusal
  * (decided meanwhile elsewhere) everything is asked again, so the row shows what is true now.
- * Resolves with whether a friendship came of it.
  */
 export function useWaitingDecision() {
   const queryClient = useQueryClient()
@@ -68,10 +62,9 @@ export function useWaitingDecision() {
       decision: WaitingDecision
       answer: Answer
     }) => {
-      const isFriendNow = await send(decision, answer)
+      await send(decision, answer)
       // decided: nothing left to read in it; a failure here only leaves the dot on
       await api.post(`notifications/${encodeURIComponent(id)}/read`).catch(() => undefined)
-      return isFriendNow
     },
     onSettled: (...[, , { decision }]) =>
       Promise.all([

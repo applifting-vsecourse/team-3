@@ -180,7 +180,7 @@ describe("„Čeká na tebe“ buttons (N13, #596, Figma C-07)", () => {
     expect(toast.success).toHaveBeenCalledWith("Žádost odmítnuta.")
   })
 
-  it("Přijmout makes friends — or, when they withdrew meanwhile, says it asked them instead", async () => {
+  it("Přijmout only accepts: a request withdrawn meanwhile is refused, never a new one (review #705)", async () => {
     serve([friendAsk], [friendAsk])
     api.post.mockImplementation((url: string) =>
       reply(url === "friends/petr" ? { state: "friends" } : {}),
@@ -189,12 +189,13 @@ describe("„Čeká na tebe“ buttons (N13, #596, Figma C-07)", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Přijmout: Petr M." }))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Petr M. je teď mezi přáteli."))
+    expect(api.post).toHaveBeenCalledWith("friends/petr", { searchParams: { intent: "accept" } })
 
     api.post.mockImplementation((url: string) =>
-      reply(url === "friends/petr" ? { state: "outgoing" } : {}),
+      url === "friends/petr" ? Promise.reject(new Error("Žádost už neplatí.")) : reply({}),
     )
     await userEvent.click(await screen.findByRole("button", { name: "Přijmout: Petr M." }))
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Žádost odeslána."))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Žádost už neplatí."))
   })
 
   it("a freed place has no buttons, only the link", async () => {

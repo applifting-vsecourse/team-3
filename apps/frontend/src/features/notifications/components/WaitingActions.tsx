@@ -31,16 +31,11 @@ const rejectionNote = (decision: WaitingDecision): string => {
 }
 
 /** The toasts of the management pages and of Parťáci, for the same decisions. */
-const doneToast = (
-  { kind, person }: WaitingDecision,
-  answer: Answer,
-  isFriendNow: boolean,
-): string => {
+const doneToast = ({ kind, person }: WaitingDecision, answer: Answer): string => {
   const name = personLabel(person)
   if (kind === "friend") {
-    if (answer === "reject") return "Žádost odmítnuta."
-    // they withdrew meanwhile: the same click asked them instead
-    return isFriendNow ? `${name} je teď mezi přáteli.` : "Žádost odeslána."
+    // withdrawn meanwhile: the API refuses it in its words, never a new request (review #705)
+    return answer === "reject" ? "Žádost odmítnuta." : `${name} je teď mezi přáteli.`
   }
   return answer === "approve" ? `Schváleno: ${name}` : `Zamítnuto: ${name}`
 }
@@ -59,11 +54,11 @@ export function WaitingActions({ id, decision, fallbackFocusRef }: WaitingAction
   const answer = (choice: Answer) => {
     setAnswering(choice)
     return decide.mutateAsync({ id, decision, answer: choice }).then(
-      (isFriendNow) => {
+      () => {
         // the list is asked again before this: the row is gone already, or (decided elsewhere
         // meanwhile) still here to try again
         setAnswering(null)
-        toast.success(doneToast(decision, choice, isFriendNow))
+        toast.success(doneToast(decision, choice))
         // the row leaves „Čeká na tebe“ with its buttons: the focus stays in the list
         fallbackFocusRef.current?.focus()
       },
