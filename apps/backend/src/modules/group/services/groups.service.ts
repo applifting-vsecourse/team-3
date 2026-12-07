@@ -191,6 +191,13 @@ export class GroupsService {
   ): Promise<GroupDetail> {
     const group = await this.groupRepository.findGroupById(id, viewerId);
     if (!group) throw new NotFoundException('Skupina neexistuje');
+    // deactivated by the superadmin (#71): the same 404 as an unknown group, but for them
+    if (
+      group.status === 'hidden' &&
+      !(viewerId && (await this.groupRepository.isSuperadmin(viewerId)))
+    ) {
+      throw new NotFoundException('Skupina neexistuje');
+    }
     return group;
   }
 
@@ -206,6 +213,7 @@ export class GroupsService {
     id: string,
     patch: GroupPatch,
     userId: string,
+    expectedUpdatedAt?: Date,
   ): Promise<GroupDetail> {
     const group = await this.getActiveGroup(id);
     await this.assertAdmin(id, userId, 'Skupinu může upravit jen její správce');
@@ -213,7 +221,15 @@ export class GroupsService {
     const approved = await this.groupRepository.updateGroup(id, patch, {
       // in a public group only joining is approved, so nobody is left waiting
       approvePending: group.type === 'closed' && patch.type === 'public',
+      expectedUpdatedAt,
     });
+    if (approved === null) {
+      throw new ConflictException({
+        code: 'GROUP_CHANGED_MEANWHILE',
+        message:
+          'Skupinu mezitím upravil jiný správce. Načti stránku znovu a své změny udělej ještě jednou.',
+      });
+    }
     // each of them hears they are in, as when an admin approves (QA-A094)
     for (const memberId of approved) {
       this.notifications.notify({

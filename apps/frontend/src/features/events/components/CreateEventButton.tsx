@@ -3,24 +3,30 @@ import { Plus } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 /**
- * „Založit akci“ in the /akce band (PO 26. 11.: „V seznamu akcí zmizel button na založení
- * akce“): beside the title, the band's primary. On a phone it stays in the band, where the
- * map, its preview and the list sheet leave no room for a floating button — only its icon there,
- * as the header's „Hledat“: a quick pick's title („Od dobře hodnocených“) needs the row, and a
- * 124 px label would push „hodnocených“ under it from 390 px down (review #421). The word stays
- * its accessible name.
+ * „Založit akci“ on /akce (PO 26. 11.: „V seznamu akcí zmizel button na založení akce“). On
+ * desktop beside the title, the band's primary (`placement="band"`). On a phone it floats above
+ * the bottom navigation, bottom right, as „Založit skupinu“ on /skupiny (N19, Figma A-02:
+ * opposite the map's „Mapa“), so the band keeps its row for a quick pick's long title.
  */
-export function CreateEventButton() {
+export function CreateEventButton({ placement }: { placement: "band" | "floating" }) {
   return (
     <Button
       asChild
-      className="h-10 max-md:w-10 max-md:px-0 md:h-11 md:px-6"
+      size="lg"
+      data-toast-clear={placement === "floating" ? "" : undefined}
+      className={cn(
+        "h-11",
+        placement === "band"
+          ? "hidden md:inline-flex md:px-6"
+          : "absolute right-4 bottom-4 z-20 shadow-md md:hidden",
+      )}
     >
       <Link to={ROUTES.newEvent}>
         <Plus />
-        <span className="max-md:sr-only">Založit akci</span>
+        Založit akci
       </Link>
     </Button>
   )

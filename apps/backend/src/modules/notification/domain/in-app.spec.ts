@@ -492,7 +492,7 @@ describe('composePromotionInApp (#104)', () => {
       type: 'event_promoted',
       targetType: 'event',
       targetId: 'e1',
-      text: 'Propagovaná akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00',
+      text: 'Promovaná akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00',
     });
   });
 });

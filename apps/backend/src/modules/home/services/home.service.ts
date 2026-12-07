@@ -235,7 +235,7 @@ export class HomeService {
       ratingOwnersOf([...events, ...recommended]),
     );
 
-    let sections: HomeSection[] = buildHomeEventSections({
+    const sectionsInput = {
       events,
       interest,
       ratings,
@@ -245,13 +245,22 @@ export class HomeService {
       random,
       // all of Czechia without a locality keeps its order, as /api/events does (review #567)
       isPromoting: isPromotingList(filters),
+    };
+    let sections: HomeSection[] = buildHomeEventSections({
+      ...sectionsInput,
       recommended,
     });
+    // a paid recommendation adds to the page, it never stands in for its own events (QA-A220):
+    // whether the locality is empty is told without it
+    const isLocalityEmpty =
+      recommended.length === 0
+        ? sections.length === 0
+        : buildHomeEventSections(sectionsInput).length === 0;
     // #299: a locality with nothing to join is no empty page — the nearest
     // events anywhere, by their distance from it. Nothing to join is not
     // nothing at all: full events and the viewer's own leave no section either.
     let isWidened = false;
-    if (locality && sections.length === 0) {
+    if (locality && isLocalityEmpty) {
       const [nearest, interestEverywhere] = await Promise.all([
         this.nearestEvents(
           { lat: locality.lat, lng: locality.lng },
@@ -266,12 +275,14 @@ export class HomeService {
         events: nearest,
         interest: interestEverywhere,
         ratings: await this.homeRepository.findRatingSummaries(
-          ratingOwnersOf(nearest),
+          ratingOwnersOf([...nearest, ...recommended]),
         ),
         center: locality,
         viewer,
         now,
         random,
+        // still shown, „Propagováno“, next to the nearest events (QA-A220)
+        recommended,
       });
       // also when nothing near can be joined: the page says so instead of a
       // neutral line over nothing (review #321)

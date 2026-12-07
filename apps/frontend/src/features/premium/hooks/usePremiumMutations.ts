@@ -68,7 +68,7 @@ export function useTopEvent(
 }
 
 /**
- * „Propagovat“ in the dialog (#104): the event is recommended to the people it fits; they hear
+ * „Promovat“ in the dialog (#104): the event is recommended to the people it fits; they hear
  * of it from the server's scheduler, not from this request.
  */
 export function usePromoteEvent(eventId: string, onPromoted?: () => void) {

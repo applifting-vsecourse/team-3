@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { Ban, Check, Crown, RefreshCw, UserMinus, X } from "lucide-react"
+import { Ban, Check, Crown, Loader2, RefreshCw, UserMinus, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { ManagementTabs } from "@/components/ManagementTabs/ManagementTabs"
@@ -10,6 +10,16 @@ import { formatRequestTime } from "@/components/RequestDecision/formatRequestTim
 import { RejectRequestDialog } from "@/components/RequestDecision/RejectRequestDialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
@@ -316,6 +326,27 @@ function RequestList({
       )
   }
 
+  // „Schválit všechny“ (QA-A046), as an event's requests have it: one after another, one toast
+  const [isApproveAllOpen, setIsApproveAllOpen] = useState(false)
+  const [isApprovingAll, setIsApprovingAll] = useState(false)
+  const approveAll = async () => {
+    setIsApprovingAll(true)
+    let approved = 0
+    for (const request of requests) {
+      try {
+        await decide.mutateAsync({ userId: request.userId, decision: "approve" })
+        approved++
+      } catch {
+        // withdrawn or decided meanwhile: the list reloads and shows what is left
+      }
+    }
+    setIsApprovingAll(false)
+    setIsApproveAllOpen(false)
+    if (approved === requests.length) toast.success(`Schváleno žádostí: ${approved}`)
+    else toast.error(`Schváleno ${approved} z ${requests.length}, ostatní se mezitím změnily.`)
+    listRef.current?.focus()
+  }
+
   return (
     // named, so a screen reader says where the focus came back to after a rejection
     <div
@@ -325,6 +356,43 @@ function RequestList({
       aria-label="Žádosti o členství"
       className="outline-none"
     >
+      {requests.length > 1 ? (
+        <Dialog
+          open={isApproveAllOpen}
+          onOpenChange={setIsApproveAllOpen}
+        >
+          <DialogTrigger asChild>
+            <Button
+              variant="outline"
+              className="mb-2"
+              disabled={isApprovingAll || deciding.size > 0}
+            >
+              Schválit všechny ({requests.length})
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Schválit všechny žádosti?</DialogTitle>
+              <DialogDescription>
+                {joinCountSentence(requests.length)} Každý dostane upozornění. Koho nechceš, zamítni
+                nejdřív zvlášť.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button variant="outline">Zpět</Button>
+              </DialogClose>
+              <Button
+                disabled={isApprovingAll}
+                onClick={() => void approveAll()}
+              >
+                {isApprovingAll ? <Loader2 className="size-4 animate-spin" /> : null}
+                Schválit všechny
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {requests.length === 0 ? (
         <p className="py-6 text-sm text-muted-foreground">Žádné žádosti o členství teď nečekají.</p>
       ) : (
@@ -332,7 +400,7 @@ function RequestList({
           {requests.map((request) => (
             <li
               key={request.userId}
-              className="border-b border-border py-3"
+              className="py-3"
             >
               <PersonRow
                 name={request.nickname}
@@ -447,14 +515,15 @@ function MemberList({
   // the focus comes back here after a removal: the row is gone (#63)
   const listRef = useRef<HTMLDivElement>(null)
   const transfer = useTransferAdmin(groupId)
-  const [handingTo, setHandingTo] = useState<GroupMemberEntry | null>(null)
-  // mutateAsync, not mutate's callbacks (QA-A331): the refetched group says the viewer is no
-  // admin any more, the page swaps this list for its notice, and a callback of an unmounted
-  // component would never run — no toast, no way on (as DeactivateGroupButton)
-  const confirm = async () => {
-    if (!handingTo) return
-    const { userId } = handingTo
-    const name = personLabel(handingTo)
+  const [isHandingOver, setIsHandingOver] = useState(false)
+  // N39 (N2): one „Předat správcovství…“ under the members, the dialog asks to whom
+  const candidates = members
+    .filter((member) => member.role === "member")
+    .map((member) => ({ userId: member.userId, name: personLabel(member) }))
+  // mutateAsync, not mutate's callbacks (QA-A331, as #690): the refetched group says the viewer
+  // is no admin any more, the page swaps this list for its notice, and a callback of an
+  // unmounted component would never run — no toast, no way on (as DeactivateGroupButton)
+  const confirm = async ({ userId, name }: { userId: string; name: string }) => {
     try {
       await transfer.mutateAsync(userId)
     } catch (error) {
@@ -462,7 +531,7 @@ function MemberList({
       toast.error((error as Error).message)
       return
     }
-    setHandingTo(null)
+    setIsHandingOver(false)
     toast.success(`Správcem skupiny je teď ${name}`)
     void navigate({ to: "/skupiny/$groupId", params: { groupId }, replace: true })
   }
@@ -474,11 +543,12 @@ function MemberList({
       aria-label="Členové skupiny"
       className="outline-none"
     >
-      <ul>
+      {/* N39: no lines between the rows; desktop three equal columns (Figma D-07d) */}
+      <ul className="grid grid-cols-1 gap-x-6 lg:grid-cols-3">
         {members.map((member) => (
           <li
             key={member.userId}
-            className="border-b border-border py-3"
+            className="min-w-0 py-3"
           >
             <PersonRow
               name={member.nickname}
@@ -488,16 +558,6 @@ function MemberList({
               actions={
                 member.role === "member" ? (
                   <>
-                    <Button
-                      variant="outline"
-                      size="lg"
-                      className="h-11"
-                      aria-label={`Předat správcovství: ${personLabel(member)}`}
-                      onClick={() => setHandingTo(member)}
-                    >
-                      <Crown />
-                      Předat správcovství
-                    </Button>
                     <MemberActionsMenu
                       userId={member.userId}
                       name={personLabel(member)}
@@ -533,11 +593,20 @@ function MemberList({
           </li>
         ))}
       </ul>
+      {candidates.length > 0 ? (
+        <Button
+          variant="ghost"
+          className="h-10 self-start px-2"
+          onClick={() => setIsHandingOver(true)}
+        >
+          <Crown />
+          Předat správcovství…
+        </Button>
+      ) : null}
       <TransferAdminDialog
-        memberName={handingTo ? personLabel(handingTo) : null}
-        onOpenChange={(isOpen) => {
-          if (!isOpen) setHandingTo(null)
-        }}
+        candidates={candidates}
+        isOpen={isHandingOver}
+        onOpenChange={setIsHandingOver}
         isPending={transfer.isPending}
         onConfirm={confirm}
       />
@@ -598,7 +667,7 @@ function BlockedList({ groupId, blocked }: { groupId: string; blocked: GroupMemb
             {blocked.map((entry) => (
               <li
                 key={entry.userId}
-                className="border-b border-border py-3"
+                className="py-3"
               >
                 <PersonRow
                   name={entry.nickname}
@@ -638,3 +707,11 @@ const formatBlockedSince = (since: Date, now: Date = new Date()): string => {
     timeZone: "Europe/Prague",
   })
 }
+
+/** „Do skupiny se přidají 2 lidé.“ with the Czech plural (review #704). */
+export const joinCountSentence = (count: number): string =>
+  count === 1
+    ? "Do skupiny se přidá 1 člověk."
+    : count >= 2 && count <= 4
+      ? `Do skupiny se přidají ${count} lidé.`
+      : `Do skupiny se přidá ${count} lidí.`

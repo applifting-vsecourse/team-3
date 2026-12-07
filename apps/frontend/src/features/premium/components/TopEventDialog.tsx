@@ -4,6 +4,7 @@ import { Loader2, RefreshCw, TrendingUp } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
+import { PlusOffer } from "@/components/PlusOffer/PlusOffer"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -19,6 +20,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { apiErrorCode } from "@/lib/api-client"
+import { peopleLabel } from "@/lib/occupancy"
 
 import {
   plansQueryOptions,
@@ -30,6 +32,7 @@ import {
   formatPrice,
   formatToppingEnd,
   PRODUCT_SEARCH,
+  promotionWhoSentence,
   refillSentence,
   TOPPING_WHERE,
   toppingDaysLabel,
@@ -64,8 +67,8 @@ type TopEventDialogProps = {
 /**
  * „Zviditelnit akci“ (#69, #104, PO 29. 11.): only on the event's detail, only for its organizer
  * (the page decides). One button, one dialog with two tabs, so promoting never becomes a second
- * big call to action: „Propagovat“ (shown to the people with the same interest near, #104) and
- * „Topovat“ (on top of the list, #69). An event missing people opens on „Propagovat“. Topping: with a topping left „Použít 1 ze 3 topování? Akce
+ * big call to action: „Promovat“ (shown to the people with the same interest near, #104) and
+ * „Topovat“ (on top of the list, #69). An event missing people opens on „Promovat“. Topping: with a topping left „Použít 1 ze 3 topování? Akce
  * bude nahoře do …“ and Potvrdit / Zrušit; without one the way to Plus or to one topping,
  * whose payment comes back here with the dialog open. The kit's Dialog keeps the focus inside
  * and gives it back to the button.
@@ -81,31 +84,48 @@ export function TopEventDialog({
   initialTab,
 }: TopEventDialogProps) {
   const defaultTab: VisibilityTab = initialTab ?? (missingToMin > 0 ? "promotion" : "topping")
+  // N26: people missing and nothing bought yet — the button is an offer card in the panel, with
+  // what the promotion (the dialog's first tab then) does
+  const isOffer = missingToMin > 0 && !isPromoted
+  const plans = useQuery({ ...plansQueryOptions(), enabled: isOffer })
+  const trigger = (
+    <DialogTrigger asChild>
+      <Button
+        variant={isOffer ? "default" : "outline"}
+        size="lg"
+        className={isOffer ? "h-11" : "self-start"}
+      >
+        <TrendingUp aria-hidden />
+        {isPromoted ? "Zviditelnit akci · Topováno" : "Zviditelnit akci"}
+      </Button>
+    </DialogTrigger>
+  )
   const tabs: { value: VisibilityTab; label: string }[] =
     defaultTab === "promotion"
       ? [
-          { value: "promotion", label: "Propagovat" },
+          { value: "promotion", label: "Promovat" },
           { value: "topping", label: "Topovat" },
         ]
       : [
           { value: "topping", label: "Topovat" },
-          { value: "promotion", label: "Propagovat" },
+          { value: "promotion", label: "Promovat" },
         ]
   return (
     <Dialog
       open={isOpen}
       onOpenChange={onOpenChange}
     >
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="lg"
-          className="self-start"
+      {isOffer ? (
+        <PlusOffer
+          icon={TrendingUp}
+          title={`Chybí ${peopleLabel(missingToMin)} do minima`}
+          actions={trigger}
         >
-          <TrendingUp aria-hidden />
-          {isPromoted ? "Zviditelnit akci · Topováno" : "Zviditelnit akci"}
-        </Button>
-      </DialogTrigger>
+          {plans.data ? `${promotionWhoSentence(plans.data.promotionRadiusKm)}.` : null}
+        </PlusOffer>
+      ) : (
+        trigger
+      )}
       <DialogContent className="border-card-border bg-card">
         {isOpen ? (
           <Tabs

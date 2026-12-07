@@ -288,7 +288,7 @@ function EventsPage() {
             isMotifAboveTabs
             title={title}
             // a signed-in user's way to found one, as „Založit skupinu“ on /skupiny (PO 26. 11.)
-            action={session.user ? <CreateEventButton /> : undefined}
+            action={session.user ? <CreateEventButton placement="band" /> : undefined}
             description={`${
               area
                 ? `${which} akce ve výřezu mapy${order}.`
@@ -485,6 +485,10 @@ function EventsPage() {
                 />
               ) : null}
 
+              {/* N19: a phone floats „Založit akci“ bottom right, out of the way of an open preview */}
+              {session.user && !(selectedEvent && !isDesktop) ? (
+                <CreateEventButton placement="floating" />
+              ) : null}
               {isListExpanded ? (
                 // Figma: Map action „Mapa“ over the pulled-up list
                 <Button

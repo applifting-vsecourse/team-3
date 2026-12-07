@@ -30,8 +30,10 @@ export const ROUTES = {
   partners: "/partaci",
   // the centre of upozornění on a phone (#86, Figma C-07); on desktop the bell opens a panel
   notifications: "/upozorneni",
-  // the superadmin's „Správa HobbyHubu“ (PO 26. 11.): deactivated events, blocked users
+  // the superadmin's „Správa HobbyHubu“ (PO 26. 11.): its tabs Nahlášení, Akce a lidé and Statistiky (#353)
   admin: "/sprava",
+  adminDirectory: "/sprava/akce-a-lide",
+  adminStats: "/sprava/statistiky",
   login: "/login",
   signup: "/signup",
   onboarding: "/vitej",
