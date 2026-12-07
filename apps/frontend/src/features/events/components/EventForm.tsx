@@ -515,10 +515,11 @@ export function EventForm({
   })
   const endHint = nextDayEndHint(watchedDay, watchedStart, watchedEnd)
   const priceKind = useWatch({ control: form.control, name: "priceKind" })
-  // what the API tells the participants of (#177, #543): the time, the place, the price
+  // what the API tells the participants of (#177, #543): the time, the place, the price — the
+  // locality alone too, the API takes it for a new place (`summarizeChange`)
   const { dirtyFields } = form.formState
   const isNewsForParticipants = (
-    ["day", "start", "end", "address", "place", "priceKind", "price"] as const
+    ["day", "start", "end", "address", "place", "localityId", "priceKind", "price"] as const
   ).some((name) => dirtyFields[name] === true || typeof dirtyFields[name] === "object")
   // a members-only event never shows in the lists a topping lifts (review #599)
   const visibility = useWatch({ control: form.control, name: "visibility" })

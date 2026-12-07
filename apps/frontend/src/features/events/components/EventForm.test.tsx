@@ -1520,6 +1520,17 @@ describe("EventForm", () => {
       expect(screen.getByText(notice)).toBeInTheDocument()
     })
 
+    it("a new locality alone says so too: the API writes of a new place (QA-A043, review #704)", async () => {
+      renderForm({ mode: "edit", initialValues: existing, approvedCount: 4 })
+      const notice = "Přihlášení (4) dostanou o změně upozornění."
+
+      await userEvent.click(screen.getByRole("button", { name: /^Změnit lokalitu/ }))
+      await pick("Lokalita *", "Hledat lokalitu", "Louny")
+
+      expect(addressField()).toHaveValue(existing.address)
+      expect(screen.getByText(notice)).toBeInTheDocument()
+    })
+
     it("keeps the activity and the way of joining, and saves instead of publishing", () => {
       renderForm({ mode: "edit", initialValues: existing, approvedCount: 4 })
 
