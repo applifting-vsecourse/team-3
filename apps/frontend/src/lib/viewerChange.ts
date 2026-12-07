@@ -19,7 +19,7 @@ export function announceViewerChange(): void {
   channel.close()
 }
 
-const viewerIdOf = (data: unknown): string | null =>
+export const viewerIdOf = (data: unknown): string | null =>
   (data as { user?: { id?: string } } | null | undefined)?.user?.id ?? null
 
 /**

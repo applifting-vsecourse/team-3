@@ -370,6 +370,22 @@ describe('composeMessage', () => {
     });
   });
 
+  it('a freed place on an event with approval asks for a request, the organizer decides (#455)', () => {
+    const message = composeMessage(
+      { type: 'place-freed', eventId: 'e1' },
+      context({ event: { ...event, approvalMode: 'approval' }, person: null }),
+    );
+
+    expect(message.email.paragraphs[1]).toBe(
+      'Pošli žádost o účast, rozhodne organizátor.',
+    );
+    expect(textOf(message)).not.toContain('první');
+    expect(message.email.action).toEqual({
+      label: 'Poslat žádost',
+      url: 'https://hobbyhub.example/akce/e1',
+    });
+  });
+
   it('a cancellation without a stored reason has no quote', () => {
     const message = composeMessage(
       { type: 'event-cancelled', eventId: 'e1' },

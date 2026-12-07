@@ -26,6 +26,8 @@ export type NotifiedEvent = {
   organizerId: string;
   /** The organizer wants an e-mail for each sign-up to the open event (#86). */
   emailOnJoin: boolean;
+  /** With approval a freed place goes by the organizer's decision, not to who is first (#455). */
+  approvalMode?: 'open' | 'approval';
 };
 
 /** What the e-mail of a group announcement needs to know of it (#194). */

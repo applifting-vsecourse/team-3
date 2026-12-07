@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
 import { render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { router } from "@/app/router"
@@ -142,6 +143,8 @@ describe("the invite's landing on the inviter's profile (#554)", () => {
   it("someone else's code on this profile: the ordinary visitor's profile", async () => {
     await open(`/uzivatele/u9?pozvanka=${OTHER}`, false)
 
+    // Kam jde is in the tab Akce (N46)
+    await userEvent.click(await screen.findByRole("tab", { name: "Akce" }))
     expect(await screen.findByText("Kam chodí, vidí jen přátelé.")).toBeInTheDocument()
     expect(screen.queryByTestId("invite-wall-placeholders")).not.toBeInTheDocument()
   })
@@ -149,6 +152,7 @@ describe("the invite's landing on the inviter's profile (#554)", () => {
   it("a malformed code in the address is dropped, never looked up", async () => {
     const app = await open("/uzivatele/u9?pozvanka=nope", false)
 
+    await userEvent.click(await screen.findByRole("tab", { name: "Akce" }))
     expect(await screen.findByText("Kam chodí, vidí jen přátelé.")).toBeInTheDocument()
     expect(app.state.location.search).toEqual({})
     expect(urls().some((url) => url.includes("/invites/"))).toBe(false)
