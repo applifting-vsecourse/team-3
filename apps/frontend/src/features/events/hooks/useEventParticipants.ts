@@ -7,8 +7,10 @@ export function useEventParticipants(
   eventId: string,
   viewerId: string | null | undefined,
   isOrganizer: boolean,
+  /** Over or cancelled: asked once, not every 10 s (QA-A089). */
+  isFinal = false,
 ) {
-  const query = useQuery(eventParticipantsQueryOptions(eventId, viewerId, isOrganizer))
+  const query = useQuery(eventParticipantsQueryOptions(eventId, viewerId, isOrganizer, isFinal))
   return {
     participants: query.data?.participants,
     requests: query.data?.requests,

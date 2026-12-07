@@ -648,7 +648,15 @@ function RateLink({ eventId, stars }: { eventId: string; stars: number | null })
         to={ROUTES.rateEvent}
         params={{ eventId }}
       >
-        {stars === null ? "Ohodnotit akci" : `Tvoje hodnocení ★ ${stars} · Upravit`}
+        {stars === null ? (
+          "Ohodnotit akci"
+        ) : (
+          // the star is read „4 z 5 hvězd“, not „černá hvězda 4“ (QA-A142, as StarsShown)
+          <>
+            Tvoje hodnocení <span aria-hidden>★ {stars}</span>
+            <span className="sr-only">{stars} z 5 hvězd</span> · Upravit
+          </>
+        )}
       </Link>
     </Button>
   )

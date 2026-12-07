@@ -4,6 +4,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { z } from "zod"
 
 import { ROUTES } from "@/app/routes"
+import { Seo } from "@/components/Seo"
 import { authKeys } from "@/lib/auth-keys"
 import { defaultLocalityQueryOptions } from "@/lib/catalog/defaultLocality"
 import { forgetLocality } from "@/lib/catalog/rememberedLocality"
@@ -101,6 +102,8 @@ function OnboardingPage() {
 
   return (
     <>
+      {/* its own title, so a screen reader hears where it landed after signing up (QA-A190) */}
+      <Seo title="Vítej" />
       <OnboardingWizard
         key={viewerId}
         viewerId={viewerId}

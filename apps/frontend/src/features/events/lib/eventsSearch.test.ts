@@ -84,6 +84,11 @@ describe("eventsSearchSchema", () => {
       }),
     ).toEqual({})
   })
+
+  it("drops a day that isn't in the calendar, as the API would refuse it (QA-A152)", () => {
+    expect(eventsSearchSchema.parse({ od: "2026-02-30", do: "2026-13-01" })).toEqual({})
+    expect(eventsSearchSchema.parse({ od: "2028-02-29" })).toEqual({ od: "2028-02-29" })
+  })
 })
 
 describe("toEventFilters", () => {
