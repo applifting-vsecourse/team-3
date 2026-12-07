@@ -389,18 +389,23 @@ describe('seedDatabase', () => {
       expect(logged()).not.toContain(stagingConfig.superadminEmail);
     });
 
-    it('omits provider error details when account creation fails', async () => {
+    it('when account creation fails, logs the error and its code without the message (review #614)', async () => {
       jest
         .mocked(ensureUser)
         .mockRejectedValue(
-          new Error(`Account error: ${stagingConfig.superadminEmail}`),
+          Object.assign(
+            new Error(`Account error: ${stagingConfig.superadminEmail}`),
+            { code: 'EAUTH' },
+          ),
         );
 
       await inProduction(() => seedDatabase(prisma, stagingConfig, auth));
 
       expect(console.error).toHaveBeenCalledWith(
         expect.stringContaining('Superadmin could not be created'),
+        expect.objectContaining({ error: 'Error', code: 'EAUTH' }),
       );
+      expect(logged()).not.toContain(stagingConfig.superadminEmail);
     });
 
     it('without SMTP: no superadmin, and the log says why', async () => {

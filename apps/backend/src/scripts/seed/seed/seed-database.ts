@@ -1,5 +1,6 @@
 import { randomBytes } from 'crypto';
 import { sendsRealEmail } from '@/core/email/simulated-inbox/simulated-inbox-enabled';
+import { errorDetails } from '@/core/logging/error-details';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { DEMO_PASSWORD } from '@/scripts/seed/data/demo-data';
 import { passwordProblem } from '@/shared/auth/domain/password-policy';
@@ -174,7 +175,7 @@ export const seedDatabase = async (
     } catch (error) {
       console.error(
         'Superadmin could not be created — check SUPERADMIN_EMAIL (and SUPERADMIN_PASSWORD locally: min. 10 characters, a letter and a digit). Continuing with the rest of the seed.',
-        ...(process.env.NODE_ENV === 'production' ? [] : [error]),
+        process.env.NODE_ENV === 'production' ? errorDetails(error) : error,
       );
     }
   }

@@ -1,3 +1,4 @@
+import { errorDetails } from '@/core/logging/error-details';
 import { NestFactory } from '@nestjs/core';
 import { SeedModule } from './seed.module';
 import { SeedService } from './seed.service';
@@ -11,7 +12,7 @@ async function main() {
   } catch (error) {
     console.error(
       'Error seeding data',
-      ...(process.env.NODE_ENV === 'production' ? [] : [error]),
+      process.env.NODE_ENV === 'production' ? errorDetails(error) : error,
     );
     process.exit(1);
   } finally {

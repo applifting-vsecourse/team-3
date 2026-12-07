@@ -1,3 +1,4 @@
+import { errorDetails } from '@/core/logging/error-details';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { BetterAuth } from '@/shared/auth/providers/better-auth.provider';
 import { Config } from '@/shared/config/config.service';
@@ -22,7 +23,7 @@ export class SeedService {
     } catch (error) {
       console.error(
         'Error seeding data',
-        ...(process.env.NODE_ENV === 'production' ? [] : [error]),
+        process.env.NODE_ENV === 'production' ? errorDetails(error) : error,
       );
       process.exit(1);
     }
