@@ -6,6 +6,12 @@ import {
   BlockState,
   UserModerationDecision,
 } from '@/modules/admin/domain/user-moderation';
+import {
+  BLOCKED_ORGANIZER_REASON,
+  groupHolds,
+  lockGroups,
+  restoreUnlessHeld,
+} from '@/modules/admin/repositories/event-holds';
 import { closeOpenReports } from '@/modules/admin/repositories/report-resolution';
 import {
   refundEventPromotions,
@@ -26,8 +32,7 @@ type EndedEvents = {
 /** A block that happened, with the upcoming events it ended. */
 export type BlockResult = UserModerationDecision & Partial<EndedEvents>;
 
-/** The reason a blocked organizer's event carries in the history and in „Správa“. */
-export const BLOCKED_ORGANIZER_REASON = 'Organizátor je zablokovaný:';
+export { BLOCKED_ORGANIZER_REASON };
 
 /**
  * Blocking and unblocking users (PO 26. 11., B-063), each in one transaction under a row
@@ -228,6 +233,9 @@ export class UserModerationRepository {
     decide: Decide,
   ): Promise<UserModerationDecision | null> {
     return this.prisma.$transaction(async (tx) => {
+      // the groups of the events it hid before the user: restoring a group locks them in this
+      // order (review #706)
+      await lockGroups(tx, await this.groupsOfDeactivated(tx, userId));
       await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
       const user = await tx.user.findUnique({
         where: { id: userId },
@@ -267,9 +275,32 @@ export class UserModerationRepository {
     });
   }
 
+  /** The groups of the events the user's block still keeps hidden. */
+  private async groupsOfDeactivated(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<(string | null)[]> {
+    const hidden = await tx.moderationAction.findMany({
+      where: {
+        type: 'hide_event',
+        revertedAt: null,
+        parent: { type: 'block_user', targetId: userId, revertedAt: null },
+      },
+      select: { targetId: true },
+    });
+    if (hidden.length === 0) return [];
+    const events = await tx.event.findMany({
+      where: { id: { in: hidden.map(({ targetId }) => targetId) } },
+      select: { groupId: true },
+    });
+    return events.map(({ groupId }) => groupId);
+  }
+
   /**
    * The events „Jen deaktivovat“ hid with the block come back with the unblocking (#71): those
-   * still hidden by it and not restored by hand meanwhile. A cancelled one stays cancelled.
+   * still hidden by it and not restored by hand meanwhile. A cancelled one stays cancelled. One
+   * whose group the superadmin deactivated meanwhile stays hidden and comes back with the group
+   * (review #706): its `hide_event` moves under the group's.
    */
   private async restoreDeactivated(
     tx: Prisma.TransactionClient,
@@ -287,17 +318,22 @@ export class UserModerationRepository {
       select: { id: true, targetId: true },
     });
     if (hidden.length === 0) return;
-    await tx.event.updateMany({
-      where: {
-        id: { in: hidden.map(({ targetId }) => targetId) },
-        status: 'hidden',
-      },
-      data: { status: 'published' },
+    const events = await tx.event.findMany({
+      where: { id: { in: hidden.map(({ targetId }) => targetId) } },
+      select: { id: true, groupId: true },
     });
-    await tx.moderationAction.updateMany({
-      where: { id: { in: hidden.map(({ id }) => id) } },
-      data: { revertedAt: now, revertedById: adminId },
-    });
+    // locked already, but for an event a group's restoring moved under the block meanwhile
+    await lockGroups(
+      tx,
+      events.map(({ groupId }) => groupId),
+    );
+    await restoreUnlessHeld(
+      tx,
+      hidden,
+      await groupHolds(tx, events),
+      adminId,
+      now,
+    );
   }
 
   /**

@@ -67,7 +67,7 @@ export function useEventCopy(
   const fallback: CopyFallback | null =
     sourceGroupId === undefined || !isGroupKnown || groupToOpen !== undefined
       ? null
-      : groupQuery.data?.status === "inactive"
+      : groupQuery.data !== undefined && groupQuery.data.status !== "active"
         ? "inactive"
         : "notAdmin"
   const copied = event && isGroupKnown && !groupToOpen ? event : undefined

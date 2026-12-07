@@ -592,7 +592,7 @@ describe('Czech wording', () => {
     });
     expect(email.links).toEqual([
       {
-        label: 'Propagovat akci',
+        label: 'Promovat akci',
         url: 'https://hobbyhub.test/akce/event-1?propagovat=1',
       },
       {
@@ -636,7 +636,7 @@ describe('Czech wording', () => {
     );
     expect(email.action.label).toBe('Sdílet odkaz');
     expect(email.links?.map((link) => link.label)).toEqual([
-      'Propagovat akci',
+      'Promovat akci',
       'Zrušit akci',
     ]);
   });
@@ -681,7 +681,7 @@ describe('Czech wording', () => {
       true,
     );
     expect(email.links?.map((link) => link.label)).toEqual([
-      'Propagovat akci',
+      'Promovat akci',
       'Topovat akci',
       'Zrušit akci',
     ]);

@@ -71,7 +71,7 @@ describe("PlanSection in Můj profil (#354)", () => {
     await renderSection()
 
     expect(
-      await screen.findByText("Žádná propagace ti nezbývá. Doplní se 1. 12. 2026 na 1."),
+      await screen.findByText("Žádné promování ti nezbývá. Doplní se 1. 12. 2026 na 1."),
     ).toBeVisible()
   })
 

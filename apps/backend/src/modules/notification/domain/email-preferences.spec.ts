@@ -50,7 +50,7 @@ describe('which switch decides an e-mail (PO-13)', () => {
     ['group-announcement', 'emailMessages'],
     // QA-A062: the organizer's word about the next event
     ['event-repeated', 'emailMessages'],
-    // #104: its own switch, „Propagované akce v okolí“ isn't news of an event I go to
+    // #104: its own switch, „Promované akce v okolí“ isn't news of an event I go to
     ['event-promoted', 'emailRecommendations'],
   ])('%s → %s', (type, group) => {
     expect(emailGroupOf(type)).toBe(group);

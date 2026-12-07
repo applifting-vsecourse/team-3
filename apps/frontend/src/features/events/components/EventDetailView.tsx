@@ -269,6 +269,12 @@ export function EventDetailView({
           Zmizela z výpisu, mapy, úvodní stránky i z Moje akce. Vidíš ji jen ty jako správce
           HobbyHubu, ostatním se na odkazu ukáže, že akce není dostupná.
         </p>
+        {event.hiddenWithGroup ? (
+          <p>
+            Deaktivovaná je i její skupina, takže akci teď obnovit nejde. Skupinu obnovíš v historii
+            zásahů.
+          </p>
+        ) : null}
       </AlertDescription>
     </Alert>
   ) : null

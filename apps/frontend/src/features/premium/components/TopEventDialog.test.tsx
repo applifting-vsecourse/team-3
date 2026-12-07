@@ -237,7 +237,7 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
     })
     await renderDialog({ isInitiallyOpen: true, initialTab: "promotion" })
 
-    expect(await screen.findByText("Propagaci se nepodařilo načíst")).toBeInTheDocument()
+    expect(await screen.findByText("Promování se nepodařilo načíst")).toBeInTheDocument()
     // the dialog's cross and the footer's own button, as on the topping's tab
     expect(screen.getAllByRole("button", { name: "Zavřít" })).toHaveLength(2)
     expect(screen.getByRole("button", { name: "Zkusit znovu" })).toBeInTheDocument()
@@ -277,16 +277,16 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
   })
 })
 
-describe("TopEventDialog: propagace (#104, US-15)", () => {
-  it("an event missing people opens on „Propagovat“: why, to whom, until when", async () => {
+describe("TopEventDialog: promování (#104, US-15)", () => {
+  it("an event missing people opens on „Promovat“: why, to whom, until when", async () => {
     await renderDialog({ isInitiallyOpen: true, missingToMin: 2 })
 
-    const dialog = await screen.findByRole("dialog", { name: "Použít tvoji poslední propagaci?" })
+    const dialog = await screen.findByRole("dialog", { name: "Použít tvoje poslední promování?" })
     expect(
-      within(dialog).getByRole("tab", { name: "Propagovat", selected: true }),
+      within(dialog).getByRole("tab", { name: "Promovat", selected: true }),
     ).toBeInTheDocument()
     expect(dialog).toHaveAccessibleDescription(
-      "Akci chybí 2 lidé. Ukážeme ji se štítkem „Propagováno“ lidem, kteří mají její aktivitu v zájmech a bydlí do 25 km, a jednou jim o ní dáme vědět. Akce bude propagovaná do 2. 12. v 11:00.",
+      "Akci chybí 2 lidé. Ukážeme ji se štítkem „Promováno“ lidem, kteří mají její aktivitu v zájmech a bydlí do 25 km, a jednou jim o ní dáme vědět. Akce bude promovaná do 2. 12. v 11:00.",
     )
     // one button opened it: topping is the other tab, not a second call to action
     expect(within(dialog).getByRole("tab", { name: "Topovat" })).toBeInTheDocument()
@@ -304,15 +304,15 @@ describe("TopEventDialog: propagace (#104, US-15)", () => {
   it("an event that has its people opens on topping, promoting is one tab away", async () => {
     await renderDialog({ isInitiallyOpen: true })
 
-    const tab = await screen.findByRole("tab", { name: "Propagovat" })
+    const tab = await screen.findByRole("tab", { name: "Promovat" })
     expect(tab).toHaveAttribute("aria-selected", "false")
     await userEvent.click(tab)
     expect(
-      await screen.findByRole("dialog", { name: "Použít tvoji poslední propagaci?" }),
+      await screen.findByRole("dialog", { name: "Použít tvoje poslední promování?" }),
     ).toBeInTheDocument()
   })
 
-  it("Propagovat promotes, says until when and closes", async () => {
+  it("Promovat promotes, says until when and closes", async () => {
     api.post.mockReturnValue(
       answer({
         recommendedUntil: "2026-12-02T10:00:00.000Z",
@@ -323,11 +323,11 @@ describe("TopEventDialog: propagace (#104, US-15)", () => {
     const onChange = vi.fn()
     await renderDialog({ isInitiallyOpen: true, missingToMin: 1, onChange })
 
-    await userEvent.click(await screen.findByRole("button", { name: "Propagovat" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Promovat" }))
 
     expect(api.post).toHaveBeenCalledWith("events/e1/promotion")
     await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Akce je propagovaná do 2. 12. v 11:00."),
+      expect(toast.success).toHaveBeenCalledWith("Akce je promovaná do 2. 12. v 11:00."),
     )
     expect(onChange).toHaveBeenLastCalledWith(false)
   })
@@ -336,7 +336,7 @@ describe("TopEventDialog: propagace (#104, US-15)", () => {
     promotionAnswer = () => answer(promotionState({ promotions: balance(0), plan: "free" }))
     await renderDialog({ isInitiallyOpen: true, missingToMin: 3 })
 
-    const buy = await screen.findByRole("link", { name: /Koupit 1 propagaci · 99\sKč/ })
+    const buy = await screen.findByRole("link", { name: /Koupit 1 promování · 99\sKč/ })
     expect(buy).toHaveAttribute("href", "/platba?produkt=propagace&akce=e1")
     expect(screen.getByRole("link", { name: /Pořídit Plus/ })).toHaveAttribute(
       "href",
@@ -356,10 +356,10 @@ describe("TopEventDialog: propagace (#104, US-15)", () => {
     await renderDialog({ isInitiallyOpen: true, missingToMin: 1 })
 
     expect(
-      await screen.findByRole("dialog", { name: "Akce je propagovaná" }),
+      await screen.findByRole("dialog", { name: "Akce je promovaná" }),
     ).toHaveAccessibleDescription(
-      "Lidé se stejným zájmem v okolí ji vidí se štítkem „Propagováno“ do 2. 12. v 11:00.",
+      "Lidé se stejným zájmem v okolí ji vidí se štítkem „Promováno“ do 2. 12. v 11:00.",
     )
-    expect(screen.queryByRole("button", { name: "Propagovat" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Promovat" })).not.toBeInTheDocument()
   })
 })

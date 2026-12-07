@@ -85,7 +85,7 @@ describe('PromotionNotificationService (#104)', () => {
     ]);
     expect(email.sendEmail).toHaveBeenCalledWith(
       'u1@x.cz',
-      'Propagovaná akce podle tvých zájmů kousek od tebe: Volejbal na Ladronce',
+      'Promovaná akce podle tvých zájmů kousek od tebe: Volejbal na Ladronce',
       '<html>mail</html>',
       // a commercial message: one click turns these off (QA-A059, § 7 of 480/2004)
       {

@@ -50,6 +50,7 @@ const created: EventDetailView = {
   canEdit: true,
   canModerate: false,
   hiddenReason: null,
+  hiddenWithGroup: false,
   saved: false,
 };
 
