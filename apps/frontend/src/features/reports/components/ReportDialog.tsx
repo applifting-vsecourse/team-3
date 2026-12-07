@@ -39,7 +39,7 @@ import { REPORT_NOTE_MAX_LENGTH, useReport } from "@/features/reports/api/report
 export const REPORT_THANKS = "Díky, podíváme se na to. Nahlášený se nedozví, kdo to nahlásil."
 
 /** A second report while the first is open (#67): nothing new is written, nothing to thank for. */
-export const REPORT_ALREADY = "Už jsi to nahlásil(a), superadmin se tím zabývá."
+export const REPORT_ALREADY = "Nahlášení už máme, správce HobbyHubu se jím zabývá."
 
 const starsLabel = ({ stars, organizerStars }: NonNullable<ReportDialogProps["stars"]>) =>
   (organizerStars ?? null) === null
@@ -100,7 +100,7 @@ type ReportDialogProps = {
  * profile or a group's page, or beside a rating's comment, then one dialog for all of them with the reason (Spam nebo podvod / Nevhodný obsah / Nebezpečné chování / Něco
  * jiného), an optional note and „Odeslat“. Once sent, the dialog says thanks and that the
  * reported won't learn who it was; a second report of the same target while the first is open
- * says the superadmin is on it already (#67).
+ * says the HobbyHub admin is on it already (#67).
  */
 export function ReportDialog({
   targetType,

@@ -13,6 +13,10 @@ import { cn } from "@/lib/utils"
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
 import { EventPhoto } from "@/features/events/components/EventPhoto"
 import {
+  SaveEventToggle,
+  type SaveEventToggleProps,
+} from "@/features/events/components/SaveEventToggle"
+import {
   capacityStatus,
   eventDateParts,
   formatEventStart,
@@ -70,6 +74,8 @@ type EventCardProps = {
    * the landing page, the group's own page) it would be a new story for the PO.
    */
   isGroupShown?: boolean
+  /** The bookmark, from `CardSave` (#80): only where Figma has it, for a signed-in viewer. */
+  save?: SaveEventToggleProps | null
   className?: string
 }
 
@@ -95,6 +101,7 @@ export function EventCard({
   summary,
   distanceKm,
   isGroupShown = false,
+  save,
   className,
 }: EventCardProps) {
   const isCancelled = event.status === "cancelled"
@@ -168,6 +175,7 @@ export function EventCard({
         <Title
           className={cn(
             "line-clamp-2 wrap-anywhere",
+            save && "pr-9",
             {
               row: "type-row-title",
               grid: "type-card-title",
@@ -185,11 +193,25 @@ export function EventCard({
         </Title>
         {/* the sticker on the photo is hidden with it: here it is said */}
         {role === "approved" ? <span className="sr-only">Jdu</span> : null}
+        {/* the bookmark (#80, Figma Karta akce/Záložka): top right in the content, never on the
+            photo; after the title in the DOM, beside the link and not in it. Its negative margins
+            let the lines below start beside it, which leave it room on the right */}
+        {save ? (
+          <SaveEventToggle
+            {...save}
+            placement="card"
+            label={`Uložit akci ${event.title}`}
+            className={cn(
+              "order-first -mt-2 -mr-2 self-end",
+              { row: "-mb-9", grid: "-mb-10", responsive: "-mb-9 md:-mb-10" }[variant],
+            )}
+          />
+        ) : null}
         {/* above the title on screen, as the detail's band has it (#348); right after it in the
             DOM, so a screen reader hears the title first and the activity next (review #397) */}
         <ActivityLine
           activity={event.activity}
-          className="order-first"
+          className={cn("order-first", save && "pr-9")}
         />
         {event.group && isGroupShown ? (
           <p className="flex min-w-0 items-center gap-1 text-caption font-semibold text-secondary-foreground md:text-sm">

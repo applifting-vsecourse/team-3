@@ -16,6 +16,7 @@ import { isSuperadmin } from "@/features/admin/api/adminApi"
 import { useBlockUser } from "@/features/admin/hooks/useModerateUser"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
+import { CardSave } from "@/features/events/components/CardSave"
 import { EventCard } from "@/features/events/components/EventCard"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
 import { ReasonDialog } from "@/features/events/components/ReasonDialog"
@@ -104,11 +105,16 @@ function PublicUserPage() {
           error={query.error ?? undefined}
           onRetry={() => void query.refetch()}
           renderOrganizedEvent={(event) => (
-            <PastEventCard
-              event={event}
-              // a visitor's own rating isn't part of the public profile: the event's average instead
-              detail={ratingSummaryLabel(event.rating)}
-            />
+            <CardSave event={event}>
+              {(save) => (
+                <PastEventCard
+                  event={event}
+                  // a visitor's own rating isn't part of the public profile: the event's average instead
+                  detail={ratingSummaryLabel(event.rating)}
+                  save={save}
+                />
+              )}
+            </CardSave>
           )}
           bandAction={
             // a visitor who came through the invite has the wall's way to sign up instead
@@ -202,12 +208,17 @@ function PublicUserPage() {
           renderUpcomingEvent={(event) => (
             // Figma B-07f, B-07fd: the row card (Foto řádek) in its column, also on desktop — the
             // occupancy on it, not the viewer's place
-            <EventCard
-              event={event}
-              variant="row"
-              isGroupShown
-              titleAs="h3"
-            />
+            <CardSave event={event}>
+              {(save) => (
+                <EventCard
+                  event={event}
+                  variant="row"
+                  isGroupShown
+                  titleAs="h3"
+                  save={save}
+                />
+              )}
+            </CardSave>
           )}
         />
       </main>

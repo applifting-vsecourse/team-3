@@ -398,6 +398,11 @@ export class EventsService {
     };
   }
 
+  /** The ids of the events the user saved, for the cards' bookmark (#80). */
+  async getSavedEventIds(userId: string): Promise<string[]> {
+    return this.eventRepository.findSavedEventIds(userId);
+  }
+
   /**
    * A tab of „Moje akce“ (B-035), soonest first. Personal lists stay short;
    * the limit only bounds the query.

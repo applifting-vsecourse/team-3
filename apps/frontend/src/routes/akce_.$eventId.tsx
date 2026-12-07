@@ -42,7 +42,7 @@ import {
   useLeaveWaitlist,
 } from "@/features/events/hooks/useParticipation"
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
-import { useSaveEvent } from "@/features/events/hooks/useSaveEvent"
+import { announceSaved, useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
 import { isEventNoIndex, isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
@@ -177,12 +177,7 @@ function EventDetailPage() {
                     isPending: saveEvent.isPending,
                     onSavedChange: (shouldSave) =>
                       saveEvent.mutate(shouldSave, {
-                        onSuccess: (updated) =>
-                          updated.saved
-                            ? toast.success("Akce je uložená.", {
-                                description: "Najdeš ji v Moje › Akce › Uložené.",
-                              })
-                            : toast.success("Akce už není mezi uloženými."),
+                        onSuccess: (updated) => announceSaved(updated.saved),
                         // the API's 409 says why, in Czech (e.g. „Zrušenou akci uložit nejde.“)
                         onError: (saveError) => toast.error(saveError.message),
                       }),

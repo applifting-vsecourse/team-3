@@ -229,6 +229,11 @@ describe('AccountService.delete (B-080, #64)', () => {
       eventId: 'e7',
       participantId: 'u1',
     });
+    // and their waitlists, as after leaving the event
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'place-freed',
+      eventId: 'e7',
+    });
   });
 
   it('confirms a Google-only account by the phrase and a fresh sign-in', async () => {

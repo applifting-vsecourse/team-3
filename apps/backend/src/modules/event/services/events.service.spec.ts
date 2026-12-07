@@ -2882,6 +2882,7 @@ describe('EventsService notifications (#177)', () => {
     repository.cancelEvent.mockResolvedValue(true);
     // the real service: the event and its audience load, the mail provider fails
     const notificationRepository = mock<NotificationRepository>();
+    notificationRepository.findSaverIds.mockResolvedValue([]);
     notificationRepository.findEvent.mockResolvedValue({
       id: 'e1',
       title: 'Deskovky ve středu',
