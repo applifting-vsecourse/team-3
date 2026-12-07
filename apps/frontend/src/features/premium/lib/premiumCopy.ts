@@ -1,4 +1,9 @@
-import type { Plans, Product, ToppingBalance } from "@/features/premium/api/premiumSchemas"
+import type {
+  Plans,
+  PremiumStatus,
+  Product,
+  ToppingBalance,
+} from "@/features/premium/api/premiumSchemas"
 
 // The app's times are Prague's wherever the browser is (formatEvent.ts).
 const PRAGUE_TZ = "Europe/Prague"
@@ -185,3 +190,47 @@ export const dialogSearchFor = (
   (tab ?? (product === "promotion" ? "propagace" : "topovani")) === "propagace"
     ? { propagovat: 1 }
     : { topovat: 1 }
+
+/**
+ * After paying, what the purchase gave: „Plus máš do 7. 1. 2027. Zbývají 3 topování.“ The same
+ * words on /platba and in the HobbyHub Plus dialog.
+ */
+export const paidSentence = (product: Product, premium: PremiumStatus): string =>
+  isPlusProduct(product) && premium.plusValidUntil
+    ? `Plus máš do ${formatPlanDay(premium.plusValidUntil)}. ${toppingsLeftLabel(premium.toppings.total)}.`
+    : product === "promotion"
+      ? `${promotionsLeftLabel(premium.promotions.total)}.`
+      : `${toppingsLeftLabel(premium.toppings.total)}.`
+
+/** „1 propagace“ (or „1 propagaci“ as an object), „2 propagace“, „5 propagací“. */
+const promotionsCount = (count: number, one: "propagace" | "propagaci"): string =>
+  `${count} ${count === 1 ? one : count >= 2 && count <= 4 ? "propagace" : "propagací"}`
+
+/** Where the HobbyHub Plus dialog was opened from (Figma T-04): its first sentence follows it. */
+export type PlusDialogContext = "topping" | "promotion" | "membersOnly" | "partners"
+
+/**
+ * The dialog's first sentence by where it was opened (Figma T-04, Popis; [návrh] there): what
+ * Plus gives for the thing just tried.
+ */
+export const plusIntroSentence = (context: PlusDialogContext, plans: Plans): string => {
+  switch (context) {
+    case "topping":
+      return `S Plus máš ${plans.plusToppingsPerMonth} topování každý měsíc v ceně.`
+    case "promotion":
+      return `S Plus máš ${promotionsCount(plans.plusPromotionsPerMonth, "propagaci")} každý měsíc v ceně.`
+    case "membersOnly":
+      return "S Plus můžeš pořádat akce jen pro členy skupiny."
+    case "partners":
+      return `S Plus přidáš až ${plans.friendRequestsPerDay.plus} lidí denně místo ${plans.friendRequestsPerDay.free}.`
+  }
+}
+
+/** What Plus holds, as the dialog's card lists it (Figma T-04). */
+export const plusDialogPoints = (plans: Plans): string[] => [
+  `${plans.plusToppingsPerMonth} topování každý měsíc v ceně`,
+  `${promotionsCount(plans.plusPromotionsPerMonth, "propagace")} každý měsíc v ceně`,
+  "Akce skupiny jen pro členy",
+  `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka`,
+  `Další topování za ${formatPrice(plans.prices.topping)}, propagace za ${formatPrice(plans.prices.promotion)}`,
+]

@@ -1,9 +1,8 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import { Loader2, RefreshCw, TrendingUp } from "lucide-react"
 import { toast } from "sonner"
 
-import { ROUTES } from "@/app/routes"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,12 +23,11 @@ import {
   plansQueryOptions,
   toppingStateQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
-import type { ToppingState } from "@/features/premium/api/premiumSchemas"
+import type { Product, ToppingState } from "@/features/premium/api/premiumSchemas"
 import { useTopEvent } from "@/features/premium/hooks/usePremiumMutations"
 import {
   formatPrice,
   formatToppingEnd,
-  PRODUCT_SEARCH,
   refillSentence,
   TOPPING_WHERE,
   toppingDaysLabel,
@@ -37,7 +35,9 @@ import {
   toppingUntilSentence,
 } from "@/features/premium/lib/premiumCopy"
 
+import { PURCHASE_DIALOG_CLASS } from "./PlusDialog"
 import { PromoteEventBody } from "./PromoteEvent"
+import { PurchaseSteps, type PurchaseStep } from "./PurchaseSteps"
 
 /** The dialog's two services (#69, #104): on top of the list, or shown to the people it fits. */
 export type VisibilityTab = "topping" | "promotion"
@@ -106,7 +106,7 @@ export function TopEventDialog({
           {isPromoted ? "Zviditelnit akci · Topováno" : "Zviditelnit akci"}
         </Button>
       </DialogTrigger>
-      <DialogContent className="border-card-border bg-card">
+      <DialogContent className={PURCHASE_DIALOG_CLASS}>
         {isOpen ? (
           <Tabs
             defaultValue={defaultTab}
@@ -164,6 +164,22 @@ function TopEventBody({
   onDone: () => void
 }) {
   const state = useQuery(toppingStateQueryOptions(eventId, viewerId))
+  // buying inside the dialog (PO 7. 12.); after paying the state behind says what is true now
+  const [purchase, setPurchase] = useState<PurchaseStep | null>(null)
+
+  if (purchase) {
+    return (
+      <PurchaseSteps
+        viewerId={viewerId}
+        step={purchase}
+        onStepChange={setPurchase}
+        context="topping"
+        eventId={eventId}
+        continueLabel="Topovat akci"
+        onContinue={() => setPurchase(null)}
+      />
+    )
+  }
 
   if (state.isPending) {
     return (
@@ -234,8 +250,9 @@ function TopEventBody({
   }
   return (
     <BuyTopping
-      eventId={eventId}
       state={topping}
+      onBuy={(product) => setPurchase({ kind: "pay", product, back: null })}
+      onShowPlus={() => setPurchase({ kind: "offer", product: "plus" })}
     />
   )
 }
@@ -336,11 +353,19 @@ function Confirm({
 }
 
 /**
- * No topping left (PO 29. 11.): Plus with 3 a month, or one topping. Both go to the simulated
- * payment, which comes back to this event with the dialog open. Plus already running offers
- * only the single one and says when the month's 3 come back.
+ * No topping left (PO 29. 11.): Plus with 3 a month, or one topping. Both are paid for right
+ * here in the dialog (PO 7. 12.), „Co obsahuje Plus“ opens the offer in it too. Plus already
+ * running offers only the single one and says when the month's 3 come back.
  */
-function BuyTopping({ eventId, state }: { eventId: string; state: ToppingState }) {
+function BuyTopping({
+  state,
+  onBuy,
+  onShowPlus,
+}: {
+  state: ToppingState
+  onBuy: (product: Product) => void
+  onShowPlus: () => void
+}) {
   const plans = useQuery(plansQueryOptions())
   const prices = plans.data?.prices
   const perMonth = plans.data?.plusToppingsPerMonth ?? 3
@@ -358,37 +383,28 @@ function BuyTopping({ eventId, state }: { eventId: string; state: ToppingState }
       <div className="flex flex-col gap-3">
         {hasPlus ? null : (
           <Button
-            asChild
             size="lg"
+            onClick={() => onBuy("plus")}
           >
-            <Link
-              to={ROUTES.payment}
-              search={{ produkt: PRODUCT_SEARCH.plus, akce: eventId }}
-            >
-              Pořídit Plus{prices ? ` · ${formatPrice(prices.plus)} měsíčně` : ""}
-            </Link>
+            Pořídit Plus{prices ? ` · ${formatPrice(prices.plus)} měsíčně` : ""}
           </Button>
         )}
         <Button
-          asChild
           variant={hasPlus ? "default" : "outline"}
           size="lg"
+          onClick={() => onBuy("topping")}
         >
-          <Link
-            to={ROUTES.payment}
-            search={{ produkt: PRODUCT_SEARCH.topping, akce: eventId }}
-          >
-            Koupit 1 topování{prices ? ` · ${formatPrice(prices.topping)}` : ""}
-          </Link>
+          Koupit 1 topování{prices ? ` · ${formatPrice(prices.topping)}` : ""}
         </Button>
         <p className="text-sm text-muted-foreground">
           Platba je jen simulovaná, nic se neplatí.{" "}
-          <Link
-            to={ROUTES.plans}
-            className="font-medium text-foreground underline underline-offset-4"
+          <Button
+            variant="link"
+            className="h-auto p-0 font-medium"
+            onClick={onShowPlus}
           >
             Co obsahuje Plus
-          </Link>
+          </Button>
         </p>
       </div>
       <DialogFooter>

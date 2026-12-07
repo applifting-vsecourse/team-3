@@ -20,17 +20,15 @@ import type { Plans, PremiumStatus, Product } from "@/features/premium/api/premi
 import { usePay } from "@/features/premium/hooks/usePremiumMutations"
 import {
   dialogSearchFor,
-  formatPlanDay,
   formatPrice,
   isPlusProduct,
+  paidSentence,
   plusMonthSentence,
   plusYearSavingLabel,
   PRODUCT_NAMES,
-  promotionsLeftLabel,
   promotionWhoSentence,
   toppingDaysLabel,
   toppingFirstSentence,
-  toppingsLeftLabel,
   type DialogTabSearch,
   type PlusProduct,
 } from "@/features/premium/lib/premiumCopy"
@@ -227,12 +225,6 @@ function Paid({
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
-  const text =
-    isPlusProduct(product) && premium.plusValidUntil
-      ? `Plus máš do ${formatPlanDay(premium.plusValidUntil)}. ${toppingsLeftLabel(premium.toppings.total)}.`
-      : product === "promotion"
-        ? `${promotionsLeftLabel(premium.promotions.total)}.`
-        : `${toppingsLeftLabel(premium.toppings.total)}.`
   return (
     <section
       aria-labelledby="paid-heading"
@@ -252,7 +244,7 @@ function Paid({
       >
         Zaplaceno
       </h2>
-      <p className="text-body">{text}</p>
+      <p className="text-body">{paidSentence(product, premium)}</p>
       <p className="text-sm text-muted-foreground">
         Platba byla jen simulovaná, nic se nezaplatilo. Potvrzení ti pošleme e-mailem.
       </p>

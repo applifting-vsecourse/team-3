@@ -1,0 +1,109 @@
+import { Link } from "@tanstack/react-router"
+import { CirclePlus, Lock, Send, TrendingUp, UserPlus, type LucideIcon } from "lucide-react"
+
+import { ROUTES } from "@/app/routes"
+import { Button } from "@/components/ui/button"
+import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+
+import type { Plans } from "@/features/premium/api/premiumSchemas"
+import {
+  formatPrice,
+  plusDialogPoints,
+  plusMonthSentence,
+  plusYearSavingLabel,
+  type PlusProduct,
+} from "@/features/premium/lib/premiumCopy"
+
+import { PlusPeriodToggle } from "./PlusPeriodToggle"
+
+// one icon per line of plusDialogPoints, in its order (Figma T-04)
+const POINT_ICONS: LucideIcon[] = [TrendingUp, Send, Lock, UserPlus, CirclePlus]
+
+type PlusOfferStepProps = {
+  plans: Plans
+  /** The first sentence, by where the dialog was opened (plusIntroSentence). */
+  intro: string
+  product: PlusProduct
+  onProductChange: (product: PlusProduct) => void
+  /** Plus running: „Pořídit Plus“ prolongs it, the note says from when. */
+  plusValidUntil: Date | null
+  onBuy: () => void
+}
+
+/**
+ * The dialog's first step (Figma T-04, PO 7. 12.): „HobbyHub Plus“ as the title, the sentence
+ * for what was just tried, „Měsíčně / Ročně“ and Plus as one dark card with the brand's lime
+ * button — the on-hero utility switches the tokens, as on the band. „Všechny tarify“ leads to
+ * /tarify for the whole comparison.
+ */
+export function PlusOfferStep({
+  plans,
+  intro,
+  product,
+  onProductChange,
+  plusValidUntil,
+  onBuy,
+}: PlusOfferStepProps) {
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>HobbyHub Plus</DialogTitle>
+        <DialogDescription>{intro}</DialogDescription>
+      </DialogHeader>
+      <PlusPeriodToggle
+        value={product}
+        onChange={onProductChange}
+        saving={plusYearSavingLabel(plans.prices)}
+      />
+      <section
+        aria-label="Tarif Plus"
+        className="flex flex-col gap-5 rounded-xl on-hero p-6"
+      >
+        <div className="flex flex-col gap-1">
+          <p className="type-card-heading">Plus</p>
+          <p className="type-feature">
+            {formatPrice(plans.prices[product])}
+            <span className="text-body font-normal text-on-hero-muted">
+              {" "}
+              {product === "plus_year" ? "ročně" : "měsíčně"}
+            </span>
+          </p>
+        </div>
+        <ul className="flex flex-col gap-3 text-body">
+          {plusDialogPoints(plans).map((point, index) => {
+            const Icon = POINT_ICONS[index] ?? CirclePlus
+            return (
+              <li
+                key={point}
+                className="flex gap-2.5"
+              >
+                <Icon
+                  aria-hidden
+                  className="mt-0.5 size-5 shrink-0"
+                />
+                {point}
+              </li>
+            )
+          })}
+        </ul>
+        <Button
+          size="lg"
+          className="h-11"
+          onClick={onBuy}
+        >
+          {plusValidUntil ? "Prodloužit Plus" : "Pořídit Plus"}
+        </Button>
+        <p className="text-sm text-on-hero-muted">
+          {plusMonthSentence(plusValidUntil, product)}. Zaplatíš tady v okně, platba je jen
+          simulovaná.
+        </p>
+      </section>
+      <Link
+        to={ROUTES.plans}
+        className="self-start text-sm font-medium underline underline-offset-4"
+      >
+        Všechny tarify
+      </Link>
+    </>
+  )
+}

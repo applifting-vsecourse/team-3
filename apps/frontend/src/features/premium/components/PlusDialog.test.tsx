@@ -1,0 +1,165 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { screen, waitFor, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { Button } from "@/components/ui/button"
+import { renderWithRouter } from "@/test/renderWithRouter"
+
+import { PlusDialog } from "./PlusDialog"
+
+const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn() } }))
+vi.mock("@/lib/api-client", () => ({
+  api,
+  apiErrorCode: (error: unknown) => (error as { code?: string }).code,
+}))
+
+const NB = " "
+const plans = {
+  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 199 },
+  plusToppingsPerMonth: 3,
+  plusPromotionsPerMonth: 1,
+  promotionDays: 3,
+  promotionRadiusKm: 25,
+  promotionAudienceCap: 200,
+  toppingDays: 3,
+  friendRequestsPerDay: { free: 3, plus: 50 },
+}
+const balance = (total: number) => ({ fromPlan: total, purchased: 0, total, refillsAt: null })
+const status = (plan: "free" | "plus") => ({
+  plan,
+  plusValidUntil: plan === "plus" ? "2027-01-07T10:00:00.000Z" : null,
+  toppings: balance(plan === "plus" ? 3 : 0),
+  promotions: balance(plan === "plus" ? 1 : 0),
+})
+const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
+const payment = (state: "pending" | "confirmed") => ({
+  id: "p1",
+  product: "plus",
+  amount: 99,
+  status: state,
+  eventId: null,
+  createdAt: "2026-12-07T10:00:00.000Z",
+  confirmedAt: state === "confirmed" ? "2026-12-07T10:00:00.000Z" : null,
+})
+
+beforeEach(() => {
+  api.get
+    .mockReset()
+    .mockImplementation((url: string) => (url === "plans" ? answer(plans) : answer(status("free"))))
+  api.post
+    .mockReset()
+    .mockImplementation((url: string) =>
+      url === "payments"
+        ? answer(payment("pending"))
+        : answer({ payment: payment("confirmed"), premium: status("plus") }),
+    )
+})
+
+const renderDialog = ({
+  onPaid = vi.fn(),
+  onParentSubmit,
+}: { onPaid?: () => void; onParentSubmit?: () => void } = {}) => {
+  const dialog = (
+    <PlusDialog
+      viewerId="u1"
+      context="partners"
+      trigger={
+        <Button
+          type="button"
+          variant="link"
+        >
+          Zobrazit tarify
+        </Button>
+      }
+      onPaid={onPaid}
+      continueLabel="Hledat dál"
+    />
+  )
+  return renderWithRouter(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      {onParentSubmit ? (
+        // the event's form holds the dialog's trigger (#354, Jen pro členy)
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            onParentSubmit()
+          }}
+        >
+          {dialog}
+        </form>
+      ) : (
+        dialog
+      )}
+    </QueryClientProvider>,
+  )
+}
+
+const payWithTestCard = async () => {
+  await userEvent.type(await screen.findByLabelText("Číslo karty *"), "4242424242424242")
+  await userEvent.type(screen.getByLabelText("Platnost *"), "1234")
+  await userEvent.type(screen.getByLabelText("CVC *"), "123")
+  await userEvent.click(screen.getByRole("button", { name: `Zaplatit 99${NB}Kč` }))
+}
+
+describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04, PO 7. 12.)", () => {
+  it("opens on the offer: the product as the title, the sentence for the place, Plus as a card", async () => {
+    await renderDialog()
+    await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
+
+    const dialog = await screen.findByRole("dialog", { name: "HobbyHub Plus" })
+    expect(dialog).toHaveAccessibleDescription("S Plus přidáš až 50 lidí denně místo 3.")
+    const card = within(dialog).getByRole("region", { name: "Tarif Plus" })
+    expect(card).toHaveTextContent(/99\sKč\s+měsíčně/)
+    expect(within(card).getByText("Až 50 nových lidí denně v Najdi parťáka")).toBeVisible()
+    expect(within(card).getByText("Další topování za 49 Kč, propagace za 199 Kč")).toBeVisible()
+    expect(within(dialog).getByRole("link", { name: "Všechny tarify" })).toHaveAttribute(
+      "href",
+      "/tarify",
+    )
+  })
+
+  it("pays inside the dialog, tells the page, and „Hledat dál“ closes it", async () => {
+    const onPaid = vi.fn()
+    await renderDialog({ onPaid })
+    await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
+
+    expect(await screen.findByRole("heading", { name: "Pořídit Plus" })).toHaveFocus()
+    await payWithTestCard()
+
+    expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toHaveFocus()
+    expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
+    expect(onPaid).toHaveBeenCalledTimes(1)
+    expect(screen.getByText("Plus máš do 7. 1. 2027. Zbývají 3 topování.")).toBeVisible()
+
+    await userEvent.click(screen.getByRole("button", { name: "Hledat dál" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+  })
+
+  it("closed halfway, it opens again on the offer", async () => {
+    await renderDialog()
+    await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
+    await screen.findByRole("heading", { name: "Pořídit Plus" })
+
+    await userEvent.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
+
+    expect(await screen.findByRole("dialog", { name: "HobbyHub Plus" })).toBeInTheDocument()
+  })
+
+  it("inside another form, paying never submits that form", async () => {
+    const onParentSubmit = vi.fn()
+    await renderDialog({ onParentSubmit })
+    await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
+    await payWithTestCard()
+
+    expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toBeInTheDocument()
+    expect(onParentSubmit).not.toHaveBeenCalled()
+  })
+})

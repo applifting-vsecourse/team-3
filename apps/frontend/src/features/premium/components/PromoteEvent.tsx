@@ -1,9 +1,8 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import { Loader2, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
-import { ROUTES } from "@/app/routes"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -20,17 +19,18 @@ import {
   plansQueryOptions,
   promotionStateQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
-import type { PromotionState } from "@/features/premium/api/premiumSchemas"
+import type { Product, PromotionState } from "@/features/premium/api/premiumSchemas"
 import { usePromoteEvent } from "@/features/premium/hooks/usePremiumMutations"
 import {
   formatPrice,
   formatToppingEnd,
-  PRODUCT_SEARCH,
   promotionQuestion,
   promotionUntilSentence,
   promotionWhoSentence,
   refillSentence,
 } from "@/features/premium/lib/premiumCopy"
+
+import { PurchaseSteps, type PurchaseStep } from "./PurchaseSteps"
 
 /** „Akci chybí 2 lidé.“ — why promoting is the way for this event (US-15). */
 export const missingSentence = (missing: number): string =>
@@ -39,8 +39,8 @@ export const missingSentence = (missing: number): string =>
 /**
  * „Propagovat“ in the event's dialog (#104, US-15): the event recommended to the people it fits
  * (their interest, living near) for 3 days, and told to them once. With a promotion left
- * Potvrdit / Zrušit; without one the way to Plus or to one promotion, whose payment comes back
- * here (`?propagovat=1`).
+ * Potvrdit / Zrušit; without one the way to Plus or to one promotion, paid for right here in the
+ * dialog (PO 7. 12.).
  */
 export function PromoteEventBody({
   eventId,
@@ -59,6 +59,22 @@ export function PromoteEventBody({
   const plans = useQuery(plansQueryOptions())
   const radiusKm = plans.data?.promotionRadiusKm ?? 25
   const why = `${missingToMin > 0 ? `${missingSentence(missingToMin)} ` : ""}${promotionWhoSentence(radiusKm)}.`
+  // buying inside the dialog (PO 7. 12.); after paying the state behind says what is true now
+  const [purchase, setPurchase] = useState<PurchaseStep | null>(null)
+
+  if (purchase) {
+    return (
+      <PurchaseSteps
+        viewerId={viewerId}
+        step={purchase}
+        onStepChange={setPurchase}
+        context="promotion"
+        eventId={eventId}
+        continueLabel="Propagovat akci"
+        onContinue={() => setPurchase(null)}
+      />
+    )
+  }
 
   if (state.isPending) {
     return (
@@ -121,9 +137,10 @@ export function PromoteEventBody({
   }
   return (
     <BuyPromotion
-      eventId={eventId}
       state={promotion}
       why={why}
+      onBuy={(product) => setPurchase({ kind: "pay", product, back: null })}
+      onShowPlus={() => setPurchase({ kind: "offer", product: "plus" })}
     />
   )
 }
@@ -229,15 +246,17 @@ function Confirm({
   )
 }
 
-/** None left: Plus with 1 a month, or one promotion; the payment comes back here. */
+/** None left: Plus with 1 a month, or one promotion, both paid for here (PO 7. 12.). */
 function BuyPromotion({
-  eventId,
   state,
   why,
+  onBuy,
+  onShowPlus,
 }: {
-  eventId: string
   state: PromotionState
   why: string
+  onBuy: (product: Product) => void
+  onShowPlus: () => void
 }) {
   const plans = useQuery(plansQueryOptions())
   const prices = plans.data?.prices
@@ -256,38 +275,28 @@ function BuyPromotion({
       <div className="flex flex-col gap-3">
         {hasPlus ? null : (
           <Button
-            asChild
             size="lg"
+            onClick={() => onBuy("plus")}
           >
-            <Link
-              to={ROUTES.payment}
-              // back to this tab after paying, not to topping (#104)
-              search={{ produkt: PRODUCT_SEARCH.plus, akce: eventId, zalozka: "propagace" }}
-            >
-              Pořídit Plus{prices ? ` · ${formatPrice(prices.plus)} měsíčně` : ""}
-            </Link>
+            Pořídit Plus{prices ? ` · ${formatPrice(prices.plus)} měsíčně` : ""}
           </Button>
         )}
         <Button
-          asChild
           variant={hasPlus ? "default" : "outline"}
           size="lg"
+          onClick={() => onBuy("promotion")}
         >
-          <Link
-            to={ROUTES.payment}
-            search={{ produkt: PRODUCT_SEARCH.promotion, akce: eventId }}
-          >
-            Koupit 1 propagaci{prices ? ` · ${formatPrice(prices.promotion)}` : ""}
-          </Link>
+          Koupit 1 propagaci{prices ? ` · ${formatPrice(prices.promotion)}` : ""}
         </Button>
         <p className="text-sm text-muted-foreground">
           Platba je jen simulovaná, nic se neplatí.{" "}
-          <Link
-            to={ROUTES.plans}
-            className="font-medium text-foreground underline underline-offset-4"
+          <Button
+            variant="link"
+            className="h-auto p-0 font-medium"
+            onClick={onShowPlus}
           >
             Co obsahuje Plus
-          </Link>
+          </Button>
         </p>
       </div>
       <DialogFooter>
