@@ -71,7 +71,8 @@ function PublicUserPage() {
     invite.data !== null &&
     (invite.data === undefined || invite.data.id === userId)
   // PO 26. 11.: the superadmin blocks a user from their profile. The profile is gone after it
-  // (404 even for the superadmin), so they go on to Správa, where the user is with Odblokovat.
+  // (404 even for the superadmin), so they go on to Správa › Akce a lidé, to the user's panel
+  // with Odblokovat (#353).
   const blockUser = useBlockUser(userId)
   const navigate = Route.useNavigate()
   const canBlock = isSuperadmin(session.user) && viewerId !== userId
@@ -158,7 +159,10 @@ function PublicUserPage() {
                   blockUser.mutateAsync(reason).then(
                     async () => {
                       toast.success("Uživatel je zablokovaný.")
-                      await navigate({ to: ROUTES.admin })
+                      await navigate({
+                        to: ROUTES.adminDirectory,
+                        search: { typ: "lide", stav: "zablokovani", id: userId },
+                      })
                       void queryClient.invalidateQueries({
                         queryKey: publicUserKeys.person(userId),
                       })

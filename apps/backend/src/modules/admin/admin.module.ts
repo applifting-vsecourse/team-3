@@ -2,19 +2,22 @@ import { PrismaModule } from '@/core/prisma/prisma.module';
 import { NotificationModule } from '@/modules/notification/notification.module';
 import { AuthModule } from '@/shared/auth/auth.module';
 import { Module } from '@nestjs/common';
+import { AdminDirectoryController } from './controllers/admin-directory.controller';
 import { AdminEventsController } from './controllers/admin-events.controller';
 import { AdminReportsController } from './controllers/admin-reports.controller';
 import { AdminUsersController } from './controllers/admin-users.controller';
+import { AdminDirectoryRepository } from './repositories/admin-directory.repository';
 import { EventModerationRepository } from './repositories/event-moderation.repository';
 import { ReportModerationRepository } from './repositories/report-moderation.repository';
 import { UserModerationRepository } from './repositories/user-moderation.repository';
+import { AdminDirectoryService } from './services/admin-directory.service';
 import { EventModerationService } from './services/event-moderation.service';
 import { ReportModerationService } from './services/report-moderation.service';
 import { UserModerationService } from './services/user-moderation.service';
 
 /**
  * The superadmin (#308, B-063): deactivating and restoring events, blocking users,
- * and the queue of reports (#542, B-062). `/api/admin/*`, all behind
+ * the queue of reports (#542, B-062) and „Akce a lidé“ (#353). `/api/admin/*`, all behind
  * `AdminGuard`.
  */
 @Module({
@@ -25,6 +28,7 @@ import { UserModerationService } from './services/user-moderation.service';
     AdminEventsController,
     AdminUsersController,
     AdminReportsController,
+    AdminDirectoryController,
   ],
   providers: [
     EventModerationService,
@@ -33,6 +37,8 @@ import { UserModerationService } from './services/user-moderation.service';
     UserModerationRepository,
     ReportModerationService,
     ReportModerationRepository,
+    AdminDirectoryService,
+    AdminDirectoryRepository,
   ],
 })
 export class AdminModule {}

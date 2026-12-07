@@ -7,7 +7,6 @@ import { ROUTES } from "@/app/routes"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { HTTPError } from "@/lib/api-client"
 import { REPORT_REASON_LABELS } from "@/lib/reportReasons"
 
 import {
@@ -17,6 +16,7 @@ import {
   type RatingWords,
 } from "@/features/admin/api/adminApi"
 import { useResolveReport } from "@/features/admin/hooks/useResolveReport"
+import { isRefused } from "@/features/admin/lib/isRefused"
 
 const dateFormat = new Intl.DateTimeFormat("cs-CZ", {
   timeZone: "Europe/Prague",
@@ -24,10 +24,6 @@ const dateFormat = new Intl.DateTimeFormat("cs-CZ", {
   month: "numeric",
   year: "numeric",
 })
-
-/** A 4xx answer says why in its own words; only the rest is the connection or the server. */
-const isRefused = (error: Error): error is HTTPError =>
-  error instanceof HTTPError && error.response.status < 500
 
 const reasonLabel = (reason: AdminReport["reason"]): string =>
   reason === "fraud" ? REPORT_REASON_LABELS.spam : REPORT_REASON_LABELS[reason]

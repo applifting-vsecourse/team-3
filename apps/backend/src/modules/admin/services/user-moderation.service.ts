@@ -8,10 +8,7 @@ import {
   UserModerationDecision,
   UserModerationRefusal,
 } from '@/modules/admin/domain/user-moderation';
-import {
-  AdminOverview,
-  UserModerationRepository,
-} from '@/modules/admin/repositories/user-moderation.repository';
+import { UserModerationRepository } from '@/modules/admin/repositories/user-moderation.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import {
   BadRequestException,
@@ -91,9 +88,5 @@ export class UserModerationService {
     answer(
       await this.repository.unblockUser(userId, adminId, now, decideUnblock),
     );
-  }
-
-  overview(): Promise<AdminOverview> {
-    return this.repository.overview();
   }
 }
