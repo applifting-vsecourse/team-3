@@ -3501,6 +3501,40 @@ describe('EventsService and the superadmin (#308)', () => {
       expect(repository.findHideReason).toHaveBeenCalledWith('e1');
     });
 
+    it('the superadmin learns its group is deactivated too, so only the group brings it back (review #706)', async () => {
+      const { repository, service } = setup(
+        aDetail({ status: 'hidden', group: { id: 'g1', name: 'Běžci' } }),
+      );
+      repository.findGroupForEvent.mockResolvedValue({
+        activityId: 'a1',
+        status: 'hidden',
+        role: null,
+      });
+
+      await expect(
+        service.getEventDetail('e1', 'u-admin', now),
+      ).resolves.toMatchObject({ canModerate: true, hiddenWithGroup: true });
+      expect(repository.findGroupForEvent).toHaveBeenCalledWith(
+        'g1',
+        'u-admin',
+      );
+    });
+
+    it('a deactivated event of an active group is restored alone', async () => {
+      const { repository, service } = setup(
+        aDetail({ status: 'hidden', group: { id: 'g1', name: 'Běžci' } }),
+      );
+      repository.findGroupForEvent.mockResolvedValue({
+        activityId: 'a1',
+        status: 'active',
+        role: null,
+      });
+
+      await expect(
+        service.getEventDetail('e1', 'u-admin', now),
+      ).resolves.toMatchObject({ hiddenWithGroup: false });
+    });
+
     it('nobody gets a reason for a published event, and only the superadmin asks', async () => {
       const { repository, service } = setup();
 

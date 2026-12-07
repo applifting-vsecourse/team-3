@@ -513,6 +513,7 @@ export class EventRepository {
       priceCzk: event.priceCzk,
       level: event.level,
       whatToBring: event.whatToBring,
+      updatedAt: event.updatedAt,
     };
   }
 
@@ -569,7 +570,7 @@ export class EventRepository {
     userId: string,
   ): Promise<{
     activityId: string;
-    status: 'active' | 'inactive';
+    status: 'active' | 'inactive' | 'hidden';
     role: 'admin' | 'member' | null;
   } | null> {
     const group = await this.prisma.group.findUnique({
@@ -1033,6 +1034,7 @@ export class EventRepository {
           minParticipants: true,
           maxParticipants: true,
           offAppCount: true,
+          updatedAt: true,
         },
       });
       if (!event) return null;

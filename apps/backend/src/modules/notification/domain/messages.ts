@@ -735,12 +735,12 @@ export const composePromotionMessage = (
   activityName: string,
   frontendUrl: string,
 ): ComposedMessage => ({
-  subject: `Propagovaná akce podle tvých zájmů kousek od tebe: ${event.title}`,
+  subject: `Promovaná akce podle tvých zájmů kousek od tebe: ${event.title}`,
   email: {
-    preview: `Propagovaná akce podle tvých zájmů kousek od tebe: ${quoted(event.title)}, ${formatShortWhen(event.startsAt)}`,
+    preview: `Promovaná akce podle tvých zájmů kousek od tebe: ${quoted(event.title)}, ${formatShortWhen(event.startsAt)}`,
     heading: 'Akce podle tvých zájmů',
     paragraphs: [
-      `Kousek od tebe se chystá ${quoted(event.title)} (${activityName}), máš to v zájmech. Organizátor ji propaguje lidem v okolí, kteří tuhle aktivitu dělají.`,
+      `Kousek od tebe se chystá ${quoted(event.title)} (${activityName}), máš to v zájmech. Organizátor ji promuje lidem v okolí, kteří tuhle aktivitu dělají.`,
       'Takový e-mail ti pošleme nejvýš jednou za týden. Vypnout ho můžeš v nastavení e-mailů.',
     ],
     details: [

@@ -89,6 +89,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   /** `hidden`: deactivated by the superadmin (#308); only the superadmin gets it, anyone else a 404. */
   status: z.enum(["published", "cancelled", "hidden"]),
   cancelReason: z.string().nullable(),
+  /** When it was last saved; the edit form sends it back (QA-A266). */
+  updatedAt: z.coerce.date().optional(),
   /** The practical facts (#543), each null when not given: CZK per person, 0 = free. */
   priceCzk: z.number().int().nullish(),
   level: z.enum(EVENT_LEVELS).nullish(),
@@ -110,6 +112,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   canModerate: z.boolean(),
   /** Why the superadmin deactivated it; only for the superadmin on a hidden event, null otherwise (#308). */
   hiddenReason: z.string().nullable(),
+  /** The superadmin deactivated its group too (#71): only restoring the group brings it back. */
+  hiddenWithGroup: z.boolean(),
   /** The signed-in user saved it for later (PO-07, #546): a bookmark, no place; false for a visitor. */
   saved: z.boolean(),
   /** „Příště“ (#548): for who went to the event once it is over, else null. */

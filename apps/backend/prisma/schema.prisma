@@ -104,6 +104,8 @@ enum GroupType {
 enum GroupStatus {
   active
   inactive
+  /// Deaktivovaná superadminem (#71): mimo seznamy, stránka jen pro superadmina, jde vrátit.
+  hidden
 
   @@map("group_status")
 }
@@ -174,6 +176,8 @@ enum ModerationActionType {
   delete_rating
   /// Zamítnutí nahlášení (#71): v historii s nepovinným důvodem, vrátit nejde.
   dismiss_reports
+  /// Deaktivace skupiny superadminem (#71): její nadcházející akce se deaktivují pod ní.
+  hide_group
 
   @@map("moderation_action_type")
 }
@@ -193,7 +197,7 @@ enum PaymentType {
   subscription
   /// jedno dokoupené topování (#69); název zůstal z B-070
   promotion
-  /// jedna dokoupená propagace akce (#104)
+  /// jedno dokoupené promování akce (#104)
   event_promotion
 
   @@map("payment_type")
@@ -342,7 +346,7 @@ model User {
   emailEventUpdates    Boolean @default(true)
   emailRequests        Boolean @default(true)
   emailMessages        Boolean @default(true)
-  /// „Propagované akce v okolí“ (#104): e-mail o cizí placené akci, nejvýš jeden za 7 dní; jen kdo si ho sám zapne (zákon 480/2004 Sb., § 7)
+  /// „Promované akce v okolí“ (#104): e-mail o cizí placené akci, nejvýš jeden za 7 dní; jen kdo si ho sám zapne (zákon 480/2004 Sb., § 7)
   emailRecommendations Boolean @default(false)
 
   organizedEvents        Event[]             @relation("EventOrganizer")
@@ -937,7 +941,7 @@ model Topping {
   @@map("topping")
 }
 
-/// Jedna propagace akce (#104): akce se po `startsAt`–`endsAt` ukazuje se štítkem „Propagováno“
+/// Jedno promování akce (#104): akce se po `startsAt`–`endsAt` ukazuje se štítkem „Promováno“
 /// v sekcích úvodní stránky lidem se stejným zájmem do 25 km a ti při spuštění dostanou jedno
 /// upozornění. Jiná služba než topování (`Topping`). Z tarifu (1 měsíčně, `period`) nebo
 /// dokoupená proti potvrzeným platbám `event_promotion`. `notifiedAt`: kdy plánovač zapsal
@@ -949,7 +953,7 @@ model EventPromotion {
   eventId    String
   event      Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
   source     ToppingSource
-  /// „YYYY-MM“ pražského měsíce u propagace z tarifu, jinak null
+  /// „YYYY-MM“ pražského měsíce u promování z tarifu, jinak null
   period     String?       @db.VarChar(7)
   startsAt   DateTime
   endsAt     DateTime
@@ -1010,6 +1014,8 @@ model FriendRequestLog {
   requesterId String
   requester   User     @relation(fields: [requesterId], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now())
+  /// Žádost z Najdi parťáka: jen ty se počítají do denní kvóty zdarma (#354).
+  fromDeck    Boolean  @default(false)
 
   @@index([requesterId, createdAt])
   @@map("friend_request_log")
@@ -1073,7 +1079,7 @@ enum NotificationType {
   friend_invite_joined_request
   /// PO-08 (#547): čekajícím na plnou akci se uvolnilo místo
   place_freed
-  /// #104: akce podle zájmů kousek od tebe, při spuštění propagace
+  /// #104: akce podle zájmů kousek od tebe, při spuštění promování
   event_promoted
   /// #463: skupina už není aktivní (aktivním členům kromě toho, kdo ji deaktivoval)
   group_deactivated

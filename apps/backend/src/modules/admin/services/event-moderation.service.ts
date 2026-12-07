@@ -19,6 +19,8 @@ const REFUSAL_MESSAGES: Record<ModerationRefusal, string> = {
   EVENT_CANCELLED: 'Zrušenou akci deaktivovat nejde.',
   EVENT_ALREADY_HIDDEN: 'Akce už je deaktivovaná.',
   EVENT_NOT_HIDDEN: 'Akce není deaktivovaná.',
+  EVENT_GROUP_HIDDEN:
+    'Skupina akce je deaktivovaná. Akci vrátíš obnovením skupiny v historii zásahů.',
 };
 
 const REASON_MESSAGES: Record<ReasonRefusal, string> = {

@@ -888,7 +888,8 @@ Doménová logika (čistá funkce + testy): `approvedCount`, `missingToMin = max
   - **zablokovat uživatele** → nepřihlásí se, jeho nadcházející akce se zruší s e-mailem přihlášeným, nebo na volbu superadmina jen deaktivují a s odblokováním se vrátí (#71, Figma S-02b); zablokovaný dostane důvod e-mailem
   - **skrýt / smazat akci** → organizátor dostane e-mail s důvodem
   - **smazat hodnocení**
-- Každý zásah jde vrátit. Model `ModerationAction` (kdo, co, kdy, důvod, vráceno) a historie v administraci.
+  - **deaktivovat skupinu** (rozhodnutí týmu 7. 12., #71) → zmizí ze seznamů, stránka 404 kromě superadmina, nadcházející akce se deaktivují s ní a s vrácením se vrátí; správci dostanou e-mail s důvodem
+- Každý zásah jde vrátit. Záložka Statistiky (#353, Figma S-03) počítá zásahy za 30 dní, vrácené a jak rychle se nahlášení vyřizují. Model `ModerationAction` (kdo, co, kdy, důvod, vráceno) a historie v administraci.
 
 **Hotovo, když:**
 

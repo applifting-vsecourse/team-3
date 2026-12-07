@@ -30,7 +30,7 @@ export const emailPreferencesSchema = z.object({
   emailEventUpdates: z.boolean(),
   emailRequests: z.boolean(),
   emailMessages: z.boolean(),
-  /** „Propagované akce v okolí“ (#104): at most one a week. */
+  /** „Promované akce v okolí“ (#104): at most one a week. */
   emailRecommendations: z.boolean().default(true),
 })
 export type EmailPreferences = z.infer<typeof emailPreferencesSchema>

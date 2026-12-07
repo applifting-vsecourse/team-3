@@ -525,6 +525,11 @@ export function EventForm({
   })
   const endHint = nextDayEndHint(watchedDay, watchedStart, watchedEnd)
   const priceKind = useWatch({ control: form.control, name: "priceKind" })
+  // what the API tells the participants of (#177, #543): the time, the place, the price
+  const { dirtyFields } = form.formState
+  const isNewsForParticipants = (
+    ["day", "start", "end", "address", "place", "priceKind", "price"] as const
+  ).some((name) => dirtyFields[name] === true || typeof dirtyFields[name] === "object")
   // a members-only event never shows in the lists a topping lifts (review #599)
   const visibility = useWatch({ control: form.control, name: "visibility" })
   const [didChangeLocality, setDidChangeLocality] = useState(false)
@@ -1366,6 +1371,16 @@ export function EventForm({
           <div className="md:max-w-[calc(50%-1.5rem)]">{offer}</div>
         ) : null}
 
+        {/* a new time, place or price reaches those coming: said before the save (QA-A043, as
+            Google Calendar asks before mailing the guests) */}
+        {isEdit && approvedCount > 0 && isNewsForParticipants ? (
+          <p
+            role="status"
+            className="text-sm text-muted-foreground"
+          >
+            Přihlášení ({approvedCount}) dostanou o změně upozornění.
+          </p>
+        ) : null}
         <Button
           type="submit"
           size="lg"

@@ -81,7 +81,8 @@ export function historyWhere(
 export type RevertRefusal = 'ALREADY_REVERTED' | 'NOT_REVERTIBLE';
 
 /** What „Vrátit“ does, by the kind of intervention. */
-export type RevertPlan = 'unblock' | 'unhide' | 'restore-rating';
+export type RevertPlan =
+  'unblock' | 'unhide' | 'unhide-group' | 'restore-rating';
 
 /**
  * Whether the intervention can be reverted (B-063: „Zásah jde vrátit“). A dismissal isn't an
@@ -100,6 +101,8 @@ export function decideRevert(action: {
       return { ok: true, plan: 'unblock' };
     case 'hide_event':
       return { ok: true, plan: 'unhide' };
+    case 'hide_group':
+      return { ok: true, plan: 'unhide-group' };
     case 'delete_rating':
       return { ok: true, plan: 'restore-rating' };
     default:
@@ -117,6 +120,7 @@ export const canRevert = (action: {
 export const ACTION_LABELS: Record<string, string> = {
   block_user: 'Blokace uživatele',
   hide_event: 'Deaktivace akce',
+  hide_group: 'Deaktivace skupiny',
   delete_event: 'Smazání akce',
   delete_rating: 'Smazání hodnocení',
   dismiss_reports: 'Zamítnutí nahlášení',
