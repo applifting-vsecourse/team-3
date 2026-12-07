@@ -330,6 +330,22 @@ describe("EventCard", () => {
     },
   )
 
+  it("waiting for approval on an event that filled: „Plno“ stays, it's news (review #599)", async () => {
+    await renderWithRouter(
+      <EventCard
+        event={anEvent({
+          viewerRole: "pending",
+          maxParticipants: 8,
+          approvedCount: 8,
+          freeSpots: 0,
+          isFull: true,
+        })}
+      />,
+    )
+
+    expect(screen.getByText("Plno")).toBeInTheDocument()
+  })
+
   it("going while people are missing: „Chybí N“ stays", async () => {
     await renderWithRouter(
       <EventCard event={anEvent({ viewerRole: "approved", missingToMin: 2, approvedCount: 2 })} />,

@@ -114,9 +114,12 @@ export function EventCard({
   const role = viewerRoleShown(event, status)
   const properties = eventProperties(event)
   // going or waiting, the free spots aren't news; only people missing still are (Verča 5. 12.)
-  // (a badge of its own, like „Probíhá“, stays)
+  // (a badge of its own, like „Probíhá“, stays). A full event is news to who waits for approval:
+  // „Plno“ stays for them (review #599)
   const isOccupancyHidden =
-    !status && (role === "approved" || role === "pending") && event.missingToMin === 0
+    !status &&
+    (role === "approved" || (role === "pending" && !event.isFull)) &&
+    event.missingToMin === 0
   // the time is in the <time> above for a screen reader: here only for the eye (QA-16)
   const rowLine = [
     { text: rowLead },
