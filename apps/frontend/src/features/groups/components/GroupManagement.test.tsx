@@ -173,6 +173,25 @@ describe("GroupManagement", () => {
     )
   })
 
+  it("removing from a group that recruits nobody doesn't promise a way back (QA-A099)", async () => {
+    const user = userEvent.setup()
+    await renderWithRouter(
+      <QueryClientProvider client={new QueryClient()}>
+        <GroupManagement
+          groupId="g-florbal"
+          isRecruitingPaused
+        />
+      </QueryClientProvider>,
+    )
+
+    await user.click(await screen.findByRole("button", { name: "Další akce: Ondřej Procházka" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Odebrat ze skupiny" }))
+
+    const dialog = await screen.findByRole("dialog", { name: "Odebrat ze skupiny?" })
+    expect(dialog).toHaveTextContent("Vrátit se bude moct, až nábor zase zapneš.")
+    expect(dialog).not.toHaveTextContent("kdokoli jiný")
+  })
+
   it("blocking a member says they lose every event of the group and can't come back", async () => {
     const user = userEvent.setup()
     await renderManagement()

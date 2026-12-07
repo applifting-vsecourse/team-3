@@ -219,6 +219,16 @@ describe("GroupMembershipAction", () => {
     expect(api.post).toHaveBeenCalledWith("groups/g-florbal/leave")
   })
 
+  it("leaving a group that recruits nobody says one can't come back yet (QA-A099)", async () => {
+    await render({ recruitingPaused: true, ...as({ role: "member", status: "active" }) })
+
+    await userEvent.click(screen.getByRole("button", { name: "Odejít ze skupiny" }))
+    const dialog = await screen.findByRole("dialog", { name: "Odejít ze skupiny?" })
+    expect(dialog).toHaveAccessibleDescription(
+      /Skupina teď nenabírá, takže se zatím nebudeš moct vrátit\.$/,
+    )
+  })
+
   it("„Zpět“ keeps the membership", async () => {
     await render(as({ role: "member", status: "active" }))
 

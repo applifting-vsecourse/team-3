@@ -267,7 +267,9 @@ export function ParticipationAction({
         waitlist={event.canManage ? undefined : waitlist}
         event={event}
         isManager={isManager}
-        isPending={isPending}
+        // „Přijdu“ beside „Nečekat na místo“ waits for it too: two answers at once would only
+        // contradict each other (QA-A093)
+        isPending={isPending || waitlist?.isPending === true}
         onJoin={onJoin}
         onLeave={onLeave}
         now={now}

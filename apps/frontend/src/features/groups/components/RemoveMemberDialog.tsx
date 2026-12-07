@@ -31,6 +31,8 @@ type RemoveMemberDialogProps = {
    * (review #429), and after a removal the row is gone too.
    */
   returnFocus: () => void
+  /** The group recruits nobody now (#606): a removed member can't come back until it does. */
+  isRecruitingPaused?: boolean
 }
 
 /**
@@ -44,8 +46,9 @@ export function RemoveMemberDialog({
   isPending,
   onConfirm,
   returnFocus,
+  isRecruitingPaused = false,
 }: RemoveMemberDialogProps) {
-  const text = removal ? TEXTS[removal.kind](removal.name) : null
+  const text = removal ? TEXTS[removal.kind](removal.name, isRecruitingPaused) : null
   return (
     <Dialog
       open={removal !== null}
@@ -97,13 +100,23 @@ export function RemoveMemberDialog({
 /** No word in them depends on the person's gender: the app doesn't know it. */
 const TEXTS: Record<
   RemovalKind,
-  (name: string) => { title: string; paragraphs: string[]; confirm: string }
+  (
+    name: string,
+    isRecruitingPaused: boolean,
+  ) => {
+    title: string
+    paragraphs: string[]
+    confirm: string
+  }
 > = {
-  remove: (name) => ({
+  remove: (name, isRecruitingPaused) => ({
     title: "Odebrat ze skupiny?",
     paragraphs: [
       `${name} přestane být členem skupiny a přijde o místa na nadcházejících akcích jen pro členy. Jejich organizátoři se to dozvědí. Přihlášky na veřejné akce skupiny zůstanou.`,
-      "Dostane upozornění a e-mail. Do skupiny se může vrátit stejně jako kdokoli jiný.",
+      // paused, joining is closed to everyone, so no „come back“ that can't happen (QA-A099)
+      isRecruitingPaused
+        ? "Dostane upozornění a e-mail. Vrátit se bude moct, až nábor zase zapneš."
+        : "Dostane upozornění a e-mail. Do skupiny se může vrátit stejně jako kdokoli jiný.",
     ],
     confirm: "Odebrat",
   }),
