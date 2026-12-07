@@ -30,10 +30,13 @@ const emailPreferencesSelect = {
 export class NotificationCenterRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The e-mail settings (PO-13); null when the user is gone. */
+  /**
+   * The e-mail settings (PO-13); null when the user is gone, a deleted account too: its row
+   * stays, anonymized (B-080), but an old e-mail's unsubscribe link has nothing to change.
+   */
   findEmailPreferences(userId: string): Promise<EmailPreferences | null> {
-    return this.prisma.user.findUnique({
-      where: { id: userId },
+    return this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
       select: emailPreferencesSelect,
     });
   }

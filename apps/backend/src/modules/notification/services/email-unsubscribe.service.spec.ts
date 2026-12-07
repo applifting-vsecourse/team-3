@@ -63,6 +63,7 @@ describe('EmailUnsubscribeService (QA-A059)', () => {
 
   it('a forged link or a deleted account: 404, nothing changes', async () => {
     const { repository, service } = setup();
+    // the repository's answer for a deleted account (`deletedAt`) as for a missing one
     repository.findEmailPreferences.mockResolvedValue(null);
 
     await expect(service.set('u1.emailMessages.forged', false)).rejects.toThrow(

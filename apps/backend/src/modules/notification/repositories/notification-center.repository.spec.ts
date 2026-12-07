@@ -140,4 +140,14 @@ describe('NotificationCenterRepository (#86)', () => {
       data: { readAt: now },
     });
   });
+
+  it('a deleted account has no e-mail settings: its row stays, anonymized (B-080, QA-A059)', async () => {
+    const { prisma, repository } = setup();
+    prisma.user.findFirst.mockResolvedValue(null);
+
+    await expect(repository.findEmailPreferences('u1')).resolves.toBeNull();
+    expect(prisma.user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'u1', deletedAt: null } }),
+    );
+  });
 });
