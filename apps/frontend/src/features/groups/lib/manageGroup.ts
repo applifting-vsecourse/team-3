@@ -39,8 +39,12 @@ export function groupNextStep(
   return { action: "write", text: "Napiš členům, co chystáte." }
 }
 
+/**
+ * #352: while recruiting is paused nobody joins or asks by themselves, but the admin's invites
+ * without approval still work (team 5. 12.), so the sentence doesn't say „nikdo“.
+ */
 export const PAUSED_ALONE =
-  "Nábor je zastavený, takže se ke skupině nikdo nepřidá. Zapneš ho přepínačem níž."
+  "Nábor je zastavený, takže se sám nikdo nepřidá ani nepožádá. Pozvat lidi můžeš dál přes „Pozvat do skupiny“, nábor zapneš přepínačem níž."
 
 /** „Jak to půjde dál“ while the admin is alone and nobody asks (Figma D-07d – jen ty, #371). */
 export function groupEmptySteps(type: GroupType): string[] {

@@ -330,6 +330,20 @@ describe("initialMyEventsTab (#188)", () => {
     ).toBe("prihlasen")
   })
 
+  it("Pořádám for an event tomorrow short of people, even with events to go to (QA-A242)", () => {
+    const now = new Date("2026-10-22T18:00:00.000Z")
+    // the fixture starts on 23. 10. 15:30 UTC; 2 short of its minimum
+    const shortTomorrow = aMyEvent({ id: "o3", pendingRequests: 0, missingToMin: 2 })
+
+    expect(initialMyEventsTab(loaded([going]), loaded([shortTomorrow]), now)).toBe("poradam")
+  })
+
+  it("waiting for a place is something to go to: Přihlášen, where a freed place shows (QA-A241)", () => {
+    const waiting = aMyEvent({ myParticipation: null, isOnWaitlist: true, isFull: false })
+
+    expect(initialMyEventsTab(loaded([waiting]), loaded([running]))).toBe("prihlasen")
+  })
+
   it("Přihlášen when there is nothing anywhere", () => {
     expect(initialMyEventsTab(loaded([]), loaded([]))).toBe("prihlasen")
   })

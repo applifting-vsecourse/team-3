@@ -15,17 +15,23 @@ import { PAGE } from "@/lib/pageLayout"
 export function InviteInvalid({
   isVisitor,
   more,
+  description = "Odkaz je neplatný, nebo ho mezitím nahradil nový. Popros o aktuální odkaz toho, od koho ho máš.",
+  browse = { to: ROUTES.events, label: "Procházet akce" },
 }: {
   /** Undefined while the session loads: no sign-up offered to someone signed in. */
   isVisitor?: boolean
   /** The upcoming events under the band, from the events feature (the route puts it in). */
   more?: ReactNode
+  /** Why it doesn't work; the group's invite (#352) can also have expired. */
+  description?: string
+  /** Where to go on: the events, or the groups for a group's invite (#352). */
+  browse?: { to: typeof ROUTES.events | typeof ROUTES.groups; label: string }
 }) {
   return (
     <main className="flex-1">
       <PageBand
         title="Pozvánka už neplatí"
-        description="Odkaz je neplatný, nebo ho mezitím nahradil nový. Popros o aktuální odkaz toho, od koho ho máš."
+        description={description}
       >
         <div className="flex flex-wrap gap-3 pt-1">
           {isVisitor ? (
@@ -37,7 +43,7 @@ export function InviteInvalid({
             asChild
             variant={isVisitor ? "outline" : "default"}
           >
-            <Link to={ROUTES.events}>Procházet akce</Link>
+            <Link to={browse.to}>{browse.label}</Link>
           </BandButton>
         </div>
       </PageBand>

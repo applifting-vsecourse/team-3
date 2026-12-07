@@ -44,8 +44,24 @@ class GroupMemberEntryDto {
   })
   message!: string | null;
 
+  @ApiProperty({
+    enum: ['link', 'email'],
+    nullable: true,
+    description:
+      '#352: an active member who came through the shared link or a personal e-mail invite; null otherwise',
+  })
+  joinedVia!: 'link' | 'email' | null;
+
   static fromDomain(
-    { userId, name, nickname, role, since, message }: GroupMemberEntry,
+    {
+      userId,
+      name,
+      nickname,
+      role,
+      since,
+      message,
+      joinedVia,
+    }: GroupMemberEntry,
     close: ReadonlySet<string>,
   ): GroupMemberEntryDto {
     return {
@@ -54,6 +70,7 @@ class GroupMemberEntryDto {
       role,
       since,
       message,
+      joinedVia,
     };
   }
 }

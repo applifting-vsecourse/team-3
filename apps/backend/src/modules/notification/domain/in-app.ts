@@ -7,6 +7,7 @@ import {
 import {
   EventNotification,
   FriendNotification,
+  GroupInviteJoinedNotification,
   GroupMemberRemovedNotification,
   GroupRequestNotification,
   NotifiedAnnouncement,
@@ -41,6 +42,7 @@ export type InAppType =
   | 'group_deactivated'
   | 'group_member_removed'
   | 'group_member_blocked'
+  | 'group_invite_joined'
   | 'friend_request'
   | 'friend_accepted'
   | 'event_rated'
@@ -143,7 +145,8 @@ export const composeEventInApp = (
     case 'event-hidden':
       return about(
         'event_hidden_organizer',
-        `Akci ${title} skryl správce HobbyHubu. Důvod: ${notification.reason}`,
+        // no gender: who decided is the team's „Správa“, not one man (QA-A051)
+        `Akce ${title} je skrytá správou HobbyHubu. Důvod: ${notification.reason}`,
       );
     case 'event-hidden-participants':
       return about('event_hidden', `Akce ${title} už není dostupná.`);
@@ -172,6 +175,22 @@ export const composeAnnouncementInApp = (
   text: `Nové oznámení ve skupině ${quoted(announcement.group.name)}: ${announcement.subject}`,
 });
 
+/**
+ * Someone joined through an admin's invite, the shared link or a personal one (#352): the admins hear who is new, as they
+ * would have approved a request. The name as an admin sees it (#346).
+ */
+export const composeGroupInviteJoinedInApp = (
+  notification: GroupInviteJoinedNotification,
+  group: NotifiedGroup,
+  person: { name: string } | null,
+): InAppMessage => ({
+  type: 'group_invite_joined',
+  targetType: 'group',
+  targetId: group.id,
+  text: `${person?.name ?? 'Někdo'} je nově ve skupině ${quoted(group.name)} přes pozvánku.`,
+  actorId: notification.userId,
+});
+
 /** A request to join a group (#86): to its admins, and the decision to the applicant. */
 export const composeGroupRequestInApp = (
   notification: GroupRequestNotification,
@@ -196,6 +215,13 @@ export const composeGroupRequestInApp = (
   }
   if (notification.outcome === 'admin') {
     return about('group_admin_granted', `Jsi teď správce skupiny ${name}.`);
+  }
+  if (notification.outcome === 'ended') {
+    // nobody decided it: the group ended, the request with it (QA-A097)
+    return about(
+      'group_request_rejected',
+      `Skupina ${name} skončila, tvoje žádost o vstup se zrušila.`,
+    );
   }
   return notification.outcome === 'approved'
     ? about(
@@ -340,8 +366,10 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
       return '/';
     case 'event_hidden':
       return '/akce';
+    // group_invite_joined: the new member is in the management's list (#352)
     case 'group_join_request':
     case 'group_admin_granted':
+    case 'group_invite_joined':
       return `/skupiny/${id}/sprava`;
     case 'group_request_approved':
     case 'group_request_rejected':

@@ -6,6 +6,7 @@ import {
   missingLabel,
   occupancyBesideBadge,
   occupancyCount,
+  occupancyState,
   occupancySummary,
 } from "@/lib/occupancy"
 import { requestCountLabel, requestsWaitingLabel, waitVerb } from "@/lib/requestCount"
@@ -117,12 +118,26 @@ export type MyEventsTabName = NonNullable<MyEventsSearch["tab"]>
 export const requestsToDecide = (event: MyEvent, now: Date = new Date()): number =>
   event.status === "cancelled" || isEventInProgress(event, now) ? 0 : (event.pendingRequests ?? 0)
 
+/** How soon an event below its minimum needs the organizer (PO-12, #536). */
+export const SOON_MS = 48 * 60 * 60 * 1000
+
+/** Starts within 48 h, hasn't started yet and is still below its minimum (#536). */
+export const isShortSoon = (event: MyEvent, now: Date): boolean => {
+  const untilStart = event.startsAt.getTime() - now.getTime()
+  return (
+    event.status !== "cancelled" &&
+    untilStart > 0 &&
+    untilStart <= SOON_MS &&
+    occupancyState(event) === "missing"
+  )
+}
+
 /** A tab's events as far as they are known: still loading, or loaded (`events`), or failed. */
 type TabData = { events?: MyEvent[]; isPending: boolean }
 
 /**
- * The chip `/moje/akce` opens on without `?tab` (#188, #304): Pořádám while requests wait there —
- * known as soon as Pořádám is, without waiting for Přihlášen — or when there is nothing to go
+ * The chip `/moje/akce` opens on without `?tab` (#188, #304): Pořádám while something there needs
+ * the organizer (requests, an event soon short of people) — known as soon as Pořádám is — or when there is nothing to go
  * to and something to run; otherwise Přihlášen. Undefined while it can't be told yet. The
  * „nothing“ and „something“ are what the tabs count (cancelled events left out); a tab that
  * failed to load counts as unknown, so it never sends anyone to Pořádám.
@@ -130,12 +145,18 @@ type TabData = { events?: MyEvent[]; isPending: boolean }
 export function initialMyEventsTab(
   attending: TabData,
   organizing: TabData,
+  now: Date = new Date(),
 ): MyEventsTabName | undefined {
-  if (organizing.events?.some((event) => requestsToDecide(event) > 0)) return "poradam"
+  // what „Vyžaduje pozornost“ lists: requests, or an event in 48 h short of people (QA-A242)
+  if (organizing.events?.some((event) => requestsToDecide(event) > 0 || isShortSoon(event, now))) {
+    return "poradam"
+  }
   if (attending.isPending || organizing.isPending) return undefined
   const going = attending.events && attendingSections(attending.events)
+  // waiting for a place is going somewhere too: a freed place is there (QA-A241)
   const isAttendingNothing =
-    going !== undefined && going.pending.length + going.approved.length === 0
+    going !== undefined &&
+    going.pending.length + going.approved.length + going.waitlisted.length === 0
   const isOrganizingSomething =
     organizing.events !== undefined && organizingSections(organizing.events).upcoming.length > 0
   return isAttendingNothing && isOrganizingSomething ? "poradam" : "prihlasen"

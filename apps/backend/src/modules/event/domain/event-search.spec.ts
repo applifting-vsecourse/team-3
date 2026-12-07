@@ -34,6 +34,18 @@ describe('matchesSearch', () => {
     expect(matchesSearch(event('Florbal Chodov'), 'chodov tenis')).toBe(false);
   });
 
+  it('finds by the organizer’s nickname and the group’s name, not the full name (#363)', () => {
+    const run = {
+      ...event('Večerní běh'),
+      organizer: { nickname: 'Kuba K.', name: 'Jakub Král' },
+      group: { name: 'Běžci ze Stromovky' },
+    };
+
+    expect(matchesSearch(run, 'kuba')).toBe(true);
+    expect(matchesSearch(run, 'stromovk')).toBe(true);
+    expect(matchesSearch(run, 'jakub')).toBe(false);
+  });
+
   it('matches everything without a query', () => {
     expect(matchesSearch(event('Cokoli'), '  ')).toBe(true);
   });
