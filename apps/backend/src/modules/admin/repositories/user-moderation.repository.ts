@@ -3,10 +3,7 @@ import {
   BlockState,
   UserModerationDecision,
 } from '@/modules/admin/domain/user-moderation';
-import {
-  answeredOpenTargets,
-  closeOpenReports,
-} from '@/modules/admin/repositories/report-resolution';
+import { closeOpenReports } from '@/modules/admin/repositories/report-resolution';
 import { Injectable } from '@nestjs/common';
 
 type Decide = (state: BlockState) => UserModerationDecision;
@@ -22,8 +19,10 @@ export class UserModerationRepository {
 
   /**
    * Blocks the user, ends their sessions, writes `block_user` with the reason and resolves the
-   * open reports of the profile and of everything they answer for (#71, Figma S-02ud: „…nebo
-   * blokací vyřídíš všechna“): their events, the groups they run, the ratings they wrote.
+   * open reports of the profile, with the block's reason. Only what the block really took down
+   * (review #698): their events, groups and ratings stay public, so their reports stay open —
+   * a group with another admin goes on. Once a block deactivates upcoming events (#696), their
+   * reports belong here too.
    */
   async blockUser(
     userId: string,
@@ -59,13 +58,11 @@ export class UserModerationRepository {
       });
       await closeOpenReports(
         tx,
-        [
-          { targetType: 'user', targetId: userId },
-          ...(await answeredOpenTargets(tx, userId)),
-        ],
+        [{ targetType: 'user', targetId: userId }],
         'resolved',
         adminId,
         now,
+        reason,
       );
       return decision;
     });

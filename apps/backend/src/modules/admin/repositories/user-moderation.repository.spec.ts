@@ -35,39 +35,37 @@ const active: Row = { role: 'user', blockedAt: null, deletedAt: null };
 const blocked: Row = { role: 'user', blockedAt: now, deletedAt: null };
 
 describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
-  it('resolves the open reports of the profile and of everything they answer for (#71)', async () => {
+  it('resolves the open reports of the profile, with the block’s reason (#71)', async () => {
+    const { prisma, repository } = setup(active);
+
+    await repository.blockUser('u1', 'admin1', 'Spam', now, decideBlock);
+
+    expect(prisma.report.updateMany).toHaveBeenCalledWith({
+      where: { status: 'open', OR: [{ targetType: 'user', targetId: 'u1' }] },
+      data: {
+        status: 'resolved',
+        resolvedAt: now,
+        resolvedById: 'admin1',
+        resolutionNote: 'Spam',
+      },
+    });
+  });
+
+  it('leaves open what stays public: a group they run with another admin, their events, their ratings (review #698)', async () => {
     const { prisma, repository } = setup(active);
     prisma.report.findMany.mockResolvedValue([
-      { targetType: 'event', targetId: 'e1' },
-      { targetType: 'event', targetId: 'someone-elses' },
       { targetType: 'group', targetId: 'g1' },
-      { targetType: 'participant_rating', targetId: 'pr1' },
-    ] as never);
-    prisma.event.findMany.mockResolvedValue([{ id: 'e1' }] as never);
-    prisma.groupMember.findMany.mockResolvedValue([{ groupId: 'g1' }] as never);
-    prisma.rating.findMany.mockResolvedValue([]);
-    prisma.participantRating.findMany.mockResolvedValue([
-      { id: 'pr1' },
+      { targetType: 'event', targetId: 'e1' },
+      { targetType: 'rating', targetId: 'r1' },
     ] as never);
 
     await repository.blockUser('u1', 'admin1', 'Spam', now, decideBlock);
 
-    expect(prisma.event.findMany).toHaveBeenCalledWith({
-      where: { id: { in: ['e1', 'someone-elses'] }, organizerUserId: 'u1' },
-      select: { id: true },
-    });
-    expect(prisma.report.updateMany).toHaveBeenCalledWith({
-      where: {
-        status: 'open',
-        OR: [
-          { targetType: 'user', targetId: 'u1' },
-          { targetType: 'event', targetId: 'e1' },
-          { targetType: 'group', targetId: 'g1' },
-          { targetType: 'participant_rating', targetId: 'pr1' },
-        ],
-      },
-      data: { status: 'resolved', resolvedAt: now, resolvedById: 'admin1' },
-    });
+    expect(prisma.report.updateMany).toHaveBeenCalledTimes(1);
+    const [{ where }] = prisma.report.updateMany.mock.calls[0]! as [
+      { where: { OR: unknown[] } },
+    ];
+    expect(where.OR).toEqual([{ targetType: 'user', targetId: 'u1' }]);
   });
 
   it('a refused block resolves nothing', async () => {
