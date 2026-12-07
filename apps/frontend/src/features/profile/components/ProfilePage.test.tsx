@@ -208,6 +208,7 @@ describe("/profil overview (#178, #367, Figma B-05, N46)", () => {
       participantSummary: { average: 4, count: 1 },
     })
     await show()
+    await openRatings()
 
     const asParticipant = await screen.findByRole("region", { name: "Jako účastník" })
     expect(within(asParticipant).getByText("Smazaný uživatel")).toBeInTheDocument()
@@ -231,6 +232,7 @@ describe("/profil overview (#178, #367, Figma B-05, N46)", () => {
       organizerSummary: { average: 4, count: 1 },
     })
     await show()
+    await openRatings()
 
     const asParticipant = await screen.findByRole("region", { name: "Jako účastník" })
     expect(within(asParticipant).getByText("Organizátor")).toBeInTheDocument()

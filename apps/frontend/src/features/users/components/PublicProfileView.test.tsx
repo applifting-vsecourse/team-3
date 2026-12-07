@@ -55,6 +55,7 @@ describe("public profile", () => {
         renderUpcomingEvent={upcomingCard}
       />,
     )
+    await openTab("Hodnocení")
     expect(
       screen.getByText(
         "Jednotlivá hodnocení vidí jen ti, komu profil ukazuje navštívené akce. Počítají se do průměru.",
