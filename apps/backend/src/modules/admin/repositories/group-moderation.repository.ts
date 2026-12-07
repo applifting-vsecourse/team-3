@@ -13,6 +13,10 @@ import { closeOpenReports } from '@/modules/admin/repositories/report-resolution
 import { Injectable } from '@nestjs/common';
 
 type Decide = (status: ModeratedGroupStatus) => GroupModerationDecision;
+type DecideUnhide = (
+  status: ModeratedGroupStatus,
+  hasAdmin: boolean,
+) => GroupModerationDecision;
 
 /** Who hears of the deactivation, and how many upcoming events it hid. */
 export type HiddenGroup = {
@@ -128,7 +132,7 @@ export class GroupModerationRepository {
     groupId: string,
     adminId: string,
     now: Date,
-    decide: Decide,
+    decide: DecideUnhide,
   ): Promise<GroupModerationDecision | null> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
@@ -137,7 +141,12 @@ export class GroupModerationRepository {
         select: { status: true },
       });
       if (!group) return null;
-      const decision = decide(group.status);
+      // a deleted account's memberships are gone (#64); a blocked admin still runs it once
+      // unblocked, as an active group's
+      const admins = await tx.groupMember.count({
+        where: { groupId, role: 'admin', status: 'active' },
+      });
+      const decision = decide(group.status, admins > 0);
       if (!decision.ok) return decision;
       await tx.group.update({
         where: { id: groupId },

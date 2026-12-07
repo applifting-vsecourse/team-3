@@ -30,6 +30,7 @@ const REFUSAL_MESSAGES: Record<GroupModerationRefusal, string> = {
   GROUP_INACTIVE: 'Skupinu už deaktivoval její správce.',
   GROUP_ALREADY_HIDDEN: 'Skupina už je deaktivovaná.',
   GROUP_NOT_HIDDEN: 'Skupina není deaktivovaná.',
+  GROUP_WITHOUT_ADMIN: 'Skupinu obnovit nejde: nemá žádného správce.',
 };
 
 const REASON_MESSAGES: Record<ReasonRefusal, string> = {

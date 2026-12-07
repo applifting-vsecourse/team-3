@@ -28,6 +28,7 @@ const setup = (
     { id: 'e2' },
   ] as never);
   prisma.moderationAction.create.mockResolvedValue({ id: 'm1' } as never);
+  prisma.groupMember.count.mockResolvedValue(1);
   prisma.groupMember.findMany.mockResolvedValue([
     { user: { email: 'spravce@example.com' } },
   ] as never);
@@ -216,6 +217,20 @@ describe('GroupModerationRepository.unhideGroup (#71)', () => {
       where: { id: 'm3' },
       data: { parentId: 'block1', reason: 'Organizátor je zablokovaný: Spam' },
     });
+  });
+
+  it('refuses a group left without an admin, changing nothing (review #706)', async () => {
+    const { prisma, repository } = setup('hidden');
+    prisma.groupMember.count.mockResolvedValue(0);
+
+    await expect(
+      repository.unhideGroup('g1', 'admin1', now, decideUnhideGroup),
+    ).resolves.toEqual({ ok: false, refusal: 'GROUP_WITHOUT_ADMIN' });
+    expect(prisma.groupMember.count).toHaveBeenCalledWith({
+      where: { groupId: 'g1', role: 'admin', status: 'active' },
+    });
+    expect(prisma.group.update).not.toHaveBeenCalled();
+    expect(prisma.moderationAction.updateMany).not.toHaveBeenCalled();
   });
 
   it('refuses a group that is not hidden', async () => {

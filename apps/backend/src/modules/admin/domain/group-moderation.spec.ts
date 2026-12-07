@@ -21,14 +21,21 @@ describe('decideHideGroup (#71)', () => {
 
 describe('decideUnhideGroup (#71)', () => {
   it('only a group the superadmin deactivated', () => {
-    expect(decideUnhideGroup('hidden')).toEqual({ ok: true });
-    expect(decideUnhideGroup('active')).toEqual({
+    expect(decideUnhideGroup('hidden', true)).toEqual({ ok: true });
+    expect(decideUnhideGroup('active', true)).toEqual({
       ok: false,
       refusal: 'GROUP_NOT_HIDDEN',
     });
-    expect(decideUnhideGroup('inactive')).toEqual({
+    expect(decideUnhideGroup('inactive', true)).toEqual({
       ok: false,
       refusal: 'GROUP_NOT_HIDDEN',
+    });
+  });
+
+  it('not a group left without an admin: nobody would run it (review #706)', () => {
+    expect(decideUnhideGroup('hidden', false)).toEqual({
+      ok: false,
+      refusal: 'GROUP_WITHOUT_ADMIN',
     });
   });
 });

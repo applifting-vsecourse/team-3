@@ -101,6 +101,23 @@ describe('GroupModerationService (#71)', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  it('409 with the reason for a group without an admin (review #706)', async () => {
+    repository.unhideGroup.mockResolvedValue({
+      ok: false,
+      refusal: 'GROUP_WITHOUT_ADMIN',
+    });
+
+    await expect(service.unhideGroup('g1', 'admin', now)).rejects.toMatchObject(
+      {
+        status: 409,
+        response: {
+          code: 'GROUP_WITHOUT_ADMIN',
+          message: 'Skupinu obnovit nejde: nemá žádného správce.',
+        },
+      },
+    );
+  });
+
   it('restores without telling anyone', async () => {
     repository.unhideGroup.mockResolvedValue({ ok: true });
 

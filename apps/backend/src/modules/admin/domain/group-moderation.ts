@@ -5,7 +5,10 @@ export type ModeratedGroupStatus = 'active' | 'inactive' | 'hidden';
 
 /** Why the superadmin can't deactivate or restore the group (#71). */
 export type GroupModerationRefusal =
-  'GROUP_INACTIVE' | 'GROUP_ALREADY_HIDDEN' | 'GROUP_NOT_HIDDEN';
+  | 'GROUP_INACTIVE'
+  | 'GROUP_ALREADY_HIDDEN'
+  | 'GROUP_NOT_HIDDEN'
+  | 'GROUP_WITHOUT_ADMIN';
 
 export type GroupModerationDecision =
   { ok: true } | { ok: false; refusal: GroupModerationRefusal };
@@ -24,13 +27,18 @@ export function decideHideGroup(
   return { ok: false, refusal: 'GROUP_INACTIVE' };
 }
 
-/** Restoring brings a group the superadmin deactivated back as active (#71). */
+/**
+ * Restoring brings a group the superadmin deactivated back as active (#71), not one left
+ * without an admin (review #706): deleting the account of a deactivated group's only admin
+ * doesn't deactivate it for good (B-080 takes active groups only), and nobody would run it.
+ */
 export function decideUnhideGroup(
   status: ModeratedGroupStatus,
+  hasAdmin: boolean,
 ): GroupModerationDecision {
-  return status === 'hidden'
-    ? { ok: true }
-    : { ok: false, refusal: 'GROUP_NOT_HIDDEN' };
+  if (status !== 'hidden') return { ok: false, refusal: 'GROUP_NOT_HIDDEN' };
+  if (!hasAdmin) return { ok: false, refusal: 'GROUP_WITHOUT_ADMIN' };
+  return { ok: true };
 }
 
 /**

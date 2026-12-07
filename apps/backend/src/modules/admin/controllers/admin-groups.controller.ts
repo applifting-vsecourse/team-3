@@ -72,7 +72,11 @@ export class AdminGroupsController {
   })
   @ApiResponse({ status: 204, description: 'Restored' })
   @ApiResponse({ status: 404, description: 'No such group' })
-  @ApiResponse({ status: 409, description: 'GROUP_NOT_HIDDEN' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'GROUP_NOT_HIDDEN or GROUP_WITHOUT_ADMIN (nobody would run it)',
+  })
   async unhide(@Param('id') id: string, @User() user: Identity): Promise<void> {
     await this.moderation.unhideGroup(id, user.id);
   }
