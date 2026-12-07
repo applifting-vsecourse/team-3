@@ -22,6 +22,7 @@ import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
+import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
@@ -48,6 +49,7 @@ function NewGroupEventPage() {
 function NewGroupEventForm({ groupId }: { groupId: string }) {
   const navigate = useNavigate()
   const session = useSession()
+  const hasRequestEmailsOff = useHasRequestEmailsOff(session.user?.id)
   const user = session.user
   // undefined while the session loads; a failed check counts as a visitor
   const viewerId = session.isPending ? undefined : (user?.id ?? null)
@@ -104,14 +106,21 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             <AdminOnlyNotice groupId={groupId} />
           ) : catalog && group && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
+              hasRequestEmailsOff={hasRequestEmailsOff}
               catalog={catalog}
-              group={{ id: group.id, name: group.name }}
+              group={{
+                id: group.id,
+                name: group.name,
+                recruitingPaused: group.recruitingPaused,
+              }}
               // „Pořádá“ is the choice above (#438), not a second row in the form
               hasOrganizerChoice={Boolean(user)}
               // a copy keeps its place; the activity is always the group's (PO-11, #534)
               initialValues={{
                 localityId: group.locality.id,
                 ...copy.values,
+                // while recruiting is paused even a copy starts members-only (#606)
+                ...(group.recruitingPaused ? { visibility: "members" as const } : {}),
                 activityId: group.activity.id,
               }}
               draft={fitted?.draft}

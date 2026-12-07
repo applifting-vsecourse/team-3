@@ -19,6 +19,11 @@ export type MessageContext = {
   /** The person the notification is about (the applicant, the one who left). */
   person: { name: string } | null;
   frontendUrl: string;
+  /**
+   * The organizer's copy of a change or a cancellation someone else made (QA-A177, review
+   * #694): theirs to know of, not a hint to sign out of their own event.
+   */
+  isForOrganizer?: boolean;
 };
 
 /** One e-mail as the user will read it. */
@@ -99,7 +104,7 @@ export const whatChanged = (change: EventChange): string => {
  */
 export const composeMessage = (
   notification: EventNotification,
-  { event, person, frontendUrl }: MessageContext,
+  { event, person, frontendUrl, isForOrganizer = false }: MessageContext,
 ): ComposedMessage => {
   const title = quoted(event.title);
   const when = formatRange(event.startsAt, event.endsAt);
@@ -126,6 +131,21 @@ export const composeMessage = (
             // the requests in the detail's „Správa akce“ (#557)
             url: eventUrl(frontendUrl, event.id, '#zadosti'),
           },
+        },
+      };
+    case 'participant-removed':
+      return {
+        subject: `Už nemáš místo na akci: ${event.title}`,
+        email: {
+          preview: `Tvoje přihláška na akci ${title} byla odebrána.`,
+          heading: 'Přihláška odebrána',
+          paragraphs: [
+            `Tvoje přihláška na akci ${title} byla odebrána.`,
+            'Znovu se na tuhle akci přihlásit nejde. Na jiné akce se přihlásit můžeš.',
+          ],
+          details: [termin],
+          quote: null,
+          action: { label: 'Zobrazit akci', url: page },
         },
       };
     case 'request-decided':
@@ -181,11 +201,16 @@ export const composeMessage = (
         subject: `Změna u akce: ${event.title}`,
         email: {
           preview: `U akce ${title} ${whatChanged(notification.change)}.`,
-          heading: 'Akce se změnila',
-          paragraphs: [
-            `U akce ${title} ${whatChanged(notification.change)}.`,
-            'Zkontroluj, jestli ti nové podmínky vyhovují. Když ne, odhlas se z akce nebo stáhni žádost.',
-          ],
+          heading: isForOrganizer ? 'Tvoje akce se změnila' : 'Akce se změnila',
+          paragraphs: isForOrganizer
+            ? [
+                `U tvé akce ${title} ${whatChanged(notification.change)}.`,
+                'Změnu udělal správce skupiny nebo správce HobbyHubu, ne ty. Účastníkům přišlo upozornění.',
+              ]
+            : [
+                `U akce ${title} ${whatChanged(notification.change)}.`,
+                'Zkontroluj, jestli ti nové podmínky vyhovují. Když ne, odhlas se z akce nebo stáhni žádost.',
+              ],
           details: changeDetails(notification.change),
           quote: null,
           action: { label: 'Zobrazit akci', url: page },
@@ -197,7 +222,11 @@ export const composeMessage = (
         email: {
           preview: `Akce ${title} byla zrušena.`,
           heading: 'Akce byla zrušena',
-          paragraphs: [`Akce ${title}, která měla být ${when}, byla zrušena.`],
+          paragraphs: isForOrganizer
+            ? [
+                `Tvoje akce ${title}, která měla být ${when}, byla zrušena. Zrušil ji správce skupiny, ne ty. Účastníkům přišlo upozornění.`,
+              ]
+            : [`Akce ${title}, která měla být ${when}, byla zrušena.`],
           details: [],
           quote: event.cancelReason
             ? { label: 'Důvod zrušení', text: event.cancelReason }
@@ -223,12 +252,12 @@ export const composeMessage = (
       };
     case 'event-hidden':
       return {
-        subject: `Akce skrytá správcem: ${event.title}`,
+        subject: `Akce skrytá správou HobbyHubu: ${event.title}`,
         email: {
-          preview: `Akci ${title} skryl správce HobbyHubu.`,
+          preview: `Akce ${title} je skrytá správou HobbyHubu.`,
           heading: 'Akce je skrytá',
           paragraphs: [
-            `Akci ${title}, která měla být ${when}, skryl správce HobbyHubu. Ostatní ji teď nevidí a přihlášení se dozvěděli, že už není dostupná.`,
+            `Akce ${title}, která měla být ${when}, je skrytá správou HobbyHubu. Ostatní ji teď nevidí a přihlášení se dozvěděli, že už není dostupná.`,
           ],
           details: [],
           quote: { label: 'Důvod', text: notification.reason },
@@ -532,6 +561,24 @@ export const composeGroupRequestMessage = (
       },
     };
   }
+  if (notification.outcome === 'ended') {
+    return {
+      subject: `Skupina skončila: ${group.name}`,
+      email: {
+        preview: `Skupina ${name} skončila, tvoje žádost o vstup se zrušila.`,
+        heading: 'Skupina skončila',
+        paragraphs: [
+          `Skupina ${name} skončila, tvoje žádost o vstup se zrušila.`,
+        ],
+        details: [],
+        quote: null,
+        action: {
+          label: 'Najít jinou skupinu',
+          url: new URL('/skupiny', frontendUrl).toString(),
+        },
+      },
+    };
+  }
   return notification.outcome === 'approved'
     ? {
         subject: `Jsi ve skupině: ${group.name}`,
@@ -619,8 +666,8 @@ export const composeGroupMemberRemovedMessage = (
         heading: 'Zablokování ve skupině',
         paragraphs: [
           first,
-          // not everyone had any (an applicant mostly not): said as a condition (review #610)
-          'Pokud máš přihlášky na nadcházející akce skupiny, zrušily se. Do skupiny se nemůžeš přidat ani požádat o členství.',
+          // not everyone had any (an applicant mostly not): „případné“ (reviews #610)
+          'Případné přihlášky na nadcházející akce skupiny se zrušily. Do skupiny se nemůžeš přidat ani požádat o členství.',
         ],
         details: [],
         quote: null,
@@ -638,7 +685,7 @@ export const composeGroupMemberRemovedMessage = (
       heading: 'Už nejsi ve skupině',
       paragraphs: [
         first,
-        'Pokud máš přihlášky na nadcházející akce skupiny jen pro členy, zrušily se; přihlášky na veřejné akce zůstávají. Do skupiny se můžeš vrátit stejně jako kdokoli jiný.',
+        'Případné přihlášky na nadcházející akce skupiny jen pro členy se zrušily, přihlášky na veřejné akce zůstávají. Do skupiny se můžeš vrátit stejně jako kdokoli jiný.',
       ],
       details: [],
       quote: null,

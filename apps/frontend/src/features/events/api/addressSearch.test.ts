@@ -44,6 +44,35 @@ const podvinnyMlyn = (locality?: string) =>
   })
 
 describe("toAddressSuggestions", () => {
+  it("writes an address as people do: no cadastral number, owner prefix or small first letter (#167)", () => {
+    const at = (properties: Record<string, string>) => ({
+      geometry: { coordinates: [14.0, 49.0] },
+      properties: { countrycode: "CZ", ...properties },
+    })
+
+    const suggestions = toAddressSuggestions({
+      features: [
+        at({
+          name: "Město Prachatice - Velké náměstí",
+          street: "Velké náměstí",
+          city: "Prachatice",
+          district: "Prachatice I",
+        }),
+        // the same square once more, only in another case
+        at({ name: "velké náměstí", type: "street", city: "Prachatice", locality: "Prachatice Ⅰ" }),
+        at({ name: "náměstí Míru", type: "street", city: "Kolín", district: "Kolín II" }),
+        // a hyphen in the town's name doesn't end the owner in front (review #615)
+        at({ name: "Statutární město Frýdek-Místek - Magistrát", city: "Frýdek-Místek" }),
+      ],
+    })
+
+    expect(suggestions.map(({ address }) => address)).toEqual([
+      "Velké náměstí, Prachatice",
+      "Náměstí Míru, Kolín",
+      "Magistrát, Frýdek-Místek",
+    ])
+  })
+
   it("writes a house as street and number, then the town and its part", () => {
     expect(toAddressSuggestions({ features: [letenska] })).toEqual([
       {

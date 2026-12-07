@@ -62,6 +62,10 @@ export function PrivacyNotice() {
           <li>
             Kvůli přihlášení přihlašovací cookie a u každého přihlášení IP adresu a typ prohlížeče.
           </li>
+          <li>
+            Když tě správce skupiny pozve e-mailem, tvou e-mailovou adresu, i když u nás ještě nemáš
+            účet. Vidí ji správci té skupiny.
+          </li>
         </LegalList>
       </LegalSection>
 
@@ -122,8 +126,12 @@ export function PrivacyNotice() {
       <LegalSection title="Jak dlouho">
         <p>
           Údaje máme, dokud máš účet. Po smazání účtu zůstanou bez jména a e-mailu jen hodnocení,
-          zprávy, nahlášení a platby, protože na ně odkazují akce a ostatní uživatelé. Jde o výukový
-          projekt, takže se data můžou smazat i dřív.
+          zprávy, nahlášení, záznamy o zásazích správce a platby, protože na ně odkazují akce a
+          ostatní uživatelé. Jde o výukový projekt, takže se data můžou smazat i dřív.
+        </p>
+        <p>
+          Adresu z pozvánky do skupiny máme jen, dokud pozvánka čeká: po přijetí nebo zrušení ji
+          smažeme hned, nepoužitou nejpozději hodinu po vypršení (pozvánka platí 14 dní).
         </p>
       </LegalSection>
 
@@ -137,14 +145,14 @@ export function PrivacyNotice() {
           >
             úpravě profilu
           </Link>
-          , stáhneš je a účet smažeš na{" "}
+          , stáhneš je a účet smažeš v{" "}
           <Link
-            to={ROUTES.profile}
+            to={ROUTES.settings}
             className="font-medium text-foreground underline underline-offset-4"
           >
-            svém profilu
-          </Link>{" "}
-          v části Můj účet.
+            Nastavení
+          </Link>
+          .
         </p>
       </LegalSection>
     </LegalArticle>

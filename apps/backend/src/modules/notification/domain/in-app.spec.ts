@@ -4,6 +4,7 @@ import {
   composeEventMessageInApp,
   composeFriendInApp,
   composeGroupDeactivatedInApp,
+  composeGroupInviteJoinedInApp,
   composeGroupMemberRemovedInApp,
   composeGroupRequestInApp,
   composePromotionInApp,
@@ -65,6 +66,11 @@ describe('composeEventInApp', () => {
       'Jana Nováková už na akci „Deskovky ve středu“ nejde.',
     ],
     [
+      { type: 'participant-removed', eventId: 'e1', participantId: 'u2' },
+      'participant_removed',
+      'Tvoje přihláška na akci „Deskovky ve středu“ byla odebrána.',
+    ],
+    [
       {
         type: 'request-decided',
         eventId: 'e1',
@@ -97,7 +103,7 @@ describe('composeEventInApp', () => {
     [
       { type: 'event-hidden', eventId: 'e1', reason: 'Podvodná akce' },
       'event_hidden_organizer',
-      'Akci „Deskovky ve středu“ skryl správce HobbyHubu. Důvod: Podvodná akce',
+      'Akce „Deskovky ve středu“ je skrytá správou HobbyHubu. Důvod: Podvodná akce',
     ],
     [
       { type: 'event-hidden-participants', eventId: 'e1' },
@@ -271,6 +277,17 @@ describe('composeGroupRequestInApp (#86)', () => {
       'group_admin_granted',
       'Jsi teď správce skupiny „Volejbal Pankrác“.',
     ],
+    // QA-A097: the group was deactivated with the request waiting, nobody decided it
+    [
+      {
+        type: 'group-request-decided',
+        groupId: 'g1',
+        userId: 'u2',
+        outcome: 'ended',
+      },
+      'group_request_rejected',
+      'Skupina „Volejbal Pankrác“ skončila, tvoje žádost o vstup se zrušila.',
+    ],
   ])(
     '%j says one line about the group, the e-mail’s first',
     (notification, type, text) => {
@@ -292,6 +309,24 @@ describe('composeGroupRequestInApp (#86)', () => {
       ).toBe(text);
     },
   );
+});
+
+describe('composeGroupInviteJoinedInApp (#352)', () => {
+  it('tells the admins who joined through the invite link, leading to the management', () => {
+    expect(
+      composeGroupInviteJoinedInApp(
+        { type: 'group-invite-joined', groupId: 'g1', userId: 'u1' },
+        { id: 'g1', name: 'Volejbal Pankrác' },
+        { name: 'Jana Nováková' },
+      ),
+    ).toEqual({
+      type: 'group_invite_joined',
+      targetType: 'group',
+      targetId: 'g1',
+      text: 'Jana Nováková je nově ve skupině „Volejbal Pankrác“ přes pozvánku.',
+      actorId: 'u1',
+    });
+  });
 });
 
 describe('composeGroupMemberRemovedInApp (#63)', () => {
@@ -468,6 +503,7 @@ describe('notificationPath', () => {
     ['request_received', '/akce/e1#zadosti'],
     ['participant_joined', '/akce/e1#ucastnici'],
     ['participant_left', '/akce/e1#ucastnici'],
+    ['participant_removed', '/akce/e1'],
     ['request_approved', '/akce/e1'],
     ['request_rejected', '/akce/e1'],
     ['event_changed', '/akce/e1'],
@@ -485,6 +521,7 @@ describe('notificationPath', () => {
     // its page says „Skupina už není aktivní“ (#463)
     ['group_deactivated', '/skupiny/e1'],
     // its page offers „Přidat se“ again, or says they can't (#63)
+    ['group_invite_joined', '/skupiny/e1/sprava'],
     ['group_member_removed', '/skupiny/e1'],
     ['group_member_blocked', '/skupiny/e1'],
     ['friend_request', '/profil/pratele?tab=zadosti'],

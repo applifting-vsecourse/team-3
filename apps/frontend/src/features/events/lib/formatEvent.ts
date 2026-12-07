@@ -266,8 +266,10 @@ export function showEventsLabel(count: number | undefined): string {
 }
 
 /** The count above Proběhlé (#61, Figma A-02h): „1 proběhlá akce“, „4 proběhlé akce“, „5 proběhlých akcí“. */
-export function pastEventCountLabel(count: number): string {
-  if (count >= PUBLIC_EVENTS_LIMIT) return `Víc než ${PUBLIC_EVENTS_LIMIT} proběhlých akcí`
+export function pastEventCountLabel(count: number, hasMore?: boolean): string {
+  if (hasMore ?? count >= PUBLIC_EVENTS_LIMIT) {
+    return `Víc než ${hasMore ? count : PUBLIC_EVENTS_LIMIT} proběhlých akcí`
+  }
   if (count === 1) return "1 proběhlá akce"
   if (count >= 2 && count <= 4) return `${count} proběhlé akce`
   return `${count} proběhlých akcí`
@@ -298,10 +300,25 @@ export function organizerRatingLabel(event: {
   return `${event.group ? "Skupina" : "Organizátor"} · ${rating}`
 }
 
-/** "1 akce", "3 akce", "24 akcí"; "Víc než 200 akcí" at the API's limit (#57) */
-export function eventCountLabel(count: number): string {
-  if (count >= PUBLIC_EVENTS_LIMIT) return `Víc než ${PUBLIC_EVENTS_LIMIT} akcí`
+/**
+ * "1 akce", "3 akce", "24 akcí". `hasMore` where the list knows whether more follow (#374):
+ * "Víc než 400 akcí" after two pages; without it "Víc než 200 akcí" at the API's limit (#57).
+ */
+export function eventCountLabel(count: number, hasMore?: boolean): string {
+  if (hasMore ?? count >= PUBLIC_EVENTS_LIMIT) {
+    return `Víc než ${hasMore ? count : PUBLIC_EVENTS_LIMIT} akcí`
+  }
   if (count === 1) return "1 akce"
   if (count >= 2 && count <= 4) return `${count} akce`
   return `${count} akcí`
 }
+
+/**
+ * The detail stays out of search results (QA-A431): „jen přes odkaz“ and members-only events,
+ * whose place, time and organizer only those with the link or in the group should find, and an
+ * event that isn't available (no soft 404). While it loads nothing is decided yet.
+ */
+export const isEventNoIndex = (
+  event: { visibility: "public" | "private" | "members" } | undefined,
+  isPending: boolean,
+): boolean => (event ? event.visibility !== "public" : !isPending)

@@ -20,6 +20,9 @@ describe("groupNextStep (#371)", () => {
 
   it("writes to the members otherwise", () => {
     expect(groupNextStep(0, 5).action).toBe("write")
+    // #606: paused, an admin alone isn't sent to invite people who couldn't join
+    expect(groupNextStep(0, 1, true).action).toBe("paused")
+    expect(groupNextStep(0, 5, true).action).toBe("write")
   })
 })
 

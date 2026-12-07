@@ -2,7 +2,11 @@ import { Prisma } from '@/generated/prisma/client';
 import { GroupFilters } from '@/modules/group/domain/group';
 import { buildActiveGroupsWhere } from './active-groups-where';
 
-const ACTIVE_ONLY: Prisma.GroupWhereInput = { status: 'active' };
+// active and recruiting (#606)
+const ACTIVE_ONLY: Prisma.GroupWhereInput = {
+  status: 'active',
+  recruitingPaused: false,
+};
 
 const conditionsOf = (
   filters: GroupFilters,

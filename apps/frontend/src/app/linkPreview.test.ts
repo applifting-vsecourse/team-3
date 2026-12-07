@@ -125,8 +125,15 @@ describe("which event links nginx sends to the event's preview (#511)", () => {
     expect(previewOf(`/pozvanka/${code}`)).toBe(`/api/invites/${code}/preview`)
   })
 
-  it("both go by the same map, so z=nahled never redirects", () => {
-    expect(locations).toHaveLength(2)
+  it("a group's invite has its own preview, with or without the slash (#352)", () => {
+    const code = "q3Zr1hXkE0bLw9yT2vNcAa"
+    expect(previewOf(`/pozvanka-do-skupiny/${code}`)).toBe(`/api/group-invites/${code}/preview`)
+    expect(previewOf(`/pozvanka-do-skupiny/${code}/`)).toBe(`/api/group-invites/${code}/preview`)
+    expect(previewOf("/pozvanka-do-skupiny/kratky")).toBeUndefined()
+  })
+
+  it("all go by the same map, so z=nahled never redirects", () => {
+    expect(locations).toHaveLength(3)
     for (const { block } of locations) expect(block).toContain("if ($link_to_preview) {")
   })
 })

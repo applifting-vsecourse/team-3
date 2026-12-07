@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react"
+import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -98,5 +98,28 @@ describe("ManagedParticipants", () => {
       "href",
       "/uzivatele/u3",
     )
+  })
+
+  it("removes a participant only after a confirmation, never a kept one (#60)", async () => {
+    const jana = { id: "u2", nickname: "Jana Malá", fullName: null }
+    const onRemove = vi.fn(() => Promise.resolve())
+    await renderWithRouter(
+      <ManagedParticipants
+        participants={[{ id: "u1", nickname: "Pořadatel", fullName: null }, jana]}
+        error={undefined}
+        onRetry={vi.fn()}
+        keptIds={["u1"]}
+        onRemove={onRemove}
+      />,
+    )
+    expect(screen.queryByRole("button", { name: "Odebrat z akce: Pořadatel" })).toBeNull()
+
+    await userEvent.click(screen.getByRole("button", { name: "Odebrat z akce: Jana Malá" }))
+    const dialog = screen.getByRole("dialog", { name: "Odebrat z akce?" })
+    expect(onRemove).not.toHaveBeenCalled()
+    await userEvent.click(within(dialog).getByRole("button", { name: "Odebrat" }))
+
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith(jana)
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
   })
 })

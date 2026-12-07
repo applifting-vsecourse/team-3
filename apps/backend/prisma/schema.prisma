@@ -117,6 +117,14 @@ enum GroupMemberRole {
 }
 
 /// B-050, B-053
+/// #352: odkaz, který správce sdílí, nebo osobní pozvánka e-mailem.
+enum GroupInviteKind {
+  link
+  email
+
+  @@map("group_invite_kind")
+}
+
 enum GroupMemberStatus {
   pending
   active
@@ -306,13 +314,17 @@ model User {
   // Pozvánka od kamaráda (#406): náhodný kód osobního odkazu /pozvanka/:code (128 bitů
   // z CSPRNG, bez osobních údajů), vzniká při prvním GET /api/invites/me, jde vyměnit.
   // invitedBy: kdo nového uživatele pozval (jen počet pro zvoucího a denní limit 20)
-  inviteCode   String?   @unique @db.VarChar(32)
-  invitedById  String?
-  invitedBy    User?     @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
-  invitedAt    DateTime?
-  invitedUsers User[]    @relation("UserInvitedBy")
+  inviteCode        String?            @unique @db.VarChar(32)
+  invitedById       String?
+  invitedBy         User?              @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedAt         DateTime?
+  invitedUsers      User[]             @relation("UserInvitedBy")
+  /// #352: odkazy s pozvánkou do skupin, které uživatel jako správce vytvořil
+  groupInvites      GroupInvite[]
+  /// osobní pozvánky do skupin, které poslal (limit na odesílatele, QA-A024)
+  groupEmailInvites GroupEmailInvite[]
 
-  // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/upravit, výchozí zapnuto.
+  // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/nastaveni, výchozí zapnuto.
   // Upozornění v centru zůstávají vždy; ověření e-mailu a heslo se nevypínají
   emailReminders       Boolean @default(true)
   emailEventUpdates    Boolean @default(true)
@@ -619,25 +631,29 @@ model RatingInvitationSchedule {
 
 /// Skupina má právě jednu aktivitu a jednu lokalitu. Fotka je nahraný soubor (`imageKey`, #77), bez ní fotka aktivity.
 model Group {
-  id            String         @id @default(cuid())
-  name          String
-  description   String?        @db.Text
+  id               String         @id @default(cuid())
+  name             String
+  description      String?        @db.Text
   /// Fotka nahraná správcem (#77); bez ní fotka aktivity
-  imageKey      String?        @unique
-  image         UploadedImage? @relation(fields: [imageKey], references: [key], onDelete: SetNull)
-  activityId    String
-  activity      Activity       @relation(fields: [activityId], references: [id], onDelete: Restrict)
-  localityId    String
-  locality      Locality       @relation(fields: [localityId], references: [id], onDelete: Restrict)
-  type          GroupType
-  status        GroupStatus    @default(active)
-  deactivatedAt DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @default(now()) @updatedAt
+  imageKey         String?        @unique
+  image            UploadedImage? @relation(fields: [imageKey], references: [key], onDelete: SetNull)
+  activityId       String
+  activity         Activity       @relation(fields: [activityId], references: [id], onDelete: Restrict)
+  localityId       String
+  locality         Locality       @relation(fields: [localityId], references: [id], onDelete: Restrict)
+  type             GroupType
+  status           GroupStatus    @default(active)
+  deactivatedAt    DateTime?
+  /// „Nenabíráme nové členy“ (#606): mimo katalog a doporučení, nikdo nový se nepřidá
+  recruitingPaused Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @default(now()) @updatedAt
 
   members       GroupMember[]
   events        Event[]
   announcements GroupAnnouncement[]
+  invites       GroupInvite[]
+  emailInvites  GroupEmailInvite[]
 
   @@index([status])
   @@index([activityId])
@@ -655,12 +671,59 @@ model GroupMember {
   role      GroupMemberRole   @default(member)
   status    GroupMemberStatus
   message   String?           @db.Text
+  /// #352: přes jakou pozvánku se přidal (správce to vidí ve správě); null = přidal se sám nebo ho schválil správce
+  joinedVia GroupInviteKind?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @default(now()) @updatedAt
 
   @@unique([groupId, userId])
   @@index([userId])
   @@map("group_member")
+}
+
+/// Odkaz s pozvánkou do skupiny (#352): kdo přijde přes něj, je po přihlášení rovnou členem, i
+/// neveřejné skupiny. Kód: 16 bajtů z CSPRNG jako base64url (jako pozvánka kamaráda #406). Skupina
+/// jich může mít víc vedle sebe (každý správce, každý chat), nový žádný jiný neruší (tým 5. 12.).
+/// Správce zadá platnost (1 hodina až 14 dní) a kolik lidí se přes odkaz přidá (1–50); „Zneplatnit“
+/// řádek smaže. Prošlé a vyčerpané se mažou při vytvoření dalšího.
+model GroupInvite {
+  id          String   @id @default(cuid())
+  groupId     String
+  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  code        String   @unique @db.VarChar(32)
+  expiresAt   DateTime
+  maxUses     Int
+  useCount    Int      @default(0)
+  /// kdo odkaz vytvořil (ostatní správci to vidí); null po smazání jeho účtu
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([groupId, expiresAt])
+  @@map("group_invite")
+}
+
+/// Osobní pozvánka do skupiny e-mailem (#352): vlastní kód, platí 14 dní, jde použít jednou a jen s
+/// účtem na tutéž adresu (`email`, malými písmeny), takže přeposlaný e-mail nikoho dalšího nepustí.
+/// Adresu držíme jen, dokud pozvánka čeká: po použití nebo zrušení se hned vymaže, po vypršení ji
+/// vymaže hodinová úloha (GDPR, minimalizace). Řádek bez adresy zůstává kvůli dennímu limitu skupiny.
+model GroupEmailInvite {
+  id          String    @id @default(cuid())
+  groupId     String
+  group       Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  code        String    @unique @db.VarChar(32)
+  email       String?   @db.VarChar(254)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  /// kdo pozvánku poslal: denní limit na odesílatele napříč skupinami (QA-A024); null po smazání účtu
+  createdById String?
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([groupId, createdAt])
+  @@index([createdById, createdAt])
+  @@map("group_email_invite")
 }
 
 /// Oznámení správce všem aktivním členům skupiny (#194). Je na stránce skupiny pro členy a správce,
@@ -992,6 +1055,10 @@ enum NotificationType {
   /// #63: správce člena ze skupiny odebral / zablokoval (člena i žadatele)
   group_member_removed
   group_member_blocked
+  /// #60: organizátor účastníka odebral z akce
+  participant_removed
+  /// #352: někdo se přidal do skupiny přes odkaz s pozvánkou (správcům, jen v centru)
+  group_invite_joined
 
   @@map("notification_type")
 }

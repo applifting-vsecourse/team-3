@@ -9,6 +9,41 @@ export function absoluteLink(path: string): string {
   return new URL(path, window.location.origin).href
 }
 
+/**
+ * Shares a page's link: the phone's share sheet where there is one (when asked for), otherwise it
+ * copies the link with a toast. The buttons below and the group's „Sdílet stránku skupiny“
+ * (#352) share the one way.
+ */
+export async function shareLink({
+  path,
+  title,
+  text,
+  shouldUseShareSheet = false,
+}: {
+  path: string
+  title: string
+  text?: string
+  shouldUseShareSheet?: boolean
+}): Promise<void> {
+  const url = absoluteLink(path)
+  if (shouldUseShareSheet && typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title, url, ...(text ? { text } : {}) })
+      return
+    } catch (error) {
+      // dismissing the share sheet is not an error worth a toast
+      if (error instanceof DOMException && error.name === "AbortError") return
+      // a sheet the browser refused (no permission, nothing to share to): the link is copied
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url)
+    toast.success("Odkaz je zkopírovaný.")
+  } catch {
+    toast.error("Odkaz se nepodařilo zkopírovat.")
+  }
+}
+
 type ShareLinkButtonProps = {
   /** The page shared, e.g. `/akce/abc` — built by the caller, never the current URL. */
   path: string
@@ -42,25 +77,7 @@ export function ShareLinkButton({
   className,
   button: ButtonComponent = Button,
 }: ShareLinkButtonProps) {
-  const share = async () => {
-    const url = absoluteLink(path)
-    if (shouldUseShareSheet && typeof navigator.share === "function") {
-      try {
-        await navigator.share({ title, url, ...(text ? { text } : {}) })
-        return
-      } catch (error) {
-        // dismissing the share sheet is not an error worth a toast
-        if (error instanceof DOMException && error.name === "AbortError") return
-        // a sheet the browser refused (no permission, nothing to share to): the link is copied
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.success("Odkaz je zkopírovaný.")
-    } catch {
-      toast.error("Odkaz se nepodařilo zkopírovat.")
-    }
-  }
+  const share = () => shareLink({ path, title, text, shouldUseShareSheet })
 
   const isBarButton = shouldUseShareSheet && variant === undefined
   return (

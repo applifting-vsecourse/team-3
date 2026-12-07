@@ -1,5 +1,9 @@
 import { toPublicEventFilters } from '@/modules/event/controllers/dto/list-events.query.dto';
 import { PublicEventResponseDto } from '@/modules/event/controllers/dto/public-event.response.dto';
+import {
+  decodeCursor,
+  NEXT_CURSOR_HEADER,
+} from '@/modules/event/domain/event-cursor';
 import { HomeService } from '@/modules/home/services/home.service';
 import { peopleIds } from '@/modules/person/domain/person-name';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
@@ -11,6 +15,7 @@ import {
   Controller,
   Get,
   Query,
+  Res,
   UseGuards,
   UsePipes,
   ValidationPipe,
@@ -21,6 +26,7 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { HomeEventsQueryDto } from './dto/home-events.query.dto';
 import { HomeQueryDto } from './dto/home.query.dto';
 import { HomeResponseDto } from './dto/home.response.dto';
@@ -98,10 +104,15 @@ export class HomeController {
   async events(
     @Query() query: HomeEventsQueryDto,
     @OptionalUser() viewer: Identity | null,
+    @Res({ passthrough: true }) response: Response,
   ): Promise<PublicEventResponseDto[]> {
-    const events = await this.homeService.getPickedEvents(
+    const { events, nextCursor } = await this.homeService.getPickedEvents(
       toPublicEventFilters(query),
-      { sort: query.sort, limit: query.limit },
+      {
+        sort: query.sort,
+        limit: query.limit,
+        after: query.after ? decodeCursor(query.after) : undefined,
+      },
       {
         interests: query.interests,
         wellRated: query.wellRated,
@@ -109,6 +120,7 @@ export class HomeController {
       },
       viewer?.id ?? null,
     );
+    if (nextCursor) response.setHeader(NEXT_CURSOR_HEADER, nextCursor);
     // #346: whose full name the viewer sees among the organizers
     const close = await this.personNames.closeTo(
       viewer?.id ?? null,

@@ -1,9 +1,9 @@
-import { useEffect, useId, type ReactNode } from "react"
+import { useEffect, useId, useState, type ReactNode } from "react"
 import { useLocation } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { ManagementSteps } from "@/components/ManagementSteps/ManagementSteps"
-import { ManagementTabs } from "@/components/ManagementTabs/ManagementTabs"
+import { ManagementTabs, openManagementTab } from "@/components/ManagementTabs/ManagementTabs"
 import { Button } from "@/components/ui/button"
 import { personLabel } from "@/lib/person"
 
@@ -14,7 +14,7 @@ import { ManagedRequests } from "@/features/events/components/ManagedRequests"
 import type { ReceivedRating } from "@/features/events/components/ReceivedRatings"
 import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
 import { eventDetailPath, ShareEventButton } from "@/features/events/components/ShareEventButton"
-import { useDecideRequest } from "@/features/events/hooks/useDecideRequest"
+import { useDecideRequest, useRemoveParticipant } from "@/features/events/hooks/useDecideRequest"
 import { useEventParticipants } from "@/features/events/hooks/useEventParticipants"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
 import {
@@ -84,11 +84,11 @@ export function OrganizerAction({
     const count = state.participants.requests?.length ?? 0
     return (
       <Button
-        asChild
         size="lg"
         className="flex-auto"
+        onClick={() => openManagementTab("requests", MANAGEMENT_ANCHORS.requests)}
       >
-        <a href={`#${MANAGEMENT_ANCHORS.requests}`}>Vyřídit žádosti ({count})</a>
+        Vyřídit žádosti ({count})
       </Button>
     )
   }
@@ -143,12 +143,29 @@ export function EventManagement({
   const hash = useLocation({ select: (location) => location.hash })
   const { participants, recipientCount, step } = state
   const decide = useDecideRequest(event.id, viewerId)
+  const remove = useRemoveParticipant(event.id, viewerId)
+  // the API's 409 says why, in Czech (e.g. „Akce je plná.“)
+  const showError = (error: Error) => {
+    toast.error(error.message)
+    throw error
+  }
 
   // the page arrives before the lists: the browser's own jump to the anchor found nothing yet
   useEffect(() => {
     if (!(Object.values(MANAGEMENT_ANCHORS) as string[]).includes(hash)) return
     document.getElementById(hash)?.scrollIntoView({ block: "start" })
   }, [hash])
+
+  // nothing waiting but people coming: the participants, not an empty „Žádosti (0)“ (QA-A287);
+  // decided once the lists are here, so deciding the last request doesn't switch the tab
+  const [opensOn, setOpensOn] = useState<"requests" | "participants">()
+  if (!opensOn && participants.requests && participants.participants) {
+    setOpensOn(
+      participants.requests.length === 0 && participants.participants.length > 0
+        ? "participants"
+        : "requests",
+    )
+  }
 
   const isCancelled = event.status === "cancelled"
   const canShare = event.status === "published" && event.startsAt > now
@@ -169,6 +186,19 @@ export function EventManagement({
         onRetry={participants.retry}
         isHeadingHiddenOnPhone={isHeadingHiddenOnPhone}
         isCancelled={isCancelled}
+        keptIds={[event.organizer.id, viewerId]}
+        isRemoving={remove.isPending}
+        onRemove={
+          event.status === "published" && event.startsAt > now
+            ? (participant) =>
+                remove
+                  .mutateAsync(participant.id)
+                  .then(
+                    () => toast.success(`Odebráno z akce: ${personLabel(participant)}`),
+                    showError,
+                  )
+            : undefined
+        }
       />
     </div>
   )
@@ -201,7 +231,7 @@ export function EventManagement({
               ? "participants"
               : hash === MANAGEMENT_ANCHORS.requests
                 ? "requests"
-                : undefined
+                : opensOn
           }
           tabs={[
             {
@@ -221,20 +251,30 @@ export function EventManagement({
                     isFull={event.isFull}
                     eventId={event.id}
                     isDeciding={decide.isPending}
+                    freeSpots={event.freeSpots}
+                    onApproveMany={(selected) =>
+                      decide
+                        .mutateAsync({
+                          userIds: selected.map(({ id }) => id),
+                          decision: "approve",
+                        })
+                        .then(
+                          () => toast.success(`Schváleno žádostí: ${selected.length}`),
+                          showError,
+                        )
+                    }
                     onDecide={(request, decision) =>
-                      decide.mutateAsync({ userId: request.id, decision }).then(
-                        () =>
-                          toast.success(
-                            decision === "approve"
-                              ? `Schváleno: ${personLabel(request)}`
-                              : `Zamítnuto: ${personLabel(request)}`,
-                          ),
-                        // the API's 409 says why, in Czech (e.g. „Akce je plná.“)
-                        (decideError: Error) => {
-                          toast.error(decideError.message)
-                          throw decideError
-                        },
-                      )
+                      decide
+                        .mutateAsync({ userId: request.id, decision })
+                        .then(
+                          () =>
+                            toast.success(
+                              decision === "approve"
+                                ? `Schváleno: ${personLabel(request)}`
+                                : `Zamítnuto: ${personLabel(request)}`,
+                            ),
+                          showError,
+                        )
                     }
                   />
                 </div>

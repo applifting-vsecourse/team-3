@@ -1,5 +1,5 @@
 /**
- * E-mail settings (PO-13): one switch per group on /profil/upravit, all on by
+ * E-mail settings (PO-13): one switch per group on /profil/nastaveni, all on by
  * default. They decide only the e-mail; the upozornění in the centre always
  * stays. Verification and password e-mails don't go through here at all.
  */
@@ -46,6 +46,8 @@ const GROUP_OF: Record<string, EmailGroup> = {
   'event-changed': 'emailEventUpdates',
   'event-cancelled': 'emailEventUpdates',
   'event-hidden-participants': 'emailEventUpdates',
+  // losing a place (#60)
+  'participant-removed': 'emailEventUpdates',
   // requests, their answers and sign-ups to my events; friends (#86, #307, #406)
   'request-received': 'emailRequests',
   'request-decided': 'emailRequests',
@@ -74,7 +76,7 @@ export const emailGroupOf = (type: string): EmailGroup | null =>
 
 /** Where the switches are: „Nastavení e-mailů“ in a notification e-mail's footer. */
 export const emailSettingsUrl = (frontendUrl: string): string =>
-  new URL('/profil/upravit', frontendUrl).toString();
+  new URL('/profil/nastaveni', frontendUrl).toString();
 
 /** Whether this e-mail may go to this user; a missing value means on. */
 export const emailAllowed = (

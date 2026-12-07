@@ -3,6 +3,7 @@ import { GroupType, MemberRole, Membership, MembershipStatus } from './group';
 /** Why a membership change is refused; the API sends it as `code` (B-053, B-054). */
 export type MembershipError =
   | 'GROUP_INACTIVE'
+  | 'GROUP_NOT_RECRUITING'
   | 'MEMBER_BLOCKED'
   | 'NOT_MEMBER'
   | 'LAST_ADMIN'
@@ -15,10 +16,15 @@ export type MembershipError =
 /**
  * Joining (US-17): a public group takes the user in at once, a closed one
  * records a request for an admin. Asking again changes nothing, so a double
- * click doesn't fail.
+ * click doesn't fail. A group that paused recruiting (#606) takes nobody new,
+ * not even as a request; who is in or waits already stays as they are.
  */
 export function decideJoin(
-  group: { type: GroupType; status: 'active' | 'inactive' },
+  group: {
+    type: GroupType;
+    status: 'active' | 'inactive';
+    recruitingPaused: boolean;
+  },
   existing: Membership | null,
 ):
   | { kind: 'create'; status: 'active' | 'pending' }
@@ -30,6 +36,9 @@ export function decideJoin(
     return { kind: 'error', error: 'MEMBER_BLOCKED' };
   }
   if (existing) return { kind: 'unchanged', status: existing.status };
+  if (group.recruitingPaused) {
+    return { kind: 'error', error: 'GROUP_NOT_RECRUITING' };
+  }
   return {
     kind: 'create',
     status: group.type === 'public' ? 'active' : 'pending',
@@ -154,6 +163,8 @@ export type GroupMemberEntry = {
   since: Date;
   /** The applicant's message to the admins (#175); null for a member. */
   message: string | null;
+  /** #352: a member who came through an invite, and which kind; null otherwise. */
+  joinedVia: 'link' | 'email' | null;
 };
 
 export type GroupMembers = {

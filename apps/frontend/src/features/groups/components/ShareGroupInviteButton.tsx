@@ -6,9 +6,9 @@ import { ShareLinkButton } from "@/components/ShareLinkButton/ShareLinkButton"
 export const groupInviteText = (name: string): string => `Pojď do skupiny ${name} na HobbyHubu.`
 
 /**
- * „Sdílet pozvánku“ on the group's management (QA-15): the device's share sheet wherever the
- * browser has one, desktop too, with a line of text — not a second „Kopírovat odkaz“, which the
- * empty list already offers. Without a share sheet it copies the link and says so.
+ * „Sdílet pozvánku“ in a member's bar on the group's page (#469): the device's share sheet with
+ * the group's page wherever the browser has one, desktop too, with a line of text; without one it
+ * copies the link and says so. The admins invite from „Pozvat do skupiny“ instead (#352).
  */
 export function ShareGroupInviteButton({
   path,

@@ -36,6 +36,8 @@ type GroupManagementProps = {
    * under the members instead of an empty column.
    */
   aloneNextStep?: ReactNode
+  /** The group paused recruiting (#606): a rejected applicant can't ask again for now. */
+  isRecruitingPaused?: boolean
 }
 
 /**
@@ -47,7 +49,11 @@ type GroupManagementProps = {
  * lists on desktop — one tree, so an open dialog survives crossing 768 px
  * (#316).
  */
-export function GroupManagement({ groupId, aloneNextStep }: GroupManagementProps) {
+export function GroupManagement({
+  groupId,
+  aloneNextStep,
+  isRecruitingPaused,
+}: GroupManagementProps) {
   const membersQuery = useQuery(groupMembersQueryOptions(groupId))
 
   if (membersQuery.error) {
@@ -96,6 +102,7 @@ export function GroupManagement({ groupId, aloneNextStep }: GroupManagementProps
       members={membersQuery.data.members}
       blocked={membersQuery.data.blocked}
       aloneNextStep={aloneNextStep}
+      isRecruitingPaused={isRecruitingPaused}
     />
   )
 }
@@ -106,6 +113,7 @@ type GroupListsProps = {
   members: GroupMemberEntry[]
   blocked: GroupMemberEntry[]
   aloneNextStep?: ReactNode
+  isRecruitingPaused?: boolean
 }
 
 /**
@@ -114,7 +122,14 @@ type GroupListsProps = {
  * list (review #318) — the layout never swaps the tree, neither by the window's width (#316)
  * nor by the data (#371).
  */
-function GroupLists({ groupId, requests, members, blocked, aloneNextStep }: GroupListsProps) {
+function GroupLists({
+  groupId,
+  requests,
+  members,
+  blocked,
+  aloneNextStep,
+  isRecruitingPaused,
+}: GroupListsProps) {
   const isAlone = requests.length === 0 && members.length <= 1
   // alone from the start (D-07d – jen ty): no requests list until one arrives. Once requests
   // have shown, the list stays, so deciding the last one never hides the list the focus
@@ -123,6 +138,9 @@ function GroupLists({ groupId, requests, members, blocked, aloneNextStep }: Grou
   const [hasSeenRequests, setHasSeenRequests] = useState(requests.length > 0)
   if (requests.length > 0 && !hasSeenRequests) setHasSeenRequests(true)
   const isRequestsHidden = hasStartedAlone && !hasSeenRequests
+  // nothing waiting when it opens: the members, not an empty „Žádosti (0)“ (QA-A287); decided
+  // once, so deciding the last request doesn't switch the tab under the focus
+  const [shouldOpenOnMembers] = useState(hasStartedAlone || requests.length === 0)
   const requestsTitle = `Žádosti (${requests.length})`
   const membersTitle = `Členové (${members.length})`
   // once shown, the list stays: unblocking the last one doesn't hide where the focus is (#63)
@@ -133,7 +151,7 @@ function GroupLists({ groupId, requests, members, blocked, aloneNextStep }: Grou
   return (
     <div className="flex flex-col gap-8">
       <ManagementTabs
-        defaultValue={hasStartedAlone ? "members" : "requests"}
+        defaultValue={shouldOpenOnMembers ? "members" : "requests"}
         tabs={[
           {
             value: "requests",
@@ -152,6 +170,7 @@ function GroupLists({ groupId, requests, members, blocked, aloneNextStep }: Grou
                 </h2>
                 <RequestList
                   groupId={groupId}
+                  isRecruitingPaused={isRecruitingPaused}
                   requests={requests}
                   onBlock={removal.ask}
                 />
@@ -253,10 +272,12 @@ function RequestList({
   groupId,
   requests,
   onBlock,
+  isRecruitingPaused,
 }: {
   groupId: string
   requests: GroupMemberEntry[]
   onBlock: AskRemoval
+  isRecruitingPaused?: boolean
 }) {
   const decide = useDecideRequest(groupId)
   // kept after closing, so the dialog's text doesn't vanish while it fades out
@@ -384,8 +405,13 @@ function RequestList({
         onOpenChange={setIsRejectOpen}
         isPending={rejecting !== null && isDeciding(rejecting)}
         fallbackFocusRef={listRef}
-        // a rejected request is removed, so they may ask again (#46)
-        description={`${rejecting ? personLabel(rejecting) : ""} uvidí na stránce skupiny zase „Požádat o členství“ a o členství může požádat znovu.`}
+        // a rejected request is removed, so they may ask again (#46), unless recruiting is
+        // paused (#606)
+        description={`${rejecting ? personLabel(rejecting) : ""} ${
+          isRecruitingPaused
+            ? "uvidí na stránce skupiny, že teď nenabírá nové členy. Znovu požádat půjde, až nábor zapneš."
+            : "uvidí na stránce skupiny zase „Požádat o členství“ a o členství může požádat znovu."
+        }`}
         onConfirm={() => (rejecting ? handle(rejecting, "reject") : Promise.resolve())}
       />
     </div>
@@ -397,6 +423,17 @@ function RequestList({
  * group kept passes it on and may then leave — the last admin can't. Afterwards the viewer is
  * a member, so the management is no longer theirs: back to the group's page.
  */
+/**
+ * „Člen skupiny · přes odkaz“ (#352): whoever came through an invite nobody approved, so the
+ * admins can tell — and remove someone they didn't mean to invite.
+ */
+const memberDescription = (member: GroupMemberEntry): string => {
+  const role = member.role === "admin" ? "Správce skupiny" : "Člen skupiny"
+  if (member.joinedVia === "link") return `${role} · přes odkaz s pozvánkou`
+  if (member.joinedVia === "email") return `${role} · přes pozvánku e-mailem`
+  return role
+}
+
 function MemberList({
   groupId,
   members,
@@ -411,19 +448,23 @@ function MemberList({
   const listRef = useRef<HTMLDivElement>(null)
   const transfer = useTransferAdmin(groupId)
   const [handingTo, setHandingTo] = useState<GroupMemberEntry | null>(null)
-  const confirm = () => {
+  // mutateAsync, not mutate's callbacks (QA-A331): the refetched group says the viewer is no
+  // admin any more, the page swaps this list for its notice, and a callback of an unmounted
+  // component would never run — no toast, no way on (as DeactivateGroupButton)
+  const confirm = async () => {
     if (!handingTo) return
     const { userId } = handingTo
     const name = personLabel(handingTo)
-    transfer.mutate(userId, {
-      onSuccess: () => {
-        setHandingTo(null)
-        toast.success(`Správcem skupiny je teď ${name}`)
-        void navigate({ to: "/skupiny/$groupId", params: { groupId }, replace: true })
-      },
+    try {
+      await transfer.mutateAsync(userId)
+    } catch (error) {
       // the API's message says why (they left meanwhile, the group is inactive)
-      onError: (error: Error) => toast.error(error.message),
-    })
+      toast.error((error as Error).message)
+      return
+    }
+    setHandingTo(null)
+    toast.success(`Správcem skupiny je teď ${name}`)
+    void navigate({ to: "/skupiny/$groupId", params: { groupId }, replace: true })
   }
   return (
     <div
@@ -443,7 +484,7 @@ function MemberList({
               name={member.nickname}
               fullName={member.fullName}
               userId={member.userId}
-              description={member.role === "admin" ? "Správce skupiny" : "Člen skupiny"}
+              description={memberDescription(member)}
               actions={
                 member.role === "member" ? (
                   <>

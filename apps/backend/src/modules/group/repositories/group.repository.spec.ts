@@ -33,9 +33,23 @@ describe('GroupRepository', () => {
         return Promise.resolve({ count: 1 });
       }) as never);
 
+      prisma.groupMember.findMany.mockResolvedValue([
+        { userId: 'u-eva' },
+      ] as never);
+
       await expect(
         new GroupRepository(prisma).deactivateGroup('g1', at),
-      ).resolves.toEqual(['e1', 'e2']);
+      ).resolves.toEqual({ cancelled: ['e1', 'e2'], requesters: ['u-eva'] });
+      // who waited is read before the requests go, so they can hear it ended (QA-A097)
+      expect(prisma.groupMember.findMany).toHaveBeenCalledWith({
+        where: { groupId: 'g1', status: 'pending' },
+        select: { userId: true },
+      });
+      expect(
+        prisma.groupMember.findMany.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        prisma.groupMember.deleteMany.mock.invocationCallOrder[0]!,
+      );
 
       const data = {
         status: 'cancelled',
@@ -165,6 +179,51 @@ describe('GroupRepository', () => {
     });
   });
 
+  describe('updateGroup', () => {
+    const inTransaction = (): ReturnType<typeof mockDeep<PrismaService>> => {
+      const prisma = mockDeep<PrismaService>();
+      // the transaction client is the same mock
+      prisma.$transaction.mockImplementation((async (
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => run(prisma)) as never);
+      return prisma;
+    };
+
+    it('a group made public lets the waiting requests in and says who (QA-A094)', async () => {
+      const prisma = inTransaction();
+      prisma.groupMember.updateManyAndReturn.mockResolvedValue([
+        { userId: 'u-jakub' },
+      ] as never);
+
+      await expect(
+        new GroupRepository(prisma).updateGroup(
+          'g1',
+          { type: 'public' },
+          { approvePending: true },
+        ),
+      ).resolves.toEqual(['u-jakub']);
+
+      expect(prisma.group.update).toHaveBeenCalledWith({
+        where: { id: 'g1' },
+        data: { type: 'public' },
+      });
+      expect(prisma.groupMember.updateManyAndReturn).toHaveBeenCalledWith({
+        where: { groupId: 'g1', status: 'pending' },
+        data: { status: 'active' },
+        select: { userId: true },
+      });
+    });
+
+    it('any other change touches no request', async () => {
+      const prisma = inTransaction();
+
+      await expect(
+        new GroupRepository(prisma).updateGroup('g1', { name: 'Deskovky' }),
+      ).resolves.toEqual([]);
+      expect(prisma.groupMember.updateManyAndReturn).not.toHaveBeenCalled();
+    });
+  });
+
   describe('leaveGroup (#266)', () => {
     it("removes the membership and withdraws the places on the group's members-only events in one transaction", async () => {
       const prisma = mockDeep<PrismaService>();
@@ -204,7 +263,22 @@ describe('GroupRepository', () => {
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
       expect(written).toEqual(['membership', 'participations']);
       expect(prisma.groupMember.deleteMany).toHaveBeenCalledWith({
-        where: { groupId: 'g1', userId: 'u-jakub' },
+        where: {
+          groupId: 'g1',
+          userId: 'u-jakub',
+          status: { in: ['active', 'pending'] },
+        },
+      });
+      // a withdrawn request no longer lights the admins' bells, the row stays (QA-A256)
+      expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+        where: {
+          type: 'group_join_request',
+          targetType: 'group',
+          targetId: 'g1',
+          actorId: 'u-jakub',
+          readAt: null,
+        },
+        data: { readAt: at },
       });
       expect(prisma.participation.updateMany).toHaveBeenCalledWith({
         where: {
@@ -214,6 +288,26 @@ describe('GroupRepository', () => {
         },
         data: { status: 'withdrawn', approvedAt: null },
       });
+    });
+  });
+
+  describe('leaveGroup against a block at the same moment (QA-A073)', () => {
+    it('a member an admin blocked meanwhile stays blocked, nothing is freed', async () => {
+      const prisma = mockDeep<PrismaService>();
+      // the transaction client is the same mock
+      prisma.$transaction.mockImplementation((async (
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => run(prisma)) as never);
+      // the row is `blocked` now, the status condition leaves it alone
+      prisma.groupMember.deleteMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        new GroupRepository(prisma).leaveGroup('g1', 'u-jakub', new Date()),
+      ).resolves.toEqual([]);
+
+      const [args] = prisma.groupMember.deleteMany.mock.calls[0];
+      expect(args?.where?.status).toEqual({ in: ['active', 'pending'] });
+      expect(prisma.participation.updateMany).not.toHaveBeenCalled();
     });
   });
 
@@ -327,6 +421,7 @@ describe('GroupRepository', () => {
           status: 'pending',
           createdAt: at,
           message: 'Ahoj, hraju rád.',
+          joinedVia: 'link',
           user: { id: 'u-jakub', name: 'Jakub Král' },
         },
         {
@@ -334,6 +429,7 @@ describe('GroupRepository', () => {
           status: 'active',
           createdAt: at,
           message: 'Stará zpráva z žádosti',
+          joinedVia: 'email',
           user: { id: 'u-petr', name: 'Petr Holub' },
         },
       ] as never);
@@ -348,6 +444,8 @@ describe('GroupRepository', () => {
             role: 'member',
             since: at,
             message: 'Ahoj, hraju rád.',
+            // #352: only an active member's way in is told
+            joinedVia: null,
           },
         ],
         members: [
@@ -357,6 +455,7 @@ describe('GroupRepository', () => {
             role: 'member',
             since: at,
             message: null,
+            joinedVia: 'email',
           },
         ],
         blocked: [],
@@ -457,6 +556,25 @@ describe('GroupRepository', () => {
       expect(where).toMatchObject({ groupId: 'g1', startsAt: { gt: at } });
     });
 
+    it('blocking revokes the open personal invites to their address (QA-A321)', async () => {
+      const { prisma, repository } = setup(1);
+      prisma.user.findUnique.mockResolvedValue({
+        email: 'Jakub@Example.cz',
+      } as never);
+
+      await repository.blockMember('g1', 'u-jakub', at);
+
+      expect(prisma.groupEmailInvite.updateMany).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          email: { equals: 'Jakub@Example.cz', mode: 'insensitive' },
+          usedAt: null,
+          revokedAt: null,
+        },
+        data: { revokedAt: at, email: null },
+      });
+    });
+
     it('changed meanwhile (S-3): null, and no event is touched', async () => {
       const { prisma, repository } = setup(0);
 
@@ -468,6 +586,7 @@ describe('GroupRepository', () => {
       ).resolves.toBeNull();
       expect(prisma.event.findMany).not.toHaveBeenCalled();
       expect(prisma.participation.updateMany).not.toHaveBeenCalled();
+      expect(prisma.groupEmailInvite.updateMany).not.toHaveBeenCalled();
     });
 
     it('unblocking removes only a blocked row', async () => {
@@ -899,6 +1018,8 @@ describe('GroupRepository: findActiveGroups in Czech order (#370)', () => {
       id: true,
       name: true,
       description: true,
+      // its activity's names too, as an event's on /akce (QA-A271)
+      activity: { select: { name: true, keywords: true } },
     });
   });
 
@@ -937,6 +1058,7 @@ describe('GroupRepository: findActiveGroups in Czech order (#370)', () => {
       id: true,
       name: true,
       description: false,
+      activity: false,
     });
   });
 });

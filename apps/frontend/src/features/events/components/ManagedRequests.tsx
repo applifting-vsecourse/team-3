@@ -8,6 +8,7 @@ import { formatRequestTime } from "@/components/RequestDecision/formatRequestTim
 import { RejectRequestDialog } from "@/components/RequestDecision/RejectRequestDialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Skeleton } from "@/components/ui/skeleton"
 import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
@@ -34,11 +35,18 @@ type ManagedRequestsProps = {
    * toast says why), and the rejection dialog stays open to try again.
    */
   onDecide: (request: EventRequest, decision: "approve" | "reject") => Promise<unknown>
+  /** Places left; null or left out: no maximum. */
+  freeSpots?: number | null
+  /**
+   * Approves the selected requests at once (#60), all or none; without it there is
+   * no selecting. Rejects when it isn't saved (the page's toast says why).
+   */
+  onApproveMany?: (requests: EventRequest[]) => Promise<unknown>
 }
 
 /**
  * Requests waiting for the organizer (Figma D-03, #53), oldest first, each
- * approved or rejected on its own (bulk is #60), with the applicant's
+ * approved or rejected on its own, or the selected ones approved at once (#60), with the applicant's
  * message in quotes (#175). Same buttons as the group's requests (D-07).
  * Rejecting can't be taken back, so it asks first and says what the
  * applicant will see (#185); approving is one click.
@@ -53,6 +61,8 @@ export function ManagedRequests({
   eventId,
   isDeciding,
   onDecide,
+  freeSpots = null,
+  onApproveMany,
 }: ManagedRequestsProps) {
   const headingId = useId()
   // kept after closing, so the dialog's text doesn't vanish while it fades out
@@ -60,6 +70,24 @@ export function ManagedRequests({
   const [isRejectOpen, setIsRejectOpen] = useState(false)
   // the focus comes back here after a rejection: the rejected row is gone (review #318)
   const sectionRef = useRef<HTMLElement>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const canSelect =
+    Boolean(onApproveMany) && canDecide && !isFull && requests !== undefined && requests.length > 1
+  // only what is still waiting: a request withdrawn meanwhile drops out
+  const selected = canSelect ? requests.filter(({ id }) => selectedIds.includes(id)) : []
+  const isOverCapacity = freeSpots !== null && selected.length > freeSpots
+  const approveSelected = () => {
+    onApproveMany?.(selected).then(
+      () => {
+        setSelectedIds([])
+        // the button's rows are gone
+        sectionRef.current?.focus()
+      },
+      () => {
+        // the page's toast says why; the selection stays
+      },
+    )
+  }
   return (
     <section
       ref={sectionRef}
@@ -132,13 +160,79 @@ export function ManagedRequests({
               .
             </p>
           ) : null}
+          {canSelect ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label
+                  htmlFor={`${headingId}-all`}
+                  className="flex min-h-11 items-center gap-3 text-sm"
+                >
+                  <Checkbox
+                    id={`${headingId}-all`}
+                    checked={
+                      selected.length === requests.length
+                        ? true
+                        : selected.length > 0
+                          ? "indeterminate"
+                          : false
+                    }
+                    disabled={isDeciding}
+                    onCheckedChange={(checked) =>
+                      setSelectedIds(checked === true ? requests.map(({ id }) => id) : [])
+                    }
+                  />
+                  Vybrat všechny
+                </label>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="h-11"
+                  disabled={isDeciding || selected.length === 0 || isOverCapacity}
+                  onClick={approveSelected}
+                >
+                  <Check />
+                  Schválit vybrané ({selected.length})
+                </Button>
+              </div>
+              {isOverCapacity ? (
+                <p
+                  role="status"
+                  className="text-sm text-muted-foreground"
+                >
+                  Tolik volných míst na akci není (volných: {freeSpots}, vybraných žádostí:{" "}
+                  {selected.length}). Najednou se neschválí žádná, uber z výběru.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
           <ul className="flex flex-col">
             {requests.map((request) => (
               <li
                 key={request.id}
-                className="border-b border-border py-3 last:border-b-0"
+                className="flex items-start gap-1 border-b border-border py-3 last:border-b-0"
               >
+                {canSelect ? (
+                  <label
+                    htmlFor={`${headingId}-${request.id}`}
+                    className="flex size-11 shrink-0 items-center justify-center"
+                  >
+                    <Checkbox
+                      id={`${headingId}-${request.id}`}
+                      aria-label={`Vybrat žádost: ${personLabel(request)}`}
+                      checked={selectedIds.includes(request.id)}
+                      disabled={isDeciding}
+                      onCheckedChange={(checked) =>
+                        setSelectedIds((ids) =>
+                          checked === true
+                            ? [...ids, request.id]
+                            : ids.filter((id) => id !== request.id),
+                        )
+                      }
+                    />
+                  </label>
+                ) : null}
                 <PersonRow
+                  className="flex-1"
                   name={request.nickname}
                   fullName={request.fullName}
                   userId={request.id}

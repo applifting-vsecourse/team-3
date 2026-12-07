@@ -54,6 +54,12 @@ export function photoOf(item: {
   return activityPhoto(item.activity.slug)
 }
 
+/**
+ * An upload on a slow phone connection takes longer than the API's usual 10 s, and the server
+ * still resizes the picture after it arrives (QA-A192): 2 minutes before giving up.
+ */
+export const UPLOAD_TIMEOUT_MS = 120_000
+
 /** What a form wants done with the event's or the group's own image after saving it. */
 export type ImageChange = { kind: "keep" } | { kind: "set"; file: File } | { kind: "remove" }
 
@@ -66,7 +72,7 @@ export async function sendImageChange(path: string, change: ImageChange): Promis
     case "set": {
       const body = new FormData()
       body.append("image", change.file)
-      return api.put(path, { body }).json()
+      return api.put(path, { body, timeout: UPLOAD_TIMEOUT_MS }).json()
     }
     case "remove":
       return api.delete(path).json()

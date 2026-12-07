@@ -6,6 +6,7 @@ import {
   NewEvent,
   PublicEvent,
 } from '@/modules/event/domain/event';
+import { decodeCursor, EventCursor } from '@/modules/event/domain/event-cursor';
 import { JoinState } from '@/modules/event/domain/participation';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
@@ -84,6 +85,67 @@ describe('EventsService', () => {
       filters,
       now,
       limit: PUBLIC_EVENTS_LIMIT,
+    });
+  });
+
+  describe('pages (#374)', () => {
+    const serviceWith = (events: PublicEvent[]) => {
+      const repository = mock<EventRepository>();
+      repository.findPublicEvents.mockResolvedValue(events);
+      repository.countInterest.mockResolvedValue(
+        new Map([
+          ['b', 2],
+          ['d', 2],
+          ['c', 1],
+        ]),
+      );
+      return {
+        repository,
+        service: new EventsService(repository, mock<NotificationService>()),
+      };
+    };
+    const events = ['a', 'b', 'c', 'd', 'e'].map((id) => anEvent(id, 1));
+
+    it('gives a cursor only while more follow, and passes it to the database', async () => {
+      const { repository, service } = serviceWith(events.slice(0, 3));
+
+      const first = await service.getPublicEventsPage({}, { limit: 2 }, now);
+
+      expect(first.events.map((event) => event.id)).toEqual(['a', 'b']);
+      expect(decodeCursor(first.nextCursor!)).toMatchObject({ id: 'b' });
+      expect(repository.findPublicEvents).toHaveBeenCalledWith(
+        expect.objectContaining({ limit: 3 }),
+      );
+
+      repository.findPublicEvents.mockResolvedValue(events.slice(2, 4));
+      const after = decodeCursor(first.nextCursor!);
+      const last = await service.getPublicEventsPage(
+        {},
+        { limit: 2, after },
+        now,
+      );
+
+      expect(last.nextCursor).toBeNull();
+      expect(repository.findPublicEvents).toHaveBeenLastCalledWith(
+        expect.objectContaining({ after }),
+      );
+    });
+
+    it('popular: the pages together are the whole ranking, nothing twice', async () => {
+      const { service } = serviceWith(events);
+      const seen: string[] = [];
+      let after: EventCursor | undefined;
+      do {
+        const page = await service.getPublicEventsPage(
+          {},
+          { sort: 'popular', limit: 2, after },
+          now,
+        );
+        seen.push(...page.events.map((event) => event.id));
+        after = page.nextCursor ? decodeCursor(page.nextCursor) : undefined;
+      } while (after);
+
+      expect(seen).toEqual(['b', 'd', 'c', 'a', 'e']);
     });
   });
 
@@ -868,6 +930,29 @@ describe('EventsService.createEvent', () => {
     await expect(
       service.createEvent(newEvent({ startsAt: now }), 'u1', now),
     ).rejects.toThrow(BadRequestException);
+    expect(repository.createEvent).not.toHaveBeenCalled();
+  });
+
+  it('three years ahead or three weeks long is 400 in Czech, nothing created (QA-A029)', async () => {
+    const { repository, service } = setup();
+    const farAhead = new Date(now.getTime() + 3 * 365 * 24 * 3_600_000);
+    const start = new Date(now.getTime() + 24 * 3_600_000);
+
+    for (const event of [
+      newEvent({ startsAt: farAhead }),
+      newEvent({
+        startsAt: start,
+        endsAt: new Date(start.getTime() + 21 * 24 * 3_600_000),
+      }),
+    ]) {
+      const error = (await service
+        .createEvent(event, 'u1', now)
+        .catch((e: unknown) => e)) as BadRequestException;
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(JSON.stringify(error.getResponse())).toMatch(
+        /nejvýš 2 roky dopředu|nejvýš 14 dní/,
+      );
+    }
     expect(repository.createEvent).not.toHaveBeenCalled();
   });
 
@@ -1675,11 +1760,23 @@ describe('EventsService.getGroupEvents (B-055)', () => {
       { ...anEvent(when, 2), visibility: 'public' },
     ]);
     repository.findViewerParticipations.mockResolvedValue(new Map());
+    repository.groupExists.mockResolvedValue(true);
     return {
       repository,
       service: new EventsService(repository, mock<NotificationService>()),
     };
   };
+
+  it('no such group is 404 like its page, not two empty lists (QA-A067)', async () => {
+    const { repository, service } = setup();
+    repository.groupExists.mockResolvedValue(false);
+
+    await expect(service.getGroupEvents('nope', null, now)).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(repository.groupExists).toHaveBeenCalledWith('nope');
+    expect(repository.findGroupEvents).not.toHaveBeenCalled();
+  });
 
   it('loads the upcoming and the past section, with the limit', async () => {
     const { repository, service } = setup();
@@ -2080,6 +2177,74 @@ describe('EventsService.decideRequests (#53)', () => {
     });
   });
 
+  it('a bulk approval over the capacity says why and approves none (#60)', async () => {
+    const { repository, notifications, service } = setup();
+    repository.decideRequests.mockImplementation(
+      async (_id, userIds, _outcome, decide) =>
+        decide({
+          eventStatus: 'published',
+          startsAt: aDetail().startsAt,
+          maxParticipants: 6,
+          approvedCount: 4,
+          offAppCount: 1,
+          requestStatuses: userIds.map(() => 'pending'),
+        }),
+    );
+
+    const error = (await service
+      .decideRequests('e1', 'u1', ['u5', 'u6'], 'approve', now)
+      .catch((e: unknown) => e)) as ConflictException;
+
+    expect(error.getResponse()).toEqual({
+      code: 'EVENT_FULL',
+      message:
+        'Tolik volných míst na akci není (volných: 1, vybraných žádostí: 2). Neschválila se žádná.',
+    });
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('removing a participant frees the place and tells them and the waitlist (#60)', async () => {
+    const { repository, notifications, service } = setup();
+    repository.removeParticipant.mockResolvedValue({ ok: true });
+
+    await service.removeParticipant('e1', 'u1', 'u2', now);
+
+    expect(repository.removeParticipant).toHaveBeenCalledWith(
+      'e1',
+      'u2',
+      expect.any(Function),
+    );
+    expect(notifications.notify.mock.calls).toEqual([
+      [{ type: 'participant-removed', eventId: 'e1', participantId: 'u2' }],
+      [{ type: 'place-freed', eventId: 'e1' }],
+    ]);
+  });
+
+  it('someone else removes nobody, and the organizer cannot be removed (#60)', async () => {
+    const { repository, service } = setup();
+
+    await expect(
+      service.removeParticipant('e1', 'u5', 'u2', now),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.removeParticipant('e1', 'u1', 'u1', now),
+    ).rejects.toThrow(ConflictException);
+    expect(repository.removeParticipant).not.toHaveBeenCalled();
+  });
+
+  it('a refused removal says nothing to anybody (#60)', async () => {
+    const { repository, notifications, service } = setup();
+    repository.removeParticipant.mockResolvedValue({
+      ok: false,
+      refusal: 'NOT_APPROVED',
+    });
+
+    await expect(
+      service.removeParticipant('e1', 'u1', 'u2', now),
+    ).rejects.toThrow(ConflictException);
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
   it('a request withdrawn meanwhile is 409 NOT_PENDING', async () => {
     const { repository, service } = setup();
     repository.decideRequests.mockImplementation(
@@ -2198,6 +2363,7 @@ describe('EventsService notifications (#177)', () => {
       expect(notifications.notify).toHaveBeenCalledWith({
         type: 'event-cancelled',
         eventId: 'e1',
+        byUserId: 'u1',
       });
     });
 
@@ -2295,6 +2461,7 @@ describe('EventsService notifications (#177)', () => {
           place: null,
           price: null,
         },
+        byUserId: 'u1',
       });
     });
 
@@ -2322,6 +2489,7 @@ describe('EventsService notifications (#177)', () => {
           },
           price: null,
         },
+        byUserId: 'u1',
       });
     });
 
@@ -2338,6 +2506,7 @@ describe('EventsService notifications (#177)', () => {
         type: 'event-changed',
         eventId: 'e1',
         change: { when: null, place: null, price: { from: 0, to: 150 } },
+        byUserId: 'u1',
       });
     });
 
