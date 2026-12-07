@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router"
+import { createFileRoute, redirect, useRouter } from "@tanstack/react-router"
 
 import { AppHeader } from "@/app/AppHeader"
 import { ROUTES } from "@/app/routes"
@@ -12,6 +12,7 @@ import { useSession } from "@/features/auth/hooks/useSession"
 import { UpcomingEvents } from "@/features/events/components/UpcomingEvents"
 import { inviterQueryOptions } from "@/features/invites/api/invitesQueryOptions"
 import { InviteInvalid } from "@/features/invites/components/InviteInvalid"
+import { InviteLookupFailed } from "@/features/invites/components/InviteLookupFailed"
 import { invitePath, isInviteCode, rememberInvite } from "@/features/invites/lib/invite"
 
 /**
@@ -26,7 +27,7 @@ import { invitePath, isInviteCode, rememberInvite } from "@/features/invites/lib
  * A code that leads to no one (malformed, replaced by „Vytvořit nový odkaz“, a blocked or
  * deleted inviter) stays here and says so, with the ways on. When the lookup itself fails
  * (offline, too many lookups), a visitor goes on to the sign-up with the code as before, where
- * the banner simply doesn't show; a signed-in user to the events.
+ * the banner simply doesn't show; a signed-in user stays here with „Zkusit znovu“ (QA-A217).
  */
 export const Route = createFileRoute("/pozvanka/$code")({
   beforeLoad: async ({ context, params, location }) => {
@@ -41,7 +42,7 @@ export const Route = createFileRoute("/pozvanka/$code")({
     const inviter = isWellFormed
       ? await context.queryClient.ensureQueryData(inviterQueryOptions(code)).catch(() => undefined)
       : null
-    if (inviter === null) return
+    if (inviter === null) return { hasLookupFailed: false }
     if (!session) {
       // only a visitor: a signed-in passer-by would leave it for the next person here
       rememberInvite(code)
@@ -57,7 +58,7 @@ export const Route = createFileRoute("/pozvanka/$code")({
       }
       throw redirect({ to: ROUTES.signup, search: { from }, state: location.state, replace: true })
     }
-    if (!inviter) throw redirect({ to: ROUTES.events, replace: true })
+    if (!inviter) return { hasLookupFailed: true }
     if (inviter.id === session.user.id) throw redirect({ to: ROUTES.profile, replace: true })
     throw redirect({ to: ROUTES.userProfile, params: { userId: inviter.id }, replace: true })
   },
@@ -66,6 +67,17 @@ export const Route = createFileRoute("/pozvanka/$code")({
 
 function InvalidInvitePage() {
   const { user, isPending } = useSession()
+  const { hasLookupFailed } = Route.useRouteContext()
+  const router = useRouter()
+  if (hasLookupFailed) {
+    return (
+      <>
+        <Seo title="Pozvánku se nepodařilo načíst" />
+        <AppHeader />
+        <InviteLookupFailed onRetry={() => void router.invalidate()} />
+      </>
+    )
+  }
   return (
     <>
       <Seo title="Pozvánka už neplatí" />

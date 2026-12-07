@@ -19,9 +19,11 @@ import { api, HTTPError } from "@/lib/api-client"
 import { activityTreeQueryOptions, localitiesQueryOptions } from "@/lib/catalog/catalogQueryOptions"
 import type { Activity, ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
 import { defaultLocalityQueryOptions } from "@/lib/catalog/defaultLocality"
+import { getRememberedLocality } from "@/lib/catalog/rememberedLocality"
 import { cn } from "@/lib/utils"
 
 import { resolveActivities } from "@/features/onboarding/lib/activityScenes"
+import { rememberedCatalogLocality } from "@/features/onboarding/lib/localityChoices"
 import {
   fillsSelection,
   INTEREST_GOAL,
@@ -353,7 +355,11 @@ export function OnboardingWizard({
                       {localities.data?.length ? (
                         <LocalityPicker
                           localities={localities.data}
-                          confirmed={flow.locality}
+                          // the pick of this browser before the sign-up beats a guess (QA-A238)
+                          confirmed={
+                            flow.locality ??
+                            rememberedCatalogLocality(localities.data, getRememberedLocality())
+                          }
                           suggested={estimate.data?.locality}
                           isDisabled={finish.isPending}
                           onPendingChange={setIsSavingPlace}

@@ -156,7 +156,7 @@ function GroupLists({
   // once shown, the list stays: unblocking the last one doesn't hide where the focus is (#63)
   const [hasSeenBlocked, setHasSeenBlocked] = useState(blocked.length > 0)
   if (blocked.length > 0 && !hasSeenBlocked) setHasSeenBlocked(true)
-  const removal = useMemberRemoval(groupId)
+  const removal = useMemberRemoval(groupId, isRecruitingPaused === true)
 
   return (
     <div className="flex flex-col gap-8">
@@ -234,7 +234,10 @@ type AskRemoval = (removal: Removal, fallback: HTMLElement | null) => void
  * Removing and blocking (#63), from either list: one confirmation that says what follows, then
  * the toast. The focus goes back to the row's „⋯“, or — once the row is gone — to its list.
  */
-function useMemberRemoval(groupId: string): { ask: AskRemoval; dialog: ReactNode } {
+function useMemberRemoval(
+  groupId: string,
+  isRecruitingPaused: boolean,
+): { ask: AskRemoval; dialog: ReactNode } {
   const remove = useRemoveMember(groupId)
   const [removal, setRemoval] = useState<Removal | null>(null)
   const focusTarget = useRef<{ userId: string; fallback: HTMLElement | null } | null>(null)
@@ -263,6 +266,7 @@ function useMemberRemoval(groupId: string): { ask: AskRemoval; dialog: ReactNode
     dialog: (
       <RemoveMemberDialog
         removal={removal}
+        isRecruitingPaused={isRecruitingPaused}
         onOpenChange={(isOpen) => {
           if (!isOpen) setRemoval(null)
         }}

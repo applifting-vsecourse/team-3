@@ -47,6 +47,18 @@ export function browseLocalities(
     : choices
 }
 
+/**
+ * The locality picked in this browser before signing up (#55), if the catalog still has it: the
+ * onboarding offers it first as „Poslední výběr“, before a guess from the connection (QA-A238).
+ */
+export function rememberedCatalogLocality(
+  catalog: Locality[],
+  slug: string | undefined,
+): Locality | null {
+  if (!slug) return null
+  return catalog.find((locality) => locality.slug === slug) ?? null
+}
+
 export function findCatalogLocalities(catalog: Locality[], input: string): LocalityChoice[] {
   const needle = foldedPlace(input)
   if (!needle) return []
