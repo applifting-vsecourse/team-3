@@ -1,11 +1,12 @@
 import { useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useQuery } from "@tanstack/react-query"
-import { Loader2 } from "lucide-react"
+import { Loader2, MessageSquareText } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
+import { ACTION_ROW_CLASS, ActionRowContent } from "@/components/ActionRow/ActionRow"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -74,6 +75,8 @@ type SendAnnouncementButtonProps = {
   memberCount: number
   /** The management's next step makes it the primary button (#371). */
   variant?: "default" | "outline"
+  /** Among the group's other actions: a row with its icon and arrow (N39). */
+  isRow?: boolean
   className?: string
 }
 
@@ -89,6 +92,7 @@ export function SendAnnouncementButton({
   viewerId,
   memberCount,
   variant = "outline",
+  isRow = false,
   className,
 }: SendAnnouncementButtonProps) {
   const [isOpen, setIsOpen] = useState(false)
@@ -117,13 +121,22 @@ export function SendAnnouncementButton({
       }}
     >
       <DialogTrigger asChild>
-        <Button
-          variant={variant}
-          size="lg"
-          className={cn("h-11", className)}
-        >
-          Napsat členům
-        </Button>
+        {isRow ? (
+          <Button
+            variant="ghost"
+            className={cn(ACTION_ROW_CLASS, className)}
+          >
+            <ActionRowContent icon={MessageSquareText}>Napsat členům</ActionRowContent>
+          </Button>
+        ) : (
+          <Button
+            variant={variant}
+            size="lg"
+            className={cn("h-11", className)}
+          >
+            Napsat členům
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent>
         <Form {...form}>

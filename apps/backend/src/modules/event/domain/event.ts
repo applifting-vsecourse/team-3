@@ -95,6 +95,8 @@ export type PublicEvent = {
   rating?: RatingSummary;
   /** Only the group's members see it (B-055); every card says so (QA-13). */
   membersOnly?: boolean;
+  /** Only through its link (B-020): topping and promotion don't apply (review #599). */
+  isPrivate?: boolean;
   /**
    * The signed-in viewer's own role (QA-06), added by the service for the
    * lists that know the session; absent or null for a visitor.
