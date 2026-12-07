@@ -4,6 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
+import { Button } from "@/components/ui/button"
 import { useCatalog } from "@/hooks/useCatalog"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
@@ -23,6 +24,7 @@ import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
+import { PlusDialog } from "@/features/premium/components/PlusDialog"
 import { useIsMembersOnlyLocked } from "@/features/premium/hooks/useIsMembersOnlyLocked"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
@@ -110,6 +112,25 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             <EventForm
               hasRequestEmailsOff={hasRequestEmailsOff}
               isMembersOnlyLocked={isMembersOnlyLocked}
+              // Plus in a dialog: the form stays filled in, the option unlocks once paid (PO 7. 12.)
+              membersOnlyPlus={
+                user ? (
+                  <PlusDialog
+                    viewerId={user.id}
+                    context="membersOnly"
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto self-start p-0 text-sm font-medium underline underline-offset-4"
+                      >
+                        Co obsahuje Plus
+                      </Button>
+                    }
+                    continueLabel="Zpět k akci"
+                  />
+                ) : undefined
+              }
               catalog={catalog}
               group={{
                 id: group.id,

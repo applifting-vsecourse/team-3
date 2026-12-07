@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useState, type Ref, type RefObject } from "react"
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link } from "@tanstack/react-router"
 import { ChevronDown, Loader2, Users } from "lucide-react"
@@ -390,6 +398,11 @@ type EventFormProps = {
   hasRequestEmailsOff?: boolean
   /** A new members-only event needs Plus (#354): the option says so and leads to the plans. */
   isMembersOnlyLocked?: boolean
+  /**
+   * Under the locked option: the HobbyHub Plus dialog's trigger from the route (PO 7. 12.), so the
+   * form stays filled in; without it the link to /tarify.
+   */
+  membersOnlyPlus?: ReactNode
   isSubmitting: boolean
   errorMessage?: string | null
   /** `image`: what to do with the event's own image after saving it (#77). */
@@ -414,6 +427,7 @@ export function EventForm({
   initialImageSrc,
   hasRequestEmailsOff = false,
   isMembersOnlyLocked = false,
+  membersOnlyPlus,
   isSubmitting,
   errorMessage,
   onSubmit,
@@ -1003,7 +1017,9 @@ export function EventForm({
                       />
                     </FormControl>
                     <FormMessage />
-                    {isMembersOnlyLocked ? (
+                    {isMembersOnlyLocked && membersOnlyPlus ? (
+                      membersOnlyPlus
+                    ) : isMembersOnlyLocked ? (
                       // the locked feature names the plan and leads to it (#354)
                       <Link
                         to={ROUTES.plans}
