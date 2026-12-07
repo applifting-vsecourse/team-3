@@ -260,7 +260,7 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
       "href",
       "/tarify",
     )
-    await userEvent.click(within(offer).getByRole("radio", { name: "Ročně" }))
+    await userEvent.click(within(offer).getByRole("radio", { name: /^Ročně/ }))
     await userEvent.click(within(offer).getByRole("button", { name: "Pořídit Plus" }))
     expect(await screen.findByRole("heading", { name: "Pořídit Plus" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Zaplatit 990 Kč" })).toBeInTheDocument()

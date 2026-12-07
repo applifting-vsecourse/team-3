@@ -215,7 +215,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
 
   it("while paying, Měsíčně / Ročně can't be switched: the payment is for the period picked (review)", async () => {
     confirm = () => ({ json: () => new Promise(() => undefined) })
-    await renderPage({ product: "plus", eventId: undefined, onPlusProductChange: vi.fn() })
+    await renderPage({ product: "plus", onPlusProductChange: vi.fn() })
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99\u00a0Kč" }))
 
