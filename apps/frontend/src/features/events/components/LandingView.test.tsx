@@ -71,7 +71,7 @@ const group = {
   memberCount: 8,
 }
 
-type Section = { key: string; events?: PublicEvent[]; groups?: unknown[] }
+type Section = { key: string; events?: PublicEvent[]; groups?: unknown[]; isRandom?: boolean }
 type HomeBody = {
   locality: unknown
   sections: Section[]
@@ -137,6 +137,7 @@ const renderLanding = ({
         localityControl={localityControl}
         renderGroups={(groups) => <p>{groups.length} skupin z API</p>}
         partnersSection={<p>Parťáci z partners</p>}
+        nextEventsSection={<p>Nejbližší z events</p>}
         // Sunday 8. 11. 2026, so „Tento víkend“ is just today
         now={new Date("2026-11-08T10:00:00.000Z")}
       />
@@ -227,6 +228,18 @@ describe("LandingView", () => {
       )
     })
 
+    it("a section's „Zobrazit všechny“ opens its own quick pick, the same events (QA-A219)", async () => {
+      await renderLanding()
+
+      const section = (
+        await screen.findByRole("heading", { name: "Od dobře hodnocených organizátorů" })
+      ).closest("section")!
+      expect(within(section).getAllByRole("link", { name: /Zobrazit všechny/ })[0]).toHaveAttribute(
+        "href",
+        expect.stringContaining("vyber=od-hodnocenych"),
+      )
+    })
+
     it("a section the API left out is not on the page, not even its heading", async () => {
       await renderLanding()
 
@@ -253,11 +266,12 @@ describe("LandingView", () => {
       expect(await screen.findByText("1 skupin z API")).toBeInTheDocument()
     })
 
-    it("a visitor has no „Parťáci v okolí“ (#474)", async () => {
+    it("a visitor has no „Parťáci v okolí“ (#474) nor „Tvoje nejbližší akce“ (N42)", async () => {
       await renderLanding()
 
       await screen.findByText("1 skupin z API")
       expect(screen.queryByText("Parťáci z partners")).not.toBeInTheDocument()
+      expect(screen.queryByText("Nejbližší z events")).not.toBeInTheDocument()
     })
 
     it("without a locality lets the API decide; with ?lokalita= asks for its id", async () => {
@@ -309,6 +323,21 @@ describe("LandingView", () => {
       expect(screen.getByRole("link", { name: "Moje akce" })).toHaveAttribute("href", "/moje/akce")
     })
 
+    it("„Podle tvých zájmů“ with no interests yet says so, not a reason that isn't true (QA-A221)", async () => {
+      home = {
+        ...signedInHome,
+        sections: signedInHome.sections.map((section) =>
+          section.key === "interests" ? { ...section, isRandom: true } : section,
+        ),
+      }
+      await renderLanding({ session: "signedIn" })
+
+      await userEvent.click(await screen.findByRole("tab", { name: /Podle tvých zájmů/ }))
+
+      expect(await screen.findByText(/zatím nevíme, co tě baví/)).toBeInTheDocument()
+      expect(screen.queryByText(/aktivity z tvého profilu/)).toBeNull()
+    })
+
     it("„Parťáci v okolí“ come after „Pro tebe“ and before the groups (#474)", async () => {
       home = {
         ...signedInHome,
@@ -324,6 +353,16 @@ describe("LandingView", () => {
       ).toBeTruthy()
       expect(
         partners.compareDocumentPosition(groups) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
+
+    it("„Tvoje nejbližší akce“ come first, before „Pro tebe“ (N42)", async () => {
+      await renderLanding({ session: "signedIn" })
+
+      const picks = await screen.findByRole("heading", { name: "Pro tebe" })
+      expect(
+        screen.getByText("Nejbližší z events").compareDocumentPosition(picks) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
     })
 

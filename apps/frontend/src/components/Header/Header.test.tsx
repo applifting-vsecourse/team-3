@@ -18,10 +18,49 @@ describe("Header", () => {
     expect(screen.getByRole("link", { name: "Moje" })).toHaveAttribute("href", "/moje")
   })
 
+  // Adela's design (#353): the superadmin's Správa with the waiting reports
+  it("offers „Správa“ with its open reports to the superadmin only", async () => {
+    const { rerender } = await renderWithRouter(
+      <Header
+        userMenu={null}
+        isSignedIn
+        admin={{ openReports: 3 }}
+      />,
+    )
+
+    expect(screen.getByRole("link", { name: "Správa, 3 nahlášení" })).toHaveAttribute(
+      "href",
+      "/sprava",
+    )
+
+    rerender(
+      <Header
+        userMenu={null}
+        isSignedIn
+      />,
+    )
+    expect(screen.queryByRole("link", { name: /Správa/ })).not.toBeInTheDocument()
+  })
+
   it("not to a visitor", async () => {
     await renderWithRouter(<Header userMenu={null} />)
 
     expect(screen.queryByRole("link", { name: "Moje" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Parťáci" })).not.toBeInTheDocument()
+  })
+
+  it("offers „Parťáci“ (#596) to a signed-in user, and marks it on its page", async () => {
+    await renderWithRouter(
+      <Header
+        userMenu={null}
+        isSignedIn
+      />,
+      { url: "/partaci" },
+    )
+
+    const link = screen.getByRole("link", { name: "Parťáci" })
+    expect(link).toHaveAttribute("href", "/partaci")
+    expect(link).toHaveAttribute("aria-current", "page")
   })
 
   // D-03d: managing an event is reached from Moje, the detail from anywhere (A-05); since #304
@@ -40,7 +79,9 @@ describe("Header", () => {
       { url },
     )
 
-    const links = ["Akce", "Skupiny", "Moje"].map((name) => screen.getByRole("link", { name }))
+    const links = ["Akce", "Skupiny", "Parťáci", "Moje"].map((name) =>
+      screen.getByRole("link", { name }),
+    )
     expect(links.filter((link) => link.getAttribute("aria-current") === "page")).toEqual([
       screen.getByRole("link", { name: current }),
     ])

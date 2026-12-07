@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useState, type Ref, type RefObject } from "react"
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link } from "@tanstack/react-router"
 import { ChevronDown, Loader2, Users } from "lucide-react"
@@ -353,6 +361,8 @@ function RequestEmailsOffNote() {
 
 type EventFormProps = {
   catalog: Catalog
+  /** Before the submit button: the topping offer of a new event (N15b); the route builds it. */
+  offer?: ReactNode
   /**
    * `edit` (#41): the same form, but the activity and the way of joining stay
    * as they are (design decision for D-02), and the maximum can't go below
@@ -417,6 +427,7 @@ export function EventForm({
   isSubmitting,
   errorMessage,
   onSubmit,
+  offer,
 }: EventFormProps) {
   const placeLabelId = useId()
   const placeErrorId = useId()
@@ -514,6 +525,8 @@ export function EventForm({
   })
   const endHint = nextDayEndHint(watchedDay, watchedStart, watchedEnd)
   const priceKind = useWatch({ control: form.control, name: "priceKind" })
+  // a members-only event never shows in the lists a topping lifts (review #599)
+  const visibility = useWatch({ control: form.control, name: "visibility" })
   const [didChangeLocality, setDidChangeLocality] = useState(false)
   const [isPickingLocality, setIsPickingLocality] = useState(false)
   const selectedLocality = catalog.localities.find((l) => l.id === localityId)
@@ -1193,7 +1206,9 @@ export function EventForm({
                         Změnit
                       </Button>
                     </p>
-                    <FormDescription>Doplní se podle adresy a místa na mapě.</FormDescription>
+                    <FormDescription>
+                      Doplní se, když vybereš adresu z návrhů nebo místo na mapě.
+                    </FormDescription>
                   </FormItem>
                 ) : !place && !isPickingLocality ? (
                   // no address or pin yet: one line, not a second field to fill in before the
@@ -1345,6 +1360,11 @@ export function EventForm({
             />
           </section>
         </div>
+
+        {/* N15b: in the left column's width on desktop, as Figma D-01d */}
+        {offer && visibility !== "members" ? (
+          <div className="md:max-w-[calc(50%-1.5rem)]">{offer}</div>
+        ) : null}
 
         <Button
           type="submit"

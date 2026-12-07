@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { ROUTES } from "@/app/routes"
 import { ChipTabs, ChipTabsItem } from "@/components/FilterChip/ChipTabs"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
-import { attentionRows } from "@/routes/_ProtectedPages/-moje/attentionRows"
+import { attentionRows, eventsToShare } from "@/routes/_ProtectedPages/-moje/attentionRows"
 import { MyPage } from "@/routes/_ProtectedPages/-moje/MyPage"
 import { OrganizerAttention } from "@/routes/_ProtectedPages/-moje/OrganizerAttention"
 
@@ -24,7 +24,6 @@ import {
   useSavedEvents,
 } from "@/features/events/hooks/useMyEvents"
 import {
-  attendingLine,
   myEventsSearchSchema,
   organizingLine,
   type MyEventsTabName,
@@ -37,6 +36,12 @@ export const Route = createFileRoute("/_ProtectedPages/moje/akce")({
 })
 
 const TABS: readonly MyEventsTabName[] = ["prihlasen", "poradam", "probehle", "ulozene"]
+
+/** The band's line in Přihlášen: only what the tab holds — going, waiting for approval and
+ * waiting for a place (#547). The nearest event isn't here any more (standup 1. 12., #596): its
+ * place will be a section of its own on the home page, „Tvoje nejbližší akce“ (N42, #599 —
+ * not merged yet). */
+const ATTENDING_LINE = "Akce, kam jdeš, kde čekáš na schválení nebo na místo."
 
 /** The band's line on Proběhlé: what the tab holds and what to do there – for a participant
  * (the event) and an organizer (the participants, #436) alike. */
@@ -61,7 +66,11 @@ function MyEventsPage() {
   const organizing = useOrganizingEvents(viewerId)
   // the events I go to, without the cancelled ones (the count in Figma C-01)
   const attendingCount =
-    attending.sections && attending.sections.pending.length + attending.sections.approved.length
+    attending.sections &&
+    attending.sections.pending.length +
+      attending.sections.approved.length +
+      // „Čekám na místo“ is listed there too: the chip counts what it lists (QA-A241)
+      attending.sections.waitlisted.length
   // the upcoming ones, as in Přihlášen (Figma C-02: Nadcházející)
   const organizingCount = organizing.sections?.upcoming.length
   // all of the history, cancelled events too: the chip counts what it lists (Figma C-06)
@@ -74,7 +83,7 @@ function MyEventsPage() {
     organizing.events && !myGroups.isPending
       ? attentionRows(organizing.events, myGroups.groups ?? [])
       : []
-  // what the tab lists: saved events still ahead (PO-07, #546)
+  // every saved event, past and cancelled ones too (PO-07, #546; #80, Figma C-08)
   const savedCount = useSavedEvents(viewerId).events?.length
   // ?tab, else Pořádám when requests wait or there is only something to run (#188)
   const tab = useMyEventsTab(search.tab, attending, organizing)
@@ -82,12 +91,12 @@ function MyEventsPage() {
   return (
     <MyPage
       section="akce"
-      // Figma C-01d, C-02d: the nearest event, or the requests waiting
+      // Figma C-01d, C-02d: what the tab holds, in Pořádám with the requests waiting
       description={
         tab === "poradam"
           ? organizingLine(organizing.events)
           : tab === "prihlasen"
-            ? attendingLine(attending.events, new Date())
+            ? ATTENDING_LINE
             : tab === "probehle"
               ? // PO 26. 11.: under „Moje“ there is always a line, Proběhlé too
                 PAST_LINE
@@ -147,7 +156,13 @@ function MyEventsPage() {
             <TabsContent value="poradam">
               <OrganizingEvents
                 viewerId={user.id}
-                attention={<OrganizerAttention rows={attention} />}
+                attention={
+                  <OrganizerAttention
+                    rows={attention}
+                    toShare={eventsToShare(organizing.events ?? [])}
+                    viewerId={user.id}
+                  />
+                }
               />
             </TabsContent>
             <TabsContent value="probehle">

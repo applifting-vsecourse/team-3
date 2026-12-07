@@ -45,9 +45,11 @@ describe("GroupEvents", () => {
 
     const upcoming = screen.getByRole("region", { name: "Nadcházející akce skupiny" })
     expect(within(upcoming).getAllByRole("listitem")).toHaveLength(2)
-    // the card's own tag, not words in the line (QA-13)
+    // the card's properties line, not words in the title (QA-13, N43)
     const membersOnly = within(upcoming).getAllByRole("listitem")[1]!
-    expect(within(membersOnly).getByText("Jen pro členy")).toHaveAttribute("data-slot", "card-tag")
+    expect(
+      within(membersOnly).getByText("Jen pro členy").closest("[data-slot=event-properties]"),
+    ).not.toBeNull()
     expect(within(upcoming).getAllByText("Jen pro členy")).toHaveLength(1)
     const past = screen.getByRole("region", { name: "Proběhlé akce skupiny" })
     expect(within(past).getByRole("link", { name: "Středeční florbal" })).toHaveAttribute(

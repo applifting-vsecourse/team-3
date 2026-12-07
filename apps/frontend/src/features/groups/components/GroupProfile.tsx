@@ -3,6 +3,7 @@ import type { ReactNode } from "react"
 import { ROUTES } from "@/app/routes"
 import { ActivityPhoto } from "@/components/ActivityPhoto/ActivityPhoto"
 import type { BackLinkProps } from "@/components/BackLink/BackLink"
+import { CardTag } from "@/components/CardTag/CardTag"
 import { BandActivity } from "@/components/PageBand/BandActivity"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { SubBar } from "@/components/PageBand/SubBar"
@@ -29,6 +30,8 @@ type GroupProfileProps = {
   inviteCode?: string
   /** The group's upcoming and past events (#70, A-08e); the page builds them. */
   events?: ReactNode
+  /** „Podobné skupiny“ (#361): other groups of the same activity, last; the page builds it. */
+  similar?: ReactNode
   /** The admins' announcements (#194, A-08e), only for members; the page builds them. */
   announcements?: ReactNode
   /**
@@ -61,6 +64,7 @@ export function GroupProfile({
   signInFrom,
   inviteCode,
   events,
+  similar,
   announcements,
   report,
 }: GroupProfileProps) {
@@ -78,10 +82,12 @@ export function GroupProfile({
   ) : null
 
   const line = groupBandLine(group)
+  const isMember =
+    group.viewerMembership?.status === "active" && group.viewerMembership.role === "member"
   const band = (
     <PageBand
       variant="detail"
-      back={GROUPS_BACK}
+      breadcrumbs={[{ label: "Skupiny", to: ROUTES.groups }]}
       title={group.name}
       eyebrow={
         <BandActivity
@@ -93,6 +99,13 @@ export function GroupProfile({
     >
       {/* a phone keeps the line in the band too (A-08), unlike the event detail */}
       {isDesktop ? null : <p className="text-body text-on-hero-muted">{line}</p>}
+      {/* N1: the member's state is a tag in the band, the bar keeps only what to do */}
+      {isMember ? (
+        <CardTag
+          kind="member"
+          className="w-fit border-on-hero-muted text-on-hero"
+        />
+      ) : null}
     </PageBand>
   )
   // its own photo (#77), or the activity's
@@ -124,6 +137,7 @@ export function GroupProfile({
               {action}
             </div>
           </article>
+          {similar ? <div className="mt-12">{similar}</div> : null}
         </div>
       </>
     )
@@ -137,13 +151,18 @@ export function GroupProfile({
       />
       {photo}
       {band}
-      <article className="flex flex-col gap-5 px-4 pt-5">
-        <GroupFacts group={group} />
-        <GroupAdmins admins={group.admins} />
-        <GroupAbout description={group.description} />
-        {announcements}
-        {eventsOrNotice}
-        {report}
+      {/* the bar sticks over the similar groups too, so it lives in the wrapper, not the article */}
+      <div className="flex flex-col gap-5 px-4 pt-5">
+        <article className="flex flex-col gap-5">
+          <GroupFacts group={group} />
+          <GroupAdmins admins={group.admins} />
+          <GroupAbout description={group.description} />
+          {announcements}
+          {eventsOrNotice}
+          {report}
+        </article>
+        {/* outside the group's article: a screen reader doesn't take them for this group (review #637) */}
+        {similar}
         {action ? (
           // Figma: Lišta s akcí — above the bottom navigation
           <div
@@ -153,7 +172,7 @@ export function GroupProfile({
             {action}
           </div>
         ) : null}
-      </article>
+      </div>
     </>
   )
 }
