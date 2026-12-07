@@ -1164,7 +1164,9 @@ export function EventForm({
                         Změnit
                       </Button>
                     </p>
-                    <FormDescription>Doplní se podle adresy a místa na mapě.</FormDescription>
+                    <FormDescription>
+                      Doplní se, když vybereš adresu z návrhů nebo místo na mapě.
+                    </FormDescription>
                   </FormItem>
                 ) : !place && !isPickingLocality ? (
                   // no address or pin yet: one line, not a second field to fill in before the

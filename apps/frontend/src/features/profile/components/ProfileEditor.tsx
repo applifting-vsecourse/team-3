@@ -270,8 +270,11 @@ export function ProfileEditor({
       const message = error instanceof Error ? error.message : "Profil se nepodařilo uložit."
       const field = code ? FIELD_OF_ERROR[code] : undefined
       if (field) form.setError(field, { message }, { shouldFocus: true })
-      else if (code === "INVALID_PHOTO") setPhotoError(message)
-      else setErrorMessage(message)
+      else if (code === "INVALID_PHOTO") {
+        setPhotoError(message)
+        // nothing was saved: said at the button too, the photo field may be far above (QA-A195)
+        setErrorMessage(`Profil se neuložil, fotku nejde použít. ${message}`)
+      } else setErrorMessage(message)
     } finally {
       isPending.current = false
       setSaving(false)

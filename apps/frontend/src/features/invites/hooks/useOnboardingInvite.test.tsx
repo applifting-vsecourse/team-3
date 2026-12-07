@@ -157,17 +157,22 @@ describe("the onboarding's invite step (#406, #554)", () => {
     expect(api.post).not.toHaveBeenCalled()
   })
 
-  it("offline: no step now, the onboarding goes on, the invite is kept", async () => {
+  it("offline: tried again, then the onboarding goes on and says where the invite is (QA-A213)", async () => {
     const user = userEvent.setup()
     api.get.mockReturnValue({ json: () => Promise.reject(new Error("offline")) })
     const onDone = show()
 
     await user.click(screen.getByRole("button", { name: "Uložit" }))
 
-    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    await waitFor(() => expect(onDone).toHaveBeenCalled(), { timeout: 6000 })
+    expect(api.get).toHaveBeenCalledTimes(3)
     expect(api.post).not.toHaveBeenCalled()
     expect(pendingInvite(undefined)).toBe(CODE)
-  })
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(
+      expect.stringContaining("Otevři jeho odkaz znovu"),
+      expect.anything(),
+    )
+  }, 10_000)
 
   it("an invalid code (404): no step, never asked again", async () => {
     const user = userEvent.setup()

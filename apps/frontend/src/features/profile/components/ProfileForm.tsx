@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { activityTreeQueryOptions, localitiesQueryOptions } from "@/lib/catalog/catalogQueryOptions"
+import { forgetLocality } from "@/lib/catalog/rememberedLocality"
 
 import type { ProfileInput, SelfProfile } from "@/features/profile/api/profileSchemas"
 import { useSaveProfile } from "@/features/profile/hooks/useProfileMutations"
@@ -70,6 +71,10 @@ export function ProfileForm({
       hasColumns
       onSave={async (settings, photo) => {
         const next = await save.mutateAsync(photo ? { settings, photo } : settings)
+        // a new home is the latest wish: an older pick in this browser no longer hides it (QA-A236)
+        if (next.homeLocality && next.homeLocality.id !== profile.homeLocality?.id) {
+          forgetLocality()
+        }
         return { settings: toSettings(next), photoKey: next.photoKey }
       }}
     />

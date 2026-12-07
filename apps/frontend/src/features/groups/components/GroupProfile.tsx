@@ -29,6 +29,8 @@ type GroupProfileProps = {
   inviteCode?: string
   /** The group's upcoming and past events (#70, A-08e); the page builds them. */
   events?: ReactNode
+  /** „Podobné skupiny“ (#361): other groups of the same activity, last; the page builds it. */
+  similar?: ReactNode
   /** The admins' announcements (#194, A-08e), only for members; the page builds them. */
   announcements?: ReactNode
   /**
@@ -61,6 +63,7 @@ export function GroupProfile({
   signInFrom,
   inviteCode,
   events,
+  similar,
   announcements,
   report,
 }: GroupProfileProps) {
@@ -124,6 +127,7 @@ export function GroupProfile({
               {action}
             </div>
           </article>
+          {similar ? <div className="mt-12">{similar}</div> : null}
         </div>
       </>
     )
@@ -137,13 +141,18 @@ export function GroupProfile({
       />
       {photo}
       {band}
-      <article className="flex flex-col gap-5 px-4 pt-5">
-        <GroupFacts group={group} />
-        <GroupAdmins admins={group.admins} />
-        <GroupAbout description={group.description} />
-        {announcements}
-        {eventsOrNotice}
-        {report}
+      {/* the bar sticks over the similar groups too, so it lives in the wrapper, not the article */}
+      <div className="flex flex-col gap-5 px-4 pt-5">
+        <article className="flex flex-col gap-5">
+          <GroupFacts group={group} />
+          <GroupAdmins admins={group.admins} />
+          <GroupAbout description={group.description} />
+          {announcements}
+          {eventsOrNotice}
+          {report}
+        </article>
+        {/* outside the group's article: a screen reader doesn't take them for this group (review #637) */}
+        {similar}
         {action ? (
           // Figma: Lišta s akcí — above the bottom navigation
           <div
@@ -153,7 +162,7 @@ export function GroupProfile({
             {action}
           </div>
         ) : null}
-      </article>
+      </div>
     </>
   )
 }
