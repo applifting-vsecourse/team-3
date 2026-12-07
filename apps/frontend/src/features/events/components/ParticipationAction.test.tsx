@@ -6,7 +6,11 @@ import { describe, expect, it, vi } from "vitest"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
-import { ParticipationAction, type Viewer } from "@/features/events/components/ParticipationAction"
+import {
+  ParticipationAction,
+  withWaitIntent,
+  type Viewer,
+} from "@/features/events/components/ParticipationAction"
 import { anEventDetail } from "@/features/events/test/anEvent"
 
 // the fixture starts Fri 23. 10. 2026 17:30 Prague time
@@ -978,6 +982,25 @@ describe("ParticipationAction: waiting for a place", () => {
     return waitlist
   }
 
+  it("a visitor at a full event can wait too: sign in, and back with ?cekat=1 (QA-A008)", async () => {
+    const waitlist = await renderWaitlist(full, null)
+
+    expect(screen.queryByRole("button", { name: "Plno" })).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Čekat na místo" })).toHaveAttribute(
+      "href",
+      "/login?from=%2Fakce%2Fe1%3Fcekat%3D1",
+    )
+    expect(screen.getByText("Akce je plná. Až se místo uvolní, dáme ti vědět.")).toBeInTheDocument()
+    // who already has a place or a request still gets back to it
+    expect(screen.getByRole("link", { name: "Přihlas se k účtu" })).toBeInTheDocument()
+    expect(waitlist.onJoin).not.toHaveBeenCalled()
+  })
+
+  it("withWaitIntent keeps a search the page already has (QA-A008)", () => {
+    expect(withWaitIntent("/akce/e1")).toBe("/akce/e1?cekat=1")
+    expect(withWaitIntent("/akce/e1?topovat=1")).toBe("/akce/e1?topovat=1&cekat=1")
+  })
+
   it("a full event offers „Čekat na místo“ instead of a disabled „Plno“, similar events stay", async () => {
     const waitlist = await renderWaitlist(full)
 
@@ -1060,13 +1083,6 @@ describe("ParticipationAction: waiting for a place", () => {
 
   it("who manages the event raises the maximum instead: just „Plno“", async () => {
     await renderWaitlist({ ...full, canManage: true }, organizer)
-
-    expect(screen.getByRole("button", { name: "Plno" })).toBeDisabled()
-    expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()
-  })
-
-  it("a visitor still sees „Plno“ and the sign-in, not a waitlist they can't join", async () => {
-    await renderWaitlist(full, null)
 
     expect(screen.getByRole("button", { name: "Plno" })).toBeDisabled()
     expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()

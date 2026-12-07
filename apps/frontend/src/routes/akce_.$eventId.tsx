@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
@@ -52,6 +52,7 @@ import {
   dialogTabOf,
   eventDetailSearchSchema,
   toppingSignInFrom,
+  type EventDetailSearch,
 } from "@/features/premium/lib/premiumSearch"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
 import { canReportEvent, canReportRating } from "@/features/reports/lib/canReport"
@@ -113,7 +114,7 @@ function EventDetailPage() {
   // taken from the location (or a <Navigate> rendered on every pass) kept
   // sending the visitor to a login of the login.
   const navigate = useNavigate()
-  const { topovat, propagovat } = Route.useSearch()
+  const { topovat, propagovat, cekat } = Route.useSearch()
   const queryClient = useQueryClient()
   // The organizer's e-mail opens the dialog (?topovat=1, #69; ?propagovat=1, #104): a visitor
   // signs in first and comes back to it (review #567).
@@ -134,6 +135,25 @@ function EventDetailPage() {
       })
     }
   }, [signInTo, navigate])
+
+  // QA-A008: signed in from „Čekat na místo“ of a full event: on the waitlist once, then the
+  // address forgets it; a place freed meanwhile leaves „Přijdu“ to them instead
+  const hasWaitIntentRun = useRef(false)
+  useEffect(() => {
+    if (cekat !== 1 || !viewerId || !event || hasWaitIntentRun.current) return
+    hasWaitIntentRun.current = true
+    void navigate({
+      to: ".",
+      search: (prev: EventDetailSearch) => ({ ...prev, cekat: undefined }),
+      replace: true,
+    })
+    if (event.isFull && !event.isOnWaitlist && event.myParticipation === null) {
+      joinWaitlist.mutateAsync().then(
+        () => toast.success("Čekáš na místo. Až se uvolní, dáme ti vědět."),
+        (waitError: Error) => toast.error(waitError.message),
+      )
+    }
+  }, [cekat, viewerId, event, navigate, joinWaitlist])
 
   return (
     <>

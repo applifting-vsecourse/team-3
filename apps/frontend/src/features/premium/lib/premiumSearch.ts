@@ -24,6 +24,8 @@ export const eventDetailSearchSchema = z.object({
   topovat: z.literal(1).optional().catch(undefined),
   /** The same dialog on its promotion tab (#104): the way back from paying for a promotion. */
   propagovat: z.literal(1).optional().catch(undefined),
+  /** QA-A008: back from signing in at a full event, the visitor goes on its waitlist. */
+  cekat: z.literal(1).optional().catch(undefined),
 })
 export type EventDetailSearch = z.infer<typeof eventDetailSearchSchema>
 

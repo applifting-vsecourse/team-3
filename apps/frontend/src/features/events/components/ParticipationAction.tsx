@@ -42,6 +42,10 @@ export type Viewer = { id: string }
 /** Where a joined user sees what the organizer changes. */
 const changesLine = "Změny akce uvidíš tady a v Mých akcích."
 
+/** The way back from signing in that puts the visitor on the waitlist (QA-A008). */
+export const withWaitIntent = (from: string): string =>
+  `${from}${from.includes("?") ? "&" : "?"}cekat=1`
+
 type ParticipationActionProps = {
   event: EventDetail
   /** null for a visitor */
@@ -183,7 +187,27 @@ export function ParticipationAction({
   if (!viewer && event.isFull) {
     return (
       <Row>
-        <FullButton />
+        {waitlist ? (
+          // QA-A008: waiting is open to a visitor too, through signing in; back on the detail
+          // `?cekat=1` puts them on the waitlist (Eventbrite, Meetup „Join waitlist“)
+          <>
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+            >
+              <Link
+                to={ROUTES.login}
+                search={{ from: withWaitIntent(signInFrom) }}
+              >
+                Čekat na místo
+              </Link>
+            </Button>
+            <Note>Akce je plná. Až se místo uvolní, dáme ti vědět.</Note>
+          </>
+        ) : (
+          <FullButton />
+        )}
         <SimilarEvents event={event} />
         <p className="text-sm text-muted-foreground">
           Máš na akci místo nebo žádost?{" "}
