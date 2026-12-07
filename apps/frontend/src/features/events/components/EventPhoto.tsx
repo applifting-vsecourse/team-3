@@ -1,3 +1,5 @@
+import { Check } from "lucide-react"
+
 import { ActivityTile } from "@/components/ActivityTile/ActivityTile"
 import { DateTile } from "@/components/DateTile/DateTile"
 import { photoOf } from "@/lib/image"
@@ -10,6 +12,11 @@ import { eventDateParts } from "@/features/events/lib/formatEvent"
 type EventPhotoProps = {
   event: Pick<PublicEvent, "activity" | "startsAt" | "imageKey">
   variant: EventCardVariant | "past"
+  /**
+   * The viewer goes (N43): „Jdu“ as a sticker in the photo's bottom right corner, lime with its
+   * dark edge, so it reads on any photo. The card says it to a screen reader itself.
+   */
+  isGoing?: boolean
 }
 
 /**
@@ -18,7 +25,7 @@ type EventPhotoProps = {
  * a past event −60 %), and the date tile over it. Without a photo for its activity, the Activity tile on the page colour.
  * Decoration: the card's title and its <time> say what it shows.
  */
-export function EventPhoto({ event, variant }: EventPhotoProps) {
+export function EventPhoto({ event, variant, isGoing = false }: EventPhotoProps) {
   const photo = photoOf(event)
   const date = eventDateParts(event.startsAt)
   const isPast = variant === "past"
@@ -98,6 +105,7 @@ export function EventPhoto({ event, variant }: EventPhotoProps) {
           }
         />
       )}
+      {isGoing ? <GoingSticker variant={variant} /> : null}
       {variant === "grid" ? medium : null}
       {variant === "row" || variant === "past" ? small : null}
       {variant === "responsive" ? (
@@ -107,5 +115,30 @@ export function EventPhoto({ event, variant }: EventPhotoProps) {
         </>
       ) : null}
     </div>
+  )
+}
+
+/** Figma Karta akce › Nálepka · Jdu: 6 px from the corner of a row's photo, 16 px of a grid's. */
+function GoingSticker({ variant }: { variant: EventPhotoProps["variant"] }) {
+  return (
+    <span
+      data-slot="going-sticker"
+      className={cn(
+        "absolute inline-flex h-6.5 items-center gap-1 rounded-full border border-primary-edge bg-primary pr-2.5 pl-2 text-caption leading-none font-semibold text-primary-foreground",
+        {
+          row: "right-1.5 bottom-1.5",
+          past: "right-1.5 bottom-1.5",
+          grid: "right-4 bottom-4",
+          responsive: "right-1.5 bottom-1.5 md:right-4 md:bottom-4",
+        }[variant],
+      )}
+    >
+      <Check
+        aria-hidden
+        className="size-3.5 shrink-0"
+        strokeWidth={2.5}
+      />
+      Jdu
+    </span>
   )
 }

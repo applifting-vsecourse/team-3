@@ -39,3 +39,20 @@ export const matchesName = (person: FriendPerson, query: string): boolean =>
 /** „Volejbal · Běh“: the second line of a person's row (Figma Person row). */
 export const interestsLine = (person: FriendPerson): string =>
   person.interests.map((interest) => interest.name).join(" · ")
+
+/** „1 žádost“, „4 žádosti“, „5 žádostí o přátelství“: the request row on Můj profil (N46). */
+export const requestsLabel = (count: number): string =>
+  `${count} ${count === 1 ? "žádost" : count >= 2 && count <= 4 ? "žádosti" : "žádostí"} o přátelství`
+
+/**
+ * Who asks, under the count (N46, Figma B-05 · Přátelé): „Tomáš“, „Tomáš a Adam“, „Tomáš, Adam a
+ * Klára“, past three the first two and „a další 2“.
+ */
+export const requestNames = (names: string[]): string => {
+  if (names.length <= 3) {
+    return names.length <= 1
+      ? (names[0] ?? "")
+      : `${names.slice(0, -1).join(", ")} a ${names[names.length - 1]}`
+  }
+  return `${names.slice(0, 2).join(", ")} a další ${names.length - 2}`
+}

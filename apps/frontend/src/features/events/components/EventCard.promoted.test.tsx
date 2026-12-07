@@ -10,7 +10,7 @@ import { anEvent } from "@/features/events/test/anEvent"
 
 describe("a topped event (#69)", () => {
   it.each(["row", "grid", "responsive"] as const)(
-    "the %s card says „Topováno“, after the title for a screen reader",
+    "the %s card says „Topováno“ in its properties line, after the title (N43)",
     async (variant) => {
       await renderWithRouter(
         <EventCard
@@ -20,9 +20,11 @@ describe("a topped event (#69)", () => {
       )
 
       const tag = screen.getByText("Topováno")
-      expect(tag).toHaveClass("order-first", "border-control-border")
-      // the kit's card tag, not a copy of it (DESIGN.md › Card tags)
-      expect(tag).toHaveAttribute("data-slot", "card-tag")
+      expect(tag.closest("[data-slot=event-properties]")).toHaveAttribute(
+        "data-slot",
+        "event-properties",
+      )
+      expect(tag.querySelector("svg")).toHaveAttribute("aria-hidden")
       const title = screen.getByRole("heading")
       expect(title.compareDocumentPosition(tag) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     },
