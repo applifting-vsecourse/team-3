@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
+import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { homeKeys } from "@/features/events/api/homeQueryOptions"
 import { myEventRatingQueryOptions } from "@/features/events/api/ratingQueryOptions"
@@ -39,6 +40,7 @@ import {
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
 import { useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
+import { eventStructuredData, structuredDataJson } from "@/features/events/lib/eventStructuredData"
 import { isEventNoIndex, isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
 import { canRateEvent, myEventStarsOf } from "@/features/events/lib/rating"
@@ -64,6 +66,11 @@ export const Route = createFileRoute("/akce_/$eventId")({
   // ?topovat=1 opens the organizer's topping dialog (#69), ?propagovat=1 on its promotion tab (#104)
   validateSearch: eventDetailSearchSchema,
 })
+
+const eventJsonLd = (event: EventDetail | undefined): string | null => {
+  const data = event ? eventStructuredData(event, window.location.origin) : null
+  return data ? structuredDataJson(data) : null
+}
 
 function EventDetailPage() {
   const { eventId } = Route.useParams()
@@ -162,6 +169,8 @@ function EventDetailPage() {
         // „jen přes odkaz“, members-only or unavailable: not for search results, where the place,
         // the time and the organizer would be found by anyone (QA-A431)
         isNoIndex={isEventNoIndex(event, isPending)}
+        // schema.org/Event for Google's event results, a public event only (QA-A019)
+        structuredData={eventJsonLd(event)}
       />
       <AppHeader />
       <main className="flex-1">

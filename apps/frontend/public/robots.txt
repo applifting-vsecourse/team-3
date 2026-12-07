@@ -1,0 +1,11 @@
+# HobbyHub (QA-A019): public pages may be crawled; the signed-in parts and the API's own
+# endpoints are of no use in search results. Pages that must stay out (a link-only or
+# members-only event, the 404) say `noindex` themselves.
+User-agent: *
+Disallow: /api/
+Disallow: /moje
+Disallow: /profil
+Disallow: /upozorneni
+Disallow: /sprava
+Disallow: /platba
+Allow: /
