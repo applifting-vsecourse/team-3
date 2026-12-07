@@ -235,14 +235,14 @@ describe("PaymentPage: the simulated payment (#354)", () => {
       "aria-checked",
       "true",
     )
-    await userEvent.click(screen.getByRole("radio", { name: "Ročně" }))
+    await userEvent.click(screen.getByRole("radio", { name: "Ročně · 990\u00a0Kč" }))
     expect(onPlusProductChange).toHaveBeenCalledWith("plus_year")
   })
 
   it("a topping offers no Měsíčně / Ročně", async () => {
     await renderPage({ onPlusProductChange: vi.fn() })
     await screen.findByRole("heading", { name: "1 topování akce" })
-    expect(screen.queryByRole("radio", { name: "Ročně" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("radio", { name: /^Ročně/ })).not.toBeInTheDocument()
   })
 
   it("Plus for a month from paying, or paid early a month after the running one (review #567)", async () => {

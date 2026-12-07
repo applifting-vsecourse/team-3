@@ -96,7 +96,7 @@ describe("PlansPage (#354)", () => {
     expect(screen.getByRole("radio", { name: "Měsíčně" })).toHaveAttribute("aria-checked", "true")
     expect(screen.getByText("Ročně máš 2 měsíce zdarma.")).toBeVisible()
 
-    await userEvent.click(screen.getByRole("radio", { name: "Ročně" }))
+    await userEvent.click(screen.getByRole("radio", { name: "Ročně · 990\u00a0Kč" }))
     expect(
       screen.getByRole("link", { name: "Pořídit Plus na rok za 990\u00a0Kč" }),
     ).toHaveAttribute("href", "/platba?produkt=plus-rocne")

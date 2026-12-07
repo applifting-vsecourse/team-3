@@ -194,6 +194,7 @@ function Summary({
           value={product}
           onChange={onPlusProductChange}
           saving={plusYearSavingLabel(plans.prices)}
+          yearPrice={formatPrice(plans.prices.plus_year)}
         />
       ) : null}
       <p className="type-feature">

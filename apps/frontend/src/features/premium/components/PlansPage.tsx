@@ -201,6 +201,7 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
                   value={plusProduct}
                   onChange={setPlusProduct}
                   saving={plusYearSavingLabel(plans.data.prices)}
+                  yearPrice={formatPrice(plans.data.prices.plus_year)}
                 />
                 <div className="flex flex-wrap gap-3">
                   <Button
