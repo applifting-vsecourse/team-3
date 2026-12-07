@@ -532,8 +532,9 @@ describe("„Nahlásit“ under a participant's rating (#67)", () => {
 })
 
 describe("Pořádá on the public profile (QA-A013)", () => {
-  const show = (changes: Partial<PublicProfile>) =>
-    renderWithRouter(
+  // in the Akce tab, under Kam jde (N46)
+  const show = async (changes: Partial<PublicProfile>) => {
+    await renderWithRouter(
       <PublicProfileView
         profile={profile(changes)}
         onRetry={vi.fn()}
@@ -541,6 +542,8 @@ describe("Pořádá on the public profile (QA-A013)", () => {
         renderUpcomingEvent={upcomingCard}
       />,
     )
+    await openTab("Akce")
+  }
 
   it("a visitor sees the upcoming public events the person organizes", async () => {
     await show({ organizingEvents: [anUpcomingEvent("e1", "Ranní plavání")] })
