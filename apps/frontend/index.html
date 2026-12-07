@@ -72,82 +72,69 @@
       name="twitter:card"
       content="summary_large_image"
     />
-    <!-- QA-A037: what a phone shows before the JavaScript arrives — the page's cream and the band
-         with the logo, the real header's size (h-14, md:h-18), instead of a blank white screen.
-         React replaces it on its first render; tokens.test.ts keeps the colours in sync. -->
+    <!-- QA-A037, Figma X-01 „Načítání aplikace“: what a phone shows before the JavaScript arrives —
+         the mark (Logo/Mark, 70 px) in the middle of the page's cream, no text and no spinner,
+         instead of a blank white screen. React replaces it on its first render; tokens.test.ts
+         keeps the colours in sync with the tokens (--background, --logo-dot, --logo-dot-stroke). -->
     <style>
       body {
         margin: 0;
         background: #f4f1e8;
       }
-      .boot-band {
-        background: #0f3626;
-        color: #f6f3ea;
-      }
-      .boot-band > div {
-        box-sizing: border-box;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        max-width: 80rem;
-        height: 3.5rem;
-        margin: 0 auto;
-        padding: 0 1rem;
-        font:
-          700 1.25rem/1.5rem "Bricolage Grotesque Variable",
-          system-ui,
-          sans-serif;
-        letter-spacing: -0.02em;
-      }
-      @media (min-width: 48rem) {
-        .boot-band > div {
-          height: 4.5rem;
-          padding: 0 2.5rem;
-        }
+      .boot {
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        min-height: 100dvh;
       }
     </style>
   </head>
   <body>
     <div id="root">
       <div
-        class="boot-band"
+        class="boot"
         aria-hidden="true"
       >
-        <div>
-          <svg
-            viewBox="0 0 28 28"
-            width="28"
-            height="28"
-          >
-            <circle
-              cx="7"
-              cy="7"
-              r="5"
-              fill="#f6f3ea"
-            />
-            <circle
-              cx="21"
-              cy="7"
-              r="5"
-              fill="#f6f3ea"
-            />
-            <circle
-              cx="7"
-              cy="21"
-              r="5"
-              fill="#f6f3ea"
-            />
-            <circle
-              cx="21"
-              cy="21"
-              r="3.9"
-              fill="none"
-              stroke="#b9f53c"
-              stroke-width="2.2"
-            />
-          </svg>
-          HobbyHub
-        </div>
+        <svg
+          viewBox="0 0 28 28"
+          width="70"
+          height="70"
+        >
+          <circle
+            cx="7"
+            cy="7"
+            r="4.25"
+            fill="#b9f53c"
+            stroke="#14201a"
+            stroke-width="1.5"
+          />
+          <circle
+            cx="21"
+            cy="7"
+            r="4.25"
+            fill="#b9f53c"
+            stroke="#14201a"
+            stroke-width="1.5"
+          />
+          <circle
+            cx="7"
+            cy="21"
+            r="4.25"
+            fill="#b9f53c"
+            stroke="#14201a"
+            stroke-width="1.5"
+          />
+          <circle
+            cx="21"
+            cy="21"
+            r="3.75"
+            fill="none"
+            stroke="#14201a"
+            stroke-width="1.5"
+            pathLength="16"
+            stroke-dasharray="1 1"
+          />
+        </svg>
       </div>
     </div>
     <script

@@ -228,17 +228,12 @@ describe("light mode only", () => {
     expect(html).not.toMatch(/prefers-color-scheme/i)
   })
 
-  // QA-A037: the static band shown before the JavaScript arrives is the real header's colours
-  it("index.html's loading band is the page's --background and the band's --hero, --on-hero, --primary", () => {
+  // QA-A037, Figma X-01: the static mark shown before the JavaScript arrives is the logo's colours
+  it("index.html's loading screen is the page's --background and the mark's --logo-dot, --logo-dot-stroke", () => {
     const html = readFileSync(resolve(process.cwd(), "index.html"), "utf8").toLowerCase()
     expect(html).toMatch(new RegExp(`body \\{[^}]*background: ${tokens.background};`))
-    expect(html).toMatch(
-      new RegExp(
-        `\\.boot-band \\{[^}]*background: ${tokens.hero};[^}]*color: ${tokens["on-hero"]};`,
-      ),
-    )
-    expect(html).toContain(`fill="${tokens["on-hero"]}"`)
-    expect(html).toContain(`stroke="${tokens.primary}"`)
+    expect(html).toContain(`fill="${tokens.primary}"`)
+    expect(html).toContain(`stroke="${tokens.foreground}"`)
   })
 })
 
