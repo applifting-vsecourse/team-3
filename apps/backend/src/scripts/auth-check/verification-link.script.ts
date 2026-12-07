@@ -230,7 +230,17 @@ async function main(): Promise<void> {
       sent[sent.length - 1]!.subject === CHANGE_EMAIL_VERIFY_SUBJECT &&
       db.user.some((row) => row.email === nextEmail),
   );
+  check(
+    'the old address leads back marked: the app says the new address is next (review #702)',
+    new URL(confirmed.headers.get('location')!).searchParams.get('zmena') ===
+      'potvrzena',
+  );
   const changeLink = linkFrom(sent[sent.length - 1]!.html);
+  check(
+    'the new address leads back unmarked, to „E-mail je ověřený“ (review #702)',
+    changeLink.searchParams.get('callbackURL') ===
+      'http://localhost:5173/email-overen?from=%2Fprofil',
+  );
   const signedIn = confirmed.headers.getSetCookie().length
     ? cookies(confirmed)
     : cookies(switched);

@@ -32,6 +32,23 @@ export type EmailFlowOptions = {
 /** At most one „Účet už máš“ per address in this window (review #702): no inbox to flood. */
 export const EXISTING_ACCOUNT_EMAIL_EVERY_MS = 60 * 60 * 1000;
 
+/**
+ * Marks where the old address's link leads back (`zmena=potvrzena`): /email-overen then says the
+ * new address is next, not „E-mail je ověřený“ (review #702).
+ */
+export const CHANGE_CONFIRMED_PARAM = 'zmena';
+
+/** BetterAuth's link with its `callbackURL` edited; ours is absolute (afterVerificationUrl). */
+const withCallback = (url: string, edit: (callback: URL) => void): string => {
+  const link = new URL(url);
+  const callback = link.searchParams.get('callbackURL');
+  if (!callback || !/^https?:\/\//.test(callback)) return url;
+  const target = new URL(callback);
+  edit(target);
+  link.searchParams.set('callbackURL', target.href);
+  return link.href;
+};
+
 /** E-mail verification and password reset: the links and the e-mails with them. */
 export const emailFlowOptions = (
   config: Config,
@@ -88,8 +105,12 @@ export const emailFlowOptions = (
         // the new address of a confirmed change: its own e-mail, not the sign-up's (QA-A291). Told
         // by what is public: only an account whose e-mail was verified can change it (review #702)
         if (user.emailVerified) {
+          // BetterAuth passes on the old address's callback: this link leads to „E-mail je ověřený“
+          const link = withCallback(url, (callback) =>
+            callback.searchParams.delete(CHANGE_CONFIRMED_PARAM),
+          );
           const html = await renderEmail(ChangeEmail, {
-            url,
+            url: link,
             newEmail: user.email,
             step: 'verify',
           });
@@ -111,8 +132,12 @@ export const emailFlowOptions = (
         newEmail,
         url,
       }): Promise<void> => {
+        // confirmed, nothing is verified yet: the dialog says the new address is next
+        const link = withCallback(url, (callback) =>
+          callback.searchParams.set(CHANGE_CONFIRMED_PARAM, 'potvrzena'),
+        );
         const html = await renderEmail(ChangeEmail, {
-          url,
+          url: link,
           newEmail,
           step: 'confirm',
         });

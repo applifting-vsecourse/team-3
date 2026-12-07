@@ -149,6 +149,43 @@ describe('emailFlowOptions', () => {
     );
   });
 
+  it('the old address leads back marked, the new one to „E-mail je ověřený“ (review #702)', async () => {
+    const email = mock<EmailService>();
+    const { changeEmail, emailVerification } = emailFlowOptions(config, email);
+    const callback = 'https://hobbyhub.example/email-overen?from=%2Fprofil';
+    const linkIn = (call: number): URL =>
+      new URL(/href="([^"]+)"/.exec(email.sendEmail.mock.calls[call]![2])![1]);
+
+    await changeEmail.sendChangeEmailConfirmation!(
+      {
+        user,
+        newEmail: 'novy@example.com',
+        url: `https://api.example/verify-email?token=t&callbackURL=${encodeURIComponent(callback)}`,
+        token: 't',
+      },
+      undefined,
+    );
+    const confirmed = linkIn(0).searchParams.get('callbackURL')!;
+    expect(linkIn(0).searchParams.get('token')).toBe('t');
+    expect(confirmed).toBe(`${callback}&zmena=potvrzena`);
+
+    // BetterAuth passes the old address's callback on to the new address's link
+    await emailVerification.sendVerificationEmail!(
+      {
+        user: {
+          ...(user as object),
+          email: 'novy@example.com',
+          emailVerified: true,
+        } as never,
+        url: `https://api.example/verify-email?token=v&callbackURL=${encodeURIComponent(confirmed)}`,
+        token: 'v',
+      },
+      undefined,
+    );
+    expect(linkIn(1).searchParams.get('token')).toBe('v');
+    expect(linkIn(1).searchParams.get('callbackURL')).toBe(callback);
+  });
+
   it('„Účet už máš“ goes at most once an hour to an address, so nobody floods it (review #702)', async () => {
     const email = mock<EmailService>();
     let clock = 0;
