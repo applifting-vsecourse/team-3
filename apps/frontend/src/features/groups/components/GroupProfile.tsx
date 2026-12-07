@@ -141,13 +141,17 @@ export function GroupProfile({
       />
       {photo}
       {band}
-      <article className="flex flex-col gap-5 px-4 pt-5">
-        <GroupFacts group={group} />
-        <GroupAdmins admins={group.admins} />
-        <GroupAbout description={group.description} />
-        {announcements}
-        {eventsOrNotice}
-        {report}
+      {/* the bar sticks over the similar groups too, so it lives in the wrapper, not the article */}
+      <div className="flex flex-col gap-5 px-4 pt-5">
+        <article className="flex flex-col gap-5">
+          <GroupFacts group={group} />
+          <GroupAdmins admins={group.admins} />
+          <GroupAbout description={group.description} />
+          {announcements}
+          {eventsOrNotice}
+          {report}
+        </article>
+        {/* outside the group's article: a screen reader doesn't take them for this group (review #637) */}
         {similar}
         {action ? (
           // Figma: Lišta s akcí — above the bottom navigation
@@ -158,7 +162,7 @@ export function GroupProfile({
             {action}
           </div>
         ) : null}
-      </article>
+      </div>
     </>
   )
 }

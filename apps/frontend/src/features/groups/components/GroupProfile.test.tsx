@@ -66,6 +66,8 @@ describe("GroupProfile", () => {
       const similar = screen.getByRole("region", { name: "Podobné skupiny" })
       const about = screen.getByRole("heading", { name: /O skupině/ })
       expect(about.compareDocumentPosition(similar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // not a part of this group's article, for a screen reader (review #637)
+      expect(similar.closest("article")).toBeNull()
       vi.unstubAllGlobals()
     },
   )
