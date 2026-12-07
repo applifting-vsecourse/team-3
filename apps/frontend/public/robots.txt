@@ -1,8 +1,16 @@
 # HobbyHub (QA-A019): public pages may be crawled; the signed-in parts and the API's own
 # endpoints are of no use in search results. Pages that must stay out (a link-only or
 # members-only event, the 404) say `noindex` themselves.
+# Of the API, link previews need what nginx sends their crawlers to (the previews say `noindex`
+# themselves) and their pictures, and the event's schema.org `image` the uploaded photos: the
+# longer rule wins, so these stay allowed (review).
 User-agent: *
 Disallow: /api/
+Allow: /api/images/
+Allow: /api/events/*/preview
+Allow: /api/groups/*/preview
+Allow: /api/group-invites/*/preview
+Allow: /api/invites/*/preview
 Disallow: /moje
 Disallow: /profil
 Disallow: /upozorneni
