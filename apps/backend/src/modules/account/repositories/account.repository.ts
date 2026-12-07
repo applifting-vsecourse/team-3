@@ -23,6 +23,7 @@ import {
   exportRatingReceivedSelect,
   exportReportSelect,
   exportSavedEventSelect,
+  exportToppingSelect,
   exportWaitlistSelect,
   type AccountExportRows,
 } from '@/modules/account/domain/account-export';
@@ -175,6 +176,7 @@ export class AccountRepository {
       emailsSent,
       savedEvents,
       eventPromotions,
+      toppings,
     ] = await Promise.all([
       this.prisma.participation.findMany({
         where: { userId },
@@ -268,6 +270,11 @@ export class AccountRepository {
         select: exportPromotionSelect,
         orderBy: { createdAt: 'asc' },
       }),
+      this.prisma.topping.findMany({
+        where: { userId },
+        select: exportToppingSelect,
+        orderBy: { createdAt: 'asc' },
+      }),
     ]);
     return {
       profile,
@@ -289,6 +296,7 @@ export class AccountRepository {
       emailsSent,
       savedEvents,
       eventPromotions,
+      toppings,
     };
   }
 
@@ -365,6 +373,10 @@ export class AccountRepository {
       // cascade never fires; the upcoming events are cancelled (their promotions given back)
       // before this, the payments stay as the record of what was paid
       await tx.eventPromotion.deleteMany({ where: { userId } });
+      // the toppings of the person's events (#69): the same, a usage record, not a payment
+      await tx.topping.deleteMany({ where: { userId } });
+      // the paid plan (#354): the person is gone, so is the plan; its payments stay
+      await tx.subscription.deleteMany({ where: { userId } });
       await tx.session.deleteMany({ where: { userId } });
       await tx.account.deleteMany({ where: { userId } });
       // BetterAuth's links: a password reset's row (`reset-password:<token>`)

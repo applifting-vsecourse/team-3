@@ -198,6 +198,17 @@ const rows = (): AccountExportRows => ({
       event: { id: 'e5', title: 'Volejbal na Ladronce' },
     },
   ],
+  toppings: [
+    {
+      source: 'purchased',
+      period: null,
+      startsAt: at,
+      endsAt: at,
+      refundedAt: null,
+      createdAt: at,
+      event: { id: 'e5', title: 'Volejbal na Ladronce' },
+    },
+  ],
 });
 
 describe('account export (B-080, GDPR art. 20)', () => {
@@ -224,6 +235,7 @@ describe('account export (B-080, GDPR art. 20)', () => {
       'ratingsReceivedAsOrganizer',
       'reportsFiled',
       'savedEvents',
+      'toppings',
       'version',
       'waitlist',
     ]);
@@ -386,6 +398,15 @@ describe('account export (B-080, GDPR art. 20)', () => {
     expect(toAccountExport('me', rows(), now, NOBODY).eventPromotions).toEqual([
       expect.objectContaining({
         source: 'plan',
+        event: { id: 'e5', title: 'Volejbal na Ladronce' },
+      }),
+    ]);
+  });
+
+  it('has the toppings of my events (#69)', () => {
+    expect(toAccountExport('me', rows(), now, NOBODY).toppings).toEqual([
+      expect.objectContaining({
+        source: 'purchased',
         event: { id: 'e5', title: 'Volejbal na Ladronce' },
       }),
     ]);
