@@ -31,4 +31,13 @@ describe("NotFound", () => {
     expect(band).not.toHaveTextContent("Nadcházející akce")
     expect(screen.getByText("Nadcházející akce")).toBeInTheDocument()
   })
+
+  it("names itself in the tab and keeps out of search results (QA-A011)", async () => {
+    const { unmount } = await renderWithRouter(<NotFound />)
+
+    expect(document.title).toBe("Stránka nenalezena • HobbyHub")
+    expect(document.head.querySelector('meta[name="robots"]')).toHaveAttribute("content", "noindex")
+    unmount()
+    expect(document.head.querySelector('meta[name="robots"]')).toBeNull()
+  })
 })

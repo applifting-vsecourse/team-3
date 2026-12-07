@@ -19,6 +19,10 @@ import {
   isAfterCursor,
 } from '@/modules/event/domain/event-cursor';
 import {
+  durationProblem,
+  startAheadProblem,
+} from '@/modules/event/domain/event-dates';
+import {
   EVENT_ID_PATTERN,
   eventPreviewHtml,
   isPreviewable,
@@ -460,9 +464,14 @@ export class EventsService {
     viewerId: string | null,
     now: Date = new Date(),
   ): Promise<GroupEvents> {
-    const standing = viewerId
-      ? await this.eventRepository.findGroupStanding(groupId, viewerId)
-      : null;
+    const [exists, standing] = await Promise.all([
+      this.eventRepository.groupExists(groupId),
+      viewerId
+        ? this.eventRepository.findGroupStanding(groupId, viewerId)
+        : null,
+    ]);
+    // no such group: 404 as on its page, not two empty lists (QA-A067)
+    if (!exists) throw new NotFoundException('Skupina neexistuje');
     // a group that blocked the viewer shows them none of its events (#63)
     if (standing === 'blocked') return { upcoming: [], past: [] };
     const includeMembersOnly = standing === 'admin' || standing === 'member';
@@ -685,6 +694,11 @@ export class EventsService {
       // shown as they are in the form, so in Czech (like the groups service)
       throw new BadRequestException(['Termín musí být v budoucnosti.']);
     }
+    // nor years ahead, nor for weeks (QA-A029)
+    const datesProblem =
+      startAheadProblem(event.startsAt, now) ??
+      durationProblem(event.startsAt, event.endsAt);
+    if (datesProblem) throw new BadRequestException([datesProblem]);
     const refs = await this.eventRepository.catalogRefsExist(
       event.activityId,
       event.localityId,
@@ -721,7 +735,11 @@ export class EventsService {
     this.assertCancellable(event, now);
     if (await this.eventRepository.cancelEvent(id, reason, now)) {
       // only the cancel that wrote tells the participants (#177)
-      this.notifications.notify({ type: 'event-cancelled', eventId: id });
+      this.notifications.notify({
+        type: 'event-cancelled',
+        eventId: id,
+        byUserId: userId,
+      });
     } else {
       // changed between the check and the write (e.g. cancelled in another tab)
       this.assertCancellable(await this.getEventDetail(id, userId, now), now);
@@ -783,6 +801,11 @@ export class EventsService {
     if (changes.startsAt && changes.startsAt <= now) {
       throw new BadRequestException(['Termín musí být v budoucnosti.']);
     }
+    // the length is decided under the lock (decideUpdate), with the stored end
+    if (changes.startsAt) {
+      const datesProblem = startAheadProblem(changes.startsAt, now);
+      if (datesProblem) throw new BadRequestException([datesProblem]);
+    }
     if (changes.localityId) {
       const refs = await this.eventRepository.catalogRefsExist(
         event.activity.id,
@@ -809,6 +832,7 @@ export class EventsService {
         type: 'event-changed',
         eventId: id,
         change,
+        byUserId: userId,
       });
     }
     // but the waiting want to know a place is free (PO-08, #547): a higher

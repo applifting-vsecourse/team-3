@@ -65,11 +65,24 @@ beforeEach(() => {
 // Figma: A-08 · Stavy tlačítka skupiny
 describe("GroupMembershipAction", () => {
   it("a visitor goes to sign in and comes back", async () => {
-    await render({}, { isSignedIn: false })
+    await render({ type: "public" }, { isSignedIn: false })
     expect(screen.getByRole("link", { name: "Přidat se" })).toHaveAttribute(
       "href",
       "/login?from=%2Fskupiny%2Fg-florbal",
     )
+    expect(screen.getByText("Po přihlášení nebo registraci tě vrátíme sem.")).toBeInTheDocument()
+  })
+
+  it("a visitor of a closed group is offered the request, not membership (QA-A012)", async () => {
+    await render({ type: "closed" }, { isSignedIn: false })
+    expect(screen.getByRole("link", { name: "Požádat o členství" })).toHaveAttribute(
+      "href",
+      "/login?from=%2Fskupiny%2Fg-florbal",
+    )
+    expect(
+      screen.getByText("Správce žádost schválí. Po přihlášení tě vrátíme sem."),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Přidat se" })).not.toBeInTheDocument()
   })
 
   it.each([

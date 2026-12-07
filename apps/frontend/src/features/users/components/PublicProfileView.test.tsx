@@ -46,6 +46,25 @@ const openTab = (name: "O mně" | "Akce" | "Hodnocení") =>
   userEvent.setup().click(screen.getByRole("tab", { name }))
 
 describe("public profile", () => {
+  it("with the visited events hidden, the ratings say who sees them, the average stays (QA-A165)", async () => {
+    await renderWithRouter(
+      <PublicProfileView
+        profile={profile({ participantSummary: { average: 4, count: 3 }, pastEvents: null })}
+        onRetry={vi.fn()}
+        renderOrganizedEvent={card}
+        renderUpcomingEvent={upcomingCard}
+      />,
+    )
+    expect(
+      screen.getByText(
+        "Jednotlivá hodnocení vidí jen ti, komu profil ukazuje navštívené akce. Počítají se do průměru.",
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText("Další hodnocení jsou z neveřejných akcí, počítají se jen do průměru."),
+    ).toBeNull()
+  })
+
   it("shows only public identity, interests and empty ratings; hides absent organized-event history", async () => {
     await renderWithRouter(
       <PublicProfileView
@@ -105,6 +124,7 @@ describe("public profile", () => {
           participantSummary: { average: 4.5, count: 2 },
           organizerSummary: { average: 3.5, count: 1 },
           eventSummary: { average: 4, count: 1 },
+          pastEvents: [],
           participantRatings: [
             {
               id: "r1",
@@ -260,7 +280,7 @@ describe("friends on the public profile (#307, Figma B-07f, B-07g)", () => {
       "Běh",
     ])
     expect(
-      screen.getByText("Jen nadcházející akce, které jsou přístupné i tobě."),
+      screen.getByText("Jen akce, které ještě neskončily a jsou přístupné i tobě."),
     ).toBeInTheDocument()
     expect(upcoming().querySelector(".highlight-keyword")).toHaveTextContent("jde")
   })

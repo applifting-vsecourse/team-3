@@ -17,6 +17,7 @@ import {
   AccountExportThrottlerGuard,
   CreateThrottlerGuard,
   PublicReadThrottlerGuard,
+  ReportThrottlerGuard,
   WriteThrottlerGuard,
 } from './rate-limit.guards';
 
@@ -87,6 +88,7 @@ const USER_THROTTLERS: unknown[] = [
   AccountExportThrottlerGuard,
   CreateThrottlerGuard,
   LocalityThrottlerGuard,
+  ReportThrottlerGuard,
 ];
 const THROTTLERS: unknown[] = [...USER_THROTTLERS, PublicReadThrottlerGuard];
 

@@ -16,6 +16,7 @@ import {
   capacityStatus,
   eventDateParts,
   formatEventStart,
+  isEventInProgress,
   organizerRatingLabel,
   placeName,
 } from "@/features/events/lib/formatEvent"
@@ -97,6 +98,11 @@ export function EventCard({
   className,
 }: EventCardProps) {
   const isCancelled = event.status === "cancelled"
+  // without a status of its own (a friend's „Kam jde“), a running event still says „Probíhá“,
+  // not an occupancy to sign up for (QA-A297, #272)
+  const shownStatus: BadgeStatus =
+    status ??
+    (isEventInProgress(event, new Date()) ? { kind: "in-progress" } : capacityStatus(event))
   const { time } = eventDateParts(event.startsAt)
   const place = placeName(event.address)
   const organizerRating = organizerRatingLabel(event)
@@ -265,7 +271,7 @@ export function EventCard({
           ) : null}
           {isOccupancyHidden ? null : (
             <StatusBadge
-              status={status ?? capacityStatus(event)}
+              status={shownStatus}
               className="h-auto min-h-6 max-w-full py-0.5 leading-tight wrap-anywhere whitespace-normal"
             />
           )}
@@ -297,9 +303,9 @@ export function EventCard({
           {!hasBar ||
           isOccupancyHidden ||
           isCancelled ||
-          status?.kind === "past" ||
-          status?.kind === "not-held" ||
-          status?.kind === "in-progress" ? null : (
+          shownStatus.kind === "past" ||
+          shownStatus.kind === "not-held" ||
+          shownStatus.kind === "in-progress" ? null : (
             <CapacityBar
               variant="compact"
               approvedCount={event.approvedCount}

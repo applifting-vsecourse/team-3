@@ -90,9 +90,11 @@ export function FriendshipAction({
   triggerRef,
 }: FriendshipActionProps) {
   const request = useFriendshipChange("request", onChanged)
+  const accept = useFriendshipChange("accept", onChanged)
   const reject = useFriendshipChange("reject", onChanged)
-  const remove = useFriendshipChange("remove", onChanged)
-  const isPending = request.isPending || reject.isPending || remove.isPending
+  const cancel = useFriendshipChange("cancel", onChanged)
+  const unfriend = useFriendshipChange("unfriend", onChanged)
+  const isPending = [request, accept, reject, cancel, unfriend].some((change) => change.isPending)
   const [isRemoveOpen, setIsRemoveOpen] = useState(false)
   const ownTrigger = useRef<HTMLButtonElement>(null)
   const trigger = triggerRef ?? ownTrigger
@@ -161,7 +163,7 @@ export function FriendshipAction({
               label: "Zrušit žádost",
               icon: <X aria-hidden />,
               onSelect: () =>
-                remove.mutate(userId, {
+                cancel.mutate(userId, {
                   onSuccess: () => toast.success("Žádost je zrušená."),
                   onError: showError,
                 }),
@@ -176,7 +178,16 @@ export function FriendshipAction({
           icon: <UserPlus aria-hidden />,
           isLime: true,
           entries: [
-            { label: "Přijmout žádost", icon: <Check aria-hidden />, onSelect: sendRequest },
+            {
+              label: "Přijmout žádost",
+              icon: <Check aria-hidden />,
+              // accept only accepts (QA-A108): a stale page never sends a new request
+              onSelect: () =>
+                accept.mutate(userId, {
+                  onSuccess: () => toast.success(`${name} je teď mezi přáteli.`),
+                  onError: showError,
+                }),
+            },
             {
               label: "Odmítnout",
               icon: <X aria-hidden />,
@@ -250,10 +261,10 @@ export function FriendshipAction({
           name={name}
           isOpen={isRemoveOpen}
           onOpenChange={setIsRemoveOpen}
-          isPending={remove.isPending}
+          isPending={unfriend.isPending}
           returnFocusTo={trigger}
           onConfirm={() =>
-            remove.mutate(userId, {
+            unfriend.mutate(userId, {
               onSuccess: () => toast.success("Odebráno z přátel."),
               onError: showError,
             })

@@ -22,6 +22,7 @@ import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
 import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
+import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 import { FormToppingOffer } from "@/features/premium/components/FormToppingOffer"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
@@ -49,6 +50,7 @@ function NewGroupEventPage() {
 function NewGroupEventForm({ groupId }: { groupId: string }) {
   const navigate = useNavigate()
   const session = useSession()
+  const hasRequestEmailsOff = useHasRequestEmailsOff(session.user?.id)
   const user = session.user
   // undefined while the session loads; a failed check counts as a visitor
   const viewerId = session.isPending ? undefined : (user?.id ?? null)
@@ -105,6 +107,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             <AdminOnlyNotice groupId={groupId} />
           ) : catalog && group && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
+              hasRequestEmailsOff={hasRequestEmailsOff}
               catalog={catalog}
               offer={<FormToppingOffer />}
               group={{

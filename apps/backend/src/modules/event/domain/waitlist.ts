@@ -85,3 +85,15 @@ export function isFull(
 ): boolean {
   return wouldOverfill(maxParticipants, headcount, 1);
 }
+
+/**
+ * How long one who was told of a freed place isn't told again (QA-A023). Without it,
+ * leaving and joining a full event over and over sent the whole waitlist an e-mail each
+ * time; Eventbrite's and Ticketmaster's waitlists send one offer and the next only after
+ * it runs out. A place freed again after this is news again.
+ */
+export const WAITLIST_RENOTIFY_AFTER_MS = 12 * 60 * 60 * 1000;
+
+/** Before when the last notice must be for the waiting user to hear of a place again. */
+export const waitlistToldBefore = (now: Date): Date =>
+  new Date(now.getTime() - WAITLIST_RENOTIFY_AFTER_MS);
