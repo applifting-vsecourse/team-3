@@ -18,6 +18,12 @@ type PageBandProps = {
    */
   variant?: "section" | "sub" | "hero" | "detail"
   /**
+  /**
+   * `section`: false leaves out the phone's corner motif; the desktop's motif stays — Správa
+   * HobbyHubu (Figma S-02, S-02u, review #353).
+   */
+  hasCornerMotif?: boolean
+  /**
    * `section`: the tabs run under the motif on desktop (/akce, six quick picks), so it rises
    * from the tabs' top line instead of the band's bottom edge (#298).
    */
@@ -73,6 +79,7 @@ export function PageBand({
   title,
   description,
   variant = "sub",
+  hasCornerMotif = true,
   isMotifAboveTabs = false,
   back,
   breadcrumbs,
@@ -220,7 +227,7 @@ export function PageBand({
       {/* a section's band on a phone too (#298), above its tabs: the mark and the title are short */}
       {/* every section's action floats on a phone or stays on desktop (N19: /akce's too), so
           the corner's lime ring never sits behind a lime button (review #421) */}
-      {isSection || hasSubTabs ? (
+      {(isSection && hasCornerMotif) || hasSubTabs ? (
         <SectionCornerMotif isAboveTabs={hasTabs && isMotifAboveTabs} />
       ) : null}
       <div
