@@ -9,6 +9,7 @@ import {
   UserModerationRefusal,
 } from '@/modules/admin/domain/user-moderation';
 import { UserModerationRepository } from '@/modules/admin/repositories/user-moderation.repository';
+import { NotificationService } from '@/modules/notification/services/notification.service';
 import {
   BadRequestException,
   ConflictException,
@@ -45,7 +46,10 @@ const answer = (decision: UserModerationDecision | null): void => {
  */
 @Injectable()
 export class UserModerationService {
-  constructor(private readonly repository: UserModerationRepository) {}
+  constructor(
+    private readonly repository: UserModerationRepository,
+    private readonly notifications: NotificationService,
+  ) {}
 
   async blockUser(
     userId: string,
@@ -60,15 +64,20 @@ export class UserModerationService {
         message: REASON_MESSAGES[checked.refusal],
       });
     }
-    answer(
-      await this.repository.blockUser(
-        userId,
-        adminId,
-        checked.reason,
-        now,
-        decideBlock,
-      ),
+    const result = await this.repository.blockUser(
+      userId,
+      adminId,
+      checked.reason,
+      now,
+      decideBlock,
     );
+    answer(result);
+    // after the write: whoever had a place or a request at the blocked organizer's events hears
+    // it is no longer available, as when the superadmin deactivates one (#464); the organizer is
+    // signed out and blocked, so they get no notice of their own
+    for (const eventId of result?.hiddenEventIds ?? []) {
+      this.notifications.notify({ type: 'event-hidden-participants', eventId });
+    }
   }
 
   async unblockUser(

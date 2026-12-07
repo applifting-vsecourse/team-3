@@ -7,6 +7,7 @@ import {
   inviteExpiryLine,
   inviteUseLine,
   inviteValidUntil,
+  isInviteInvalidAtOnce,
   maxUsesSentence,
   parseLinkForm,
 } from "@/features/groups/lib/groupInvite"
@@ -99,5 +100,20 @@ describe("group invite (#352)", () => {
         uses: "Zadej celé číslo od 1 do 50.",
       })
     })
+  })
+})
+
+describe("a code that leads nowhere any more (QA-A095)", () => {
+  it("tells a visitor at once", () => {
+    expect(isInviteInvalidAtOnce(null, false)).toBe(true)
+  })
+
+  it("signed in, goes on to the accept, which lands a member on their group", () => {
+    expect(isInviteInvalidAtOnce(null, true)).toBe(false)
+  })
+
+  it("a lookup that failed or found the invite is not „neplatí“", () => {
+    expect(isInviteInvalidAtOnce(undefined, false)).toBe(false)
+    expect(isInviteInvalidAtOnce({ groupId: "g1" }, false)).toBe(false)
   })
 })

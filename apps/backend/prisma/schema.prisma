@@ -314,15 +314,17 @@ model User {
   // Pozvánka od kamaráda (#406): náhodný kód osobního odkazu /pozvanka/:code (128 bitů
   // z CSPRNG, bez osobních údajů), vzniká při prvním GET /api/invites/me, jde vyměnit.
   // invitedBy: kdo nového uživatele pozval (jen počet pro zvoucího a denní limit 20)
-  inviteCode   String?   @unique @db.VarChar(32)
-  invitedById  String?
-  invitedBy    User?     @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
-  invitedAt    DateTime?
-  invitedUsers User[]    @relation("UserInvitedBy")
+  inviteCode        String?            @unique @db.VarChar(32)
+  invitedById       String?
+  invitedBy         User?              @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedAt         DateTime?
+  invitedUsers      User[]             @relation("UserInvitedBy")
   /// #352: odkazy s pozvánkou do skupin, které uživatel jako správce vytvořil
-  groupInvites GroupInvite[]
+  groupInvites      GroupInvite[]
+  /// osobní pozvánky do skupin, které poslal (limit na odesílatele, QA-A024)
+  groupEmailInvites GroupEmailInvite[]
 
-  // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/upravit, výchozí zapnuto.
+  // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/nastaveni, výchozí zapnuto.
   // Upozornění v centru zůstávají vždy; ověření e-mailu a heslo se nevypínají
   emailReminders       Boolean @default(true)
   emailEventUpdates    Boolean @default(true)
@@ -629,23 +631,23 @@ model RatingInvitationSchedule {
 
 /// Skupina má právě jednu aktivitu a jednu lokalitu. Fotka je nahraný soubor (`imageKey`, #77), bez ní fotka aktivity.
 model Group {
-  id            String         @id @default(cuid())
-  name          String
-  description   String?        @db.Text
+  id               String         @id @default(cuid())
+  name             String
+  description      String?        @db.Text
   /// Fotka nahraná správcem (#77); bez ní fotka aktivity
-  imageKey      String?        @unique
-  image         UploadedImage? @relation(fields: [imageKey], references: [key], onDelete: SetNull)
-  activityId    String
-  activity      Activity       @relation(fields: [activityId], references: [id], onDelete: Restrict)
-  localityId    String
-  locality      Locality       @relation(fields: [localityId], references: [id], onDelete: Restrict)
-  type          GroupType
-  status        GroupStatus    @default(active)
-  deactivatedAt DateTime?
+  imageKey         String?        @unique
+  image            UploadedImage? @relation(fields: [imageKey], references: [key], onDelete: SetNull)
+  activityId       String
+  activity         Activity       @relation(fields: [activityId], references: [id], onDelete: Restrict)
+  localityId       String
+  locality         Locality       @relation(fields: [localityId], references: [id], onDelete: Restrict)
+  type             GroupType
+  status           GroupStatus    @default(active)
+  deactivatedAt    DateTime?
   /// „Nenabíráme nové členy“ (#606): mimo katalog a doporučení, nikdo nový se nepřidá
-  recruitingPaused Boolean     @default(false)
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @default(now()) @updatedAt
+  recruitingPaused Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @default(now()) @updatedAt
 
   members       GroupMember[]
   events        Event[]
@@ -706,17 +708,21 @@ model GroupInvite {
 /// Adresu držíme jen, dokud pozvánka čeká: po použití nebo zrušení se hned vymaže, po vypršení ji
 /// vymaže hodinová úloha (GDPR, minimalizace). Řádek bez adresy zůstává kvůli dennímu limitu skupiny.
 model GroupEmailInvite {
-  id        String    @id @default(cuid())
-  groupId   String
-  group     Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  code      String    @unique @db.VarChar(32)
-  email     String?   @db.VarChar(254)
-  expiresAt DateTime
-  usedAt    DateTime?
-  revokedAt DateTime?
-  createdAt DateTime  @default(now())
+  id          String    @id @default(cuid())
+  groupId     String
+  group       Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  code        String    @unique @db.VarChar(32)
+  email       String?   @db.VarChar(254)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  /// kdo pozvánku poslal: denní limit na odesílatele napříč skupinami (QA-A024); null po smazání účtu
+  createdById String?
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   @@index([groupId, createdAt])
+  @@index([createdById, createdAt])
   @@map("group_email_invite")
 }
 

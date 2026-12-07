@@ -59,4 +59,6 @@ export const authSessionQueryOptions = () =>
       }
     },
     staleTime: 30_000,
+    // back in the window: maybe another tab signed someone else in meanwhile (QA-A294)
+    refetchOnWindowFocus: "always",
   })
