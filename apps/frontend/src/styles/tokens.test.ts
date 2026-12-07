@@ -228,6 +228,14 @@ describe("light mode only", () => {
     expect(colors).toEqual([tokens.hero])
     expect(html).not.toMatch(/prefers-color-scheme/i)
   })
+
+  // QA-A037, Figma X-01: the static mark shown before the JavaScript arrives is the logo's colours
+  it("index.html's loading screen is the page's --background and the mark's --logo-dot, --logo-dot-stroke", () => {
+    const html = readFileSync(resolve(process.cwd(), "index.html"), "utf8").toLowerCase()
+    expect(html).toMatch(new RegExp(`body \\{[^}]*background: ${tokens.background};`))
+    expect(html).toContain(`fill="${tokens.primary}"`)
+    expect(html).toContain(`stroke="${tokens.foreground}"`)
+  })
 })
 
 // #447, review #471: the bounce is turned off for a trackpad or a mouse (a Mac, also in a narrow
