@@ -5,7 +5,7 @@ import {
 } from '@/modules/event/domain/event';
 import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
 import { toPerson } from '@/modules/person/domain/person-name';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { NextEventResponseDto } from './next-event.response.dto';
 import { PublicEventResponseDto } from './public-event.response.dto';
 
@@ -141,6 +141,12 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
   })
   nextEvent!: NextEventResponseDto | null;
 
+  @ApiPropertyOptional({
+    description:
+      'When it was last saved; the edit form sends it back as expectedUpdatedAt (QA-A266)',
+  })
+  updatedAt?: Date;
+
   /** `close`: whose full name the viewer sees (#346): the organizer's and the participants'. */
   static fromDomain(
     event: EventDetailView,
@@ -173,6 +179,7 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       hiddenReason: event.hiddenReason,
       saved: event.saved,
       nextEvent: NextEventResponseDto.fromDomain(event.nextEvent),
+      updatedAt: event.updatedAt,
     };
   }
 }

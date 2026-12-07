@@ -50,6 +50,8 @@ export const groupDetailSchema = groupSchema.extend({
   admins: z.array(personSchema),
   /** The signed-in viewer's own membership; null for a visitor or a non-member. */
   viewerMembership: membershipSchema.nullable(),
+  /** When it was last saved; the edit form sends it back (QA-A434). */
+  updatedAt: z.coerce.date().optional(),
 })
 
 const memberEntrySchema = z.object({
