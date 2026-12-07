@@ -975,6 +975,7 @@ export class EventsService {
         type: 'participant-left',
         eventId,
         participantId,
+        reason: 'removed',
       });
     }
     this.notifications.notify({ type: 'place-freed', eventId });

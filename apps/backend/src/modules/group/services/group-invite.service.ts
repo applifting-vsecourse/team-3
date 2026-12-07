@@ -324,6 +324,7 @@ export class GroupInviteService {
     return groupInvitePreviewHtml({
       code,
       group,
+      kind: invite?.kind,
       frontendUrl: this.config.frontendUrl,
     });
   }

@@ -1787,6 +1787,73 @@ describe('EventRepository: the request message stays with the organizer (#175)',
 describe('EventRepository – Proběhlé (#61)', () => {
   const at = new Date('2026-10-23T08:00:00.000Z');
 
+  it('a later page behind the topped ones: every event in its place, a topped one as ordinary (QA-A080)', async () => {
+    const prisma = mockDeep<PrismaService>();
+    // what the mapping reads of a row; topped until a week later
+    const toppedMeanwhile = {
+      id: 'e-topped',
+      title: 'Deskovky',
+      description: null,
+      startsAt: new Date('2026-10-25T16:00:00.000Z'),
+      endsAt: null,
+      address: 'Herna Karlín',
+      lat: 50.09,
+      lng: 14.45,
+      activity: {
+        id: 'a1',
+        slug: 'deskove-hry',
+        name: 'Deskové hry',
+        keywords: [],
+        category: { id: 'c1', slug: 'hry', name: 'Hry', icon: 'dice' },
+      },
+      locality: { id: 'l1', slug: 'praha-8', name: 'Praha 8' },
+      organizer: { id: 'u-org', name: 'Petra', nickname: 'Petra' },
+      group: null,
+      minParticipants: null,
+      maxParticipants: 6,
+      offAppCount: 0,
+      approvalMode: 'open',
+      imageKey: null,
+      visibility: 'public',
+      promotedUntil: new Date('2026-10-30T08:00:00.000Z'),
+      _count: { participations: 2 },
+    };
+    prisma.event.findMany.mockResolvedValue([toppedMeanwhile] as never);
+    const filters = { localityId: 'praha' };
+    const after = {
+      isPromoted: false,
+      key: 0,
+      startsAt: new Date('2026-10-24T17:00:00.000Z'),
+      id: 'e9',
+    };
+
+    const events = await new EventRepository(
+      prisma,
+      premiumOn,
+    ).findPublicEvents({ filters, now: at, limit: 10, after });
+
+    // one query, with nothing topped left out
+    expect(prisma.event.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            buildPublicEventsWhere(filters, at),
+            {
+              OR: [
+                { startsAt: { gt: after.startsAt } },
+                { startsAt: after.startsAt, id: { gt: 'e9' } },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    expect(events.map(({ id, isPromoted }) => ({ id, isPromoted }))).toEqual([
+      { id: 'e-topped', isPromoted: false },
+    ]);
+  });
+
   it.each([
     [{}, 'asc'],
     [{ past: true }, 'desc'],

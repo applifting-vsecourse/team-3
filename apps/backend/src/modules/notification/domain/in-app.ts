@@ -2,6 +2,7 @@ import { formatShortWhen } from './format-when';
 import {
   groupMemberRemovedText,
   inviteJoinedText,
+  removedByGroupText,
   whatChanged,
 } from './messages';
 import {
@@ -111,7 +112,9 @@ export const composeEventInApp = (
     case 'participant-left':
       return about(
         'participant_left',
-        `${name} už na akci ${title} nejde.`,
+        notification.reason === 'removed'
+          ? removedByGroupText(name, title)
+          : `${name} už na akci ${title} nejde.`,
         notification.participantId,
       );
     case 'participant-removed':

@@ -65,6 +65,17 @@ describe('composeEventInApp', () => {
       'participant_left',
       'Jana Nováková už na akci „Deskovky ve středu“ nejde.',
     ],
+    // QA-A077: the group's admins took the place, they didn't leave
+    [
+      {
+        type: 'participant-left',
+        eventId: 'e1',
+        participantId: 'u2',
+        reason: 'removed',
+      },
+      'participant_left',
+      'Jana Nováková: přihlášku na akci „Deskovky ve středu“ odebrala správa skupiny.',
+    ],
     [
       { type: 'participant-removed', eventId: 'e1', participantId: 'u2' },
       'participant_removed',

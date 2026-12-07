@@ -127,7 +127,13 @@ export type Notification =
   /** The organizer hears somebody took a place in an open event (#86): in the centre always, by e-mail when they asked for it. */
   | { type: 'participant-joined'; eventId: string; participantId: string }
   /** The organizer hears a participant gave up their place. */
-  | { type: 'participant-left'; eventId: string; participantId: string }
+  | {
+      type: 'participant-left';
+      eventId: string;
+      participantId: string;
+      /** `removed`: the group's admins took the place, they didn't leave themselves (QA-A077). */
+      reason?: 'removed';
+    }
   /** A participant hears who manages the event removed them (#60, US-12). */
   | { type: 'participant-removed'; eventId: string; participantId: string }
   /**
@@ -208,7 +214,12 @@ export type GroupRequestNotification = Extract<
 >;
 
 /** What the e-mails about a request to join a group need to know of the group. */
-export type NotifiedGroup = { id: string; name: string };
+export type NotifiedGroup = {
+  id: string;
+  name: string;
+  /** New members paused (#606): a removed member can't come back for now (QA-A081). */
+  recruitingPaused?: boolean;
+};
 
 /** An admin removed or blocked a member (#63): in the centre and by e-mail, no switch turns it off. */
 export type GroupMemberRemovedNotification = Extract<

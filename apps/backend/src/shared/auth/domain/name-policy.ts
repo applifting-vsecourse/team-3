@@ -85,15 +85,21 @@ export const fullName = (firstName: string, lastName: string): string =>
 
 /**
  * #346: a nickname for whoever didn't choose one (Google, onboarding): the
- * first name, cut to 30 characters. A first name passes the nickname rule, so
- * the result does too.
+ * first name, cut to 30 characters. A one-letter first name („J“ from Google)
+ * is shorter than the nickname's minimum, so it gets the surname's initial
+ * („J N.“) or a dot („J.“) — else the profile couldn't be saved until the
+ * nickname is fixed (QA-A082).
  */
-export const defaultNickname = (firstName: string): string =>
+export const defaultNickname = (firstName: string, lastName = ''): string => {
   // NFC first: the cut never parts a letter from its accent typed apart
-  [...firstName.normalize('NFC').trim()]
+  const nickname = [...firstName.normalize('NFC').trim()]
     .slice(0, NICKNAME_MAX_LENGTH)
     .join('')
     .trim();
+  if ([...nickname].length >= NICKNAME_MIN_LENGTH) return nickname;
+  const withInitial = initialNickname(nickname, lastName);
+  return withInitial === nickname ? `${nickname}.` : withInitial;
+};
 
 /**
  * #346: the nickname the migration gives existing accounts and the seed gives

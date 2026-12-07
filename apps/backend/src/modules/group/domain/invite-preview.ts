@@ -31,16 +31,27 @@ const membersOf = (count: number): string =>
       ? `${count} členové`
       : `${count} členů`;
 
-/** „Florbal · Praha 9 · 5 členů. Přes odkaz se přidáš bez schvalování.“ */
+/**
+ * „Florbal · Praha 9 · 5 členů. Přes odkaz se přidáš bez schvalování.“ A personal invite by
+ * e-mail (#631) lets in only the account with that address, so a forwarded one promises no more
+ * than that (QA-A076).
+ */
 export const groupInvitePreviewDescription = (
   group: GroupInvitePreviewFacts,
+  kind: 'link' | 'email' = 'link',
 ): string =>
-  `${group.activity.name} · ${group.locality.name} · ${membersOf(group.memberCount)}. Přes odkaz se přidáš bez schvalování.`;
+  `${group.activity.name} · ${group.locality.name} · ${membersOf(group.memberCount)}. ${
+    kind === 'email'
+      ? 'Osobní pozvánka, platí pro účet s e-mailem, na který přišla.'
+      : 'Přes odkaz se přidáš bez schvalování.'
+  }`;
 
 export type GroupInvitePreviewInput = {
   code: string;
   /** The group the code leads to, or null when it leads nowhere. */
   group: GroupInvitePreviewFacts | null;
+  /** A shared link or a personal invite by e-mail (#631); a link when not known. */
+  kind?: 'link' | 'email';
   /** The configured origin, never the request's Host. */
   frontendUrl: string;
 };
@@ -48,6 +59,7 @@ export type GroupInvitePreviewInput = {
 export const groupInvitePreviewHtml = ({
   code,
   group,
+  kind = 'link',
   frontendUrl,
 }: GroupInvitePreviewInput): string => {
   // a malformed code never goes back into the page: it leads to the groups instead
@@ -81,7 +93,7 @@ export const groupInvitePreviewHtml = ({
   );
   const description = escapeHtml(
     shown
-      ? groupInvitePreviewDescription(shown)
+      ? groupInvitePreviewDescription(shown, kind)
       : GROUP_INVITE_PREVIEW_GENERIC_DESCRIPTION,
   );
   return previewPage({ title, description, canonical, target, image });

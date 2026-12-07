@@ -96,6 +96,13 @@ export const whatChanged = (change: EventChange): string => {
 };
 
 /**
+ * A place the group's admins took (QA-A077): not „už nejde“, as if they left themselves; no
+ * gender, so the name leads.
+ */
+export const removedByGroupText = (name: string, title: string): string =>
+  `${name}: přihlášku na akci ${title} odebrala správa skupiny.`;
+
+/**
  * What every e-mail about an event says (#177). Czech and „ty“ like the app
  * (DESIGN.md › Copy); the organizer may be a woman or a man, so the texts
  * name no gender: „žádost byla schválena“, not „organizátor schválil“.
@@ -308,14 +315,21 @@ export const composeMessage = (
           },
         },
       };
-    case 'participant-left':
+    case 'participant-left': {
+      const isRemoved = notification.reason === 'removed';
+      const first = isRemoved
+        ? removedByGroupText(name, title)
+        : `${name} už na akci ${title} nejde.`;
       return {
-        subject: `Odhlášení z akce: ${event.title}`,
+        subject: `${isRemoved ? 'Odebrání z akce' : 'Odhlášení z akce'}: ${event.title}`,
         email: {
-          preview: `${name} už na akci ${title} nejde.`,
-          heading: 'Odhlášení z akce',
+          preview: first,
+          heading: isRemoved ? 'Odebrání z akce' : 'Odhlášení z akce',
+          // a place to fill only where there is a maximum (QA-A160)
           paragraphs: [
-            `${name} už na akci ${title} nejde. Místo je zase volné.`,
+            event.maxParticipants === null
+              ? first
+              : `${first} Místo je zase volné.`,
           ],
           details: [
             termin,
@@ -331,6 +345,7 @@ export const composeMessage = (
           },
         },
       };
+    }
   }
 };
 
@@ -685,7 +700,12 @@ export const composeGroupMemberRemovedMessage = (
       heading: 'Už nejsi ve skupině',
       paragraphs: [
         first,
-        'Případné přihlášky na nadcházející akce skupiny jen pro členy se zrušily, přihlášky na veřejné akce zůstávají. Do skupiny se můžeš vrátit stejně jako kdokoli jiný.',
+        // while recruiting is paused (#606) joining is refused, so no promise of a way back (QA-A081)
+        `Případné přihlášky na nadcházející akce skupiny jen pro členy se zrušily, přihlášky na veřejné akce zůstávají. ${
+          group.recruitingPaused
+            ? 'Skupina teď nové členy nepřijímá, vrátit se půjde, až nábor zase otevře.'
+            : 'Do skupiny se můžeš vrátit stejně jako kdokoli jiný.'
+        }`,
       ],
       details: [],
       quote: null,

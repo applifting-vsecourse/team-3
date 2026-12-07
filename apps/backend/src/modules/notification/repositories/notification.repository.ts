@@ -299,7 +299,7 @@ export class NotificationRepository {
   async findGroup(groupId: string): Promise<NotifiedGroup | null> {
     return this.prisma.group.findUnique({
       where: { id: groupId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, recruitingPaused: true },
     });
   }
 
