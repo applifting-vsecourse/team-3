@@ -35,6 +35,8 @@ type PlusOfferStepProps = {
   /** Plus running: „Pořídit Plus“ prolongs it, the note says from when. */
   plusValidUntil: Date | null
   onBuy: () => void
+  /** „Všechny tarify“ in a new tab, so a form under the dialog keeps what is typed (review #727). */
+  isPlansInNewTab?: boolean
 }
 
 /**
@@ -50,6 +52,7 @@ export function PlusOfferStep({
   onProductChange,
   plusValidUntil,
   onBuy,
+  isPlansInNewTab = false,
 }: PlusOfferStepProps) {
   return (
     <>
@@ -112,9 +115,11 @@ export function PlusOfferStep({
       </section>
       <Link
         to={ROUTES.plans}
+        target={isPlansInNewTab ? "_blank" : undefined}
         className="self-start text-sm font-medium underline underline-offset-4"
       >
         Všechny tarify
+        {isPlansInNewTab ? <span className="sr-only"> (otevře se v novém panelu)</span> : null}
       </Link>
     </>
   )

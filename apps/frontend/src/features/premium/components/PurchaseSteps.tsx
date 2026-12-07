@@ -150,6 +150,8 @@ export function PurchaseSteps({
       onProductChange={(product) => onStepChange({ kind: "offer", product })}
       plusValidUntil={status.data?.plan === "plus" ? status.data.plusValidUntil : null}
       onBuy={() => onStepChange({ kind: "pay", product: step.product, back: step })}
+      // the event's form under the dialog has no „leave?“ guard: /tarify opens beside it (review #727)
+      isPlansInNewTab={context === "membersOnly"}
     />
   )
 }

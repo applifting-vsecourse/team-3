@@ -122,6 +122,10 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
       "href",
       "/tarify",
     )
+    // nothing to lose here: the same tab
+    expect(within(dialog).getByRole("link", { name: "Všechny tarify" })).not.toHaveAttribute(
+      "target",
+    )
   })
 
   it("pays inside the dialog, tells the page, and „Hledat dál“ closes it", async () => {
@@ -210,6 +214,10 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
       </QueryClientProvider>,
     )
     await userEvent.click(await screen.findByRole("button", { name: "Co obsahuje Plus" }))
+    // the form under the dialog keeps what is typed: /tarify opens beside it (review #727)
+    const plansLink = await screen.findByRole("link", { name: /^Všechny tarify/ })
+    expect(plansLink).toHaveAttribute("target", "_blank")
+    expect(plansLink).toHaveTextContent("(otevře se v novém panelu)")
     await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
     plan = "plus"
     await payWithTestCard()
