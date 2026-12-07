@@ -213,6 +213,29 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
     )
   })
 
+  it("the only request decided: the focus stays in the tab, not on <body> (QA-A172)", async () => {
+    api.post.mockReturnValue(asJson({ state: "friends" }))
+    await show(
+      lists({
+        incoming: [
+          {
+            person: person("tomas", "Tomáš Dvořák"),
+            requestedAt: new Date("2026-11-17T10:00:00Z"),
+          },
+        ],
+      }),
+      "zadosti",
+    )
+
+    const incoming = await screen.findByRole("region", { name: "Příchozí (1)" })
+    // accepted, the request is gone from the lists, and its section with it
+    api.get.mockReturnValue(asJson(lists()))
+    await userEvent.click(within(incoming).getByRole("button", { name: /^Přijmout/ }))
+
+    expect(await screen.findByText("Žádné žádosti o přátelství.")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveFocus())
+  })
+
   it("a decided request lets the route refresh the bell, its upozornění is gone (#430)", async () => {
     api.patch.mockReturnValue(asJson({ state: "none" }))
     const onRequestDecided = vi.fn().mockResolvedValue(undefined)

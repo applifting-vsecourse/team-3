@@ -56,9 +56,13 @@ export function FriendRequestRow({
   const { person } = request
   const isIncoming = direction === "incoming"
   const row = useRef<HTMLLIElement>(null)
-  // decided, the row goes: the focus moves on, not to <body> (QA-A172)
+  // decided, the row goes: the focus moves on, not to <body> (QA-A172). The last one takes its
+  // section and heading along; the tab's panel stays
   const decided = (message: string) => {
-    const moveFocus = focusAfterRemoval(row.current)
+    const moveFocus = focusAfterRemoval(
+      row.current,
+      row.current?.closest<HTMLElement>('[role="tabpanel"]'),
+    )
     return () => {
       toast.success(message)
       moveFocus()

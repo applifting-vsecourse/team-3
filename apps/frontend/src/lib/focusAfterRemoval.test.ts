@@ -43,4 +43,18 @@ describe("focusAfterRemoval (QA-A172)", () => {
     expect(document.activeElement).toBe(document.querySelector("h2"))
     expect(document.querySelector("h2")).toHaveAttribute("tabindex", "-1")
   })
+
+  it("a list that goes with its last row: what stays, not the heading going along", () => {
+    const { a, b } = list()
+    b.remove()
+    const panel = document.createElement("div")
+    panel.tabIndex = -1
+    document.body.append(panel)
+    const moveFocus = focusAfterRemoval(a, panel)
+    a.remove()
+
+    moveFocus()
+
+    expect(document.activeElement).toBe(panel)
+  })
 })
