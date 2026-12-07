@@ -43,7 +43,11 @@ import {
   withPromoted,
 } from '@/modules/event/domain/promoted';
 import { summarize } from '@/modules/event/domain/summary';
-import { isFull, WaitlistDecision } from '@/modules/event/domain/waitlist';
+import {
+  isFull,
+  WaitlistDecision,
+  waitlistToldBefore,
+} from '@/modules/event/domain/waitlist';
 import { NewImage } from '@/modules/image/domain/uploaded-image';
 import {
   createImage,
@@ -75,11 +79,17 @@ import { buildPublicEventsWhere } from './public-events-where';
  * review #550), in the transaction that took the last place or lowered the
  * maximum: the place they were told of is gone, so the next freed one is
  * news to all of them again. While the announced place stays free nothing
- * changes, so places freed one by one tell each of them once.
+ * changes, so places freed one by one tell each of them once. Only when the place
+ * went back to someone who left it in the last 12 hours (`isTakenBack`, QA-A023) do
+ * those told in those hours stay marked: leaving and joining back over and over
+ * doesn't send the waitlist the same news again. A place taken by anyone else
+ * rearms everyone, so the next freed one is news again (review #696, QA-A205).
  */
 async function rearmWaitlistWhenFull(
   tx: Prisma.TransactionClient,
   eventId: string,
+  now: Date = new Date(),
+  isTakenBack = false,
 ): Promise<void> {
   const event = await tx.event.findUnique({
     where: { id: eventId },
@@ -99,7 +109,9 @@ async function rearmWaitlistWhenFull(
     return;
   }
   await tx.eventWaitlist.updateMany({
-    where: { eventId, notifiedAt: { not: null } },
+    where: isTakenBack
+      ? { eventId, notifiedAt: { lt: waitlistToldBefore(now) } }
+      : { eventId, notifiedAt: { not: null } },
     data: { notifiedAt: null },
   });
 }
@@ -113,11 +125,11 @@ async function membershipStatusLocked(
   tx: Prisma.TransactionClient,
   groupId: string,
   userId: string,
-): Promise<string | null> {
-  const rows = await tx.$queryRaw<{ status: string }[]>`
-    SELECT "status"::text AS "status" FROM "group_member"
+): Promise<{ status: string; role: string } | null> {
+  const rows = await tx.$queryRaw<{ status: string; role: string }[]>`
+    SELECT "status"::text AS "status", "role"::text AS "role" FROM "group_member"
     WHERE "groupId" = ${groupId} AND "userId" = ${userId} FOR SHARE`;
-  return rows[0]?.status ?? null;
+  return rows[0] ?? null;
 }
 
 // What the list and the detail both show of an event (and the profile's event cards, #178).
@@ -730,7 +742,16 @@ export class EventRepository {
       const decision = decide(state);
       if (!decision.ok) return decision;
 
-      const approvedAt = decision.status === 'approved' ? new Date() : null;
+      const now = new Date();
+      const approvedAt = decision.status === 'approved' ? now : null;
+      // back on a place they left in the last 12 hours (QA-A023, review #696)
+      const before = await tx.participation.findUnique({
+        where: { eventId_userId: { eventId, userId } },
+        select: { status: true, updatedAt: true },
+      });
+      const isTakenBack =
+        before?.status === 'withdrawn' &&
+        before.updatedAt >= waitlistToldBefore(now);
       // the message goes only with a request (#175); a new request replaces
       // the one of a withdrawn request
       const data = {
@@ -748,7 +769,7 @@ export class EventRepository {
       await tx.eventWaitlist.deleteMany({ where: { eventId, userId } });
       // the last place taken: the others wait for the next one (review #550)
       if (decision.status === 'approved') {
-        await rearmWaitlistWhenFull(tx, eventId);
+        await rearmWaitlistWhenFull(tx, eventId, now, isTakenBack);
       }
       return decision;
     });
@@ -1083,6 +1104,15 @@ export class EventRepository {
     });
   }
 
+  /** Whether the group exists at all, for its events' 404 like its detail's (QA-A067). */
+  async groupExists(groupId: string): Promise<boolean> {
+    const group = await this.prisma.group.findUnique({
+      where: { id: groupId },
+      select: { id: true },
+    });
+    return group !== null;
+  }
+
   /**
    * Where the user stands in the group: their role while the membership is
    * active, `blocked` when an admin blocked them (#63) — they see none of
@@ -1148,10 +1178,12 @@ async function readJoinStateLocked(
     select: { visibility: true, groupId: true, organizerUserId: true },
   });
   if (!target) return null;
-  const membership =
+  const member =
     target.groupId && target.organizerUserId !== userId
       ? await membershipStatusLocked(tx, target.groupId, userId)
       : null;
+  const membership = member?.status ?? null;
+  const isGroupAdmin = membership === 'active' && member?.role === 'admin';
   const isOutsideGroup =
     membership === 'blocked' ||
     (target.visibility === 'members' &&
@@ -1184,6 +1216,7 @@ async function readJoinStateLocked(
     approvalMode: event.approvalMode,
     maxParticipants: event.maxParticipants,
     isOrganizer: event.organizerUserId === userId,
+    isGroupAdmin,
     isOutsideGroup,
     existingStatus: existing?.status ?? null,
     approvedCount,

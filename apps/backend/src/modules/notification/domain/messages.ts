@@ -561,6 +561,24 @@ export const composeGroupRequestMessage = (
       },
     };
   }
+  if (notification.outcome === 'ended') {
+    return {
+      subject: `Skupina skončila: ${group.name}`,
+      email: {
+        preview: `Skupina ${name} skončila, tvoje žádost o vstup se zrušila.`,
+        heading: 'Skupina skončila',
+        paragraphs: [
+          `Skupina ${name} skončila, tvoje žádost o vstup se zrušila.`,
+        ],
+        details: [],
+        quote: null,
+        action: {
+          label: 'Najít jinou skupinu',
+          url: new URL('/skupiny', frontendUrl).toString(),
+        },
+      },
+    };
+  }
   return notification.outcome === 'approved'
     ? {
         subject: `Jsi ve skupině: ${group.name}`,

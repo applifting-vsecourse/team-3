@@ -148,6 +148,9 @@ function GroupLists({
   const [hasSeenRequests, setHasSeenRequests] = useState(requests.length > 0)
   if (requests.length > 0 && !hasSeenRequests) setHasSeenRequests(true)
   const isRequestsHidden = hasStartedAlone && !hasSeenRequests
+  // nothing waiting when it opens: the members, not an empty „Žádosti (0)“ (QA-A287); decided
+  // once, so deciding the last request doesn't switch the tab under the focus
+  const [shouldOpenOnMembers] = useState(hasStartedAlone || requests.length === 0)
   const requestsTitle = `Žádosti (${requests.length})`
   const membersTitle = `Členové (${members.length})`
   // once shown, the list stays: unblocking the last one doesn't hide where the focus is (#63)
@@ -158,7 +161,7 @@ function GroupLists({
   return (
     <div className="flex flex-col gap-8">
       <ManagementTabs
-        defaultValue={hasStartedAlone ? "members" : "requests"}
+        defaultValue={shouldOpenOnMembers ? "members" : "requests"}
         tabs={[
           {
             value: "requests",
@@ -513,19 +516,23 @@ function MemberList({
   const listRef = useRef<HTMLDivElement>(null)
   const transfer = useTransferAdmin(groupId)
   const [handingTo, setHandingTo] = useState<GroupMemberEntry | null>(null)
-  const confirm = () => {
+  // mutateAsync, not mutate's callbacks (QA-A331): the refetched group says the viewer is no
+  // admin any more, the page swaps this list for its notice, and a callback of an unmounted
+  // component would never run — no toast, no way on (as DeactivateGroupButton)
+  const confirm = async () => {
     if (!handingTo) return
     const { userId } = handingTo
     const name = personLabel(handingTo)
-    transfer.mutate(userId, {
-      onSuccess: () => {
-        setHandingTo(null)
-        toast.success(`Správcem skupiny je teď ${name}`)
-        void navigate({ to: "/skupiny/$groupId", params: { groupId }, replace: true })
-      },
+    try {
+      await transfer.mutateAsync(userId)
+    } catch (error) {
       // the API's message says why (they left meanwhile, the group is inactive)
-      onError: (error: Error) => toast.error(error.message),
-    })
+      toast.error((error as Error).message)
+      return
+    }
+    setHandingTo(null)
+    toast.success(`Správcem skupiny je teď ${name}`)
+    void navigate({ to: "/skupiny/$groupId", params: { groupId }, replace: true })
   }
   return (
     <div

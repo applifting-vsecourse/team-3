@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
-import { render, screen, within } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -11,7 +11,7 @@ import type { Session } from "@/features/auth/api/authSessionQueryOptions"
 import { authClient } from "@/features/auth/lib/auth-client"
 
 vi.mock("@/features/auth/lib/auth-client", () => ({
-  authClient: { getSession: vi.fn(), resetPassword: vi.fn() },
+  authClient: { getSession: vi.fn(), resetPassword: vi.fn(), requestPasswordReset: vi.fn() },
 }))
 
 const user = {
@@ -305,6 +305,35 @@ describe("router", () => {
       expect(await screen.findByRole("heading", { name: "Přihlášení" })).toBeInTheDocument()
       expect(app.state.location.pathname).toBe("/login")
       expect(app.history.length).toBe(1)
+    })
+
+    it("keeps the page signing in started from, through the e-mail and the reset (QA-A143)", async () => {
+      stubApi()
+      localStorage.clear()
+      const login = await renderApp("/login?from=%2Fakce%2Fukazka")
+      await userEvent.click(await screen.findByRole("link", { name: "Zapomenuté heslo?" }))
+      expect(login.state.location.search).toEqual({ from: "/akce/ukazka" })
+      vi.mocked(authClient.requestPasswordReset).mockResolvedValueOnce({
+        data: { status: true },
+        error: null,
+      })
+      await userEvent.type(await screen.findByLabelText("E-mail"), "jana@example.com")
+      await userEvent.click(screen.getByRole("button", { name: /Poslat odkaz/ }))
+      await screen.findByRole("status")
+
+      // the link in the e-mail: a new tab without `from`
+      cleanup()
+      vi.mocked(authClient.resetPassword).mockResolvedValueOnce({
+        data: { status: true },
+        error: null,
+      })
+      const app = await renderApp("/reset-password?token=valid-link")
+      await userEvent.type(await screen.findByLabelText("Nové heslo"), "nove-heslo-2026")
+      await userEvent.type(screen.getByLabelText("Nové heslo znovu"), "nove-heslo-2026")
+      await userEvent.click(screen.getByRole("button", { name: "Nastavit heslo" }))
+
+      expect(await screen.findByRole("heading", { name: "Přihlášení" })).toBeInTheDocument()
+      expect(app.state.location.search).toEqual({ from: "/akce/ukazka" })
     })
   })
 

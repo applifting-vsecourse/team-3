@@ -13,6 +13,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
   UsePipes,
   ValidationPipe,
@@ -26,6 +27,8 @@ import {
 import {
   FriendListsResponseDto,
   FriendshipStateResponseDto,
+  RemoveFriendshipQueryDto,
+  RequestFriendshipQueryDto,
   UpdateFriendshipDto,
 } from './dto/friendship.dto';
 
@@ -78,7 +81,8 @@ export class FriendsController {
   })
   @ApiResponse({
     status: 409,
-    description: 'ALREADY_FRIENDS, ALREADY_REQUESTED',
+    description:
+      'ALREADY_FRIENDS, ALREADY_REQUESTED; NO_REQUEST with intent=accept when no request waits for me',
   })
   @ApiResponse({
     status: 429,
@@ -87,9 +91,12 @@ export class FriendsController {
   })
   async request(
     @Param('userId') userId: string,
+    @Query() { intent }: RequestFriendshipQueryDto,
     @User() user: Identity,
   ): Promise<FriendshipStateResponseDto> {
-    return { state: await this.friends.request(user.id, userId) };
+    return {
+      state: await this.friends.request(user.id, userId, new Date(), intent),
+    };
   }
 
   @Patch(':userId')
@@ -131,10 +138,16 @@ export class FriendsController {
     description:
       'NO_FRIENDSHIP: not friends and no request of mine (a request waiting for me is rejected with PATCH)',
   })
+  @ApiResponse({
+    status: 409,
+    description:
+      'ALREADY_FRIENDS with intent=cancel: the request was accepted meanwhile, nothing removed',
+  })
   async remove(
     @Param('userId') userId: string,
+    @Query() { intent }: RemoveFriendshipQueryDto,
     @User() user: Identity,
   ): Promise<FriendshipStateResponseDto> {
-    return { state: await this.friends.remove(user.id, userId) };
+    return { state: await this.friends.remove(user.id, userId, intent) };
   }
 }

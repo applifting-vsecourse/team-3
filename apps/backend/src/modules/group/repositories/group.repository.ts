@@ -402,7 +402,8 @@ export class GroupRepository {
    * events where an approved place was freed, once the transaction has
    * committed. A request an admin rejected at the same moment is gone
    * already: that ends the same, with nothing freed, not a 500 (S-3,
-   * review #400).
+   * review #400). So is a block at the same moment: the row is only deleted
+   * while it is still a membership or a request, a block stays (QA-A073).
    */
   async leaveGroup(
     groupId: string,
@@ -411,7 +412,7 @@ export class GroupRepository {
   ): Promise<string[]> {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.groupMember.deleteMany({
-        where: { groupId, userId },
+        where: { groupId, userId, status: { in: ['active', 'pending'] } },
       });
       if (count === 0) return [];
       // a withdrawn request no longer lights the admins' bells (QA-A256); read, not deleted:
@@ -476,6 +477,22 @@ export class GroupRepository {
         data: { status: 'blocked', message: null },
       });
       if (count === 0) return null;
+      // a personal invite they got before would only lead to „nemůžeš se přidat“ (QA-A321)
+      const user = await tx.user.findUnique({
+        where: { id: userId },
+        select: { email: true },
+      });
+      if (user) {
+        await tx.groupEmailInvite.updateMany({
+          where: {
+            groupId,
+            email: { equals: user.email, mode: 'insensitive' },
+            usedAt: null,
+            revokedAt: null,
+          },
+          data: { revokedAt: at, email: null },
+        });
+      }
       return withdrawFromMembersOnlyEvents(tx, groupId, userId, at, 'all');
     });
   }
@@ -498,10 +515,14 @@ export class GroupRepository {
    * deactivated are cancelled too (#308, review #380): restoring one later
    * would publish an event of an inactive group, and a cancelled event can't
    * be restored (409 EVENT_NOT_HIDDEN). Returns the published events it
-   * cancelled, so their people hear of it as of any cancel (#463); null and
+   * cancelled, so their people hear of it as of any cancel (#463), and who
+   * was waiting with a request, so they hear it ended (QA-A097); null and
    * nothing written when the group is not active (any more).
    */
-  async deactivateGroup(id: string, at: Date): Promise<string[] | null> {
+  async deactivateGroup(
+    id: string,
+    at: Date,
+  ): Promise<{ cancelled: string[]; requesters: string[] } | null> {
     return this.prisma.$transaction(async (tx) => {
       const upcoming = { groupId: id, startsAt: { gt: at } };
       const cancel = {
@@ -518,6 +539,11 @@ export class GroupRepository {
         data: { status: 'inactive', deactivatedAt: at },
       });
       if (count === 0) return null;
+      // read before the delete: the rows are gone once the notification is prepared
+      const waiting = await tx.groupMember.findMany({
+        where: { groupId: id, status: 'pending' },
+        select: { userId: true },
+      });
       await tx.groupMember.deleteMany({
         where: { groupId: id, status: 'pending' },
       });
@@ -536,7 +562,10 @@ export class GroupRepository {
       // their running toppings and promotions go back to the organizers, as with any cancel (#69, #104)
       await refundGroupEventToppings(tx, id, at);
       await refundGroupEventPromotions(tx, id, at);
-      return cancelled.map((event) => event.id);
+      return {
+        cancelled: cancelled.map((event) => event.id),
+        requesters: waiting.map((member) => member.userId),
+      };
     });
   }
 
@@ -713,11 +742,10 @@ export class GroupRepository {
 
   /**
    * `approvePending`: the group became public, where only joining is approved,
-   * so the waiting requests become members in the same write.
-   */
-  /**
-   * Writes the change; false, writing nothing, when the group was saved since `expectedUpdatedAt`
-   * (QA-A434): another admin's newer change isn't silently undone.
+   * so the waiting requests become members in the same write. Returns who
+   * was let in that way, so each of them hears of it (QA-A094); null, writing
+   * nothing, when the group was saved since `expectedUpdatedAt` (QA-A434):
+   * another admin's newer change isn't silently undone.
    */
   async updateGroup(
     id: string,
@@ -726,7 +754,7 @@ export class GroupRepository {
       approvePending = false,
       expectedUpdatedAt,
     }: { approvePending?: boolean; expectedUpdatedAt?: Date } = {},
-  ): Promise<boolean> {
+  ): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.group.updateMany({
         where: {
@@ -735,14 +763,14 @@ export class GroupRepository {
         },
         data: patch,
       });
-      if (count === 0) return false;
-      if (approvePending) {
-        await tx.groupMember.updateMany({
-          where: { groupId: id, status: 'pending' },
-          data: { status: 'active' },
-        });
-      }
-      return true;
+      if (count === 0) return null;
+      if (!approvePending) return [];
+      const approved = await tx.groupMember.updateManyAndReturn({
+        where: { groupId: id, status: 'pending' },
+        data: { status: 'active' },
+        select: { userId: true },
+      });
+      return approved.map((member) => member.userId);
     });
   }
 }

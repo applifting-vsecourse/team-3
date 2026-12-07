@@ -1,6 +1,6 @@
 import { capacityChangeProblem } from './capacity';
 import { EventChanges } from './event';
-import { LAST_STORABLE_TIME } from './event-dates';
+import { durationProblem, LAST_STORABLE_TIME } from './event-dates';
 
 /** Why the organizer's change was refused (B-028, #41). */
 export type UpdateRefusal =
@@ -81,6 +81,11 @@ export function decideUpdate(
         ok: false,
         refusal: { code: 'INVALID_END', problem: 'Konec musí být po začátku.' },
       };
+    }
+    // not for weeks (QA-A029)
+    const tooLong = durationProblem(startsAt, changes.endsAt);
+    if (tooLong) {
+      return { ok: false, refusal: { code: 'INVALID_END', problem: tooLong } };
     }
     return { ok: true, data: changes };
   }

@@ -72,6 +72,22 @@ describe('decideUpdate', () => {
     });
   });
 
+  it('an end weeks after the start is refused (QA-A029)', () => {
+    expect(
+      decideUpdate(
+        aState(),
+        { endsAt: new Date('2026-11-24T19:00:00.000Z') },
+        now,
+      ),
+    ).toEqual({
+      ok: false,
+      refusal: {
+        code: 'INVALID_END',
+        problem: 'Akce může trvat nejvýš 14 dní.',
+      },
+    });
+  });
+
   it('an event without an end stays without one', () => {
     const sunday = new Date('2026-10-25T17:00:00.000Z');
 
