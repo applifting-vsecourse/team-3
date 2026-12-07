@@ -11,6 +11,8 @@ export function requestLogging(
 ): void {
   const requestId = randomUUID();
   response.setHeader('X-Request-ID', requestId);
+  // the error log names the same request (UnknownErrorFilter, review #614)
+  response.locals = { ...response.locals, requestId };
   response.once('finish', () => {
     logger.log({
       event: 'http_request',

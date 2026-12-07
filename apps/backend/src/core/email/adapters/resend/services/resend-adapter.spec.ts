@@ -1,4 +1,4 @@
-import { Logger } from '@nestjs/common';
+import { ConsoleLogger, Logger } from '@nestjs/common';
 import { Resend } from 'resend';
 import { ResendAdapter } from './resend-adapter';
 
@@ -51,6 +51,39 @@ describe('Resend sender', () => {
       expect(logError).not.toHaveBeenCalled();
     },
   );
+
+  it('logs the provider code and status in production, never the address (review #614)', async () => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'production',
+    });
+    const log = jest
+      .spyOn(ConsoleLogger.prototype, 'error')
+      .mockImplementation();
+    mockSend.mockResolvedValue({
+      error: {
+        name: 'daily_quota_exceeded',
+        statusCode: 429,
+        message: 'Quota exceeded for recipient@example.com',
+      },
+    });
+    const adapter = new ResendAdapter({
+      apiKey: 're_test',
+      from: 'sender@example.com',
+    });
+
+    await expect(
+      adapter.sendEmail('recipient@example.com', 'Test', '<p>Body</p>'),
+    ).rejects.toEqual(new Error('Email delivery failed'));
+
+    expect(log).toHaveBeenCalledWith({
+      event: 'email_failed',
+      provider: 'ResendAdapter',
+      code: 'daily_quota_exceeded',
+      statusCode: 429,
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain('recipient@');
+  });
 
   it('includes a readable text version with the verification link', async () => {
     mockSend.mockResolvedValue({ error: null });

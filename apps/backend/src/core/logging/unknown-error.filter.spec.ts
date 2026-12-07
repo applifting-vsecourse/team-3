@@ -1,0 +1,79 @@
+import {
+  ArgumentsHost,
+  ConsoleLogger,
+  NotFoundException,
+} from '@nestjs/common';
+import type { HttpAdapterHost } from '@nestjs/core';
+import { BaseExceptionFilter } from '@nestjs/core';
+import { UnknownErrorFilter } from './unknown-error.filter';
+
+function httpHost(locals: Record<string, unknown>) {
+  const json = jest.fn();
+  const response = {
+    locals,
+    headersSent: false,
+    status: jest.fn().mockReturnThis(),
+    json,
+  };
+  const host = {
+    getType: () => 'http',
+    switchToHttp: () => ({ getResponse: () => response }),
+  } as unknown as ArgumentsHost;
+  return { host, response, json };
+}
+
+describe('UnknownErrorFilter (#51, review #614)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("logs a 500 with the request's ID, in production without the message", () => {
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      NODE_ENV: 'production',
+    });
+    const log = jest
+      .spyOn(ConsoleLogger.prototype, 'error')
+      .mockImplementation();
+    const { host, response, json } = httpHost({ requestId: 'req-1' });
+    const error = new TypeError('Cannot read person@example.com');
+
+    new UnknownErrorFilter({} as HttpAdapterHost['httpAdapter']).catch(
+      error,
+      host,
+    );
+
+    expect(log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'http_error',
+        requestId: 'req-1',
+        error: 'TypeError',
+      }),
+    );
+    expect(JSON.stringify(log.mock.calls)).not.toContain('person@');
+    expect(response.status).toHaveBeenCalledWith(500);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 500,
+      message: 'Internal server error',
+    });
+  });
+
+  it('leaves an HTTP exception to Nest as it was', () => {
+    const log = jest
+      .spyOn(ConsoleLogger.prototype, 'error')
+      .mockImplementation();
+    const nest = jest
+      .spyOn(BaseExceptionFilter.prototype, 'catch')
+      .mockImplementation();
+    const { host } = httpHost({ requestId: 'req-2' });
+    const error = new NotFoundException();
+
+    new UnknownErrorFilter({} as HttpAdapterHost['httpAdapter']).catch(
+      error,
+      host,
+    );
+
+    expect(nest).toHaveBeenCalledWith(error, host);
+    expect(log).not.toHaveBeenCalled();
+  });
+});
