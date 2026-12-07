@@ -60,7 +60,7 @@ export class AdminReportsController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Dismiss: every open report of the targets becomes rejected, by whom, when and why when written (`note`, optional, its `resolutionNote`). The reporters may report the same target again',
+      'Dismiss: every open report of the targets becomes rejected, by whom, when and why when written (`note`, optional, its `resolutionNote`), and the history gets a row a target with the same reason (#71). The reporters may report the same target again',
   })
   @ApiResponse({
     status: 200,

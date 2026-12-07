@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Ban, Trash2, X } from "lucide-react"
+import { Trash2, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { adminKeys } from "@/features/admin/api/adminApi"
 import type { QueueTarget } from "@/features/admin/api/reportQueueApi"
-import { useBlockUser } from "@/features/admin/hooks/useModerateUser"
+import { BlockUserDialog } from "@/features/admin/components/BlockUserDialog"
 import {
   useDeleteRating,
   useDismissReports,
@@ -56,7 +56,7 @@ export function ReportDecisions({ target, viewerId }: { target: QueueTarget; vie
 
 /**
  * „Zamítnout nahlášení“ in Nahlášení, „Zamítnout“ in a panel of Akce a lidé (Figma S-02d): all
- * the target's open reports, with why (#596), confirmed in a dialog.
+ * the target's open reports, with why (#596), confirmed in a dialog; the history shows it (#71).
  */
 export function DismissDecision({ target, label }: { target: ReportRef; label: string }) {
   const dismiss = useDismissReports()
@@ -147,7 +147,7 @@ function DeleteRatingDecision({
 /**
  * Whether blocking the person behind the target resolves its reports (review #698): only what
  * the block takes down — the profile, and an upcoming published event, which the block
- * deactivates (QA-A025). A group, a rating or a past event stays public, its reports open.
+ * cancels or deactivates (#71, QA-A025). A group, a rating or a past event stays public, its reports open.
  */
 const isResolvedByBlock = (target: QueueTarget, now: Date): boolean =>
   target.targetType === "user" ||
@@ -164,37 +164,27 @@ function BlockDecision({
   person: NonNullable<QueueTarget["responsible"]>
   isResolvedByBlock: boolean
 }) {
-  const block = useBlockUser(person.id)
   return (
-    <ReasonDialog
+    <BlockUserDialog
+      userId={person.id}
       trigger={{
         label: blockLabel(person.role),
-        icon: <Ban />,
         variant: "ghost",
         className: "self-start text-destructive hover:text-destructive",
       }}
-      title={`Zablokovat uživatele ${person.name}?`}
-      description={`Odhlásí se ze všech zařízení, nic nového nezaloží ani se nepřihlásí na akci a profil ostatní neuvidí. Nadcházející akce, které pořádá, se deaktivují. Blokace vyřídí nahlášení profilu a těch akcí${
-        isResolvedByBlock ? "" : ", tohle zůstane otevřené a rozhodneš o něm zvlášť"
-      }. Odblokovat jde ve Správě v Akce a lidé.`}
-      label="Důvod zablokování *"
-      placeholder="např. Opakovaně zakládá podvodné akce."
-      requiredMessage="Napiš, proč uživatele blokuješ"
-      submit={{ label: "Zablokovat", variant: "destructive" }}
-      isPending={block.isPending}
-      onSubmit={(reason) =>
-        block
-          .mutateAsync(reason)
-          .then(
-            () =>
-              toast.success(
-                isResolvedByBlock
-                  ? "Účet je zablokovaný a nahlášení vyřízená."
-                  : "Účet je zablokovaný. Nahlášení tady zůstává otevřené.",
-              ),
-            failed,
-          )
+      note={
+        isResolvedByBlock
+          ? undefined
+          : "Tohle nahlášení blokace nevyřídí: zůstane otevřené a rozhodneš o něm zvlášť."
       }
+      onBlocked={() =>
+        toast.success(
+          isResolvedByBlock
+            ? "Účet je zablokovaný a nahlášení vyřízená."
+            : "Účet je zablokovaný. Nahlášení tady zůstává otevřené.",
+        )
+      }
+      onFailed={(error) => toast.error(error.message)}
     />
   )
 }

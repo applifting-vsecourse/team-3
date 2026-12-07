@@ -172,8 +172,20 @@ enum ModerationActionType {
   hide_event
   delete_event
   delete_rating
+  /// Zamítnutí nahlášení (#71): v historii s nepovinným důvodem, vrátit nejde.
+  dismiss_reports
 
   @@map("moderation_action_type")
+}
+
+/// Druh důvodu blokace (#71, Figma S-02b): volba v dialogu, k ní text.
+enum ModerationReasonKind {
+  spam
+  dangerous
+  repeated
+  other
+
+  @@map("moderation_reason_kind")
 }
 
 /// B-070
@@ -825,20 +837,30 @@ model Report {
 
 /// Zásah superadmina a jeho historie (B-063): kdo, co, kdy, důvod, vráceno.
 model ModerationAction {
-  id           String               @id @default(cuid())
+  id           String                @id @default(cuid())
   type         ModerationActionType
   targetType   ReportTargetType
   targetId     String
-  reason       String               @db.Text
+  reason       String                @db.Text
   adminId      String
-  admin        User                 @relation("ModerationAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+  admin        User                  @relation("ModerationAdmin", fields: [adminId], references: [id], onDelete: Restrict)
   revertedAt   DateTime?
   revertedById String?
-  revertedBy   User?                @relation("ModerationReverter", fields: [revertedById], references: [id], onDelete: SetNull)
-  createdAt    DateTime             @default(now())
+  revertedBy   User?                 @relation("ModerationReverter", fields: [revertedById], references: [id], onDelete: SetNull)
+  /// Blokace (#71): volba v dialogu; u ostatních zásahů null.
+  reasonKind   ModerationReasonKind?
+  /// Zásah, který tenhle vyvolal: deaktivace akce blokovaného organizátora (#71, „Jen
+  /// deaktivovat“) patří k jeho blokaci a s odblokováním se vrátí.
+  parentId     String?
+  parent       ModerationAction?     @relation("ModerationParent", fields: [parentId], references: [id], onDelete: SetNull)
+  children     ModerationAction[]    @relation("ModerationParent")
+  /// Kolik otevřených nahlášení zásah vyřídil (#71, sloupec „Nahlášení“ v historii).
+  reportCount  Int                   @default(0)
+  createdAt    DateTime              @default(now())
 
   @@index([targetType, targetId])
   @@index([createdAt])
+  @@index([parentId])
   @@map("moderation_action")
 }
 

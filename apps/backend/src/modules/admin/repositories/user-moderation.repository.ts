@@ -1,17 +1,30 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import type { Prisma } from '@/generated/prisma/client';
+import { BLOCK_CANCEL_REASON } from '@/modules/admin/domain/blocked-email';
 import {
+  BlockRequest,
   BlockState,
   UserModerationDecision,
 } from '@/modules/admin/domain/user-moderation';
 import { closeOpenReports } from '@/modules/admin/repositories/report-resolution';
+import {
+  refundEventPromotions,
+  refundEventToppings,
+} from '@/modules/premium/repositories/topping-refund';
 import { Injectable } from '@nestjs/common';
 
 type Decide = (state: BlockState) => UserModerationDecision;
 
-/** A block that happened, with the upcoming events it deactivated (QA-A025). */
-export type BlockResult = UserModerationDecision & {
-  hiddenEventIds?: string[];
+/** The upcoming events a block ended (QA-A025, #71): cancelled, of them those with people to
+ * tell (they were published), or deactivated. */
+type EndedEvents = {
+  cancelledEventIds: string[];
+  announcedEventIds: string[];
+  hiddenEventIds: string[];
 };
+
+/** A block that happened, with the upcoming events it ended. */
+export type BlockResult = UserModerationDecision & Partial<EndedEvents>;
 
 /** The reason a blocked organizer's event carries in the history and in „Správa“. */
 export const BLOCKED_ORGANIZER_REASON = 'Organizátor je zablokovaný:';
@@ -26,19 +39,21 @@ export class UserModerationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Blocks the user, ends their sessions and writes `block_user` with the reason. Their
-   * upcoming published events are deactivated in the same transaction, each with its own
-   * `hide_event` (QA-A025: Meetup and Eventbrite unpublish a suspended organizer's events) —
-   * otherwise people kept signing up for an organizer whose profile is gone. Unblocking leaves
-   * them deactivated; the superadmin restores each one from „Správa“ if it should go on.
-   * Resolves the open reports of only what the block took down (review #698): the profile, with
-   * the block's reason, and the events it deactivated, with theirs. Groups, ratings and past
-   * events stay public, so their reports stay open — a group with another admin goes on.
+   * Blocks the user, ends their sessions and writes `block_user` with the reason and its kind.
+   * Their upcoming events go in the same transaction, each under its own lock (ADR: event lock,
+   * in id order), by the dialog's choice (#71, návrh Adely): „Zrušit“ cancels the published and
+   * the deactivated ones as a deleted account's are (#64; the e-mails go after the commit),
+   * „Jen deaktivovat“ hides the published ones, each with its `hide_event` under the block, so
+   * unblocking brings them back (QA-A025: either way nobody signs up for an organizer whose
+   * profile is gone). Either both happen or neither (review #701). Resolves the open reports of
+   * only what the block took down (review #698): the profile, with the block's reason, and the
+   * events it cancelled or deactivated, with theirs. Groups, ratings and past events stay public,
+   * so their reports stay open — a group with another admin goes on.
    */
   async blockUser(
     userId: string,
     adminId: string,
-    reason: string,
+    request: BlockRequest,
     now: Date,
     decide: Decide,
   ): Promise<BlockResult | null> {
@@ -58,65 +73,151 @@ export class UserModerationRepository {
       await tx.user.update({ where: { id: userId }, data: { blockedAt: now } });
       // signed out everywhere at once, not only refused on the next write
       await tx.session.deleteMany({ where: { userId } });
-      await tx.moderationAction.create({
-        data: {
-          type: 'block_user',
-          targetType: 'user',
-          targetId: userId,
-          reason,
-          adminId,
-        },
-      });
-      const events = await tx.event.findMany({
-        where: {
-          organizerUserId: userId,
-          status: 'published',
-          startsAt: { gt: now },
-        },
-        select: { id: true },
-        orderBy: { id: 'asc' },
-      });
-      const hiddenEventIds: string[] = [];
-      for (const { id } of events) {
-        // the event's lock, as every event writer takes it (ADR: event lock), in id order
-        await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${id} FOR UPDATE`;
-        const { count } = await tx.event.updateMany({
-          where: { id, status: 'published' },
-          data: { status: 'hidden' },
-        });
-        if (count === 0) continue;
-        await tx.moderationAction.create({
-          data: {
-            type: 'hide_event',
-            targetType: 'event',
-            targetId: id,
-            reason: `${BLOCKED_ORGANIZER_REASON} ${reason}`,
-            adminId,
-          },
-        });
-        hiddenEventIds.push(id);
-      }
-      await closeOpenReports(
+      const reportCount = await closeOpenReports(
         tx,
         [{ targetType: 'user', targetId: userId }],
         'resolved',
         adminId,
         now,
-        reason,
+        request.reason,
       );
+      const block = await tx.moderationAction.create({
+        data: {
+          type: 'block_user',
+          targetType: 'user',
+          targetId: userId,
+          reason: request.reason,
+          reasonKind: request.reasonKind,
+          adminId,
+          reportCount,
+        },
+        select: { id: true },
+      });
+      const eventReason = `${BLOCKED_ORGANIZER_REASON} ${request.reason}`;
+      const ended =
+        request.upcoming === 'cancel'
+          ? await this.cancelUpcoming(tx, userId, now)
+          : await this.deactivateUpcoming(
+              tx,
+              userId,
+              block.id,
+              eventReason,
+              adminId,
+              now,
+            );
       await closeOpenReports(
         tx,
-        hiddenEventIds.map((id) => ({
+        [...ended.cancelledEventIds, ...ended.hiddenEventIds].map((id) => ({
           targetType: 'event' as const,
           targetId: id,
         })),
         'resolved',
         adminId,
         now,
-        `${BLOCKED_ORGANIZER_REASON} ${reason}`,
+        eventReason,
       );
-      return { ...decision, hiddenEventIds };
+      return { ...decision, ...ended };
     });
+  }
+
+  /** The organizer's upcoming events of these states, in id order: the order of their locks. */
+  private upcomingEventIds(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    statuses: ('published' | 'hidden')[],
+    now: Date,
+  ): Promise<{ id: string; status: string }[]> {
+    return tx.event.findMany({
+      where: {
+        organizerUserId: userId,
+        status: { in: statuses },
+        startsAt: { gt: now },
+      },
+      select: { id: true, status: true },
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  /**
+   * „Zrušit“: as `EventRepository.cancelEvent` and `cancelHiddenEvent` do it (#64), on the
+   * block's transaction: the published ones also give their topping and promotion back. Their
+   * people hear about it from the service, after the commit; a deactivated one had nobody to tell.
+   */
+  private async cancelUpcoming(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    now: Date,
+  ): Promise<EndedEvents> {
+    const cancelledEventIds: string[] = [];
+    const announcedEventIds: string[] = [];
+    for (const { id } of await this.upcomingEventIds(
+      tx,
+      userId,
+      ['published', 'hidden'],
+      now,
+    )) {
+      await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${id} FOR UPDATE`;
+      // the status read again under the lock: another writer may have changed it meanwhile
+      const locked = await tx.event.findUnique({
+        where: { id },
+        select: { status: true, startsAt: true },
+      });
+      if (!locked || locked.startsAt <= now) continue;
+      if (locked.status !== 'published' && locked.status !== 'hidden') continue;
+      await tx.event.update({
+        where: { id },
+        data: {
+          status: 'cancelled',
+          cancelReason: BLOCK_CANCEL_REASON,
+          cancelledAt: now,
+          ...(locked.status === 'published' ? { promotedUntil: null } : {}),
+        },
+      });
+      if (locked.status === 'published') {
+        await refundEventToppings(tx, id, now);
+        await refundEventPromotions(tx, id, now);
+        announcedEventIds.push(id);
+      }
+      cancelledEventIds.push(id);
+    }
+    return { cancelledEventIds, announcedEventIds, hiddenEventIds: [] };
+  }
+
+  /** „Jen deaktivovat“: the upcoming published events hidden, each under the block. */
+  private async deactivateUpcoming(
+    tx: Prisma.TransactionClient,
+    userId: string,
+    blockId: string,
+    reason: string,
+    adminId: string,
+    now: Date,
+  ): Promise<EndedEvents> {
+    const hiddenEventIds: string[] = [];
+    for (const { id } of await this.upcomingEventIds(
+      tx,
+      userId,
+      ['published'],
+      now,
+    )) {
+      await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${id} FOR UPDATE`;
+      const { count } = await tx.event.updateMany({
+        where: { id, status: 'published' },
+        data: { status: 'hidden' },
+      });
+      if (count === 0) continue;
+      await tx.moderationAction.create({
+        data: {
+          type: 'hide_event',
+          targetType: 'event',
+          targetId: id,
+          reason,
+          adminId,
+          parentId: blockId,
+        },
+      });
+      hiddenEventIds.push(id);
+    }
+    return { cancelledEventIds: [], announcedEventIds: [], hiddenEventIds };
   }
 
   /** Unblocks the user and marks the block as reverted, by whom and when. */
@@ -143,16 +244,147 @@ export class UserModerationRepository {
         where: { id: userId },
         data: { blockedAt: null },
       });
-      await tx.moderationAction.updateMany({
+      const blocks = await tx.moderationAction.findMany({
         where: {
           type: 'block_user',
           targetType: 'user',
           targetId: userId,
           revertedAt: null,
         },
+        select: { id: true },
+      });
+      await tx.moderationAction.updateMany({
+        where: { id: { in: blocks.map(({ id }) => id) } },
         data: { revertedAt: now, revertedById: adminId },
       });
+      await this.restoreDeactivated(
+        tx,
+        blocks.map(({ id }) => id),
+        adminId,
+        now,
+      );
       return decision;
     });
   }
+
+  /**
+   * The events „Jen deaktivovat“ hid with the block come back with the unblocking (#71): those
+   * still hidden by it and not restored by hand meanwhile. A cancelled one stays cancelled.
+   */
+  private async restoreDeactivated(
+    tx: Prisma.TransactionClient,
+    blockIds: string[],
+    adminId: string,
+    now: Date,
+  ): Promise<void> {
+    if (blockIds.length === 0) return;
+    const hidden = await tx.moderationAction.findMany({
+      where: {
+        parentId: { in: blockIds },
+        type: 'hide_event',
+        revertedAt: null,
+      },
+      select: { id: true, targetId: true },
+    });
+    if (hidden.length === 0) return;
+    await tx.event.updateMany({
+      where: {
+        id: { in: hidden.map(({ targetId }) => targetId) },
+        status: 'hidden',
+      },
+      data: { status: 'published' },
+    });
+    await tx.moderationAction.updateMany({
+      where: { id: { in: hidden.map(({ id }) => id) } },
+      data: { revertedAt: now, revertedById: adminId },
+    });
+  }
+
+  /**
+   * „Co se stane“ of the block dialog (#71, Figma S-02b): the upcoming events they organize and
+   * how many people are signed up (those a cancellation e-mails), the groups they run, and the
+   * open reports a block resolves: the profile's and those of the upcoming events it takes down
+   * (review #698; a group and a rating stay public). Null when there is no such user.
+   */
+  async blockPreview(userId: string, now: Date): Promise<BlockPreview | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { name: true, email: true, deletedAt: true },
+    });
+    if (!user || user.deletedAt) return null;
+    const [events, groups] = await Promise.all([
+      this.prisma.event.findMany({
+        where: {
+          organizerUserId: userId,
+          status: 'published',
+          startsAt: { gt: now },
+        },
+        select: {
+          id: true,
+          _count: {
+            select: {
+              participations: {
+                where: { status: { in: ['approved', 'pending'] } },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.groupMember.findMany({
+        where: {
+          userId,
+          role: 'admin',
+          status: 'active',
+          group: { status: 'active' },
+        },
+        select: {
+          group: {
+            select: {
+              id: true,
+              name: true,
+              _count: { select: { members: { where: { status: 'active' } } } },
+            },
+          },
+        },
+        orderBy: { group: { name: 'asc' } },
+      }),
+    ]);
+    const openReports = await this.prisma.report.count({
+      where: {
+        status: 'open',
+        OR: [
+          { targetType: 'user', targetId: userId },
+          ...events.map(({ id }) => ({
+            targetType: 'event' as const,
+            targetId: id,
+          })),
+        ],
+      },
+    });
+    return {
+      name: user.name,
+      email: user.email,
+      upcomingEvents: events.length,
+      signedUp: events.reduce(
+        (sum, event) => sum + event._count.participations,
+        0,
+      ),
+      groups: groups.map(({ group }) => ({
+        id: group.id,
+        name: group.name,
+        members: group._count.members,
+      })),
+      openReports,
+    };
+  }
 }
+
+export type BlockPreview = {
+  name: string;
+  /** For the blocked user's e-mail; not in the API's answer. */
+  email: string;
+  upcomingEvents: number;
+  signedUp: number;
+  groups: { id: string; name: string; members: number }[];
+  openReports: number;
+};

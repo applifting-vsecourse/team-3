@@ -58,16 +58,7 @@ export class RatingModerationRepository {
           data: { deletedAt: now },
         });
       }
-      await tx.moderationAction.create({
-        data: {
-          type: 'delete_rating',
-          targetType: kind,
-          targetId: ratingId,
-          reason,
-          adminId,
-        },
-      });
-      await closeOpenReports(
+      const reportCount = await closeOpenReports(
         tx,
         [{ targetType: kind, targetId: ratingId }],
         'resolved',
@@ -75,6 +66,16 @@ export class RatingModerationRepository {
         now,
         reason,
       );
+      await tx.moderationAction.create({
+        data: {
+          type: 'delete_rating',
+          targetType: kind,
+          targetId: ratingId,
+          reason,
+          adminId,
+          reportCount,
+        },
+      });
       return 'deleted';
     });
   }

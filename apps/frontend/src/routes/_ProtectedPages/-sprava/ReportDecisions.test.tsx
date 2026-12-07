@@ -96,6 +96,14 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
+const preview = {
+  name: "Marek Dvořák",
+  upcomingEvents: 0,
+  signedUp: 0,
+  groups: [],
+  openReports: 3,
+}
+
 describe("ReportDecisions (#71, Figma S-01d)", () => {
   it("a published event: deactivate, dismiss, and block its organizer apart", async () => {
     await show(event)
@@ -199,42 +207,40 @@ describe("ReportDecisions (#71, Figma S-01d)", () => {
     )
   })
 
+  it("„Zablokovat organizátora“ opens the block dialog for the organizer", async () => {
+    api.get.mockReturnValue({ json: () => Promise.resolve(preview) })
+    await show(event)
+
+    await userEvent.click(screen.getByRole("button", { name: "Zablokovat organizátora" }))
+
+    const dialog = await screen.findByRole("dialog", { name: "Zablokovat uživatele?" })
+    expect(await within(dialog).findByText(/Marek Dvořák se odhlásí všude/)).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledWith("admin/users/org/block-preview")
+  })
+
   it("blocking a past event's organizer says the event's reports stay open (review #698)", async () => {
+    api.get.mockReturnValue({ json: () => Promise.resolve(preview) })
     await show(past)
 
     await userEvent.click(screen.getByRole("button", { name: "Zablokovat organizátora" }))
-    expect(await screen.findByRole("dialog")).toHaveTextContent(
-      "Blokace vyřídí nahlášení profilu a těch akcí, tohle zůstane otevřené a rozhodneš o něm zvlášť.",
-    )
-    await userEvent.keyboard("{Escape}")
-    await decideWithReason("Zablokovat organizátora", "Zablokovat", "Podvodné akce.")
 
-    await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("admin/users/org/block", {
-        json: { reason: "Podvodné akce." },
-      }),
-    )
-    expect(toast.success).toHaveBeenCalledWith(
-      "Účet je zablokovaný. Nahlášení tady zůstává otevřené.",
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      "Tohle nahlášení blokace nevyřídí: zůstane otevřené a rozhodneš o něm zvlášť.",
     )
   })
 
-  it("blocking an upcoming event's organizer resolves it: the block deactivates it (QA-A025, review #698)", async () => {
+  it("blocking an upcoming event's organizer resolves it: the block takes it down (QA-A025, review #698)", async () => {
+    api.get.mockReturnValue({ json: () => Promise.resolve(preview) })
     await show({
       ...event,
       context: { ...event.context!, startsAt: new Date("2099-12-06T08:00:00Z") } as never,
     })
 
     await userEvent.click(screen.getByRole("button", { name: "Zablokovat organizátora" }))
-    const dialog = await screen.findByRole("dialog")
-    expect(dialog).toHaveTextContent("Nadcházející akce, které pořádá, se deaktivují.")
-    expect(dialog).not.toHaveTextContent("tohle zůstane otevřené")
-    await userEvent.keyboard("{Escape}")
-    await decideWithReason("Zablokovat organizátora", "Zablokovat", "Podvodné akce.")
 
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith("Účet je zablokovaný a nahlášení vyřízená."),
-    )
+    const dialog = await screen.findByRole("dialog")
+    await within(dialog).findByText(/Marek Dvořák se odhlásí všude/)
+    expect(dialog).not.toHaveTextContent("zůstane otevřené")
   })
 
   it("no block for a superadmin or when nobody is left to block", async () => {

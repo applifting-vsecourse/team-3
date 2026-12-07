@@ -18,7 +18,10 @@ export class ReportModerationService {
     return this.repository.listTargets(params);
   }
 
-  /** Rejects the targets' open reports with why; how many it closed, zero when none was open. */
+  /**
+   * Rejects the targets' open reports with why (#596, review #698), one row a target in the
+   * history (#71); how many it closed, zero when none was open.
+   */
   async dismiss(
     targets: readonly ReportTarget[],
     note: string | null,
