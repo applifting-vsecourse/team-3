@@ -209,14 +209,70 @@ describe("PaymentPage: the simulated payment (#354)", () => {
       "aria-checked",
       "true",
     )
-    await userEvent.click(screen.getByRole("radio", { name: "Ročně" }))
+    await userEvent.click(screen.getByRole("radio", { name: "Ročně · 990\u00a0Kč" }))
     expect(onPlusProductChange).toHaveBeenCalledWith("plus_year")
+  })
+
+  it("while paying, Měsíčně / Ročně can't be switched: the payment is for the period picked (review)", async () => {
+    confirm = () => ({ json: () => new Promise(() => undefined) })
+    await renderPage({ product: "plus", eventId: undefined, onPlusProductChange: vi.fn() })
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99\u00a0Kč" }))
+
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Ročně · 990\u00a0Kč" })).toBeDisabled(),
+    )
+    expect(screen.getByRole("radio", { name: "Měsíčně" })).toBeDisabled()
+  })
+
+  it("a declined month, then Ročně: a new payment for the year is confirmed, not the month's (review)", async () => {
+    let created = 0
+    api.post.mockImplementation((url: string, options: { json: { product: string } }) =>
+      url === "payments"
+        ? answer({ ...payment("pending", options.json.product), id: `p${++created}` })
+        : confirm(),
+    )
+    confirm = () => refusal("CARD_DECLINED", "Banka platbu zamítla. Zkus jinou kartu.")
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    // the route keeps the page (one key) when Měsíčně / Ročně changes the product
+    const page = (product: "plus" | "plus_year") => (
+      <QueryClientProvider client={client}>
+        <PaymentPage
+          viewerId="org"
+          product={product}
+          onPlusProductChange={vi.fn()}
+        />
+      </QueryClientProvider>
+    )
+    const view = await renderWithRouter(page("plus"))
+    await fillCard("4000000000000002")
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99\u00a0Kč" }))
+    expect(await screen.findByText("Banka platbu zamítla. Zkus jinou kartu.")).toBeVisible()
+
+    view.rerender(page("plus_year"))
+    confirm = () => paid("plus_year")
+    const number = screen.getByLabelText("Číslo karty *")
+    await userEvent.clear(number)
+    await userEvent.type(number, "4242424242424242")
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 990\u00a0Kč" }))
+
+    expect(
+      await screen.findByText("Plus máš do 29. 11. 2027. Zbývají 3 topování. Zbývá 1 promování."),
+    ).toBeVisible()
+    // the month's p1 is left pending; the year's own p2 is the one confirmed
+    expect(api.post.mock.calls.map(([url]) => url as string)).toEqual([
+      "payments",
+      "payments/p1/confirm",
+      "payments",
+      "payments/p2/confirm",
+    ])
+    expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus_year" } })
   })
 
   it("a topping offers no Měsíčně / Ročně", async () => {
     await renderPage({ onPlusProductChange: vi.fn() })
     await screen.findByRole("heading", { name: "1 topování akce" })
-    expect(screen.queryByRole("radio", { name: "Ročně" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("radio", { name: /^Ročně/ })).not.toBeInTheDocument()
   })
 
   it("Plus for a month from paying, or paid early a month after the running one (review #567)", async () => {

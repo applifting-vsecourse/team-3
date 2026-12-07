@@ -61,6 +61,7 @@ export function PlusOfferStep({
         value={product}
         onChange={onProductChange}
         saving={plusYearSavingLabel(plans.prices)}
+        yearPrice={formatPrice(plans.prices.plus_year)}
       />
       <section
         aria-label="Tarif Plus"
