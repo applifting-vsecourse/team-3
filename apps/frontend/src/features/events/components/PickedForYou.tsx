@@ -87,7 +87,10 @@ export function PickedForYou({ picks }: { picks: QuickPick[] }) {
                 className="hidden shrink-0 md:inline"
               />
             </div>
-            <HomeEventGrid events={pick.events} />
+            <HomeEventGrid
+              events={pick.events}
+              hasSave
+            />
             <MoreLink
               label="Zobrazit všechny"
               link={pick.more}

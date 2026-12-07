@@ -196,9 +196,9 @@ describe("GroupMembershipAction", () => {
   })
 
   // #469: one row — the status, a quiet „Odejít“ and „Sdílet pozvánku“ as the primary
-  it("a member sees the status, shares an invite as the main action and can leave", async () => {
+  it("a member shares an invite as the main action and can leave; the status is the band's (N1)", async () => {
     await render(as({ role: "member", status: "active" }))
-    expect(screen.getByText("Jsi členem")).toBeInTheDocument()
+    expect(screen.queryByText("Jsi členem")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Sdílet pozvánku" })).toBeEnabled()
     expect(screen.getByRole("button", { name: "Odejít ze skupiny" })).toBeEnabled()
     // the sentence about leaving is in the confirmation, not in the bar
@@ -309,7 +309,7 @@ describe("GroupMembershipAction", () => {
 
     it("a member stays a member", async () => {
       await render(as({ role: "member", status: "active" }), { inviteCode: CODE })
-      expect(screen.getByText("Jsi členem")).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "Odejít ze skupiny" })).toBeInTheDocument()
       expect(screen.queryByRole("button", { name: "Přidat se do skupiny" })).not.toBeInTheDocument()
     })
 

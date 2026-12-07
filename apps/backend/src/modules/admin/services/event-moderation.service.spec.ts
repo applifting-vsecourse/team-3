@@ -36,6 +36,7 @@ describe('EventModerationService (#308)', () => {
       'e1',
       'admin1',
       'Podvod',
+      expect.any(Date),
       expect.any(Function),
     );
   });
@@ -135,6 +136,7 @@ describe('EventModerationService (#308)', () => {
         'e1',
         'admin1',
         'Podvodná akce.',
+        expect.any(Date),
         expect.any(Function),
       );
     });

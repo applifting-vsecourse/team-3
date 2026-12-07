@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { isPremiumEnabled } from "@/config/env"
+import { renderWithRouter } from "@/test/renderWithRouter"
 
 import { DailyLimitReached } from "@/features/partners/components/DailyLimitReached"
 
@@ -25,8 +26,8 @@ describe("DailyLimitReached (#473)", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
   })
 
-  it("with the paid plan: the higher limit and a quiet link to the plans", () => {
-    render(
+  it("with the paid plan: the higher limit and a quiet link to the plans", async () => {
+    await renderWithRouter(
       <DailyLimitReached
         id="limit"
         plan="free"
