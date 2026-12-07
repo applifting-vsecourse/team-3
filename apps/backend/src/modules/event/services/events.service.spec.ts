@@ -992,7 +992,11 @@ describe('EventsService.createEvent', () => {
     it('tells who went to the past event, after the new one is written', async () => {
       const repository = setup().repository;
       const notifications = mock<NotificationService>();
-      const service = new EventsService(repository, notifications);
+      const service = new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      );
       withSource(repository, past('u1'));
 
       await service.createEvent(newEvent(), 'u1', now, 'e-old');
@@ -1008,7 +1012,11 @@ describe('EventsService.createEvent', () => {
     it("refuses someone else's event, and one not over yet, before writing anything", async () => {
       const repository = setup().repository;
       const notifications = mock<NotificationService>();
-      const service = new EventsService(repository, notifications);
+      const service = new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      );
       withSource(repository, past('u2'));
 
       await expect(
