@@ -100,6 +100,11 @@ export class AccountService {
     private readonly personNames: PersonNameService,
   ) {}
 
+  /** The 18+ confirmation after sign-up (the time is the server's, never the client's). */
+  confirmAge(userId: string, now = new Date()): Promise<void> {
+    return this.repository.confirmAge(userId, now);
+  }
+
   /** What the deletion dialog says will happen, before anything does. */
   async summary(
     userId: string,
