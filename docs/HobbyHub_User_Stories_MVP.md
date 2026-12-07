@@ -286,7 +286,8 @@ Evidence docházky (původně součást předplatného organizátora) je odlože
 
 - [ ] Veřejná skupina: „Přidat se“ a jsem rovnou členem.
 - [ ] Neveřejná skupina: „Požádat o členství“ s nepovinnou zprávou; kterýkoli správce žádost schválí nebo zamítne a žadatel dostane upozornění.
-- [ ] Správce může člena odebrat nebo ve skupině zablokovat (nevidí akce skupiny a nemůže se znovu přidat).
+- [ ] Správce může člena odebrat nebo ve skupině zablokovat (nevidí akce skupiny, ani veřejné, a nemůže se znovu přidat); blokaci může zrušit a zablokovat jde i žadatele o členství.
+- [ ] Odebraný i zablokovaný se to dozví v aplikaci i e-mailem (#63, PO 5. 12.).
 - [ ] Neveřejná skupina je vidět ve vyhledávání; schvaluje se jen přidání.
 - [ ] Člen může ze skupiny kdykoli odejít.
 

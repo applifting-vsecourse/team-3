@@ -103,7 +103,7 @@ describe('event reminder persistence', () => {
     expect(token).toEqual(expect.any(String));
     expect(prisma.notificationLog.createMany).toHaveBeenCalledWith({
       data: {
-        key: 'event-reminder:organizer-48h:event-1:organizer:2026-11-28T17:00:00.000Z',
+        key: 'event-reminder:organizer-48h:event-1:organizer:2026-11-28',
         type: 'event-reminder-organizer-48h',
         eventId: 'event-1',
         userId: 'organizer',

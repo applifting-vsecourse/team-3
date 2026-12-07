@@ -39,15 +39,16 @@ beforeEach(() => {
 })
 
 describe("profile account forms (#178)", () => {
-  it("Účet on /profil/upravit: the password form, then the e-mail form (Figma B-06)", () => {
+  it("Účet on Nastavení: the password form, then the e-mail form (Figma B-12)", () => {
     render(<AccountForms profile={profile} />)
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
-      "Změna hesla",
-      "Změna e-mailu",
+      "Heslo",
+      "E-mail",
     ])
     expect(screen.getByLabelText("Současné heslo")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Změnit heslo" })).toBeInTheDocument()
-    expect(screen.getByText("old@example.com")).toBeInTheDocument()
+    // the current address is in Přihlašovací údaje right above (AccountDetails), not repeated
+    expect(screen.queryByText(/old@example\.com/)).toBeNull()
     expect(screen.getByLabelText("Nový e-mail")).toBeInTheDocument()
   })
   it("refuses mismatched passwords before calling the API", async () => {
@@ -80,7 +81,7 @@ describe("profile account forms (#178)", () => {
       screen.getByText("Nová adresa začne platit až po ověření odkazem v e-mailu."),
     ).toBeInTheDocument()
     await user.type(screen.getByLabelText("Nový e-mail"), "new@example.com")
-    await user.click(screen.getByRole("button", { name: "Ověřit nový e-mail" }))
+    await user.click(screen.getByRole("button", { name: "Změnit e-mail" }))
     expect(mutations.email).toHaveBeenCalledWith("new@example.com")
   })
   it.each([

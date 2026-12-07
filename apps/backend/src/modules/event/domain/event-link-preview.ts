@@ -132,7 +132,12 @@ export type PreviewImage = {
  * without one, and for the generic preview (null).
  */
 export const eventPreviewImage = (
-  event: Pick<EventPreviewFacts, 'title' | 'imageKey' | 'activity'> | null,
+  // only what the picture needs, so a group's invite (#352) picks its photo the same way
+  event: {
+    title: string;
+    imageKey: string | null;
+    activity: { slug: string; name: string };
+  } | null,
   frontendUrl: string,
 ): PreviewImage => {
   // the uploaded photo (#77) is served by the backend on the same origin under /api

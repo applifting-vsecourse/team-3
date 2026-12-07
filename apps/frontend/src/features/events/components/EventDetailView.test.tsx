@@ -302,6 +302,20 @@ describe("EventDetailView", () => {
     expect(screen.queryByRole("heading", { name: /Kdo jde/ })).not.toBeInTheDocument()
   })
 
+  // QA-A036: below its minimum it didn't take place, so nobody „was“ there
+  it("over below its minimum: „Přihlášení“, not „Kdo byl“", async () => {
+    await renderWithRouter(
+      <EventDetailView
+        event={anEventDetail({ approvedCount: 2, missingToMin: 2, participants: null })}
+        now={afterEnd}
+      />,
+    )
+
+    expect(screen.getByRole("heading", { name: "Přihlášení · 2" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: /Kdo byl/ })).not.toBeInTheDocument()
+    expect(screen.getByText("Jména vidí ti, kdo se přihlásili.")).toBeInTheDocument()
+  })
+
   it("over with nobody signed up: no „zatím“ (#370)", async () => {
     await renderWithRouter(
       <EventDetailView

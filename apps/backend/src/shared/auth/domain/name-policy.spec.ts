@@ -52,9 +52,11 @@ describe('nameProblem (#153)', () => {
     }
   });
 
-  it('wants 2 to 60 characters, not counting the spaces around', () => {
-    expect(nameProblem('')).toBe('Jméno musí mít aspoň 2 znaky.');
-    expect(nameProblem(' J ')).toBe('Jméno musí mít aspoň 2 znaky.');
+  it('wants 1 to 60 characters, not counting the spaces around', () => {
+    expect(nameProblem('')).toBe('Vyplň jméno.');
+    // one letter is a whole name in some languages (QA-A033)
+    expect(nameProblem(' J ')).toBeNull();
+    expect(nameProblem('O', 'lastName')).toBeNull();
     expect(nameProblem('a'.repeat(61))).toBe('Jméno může mít nejvýš 60 znaků.');
     // characters, not UTF-16 units: 60 letters with a háček are fine
     expect(nameProblem('ř'.repeat(60))).toBeNull();
@@ -101,9 +103,7 @@ describe('toValidName (#154)', () => {
 
 describe('nameProblem for a surname (#346)', () => {
   it('says „Příjmení“ in its messages', () => {
-    expect(nameProblem('N', 'lastName')).toBe(
-      'Příjmení musí mít aspoň 2 znaky.',
-    );
+    expect(nameProblem(' ', 'lastName')).toBe('Vyplň příjmení.');
     expect(nameProblem('Nová2', 'lastName')).toBe(
       'Znak „2“ do příjmení nepatří. Příjmení může obsahovat jen písmena, mezery, pomlčky, apostrofy a tečky.',
     );
