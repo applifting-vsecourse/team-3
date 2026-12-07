@@ -15,6 +15,7 @@ import "leaflet/dist/leaflet.css"
 import "./map.css"
 
 import { Button } from "@/components/ui/button"
+import { REDUCED_MOTION_QUERY } from "@/hooks/useMediaQuery"
 import { cn } from "@/lib/utils"
 
 import { CLUSTER_SIZE, clusterHtml, PIN_BOX, pinHtml, type PinVariant } from "./mapPin"
@@ -310,7 +311,14 @@ function zoomToCluster(map: LeafletMap, clusters: PinClusters, clusterId: number
   const bounds = latLngBounds([south, west], [north, east])
   // the same margin as fitting the pins: 48 px on each side
   const fitZoom = map.getBoundsZoom(bounds, false, point(96, 96))
-  map.flyTo(bounds.getCenter(), clusterZoom(fitZoom, clusters.expansionZoom(clusterId)))
+  const center = bounds.getCenter()
+  const zoom = clusterZoom(fitZoom, clusters.expansionZoom(clusterId))
+  // „Omezit pohyb“: straight there, no flight out and in across zoom levels (QA-A176)
+  if (window.matchMedia?.(REDUCED_MOTION_QUERY).matches) {
+    map.setView(center, zoom, { animate: false })
+  } else {
+    map.flyTo(center, zoom)
+  }
 }
 
 type PinProps = {

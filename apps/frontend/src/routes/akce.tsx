@@ -116,7 +116,6 @@ function EventsPage() {
   // Proběhlé (#61, Figma A-02h): the events that are over, newest first, with past cards and pins
   const isPast = search.termin === PAST_TERM
   const which = isPast ? "Proběhlé" : "Nadcházející"
-  const order = isPast ? ", od nejnovější" : ""
   // the range the list really covers (QA-14): an okolí, also the one a pick turns on by itself,
   // reaches past the locality, so the line says so rather than „v lokalitě X“ alone
   const reach = search.okoli && locality ? ` a okolí do ${search.okoli} km` : ""
@@ -178,6 +177,8 @@ function EventsPage() {
   // the order and the distances need the chosen locality's centre (#57)
   const center = catalog ? localityCenter(search, catalog) : undefined
   const sort = catalog ? effectiveSort(search, catalog) : "termin"
+  // the line says the order the cards are in: Proběhlé with an okolí go nearest first (QA-A155)
+  const order = !isPast ? "" : sort === "vzdalenost" ? ", nejbližší první" : ", od nejnovější"
   // with okolí, or ordered by distance: an order the cards don't explain looks random (review #279)
   const isDistanceShown = Boolean(center) && (search.okoli !== undefined || sort === "vzdalenost")
   // the quick picks (#250): „Podle tvých zájmů“ for a signed-in user, „Kousek od tebe“ with a

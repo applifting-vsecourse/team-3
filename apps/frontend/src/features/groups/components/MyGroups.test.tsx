@@ -96,8 +96,8 @@ describe("MemberGroups – Moje › Skupiny › Jsem členem (Figma C-04, #304)"
     expect(screen.queryByText(/Čeká na schválení/)).not.toBeInTheDocument()
   })
 
-  it("empty: one sentence and a way to all groups, also when I only run groups", async () => {
-    respond([petra[2]])
+  it("empty: one sentence and a way to all groups", async () => {
+    respond([])
     await renderMember()
 
     expect(
@@ -108,6 +108,21 @@ describe("MemberGroups – Moje › Skupiny › Jsem členem (Figma C-04, #304)"
     expect(screen.getByRole("link", { name: "Projít všechny skupiny" })).toHaveAttribute(
       "href",
       "/skupiny",
+    )
+  })
+
+  it("only groups I run: not „nejsi v žádné skupině“, but where they are (QA-A133)", async () => {
+    respond([petra[2]])
+    await renderMember()
+
+    expect(
+      await screen.findByText(
+        "Jako člen tu nemáš žádnou skupinu. Ty, které spravuješ (1), najdeš ve Spravuju.",
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Spravuju" })).toHaveAttribute(
+      "href",
+      "/moje/skupiny?tab=spravuju",
     )
   })
 

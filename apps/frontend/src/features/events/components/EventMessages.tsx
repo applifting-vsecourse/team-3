@@ -21,6 +21,11 @@ type EventMessagesProps = {
    * the management only, not on the detail); the page builds it.
    */
   writeAction?: ReactNode
+  /**
+   * The organizer may still write (published, not over): only then does the empty state point to
+   * „Napsat účastníkům“ (QA-A180).
+   */
+  canWrite?: boolean
 }
 
 /**
@@ -34,6 +39,7 @@ export function EventMessages({
   viewerId,
   isOrganizer = false,
   writeAction,
+  canWrite = true,
 }: EventMessagesProps) {
   const headingId = useId()
   const query = useQuery(eventMessagesQueryOptions(eventId, viewerId))
@@ -82,9 +88,11 @@ export function EventMessages({
         </div>
       ) : messages.length === 0 ? (
         <p className="text-muted-foreground">
-          {isOrganizer
-            ? "Zatím tu žádná zpráva není. Účastníkům napíšeš přes „Napsat účastníkům“."
-            : "Zatím tu žádná zpráva není. Až organizátor něco napíše, uvidíš to tady a přijde ti to e-mailem."}
+          {isOrganizer && !canWrite
+            ? "Zatím tu žádná zpráva není."
+            : isOrganizer
+              ? "Zatím tu žádná zpráva není. Účastníkům napíšeš přes „Napsat účastníkům“."
+              : "Zatím tu žádná zpráva není. Až organizátor něco napíše, uvidíš to tady a přijde ti to e-mailem."}
         </p>
       ) : (
         // PO 26. 11.: „Zpráva od organizátora je mdlá a vypadá spíš jako popis akce. Měla by být

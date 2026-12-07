@@ -724,6 +724,17 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       expect(repository.findAudience).not.toHaveBeenCalled();
     });
 
+    it('no „Nastavení e-mailů“ in it: no switch stops this e-mail (QA-A159)', async () => {
+      const { repository, email, service } = setup();
+      repository.findEvent.mockResolvedValue(ahead);
+      repository.claimWaitlist.mockResolvedValue([jana]);
+
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      const [, , html] = email.sendEmail.mock.calls[0]!;
+      expect(JSON.parse(html).settingsUrl).toBeUndefined();
+    });
+
     it('taken again before it went out: nobody is told, the waitlist is not even read', async () => {
       const { repository, email, service } = setup();
       repository.findEvent.mockResolvedValue({ ...ahead, approvedCount: 6 });

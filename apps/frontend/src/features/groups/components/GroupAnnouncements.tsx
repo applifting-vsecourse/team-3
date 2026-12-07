@@ -1,5 +1,6 @@
 import { useId } from "react"
 import { useQuery } from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 import { RefreshCw } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -72,9 +73,22 @@ export function GroupAnnouncements({
         </div>
       ) : announcements.length === 0 ? (
         <p className="text-muted-foreground">
-          {canSend
-            ? "Zatím tu žádné oznámení není. Členům napíšeš přes „Napsat členům“ ve správě skupiny."
-            : "Zatím tu žádné oznámení není. Až správce skupiny něco napíše, uvidíš to tady a přijde ti to e-mailem."}
+          {canSend ? (
+            // the way there, not only its name (QA-A184)
+            <>
+              Zatím tu žádné oznámení není. Členům napíšeš přes „Napsat členům“{" "}
+              <Link
+                to="/skupiny/$groupId/sprava"
+                params={{ groupId }}
+                className="text-foreground underline underline-offset-4"
+              >
+                ve správě skupiny
+              </Link>
+              .
+            </>
+          ) : (
+            "Zatím tu žádné oznámení není. Až správce skupiny něco napíše, uvidíš to tady a přijde ti to e-mailem."
+          )}
         </p>
       ) : (
         <ul className="flex flex-col gap-3">
