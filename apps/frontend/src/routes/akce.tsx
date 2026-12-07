@@ -90,10 +90,13 @@ function EventsPage() {
     withPickFilters({ ...urlSearch, lokalita: shownLocality.slug }, now),
     now,
   )
-  const { events, catalog, isPending, error, retry, ...more } = useEventPages(search, {
-    // nothing for all of Czechia first while the default locality loads
-    isEnabled: shownLocality.slug !== undefined,
-  })
+  const { events, catalog, isPending, error, retry, isPlaceholderData, ...more } = useEventPages(
+    search,
+    {
+      // nothing for all of Czechia first while the default locality loads
+      isEnabled: shownLocality.slug !== undefined,
+    },
+  )
   // an empty list shows the nearest events instead (#299): only then are they fetched
   const isListEmpty = !isPending && !error && events?.length === 0
   // …and a short one has them under it (QA-A004): never under the past, nor while more can load
@@ -112,6 +115,19 @@ function EventsPage() {
     : []
   // the map shows what the list shows: the nearest events when the locality has none, or below
   const shownEvents = (isListEmpty ? nearest.events : [...(events ?? []), ...beyond]) ?? []
+  // the map fits to the search, not to the pins: „Načíst další“ or a refetch leaves a map the
+  // user moved alone (QA-A280); the list arriving, the nearest instead of it, or the nearest
+  // under it is a new view. Without pins the pins decide as before: the default locality
+  // loading is no new view of an empty map
+  const shownFitKey =
+    shownEvents.length > 0
+      ? [JSON.stringify(search), isListEmpty ? "nearest" : "list", beyond.length > 0].join("|")
+      : undefined
+  // …and while the previous filters' events stay on screen, so does their key: the map fits to
+  // the new search once its events are there, not to the old pins (React's „storing
+  // information from previous renders“)
+  const [fitKey, setFitKey] = useState(shownFitKey)
+  if (!isPlaceholderData && fitKey !== shownFitKey) setFitKey(shownFitKey)
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const [overlayRef, overlayHeight] = useElementHeight<HTMLDivElement>()
   const [panelSnap, setPanelSnap] = useState<PanelSnap>("peek")
@@ -455,19 +471,7 @@ function EventsPage() {
                   <div className="relative size-full overflow-hidden md:rounded-2xl md:border md:border-card-border">
                     <EventsMap
                       events={shownEvents}
-                      // fit to the search, not to the pins: „Načíst další“ or a refetch leaves a
-                      // map the user moved alone (QA-A280); the list arriving, the nearest instead
-                      // of it, or the nearest under it is a new view. Without pins the pins decide
-                      // as before: the default locality loading is no new view of an empty map
-                      fitKey={
-                        shownEvents.length > 0
-                          ? [
-                              JSON.stringify(search),
-                              isListEmpty ? "nearest" : "list",
-                              beyond.length > 0,
-                            ].join("|")
-                          : undefined
-                      }
+                      fitKey={fitKey}
                       highlightedId={highlightedId}
                       selectedId={selectedEvent?.id}
                       onSelect={setSelectedId}

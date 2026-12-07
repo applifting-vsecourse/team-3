@@ -67,6 +67,8 @@ export function useEventPages(search: EventsSearch, { isEnabled = true } = {}) {
   const listError = query.isFetchNextPageError ? null : query.error
   return {
     events,
+    /** The shown events belong to the previous filters while the new ones load. */
+    isPlaceholderData: query.isPlaceholderData,
     catalog,
     isPending: query.isPending || queries.some((q) => q.isPending),
     error: queries.find((q) => q.error)?.error ?? listError ?? undefined,
