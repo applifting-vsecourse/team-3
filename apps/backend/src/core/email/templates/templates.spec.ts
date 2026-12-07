@@ -1,7 +1,6 @@
 import { text } from 'node:stream/consumers';
 import * as React from 'react';
 import { prerenderToNodeStream } from 'react-dom/static';
-import { ConfirmEmailChange } from './confirm-email-change';
 import { EventNotificationEmail } from './event-notification';
 import { ResetPassword } from './reset-password';
 import { VerifyEmail } from './verify-email';
@@ -55,31 +54,6 @@ describe('account e-mails', () => {
     ).toHaveLength(2);
     expect(html).toContain('background-color:rgb(185,245,60)');
     expect(html).not.toMatch(/Reset your password|Hi /);
-  });
-});
-
-describe('changing the e-mail (QA-A291)', () => {
-  it('asks the current address before anything changes', async () => {
-    const html = await markup(ConfirmEmailChange, {
-      newEmail: 'novy@example.com',
-      url: 'https://api.example/verify?token=c',
-    });
-
-    expect(html).toContain('Změnit e-mail?');
-    expect(html).toContain('novy@example.com');
-    expect(html).toContain('Potvrdit změnu');
-    expect(html).toContain('href="https://api.example/verify?token=c"');
-    expect(html).toContain('změň heslo');
-  });
-
-  it('the new address is told it is a change, not a sign-up', async () => {
-    const html = await markup(VerifyEmail, {
-      url: 'https://api.example/verify',
-      isNewAddress: true,
-    });
-
-    expect(html).toContain('Potvrď novou adresu');
-    expect(html).not.toContain('Vítej');
   });
 });
 

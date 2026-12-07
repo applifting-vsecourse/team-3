@@ -78,9 +78,7 @@ describe("profile account forms (#178)", () => {
     const user = userEvent.setup()
     render(<ChangeEmailForm />)
     expect(
-      screen.getByText(
-        "Změnu nejdřív potvrdíš odkazem na současné adrese, pak ověříš novou. Do té doby platí původní.",
-      ),
+      screen.getByText("Nová adresa začne platit až po ověření odkazem v e-mailu."),
     ).toBeInTheDocument()
     await user.type(screen.getByLabelText("Nový e-mail"), "new@example.com")
     await user.click(screen.getByRole("button", { name: "Změnit e-mail" }))

@@ -14,8 +14,8 @@ import {
 // The React Email templates are replaced: rendering them isn't what's tested.
 jest.mock('@/core/email/render', () => ({
   renderEmail: jest.fn(
-    async (template: unknown, props: { url: string }) =>
-      `${String(template)} <a href="${props.url}"> ${JSON.stringify(props)}`,
+    async (_template: unknown, props: { url: string }) =>
+      `<a href="${props.url}">`,
   ),
 }));
 jest.mock('@/core/email/templates/reset-password', () => ({
@@ -23,9 +23,6 @@ jest.mock('@/core/email/templates/reset-password', () => ({
 }));
 jest.mock('@/core/email/templates/verify-email', () => ({
   VerifyEmail: 'VerifyEmail',
-}));
-jest.mock('@/core/email/templates/confirm-email-change', () => ({
-  ConfirmEmailChange: 'ConfirmEmailChange',
 }));
 
 // better-auth is ESM-only, which Jest can't load: only what the core config
@@ -100,52 +97,6 @@ describe('emailFlowOptions', () => {
     );
   });
 
-  it('a change of e-mail is confirmed at the current address first (QA-A291)', async () => {
-    const email = mock<EmailService>();
-    const { sendChangeEmailConfirmation } = emailFlowOptions(config, email);
-
-    await sendChangeEmailConfirmation!(
-      {
-        user,
-        newEmail: 'novy@example.com',
-        url: 'https://api.example/verify?token=c0nf',
-        token: 'c0nf',
-      },
-      undefined,
-    );
-
-    const [to, subject, html] = email.sendEmail.mock.calls[0]!;
-    expect(to).toBe('jakub@example.com');
-    expect(subject).toBe('Potvrď změnu e-mailu v HobbyHubu');
-    expect(html).toContain('ConfirmEmailChange');
-    expect(html).toContain('"newEmail":"novy@example.com"');
-    expect(html).toContain('https://api.example/verify?token=c0nf');
-  });
-
-  it('the new address of a verified account gets no „Vítej“ (QA-A291)', async () => {
-    const email = mock<EmailService>();
-    const { emailVerification } = emailFlowOptions(config, email);
-
-    await emailVerification.sendVerificationEmail!(
-      {
-        user: {
-          id: 'u1',
-          name: 'Jakub',
-          email: 'novy@example.com',
-          emailVerified: true,
-        } as never,
-        url: 'https://api.example/verify?token=n3w',
-        token: 'n3w',
-      },
-      undefined,
-    );
-
-    const [to, subject, html] = email.sendEmail.mock.calls[0]!;
-    expect(to).toBe('novy@example.com');
-    expect(subject).toBe('Ověř novou adresu v HobbyHubu');
-    expect(html).toContain('"isNewAddress":true');
-  });
-
   it('the subjects are Czech, like the app (DESIGN.md › Copy)', () => {
     expect(VERIFY_EMAIL_SUBJECT).toBe('Ověř si e-mail v HobbyHubu');
     expect(RESET_PASSWORD_SUBJECT).toBe('Nové heslo do HobbyHubu');
@@ -168,7 +119,7 @@ describe('withEmailFlows', () => {
     expect(options.emailAndPassword.enabled).toBe(true);
     expect(options.emailVerification.expiresIn).toBe(86_400);
     expect(options.emailVerification.autoSignInAfterVerification).toBe(true);
-    expect(options.user).toMatchObject(core.user);
+    expect(options.user).toBe(core.user);
   });
 
   it('a changed e-mail starts to count only once the new address is verified (B-015)', () => {
@@ -183,8 +134,6 @@ describe('withEmailFlows', () => {
     expect(options.user?.changeEmail).toEqual({
       enabled: true,
       updateEmailWithoutVerification: false,
-      // QA-A291: first confirmed at the current address
-      sendChangeEmailConfirmation: expect.any(Function),
     });
     expect(options.emailVerification.sendVerificationEmail).toEqual(
       expect.any(Function),

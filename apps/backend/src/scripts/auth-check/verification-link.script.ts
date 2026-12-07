@@ -198,23 +198,10 @@ async function main(): Promise<void> {
     headers: cookies(switched),
     asResponse: true,
   });
-  // QA-A291: the current address confirms the change first
   check(
-    'changing email asks the current address first and changes nothing yet',
+    'changing email sends a verification link and keeps the old email until it is used',
     change.status === 200 &&
-      sent[sent.length - 1]!.email === nextEmail &&
-      sent[sent.length - 1]!.html.includes(newEmail) &&
-      db.user.some((row) => row.email === nextEmail),
-  );
-  const confirmLink = linkFrom(sent[sent.length - 1]!.html);
-  const confirmed = await auth.handler(
-    new Request(confirmLink, { headers: cookies(switched) }),
-  );
-  check(
-    'confirming at the current address sends the verification link to the new one',
-    confirmed.status === 302 &&
       sent[sent.length - 1]!.email === newEmail &&
-      !sent[sent.length - 1]!.html.includes('Vítej') &&
       db.user.some((row) => row.email === nextEmail),
   );
   const changeLink = linkFrom(sent[sent.length - 1]!.html);
