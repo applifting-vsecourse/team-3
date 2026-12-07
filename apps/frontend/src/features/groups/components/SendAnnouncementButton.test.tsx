@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type * as ApiClient from "@/lib/api-client"
 
+import { groupKeys } from "@/features/groups/api/groupsQueryOptions"
 import { SendAnnouncementButton } from "@/features/groups/components/SendAnnouncementButton"
 
 const { api, toast } = vi.hoisted(() => ({
@@ -14,8 +15,9 @@ const { api, toast } = vi.hoisted(() => ({
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),
   api,
-  // the real one needs ky's HTTPError; here the rejection carries its messages itself
+  // the real ones need ky's HTTPError; here the rejection carries its messages and code itself
   apiValidationMessages: (error: unknown) => (error as { validation?: string[] }).validation ?? [],
+  apiErrorCode: (error: unknown) => (error as { code?: string }).code,
 }))
 vi.mock("sonner", () => ({ toast }))
 
@@ -124,6 +126,29 @@ describe("SendAnnouncementButton (#194)", () => {
     expect(toast.error).not.toHaveBeenCalled()
     expect(screen.getByRole("dialog")).toBeInTheDocument()
     expect(within(dialog).getByLabelText("Text")).toHaveValue("Přes svátky se nehraje.")
+  })
+
+  it("refused as another admin deactivated the group meanwhile: the group is read again, not its members (QA-A182, #304)", async () => {
+    api.post.mockReturnValue({
+      json: () =>
+        Promise.reject(
+          Object.assign(new Error("Skupina už není aktivní."), { code: "GROUP_INACTIVE" }),
+        ),
+    })
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(groupKeys.detail("g-florbal"), { id: "g-florbal" })
+    queryClient.setQueryData(groupKeys.members("g-florbal"), { members: [] })
+    renderButton(queryClient)
+    const dialog = await openDialog()
+
+    await userEvent.type(within(dialog).getByLabelText("Předmět"), "Pauza")
+    await userEvent.type(within(dialog).getByLabelText("Text"), "Přes svátky se nehraje.")
+    await userEvent.click(within(dialog).getByRole("button", { name: "Odeslat" }))
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Skupina už není aktivní.")
+    expect(queryClient.getQueryState(groupKeys.detail("g-florbal"))?.isInvalidated).toBe(true)
+    // a deactivated group's members answer only 409 (#304)
+    expect(queryClient.getQueryState(groupKeys.members("g-florbal"))?.isInvalidated).toBe(false)
   })
 
   it("the server's refusal of a field shows under it, as „Napsat účastníkům“ (QA-A182)", async () => {

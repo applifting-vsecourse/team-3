@@ -251,10 +251,14 @@ export function useSendAnnouncement(groupId: string) {
       queryClient.invalidateQueries({
         queryKey: [...groupKeys.detail(groupId), "announcements"],
       }),
-    // refused because another admin deactivated the group meanwhile: the detail says so (QA-A182)
+    // refused because another admin deactivated the group meanwhile: the detail says so (QA-A182);
+    // not its members, which a deactivated group answers with 409, as `useDeactivateGroup` (#304)
     onError: (error) => {
       if (apiErrorCode(error) === "GROUP_INACTIVE") {
-        void queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) })
+        void queryClient.invalidateQueries({
+          queryKey: groupKeys.detail(groupId),
+          predicate: (query) => query.queryKey[3] !== "members",
+        })
       }
     },
   })
