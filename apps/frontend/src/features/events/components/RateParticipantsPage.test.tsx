@@ -79,6 +79,7 @@ const detail = {
   canEdit: true,
   canModerate: false,
   hiddenReason: null,
+  hiddenWithGroup: false,
   saved: false,
 }
 

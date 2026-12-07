@@ -108,6 +108,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   canModerate: z.boolean(),
   /** Why the superadmin deactivated it; only for the superadmin on a hidden event, null otherwise (#308). */
   hiddenReason: z.string().nullable(),
+  /** The superadmin deactivated its group too (#71): only restoring the group brings it back. */
+  hiddenWithGroup: z.boolean(),
   /** The signed-in user saved it for later (PO-07, #546): a bookmark, no place; false for a visitor. */
   saved: z.boolean(),
   /** „Příště“ (#548): for who went to the event once it is over, else null. */

@@ -40,7 +40,8 @@ export function EventActions({
   const canEditNow = editRefusal(event, now) === null
   const canCancelNow = event.canManage && canEditNow
   const canHide = event.canModerate && event.status === "published"
-  const canUnhide = event.canModerate && event.status === "hidden"
+  // review #706: an event of a deactivated group comes back with its group, not alone
+  const canUnhide = event.canModerate && event.status === "hidden" && !event.hiddenWithGroup
   const canRepeat = event.canManage && event.status !== "hidden"
   if (!canEditNow && !canCancelNow && !canHide && !canUnhide && !canRepeat) return null
 

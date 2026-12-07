@@ -113,7 +113,8 @@ export class GroupModerationRepository {
 
   /**
    * Activates the group again, marks its deactivation as reverted and publishes the events it
-   * hid, those still hidden by it: one restored by hand meanwhile or cancelled stays so.
+   * hid, those still hidden by it: one cancelled meanwhile stays so. None was restored by hand:
+   * restoring an event of a deactivated group is refused (`EVENT_GROUP_HIDDEN`, review #706).
    */
   async unhideGroup(
     groupId: string,

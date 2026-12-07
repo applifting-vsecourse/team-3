@@ -120,6 +120,12 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
   canModerate!: boolean;
 
   @ApiProperty({
+    description:
+      'The superadmin deactivated its group too: restoring the event alone is 409 EVENT_GROUP_HIDDEN, restoring the group brings it back (#71). False for anyone but the superadmin',
+  })
+  hiddenWithGroup!: boolean;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     description:
@@ -171,6 +177,7 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       canEdit: event.canEdit,
       canModerate: event.canModerate,
       hiddenReason: event.hiddenReason,
+      hiddenWithGroup: event.hiddenWithGroup,
       saved: event.saved,
       nextEvent: NextEventResponseDto.fromDomain(event.nextEvent),
     };

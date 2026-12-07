@@ -189,6 +189,11 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   canModerate: boolean;
   /** Why it was deactivated; only for the superadmin, null for anyone else (#308, review #380). */
   hiddenReason: string | null;
+  /**
+   * The superadmin deactivated its group too (#71, review #706): restoring the event alone is
+   * refused, restoring the group brings it back. False for anyone but the superadmin.
+   */
+  hiddenWithGroup: boolean;
   /** The signed-in viewer saved the event for later (PO-07, #546); false for a visitor. */
   saved: boolean;
   /**

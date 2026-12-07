@@ -87,6 +87,12 @@ describe("EventActions", () => {
       expect(onUnhide).toHaveBeenCalled()
     })
 
+    it("does not restore an event of a deactivated group alone (review #706)", async () => {
+      await renderActions({ ...admin, status: "hidden", hiddenWithGroup: true })
+
+      expect(screen.queryByRole("button", { name: "Obnovit" })).not.toBeInTheDocument()
+    })
+
     it("deactivates a past event too, without editing it", async () => {
       await renderActions({ ...admin, startsAt: new Date("2026-10-01T15:30:00.000Z") })
 
