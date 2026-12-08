@@ -551,8 +551,10 @@ describe("ParticipationAction", () => {
       )
 
       expect(screen.getByText("Akce se v pátek 23. 10. nekonala")).toBeInTheDocument()
-      expect(screen.getByRole("alert")).not.toHaveTextContent(line)
-      expect(screen.getByRole("alert")).not.toHaveTextContent(/Sešl/)
+      expect(document.querySelector<HTMLElement>("[data-slot=alert]")!).not.toHaveTextContent(line)
+      expect(document.querySelector<HTMLElement>("[data-slot=alert]")!).not.toHaveTextContent(
+        /Sešl/,
+      )
     },
   )
 
@@ -804,7 +806,7 @@ describe("ParticipationAction", () => {
 
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
       // not left on <body>: the button used is gone, its result is read out
-      const state = screen.getByRole("alert").parentElement!
+      const state = document.querySelector<HTMLElement>("[data-slot=alert]")!.parentElement!
       expect(state).toHaveFocus()
       expect(state).toHaveTextContent("Rozhodnutí uvidíš tady a v Mých akcích.")
     })

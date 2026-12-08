@@ -59,7 +59,7 @@ const failTimes = (
   address: string,
   n: number,
 ): void => {
-  for (let i = 0; i < n; i++) limits.recordFailure(address);
+  for (let i = 0; i < n; i++) limits.recordFailure(address, '10.5.5.5');
 };
 
 describe('SimulatedInboxThrottlerGuard', () => {
@@ -126,10 +126,10 @@ describe('SimulatedInboxThrottlerGuard', () => {
     expect(guard.canActivate(contextFor('eva.mala@example.com'))).toBe(true);
   });
 
-  it('stops one IP trying many addresses', () => {
-    const { guard } = setUp();
+  it('stops one IP failing on many addresses', () => {
+    const { guard, limits } = setUp();
     for (let i = 0; i < SIMULATED_INBOX_IP_LIMIT; i++) {
-      guard.canActivate(contextFor(`user${i}@example.com`));
+      limits.recordFailure(`user${i}@example.com`, '10.0.0.1');
     }
 
     const error = thrown(() =>
@@ -141,14 +141,19 @@ describe('SimulatedInboxThrottlerGuard', () => {
     ).toBe(true);
   });
 
-  it('takes the IP from the connection, never from x-forwarded-for', () => {
+  it('a whole class behind one IP opening its inboxes is never locked out (QA-A262)', () => {
     const { guard } = setUp();
-    for (let i = 0; i < SIMULATED_INBOX_IP_LIMIT; i++) {
-      guard.canActivate(
-        contextFor('eva@example.com', '10.0.0.1', {
-          'x-forwarded-for': `203.0.113.${i}`,
-        }),
+    for (let i = 0; i < SIMULATED_INBOX_IP_LIMIT * 3; i++) {
+      expect(guard.canActivate(contextFor(`student${i}@example.com`))).toBe(
+        true,
       );
+    }
+  });
+
+  it('takes the IP from the connection, never from x-forwarded-for', () => {
+    const { guard, limits } = setUp();
+    for (let i = 0; i < SIMULATED_INBOX_IP_LIMIT; i++) {
+      limits.recordFailure(`user${i}@example.com`, '10.0.0.1');
     }
 
     const error = thrown(() =>

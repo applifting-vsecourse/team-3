@@ -61,7 +61,12 @@ export function GroupEvents({
       <EventsSection
         title="Nadcházející akce skupiny"
         events={events?.upcoming}
-        empty="Skupina zatím nemá naplánovanou žádnou akci."
+        // members-only events are there, just not for this viewer: never „nothing planned“ (QA-A469)
+        empty={
+          events?.membersOnlyUpcoming
+            ? `Skupina má ${membersOnlyLabel(events.membersOnlyUpcoming)} jen pro členy. Uvidíš je, až budeš členem.`
+            : "Skupina zatím nemá naplánovanou žádnou akci."
+        }
         now={now}
       />
       {/* nothing yet is no news: the section shows once there is history */}
@@ -136,3 +141,7 @@ function EventsSection({
     </section>
   )
 }
+
+/** „1 akci“, „3 akce“, „5 akcí“ (after „Skupina má“). */
+const membersOnlyLabel = (count: number): string =>
+  count === 1 ? "1 akci" : count >= 2 && count <= 4 ? `${count} akce` : `${count} akcí`

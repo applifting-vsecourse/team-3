@@ -2,6 +2,7 @@
 import { strict as assert } from 'node:assert';
 import { betterAuthCoreConfig } from '@/shared/auth/config/better-auth.config';
 import {
+  CHANGE_EMAIL_VERIFY_SUBJECT,
   emailFlowOptions,
   withEmailFlows,
 } from '@/shared/auth/config/email-flows';
@@ -42,13 +43,13 @@ async function main(): Promise<void> {
     session: [],
     verification: [],
   };
-  const sent: Array<{ email: string; html: string }> = [];
+  const sent: Array<{ email: string; subject: string; html: string }> = [];
   const auth = betterAuth({
     ...withEmailFlows(
       betterAuthCoreConfig,
       emailFlowOptions({ frontendUrl: FRONTEND } as Config, {
-        sendEmail: async (email, _subject, html) => {
-          sent.push({ email, html });
+        sendEmail: async (email, subject, html) => {
+          sent.push({ email, subject, html });
         },
       }),
     ),
@@ -198,35 +199,66 @@ async function main(): Promise<void> {
     headers: cookies(switched),
     asResponse: true,
   });
+  // QA-A291: the old address confirms first, then the new one is verified
   check(
-    'changing email sends a verification link and keeps the old email until it is used',
+    'changing email first asks the old address to confirm, and keeps the old email',
     change.status === 200 &&
-      sent[sent.length - 1]!.email === newEmail &&
+      sent[sent.length - 1]!.email === nextEmail &&
       db.user.some((row) => row.email === nextEmail),
   );
-  const changeLink = linkFrom(sent[sent.length - 1]!.html);
+  const confirmLink = linkFrom(sent[sent.length - 1]!.html);
   const otherUser = await auth.handler(
-    new Request(changeLink, { headers: cookies(verified) }),
+    new Request(confirmLink, { headers: cookies(verified) }),
   );
   check(
-    'email-change link refuses a different signed-in account',
+    'email-change confirmation refuses a different signed-in account',
     otherUser.status === 302 &&
       new URL(otherUser.headers.get('location')!).searchParams.has('error') &&
       !otherUser.headers.has('set-cookie') &&
       db.user.some((row) => row.email === nextEmail),
   );
+  const sentBeforeConfirm = sent.length;
+  const confirmed = await auth.handler(
+    new Request(confirmLink, { headers: cookies(switched) }),
+  );
+  check(
+    'confirming on the old address sends the verification link to the new one, the email stays',
+    confirmed.status === 302 &&
+      sent.length === sentBeforeConfirm + 1 &&
+      sent[sent.length - 1]!.email === newEmail &&
+      // its own e-mail, never the sign-up's „Vítej“ (review #702)
+      sent[sent.length - 1]!.subject === CHANGE_EMAIL_VERIFY_SUBJECT &&
+      db.user.some((row) => row.email === nextEmail),
+  );
+  check(
+    'the old address leads back marked: the app says the new address is next (review #702)',
+    new URL(confirmed.headers.get('location')!).searchParams.get('zmena') ===
+      'potvrzena',
+  );
+  const changeLink = linkFrom(sent[sent.length - 1]!.html);
+  check(
+    'the new address leads back unmarked, to „E-mail je ověřený“ (review #702)',
+    changeLink.searchParams.get('callbackURL') ===
+      'http://localhost:5173/email-overen?from=%2Fprofil',
+  );
+  const signedIn = confirmed.headers.getSetCookie().length
+    ? cookies(confirmed)
+    : cookies(switched);
   const changed = await auth.handler(
-    new Request(changeLink, { headers: cookies(switched) }),
+    new Request(changeLink, { headers: signedIn }),
   );
   const changedSession = await auth.api.getSession({
-    headers: cookies(changed),
+    headers: changed.headers.getSetCookie().length
+      ? cookies(changed)
+      : signedIn,
   });
   check(
-    'email-change verification preserves the account and updates its cookie',
+    'email-change verification preserves the account and changes the email only now',
     changed.status === 302 &&
       changedSession?.user.id === switchedSession?.user.id &&
       changedSession?.user.email === newEmail &&
-      changedSession.user.emailVerified,
+      changedSession.user.emailVerified &&
+      db.user.some((row) => row.email === newEmail),
   );
   // #198: let BetterAuth generate the OAuth state, then simulate Google's
   // cancellation. Neither starting the flow nor cancelling it calls Google.

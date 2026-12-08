@@ -41,3 +41,18 @@ describe('who sees a profile field (B-014, #64)', () => {
     ).toBe(false);
   });
 });
+
+describe('canSee for the superadmin (QA-A252)', () => {
+  it('sees every field of a reported profile, whatever its audience', () => {
+    const moderator = { ...STRANGER, isModerator: true };
+    for (const visibility of [
+      'everyone',
+      'friends',
+      'organizers',
+      'nobody',
+    ] as const) {
+      expect(canSee(visibility, moderator)).toBe(true);
+    }
+    expect(canSee('friends', STRANGER)).toBe(false);
+  });
+});

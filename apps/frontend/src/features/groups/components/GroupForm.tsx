@@ -1,4 +1,4 @@
-import { useId } from "react"
+import { useEffect, useId } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
@@ -87,6 +87,8 @@ type GroupFormProps = {
   note?: string
   isSubmitting: boolean
   errorMessage?: string | null
+  /** Whether something typed isn't saved yet, for the page's useConfirmLeave (QA-A038). */
+  onDirtyChange?: (isDirty: boolean) => void
   /** `image`: what to do with the group's own photo after saving it (#77). */
   onSubmit: (input: GroupInput, image: ImageChange) => void | Promise<void>
 }
@@ -100,6 +102,7 @@ export function GroupForm({
   note,
   isSubmitting,
   errorMessage,
+  onDirtyChange,
   onSubmit,
 }: GroupFormProps) {
   const typeId = useId()
@@ -119,7 +122,12 @@ export function GroupForm({
       description: initialValues?.description ?? "",
       image: initialImageValue(initialImageSrc),
     },
-  })
+  }) // changed and not saved: what the page asks about before leaving (QA-A038)
+  const isDirty = form.formState.isDirty
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
+
   const formRef = useRevealFormErrors(form, errorMessage)
 
   return (

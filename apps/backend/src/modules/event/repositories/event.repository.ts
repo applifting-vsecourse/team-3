@@ -492,6 +492,18 @@ export class EventRepository {
     }));
   }
 
+  /** How many upcoming members-only events the group has, for someone outside it (QA-A469). */
+  async countMembersOnlyUpcoming(groupId: string, now: Date): Promise<number> {
+    return this.prisma.event.count({
+      where: {
+        AND: [
+          { groupId, status: 'published', visibility: 'members' },
+          eventNotOverWhere(now),
+        ],
+      },
+    });
+  }
+
   /**
    * Any event by id, whatever its status and visibility; who may see it is
    * the service's call.

@@ -1,9 +1,12 @@
+import { useState } from "react"
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { useCatalog } from "@/hooks/useCatalog"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { useLocality } from "@/hooks/useLocality"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
@@ -37,6 +40,9 @@ function NewEventPage() {
   const navigate = useNavigate()
   const { catalog, queries } = useCatalog()
   const createEvent = useCreateEvent()
+  // something typed and not saved: leaving asks first, also after a failed save (QA-A038)
+  const [isDirty, setIsDirty] = useState(false)
+  const leaveGuard = useConfirmLeave(isDirty && !createEvent.isPending)
   // the locality the lists show, picked on /akce or the profile's home: the form starts there (QA-16);
   // a guess from the IP is often off (review #496), so it only centres the map. Never written to
   // the profile
@@ -72,6 +78,10 @@ function NewEventPage() {
   return (
     <>
       <Seo title="Nová akce" />
+      <ConfirmLeaveDialog
+        guard={leaveGuard}
+        description="Rozepsaná akce se ztratí."
+      />
       <PageBand
         title="Nová akce"
         description={"Napiš, co, kdy a kde. Lidi se pak přidají sami."}
@@ -95,6 +105,7 @@ function NewEventPage() {
               and for the event it copies */}
           {catalog && shown.slug !== undefined && !copy.isPending && !carriedPhoto.isPending ? (
             <EventForm
+              onDirtyChange={setIsDirty}
               hasRequestEmailsOff={hasRequestEmailsOff}
               catalog={catalog}
               offer={user ? <FormToppingOffer viewerId={user.id} /> : undefined}
@@ -125,6 +136,8 @@ function NewEventPage() {
                   // „Akce je venku“ (N26)
                   search: { zverejneno: 1 },
                   replace: true,
+                  // saved: nothing to ask about (QA-A038)
+                  ignoreBlocker: true,
                 })
               }}
             />

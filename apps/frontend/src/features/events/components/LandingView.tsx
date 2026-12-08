@@ -4,6 +4,7 @@ import { Link, type LinkProps } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
 import { HomeSection } from "@/components/HomeSection/HomeSection"
+import { LegalLinks } from "@/components/LegalLinks/LegalLinks"
 import { BandButton } from "@/components/PageBand/BandButton"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -224,6 +225,7 @@ export function LandingView({
             <SectionSkeleton />
           )}
           <NothingForYou />
+          <LegalLinks className="pt-4" />
         </div>
       </div>
     </main>

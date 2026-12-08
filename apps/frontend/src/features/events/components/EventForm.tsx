@@ -407,6 +407,8 @@ type EventFormProps = {
   membersOnlyPlus?: ReactNode
   isSubmitting: boolean
   errorMessage?: string | null
+  /** Whether something typed isn't saved yet, for the page's useConfirmLeave (QA-A038). */
+  onDirtyChange?: (isDirty: boolean) => void
   /** `image`: what to do with the event's own image after saving it (#77). */
   onSubmit: (input: EventInput, image: ImageChange) => void | Promise<void>
 }
@@ -432,6 +434,7 @@ export function EventForm({
   membersOnlyPlus,
   isSubmitting,
   errorMessage,
+  onDirtyChange,
   onSubmit,
   offer,
 }: EventFormProps) {
@@ -501,6 +504,13 @@ export function EventForm({
       draftRef.current = null
     }
   }, [draftRef, form])
+
+  // changed and not saved: what the page asks about before leaving (QA-A038). Not reset by a
+  // submit, so a save that fails still keeps the question (QA-A492)
+  const isDirty = form.formState.isDirty
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
 
   const formRef = useRevealFormErrors(form, errorMessage)
   // the page's request, or its own work before it (a copied photo's download, PO-11): one submit
@@ -842,10 +852,10 @@ export function EventForm({
                       <FormLabel>Minimum</FormLabel>
                       <FormControl>
                         <Input
-                          type="number"
+                          // text, not number: „10-12“ or „15+“ stays what was typed and gets
+                          // „Zadej celé číslo“, never silently „bez omezení“ or 0 (QA-A422, GOV.UK)
+                          type="text"
                           inputMode="numeric"
-                          min={1}
-                          max={EVENT_MAX_PARTICIPANTS}
                           placeholder="např. 4"
                           className="h-11"
                           {...field}
@@ -863,10 +873,10 @@ export function EventForm({
                       <FormLabel>Maximum</FormLabel>
                       <FormControl>
                         <Input
-                          type="number"
+                          // text, not number: „10-12“ or „15+“ stays what was typed and gets
+                          // „Zadej celé číslo“, never silently „bez omezení“ or 0 (QA-A422, GOV.UK)
+                          type="text"
                           inputMode="numeric"
-                          min={1}
-                          max={EVENT_MAX_PARTICIPANTS}
                           placeholder="bez omezení"
                           className="h-11"
                           {...field}
@@ -887,10 +897,10 @@ export function EventForm({
                     <div className="grid grid-cols-2 gap-3">
                       <FormControl>
                         <Input
-                          type="number"
+                          // text, not number: „10-12“ or „15+“ stays what was typed and gets
+                          // „Zadej celé číslo“, never silently „bez omezení“ or 0 (QA-A422, GOV.UK)
+                          type="text"
                           inputMode="numeric"
-                          min={0}
-                          max={EVENT_MAX_PARTICIPANTS}
                           placeholder="0"
                           className="h-11"
                           {...field}
