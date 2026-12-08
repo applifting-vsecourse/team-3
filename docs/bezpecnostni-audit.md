@@ -7,7 +7,7 @@ Kdo nález opraví, změní ve stejném PR i jeho stav v tomto reportu.
 ## Shrnutí
 
 - **Node.js:** aplikace běžela na `node:24-alpine` bez pevné verze, takže nebylo jisté, zda obsahuje opravu CVE-2026-111497 (Brotli). Verze je teď pevně 24.22.2 (#196) a na stagingu je ověřená z logu backendu.
-- **Balíčky:** `pnpm audit` hlásil 10 critical a 55 high. Po aktualizaci (#196) a vynucení `js-yaml` přes override (#283) je 0 critical a 0 high, zbývá 4 moderate a 1 low.
+- **Balíčky:** `pnpm audit` hlásil 10 critical a 55 high. Po aktualizaci (#196) a vynucení `js-yaml` přes override (#283) bylo 0 critical a 0 high. Do 8. 12. přibyly nové nálezy (2 critical, 8 high), mimo jiné ve `sharp`, přes který jdou nahrané fotky. Po aktualizaci `sharp` a dalších overrides (#594) je znovu 0 critical a 0 high, zbývá 11 moderate ve vývojových nástrojích.
 - **Kód:** nezávislá analýza nenašla žádný kritický nález, přístup k cizím datům (IDOR) ani SQL injection. Našla 1 vysoký, 4 střední a 8 nízkých nálezů. Vysoký nález (CSRF) je opravený v #140. Ze čtyř středních jsou N-3 a N-4 opravené, u N-2 a N-5 zbývá část popsaná níže. Z nízkých jsou N-6 a N-9 opravené v #240, N-12 a N-13 v #401, N-7 s blokací uživatele v #441, u N-10 zbývá část, N-11 je přijaté a N-8 je otevřený.
 - **Dřívější nálezy:** všech pět (S-1 až S-5) je opravených.
 - **Průběžná kontrola:** přibyl Dependabot a CodeQL (#196).
@@ -50,24 +50,35 @@ Na `node:24.22.2-alpine` jsme přešli, protože to byla v době opravy nejnově
 
 ## Závislosti
 
-| Závažnost | Před | Po  |
-| --------- | ---- | --- |
-| critical  | 10   | 0   |
-| high      | 55   | 0   |
-| moderate  | 61   | 4   |
-| low       | 14   | 1   |
+| Závažnost | Před #196 | Po #196 a #283 | 8. 12. před #594 | Po #594 |
+| --------- | --------- | -------------- | ---------------- | ------- |
+| critical  | 10        | 0              | 2                | 0       |
+| high      | 55        | 0              | 8                | 0       |
+| moderate  | 61        | 4              | 12               | 11      |
+| low       | 14        | 1              | 1                | 0       |
 
 Nejzávažnější opravené položky: `better-auth` (přihlášení za jiného uživatele), `next` (spuštění kódu; v aplikaci se nepoužívá, do stromu se dostal jen jako volitelná závislost `better-auth`), `proxy-addr`, `handlebars`, `shell-quote`, `multer`, `nodemailer`.
 
 Přes `pnpm.overrides` jsou vynucené `next`, `multer` a `js-yaml` pod `@nestjs/swagger`, protože je jinak drží starší verze závislostí. Až to `@nestjs/platform-express`, `better-auth` a `@nestjs/swagger` vyřeší samy, je možné override odebrat. `js-yaml` 5.5.0 místo 5.3.0 opravuje [GHSA-r3ph-w7gj-g6xm](https://github.com/advisories/GHSA-r3ph-w7gj-g6xm). Upgrade na NestJS 12 zatím neplánujeme (#231). Až přijde, override `@nestjs/swagger>js-yaml` je potřeba odebrat, jinak by natvrdo držel `js-yaml` 5.x.
 
-`pnpm audit` počítá výskyty, proto 4 moderate znamenají dva balíčky (`minimatch` a `glob`, každý dvakrát). `js-yaml` je od 9. 11. vynucený na 5.5.0 a z výpisu zmizel.
+`js-yaml` je od 9. 11. vynucený na 5.5.0 a z výpisu zmizel.
 
-| Co zůstává                                                                                   | Závažnost | Důvod                                                                                                |
-| -------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------- |
-| `minimatch` ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249))       | moderate  | Přichází přes `react-email`, `@nestjs/cli`, `jest` a `npm-run-all`; oprava je až v nové hlavní verzi |
-| `glob` ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4))            | moderate  | Přichází přes `react-email`, `@nestjs/cli` a `jest`; oprava je až v nové hlavní verzi                |
-| `deepmerge` 4.3.1 ([GHSA-gcqx-w48m-w2h4](https://github.com/advisories/GHSA-gcqx-w48m-w2h4)) | low       | Opravená verze neexistuje; jen vývojový nástroj `@nestjs/cli`                                        |
+Do 8. 12. přibyly nálezy v balíčcích, které override zatím nedržel (#594):
+
+- **`sharp`** 0.34.5: tři high nálezy v knihovnách libvips, libheif a librsvg. Jde přes něj každá nahraná fotka akce, skupiny i profilu, proto je to nejdůležitější oprava. Aktualizace na 0.35.6. Od 0.35 se `sharp` v backendu importuje jen přes `src/shared/sharp.ts`, protože jeho typy jsou ESM a backend je zatím CommonJS.
+- **`cross-spawn`** (critical a high): přes `prisma` CLI a `npm-run-all`. Override na 7.1.1 a 6.0.8 nebo vyšší.
+- **`effect`** (high): přes `prisma` CLI. Override na 3.22.1 nebo vyšší.
+- **`terser`** (moderate): přes `vitest`, který tahá `better-auth`. Override na 5.51.3 nebo vyšší.
+- **`minimatch`** 11 (low): přes `rimraf`. Override na 11.0.10 nebo vyšší.
+
+`cross-spawn`, `effect` a `terser` v běžícím backendu nejsou, override je tu proto, aby audit zůstal čistý a nový nález nezapadl mezi starými. `pnpm audit --prod` je po #594 bez nálezů.
+
+`pnpm audit` počítá každý výskyt zvlášť, proto 11 moderate znamená dva balíčky (`minimatch` a `glob`) v pěti hlášeních.
+
+| Co zůstává                                                                                                                                                                                                                                    | Závažnost | Důvod                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------ |
+| `minimatch` 9 a 10 ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4))                                                                       | moderate  | Jen vývojové nástroje `@nestjs/cli` a `jest`; oprava je až v nové hlavní verzi |
+| `glob` 10 a 13 ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c), [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g)) | moderate  | Jen vývojové nástroje `@nestjs/cli` a `jest`; oprava je až v nové hlavní verzi |
 
 ## Nálezy v kódu
 
