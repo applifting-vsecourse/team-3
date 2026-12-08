@@ -86,7 +86,7 @@ describe('MailModule', () => {
     expect(inbox).toBeNull();
   });
 
-  it('in production the log gets no link, the simulated inbox still does (N-6, #58)', async () => {
+  it('keeps e-mail data out of production logs and the link in the simulated inbox', async () => {
     const { email, inbox } = await compile({
       nodeEnv: 'production',
       simulatedInbox: 'true',
@@ -100,9 +100,7 @@ describe('MailModule', () => {
     );
 
     const logged = jest.mocked(console.log).mock.calls.flat().join('\n');
-    expect(logged).toContain('eva@example.com');
-    expect(logged).toContain('Ověř si e-mail v HobbyHubu');
-    expect(logged).not.toContain('secret-token');
+    expect(logged).toBe(JSON.stringify({ event: 'email_console_transport' }));
     expect(inbox?.messagesFor('eva@example.com')[0]?.html).toBe(link);
   });
 

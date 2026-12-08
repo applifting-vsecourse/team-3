@@ -5,6 +5,8 @@ import { INestApplication } from '@nestjs/common';
 import { toNodeHandler } from 'better-auth/node';
 import * as cookieParser from 'cookie-parser';
 import * as express from 'express';
+import { requestLogging } from './logging/request-logging';
+import { UnknownErrorFilter } from './logging/unknown-error.filter';
 import { rejectNullBytes } from './security/reject-null-bytes';
 import { sameOriginWrites } from './security/same-origin-writes';
 import { securityHeaders } from './security/security-headers';
@@ -16,6 +18,10 @@ import { securityHeaders } from './security/security-headers';
  * the app as it is deployed.
  */
 export function configureApp(app: INestApplication, config: Config): void {
+  app.use(requestLogging);
+  // a 500 logged with the request's ID (#51, review #614)
+  app.useGlobalFilters(new UnknownErrorFilter(app.getHttpAdapter()));
+
   // Configure CORS - Allows cross-origin requests from specific origins
   app.enableCors({
     origin: [config.backendUrl, config.frontendUrl],

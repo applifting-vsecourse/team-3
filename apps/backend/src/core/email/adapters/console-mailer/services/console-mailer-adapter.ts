@@ -6,7 +6,7 @@ import { consoleEmailLog } from './console-email-log';
 @Injectable()
 export class ConsoleMailerAdapter extends EmailSender {
   constructor(
-    // In production the log gets only the recipient and the subject (N-6).
+    // In production the log gets a static event without e-mail data (#51).
     // Required, even as undefined: a caller that forgets it would log whole
     // e-mails, links included, in production (the seed did, #229).
     private readonly nodeEnv: string | undefined,

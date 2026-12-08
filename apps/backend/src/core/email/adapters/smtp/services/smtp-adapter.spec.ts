@@ -4,6 +4,47 @@ import { SMTPAdapter } from './smtp-adapter';
 jest.mock('nodemailer', () => ({ createTransport: jest.fn() }));
 
 describe('SMTP sender (#165)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it.each(['production', 'development'])(
+    'keeps transport error details available only outside production (%s)',
+    async (nodeEnv) => {
+      jest.replaceProperty(process, 'env', {
+        ...process.env,
+        NODE_ENV: nodeEnv,
+      });
+      const error = new Error('Rejected recipient@example.com');
+      const sendMail = jest.fn().mockRejectedValue(error);
+      jest.mocked(nodemailer.createTransport).mockReturnValue({
+        sendMail,
+      } as unknown as nodemailer.Transporter);
+      const adapter = new SMTPAdapter({
+        host: 'smtp.example.com',
+        port: 465,
+        secure: true,
+        user: 'sender@example.com',
+        pass: 'test-password',
+      });
+
+      const delivery = adapter.sendEmail(
+        'recipient@example.com',
+        'Test',
+        '<p>Body</p>',
+      );
+
+      if (nodeEnv === 'production') {
+        await expect(delivery).rejects.toEqual(
+          new Error('Email delivery failed'),
+        );
+        await expect(delivery).rejects.not.toHaveProperty('cause');
+      } else {
+        await expect(delivery).rejects.toBe(error);
+      }
+    },
+  );
+
   it('includes a readable text version with the verification link', async () => {
     const sendMail = jest.fn().mockResolvedValue({});
     jest.mocked(nodemailer.createTransport).mockReturnValue({

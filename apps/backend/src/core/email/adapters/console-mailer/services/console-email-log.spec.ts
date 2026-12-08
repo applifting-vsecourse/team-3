@@ -16,11 +16,9 @@ describe('consoleEmailLog', () => {
     }
   });
 
-  it('in production logs only the recipient and the subject', () => {
-    const log = consoleEmailLog(email, 'production');
-    expect(log).toContain('To: jana@example.com');
-    expect(log).toContain('Subject: Ověř svůj e-mail');
-    expect(log).not.toContain('secret-token');
-    expect(log).not.toContain('href');
+  it('in production only logs a static event without e-mail data', () => {
+    expect(consoleEmailLog(email, 'production')).toBe(
+      JSON.stringify({ event: 'email_console_transport' }),
+    );
   });
 });
