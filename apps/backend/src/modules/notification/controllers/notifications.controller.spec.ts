@@ -40,4 +40,26 @@ describe('NotificationsController (#86)', () => {
     expect(centre.markAllRead).toHaveBeenCalledWith('u2');
     expect(centre.markRead).toHaveBeenCalledWith('u2', 'n1');
   });
+
+  it('reads and changes the session user’s own e-mail settings (PO-13)', async () => {
+    const centre = mock<NotificationCenterService>();
+    const all = {
+      emailReminders: true,
+      emailEventUpdates: true,
+      emailRequests: true,
+      emailMessages: false,
+      emailRecommendations: true,
+    };
+    centre.emailPreferences.mockResolvedValue(all);
+    centre.updateEmailPreferences.mockResolvedValue(all);
+    const controller = new NotificationsController(centre);
+
+    await expect(controller.emailPreferences(jana)).resolves.toEqual(all);
+    await controller.updateEmailPreferences(jana, { emailMessages: false });
+
+    expect(centre.emailPreferences).toHaveBeenCalledWith('u2');
+    expect(centre.updateEmailPreferences).toHaveBeenCalledWith('u2', {
+      emailMessages: false,
+    });
+  });
 });

@@ -11,6 +11,7 @@ import {
   PublicEventFilters,
   PublicEventSort,
 } from '@/modules/event/domain/event';
+import { decodeCursor } from '@/modules/event/domain/event-cursor';
 import { PUBLIC_EVENTS_LIMIT } from '@/modules/event/services/events.service';
 import { queryBoolean } from '@/shared/validation/query-boolean';
 import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -84,6 +85,17 @@ class DistanceNeedsPoint implements ValidatorConstraintInterface {
 
   defaultMessage(): string {
     return 'sort=distance needs both lat and lng';
+  }
+}
+
+@ValidatorConstraint({ name: 'eventCursor' })
+class IsEventCursor implements ValidatorConstraintInterface {
+  validate(value: string): boolean {
+    return typeof value === 'string' && decodeCursor(value) !== undefined;
+  }
+
+  defaultMessage(): string {
+    return 'after must be the X-Next-Cursor of the previous page';
   }
 }
 
@@ -219,7 +231,7 @@ export class ListEventsQueryDto {
     enum: PUBLIC_EVENT_SORTS,
     default: 'date',
     description:
-      'date: soonest first; popular: the most interest first – people with a place plus requests waiting for the organizer – and equal interest soonest first (#156); distance: the nearest to lat,lng first, needs them (#57)',
+      'date: soonest first; popular: the most interest first – people with a place plus requests waiting for the organizer – and equal interest soonest first (#156); distance: the nearest to lat,lng first, needs them (#57). In a list with a place (localityId, radiusKm or bbox) topped events (isPromoted, #69) come first with any sort, each part in that order; without one (all of Czechia) and in Proběhlé the sort alone decides.',
   })
   @IsOptional()
   @IsIn(PUBLIC_EVENT_SORTS)
@@ -247,6 +259,16 @@ export class ListEventsQueryDto {
   @Min(1)
   @Max(PUBLIC_EVENTS_LIMIT)
   limit?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'The next page (#374): the X-Next-Cursor header of the previous one, with the same filters and sort',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  @Validate(IsEventCursor)
+  after?: string;
 }
 
 /** The domain filters of a list query; GET /events and GET /home/events read it alike. */

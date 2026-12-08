@@ -9,6 +9,7 @@ export const IN_APP_TYPES: InAppType[] = [
   'request_received',
   'participant_joined',
   'participant_left',
+  'participant_removed',
   'request_approved',
   'request_rejected',
   'request_expired',
@@ -22,11 +23,19 @@ export const IN_APP_TYPES: InAppType[] = [
   'group_request_approved',
   'group_request_rejected',
   'group_admin_granted',
+  'group_deactivated',
+  'group_member_removed',
+  'group_member_blocked',
+  'group_invite_joined',
   'friend_request',
   'friend_accepted',
   'event_rated',
   'participant_rated',
   'friend_invite_joined',
+  'participant_reminder',
+  'organizer_reminder',
+  'friend_invite_joined_request',
+  'place_freed',
 ];
 
 class NotificationItemDto implements CentreItem {
@@ -37,7 +46,7 @@ class NotificationItemDto implements CentreItem {
   })
   text!: string;
   @ApiProperty({
-    example: '/akce/clx123/sprava',
+    example: '/akce/clx123#zadosti',
     description: 'Where a click leads in the frontend',
   })
   path!: string;

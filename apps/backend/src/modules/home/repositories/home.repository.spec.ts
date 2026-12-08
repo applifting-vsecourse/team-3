@@ -1,5 +1,6 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { eventOverWhere } from '@/modules/event/domain/event-over';
+import { recommendedEventsWhere } from '@/modules/premium/domain/promotion';
 import { mockDeep } from 'jest-mock-extended';
 import { HomeRepository } from './home.repository';
 
@@ -24,6 +25,7 @@ describe('HomeRepository', () => {
         new HomeRepository(prisma).findViewer('u1', now),
       ).resolves.toEqual({
         homeLocalityId: 'l-praha-3',
+        profileInterestActivityIds: ['a1', 'a2'],
         interestActivityIds: ['a1', 'a2', 'a3'],
         joinedEventIds: ['e1'],
       });
@@ -124,6 +126,73 @@ describe('HomeRepository', () => {
         }),
       ).resolves.toEqual(new Map());
       expect(prisma.rating.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findRecommendedEvents (#104)', () => {
+    const home = { lat: 50.0833, lng: 14.45 };
+    const row = (id: string, lat: number, lng: number): object => ({
+      id,
+      title: id,
+      description: null,
+      startsAt: new Date('2026-11-06T16:00:00.000Z'),
+      endsAt: null,
+      address: 'Praha',
+      lat,
+      lng,
+      status: 'published',
+      visibility: 'public',
+      promotedUntil: null,
+      imageKey: null,
+      minParticipants: 4,
+      maxParticipants: 10,
+      offAppCount: 0,
+      approvalMode: 'open',
+      activity: {
+        id: 'a1',
+        slug: 'volejbal',
+        name: 'Volejbal',
+        keywords: [],
+        category: { id: 'c', slug: 's', name: 'Sport', icon: 'ball' },
+      },
+      locality: { id: 'l', slug: 'praha-3', name: 'Praha 3' },
+      organizer: { id: 'u-org', name: 'Petra' },
+      group: null,
+      _count: { participations: 1 },
+    });
+
+    it('the database narrows by the box, the exact okolí drops a corner of it', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findMany.mockResolvedValue([
+        row('near', 50.1, 14.5),
+        // inside the 25 km box, but ~33 km away on the diagonal
+        row('corner', 50.0833 + 0.21, 14.45 + 0.33),
+      ] as never);
+      const viewer = { id: 'u1', interestActivityIds: ['a1'], home };
+
+      const events = await new HomeRepository(prisma).findRecommendedEvents(
+        viewer,
+        now,
+      );
+
+      expect(prisma.event.findMany.mock.calls[0][0]?.where).toEqual(
+        recommendedEventsWhere(viewer, now),
+      );
+      expect(events.map((event) => [event.id, event.isRecommended])).toEqual([
+        ['near', true],
+      ]);
+    });
+
+    it('no interests in the profile: nothing to recommend, no query', async () => {
+      const prisma = mockDeep<PrismaService>();
+
+      await expect(
+        new HomeRepository(prisma).findRecommendedEvents(
+          { id: 'u1', interestActivityIds: [], home },
+          now,
+        ),
+      ).resolves.toEqual([]);
+      expect(prisma.event.findMany).not.toHaveBeenCalled();
     });
   });
 });

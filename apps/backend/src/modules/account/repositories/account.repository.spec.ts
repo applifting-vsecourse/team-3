@@ -1,4 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { Prisma } from '@/generated/prisma/client';
 import { mockDeep } from 'jest-mock-extended';
 import { AccountRepository } from './account.repository';
 
@@ -17,6 +18,8 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     prisma.participation.findMany.mockResolvedValue([
       { eventId: 'e1' },
     ] as never);
+    prisma.rating.findMany.mockResolvedValue([]);
+    prisma.participantRating.findMany.mockResolvedValue([]);
   });
 
   it('anonymizes the row once, only while it is not deleted yet', async () => {
@@ -49,6 +52,14 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     expect(prisma.rating.deleteMany).not.toHaveBeenCalled();
     expect(prisma.rating.updateMany).not.toHaveBeenCalled();
     expect(prisma.participation.deleteMany).not.toHaveBeenCalled();
+  });
+
+  // the user row is only anonymized, so event_waitlist's onDelete: Cascade never fires (#547)
+  it('removes the waitlist places (#550)', async () => {
+    await repository.deleteAccount('u1', now);
+    expect(prisma.eventWaitlist.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+    });
   });
 
   it('makes signing in impossible and removes friendships, memberships and personal lists', async () => {
@@ -90,6 +101,65 @@ describe('AccountRepository.deleteAccount (B-080, #64)', () => {
     expect(prisma.notificationLog.deleteMany).toHaveBeenCalledWith({
       where: { userId: 'u1' },
     });
+  });
+
+  it('removes the promotions of the person’s events (#104)', async () => {
+    await repository.deleteAccount('u1', now);
+    expect(prisma.eventPromotion.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+    });
+  });
+
+  // the user row is only anonymized, so saved_event's onDelete: Cascade never fires (review #549)
+  it('removes the saved events (#546)', async () => {
+    await repository.deleteAccount('u1', now);
+    expect(prisma.savedEvent.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+    });
+  });
+
+  // review #574 BE-2: the words the person wrote, kept in others' reports, go with the account
+  it('clears the snapshots of their ratings in reports, the reports stay (#67)', async () => {
+    prisma.rating.findMany.mockResolvedValue([{ id: 'ra1' }] as never);
+    prisma.participantRating.findMany.mockResolvedValue([
+      { id: 'pr1' },
+      { id: 'pr2' },
+    ] as never);
+
+    await repository.deleteAccount('u1', now);
+
+    expect(prisma.rating.findMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+      select: { id: true },
+    });
+    // as an organizer, the author of their events' participant ratings
+    expect(prisma.participantRating.findMany).toHaveBeenCalledWith({
+      where: { event: { organizerUserId: 'u1' } },
+      select: { id: true },
+    });
+    expect(prisma.report.updateMany).toHaveBeenCalledWith({
+      where: {
+        targetSnapshot: { not: Prisma.DbNull },
+        OR: [
+          { targetType: 'rating', targetId: { in: ['ra1'] } },
+          {
+            targetType: 'participant_rating',
+            targetId: { in: ['pr1', 'pr2'] },
+          },
+        ],
+      },
+      data: { targetSnapshot: Prisma.DbNull },
+    });
+    expect(prisma.report.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('touches no report when the person wrote no rating (#67)', async () => {
+    prisma.rating.findMany.mockResolvedValue([]);
+    prisma.participantRating.findMany.mockResolvedValue([]);
+
+    await repository.deleteAccount('u1', now);
+
+    expect(prisma.report.updateMany).not.toHaveBeenCalled();
   });
 
   // a.b@x.cz must not take xa.b@x.cz's links with it: only the user's own id, exactly
@@ -159,6 +229,7 @@ describe('AccountRepository.exportRows (#64)', () => {
     const whereOf = (fn: { mock: { calls: unknown[][] } }) =>
       (fn.mock.calls[0][0] as { where: unknown }).where;
     expect(whereOf(prisma.participation.findMany)).toEqual({ userId: 'u1' });
+    expect(whereOf(prisma.eventWaitlist.findMany)).toEqual({ userId: 'u1' });
     expect(whereOf(prisma.event.findMany)).toEqual({ organizerUserId: 'u1' });
     expect(whereOf(prisma.groupMember.findMany)).toEqual({ userId: 'u1' });
     expect(whereOf(prisma.notification.findMany)).toEqual({ userId: 'u1' });
@@ -180,5 +251,7 @@ describe('AccountRepository.exportRows (#64)', () => {
       userId: 'u1',
       sentAt: { not: null },
     });
+    expect(whereOf(prisma.savedEvent.findMany)).toEqual({ userId: 'u1' });
+    expect(whereOf(prisma.eventPromotion.findMany)).toEqual({ userId: 'u1' });
   });
 });

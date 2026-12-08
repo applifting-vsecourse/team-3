@@ -71,6 +71,26 @@ describe('the shared layout (B-040)', () => {
       expect(mail).toContain('<html dir="ltr" lang="cs">');
     }
   });
+
+  // PO-13, review #553: only the e-mails the switches can turn off
+  it('links „Nastavení e-mailů“ in a notification, never in verification or password e-mails', async () => {
+    const settings = 'https://hobbyhub.example/profil/nastaveni';
+    const withLink = await markup(
+      EventNotificationEmail,
+      notification({ settingsUrl: settings }),
+    );
+    const accountMails = [
+      await markup(VerifyEmail, { url: 'https://api.example/verify' }),
+      await markup(ResetPassword, { url: 'https://hobbyhub.example/reset' }),
+    ];
+
+    expect(withLink).toContain('Nastavení e-mailů');
+    expect(withLink).toContain(`href="${settings}"`);
+    for (const mail of accountMails) {
+      expect(mail).not.toContain('Nastavení e-mailů');
+      expect(mail).not.toContain('/profil/nastaveni');
+    }
+  });
 });
 
 const notification = (

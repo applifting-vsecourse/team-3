@@ -18,7 +18,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const person = (id: string, name: string, interests: string[] = []) => ({
   id,
-  name,
+  nickname: name,
+  fullName: null,
   interests: interests.map((interest) => ({ id: interest, name: interest })),
 })
 const lists = (changes: Partial<FriendLists> = {}): FriendLists => ({
@@ -155,7 +156,7 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
     expect(screen.getByRole("button", { name: "Poslat pozvánku" })).toBeInTheDocument()
     expect(
       screen.getByText(
-        "Přátelé vidí, na které akce jdeš, tak odkaz posílej jen lidem, které znáš.",
+        "Kdo se přes odkaz zaregistruje, pošle ti žádost o přátelství. Přijmi jen ty, které znáš – přátelé vidí, na které akce jdeš.",
       ),
     ).toHaveClass("text-caption", "text-muted-foreground")
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument()
@@ -196,12 +197,20 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
     const incoming = await screen.findByRole("region", { name: "Příchozí (1)" })
     expect(within(incoming).getByText("Posílá ti žádost · 17. 11.")).toBeInTheDocument()
     await userEvent.click(within(incoming).getByRole("button", { name: "Přijmout" }))
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith("friends/tomas"))
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("friends/tomas", {
+        searchParams: { intent: "accept" },
+      }),
+    )
 
     const outgoing = screen.getByRole("region", { name: "Odeslané (1)" })
     expect(within(outgoing).getByText("Žádost odeslána 16. 11.")).toBeInTheDocument()
     await userEvent.click(within(outgoing).getByRole("button", { name: "Zrušit žádost" }))
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith("friends/simona"))
+    await waitFor(() =>
+      expect(api.delete).toHaveBeenCalledWith("friends/simona", {
+        searchParams: { intent: "cancel" },
+      }),
+    )
   })
 
   it("a decided request lets the route refresh the bell, its upozornění is gone (#430)", async () => {

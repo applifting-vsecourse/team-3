@@ -1,3 +1,4 @@
+import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import { eventNotRatable, RatableEventState } from './participant-rating';
 
 /** Stars of a rating; 1–5, validated by the request DTO. */
@@ -114,10 +115,13 @@ export type RatedEvent = {
     category: { id: string; slug: string; name: string; icon: string };
   };
   locality: { id: string; slug: string; name: string };
-  organizer: { id: string; name: string };
+  /** #346: named by the viewer in the response */
+  organizer: PersonNameRow;
   /** For an event of a group the organizer stars count to the group. */
   group: { id: string; name: string } | null;
   approvedCount: number;
+  /** People who went outside the app (#556); not rated, no names. */
+  offAppCount: number;
   /** How many were missing to its minimum; above 0 it didn't take place (#61, review #323). */
   missingToMin: number;
   /** The organizer's own image (#77); null = the activity's photo. */

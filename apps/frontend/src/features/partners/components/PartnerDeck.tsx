@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type PointerEvent,
+  type ReactNode,
 } from "react"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Undo2, UserPlus, X } from "lucide-react"
@@ -109,6 +110,7 @@ export function PartnerDeck({
   onFriendsChanged,
   onVisibilityChanged,
   onMatch,
+  plusUpsell,
 }: {
   viewerId: string
   viewerName: string
@@ -121,6 +123,8 @@ export function PartnerDeck({
   onVisibilityChanged?: () => Promise<unknown>
   /** A match, for the page's „Nové shody“. */
   onMatch?: (partner: Partner) => void
+  /** At today's limit on Free: the HobbyHub Plus dialog's trigger, from the route (PO 7. 12.). */
+  plusUpsell?: ReactNode
 }) {
   const query = useInfiniteQuery(partnerDeckQueryOptions(viewerId, radiusKm))
   const [state, dispatch] = useReducer(moveDeck, undefined, emptyDeck)
@@ -288,6 +292,11 @@ export function PartnerDeck({
     if (direction === "skip") {
       setMessage(announce("skip", partner, after))
       const sent = skip.mutateAsync(partner.id).catch((error: unknown) => {
+        // the account is gone (deleted, blocked): nobody left to skip, the card stays away (QA-A225)
+        if (statusOf(error) === 404) {
+          toast.error(GONE)
+          return
+        }
         dispatch({ type: "failed", partner })
         toast.error(
           (error instanceof Error && error.message) || "Přeskočení se nepovedlo. Zkus to znovu.",
@@ -311,9 +320,20 @@ export function PartnerDeck({
           }
         },
         onError: (error) => {
+          const status = statusOf(error)
+          // a refusal that won't change: the card doesn't come back to be refused again (QA-A225)
+          if (status === 404) {
+            toast.error(GONE)
+            return
+          }
+          // already asked or friends (another tab, a lost answer): it is done, as if sent now
+          if (status === 409) {
+            setMessage(announce("request", partner, after))
+            return
+          }
           dispatch({ type: "failed", partner })
           // the day's limit: the server knows better than the count we had
-          if ((error as { response?: { status?: number } }).response?.status === 429) {
+          if (status === 429) {
             setAnswered({ left: 0, after: firstPage })
           }
           toast.error(error.message || "Žádost se nepodařilo odeslat. Zkus to znovu.")
@@ -601,7 +621,12 @@ export function PartnerDeck({
             </Button>
           </div>
           {current && !canRequest ? (
-            <DailyLimitReached id={`${headingId}-limit`} />
+            <DailyLimitReached
+              id={`${headingId}-limit`}
+              plan={firstPage?.limit.plan ?? "free"}
+              perDay={firstPage?.limit.perDay}
+              upsell={plusUpsell}
+            />
           ) : requestsLeftLabel(left) ? (
             <p className="text-caption text-muted-foreground">{requestsLeftLabel(left)}</p>
           ) : null}
@@ -704,3 +729,9 @@ function LeavingCard({ leaving, onDone }: { leaving: Leaving; onDone: (id: strin
     </div>
   )
 }
+
+const GONE = "Profil už není dostupný."
+
+/** The HTTP status of the API's refusal (ky's HTTPError); undefined for a network failure. */
+const statusOf = (error: unknown): number | undefined =>
+  (error as { response?: { status?: number } } | null)?.response?.status

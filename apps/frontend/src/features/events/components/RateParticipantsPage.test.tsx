@@ -56,7 +56,7 @@ const detail = {
     category: { id: "c1", slug: "tymove-sporty", name: "Týmové sporty", icon: "ball" },
   },
   locality: { id: "l1", slug: "praha-7", name: "Praha 7" },
-  organizer: { id: "u-petra", name: "Petra Nováková" },
+  organizer: { id: "u-petra", nickname: "Petra Nováková", fullName: null },
   group: null,
   minParticipants: 4,
   maxParticipants: 12,
@@ -79,19 +79,22 @@ const detail = {
   canEdit: true,
   canModerate: false,
   hiddenReason: null,
+  hiddenWithGroup: false,
+  saved: false,
 }
 
 // GET /api/events/e1/participant-ratings (#66)
 const list = {
   participants: [
-    { id: "u-jakub", name: "Jakub Král", rating: null, ratingDeleted: false },
+    { id: "u-jakub", nickname: "Jakub Král", fullName: null, rating: null, ratingDeleted: false },
     {
       id: "u-lucie",
-      name: "Lucie Horáková",
+      nickname: "Lucie Horáková",
+      fullName: null,
       rating: { stars: 4, comment: "Skvělé nahrávky", updatedAt: "2026-10-20T08:00:00.000Z" },
       ratingDeleted: false,
     },
-    { id: "u-eliska", name: "Eliška Malá", rating: null, ratingDeleted: true },
+    { id: "u-eliska", nickname: "Eliška Malá", fullName: null, rating: null, ratingDeleted: true },
   ],
   ratableUntil: "2026-11-02T22:59:59.999Z",
   refusal: null,
@@ -189,8 +192,20 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     participants = {
       ...list,
       participants: [
-        { id: "u-jakub", name: "Jakub Král", rating: null, ratingDeleted: false },
-        { id: "u-martin", name: "Martin Černý", rating: null, ratingDeleted: false },
+        {
+          id: "u-jakub",
+          nickname: "Jakub Král",
+          fullName: null,
+          rating: null,
+          ratingDeleted: false,
+        },
+        {
+          id: "u-martin",
+          nickname: "Martin Černý",
+          fullName: null,
+          rating: null,
+          ratingDeleted: false,
+        },
         list.participants[1],
       ],
     }
@@ -219,8 +234,20 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     participants = {
       ...list,
       participants: [
-        { id: "u-jakub", name: "Jakub Král", rating: saved, ratingDeleted: false },
-        { id: "u-martin", name: "Martin Černý", rating: saved, ratingDeleted: false },
+        {
+          id: "u-jakub",
+          nickname: "Jakub Král",
+          fullName: null,
+          rating: saved,
+          ratingDeleted: false,
+        },
+        {
+          id: "u-martin",
+          nickname: "Martin Černý",
+          fullName: null,
+          rating: saved,
+          ratingDeleted: false,
+        },
         list.participants[1],
       ],
     }
@@ -321,6 +348,12 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     await screen.findByText("Účastníci (3)")
 
     await user.click(screen.getByRole("button", { name: "Použít pro všechny" }))
+    // Lucie has her own comment: asked first, nothing changes before „Přepsat“ (QA-A039)
+    const dialog = await screen.findByRole("dialog", {
+      name: "Přepsat vlastní hodnocení u 1 člověka?",
+    })
+    expect(within(row("Lucie Horáková")).queryByText("Jako všichni")).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole("button", { name: "Přepsat" }))
     expect(within(row("Lucie Horáková")).getByText("Jako všichni")).toBeInTheDocument()
     expect(within(row("Lucie Horáková")).queryByRole("textbox")).not.toBeInTheDocument()
 
@@ -333,6 +366,20 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
         ],
       },
     })
+  })
+
+  it("„Zpět“ in the question keeps everyone's own rating (QA-A039)", async () => {
+    const user = userEvent.setup()
+    api.put.mockReturnValue(asJson(list))
+    await renderPage()
+    await screen.findByText("Účastníci (3)")
+
+    await user.click(screen.getByRole("button", { name: "Použít pro všechny" }))
+    const dialog = await screen.findByRole("dialog")
+    await user.click(within(dialog).getByRole("button", { name: "Zpět" }))
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(within(row("Lucie Horáková")).queryByText("Jako všichni")).not.toBeInTheDocument()
   })
 
   it("„Přidat vlastní komentář“ opens one for that participant", async () => {
@@ -487,8 +534,20 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     participants = {
       ...list,
       participants: [
-        { id: "u-jakub", name: "Jakub Král", rating: null, ratingDeleted: false },
-        { id: "u-martin", name: "Martin Černý", rating: null, ratingDeleted: false },
+        {
+          id: "u-jakub",
+          nickname: "Jakub Král",
+          fullName: null,
+          rating: null,
+          ratingDeleted: false,
+        },
+        {
+          id: "u-martin",
+          nickname: "Martin Černý",
+          fullName: null,
+          rating: null,
+          ratingDeleted: false,
+        },
       ],
     }
     serverSaves()
@@ -536,9 +595,9 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
 
     expect(await screen.findByText(title)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Uložit hodnocení" })).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Zpět na správu akce" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Zpět na akci" })).toHaveAttribute(
       "href",
-      "/akce/e1/sprava",
+      "/akce/e1#sprava",
     )
   })
 
@@ -619,7 +678,10 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     // the participants never answer: only the detail says who organizes it
     api.get.mockImplementation((path: string) => {
       if (path === "events/e1") {
-        return asJson({ ...detail, organizer: { id: "u-jana", name: "Jana Malá" } })
+        return asJson({
+          ...detail,
+          organizer: { id: "u-jana", nickname: "Jana Malá", fullName: null },
+        })
       }
       if (path === "events/e1/participant-ratings") return unanswered()
       throw new Error(`unexpected ${path}`)
@@ -639,13 +701,14 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
     expect(screen.queryByRole("link", { name: "Správa akce" })).not.toBeInTheDocument()
   })
 
-  it("the organizer: the arrow leads back to the management (#451)", async () => {
+  it("the organizer: the arrow leads back to the detail, where the management is now (#557)", async () => {
     await renderPage()
 
-    expect(await screen.findByRole("link", { name: "Správa akce" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Detail akce" })).toHaveAttribute(
       "href",
-      "/akce/e1/sprava",
+      "/akce/e1",
     )
+    expect(screen.queryByRole("link", { name: "Správa akce" })).not.toBeInTheDocument()
   })
 
   it("„Zkusit znovu“ reads again only what failed (review #322)", async () => {
@@ -669,5 +732,133 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
 
     expect(await screen.findByText("Není koho hodnotit")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Uložit hodnocení" })).not.toBeInTheDocument()
+  })
+
+  it("only people off the app came besides the organizer: says they aren't rated (QA-A130)", async () => {
+    participants = { ...list, participants: [] }
+    api.get.mockImplementation((path: string) =>
+      path === "events/e1" ? asJson({ ...detail, offAppCount: 4 }) : asJson(participants),
+    )
+    await renderPage()
+
+    expect(
+      await screen.findByText(/Na akci byli kromě tebe jen lidé mimo aplikaci, ty se nehodnotí\./),
+    ).toBeInTheDocument()
+  })
+})
+
+describe("leaving D-05 with unsaved ratings (#332)", () => {
+  const question = () => screen.queryByRole("dialog", { name: "Odejít bez uložení?" })
+  const profileOf = (name: string) => within(row(name)).getByRole("link", { name })
+
+  it("an unsaved rating and a click on the participant's profile: asked; „Zůstat“ keeps the page and the rating", async () => {
+    const user = userEvent.setup()
+    const { router } = await renderPage()
+    await screen.findByText("Účastníci (3)")
+    const start = router.state.location.pathname
+
+    await user.click(within(row("Jakub Král")).getByRole("radio", { name: "3 z 5 hvězd" }))
+    await user.click(profileOf("Jakub Král"))
+
+    const dialog = await screen.findByRole("dialog", { name: "Odejít bez uložení?" })
+    expect(dialog).toHaveTextContent("Neuložené hodnocení se ztratí.")
+    await user.click(within(dialog).getByRole("button", { name: "Zůstat" }))
+
+    await vi.waitFor(() => expect(question()).not.toBeInTheDocument())
+    expect(router.state.location.pathname).toBe(start)
+    expect(within(row("Jakub Král")).getByText("Upraveno: 3 hvězdy")).toBeInTheDocument()
+    expect(within(row("Jakub Král")).getByRole("radio", { name: "3 z 5 hvězd" })).toBeChecked()
+  })
+
+  it("„Odejít“ goes to the profile, unsaved", async () => {
+    const user = userEvent.setup()
+    const { router } = await renderPage()
+    await screen.findByText("Účastníci (3)")
+
+    await fill(user, screen.getByLabelText("Komentář pro všechny (nepovinné)"), "Díky za hru!")
+    await user.click(profileOf("Jakub Král"))
+    await user.click(await screen.findByRole("button", { name: "Odejít" }))
+
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/uzivatele/u-jakub"))
+    expect(api.put).not.toHaveBeenCalled()
+  })
+
+  it("nothing changed: the profile opens without a question", async () => {
+    const user = userEvent.setup()
+    const { router } = await renderPage()
+    await screen.findByText("Účastníci (3)")
+
+    await user.click(profileOf("Lucie Horáková"))
+
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/uzivatele/u-lucie"))
+    expect(question()).not.toBeInTheDocument()
+  })
+
+  it("once saved: the profile opens without a question", async () => {
+    const user = userEvent.setup()
+    serverSaves()
+    const { router } = await renderPage()
+    await screen.findByText("Účastníci (3)")
+
+    await user.click(within(row("Jakub Král")).getByRole("radio", { name: "3 z 5 hvězd" }))
+    await user.click(screen.getByRole("button", { name: "Uložit hodnocení" }))
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled())
+    await user.click(profileOf("Jakub Král"))
+
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/uzivatele/u-jakub"))
+    expect(question()).not.toBeInTheDocument()
+  })
+
+  it("while saving: no question, the ratings are on their way", async () => {
+    const user = userEvent.setup()
+    api.put.mockReturnValue(unanswered())
+    const { router } = await renderPage()
+    await screen.findByText("Účastníci (3)")
+
+    await user.click(within(row("Jakub Král")).getByRole("radio", { name: "3 z 5 hvězd" }))
+    await user.click(screen.getByRole("button", { name: "Uložit hodnocení" }))
+    await user.click(profileOf("Jakub Král"))
+
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/uzivatele/u-jakub"))
+    expect(question()).not.toBeInTheDocument()
+  })
+
+  it("a change put back is nothing to lose: no question", async () => {
+    const user = userEvent.setup()
+    const { router } = await renderPage()
+    await screen.findByText("Účastníci (3)")
+
+    const common = screen.getByRole("radiogroup", { name: "Všem stejně" })
+    await user.click(within(common).getByRole("radio", { name: "4 z 5 hvězd" }))
+    await user.click(within(common).getByRole("radio", { name: "5 z 5 hvězd" }))
+    await user.click(profileOf("Jakub Král"))
+
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/uzivatele/u-jakub"))
+    expect(question()).not.toBeInTheDocument()
+  })
+
+  it("„Neuloženo: N hodnocení“ at the button while something is unsaved, gone once saved", async () => {
+    const user = userEvent.setup()
+    serverSaves()
+    await renderPage()
+    await screen.findByText("Účastníci (3)")
+    const unsaved = () => screen.queryByText(/^Neuloženo:/)
+    expect(unsaved()).not.toBeInTheDocument()
+
+    await user.click(within(row("Jakub Král")).getByRole("radio", { name: "3 z 5 hvězd" }))
+    expect(unsaved()).toHaveTextContent("Neuloženo: 1 hodnocení")
+    await user.click(within(row("Lucie Horáková")).getByRole("radio", { name: "2 z 5 hvězd" }))
+    expect(unsaved()).toHaveTextContent("Neuloženo: 2 hodnocení")
+    // the button says it too, for a screen reader on it
+    expect(screen.getByRole("button", { name: "Uložit hodnocení" })).toHaveAccessibleDescription(
+      "Neuloženo: 2 hodnocení",
+    )
+    // put back: one less
+    await user.click(within(row("Lucie Horáková")).getByRole("radio", { name: "4 z 5 hvězd" }))
+    expect(unsaved()).toHaveTextContent("Neuloženo: 1 hodnocení")
+
+    await user.click(screen.getByRole("button", { name: "Uložit hodnocení" }))
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled())
+    expect(unsaved()).not.toBeInTheDocument()
   })
 })

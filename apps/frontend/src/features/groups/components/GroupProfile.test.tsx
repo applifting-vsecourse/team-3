@@ -1,7 +1,7 @@
 import type { ReactElement } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { expectValidDescriptionList } from "@/test/expectValidDescriptionList"
 import { renderWithRouter } from "@/test/renderWithRouter"
@@ -23,7 +23,7 @@ const group: GroupDetail = {
   memberCount: 5,
   description: "Uzavřená parta na euro hry.",
   status: "active",
-  admins: [{ id: "u-lucie", name: "Lucie Svobodová" }],
+  admins: [{ id: "u-lucie", nickname: "Lucie Svobodová", fullName: null }],
   viewerMembership: null,
 }
 
@@ -32,16 +32,46 @@ const withQueryClient = (ui: ReactElement) => (
   <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>
 )
 
-const profile = (overrides: Partial<GroupDetail> = {}) =>
+const profile = (overrides: Partial<GroupDetail> = {}, report?: ReactElement) =>
   withQueryClient(
     <GroupProfile
       group={{ ...group, ...overrides }}
       isSignedIn
       signInFrom="%2Fskupiny%2Fg-deskovky"
+      report={report}
     />,
   )
 
 describe("GroupProfile", () => {
+  it.each([true, false])(
+    "puts what the page gives as „similar“ last under the content, on desktop and on a phone (#361, %s)",
+    async (isDesktop) => {
+      vi.stubGlobal("matchMedia", (query: string) => ({
+        matches: isDesktop,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }))
+      await renderWithRouter(
+        withQueryClient(
+          <GroupProfile
+            group={group}
+            isSignedIn
+            signInFrom="%2Fskupiny%2Fg-deskovky"
+            similar={<section aria-label="Podobné skupiny">Podobné</section>}
+          />,
+        ),
+      )
+
+      const similar = screen.getByRole("region", { name: "Podobné skupiny" })
+      const about = screen.getByRole("heading", { name: /O skupině/ })
+      expect(about.compareDocumentPosition(similar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // not a part of this group's article, for a screen reader (review #637)
+      expect(similar.closest("article")).toBeNull()
+      vi.unstubAllGlobals()
+    },
+  )
+
   it("shows activity, locality, type, approved members, admins and description (A-08)", async () => {
     const { container } = await renderWithRouter(profile())
 
@@ -87,5 +117,81 @@ describe("GroupProfile", () => {
       "href",
       "/uzivatele/u-lucie",
     )
+  })
+})
+
+describe("GroupProfile — „Nahlásit skupinu“ (#67)", () => {
+  it("the page's report link comes after the group's content, before the action bar", async () => {
+    await renderWithRouter(profile({}, <button type="button">Nahlásit skupinu</button>))
+
+    const report = screen.getByRole("button", { name: "Nahlásit skupinu" })
+    expect(report).toBeInTheDocument()
+    // after „O skupině“ in reading order, as „Nahlásit akci“ ends the event's detail (A-05r)
+    expect(
+      screen.getByText(group.description!).compareDocumentPosition(report) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it("a member's state is a tag in the band (N1); a blocked one has none", async () => {
+    const { unmount } = await renderWithRouter(
+      withQueryClient(
+        <GroupProfile
+          group={{ ...group, viewerMembership: { role: "member", status: "active" } }}
+          isSignedIn
+          signInFrom="%2Fskupiny%2Fg-deskovky"
+        />,
+      ),
+    )
+    const tag = screen.getByText("Jsi členem")
+    expect(tag).toHaveAttribute("data-slot", "card-tag")
+    expect(tag.closest("[data-page-band]")).not.toBeNull()
+    unmount()
+
+    await renderWithRouter(
+      withQueryClient(
+        <GroupProfile
+          group={{ ...group, viewerMembership: { role: "member", status: "blocked" } }}
+          isSignedIn
+          signInFrom="%2Fskupiny%2Fg-deskovky"
+        />,
+      ),
+    )
+    expect(screen.queryByText("Jsi členem")).not.toBeInTheDocument()
+  })
+
+  // #63: the upozornění about the block leads here; the page says why there are no events
+  it("someone the group blocked sees why instead of its events, and no action", async () => {
+    await renderWithRouter(
+      withQueryClient(
+        <GroupProfile
+          group={{ ...group, viewerMembership: { role: "member", status: "blocked" } }}
+          isSignedIn
+          signInFrom="%2Fskupiny%2Fg-deskovky"
+          events={<section aria-label="Akce skupiny" />}
+        />,
+      ),
+    )
+
+    expect(screen.getByText("Akce skupiny nevidíš")).toBeInTheDocument()
+    expect(screen.getByText(/Správa skupiny tě zablokovala\./)).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Akce skupiny" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Požádat|Přidat se/ })).not.toBeInTheDocument()
+  })
+
+  it("anyone else gets the group's events, no notice", async () => {
+    await renderWithRouter(
+      withQueryClient(
+        <GroupProfile
+          group={group}
+          isSignedIn
+          signInFrom="%2Fskupiny%2Fg-deskovky"
+          events={<section aria-label="Akce skupiny" />}
+        />,
+      ),
+    )
+
+    expect(screen.getByRole("region", { name: "Akce skupiny" })).toBeInTheDocument()
+    expect(screen.queryByText("Akce skupiny nevidíš")).not.toBeInTheDocument()
   })
 })

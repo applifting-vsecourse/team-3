@@ -3,7 +3,6 @@ import { createFileRoute } from "@tanstack/react-router"
 
 import { authKeys } from "@/lib/auth-keys"
 
-import { AccountForms } from "@/features/auth/components/AccountForms"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { groupKeys } from "@/features/groups/api/groupsQueryOptions"
@@ -35,7 +34,6 @@ function EditProfileRoute() {
       key={user.id}
       viewerId={user.id}
       onSaved={refreshRelated}
-      accountContent={(profile) => <AccountForms profile={profile} />}
       interestChoice={(choice) => <InterestBrowser {...choice} />}
     />
   ) : (

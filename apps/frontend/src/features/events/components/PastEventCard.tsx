@@ -4,17 +4,17 @@ import { Link } from "@tanstack/react-router"
 import { ROUTES } from "@/app/routes"
 import { ActivityLine } from "@/components/ActivityLine/ActivityLine"
 import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
-import { gatheredLabel, missedMinimumLabel, wasHeld } from "@/lib/occupancy"
+import { gatheredLabel, missedMinimumLabel, takenCount, wasHeld } from "@/lib/occupancy"
+import { cn } from "@/lib/utils"
 
 import type { NextEvent, PublicEvent } from "@/features/events/api/eventSchemas"
 import { EventPhoto } from "@/features/events/components/EventPhoto"
 import { NextEventLine } from "@/features/events/components/NextEventLine"
 import {
-  formatEventDay,
-  formatEventStart,
-  isEventOver,
-  placeName,
-} from "@/features/events/lib/formatEvent"
+  SaveEventToggle,
+  type SaveEventToggleProps,
+} from "@/features/events/components/SaveEventToggle"
+import { formatEventDay, isEventOver, placeName } from "@/features/events/lib/formatEvent"
 
 /**
  * Where the user's rating of a past event stands (Figma Karta akce/Proběhlá řádek): given
@@ -34,6 +34,8 @@ type PastEventCardProps = {
     | "activity"
     | "locality"
     | "approvedCount"
+    // the people off the app came too (#556): „Sešlo se“ counts them
+    | "offAppCount"
     // required, so no caller forgets it: above 0 it didn't take place, „Nekonalo se“ (#61,
     // review #323 — the public profile once sent none and said „Proběhlo“)
     | "missingToMin"
@@ -52,6 +54,8 @@ type PastEventCardProps = {
   isLinked?: boolean
   /** „Příště“ (#548): the next date after an event the user went to (Moje › Proběhlé). */
   nextEvent?: NextEvent | null
+  /** The bookmark, from `CardSave` (#80): a saved one can be taken back, nothing else saved. */
+  save?: SaveEventToggleProps | null
   now?: Date
 }
 
@@ -70,6 +74,7 @@ export function PastEventCard({
   titleAs: Title = "h3",
   isLinked = true,
   nextEvent,
+  save,
   now = new Date(),
 }: PastEventCardProps) {
   // from the event, not the rating: a cancelled event never offers „Ohodnotit“
@@ -77,20 +82,15 @@ export function PastEventCard({
   // over and below its minimum: „Nekonalo se“ and why, as its detail says (#61); nothing to
   // rate either. Before it ends it may still fill up (review #322)
   const isNotHeld = !isCancelled && !wasHeld(event) && isEventOver(event, now)
-  const line = [formatEventDay(event.startsAt), placeName(event.address), event.locality.name].join(
-    " · ",
-  )
+  const where = [placeName(event.address), event.locality.name].join(" · ")
   const attendance = [
     isCancelled
       ? "Akce se nekonala"
       : isNotHeld
-        ? missedMinimumLabel({
-            approvedCount: event.approvedCount,
-            missingToMin: event.missingToMin,
-          })
+        ? missedMinimumLabel(event)
         : rating?.kind === "given"
-          ? [gatheredLabel(event.approvedCount), `tvoje ★ ${rating.stars}`]
-          : gatheredLabel(event.approvedCount),
+          ? [gatheredLabel(takenCount(event)), `tvoje ★ ${rating.stars}`]
+          : gatheredLabel(takenCount(event)),
     detail,
   ]
     .flat()
@@ -102,13 +102,14 @@ export function PastEventCard({
     .join(" · ")
 
   return (
-    <article className="relative flex items-center gap-3 rounded-2xl border border-card-border bg-card p-3 text-card-foreground has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring">
+    // isolate: the bookmark's z-1 stays inside the card, as in EventCard (review #730)
+    <article className="relative isolate flex items-center gap-3 rounded-2xl border border-card-border bg-card p-3 text-card-foreground has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring">
       <EventPhoto
         event={event}
         variant="past"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Title className="line-clamp-2 type-row-title">
+        <Title className={cn("line-clamp-2 type-row-title", save && "pr-9")}>
           {isLinked ? (
             <Link
               to={ROUTES.eventDetail}
@@ -121,18 +122,27 @@ export function PastEventCard({
             event.title
           )}
         </Title>
+        {/* the bookmark (#80, Figma Karta akce/Záložka): top right in the content, never on the
+            photo; after the title in the DOM, beside the link and not in it. Its negative margins
+            let the lines below start beside it, which leave it room on the right */}
+        {save ? (
+          <SaveEventToggle
+            {...save}
+            placement="card"
+            label={`Uložit akci ${event.title}`}
+            className={cn("order-first -mt-2 -mr-2 self-end", "-mb-9")}
+          />
+        ) : null}
         {/* above the title on screen, after it in the DOM, as on the event card (#348) */}
         <ActivityLine
           activity={event.activity}
-          className="order-first"
+          className={cn("order-first", save && "pr-9")}
         />
-        <time
-          dateTime={event.startsAt.toISOString()}
-          className="sr-only"
-        >
-          {formatEventStart(event.startsAt)}
-        </time>
-        <p className="truncate text-caption text-muted-foreground">{line}</p>
+        {/* the day once, for the eye and a screen reader alike (QA-16) */}
+        <p className="truncate text-caption text-muted-foreground">
+          <time dateTime={event.startsAt.toISOString()}>{formatEventDay(event.startsAt)}</time>
+          {` · ${where}`}
+        </p>
         {/* wraps as whole parts: „Ohodnotit“ beside „Sešli se 4 lidé“ on a phone moves to the
             next line instead of breaking the count in two or cutting it off (#370) */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">

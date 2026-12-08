@@ -17,7 +17,7 @@ const sent = {
   subject: "Přes svátky se nehraje",
   body: "Pauza do 6. 1.",
   createdAt: "2026-11-08T10:00:00Z",
-  sender: { id: "u-tomas", name: "Tomáš Dvořák" },
+  sender: { id: "u-tomas", nickname: "Tomáš Dvořák", fullName: null },
 }
 
 const answer = (remainingToday: number | null) => ({

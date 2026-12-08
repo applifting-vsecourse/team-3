@@ -17,6 +17,7 @@ import {
   AccountExportThrottlerGuard,
   CreateThrottlerGuard,
   PublicReadThrottlerGuard,
+  ReportThrottlerGuard,
   WriteThrottlerGuard,
 } from './rate-limit.guards';
 
@@ -87,6 +88,7 @@ const USER_THROTTLERS: unknown[] = [
   AccountExportThrottlerGuard,
   CreateThrottlerGuard,
   LocalityThrottlerGuard,
+  ReportThrottlerGuard,
 ];
 const THROTTLERS: unknown[] = [...USER_THROTTLERS, PublicReadThrottlerGuard];
 
@@ -191,6 +193,10 @@ describe('rate limits on the API', () => {
     ]);
     // the invite's link preview names the inviter, for crawlers (#475)
     expect(guardsOf(InvitesController, 'preview')).toEqual([
+      PublicReadThrottlerGuard,
+    ]);
+    // an event's link preview names a public event, for crawlers (#511)
+    expect(guardsOf(EventsController, 'preview')).toEqual([
       PublicReadThrottlerGuard,
     ]);
   });

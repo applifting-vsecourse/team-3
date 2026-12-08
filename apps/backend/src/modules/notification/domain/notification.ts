@@ -1,5 +1,14 @@
-/** A person an e-mail goes to. */
-export type Recipient = { id: string; name: string; email: string };
+import type { EmailPreferences } from './email-preferences';
+
+/**
+ * A person an e-mail goes to. Their e-mail settings (PO-13) decide which
+ * e-mails go; a missing one is on.
+ */
+export type Recipient = {
+  id: string;
+  name: string;
+  email: string;
+} & Partial<EmailPreferences>;
 
 /** What the e-mails about an event need to know of it. */
 export type NotifiedEvent = {
@@ -11,10 +20,14 @@ export type NotifiedEvent = {
   /** Why the organizer cancelled it; null when it isn't cancelled. */
   cancelReason: string | null;
   approvedCount: number;
+  /** People going outside the app (#556); they take places too. */
+  offAppCount: number;
   maxParticipants: number | null;
   organizerId: string;
   /** The organizer wants an e-mail for each sign-up to the open event (#86). */
   emailOnJoin: boolean;
+  /** With approval a freed place goes by the organizer's decision, not to who is first (#455). */
+  approvalMode?: 'open' | 'approval';
 };
 
 /** What the e-mail of a group announcement needs to know of it (#194). */
@@ -46,6 +59,11 @@ export type EventWhen = { startsAt: Date; endsAt: Date | null };
 export type EventChange = {
   when: { from: EventWhen; to: EventWhen } | null;
   place: { from: string; to: string } | null;
+  /**
+   * CZK per person (#543): 0 = free, null = not given. Those signed up pay it,
+   * so it is their news like the time and the place; the level is not.
+   */
+  price: { from: number | null; to: number | null } | null;
 };
 
 /**
@@ -76,10 +94,31 @@ export type Notification =
       userIds: string[];
       outcome: 'approved' | 'rejected' | 'expired';
     }
-  /** Everyone with a place or a request hears the time or the place changed. */
-  | { type: 'event-changed'; eventId: string; change: EventChange }
-  /** Everyone with a place or a request hears the event is cancelled, and why. */
-  | { type: 'event-cancelled'; eventId: string }
+  /**
+   * Everyone with a place or a request hears the time or the place changed.
+   * `byUserId`: who changed it; never told of it themselves, and the
+   * organizer is told when it was someone else (a group's admin, the
+   * superadmin; QA-A177).
+   */
+  | {
+      type: 'event-changed';
+      eventId: string;
+      change: EventChange;
+      byUserId?: string;
+    }
+  /**
+   * Everyone with a place or a request hears the event is cancelled, and why.
+   * `deactivatedGroupId`: cancelled with its group (B-051); the group's active
+   * members heard „Skupina už není aktivní“ by e-mail, so they get this one
+   * in the centre only (#463); so does the admin who deactivated it, who
+   * did it themselves. `byUserId` as at event-changed (QA-A177).
+   */
+  | {
+      type: 'event-cancelled';
+      eventId: string;
+      deactivatedGroupId?: string;
+      byUserId?: string;
+    }
   /**
    * The superadmin deactivated the event (#464, B-063): its organizer hears
    * why, by e-mail too; everyone with a place or a request only that it is
@@ -91,6 +130,14 @@ export type Notification =
   | { type: 'participant-joined'; eventId: string; participantId: string }
   /** The organizer hears a participant gave up their place. */
   | { type: 'participant-left'; eventId: string; participantId: string }
+  /** A participant hears who manages the event removed them (#60, US-12). */
+  | { type: 'participant-removed'; eventId: string; participantId: string }
+  /**
+   * Everyone waiting for a place on the full event hears one is free (PO-08,
+   * #547): a participant left or the maximum went up. Whoever joins first
+   * has it; nothing is reserved, so the event is never overbooked.
+   */
+  | { type: 'place-freed'; eventId: string }
   /** Every active member of the group hears what its admin announced (#194). */
   | { type: 'group-announcement'; announcementId: string }
   /** Every approved participant hears what the organizer wrote them (#176). */
@@ -111,8 +158,31 @@ export type Notification =
       type: 'group-request-decided';
       groupId: string;
       userId: string;
-      outcome: 'approved' | 'rejected' | 'admin';
+      /** `ended`: the group was deactivated with the request waiting (QA-A097). */
+      outcome: 'approved' | 'rejected' | 'admin' | 'ended';
     }
+  /**
+   * A member hears an admin removed them from the group, or blocked them —
+   * a member or an applicant (#63). In the centre and by e-mail, which no
+   * switch turns off (decided 4. 12., as `group-deactivated`).
+   */
+  | {
+      type: 'group-member-removed';
+      groupId: string;
+      userId: string;
+      outcome: 'removed' | 'blocked';
+    }
+  /**
+   * Every active member hears the group is no longer active (#463, B-051,
+   * Figma E-01 type 10), except `byUserId`, the admin who deactivated it or
+   * the only admin who deleted their account (#64).
+   */
+  | { type: 'group-deactivated'; groupId: string; byUserId: string }
+  /**
+   * The group's admins hear someone joined through the admins' invite link (#352): nobody
+   * approved them, so this is how the admins learn who is new. In the centre only.
+   */
+  | { type: 'group-invite-joined'; groupId: string; userId: string }
   /** Somebody asks to be friends (#307, #86); a request sent again too. */
   | { type: 'friend-request'; fromId: string; toId: string }
   /** The one asked accepted: `fromId` accepted the request of `toId`. */
@@ -122,14 +192,15 @@ export type Notification =
   /** The participants hear the organizer rated them for the first time (PO 26. 11.). */
   | { type: 'participant-rated'; eventId: string; participantIds: string[] }
   /**
-   * `fromId` signed up through the invite link of `toId` (#406), told once; `befriended`
-   * when they also took „Přidat do přátel“ in the onboarding.
+   * `fromId` signed up through the invite link of `toId` (#406), told once. `friendship`
+   * (#554): `requested` when the onboarding's last step sent them a request, which waits for
+   * `toId`; `friends` when it accepted the request `toId` had sent first; null for „Teď ne“.
    */
   | {
       type: 'friend-invite-joined';
       fromId: string;
       toId: string;
-      befriended: boolean;
+      friendship: 'requested' | 'friends' | null;
     };
 
 /** What a group's admins and applicants hear about requests to join it (#86). */
@@ -140,6 +211,18 @@ export type GroupRequestNotification = Extract<
 
 /** What the e-mails about a request to join a group need to know of the group. */
 export type NotifiedGroup = { id: string; name: string };
+
+/** An admin removed or blocked a member (#63): in the centre and by e-mail, no switch turns it off. */
+export type GroupMemberRemovedNotification = Extract<
+  Notification,
+  { type: 'group-member-removed' }
+>;
+
+/** Someone joined through the invite link (#352): to the admins, in the centre only. */
+export type GroupInviteJoinedNotification = Extract<
+  Notification,
+  { type: 'group-invite-joined' }
+>;
 
 /** Ratings (PO 26. 11.): in the centre only, no e-mail. */
 export type RatingNotification = Extract<
@@ -164,6 +247,9 @@ export type EventNotification = Exclude<
   Notification,
   | { type: 'group-announcement' }
   | { type: 'event-message' }
+  | { type: 'group-deactivated' }
+  | GroupMemberRemovedNotification
+  | GroupInviteJoinedNotification
   | GroupRequestNotification
   | FriendNotification
   | RatingNotification

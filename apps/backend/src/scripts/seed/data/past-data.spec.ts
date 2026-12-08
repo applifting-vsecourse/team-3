@@ -139,6 +139,7 @@ describe('generated past events (#181)', () => {
               startsAt: row.startsAt,
               minParticipants: event.minParticipants,
               approvedCount: event.participantKeys.length,
+              offAppCount: 0,
               endsAt: row.endsAt,
               organizerUserId: event.organizerKey,
               raterId: event.organizerKey,

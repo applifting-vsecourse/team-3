@@ -1,9 +1,17 @@
+import type {
+  GroupAnnouncement,
+  GroupAnnouncements,
+} from '@/modules/group/domain/announcement';
+import type { GroupDetail } from '@/modules/group/domain/group';
+import type { GroupMembers } from '@/modules/group/domain/membership';
 import { GroupsService } from '@/modules/group/services/groups.service';
 import {
   ImageUpload,
   uploadedBytes,
   type UploadedImageFile,
 } from '@/modules/image/controllers/image-upload';
+import { peopleIds } from '@/modules/person/domain/person-name';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { OptionalUser } from '@/shared/auth/decorators/optional-user.decorator';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
@@ -65,14 +73,64 @@ import { ListGroupsQueryDto } from './dto/list-groups.query.dto';
   }),
 )
 export class GroupsController {
-  constructor(private readonly groupsService: GroupsService) {}
+  constructor(
+    private readonly groupsService: GroupsService,
+    private readonly personNames: PersonNameService,
+  ) {}
+
+  /** #346: the group page with its admins named as the viewer may see them. */
+  private async detailResponse(
+    group: GroupDetail,
+    viewerId: string | null,
+  ): Promise<GroupDetailResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      peopleIds(group.admins),
+    );
+    return GroupDetailResponseDto.fromDetail(group, close);
+  }
+
+  /** #346: an admin sees the full names of the members and applicants. */
+  private async membersResponse(
+    members: GroupMembers,
+    viewerId: string,
+  ): Promise<GroupMembersResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      [...members.requests, ...members.members, ...members.blocked].map(
+        (entry) => entry.userId,
+      ),
+    );
+    return GroupMembersResponseDto.fromDomain(members, close);
+  }
+
+  private async announcementsResponse(
+    announcements: GroupAnnouncements,
+    viewerId: string,
+  ): Promise<GroupAnnouncementsResponseDto> {
+    const close = await this.personNames.closeTo(
+      viewerId,
+      peopleIds(announcements.announcements.map((a) => a.sender)),
+    );
+    return GroupAnnouncementsResponseDto.fromDomain(announcements, close);
+  }
+
+  private async announcementResponse(
+    announcement: GroupAnnouncement,
+    viewerId: string,
+  ): Promise<GroupAnnouncementDto> {
+    const close = await this.personNames.closeTo(viewerId, [
+      announcement.sender.id,
+    ]);
+    return GroupAnnouncementDto.fromDomain(announcement, close);
+  }
 
   @Get()
   @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
   @ApiCookieAuth()
   @ApiOperation({
     summary:
-      'Active public and closed groups, by name, at most 200; a signed-in viewer also gets their own membership on each (QA-05)',
+      'Active public and closed groups that recruit (#606), by name, at most 200; a signed-in viewer also gets their own membership on each (QA-05)',
   })
   @ApiResponse({ status: 200, type: [GroupResponseDto] })
   @ApiResponse({ status: 400, description: 'Invalid filter' })
@@ -85,7 +143,31 @@ export class GroupsController {
         localityId: query.localityId,
         activityIds: query.activityId,
         categoryIds: query.categoryId,
+        q: query.q,
+        upcoming: query.upcoming,
       },
+      viewer?.id ?? null,
+    );
+    return groups.map(GroupResponseDto.fromDomain);
+  }
+
+  @Get(':id/similar')
+  @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Podobné skupiny on a group page (#361): up to 4 active groups of the same activity that recruit, the same locality first, then the nearest',
+    description:
+      'The same cards as the list, a signed-in viewer also gets their own membership on each. The group itself is never in it; an empty array when there is none.',
+  })
+  @ApiResponse({ status: 200, type: [GroupResponseDto] })
+  @ApiResponse({ status: 404, description: 'No such group' })
+  async similar(
+    @Param('id') id: string,
+    @OptionalUser() viewer: Identity | null,
+  ): Promise<GroupResponseDto[]> {
+    const groups = await this.groupsService.getSimilarGroups(
+      id,
       viewer?.id ?? null,
     );
     return groups.map(GroupResponseDto.fromDomain);
@@ -103,8 +185,9 @@ export class GroupsController {
     @Param('id') id: string,
     @OptionalUser() viewer: Identity | null,
   ): Promise<GroupDetailResponseDto> {
-    return GroupDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.groupsService.getGroup(id, viewer?.id ?? null),
+      viewer?.id ?? null,
     );
   }
 
@@ -134,7 +217,7 @@ export class GroupsController {
       },
       user.id,
     );
-    return GroupDetailResponseDto.fromDomain(group);
+    return this.detailResponse(group, user.id);
   }
 
   @Patch(':id')
@@ -146,14 +229,23 @@ export class GroupsController {
   @ApiResponse({ status: 401, description: 'Not signed in' })
   @ApiResponse({ status: 403, description: 'Not an admin of the group' })
   @ApiResponse({ status: 404, description: 'No such group' })
-  @ApiResponse({ status: 409, description: 'GROUP_INACTIVE' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'GROUP_INACTIVE, or GROUP_CHANGED_MEANWHILE (saved by another admin since expectedUpdatedAt, QA-A434)',
+  })
   async update(
     @Param('id') id: string,
-    @Body() body: UpdateGroupDto,
+    @Body() { expectedUpdatedAt, ...body }: UpdateGroupDto,
     @User() user: Identity,
   ): Promise<GroupDetailResponseDto> {
-    const group = await this.groupsService.updateGroup(id, body, user.id);
-    return GroupDetailResponseDto.fromDomain(group);
+    const group = await this.groupsService.updateGroup(
+      id,
+      body,
+      user.id,
+      expectedUpdatedAt ? new Date(expectedUpdatedAt) : undefined,
+    );
+    return this.detailResponse(group, user.id);
   }
 
   @Put(':id/image')
@@ -184,8 +276,9 @@ export class GroupsController {
     @UploadedFile() file: UploadedImageFile | undefined,
     @User() user: Identity,
   ): Promise<GroupDetailResponseDto> {
-    return GroupDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.groupsService.setGroupImage(id, user.id, uploadedBytes(file)),
+      user.id,
     );
   }
 
@@ -209,8 +302,9 @@ export class GroupsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<GroupDetailResponseDto> {
-    return GroupDetailResponseDto.fromDomain(
+    return this.detailResponse(
       await this.groupsService.setGroupImage(id, user.id, null),
+      user.id,
     );
   }
 
@@ -240,7 +334,7 @@ export class GroupsController {
   @ApiResponse({
     status: 409,
     description:
-      'GROUP_INACTIVE, or MEMBERSHIP_CHANGED (rare: a second join at the same moment lost, and the membership went again before it could be read; try again). A second join that loses the race otherwise answers 200 like the first (S-3)',
+      'GROUP_INACTIVE, GROUP_NOT_RECRUITING (#606: the group paused recruiting and the user is neither in nor waiting), or MEMBERSHIP_CHANGED (rare: a second join at the same moment lost, and the membership went again before it could be read; try again). A second join that loses the race otherwise answers 200 like the first (S-3)',
   })
   async join(
     @Param('id') id: string,
@@ -271,7 +365,8 @@ export class GroupsController {
   @UseGuards(AuthenticatedUserGuard)
   @ApiCookieAuth()
   @ApiOperation({
-    summary: 'Pending requests and active members; only an admin of the group',
+    summary:
+      'Pending requests, active members and blocked users (#63); only an admin of the group',
   })
   @ApiResponse({ status: 200, type: GroupMembersResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })
@@ -281,8 +376,9 @@ export class GroupsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<GroupMembersResponseDto> {
-    return GroupMembersResponseDto.fromDomain(
+    return this.membersResponse(
       await this.groupsService.getMembers(id, user.id),
+      user.id,
     );
   }
 
@@ -331,6 +427,73 @@ export class GroupsController {
     await this.groupsService.transferAdmin(id, user.id, userId);
   }
 
+  @Post(':id/members/:userId/remove')
+  @HttpCode(204)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Remove an active member (#63): they give up the group’s upcoming members-only events and may join again',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, description: 'Not an admin of the group' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'NOT_REMOVABLE: not an active member (an admin, a request, a block, oneself, or left meanwhile); GROUP_INACTIVE',
+  })
+  async removeMember(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @User() user: Identity,
+  ): Promise<void> {
+    await this.groupsService.removeMember(id, user.id, userId);
+  }
+
+  @Post(':id/members/:userId/block')
+  @HttpCode(204)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary:
+      'Block an active member or an applicant (#63): they give up and no longer see any of the group’s events, and can’t join again until unblocked',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, description: 'Not an admin of the group' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'NOT_BLOCKABLE: an admin, oneself, blocked already, or not in the group (any more); GROUP_INACTIVE',
+  })
+  async blockMember(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @User() user: Identity,
+  ): Promise<void> {
+    await this.groupsService.blockMember(id, user.id, userId);
+  }
+
+  @Post(':id/members/:userId/unblock')
+  @HttpCode(204)
+  @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
+  @ApiCookieAuth()
+  @ApiOperation({
+    summary: 'Unblock a user (#63): the block goes, they may join or ask again',
+  })
+  @ApiResponse({ status: 204 })
+  @ApiResponse({ status: 403, description: 'Not an admin of the group' })
+  @ApiResponse({
+    status: 409,
+    description: 'NOT_BLOCKED: not blocked (any more); GROUP_INACTIVE',
+  })
+  async unblockMember(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @User() user: Identity,
+  ): Promise<void> {
+    await this.groupsService.unblockMember(id, user.id, userId);
+  }
+
   @Post(':id/requests/:userId/reject')
   @HttpCode(204)
   @UseGuards(AuthenticatedUserGuard, WriteThrottlerGuard)
@@ -372,8 +535,9 @@ export class GroupsController {
     @Param('id') id: string,
     @User() user: Identity,
   ): Promise<GroupAnnouncementsResponseDto> {
-    return GroupAnnouncementsResponseDto.fromDomain(
+    return this.announcementsResponse(
       await this.groupsService.getAnnouncements(id, user.id),
+      user.id,
     );
   }
 
@@ -402,11 +566,12 @@ export class GroupsController {
     @Body() body: CreateGroupAnnouncementDto,
     @User() user: Identity,
   ): Promise<GroupAnnouncementDto> {
-    return GroupAnnouncementDto.fromDomain(
+    return this.announcementResponse(
       await this.groupsService.sendAnnouncement(id, user.id, {
         subject: body.subject,
         body: body.body,
       }),
+      user.id,
     );
   }
 

@@ -24,6 +24,53 @@ export function imageProblem(file: Pick<File, "type" | "size">): string | null {
   return null
 }
 
+/** The longer edge a photo is shrunk to in the browser before the upload (QA-A193). */
+export const IMAGE_SHRINK_EDGE = 2400
+
+/**
+ * A phone's photo as the upload takes it (QA-A193): a 48–50 Mpx picture of 8–15 MB is shrunk
+ * here to 2400 px on its longer edge (JPEG 0.85, a PNG or WebP as WebP), as Luma does, instead of „Nahraj nejvýš 5 MB“
+ * the user has nothing on the phone to act on. The server still resizes to 1600 px and keeps its
+ * own limits. The file as it was where the browser can't do it (no createImageBitmap or canvas),
+ * for a type that isn't a picture, and for one already small enough.
+ */
+export async function prepareImage(file: File): Promise<File> {
+  if (!(IMAGE_TYPES as readonly string[]).includes(file.type)) return file
+  if (typeof createImageBitmap !== "function") return file
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" })
+    const longer = Math.max(bitmap.width, bitmap.height)
+    const scale = Math.min(1, IMAGE_SHRINK_EDGE / longer)
+    if (scale === 1 && file.size <= IMAGE_MAX_BYTES) {
+      bitmap.close()
+      return file
+    }
+    const canvas = document.createElement("canvas")
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    const context = canvas.getContext("2d")
+    if (!context) {
+      bitmap.close()
+      return file
+    }
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close()
+    // a PNG or WebP may be transparent (a poster, a group's logo): WebP keeps that, JPEG would
+    // paint it black (review #704); a browser that can't encode WebP gives PNG, named so
+    const type = file.type === "image/jpeg" ? "image/jpeg" : "image/webp"
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.85))
+    if (!blob) return file
+    const extension = { "image/jpeg": "jpg", "image/webp": "webp", "image/png": "png" }[blob.type]
+    if (!extension) return file
+    return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.${extension}`, {
+      type: blob.type,
+    })
+  } catch {
+    // a picture the browser can't decode: the API says why
+    return file
+  }
+}
+
 /** Where the API serves an uploaded image (GET /api/images/:key). */
 export const imageUrl = (key: string): string =>
   `${env.VITE_API_URL.replace(/\/$/, "")}/images/${encodeURIComponent(key)}`
@@ -54,6 +101,12 @@ export function photoOf(item: {
   return activityPhoto(item.activity.slug)
 }
 
+/**
+ * An upload on a slow phone connection takes longer than the API's usual 10 s, and the server
+ * still resizes the picture after it arrives (QA-A192): 2 minutes before giving up.
+ */
+export const UPLOAD_TIMEOUT_MS = 120_000
+
 /** What a form wants done with the event's or the group's own image after saving it. */
 export type ImageChange = { kind: "keep" } | { kind: "set"; file: File } | { kind: "remove" }
 
@@ -66,7 +119,7 @@ export async function sendImageChange(path: string, change: ImageChange): Promis
     case "set": {
       const body = new FormData()
       body.append("image", change.file)
-      return api.put(path, { body }).json()
+      return api.put(path, { body, timeout: UPLOAD_TIMEOUT_MS }).json()
     }
     case "remove":
       return api.delete(path).json()

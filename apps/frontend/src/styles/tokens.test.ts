@@ -92,8 +92,10 @@ const EDGE_PAIRS: [string, string][] = [
   ["full", "card"], // full bar covers the whole track
   ["hero", "background"], // bottom edge of the band, „Jak to funguje“, „Nic pro tebe?“
   ["tile-on-hero", "hero"], // activity tile on the band
+  ["hero", "card"], // the highlighted item of a menu (dropdown) is the dark band colour
   ["avatar-self", "card"],
-  ["foreground", "card"], // full rating star
+  ["foreground", "card"], // outline of a full rating star: the lime fill alone is 1.1:1 (#597)
+  ["foreground", "background"],
   ["ring", "background"], // focus ring
   ["ring", "card"],
   ["ring", "muted"], // a focused chip, row or tile on a quiet surface
@@ -225,6 +227,14 @@ describe("light mode only", () => {
       .map((tag) => /\bcontent=["']([^"']*)["']/i.exec(tag)?.[1]?.toLowerCase())
     expect(colors).toEqual([tokens.hero])
     expect(html).not.toMatch(/prefers-color-scheme/i)
+  })
+
+  // QA-A037, Figma X-01: the static mark shown before the JavaScript arrives is the logo's colours
+  it("index.html's loading screen is the page's --background and the mark's --logo-dot, --logo-dot-stroke", () => {
+    const html = readFileSync(resolve(process.cwd(), "index.html"), "utf8").toLowerCase()
+    expect(html).toMatch(new RegExp(`body \\{[^}]*background: ${tokens.background};`))
+    expect(html).toContain(`fill="${tokens.primary}"`)
+    expect(html).toContain(`stroke="${tokens.foreground}"`)
   })
 })
 

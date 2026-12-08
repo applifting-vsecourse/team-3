@@ -1,3 +1,4 @@
+import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import { compareCzech } from '@/shared/text/czech-order';
 
 export const GROUP_TYPES = ['public', 'closed'] as const;
@@ -22,6 +23,10 @@ export type GroupFilters = {
   /** Activities and whole categories add up (OR). */
   activityIds?: string[];
   categoryIds?: string[];
+  /** Words in the name or the description, ignoring case and diacritics; all of them (#535). */
+  q?: string;
+  /** Only groups with an upcoming published event, members-only too (#535). */
+  upcoming?: boolean;
 };
 
 /** A group as listed on /skupiny. */
@@ -45,6 +50,8 @@ export type GroupSummary = {
    * členem“ instead of inviting them in; absent or null for a visitor.
    */
   viewerMembership?: Membership | null;
+  /** „Nenabíráme nové členy“ (#606): no new member or request until an admin turns it off. */
+  recruitingPaused: boolean;
 };
 
 /**
@@ -56,11 +63,13 @@ export type RecruitingGroup = GroupSummary & { nextEventAt: Date };
 /** A group on its own page. */
 export type GroupDetail = GroupSummary & {
   description: string | null;
-  status: 'active' | 'inactive';
+  status: 'active' | 'inactive' | 'hidden';
   /** Active admins, first appointed first. */
-  admins: { id: string; name: string }[];
+  admins: PersonNameRow[];
   /** The signed-in viewer's own membership; null for a visitor or a non-member. */
   viewerMembership: Membership | null;
+  /** When it was last saved; the edit form sends it back (QA-A434). */
+  updatedAt?: Date;
 };
 
 /** What the founder fills in (D-06) and an admin can change later (D-07). */
@@ -71,6 +80,9 @@ export type GroupInput = {
   localityId: string;
   type: GroupType;
 };
+
+/** What an admin can change: the form's fields, and the pause of recruiting (#606). */
+export type GroupPatch = Partial<GroupInput> & { recruitingPaused?: boolean };
 
 /** A group on „Moje“ (B-056): my own membership comes with it. */
 export type MyGroup = GroupSummary & {

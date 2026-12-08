@@ -2,10 +2,12 @@ import {
   decideConfirmation,
   DELETE_CONFIRMATION_PHRASE,
   groupsRunAlone,
+  isSessionStale,
   ORGANIZER_DELETED_CANCEL_REASON,
   type DeletionRefusal,
 } from '@/modules/account/domain/account-deletion';
 import {
+  exportPeopleIds,
   toAccountExport,
   type AccountExport,
 } from '@/modules/account/domain/account-export';
@@ -13,6 +15,7 @@ import { AccountRepository } from '@/modules/account/repositories/account.reposi
 import { EventsService } from '@/modules/event/services/events.service';
 import { GroupsService } from '@/modules/group/services/groups.service';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import {
   BetterAuth,
   InjectBetterAuth,
@@ -39,7 +42,21 @@ export type AccountSummary = {
   groupsRunAlone: { id: string; name: string }[];
   /** the person's events that will be cancelled */
   upcomingOrganizedCount: number;
+  /**
+   * Without a password and signed in too long ago: the dialog offers signing
+   * in again with Google instead of the phrase it would refuse (QA-A246).
+   */
+  needsReauthentication: boolean;
 };
+
+type SessionRequest = Request & {
+  session?: { session?: { createdAt?: unknown } };
+};
+
+const sessionCreatedAt = (request: SessionRequest): Date =>
+  new Date(
+    (request.session?.session?.createdAt as string | Date | undefined) ?? 0,
+  );
 
 /** Shown at the field in the dialog (the frontend maps the code to it). */
 const REFUSALS: Record<
@@ -80,10 +97,15 @@ export class AccountService {
     private readonly groups: GroupsService,
     private readonly notifications: NotificationService,
     @InjectBetterAuth private readonly betterAuth: BetterAuth,
+    private readonly personNames: PersonNameService,
   ) {}
 
   /** What the deletion dialog says will happen, before anything does. */
-  async summary(userId: string, now = new Date()): Promise<AccountSummary> {
+  async summary(
+    userId: string,
+    request: SessionRequest,
+    now = new Date(),
+  ): Promise<AccountSummary> {
     const account = await this.repository.findAccount(userId);
     if (!account) throw new UnauthorizedException();
     const [memberships, upcomingOrganizedCount] = await Promise.all([
@@ -95,13 +117,22 @@ export class AccountService {
       confirmationPhrase: DELETE_CONFIRMATION_PHRASE,
       groupsRunAlone: groupsRunAlone(memberships),
       upcomingOrganizedCount,
+      needsReauthentication:
+        !account.hasPassword &&
+        isSessionStale({
+          sessionCreatedAt: sessionCreatedAt(request),
+          now,
+          freshAgeSeconds: await sessionFreshAgeSeconds(this.betterAuth),
+        }),
     };
   }
 
   async export(userId: string, now = new Date()): Promise<AccountExport> {
     const rows = await this.repository.exportRows(userId);
     if (!rows) throw new UnauthorizedException();
-    return toAccountExport(userId, rows, now);
+    // #346: the others by the full name only where the app shows it to me
+    const close = await this.personNames.closeTo(userId, exportPeopleIds(rows));
+    return toAccountExport(userId, rows, now, close);
   }
 
   /**
@@ -116,12 +147,13 @@ export class AccountService {
    *    step 1 are cancelled already, so nobody hears of one twice;
    * 3. the account is anonymized and signed out everywhere, in one
    *    transaction (AccountRepository.deleteAccount);
-   * 4. organizers of events they had a place at hear they left.
+   * 4. organizers of events they had a place at hear they left, and the
+   *    waitlists of those events hear a place is free.
    */
   async delete(
     userId: string,
     input: { password?: string; confirmation?: string },
-    request: Request & { session?: { session?: { createdAt?: unknown } } },
+    request: SessionRequest,
     now = new Date(),
   ): Promise<void> {
     const account = await this.repository.findAccount(userId);
@@ -131,9 +163,7 @@ export class AccountService {
       hasPassword: account.hasPassword,
       password: input.password,
       confirmation: input.confirmation,
-      sessionCreatedAt: new Date(
-        (request.session?.session?.createdAt as string | Date | undefined) ?? 0,
-      ),
+      sessionCreatedAt: sessionCreatedAt(request),
       now,
       freshAgeSeconds: account.hasPassword
         ? 0
@@ -154,7 +184,7 @@ export class AccountService {
     for (const group of groupsRunAlone(
       await this.repository.findAdminMemberships(userId),
     )) {
-      await this.groups.deactivateAndNotify(group.id, now);
+      await this.groups.deactivateAndNotify(group.id, now, userId);
     }
     await this.events.cancelOrganizedEvents(
       userId,
@@ -165,17 +195,26 @@ export class AccountService {
     // deleted meanwhile, e.g. in another tab: the session is gone either way
     if (freed === null) throw new UnauthorizedException();
     for (const eventId of freed) {
-      try {
-        this.notifications.notify({
-          type: 'participant-left',
-          eventId,
-          participantId: userId,
-        });
-      } catch (error) {
-        this.logger.warn(
-          `participant-left for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
-        );
-      }
+      this.scheduleSafely(
+        { type: 'participant-left', eventId, participantId: userId },
+        eventId,
+      );
+      // the waitlist hears of the place, as after leaving the event (PO-08)
+      this.scheduleSafely({ type: 'place-freed', eventId }, eventId);
+    }
+  }
+
+  /** A failure to schedule neither fails the deletion nor stops the rest. */
+  private scheduleSafely(
+    notification: Parameters<NotificationService['notify']>[0],
+    eventId: string,
+  ): void {
+    try {
+      this.notifications.notify(notification);
+    } catch (error) {
+      this.logger.warn(
+        `${notification.type} for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
+      );
     }
   }
 }

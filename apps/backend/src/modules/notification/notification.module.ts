@@ -1,17 +1,22 @@
 import { MailModule } from '@/core/email/mail.module';
 import { PrismaModule } from '@/core/prisma/prisma.module';
+import { PersonModule } from '@/modules/person/person.module';
 import { AuthModule } from '@/shared/auth/auth.module';
 import { Module } from '@nestjs/common';
 import { NotificationsController } from './controllers/notifications.controller';
 import { EventReminderRepository } from './repositories/event-reminder.repository';
 import { ExpiredRequestRepository } from './repositories/expired-request.repository';
 import { NotificationCenterRepository } from './repositories/notification-center.repository';
+import { NotificationCleanupRepository } from './repositories/notification-cleanup.repository';
 import { NotificationRepository } from './repositories/notification.repository';
+import { PromotionNotificationRepository } from './repositories/promotion-notification.repository';
 import { RatingInvitationRepository } from './repositories/rating-invitation.repository';
 import { EventReminderService } from './services/event-reminder.service';
 import { ExpiredRequestService } from './services/expired-request.service';
 import { NotificationCenterService } from './services/notification-center.service';
+import { NotificationCleanupService } from './services/notification-cleanup.service';
 import { NotificationService } from './services/notification.service';
+import { PromotionNotificationService } from './services/promotion-notification.service';
 import { RatingInvitationService } from './services/rating-invitation.service';
 
 /**
@@ -21,11 +26,14 @@ import { RatingInvitationService } from './services/rating-invitation.service';
 @Module({
   // MailModule: the shared `EmailService`, the same transport as the account e-mails
   // AuthModule: the session guards of the centre's API
-  imports: [PrismaModule, MailModule, AuthModule],
+  // PersonModule: full name or nickname by who reads it (#346)
+  imports: [PrismaModule, MailModule, AuthModule, PersonModule],
   controllers: [NotificationsController],
   providers: [
     NotificationCenterService,
     NotificationCenterRepository,
+    NotificationCleanupService,
+    NotificationCleanupRepository,
     NotificationService,
     NotificationRepository,
     RatingInvitationService,
@@ -34,7 +42,10 @@ import { RatingInvitationService } from './services/rating-invitation.service';
     EventReminderRepository,
     ExpiredRequestService,
     ExpiredRequestRepository,
+    PromotionNotificationService,
+    PromotionNotificationRepository,
   ],
-  exports: [NotificationService],
+  // PromotionNotificationService: premium starts it right after a promotion (#104)
+  exports: [NotificationService, PromotionNotificationService],
 })
 export class NotificationModule {}

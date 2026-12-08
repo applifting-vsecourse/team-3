@@ -4,12 +4,16 @@ import { Identity } from '@/shared/auth/domain/identity';
 import { AuthenticatedUserGuard } from '@/shared/auth/guards/authenticated-user.guard';
 import { WriteThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   UseGuards,
+  UsePipes,
+  ValidationPipe,
 } from '@nestjs/common';
 import {
   ApiCookieAuth,
@@ -17,6 +21,10 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import {
+  EmailPreferencesResponseDto,
+  UpdateEmailPreferencesDto,
+} from './dto/email-preferences.dto';
 import {
   MarkAllReadResponseDto,
   NotificationListResponseDto,
@@ -50,6 +58,43 @@ export class NotificationsController {
   @ApiResponse({ status: 401, description: 'Not signed in' })
   async unreadCount(@User() user: Identity): Promise<UnreadCountResponseDto> {
     return { count: await this.centre.unreadCount(user.id) };
+  }
+
+  @Get('email-preferences')
+  @ApiOperation({
+    summary:
+      'My e-mail settings (PO-13): one switch per group, all on by default',
+  })
+  @ApiResponse({ status: 200, type: EmailPreferencesResponseDto })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  emailPreferences(
+    @User() user: Identity,
+  ): Promise<EmailPreferencesResponseDto> {
+    return this.centre.emailPreferences(user.id);
+  }
+
+  @Patch('email-preferences')
+  @UseGuards(WriteThrottlerGuard)
+  // the app has no global pipe: without this the DTO would check nothing
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
+  @ApiOperation({
+    summary:
+      'Switch groups of e-mails on or off (PO-13); the upozornění in the centre always stay',
+  })
+  @ApiResponse({ status: 200, type: EmailPreferencesResponseDto })
+  @ApiResponse({ status: 400, description: 'A switch is not true or false' })
+  @ApiResponse({ status: 401, description: 'Not signed in' })
+  updateEmailPreferences(
+    @User() user: Identity,
+    @Body() body: UpdateEmailPreferencesDto,
+  ): Promise<EmailPreferencesResponseDto> {
+    return this.centre.updateEmailPreferences(user.id, body);
   }
 
   // before :id/read, so „read-all“ is never taken for an id

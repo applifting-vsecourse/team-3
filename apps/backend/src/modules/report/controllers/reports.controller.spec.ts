@@ -1,7 +1,7 @@
 import { ReportService } from '@/modules/report/services/report.service';
 import { Identity } from '@/shared/auth/domain/identity';
 import { VerifiedUserGuard } from '@/shared/auth/guards/verified-user.guard';
-import { WriteThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
+import { ReportThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
 import {
   ArgumentMetadata,
   BadRequestException,
@@ -24,10 +24,10 @@ jest.mock('@/shared/auth/providers/better-auth.provider', () => ({
 const user = new Identity('u1', 'eva@example.com', 'Eva', 'user');
 
 describe('ReportsController (#542)', () => {
-  it('only a signed-in, verified user reports, within the write limit', () => {
+  it('only a signed-in, verified user reports, within the report limit (QA-A232)', () => {
     expect(
       Reflect.getMetadata(GUARDS_METADATA, ReportsController.prototype.create),
-    ).toEqual([VerifiedUserGuard, WriteThrottlerGuard]);
+    ).toEqual([VerifiedUserGuard, ReportThrottlerGuard]);
   });
 
   it('reports as the signed-in user, without a note as null', async () => {
@@ -44,6 +44,25 @@ describe('ReportsController (#542)', () => {
       targetId: 'u2',
       reason: 'dangerous',
       note: null,
+    });
+  });
+
+  it('answers whether the reporter had reported it already (#67)', async () => {
+    const service = mock<ReportService>();
+    const controller = new ReportsController(service);
+    const body = {
+      targetType: 'group',
+      targetId: 'g1',
+      reason: 'spam',
+    } as const;
+
+    service.report.mockResolvedValueOnce('created');
+    await expect(controller.create(body, user)).resolves.toEqual({
+      hasOpenReport: false,
+    });
+    service.report.mockResolvedValueOnce('duplicate');
+    await expect(controller.create(body, user)).resolves.toEqual({
+      hasOpenReport: true,
     });
   });
 
@@ -66,6 +85,20 @@ describe('ReportsController (#542)', () => {
         await expect(
           pipe().transform({ ...valid, reason }, body),
         ).resolves.toMatchObject({ reason });
+      }
+    });
+
+    it('takes every target of „Nahlásit“ (#67)', async () => {
+      for (const targetType of [
+        'event',
+        'user',
+        'group',
+        'rating',
+        'participant_rating',
+      ]) {
+        await expect(
+          pipe().transform({ ...valid, targetType }, body),
+        ).resolves.toMatchObject({ targetType });
       }
     });
 
@@ -92,7 +125,10 @@ describe('ReportsController (#542)', () => {
     it.each([
       [{ ...valid, reason: 'fraud' }, 'Vyber důvod nahlášení.'],
       [{ ...valid, reason: undefined }, 'Vyber důvod nahlášení.'],
-      [{ ...valid, targetType: 'group' }, 'Nahlásit jde akci nebo uživatele.'],
+      [
+        { ...valid, targetType: 'message' },
+        'Nahlásit jde akci, uživatele, skupinu nebo hodnocení.',
+      ],
       [{ ...valid, targetId: '' }, 'Chybí, co nahlašuješ.'],
     ])('%j is 400', async (value, message) => {
       const error = await refusal(value);

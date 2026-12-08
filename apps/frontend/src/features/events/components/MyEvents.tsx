@@ -1,12 +1,13 @@
 import { useId, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { Info, RefreshCw } from "lucide-react"
+import { RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
 import type { MyEvent } from "@/features/events/api/eventSchemas"
+import { CardSave } from "@/features/events/components/CardSave"
 import { EventCard } from "@/features/events/components/EventCard"
 import { EventCardSkeleton } from "@/features/events/components/EventList"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
@@ -15,6 +16,7 @@ import {
   useGroupsEvents,
   useOrganizingEvents,
   usePastEvents,
+  useSavedEvents,
 } from "@/features/events/hooks/useMyEvents"
 import {
   attendingNumbers,
@@ -23,7 +25,9 @@ import {
   organizingNumbers,
   organizingRowTail,
   organizingStatus,
-  pendingRequestsSummary,
+  savedSections,
+  savedStatus,
+  waitlistNote,
 } from "@/features/events/lib/myEvents"
 import { canRateEvent, canRateParticipants } from "@/features/events/lib/rating"
 
@@ -42,15 +46,17 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   const { sections, isPending, error, retry } = useAttendingEvents(viewerId)
   // a section on its own: while it loads or when it fails, the rest of the tab stays
   const groupsEvents = useGroupsEvents(viewerId)
-  const fromGroups = groupsEvents.events ?? []
+  // one card in one place: waiting for a place, it is under „Čekám na místo“ (QA-A240)
+  const waitingIds = new Set(sections?.waitlisted.map(({ id }) => id))
+  const fromGroups = (groupsEvents.events ?? []).filter(({ id }) => !waitingIds.has(id))
   if (error) return <MyEventsError onRetry={retry} />
   if (isPending || !sections) return <MyEventsLoading />
 
-  const { pending, approved, cancelled } = sections
+  const { pending, approved, waitlisted, cancelled } = sections
   return (
     <div className="flex flex-col gap-6">
       {/* nothing to go to, even when cancelled events are left below (#183) */}
-      {pending.length + approved.length === 0 ? (
+      {pending.length + approved.length + waitlisted.length === 0 ? (
         // Hlas aplikace: where people are missing is where to go next
         <MyEventsEmpty>
           <p>Zatím nejdeš na žádnou akci. Mrkni, komu v okolí chybí lidé.</p>
@@ -80,6 +86,14 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
         <AttendingSection
           title={`Potvrzené (${approved.length})`}
           events={approved}
+        />
+      ) : null}
+      {waitlisted.length > 0 ? (
+        <AttendingSection
+          title={`Čekám na místo (${waitlisted.length})`}
+          // PO-08 (#547): first come, first served – and „plné“ only while they are (review #550)
+          note={waitlistNote(waitlisted)}
+          events={waitlisted}
         />
       ) : null}
       {groupsEvents.error ? (
@@ -116,9 +130,20 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
   )
 }
 
-function AttendingSection({ title, events }: { title: string; events: MyEvent[] }) {
+function AttendingSection({
+  title,
+  note,
+  events,
+}: {
+  title: string
+  note?: string
+  events: MyEvent[]
+}) {
   return (
-    <EventsSection title={title}>
+    <EventsSection
+      title={title}
+      note={note}
+    >
       {events.map((event) => (
         <li key={event.id}>
           <EventCard
@@ -218,16 +243,23 @@ function MyEventsEmpty({ children }: { children: ReactNode }) {
 
 /**
  * Pořádám (Figma C-02): the events I created and those of the groups I run
- * (#70), soonest first — Nadcházející, then Zrušené (decided 4. 11.). The
- * strip on top sums up the requests to decide; a card opens the event's
- * management. „Založit akci“ is the page's, in both tabs.
+ * (#70), soonest first — Nadcházející, then Zrušené (decided 4. 11.). A
+ * card opens the event's management; what needs the organizer is the page's
+ * „Vyžaduje pozornost“ above (#536), with the groups' requests too. „Založit akci“ is the page's, in both tabs.
  */
-export function OrganizingEvents({ viewerId }: { viewerId: string }) {
+export function OrganizingEvents({
+  viewerId,
+  attention,
+}: {
+  viewerId: string
+  /** „Vyžaduje pozornost“ (#536), shown once the events are in, above them or the empty state. */
+  attention?: ReactNode
+}) {
   const { events, sections, isPending, error, retry } = useOrganizingEvents(viewerId)
-  const summary = events ? pendingRequestsSummary(events) : null
 
   return (
     <div className="flex flex-col gap-6">
+      {events && !error ? attention : null}
       {error ? (
         <MyEventsError onRetry={retry} />
       ) : isPending || !events || !sections ? (
@@ -239,16 +271,6 @@ export function OrganizingEvents({ viewerId }: { viewerId: string }) {
         </MyEventsEmpty>
       ) : (
         <>
-          {summary ? (
-            <Alert
-              variant="info"
-              role="status"
-            >
-              <Info />
-              <AlertTitle>{summary.title}</AlertTitle>
-              <AlertDescription>{summary.events}</AlertDescription>
-            </Alert>
-          ) : null}
           <OrganizingSection
             title="Nadcházející"
             events={sections.upcoming}
@@ -326,7 +348,7 @@ export function PastEvents({ viewerId, now = new Date() }: { viewerId: string; n
   )
 }
 
-/** A section of Pořádám, left out while empty (C-02); a card opens the event's management. */
+/** A section of Pořádám, left out while empty (C-02); a card opens the event's detail, where its management is (#557). */
 function OrganizingSection({ title, events }: { title: string; events: MyEvent[] }) {
   if (events.length === 0) return null
   return (
@@ -340,11 +362,88 @@ function OrganizingSection({ title, events }: { title: string; events: MyEvent[]
             status={organizingStatus(event)}
             numbers={organizingNumbers(event)}
             rowTail={organizingRowTail(event)}
-            linkTo="manage"
             titleAs="h3"
           />
         </li>
       ))}
     </EventsSection>
+  )
+}
+
+/**
+ * Uložené (PO-07, #546): the events I saved for later, soonest first — a bookmark, not a place.
+ * A card opens the detail, where the event can be joined or taken out of Uložené. Past and
+ * cancelled ones stay below, the latest first, on the past card (#80, decided 7. 12., Figma C-08).
+ */
+export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; now?: Date }) {
+  const { events, isPending, error, retry } = useSavedEvents(viewerId)
+  if (error) return <MyEventsError onRetry={retry} />
+  if (isPending || !events) return <MyEventsLoading />
+  if (events.length === 0) {
+    return (
+      // Hlas aplikace: what would be here, and how it gets here
+      <MyEventsEmpty>
+        <p>
+          Zatím nemáš nic uloženého. Akci, o které přemýšlíš, si ulož ikonou záložky na kartě nebo
+          na detailu – místo tím nezabereš.
+        </p>
+        <Button
+          asChild
+          variant="outline"
+        >
+          <Link to={ROUTES.events}>Projít akce</Link>
+        </Button>
+      </MyEventsEmpty>
+    )
+  }
+  const { ahead, gone } = savedSections(events, now)
+  return (
+    <div className="flex flex-col gap-6">
+      {ahead.length > 0 ? (
+        <EventsSection title={`Uložené (${ahead.length})`}>
+          {ahead.map((event) => {
+            const status = savedStatus(event, now)
+            return (
+              <li key={event.id}>
+                <CardSave event={event}>
+                  {(save) => (
+                    <EventCard
+                      event={event}
+                      variant="responsive"
+                      isGroupShown
+                      status={status}
+                      // a badge about the user leaves „chybí N“ to the line (DESIGN.md)
+                      numbers={status ? attendingNumbers(event, now) : undefined}
+                      rowLead={status ? attendingRowLead(event, now) : undefined}
+                      titleAs="h3"
+                      save={save}
+                    />
+                  )}
+                </CardSave>
+              </li>
+            )
+          })}
+        </EventsSection>
+      ) : null}
+      {/* Figma C-08: the Proběhlá řádek card as in Proběhlé, without a rating – a bookmark
+          isn't a visit, there is nothing to rate */}
+      {gone.length > 0 ? (
+        <EventsSection title={`Proběhlé a zrušené (${gone.length})`}>
+          {gone.map((event) => (
+            <li key={event.id}>
+              <CardSave event={event}>
+                {(save) => (
+                  <PastEventCard
+                    event={event}
+                    now={now}
+                    save={save}
+                  />
+                )}
+              </CardSave>
+            </li>
+          ))}
+        </EventsSection>
+      ) : null}
+    </div>
   )
 }

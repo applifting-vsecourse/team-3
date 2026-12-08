@@ -1,4 +1,4 @@
-import { formatRange, formatWhen } from './format-when';
+import { formatRange, formatShortStart, formatWhen } from './format-when';
 
 describe('formatWhen', () => {
   it('is Prague time in summer (CEST)', () => {
@@ -38,6 +38,20 @@ describe('formatRange', () => {
     // 23:30 UTC is already the next day in Prague
     expect(formatRange(start, new Date('2026-10-24T23:30:00.000Z'))).toBe(
       'so 24. 10. 2026 v 18:00 až ne 25. 10. 2026 v 01:30',
+    );
+  });
+});
+
+describe('formatShortStart (#511)', () => {
+  it('„So 5. 12. · 17:00“ in Prague time, without the year', () => {
+    expect(formatShortStart(new Date('2026-12-05T16:00:00.000Z'))).toBe(
+      'So 5. 12. · 17:00',
+    );
+  });
+
+  it('is Prague time in summer too', () => {
+    expect(formatShortStart(new Date('2026-10-24T22:30:00.000Z'))).toBe(
+      'Ne 25. 10. · 00:30',
     );
   });
 });

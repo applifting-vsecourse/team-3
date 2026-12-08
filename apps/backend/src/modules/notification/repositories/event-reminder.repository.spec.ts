@@ -44,7 +44,7 @@ describe('event reminder persistence', () => {
     });
   });
 
-  it('reads approved participations with what decides deliverability, not the maximum', async () => {
+  it('reads approved participations with what decides deliverability', async () => {
     prisma.event.findUnique.mockResolvedValue(null);
     await repository.findEvent('event-1');
     const recipient = {
@@ -54,22 +54,42 @@ describe('event reminder persistence', () => {
         emailVerified: true,
         blockedAt: true,
         deletedAt: true,
+        emailReminders: true,
       },
     };
     const { select } = prisma.event.findUnique.mock.calls[0][0];
     expect(select).toEqual(
       expect.objectContaining({
         status: true,
+        // members-only events invite no friend; the maximum only shows the occupancy (#552)
+        visibility: true,
         minParticipants: true,
+        maxParticipants: true,
         organizer: recipient,
         participations: {
           where: { status: 'approved' },
           orderBy: { id: 'asc' },
-          select: { user: recipient },
+          select: { approvedAt: true, createdAt: true, user: recipient },
+        },
+        // the undecided requests, counted in the organizer's reminders (#465)
+        _count: {
+          select: { participations: { where: { status: 'pending' } } },
         },
       }),
     );
-    expect(select).not.toHaveProperty('maxParticipants');
+  });
+
+  it('returns the waiting requests as a count (#465)', async () => {
+    const event = reminderEvent();
+    prisma.event.findUnique.mockResolvedValue({
+      ...event,
+      pendingRequests: undefined,
+      _count: { participations: 3 },
+    } as never);
+    expect(await repository.findEvent('event-1')).toEqual({
+      ...event,
+      pendingRequests: 3,
+    });
   });
 
   it('claims the reminder in the shared send log under its own key and type', async () => {
@@ -83,7 +103,7 @@ describe('event reminder persistence', () => {
     expect(token).toEqual(expect.any(String));
     expect(prisma.notificationLog.createMany).toHaveBeenCalledWith({
       data: {
-        key: 'event-reminder:organizer-48h:event-1:organizer:2026-11-28T17:00:00.000Z',
+        key: 'event-reminder:organizer-48h:event-1:organizer:2026-11-28',
         type: 'event-reminder-organizer-48h',
         eventId: 'event-1',
         userId: 'organizer',

@@ -20,6 +20,12 @@ const stubDesktop = (isDesktop: boolean) =>
     removeEventListener: vi.fn(),
   }))
 
+/** The avatars under „Kdo jde“ / „Kdo byl“, not the breadcrumbs' list. */
+const participantsList = () =>
+  within(screen.getByRole("heading", { name: /^Kdo (jde|byl)/ }).closest("section")!).getByRole(
+    "list",
+  )
+
 describe("EventDetailView", () => {
   // the fixture's event is on 23. 10. 2026: render it before it starts, unless a test says
   // otherwise with `now`; a past event shows how it ended instead of the capacity (#61).
@@ -73,6 +79,57 @@ describe("EventDetailView", () => {
     expectValidDescriptionList(screen.getByText("Kdy").closest("dl")!)
   })
 
+  describe("people off the app (#556)", () => {
+    // 4 names on the list, the organizer counts 5 more of 12; the API's capacity counts them
+    const withOffApp = (overrides = {}) =>
+      anEventDetail({ offAppCount: 5, missingToMin: 0, freeSpots: 3, ...overrides })
+
+    it("the count includes them, and the bar and the list say why it is more than the names", async () => {
+      await renderWithRouter(<EventDetailView event={withOffApp()} />)
+
+      expect(screen.getByText("9 z 12, z toho 5 mimo aplikaci")).toBeInTheDocument()
+      expect(screen.getByText("3 volná místa")).toBeInTheDocument()
+      expect(screen.getByRole("heading", { name: "Kdo jde · 9 z 12" })).toBeInTheDocument()
+      // the names stay the people in the app; the rest have none
+      expect(within(participantsList()).getAllByRole("listitem")).toHaveLength(4)
+      expect(screen.getByText("+5 mimo aplikaci")).toBeInTheDocument()
+    })
+
+    it("without the names the count still says them apart", async () => {
+      await renderWithRouter(<EventDetailView event={withOffApp({ participants: null })} />)
+
+      expect(screen.getByRole("heading", { name: "Kdo jde · 9 z 12" })).toBeInTheDocument()
+      expect(screen.getByText("9 z 12, z toho 5 mimo aplikaci")).toBeInTheDocument()
+    })
+
+    it("only the organizer's people so far: nobody from the app to name", async () => {
+      await renderWithRouter(
+        <EventDetailView
+          event={withOffApp({
+            approvedCount: 0,
+            offAppCount: 2,
+            missingToMin: 2,
+            freeSpots: 10,
+            participants: [],
+          })}
+        />,
+      )
+
+      expect(screen.getByRole("heading", { name: "Kdo jde · 2 z 12" })).toBeInTheDocument()
+      expect(
+        screen.getByText("Z aplikace zatím nikdo nejde, mimo aplikaci jdou 2 lidi."),
+      ).toBeInTheDocument()
+      expect(screen.queryByText("Zatím se nikdo nepřihlásil.")).not.toBeInTheDocument()
+    })
+
+    it("a past event says everyone who came", async () => {
+      vi.setSystemTime(afterEnd)
+      await renderWithRouter(<EventDetailView event={withOffApp({ approvedCount: 1 })} />)
+
+      expect(screen.getByText("Sešlo se 6 lidí")).toBeInTheDocument()
+    })
+  })
+
   it("the organizer's own image is the detail's photo (#77)", async () => {
     const { container } = await renderWithRouter(
       <EventDetailView event={anEventDetail({ imageKey: "k-plakat" })} />,
@@ -99,10 +156,10 @@ describe("EventDetailView", () => {
     await renderWithRouter(<EventDetailView event={anEventDetail()} />)
 
     expect(screen.getByRole("heading", { name: "Kdo jde · 4 z 12" })).toBeInTheDocument()
-    const list = screen.getByRole("list")
+    const list = participantsList()
     expect(within(list).getAllByRole("listitem")).toHaveLength(4)
     // each avatar opens that person's public profile (#179)
-    expect(within(list).getByRole("link", { name: "Jana Svobodová" })).toHaveAttribute(
+    expect(within(list).getByRole("link", { name: "Jana S. (Jana Svobodová)" })).toHaveAttribute(
       "href",
       "/uzivatele/u2",
     )
@@ -121,7 +178,7 @@ describe("EventDetailView", () => {
 
       expect(screen.getByText(label)).toBeInTheDocument()
       expect(screen.getByRole("heading", { name: /^Kdo jde · \d+ z 12$/ })).toBeInTheDocument()
-      expect(screen.queryByText("Jana Svobodová")).not.toBeInTheDocument()
+      expect(screen.queryByText(/Jana Svobodová/)).not.toBeInTheDocument()
       // Figma A-05d: when the names show — signing in alone doesn't do it; a full event
       // takes no one more, so no promise there (#528)
       expect(
@@ -162,11 +219,11 @@ describe("EventDetailView", () => {
       />,
     )
 
-    const names = within(screen.getByRole("list"))
+    const names = within(participantsList())
       .getAllByRole("listitem")
       .map((item) => item.textContent)
-    expect(names).toEqual(["LČTy", "JSJana Svobodová", "TDTomáš Dvořák", "MNMarek Novák"])
-    expect(screen.getByText("Ty, Jana Svobodová, Tomáš Dvořák, Marek Novák")).toBeInTheDocument()
+    expect(names).toEqual(["LČTy", "JSJana S. (Jana Svobodová)", "TDTomáš D.", "MNMarek N."])
+    expect(screen.getByText("Ty, Jana S. (Jana Svobodová), Tomáš D., Marek N.")).toBeInTheDocument()
   })
 
   it("a cancelled event without the names promises none", async () => {
@@ -202,6 +259,16 @@ describe("EventDetailView", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent("Důvod")
   })
 
+  it("an event of a deactivated group says it comes back with the group (review #706)", async () => {
+    await renderWithRouter(
+      <EventDetailView event={anEventDetail({ status: "hidden", hiddenWithGroup: true })} />,
+    )
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Deaktivovaná je i její skupina, takže akci teď obnovit nejde. Skupinu obnovíš v historii zásahů.",
+    )
+  })
+
   it("a published event has no such notice", async () => {
     await renderWithRouter(<EventDetailView event={anEventDetail()} />)
 
@@ -232,6 +299,20 @@ describe("EventDetailView", () => {
 
     expect(screen.getByRole("heading", { name: "Kdo byl · 4" })).toBeInTheDocument()
     expect(screen.queryByRole("heading", { name: /Kdo jde/ })).not.toBeInTheDocument()
+  })
+
+  // QA-A036: below its minimum it didn't take place, so nobody „was“ there
+  it("over below its minimum: „Přihlášení“, not „Kdo byl“", async () => {
+    await renderWithRouter(
+      <EventDetailView
+        event={anEventDetail({ approvedCount: 2, missingToMin: 2, participants: null })}
+        now={afterEnd}
+      />,
+    )
+
+    expect(screen.getByRole("heading", { name: "Přihlášení · 2" })).toBeInTheDocument()
+    expect(screen.queryByRole("heading", { name: /Kdo byl/ })).not.toBeInTheDocument()
+    expect(screen.getByText("Jména vidí ti, kdo se přihlásili.")).toBeInTheDocument()
   })
 
   it("over with nobody signed up: no „zatím“ (#370)", async () => {
@@ -276,13 +357,47 @@ describe("EventDetailView", () => {
       />,
     )
 
-    expect(screen.getByRole("link", { name: "Tandem Praha" })).toHaveAttribute(
-      "href",
-      "/skupiny/g1",
-    )
+    // under „Pořádá“, and in the breadcrumbs above the title (N27)
+    for (const link of screen.getAllByRole("link", { name: "Tandem Praha" })) {
+      expect(link).toHaveAttribute("href", "/skupiny/g1")
+    }
     expect(screen.queryByText("Petra")).not.toBeInTheDocument()
     expect(screen.getByText("Kdo akci vidí")).toBeInTheDocument()
     expect(screen.getByText("Jen pro členy skupiny")).toBeInTheDocument()
+  })
+
+  it("eight going: a phone shows six avatars and „+2“, three names and how many more (N40)", async () => {
+    const participants = ["Ada", "Bob", "Cyril", "Dana", "Eva", "Filip", "Gita", "Hana"].map(
+      (nickname, index) => ({ id: `p${index}`, nickname, fullName: null }),
+    )
+    await renderWithRouter(
+      <EventDetailView event={anEventDetail({ approvedCount: 8, participants })} />,
+    )
+
+    const items = within(participantsList()).getAllByRole("listitem")
+    expect(items).toHaveLength(9)
+    expect(items[6]).toHaveClass("max-md:hidden")
+    expect(items[5]).not.toHaveClass("max-md:hidden")
+    expect(items[8]).toHaveClass("md:hidden")
+    expect(items[8]).toHaveTextContent("+2")
+    expect(screen.getByText(/^Ada, Bob, Cyril a 5 dalších$/)).toHaveClass("md:hidden")
+  })
+
+  it("breadcrumbs: a group's event under Skupiny › its group, any other under Akce (N27)", async () => {
+    const { unmount } = await renderWithRouter(
+      <EventDetailView event={anEventDetail({ group: { id: "g1", name: "Tandem Praha" } })} />,
+    )
+    const crumbs = screen.getByRole("navigation", { name: "Drobečková navigace" })
+    expect(
+      within(crumbs)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Skupiny", "Tandem Praha"])
+    unmount()
+
+    await renderWithRouter(<EventDetailView event={anEventDetail()} />)
+    const plain = screen.getByRole("navigation", { name: "Drobečková navigace" })
+    expect(within(plain).getByRole("link", { name: "Akce" })).toHaveAttribute("href", "/akce")
   })
 
   it("a group's event shows the group's card the page passes in, once loaded", async () => {
@@ -495,6 +610,94 @@ describe("EventDetailView", () => {
       // sharing is in the bar at the top on a phone (Header/Sub), not in the panel
       expect(within(panel).queryByRole("button", { name: /Sdílet/ })).not.toBeInTheDocument()
     })
+
+    // PO-06 (#533): a participant of an event short of its minimum fills it by sharing
+    describe("a participant of an event short of its minimum", () => {
+      const renderShort = async (isDesktop: boolean, event = {}) => {
+        stubDesktop(isDesktop)
+        await renderWithRouter(
+          <EventDetailView
+            event={anEventDetail({
+              approvedCount: 2,
+              missingToMin: 2,
+              myParticipation: "approved",
+              ...event,
+            })}
+            participation={<button type="button">Odhlásit se</button>}
+          />,
+        )
+      }
+
+      it("desktop: the panel's „Sdílet odkaz“ is the main button", async () => {
+        await renderShort(true)
+
+        expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toHaveAttribute(
+          "data-variant",
+          "default",
+        )
+      })
+
+      it("phone: sharing moves from the top bar into the action bar, once", async () => {
+        await renderShort(false)
+
+        const share = screen.getByRole("button", { name: "Sdílet odkaz" })
+        expect(share).toHaveAttribute("data-variant", "default")
+        expect(share.parentElement).toHaveClass("sticky", "bottom-16")
+        expect(screen.queryByRole("button", { name: "Sdílet" })).not.toBeInTheDocument()
+      })
+
+      // review #538: the main button before the ghost „Odhlásit se“, on one row under the state
+      it("phone: „Sdílet odkaz“ and „Odhlásit se“ share one row, the main one first", async () => {
+        await renderShort(false)
+
+        const bar = screen.getByRole("button", { name: "Sdílet odkaz" }).parentElement
+        expect(bar).toHaveClass(
+          "flex",
+          "flex-wrap",
+          "[&_[data-participation=leave]]:order-last",
+          "[&_[data-participation=state]]:basis-full",
+        )
+        expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toHaveClass("flex-1")
+      })
+
+      // the organizer signed up for their own event: their action is the one „Sdílet odkaz“
+      it.each([
+        ["desktop", true],
+        ["phone", false],
+      ])("%s: who manages it gets no second main „Sdílet odkaz“", async (_, isDesktop) => {
+        stubDesktop(isDesktop)
+        await renderWithRouter(
+          <EventDetailView
+            event={anEventDetail({
+              approvedCount: 2,
+              missingToMin: 2,
+              myParticipation: "approved",
+              canManage: true,
+            })}
+            participation={
+              <button
+                type="button"
+                data-variant="default"
+              >
+                Sdílet odkaz
+              </button>
+            }
+            isShareInAction
+          />,
+        )
+
+        const shares = screen.getAllByRole("button", { name: /^Sdílet/ })
+        expect(shares).toHaveLength(1)
+        expect(shares[0]).toBe(screen.getByRole("button", { name: "Sdílet odkaz" }))
+      })
+
+      it("once the minimum is reached, sharing is back as it was", async () => {
+        await renderShort(false, { approvedCount: 4, missingToMin: 0 })
+
+        expect(screen.getByRole("button", { name: "Sdílet" })).toBeInTheDocument()
+        expect(screen.queryByRole("button", { name: "Sdílet odkaz" })).not.toBeInTheDocument()
+      })
+    })
   })
 
   it("shows a skeleton while loading", async () => {
@@ -556,5 +759,63 @@ describe("EventDetailView", () => {
     expect(screen.queryByText("Server neodpovídá")).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
     expect(onRetry).toHaveBeenCalledOnce()
+  })
+  describe("the organizer's „Správa akce“ (#557)", () => {
+    const management = (
+      <section aria-label="Správa akce">
+        <h2>Správa akce</h2>
+      </section>
+    )
+
+    it("takes the place of „Kdo jde“ for who manages the event", async () => {
+      stubDesktop(true)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail({ canManage: true })}
+          management={management}
+        />,
+      )
+
+      expect(screen.getByRole("heading", { name: "Správa akce" })).toBeInTheDocument()
+      expect(screen.queryByRole("heading", { name: /^Kdo jde/ })).toBeNull()
+      // outside the panel: the page's own section, not a card in a card (DESIGN.md)
+      const panel = screen.getByRole("region", { name: "Termín, místo a účast" })
+      expect(panel).not.toContainElement(screen.getByRole("heading", { name: "Správa akce" }))
+    })
+
+    it("anyone else gets the detail as before: „Kdo jde“, no management", async () => {
+      stubDesktop(true)
+      await renderWithRouter(<EventDetailView event={anEventDetail()} />)
+
+      expect(screen.getByRole("heading", { name: /^Kdo jde/ })).toBeInTheDocument()
+      expect(screen.queryByRole("heading", { name: "Správa akce" })).toBeNull()
+    })
+
+    it("desktop: sharing as the organizer's action leaves no second „Sdílet odkaz“", async () => {
+      stubDesktop(true)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail({ canManage: true })}
+          management={management}
+          participation={<button type="button">Sdílet odkaz</button>}
+          isShareInAction
+        />,
+      )
+
+      expect(screen.getAllByRole("button", { name: "Sdílet odkaz" })).toHaveLength(1)
+    })
+
+    it("phone: nor „Sdílet“ in the bar at the top", async () => {
+      stubDesktop(false)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail({ canManage: true })}
+          management={management}
+          isShareInAction
+        />,
+      )
+
+      expect(screen.queryByRole("button", { name: "Sdílet" })).toBeNull()
+    })
   })
 })

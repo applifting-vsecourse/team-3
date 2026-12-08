@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { personSchema } from "@/lib/person"
+
 export const publicEventSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -20,17 +22,22 @@ export const publicEventSchema = z.object({
     }),
   }),
   locality: z.object({ id: z.string(), slug: z.string(), name: z.string() }),
-  organizer: z.object({ id: z.string(), name: z.string() }),
+  // #346: the nickname, the full name only for whom the organizer is close to
+  organizer: personSchema,
   group: z.object({ id: z.string(), name: z.string() }).nullable(),
   minParticipants: z.number(),
   maxParticipants: z.number().nullable(),
   // `approval`: a request the organizer approves; the landing page asks instead of promising (QA-06)
   approvalMode: z.enum(["open", "approval"]),
   approvedCount: z.number(),
+  // people going outside the app (#556): counted in the occupancy, no names
+  offAppCount: z.number().int().nonnegative().default(0),
   missingToMin: z.number(),
   freeSpots: z.number().nullable(),
   isFull: z.boolean(),
   isPromoted: z.boolean(),
+  // promoted to this viewer (#104): only in the home page's interests and nearby sections
+  isRecommended: z.boolean().optional(),
   // the start of the description for the map preview (#56); null without one
   summary: z.string().nullable(),
   // km from the chosen locality's centre when the request gave it (okolí, distance order; #57)
@@ -44,6 +51,8 @@ export const publicEventSchema = z.object({
   imageKey: z.string().nullish(),
   // only the group's members see it (B-055): every card says „Jen pro členy“ (QA-13)
   membersOnly: z.boolean().optional(),
+  // only through its link (B-020): Pořádám offers no promotion then (review #599)
+  isPrivate: z.boolean().optional(),
   // the signed-in viewer's own role (QA-06): „Pořádám“, „Jdu“, „Čekám na schválení“; null for a visitor
   viewerRole: z.enum(["organizer", "approved", "pending"]).nullish(),
 })
@@ -52,9 +61,14 @@ export const publicEventsSchema = z.array(publicEventSchema)
 
 export type PublicEvent = z.infer<typeof publicEventSchema>
 
-const eventParticipantSchema = z.object({ id: z.string(), name: z.string() })
+// #346: the nickname, the full name only for whom the participant is close to
+const eventParticipantSchema = personSchema
 
 export type EventParticipant = z.infer<typeof eventParticipantSchema>
+
+/** Who the event is for (#543), in the order the form offers them. */
+export const EVENT_LEVELS = ["all", "beginner", "intermediate", "advanced"] as const
+export type EventLevel = (typeof EVENT_LEVELS)[number]
 
 /** „Příště“ (#548, PO-15): the next date after an event the user attended. */
 export const nextEventSchema = z.object({
@@ -75,10 +89,19 @@ export const eventDetailSchema = publicEventSchema.extend({
   /** `hidden`: deactivated by the superadmin (#308); only the superadmin gets it, anyone else a 404. */
   status: z.enum(["published", "cancelled", "hidden"]),
   cancelReason: z.string().nullable(),
+  /** When it was last saved; the edit form sends it back (QA-A266). */
+  updatedAt: z.coerce.date().optional(),
+  /** The practical facts (#543), each null when not given: CZK per person, 0 = free. */
+  priceCzk: z.number().int().nullish(),
+  level: z.enum(EVENT_LEVELS).nullish(),
+  /** „Co s sebou“ */
+  whatToBring: z.string().nullish(),
   /** Approved participants, only for those taking part (#174); null for anyone else, who gets only the occupancy. */
   participants: z.array(eventParticipantSchema).nullable(),
   /** The signed-in user's own participation; null for a visitor or someone not in. */
   myParticipation: z.enum(["pending", "approved", "rejected", "removed"]).nullable(),
+  /** The viewer waits for a place on the full event (PO-08, #547); not a participation. */
+  isOnWaitlist: z.boolean().default(false),
   /** Whether the API saw a valid session; false with a cached user = the session expired. */
   viewerSignedIn: z.boolean(),
   /** The organizer or, for a group's event, any of the group's admins (B-055). */
@@ -89,6 +112,10 @@ export const eventDetailSchema = publicEventSchema.extend({
   canModerate: z.boolean(),
   /** Why the superadmin deactivated it; only for the superadmin on a hidden event, null otherwise (#308). */
   hiddenReason: z.string().nullable(),
+  /** The superadmin deactivated its group too (#71): only restoring the group brings it back. */
+  hiddenWithGroup: z.boolean(),
+  /** The signed-in user saved it for later (PO-07, #546): a bookmark, no place; false for a visitor. */
+  saved: z.boolean(),
   /** „Příště“ (#548): for who went to the event once it is over, else null. */
   nextEvent: nextEventSchema.nullish(),
 })
@@ -104,7 +131,7 @@ export const eventMessageSchema = z.object({
   subject: z.string(),
   body: z.string(),
   createdAt: z.coerce.date(),
-  sender: z.object({ id: z.string(), name: z.string() }),
+  sender: personSchema,
 })
 
 /** GET /api/events/:id/messages, only for those who see „Kdo jde“ (#174, #176). */
@@ -142,14 +169,17 @@ export const eventParticipantsSchema = z.object({
  * Tabs of „Moje akce“ in the API (B-035); `organizing` has the events of the
  * groups I run too (#70); `groups` the events of the groups I am a member of
  * where I don't go yet — Z mých skupin (#304); `past` the events that are over where I had an
- * approved place, the latest first — Proběhlé (#367).
+ * approved place, the latest first — Proběhlé (#367); `saved` the events I saved for later that
+ * I may see, past and cancelled ones after those still ahead — Uložené (PO-07, #546, #80).
  */
-export type MyEventsTab = "attending" | "organizing" | "groups" | "past"
+export type MyEventsTab = "attending" | "organizing" | "groups" | "past" | "saved"
 
 /** GET /api/me/events?tab= — an event with the user's place in it. */
 export const myEventSchema = publicEventSchema.extend({
   status: z.enum(["published", "cancelled"]),
   myParticipation: z.enum(["approved", "pending"]).nullable(),
+  /** I wait for a place on the full event (PO-08, #547); only under `attending`. */
+  isOnWaitlist: z.boolean().default(false),
   /** Requests waiting for approval; only under `organizing`. */
   pendingRequests: z.number().nullable(),
   /** The stars I gave the event (#66); null while I haven't rated it — Proběhlé (#367). */
@@ -185,6 +215,8 @@ export const EVENT_TITLE_MAX_LENGTH = 120
 export const EVENT_DESCRIPTION_MAX_LENGTH = 2000
 export const EVENT_ADDRESS_MAX_LENGTH = 200
 export const EVENT_MAX_PARTICIPANTS = 500
+export const WHAT_TO_BRING_MAX_LENGTH = 200
+export const EVENT_MAX_PRICE_CZK = 100_000
 
 /** The body of POST /api/events. The organizer is the signed-in user, never sent. */
 export type EventInput = {
@@ -202,12 +234,19 @@ export type EventInput = {
   /** Null: no maximum (PO 26. 11.); when editing it removes the one there was. */
   maxParticipants: number | null
   approvalMode: "open" | "approval"
+  /** People going outside the app (#556); 0 when left empty. With the approved never above the maximum. */
+  offAppCount?: number
   /** An e-mail to the organizer for each sign-up to an open event (#86); off by default. */
   emailOnJoin?: boolean
   /** A group's event (B-055), created by one of its admins; only when creating. */
   groupId?: string
   /** `members`: only the group's members see it and join it; only with `groupId`. */
   visibility?: "public" | "members"
+  /** CZK per person, 0 = free (#543); null = not given, when editing it clears the price. */
+  priceCzk?: number | null
+  level?: EventLevel | null
+  /** „Co s sebou“ (#543); null = not given. */
+  whatToBring?: string | null
 }
 
 /**

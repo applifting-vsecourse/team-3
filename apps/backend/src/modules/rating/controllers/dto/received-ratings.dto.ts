@@ -1,3 +1,5 @@
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
+import { toPerson } from '@/modules/person/domain/person-name';
 import {
   ReceivedRating,
   ReceivedRatings,
@@ -28,14 +30,18 @@ class ReceivedSummaryDto {
   organizer!: RatingSummaryDto;
 }
 
-class RatingAuthorDto {
-  @ApiProperty() id!: string;
-  @ApiProperty({ example: 'Jakub Král' }) name!: string;
-}
-
 export class ReceivedRatingDto {
-  @ApiProperty({ type: RatingAuthorDto })
-  author!: RatingAuthorDto;
+  @ApiProperty({
+    description: 'The rating, reported as `rating` (POST /reports, #67)',
+  })
+  id!: string;
+
+  @ApiProperty({
+    type: PersonResponseDto,
+    description:
+      'The participant: who manages the event sees the full name (#346)',
+  })
+  author!: PersonResponseDto;
 
   @ApiProperty({ example: 5 })
   eventStars!: number;
@@ -53,9 +59,13 @@ export class ReceivedRatingDto {
   @ApiProperty({ type: String, format: 'date-time' })
   updatedAt!: Date;
 
-  static fromDomain(rating: ReceivedRating): ReceivedRatingDto {
+  static fromDomain(
+    rating: ReceivedRating,
+    close: ReadonlySet<string>,
+  ): ReceivedRatingDto {
     return {
-      author: { id: rating.author.id, name: rating.author.name },
+      id: rating.id,
+      author: toPerson(rating.author, close),
       eventStars: rating.eventStars,
       organizerStars: rating.organizerStars,
       comment: rating.comment,
@@ -75,16 +85,19 @@ export class ReceivedRatingsResponseDto {
   })
   ratings!: ReceivedRatingDto[];
 
-  static fromDomain({
-    summary,
-    ratings,
-  }: ReceivedRatings): ReceivedRatingsResponseDto {
+  /** `close`: whose full name the viewer sees among the authors (#346). */
+  static fromDomain(
+    { summary, ratings }: ReceivedRatings,
+    close: ReadonlySet<string>,
+  ): ReceivedRatingsResponseDto {
     return {
       summary: {
         event: { ...summary.event },
         organizer: { ...summary.organizer },
       },
-      ratings: ratings.map(ReceivedRatingDto.fromDomain),
+      ratings: ratings.map((rating) =>
+        ReceivedRatingDto.fromDomain(rating, close),
+      ),
     };
   }
 }

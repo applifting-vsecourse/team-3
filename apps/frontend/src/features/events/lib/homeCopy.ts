@@ -1,4 +1,4 @@
-import { occupancyCount } from "@/lib/occupancy"
+import { occupancyCount, takenCount } from "@/lib/occupancy"
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -59,11 +59,12 @@ export const missingNowLabel = (missingToMin: number): string =>
  */
 export function missingNowSentence(event: {
   approvedCount: number
+  offAppCount: number
   maxParticipants: number | null
   missingToMin: number
   approvalMode: "open" | "approval"
 }): string {
-  const who = event.approvedCount === 0 ? "Zatím nikdo nejde" : `${occupancyCount(event)} už jde`
+  const who = takenCount(event) === 0 ? "Zatím nikdo nejde" : `${occupancyCount(event)} už jde`
   const last =
     event.missingToMin !== 1
       ? ""
@@ -85,4 +86,25 @@ export const missingNowAction = (approvalMode: "open" | "approval"): string =>
 export function areaPhrase(locality: { name: string; isDistrict: boolean } | null): string {
   if (!locality) return "v celém Česku"
   return locality.isDistrict ? `v okolí lokality ${locality.name}` : `v lokalitě ${locality.name}`
+}
+
+const WEEKDAY_LONG = ["Neděle", "Pondělí", "Úterý", "Středa", "Čtvrtek", "Pátek", "Sobota"]
+
+/** The day over a card in „Tvoje nejbližší akce“ (N42, Figma A-01p): „Sobota 24.“ */
+export function nextEventDay(startsAt: Date): string {
+  const day = pragueDay(startsAt)
+  return `${WEEKDAY_LONG[day.getUTCDay()]} ${day.getUTCDate()}.`
+}
+
+/**
+ * How far off it is, after the day (N42): „dnes“, „zítra“, „za 3 dny“ this week, „příští týden“
+ * the next one (Figma: Čtvrtek 29. · příští týden), later „za 12 dní“.
+ */
+export function nextEventWhen(startsAt: Date, now: Date): string {
+  const today = pragueDay(now)
+  const days = Math.round((pragueDay(startsAt).getTime() - today.getTime()) / DAY_MS)
+  // Monday is a week's first day; Sunday's getUTCDay() is 0
+  const daysToNextMonday = 7 - ((today.getUTCDay() + 6) % 7)
+  if (days > 1 && days >= daysToNextMonday && days < daysToNextMonday + 7) return "příští týden"
+  return startsIn(startsAt, now)
 }

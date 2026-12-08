@@ -21,6 +21,7 @@ import {
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_MAX_PARTICIPANTS,
   EVENT_TITLE_MAX_LENGTH,
+  EventPracticalInfoDto,
   ParsableDate,
 } from './create-event.dto';
 
@@ -41,11 +42,12 @@ const IsPartOfPlace = (): PropertyDecorator =>
 /**
  * PATCH /events/:id (B-028, #41): the fields the form lets the organizer
  * change. Not the activity nor the way of joining (design decision for
- * D-02): sending them is a 400 thanks to `forbidNonWhitelisted`. Rules that
- * need the stored event (max ≥ min, max ≥ approved, a future start) are the
- * service's.
+ * D-02): sending them is a 400 thanks to `forbidNonWhitelisted`. The
+ * practical facts (#543) come from `EventPracticalInfoDto`. Rules that
+ * need the stored event (max ≥ min, max ≥ approved + off the app, a
+ * future start) are the service's.
  */
-export class UpdateEventDto {
+export class UpdateEventDto extends EventPracticalInfoDto {
   @ApiPropertyOptional({ maxLength: EVENT_TITLE_MAX_LENGTH })
   @IsOptionalNotNull()
   @Transform(trim)
@@ -128,10 +130,29 @@ export class UpdateEventDto {
   maxParticipants?: number | null;
 
   @ApiPropertyOptional({
+    minimum: 0,
+    description:
+      'People going outside the app (#556); with the approved never above the maximum (the service checks it)',
+  })
+  @IsOptionalNotNull()
+  @IsInt()
+  @Min(0)
+  @Max(EVENT_MAX_PARTICIPANTS)
+  offAppCount?: number;
+
+  @ApiPropertyOptional({
     description:
       'An e-mail to the organizer for each sign-up to an open event (#86); the way of joining itself stays',
   })
   @IsOptionalNotNull()
   @IsBoolean()
   emailOnJoin?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "The detail's `updatedAt` the form opened with: a save over someone else's newer change is 409 EVENT_CHANGED_MEANWHILE (QA-A266)",
+  })
+  @IsOptionalNotNull()
+  @Validate(ParsableDate)
+  expectedUpdatedAt?: string;
 }

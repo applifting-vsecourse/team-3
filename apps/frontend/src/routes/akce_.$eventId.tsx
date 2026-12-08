@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
 
@@ -7,36 +7,68 @@ import { AppHeader } from "@/app/AppHeader"
 import { ROUTES } from "@/app/routes"
 import { BackLink } from "@/components/BackLink/BackLink"
 import { Seo } from "@/components/Seo"
+import { isPremiumEnabled } from "@/config/env"
 import { PAGE } from "@/lib/pageLayout"
+import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
+import { adminKeys } from "@/features/admin/api/adminApi"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
+import { eventKeys } from "@/features/events/api/eventsQueryOptions"
+import { homeKeys } from "@/features/events/api/homeQueryOptions"
 import { myEventRatingQueryOptions } from "@/features/events/api/ratingQueryOptions"
-import { EventActions } from "@/features/events/components/EventActions"
+import {
+  EventActions,
+  EventCancelSection,
+  EventEditButton,
+} from "@/features/events/components/EventActions"
 import { EventDetailView, EVENTS_BACK } from "@/features/events/components/EventDetailView"
+import {
+  EventManagement,
+  OrganizerAction,
+  useEventManagement,
+} from "@/features/events/components/EventManagement"
 import { EventMessages } from "@/features/events/components/EventMessages"
 import { ParticipationAction } from "@/features/events/components/ParticipationAction"
 import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
+import { ShareEventButton } from "@/features/events/components/ShareEventButton"
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
-import { useJoinEvent, useLeaveEvent } from "@/features/events/hooks/useParticipation"
+import {
+  useJoinEvent,
+  useJoinWaitlist,
+  useLeaveEvent,
+  useLeaveWaitlist,
+} from "@/features/events/hooks/useParticipation"
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
+import { announceSaved, useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
-import { isEventOver } from "@/features/events/lib/formatEvent"
+import { isEventNoIndex, isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
-import { canRateEvent } from "@/features/events/lib/rating"
+import { canRateEvent, myEventStarsOf } from "@/features/events/lib/rating"
+import { canSaveEvent } from "@/features/events/lib/savedEvents"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
+import { EventTopping } from "@/features/premium/components/EventTopping"
+import { PublishedDialog } from "@/features/premium/components/PublishedDialog"
+import {
+  dialogSearchOnOpen,
+  dialogTabOf,
+  eventDetailSearchSchema,
+  toppingSignInFrom,
+} from "@/features/premium/lib/premiumSearch"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
-import { canReportEvent } from "@/features/reports/lib/canReport"
+import { canReportEvent, canReportRating } from "@/features/reports/lib/canReport"
 
 // `akce_`: not nested in /akce, whose page has no outlet. Public on purpose:
 // a shared link opens straight on the detail, without signing in (US-03).
 export const Route = createFileRoute("/akce_/$eventId")({
   component: EventDetailPage,
+  // ?topovat=1 opens the organizer's topping dialog (#69), ?propagovat=1 on its promotion tab (#104)
+  validateSearch: eventDetailSearchSchema,
 })
 
 function EventDetailPage() {
@@ -44,8 +76,12 @@ function EventDetailPage() {
   const session = useSession()
   // a failed session check counts as a visitor: the detail is public
   const viewerId = session.isPending ? undefined : (session.user?.id ?? null)
+  // live for who manages it: new requests, and the capacity when someone joins or leaves (#53);
+  // the query refreshes only for them
   const { event, isPending, isNotFound, isSignInRequired, membersOnlyGroupId, error, retry } =
-    useEventDetail(eventId, viewerId)
+    useEventDetail(eventId, viewerId, { isLive: true })
+  // the organizer's „Správa akce“ is part of the detail (#557, PO 29. 11.)
+  const management = useEventManagement(eventId, event, viewerId)
   // a group's event shows the group's card and admins (A-05g); the group page is public
   const groupId = event?.group?.id
   const { data: organizerGroup } = useQuery({
@@ -65,11 +101,16 @@ function EventDetailPage() {
   const location = useLocation()
   const join = useJoinEvent(eventId, session.user?.id ?? "")
   const leave = useLeaveEvent(eventId, session.user?.id ?? "")
+  // PO-08 (#547): waiting for a place on a full event
+  const joinWaitlist = useJoinWaitlist(eventId, session.user?.id ?? "")
+  const leaveWaitlist = useLeaveWaitlist(eventId, session.user?.id ?? "")
   const signInFrom = redirectFrom(location)
   const cancelEvent = useCancelEvent(eventId, session.user?.id ?? "")
   // the superadmin's interventions (#308)
   const hideEvent = useHideEvent(eventId, session.user?.id ?? "")
   const unhideEvent = useUnhideEvent(eventId, session.user?.id ?? "")
+  // „Uložit akci“ (PO-07, #546): a bookmark for later, no place
+  const saveEvent = useSaveEvent(eventId, session.user?.id ?? "")
 
   useRefreshExpiredSession(viewerId, event)
 
@@ -79,19 +120,38 @@ function EventDetailPage() {
   // taken from the location (or a <Navigate> rendered on every pass) kept
   // sending the visitor to a login of the login.
   const navigate = useNavigate()
+  const { topovat, propagovat, zverejneno } = Route.useSearch()
+  const queryClient = useQueryClient()
+  // a deactivation here changes Správa (#353): its lists, the panel and the header's count
+  const refreshAdmin = () => void queryClient.invalidateQueries({ queryKey: adminKeys.all() })
+  // The organizer's e-mail opens the dialog (?topovat=1, #69; ?propagovat=1, #104): a visitor
+  // signs in first and comes back to it (review #567).
+  const toppingFrom = toppingSignInFrom({
+    eventId,
+    topovat,
+    propagovat,
+    viewerId,
+    isEnabled: isPremiumEnabled,
+  })
+  const signInTo = toppingFrom ?? (isSignInRequired ? `/akce/${encodeURIComponent(eventId)}` : null)
   useEffect(() => {
-    if (isSignInRequired) {
+    if (signInTo) {
       void navigate({
         to: ROUTES.login,
-        search: { from: `/akce/${encodeURIComponent(eventId)}` },
+        search: { from: signInTo },
         replace: true,
       })
     }
-  }, [isSignInRequired, navigate, eventId])
+  }, [signInTo, navigate])
 
   return (
     <>
-      <Seo title={event?.title ?? (isNotFound ? "Akce není dostupná" : "Akce")} />
+      <Seo
+        title={event?.title ?? (isNotFound ? "Akce není dostupná" : "Akce")}
+        // „jen přes odkaz“, members-only or unavailable: not for search results, where the place,
+        // the time and the organizer would be found by anyone (QA-A431)
+        isNoIndex={isEventNoIndex(event, isPending)}
+      />
       <AppHeader />
       <main className="flex-1">
         {membersOnlyGroupId ? (
@@ -109,6 +169,24 @@ function EventDetailPage() {
             event={event}
             organizerGroup={organizerGroup ? <GroupOrganizer group={organizerGroup} /> : undefined}
             viewerId={viewerId}
+            save={
+              event &&
+              canSaveEvent(event, {
+                isSignedIn: Boolean(session.user),
+                isOutsideGroup: isViewerOutsideGroup,
+              })
+                ? {
+                    isSaved: event.saved,
+                    isPending: saveEvent.isPending,
+                    onSavedChange: (shouldSave) =>
+                      saveEvent.mutate(shouldSave, {
+                        onSuccess: (updated) => announceSaved(updated.saved),
+                        // the API's 409 says why, in Czech (e.g. „Zrušenou akci uložit nejde.“)
+                        onError: (saveError) => toast.error(saveError.message),
+                      }),
+                  }
+                : undefined
+            }
             messages={
               // the organizer's messages go to whoever got the names of who is coming;
               // the API decides both (#174, #176)
@@ -118,9 +196,12 @@ function EventDetailPage() {
                   eventId={eventId}
                   viewerId={viewerId}
                   isOrganizer={event.organizer.id === viewerId}
-                  // PO 26. 11.: writing from the detail too, not only from the management
+                  // PO 26. 11.: writing from the detail too; not twice when writing is already
+                  // the organizer's next step in the action (#557)
                   writeAction={
-                    canWriteToParticipants(event, viewerId) && !isEventOver(event, new Date()) ? (
+                    canWriteToParticipants(event, viewerId) &&
+                    !isEventOver(event, new Date()) &&
+                    management.step?.action !== "write" ? (
                       <SendEventMessageButton
                         eventId={eventId}
                         viewerId={viewerId}
@@ -144,6 +225,34 @@ function EventDetailPage() {
                 />
               ) : null
             }
+            management={
+              event && viewerId && management.isManaging ? (
+                <EventManagement
+                  event={event}
+                  viewerId={viewerId}
+                  state={management}
+                  // #67: a participant's rating the organizer finds offensive, spam or spiteful
+                  renderRatingReport={(rating) =>
+                    canReportRating({ authorId: rating.author.id }, session.user) ? (
+                      <ReportDialog
+                        targetType="rating"
+                        targetId={rating.id}
+                        label="Nahlásit"
+                        title="Nahlásit hodnocení"
+                        triggerName={`Nahlásit hodnocení od ${personLabel(rating.author)}`}
+                        quote={rating.comment}
+                        stars={{
+                          stars: rating.eventStars,
+                          organizerStars: rating.organizerStars,
+                        }}
+                        className="-ml-2"
+                      />
+                    ) : null
+                  }
+                />
+              ) : undefined
+            }
+            isShareInAction={management.step?.action === "share"}
             isLoading={isPending}
             isNotFound={isNotFound}
             error={error}
@@ -158,11 +267,17 @@ function EventDetailPage() {
                   viewer={session.user ? { id: session.user.id } : null}
                   signInFrom={signInFrom}
                   isPending={join.isPending || leave.isPending}
-                  myEventStars={
-                    myRatingQuery.isPending
-                      ? undefined
-                      : (myRatingQuery.data?.rating?.eventStars ?? null)
+                  organizerAction={
+                    // undefined without a next step: „Přijdu“ is then the action itself
+                    viewerId && management.step ? (
+                      <OrganizerAction
+                        event={event}
+                        viewerId={viewerId}
+                        state={management}
+                      />
+                    ) : undefined
                   }
+                  myEventStars={myEventStarsOf(myRatingQuery)}
                   outsideGroup={
                     isViewerOutsideGroup ? (
                       organizerGroup ? (
@@ -191,6 +306,26 @@ function EventDetailPage() {
                       },
                     )
                   }
+                  waitlist={{
+                    isPending: joinWaitlist.isPending || leaveWaitlist.isPending,
+                    onJoin: () =>
+                      joinWaitlist.mutateAsync().then(
+                        () => toast.success("Čekáš na místo. Až se uvolní, dáme ti vědět."),
+                        // the API's 409 says why, e.g. „Na akci je volné místo, přihlas se rovnou.“
+                        (waitError: Error) => {
+                          toast.error(waitError.message)
+                          throw waitError
+                        },
+                      ),
+                    onLeave: () =>
+                      leaveWaitlist.mutateAsync().then(
+                        () => toast.success("Na místo už nečekáš."),
+                        (leaveWaitError: Error) => {
+                          toast.error(leaveWaitError.message)
+                          throw leaveWaitError
+                        },
+                      ),
+                  }}
                   onLeave={() => {
                     // a withdrawn request never had a place to give up
                     const isWithdrawingRequest = event.myParticipation === "pending"
@@ -208,9 +343,10 @@ function EventDetailPage() {
                 />
               ) : null
             }
-            organizerActions={
+            editAction={event ? <EventEditButton event={event} /> : null}
+            cancelSection={
               event ? (
-                <EventActions
+                <EventCancelSection
                   event={event}
                   isCancelling={cancelEvent.isPending}
                   onCancel={(reason) =>
@@ -222,23 +358,98 @@ function EventDetailPage() {
                       },
                     )
                   }
-                  isModerating={hideEvent.isPending || unhideEvent.isPending}
-                  onHide={(reason) =>
-                    hideEvent.mutateAsync(reason).then(
-                      () => toast.success("Akce je deaktivovaná."),
-                      (hideError: Error) => {
-                        toast.error(hideError.message)
-                        throw hideError
-                      },
-                    )
-                  }
-                  onUnhide={() =>
-                    unhideEvent.mutate(undefined, {
-                      onSuccess: () => toast.success("Akce je zase zveřejněná."),
-                      onError: (unhideError) => toast.error(unhideError.message),
-                    })
-                  }
                 />
+              ) : null
+            }
+            organizerActions={
+              event ? (
+                <>
+                  <EventActions
+                    event={event}
+                    isModerating={hideEvent.isPending || unhideEvent.isPending}
+                    onHide={(reason) =>
+                      hideEvent
+                        .mutateAsync(reason)
+                        .then(
+                          () => toast.success("Akce je deaktivovaná."),
+                          (hideError: Error) => {
+                            toast.error(hideError.message)
+                            throw hideError
+                          },
+                        )
+                        // Správa's lists and the header's count know it too (#353)
+                        .finally(refreshAdmin)
+                    }
+                    onUnhide={() =>
+                      unhideEvent.mutate(undefined, {
+                        onSuccess: () => toast.success("Akce je zase zveřejněná."),
+                        onError: (unhideError) => toast.error(unhideError.message),
+                        onSettled: refreshAdmin,
+                      })
+                    }
+                  />
+                  {/* N26: just published — „Akce je venku“, share it or top it */}
+                  <PublishedDialog
+                    viewerId={event.organizer.id}
+                    isOpen={zverejneno === 1 && viewerId === event.organizer.id}
+                    onClose={() =>
+                      void navigate({
+                        to: ".",
+                        search: (prev) => ({ ...prev, zverejneno: undefined }),
+                        replace: true,
+                      })
+                    }
+                    share={
+                      <ShareEventButton
+                        event={event}
+                        label="Sdílet odkaz"
+                        variant="default"
+                        className="h-11"
+                      />
+                    }
+                    onTop={
+                      // the rules of EventTopping: the paid plan on, the organizer, a public
+                      // published event still ahead
+                      isPremiumEnabled &&
+                      event.status === "published" &&
+                      event.visibility === "public" &&
+                      event.startsAt > new Date()
+                        ? () =>
+                            void navigate({
+                              to: ".",
+                              search: (prev) => ({ ...prev, zverejneno: undefined, topovat: 1 }),
+                              replace: true,
+                            })
+                        : undefined
+                    }
+                  />
+                  <EventTopping
+                    event={event}
+                    viewerId={viewerId}
+                    isOpen={topovat === 1 || propagovat === 1}
+                    // a link or the payment names its tab (#104, review #579)
+                    initialTab={dialogTabOf({ topovat, propagovat })}
+                    // on top of the lists and the landing page now, and the detail's own flag
+                    onTopped={() => {
+                      void queryClient.invalidateQueries({
+                        queryKey: [...eventKeys.details(), eventId],
+                      })
+                      void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
+                      // named on its own, so the landing page stays fresh even if its key moves
+                      void queryClient.invalidateQueries({ queryKey: homeKeys.all() })
+                    }}
+                    // the dialog's state lives in the URL: the e-mail and the payment open it
+                    onOpenChange={(isOpen) =>
+                      void navigate({
+                        to: ".",
+                        search: isOpen
+                          ? dialogSearchOnOpen(event.missingToMin ?? 0)
+                          : { topovat: undefined, propagovat: undefined },
+                        replace: true,
+                      })
+                    }
+                  />
+                </>
               ) : null
             }
           />

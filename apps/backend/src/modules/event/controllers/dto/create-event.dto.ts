@@ -1,3 +1,4 @@
+import { EVENT_LEVELS, EventLevel } from '@/modules/event/domain/event';
 import { LAST_STORABLE_TIME } from '@/modules/event/domain/event-dates';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
@@ -25,6 +26,10 @@ export const EVENT_TITLE_MAX_LENGTH = 120;
 export const EVENT_DESCRIPTION_MAX_LENGTH = 2000;
 export const EVENT_ADDRESS_MAX_LENGTH = 200;
 export const EVENT_MAX_PARTICIPANTS = 500;
+/** „Co s sebou“ (#543): a short line, not a second description. */
+export const WHAT_TO_BRING_MAX_LENGTH = 200;
+/** A price per person in CZK (#543); a sanity cap, not a business rule. */
+export const EVENT_MAX_PRICE_CZK = 100_000;
 export const APPROVAL_MODES = ['open', 'approval'] as const;
 /** A group's event (B-055): public, or only for the group's members. */
 export const GROUP_EVENT_VISIBILITIES = ['public', 'members'] as const;
@@ -41,6 +46,20 @@ class MaxNotBelowMin implements ValidatorConstraintInterface {
 
   defaultMessage(): string {
     return 'maxParticipants must not be lower than minParticipants';
+  }
+}
+
+@ValidatorConstraint({ name: 'offAppWithinMax' })
+class OffAppWithinMax implements ValidatorConstraintInterface {
+  validate(offAppCount: number, args: ValidationArguments): boolean {
+    const { maxParticipants } = args.object as CreateEventDto;
+    return (
+      typeof maxParticipants !== 'number' || offAppCount <= maxParticipants
+    );
+  }
+
+  defaultMessage(): string {
+    return 'offAppCount must not be higher than maxParticipants';
   }
 }
 
@@ -82,11 +101,55 @@ export class ParsableDate implements ValidatorConstraintInterface {
 }
 
 /**
+ * The practical facts (#543), the same in POST and PATCH: each optional, null
+ * (or an empty „Co s sebou“) means not given. In PATCH a missing field keeps
+ * the stored value and null clears it.
+ */
+export class EventPracticalInfoDto {
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 0,
+    maximum: EVENT_MAX_PRICE_CZK,
+    nullable: true,
+    example: 120,
+    description:
+      'CZK per person, a whole number; 0 = free, null = not given (never shown as free)',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(EVENT_MAX_PRICE_CZK)
+  priceCzk?: number | null;
+
+  @ApiPropertyOptional({
+    enum: EVENT_LEVELS,
+    nullable: true,
+    description: 'Who the event is for; null = not given',
+  })
+  @IsOptional()
+  @IsIn(EVENT_LEVELS)
+  level?: EventLevel | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    maxLength: WHAT_TO_BRING_MAX_LENGTH,
+    nullable: true,
+    example: 'Sálová obuv, pití',
+    description: '„Co s sebou“; null or an empty string = not given',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(WHAT_TO_BRING_MAX_LENGTH)
+  whatToBring?: string | null;
+}
+
+/**
  * POST /events (B-021). The organizer is never part of the body: it is the
  * signed-in user, and the controller's `forbidNonWhitelisted` turns an
  * `organizerUserId` here into a 400.
  */
-export class CreateEventDto {
+export class CreateEventDto extends EventPracticalInfoDto {
   @ApiProperty({ maxLength: EVENT_TITLE_MAX_LENGTH })
   @Transform(trim)
   @IsString()
@@ -166,6 +229,20 @@ export class CreateEventDto {
   @Max(EVENT_MAX_PARTICIPANTS)
   @Validate(MaxNotBelowMin)
   maxParticipants?: number | null;
+
+  @ApiPropertyOptional({
+    minimum: 0,
+    default: 0,
+    example: 3,
+    description:
+      'People going outside the app (#556): they count to min and max, so at most maxParticipants',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(EVENT_MAX_PARTICIPANTS)
+  @Validate(OffAppWithinMax)
+  offAppCount?: number;
 
   @ApiProperty({
     enum: APPROVAL_MODES,

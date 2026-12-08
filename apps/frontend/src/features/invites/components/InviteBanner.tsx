@@ -12,7 +12,7 @@ import { inviterQueryOptions } from "@/features/invites/api/invitesQueryOptions"
 export function InviteBanner({ code }: { code: string | null }) {
   const inviter = useQuery({ ...inviterQueryOptions(code ?? ""), enabled: Boolean(code) })
   if (!code || !inviter.data) return null
-  const { name, interests } = inviter.data
+  const { nickname: name, interests } = inviter.data
   return (
     // mb-6: the form's first label sat right under it (QA 28. 11.), the gap the form's fields have
     <div className="mb-6 flex gap-3 rounded-xl border border-tile-border bg-secondary p-4 text-secondary-foreground">
@@ -23,7 +23,9 @@ export function InviteBanner({ code }: { code: string | null }) {
       <div className="flex min-w-0 flex-col gap-1">
         <p className="text-base font-semibold break-words">{name} tě zve na HobbyHub</p>
         {interests.length ? <p className="text-sm">{interests.join(", ")}</p> : null}
-        <p className="text-sm">Po registraci budete rovnou přátelé.</p>
+        <p className="text-sm">
+          Po registraci pošleš žádost o přátelství. Až ji přijme, uvidíte navzájem, kam chodíte.
+        </p>
       </div>
     </div>
   )

@@ -89,6 +89,12 @@ pnpm backend start:dev
 
 REST API (Swagger/OpenAPI) is available at http://localhost:4050/api/docs when the server is running (in production only with `API_DOCS=true`). The same goes for BetterAuth's reference page at http://localhost:4050/api/auth/reference.
 
+### Health check
+
+`GET /api/health` is public and probes PostgreSQL with `SELECT 1`. It
+returns HTTP 200 with `{"status":"ok","database":"up"}` when the probe succeeds,
+or HTTP 503 with `{"status":"unavailable","database":"down"}` when it fails.
+
 # Installation
 
 First, make sure that you provided all the necessary env variables in .env file using .env.example as a template.
@@ -169,7 +175,7 @@ Keep in mind that there are 2 better auth configurations, one in the src/shared/
 Emails are sent via [Resend](https://resend.com). Templates are authored as React components using [react-email](https://react.email) and live in `src/core/email/templates/`.
 
 - `ResendAdapter` is used automatically when `RESEND_API_KEY` is set.
-- If `RESEND_API_KEY` is empty (the default in `.env.example`), the `ConsoleMailerAdapter` logs emails to stdout — handy for local dev. In production it logs only the recipient and subject, never the body or its links (N-6, #229).
+- If `RESEND_API_KEY` is empty (the default in `.env.example`), the `ConsoleMailerAdapter` logs emails to stdout — handy for local dev. In production it logs only the static event `email_console_transport`, without the recipient, subject, body or links (N-6, #51).
 - The `from` address comes from `EMAIL_FROM`.
 
 #### Authoring templates

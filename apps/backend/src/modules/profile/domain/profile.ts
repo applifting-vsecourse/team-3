@@ -1,4 +1,8 @@
 import { Prisma } from '@/generated/prisma/client';
+import type {
+  Person,
+  PersonNameRow,
+} from '@/modules/person/domain/person-name';
 import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { byCzechName } from '@/shared/text/czech-order';
 
@@ -36,6 +40,9 @@ export type ProfileVisibilitySettings = {
 export const profileSelect = {
   id: true,
   name: true,
+  firstName: true,
+  lastName: true,
+  nickname: true,
   email: true,
   emailVerified: true,
   bio: true,
@@ -72,7 +79,11 @@ export type ProfileRow = Prisma.UserGetPayload<{
 }>;
 export type SelfProfile = {
   id: string;
+  /** The full name, first name and surname (#346): only the owner gets all of it here. */
   name: string;
+  firstName: string;
+  lastName: string;
+  nickname: string;
   email: string;
   emailVerified: boolean;
   bio: string | null;
@@ -91,6 +102,9 @@ export function selfProfile(row: ProfileRow): SelfProfile {
   return {
     id: row.id,
     name: row.name,
+    firstName: row.firstName,
+    lastName: row.lastName,
+    nickname: row.nickname,
     email: row.email,
     emailVerified: row.emailVerified,
     bio: row.bio,
@@ -118,7 +132,26 @@ export type ProfileRating = {
   comment: string | null;
   createdAt: Date;
   event: { id: string; title: string };
-  author: { id: string; name: string };
+  /**
+   * #346: the nickname, the full name only to whom the author is close. Null for a deleted or
+   * blocked account, whose profile is 404: as on someone else's profile (QA-A135)
+   */
+  author: Person | null;
+  /** The author deleted the account: named „Smazaný uživatel“, as the account module promises. */
+  isAuthorDeleted: boolean;
+};
+
+/** A rating as loaded: the author with the full name, which the service names by the viewer. */
+export type ProfileRatingRecord = Omit<ProfileRating, 'author'> & {
+  author: PersonNameRow | null;
+};
+
+export type ProfileOverviewRecord = Omit<
+  ProfileOverview,
+  'participantRatings' | 'organizerRatings'
+> & {
+  participantRatings: ProfileRatingRecord[];
+  organizerRatings: ProfileRatingRecord[];
 };
 /**
  * How many ratings per role the profile overview loads; all of them are counted
@@ -138,7 +171,10 @@ export type ProfileOverview = {
 };
 
 export type UpdateProfileInput = {
-  name?: string;
+  /** #346: a changed first name or surname makes the full name again */
+  firstName?: string;
+  lastName?: string;
+  nickname?: string;
   bio?: string | null;
   photoVisibility?: ProfileVisibility;
   bioVisibility?: ProfileVisibility;
@@ -150,9 +186,8 @@ export type UpdateProfileInput = {
 
 export type OnboardingInput = Omit<
   UpdateProfileInput,
-  'name' | 'homeLocalityId' | 'interestIds'
+  'firstName' | 'lastName' | 'homeLocalityId' | 'interestIds'
 > & {
   homeLocalityId: string;
   interestIds: string[];
-  displayName?: string | null;
 };

@@ -23,9 +23,23 @@ export function useOnboardingInvite(viewerId: string, from: string | undefined) 
   const offer = async (): Promise<void> => {
     const code = pendingInvite(from)
     if (!code) return
-    // undefined: the lookup failed (offline) — skip it now, but keep the invite for later
-    const inviter = await queryClient.fetchQuery(inviterQueryOptions(code)).catch(() => undefined)
-    if (inviter === undefined) return
+    // a blip (offline for a moment, a 5xx) is tried again; a 404 is an answer, not a failure
+    const inviter = await queryClient
+      .fetchQuery({
+        ...inviterQueryOptions(code),
+        retry: 2,
+        retryDelay: (attempt) => 1000 * 2 ** attempt,
+      })
+      .catch(() => undefined)
+    if (inviter === undefined) {
+      // still failing: the onboarding goes on, but never silently drops the invite (QA-A213) —
+      // the link leads a signed-in account to the inviter's profile, to add them from there
+      toast.error(
+        "Pozvánku od kamaráda se teď nepodařilo načíst. Otevři jeho odkaz znovu, přátelství mu pošleš z jeho profilu.",
+        { duration: 10_000 },
+      )
+      return
+    }
     // no such invite (404) or one's own: nothing to ask, ever
     if (!inviter || inviter.id === viewerId) {
       answerInvite()
@@ -66,8 +80,8 @@ function InviteStep({ offer, onDone }: { offer: Offer; onDone: () => void }) {
           onSuccess: (state) => {
             toast.success(
               state === "friends"
-                ? `${offer.inviter.name} je teď mezi přáteli.`
-                : "Žádost odeslána.",
+                ? `${offer.inviter.nickname} je teď mezi přáteli.`
+                : "Žádost odeslána. Až ji přijme, uvidíš, kam chodí.",
             )
             onDone()
           },

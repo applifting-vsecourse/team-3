@@ -90,6 +90,28 @@ describe('rating invitation persistence', () => {
     );
   });
 
+  it('someone the event’s group blocked gets no invitation (#63)', async () => {
+    const person = (
+      id: string,
+    ): { user: { id: string; email: string }; rating: null } => ({
+      user: { id, email: `${id}@example.test` },
+      rating: null,
+    });
+    prisma.event.findUnique.mockResolvedValue({
+      id: 'event-1',
+      participations: [person('alice'), person('bob')],
+      ratings: [],
+      group: { members: [{ userId: 'bob' }] },
+    } as never);
+
+    const event = await repository.findEvent('event-1');
+
+    expect(event?.participations.map(({ user }) => user.id)).toEqual(['alice']);
+    expect(event).not.toHaveProperty('group');
+    // the event took place with both: counted before the block (QA-A275)
+    expect(event?.approvedCount).toBe(2);
+  });
+
   it('claims one deterministic recipient key without replacing existing delivery records', async () => {
     prisma.notificationLog.createMany.mockResolvedValue({ count: 1 });
     prisma.notificationLog.updateMany.mockResolvedValue({ count: 1 });

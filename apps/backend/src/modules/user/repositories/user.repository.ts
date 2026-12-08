@@ -1,6 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
 import type { PublicEvent } from '@/modules/event/domain/event';
+import { notBlockedInGroupWhere } from '@/modules/event/repositories/blocked-group-where';
 import {
   publicEventInclude,
   toPublicEvent,
@@ -18,6 +19,7 @@ import {
   type PublicUserRecord,
   type ReceivedRatingRecord,
 } from '@/modules/user/domain/public-profile';
+import { Config } from '@/shared/config/config.service';
 import { Injectable } from '@nestjs/common';
 
 /** What a past event card needs (Figma Karta akce/Proběhlá řádek). */
@@ -32,6 +34,7 @@ const pastEventSelect = {
   organizerUserId: true,
   address: true,
   minParticipants: true,
+  offAppCount: true,
   locality: { select: { id: true, slug: true, name: true } },
   activity: {
     select: {
@@ -55,7 +58,10 @@ export type PublicProfileDetails = {
 };
 @Injectable()
 export class UserRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly config: Config,
+  ) {}
 
   getPublicUser(id: string): Promise<PublicUserRecord | null> {
     return this.prisma.user.findFirst({
@@ -63,6 +69,7 @@ export class UserRepository {
       select: {
         id: true,
         name: true,
+        nickname: true,
         bio: true,
         photoImageKey: true,
         photoVisibility: true,
@@ -87,7 +94,9 @@ export class UserRepository {
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       take: FRIEND_UPCOMING_TAKE,
     });
-    return events.map((event) => toPublicEvent(event, now));
+    return events.map((event) =>
+      toPublicEvent(event, now, this.config.premiumEnabled),
+    );
   }
 
   async details(userId: string, now: Date): Promise<PublicProfileDetails> {
@@ -117,6 +126,7 @@ export class UserRepository {
                 select: {
                   id: true,
                   name: true,
+                  nickname: true,
                   deletedAt: true,
                   blockedAt: true,
                 },
@@ -186,9 +196,15 @@ export class UserRepository {
   /**
    * Visited events (#64): public, published and over, with an approved place,
    * organized by someone else (their own are `organizedEvents`); the latest
-   * first, at most PAST_EVENTS_TAKE.
+   * first, at most PAST_EVENTS_TAKE. None of a group that blocked the viewer
+   * (#63, review #610): its events are 404 for them; in the query, so the
+   * list still holds PAST_EVENTS_TAKE.
    */
-  attendedEvents(personId: string, now: Date): Promise<AttendedEventRecord[]> {
+  attendedEvents(
+    personId: string,
+    now: Date,
+    viewerId: string | null = null,
+  ): Promise<AttendedEventRecord[]> {
     return this.prisma.event.findMany({
       where: {
         participations: { some: { userId: personId, status: 'approved' } },
@@ -196,6 +212,7 @@ export class UserRepository {
         visibility: 'public',
         status: 'published',
         ...finishedEventWhere(now),
+        ...(viewerId ? { AND: [notBlockedInGroupWhere(viewerId)] } : {}),
       },
       select: {
         ...pastEventSelect,
@@ -204,5 +221,25 @@ export class UserRepository {
       orderBy: [{ startsAt: 'desc' }, { id: 'asc' }],
       take: PAST_EVENTS_TAKE,
     });
+  }
+
+  /**
+   * Of these events, the ones of a group that blocked the viewer (#63, review #610), not
+   * their own: the profile leaves them out of what it links to, as their detail is 404.
+   */
+  async eventsHiddenFrom(
+    viewerId: string,
+    eventIds: string[],
+  ): Promise<Set<string>> {
+    if (eventIds.length === 0) return new Set();
+    const rows = await this.prisma.event.findMany({
+      where: {
+        id: { in: eventIds },
+        organizerUserId: { not: viewerId },
+        group: { members: { some: { userId: viewerId, status: 'blocked' } } },
+      },
+      select: { id: true },
+    });
+    return new Set(rows.map(({ id }) => id));
   }
 }

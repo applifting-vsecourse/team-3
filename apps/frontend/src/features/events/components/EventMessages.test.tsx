@@ -16,14 +16,14 @@ const messages = [
     subject: "Hrajeme v malé tělocvičně",
     body: "Sraz v 17:50 u vchodu z ulice Na Pankráci.\nVezmi si sálovky, míče mám.",
     createdAt: "2026-10-23T14:20:00Z",
-    sender: { id: "u-petr", name: "Petr Holub" },
+    sender: { id: "u-petr", nickname: "Petr Holub", fullName: null },
   },
   {
     id: "m1",
     subject: "Vítej v partě",
     body: "Hrajeme každý týden.",
     createdAt: "2026-10-20T16:00:00Z",
-    sender: { id: "u-petr", name: "Petr Holub" },
+    sender: { id: "u-petr", nickname: "Petr Holub", fullName: null },
   },
 ]
 
@@ -83,7 +83,7 @@ describe("EventMessages (#176)", () => {
     })
     renderSection({ isOrganizer: true })
 
-    expect(await screen.findByText(/přes „Napsat účastníkům“ ve správě akce/)).toBeInTheDocument()
+    expect(await screen.findByText(/přes „Napsat účastníkům“\.$/)).toBeInTheDocument()
   })
 
   // PO 26. 11.: a message stands out as a message, not as a description; writing from the detail

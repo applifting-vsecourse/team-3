@@ -1,6 +1,7 @@
 import {
   decideJoin,
   decideLeave,
+  decideRemove,
   decideRequests,
   JoinState,
   NO_NEW_REQUEST_STATUSES,
@@ -19,6 +20,7 @@ const state = (overrides: Partial<JoinState> = {}): JoinState => ({
   isOutsideGroup: false,
   existingStatus: null,
   approvedCount: 2,
+  offAppCount: 0,
   ...overrides,
 });
 
@@ -42,6 +44,35 @@ describe('decideJoin', () => {
       ok: false,
       refusal: 'EVENT_FULL',
     });
+  });
+
+  it('the people off the app (#556) take places: 3 approved + 2 off the app of 6 leave one', () => {
+    expect(
+      decideJoin(state({ approvedCount: 3, offAppCount: 2 }), now),
+    ).toMatchObject({ ok: true });
+    expect(
+      decideJoin(state({ approvedCount: 4, offAppCount: 2 }), now),
+    ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
+    // nobody in the app, the organizer's people fill it alone
+    expect(
+      decideJoin(state({ approvedCount: 0, offAppCount: 6 }), now),
+    ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
+    // a request to such an event is refused too (B-031)
+    expect(
+      decideJoin(
+        state({ approvalMode: 'approval', approvedCount: 0, offAppCount: 6 }),
+        now,
+      ),
+    ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
+  });
+
+  it('without a maximum the people off the app never fill it (#556)', () => {
+    expect(
+      decideJoin(
+        state({ maxParticipants: null, approvedCount: 10, offAppCount: 90 }),
+        now,
+      ),
+    ).toMatchObject({ ok: true });
   });
 
   it('not twice: an approved or pending participation refuses ALREADY_JOINED', () => {
@@ -113,6 +144,15 @@ describe('decideJoin', () => {
       decideJoin(state({ isOrganizer: true, approvedCount: 6 }), now),
     ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
   });
+
+  it("an admin of the event's group joins approved too, no request to themselves (QA-A085)", () => {
+    expect(
+      decideJoin(state({ approvalMode: 'approval', isGroupAdmin: true }), now),
+    ).toEqual({ ok: true, status: 'approved' });
+    expect(
+      decideJoin(state({ isGroupAdmin: true, approvedCount: 6 }), now),
+    ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
+  });
 });
 
 describe('NO_NEW_REQUEST_STATUSES (#182)', () => {
@@ -162,6 +202,7 @@ describe('decideRequests (#53)', () => {
     startsAt: tomorrow,
     maxParticipants: 6,
     approvedCount: 4,
+    offAppCount: 0,
     requestStatuses: ['pending'],
     ...overrides,
   });
@@ -195,6 +236,26 @@ describe('decideRequests (#53)', () => {
     expect(
       decideRequests(requests({ approvedCount: 6 }), 'reject', now),
     ).toEqual({ ok: true });
+  });
+
+  it('the people off the app (#556) take places: approving counts them', () => {
+    // 4 approved + 1 off the app of 6: one place
+    expect(
+      decideRequests(requests({ offAppCount: 1 }), 'approve', now),
+    ).toEqual({ ok: true });
+    expect(
+      decideRequests(
+        requests({ offAppCount: 1, requestStatuses: ['pending', 'pending'] }),
+        'approve',
+        now,
+      ),
+    ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
+    expect(
+      decideRequests(requests({ offAppCount: 2 }), 'approve', now),
+    ).toEqual({ ok: false, refusal: 'EVENT_FULL' });
+    expect(decideRequests(requests({ offAppCount: 2 }), 'reject', now)).toEqual(
+      { ok: true },
+    );
   });
 
   it('all or none: two requests for one free place approve none', () => {
@@ -232,6 +293,33 @@ describe('decideRequests (#53)', () => {
     expect(decideRequests(requests({ startsAt: now }), 'reject', now)).toEqual({
       ok: false,
       refusal: 'EVENT_STARTED',
+    });
+  });
+});
+
+describe('decideRemove (#60)', () => {
+  const now = new Date('2026-10-23T08:00:00.000Z');
+  const state = {
+    eventStatus: 'published' as const,
+    startsAt: new Date('2026-10-25T16:00:00.000Z'),
+    existingStatus: 'approved' as const,
+  };
+
+  it('removes a participant of an event still to come', () => {
+    expect(decideRemove(state, now)).toEqual({ ok: true });
+  });
+
+  it.each([
+    [{ eventStatus: 'cancelled' as const }, 'EVENT_CANCELLED'],
+    [{ eventStatus: 'hidden' as const }, 'EVENT_UNAVAILABLE'],
+    [{ startsAt: now }, 'EVENT_STARTED'],
+    [{ existingStatus: 'pending' as const }, 'NOT_APPROVED'],
+    [{ existingStatus: 'withdrawn' as const }, 'NOT_APPROVED'],
+    [{ existingStatus: null }, 'NOT_APPROVED'],
+  ])('refuses %o with %s', (change, refusal) => {
+    expect(decideRemove({ ...state, ...change }, now)).toEqual({
+      ok: false,
+      refusal,
     });
   });
 });

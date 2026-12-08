@@ -2,12 +2,20 @@ import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
 import {
+  emailAllowed,
+  emailSettingsUrl,
+} from '@/modules/notification/domain/email-preferences';
+import {
   composeAnnouncementInApp,
   composeEventInApp,
   composeEventMessageInApp,
   composeFriendInApp,
+  composeGroupDeactivatedInApp,
+  composeGroupInviteJoinedInApp,
+  composeGroupMemberRemovedInApp,
   composeGroupRequestInApp,
   composeRatingInApp,
+  composeSaverInApp,
   InAppMessage,
 } from '@/modules/notification/domain/in-app';
 import {
@@ -15,24 +23,45 @@ import {
   ComposedMessage,
   composeEventMessage,
   composeFriendMessage,
+  composeGroupDeactivatedMessage,
+  composeGroupMemberRemovedMessage,
   composeGroupRequestMessage,
   composeMessage,
 } from '@/modules/notification/domain/messages';
 import {
   EventNotification,
   FriendNotification,
+  GroupInviteJoinedNotification,
+  GroupMemberRemovedNotification,
   GroupRequestNotification,
   Notification,
   NotifiedEvent,
   RatingNotification,
   Recipient,
 } from '@/modules/notification/domain/notification';
+import { hasFreePlace } from '@/modules/notification/domain/place-freed';
+import {
+  BROKEN_BY,
+  DECISIONS_ON,
+  REPEAT_WINDOW_MS,
+  repeatKeyOf,
+} from '@/modules/notification/domain/repeat';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
-/** Who gets the notification, and who it is about. */
-type Audience = { recipients: Recipient[]; person: { name: string } | null };
+/**
+ * Who gets the notification, and who it is about; `waitlistClaim` is when
+ * `claimWaitlist` marked the recipients of a freed place (review #550).
+ */
+type Audience = {
+  recipients: Recipient[];
+  person: { name: string } | null;
+  waitlistClaim?: Date;
+  /** Told in the centre only, no e-mail, in their own words: who saved the event and isn't going (#80). */
+  savers?: string[];
+};
 
 /**
  * The e-mail and who it goes to, and the upozornění in the centre (#86) and
@@ -41,12 +70,17 @@ type Audience = { recipients: Recipient[]; person: { name: string } | null };
 type Prepared = InAppOnly & {
   recipients: Recipient[];
   message: ComposedMessage;
+  /** The organizer's own copy, when someone else changed or cancelled their event (QA-A177). */
+  organizerCopy?: { userId: string; message: ComposedMessage };
 };
 
 /** An upozornění that goes only to the centre, without an e-mail (a rating, #432). */
 type InAppOnly = {
   inApp: InAppMessage;
   inAppRecipientIds: string[];
+  waitlistClaim?: Date;
+  /** Who saved the event, told in the centre in their own words (#80, Figma C-07). */
+  saversInApp?: { inApp: InAppMessage; recipientIds: string[] };
 };
 
 /** What a log line names: ids only, never an address. */
@@ -60,6 +94,11 @@ const aboutOf = (notification: Notification): string => {
       return `skupina ${notification.groupId}, žadatel ${notification.applicantId}`;
     case 'group-request-decided':
       return `skupina ${notification.groupId}, žadatel ${notification.userId}`;
+    case 'group-member-removed':
+    case 'group-invite-joined':
+      return `skupina ${notification.groupId}, člen ${notification.userId}`;
+    case 'group-deactivated':
+      return `skupina ${notification.groupId}`;
     case 'friend-request':
     case 'friend-accepted':
     case 'friend-invite-joined':
@@ -115,7 +154,27 @@ export class NotificationService {
     private readonly repository: NotificationRepository,
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
+    private readonly personNames: PersonNameService,
   ) {}
+
+  /**
+   * #346: how the e-mail and the upozornění name the person they are about: the full name when
+   * every recipient is close to them (an organizer of their application, an admin of their
+   * request, a friend), else the nickname. Null when the person is gone.
+   */
+  private async personNameFor(
+    recipientIds: string[],
+    personId: string,
+  ): Promise<string | null> {
+    const person = await this.repository.findPersonNames(personId);
+    if (!person) return null;
+    if (recipientIds.length === 0) return person.nickname;
+    // one lookup for all the recipients, however many (review #601)
+    const close = await this.personNames.viewersClose(recipientIds, personId);
+    return recipientIds.every((id) => close.has(id))
+      ? person.name
+      : person.nickname;
+  }
 
   /** Schedules delivery without waiting for mail or delaying the domain operation. */
   notify(notification: Notification): void {
@@ -130,7 +189,14 @@ export class NotificationService {
    * test (or a job) can wait for the result.
    */
   async deliver(notification: Notification): Promise<void> {
+    let prepared: Prepared | null = null;
     try {
+      if (await this.isRepeat(notification)) return;
+      if (notification.type === 'group-invite-joined') {
+        const inAppOnly = await this.prepareGroupInviteJoined(notification);
+        if (inAppOnly) await this.store(notification, inAppOnly);
+        return;
+      }
       if (
         notification.type === 'event-rated' ||
         notification.type === 'participant-rated'
@@ -139,7 +205,7 @@ export class NotificationService {
         if (inAppOnly) await this.store(notification, inAppOnly);
         return;
       }
-      const prepared =
+      prepared =
         notification.type === 'group-announcement'
           ? await this.prepareAnnouncement(notification.announcementId)
           : notification.type === 'event-message'
@@ -151,21 +217,121 @@ export class NotificationService {
               : notification.type === 'group-join-request' ||
                   notification.type === 'group-request-decided'
                 ? await this.prepareGroupRequest(notification)
-                : await this.prepareEventNotification(notification);
+                : notification.type === 'group-member-removed'
+                  ? await this.prepareGroupMemberRemoved(notification)
+                  : notification.type === 'group-deactivated'
+                    ? await this.prepareGroupDeactivated(
+                        notification.groupId,
+                        notification.byUserId,
+                      )
+                    : await this.prepareEventNotification(notification);
       if (!prepared) return;
       // the centre first: it doesn't wait for the mail provider
       await this.store(notification, prepared);
-      if (prepared.recipients.length === 0) return;
+      // the e-mail settings (PO-13); the centre above gets everybody
+      const recipients = prepared.recipients.filter((recipient) =>
+        emailAllowed(notification.type, recipient),
+      );
+      if (recipients.length === 0) return;
 
-      const { recipients, message } = prepared;
-      const html = await renderEmail(EventNotificationEmail, message.email);
+      const { message, organizerCopy } = prepared;
+      const settingsUrl = emailSettingsUrl(this.config.frontendUrl);
+      const html = await renderEmail(EventNotificationEmail, {
+        ...message.email,
+        settingsUrl,
+      });
+      const organizerHtml = organizerCopy
+        ? await renderEmail(EventNotificationEmail, {
+            ...organizerCopy.message.email,
+            settingsUrl,
+          })
+        : null;
       // one by one: the mail provider's rate limit counts, and nobody waits
       for (const recipient of recipients) {
-        await this.send(notification, recipient, message.subject, html);
+        const isOrganizer =
+          organizerCopy !== undefined && recipient.id === organizerCopy.userId;
+        const sent = await this.send(
+          notification,
+          recipient,
+          isOrganizer ? organizerCopy.message.subject : message.subject,
+          isOrganizer && organizerHtml ? organizerHtml : html,
+        );
+        // a freed place: claim → deliver → keep, or give the claim back (review #550)
+        if (!sent && prepared.waitlistClaim) {
+          await this.releaseWaitlistClaim(
+            notification,
+            prepared.waitlistClaim,
+            [recipient.id],
+          );
+        }
       }
     } catch (error) {
       this.logger.error(
         `Upozornění ${notification.type} (${aboutOf(notification)}) se nepodařilo připravit: ${describeError(error)}`,
+      );
+      // nothing was sent yet (each e-mail catches its own failure): give it all back
+      if (prepared?.waitlistClaim) {
+        await this.releaseWaitlistClaim(notification, prepared.waitlistClaim);
+      }
+    }
+  }
+
+  /**
+   * Who waited on a cancelled event (review #550); the participants hear of
+   * the cancellation even when the waitlist can't be read, so never throws.
+   */
+  private async cancelledWaitlist(eventId: string): Promise<Recipient[]> {
+    try {
+      return (await this.repository.takeCancelledWaitlist(eventId)) ?? [];
+    } catch (error) {
+      this.logger.warn(
+        `Zrušení akce ${eventId}: čekací listinu se nepodařilo přečíst: ${describeError(error)}`,
+      );
+      return [];
+    }
+  }
+
+  /**
+   * The active members of a deactivated group, who get its e-mail instead
+   * of one per cancelled event (#463). The waitlist is already taken by now,
+   * so like `cancelledWaitlist` this never throws: when the members can't be
+   * read, everybody gets the cancel by e-mail too, as before.
+   */
+  private async deactivatedGroupMembers(
+    groupId: string,
+    eventId: string,
+  ): Promise<Set<string>> {
+    try {
+      const members = await this.repository.findActiveMembers(groupId);
+      return new Set(members.map(({ id }) => id));
+    } catch (error) {
+      this.logger.warn(
+        `Zrušení akce ${eventId}: členy skupiny ${groupId} se nepodařilo přečíst, e-mail dostanou všichni: ${describeError(error)}`,
+      );
+      return new Set();
+    }
+  }
+
+  /**
+   * Gives back the claim of a freed place that didn't reach the user (review
+   * #550), so the next freed place tells them; there is no retry job, the
+   * next freed place is the retry. Never throws.
+   */
+  private async releaseWaitlistClaim(
+    notification: Notification,
+    claimedAt: Date,
+    userIds?: string[],
+  ): Promise<void> {
+    if (notification.type !== 'place-freed') return;
+    try {
+      await this.repository.releaseWaitlistClaim(
+        notification.eventId,
+        claimedAt,
+        userIds,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Uvolněné místo (${aboutOf(notification)}): nároky se nepodařilo vrátit: ${describeError(error)}`,
       );
     }
   }
@@ -189,10 +355,24 @@ export class NotificationService {
         prepared.inAppRecipientIds,
         prepared.inApp,
       );
+      // no caller with a change or a cancellation yet; kept so the two paths write the same
+      if (prepared.saversInApp) {
+        await this.repository.createInApp(
+          prepared.saversInApp.recipientIds,
+          prepared.saversInApp.inApp,
+        );
+      }
     }
-    const { recipients, message } = prepared;
+    const { message } = prepared;
+    // the e-mail settings (PO-13) count here too; the upozornění stays
+    const recipients = prepared.recipients.filter((recipient) =>
+      emailAllowed(notification.type, recipient),
+    );
     if (recipients.length === 0) return true;
-    const html = await renderEmail(EventNotificationEmail, message.email);
+    const html = await renderEmail(EventNotificationEmail, {
+      ...message.email,
+      settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+    });
     for (const recipient of recipients) {
       await this.email.sendEmail(recipient.email, message.subject, html);
     }
@@ -205,23 +385,71 @@ export class NotificationService {
   ): Promise<Prepared | null> {
     const event = await this.repository.findEvent(notification.eventId);
     if (!event) return null;
-    const { recipients, person } = await this.audienceOf(notification, event);
-    if (recipients.length === 0) return null;
+    const {
+      recipients,
+      person,
+      waitlistClaim,
+      savers = [],
+    } = await this.audienceOf(notification, event);
+    if (recipients.length === 0 && savers.length === 0) return null;
     // a sign-up to an open event is e-mailed only to an organizer who asked for it (#86)
-    const emailed =
+    let emailed =
       notification.type === 'participant-joined' && !event.emailOnJoin
         ? []
         : recipients;
-    return {
-      recipients: emailed,
-      message: composeMessage(notification, {
-        event,
-        person,
-        frontendUrl: this.config.frontendUrl,
-      }),
-      inApp: composeEventInApp(notification, event, person),
-      inAppRecipientIds: recipients.map(({ id }) => id),
-    };
+    // cancelled with its group: its members have the group's e-mail, one is enough (B-051, #463)
+    if (
+      notification.type === 'event-cancelled' &&
+      notification.deactivatedGroupId
+    ) {
+      const members = await this.deactivatedGroupMembers(
+        notification.deactivatedGroupId,
+        event.id,
+      );
+      emailed = emailed.filter(({ id }) => !members.has(id));
+    }
+    try {
+      const context = { event, person, frontendUrl: this.config.frontendUrl };
+      const byUserId =
+        notification.type === 'event-changed' ||
+        notification.type === 'event-cancelled'
+          ? notification.byUserId
+          : undefined;
+      return {
+        recipients: emailed,
+        message: composeMessage(notification, context),
+        ...(byUserId && byUserId !== event.organizerId
+          ? {
+              organizerCopy: {
+                userId: event.organizerId,
+                message: composeMessage(notification, {
+                  ...context,
+                  isForOrganizer: true,
+                }),
+              },
+            }
+          : {}),
+        inApp: composeEventInApp(notification, event, person),
+        inAppRecipientIds: recipients.map(({ id }) => id),
+        waitlistClaim,
+        ...((notification.type === 'event-changed' ||
+          notification.type === 'event-cancelled') &&
+        savers.length > 0
+          ? {
+              saversInApp: {
+                inApp: composeSaverInApp(notification, event),
+                recipientIds: savers,
+              },
+            }
+          : {}),
+      };
+    } catch (error) {
+      // claimed but nothing to deliver: `deliver` never sees the claim, give it back here (review #550)
+      if (waitlistClaim) {
+        await this.releaseWaitlistClaim(notification, waitlistClaim);
+      }
+      throw error;
+    }
   }
 
   /**
@@ -284,11 +512,12 @@ export class NotificationService {
     let recipients: Recipient[];
     let person: { name: string } | null = null;
     if (notification.type === 'group-join-request') {
-      const [admins, name] = await Promise.all([
-        this.repository.findGroupAdmins(group.id),
-        this.repository.findPersonName(notification.applicantId),
-      ]);
+      const admins = await this.repository.findGroupAdmins(group.id);
       recipients = admins.filter(({ id }) => id !== notification.applicantId);
+      const name = await this.personNameFor(
+        recipients.map(({ id }) => id),
+        notification.applicantId,
+      );
       person = name ? { name } : null;
     } else {
       recipients = await this.repository.findRecipients([notification.userId]);
@@ -307,6 +536,51 @@ export class NotificationService {
     };
   }
 
+  /** The group's admins (#352), in the centre only: who joined through the invite link. */
+  private async prepareGroupInviteJoined(
+    notification: GroupInviteJoinedNotification,
+  ): Promise<InAppOnly | null> {
+    const group = await this.repository.findGroup(notification.groupId);
+    if (!group) return null;
+    const admins = (await this.repository.findGroupAdmins(group.id)).filter(
+      ({ id }) => id !== notification.userId,
+    );
+    if (admins.length === 0) return null;
+    const recipientIds = admins.map(({ id }) => id);
+    const name = await this.personNameFor(recipientIds, notification.userId);
+    return {
+      inApp: composeGroupInviteJoinedInApp(
+        notification,
+        group,
+        name ? { name } : null,
+      ),
+      inAppRecipientIds: recipientIds,
+    };
+  }
+
+  /**
+   * The group is no longer active (#463, B-051): every active member hears
+   * it, admins included, except `byUserId` who did it. Null when the group
+   * is gone or there is nobody else to tell.
+   */
+  private async prepareGroupDeactivated(
+    groupId: string,
+    byUserId: string,
+  ): Promise<Prepared | null> {
+    const group = await this.repository.findGroup(groupId);
+    if (!group) return null;
+    const recipients = (
+      await this.repository.findActiveMembers(group.id)
+    ).filter(({ id }) => id !== byUserId);
+    if (recipients.length === 0) return null;
+    return {
+      recipients,
+      message: composeGroupDeactivatedMessage(group, this.config.frontendUrl),
+      inApp: composeGroupDeactivatedInApp(group),
+      inAppRecipientIds: recipients.map(({ id }) => id),
+    };
+  }
+
   /**
    * Friends (#307, #86): the one asked hears of a request, the one who asked
    * of the acceptance; the e-mail names the other person. Null when either
@@ -317,7 +591,7 @@ export class NotificationService {
   ): Promise<Prepared | null> {
     const [recipients, name] = await Promise.all([
       this.repository.findRecipients([notification.toId]),
-      this.repository.findPersonName(notification.fromId),
+      this.personNameFor([notification.toId], notification.fromId),
     ]);
     if (recipients.length === 0 || name === null) return null;
     const person = { id: notification.fromId, name };
@@ -354,17 +628,76 @@ export class NotificationService {
     };
   }
 
+  /**
+   * The removed or blocked user (#63), in the centre and by e-mail; no switch turns the e-mail
+   * off (decided 4. 12., as the group's end, #463).
+   */
+  private async prepareGroupMemberRemoved(
+    notification: GroupMemberRemovedNotification,
+  ): Promise<Prepared | null> {
+    const group = await this.repository.findGroup(notification.groupId);
+    if (!group) return null;
+    const recipients = await this.repository.findRecipients([
+      notification.userId,
+    ]);
+    if (recipients.length === 0) return null;
+    return {
+      recipients,
+      message: composeGroupMemberRemovedMessage(
+        notification,
+        group,
+        this.config.frontendUrl,
+      ),
+      inApp: composeGroupMemberRemovedInApp(notification, group),
+      inAppRecipientIds: recipients.map(({ id }) => id),
+    };
+  }
+
+  /**
+   * The same person joined, asked or left the same event in the last 24 hours and the organizer
+   * was told (QA-A022): no second upozornění or e-mail. Their list shows the current state. A
+   * request asked again after a decision is told (QA-A207).
+   */
+  private async isRepeat(notification: Notification): Promise<boolean> {
+    const key = repeatKeyOf(notification);
+    if (!key) return false;
+    const since = new Date(Date.now() - REPEAT_WINDOW_MS);
+    const decisions = DECISIONS_ON[key.type];
+    const breakers = BROKEN_BY[key.type];
+    const isRepeat =
+      decisions || breakers
+        ? await this.repository.hasUndecidedInAppSince(
+            key,
+            since,
+            decisions ?? [],
+            breakers ?? [],
+          )
+        : await this.repository.hasInAppSince(key, since);
+    // a request still waiting: the bell lights again, without a second e-mail (review #694)
+    if (isRepeat && decisions) await this.repository.reopenInApp(key, since);
+    return isRepeat;
+  }
+
   /** Writes the upozornění in the centre (#86); a failure is logged, the e-mails still go. */
   private async store(
     notification: Notification,
-    { inApp, inAppRecipientIds }: InAppOnly,
+    { inApp, inAppRecipientIds, saversInApp }: InAppOnly,
   ): Promise<void> {
-    try {
-      await this.repository.createInApp(inAppRecipientIds, inApp);
-    } catch (error) {
-      this.logger.error(
-        `Upozornění ${notification.type} (${aboutOf(notification)}) se nepodařilo uložit do centra: ${describeError(error)}`,
-      );
+    // each batch on its own: the participants' failing leaves who saved it told, and back
+    const batches = [
+      { userIds: inAppRecipientIds, message: inApp },
+      ...(saversInApp
+        ? [{ userIds: saversInApp.recipientIds, message: saversInApp.inApp }]
+        : []),
+    ];
+    for (const { userIds, message } of batches) {
+      try {
+        await this.repository.createInApp(userIds, message);
+      } catch (error) {
+        this.logger.error(
+          `Upozornění ${notification.type} (${aboutOf(notification)}) se nepodařilo uložit do centra: ${describeError(error)}`,
+        );
+      }
     }
   }
 
@@ -373,20 +706,42 @@ export class NotificationService {
     recipient: Recipient,
     subject: string,
     html: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       await this.email.sendEmail(recipient.email, subject, html);
+      return true;
     } catch (error) {
       this.logger.warn(
         `E-mail ${notification.type} (${aboutOf(notification)}) pro uživatele ${recipient.id} se nepodařilo odeslat: ${describeError(error)}`,
       );
+      return false;
     }
   }
 
   /**
+   * Who hears of a change or a cancellation: everyone with a place or a
+   * request but its author, and the organizer when someone else made it — a
+   * group's admin or the superadmin (QA-A177). Without an author (account
+   * deletion), the organizer is the author.
+   */
+  private async changeAudience(
+    event: NotifiedEvent,
+    byUserId: string | undefined,
+  ): Promise<Recipient[]> {
+    const author = byUserId ?? event.organizerId;
+    const [audience, organizer] = await Promise.all([
+      this.repository.findAudience(event.id, author),
+      author === event.organizerId
+        ? Promise.resolve([])
+        : this.repository.findRecipients([event.organizerId]),
+    ]);
+    return withoutRepeats(organizer, audience);
+  }
+
+  /**
    * Who each kind goes to (B-041): the participants hear of the decision on
-   * their request, of a change and of a cancellation; the organizer of a new
-   * request and of somebody leaving. Nobody gets a mail about what they did
+   * their request, of a change and of a cancellation; whoever runs the event
+   * (its organizer, a group's admins) of a new request and of somebody leaving. Nobody gets a mail about what they did
    * themselves.
    */
   private async audienceOf(
@@ -401,13 +756,64 @@ export class NotificationService {
           ),
           person: null,
         };
+      case 'participant-removed':
+        return {
+          recipients: await this.repository.findRecipients([
+            notification.participantId,
+          ]),
+          person: null,
+        };
       case 'event-hidden':
         return {
           recipients: await this.repository.findRecipients([event.organizerId]),
           person: null,
         };
-      case 'event-changed':
-      case 'event-cancelled':
+      // PO-08 (#547): only while the place is still free – someone may have taken it
+      // meanwhile – and once per free place to each: told again only after the
+      // event was full in between (review #550). The count read above is just a
+      // shortcut; `claimWaitlist` recounts under a lock and claims only a real place.
+      case 'place-freed': {
+        const now = new Date();
+        if (!hasFreePlace(event, now)) return { recipients: [], person: null };
+        return {
+          recipients: await this.repository.claimWaitlist(event.id, now),
+          person: null,
+          waitlistClaim: now,
+        };
+      }
+      // „dáme ti vědět“ holds for a cancellation too: the waitlist hears of it
+      // and is cleared, nothing to wait for any more (PO-08, review #550)
+      case 'event-cancelled': {
+        const [audience, waiting, savers] = await Promise.all([
+          this.changeAudience(event, notification.byUserId),
+          this.cancelledWaitlist(event.id),
+          this.repository.findSaverIds(
+            event.id,
+            notification.byUserId ?? event.organizerId,
+          ),
+        ]);
+        const recipients = withoutRepeats(audience, waiting);
+        return {
+          recipients,
+          person: null,
+          savers: notToldYet(savers, recipients),
+        };
+      }
+      // #80: who saved it hears of a change or a cancellation too, in the centre
+      case 'event-changed': {
+        const [recipients, savers] = await Promise.all([
+          this.changeAudience(event, notification.byUserId),
+          this.repository.findSaverIds(
+            event.id,
+            notification.byUserId ?? event.organizerId,
+          ),
+        ]);
+        return {
+          recipients,
+          person: null,
+          savers: notToldYet(savers, recipients),
+        };
+      }
       case 'event-hidden-participants':
         return {
           recipients: await this.repository.findAudience(
@@ -416,22 +822,50 @@ export class NotificationService {
           ),
           person: null,
         };
-      case 'request-received':
-      case 'participant-joined':
-      case 'participant-left': {
-        const personId =
-          notification.type === 'request-received'
-            ? notification.applicantId
-            : notification.participantId;
+      // a sign-up to an open event: the organizer's own choice of e-mail (#86), so theirs only
+      case 'participant-joined': {
+        const personId = notification.participantId;
         if (personId === event.organizerId) {
           return { recipients: [], person: null };
         }
         const [recipients, name] = await Promise.all([
           this.repository.findRecipients([event.organizerId]),
-          this.repository.findPersonName(personId),
+          this.personNameFor([event.organizerId], personId),
         ]);
+        return { recipients, person: name ? { name } : null };
+      }
+      // whoever can decide the request or fill the place, the group's admins too (QA-A330)
+      case 'request-received':
+      case 'participant-left': {
+        const personId =
+          notification.type === 'request-received'
+            ? notification.applicantId
+            : notification.participantId;
+        const recipients = (
+          await this.repository.findEventManagers(event.id)
+        ).filter(({ id }) => id !== personId);
+        if (recipients.length === 0) return { recipients, person: null };
+        const name = await this.personNameFor(
+          recipients.map(({ id }) => id),
+          personId,
+        );
         return { recipients, person: name ? { name } : null };
       }
     }
   }
 }
+
+/** Both lists, each person once, in the order given. */
+const withoutRepeats = (
+  first: Recipient[],
+  second: Recipient[],
+): Recipient[] => {
+  const known = new Set(first.map(({ id }) => id));
+  return [...first, ...second.filter(({ id }) => !known.has(id))];
+};
+
+/** Who saved it and isn't among the recipients already (a participant who saved it too). */
+const notToldYet = (savers: string[], recipients: Recipient[]): string[] => {
+  const told = new Set(recipients.map(({ id }) => id));
+  return savers.filter((id) => !told.has(id));
+};

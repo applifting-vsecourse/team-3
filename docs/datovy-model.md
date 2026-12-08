@@ -20,17 +20,21 @@ Schéma vzniklo v rámci #47 (testovací data), protože bez něj nešla data na
 | `GroupMember`       | `group_member`       | Členství a role ve skupině                                                                                                                      | B-050               | ano      |
 | `EventMessage`      | `event_message`      | Zpráva organizátora účastníkům (limit 10 za den)                                                                                                | B-042               | ne       |
 | `GroupAnnouncement` | `group_announcement` | Oznámení správce členům skupiny (limit 10 za den na skupinu)                                                                                    | #194                | ne       |
+| `GroupInvite`       | `group_invite`       | Odkaz s pozvánkou do skupiny bez schvalování: platnost, limit počtu lidí, kdo ho vytvořil (viz [Pozvánky do skupiny](#pozvánky-do-skupiny-352)) | B-095, #352         | ne       |
+| `GroupEmailInvite`  | `group_email_invite` | Osobní pozvánka e-mailem: jedna adresa, jednou, 14 dní (viz [Pozvánky do skupiny](#pozvánky-do-skupiny-352))                                    | B-095, #352         | ne       |
 | `Friendship`        | `friendship`         | Přátelství: jedna žádost na dvojici lidí a její stav (viz [Přátelé](#přátelé-307))                                                              | B-017, #307         | ne       |
 | `PartnerSkip`       | `partner_skip`       | „Teď ne“ v Najdi parťáka: koho jsem přeskočil (viz [Najdi parťáka](#najdi-parťáka-84))                                                          | #84                 | ne       |
-| `FriendRequestLog`  | `friend_request_log` | Kdy kdo poslal žádost o přátelství, pro denní limit (viz [Najdi parťáka](#najdi-parťáka-84))                                                    | #84                 | ne       |
+| `FriendRequestLog`  | `friend_request_log` | Kdy kdo poslal žádost o přátelství a jestli z balíčku (`fromDeck`), pro denní limity (viz [Najdi parťáka](#najdi-parťáka-84))                   | #84                 | ne       |
 | `Notification`      | `notification`       | Upozornění v centru (zvonek), nepřečtené mají `readAt` prázdné (viz [Upozornění](#upozornění-86))                                               | B-044, #86          | ne       |
 | `NotificationLog`   | `notification_log`   | Záznam o odeslaném plánovaném e-mailu, aby nepřišel dvakrát                                                                                     | B-043               | ne       |
 | `Rating`            | `rating`             | Hodnocení akce a organizátora od účastníka                                                                                                      | B-060               | ne       |
 | `ParticipantRating` | `participant_rating` | Hodnocení účastníka organizátorem akce                                                                                                          | B-060, #180         | ne       |
 | `Report`            | `report`             | Nahlášení uživatele, akce, skupiny nebo hodnocení                                                                                               | B-061               | ne       |
 | `ModerationAction`  | `moderation_action`  | Zásah superadmina a jeho vrácení                                                                                                                | B-063               | ne       |
-| `Payment`           | `payment`            | Simulovaná platba (předplatné, topování)                                                                                                        | B-070               | ne       |
-| `Subscription`      | `subscription`       | Předplatné organizátora (evidence docházky)                                                                                                     | B-071               | ne       |
+| `Payment`           | `payment`            | Simulovaná platba kartou: měsíc nebo rok tarifu Plus, jedno topování nebo jedno promování (#354, #104)                                          | B-070, #354         | ne       |
+| `Subscription`      | `subscription`       | Tarif Plus: do kdy je zaplacený (`validUntil`, #354)                                                                                            | B-071, #354         | ne       |
+| `Topping`           | `topping`            | Jedno použité topování akce: z tarifu Plus (3 za měsíc), nebo dokoupené (enum `topping_source`, #69)                                            | B-073, #69          | ne       |
+| `EventPromotion`    | `event_promotion`    | Jedna propagace akce lidem se stejným zájmem v okolí: z tarifu Plus (1 za měsíc), nebo dokoupená; `notifiedAt`/`emailedAt` pro plánovač (#104)  | B-074, #104         | ne       |
 | `SeedState`         | `seed_state`         | Verze testovacích dat v databázi, podle ní seed pozná, že má data vyměnit                                                                       | #181                | –        |
 
 Tabulky `session`, `account` a `verification` spravuje BetterAuth (přihlášení, ověření e-mailu, obnova hesla).
@@ -47,7 +51,10 @@ erDiagram
 
     User {
         string id PK
-        string name
+        string name "celé jméno, vidí jen blízcí (#346)"
+        string firstName "jméno (#346)"
+        string lastName "příjmení, může být prázdné (#346)"
+        string nickname "přezdívka, vidí všichni, neunikátní (#346)"
         string email UK
         boolean emailVerified
         string image "fotka (URL)"
@@ -98,13 +105,17 @@ erDiagram
     }
 ```
 
+### Přezdívka a celé jméno (#346)
+
+`User.name` je celé jméno, které drží BetterAuth; poskládá se z `firstName` a `lastName` (příjmení může být prázdné, třeba u účtu z Googlu bez příjmení). `nickname` (2–30 znaků, nemusí být unikátní) vidí všichni, celé jméno jen blízcí: člověk sám, jeho přátelé, organizátor akce, na kterou se kdy přihlásil (přihláška v jakémkoli stavu, i po odhlášení a po skončení akce), a správce skupiny, kde je členem nebo o členství žádá. Rozhoduje to backend v modulu [`person`](../apps/backend/src/modules/person/README.md), ostatním API celé jméno nevrací. Stávající účty dostaly migrací jako jméno první slovo `name`, zbytek jako příjmení a přezdívku „jméno a iniciála příjmení“ („Petra N.“), účty smazané už před ní stejné hodnoty jako po smazání („Smazaný uživatel“, bez příjmení); testovací data stejně. Registrace e-mailem posílá všechna tři pole, účet z Googlu má přezdívku podle křestního jména a jde ji změnit v profilu.
+
 ### Přátelé (#307)
 
 `Friendship` drží jednu žádost na dvojici lidí, bez ohledu na to, kdo žádal: `requesterId`, `addresseeId`, `status` (`pending` / `accepted` / `rejected`), `acceptedAt`. Dvojici hlídá databáze: `pairKey` jsou obě ID seřazená a spojená dvojtečkou, s unikátním indexem (spolehlivější než unikátní index nad `LEAST`/`GREATEST`, který Prisma ve schématu neumí zapsat). `rejected` je tiché odmítnutí: odesílatel dál vidí odeslanou žádost a může ji zrušit, pak jde poslat znovu. Účet se maže jen nastavením `deletedAt`, takže záznam zůstane; smazané a zablokované účty se v seznamech přátel nezobrazují (kaskáda `onDelete: Cascade` platí jen pro skutečné smazání řádku). Pravidla a API v [`modules/friendship/README.md`](../apps/backend/src/modules/friendship/README.md).
 
 ### Najdi parťáka (#84)
 
-`PartnerSkip` je jedno „Teď ne“: `skipperId` přeskočil `skippedId`, jeden řádek na směr dvojice (unikátní `(skipperId, skippedId)`), `createdAt` je poslední přeskočení. Člověk se mi 90 dní neukáže, na žádném zařízení; „Vrátit“ řádek smaže. Druhý se o přeskočení nikdy nedozví. „Přidat“ je žádost o přátelství (`Friendship`), vlastní tabulku nemá. `User.partnerDiscoverable` („Ukazovat mě v Najdi parťáka“, výchozí `true` pro nové účty od #555, stávající si nechaly svou hodnotu; zapne ho i tlačítko „Ukázat mě“) vypne, že se nabízím ostatním, a zároveň tím sám nikoho nevidím. `homeLocalityChangeDay` a `homeLocalityChangeCount` omezují změnu domovské lokality na tři za pražský den, aby se z pásem vzdálenosti nedala přesouváním domova dopočítat poloha. `partnersVisitedAt` a `partnersHomeHiddenUntil` jsou frekvenční strop bloku „Parťáci v okolí“ na úvodní stránce (#474): po návštěvě `/partaci` se 7 dní neukáže, po „Skrýt“ 30 dní. Je na serveru, takže platí na všech zařízeních. Denní limit 20 nových žádostí o přátelství je v modulu friendship a počítá se z `FriendRequestLog` (jen kdo a kdy odeslal), protože zrušená žádost smaže řádek `Friendship` i své upozornění. Pravidla a API v [`modules/partner/README.md`](../apps/backend/src/modules/partner/README.md).
+`PartnerSkip` je jedno „Teď ne“: `skipperId` přeskočil `skippedId`, jeden řádek na směr dvojice (unikátní `(skipperId, skippedId)`), `createdAt` je poslední přeskočení. Člověk se mi 90 dní neukáže, na žádném zařízení; „Vrátit“ řádek smaže. Druhý se o přeskočení nikdy nedozví. „Přidat“ je žádost o přátelství (`Friendship`), vlastní tabulku nemá. `User.partnerDiscoverable` („Ukazovat mě v Najdi parťáka“, výchozí `true` pro nové účty od #555, stávající si nechaly svou hodnotu; zapne ho i tlačítko „Ukázat mě“) vypne, že se nabízím ostatním, a zároveň tím sám nikoho nevidím. `homeLocalityChangeDay` a `homeLocalityChangeCount` omezují změnu domovské lokality na tři za pražský den, aby se z pásem vzdálenosti nedala přesouváním domova dopočítat poloha. `partnersVisitedAt` a `partnersHomeHiddenUntil` jsou frekvenční strop bloku „Parťáci v okolí“ na úvodní stránce (#474): po návštěvě `/partaci` se 7 dní neukáže, po „Skrýt“ 30 dní. Je na serveru, takže platí na všech zařízeních. Denní limit nových žádostí o přátelství (ochrana proti spamu: 20, s tarifem Plus 50, #473) je v modulu friendship a počítá se z `FriendRequestLog` (jen kdo a kdy odeslal a `fromDeck`), protože zrušená žádost smaže řádek `Friendship` i své upozornění. Se zapnutými tarify přidá Free z balíčku Najdi parťáka jen 3 lidi denně (#354): `fromDeck` označí žádost poslanou z balíčku a do téhle kvóty se počítají jen takové, žádost z profilu nebo pozvánky ne. Plus kvótu nemá, jen limit proti spamu. Pravidla a API v [`modules/partner/README.md`](../apps/backend/src/modules/partner/README.md).
 
 ### Upozornění (#86)
 
@@ -128,6 +139,9 @@ erDiagram
     User ||--o{ EventMessage : "poslal"
     Group ||--o{ GroupAnnouncement : "oznámení"
     User ||--o{ GroupAnnouncement : "poslal"
+    Group ||--o{ GroupInvite : "odkazy s pozvánkou (#352)"
+    User |o--o{ GroupInvite : "vytvořil"
+    Group ||--o{ GroupEmailInvite : "pozvánky e-mailem (#352)"
     Event |o--o{ NotificationLog : "e-maily"
     UploadedImage |o--o| Event : "obrázek (#77)"
     UploadedImage |o--o| Group : "fotka (#77)"
@@ -147,9 +161,9 @@ erDiagram
         string localityId FK "lokalita (Q14)"
         int minParticipants
         int maxParticipants "null = bez omezení (PO 26. 11.)"
-        int price "Kč"
-        event_level level "beginner / advanced / all"
-        string equipment
+        int priceCzk "Kč na osobu, 0 = zdarma, null = neuvedeno (sloupec price)"
+        event_level level "all / beginner / intermediate / advanced"
+        string whatToBring "co s sebou, max 200 znaků (sloupec equipment)"
         approval_mode approvalMode "open / approval"
         boolean emailOnJoin "e-mail organizátorovi ke každé přihlášce (#86)"
         event_visibility visibility "public / private / members"
@@ -158,7 +172,7 @@ erDiagram
         event_status status "published / cancelled / hidden / deleted"
         string cancelReason
         datetime cancelledAt
-        datetime promotedUntil "topování"
+        datetime promotedUntil "topování do, nejvýš 3 dny"
         string imageKey FK "vlastní obrázek (#77)"
     }
     UploadedImage {
@@ -184,8 +198,9 @@ erDiagram
         string activityId FK
         string localityId FK
         group_type type "public / closed"
-        group_status status "active / inactive"
+        group_status status "active / inactive / hidden (superadmin, #71)"
         datetime deactivatedAt
+        boolean recruitingPaused "nenabírá nové členy (#606)"
     }
     GroupMember {
         string id PK
@@ -194,6 +209,7 @@ erDiagram
         group_member_role role "admin / member"
         group_member_status status "pending / active / blocked"
         string message
+        group_invite_kind joinedVia "link / email / null (#352)"
     }
     EventMessage {
         string id PK
@@ -210,6 +226,24 @@ erDiagram
         string body
         datetime createdAt
     }
+    GroupInvite {
+        string id PK
+        string groupId FK
+        string code UK "16 B z CSPRNG, base64url"
+        datetime expiresAt "1 h až 14 dní"
+        int maxUses "1–50"
+        int useCount
+        string createdById FK "null po smazání účtu"
+    }
+    GroupEmailInvite {
+        string id PK
+        string groupId FK
+        string code UK
+        string email "jen dokud čeká, pak null"
+        datetime expiresAt "14 dní"
+        datetime usedAt
+        datetime revokedAt
+    }
     NotificationLog {
         string id PK
         string key UK "např. event-reminder:eventId:userId"
@@ -219,6 +253,14 @@ erDiagram
         datetime sentAt
     }
 ```
+
+### Pozvánky do skupiny (#352)
+
+Kdo přijde přes pozvánku od správce, je po přihlášení rovnou aktivním členem, i neveřejné skupiny (PO 16. 11.). Oba druhy vedou na `/pozvanka-do-skupiny/:kód`.
+
+- **`GroupInvite` – odkaz do chatu.** Skupina může mít víc odkazů vedle sebe (nejvýš 20 aktivních), každý s autorem (`createdById`, při smazání účtu `SET NULL`). Správce zadá platnost (1 hodina až 14 dní) a počet lidí (1–50); `useCount` se zvyšuje v téže transakci jako vznik členství podmíněným `UPDATE … WHERE "useCount" < "maxUses"`, takže limit nepřeleze ani souběh. Odkaz funguje, jen dokud je jeho autor aktivním správcem skupiny (review #631). „Zneplatnit“ řádek smaže, prošlé a vyčerpané se mažou při vytvoření dalšího.
+- **`GroupEmailInvite` – osobní pozvánka.** Vlastní kód, platí 14 dní, jde použít jednou a jen s účtem na tutéž adresu (`email` malými písmeny). Adresu držíme, jen dokud pozvánka čeká: při použití nebo zrušení se vymaže hned, po vypršení ji smaže hodinová úloha (`GroupInviteService.forgetExpiredEmails`); řádek bez adresy zůstává kvůli limitu 20 pozvánek za 24 hodin na skupinu. `createdById` je odesílatel (při smazání účtu `SET NULL`): jeden člověk pošle nejvýš 30 pozvánek za 24 hodin napříč všemi skupinami (QA-A024). Nová pozvánka na stejnou adresu tu předchozí zruší.
+- **`GroupMember.joinedVia`** (enum `group_invite_kind`: `link` / `email`) říká, přes jakou pozvánku se člen přidal; správa to ukazuje u aktivních členů. Kdo se přidal sám nebo ho schválil správce, má `null`.
 
 ### Obrázky akcí a skupin (#77)
 
@@ -245,7 +287,11 @@ erDiagram
     User ||--o{ Payment : "platí"
     User |o--o{ Payment : "potvrdil"
     Event |o--o{ Payment : "topování"
-    User ||--o| Subscription : "předplatné"
+    User ||--o| Subscription : "tarif Plus"
+    User ||--o{ Topping : "topuje"
+    Event ||--o{ Topping : "topování"
+    User ||--o{ EventPromotion : "propaguje"
+    Event ||--o{ EventPromotion : "propagace"
 
     Rating {
         string id PK
@@ -270,6 +316,7 @@ erDiagram
         string targetId "bez cizího klíče"
         report_reason reason "spam / fraud / inappropriate / dangerous / other"
         string comment "nepovinná poznámka, max. 500 znaků"
+        json targetSnapshot "hodnocení při nahlášení (#67)"
         string reporterId FK
         report_status status "open / rejected / resolved"
         string resolvedById FK
@@ -277,10 +324,13 @@ erDiagram
     }
     ModerationAction {
         string id PK
-        moderation_action_type type "block_user / hide_event / delete_event / delete_rating"
+        moderation_action_type type "block_user / hide_event / hide_group / delete_event / delete_rating / dismiss_reports"
         report_target_type targetType
         string targetId
-        string reason
+        string reason "u dismiss_reports nepovinný (prázdný)"
+        moderation_reason_kind reasonKind "jen block_user: spam / dangerous / repeated / other"
+        string parentId FK "deaktivace akce patřící k blokaci (Jen deaktivovat)"
+        int reportCount "kolik otevřených nahlášení zásah vyřídil"
         string adminId FK
         datetime revertedAt
         string revertedById FK
@@ -288,17 +338,39 @@ erDiagram
     Payment {
         string id PK
         string userId FK
-        payment_type type "subscription / promotion"
-        string eventId FK "jen u topování"
+        payment_type type "subscription / subscription_year / promotion (topování) / event_promotion (#104)"
+        string eventId FK "jen u topování a propagace"
         int amount "Kč"
-        payment_status status "pending / confirmed / rejected"
-        string confirmedById FK
+        payment_status status "pending / confirmed, rejected se nepoužívá"
+        string confirmedById FK "z návrhu B-070, simulace ho nevyplňuje"
         datetime confirmedAt
     }
     Subscription {
         string id PK
         string userId FK, UK
-        datetime validUntil
+        datetime validUntil "do kdy je Plus zaplacený"
+    }
+    Topping {
+        string id PK
+        string userId FK
+        string eventId FK
+        topping_source source "plan / purchased"
+        string period "YYYY-MM pražského měsíce, jen u plan"
+        datetime startsAt
+        datetime endsAt "nejvýš 3 dny, nejdéle do začátku akce"
+        datetime refundedAt "vráceno při zrušení akce"
+    }
+    EventPromotion {
+        string id PK
+        string userId FK
+        string eventId FK
+        topping_source source "plan / purchased"
+        string period "YYYY-MM pražského měsíce, jen u plan"
+        datetime startsAt
+        datetime endsAt "nejvýš 3 dny, nejdéle do začátku akce"
+        datetime refundedAt "vráceno při zrušení akce"
+        datetime notifiedAt "kdy plánovač zapsal upozornění (jednou)"
+        datetime emailedAt "kdy plánovač dokončil e-maily"
     }
 ```
 
@@ -318,15 +390,18 @@ Podle planningu sprintu 4 (`docs/zapis-planning-sprint4.md`). Jen návrh týmu, 
 
 Databáze vynucuje cizí klíče, unikátnost a enumy, k tomu `CHECK` na hvězdičky 1–5 v `participant_rating` a v `rating` (review #313; Prisma ho ve schématu neumí zapsat, je jen v migraci). Tato pravidla musí hlídat backend a pokrýt je testy:
 
-- **Kapacita (B-020, B-030):** `approvedCount`, `missingToMin`, `freeSpots`, `isFull` se počítají jen ze schválených účastí. Organizátor do kapacity patří, jen když je sám přihlášený (Q12). Kontrola kapacity a zápis účasti v jedné transakci (B-031).
+- **Kapacita (B-020, B-030):** `approvedCount` jsou schválené účasti; `missingToMin`, `freeSpots`, `isFull` se počítají ze schválených účastí a z lidí mimo aplikaci (`offAppCount`, #556, sdílené `takenPlaces` v `capacity.ts`). Schválení + mimo aplikaci nikdy nepřesáhnou `maxParticipants` (kontrola při uložení akce i při přihlášce pod zámkem akce); `offAppCount ≥ 0` hlídá i `CHECK` v migraci. Organizátor do kapacity patří, jen když je sám přihlášený (Q12). Kontrola kapacity a zápis účasti v jedné transakci (B-031).
 - **Jedna přihláška na akci a jedno členství ve skupině:** v databázi unikátní dvojice `eventId + userId` a `groupId + userId`. Opakovaná žádost proto mění stav existujícího záznamu, nevytváří nový.
 - **Hodnocení akce a organizátora (`Rating`) 1–5 hvězd** a jen po skončení akce, kde byl uživatel schválený, ne organizátor (ten, kdo akci založil; ostatní správci skupiny hodnotí akci skupiny jako každý účastník, #313) a ne u zrušené akce ani u akce, která nedosáhla minima (nekonala se, `EVENT_NOT_HELD`, #314); do 14 kalendářních dní od konce akce v pražském čase, do té doby jde změnit (B-060, #66, review #313). Členství ve skupině akce už podmínkou není. Hodnocení smazané superadminem jde jen vrátit, ne dát znovu. Čistá funkce `decideEventRating` v [`modules/rating/domain/event-rating.ts`](../apps/backend/src/modules/rating/domain/event-rating.ts).
 - **Hodnocení účastníka (`ParticipantRating`, #180):** jen organizátor akce, jen `approved` účastníka, jen po skončení akce (`endsAt`, když chybí, `startsAt`) a do 14 kalendářních dní od něj v pražském čase (#66, review #313), ne zrušené, ne akce pod minimem (`EVENT_NOT_HELD`, #314) a ne sám sebe; hodnocení smazané superadminem jde jen vrátit, ne dát znovu (#66). Čistá funkce `decideParticipantRating` v [`modules/rating/domain/participant-rating.ts`](../apps/backend/src/modules/rating/domain/participant-rating.ts). Jedno na účastníka a akci a hvězdičky 1–5 hlídá databáze. Nepovinný komentář (PO 4. 11.) je na veřejném profilu hodnoceného, proto jde nahlásit (`participant_rating` v `report_target_type`); max. `RATING_COMMENT_MAX_LENGTH` (500) znaků, stejně jako u `Rating`, hlídá aplikace (#66) i databáze (`VarChar(500)` v obou tabulkách, review #313).
 - **Průměrné hodnocení v profilu (#178, #179):** jako organizátor z `Rating.organizerStars`, jako účastník z `ParticipantRating.stars`; zaokrouhlené na jedno desetinné místo, vždy s počtem, bez hodnocení `null`. Smazaná hodnocení se nepočítají, akce skupin se osobě jako organizátorovi nepočítají. Čisté funkce v [`modules/rating/domain/rating-summary.ts`](../apps/backend/src/modules/rating/domain/rating-summary.ts).
 - **Poslední správce skupiny** se nemůže vzdát role ani odejít (B-054). Kdo chce skupinu zachovat, předá správcovství aktivnímu členovi (`POST /api/groups/:id/members/:userId/admin`, #466): člen se stane správcem a předávající členem v jedné transakci pod zámkem skupiny, pak může odejít.
+- **Pozvánky do skupiny (#352):** kód, který nikam nevede (neznámý, vyměněný, zneplatněný, prošlý, vyčerpaný, odkaz bývalého správce, deaktivovaná skupina), je vždy stejné `404 GROUP_INVITE_NOT_FOUND`. Zablokovaný se přes pozvánku nepřidá (`MEMBER_BLOCKED`), osobní pozvánka z jiného účtu `403 GROUP_INVITE_OTHER_EMAIL`, čekající žádost se přijetím schválí, člen zůstává beze změny a místo se mu nebere. Pozvánka platí i při pozastaveném náboru (tým 5. 12.). Čisté funkce v [`modules/group/domain/invite.ts`](../apps/backend/src/modules/group/domain/invite.ts).
+- **Pozastavený nábor (#606):** `Group.recruitingPaused` (výchozí `false`) přepíná kterýkoli správce aktivní skupiny (`PATCH /api/groups/:id`, v UI „Nenabíráme nové členy“ ve správě). Skupina pak není v katalogu `/skupiny` ani v doporučeních na úvodní stránce a nikdo nový se nepřidá ani nepožádá (`409 GROUP_NOT_RECRUITING`). Čekající žádosti zůstávají a správci je dál vyřizují, pro členy se nic nemění. Nová akce skupiny má ve formuláři předvybrané „Jen pro členy“ (předpoklad týmu), správce to může změnit.
+- **Odebrání a blokace člena (#63):** kterýkoli správce aktivní skupiny odebere aktivního člena (`POST /api/groups/:id/members/:userId/remove`, řádek se smaže jako při odchodu, přijde o místa na nadcházejících akcích jen pro členy) nebo zablokuje aktivního člena či žadatele (`…/block`, `status = blocked`, přijde o místa na všech nadcházejících akcích skupiny). Správce ani sebe ne (B-054). Zablokovaný se nemůže znovu přidat ani požádat (`MEMBER_BLOCKED`) a přihlášený nevidí žádnou akci skupiny, ani veřejnou: chybí ve všech seznamech (`notBlockedInGroupWhere` v [`modules/event/repositories/blocked-group-where.ts`](../apps/backend/src/modules/event/repositories/blocked-group-where.ts)) a detail je 404; na cizím profilu se mu nevypíšou v navštívených akcích ani u hodnocení od organizátorů (průměry je počítají dál). Hodnotit je nemůže a výzvu k hodnocení nedostane. `…/unblock` řádek smaže. Čisté funkce `decideRemoval`, `decideBlock`, `decideUnblock` v [`modules/group/domain/membership.ts`](../apps/backend/src/modules/group/domain/membership.ts).
 - **Přátelé (#307):** ne sám sobě, ne zablokovanému ani smazanému účtu; vzájemná žádost je přijetí; odmítnout jde jen žádost, která čeká na mě, zrušit jen vlastní žádost (i odmítnutou) nebo přátelství. Čisté funkce v [`modules/friendship/domain/friendship.ts`](../apps/backend/src/modules/friendship/domain/friendship.ts). Jednu dvojici hlídá databáze (`pairKey`).
 - **Akce se fyzicky nemaže** (Q11): zrušení = `status = cancelled` (e-mail účastníkům, nejde vrátit), zásah superadmina = `hidden` (deaktivace, jde vrátit) / `deleted`. Skupina se jen deaktivuje (B-051).
-- **Nahlášení** odkazuje na cíl přes `targetType` + `targetId` bez cizího klíče, existenci cíle ověřuje backend. Od #542 jde nahlásit akci a uživatele; dialog nabízí `spam` (Spam nebo podvod), `inappropriate`, `dangerous` (Nebezpečné chování) a `other`, `fraud` zůstává z původního modelu a dialog ho neposílá. Jednu otevřenou nahlášku od jednoho člověka na jeden cíl hlídá služba pod zámkem řádku nahlašujícího, s indexem `(reporterId, targetType, targetId)`; další indexy `(targetType, targetId)` a `(status)` pro frontu. Poznámka `comment` max. 500 znaků hlídá aplikace i databáze (`VarChar(500)`, review #545).
+- **Nahlášení** odkazuje na cíl přes `targetType` + `targetId` bez cizího klíče, existenci cíle ověřuje backend. Od #542 jde nahlásit akci a uživatele, od #67 i skupinu a hodnocení, i bez komentáře (`rating`, `participant_rating`; kdo co smí, je v [`modules/report/README.md`](../apps/backend/src/modules/report/README.md)); dialog nabízí `spam` (Spam nebo podvod), `inappropriate`, `dangerous` (Nebezpečné chování) a `other`, `fraud` zůstává z původního modelu a dialog ho neposílá. Jednu otevřenou nahlášku od jednoho člověka na jeden cíl hlídá služba pod zámkem řádku nahlašujícího, s indexem `(reporterId, targetType, targetId)`; další indexy `(targetType, targetId)` a `(status)` pro frontu. Poznámka `comment` max. 500 znaků hlídá aplikace i databáze (`VarChar(500)`, review #545). U hodnocení `targetSnapshot` (JSON) drží hvězdičky a komentář z okamžiku nahlášení, protože autor je může 14 dní měnit; po zrušení účtu autora se vymaže (#67).
 
 ## Rozhodnutí nad rámec popisu v backlogu
 

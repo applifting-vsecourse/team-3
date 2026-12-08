@@ -5,7 +5,9 @@ import {
   GroupType,
   MyGroup,
 } from '@/modules/group/domain/group';
-import { ApiProperty } from '@nestjs/swagger';
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
+import { toPerson } from '@/modules/person/domain/person-name';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 class GroupCategoryDto {
   @ApiProperty()
@@ -56,16 +58,8 @@ class ViewerMembershipDto {
   status!: 'pending' | 'active' | 'blocked';
 }
 
-class GroupAdminDto {
-  @ApiProperty({
-    description:
-      "The admin's user id, for the public profile `GET /api/users/:userId` (#289)",
-  })
-  id!: string;
-
-  @ApiProperty({ example: 'Petra Nováková' })
-  name!: string;
-}
+/** An active admin (#346): the nickname, the full name only to the close. */
+class GroupAdminDto extends PersonResponseDto {}
 
 export class GroupResponseDto {
   @ApiProperty()
@@ -106,6 +100,12 @@ export class GroupResponseDto {
   })
   viewerMembership!: ViewerMembershipDto | null;
 
+  @ApiProperty({
+    description:
+      '„Nenabíráme nové členy“ (#606): not in the list, nobody new joins or asks',
+  })
+  recruitingPaused!: boolean;
+
   static fromDomain(group: GroupSummary): GroupResponseDto {
     return {
       id: group.id,
@@ -116,6 +116,7 @@ export class GroupResponseDto {
       memberCount: group.memberCount,
       imageKey: group.imageKey,
       viewerMembership: group.viewerMembership ?? null,
+      recruitingPaused: group.recruitingPaused,
     };
   }
 }
@@ -124,19 +125,40 @@ export class GroupDetailResponseDto extends GroupResponseDto {
   @ApiProperty({ type: String, nullable: true })
   description!: string | null;
 
-  @ApiProperty({ enum: ['active', 'inactive'] })
-  status!: 'active' | 'inactive';
+  @ApiProperty({ enum: ['active', 'inactive', 'hidden'] })
+  status!: 'active' | 'inactive' | 'hidden';
 
   @ApiProperty({ type: [GroupAdminDto] })
   admins!: GroupAdminDto[];
 
-  static fromDomain(group: GroupDetail): GroupDetailResponseDto {
+  @ApiPropertyOptional({
+    description:
+      'When it was last saved; the edit form sends it back (QA-A434)',
+  })
+  updatedAt?: Date;
+
+  /**
+   * Inherited from the card, it would answer a group page without its admins: the page goes
+   * through `fromDetail`, which names them for the viewer (#346).
+   */
+  static override fromDomain(): never {
+    throw new Error(
+      'A group page goes through GroupDetailResponseDto.fromDetail',
+    );
+  }
+
+  /** `close`: whose full name the viewer sees among the admins (#346). */
+  static fromDetail(
+    group: GroupDetail,
+    close: ReadonlySet<string>,
+  ): GroupDetailResponseDto {
     return {
       ...GroupResponseDto.fromDomain(group),
       description: group.description,
       status: group.status,
       // only who they are and where their profile is, whatever the domain carries
-      admins: group.admins.map(({ id, name }) => ({ id, name })),
+      admins: group.admins.map((admin) => toPerson(admin, close)),
+      updatedAt: group.updatedAt,
     };
   }
 }

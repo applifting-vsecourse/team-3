@@ -1,6 +1,6 @@
 import { capacityChangeProblem } from './capacity';
 import { EventChanges } from './event';
-import { LAST_STORABLE_TIME } from './event-dates';
+import { durationProblem, LAST_STORABLE_TIME } from './event-dates';
 
 /** Why the organizer's change was refused (B-028, #41). */
 export type UpdateRefusal =
@@ -8,7 +8,9 @@ export type UpdateRefusal =
   | { code: 'EVENT_HIDDEN' }
   | { code: 'EVENT_STARTED' }
   | { code: 'INVALID_CAPACITY'; problem: string }
-  | { code: 'INVALID_END'; problem: string };
+  | { code: 'INVALID_END'; problem: string }
+  /** Someone saved the event since the form opened (QA-A266). */
+  | { code: 'EVENT_CHANGED_MEANWHILE' };
 
 /** The stored event as a change sees it, read under the event's lock. */
 export type UpdateState = {
@@ -18,6 +20,10 @@ export type UpdateState = {
   minParticipants: number;
   maxParticipants: number | null;
   approvedCount: number;
+  /** People going outside the app (#556). */
+  offAppCount: number;
+  /** When it was last saved, to tell a save over a newer change (QA-A266). */
+  updatedAt?: Date;
 };
 
 export type UpdateDecision =
@@ -43,7 +49,7 @@ export const lifecycleRefusal = (
 /**
  * Whether the organizer's changes may be written, and what to write (B-028):
  * not to a cancelled or started event, and the maximum neither below the
- * minimum nor below the approved. An end the organizer sends (null clears it)
+ * minimum nor below the approved and the people off the app (#556). An end the organizer sends (null clears it)
  * must come after the start. Moving only the start moves the end with it,
  * keeping the duration, or a moved event could end before it starts.
  * The caller runs it under the event's lock, so the state is current.
@@ -52,9 +58,18 @@ export function decideUpdate(
   state: UpdateState,
   changes: EventChanges,
   now: Date,
+  expectedUpdatedAt?: Date,
 ): UpdateDecision {
   const refusal = lifecycleRefusal(state, now);
   if (refusal) return { ok: false, refusal };
+  // saved meanwhile by another editor: their change isn't silently undone (QA-A266)
+  if (
+    expectedUpdatedAt &&
+    state.updatedAt &&
+    state.updatedAt.getTime() !== expectedUpdatedAt.getTime()
+  ) {
+    return { ok: false, refusal: { code: 'EVENT_CHANGED_MEANWHILE' } };
+  }
   const problem = capacityChangeProblem(state, changes);
   if (problem) {
     return { ok: false, refusal: { code: 'INVALID_CAPACITY', problem } };
@@ -66,6 +81,11 @@ export function decideUpdate(
         ok: false,
         refusal: { code: 'INVALID_END', problem: 'Konec musí být po začátku.' },
       };
+    }
+    // not for weeks (QA-A029)
+    const tooLong = durationProblem(startsAt, changes.endsAt);
+    if (tooLong) {
+      return { ok: false, refusal: { code: 'INVALID_END', problem: tooLong } };
     }
     return { ok: true, data: changes };
   }

@@ -1,8 +1,6 @@
 import { useId, useState, type ReactNode } from "react"
-import { Link } from "@tanstack/react-router"
 
-import { ROUTES } from "@/app/routes"
-import { StarsShown } from "@/components/RatingStars/StarsShown"
+import { RatingRow } from "@/components/RatingRow/RatingRow"
 import { Button } from "@/components/ui/button"
 import { ratingSummaryLabel } from "@/lib/ratingSummary"
 
@@ -70,13 +68,24 @@ function More({ shown, total }: { shown: number; total: number }) {
 
 type RatingGroup = { ratings: ProfileRating[]; summary: RatingSummary }
 
+/**
+ * „Nahlásit“ under a rating's comment about me (#67): `participant` is an organizer's rating of
+ * me, `organizer` a participant's rating of my event.
+ */
+export type RenderRatingReport = (
+  rating: ProfileRating,
+  role: "participant" | "organizer",
+) => ReactNode
+
 /** Hodnocení: as a participant and as an organizer, each with its average and the latest few. */
 export function RatingsSection({
   participant,
   organizer,
+  renderReport,
 }: {
   participant: RatingGroup
   organizer: RatingGroup
+  renderReport?: RenderRatingReport
 }) {
   return (
     <ProfileSection
@@ -90,18 +99,33 @@ export function RatingsSection({
       <div className="grid gap-8 md:grid-cols-2">
         <RatingList
           title="Jako účastník"
+          // a deleted or blocked author is no link, the role names them (QA-A135)
+          authorFallback="Organizátor"
           {...participant}
+          renderReport={renderReport && ((rating) => renderReport(rating, "participant"))}
         />
         <RatingList
           title="Jako organizátor"
+          authorFallback="Účastník"
           {...organizer}
+          renderReport={renderReport && ((rating) => renderReport(rating, "organizer"))}
         />
       </div>
     </ProfileSection>
   )
 }
 
-function RatingList({ title, ratings, summary }: RatingGroup & { title: string }) {
+function RatingList({
+  title,
+  authorFallback,
+  ratings,
+  summary,
+  renderReport,
+}: RatingGroup & {
+  title: string
+  authorFallback: string
+  renderReport?: (rating: ProfileRating) => ReactNode
+}) {
   const headingId = useId()
   const listId = useId()
   const [isExpanded, setIsExpanded] = useState(false)
@@ -126,25 +150,14 @@ function RatingList({ title, ratings, summary }: RatingGroup & { title: string }
           className="divide-y divide-border"
         >
           {shown.map((rating) => (
-            <li
+            // the same row as on someone else's profile (Verča 5. 12., review #655)
+            <RatingRow
               key={rating.id}
-              className="flex flex-col gap-1 py-3 first:pt-0"
-            >
-              <p className="flex items-center gap-2 text-sm">
-                <StarsShown stars={rating.stars} />
-                <span>{rating.author.name}</span>
-              </p>
-              {rating.comment ? (
-                <p className="text-sm whitespace-pre-wrap">{rating.comment}</p>
-              ) : null}
-              <Link
-                to={ROUTES.eventDetail}
-                params={{ eventId: rating.event.id }}
-                className="w-fit text-sm underline underline-offset-4"
-              >
-                {rating.event.title}
-              </Link>
-            </li>
+              rating={rating}
+              // a deleted account keeps the name the account module promises (review #697)
+              authorFallback={rating.isAuthorDeleted ? "Smazaný uživatel" : authorFallback}
+              report={renderReport?.(rating)}
+            />
           ))}
         </ul>
       ) : null}

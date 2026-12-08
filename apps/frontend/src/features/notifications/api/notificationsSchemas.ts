@@ -6,7 +6,7 @@ const notificationSchema = z.object({
   type: z.string(),
   /** The first line of the matching e-mail, as the API stored it. */
   text: z.string(),
-  /** Where a click leads, a path in this app (`/akce/…/sprava`, `/profil/pratele?tab=zadosti`). */
+  /** Where a click leads, a path in this app (`/akce/…#zadosti`, `/profil/pratele?tab=zadosti`). */
   path: z.string(),
   createdAt: z.coerce.date(),
   /** null = unread. */
@@ -23,3 +23,15 @@ export type NotificationList = z.infer<typeof notificationListSchema>
 
 /** GET /api/notifications/unread-count: the bell's number. */
 export const unreadCountSchema = z.object({ count: z.number().int().nonnegative() })
+
+/** GET/PATCH /api/notifications/email-preferences (PO-13): true = those e-mails go. */
+export const emailPreferencesSchema = z.object({
+  emailReminders: z.boolean(),
+  emailEventUpdates: z.boolean(),
+  emailRequests: z.boolean(),
+  emailMessages: z.boolean(),
+  /** „Promované akce v okolí“ (#104): at most one a week. */
+  emailRecommendations: z.boolean().default(true),
+})
+export type EmailPreferences = z.infer<typeof emailPreferencesSchema>
+export type EmailGroup = keyof EmailPreferences

@@ -1,13 +1,15 @@
 import { MapView, type MapArea, type MapCenter, type MapPinData } from "@/components/map/MapView"
-import { gatheredLabel, missingLabel, wasHeld } from "@/lib/occupancy"
+import { gatheredLabel, missingLabel, takenCount, wasHeld } from "@/lib/occupancy"
 
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
 
 /** Figma: Popisek špendlíku — „Večerní běh Letnou · chybí 1“ */
 const pinLabel = (event: PublicEvent) => {
-  if (event.isFull) return `${event.title} · plno`
-  if (event.missingToMin > 0) return `${event.title} · ${missingLabel(event.missingToMin)}`
-  return event.title
+  // a topped event says so in its label too (#69)
+  const title = event.isPromoted ? `${event.title} · topováno` : event.title
+  if (event.isFull) return `${title} · plno`
+  if (event.missingToMin > 0) return `${title} · ${missingLabel(event.missingToMin)}`
+  return title
 }
 
 /**
@@ -20,7 +22,7 @@ export const toPastPin = (event: PublicEvent): MapPinData => ({
   lng: event.lng,
   variant: "past",
   label: wasHeld(event)
-    ? `${event.title} · proběhlo · ${gatheredLabel(event.approvedCount).toLocaleLowerCase("cs")}`
+    ? `${event.title} · proběhlo · ${gatheredLabel(takenCount(event)).toLocaleLowerCase("cs")}`
     : `${event.title} · nekonalo se`,
 })
 
@@ -31,6 +33,7 @@ export const toPin = (event: PublicEvent): MapPinData => ({
   // events that still miss people are the highlighted pins
   variant: event.isFull ? "full" : event.missingToMin > 0 ? "highlighted" : "default",
   label: pinLabel(event),
+  isPromoted: event.isPromoted,
 })
 
 type EventsMapProps = {

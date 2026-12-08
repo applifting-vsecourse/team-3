@@ -7,6 +7,8 @@ Každá fotka je tu ve dvou šířkách, poměr 3 : 2, WebP:
 - `<slug>-480.webp` – 480 px
 - `<slug>-960.webp` – 960 px
 
+Build navíc zapíše každou 960px fotku na stabilní adresu `/og/aktivity/<slug>.webp` (Vite plugin [`og-photos.ts`](og-photos.ts)): pro náhled odkazu na akci ve WhatsAppu a spol. (#511), kde backend hashované názvy z bundlu nezná. Backend má seznam slugů v `apps/backend/src/modules/event/domain/activity-photo.ts`, takže **novou fotku připiš i tam** (test backendu to pohlídá).
+
 Barvy se na fotky nepečou: jednotný color grade (sytost −14 %, kontrast +10 %, proběhlá akce sytost −60 %) dává karta filtrem, stejně jako Figma.
 
 ## Původ

@@ -3,13 +3,18 @@ import {
   composeEventInApp,
   composeEventMessageInApp,
   composeFriendInApp,
+  composeGroupDeactivatedInApp,
+  composeGroupInviteJoinedInApp,
+  composeGroupMemberRemovedInApp,
   composeGroupRequestInApp,
+  composePromotionInApp,
   composeRatingInApp,
   InAppType,
   notificationPath,
 } from './in-app';
 import {
   composeFriendMessage,
+  composeGroupDeactivatedMessage,
   composeGroupRequestMessage,
   composeMessage,
 } from './messages';
@@ -27,6 +32,7 @@ const event: NotifiedEvent = {
   address: 'Herna Karlín, Křižíkova 52, Praha 8',
   cancelReason: null,
   approvedCount: 3,
+  offAppCount: 0,
   maxParticipants: 6,
   organizerId: 'u1',
   emailOnJoin: false,
@@ -58,6 +64,11 @@ describe('composeEventInApp', () => {
       { type: 'participant-left', eventId: 'e1', participantId: 'u2' },
       'participant_left',
       'Jana Nováková už na akci „Deskovky ve středu“ nejde.',
+    ],
+    [
+      { type: 'participant-removed', eventId: 'e1', participantId: 'u2' },
+      'participant_removed',
+      'Tvoje přihláška na akci „Deskovky ve středu“ byla odebrána.',
     ],
     [
       {
@@ -92,7 +103,7 @@ describe('composeEventInApp', () => {
     [
       { type: 'event-hidden', eventId: 'e1', reason: 'Podvodná akce' },
       'event_hidden_organizer',
-      'Akci „Deskovky ve středu“ skryl správce HobbyHubu. Důvod: Podvodná akce',
+      'Akce „Deskovky ve středu“ je skrytá správou HobbyHubu. Důvod: Podvodná akce',
     ],
     [
       { type: 'event-hidden-participants', eventId: 'e1' },
@@ -100,7 +111,16 @@ describe('composeEventInApp', () => {
       'Akce „Deskovky ve středu“ už není dostupná.',
     ],
     [
-      { type: 'event-changed', eventId: 'e1', change: { when, place: null } },
+      { type: 'place-freed', eventId: 'e1' },
+      'place_freed',
+      'Na akci „Deskovky ve středu“ se uvolnilo místo.',
+    ],
+    [
+      {
+        type: 'event-changed',
+        eventId: 'e1',
+        change: { when, place: null, price: null },
+      },
       'event_changed',
       'U akce „Deskovky ve středu“ se změnil termín.',
     ],
@@ -150,7 +170,7 @@ describe('composeEventInApp', () => {
       {
         type: 'event-changed',
         eventId: 'e1',
-        change: { when, place: { from: 'A', to: 'B' } },
+        change: { when, place: { from: 'A', to: 'B' }, price: null },
       },
       { type: 'event-cancelled', eventId: 'e1' },
     ];
@@ -257,6 +277,17 @@ describe('composeGroupRequestInApp (#86)', () => {
       'group_admin_granted',
       'Jsi teď správce skupiny „Volejbal Pankrác“.',
     ],
+    // QA-A097: the group was deactivated with the request waiting, nobody decided it
+    [
+      {
+        type: 'group-request-decided',
+        groupId: 'g1',
+        userId: 'u2',
+        outcome: 'ended',
+      },
+      'group_request_rejected',
+      'Skupina „Volejbal Pankrác“ skončila, tvoje žádost o vstup se zrušila.',
+    ],
   ])(
     '%j says one line about the group, the e-mail’s first',
     (notification, type, text) => {
@@ -278,6 +309,65 @@ describe('composeGroupRequestInApp (#86)', () => {
       ).toBe(text);
     },
   );
+});
+
+describe('composeGroupInviteJoinedInApp (#352)', () => {
+  it('tells the admins who joined through the invite link, leading to the management', () => {
+    expect(
+      composeGroupInviteJoinedInApp(
+        { type: 'group-invite-joined', groupId: 'g1', userId: 'u1' },
+        { id: 'g1', name: 'Volejbal Pankrác' },
+        { name: 'Jana Nováková' },
+      ),
+    ).toEqual({
+      type: 'group_invite_joined',
+      targetType: 'group',
+      targetId: 'g1',
+      text: 'Jana Nováková je nově ve skupině „Volejbal Pankrác“ přes pozvánku.',
+      actorId: 'u1',
+    });
+  });
+});
+
+describe('composeGroupMemberRemovedInApp (#63)', () => {
+  const group = { id: 'g1', name: 'Volejbal Pankrác' };
+
+  it.each([
+    [
+      'removed' as const,
+      'group_member_removed',
+      'Správa skupiny tě odebrala ze skupiny „Volejbal Pankrác“.',
+    ],
+    [
+      'blocked' as const,
+      'group_member_blocked',
+      'Správa skupiny „Volejbal Pankrác“ tě zablokovala. Akce skupiny už neuvidíš.',
+    ],
+  ])('%s: leads to the group, which says the rest', (outcome, type, text) => {
+    expect(
+      composeGroupMemberRemovedInApp(
+        { type: 'group-member-removed', groupId: 'g1', userId: 'u1', outcome },
+        group,
+      ),
+    ).toEqual({ type, targetType: 'group', targetId: 'g1', text });
+  });
+});
+
+describe('composeGroupDeactivatedInApp (#463)', () => {
+  it('says the group is no longer active, the e-mail’s first line, at the group', () => {
+    const group = { id: 'g1', name: 'Volejbal Pankrác' };
+    const text = 'Skupina „Volejbal Pankrác“ už není aktivní.';
+    expect(composeGroupDeactivatedInApp(group)).toEqual({
+      type: 'group_deactivated',
+      targetType: 'group',
+      targetId: 'g1',
+      text,
+    });
+    expect(
+      composeGroupDeactivatedMessage(group, 'https://hobbyhub.example/').email
+        .preview,
+    ).toBe(text);
+  });
 });
 
 describe('composeFriendInApp (#307)', () => {
@@ -322,20 +412,31 @@ describe('composeFriendInApp (#307)', () => {
   });
 
   it.each([
-    [true, 'Petr Malý je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.'],
-    [false, 'Petr Malý je nově na HobbyHubu díky tvé pozvánce.'],
-  ])(
-    'joining through the invite (befriended: %p) names who joined (#406)',
-    (befriended, text) => {
+    [
+      'requested',
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.',
+    ],
+    [
+      'friends',
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.',
+    ],
+    [null, 'Petr Malý je nově na HobbyHubu díky tvé pozvánce.'],
+  ] as const)(
+    'joining through the invite (friendship: %p) names who joined in one notice (#406, #554)',
+    (friendship, text) => {
       const notification = {
         type: 'friend-invite-joined',
         fromId: 'u7',
         toId: 'u1',
-        befriended,
+        friendship,
       } as const;
       const inApp = composeFriendInApp(notification, petr);
       expect(inApp).toEqual({
-        type: 'friend_invite_joined',
+        // with the request its own type, so deciding it deletes the notice (review #564)
+        type:
+          friendship === 'requested'
+            ? 'friend_invite_joined_request'
+            : 'friend_invite_joined',
         targetType: 'user',
         targetId: 'u7',
         text,
@@ -378,26 +479,57 @@ describe('composeRatingInApp', () => {
   });
 });
 
+describe('composePromotionInApp (#104)', () => {
+  it('says why it came — the interest, near — when, and names nobody', () => {
+    expect(
+      composePromotionInApp({
+        id: 'e1',
+        title: 'Volejbal na Ladronce',
+        // Saturday 5. 12. 17:00 in Prague
+        startsAt: new Date('2026-12-05T16:00:00.000Z'),
+      }),
+    ).toEqual({
+      type: 'event_promoted',
+      targetType: 'event',
+      targetId: 'e1',
+      text: 'Promovaná akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00',
+    });
+  });
+});
+
 describe('notificationPath', () => {
   it.each<[InAppType, string]>([
-    ['request_received', '/akce/e1/sprava'],
-    ['participant_joined', '/akce/e1/sprava'],
-    ['participant_left', '/akce/e1/sprava'],
+    // the detail's „Správa akce“, at the right list (#557)
+    ['request_received', '/akce/e1#zadosti'],
+    ['participant_joined', '/akce/e1#ucastnici'],
+    ['participant_left', '/akce/e1#ucastnici'],
+    ['participant_removed', '/akce/e1'],
     ['request_approved', '/akce/e1'],
     ['request_rejected', '/akce/e1'],
     ['event_changed', '/akce/e1'],
     ['event_cancelled', '/akce/e1'],
     ['event_message', '/akce/e1'],
+    ['participant_reminder', '/akce/e1'],
+    ['organizer_reminder', '/akce/e1'],
+    ['place_freed', '/akce/e1'],
+    ['event_promoted', '/akce/e1'],
     ['group_join_request', '/skupiny/e1/sprava'],
     ['group_admin_granted', '/skupiny/e1/sprava'],
     ['group_request_approved', '/skupiny/e1'],
     ['group_request_rejected', '/skupiny/e1'],
     ['group_announcement', '/skupiny/e1'],
+    // its page says „Skupina už není aktivní“ (#463)
+    ['group_deactivated', '/skupiny/e1'],
+    // its page offers „Přidat se“ again, or says they can't (#63)
+    ['group_invite_joined', '/skupiny/e1/sprava'],
+    ['group_member_removed', '/skupiny/e1'],
+    ['group_member_blocked', '/skupiny/e1'],
     ['friend_request', '/profil/pratele?tab=zadosti'],
     ['friend_accepted', '/uzivatele/e1'],
-    ['event_rated', '/akce/e1/sprava'],
+    ['event_rated', '/akce/e1#hodnoceni'],
     ['participant_rated', '/profil'],
     ['friend_invite_joined', '/uzivatele/e1'],
+    ['friend_invite_joined_request', '/uzivatele/e1'],
   ])('%s leads to %s', (type, path) => {
     expect(notificationPath(type, 'e1')).toBe(path);
   });

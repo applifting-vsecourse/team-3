@@ -1,18 +1,16 @@
-import { EventDetailView } from '@/modules/event/domain/event';
-import { ApiProperty } from '@nestjs/swagger';
+import {
+  EVENT_LEVELS,
+  EventDetailView,
+  EventLevel,
+} from '@/modules/event/domain/event';
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
+import { toPerson } from '@/modules/person/domain/person-name';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { NextEventResponseDto } from './next-event.response.dto';
 import { PublicEventResponseDto } from './public-event.response.dto';
 
-export class EventParticipantDto {
-  @ApiProperty({
-    description:
-      "The participant's user id, for the public profile `GET /api/users/:userId` (#289)",
-  })
-  id!: string;
-
-  @ApiProperty({ example: 'Petra Nováková' })
-  name!: string;
-}
+/** An approved participant (#174): `id` leads to `GET /api/users/:userId` (#289). */
+export class EventParticipantDto extends PersonResponseDto {}
 
 export class EventDetailResponseDto extends PublicEventResponseDto {
   @ApiProperty({ type: String, nullable: true })
@@ -54,6 +52,28 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
   cancelReason!: string | null;
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'CZK per person (#543); 0 = free, null = not given (show nothing, never „free“)',
+  })
+  priceCzk!: number | null;
+
+  @ApiProperty({
+    enum: EVENT_LEVELS,
+    nullable: true,
+    description: 'Who the event is for (#543); null = not given',
+  })
+  level!: EventLevel | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '„Co s sebou“ (#543); null = not given',
+  })
+  whatToBring!: string | null;
+
+  @ApiProperty({
     type: [EventParticipantDto],
     nullable: true,
     description:
@@ -68,6 +88,12 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       "The signed-in user's own participation; null for a visitor or someone not in",
   })
   myParticipation!: 'pending' | 'approved' | 'rejected' | 'removed' | null;
+
+  @ApiProperty({
+    description:
+      'Whether the signed-in user waits for a place on the full event (PO-08, #547); not a participation, it counts nowhere. False for a visitor',
+  })
+  isOnWaitlist!: boolean;
 
   @ApiProperty({
     description:
@@ -94,12 +120,24 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
   canModerate!: boolean;
 
   @ApiProperty({
+    description:
+      'The superadmin deactivated its group too: restoring the event alone is 409 EVENT_GROUP_HIDDEN, restoring the group brings it back (#71). False for anyone but the superadmin',
+  })
+  hiddenWithGroup!: boolean;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     description:
       'Why the superadmin deactivated the event (#308); only for the superadmin on a hidden event, null for anyone else',
   })
   hiddenReason!: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether the signed-in user saved the event for later (PO-07, #546): a bookmark, no place; false for a visitor',
+  })
+  saved!: boolean;
 
   @ApiProperty({
     type: NextEventResponseDto,
@@ -109,13 +147,23 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
   })
   nextEvent!: NextEventResponseDto | null;
 
-  static fromDomain(event: EventDetailView): EventDetailResponseDto {
+  @ApiPropertyOptional({
+    description:
+      'When it was last saved; the edit form sends it back as expectedUpdatedAt (QA-A266)',
+  })
+  updatedAt?: Date;
+
+  /** `close`: whose full name the viewer sees (#346): the organizer's and the participants'. */
+  static fromDomain(
+    event: EventDetailView,
+    close: ReadonlySet<string>,
+  ): EventDetailResponseDto {
     if (event.status === 'deleted') {
       // the service answers 404 for it; this guards the response shape
       throw new Error(`Event ${event.id} is ${event.status}`);
     }
     return {
-      ...PublicEventResponseDto.fromDomain(event),
+      ...PublicEventResponseDto.fromDomain(event, close),
       description: event.description,
       approvalMode: event.approvalMode,
       // the organizer's own setting, already null for anyone else (getEventDetail)
@@ -123,14 +171,22 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       visibility: event.visibility,
       status: event.status,
       cancelReason: event.cancelReason,
-      participants: event.participants,
+      priceCzk: event.priceCzk,
+      level: event.level,
+      whatToBring: event.whatToBring,
+      participants:
+        event.participants?.map((person) => toPerson(person, close)) ?? null,
       myParticipation: event.myParticipation,
+      isOnWaitlist: event.isOnWaitlist,
       viewerSignedIn: event.viewerSignedIn,
       canManage: event.canManage,
       canEdit: event.canEdit,
       canModerate: event.canModerate,
       hiddenReason: event.hiddenReason,
+      hiddenWithGroup: event.hiddenWithGroup,
+      saved: event.saved,
       nextEvent: NextEventResponseDto.fromDomain(event.nextEvent),
+      updatedAt: event.updatedAt,
     };
   }
 }

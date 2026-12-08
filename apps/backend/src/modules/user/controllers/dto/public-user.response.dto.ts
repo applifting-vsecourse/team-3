@@ -1,6 +1,7 @@
 import { PublicEventResponseDto } from '@/modules/event/controllers/dto/public-event.response.dto';
 import { FRIENDSHIP_STATES } from '@/modules/friendship/controllers/dto/friendship.dto';
 import type { FriendshipState } from '@/modules/friendship/domain/friendship';
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
 import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import type {
   PublicOrganizedEvent,
@@ -10,7 +11,7 @@ import type {
 import type { PublicUserView } from '@/modules/user/services/user.service';
 import { ApiProperty } from '@nestjs/swagger';
 
-class PublicPersonDto {
+class NamedDto {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
 }
@@ -27,7 +28,7 @@ class PublicReceivedRatingDto implements PublicReceivedRating {
   @ApiProperty({ minimum: 1, maximum: 5 }) stars!: number;
   @ApiProperty({ type: String, nullable: true }) comment!: string | null;
   @ApiProperty() createdAt!: Date;
-  @ApiProperty({ type: PublicPersonDto, nullable: true })
+  @ApiProperty({ type: PersonResponseDto, nullable: true })
   author!: PublicReceivedRating['author'];
   @ApiProperty({
     type: PublicEventReferenceDto,
@@ -64,6 +65,11 @@ class PublicOrganizedEventDto implements PublicOrganizedEvent {
   @ApiProperty({ minimum: 0 }) approvedCount!: number;
   @ApiProperty({
     minimum: 0,
+    description: 'People who went outside the app (#556); no names',
+  })
+  offAppCount!: number;
+  @ApiProperty({
+    minimum: 0,
     description:
       'How many were missing to the minimum; above 0 the event did not take place',
   })
@@ -71,10 +77,10 @@ class PublicOrganizedEventDto implements PublicOrganizedEvent {
   @ApiProperty({ type: PublicRatingSummaryDto }) rating!: RatingSummary;
 }
 export class PublicUserResponseDto
-  extends PublicPersonDto
+  extends PersonResponseDto
   implements PublicUserProfile
 {
-  @ApiProperty({ type: [PublicPersonDto] })
+  @ApiProperty({ type: [NamedDto] })
   interests!: PublicUserProfile['interests'];
   @ApiProperty({ type: PublicRatingSummaryDto })
   participantSummary!: RatingSummary;
@@ -121,12 +127,13 @@ export class PublicUserResponseDto
   })
   upcomingEvents!: PublicEventResponseDto[] | null;
 
-  static fromView(view: PublicUserView): PublicUserResponseDto {
+  static fromView({ close, ...view }: PublicUserView): PublicUserResponseDto {
     return {
       ...view,
+      // #346: the organizers of Kam jde as the service named them for the viewer
       upcomingEvents:
         view.upcomingEvents?.map((event) =>
-          PublicEventResponseDto.fromDomain(event),
+          PublicEventResponseDto.fromDomain(event, close),
         ) ?? null,
     };
   }

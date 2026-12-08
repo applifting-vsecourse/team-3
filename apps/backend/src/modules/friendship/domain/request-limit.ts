@@ -10,10 +10,27 @@
 export const REQUEST_PLANS = ['free', 'plus'] as const;
 export type RequestPlan = (typeof REQUEST_PLANS)[number];
 
-/** Everybody's plan until B-071 brings entitlements from the (simulated) payment. */
+/** The plan without a paid month of Plus, and everybody's while PREMIUM_ENABLED is off (#354). */
 export const DEFAULT_REQUEST_PLAN: RequestPlan = 'free';
 
 const REQUESTS_PER_DAY: Record<RequestPlan, number> = { free: 20, plus: 50 };
+
+/**
+ * The paywall of Najdi parťáka (#354): with the paid plans on, Free adds this many people a day
+ * from the deck and the rest needs Plus. A request from a profile or an invite, and accepting one,
+ * is never counted here (#473) — those only meet the spam limit above.
+ */
+export const FREE_DECK_REQUESTS_PER_DAY = 3;
+
+/** The deck's daily quota of the plan; null where there is none (Plus, or the paid plans off). */
+export function deckRequestQuota(
+  plan: RequestPlan,
+  isPremiumEnabled: boolean,
+): number | null {
+  return isPremiumEnabled && plan === 'free'
+    ? FREE_DECK_REQUESTS_PER_DAY
+    : null;
+}
 
 /** The one place the daily limit comes from: profile, deck and invite alike. */
 export function dailyRequestLimit(plan: RequestPlan): number {
@@ -35,15 +52,25 @@ export type FriendRequestLimit = {
   plan: RequestPlan;
 };
 
-/** Today's limit from the requests sent since Prague midnight. */
+/**
+ * Today's limit from the requests sent since Prague midnight. In the deck (`deck` given) the
+ * quota of the plan, where it has one, is the number shown: „Dnes ještě 2 přidání“ of 3.
+ */
 export function friendRequestLimit(
   sentToday: number,
   plan: RequestPlan,
   resetsAt: Date,
+  deck?: { sentToday: number; quota: number | null },
 ): FriendRequestLimit {
-  const perDay = dailyRequestLimit(plan);
+  const overall = dailyRequestLimit(plan);
+  const quota = deck?.quota ?? null;
+  const perDay = quota === null ? overall : Math.min(overall, quota);
+  const left =
+    quota === null
+      ? overall - sentToday
+      : Math.min(overall - sentToday, quota - (deck?.sentToday ?? 0));
   return {
-    left: Math.max(0, perDay - sentToday),
+    left: Math.max(0, left),
     perDay,
     resetsAt: resetsAt.toISOString(),
     plan,

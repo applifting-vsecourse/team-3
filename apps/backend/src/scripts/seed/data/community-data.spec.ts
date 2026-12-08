@@ -175,7 +175,6 @@ describe('community data', () => {
     const points = new Map<string, string>();
     const events = [...communityEvents, ...groupEvents, ...generatedPastEvents];
     for (const event of events) {
-      if ('key' in event && event.key === 'k-pingpong-uo') continue; // its own published coordinates
       const point = `${event.lat},${event.lng}`;
       const key = `${event.localitySlug} ${event.address}`;
       if (!points.has(key)) points.set(key, point);

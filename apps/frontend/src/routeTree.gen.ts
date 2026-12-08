@@ -19,12 +19,15 @@ import { Route as OchranaOsobnichUdajuRouteImport } from './routes/ochrana-osobn
 import { Route as PodminkyRouteImport } from './routes/podminky'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as TarifyRouteImport } from './routes/tarify'
 import { Route as ZapomenuteHesloRouteImport } from './routes/zapomenute-heslo'
 import { Route as ProtectedPagesPartaciRouteImport } from './routes/_ProtectedPages/partaci'
+import { Route as ProtectedPagesPlatbaRouteImport } from './routes/_ProtectedPages/platba'
 import { Route as ProtectedPagesSpravaRouteImport } from './routes/_ProtectedPages/sprava'
 import { Route as ProtectedPagesUpozorneniRouteImport } from './routes/_ProtectedPages/upozorneni'
 import { Route as ProtectedPagesVitejRouteImport } from './routes/_ProtectedPages/vitej'
 import { Route as AkceEventIdRouteImport } from './routes/akce_.$eventId'
+import { Route as PozvankaDoSkupinyCodeRouteImport } from './routes/pozvanka-do-skupiny.$code'
 import { Route as PozvankaCodeRouteImport } from './routes/pozvanka.$code'
 import { Route as SkupinyIndexRouteImport } from './routes/skupiny.index'
 import { Route as SkupinyGroupIdRouteImport } from './routes/skupiny.$groupId'
@@ -34,9 +37,12 @@ import { Route as ProtectedPagesMojeIndexRouteImport } from './routes/_Protected
 import { Route as ProtectedPagesMojeAkceRouteImport } from './routes/_ProtectedPages/moje.akce'
 import { Route as ProtectedPagesMojeSkupinyRouteImport } from './routes/_ProtectedPages/moje.skupiny'
 import { Route as ProtectedPagesProfilIndexRouteImport } from './routes/_ProtectedPages/profil.index'
+import { Route as ProtectedPagesProfilNastaveniRouteImport } from './routes/_ProtectedPages/profil.nastaveni'
 import { Route as ProtectedPagesProfilPrateleRouteImport } from './routes/_ProtectedPages/profil.pratele'
 import { Route as ProtectedPagesProfilUpravitRouteImport } from './routes/_ProtectedPages/profil.upravit'
 import { Route as ProtectedPagesSkupinyNovaRouteImport } from './routes/_ProtectedPages/skupiny.nova'
+import { Route as ProtectedPagesSpravaAkceALideRouteImport } from './routes/_ProtectedPages/sprava_.akce-a-lide'
+import { Route as ProtectedPagesSpravaStatistikyRouteImport } from './routes/_ProtectedPages/sprava_.statistiky'
 import { Route as ProtectedPagesAkceEventIdHodnoceniRouteImport } from './routes/_ProtectedPages/akce.$eventId.hodnoceni'
 import { Route as ProtectedPagesAkceEventIdHodnoceniUcastnikuRouteImport } from './routes/_ProtectedPages/akce.$eventId.hodnoceni-ucastniku'
 import { Route as ProtectedPagesAkceEventIdSpravaRouteImport } from './routes/_ProtectedPages/akce.$eventId.sprava'
@@ -94,6 +100,11 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TarifyRoute = TarifyRouteImport.update({
+  id: '/tarify',
+  path: '/tarify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ZapomenuteHesloRoute = ZapomenuteHesloRouteImport.update({
   id: '/zapomenute-heslo',
   path: '/zapomenute-heslo',
@@ -102,6 +113,11 @@ const ZapomenuteHesloRoute = ZapomenuteHesloRouteImport.update({
 const ProtectedPagesPartaciRoute = ProtectedPagesPartaciRouteImport.update({
   id: '/partaci',
   path: '/partaci',
+  getParentRoute: () => ProtectedPagesRoute,
+} as any)
+const ProtectedPagesPlatbaRoute = ProtectedPagesPlatbaRouteImport.update({
+  id: '/platba',
+  path: '/platba',
   getParentRoute: () => ProtectedPagesRoute,
 } as any)
 const ProtectedPagesSpravaRoute = ProtectedPagesSpravaRouteImport.update({
@@ -123,6 +139,11 @@ const ProtectedPagesVitejRoute = ProtectedPagesVitejRouteImport.update({
 const AkceEventIdRoute = AkceEventIdRouteImport.update({
   id: '/akce_/$eventId',
   path: '/akce/$eventId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PozvankaDoSkupinyCodeRoute = PozvankaDoSkupinyCodeRouteImport.update({
+  id: '/pozvanka-do-skupiny/$code',
+  path: '/pozvanka-do-skupiny/$code',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PozvankaCodeRoute = PozvankaCodeRouteImport.update({
@@ -172,6 +193,12 @@ const ProtectedPagesProfilIndexRoute =
     path: '/profil/',
     getParentRoute: () => ProtectedPagesRoute,
   } as any)
+const ProtectedPagesProfilNastaveniRoute =
+  ProtectedPagesProfilNastaveniRouteImport.update({
+    id: '/profil/nastaveni',
+    path: '/profil/nastaveni',
+    getParentRoute: () => ProtectedPagesRoute,
+  } as any)
 const ProtectedPagesProfilPrateleRoute =
   ProtectedPagesProfilPrateleRouteImport.update({
     id: '/profil/pratele',
@@ -188,6 +215,18 @@ const ProtectedPagesSkupinyNovaRoute =
   ProtectedPagesSkupinyNovaRouteImport.update({
     id: '/skupiny/nova',
     path: '/skupiny/nova',
+    getParentRoute: () => ProtectedPagesRoute,
+  } as any)
+const ProtectedPagesSpravaAkceALideRoute =
+  ProtectedPagesSpravaAkceALideRouteImport.update({
+    id: '/sprava_/akce-a-lide',
+    path: '/sprava/akce-a-lide',
+    getParentRoute: () => ProtectedPagesRoute,
+  } as any)
+const ProtectedPagesSpravaStatistikyRoute =
+  ProtectedPagesSpravaStatistikyRouteImport.update({
+    id: '/sprava_/statistiky',
+    path: '/sprava/statistiky',
     getParentRoute: () => ProtectedPagesRoute,
   } as any)
 const ProtectedPagesAkceEventIdHodnoceniRoute =
@@ -243,12 +282,15 @@ export interface FileRoutesByFullPath {
   '/podminky': typeof PodminkyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/tarify': typeof TarifyRoute
   '/zapomenute-heslo': typeof ZapomenuteHesloRoute
   '/partaci': typeof ProtectedPagesPartaciRoute
+  '/platba': typeof ProtectedPagesPlatbaRoute
   '/sprava': typeof ProtectedPagesSpravaRoute
   '/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/vitej': typeof ProtectedPagesVitejRoute
   '/akce/$eventId': typeof AkceEventIdRoute
+  '/pozvanka-do-skupiny/$code': typeof PozvankaDoSkupinyCodeRoute
   '/pozvanka/$code': typeof PozvankaCodeRoute
   '/skupiny/$groupId': typeof SkupinyGroupIdRoute
   '/uzivatele/$userId': typeof UzivateleUserIdRoute
@@ -256,9 +298,12 @@ export interface FileRoutesByFullPath {
   '/akce/nova': typeof ProtectedPagesAkceNovaRoute
   '/moje/akce': typeof ProtectedPagesMojeAkceRoute
   '/moje/skupiny': typeof ProtectedPagesMojeSkupinyRoute
+  '/profil/nastaveni': typeof ProtectedPagesProfilNastaveniRoute
   '/profil/pratele': typeof ProtectedPagesProfilPrateleRoute
   '/profil/upravit': typeof ProtectedPagesProfilUpravitRoute
   '/skupiny/nova': typeof ProtectedPagesSkupinyNovaRoute
+  '/sprava/akce-a-lide': typeof ProtectedPagesSpravaAkceALideRoute
+  '/sprava/statistiky': typeof ProtectedPagesSpravaStatistikyRoute
   '/moje/': typeof ProtectedPagesMojeIndexRoute
   '/profil/': typeof ProtectedPagesProfilIndexRoute
   '/akce/$eventId/hodnoceni': typeof ProtectedPagesAkceEventIdHodnoceniRoute
@@ -279,12 +324,15 @@ export interface FileRoutesByTo {
   '/podminky': typeof PodminkyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/tarify': typeof TarifyRoute
   '/zapomenute-heslo': typeof ZapomenuteHesloRoute
   '/partaci': typeof ProtectedPagesPartaciRoute
+  '/platba': typeof ProtectedPagesPlatbaRoute
   '/sprava': typeof ProtectedPagesSpravaRoute
   '/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/vitej': typeof ProtectedPagesVitejRoute
   '/akce/$eventId': typeof AkceEventIdRoute
+  '/pozvanka-do-skupiny/$code': typeof PozvankaDoSkupinyCodeRoute
   '/pozvanka/$code': typeof PozvankaCodeRoute
   '/skupiny/$groupId': typeof SkupinyGroupIdRoute
   '/uzivatele/$userId': typeof UzivateleUserIdRoute
@@ -292,9 +340,12 @@ export interface FileRoutesByTo {
   '/akce/nova': typeof ProtectedPagesAkceNovaRoute
   '/moje/akce': typeof ProtectedPagesMojeAkceRoute
   '/moje/skupiny': typeof ProtectedPagesMojeSkupinyRoute
+  '/profil/nastaveni': typeof ProtectedPagesProfilNastaveniRoute
   '/profil/pratele': typeof ProtectedPagesProfilPrateleRoute
   '/profil/upravit': typeof ProtectedPagesProfilUpravitRoute
   '/skupiny/nova': typeof ProtectedPagesSkupinyNovaRoute
+  '/sprava/akce-a-lide': typeof ProtectedPagesSpravaAkceALideRoute
+  '/sprava/statistiky': typeof ProtectedPagesSpravaStatistikyRoute
   '/moje': typeof ProtectedPagesMojeIndexRoute
   '/profil': typeof ProtectedPagesProfilIndexRoute
   '/akce/$eventId/hodnoceni': typeof ProtectedPagesAkceEventIdHodnoceniRoute
@@ -317,12 +368,15 @@ export interface FileRoutesById {
   '/podminky': typeof PodminkyRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/tarify': typeof TarifyRoute
   '/zapomenute-heslo': typeof ZapomenuteHesloRoute
   '/_ProtectedPages/partaci': typeof ProtectedPagesPartaciRoute
+  '/_ProtectedPages/platba': typeof ProtectedPagesPlatbaRoute
   '/_ProtectedPages/sprava': typeof ProtectedPagesSpravaRoute
   '/_ProtectedPages/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/_ProtectedPages/vitej': typeof ProtectedPagesVitejRoute
   '/akce_/$eventId': typeof AkceEventIdRoute
+  '/pozvanka-do-skupiny/$code': typeof PozvankaDoSkupinyCodeRoute
   '/pozvanka/$code': typeof PozvankaCodeRoute
   '/skupiny/$groupId': typeof SkupinyGroupIdRoute
   '/uzivatele/$userId': typeof UzivateleUserIdRoute
@@ -330,9 +384,12 @@ export interface FileRoutesById {
   '/_ProtectedPages/akce/nova': typeof ProtectedPagesAkceNovaRoute
   '/_ProtectedPages/moje/akce': typeof ProtectedPagesMojeAkceRoute
   '/_ProtectedPages/moje/skupiny': typeof ProtectedPagesMojeSkupinyRoute
+  '/_ProtectedPages/profil/nastaveni': typeof ProtectedPagesProfilNastaveniRoute
   '/_ProtectedPages/profil/pratele': typeof ProtectedPagesProfilPrateleRoute
   '/_ProtectedPages/profil/upravit': typeof ProtectedPagesProfilUpravitRoute
   '/_ProtectedPages/skupiny/nova': typeof ProtectedPagesSkupinyNovaRoute
+  '/_ProtectedPages/sprava_/akce-a-lide': typeof ProtectedPagesSpravaAkceALideRoute
+  '/_ProtectedPages/sprava_/statistiky': typeof ProtectedPagesSpravaStatistikyRoute
   '/_ProtectedPages/moje/': typeof ProtectedPagesMojeIndexRoute
   '/_ProtectedPages/profil/': typeof ProtectedPagesProfilIndexRoute
   '/_ProtectedPages/akce/$eventId/hodnoceni': typeof ProtectedPagesAkceEventIdHodnoceniRoute
@@ -355,12 +412,15 @@ export interface FileRouteTypes {
     | '/podminky'
     | '/reset-password'
     | '/signup'
+    | '/tarify'
     | '/zapomenute-heslo'
     | '/partaci'
+    | '/platba'
     | '/sprava'
     | '/upozorneni'
     | '/vitej'
     | '/akce/$eventId'
+    | '/pozvanka-do-skupiny/$code'
     | '/pozvanka/$code'
     | '/skupiny/$groupId'
     | '/uzivatele/$userId'
@@ -368,9 +428,12 @@ export interface FileRouteTypes {
     | '/akce/nova'
     | '/moje/akce'
     | '/moje/skupiny'
+    | '/profil/nastaveni'
     | '/profil/pratele'
     | '/profil/upravit'
     | '/skupiny/nova'
+    | '/sprava/akce-a-lide'
+    | '/sprava/statistiky'
     | '/moje/'
     | '/profil/'
     | '/akce/$eventId/hodnoceni'
@@ -391,12 +454,15 @@ export interface FileRouteTypes {
     | '/podminky'
     | '/reset-password'
     | '/signup'
+    | '/tarify'
     | '/zapomenute-heslo'
     | '/partaci'
+    | '/platba'
     | '/sprava'
     | '/upozorneni'
     | '/vitej'
     | '/akce/$eventId'
+    | '/pozvanka-do-skupiny/$code'
     | '/pozvanka/$code'
     | '/skupiny/$groupId'
     | '/uzivatele/$userId'
@@ -404,9 +470,12 @@ export interface FileRouteTypes {
     | '/akce/nova'
     | '/moje/akce'
     | '/moje/skupiny'
+    | '/profil/nastaveni'
     | '/profil/pratele'
     | '/profil/upravit'
     | '/skupiny/nova'
+    | '/sprava/akce-a-lide'
+    | '/sprava/statistiky'
     | '/moje'
     | '/profil'
     | '/akce/$eventId/hodnoceni'
@@ -428,12 +497,15 @@ export interface FileRouteTypes {
     | '/podminky'
     | '/reset-password'
     | '/signup'
+    | '/tarify'
     | '/zapomenute-heslo'
     | '/_ProtectedPages/partaci'
+    | '/_ProtectedPages/platba'
     | '/_ProtectedPages/sprava'
     | '/_ProtectedPages/upozorneni'
     | '/_ProtectedPages/vitej'
     | '/akce_/$eventId'
+    | '/pozvanka-do-skupiny/$code'
     | '/pozvanka/$code'
     | '/skupiny/$groupId'
     | '/uzivatele/$userId'
@@ -441,9 +513,12 @@ export interface FileRouteTypes {
     | '/_ProtectedPages/akce/nova'
     | '/_ProtectedPages/moje/akce'
     | '/_ProtectedPages/moje/skupiny'
+    | '/_ProtectedPages/profil/nastaveni'
     | '/_ProtectedPages/profil/pratele'
     | '/_ProtectedPages/profil/upravit'
     | '/_ProtectedPages/skupiny/nova'
+    | '/_ProtectedPages/sprava_/akce-a-lide'
+    | '/_ProtectedPages/sprava_/statistiky'
     | '/_ProtectedPages/moje/'
     | '/_ProtectedPages/profil/'
     | '/_ProtectedPages/akce/$eventId/hodnoceni'
@@ -466,8 +541,10 @@ export interface RootRouteChildren {
   PodminkyRoute: typeof PodminkyRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
+  TarifyRoute: typeof TarifyRoute
   ZapomenuteHesloRoute: typeof ZapomenuteHesloRoute
   AkceEventIdRoute: typeof AkceEventIdRoute
+  PozvankaDoSkupinyCodeRoute: typeof PozvankaDoSkupinyCodeRoute
   PozvankaCodeRoute: typeof PozvankaCodeRoute
   SkupinyGroupIdRoute: typeof SkupinyGroupIdRoute
   UzivateleUserIdRoute: typeof UzivateleUserIdRoute
@@ -546,6 +623,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tarify': {
+      id: '/tarify'
+      path: '/tarify'
+      fullPath: '/tarify'
+      preLoaderRoute: typeof TarifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/zapomenute-heslo': {
       id: '/zapomenute-heslo'
       path: '/zapomenute-heslo'
@@ -558,6 +642,13 @@ declare module '@tanstack/react-router' {
       path: '/partaci'
       fullPath: '/partaci'
       preLoaderRoute: typeof ProtectedPagesPartaciRouteImport
+      parentRoute: typeof ProtectedPagesRoute
+    }
+    '/_ProtectedPages/platba': {
+      id: '/_ProtectedPages/platba'
+      path: '/platba'
+      fullPath: '/platba'
+      preLoaderRoute: typeof ProtectedPagesPlatbaRouteImport
       parentRoute: typeof ProtectedPagesRoute
     }
     '/_ProtectedPages/sprava': {
@@ -586,6 +677,13 @@ declare module '@tanstack/react-router' {
       path: '/akce/$eventId'
       fullPath: '/akce/$eventId'
       preLoaderRoute: typeof AkceEventIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pozvanka-do-skupiny/$code': {
+      id: '/pozvanka-do-skupiny/$code'
+      path: '/pozvanka-do-skupiny/$code'
+      fullPath: '/pozvanka-do-skupiny/$code'
+      preLoaderRoute: typeof PozvankaDoSkupinyCodeRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pozvanka/$code': {
@@ -651,6 +749,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedPagesProfilIndexRouteImport
       parentRoute: typeof ProtectedPagesRoute
     }
+    '/_ProtectedPages/profil/nastaveni': {
+      id: '/_ProtectedPages/profil/nastaveni'
+      path: '/profil/nastaveni'
+      fullPath: '/profil/nastaveni'
+      preLoaderRoute: typeof ProtectedPagesProfilNastaveniRouteImport
+      parentRoute: typeof ProtectedPagesRoute
+    }
     '/_ProtectedPages/profil/pratele': {
       id: '/_ProtectedPages/profil/pratele'
       path: '/profil/pratele'
@@ -670,6 +775,20 @@ declare module '@tanstack/react-router' {
       path: '/skupiny/nova'
       fullPath: '/skupiny/nova'
       preLoaderRoute: typeof ProtectedPagesSkupinyNovaRouteImport
+      parentRoute: typeof ProtectedPagesRoute
+    }
+    '/_ProtectedPages/sprava_/akce-a-lide': {
+      id: '/_ProtectedPages/sprava_/akce-a-lide'
+      path: '/sprava/akce-a-lide'
+      fullPath: '/sprava/akce-a-lide'
+      preLoaderRoute: typeof ProtectedPagesSpravaAkceALideRouteImport
+      parentRoute: typeof ProtectedPagesRoute
+    }
+    '/_ProtectedPages/sprava_/statistiky': {
+      id: '/_ProtectedPages/sprava_/statistiky'
+      path: '/sprava/statistiky'
+      fullPath: '/sprava/statistiky'
+      preLoaderRoute: typeof ProtectedPagesSpravaStatistikyRouteImport
       parentRoute: typeof ProtectedPagesRoute
     }
     '/_ProtectedPages/akce/$eventId/hodnoceni': {
@@ -726,15 +845,19 @@ declare module '@tanstack/react-router' {
 
 interface ProtectedPagesRouteChildren {
   ProtectedPagesPartaciRoute: typeof ProtectedPagesPartaciRoute
+  ProtectedPagesPlatbaRoute: typeof ProtectedPagesPlatbaRoute
   ProtectedPagesSpravaRoute: typeof ProtectedPagesSpravaRoute
   ProtectedPagesUpozorneniRoute: typeof ProtectedPagesUpozorneniRoute
   ProtectedPagesVitejRoute: typeof ProtectedPagesVitejRoute
   ProtectedPagesAkceNovaRoute: typeof ProtectedPagesAkceNovaRoute
   ProtectedPagesMojeAkceRoute: typeof ProtectedPagesMojeAkceRoute
   ProtectedPagesMojeSkupinyRoute: typeof ProtectedPagesMojeSkupinyRoute
+  ProtectedPagesProfilNastaveniRoute: typeof ProtectedPagesProfilNastaveniRoute
   ProtectedPagesProfilPrateleRoute: typeof ProtectedPagesProfilPrateleRoute
   ProtectedPagesProfilUpravitRoute: typeof ProtectedPagesProfilUpravitRoute
   ProtectedPagesSkupinyNovaRoute: typeof ProtectedPagesSkupinyNovaRoute
+  ProtectedPagesSpravaAkceALideRoute: typeof ProtectedPagesSpravaAkceALideRoute
+  ProtectedPagesSpravaStatistikyRoute: typeof ProtectedPagesSpravaStatistikyRoute
   ProtectedPagesMojeIndexRoute: typeof ProtectedPagesMojeIndexRoute
   ProtectedPagesProfilIndexRoute: typeof ProtectedPagesProfilIndexRoute
   ProtectedPagesAkceEventIdHodnoceniRoute: typeof ProtectedPagesAkceEventIdHodnoceniRoute
@@ -748,15 +871,19 @@ interface ProtectedPagesRouteChildren {
 
 const ProtectedPagesRouteChildren: ProtectedPagesRouteChildren = {
   ProtectedPagesPartaciRoute: ProtectedPagesPartaciRoute,
+  ProtectedPagesPlatbaRoute: ProtectedPagesPlatbaRoute,
   ProtectedPagesSpravaRoute: ProtectedPagesSpravaRoute,
   ProtectedPagesUpozorneniRoute: ProtectedPagesUpozorneniRoute,
   ProtectedPagesVitejRoute: ProtectedPagesVitejRoute,
   ProtectedPagesAkceNovaRoute: ProtectedPagesAkceNovaRoute,
   ProtectedPagesMojeAkceRoute: ProtectedPagesMojeAkceRoute,
   ProtectedPagesMojeSkupinyRoute: ProtectedPagesMojeSkupinyRoute,
+  ProtectedPagesProfilNastaveniRoute: ProtectedPagesProfilNastaveniRoute,
   ProtectedPagesProfilPrateleRoute: ProtectedPagesProfilPrateleRoute,
   ProtectedPagesProfilUpravitRoute: ProtectedPagesProfilUpravitRoute,
   ProtectedPagesSkupinyNovaRoute: ProtectedPagesSkupinyNovaRoute,
+  ProtectedPagesSpravaAkceALideRoute: ProtectedPagesSpravaAkceALideRoute,
+  ProtectedPagesSpravaStatistikyRoute: ProtectedPagesSpravaStatistikyRoute,
   ProtectedPagesMojeIndexRoute: ProtectedPagesMojeIndexRoute,
   ProtectedPagesProfilIndexRoute: ProtectedPagesProfilIndexRoute,
   ProtectedPagesAkceEventIdHodnoceniRoute:
@@ -788,8 +915,10 @@ const rootRouteChildren: RootRouteChildren = {
   PodminkyRoute: PodminkyRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
+  TarifyRoute: TarifyRoute,
   ZapomenuteHesloRoute: ZapomenuteHesloRoute,
   AkceEventIdRoute: AkceEventIdRoute,
+  PozvankaDoSkupinyCodeRoute: PozvankaDoSkupinyCodeRoute,
   PozvankaCodeRoute: PozvankaCodeRoute,
   SkupinyGroupIdRoute: SkupinyGroupIdRoute,
   UzivateleUserIdRoute: UzivateleUserIdRoute,

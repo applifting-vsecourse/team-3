@@ -61,12 +61,13 @@ export function PartnersNearby({ viewerId }: { viewerId: string }) {
     >
       <ul
         aria-label="Parťáci v okolí"
-        className="flex flex-col gap-4"
+        // N8: from md three side by side — the same rows, no empty right half on desktop
+        className="grid gap-4 md:grid-cols-3 md:gap-6"
       >
         {query.data.items.map((partner) => (
           <li key={partner.id}>
             <PersonRow
-              name={partner.name}
+              name={partner.nickname}
               userId={partner.id}
               description={partnerRowLine(partner)}
             />

@@ -32,13 +32,21 @@ export class FriendRequestLimitRepository {
     userId: string,
     since: Date,
     db: Db = this.prisma,
+    onlyFromDeck = false,
   ): Promise<number> {
     return db.friendRequestLog.count({
-      where: { requesterId: userId, createdAt: { gte: since } },
+      where: {
+        requesterId: userId,
+        createdAt: { gte: since },
+        ...(onlyFromDeck ? { fromDeck: true } : {}),
+      },
     });
   }
 
-  /** A new request or one sent again, if today's limit of the plan (#473) allows it. */
+  /**
+   * A new request or one sent again, if today's limit of the plan (#473) allows it. From the
+   * deck (`deck` given) the plan's quota of the deck (#354) counts too: only those requests.
+   */
   limited(
     requesterId: string,
     addresseeId: string,
@@ -46,6 +54,7 @@ export class FriendRequestLimitRepository {
     since: Date,
     now: Date,
     plan: RequestPlan = DEFAULT_REQUEST_PLAN,
+    deck?: { quota: number | null },
   ): Promise<LimitedWrite> {
     return this.prisma.$transaction(async (db) => {
       // one requester at a time: held until the transaction ends
@@ -56,13 +65,20 @@ export class FriendRequestLimitRepository {
       ) {
         return 'limit';
       }
+      const quota = deck?.quota ?? null;
+      if (
+        quota !== null &&
+        (await this.sentSince(requesterId, since, db, true)) >= quota
+      ) {
+        return 'limit';
+      }
       const isWritten =
         action === 'create'
           ? await this.create(db, requesterId, addresseeId)
           : await this.resend(db, requesterId, addresseeId, now);
       if (!isWritten) return 'unchanged';
       await db.friendRequestLog.create({
-        data: { requesterId, createdAt: now },
+        data: { requesterId, createdAt: now, fromDeck: deck !== undefined },
       });
       return 'written';
     });

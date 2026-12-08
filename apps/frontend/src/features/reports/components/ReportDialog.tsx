@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useState, type RefObject } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Flag, Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
@@ -38,6 +38,14 @@ import { REPORT_NOTE_MAX_LENGTH, useReport } from "@/features/reports/api/report
 
 export const REPORT_THANKS = "Díky, podíváme se na to. Nahlášený se nedozví, kdo to nahlásil."
 
+/** A second report while the first is open (#67): nothing new is written, nothing to thank for. */
+export const REPORT_ALREADY = "Nahlášení už máme, správce HobbyHubu se jím zabývá."
+
+const starsLabel = ({ stars, organizerStars }: NonNullable<ReportDialogProps["stars"]>) =>
+  (organizerStars ?? null) === null
+    ? `★ ${stars}`
+    : `akce ★ ${stars} · organizátor ★ ${organizerStars}`
+
 const REASON_REQUIRED = "Vyber, co se děje"
 
 const schema = z.object({
@@ -54,21 +62,69 @@ const schema = z.object({
 type ReportDialogProps = {
   targetType: ReportTargetType
   targetId: string
-  /** The trigger and the title: „Nahlásit akci“, „Nahlásit uživatele“. */
+  /** The trigger and the title: „Nahlásit akci“, „Nahlásit uživatele“, „Nahlásit skupinu“. */
   label: string
+  /**
+   * A title other than the trigger (#67): in a list of ratings the trigger is a short
+   * „Nahlásit“, the dialog says „Nahlásit hodnocení“.
+   */
+  title?: string
+  /**
+   * The trigger's name where a short label repeats in a list (#67): „Nahlásit hodnocení od
+   * Petry Malé“. It starts with the label, so the name contains the shown text (WCAG 2.5.3).
+   */
+  triggerName?: string
+  /** What is reported, quoted in the dialog (#67): a rating's comment, so nobody guesses which. */
+  quote?: string | null
+  /**
+   * A rating's stars (#67), shown when it has no comment to quote: „★ 1“, or for a rating of an
+   * event „akce ★ 2 · organizátor ★ 1“.
+   */
+  stars?: { stars: number; organizerStars?: number | null }
   className?: string
+  /**
+   * Opened from elsewhere, e.g. the friendship menu on a profile (N46): then it has no trigger of
+   * its own, the menu item is the way in.
+   */
+  isOpen?: boolean
+  onOpenChange?: (isOpen: boolean) => void
+  /**
+   * Opened from a menu, whose item is gone once the dialog closes: the focus goes back here, to
+   * the menu's button, not to <body> (review #429).
+   */
+  returnFocusTo?: RefObject<HTMLElement | null>
 }
 
 /**
- * „Nahlásit“ (#542, PO-17): a quiet link at the bottom of an event's detail or a public profile,
- * then a dialog with the reason (Spam nebo podvod / Nevhodný obsah / Nebezpečné chování / Něco
+ * „Nahlásit“ (#542, PO-17; #67): a quiet link at the bottom of an event's detail, a public
+ * profile or a group's page, or beside a rating's comment, then one dialog for all of them with the reason (Spam nebo podvod / Nevhodný obsah / Nebezpečné chování / Něco
  * jiného), an optional note and „Odeslat“. Once sent, the dialog says thanks and that the
- * reported won't learn who it was; a second report of the same target is thanked the same.
+ * reported won't learn who it was; a second report of the same target while the first is open
+ * says the HobbyHub admin is on it already (#67).
  */
-export function ReportDialog({ targetType, targetId, label, className }: ReportDialogProps) {
+export function ReportDialog({
+  targetType,
+  targetId,
+  label,
+  title = label,
+  triggerName,
+  quote,
+  stars,
+  className,
+  isOpen: isOpenFromOutside,
+  onOpenChange,
+  returnFocusTo,
+}: ReportDialogProps) {
   const id = useId()
-  const [isOpen, setIsOpen] = useState(false)
-  const [isSent, setIsSent] = useState(false)
+  const [isOwnOpen, setIsOwnOpen] = useState(false)
+  const isControlled = isOpenFromOutside !== undefined
+  const isOpen = isOpenFromOutside ?? isOwnOpen
+  const setIsOpen = (isNowOpen: boolean) => {
+    setIsOwnOpen(isNowOpen)
+    onOpenChange?.(isNowOpen)
+  }
+  /** What the dialog says once sent: thanks, or that it was reported already (#67). */
+  const [sent, setSent] = useState<"new" | "already" | null>(null)
   const report = useReport()
   const [error, setError] = useState<string | null>(null)
   const form = useForm<z.input<typeof schema>>({
@@ -83,27 +139,43 @@ export function ReportDialog({ targetType, targetId, label, className }: ReportD
         setIsOpen(isNowOpen)
         if (!isNowOpen) {
           form.reset()
-          setIsSent(false)
+          setSent(null)
           setError(null)
         }
       }}
     >
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          // quiet, but a 40 px target on a phone (DESIGN.md › Accessibility)
-          className={cn("h-10 self-start px-2 text-muted-foreground", className)}
-        >
-          <Flag />
-          {label}
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        {isSent ? (
+      {isControlled ? null : (
+        <DialogTrigger asChild>
+          <Button
+            variant="ghost"
+            aria-label={triggerName}
+            // quiet, but a 40 px target on a phone (DESIGN.md › Accessibility)
+            className={cn("h-10 self-start px-2 text-muted-foreground", className)}
+          >
+            <Flag />
+            {label}
+          </Button>
+        </DialogTrigger>
+      )}
+      <DialogContent
+        onCloseAutoFocus={
+          returnFocusTo
+            ? (event) => {
+                event.preventDefault()
+                returnFocusTo.current?.focus()
+              }
+            : undefined
+        }
+      >
+        {sent ? (
           <>
             <DialogHeader>
-              <DialogTitle>Nahlášení je odeslané</DialogTitle>
-              <DialogDescription>{REPORT_THANKS}</DialogDescription>
+              <DialogTitle>
+                {sent === "already" ? "Už nahlášeno" : "Nahlášení je odeslané"}
+              </DialogTitle>
+              <DialogDescription>
+                {sent === "already" ? REPORT_ALREADY : REPORT_THANKS}
+              </DialogDescription>
             </DialogHeader>
             <DialogFooter>
               <DialogClose asChild>
@@ -126,13 +198,13 @@ export function ReportDialog({ targetType, targetId, label, className }: ReportD
                 if (reason === "") return
                 setError(null)
                 try {
-                  await report.mutateAsync({
+                  const { hasOpenReport } = await report.mutateAsync({
                     targetType,
                     targetId,
                     reason,
                     note: note.trim() === "" ? null : note.trim(),
                   })
-                  setIsSent(true)
+                  setSent(hasOpenReport ? "already" : "new")
                 } catch (sendError) {
                   // the API's reason in Czech; what was filled in stays to try again
                   setError(
@@ -145,11 +217,18 @@ export function ReportDialog({ targetType, targetId, label, className }: ReportD
               className="flex flex-col gap-4"
             >
               <DialogHeader>
-                <DialogTitle>{label}</DialogTitle>
+                <DialogTitle>{title}</DialogTitle>
                 <DialogDescription>
                   Uvidí to jen správce HobbyHubu. Nahlášený se nedozví, kdo to nahlásil.
                 </DialogDescription>
               </DialogHeader>
+              {quote?.trim() ? (
+                // written by someone: whole and as they wrote it, in quotes as PersonRow shows it
+                <p className="text-sm break-words whitespace-pre-line">„{quote}“</p>
+              ) : stars ? (
+                // stars alone (#67): nothing to quote, so which rating it is
+                <p className="text-sm">{starsLabel(stars)} · bez komentáře</p>
+              ) : null}
               {error ? (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>

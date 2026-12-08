@@ -5,6 +5,7 @@ import { MessageSquare, RefreshCw } from "lucide-react"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { personLabel } from "@/lib/person"
 
 import { eventMessagesQueryOptions } from "@/features/events/api/eventsQueryOptions"
 import { formatMessageTime } from "@/features/events/lib/formatEvent"
@@ -82,9 +83,7 @@ export function EventMessages({
       ) : messages.length === 0 ? (
         <p className="text-muted-foreground">
           {isOrganizer
-            ? writeAction
-              ? "Zatím tu žádná zpráva není. Účastníkům napíšeš přes „Napsat účastníkům“."
-              : "Zatím tu žádná zpráva není. Účastníkům napíšeš přes „Napsat účastníkům“ ve správě akce."
+            ? "Zatím tu žádná zpráva není. Účastníkům napíšeš přes „Napsat účastníkům“."
             : "Zatím tu žádná zpráva není. Až organizátor něco napíše, uvidíš to tady a přijde ti to e-mailem."}
         </p>
       ) : (
@@ -106,7 +105,7 @@ export function EventMessages({
               </span>
               <div className="flex min-w-0 flex-col gap-1">
                 <p className="text-sm">
-                  <span className="font-semibold">{message.sender.name}</span> ·{" "}
+                  <span className="font-semibold">{personLabel(message.sender)}</span> ·{" "}
                   <time dateTime={message.createdAt.toISOString()}>
                     {formatMessageTime(message.createdAt)}
                   </time>

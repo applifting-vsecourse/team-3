@@ -12,9 +12,12 @@ import {
   formatEventDay,
   formatEventStart,
   formatEventTime,
+  formatOnEventDay,
   formatRequestEventStart,
   formatStartInSentence,
+  formatUntilDay,
   isEventInProgress,
+  isEventNoIndex,
   isEventOver,
   organizerRatingLabel,
   pastEventCountLabel,
@@ -103,6 +106,26 @@ describe("formatEventDay", () => {
   })
 })
 
+describe("the day inside a sentence (QA-16)", () => {
+  it.each([
+    ["2026-10-19", "v pondělí 19. 10.", "do pondělí 19. 10."],
+    ["2026-10-20", "v úterý 20. 10.", "do úterý 20. 10."],
+    ["2026-10-21", "ve středu 21. 10.", "do středy 21. 10."],
+    ["2026-10-22", "ve čtvrtek 22. 10.", "do čtvrtka 22. 10."],
+    ["2026-10-23", "v pátek 23. 10.", "do pátku 23. 10."],
+    ["2026-10-24", "v sobotu 24. 10.", "do soboty 24. 10."],
+    ["2026-10-25", "v neděli 25. 10.", "do neděle 25. 10."],
+  ])("%s → „%s“, „%s“", (day, on, until) => {
+    const date = new Date(`${day}T16:00:00.000Z`)
+    expect(formatOnEventDay(date)).toBe(on)
+    expect(formatUntilDay(date)).toBe(until)
+  })
+
+  it("takes the day in Prague: 23:30 UTC on Sunday is already Monday", () => {
+    expect(formatOnEventDay(new Date("2026-10-25T23:30:00.000Z"))).toBe("v pondělí 26. 10.")
+  })
+})
+
 describe("pastEventFacts (#70)", () => {
   it.each([
     [6, "sešlo se 6"],
@@ -131,7 +154,7 @@ describe("pastEventFacts (#70)", () => {
 
 describe("pastEventCountLabel (#61)", () => {
   it("uses Czech plural forms", () => {
-    expect([1, 2, 4, 5, 200].map(pastEventCountLabel)).toEqual([
+    expect([1, 2, 4, 5, 200].map((n) => pastEventCountLabel(n))).toEqual([
       "1 proběhlá akce",
       "2 proběhlé akce",
       "4 proběhlé akce",
@@ -173,7 +196,7 @@ describe("organizerRatingLabel (PO-04, #532)", () => {
 
 describe("eventCountLabel", () => {
   it("uses Czech plural forms", () => {
-    expect([0, 1, 2, 4, 5, 24].map(eventCountLabel)).toEqual([
+    expect([0, 1, 2, 4, 5, 24].map((n) => eventCountLabel(n))).toEqual([
       "0 akcí",
       "1 akce",
       "2 akce",
@@ -268,5 +291,17 @@ describe("counts at the API's limit (#57)", () => {
     expect(eventCountLabel(200)).toBe("Víc než 200 akcí")
     expect(showEventsLabel(200)).toBe("Zobrazit víc než 200 akcí")
     expect(showEventsLabel(3)).toBe("Zobrazit 3 akce")
+  })
+})
+
+describe("isEventNoIndex (QA-A431)", () => {
+  it.each([
+    [{ visibility: "public" as const }, false, false],
+    [{ visibility: "private" as const }, false, true],
+    [{ visibility: "members" as const }, false, true],
+    [undefined, false, true],
+    [undefined, true, false],
+  ])("%o, loading %s: noindex %s", (event, isPending, isExpected) => {
+    expect(isEventNoIndex(event, isPending)).toBe(isExpected)
   })
 })

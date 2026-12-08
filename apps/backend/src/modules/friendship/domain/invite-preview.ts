@@ -9,6 +9,7 @@
  * gets the same page with the generic title, so the page tells nothing more than the SPA does.
  */
 import { INVITE_CODE_PATTERN } from '@/modules/friendship/domain/invite';
+import { escapeHtml } from '@/shared/text/escape-html';
 
 export const INVITE_PREVIEW_GENERIC_TITLE = 'Pozvánka na HobbyHub';
 export const INVITE_PREVIEW_DESCRIPTION =
@@ -16,14 +17,6 @@ export const INVITE_PREVIEW_DESCRIPTION =
 /** The static picture from the frontend's `public/` (1200 × 630). */
 export const INVITE_PREVIEW_IMAGE_PATH = '/og-hobbyhub.png';
 const FIRST_NAME_MAX = 30;
-
-const escapeHtml = (text: string): string =>
-  text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 
 /** The first word of the name, at most 30 characters, or null for an empty one. */
 export const firstNameOf = (name: string): string | null => {

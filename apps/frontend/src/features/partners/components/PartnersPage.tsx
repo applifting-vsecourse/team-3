@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
@@ -19,10 +19,11 @@ import { sharedInterestsLabel } from "@/features/partners/lib/partnerDeck"
 import { PartnerDeck } from "./PartnerDeck"
 
 /**
- * /partaci, Najdi parťáka (#84): the band, the okolí, the deck on the left and on desktop what
- * this visit brought on the right — the new matches — with how it works, so no half of the
- * screen stays empty (DESIGN.md › Layout). On a phone only the deck, its buttons above the
- * bottom navigation.
+ * /partaci, Najdi parťáka (#84): the band, the okolí, and on desktop a narrow column on the
+ * left with what this visit brought — the new matches — and how it works, the deck in the
+ * middle of the rest, as Tinder's web app has it, so no half of the screen stays empty
+ * (DESIGN.md › Layout). On a phone only the deck, centred, its buttons above the bottom
+ * navigation. The page centres the deck; the deck doesn't place itself.
  */
 export function PartnersPage({
   viewerId,
@@ -31,6 +32,7 @@ export function PartnersPage({
   onRadiusChange,
   onFriendsChanged,
   onVisibilityChanged,
+  plusUpsell,
 }: {
   viewerId: string
   viewerName: string
@@ -38,6 +40,8 @@ export function PartnersPage({
   onRadiusChange: (radius: PartnerRadius) => void
   onFriendsChanged?: () => Promise<unknown>
   onVisibilityChanged?: () => Promise<unknown>
+  /** At today's limit on Free: the HobbyHub Plus dialog's trigger, from the route (PO 7. 12.). */
+  plusUpsell?: ReactNode
 }) {
   const [matches, setMatches] = useState<Partner[]>([])
   const radiusLabelId = useId()
@@ -85,18 +89,7 @@ export function PartnersPage({
           </ToggleGroup>
         </div>
 
-        <div className="grid gap-12 md:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
-          <PartnerDeck
-            // a new radius is a new deck: what this one did with its cards doesn't carry over
-            key={radiusKm}
-            viewerId={viewerId}
-            viewerName={viewerName}
-            radiusKm={radiusKm}
-            onWiden={onRadiusChange}
-            onFriendsChanged={onFriendsChanged}
-            onVisibilityChanged={onVisibilityChanged}
-            onMatch={(partner) => setMatches((previous) => [partner, ...previous])}
-          />
+        <div className="grid gap-12 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
           <aside className="flex flex-col gap-8 max-md:hidden">
             <section
               aria-labelledby={matchesHeadingId}
@@ -113,7 +106,7 @@ export function PartnersPage({
                   {matches.map((partner) => (
                     <li key={partner.id}>
                       <PersonRow
-                        name={partner.name}
+                        name={partner.nickname}
                         userId={partner.id}
                         description={sharedInterestsLabel(partner.sharedInterests.length)}
                       />
@@ -145,6 +138,22 @@ export function PartnersPage({
               </p>
             </section>
           </aside>
+          {/* the deck in the middle of what's left, as Tinder's web app: the column of matches on
+              the left, never a card glued to the left edge with an empty half beside it */}
+          <div className="flex justify-center">
+            <PartnerDeck
+              // a new radius is a new deck: what this one did with its cards doesn't carry over
+              key={radiusKm}
+              viewerId={viewerId}
+              viewerName={viewerName}
+              radiusKm={radiusKm}
+              onWiden={onRadiusChange}
+              onFriendsChanged={onFriendsChanged}
+              onVisibilityChanged={onVisibilityChanged}
+              onMatch={(partner) => setMatches((previous) => [partner, ...previous])}
+              plusUpsell={plusUpsell}
+            />
+          </div>
         </div>
       </div>
     </>

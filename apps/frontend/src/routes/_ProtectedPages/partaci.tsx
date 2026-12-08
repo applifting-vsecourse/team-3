@@ -1,10 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { Button } from "@/components/ui/button"
+
 import { useSession } from "@/features/auth/hooks/useSession"
 import { friendsKeys } from "@/features/friends/api/friendsQueryOptions"
+import { partnersKeys } from "@/features/partners/api/partnersQueryOptions"
 import { PartnersPage } from "@/features/partners/components/PartnersPage"
 import { useRecordPartnersVisit } from "@/features/partners/hooks/usePartnerActions"
 import { partnersSearchSchema, radiusFromSearch } from "@/features/partners/lib/partnersSearch"
+import { PlusDialog } from "@/features/premium/components/PlusDialog"
 import { profileKeys } from "@/features/profile/api/profileQueryOptions"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
 
@@ -26,7 +30,7 @@ function PartnersRoute() {
     <PartnersPage
       key={user.id}
       viewerId={user.id}
-      viewerName={user.name}
+      viewerName={user.nickname}
       radiusKm={radiusFromSearch(search)}
       // replace: widening the okolí shouldn't fill the back button, as the filters of /akce
       onRadiusChange={(radius) => void navigate({ search: { okoli: `${radius}` }, replace: true })}
@@ -35,6 +39,24 @@ function PartnersRoute() {
       // „Ukázat mě“ changes the profile's „Ukazovat mě v Najdi parťáka“
       onVisibilityChanged={() =>
         queryClient.invalidateQueries({ queryKey: profileKeys.self(user.id) })
+      }
+      // today's limit on Free: Plus in a dialog, the deck stays (PO 7. 12.)
+      plusUpsell={
+        <PlusDialog
+          viewerId={user.id}
+          context="partners"
+          trigger={
+            <Button
+              variant="link"
+              className="min-h-10 px-0"
+            >
+              Zobrazit tarify
+            </Button>
+          }
+          // Plus raises the daily limit (#473): the deck asks again
+          onPaid={() => void queryClient.invalidateQueries({ queryKey: partnersKeys.all() })}
+          continueLabel="Hledat dál"
+        />
       }
     />
   ) : (

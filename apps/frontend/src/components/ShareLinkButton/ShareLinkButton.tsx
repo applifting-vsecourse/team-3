@@ -1,4 +1,4 @@
-import type { ComponentType } from "react"
+import type { ComponentProps, ComponentType } from "react"
 import { Share } from "lucide-react"
 import { toast } from "sonner"
 
@@ -7,6 +7,41 @@ import { Button } from "@/components/ui/button"
 /** The page's full address, for sharing or copying. */
 export function absoluteLink(path: string): string {
   return new URL(path, window.location.origin).href
+}
+
+/**
+ * Shares a page's link: the phone's share sheet where there is one (when asked for), otherwise it
+ * copies the link with a toast. The buttons below and the group's „Sdílet stránku skupiny“
+ * (#352) share the one way.
+ */
+export async function shareLink({
+  path,
+  title,
+  text,
+  shouldUseShareSheet = false,
+}: {
+  path: string
+  title: string
+  text?: string
+  shouldUseShareSheet?: boolean
+}): Promise<void> {
+  const url = absoluteLink(path)
+  if (shouldUseShareSheet && typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title, url, ...(text ? { text } : {}) })
+      return
+    } catch (error) {
+      // dismissing the share sheet is not an error worth a toast
+      if (error instanceof DOMException && error.name === "AbortError") return
+      // a sheet the browser refused (no permission, nothing to share to): the link is copied
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url)
+    toast.success("Odkaz je zkopírovaný.")
+  } catch {
+    toast.error("Odkaz se nepodařilo zkopírovat.")
+  }
 }
 
 type ShareLinkButtonProps = {
@@ -23,6 +58,8 @@ type ShareLinkButtonProps = {
   variant?: "default" | "outline" | "ghost"
   icon?: ComponentType
   className?: string
+  /** The kit's Button by default; `BandButton` on a dark band, so its look stays in one place. */
+  button?: ComponentType<ComponentProps<typeof Button>>
 }
 
 /**
@@ -38,30 +75,13 @@ export function ShareLinkButton({
   variant,
   icon: Icon = Share,
   className,
+  button: ButtonComponent = Button,
 }: ShareLinkButtonProps) {
-  const share = async () => {
-    const url = absoluteLink(path)
-    if (shouldUseShareSheet && typeof navigator.share === "function") {
-      try {
-        await navigator.share({ title, url, ...(text ? { text } : {}) })
-        return
-      } catch (error) {
-        // dismissing the share sheet is not an error worth a toast
-        if (error instanceof DOMException && error.name === "AbortError") return
-        // a sheet the browser refused (no permission, nothing to share to): the link is copied
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.success("Odkaz je zkopírovaný.")
-    } catch {
-      toast.error("Odkaz se nepodařilo zkopírovat.")
-    }
-  }
+  const share = () => shareLink({ path, title, text, shouldUseShareSheet })
 
   const isBarButton = shouldUseShareSheet && variant === undefined
   return (
-    <Button
+    <ButtonComponent
       variant={variant ?? (isBarButton ? "ghost" : "outline")}
       size={isBarButton ? "sm" : "lg"}
       className={className}
@@ -69,6 +89,6 @@ export function ShareLinkButton({
     >
       <Icon />
       {label}
-    </Button>
+    </ButtonComponent>
   )
 }

@@ -17,6 +17,7 @@ const eventRow = {
   address: 'Sportovní areál Letná, Praha 7',
   organizerUserId: 'u-petra',
   minParticipants: 4,
+  offAppCount: 0,
   activity: {
     id: 'a1',
     slug: 'volejbal',
@@ -37,7 +38,11 @@ const eventRow = {
     lat: 50.1,
     lng: 14.4,
   },
-  organizer: { id: 'u-petra', name: 'Petra Nováková' },
+  organizer: {
+    id: 'u-petra',
+    name: 'Petra Nováková',
+    nickname: 'Petra Nováková',
+  },
   group: null,
   imageKey: 'k-plakat',
   _count: { participations: 5 },
@@ -63,9 +68,14 @@ const ratedEvent = {
     },
   },
   locality: { id: 'l1', slug: 'praha-7', name: 'Praha 7' },
-  organizer: { id: 'u-petra', name: 'Petra Nováková' },
+  organizer: {
+    id: 'u-petra',
+    name: 'Petra Nováková',
+    nickname: 'Petra Nováková',
+  },
   group: null,
   approvedCount: 5,
+  offAppCount: 0,
   // 5 came, the minimum is 4: it took place
   missingToMin: 0,
   // the card shows the organizer's own image (#77)
@@ -105,6 +115,7 @@ describe('RatingRepository (#66)', () => {
           organizerUserId: 'u-petra',
           minParticipants: 4,
           approvedCount: 5,
+          offAppCount: 0,
           raterId: 'u-jakub',
           participationStatus: 'approved',
           ratingDeleted: true,
@@ -128,6 +139,30 @@ describe('RatingRepository (#66)', () => {
         state: { participationStatus: null, ratingDeleted: false },
         rating: null,
       });
+    });
+
+    it('null for a rater the event’s group blocked: as if it didn’t exist (#63)', async () => {
+      const prisma = prismaWith({ event: { ...eventRow, groupId: 'g1' } });
+      prisma.groupMember.findUnique.mockResolvedValue({
+        status: 'blocked',
+      } as never);
+
+      await expect(
+        new RatingRepository(prisma).findEventRating('e1', 'u-jakub'),
+      ).resolves.toBeNull();
+      expect(prisma.groupMember.findUnique).toHaveBeenCalledWith({
+        where: { groupId_userId: { groupId: 'g1', userId: 'u-jakub' } },
+        select: { status: true },
+      });
+    });
+
+    it('a former member of the event’s group still rates it (#66)', async () => {
+      const prisma = prismaWith({ event: { ...eventRow, groupId: 'g1' } });
+      prisma.groupMember.findUnique.mockResolvedValue(null);
+
+      await expect(
+        new RatingRepository(prisma).findEventRating('e1', 'u-jakub'),
+      ).resolves.not.toBeNull();
     });
 
     it('null without the event', async () => {

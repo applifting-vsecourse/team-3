@@ -1,10 +1,11 @@
+import { Fragment } from "react"
 import { Link } from "@tanstack/react-router"
-import { Users } from "lucide-react"
+import { Lock, Sparkles, TrendingUp, Users, type LucideIcon } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { ActivityLine } from "@/components/ActivityLine/ActivityLine"
 import { CapacityBar } from "@/components/CapacityBar/CapacityBar"
-import { CardTag, type CardTagKind } from "@/components/CardTag/CardTag"
+import { CardTag } from "@/components/CardTag/CardTag"
 import { StatusBadge, type BadgeStatus } from "@/components/StatusBadge/StatusBadge"
 import { occupancyBesideBadge, occupancyCount } from "@/lib/occupancy"
 import { cn } from "@/lib/utils"
@@ -12,9 +13,14 @@ import { cn } from "@/lib/utils"
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
 import { EventPhoto } from "@/features/events/components/EventPhoto"
 import {
+  SaveEventToggle,
+  type SaveEventToggleProps,
+} from "@/features/events/components/SaveEventToggle"
+import {
   capacityStatus,
   eventDateParts,
   formatEventStart,
+  isEventInProgress,
   organizerRatingLabel,
   placeName,
 } from "@/features/events/lib/formatEvent"
@@ -50,8 +56,6 @@ type EventCardProps = {
   rowLead?: string
   /** The row card's line ends with it instead of the place, e.g. „2 žádosti čekají“ (C-02). */
   rowTail?: string
-  /** The organizer goes to the event's management (C-02), everyone else to its detail. */
-  linkTo?: "detail" | "manage"
   /** h3 under a section heading. */
   titleAs?: "h2" | "h3"
   /** The management's card leaves the occupancy to the big bar under it (Figma D-03). */
@@ -70,6 +74,8 @@ type EventCardProps = {
    * the landing page, the group's own page) it would be a new story for the PO.
    */
   isGroupShown?: boolean
+  /** The bookmark, from `CardSave` (#80): only where Figma has it, for a signed-in viewer. */
+  save?: SaveEventToggleProps | null
   className?: string
 }
 
@@ -90,15 +96,20 @@ export function EventCard({
   numbers,
   rowLead,
   rowTail,
-  linkTo = "detail",
   titleAs: Title = "h2",
   hasBar = true,
   summary,
   distanceKm,
   isGroupShown = false,
+  save,
   className,
 }: EventCardProps) {
   const isCancelled = event.status === "cancelled"
+  // without a status of its own (a friend's „Kam jde“), a running event still says „Probíhá“,
+  // not an occupancy to sign up for (QA-A297, #272)
+  const shownStatus: BadgeStatus =
+    status ??
+    (isEventInProgress(event, new Date()) ? { kind: "in-progress" } : capacityStatus(event))
   const { time } = eventDateParts(event.startsAt)
   const place = placeName(event.address)
   const organizerRating = organizerRatingLabel(event)
@@ -107,17 +118,37 @@ export function EventCard({
     distanceKm === null || distanceKm === undefined
       ? undefined
       : `${distanceKm.toLocaleString("cs", { maximumFractionDigits: 1 })} km`
-  const tags = eventCardTags(event, status)
-  const rowLine = [rowLead, time, ...(rowTail ? [rowTail] : [place, event.locality.name])]
-    .filter(Boolean)
-    .join(" · ")
+  const role = viewerRoleShown(event, status)
+  const properties = eventProperties(event)
+  // going or waiting, the free spots aren't news; only people missing still are (Verča 5. 12.)
+  // (a badge of its own, like „Probíhá“, stays). A full event is news to who waits for approval:
+  // „Plno“ stays for them (review #599)
+  const isOccupancyHidden =
+    !status &&
+    (role === "approved" || (role === "pending" && !event.isFull)) &&
+    event.missingToMin === 0
+  // the time is in the <time> above for a screen reader: here only for the eye (QA-16)
+  const rowLine = [
+    { text: rowLead },
+    { text: time, isVisualOnly: true },
+    ...(rowTail ? [{ text: rowTail }] : [{ text: place }, { text: event.locality.name }]),
+  ]
+    .filter((part) => Boolean(part.text))
+    .map((part, index) => (
+      <Fragment key={index}>
+        {index > 0 ? " · " : null}
+        {part.isVisualOnly ? <span aria-hidden>{part.text}</span> : part.text}
+      </Fragment>
+    ))
 
   return (
     <article
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       className={cn(
-        "relative rounded-2xl border border-card-border bg-card text-card-foreground transition-colors hover:border-foreground",
+        // isolate: the bookmark's z-1 (SaveEventToggle) stays inside the card, over its stretched
+        // link, never over a sticky bar of the page (review #730: GroupProfile's „Přidat se“)
+        "relative isolate rounded-2xl border border-card-border bg-card text-card-foreground transition-colors hover:border-foreground",
         "has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring",
         isHighlighted && "ring-2 ring-foreground",
         {
@@ -132,6 +163,7 @@ export function EventCard({
       <EventPhoto
         event={event}
         variant={variant}
+        isGoing={role === "approved"}
       />
       <div
         className={
@@ -145,6 +177,7 @@ export function EventCard({
         <Title
           className={cn(
             "line-clamp-2 wrap-anywhere",
+            save && "pr-9",
             {
               row: "type-row-title",
               grid: "type-card-title",
@@ -153,18 +186,34 @@ export function EventCard({
           )}
         >
           <Link
-            to={linkTo === "manage" ? ROUTES.manageEvent : ROUTES.eventDetail}
+            to={ROUTES.eventDetail}
             params={{ eventId: event.id }}
             className="outline-none after:absolute after:inset-0 after:rounded-2xl"
           >
             {event.title}
           </Link>
         </Title>
+        {/* the sticker on the photo is hidden with it: here it is said */}
+        {role === "approved" ? <span className="sr-only">Jdu</span> : null}
+        {/* the bookmark (#80, Figma Karta akce/Záložka): top right in the content, never on the
+            photo; after the title in the DOM, beside the link and not in it. Its negative margins
+            let the lines below start beside it, which leave it room on the right */}
+        {save ? (
+          <SaveEventToggle
+            {...save}
+            placement="card"
+            label={`Uložit akci ${event.title}`}
+            className={cn(
+              "order-first -mt-2 -mr-2 self-end",
+              { row: "-mb-9", grid: "-mb-10", responsive: "-mb-9 md:-mb-10" }[variant],
+            )}
+          />
+        ) : null}
         {/* above the title on screen, as the detail's band has it (#348); right after it in the
             DOM, so a screen reader hears the title first and the activity next (review #397) */}
         <ActivityLine
           activity={event.activity}
-          className="order-first"
+          className={cn("order-first", save && "pr-9")}
         />
         {event.group && isGroupShown ? (
           <p className="flex min-w-0 items-center gap-1 text-caption font-semibold text-secondary-foreground md:text-sm">
@@ -215,6 +264,17 @@ export function EventCard({
             {distance ? <Distance km={distance} /> : null}
           </p>
         )}
+        {properties.length > 0 ? <EventProperties properties={properties} /> : null}
+        {role === "pending" || role === "organizer" ? (
+          // the viewer's own place has a line of its own (N43): never squeezed beside the activity
+          <p className="flex">
+            {role === "pending" ? (
+              <StatusBadge status={{ kind: "pending" }} />
+            ) : (
+              <CardTag kind="organizer" />
+            )}
+          </p>
+        ) : null}
         <div
           className={
             {
@@ -224,18 +284,7 @@ export function EventCard({
             }[variant]
           }
         >
-          {tags.length > 0 ? (
-            // a line of their own above the occupancy, so a phone's row card never squeezes the bar
-            <span className="flex basis-full flex-wrap gap-1.5">
-              {tags.map((tag) => (
-                <CardTag
-                  key={tag}
-                  kind={tag}
-                />
-              ))}
-            </span>
-          ) : null}
-          {/* only in „Od dobře hodnocených“, why the event is there (PO-04, #532): under the tags,
+          {/* only in „Od dobře hodnocených“, why the event is there (PO-04, #532): under the properties,
               over the occupancy, so a grid's cards keep their footers aligned */}
           {organizerRating ? (
             <p
@@ -247,13 +296,16 @@ export function EventCard({
               {organizerRating}
             </p>
           ) : null}
-          <StatusBadge
-            status={status ?? capacityStatus(event)}
-            className="h-auto min-h-6 max-w-full py-0.5 leading-tight wrap-anywhere whitespace-normal"
-          />
+          {isOccupancyHidden ? null : (
+            <StatusBadge
+              status={shownStatus}
+              className="h-auto min-h-6 max-w-full py-0.5 leading-tight wrap-anywhere whitespace-normal"
+            />
+          )}
           {/* the row card draws the numbers only as the bar, so a screen reader still gets them
               (a past event says who came in its line) */}
-          {variant === "row" && (status?.kind === "past" || status?.kind === "not-held") ? null : (
+          {isOccupancyHidden ||
+          (variant === "row" && (status?.kind === "past" || status?.kind === "not-held")) ? null : (
             <>
               {/* the row card and a phone show the numbers only to a screen reader — without
                   „chybí N“ when the line already starts with it (DESIGN.md › Occupancy in words) */}
@@ -276,13 +328,15 @@ export function EventCard({
           )}
           {/* a cancelled, past or running event no longer fills up (#272) */}
           {!hasBar ||
+          isOccupancyHidden ||
           isCancelled ||
-          status?.kind === "past" ||
-          status?.kind === "not-held" ||
-          status?.kind === "in-progress" ? null : (
+          shownStatus.kind === "past" ||
+          shownStatus.kind === "not-held" ||
+          shownStatus.kind === "in-progress" ? null : (
             <CapacityBar
               variant="compact"
               approvedCount={event.approvedCount}
+              offAppCount={event.offAppCount}
               minParticipants={event.minParticipants}
               maxParticipants={event.maxParticipants}
               missingToMin={event.missingToMin}
@@ -303,27 +357,60 @@ export function EventCard({
   )
 }
 
-const ROLE_TAGS: Record<NonNullable<PublicEvent["viewerRole"]>, CardTagKind> = {
-  organizer: "organizer",
-  approved: "approved",
-  pending: "awaiting",
+/**
+ * The signed-in viewer's own role in the event (QA-06, N43), where the card says it: not where
+ * the badge already is the user's place (Moje), nor once the event is over or cancelled.
+ */
+function viewerRoleShown(event: CardEvent, status?: BadgeStatus): PublicEvent["viewerRole"] {
+  const isShown =
+    event.status !== "cancelled" &&
+    !["going", "pending", "waitlisted", "cancelled", "past", "not-held"].includes(
+      status?.kind ?? "",
+    )
+  return isShown ? event.viewerRole : undefined
 }
 
+type EventProperty = { label: string; icon: LucideIcon }
+
 /**
- * The tags beside the occupancy (DESIGN.md › Card tags): the signed-in viewer's own role
- * (QA-06) — not where the badge already is the user's place (Moje), nor once the event is over
- * or cancelled — and „Jen pro členy“ on every members-only event (QA-13), from the data,
- * never from its title.
+ * What the event is like, one quiet line under where and when (N43, DESIGN.md › Card tags):
+ * paid placement — „Promováno“ to the viewer (#104), else „Topováno“ (#69), one is enough, and
+ * never hidden (team 17. 11.) — and „Jen pro členy“ from the data (QA-13), never from the title.
  */
-function eventCardTags(event: CardEvent, status?: BadgeStatus): CardTagKind[] {
-  const tags: CardTagKind[] = []
-  const role = event.viewerRole
-  const isRoleShown =
-    event.status !== "cancelled" &&
-    !["going", "pending", "cancelled", "past", "not-held"].includes(status?.kind ?? "")
-  if (role && isRoleShown) tags.push(ROLE_TAGS[role])
-  if (event.membersOnly || event.visibility === "members") tags.push("members-only")
-  return tags
+function eventProperties(event: CardEvent): EventProperty[] {
+  const properties: EventProperty[] = []
+  if (event.status !== "cancelled") {
+    if (event.isRecommended) properties.push({ label: "Promováno", icon: Sparkles })
+    else if (event.isPromoted) properties.push({ label: "Topováno", icon: TrendingUp })
+  }
+  if (event.membersOnly || event.visibility === "members") {
+    properties.push({ label: "Jen pro členy", icon: Lock })
+  }
+  return properties
+}
+
+function EventProperties({ properties }: { properties: EventProperty[] }) {
+  // not a list: it would add items to the list of cards around it
+  return (
+    <p
+      data-slot="event-properties"
+      className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted-foreground"
+    >
+      {properties.map(({ label, icon: Icon }, index) => (
+        <span
+          key={label}
+          className="flex items-center gap-1"
+        >
+          <Icon
+            aria-hidden
+            className="size-3.5 shrink-0"
+          />
+          {index > 0 ? <span className="sr-only">, </span> : null}
+          {label}
+        </span>
+      ))}
+    </p>
+  )
 }
 
 /**

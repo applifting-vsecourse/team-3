@@ -19,7 +19,7 @@ const items = [
     id: "n2",
     type: "request_received",
     text: "Jana Nováková se chce zúčastnit akce „Deskovky ve středu“.",
-    path: "/akce/e1/sprava",
+    path: "/akce/e1#zadosti",
     createdAt: created,
     readAt: null,
   },
@@ -46,6 +46,31 @@ const show = (onNavigate = vi.fn()) =>
   )
 
 describe("NotificationList (#86, Figma C-07)", () => {
+  it("a promoted event (#104): the API's line, why it came, and the way to the event", async () => {
+    api.get.mockReturnValue(
+      asJson({
+        items: [
+          {
+            id: "n3",
+            type: "event_promoted",
+            text: "Promovaná akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00",
+            path: "/akce/e5",
+            createdAt: created,
+            readAt: null,
+          },
+        ],
+        unreadCount: 1,
+      }),
+    )
+    await show()
+
+    const link = await screen.findByRole("link", { name: /Volejbal na Ladronce/ })
+    expect(link).toHaveAccessibleName(
+      "Nepřečtené: Promovaná akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00 před 5 min",
+    )
+    expect(link).toHaveAttribute("href", "/akce/e5")
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     api.post.mockResolvedValue(undefined)
@@ -60,7 +85,7 @@ describe("NotificationList (#86, Figma C-07)", () => {
     expect(unread).toHaveAccessibleName(
       "Nepřečtené: Jana Nováková se chce zúčastnit akce „Deskovky ve středu“. před 5 min",
     )
-    expect(unread).toHaveAttribute("href", "/akce/e1/sprava")
+    expect(unread).toHaveAttribute("href", "/akce/e1#zadosti")
     expect(read).toHaveAccessibleName("Petr Malý ti posílá žádost o přátelství. před 5 min")
     expect(read).toHaveAttribute("href", "/profil/pratele?tab=zadosti")
     expect(api.get).toHaveBeenCalledWith("notifications")
@@ -75,7 +100,9 @@ describe("NotificationList (#86, Figma C-07)", () => {
 
     expect(api.post).toHaveBeenCalledWith("notifications/n2/read")
     expect(onNavigate).toHaveBeenCalledOnce()
-    await waitFor(() => expect(router.state.location.pathname).toBe("/akce/e1/sprava"))
+    // the requests in the detail's „Správa akce“ (#557)
+    await waitFor(() => expect(router.state.location.pathname).toBe("/akce/e1"))
+    expect(router.state.location.hash).toBe("zadosti")
   })
 
   it("opened in a new tab it is read too, and the browser keeps the link (review #398)", async () => {

@@ -1,9 +1,25 @@
-import type { ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 
 import { TabBar, TabBarItem } from "@/components/TabBar/TabBar"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { cn } from "@/lib/utils"
+
+const OPEN_TAB_EVENT = "hobbyhub:open-management-tab"
+
+/**
+ * Opens a tab of the page's management, wherever the asking button is (the detail's main action
+ * sits outside the section), and scrolls its list into view (QA-A285, QA-A286). A button, not a
+ * link to `#zadosti`: a native jump to a fragment writes a history entry the router can't read
+ * (state null), which broke „Zpět“, and a second tap on the same anchor changed nothing.
+ */
+export function openManagementTab(value: string, scrollToId: string) {
+  window.dispatchEvent(new CustomEvent<string>(OPEN_TAB_EVENT, { detail: value }))
+  // once the panel is shown: an inactive one is display:none on a phone
+  requestAnimationFrame(() => {
+    document.getElementById(scrollToId)?.scrollIntoView({ block: "start" })
+  })
+}
 
 type ManagementTab = {
   value: string
@@ -19,7 +35,10 @@ type ManagementTab = {
 
 type ManagementTabsProps = {
   tabs: ManagementTab[]
-  /** The tab a phone opens on; the first one that isn't hidden by default. */
+  /**
+   * The tab a phone opens on; the first one that isn't hidden by default. When it changes later
+   * (a link to `#zadosti` while the participants are open, #557), the phone switches to it.
+   */
   defaultValue?: string
 }
 
@@ -34,9 +53,27 @@ type ManagementTabsProps = {
 export function ManagementTabs({ tabs, defaultValue }: ManagementTabsProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const shown = tabs.filter((tab) => !tab.isHidden)
+  const [value, setValue] = useState(defaultValue ?? shown[0]?.value)
+  // a new tab asked for (the anchor changed): follow it while rendering, not in an effect
+  const [askedFor, setAskedFor] = useState(defaultValue)
+  if (defaultValue !== askedFor) {
+    setAskedFor(defaultValue)
+    if (defaultValue) setValue(defaultValue)
+  }
+  // openManagementTab: every tap switches, also to the tab the anchor asked for before
+  const shownValues = shown.map((tab) => tab.value).join(" ")
+  useEffect(() => {
+    const open = (event: Event) => {
+      const asked = (event as CustomEvent<string>).detail
+      if (shownValues.split(" ").includes(asked)) setValue(asked)
+    }
+    window.addEventListener(OPEN_TAB_EVENT, open)
+    return () => window.removeEventListener(OPEN_TAB_EVENT, open)
+  }, [shownValues])
   return (
     <Tabs
-      defaultValue={defaultValue ?? shown[0]?.value}
+      value={value}
+      onValueChange={setValue}
       className="md:gap-8"
     >
       {/* one list left: its own heading names it, a single tab would only repeat it */}
@@ -49,6 +86,8 @@ export function ManagementTabs({ tabs, defaultValue }: ManagementTabsProps) {
             key={tab.value}
             value={tab.value}
             hidden={tab.isHidden}
+            // N39 (Verča 4. 12.): no grey line under the tabs, the chosen one keeps its underline
+            className="border-transparent"
           >
             {tab.label}
           </TabBarItem>

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -7,6 +7,7 @@ import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCatalog } from "@/hooks/useCatalog"
+import { useOpenedVersion } from "@/hooks/useOpenedVersion"
 import { imageUrl } from "@/lib/image"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
@@ -16,8 +17,10 @@ import { EventForm } from "@/features/events/components/EventForm"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useLeaveEditForm } from "@/features/events/hooks/useLeaveEditForm"
 import { useUpdateEvent } from "@/features/events/hooks/useUpdateEvent"
+import { editFormValues } from "@/features/events/lib/editFormValues"
 import { editRefusal } from "@/features/events/lib/editRefusal"
 import { CatalogState } from "@/features/groups/components/CatalogState"
+import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 
 export const Route = createFileRoute("/_ProtectedPages/akce/$eventId/upravit")({
   component: EditEventPage,
@@ -30,16 +33,19 @@ export const Route = createFileRoute("/_ProtectedPages/akce/$eventId/upravit")({
 function EditEventPage() {
   const { eventId } = Route.useParams()
   const session = useSession()
+  const hasRequestEmailsOff = useHasRequestEmailsOff(session.user?.id)
   const viewerId = session.isPending ? undefined : (session.user?.id ?? null)
-  const { event, isPending, isNotFound, membersOnlyGroupId, error } = useEventDetail(
+  const { event, isPending, isNotFound, membersOnlyGroupId, error, retry } = useEventDetail(
     eventId,
     viewerId,
   )
   const { catalog, queries } = useCatalog()
   const updateEvent = useUpdateEvent(eventId, session.user?.id ?? "")
-  // the superadmin edits without managing the event (#308): back to its detail, not Správa akce
-  const isManager = event?.canManage !== false
-  const leaveForm = useLeaveEditForm(eventId, { canManage: isManager })
+  // back to the detail, the organizer's management included (#557), the superadmin's too (#308)
+  const leaveForm = useLeaveEditForm(eventId)
+  // the version the form opened with, not the refreshed one: a second „Uložit“ after a 409
+  // must be refused again (review #704)
+  const version = useOpenedVersion(event?.updatedAt)
 
   const refusal = event ? editRefusal(event) : null
 
@@ -49,21 +55,12 @@ function EditEventPage() {
       <PageBand
         title="Upravit akci"
         description={event?.title}
-        back={
-          isManager
-            ? {
-                to: ROUTES.manageEvent,
-                params: { eventId },
-                fallbackLabel: "Správa akce",
-                label: "Správa akce",
-              }
-            : {
-                to: ROUTES.eventDetail,
-                params: { eventId },
-                fallbackLabel: "Detail akce",
-                label: "Detail akce",
-              }
-        }
+        back={{
+          to: ROUTES.eventDetail,
+          params: { eventId },
+          fallbackLabel: "Detail akce",
+          label: "Detail akce",
+        }}
         isCompactOnMobile
       />
       <div className={cn(PAGE, "gap-4")}>
@@ -71,72 +68,100 @@ function EditEventPage() {
           {isNotFound ? (
             <Alert>
               <AlertTitle>Akce není dostupná</AlertTitle>
+              {/* every dead end with a next step (DESIGN.md › Copy, QA-A044) */}
+              <AlertDescription>
+                <Link
+                  to={ROUTES.events}
+                  className="font-medium underline underline-offset-4"
+                >
+                  Prohlédnout akce
+                </Link>
+              </AlertDescription>
             </Alert>
-          ) : error ? (
-            <Alert variant="destructive">
-              <AlertTitle>Akci se nepodařilo načíst</AlertTitle>
-              <AlertDescription>Zkontroluj připojení a zkus to znovu.</AlertDescription>
-            </Alert>
+          ) : // a failed refresh in the background keeps the form and what is typed (QA-A102)
+          error && !event ? (
+            <CatalogState
+              queries={[{ error, refetch: retry }]}
+              errorTitle="Akci se nepodařilo načíst"
+            />
           ) : membersOnlyGroupId ? (
             // a members-only event of a group the user isn't in
             <Alert>
               <AlertTitle>Upravit akci může jen její organizátor nebo správce skupiny.</AlertTitle>
+              <AlertDescription>
+                <BackToDetail eventId={eventId} />
+              </AlertDescription>
             </Alert>
           ) : isPending || !event ? (
             <Skeleton className="h-96 w-full" />
           ) : refusal ? (
             <Alert>
               <AlertTitle>{refusal}</AlertTitle>
+              <AlertDescription>
+                <BackToDetail eventId={eventId} />
+              </AlertDescription>
             </Alert>
           ) : catalog ? (
-            <EventForm
-              mode="edit"
-              catalog={catalog}
-              approvedCount={event.approvedCount}
-              initialValues={{
-                title: event.title,
-                description: event.description,
-                activityId: event.activity.id,
-                localityId: event.locality.id,
-                lat: event.lat,
-                lng: event.lng,
-                address: event.address,
-                startsAt: event.startsAt.toISOString(),
-                endsAt: event.endsAt?.toISOString() ?? null,
-                minParticipants: event.minParticipants,
-                maxParticipants: event.maxParticipants,
-                approvalMode: event.approvalMode,
-                // only the organizer has it (#86): a fellow group admin's form leaves it out
-                emailOnJoin: event.emailOnJoin ?? undefined,
-              }}
-              initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
-              isSubmitting={updateEvent.isPending}
-              errorMessage={updateEvent.error?.message}
-              onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
-                updateEvent.mutate(
-                  { changes, image },
-                  {
-                    onSuccess: ({ imageError }) => {
-                      if (imageError) {
-                        // the rest is saved; the picked image stays in the form to try again
-                        toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
-                          duration: 10_000,
-                        })
-                        return
-                      }
-                      toast.success("Změny jsou uložené.")
-                      // the detail and Správa akce read the saved event from the cache
-                      leaveForm()
+            <>
+              {error ? (
+                <Alert variant="destructive">
+                  <AlertTitle>Akci se nepodařilo znovu načíst</AlertTitle>
+                  <AlertDescription>
+                    Co máš rozepsané, zůstává. Zkontroluj připojení a ulož znovu.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              <EventForm
+                hasRequestEmailsOff={hasRequestEmailsOff}
+                mode="edit"
+                catalog={catalog}
+                approvedCount={event.approvedCount}
+                initialValues={editFormValues(event)}
+                initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
+                isSubmitting={updateEvent.isPending}
+                errorMessage={updateEvent.error?.message}
+                onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
+                  updateEvent.mutate(
+                    // a save over someone else's newer change is refused, not undoing it (QA-A266)
+                    { changes, image, expectedUpdatedAt: version.opened },
+                    {
+                      onSuccess: ({ imageError }) => {
+                        // saved: the next save goes over this version
+                        version.renew()
+                        if (imageError) {
+                          // the rest is saved; the picked image stays in the form to try again
+                          toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
+                            duration: 10_000,
+                          })
+                          return
+                        }
+                        toast.success("Změny jsou uložené.")
+                        // the detail reads the saved event from the cache
+                        leaveForm()
+                      },
                     },
-                  },
-                )
-              }
-            />
+                  )
+                }
+              />
+            </>
           ) : (
             <CatalogState queries={queries} />
           )}
         </div>
       </div>
     </>
+  )
+}
+
+/** The way on from a refusal: the event's detail, where its management is (#557). */
+function BackToDetail({ eventId }: { eventId: string }) {
+  return (
+    <Link
+      to={ROUTES.eventDetail}
+      params={{ eventId }}
+      className="font-medium underline underline-offset-4"
+    >
+      Zpět na detail akce
+    </Link>
   )
 }

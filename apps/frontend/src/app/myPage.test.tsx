@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -18,6 +18,7 @@ const user = {
   id: "u1",
   email: "petra@example.com",
   name: "Petra Nováková",
+  nickname: "Petra Nováková",
   emailVerified: true,
   ageConfirmedAt: "2026-01-01T00:00:00.000Z",
 }
@@ -28,6 +29,7 @@ type Answers = {
   attending?: unknown[]
   organizing?: unknown[] | Promise<unknown[]>
   groups?: unknown[] | "error"
+  saved?: unknown[]
 }
 
 /** Moje on `url` for a signed-in user, the API answering the events and the groups. */
@@ -41,6 +43,9 @@ async function renderMy(url: string, answers: Answers, seed?: (client: QueryClie
       }
       if (href.includes("me/events") && href.includes("tab=organizing")) {
         return json((await answers.organizing) ?? [])
+      }
+      if (href.includes("me/events") && href.includes("tab=saved")) {
+        return json(answers.saved ?? [])
       }
       if (href.includes("me/groups")) {
         return answers.groups === "error"
@@ -101,7 +106,9 @@ describe("Moje › Akce: the chip it opens on (#188, #304)", () => {
     answerOrganizing([withRequests, noRequests])
 
     expect(await tab(/Pořádám · 2/)).toHaveAttribute("aria-selected", "true")
-    expect(screen.getByRole("status")).toHaveTextContent("2 žádosti čekají na schválení")
+    expect(await screen.findByRole("region", { name: "Vyžaduje pozornost" })).toHaveTextContent(
+      "Deskovky – 2 žádosti čekají",
+    )
     expect(screen.queryByText("Florbal")).not.toBeInTheDocument()
   })
 
@@ -187,6 +194,94 @@ describe("Moje › Akce › Proběhlé: the band's line", () => {
   })
 })
 
+// standup 1. 12. (#596): the nearest event has a section of its own, not the band's line
+describe("Moje › Akce › Přihlášen: the band's line", () => {
+  it("says what the tab holds, without the nearest event", async () => {
+    // still ahead, or the old line would have left it out anyway
+    const nextWeek = aMyEvent({
+      id: "a2",
+      title: "Florbal",
+      startsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    })
+    await renderMy("/moje/akce?tab=prihlasen", { attending: [nextWeek], organizing: [] })
+
+    // the events are in: before them the line has no event to name either way
+    expect(await screen.findByRole("link", { name: "Florbal" })).toBeInTheDocument()
+    expect(
+      screen.getByText("Akce, kam jdeš, kde čekáš na schválení nebo na místo."),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Nejbližší:/)).not.toBeInTheDocument()
+  })
+})
+
+describe("Moje › Akce › Pořádám: „Vyžaduje pozornost“ (PO-12, #536)", () => {
+  it("the events' requests to the detail's requests, the groups' to the group's management", async () => {
+    await renderMy("/moje/akce?tab=poradam", {
+      organizing: [withRequests, noRequests],
+      groups: [deskovky, volejbal],
+    })
+
+    const block = await screen.findByRole("region", { name: "Vyžaduje pozornost" })
+    expect(within(block).getByRole("link", { name: /^Deskovky/ })).toHaveAttribute(
+      "href",
+      "/akce/o1#zadosti",
+    )
+    expect(
+      within(block).getByRole("link", {
+        name: "Volejbal Praha 7 – po práci – 1 žádost o členství čeká",
+      }),
+    ).toHaveAttribute("href", "/skupiny/g-volejbal/sprava")
+  })
+
+  it("the events' rows stay when the groups fail to load", async () => {
+    await renderMy("/moje/akce?tab=poradam", { organizing: [withRequests], groups: "error" })
+
+    const block = await screen.findByRole("region", { name: "Vyžaduje pozornost" })
+    expect(within(block).getAllByRole("link")).toHaveLength(1)
+  })
+
+  it("no block when nothing needs the organizer", async () => {
+    await renderMy("/moje/akce?tab=poradam", { organizing: [noRequests], groups: [deskovky] })
+
+    expect(await screen.findByRole("link", { name: "Volejbal" })).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Vyžaduje pozornost" })).not.toBeInTheDocument()
+  })
+})
+
+// PO-07, #546: what I saved for later, beside Přihlášen, Pořádám and Proběhlé
+describe("Moje › Akce › Uložené", () => {
+  // still ahead, so it sits under „Uložené“, not „Proběhlé a zrušené“ (#80)
+  const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+
+  it("the chip counts the saved events and its tab lists them under its line", async () => {
+    await renderMy("/moje/akce?tab=ulozene", {
+      attending: [],
+      organizing: [],
+      saved: [aMyEvent({ id: "s1", title: "Lezení na Smíchově", startsAt: nextWeek })],
+    })
+
+    expect(await tab(/^Uložené · 1$/)).toHaveAttribute("aria-selected", "true")
+    expect(
+      screen.getByText("Akce uložené na později, od nejbližší. Místo tím nezabíráš."),
+    ).toBeInTheDocument()
+    expect(await screen.findByRole("link", { name: "Lezení na Smíchově" })).toHaveAttribute(
+      "href",
+      "/akce/s1",
+    )
+  })
+
+  it("is never the chip Moje opens on by itself", async () => {
+    await renderMy("/moje/akce", {
+      attending: [going],
+      organizing: [],
+      saved: [aMyEvent({ id: "s1", startsAt: nextWeek })],
+    })
+
+    expect(await tab(/^Přihlášen · 1$/)).toHaveAttribute("aria-selected", "true")
+    expect(await tab(/^Uložené · 1$/)).toHaveAttribute("aria-selected", "false")
+  })
+})
+
 describe("Moje: Akce and Skupiny (#304)", () => {
   // #469: a count on the band (Přihlášen ∪ Pořádám) matched no chip; the chips count what they list
   it("the band has both tabs without a count; the chips under it carry the counts", async () => {
@@ -196,11 +291,19 @@ describe("Moje: Akce and Skupiny (#304)", () => {
       groups: [deskovky, volejbal],
     })
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Moje" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { level: 1, name: "Moje akce" })).toBeInTheDocument()
     expect(await tab(/^Akce$/)).toHaveAttribute("aria-selected", "true")
     expect(await tab(/^Skupiny$/)).toHaveAttribute("aria-selected", "false")
     expect(await tab(/^Přihlášen · 2$/)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Založit akci" })).toHaveAttribute("href", "/akce/nova")
+  })
+
+  it("the heading names the section: Moje akce, Moje skupiny (#596)", async () => {
+    await renderMy("/moje/skupiny", { attending: [], organizing: [], groups: [deskovky] })
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Moje skupiny" }),
+    ).toBeInTheDocument()
   })
 
   it("Skupiny opens on Spravuju while requests wait there, with „Založit skupinu“", async () => {

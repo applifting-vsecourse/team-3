@@ -1,11 +1,20 @@
-import { Check, Clock, Flag, Lock, Settings2, type LucideIcon } from "lucide-react"
+import {
+  Check,
+  Clock,
+  Flag,
+  Lock,
+  Settings2,
+  Sparkles,
+  TrendingUp,
+  type LucideIcon,
+} from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
 /**
  * What a card says besides the entity's public state (QA-05, QA-06, QA-13; DESIGN.md › Card
- * tags): the signed-in viewer's own role in it, and who may see it. A waiting request for a
- * group stays the „Čeká na schválení“ `StatusBadge` of Moje (Figma C-04).
+ * tags): the signed-in viewer's own role in it, who may see it, and a paid topping. A waiting
+ * request for a group stays the „Čeká na schválení“ `StatusBadge` of Moje (Figma C-04).
  */
 export type CardTagKind =
   // the viewer and an event
@@ -17,6 +26,12 @@ export type CardTagKind =
   | "member"
   // visibility
   | "members-only"
+  // a topped event (#69, #354): paid placement is never hidden (team 17. 11.)
+  | "promoted"
+  // promoted to the viewer (#104): their interest, near their home; paid, so it says so too
+  | "recommended"
+  // Správa HobbyHubu (#353): open reports on it, „3 nahlášení“ (the caller's `label`)
+  | "reported"
 
 const TAGS: Record<CardTagKind, { label: string; icon: LucideIcon }> = {
   organizer: { label: "Pořádám", icon: Flag },
@@ -25,13 +40,25 @@ const TAGS: Record<CardTagKind, { label: string; icon: LucideIcon }> = {
   admin: { label: "Spravuješ", icon: Settings2 },
   member: { label: "Jsi členem", icon: Check },
   "members-only": { label: "Jen pro členy", icon: Lock },
+  promoted: { label: "Topováno", icon: TrendingUp },
+  recommended: { label: "Promováno", icon: Sparkles },
+  reported: { label: "Nahlášeno", icon: Flag },
 }
 
 /**
  * An outline pill with an icon: never filled, so it never reads as the occupancy's
  * `StatusBadge` beside it.
  */
-export function CardTag({ kind, className }: { kind: CardTagKind; className?: string }) {
+export function CardTag({
+  kind,
+  label: ownLabel,
+  className,
+}: {
+  kind: CardTagKind
+  /** Words of its own, with a count: „3 nahlášení“. */
+  label?: string
+  className?: string
+}) {
   const { label, icon: Icon } = TAGS[kind]
   return (
     <span
@@ -45,7 +72,7 @@ export function CardTag({ kind, className }: { kind: CardTagKind; className?: st
         aria-hidden
         className="size-3.5 shrink-0"
       />
-      {label}
+      {ownLabel ?? label}
     </span>
   )
 }

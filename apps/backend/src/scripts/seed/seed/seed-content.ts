@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
 import { DEMO_PASSWORD } from '@/scripts/seed/data/demo-data';
+import { signUpNames } from '@/shared/auth/domain/name-policy';
 import { BetterAuth } from '@/shared/auth/providers/better-auth.provider';
 import {
   buildContentRows,
@@ -20,8 +21,9 @@ import {
  * dat a opravy z #167, 3 = krajská města, akce skupin a další proběhlé akce (#181),
  * 4 = komentáře k hodnocení účastníků (PO 4. 11.), 5 = oznámení skupin (#194),
  * 6 = lidé a akce mimo Prahu, přátelé a upozornění demo účtů (#460).
+ * 7 = skutečná místa akcí podle OSM (#489, #385, #572).
  */
-export const SEED_DATA_VERSION = 6;
+export const SEED_DATA_VERSION = 7;
 
 /** Řádek `SeedState` s verzí testovacích dat. */
 export const SEED_STATE_KEY = 'demo';
@@ -168,7 +170,8 @@ export async function seedContent(
         await tx.user.update({
           where: { id: userId(account.key) },
           data: {
-            name: account.name,
+            // name, first name, surname and nickname (#346)
+            ...signUpNames(account.name),
             bio: account.bio,
             emailVerified: account.emailVerified,
             homeLocalityId: localityId(account.homeLocalitySlug),

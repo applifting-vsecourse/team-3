@@ -1,13 +1,18 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
 import type { InviteeAccount } from '@/modules/friendship/domain/invite';
+import {
+  FRIEND_UPCOMING_TAKE,
+  publicUpcomingEventsWhere,
+} from '@/modules/user/domain/friend-events';
 import { Injectable } from '@nestjs/common';
 
 /**
  * The inviter as the invite shows them: what their public profile shows anyway (name and
  * interests, `GET /api/users/:id`), nothing more.
  */
-export type Inviter = { id: string; name: string; interests: string[] };
+/** #346: a visitor sees the inviter by the nickname alone */
+export type Inviter = { id: string; nickname: string; interests: string[] };
 
 /** The interests the sign-up's banner names („Volejbal, běh“). */
 const INVITER_INTERESTS = 3;
@@ -35,7 +40,7 @@ export class InviteRepository {
       },
       select: {
         id: true,
-        name: true,
+        nickname: true,
         interests: {
           select: { activity: { select: { name: true } } },
           orderBy: { activity: { name: 'asc' } },
@@ -46,10 +51,21 @@ export class InviteRepository {
     return user
       ? {
           id: user.id,
-          name: user.name,
+          nickname: user.nickname,
           interests: user.interests.map(({ activity }) => activity.name),
         }
       : null;
+  }
+
+  /**
+   * How many upcoming public events the inviter goes to, at most as many as a friend's „Kam jde“
+   * shows (#554): only a number, the events themselves never leave the database for a visitor.
+   */
+  countUpcomingEvents(inviterId: string, now: Date): Promise<number> {
+    return this.prisma.event.count({
+      where: publicUpcomingEventsWhere(inviterId, now),
+      take: FRIEND_UPCOMING_TAKE,
+    });
   }
 
   async findCode(userId: string): Promise<string | null> {

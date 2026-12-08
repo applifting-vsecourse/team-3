@@ -1,0 +1,541 @@
+import type { EmailService } from '@/core/email/interfaces/email-service.interface';
+import { PromotionNotificationService } from '@/modules/notification/services/promotion-notification.service';
+import { PremiumRepository } from '@/modules/premium/repositories/premium.repository';
+import type { Config } from '@/shared/config/config.service';
+import { HttpException } from '@nestjs/common';
+import { mock, type MockProxy } from 'jest-mock-extended';
+import { PremiumService } from './premium.service';
+
+// react-email's render needs react-dom loaded dynamically, which jest can't;
+// the „html“ here is the props as JSON, as in the notification tests
+jest.mock('@/core/email/render', () => ({
+  renderEmail: jest.fn(async (_component: unknown, props: unknown) =>
+    JSON.stringify(props),
+  ),
+}));
+
+const now = new Date('2026-11-29T10:00:00.000Z');
+const inDays = (days: number): Date =>
+  new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+
+const setup = (
+  isEnabled = true,
+): {
+  repository: MockProxy<PremiumRepository>;
+  service: PremiumService;
+  notifier: MockProxy<PromotionNotificationService>;
+  email: MockProxy<EmailService>;
+} => {
+  const repository = mock<PremiumRepository>();
+  const notifier = mock<PromotionNotificationService>();
+  const email = mock<EmailService>();
+  repository.plusValidUntil.mockResolvedValue(null);
+  repository.toppingCounts.mockResolvedValue({
+    usedFromPlanThisMonth: 0,
+    creditedFromPlanThisMonth: 0,
+    purchasedPaid: 0,
+    purchasedUsed: 0,
+  });
+  repository.promotionCounts.mockResolvedValue({
+    usedFromPlanThisMonth: 0,
+    creditedFromPlanThisMonth: 0,
+    purchasedPaid: 0,
+    purchasedUsed: 0,
+  });
+  repository.findToppingEvent.mockResolvedValue({
+    organizerUserId: 'org',
+    visibility: 'public',
+    status: 'published',
+    startsAt: inDays(5),
+    promotedUntil: null,
+  });
+  return {
+    repository,
+    notifier,
+    email,
+    service: new PremiumService(
+      repository,
+      {
+        premiumEnabled: isEnabled,
+        frontendUrl: 'https://hobbyhub.example',
+      } as Config,
+      notifier,
+      email,
+    ),
+  };
+};
+
+const failure = async (
+  promise: Promise<unknown>,
+): Promise<{ status: number; code: string }> => {
+  const error = (await promise.catch(
+    (caught: unknown) => caught,
+  )) as HttpException;
+  return {
+    status: error.getStatus(),
+    code: (error.getResponse() as { code: string }).code,
+  };
+};
+
+const pending = {
+  id: 'p1',
+  userId: 'org',
+  type: 'promotion' as const,
+  eventId: 'e1',
+  amount: 49,
+  status: 'pending' as const,
+  createdAt: now,
+  confirmedAt: null,
+};
+const card = { cardNumber: '4242 4242 4242 4242', expiry: '12/34', cvc: '123' };
+const org = { id: 'org', email: 'org@example.cz' };
+
+describe('PremiumService.status (Můj profil, #354)', () => {
+  it('Plus: 3 this month minus the used, the bought ones, the refill on 1. 12.', async () => {
+    const { repository, service } = setup();
+    repository.plusValidUntil.mockResolvedValue(inDays(20));
+    repository.toppingCounts.mockResolvedValue({
+      usedFromPlanThisMonth: 1,
+      creditedFromPlanThisMonth: 0,
+      purchasedPaid: 1,
+      purchasedUsed: 0,
+    });
+
+    await expect(service.status('org', now)).resolves.toEqual({
+      plan: 'plus',
+      plusValidUntil: inDays(20),
+      toppings: {
+        fromPlan: 2,
+        purchased: 1,
+        total: 3,
+        refillsAt: new Date('2026-11-30T23:00:00.000Z'),
+      },
+      // 1 promotion a month in Plus (#104), unused yet
+      promotions: {
+        fromPlan: 1,
+        purchased: 0,
+        total: 1,
+        refillsAt: new Date('2026-11-30T23:00:00.000Z'),
+      },
+    });
+  });
+
+  it('an ended Plus is Free and its date isn’t shown', async () => {
+    const { repository, service } = setup();
+    repository.plusValidUntil.mockResolvedValue(inDays(-1));
+
+    await expect(service.status('org', now)).resolves.toMatchObject({
+      plan: 'free',
+      plusValidUntil: null,
+      toppings: { fromPlan: 0, refillsAt: null },
+    });
+  });
+
+  it('planOf: Free for everybody while the paid plan is off, without asking the database', async () => {
+    const { repository, service } = setup(false);
+
+    await expect(service.planOf('org', now)).resolves.toBe('free');
+    expect(repository.plusValidUntil).not.toHaveBeenCalled();
+  });
+});
+
+describe('PremiumService payments (#354)', () => {
+  it('the price is the server’s, never the client’s', async () => {
+    const { repository, service } = setup();
+    repository.createPayment.mockResolvedValue({
+      ...pending,
+      type: 'subscription',
+      amount: 99,
+      eventId: null,
+    });
+
+    await service.createPayment('org', { product: 'plus' });
+    expect(repository.createPayment).toHaveBeenCalledWith({
+      userId: 'org',
+      type: 'subscription',
+      amount: 99,
+      eventId: null,
+    });
+  });
+
+  it('a payment from an event’s topping dialog keeps the event to return to', async () => {
+    const { repository, service } = setup();
+    repository.createPayment.mockResolvedValue(pending);
+
+    await expect(
+      service.createPayment('org', { product: 'topping', eventId: 'e1' }),
+    ).resolves.toMatchObject({ product: 'topping', amount: 49, eventId: 'e1' });
+    expect(repository.createPayment).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'promotion', amount: 49, eventId: 'e1' }),
+    );
+  });
+
+  it('someone else’s event can’t be the return point', async () => {
+    const { repository, service } = setup();
+
+    await expect(
+      failure(
+        service.createPayment('stranger', {
+          product: 'topping',
+          eventId: 'e1',
+        }),
+      ),
+    ).resolves.toEqual({ status: 404, code: 'EVENT_NOT_FOUND' });
+    expect(repository.createPayment).not.toHaveBeenCalled();
+  });
+
+  it('the test card confirms the payment and sends „Platba proběhla“ once', async () => {
+    const { repository, service, email } = setup();
+    repository.findPayment
+      .mockResolvedValueOnce(pending)
+      .mockResolvedValueOnce({
+        ...pending,
+        status: 'confirmed',
+        confirmedAt: now,
+      });
+    repository.confirmPayment.mockResolvedValue('confirmed');
+
+    await expect(
+      service.confirmPayment(org, 'p1', card, now),
+    ).resolves.toMatchObject({ payment: { status: 'confirmed' } });
+    expect(repository.confirmPayment).toHaveBeenCalledWith('p1', 'org', now);
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+    const [to, subject, html] = email.sendEmail.mock.calls[0];
+    expect(to).toBe('org@example.cz');
+    expect(subject).toBe('Platba proběhla: 1 topování akce');
+    // never the card
+    expect(html).not.toContain('4242');
+    expect(html).toContain('https://hobbyhub.example/profil');
+  });
+
+  it('a year of Plus: the price is 990 Kč and the e-mail says until when Plus lasts', async () => {
+    const { repository, service, email } = setup();
+    const yearly = {
+      ...pending,
+      type: 'subscription_year' as const,
+      amount: 990,
+      eventId: null,
+    };
+    repository.createPayment.mockResolvedValue(yearly);
+    await expect(
+      service.createPayment('org', { product: 'plus_year' }),
+    ).resolves.toMatchObject({ product: 'plus_year', amount: 990 });
+    expect(repository.createPayment).toHaveBeenCalledWith({
+      userId: 'org',
+      type: 'subscription_year',
+      amount: 990,
+      eventId: null,
+    });
+
+    repository.findPayment.mockResolvedValueOnce(yearly).mockResolvedValueOnce({
+      ...yearly,
+      status: 'confirmed',
+      confirmedAt: now,
+    });
+    repository.confirmPayment.mockResolvedValue('confirmed');
+    repository.plusValidUntil.mockResolvedValue(
+      new Date('2027-11-29T10:00:00.000Z'),
+    );
+
+    await service.confirmPayment(org, 'p1', card, now);
+    const [, subject, html] = email.sendEmail.mock.calls[0];
+    expect(subject).toBe('Platba proběhla: Tarif Plus na rok');
+    expect(html).toContain('29. 11. 2027');
+  });
+
+  it('a failed e-mail never fails the payment', async () => {
+    const { repository, service, email } = setup();
+    repository.findPayment
+      .mockResolvedValueOnce(pending)
+      .mockResolvedValueOnce({
+        ...pending,
+        status: 'confirmed',
+        confirmedAt: now,
+      });
+    repository.confirmPayment.mockResolvedValue('confirmed');
+    email.sendEmail.mockRejectedValue(new Error('SMTP down'));
+
+    await expect(
+      service.confirmPayment(org, 'p1', card, now),
+    ).resolves.toMatchObject({ payment: { status: 'confirmed' } });
+  });
+
+  it('a concurrent retry that finds it confirmed in the transaction sends no e-mail', async () => {
+    const { repository, service, email } = setup();
+    repository.findPayment
+      .mockResolvedValueOnce(pending)
+      .mockResolvedValueOnce({
+        ...pending,
+        status: 'confirmed',
+        confirmedAt: now,
+      });
+    repository.confirmPayment.mockResolvedValue('already-confirmed');
+
+    await service.confirmPayment(org, 'p1', card, now);
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('the decline card: 402 CARD_DECLINED, the payment stays pending to try again', async () => {
+    const { repository, service } = setup();
+    repository.findPayment.mockResolvedValue(pending);
+
+    await expect(
+      failure(
+        service.confirmPayment(
+          org,
+          'p1',
+          { ...card, cardNumber: '4000 0000 0000 0002' },
+          now,
+        ),
+      ),
+    ).resolves.toEqual({ status: 402, code: 'CARD_DECLINED' });
+    expect(repository.confirmPayment).not.toHaveBeenCalled();
+  });
+
+  it('a real card number: 400 TEST_CARD_ONLY', async () => {
+    const { repository, service } = setup();
+    repository.findPayment.mockResolvedValue(pending);
+
+    await expect(
+      failure(
+        service.confirmPayment(
+          org,
+          'p1',
+          { ...card, cardNumber: '5555 5555 5555 4444' },
+          now,
+        ),
+      ),
+    ).resolves.toEqual({ status: 400, code: 'TEST_CARD_ONLY' });
+  });
+
+  it('paying a confirmed payment again changes nothing and answers success (idempotent)', async () => {
+    const { repository, service, email } = setup();
+    repository.findPayment.mockResolvedValue({
+      ...pending,
+      status: 'confirmed',
+      confirmedAt: now,
+    });
+
+    await expect(
+      service.confirmPayment(org, 'p1', card, now),
+    ).resolves.toMatchObject({ payment: { status: 'confirmed' } });
+    expect(repository.confirmPayment).not.toHaveBeenCalled();
+    expect(email.sendEmail).not.toHaveBeenCalled();
+  });
+
+  it('someone else’s payment is 404', async () => {
+    const { repository, service } = setup();
+    repository.findPayment.mockResolvedValue(null);
+
+    await expect(
+      failure(service.confirmPayment(org, 'p1', card, now)),
+    ).resolves.toEqual({ status: 404, code: 'PAYMENT_NOT_FOUND' });
+  });
+});
+
+describe('PremiumService topping (#69)', () => {
+  it('the dialog: may top, until when, how many left', async () => {
+    const { repository, service } = setup();
+    repository.plusValidUntil.mockResolvedValue(inDays(20));
+
+    await expect(service.toppingState('org', 'e1', now)).resolves.toEqual({
+      refusal: null,
+      promotedUntil: null,
+      endsAtIfToppedNow: inDays(3),
+      plan: 'plus',
+      toppings: expect.objectContaining({ fromPlan: 3, total: 3 }),
+    });
+  });
+
+  it('already topped: until when', async () => {
+    const { repository, service } = setup();
+    repository.promotionCounts.mockResolvedValue({
+      usedFromPlanThisMonth: 0,
+      creditedFromPlanThisMonth: 0,
+      purchasedPaid: 0,
+      purchasedUsed: 0,
+    });
+    repository.findToppingEvent.mockResolvedValue({
+      organizerUserId: 'org',
+      visibility: 'public',
+      status: 'published',
+      startsAt: inDays(5),
+      promotedUntil: inDays(2),
+    });
+
+    await expect(service.toppingState('org', 'e1', now)).resolves.toMatchObject(
+      { refusal: 'ALREADY_PROMOTED', promotedUntil: inDays(2) },
+    );
+  });
+
+  it('only the organizer: anyone else gets 403 and learns nothing', async () => {
+    const { service } = setup();
+
+    await expect(
+      failure(service.toppingState('admin', 'e1', now)),
+    ).resolves.toEqual({ status: 403, code: 'NOT_ORGANIZER' });
+  });
+
+  it('an unknown event is 404', async () => {
+    const { repository, service } = setup();
+    repository.findToppingEvent.mockResolvedValue(null);
+
+    await expect(
+      failure(service.toppingState('org', 'e1', now)),
+    ).resolves.toEqual({ status: 404, code: 'EVENT_NOT_FOUND' });
+  });
+
+  it('topping answers until when and what is left', async () => {
+    const { repository, service } = setup();
+    repository.topEvent.mockResolvedValue({
+      ok: true,
+      source: 'purchased',
+      endsAt: inDays(3),
+    });
+
+    await expect(service.topEvent('org', 'e1', now)).resolves.toMatchObject({
+      promotedUntil: inDays(3),
+      source: 'purchased',
+    });
+    expect(repository.topEvent).toHaveBeenCalledWith('e1', 'org', now, true);
+  });
+
+  it.each([
+    ['NO_TOPPINGS', 402],
+    ['NOT_ORGANIZER', 403],
+    ['EVENT_STARTED', 409],
+    ['EVENT_NOT_PUBLISHED', 409],
+    ['EVENT_NOT_PUBLIC', 409],
+    ['ALREADY_PROMOTED', 409],
+  ] as const)('%s → %s', async (refusal, status) => {
+    const { repository, service } = setup();
+    repository.topEvent.mockResolvedValue({ ok: false, refusal });
+
+    await expect(failure(service.topEvent('org', 'e1', now))).resolves.toEqual({
+      status,
+      code: refusal,
+    });
+  });
+});
+
+describe('PremiumService promotion (#104)', () => {
+  const promotionEvent = {
+    organizerUserId: 'org',
+    visibility: 'public',
+    status: 'published',
+    startsAt: inDays(5),
+    maxParticipants: 8,
+    offAppCount: 0,
+    approvedCount: 3,
+    recommendedUntil: null,
+  };
+
+  it('the dialog: may be promoted, until when, the promotions left', async () => {
+    const { repository, service } = setup();
+    repository.findPromotionEvent.mockResolvedValue(promotionEvent);
+    repository.plusValidUntil.mockResolvedValue(inDays(20));
+
+    await expect(
+      service.promotionState('org', 'e1', now),
+    ).resolves.toMatchObject({
+      refusal: null,
+      recommendedUntil: null,
+      endsAtIfPromotedNow: inDays(3),
+      promotions: { fromPlan: 1, total: 1 },
+      plan: 'plus',
+    });
+  });
+
+  it('a running promotion: refused and until when', async () => {
+    const { repository, service } = setup();
+    repository.findPromotionEvent.mockResolvedValue({
+      ...promotionEvent,
+      recommendedUntil: inDays(2),
+    });
+
+    await expect(
+      service.promotionState('org', 'e1', now),
+    ).resolves.toMatchObject({
+      refusal: 'ALREADY_RECOMMENDED',
+      recommendedUntil: inDays(2),
+      endsAtIfPromotedNow: null,
+    });
+  });
+
+  it('somebody else learns nothing: 403; no event 404', async () => {
+    const { repository, service } = setup();
+    repository.findPromotionEvent.mockResolvedValueOnce(promotionEvent);
+    await expect(
+      failure(service.promotionState('eva', 'e1', now)),
+    ).resolves.toEqual({
+      status: 403,
+      code: 'NOT_ORGANIZER',
+    });
+    repository.findPromotionEvent.mockResolvedValueOnce(null);
+    await expect(
+      failure(service.promotionState('org', 'e1', now)),
+    ).resolves.toEqual({
+      status: 404,
+      code: 'EVENT_NOT_FOUND',
+    });
+  });
+
+  it('promoting starts the scheduler after the write, never sends in the request', async () => {
+    const { repository, service, notifier } = setup();
+    repository.promoteEvent.mockResolvedValue({
+      ok: true,
+      id: 'pr1',
+      source: 'purchased',
+      endsAt: inDays(3),
+    });
+
+    await expect(service.promoteEvent('org', 'e1', now)).resolves.toMatchObject(
+      {
+        recommendedUntil: inDays(3),
+        source: 'purchased',
+      },
+    );
+    expect(repository.promoteEvent).toHaveBeenCalledWith(
+      'e1',
+      'org',
+      now,
+      true,
+    );
+    expect(notifier.schedule).toHaveBeenCalledTimes(1);
+  });
+
+  it('none left: 402 NO_PROMOTIONS, nothing scheduled', async () => {
+    const { repository, service, notifier } = setup();
+    repository.promoteEvent.mockResolvedValue({
+      ok: false,
+      refusal: 'NO_PROMOTIONS',
+    });
+
+    await expect(
+      failure(service.promoteEvent('org', 'e1', now)),
+    ).resolves.toEqual({
+      status: 402,
+      code: 'NO_PROMOTIONS',
+    });
+    expect(notifier.schedule).not.toHaveBeenCalled();
+  });
+
+  it('the price of one promotion is the server’s', async () => {
+    const { repository, service } = setup();
+    repository.createPayment.mockResolvedValue({
+      ...pending,
+      type: 'event_promotion',
+      amount: 99,
+    });
+
+    await expect(
+      service.createPayment('org', { product: 'promotion', eventId: 'e1' }),
+    ).resolves.toMatchObject({ product: 'promotion', amount: 99 });
+    expect(repository.createPayment).toHaveBeenCalledWith({
+      userId: 'org',
+      type: 'event_promotion',
+      amount: 99,
+      eventId: 'e1',
+    });
+  });
+});

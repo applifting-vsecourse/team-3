@@ -1,3 +1,4 @@
+import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { LatLng } from '@/shared/geo/distance';
 import { BoundingBox } from './bounding-box';
@@ -33,6 +34,11 @@ export type PublicEventFilters = {
    * first, instead of the upcoming ones. Still only published public events.
    */
   past?: boolean;
+  /**
+   * The signed-in viewer, from the session, never from the request: the
+   * events of a group that blocked them are left out (#63).
+   */
+  viewerId?: string;
 };
 
 /**
@@ -63,7 +69,11 @@ export type PublicEvent = {
     category: { id: string; slug: string; name: string; icon: string };
   };
   locality: { id: string; slug: string; name: string };
-  organizer: { id: string; name: string };
+  /**
+   * #346: with the full name (`name`), which never leaves the server as it is: the response
+   * names the organizer by the viewer (`toPerson`, PublicEventResponseDto).
+   */
+  organizer: PersonNameRow;
   /** Set for a group's event (B-055); the group is then shown as the organizer. */
   group: { id: string; name: string } | null;
   minParticipants: number;
@@ -72,6 +82,11 @@ export type PublicEvent = {
   approvalMode: 'open' | 'approval';
   capacity: Capacity;
   isPromoted: boolean;
+  /**
+   * Promoted to the viewer (#104): only on their home page, in „Podle tvých zájmů“ and
+   * „Kousek od tebe“, when the event fits them; the card says „Promováno“.
+   */
+  isRecommended?: boolean;
   /** The organizer's own image (#77), served at `/api/images/:key`; null = the activity's photo. */
   imageKey: string | null;
   /** From the filters' `point`, null without one (#57). */
@@ -80,6 +95,8 @@ export type PublicEvent = {
   rating?: RatingSummary;
   /** Only the group's members see it (B-055); every card says so (QA-13). */
   membersOnly?: boolean;
+  /** Only through its link (B-020): topping and promotion don't apply (review #599). */
+  isPrivate?: boolean;
   /**
    * The signed-in viewer's own role (QA-06), added by the service for the
    * lists that know the session; absent or null for a visitor.
@@ -92,16 +109,17 @@ export type PublicEvent = {
   organizerRating?: RatingSummary;
 };
 
-/** An approved participant, as listed on the event detail. */
-export type EventParticipant = { id: string; name: string };
+/**
+ * An approved participant, as listed on the event detail; #346: named by the
+ * viewer in the response (`toPerson`), the full name only to the close.
+ */
+export type EventParticipant = PersonNameRow;
 
 /**
  * A request waiting for the organizer (#53), with when it was sent and the
  * applicant's message (#175). Only the organizer's management gets it.
  */
-export type EventRequest = {
-  id: string;
-  name: string;
+export type EventRequest = PersonNameRow & {
   requestedAt: Date;
   message: string | null;
 };
@@ -112,18 +130,45 @@ export type EventManagementView = {
   requests: EventRequest[];
 };
 
-/** An event on its detail page (B-026). */
-export type EventDetail = PublicEvent & {
-  description: string | null;
-  approvalMode: 'open' | 'approval';
-  /** The organizer's e-mail for each sign-up to an open event (#86); the API shows it only to who manages it. */
-  emailOnJoin: boolean;
-  /** `private` = reachable through its link only; `members` = the group's members only. */
-  visibility: 'public' | 'private' | 'members';
-  /** `deleted` never leaves the service (404), `hidden` only to the superadmin (#308). */
-  status: 'published' | 'cancelled' | 'hidden' | 'deleted';
-  cancelReason: string | null;
+/** Who the event is for (#543): everyone, beginners, intermediate, advanced. */
+export const EVENT_LEVELS = [
+  'all',
+  'beginner',
+  'intermediate',
+  'advanced',
+] as const;
+export type EventLevel = (typeof EVENT_LEVELS)[number];
+
+/**
+ * The practical facts of an event (#543), each optional: null = not given,
+ * never shown. A price of 0 is free; an unknown price is null, never „free“.
+ */
+export type EventPracticalInfo = {
+  /** CZK per person, a whole number; 0 = free. */
+  priceCzk: number | null;
+  level: EventLevel | null;
+  /** „Co s sebou“, at most `WHAT_TO_BRING_MAX_LENGTH` characters. */
+  whatToBring: string | null;
 };
+
+/** An event on its detail page (B-026). */
+export type EventDetail = PublicEvent &
+  EventPracticalInfo & {
+    description: string | null;
+    approvalMode: 'open' | 'approval';
+    /** The organizer's e-mail for each sign-up to an open event (#86); the API shows it only to who manages it. */
+    emailOnJoin: boolean;
+    /** `private` = reachable through its link only; `members` = the group's members only. */
+    visibility: 'public' | 'private' | 'members';
+    /** `deleted` never leaves the service (404), `hidden` only to the superadmin (#308). */
+    status: 'published' | 'cancelled' | 'hidden' | 'deleted';
+    cancelReason: string | null;
+    /**
+     * When it was last changed: the edit form sends it back, so a save over someone else's
+     * newer change is refused instead of silently undoing it (QA-A266).
+     */
+    updatedAt?: Date;
+  };
 
 /** The detail and, for those taking part, who is coming (#174, `canSeeParticipants`). */
 export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
@@ -136,6 +181,8 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   participants: EventParticipant[] | null;
   /** The signed-in viewer's own participation; null for a visitor or someone not in. */
   myParticipation: 'pending' | 'approved' | 'rejected' | 'removed' | null;
+  /** The viewer waits for a place on the full event (PO-08, #547); false for a visitor. */
+  isOnWaitlist: boolean;
   /**
    * Whether the server saw a signed-in viewer. Lets the app tell an expired
    * session from a signed-in user who just doesn't get the names (#174).
@@ -149,6 +196,13 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   canModerate: boolean;
   /** Why it was deactivated; only for the superadmin, null for anyone else (#308, review #380). */
   hiddenReason: string | null;
+  /**
+   * The superadmin deactivated its group too (#71, review #706): restoring the event alone is
+   * refused, restoring the group brings it back. False for anyone but the superadmin.
+   */
+  hiddenWithGroup: boolean;
+  /** The signed-in viewer saved the event for later (PO-07, #546); false for a visitor. */
+  saved: boolean;
   /**
    * „Příště“ (#548): the next date of the event's group or organizer, only for who attended
    * it once it is over (`pickNextEvent`); null or missing otherwise.
@@ -169,13 +223,15 @@ export type GroupEvents = { upcoming: GroupEvent[]; past: GroupEvent[] };
  * Tabs of „Moje akce“ (B-035). Under `organizing` are the events of the groups
  * I'm an admin of too (B-055). `groups`: Moje › Akce › Z mých skupin (#304),
  * events of my groups I don't go to yet. `past`: Moje › Akce › Proběhlé
- * (#367), the history that used to be on the profile.
+ * (#367), the history that used to be on the profile. `saved`: Moje › Akce ›
+ * Uložené (PO-07, #546), events I bookmarked without taking a place.
  */
 export const MY_EVENTS_TABS = [
   'attending',
   'organizing',
   'groups',
   'past',
+  'saved',
 ] as const;
 export type MyEventsTab = (typeof MY_EVENTS_TABS)[number];
 
@@ -185,6 +241,8 @@ export type MyEvent = PublicEvent & {
   status: 'published' | 'cancelled';
   /** Only a place that is still on; withdrawn, rejected and removed aren't listed. */
   myParticipation: 'approved' | 'pending' | null;
+  /** I wait for a place (PO-08, #547): only under `attending`, false elsewhere. */
+  isOnWaitlist: boolean;
   /** Requests waiting for the organizer; null under `attending`, which isn't the user's business. */
   pendingRequests: number | null;
   /**
@@ -220,6 +278,11 @@ export type NewEvent = {
   endsAt: Date | null;
   minParticipants: number;
   maxParticipants: number | null;
+  /**
+   * People going outside the app (#556): they count to the minimum and the
+   * maximum, but have no names. Never more than the maximum.
+   */
+  offAppCount: number;
   approvalMode: 'open' | 'approval';
   /** An e-mail to the organizer for each sign-up to an open event (#86). */
   emailOnJoin: boolean;
@@ -227,7 +290,7 @@ export type NewEvent = {
   groupId: string | null;
   /** `members` only for a group's event. */
   visibility: 'public' | 'members';
-};
+} & EventPracticalInfo;
 
 /** What the organizer may change on an event (B-028, #41): not the activity nor the way of joining. */
 export type EventChanges = Partial<
@@ -243,6 +306,10 @@ export type EventChanges = Partial<
     | 'endsAt'
     | 'minParticipants'
     | 'maxParticipants'
+    | 'offAppCount'
     | 'emailOnJoin'
+    | 'priceCzk'
+    | 'level'
+    | 'whatToBring'
   >
 >;

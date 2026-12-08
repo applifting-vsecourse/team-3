@@ -2,10 +2,17 @@ import { Prisma } from '@/generated/prisma/client';
 import { GroupFilters } from '@/modules/group/domain/group';
 import { buildActiveGroupsWhere } from './active-groups-where';
 
-const ACTIVE_ONLY: Prisma.GroupWhereInput = { status: 'active' };
+// active and recruiting (#606)
+const ACTIVE_ONLY: Prisma.GroupWhereInput = {
+  status: 'active',
+  recruitingPaused: false,
+};
 
-const conditionsOf = (filters: GroupFilters): Prisma.GroupWhereInput[] =>
-  buildActiveGroupsWhere(filters).AND as Prisma.GroupWhereInput[];
+const conditionsOf = (
+  filters: GroupFilters,
+  now?: Date,
+): Prisma.GroupWhereInput[] =>
+  buildActiveGroupsWhere(filters, now).AND as Prisma.GroupWhereInput[];
 
 describe('buildActiveGroupsWhere', () => {
   it('without filters returns active groups of both types', () => {
@@ -53,6 +60,19 @@ describe('buildActiveGroupsWhere', () => {
         ],
       },
     ]);
+  });
+
+  it('„Jen s nadcházející akcí“ (#535): a published event not started yet, any visibility', () => {
+    const now = new Date('2026-11-29T10:00:00.000Z');
+    expect(conditionsOf({ upcoming: true }, now)).toEqual([
+      ACTIVE_ONLY,
+      { events: { some: { status: 'published', startsAt: { gt: now } } } },
+    ]);
+    expect(conditionsOf({ upcoming: false }, now)).toEqual([ACTIVE_ONLY]);
+  });
+
+  it('the text search is no condition: the repository applies it (#535)', () => {
+    expect(conditionsOf({ q: 'vinohrady' })).toEqual([ACTIVE_ONLY]);
   });
 
   it('empty id lists add no condition', () => {

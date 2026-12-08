@@ -1,6 +1,6 @@
 import type { CapacityStatus } from "@/components/StatusBadge/StatusBadge"
 import { inSentence } from "@/lib/inSentence"
-import { missedMinimumLabel, wasHeld } from "@/lib/occupancy"
+import { missedMinimumLabel, takenCount, wasHeld } from "@/lib/occupancy"
 
 import {
   PUBLIC_EVENTS_LIMIT,
@@ -43,6 +43,31 @@ export function formatEventDay(date: Date): string {
   const { weekday, day, month } = startParts(date)
   return `${capitalize(weekday)} ${day}. ${month}.`
 }
+
+// The weekday as a sentence needs it (QA-16), never „v po 12. 10.“ or „do po 2. 11.“:
+// „v/ve“ + the locative, „do“ + the genitive.
+const WEEKDAY_IN_SENTENCE: Record<string, { on: string; until: string }> = {
+  po: { on: "v pondělí", until: "do pondělí" },
+  út: { on: "v úterý", until: "do úterý" },
+  st: { on: "ve středu", until: "do středy" },
+  čt: { on: "ve čtvrtek", until: "do čtvrtka" },
+  pá: { on: "v pátek", until: "do pátku" },
+  so: { on: "v sobotu", until: "do soboty" },
+  ne: { on: "v neděli", until: "do neděle" },
+}
+
+function dayInSentence(date: Date, preposition: "on" | "until"): string {
+  const { weekday, day, month } = startParts(date)
+  const words = WEEKDAY_IN_SENTENCE[weekday.toLocaleLowerCase("cs")]
+  const fallback = `${preposition === "on" ? "v" : "do"} ${weekday}`
+  return `${words?.[preposition] ?? fallback} ${day}. ${month}.`
+}
+
+/** „Akce proběhla v pondělí 12. 10.“, „ve středu 14. 10.“ */
+export const formatOnEventDay = (date: Date): string => dayInSentence(date, "on")
+
+/** „Hodnotit jde … do pondělí 2. 11.“, „do středy 4. 11.“ */
+export const formatUntilDay = (date: Date): string => dayInSentence(date, "until")
 
 /** "Pá 23. 10. · 17:30" */
 export function formatEventStart(date: Date): string {
@@ -217,7 +242,8 @@ export function capacityStatus(event: PublicEvent): CapacityStatus {
  * (#61): „do minima chyběli 2 lidé“. That it was members-only is the card's tag (QA-13).
  */
 export function pastEventFacts(event: GroupEvent): string {
-  const count = event.approvedCount
+  // the people off the app came too (#556); members-only is the card's tag (QA-13)
+  const count = takenCount(event)
   if (!wasHeld(event)) return inSentence(missedMinimumLabel(event))
   return count === 1
     ? "sešel se 1"
@@ -240,8 +266,10 @@ export function showEventsLabel(count: number | undefined): string {
 }
 
 /** The count above Proběhlé (#61, Figma A-02h): „1 proběhlá akce“, „4 proběhlé akce“, „5 proběhlých akcí“. */
-export function pastEventCountLabel(count: number): string {
-  if (count >= PUBLIC_EVENTS_LIMIT) return `Víc než ${PUBLIC_EVENTS_LIMIT} proběhlých akcí`
+export function pastEventCountLabel(count: number, hasMore?: boolean): string {
+  if (hasMore ?? count >= PUBLIC_EVENTS_LIMIT) {
+    return `Víc než ${hasMore ? count : PUBLIC_EVENTS_LIMIT} proběhlých akcí`
+  }
   if (count === 1) return "1 proběhlá akce"
   if (count >= 2 && count <= 4) return `${count} proběhlé akce`
   return `${count} proběhlých akcí`
@@ -272,10 +300,25 @@ export function organizerRatingLabel(event: {
   return `${event.group ? "Skupina" : "Organizátor"} · ${rating}`
 }
 
-/** "1 akce", "3 akce", "24 akcí"; "Víc než 200 akcí" at the API's limit (#57) */
-export function eventCountLabel(count: number): string {
-  if (count >= PUBLIC_EVENTS_LIMIT) return `Víc než ${PUBLIC_EVENTS_LIMIT} akcí`
+/**
+ * "1 akce", "3 akce", "24 akcí". `hasMore` where the list knows whether more follow (#374):
+ * "Víc než 400 akcí" after two pages; without it "Víc než 200 akcí" at the API's limit (#57).
+ */
+export function eventCountLabel(count: number, hasMore?: boolean): string {
+  if (hasMore ?? count >= PUBLIC_EVENTS_LIMIT) {
+    return `Víc než ${hasMore ? count : PUBLIC_EVENTS_LIMIT} akcí`
+  }
   if (count === 1) return "1 akce"
   if (count >= 2 && count <= 4) return `${count} akce`
   return `${count} akcí`
 }
+
+/**
+ * The detail stays out of search results (QA-A431): „jen přes odkaz“ and members-only events,
+ * whose place, time and organizer only those with the link or in the group should find, and an
+ * event that isn't available (no soft 404). While it loads nothing is decided yet.
+ */
+export const isEventNoIndex = (
+  event: { visibility: "public" | "private" | "members" } | undefined,
+  isPending: boolean,
+): boolean => (event ? event.visibility !== "public" : !isPending)

@@ -128,6 +128,9 @@ export function requestsLeftLabel(left: number): string | undefined {
 /** Under the buttons at zero (#473): true about when, no countdown, no false urgency. */
 export const DAILY_LIMIT_REACHED =
   "Na dnešek máš přidáno dost. Další lidi můžeš přidat zítra od 0:00."
+/** Free's adds of the day used up, with the paid plan on (#354): how many were free. */
+export const freeLimitReached = (perDay: number) =>
+  `Dnešní ${perDay} přidání zdarma máš za sebou. Další lidi můžeš přidat zítra od 0:00.`
 /** Only with the paid plan on (#473, B-071). */
 export const PLUS_LIMIT_HINT = "S tarifem Plus jich přidáš až 50 denně."
 
@@ -135,7 +138,7 @@ export const PLUS_LIMIT_HINT = "S tarifem Plus jich přidáš až 50 denně."
 const nextOne = (next: Partner | undefined) =>
   next
     ? ` Další: ${[
-        next.name,
+        next.nickname,
         distanceLabel(next.distanceBandKm),
         ...(next.sharedEventsCount > 0 ? [sharedEventsLabel(next.sharedEventsCount)] : []),
         sharedInterestsLabel(next.sharedInterests.length),
@@ -159,10 +162,10 @@ export function announce(
     case "skip":
       return `Přeskočeno.${nextOne(next)}`
     case "request":
-      return `Žádost odeslána: ${partner.name}.${nextOne(next)}`
+      return `Žádost odeslána: ${partner.nickname}.${nextOne(next)}`
     case "undo":
-      return `Vráceno: ${partner.name}.`
+      return `Vráceno: ${partner.nickname}.`
     case "match":
-      return `Je to shoda: ${partner.name}.`
+      return `Je to shoda: ${partner.nickname}.`
   }
 }

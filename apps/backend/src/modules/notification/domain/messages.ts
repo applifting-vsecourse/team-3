@@ -1,9 +1,11 @@
 import { EventNotificationEmailProps } from '@/core/email/templates/event-notification';
-import { formatRange } from './format-when';
+import { Headcount, takenPlaces } from '@/modules/event/domain/capacity';
+import { formatRange, formatShortWhen, formatWhen } from './format-when';
 import {
   EventChange,
   EventNotification,
   FriendNotification,
+  GroupMemberRemovedNotification,
   GroupRequestNotification,
   NotifiedAnnouncement,
   NotifiedEvent,
@@ -17,6 +19,11 @@ export type MessageContext = {
   /** The person the notification is about (the applicant, the one who left). */
   person: { name: string } | null;
   frontendUrl: string;
+  /**
+   * The organizer's copy of a change or a cancellation someone else made (QA-A177, review
+   * #694): theirs to know of, not a hint to sign out of their own event.
+   */
+  isForOrganizer?: boolean;
 };
 
 /** One e-mail as the user will read it. */
@@ -48,16 +55,45 @@ const changeDetails = (
         : { label: 'Nové místo', value: `${to} (dříve ${from})` },
     );
   }
+  if (change.price) {
+    details.push({
+      label: 'Cena',
+      value: `${capitalized(priceText(change.price.to))} (dříve ${priceText(change.price.from)})`,
+    });
+  }
   return details;
 };
 
-// the verb agrees with the first noun: „změnil termín“, but „změnilo místo“
-export const whatChanged = (change: EventChange): string =>
-  change.when && change.place
-    ? 'se změnil termín i místo'
-    : change.when
-      ? 'se změnil termín'
-      : 'se změnilo místo';
+const czk = new Intl.NumberFormat('cs-CZ', { maximumFractionDigits: 0 });
+
+/** As the detail says it (#543): 0 is free, null was never given. */
+const priceText = (priceCzk: number | null): string =>
+  priceCzk === null
+    ? 'neuvedena'
+    : priceCzk === 0
+      ? 'zdarma'
+      : `${czk.format(priceCzk)} Kč na osobu`;
+
+const capitalized = (text: string): string =>
+  text.charAt(0).toLocaleUpperCase('cs') + text.slice(1);
+
+// the verb agrees with the first noun: „změnil termín“, „změnilo místo“,
+// „změnila cena“; „se změnil termín, místo i cena“
+export const whatChanged = (change: EventChange): string => {
+  const nouns = [
+    change.when ? 'termín' : null,
+    change.place ? 'místo' : null,
+    change.price ? 'cena' : null,
+  ].filter((noun): noun is string => noun !== null);
+  const verb = { termín: 'změnil', místo: 'změnilo', cena: 'změnila' }[
+    nouns[0] as 'termín' | 'místo' | 'cena'
+  ];
+  const list =
+    nouns.length > 1
+      ? `${nouns.slice(0, -1).join(', ')} i ${nouns[nouns.length - 1]}`
+      : nouns[0];
+  return `se ${verb} ${list}`;
+};
 
 /**
  * What every e-mail about an event says (#177). Czech and „ty“ like the app
@@ -68,7 +104,7 @@ export const whatChanged = (change: EventChange): string =>
  */
 export const composeMessage = (
   notification: EventNotification,
-  { event, person, frontendUrl }: MessageContext,
+  { event, person, frontendUrl, isForOrganizer = false }: MessageContext,
 ): ComposedMessage => {
   const title = quoted(event.title);
   const when = formatRange(event.startsAt, event.endsAt);
@@ -92,8 +128,24 @@ export const composeMessage = (
             : null,
           action: {
             label: 'Vyřídit žádost',
-            url: eventUrl(frontendUrl, event.id, '/sprava'),
+            // the requests in the detail's „Správa akce“ (#557)
+            url: eventUrl(frontendUrl, event.id, '#zadosti'),
           },
+        },
+      };
+    case 'participant-removed':
+      return {
+        subject: `Už nemáš místo na akci: ${event.title}`,
+        email: {
+          preview: `Tvoje přihláška na akci ${title} byla odebrána.`,
+          heading: 'Přihláška odebrána',
+          paragraphs: [
+            `Tvoje přihláška na akci ${title} byla odebrána.`,
+            'Znovu se na tuhle akci přihlásit nejde. Na jiné akce se přihlásit můžeš.',
+          ],
+          details: [termin],
+          quote: null,
+          action: { label: 'Zobrazit akci', url: page },
         },
       };
     case 'request-decided':
@@ -149,11 +201,16 @@ export const composeMessage = (
         subject: `Změna u akce: ${event.title}`,
         email: {
           preview: `U akce ${title} ${whatChanged(notification.change)}.`,
-          heading: 'Akce se změnila',
-          paragraphs: [
-            `U akce ${title} ${whatChanged(notification.change)}.`,
-            'Zkontroluj, jestli ti nové podmínky vyhovují. Když ne, odhlas se z akce nebo stáhni žádost.',
-          ],
+          heading: isForOrganizer ? 'Tvoje akce se změnila' : 'Akce se změnila',
+          paragraphs: isForOrganizer
+            ? [
+                `U tvé akce ${title} ${whatChanged(notification.change)}.`,
+                'Změnu udělal správce skupiny nebo správce HobbyHubu, ne ty. Účastníkům přišlo upozornění.',
+              ]
+            : [
+                `U akce ${title} ${whatChanged(notification.change)}.`,
+                'Zkontroluj, jestli ti nové podmínky vyhovují. Když ne, odhlas se z akce nebo stáhni žádost.',
+              ],
           details: changeDetails(notification.change),
           quote: null,
           action: { label: 'Zobrazit akci', url: page },
@@ -165,7 +222,11 @@ export const composeMessage = (
         email: {
           preview: `Akce ${title} byla zrušena.`,
           heading: 'Akce byla zrušena',
-          paragraphs: [`Akce ${title}, která měla být ${when}, byla zrušena.`],
+          paragraphs: isForOrganizer
+            ? [
+                `Tvoje akce ${title}, která měla být ${when}, byla zrušena. Zrušil ji správce skupiny, ne ty. Účastníkům přišlo upozornění.`,
+              ]
+            : [`Akce ${title}, která měla být ${when}, byla zrušena.`],
           details: [],
           quote: event.cancelReason
             ? { label: 'Důvod zrušení', text: event.cancelReason }
@@ -173,14 +234,39 @@ export const composeMessage = (
           action: { label: 'Zobrazit akci', url: page },
         },
       };
+    // PO-08 (#547): first come, first served – the e-mail says so, the place isn't held
+    case 'place-freed':
+      return {
+        subject: `Uvolnilo se místo: ${event.title}`,
+        email: {
+          preview: `Na akci ${title} se uvolnilo místo.`,
+          heading: 'Uvolnilo se místo',
+          paragraphs: [
+            `Na akci ${title}, která bude ${when}, se uvolnilo místo. Čekáš na něj, tak ti dáváme vědět.`,
+            // with approval the organizer decides, nobody gets it for being first (review #628)
+            event.approvalMode === 'approval'
+              ? 'Pošli žádost o účast, rozhodne organizátor.'
+              : 'Místo dostane ten, kdo se přihlásí první – nikomu ho nedržíme.',
+          ],
+          details: [],
+          quote: null,
+          action: {
+            label:
+              event.approvalMode === 'approval'
+                ? 'Poslat žádost'
+                : 'Přihlásit se na akci',
+            url: page,
+          },
+        },
+      };
     case 'event-hidden':
       return {
-        subject: `Akce skrytá správcem: ${event.title}`,
+        subject: `Akce skrytá správou HobbyHubu: ${event.title}`,
         email: {
-          preview: `Akci ${title} skryl správce HobbyHubu.`,
+          preview: `Akce ${title} je skrytá správou HobbyHubu.`,
           heading: 'Akce je skrytá',
           paragraphs: [
-            `Akci ${title}, která měla být ${when}, skryl správce HobbyHubu. Ostatní ji teď nevidí a přihlášení se dozvěděli, že už není dostupná.`,
+            `Akce ${title}, která měla být ${when}, je skrytá správou HobbyHubu. Ostatní ji teď nevidí a přihlášení se dozvěděli, že už není dostupná.`,
           ],
           details: [],
           quote: { label: 'Důvod', text: notification.reason },
@@ -226,8 +312,8 @@ export const composeMessage = (
           ],
           quote: null,
           action: {
-            label: 'Spravovat akci',
-            url: eventUrl(frontendUrl, event.id, '/sprava'),
+            label: 'Zobrazit účastníky',
+            url: eventUrl(frontendUrl, event.id, '#ucastnici'),
           },
         },
       };
@@ -249,8 +335,8 @@ export const composeMessage = (
           ],
           quote: null,
           action: {
-            label: 'Spravovat akci',
-            url: eventUrl(frontendUrl, event.id, '/sprava'),
+            label: 'Zobrazit účastníky',
+            url: eventUrl(frontendUrl, event.id, '#ucastnici'),
           },
         },
       };
@@ -332,7 +418,7 @@ export const composeFriendMessage = (
   frontendUrl: string,
 ): ComposedMessage =>
   notification.type === 'friend-invite-joined'
-    ? composeInviteJoinedMessage(notification.befriended, person, frontendUrl)
+    ? composeInviteJoinedMessage(notification.friendship, person, frontendUrl)
     : notification.type === 'friend-request'
       ? {
           subject: `Žádost o přátelství: ${person.name}`,
@@ -375,37 +461,57 @@ export const composeFriendMessage = (
           },
         };
 
-/** The first line of „joined through your invite“ (#406, brief §4), the upozornění word for word. */
-export const inviteJoinedText = (name: string, befriended: boolean): string =>
-  befriended
-    ? `${name} je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.`
-    : `${name} je nově na HobbyHubu díky tvé pozvánce.`;
+/**
+ * The first line of „joined through your invite“ (#406, #554), the upozornění word for word.
+ * Gender-neutral (DESIGN.md › Copy): „je nově“, never „se zaregistroval/a“.
+ */
+export const inviteJoinedText = (
+  name: string,
+  friendship: 'requested' | 'friends' | null,
+): string =>
+  friendship === 'requested'
+    ? `${name} je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.`
+    : friendship === 'friends'
+      ? `${name} je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.`
+      : `${name} je nově na HobbyHubu díky tvé pozvánce.`;
 
 /**
- * Somebody signed up through the inviter's link (#406): it leads to their profile. Without the
- * friendship it offers no „add“: they decided (brief §4).
+ * Somebody signed up through the inviter's link (#406): it leads to their profile, where a
+ * waiting request has „Přijmout žádost“ and „Odmítnout“ (#554) — the inviter sees who it is
+ * before deciding. Without a request it offers no „add“: they decided (brief §4).
  */
 const composeInviteJoinedMessage = (
-  befriended: boolean,
+  friendship: 'requested' | 'friends' | null,
   person: { id: string; name: string },
   frontendUrl: string,
 ): ComposedMessage => ({
-  subject: `${person.name} je na HobbyHubu díky tvé pozvánce`,
+  subject:
+    friendship === 'requested'
+      ? `${person.name} je na HobbyHubu díky tvé pozvánce a chce být v přátelích`
+      : `${person.name} je na HobbyHubu díky tvé pozvánce`,
   email: {
-    preview: inviteJoinedText(person.name, befriended),
+    preview: inviteJoinedText(person.name, friendship),
     heading: 'Pozvánka zabrala',
     paragraphs: [
-      inviteJoinedText(person.name, befriended),
-      befriended
-        ? 'Na profilu teď uvidíš, na které akce jde.'
-        : 'Díky, že HobbyHub posíláš dál.',
-      // a link that got around: the way to stop it (#406 review)
-      'Neznáš toho člověka? Odeber ho z přátel a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+      inviteJoinedText(person.name, friendship),
+      friendship === 'requested'
+        ? 'Když žádost přijmeš, uvidíte navzájem, na které akce jdete.'
+        : friendship === 'friends'
+          ? 'Na profilu teď uvidíš, na které akce jde.'
+          : 'Díky, že HobbyHub posíláš dál.',
+      // a link that got around: the way to stop it (#406 review); no „ho“, „od něj“ about the
+      // newcomer (DESIGN.md › Copy, review #564)
+      friendship === 'friends'
+        ? 'Neznáš toho člověka? Odeber tohoto člověka z přátel a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.'
+        : friendship === 'requested'
+          ? 'Neznáš toho člověka? Žádost nepřijímej a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.'
+          : // „Teď ne“: no request waits, so nothing to turn down
+            'Neznáš toho člověka? V Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
     ],
     details: [],
     quote: null,
     action: {
-      label: 'Zobrazit profil',
+      label: friendship === 'requested' ? 'Zobrazit žádost' : 'Zobrazit profil',
       url: new URL(
         `/uzivatele/${encodeURIComponent(person.id)}`,
         frontendUrl,
@@ -464,6 +570,24 @@ export const composeGroupRequestMessage = (
       },
     };
   }
+  if (notification.outcome === 'ended') {
+    return {
+      subject: `Skupina skončila: ${group.name}`,
+      email: {
+        preview: `Skupina ${name} skončila, tvoje žádost o vstup se zrušila.`,
+        heading: 'Skupina skončila',
+        paragraphs: [
+          `Skupina ${name} skončila, tvoje žádost o vstup se zrušila.`,
+        ],
+        details: [],
+        quote: null,
+        action: {
+          label: 'Najít jinou skupinu',
+          url: new URL('/skupiny', frontendUrl).toString(),
+        },
+      },
+    };
+  }
   return notification.outcome === 'approved'
     ? {
         subject: `Jsi ve skupině: ${group.name}`,
@@ -494,12 +618,136 @@ export const composeGroupRequestMessage = (
       };
 };
 
-/** „5 z 12“, or just „5“ without a maximum (PO 26. 11.). */
-function approvedOfMax(event: {
-  approvedCount: number;
-  maxParticipants: number | null;
-}): string {
-  return event.maxParticipants === null
-    ? String(event.approvedCount)
-    : `${event.approvedCount} z ${event.maxParticipants}`;
+/**
+ * The group is no longer active (#463, Figma E-01 type 10): to its active
+ * members. Its upcoming events are cancelled with it; who signed up for them
+ * hears of that in the e-mail of each cancel. The first line is the
+ * in-app text, word for word.
+ */
+export const composeGroupDeactivatedMessage = (
+  group: NotifiedGroup,
+  frontendUrl: string,
+): ComposedMessage => ({
+  subject: `Skupina už není aktivní: ${group.name}`,
+  email: {
+    preview: `Skupina ${quoted(group.name)} už není aktivní.`,
+    heading: 'Skupina už není aktivní',
+    paragraphs: [
+      `Skupina ${quoted(group.name)} je deaktivovaná. Její nadcházející akce se ruší, proběhlé zůstanou v historii.`,
+    ],
+    details: [],
+    quote: null,
+    action: {
+      label: 'Najít jinou skupinu',
+      url: new URL('/skupiny', frontendUrl).toString(),
+    },
+  },
+});
+
+/**
+ * What a removed or blocked user reads (#63), in the centre and as the e-mail's first line.
+ * „Správa skupiny“, not „Správce“: the app doesn't know the admin's gender.
+ */
+export const groupMemberRemovedText = (
+  notification: GroupMemberRemovedNotification,
+  group: NotifiedGroup,
+): string =>
+  notification.outcome === 'blocked'
+    ? `Správa skupiny ${quoted(group.name)} tě zablokovala. Akce skupiny už neuvidíš.`
+    : `Správa skupiny tě odebrala ze skupiny ${quoted(group.name)}.`;
+
+/**
+ * An admin removed or blocked the user (#63, Figma E-01 types 16 and 17; decided 4. 12.: by e-mail too, always, no switch
+ * turns it off – like the group's end, #463). The first line is the in-app text, word for
+ * word. No word depends on the admin's or the user's gender: the app knows neither.
+ */
+export const composeGroupMemberRemovedMessage = (
+  notification: GroupMemberRemovedNotification,
+  group: NotifiedGroup,
+  frontendUrl: string,
+): ComposedMessage => {
+  const first = groupMemberRemovedText(notification, group);
+  if (notification.outcome === 'blocked') {
+    return {
+      subject: `Zablokování ve skupině: ${group.name}`,
+      email: {
+        preview: first,
+        heading: 'Zablokování ve skupině',
+        paragraphs: [
+          first,
+          // not everyone had any (an applicant mostly not): „případné“ (reviews #610)
+          'Případné přihlášky na nadcházející akce skupiny se zrušily. Do skupiny se nemůžeš přidat ani požádat o členství.',
+        ],
+        details: [],
+        quote: null,
+        action: {
+          label: 'Najít jinou skupinu',
+          url: new URL('/skupiny', frontendUrl).toString(),
+        },
+      },
+    };
+  }
+  return {
+    subject: `Už nejsi ve skupině: ${group.name}`,
+    email: {
+      preview: first,
+      heading: 'Už nejsi ve skupině',
+      paragraphs: [
+        first,
+        'Případné přihlášky na nadcházející akce skupiny jen pro členy se zrušily, přihlášky na veřejné akce zůstávají. Do skupiny se můžeš vrátit stejně jako kdokoli jiný.',
+      ],
+      details: [],
+      quote: null,
+      action: {
+        label: 'Stránka skupiny',
+        url: new URL(
+          `/skupiny/${encodeURIComponent(group.id)}`,
+          frontendUrl,
+        ).toString(),
+      },
+    },
+  };
+};
+
+/**
+ * „5 z 12“, or just „5“ without a maximum (PO 26. 11.). The people off the
+ * app (#556) take places too: „8 z 12, z toho 3 mimo aplikaci“.
+ */
+function approvedOfMax(
+  event: Headcount & { maxParticipants: number | null },
+): string {
+  const taken = takenPlaces(event);
+  const count =
+    event.maxParticipants === null
+      ? String(taken)
+      : `${taken} z ${event.maxParticipants}`;
+  return event.offAppCount > 0
+    ? `${count}, z toho ${event.offAppCount} mimo aplikaci`
+    : count;
 }
+
+/**
+ * The e-mail of a promoted event (#104) to someone it fits: why it came (their interest, near
+ * their home), when and where, and the way to switch these off. No „reklama“, no pressure.
+ */
+export const composePromotionMessage = (
+  event: { id: string; title: string; startsAt: Date; address: string },
+  activityName: string,
+  frontendUrl: string,
+): ComposedMessage => ({
+  subject: `Promovaná akce podle tvých zájmů kousek od tebe: ${event.title}`,
+  email: {
+    preview: `Promovaná akce podle tvých zájmů kousek od tebe: ${quoted(event.title)}, ${formatShortWhen(event.startsAt)}`,
+    heading: 'Akce podle tvých zájmů',
+    paragraphs: [
+      `Kousek od tebe se chystá ${quoted(event.title)} (${activityName}), máš to v zájmech. Organizátor ji promuje lidem v okolí, kteří tuhle aktivitu dělají.`,
+      'Takový e-mail ti pošleme nejvýš jednou za týden. Vypnout ho můžeš v nastavení e-mailů.',
+    ],
+    details: [
+      { label: 'Termín', value: formatWhen(event.startsAt) },
+      { label: 'Místo', value: event.address },
+    ],
+    quote: null,
+    action: { label: 'Zobrazit akci', url: eventUrl(frontendUrl, event.id) },
+  },
+});

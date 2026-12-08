@@ -25,6 +25,8 @@ const recipientSelect = {
   email: true,
   blockedAt: true,
   deletedAt: true,
+  // „Připomínky akcí“ (PO-13)
+  emailReminders: true,
 } as const;
 
 /** Coarse SQL bounds, then the shared rating rules make the final decision.
@@ -80,8 +82,12 @@ export class RatingInvitationRepository {
     });
   }
 
-  findEvent(eventId: string): Promise<InvitationEvent | null> {
-    return this.prisma.event.findUnique({
+  /**
+   * The event and who may rate it. Someone the event's group blocked (#63) sees none of its
+   * events and can't rate them, so they get no invitation either.
+   */
+  async findEvent(eventId: string): Promise<InvitationEvent | null> {
+    const event = await this.prisma.event.findUnique({
       where: { id: eventId },
       select: {
         id: true,
@@ -90,6 +96,7 @@ export class RatingInvitationRepository {
         endsAt: true,
         status: true,
         minParticipants: true,
+        offAppCount: true,
         organizerUserId: true,
         organizer: { select: recipientSelect },
         participations: {
@@ -103,8 +110,24 @@ export class RatingInvitationRepository {
         ratings: {
           select: { userId: true },
         },
+        group: {
+          select: {
+            members: { where: { status: 'blocked' }, select: { userId: true } },
+          },
+        },
       },
     });
+    if (!event) return null;
+    const { group, ...rest } = event;
+    const blocked = new Set(group?.members.map(({ userId }) => userId));
+    return {
+      ...rest,
+      // counted before the block filters them out: the event took place all the same (QA-A275)
+      approvedCount: rest.participations.length,
+      participations: rest.participations.filter(
+        ({ user }) => !blocked.has(user.id),
+      ),
+    };
   }
 
   findUnavailableKeys(eventId: string, now: Date): Promise<Set<string>> {

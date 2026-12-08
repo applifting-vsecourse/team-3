@@ -43,9 +43,14 @@ const event: RatedEvent = {
     },
   },
   locality: { id: 'l1', slug: 'praha-7', name: 'Praha 7' },
-  organizer: { id: 'u-petra', name: 'Petra Nováková' },
+  organizer: {
+    id: 'u-petra',
+    name: 'Petra Nováková',
+    nickname: 'Petra Nováková',
+  },
   group: null,
   approvedCount: 5,
+  offAppCount: 0,
   missingToMin: 0,
   imageKey: null,
 };
@@ -60,6 +65,7 @@ const snapshot = (
     endsAt,
     minParticipants: 4,
     approvedCount: 5,
+    offAppCount: 0,
     organizerUserId: 'u-petra',
     raterId: 'u-jakub',
     participationStatus: 'approved',

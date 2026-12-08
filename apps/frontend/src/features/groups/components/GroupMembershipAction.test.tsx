@@ -4,13 +4,20 @@ import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { HTTPError } from "@/lib/api-client"
+import type * as ApiClient from "@/lib/api-client"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { GroupDetail, Membership } from "@/features/groups/api/groupSchemas"
 import { GroupMembershipAction } from "@/features/groups/components/GroupMembershipAction"
 
-const { api } = vi.hoisted(() => ({ api: { post: vi.fn(() => Promise.resolve()) } }))
-vi.mock("@/lib/api-client", () => ({ api }))
+const { api } = vi.hoisted(() => ({
+  api: { post: vi.fn(() => Promise.resolve()), get: vi.fn() },
+}))
+vi.mock("@/lib/api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiClient>()),
+  api,
+}))
 
 const group: GroupDetail = {
   id: "g-florbal",
@@ -26,13 +33,13 @@ const group: GroupDetail = {
   memberCount: 5,
   description: null,
   status: "active",
-  admins: [{ id: "u-tomas", name: "Tomáš Dvořák" }],
+  admins: [{ id: "u-tomas", nickname: "Tomáš Dvořák", fullName: null }],
   viewerMembership: null,
 }
 
 const render = (
   overrides: Partial<GroupDetail> = {},
-  { isSignedIn = true }: { isSignedIn?: boolean } = {},
+  { isSignedIn = true, inviteCode }: { isSignedIn?: boolean; inviteCode?: string } = {},
 ) =>
   renderWithRouter(
     withQueryClient(
@@ -40,6 +47,7 @@ const render = (
         group={{ ...group, ...overrides }}
         isSignedIn={isSignedIn}
         signInFrom="/skupiny/g-florbal"
+        inviteCode={inviteCode}
       />,
     ),
   )
@@ -57,11 +65,43 @@ beforeEach(() => {
 // Figma: A-08 · Stavy tlačítka skupiny
 describe("GroupMembershipAction", () => {
   it("a visitor goes to sign in and comes back", async () => {
-    await render({}, { isSignedIn: false })
+    await render({ type: "public" }, { isSignedIn: false })
     expect(screen.getByRole("link", { name: "Přidat se" })).toHaveAttribute(
       "href",
       "/login?from=%2Fskupiny%2Fg-florbal",
     )
+    expect(screen.getByText("Po přihlášení nebo registraci tě vrátíme sem.")).toBeInTheDocument()
+  })
+
+  it("a visitor of a closed group is offered the request, not membership (QA-A012)", async () => {
+    await render({ type: "closed" }, { isSignedIn: false })
+    expect(screen.getByRole("link", { name: "Požádat o členství" })).toHaveAttribute(
+      "href",
+      "/login?from=%2Fskupiny%2Fg-florbal",
+    )
+    expect(
+      screen.getByText("Správce žádost schválí. Po přihlášení tě vrátíme sem."),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Přidat se" })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ["a visitor", false, "public"],
+    ["a signed-in non-member", true, "public"],
+    ["a signed-in non-member of a closed group", true, "closed"],
+  ] as const)("paused recruiting (#606): %s gets no way in", async (_, isSignedIn, type) => {
+    await render({ type, recruitingPaused: true }, { isSignedIn })
+    expect(screen.getByText("Skupina teď nenabírá nové členy")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Přidat se" })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole("button", { name: /Přidat se|Požádat o členství/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("paused recruiting (#606): a waiting request stays and can be withdrawn", async () => {
+    await render({ recruitingPaused: true, ...as({ role: "member", status: "pending" }) })
+    expect(screen.getByRole("button", { name: "Stáhnout žádost" })).toBeEnabled()
+    expect(screen.queryByText("Skupina teď nenabírá nové členy")).not.toBeInTheDocument()
   })
 
   it("a public group: „Přidat se“", async () => {
@@ -155,17 +195,39 @@ describe("GroupMembershipAction", () => {
     expect(api.post).toHaveBeenCalledWith("groups/g-florbal/leave")
   })
 
-  it("a member can leave", async () => {
+  // #469: one row — the status, a quiet „Odejít“ and „Sdílet pozvánku“ as the primary
+  it("a member shares an invite as the main action and can leave; the status is the band's (N1)", async () => {
     await render(as({ role: "member", status: "active" }))
-    expect(screen.getByText("Jsi členem skupiny")).toBeInTheDocument()
+    expect(screen.queryByText("Jsi členem")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Sdílet pozvánku" })).toBeEnabled()
     expect(screen.getByRole("button", { name: "Odejít ze skupiny" })).toBeEnabled()
+    // the sentence about leaving is in the confirmation, not in the bar
+    expect(screen.queryByText(/Odchodem se odhlásíš/)).not.toBeInTheDocument()
   })
 
-  it("leaving says that the places on the group's members-only events go with it (#266)", async () => {
+  it("leaving is confirmed first and says that the places on members-only events go with it (#266)", async () => {
     await render(as({ role: "member", status: "active" }))
-    expect(screen.getByRole("button", { name: "Odejít ze skupiny" })).toHaveAccessibleDescription(
+
+    await userEvent.click(screen.getByRole("button", { name: "Odejít ze skupiny" }))
+    const dialog = await screen.findByRole("dialog", { name: "Odejít ze skupiny?" })
+    expect(dialog).toHaveAccessibleDescription(
       "Odchodem se odhlásíš i z nadcházejících akcí skupiny jen pro členy a zruší se tvoje čekající žádosti na ně.",
     )
+    expect(api.post).not.toHaveBeenCalled()
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Odejít ze skupiny" }))
+    expect(api.post).toHaveBeenCalledWith("groups/g-florbal/leave")
+  })
+
+  it("„Zpět“ keeps the membership", async () => {
+    await render(as({ role: "member", status: "active" }))
+
+    await userEvent.click(screen.getByRole("button", { name: "Odejít ze skupiny" }))
+    const dialog = await screen.findByRole("dialog", { name: "Odejít ze skupiny?" })
+    await userEvent.click(within(dialog).getByRole("button", { name: "Zpět" }))
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(api.post).not.toHaveBeenCalled()
   })
 
   it("an admin goes to the management, or creates an event of the group (#70)", async () => {
@@ -198,5 +260,64 @@ describe("GroupMembershipAction", () => {
   it("a blocked user gets nothing (#63)", async () => {
     const { container } = await render(as({ role: "member", status: "blocked" }))
     expect(container).toBeEmptyDOMElement()
+  })
+
+  describe("with an admin's invite (#352)", () => {
+    const CODE = "q3Zr1hXkE0bLw9yT2vNcAa"
+
+    it("a visitor signs in on the way and comes back to the invite", async () => {
+      await render({}, { isSignedIn: false, inviteCode: CODE })
+      expect(screen.getByRole("link", { name: "Přidat se do skupiny" })).toHaveAttribute(
+        "href",
+        `/login?from=%2Fpozvanka-do-skupiny%2F${CODE}`,
+      )
+      expect(
+        screen.getByText("Máš pozvánku od správce, přidáš se bez schvalování."),
+      ).toBeInTheDocument()
+    })
+
+    it("a closed group joins at once, no request dialog", async () => {
+      const user = userEvent.setup()
+      api.post.mockReturnValueOnce({
+        json: () => Promise.resolve({ groupId: "g-florbal", status: "active" }),
+      } as never)
+      await render({}, { inviteCode: CODE })
+
+      await user.click(screen.getByRole("button", { name: "Přidat se do skupiny" }))
+
+      expect(api.post).toHaveBeenCalledWith(`group-invites/${CODE}/accept`)
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    })
+
+    it("a waiting request gives way to the invite", async () => {
+      await render(as({ role: "member", status: "pending" }), { inviteCode: CODE })
+      expect(screen.getByRole("button", { name: "Přidat se do skupiny" })).toBeInTheDocument()
+      expect(screen.queryByText("Žádost čeká na schválení")).not.toBeInTheDocument()
+    })
+
+    it("a code that leads nowhere leaves the usual request (review #631)", async () => {
+      const request = new Request("http://localhost/api/group-invites/x")
+      api.get.mockReturnValueOnce({
+        json: () =>
+          Promise.reject(new HTTPError(new Response(null, { status: 404 }), request, {} as never)),
+      })
+      await render({}, { inviteCode: CODE })
+
+      expect(await screen.findByRole("button", { name: "Požádat o členství" })).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Přidat se do skupiny" })).not.toBeInTheDocument()
+    })
+
+    it("a member stays a member", async () => {
+      await render(as({ role: "member", status: "active" }), { inviteCode: CODE })
+      expect(screen.getByRole("button", { name: "Odejít ze skupiny" })).toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Přidat se do skupiny" })).not.toBeInTheDocument()
+    })
+
+    it("a blocked user gets nothing, the invite doesn't undo a block (#63)", async () => {
+      const { container } = await render(as({ role: "member", status: "blocked" }), {
+        inviteCode: CODE,
+      })
+      expect(container).toBeEmptyDOMElement()
+    })
   })
 })

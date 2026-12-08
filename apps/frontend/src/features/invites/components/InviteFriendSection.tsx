@@ -22,7 +22,7 @@ import { inviteShareText, joinedLine } from "@/features/invites/lib/invite"
 
 /**
  * „Pozvi kamaráda“ on Můj profil (#406, brief §4), under „Lidé, které znám“: a block on the
- * page, no card. „Poslat pozvánku“ opens the phone's share sheet with a message or copies the
+ * page, no card; the band has the quick button too (#554). „Poslat pozvánku“ opens the phone's share sheet with a message or copies the
  * link; on desktop the link itself with „Kopírovat“ beside it. „Vytvořit nový odkaz“ replaces
  * the code after a confirmation.
  */
@@ -60,8 +60,8 @@ export function InviteFriendSection({
         Pozvi kamaráda
       </h3>
       <p className="text-body text-muted-foreground">
-        Kdo se přidá přes tvůj odkaz, tě bude mít rovnou v přátelích. Přátelé vidí, na které akce
-        jdeš, tak odkaz posílej jen lidem, které znáš.
+        Odkaz otevře tvůj profil. Kdo se přes něj zaregistruje, pošle ti žádost o přátelství a ty
+        rozhodneš, jestli ji přijmeš. Přátelé vidí, na které akce jdeš.
       </p>
       {invite.error ? (
         <div

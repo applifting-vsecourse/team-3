@@ -71,7 +71,7 @@ export class ProfileController {
   @ApiResponse({ status: 200, type: SelfProfileResponseDto })
   @ApiOperation({
     summary:
-      'Update my name, bio, home locality, interests, who sees what (#178, #64) and „Ukazovat mě v Najdi parťáka“ (#84)',
+      'Update my first name, surname and nickname (#346), bio, home locality, interests, who sees what (#178, #64) and „Ukazovat mě v Najdi parťáka“ (#84)',
   })
   update(
     @User() user: Identity,
@@ -113,21 +113,16 @@ export class ProfileController {
   @ProfileUpload()
   @ApiOperation({
     summary:
-      'Save the initial preferences with the optional „Představ se partě“ step: photo, name, bio (#296, #64)',
+      'Save the initial preferences with the optional „Představ se partě“ step: photo, nickname (#346), bio (#296, #64)',
   })
   @ApiResponse({ status: 200, type: OnboardingResultDto })
   finishOnboardingProfile(
     @User() user: Identity,
     @Body('profile', new ProfilePayloadPipe(OnboardingProfileDto))
-    payload: Omit<OnboardingInput, 'displayName'> & { name?: string },
+    payload: OnboardingInput,
     @UploadedFile() file?: UploadedImageFile,
   ): Promise<OnboardingResultDto> {
-    const { name, ...preferences } = payload;
-    return this.profile.finishOnboarding(
-      user.id,
-      { ...preferences, displayName: name },
-      file?.buffer,
-    );
+    return this.profile.finishOnboarding(user.id, payload, file?.buffer);
   }
 
   @Post('onboarding')

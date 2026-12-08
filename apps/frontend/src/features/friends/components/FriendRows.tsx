@@ -3,6 +3,7 @@ import { toast } from "sonner"
 
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { Button } from "@/components/ui/button"
+import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
 import type { FriendPerson, FriendRequest } from "@/features/friends/api/friendsSchemas"
@@ -13,16 +14,18 @@ const date = (value: Date) =>
   value.toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric" })
 const showError = (error: Error) => toast.error(error.message)
 
-// rows under one another on a phone, two side by side from md (Figma B-05fd, B-09d)
-export const ROWS = "grid grid-cols-1 gap-x-12 divide-y divide-border md:grid-cols-2 md:divide-y-0"
-const ROW = "py-3 md:border-b md:border-border"
+// rows under one another on a phone, two side by side from md (Figma B-05fd, B-09d); no lines
+// between people, the space separates them (N46)
+export const ROWS = "grid grid-cols-1 gap-x-12 md:grid-cols-2"
+const ROW = "py-3"
 
 /** A friend: avatar, name to their profile, interests (Figma Person row, Member). */
 export function FriendRow({ person, className }: { person: FriendPerson; className?: string }) {
   return (
     <li className={cn(ROW, className)}>
       <PersonRow
-        name={person.name}
+        name={person.nickname}
+        fullName={person.fullName}
         userId={person.id}
         description={interestsLine(person)}
       />
@@ -44,16 +47,17 @@ export function FriendRequestRow({
   /** What else to refresh once it's decided: the bell, whose upozornění on it is gone (#430). */
   onDecided?: () => Promise<unknown>
 }) {
-  const accept = useFriendshipChange("request", onDecided)
+  const accept = useFriendshipChange("accept", onDecided)
   const reject = useFriendshipChange("reject", onDecided)
-  const cancel = useFriendshipChange("remove", onDecided)
+  const cancel = useFriendshipChange("cancel", onDecided)
   const isPending = accept.isPending || reject.isPending || cancel.isPending
   const { person } = request
   const isIncoming = direction === "incoming"
   return (
     <li className={ROW}>
       <PersonRow
-        name={person.name}
+        name={person.nickname}
+        fullName={person.fullName}
         userId={person.id}
         description={
           isIncoming
@@ -81,7 +85,7 @@ export function FriendRequestRow({
                 disabled={isPending}
                 onClick={() =>
                   accept.mutate(person.id, {
-                    onSuccess: () => toast.success(`${person.name} je teď mezi přáteli.`),
+                    onSuccess: () => toast.success(`${personLabel(person)} je teď mezi přáteli.`),
                     onError: showError,
                   })
                 }

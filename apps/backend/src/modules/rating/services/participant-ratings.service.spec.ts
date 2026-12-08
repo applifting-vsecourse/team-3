@@ -29,6 +29,7 @@ const anEvent = (overrides: Partial<RatableEvent> = {}): RatableEvent => ({
   organizerUserId: 'u-petra',
   minParticipants: 2,
   approvedCount: 4,
+  offAppCount: 0,
   ...overrides,
 });
 
@@ -36,14 +37,16 @@ const participants: ParticipantRatingsSnapshot['participants'] = [
   {
     id: 'u-jakub',
     name: 'Jakub',
+    nickname: 'Jakub',
     rating: { stars: 4, comment: 'Díky', updatedAt, deletedAt: null },
   },
   // the organizer joined to her own event (Q12)
-  { id: 'u-petra', name: 'Petra', rating: null },
-  { id: 'u-lucie', name: 'Lucie', rating: null },
+  { id: 'u-petra', name: 'Petra', nickname: 'Petra', rating: null },
+  { id: 'u-lucie', name: 'Lucie', nickname: 'Lucie', rating: null },
   {
     id: 'u-eliska',
     name: 'Eliška',
+    nickname: 'Eliška',
     rating: { stars: 1, comment: 'Spam', updatedAt, deletedAt: updatedAt },
   },
 ];
@@ -82,11 +85,24 @@ describe('RatingService – participant ratings (#66)', () => {
           {
             id: 'u-jakub',
             name: 'Jakub',
+            nickname: 'Jakub',
             rating: { stars: 4, comment: 'Díky', updatedAt },
             ratingDeleted: false,
           },
-          { id: 'u-lucie', name: 'Lucie', rating: null, ratingDeleted: false },
-          { id: 'u-eliska', name: 'Eliška', rating: null, ratingDeleted: true },
+          {
+            id: 'u-lucie',
+            name: 'Lucie',
+            nickname: 'Lucie',
+            rating: null,
+            ratingDeleted: false,
+          },
+          {
+            id: 'u-eliska',
+            name: 'Eliška',
+            nickname: 'Eliška',
+            rating: null,
+            ratingDeleted: true,
+          },
         ],
         ratableUntil,
         refusal: null,

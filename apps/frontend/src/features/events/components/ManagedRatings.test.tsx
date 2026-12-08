@@ -38,11 +38,12 @@ const event = {
     category: { id: "c1", slug: "tymove-sporty", name: "Týmové sporty", icon: "ball" },
   },
   locality: { id: "l1", slug: "praha-7", name: "Praha 7" },
-  organizer: { id: "u-petra", name: "Petra Nováková" },
+  organizer: { id: "u-petra", nickname: "Petra Nováková", fullName: null },
   group: null,
   minParticipants: 4,
   maxParticipants: 12,
   approvedCount: 5,
+  offAppCount: 0,
   missingToMin: 0,
   freeSpots: 7,
   isFull: false,
@@ -56,11 +57,14 @@ const event = {
   cancelReason: null,
   participants: [],
   myParticipation: null,
+  isOnWaitlist: false,
   viewerSignedIn: true,
   canManage: true,
   canEdit: true,
   canModerate: false,
   hiddenReason: null,
+  hiddenWithGroup: false,
+  saved: false,
 } satisfies EventDetail
 
 const dayAfter = new Date("2026-11-02T10:00:00.000Z")

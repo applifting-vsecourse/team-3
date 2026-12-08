@@ -1,10 +1,20 @@
-import { useEffect, useId, useMemo, useState, type Ref, type RefObject } from "react"
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
+import { Link } from "@tanstack/react-router"
 import { ChevronDown, Loader2, Users } from "lucide-react"
 import { cs } from "react-day-picker/locale"
 import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
+import { ROUTES } from "@/app/routes"
 import { ActivityCombobox } from "@/components/CatalogCombobox/ActivityCombobox"
 import { LocalityCombobox } from "@/components/CatalogCombobox/LocalityCombobox"
 import {
@@ -41,8 +51,11 @@ import { distanceKm } from "@/features/events/api/addressSearch"
 import {
   EVENT_ADDRESS_MAX_LENGTH,
   EVENT_DESCRIPTION_MAX_LENGTH,
+  EVENT_LEVELS,
   EVENT_MAX_PARTICIPANTS,
+  EVENT_MAX_PRICE_CZK,
   EVENT_TITLE_MAX_LENGTH,
+  WHAT_TO_BRING_MAX_LENGTH,
   type EventInput,
 } from "@/features/events/api/eventSchemas"
 import { AddressCombobox } from "@/features/events/components/AddressCombobox"
@@ -52,7 +65,12 @@ import { CLOCK_TIME_ERROR, normalizeClockTime } from "@/features/events/lib/cloc
 import { dateToDay, dayToDate } from "@/features/events/lib/dateRange"
 import { nextDayEndHint } from "@/features/events/lib/endHint"
 import { formatDay } from "@/features/events/lib/formatEvent"
+import { offAppPlacesLeftHint } from "@/features/events/lib/offAppCount"
+import { LEVEL_LABELS } from "@/features/events/lib/practicalInfo"
 import { eventTimes, toPragueWallTime } from "@/features/events/lib/pragueTime"
+
+/** How far ahead an event may start, as the API (`MAX_START_AHEAD_DAYS`, QA-A029). */
+const MAX_START_AHEAD_MS = 730 * 24 * 60 * 60 * 1000
 
 const count = (name: string) =>
   z
@@ -82,8 +100,39 @@ const clockTime = (requiredMessage?: string) =>
     })
     .transform((value) => normalizeClockTime(value) ?? "")
 
-/** `approvedCount`: when editing, the maximum can't go below the people already in (#41). */
-const buildSchema = (approvedCount: number) =>
+/**
+ * People going outside the app (#556): optional, empty is 0. A whole number from 0; whether
+ * they fit the maximum the schema checks against the approved.
+ */
+const offAppCountField = z
+  .string()
+  .trim()
+  .regex(/^(-?\d+)?$/, "Zadej celé číslo")
+  .refine((value) => Number(value) >= 0, "Počet nemůže být záporný")
+  .refine((value) => Number(value) <= EVENT_MAX_PARTICIPANTS, `Nejvýš ${EVENT_MAX_PARTICIPANTS}`)
+
+/** The typed number of people off the app; empty is 0, null while it isn't a valid number. */
+const offAppNumber = (value: string): number | null =>
+  value.trim() === "" ? 0 : /^\d+$/.test(value.trim()) ? Number(value) : null
+
+/**
+ * Why the maximum can't go lower (#41, #556), the API's words: the approved alone, or everyone
+ * who goes with how many from the app and how many outside it.
+ */
+const maxFloorMessage = (approvedCount: number, offAppCount: number): string =>
+  offAppCount === 0
+    ? `Maximum nejde snížit pod počet přihlášených (${approvedCount})`
+    : `Maximum nejde snížit pod počet lidí, kteří jdou (${approvedCount + offAppCount}: ${approvedCount} z aplikace a ${offAppCount} mimo ni)`
+
+/**
+ * `approvedCount`: when editing, the maximum can't go below the people already in (#41) – the
+ * approved and the people off the app (#556); `initialOffAppCount` is the saved number of them.
+ */
+const buildSchema = (
+  approvedCount: number,
+  initialOffAppCount: number,
+  isMembersOnlyLocked = false,
+) =>
   z
     .object({
       title: z
@@ -91,8 +140,8 @@ const buildSchema = (approvedCount: number) =>
         .trim()
         .min(1, "Vyplň název akce")
         .max(EVENT_TITLE_MAX_LENGTH, `Název může mít nejvýš ${EVENT_TITLE_MAX_LENGTH} znaků`),
-      activityId: z.string().min(1, "Akce potřebuje aktivitu"),
-      localityId: z.string().min(1, "Akce potřebuje lokalitu"),
+      activityId: z.string().min(1, "Vyber aktivitu"),
+      localityId: z.string().min(1, "Vyber lokalitu"),
       place: z.object({ lat: z.number(), lng: z.number() }).nullable(),
       address: z
         .string()
@@ -108,6 +157,8 @@ const buildSchema = (approvedCount: number) =>
       minParticipants: count("minimum"),
       /** Optional (PO 26. 11.): empty means no maximum. */
       maxParticipants: z.union([z.literal(""), count("maximum")]),
+      /** #556: optional, empty is 0. */
+      offAppCount: offAppCountField,
       approvalMode: z.enum(["open", "approval"]),
       /** #86: an e-mail for each sign-up; only for an open event. */
       emailOnJoin: z.boolean(),
@@ -121,6 +172,27 @@ const buildSchema = (approvedCount: number) =>
         ),
       /** The event's own image (#77); a refused file never gets here (`onRefuse`). */
       image: z.custom<ImageFieldValue>(),
+      /** #543: not given, free, or a price per person in `price`. */
+      priceKind: z.enum(["none", "free", "paid"]),
+      price: z.string().trim(),
+      level: z.enum(["none", ...EVENT_LEVELS]),
+      whatToBring: z
+        .string()
+        .trim()
+        .max(WHAT_TO_BRING_MAX_LENGTH, `Nejvýš ${WHAT_TO_BRING_MAX_LENGTH} znaků`),
+    })
+    .superRefine((values, context) => {
+      if (values.priceKind !== "paid") return
+      const message = !values.price
+        ? "Vyplň cenu, nebo zvol „Zdarma“ či „Neuvádět“"
+        : !/^\d+$/.test(values.price)
+          ? "Zadej cenu celými korunami"
+          : Number(values.price) < 1
+            ? "Cena musí být aspoň 1 Kč, jinak zvol „Zdarma“"
+            : Number(values.price) > EVENT_MAX_PRICE_CZK
+              ? `Nejvýš ${EVENT_MAX_PRICE_CZK.toLocaleString("cs-CZ")} Kč`
+              : null
+      if (message) context.addIssue({ code: "custom", message, path: ["price"] })
     })
     .refine((values) => values.place !== null, {
       message: "Vyber místo na mapě",
@@ -132,6 +204,15 @@ const buildSchema = (approvedCount: number) =>
         normalizeClockTime(values.start) === null ||
         eventTimes(values.day, values.start, "").startsAt > new Date(),
       { message: "Termín musí být v budoucnosti", path: ["start"] },
+    )
+    // as the API (QA-A029): a hobby meet-up more than two years ahead is a typo
+    .refine(
+      (values) =>
+        !values.day ||
+        normalizeClockTime(values.start) === null ||
+        eventTimes(values.day, values.start, "").startsAt.getTime() <=
+          Date.now() + MAX_START_AHEAD_MS,
+      { message: "Termín může být nejvýš 2 roky dopředu", path: ["day"] },
     )
     .refine(
       (values) =>
@@ -153,13 +234,43 @@ const buildSchema = (approvedCount: number) =>
         path: ["maxParticipants"],
       },
     )
-    .refine(
-      (values) => values.maxParticipants === "" || Number(values.maxParticipants) >= approvedCount,
-      {
-        message: `Maximum nejde snížit pod počet přihlášených (${approvedCount})`,
+    // #556: the approved and the people off the app together never above the maximum, the same
+    // as the API (capacityChangeProblem): more people off the app than fit is the off-app
+    // field's error, anything else (a lowered maximum) the maximum's
+    // #354: a new members-only event is a Plus feature; said at the field, before the API's 402
+    .superRefine((values, context) => {
+      if (isMembersOnlyLocked && values.visibility === "members") {
+        context.addIssue({
+          code: "custom",
+          path: ["visibility"],
+          message: MEMBERS_ONLY_LOCKED,
+        })
+      }
+    })
+    .superRefine((values, context) => {
+      if (!/^\d+$/.test(values.maxParticipants.trim())) return
+      const max = Number(values.maxParticipants)
+      if (max < Number(values.minParticipants)) return
+      const offApp = offAppNumber(values.offAppCount) ?? initialOffAppCount
+      if (max >= approvedCount + offApp) return
+      if (offApp > initialOffAppCount && max >= approvedCount) {
+        const room = max - approvedCount
+        context.addIssue({
+          code: "custom",
+          path: ["offAppCount"],
+          message:
+            room === 0
+              ? "Místa už zabrali přihlášení z aplikace, lidi mimo aplikaci přidat nejde"
+              : `Mimo aplikaci můžeš zadat nejvýš ${room}, víc míst akce nemá`,
+        })
+        return
+      }
+      context.addIssue({
+        code: "custom",
         path: ["maxParticipants"],
-      },
-    )
+        message: maxFloorMessage(approvedCount, offApp),
+      })
+    })
 
 type FormValues = z.input<ReturnType<typeof buildSchema>>
 
@@ -178,9 +289,11 @@ const APPROVAL_OPTIONS: RadioCardOption<EventInput["approvalMode"]>[] = [
   {
     value: "approval",
     title: "Schvaluji přihlášky",
-    hint: "Každou žádost schválíš nebo zamítneš ve správě akce.",
+    hint: "Každou žádost schválíš nebo zamítneš v detailu akce.",
   },
 ]
+
+const MEMBERS_ONLY_LOCKED = "Akce jen pro členy jde založit s tarifem Plus."
 
 /** Figma D-01g: who sees a group's event (B-055); „Veřejná“ is the default. */
 const VISIBILITY_OPTIONS: RadioCardOption<NonNullable<EventInput["visibility"]>>[] = [
@@ -196,6 +309,27 @@ const VISIBILITY_OPTIONS: RadioCardOption<NonNullable<EventInput["visibility"]>>
   },
 ]
 
+const LOCKED_VISIBILITY_OPTIONS = VISIBILITY_OPTIONS.map((option) =>
+  option.value === "members"
+    ? { ...option, title: `${option.title} · Plus`, hint: `${option.hint} Jen s tarifem Plus.` }
+    : option,
+)
+
+/** #543: the price as the form asks for it — not given, free, or an amount. */
+const PRICE_OPTIONS = [
+  { value: "none", label: "Neuvádět" },
+  { value: "free", label: "Zdarma" },
+  { value: "paid", label: "Za poplatek" },
+] as const
+
+const LEVEL_OPTIONS = [
+  { value: "none", label: "Neuvádět" },
+  ...EVENT_LEVELS.map((level) => ({ value: level, label: LEVEL_LABELS[level] })),
+] as const
+
+const priceKindOf = (priceCzk: number | null | undefined): FormValues["priceKind"] =>
+  priceCzk === null || priceCzk === undefined ? "none" : priceCzk === 0 ? "free" : "paid"
+
 /** `YYYY-MM-DDTHH:mm` Prague wall time of an ISO instant, as the day and the time. */
 const splitWallTime = (iso: string | null | undefined): [string, string] => {
   if (!iso) return ["", ""]
@@ -207,14 +341,32 @@ const splitWallTime = (iso: string | null | undefined): [string, string] => {
 // desktop the two columns of D-01d sit side by side: „Co a kdy“ | „Kde“.
 // The columns are `contents` on mobile, so `order` places their fields.
 const COLUMN = "contents md:flex md:flex-col md:gap-5"
-const COLUMN_HEADING = "hidden text-lg font-semibold tracking-tight md:block"
+const COLUMN_HEADING = "hidden type-card-heading md:block"
+
+/** The e-mails the settings turned off, and where to turn them on (QA-A289). */
+function RequestEmailsOffNote() {
+  return (
+    <>
+      E-maily o žádostech a přihláškách máš vypnuté v{" "}
+      <Link
+        to={ROUTES.settings}
+        className="underline underline-offset-4"
+      >
+        Nastavení
+      </Link>
+      .
+    </>
+  )
+}
 
 type EventFormProps = {
   catalog: Catalog
+  /** Before the submit button: the topping offer of a new event (N15b); the route builds it. */
+  offer?: ReactNode
   /**
    * `edit` (#41): the same form, but the activity and the way of joining stay
    * as they are (design decision for D-02), and the maximum can't go below
-   * `approvedCount`.
+   * `approvedCount` plus the people off the app (#556).
    */
   mode?: "create" | "edit"
   approvedCount?: number
@@ -222,7 +374,7 @@ type EventFormProps = {
    * A group's event (B-055, Figma D-01g): „Pořádá“ names the group, the
    * activity is the group's and locked, and the admin picks who sees it.
    */
-  group?: { id: string; name: string }
+  group?: { id: string; name: string; recruitingPaused?: boolean }
   /**
    * The page shows „Pořádá: Já / skupina“ above the form (#438): the form's own „Pořádá“ row
    * would say it twice (review #439).
@@ -241,6 +393,18 @@ type EventFormProps = {
   initialMapCenter?: { lat: number; lng: number }
   /** The image the event already has (#77), when editing. */
   initialImageSrc?: string | null
+  /**
+   * „Žádosti a přátelé“ is off in the settings: the form doesn't promise e-mails that won't come
+   * (QA-A289), and says where to turn them on.
+   */
+  hasRequestEmailsOff?: boolean
+  /** A new members-only event needs Plus (#354): the option says so and leads to the plans. */
+  isMembersOnlyLocked?: boolean
+  /**
+   * Under the option: the HobbyHub Plus dialog from the route (PO 7. 12.), so the form stays
+   * filled in; it hides its own trigger once unlocked. Without it, locked, the link to /tarify.
+   */
+  membersOnlyPlus?: ReactNode
   isSubmitting: boolean
   errorMessage?: string | null
   /** `image`: what to do with the event's own image after saving it (#77). */
@@ -263,9 +427,13 @@ export function EventForm({
   draftRef,
   initialMapCenter,
   initialImageSrc,
+  hasRequestEmailsOff = false,
+  isMembersOnlyLocked = false,
+  membersOnlyPlus,
   isSubmitting,
   errorMessage,
   onSubmit,
+  offer,
 }: EventFormProps) {
   const placeLabelId = useId()
   const placeErrorId = useId()
@@ -275,13 +443,18 @@ export function EventForm({
   const whatId = useId()
   const whereId = useId()
   const imageLabelId = useId()
+  const practicalId = useId()
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)
   const today = usePragueToday()
   const isEdit = mode === "edit"
   const isGroupCreate = !isEdit && group !== undefined
   // the e-mail for each sign-up is the organizer's (#86): an edit by another admin has none
   const canSetEmailOnJoin = !isEdit || initialValues?.emailOnJoin !== undefined
-  const schema = useMemo(() => buildSchema(approvedCount), [approvedCount])
+  const initialOffAppCount = initialValues?.offAppCount ?? 0
+  const schema = useMemo(
+    () => buildSchema(approvedCount, initialOffAppCount, isGroupCreate && isMembersOnlyLocked),
+    [approvedCount, initialOffAppCount, isGroupCreate, isMembersOnlyLocked],
+  )
   const [initialDay, initialStart] = splitWallTime(initialValues?.startsAt)
   const [, initialEnd] = splitWallTime(initialValues?.endsAt)
   const form = useForm<FormValues>({
@@ -302,9 +475,19 @@ export function EventForm({
       end: initialEnd,
       minParticipants: initialValues?.minParticipants?.toString() ?? "",
       maxParticipants: initialValues?.maxParticipants?.toString() ?? "",
+      // 0 stays empty: the placeholder says it
+      offAppCount: initialValues?.offAppCount ? initialValues.offAppCount.toString() : "",
       approvalMode: initialValues?.approvalMode ?? "open",
       emailOnJoin: initialValues?.emailOnJoin ?? false,
-      visibility: initialValues?.visibility ?? "public",
+      // a group that paused recruiting (#606) starts members-only; the admin may change it
+      // without Plus a paused group's event starts public too: members-only is locked (#354)
+      visibility:
+        initialValues?.visibility ??
+        (group?.recruitingPaused && !isMembersOnlyLocked ? "members" : "public"),
+      priceKind: priceKindOf(initialValues?.priceCzk),
+      price: initialValues?.priceCzk ? initialValues.priceCzk.toString() : "",
+      level: initialValues?.level ?? "none",
+      whatToBring: initialValues?.whatToBring ?? "",
       description: initialValues?.description ?? "",
       image: initialImageValue(initialImageSrc),
       ...draft,
@@ -320,6 +503,8 @@ export function EventForm({
   }, [draftRef, form])
 
   const formRef = useRevealFormErrors(form, errorMessage)
+  // the page's request, or its own work before it (a copied photo's download, PO-11): one submit
+  const isBusy = isSubmitting || form.formState.isSubmitting
 
   const finishTime = (name: "start" | "end") => {
     const raw = form.getValues(name)
@@ -334,11 +519,25 @@ export function EventForm({
 
   const localityId = useWatch({ control: form.control, name: "localityId" })
   const place = useWatch({ control: form.control, name: "place" })
+  const [watchedMax, watchedOffApp] = useWatch({
+    control: form.control,
+    name: ["maxParticipants", "offAppCount"],
+  })
+  // #556: what's left for sign-ups in the app once the people off the app are in
+  const offAppPlacesLeft = offAppPlacesLeftHint(watchedMax, watchedOffApp, approvedCount)
   const [watchedDay, watchedStart, watchedEnd] = useWatch({
     control: form.control,
     name: ["day", "start", "end"],
   })
   const endHint = nextDayEndHint(watchedDay, watchedStart, watchedEnd)
+  const priceKind = useWatch({ control: form.control, name: "priceKind" })
+  // what the API tells the participants of (#177, #543): the time, the place, the price
+  const { dirtyFields } = form.formState
+  const isNewsForParticipants = (
+    ["day", "start", "end", "address", "place", "priceKind", "price"] as const
+  ).some((name) => dirtyFields[name] === true || typeof dirtyFields[name] === "object")
+  // a members-only event never shows in the lists a topping lifts (review #599)
+  const visibility = useWatch({ control: form.control, name: "visibility" })
   const [didChangeLocality, setDidChangeLocality] = useState(false)
   const [isPickingLocality, setIsPickingLocality] = useState(false)
   const selectedLocality = catalog.localities.find((l) => l.id === localityId)
@@ -398,7 +597,18 @@ export function EventForm({
               // empty: no maximum; null also removes one when editing
               maxParticipants:
                 values.maxParticipants === "" ? null : Number(values.maxParticipants),
+              // #556: empty is nobody
+              offAppCount: values.offAppCount === "" ? 0 : Number(values.offAppCount),
               approvalMode: values.approvalMode,
+              // #543: null is „not given“ (and clears it when editing), never free
+              priceCzk:
+                values.priceKind === "free"
+                  ? 0
+                  : values.priceKind === "paid"
+                    ? Number(values.price)
+                    : null,
+              level: values.level === "none" ? null : values.level,
+              whatToBring: values.whatToBring.trim() || null,
               // an event with approval e-mails every request anyway (#177)
               ...(canSetEmailOnJoin
                 ? { emailOnJoin: values.approvalMode === "open" && values.emailOnJoin }
@@ -667,9 +877,38 @@ export function EventForm({
                   )}
                 />
               </div>
+              <FormField
+                control={form.control}
+                name="offAppCount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Lidé mimo aplikaci</FormLabel>
+                    {/* the same grid as the two fields above, so it is as wide as one of them */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <FormControl>
+                        <Input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          max={EVENT_MAX_PARTICIPANTS}
+                          placeholder="0"
+                          className="h-11"
+                          {...field}
+                        />
+                      </FormControl>
+                    </div>
+                    <FormDescription>
+                      Kdo jde a nepřihlásí se tu, třeba po domluvě přímo s tebou. Počítají se do
+                      minima i maxima, jména ani hodnocení nemají.
+                      {offAppPlacesLeft ? ` ${offAppPlacesLeft}` : null}
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
               <p className="text-sm text-muted-foreground">
                 {isEdit
-                  ? `Maximum nejde snížit pod počet přihlášených (${approvedCount}). Bez maxima se může přihlásit kdokoli.`
+                  ? `${maxFloorMessage(approvedCount, offAppNumber(watchedOffApp) ?? initialOffAppCount)}. Bez maxima se může přihlásit kdokoli.`
                   : "U akce se ukáže „Chybí ještě X“. Maximum je nepovinné: po jeho naplnění se přihlašování zavře, bez něj se může přihlásit kdokoli. Organizátor se do počtu počítá, jen když se na akci sám přihlásí."}
               </p>
             </div>
@@ -687,11 +926,8 @@ export function EventForm({
                       {...field}
                     />
                   </FormControl>
-                  {/* level, price and gear aren't fields yet: the description answers
-                      „is it for me?“ */}
-                  <FormDescription>
-                    Napiš, pro koho akce je, jaká úroveň stačí, kolik stojí a co si vzít s sebou.
-                  </FormDescription>
+                  {/* price, level and what to bring have their own fields below (#543) */}
+                  <FormDescription>Napiš, co tě na akci čeká a jak bude probíhat.</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -731,6 +967,7 @@ export function EventForm({
                               ref={emailField.ref}
                               name={emailField.name}
                               checked={emailField.value}
+                              disabled={hasRequestEmailsOff}
                               onCheckedChange={(checked) => emailField.onChange(checked === true)}
                               onBlur={emailField.onBlur}
                             />
@@ -739,7 +976,11 @@ export function EventForm({
                             Posílat mi e-mail ke každé přihlášce
                           </FormLabel>
                           <FormDescription className="col-start-2">
-                            Upozornění v aplikaci dostaneš vždy.
+                            {hasRequestEmailsOff ? (
+                              <RequestEmailsOffNote />
+                            ) : (
+                              "Upozornění v aplikaci dostaneš vždy."
+                            )}
                           </FormDescription>
                         </FormItem>
                       )}
@@ -748,8 +989,13 @@ export function EventForm({
                     // a request waits for the organizer, so it is e-mailed always
                     // (NotificationService: request-received); QA-12 says why there is no choice
                     <p className="text-sm text-muted-foreground">
-                      Každá žádost ti přijde do upozornění i e-mailem – čeká na tvé rozhodnutí,
-                      proto to vypnout nejde.
+                      {hasRequestEmailsOff ? (
+                        <>
+                          Každá žádost ti přijde do upozornění. <RequestEmailsOffNote />
+                        </>
+                      ) : (
+                        "Každá žádost ti přijde do upozornění i e-mailem – čeká na tvé rozhodnutí, proto to vypnout nejde."
+                      )}
                     </p>
                   )}
                   {isEdit ? (
@@ -773,12 +1019,25 @@ export function EventForm({
                       <RadioCards
                         id={visibilityId}
                         ref={field.ref}
-                        options={VISIBILITY_OPTIONS}
+                        options={
+                          isMembersOnlyLocked ? LOCKED_VISIBILITY_OPTIONS : VISIBILITY_OPTIONS
+                        }
                         value={field.value}
                         onValueChange={field.onChange}
                       />
                     </FormControl>
                     <FormMessage />
+                    {/* the route's dialog stays mounted while unlocked too: paying unlocks the
+                        option under the open dialog; without it, locked, the link (#354) */}
+                    {membersOnlyPlus ??
+                      (isMembersOnlyLocked ? (
+                        <Link
+                          to={ROUTES.plans}
+                          className="self-start text-sm font-medium underline underline-offset-4"
+                        >
+                          Co obsahuje Plus
+                        </Link>
+                      ) : null)}
                   </FormItem>
                 )}
               />
@@ -960,7 +1219,9 @@ export function EventForm({
                         Změnit
                       </Button>
                     </p>
-                    <FormDescription>Doplní se podle adresy a místa na mapě.</FormDescription>
+                    <FormDescription>
+                      Doplní se, když vybereš adresu z návrhů nebo místo na mapě.
+                    </FormDescription>
                   </FormItem>
                 ) : !place && !isPickingLocality ? (
                   // no address or pin yet: one line, not a second field to fill in before the
@@ -1008,16 +1269,134 @@ export function EventForm({
               }
             />
           </div>
+
+          {/* #543: optional, after both columns — on a phone after the last field */}
+          <section
+            aria-labelledby={practicalId}
+            className="order-13 flex flex-col gap-5 md:order-none md:col-span-2 md:grid md:grid-cols-2 md:gap-x-12"
+          >
+            <div className="flex flex-col gap-1 md:col-span-2">
+              <h2
+                id={practicalId}
+                className="type-card-heading"
+              >
+                Praktické údaje
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Nepovinné. Pomůžou lidem rozhodnout se, jestli je akce pro ně.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-5">
+              <FormField
+                control={form.control}
+                name="priceKind"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel id={`${practicalId}-price-label`}>Cena</FormLabel>
+                    <FormControl>
+                      <InlineRadios
+                        id={`${practicalId}-price`}
+                        ref={field.ref}
+                        options={PRICE_OPTIONS}
+                        value={field.value}
+                        onValueChange={(value) => {
+                          field.onChange(value)
+                          if (value !== "paid") form.clearErrors("price")
+                        }}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+              {priceKind === "paid" ? (
+                <FormField
+                  control={form.control}
+                  name="price"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Kč na osobu *</FormLabel>
+                      <FormControl>
+                        <Input
+                          inputMode="numeric"
+                          placeholder="např. 120"
+                          className="max-w-40"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Jen informace pro lidi, platí se mimo aplikaci.
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ) : null}
+              <FormField
+                control={form.control}
+                name="level"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel id={`${practicalId}-level-label`}>Úroveň</FormLabel>
+                    <FormControl>
+                      <InlineRadios
+                        id={`${practicalId}-level`}
+                        ref={field.ref}
+                        options={LEVEL_OPTIONS}
+                        value={field.value}
+                        onValueChange={field.onChange}
+                      />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <FormField
+              control={form.control}
+              name="whatToBring"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Co s sebou</FormLabel>
+                  <FormControl>
+                    <Input
+                      placeholder="např. sálová obuv, pití"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Krátce, nejvýš {WHAT_TO_BRING_MAX_LENGTH} znaků.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </section>
         </div>
 
+        {/* N15b: in the left column's width on desktop, as Figma D-01d */}
+        {offer && visibility !== "members" ? (
+          <div className="md:max-w-[calc(50%-1.5rem)]">{offer}</div>
+        ) : null}
+
+        {/* a new time, place or price reaches those coming: said before the save (QA-A043, as
+            Google Calendar asks before mailing the guests) */}
+        {isEdit && approvedCount > 0 && isNewsForParticipants ? (
+          <p
+            role="status"
+            className="text-sm text-muted-foreground"
+          >
+            Přihlášení ({approvedCount}) dostanou o změně upozornění.
+          </p>
+        ) : null}
         <Button
           type="submit"
           size="lg"
           // D-01d: as wide as its label on desktop
           className="h-11 w-full md:w-auto md:self-start"
-          disabled={isSubmitting}
+          disabled={isBusy}
         >
-          {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : null}
+          {isBusy ? <Loader2 className="size-4 animate-spin" /> : null}
           {isEdit ? "Uložit změny" : "Zveřejnit akci"}
         </Button>
       </form>
@@ -1072,6 +1451,48 @@ function RadioCards<T extends string>({
             <span className="text-sm font-semibold">{option.title}</span>
             <span className="text-sm text-muted-foreground">{option.hint}</span>
           </span>
+        </label>
+      ))}
+    </RadioGroup>
+  )
+}
+
+type InlineRadiosProps<T extends string> = {
+  /** Its label is `${id}-label`, each option `${id}-${value}`. */
+  id: string
+  ref: Ref<HTMLDivElement>
+  options: readonly { value: T; label: string }[]
+  value: T
+  onValueChange: (value: T) => void
+}
+
+/** #543: a short single choice on one wrapping line; each option a 40 px target. */
+function InlineRadios<T extends string>({
+  id,
+  ref,
+  options,
+  value,
+  onValueChange,
+}: InlineRadiosProps<T>) {
+  return (
+    <RadioGroup
+      aria-labelledby={`${id}-label`}
+      ref={ref}
+      value={value}
+      onValueChange={(next) => onValueChange(next as T)}
+      className="flex flex-wrap gap-x-5 gap-y-0"
+    >
+      {options.map((option) => (
+        <label
+          key={option.value}
+          htmlFor={`${id}-${option.value}`}
+          className="flex min-h-10 cursor-pointer items-center gap-2 text-sm"
+        >
+          <RadioGroupItem
+            id={`${id}-${option.value}`}
+            value={option.value}
+          />
+          {option.label}
         </label>
       ))}
     </RadioGroup>

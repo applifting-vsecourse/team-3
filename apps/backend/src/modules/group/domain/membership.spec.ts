@@ -1,11 +1,14 @@
 import {
   decideAdminTransfer,
+  decideBlock,
   decideJoin,
   decideLeave,
+  decideRemoval,
   decideRequest,
+  decideUnblock,
 } from './membership';
 
-const active = { status: 'active' as const };
+const active = { status: 'active' as const, recruitingPaused: false };
 
 describe('decideJoin', () => {
   it('a public group takes the user in at once', () => {
@@ -47,10 +50,34 @@ describe('decideJoin', () => {
   });
 
   it('nobody joins a deactivated group', () => {
-    expect(decideJoin({ status: 'inactive', type: 'public' }, null)).toEqual({
-      kind: 'error',
-      error: 'GROUP_INACTIVE',
-    });
+    expect(
+      decideJoin(
+        { status: 'inactive', type: 'public', recruitingPaused: false },
+        null,
+      ),
+    ).toEqual({ kind: 'error', error: 'GROUP_INACTIVE' });
+  });
+
+  it('a group that paused recruiting takes nobody new, either type (#606)', () => {
+    for (const type of ['public', 'closed'] as const) {
+      expect(
+        decideJoin({ ...active, type, recruitingPaused: true }, null),
+      ).toEqual({ kind: 'error', error: 'GROUP_NOT_RECRUITING' });
+    }
+  });
+
+  it('while paused, members and waiting requests stay as they are (#606)', () => {
+    const paused = {
+      ...active,
+      type: 'closed' as const,
+      recruitingPaused: true,
+    };
+    for (const status of ['active', 'pending'] as const) {
+      expect(decideJoin(paused, { role: 'member', status })).toEqual({
+        kind: 'unchanged',
+        status,
+      });
+    }
   });
 });
 
@@ -128,5 +155,83 @@ describe('decideAdminTransfer', () => {
     expect(
       decideAdminTransfer({ role: 'admin', status: 'active' }, true),
     ).toEqual(refused);
+  });
+});
+
+describe('decideRemoval (#63)', () => {
+  const refused = { kind: 'error', error: 'NOT_REMOVABLE' };
+
+  it('an admin removes an active member', () => {
+    expect(decideRemoval({ role: 'member', status: 'active' }, false)).toEqual({
+      kind: 'ok',
+    });
+  });
+
+  it.each([
+    [
+      'a pending request (that is rejecting)',
+      { role: 'member', status: 'pending' },
+    ],
+    [
+      'someone blocked (that is unblocking)',
+      { role: 'member', status: 'blocked' },
+    ],
+    [
+      'another admin: all admins are equal (B-054)',
+      { role: 'admin', status: 'active' },
+    ],
+  ] as const)('not %s', (_, target) => {
+    expect(decideRemoval(target, false)).toEqual(refused);
+  });
+
+  it('not someone outside the group, nor oneself', () => {
+    expect(decideRemoval(null, false)).toEqual(refused);
+    expect(decideRemoval({ role: 'member', status: 'active' }, true)).toEqual(
+      refused,
+    );
+  });
+});
+
+describe('decideBlock (#63)', () => {
+  const refused = { kind: 'error', error: 'NOT_BLOCKABLE' };
+
+  it('an admin blocks an active member or an applicant', () => {
+    expect(decideBlock({ role: 'member', status: 'active' }, false)).toEqual({
+      kind: 'ok',
+    });
+    expect(decideBlock({ role: 'member', status: 'pending' }, false)).toEqual({
+      kind: 'ok',
+    });
+  });
+
+  it('not another admin, someone blocked already, outside the group, or oneself', () => {
+    expect(decideBlock({ role: 'admin', status: 'active' }, false)).toEqual(
+      refused,
+    );
+    expect(decideBlock({ role: 'member', status: 'blocked' }, false)).toEqual(
+      refused,
+    );
+    expect(decideBlock(null, false)).toEqual(refused);
+    expect(decideBlock({ role: 'member', status: 'active' }, true)).toEqual(
+      refused,
+    );
+  });
+});
+
+describe('decideUnblock (#63)', () => {
+  it('only someone blocked', () => {
+    expect(decideUnblock({ role: 'member', status: 'blocked' })).toEqual({
+      kind: 'ok',
+    });
+    for (const target of [
+      { role: 'member', status: 'active' },
+      { role: 'member', status: 'pending' },
+      null,
+    ] as const) {
+      expect(decideUnblock(target)).toEqual({
+        kind: 'error',
+        error: 'NOT_BLOCKED',
+      });
+    }
   });
 });

@@ -1,9 +1,11 @@
 import { AccountRepository } from '@/modules/account/repositories/account.repository';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
+import { EventPreviewCardService } from '@/modules/event/services/event-preview-card.service';
 import { EventsService } from '@/modules/event/services/events.service';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { GroupsService } from '@/modules/group/services/groups.service';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { BetterAuth } from '@/shared/auth/providers/better-auth.provider';
 import {
   sessionFreshAgeSeconds,
@@ -57,6 +59,7 @@ const setup = () => {
       groups,
       notifications,
       mock<BetterAuth>(),
+      mock<PersonNameService>(),
     ),
   };
 };
@@ -134,7 +137,8 @@ describe('AccountService.delete (B-080, #64)', () => {
     await service.delete('u1', { password: 'Tajne123' }, request(), now);
 
     expect(groups.deactivateAndNotify).toHaveBeenCalledTimes(1);
-    expect(groups.deactivateAndNotify).toHaveBeenCalledWith('alone', now);
+    // the members hear of it, not the one deleting their account (#463)
+    expect(groups.deactivateAndNotify).toHaveBeenCalledWith('alone', now, 'u1');
   });
 
   // review #514: as „Deaktivovat skupinu“ (#505), and the person's own event
@@ -153,7 +157,7 @@ describe('AccountService.delete (B-080, #64)', () => {
         (id) => status[id] === 'published',
       );
       for (const id of cancelled) status[id] = 'cancelled';
-      return cancelled;
+      return { cancelled, requesters: [] };
     });
     const eventRepository = mock<EventRepository>();
     eventRepository.findUpcomingOrganized.mockImplementation(async () =>
@@ -182,10 +186,15 @@ describe('AccountService.delete (B-080, #64)', () => {
     repository.deleteAccount.mockResolvedValue([]);
     const service = new AccountService(
       repository,
-      new EventsService(eventRepository, notifications),
+      new EventsService(
+        eventRepository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      ),
       new GroupsService(groupRepository, notifications),
       notifications,
       mock<BetterAuth>(),
+      mock<PersonNameService>(),
     );
 
     await service.delete('u1', { password: 'Tajne123' }, request(), now);
@@ -194,8 +203,17 @@ describe('AccountService.delete (B-080, #64)', () => {
       .map(([notification]) => notification)
       .filter((notification) => notification.type === 'event-cancelled');
     expect(cancelledNotices).toEqual([
-      { type: 'event-cancelled', eventId: 'own-in-group' },
-      { type: 'event-cancelled', eventId: 'other-in-group' },
+      // cancelled with the group: its members get the group's e-mail instead (#463)
+      {
+        type: 'event-cancelled',
+        eventId: 'own-in-group',
+        deactivatedGroupId: 'g1',
+      },
+      {
+        type: 'event-cancelled',
+        eventId: 'other-in-group',
+        deactivatedGroupId: 'g1',
+      },
       { type: 'event-cancelled', eventId: 'own-elsewhere' },
     ]);
   });
@@ -210,6 +228,11 @@ describe('AccountService.delete (B-080, #64)', () => {
       type: 'participant-left',
       eventId: 'e7',
       participantId: 'u1',
+    });
+    // and their waitlists, as after leaving the event
+    expect(notifications.notify).toHaveBeenCalledWith({
+      type: 'place-freed',
+      eventId: 'e7',
     });
   });
 
@@ -273,12 +296,38 @@ describe('AccountService.summary and export (#64)', () => {
     ]);
     repository.countUpcomingOrganized.mockResolvedValue(2);
 
-    await expect(service.summary('u1', now)).resolves.toEqual({
+    await expect(service.summary('u1', request(), now)).resolves.toEqual({
       hasPassword: true,
       confirmationPhrase: 'smazat účet',
       groupsRunAlone: [{ id: 'g1', name: 'Běžci' }],
       upcomingOrganizedCount: 2,
+      needsReauthentication: false,
     });
+  });
+
+  it('says beforehand that a Google account signed in over freshAge ago must sign in again (QA-A246)', async () => {
+    const { repository, service } = setup();
+    repository.findAccount.mockResolvedValue({
+      email: 'jana@example.com',
+      hasPassword: false,
+    });
+    const dayAgo = new Date(now.getTime() - 86_400_000);
+    const hourAgo = new Date(now.getTime() - 3_600_000);
+
+    await expect(
+      service.summary('u1', request(dayAgo), now),
+    ).resolves.toMatchObject({ needsReauthentication: true });
+    await expect(
+      service.summary('u1', request(hourAgo), now),
+    ).resolves.toMatchObject({ needsReauthentication: false });
+  });
+
+  it('never asks a password account to sign in again: the password is the proof', async () => {
+    const { service } = setup();
+    const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
+    await expect(
+      service.summary('u1', request(weekAgo), now),
+    ).resolves.toMatchObject({ needsReauthentication: false });
   });
 
   it('exports nothing for a deleted account', async () => {

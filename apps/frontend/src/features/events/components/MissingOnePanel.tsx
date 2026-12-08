@@ -69,7 +69,7 @@ export function MissingOnePanel({ event, now }: { event: PublicEvent; now: Date 
           />
         ) : (
           <ActivityTile
-            icon={event.activity.category.icon}
+            activity={event.activity}
             className="absolute right-4 bottom-4"
           />
         )}
@@ -107,6 +107,7 @@ export function MissingOnePanel({ event, now }: { event: PublicEvent; now: Date 
         <CapacityBar
           variant="compact"
           approvedCount={event.approvedCount}
+          offAppCount={event.offAppCount}
           minParticipants={event.minParticipants}
           maxParticipants={event.maxParticipants}
           missingToMin={event.missingToMin}

@@ -3,6 +3,8 @@ import {
   VIEWER_ROLES,
   type ViewerRole,
 } from '@/modules/event/domain/event-viewer';
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
+import { toPerson } from '@/modules/person/domain/person-name';
 import { ApiProperty } from '@nestjs/swagger';
 
 class EventRatingDto {
@@ -54,14 +56,6 @@ class EventLocalityDto {
   name!: string;
 }
 
-class EventOrganizerDto {
-  @ApiProperty()
-  id!: string;
-
-  @ApiProperty()
-  name!: string;
-}
-
 class EventGroupDto {
   @ApiProperty()
   id!: string;
@@ -98,8 +92,12 @@ export class PublicEventResponseDto {
   @ApiProperty({ type: EventLocalityDto })
   locality!: EventLocalityDto;
 
-  @ApiProperty({ type: EventOrganizerDto })
-  organizer!: EventOrganizerDto;
+  @ApiProperty({
+    type: PersonResponseDto,
+    description:
+      'The founder: the nickname, the full name only to the close (#346)',
+  })
+  organizer!: PersonResponseDto;
 
   @ApiProperty({
     type: EventGroupDto,
@@ -125,10 +123,24 @@ export class PublicEventResponseDto {
   })
   approvalMode!: 'open' | 'approval';
 
-  @ApiProperty({ example: 2, description: 'Approved participations' })
+  @ApiProperty({
+    example: 2,
+    description: 'Approved participations – the people on the list',
+  })
   approvedCount!: number;
 
-  @ApiProperty({ example: 1, description: 'People still needed to reach min' })
+  @ApiProperty({
+    example: 0,
+    minimum: 0,
+    description:
+      'People going outside the app (#556), entered by the organizer; they count to min and max',
+  })
+  offAppCount!: number;
+
+  @ApiProperty({
+    example: 1,
+    description: 'People still needed to reach min, the off-app ones counted',
+  })
   missingToMin!: number;
 
   @ApiProperty({
@@ -142,8 +154,17 @@ export class PublicEventResponseDto {
   @ApiProperty()
   isFull!: boolean;
 
-  @ApiProperty()
+  @ApiProperty({
+    description:
+      'Topped (#69): published, topped until a moment ahead and not started yet. The card says „Topováno“; in a list with a place (localityId, radiusKm or bbox) and on the home page of a locality it comes first.',
+  })
   isPromoted!: boolean;
+
+  @ApiProperty({
+    description:
+      'Promoted to the signed-in viewer (#104): only in the interests and nearby sections of GET /home, for an event of their interests within 25 km of their home locality; the card says „Promováno“. Elsewhere false.',
+  })
+  isRecommended!: boolean;
 
   @ApiProperty({
     type: String,
@@ -187,6 +208,12 @@ export class PublicEventResponseDto {
   membersOnly!: boolean;
 
   @ApiProperty({
+    description:
+      'private: only through its link (B-020), never in the lists; Moje › Pořádám offers no topping or promotion then (review #599)',
+  })
+  isPrivate!: boolean;
+
+  @ApiProperty({
     enum: VIEWER_ROLES,
     nullable: true,
     description:
@@ -203,7 +230,14 @@ export class PublicEventResponseDto {
   })
   organizerRating!: EventRatingDto | null;
 
-  static fromDomain(event: PublicEvent): PublicEventResponseDto {
+  /**
+   * `close`: whose full name the viewer sees (#346, PersonNameService.closeTo); required, so
+   * no response names the organizer without deciding it.
+   */
+  static fromDomain(
+    event: PublicEvent,
+    close: ReadonlySet<string>,
+  ): PublicEventResponseDto {
     return {
       id: event.id,
       title: event.title,
@@ -220,22 +254,25 @@ export class PublicEventResponseDto {
         category: event.activity.category,
       },
       locality: event.locality,
-      organizer: event.organizer,
+      organizer: toPerson(event.organizer, close),
       group: event.group,
       minParticipants: event.minParticipants,
       maxParticipants: event.maxParticipants,
       approvalMode: event.approvalMode,
       approvedCount: event.capacity.approvedCount,
+      offAppCount: event.capacity.offAppCount,
       missingToMin: event.capacity.missingToMin,
       freeSpots: event.capacity.freeSpots,
       isFull: event.capacity.isFull,
       isPromoted: event.isPromoted,
+      isRecommended: event.isRecommended ?? false,
       summary: event.summary,
       distanceKm: event.distanceKm,
       rating: event.rating ?? null,
       organizerRating: event.organizerRating ?? null,
       imageKey: event.imageKey,
       membersOnly: event.membersOnly ?? false,
+      isPrivate: event.isPrivate ?? false,
       viewerRole: event.viewerRole ?? null,
     };
   }

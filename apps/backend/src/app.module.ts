@@ -11,6 +11,7 @@ import { GroupModule } from './modules/group/group.module';
 import { HomeModule } from './modules/home/home.module';
 import { ImageModule } from './modules/image/image.module';
 import { PartnerModule } from './modules/partner/partner.module';
+import { PremiumModule } from './modules/premium/premium.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { RatingModule } from './modules/rating/rating.module';
 import { ReportModule } from './modules/report/report.module';
@@ -38,6 +39,7 @@ const imports = [
   HomeModule,
   ImageModule,
   PartnerModule,
+  PremiumModule,
   ProfileModule,
   RatingModule,
   ReportModule,

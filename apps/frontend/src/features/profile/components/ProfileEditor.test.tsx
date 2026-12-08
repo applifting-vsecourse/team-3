@@ -103,7 +103,7 @@ const plzen: Locality = {
 }
 
 const initial: ProfileInput = {
-  name: "Jana Nová",
+  nickname: "Jana N.",
   bio: "",
   homeLocalityId: brno.id,
   interestIds: ["volleyball", "running", "hiking"],
@@ -146,7 +146,7 @@ function optional(overrides: Partial<NonNullable<ProfileEditorProps["onboarding"
 
 function controls() {
   return {
-    name: screen.getByRole("textbox", { name: "Jméno" }),
+    nickname: screen.getByRole("textbox", { name: "Přezdívka" }),
     bio: screen.getByRole("textbox", { name: "O mně" }),
     place: screen.getByRole("combobox", { name: "Domovská lokalita" }),
     interests: screen.getByRole("combobox", { name: "Zájmy" }),
@@ -166,30 +166,31 @@ function invalidPhoto() {
 }
 
 describe("the common profile editor", () => {
-  it("edits preferences, name and bio together during the optional step", async () => {
+  it("edits preferences, nickname and bio together during the optional step (#346)", async () => {
     const props = defaults({ onboarding: optional() })
     render(<ProfileEditor {...props} />)
     const user = userEvent.setup()
-    const { name, bio, place, interests, selected } = controls()
-    expect(name).toHaveValue(initial.name)
+    const { nickname, bio, place, interests, selected } = controls()
+    // the wizard offers the nickname, not the first name and surname
+    expect(screen.queryByRole("textbox", { name: "Jméno" })).toBeNull()
+    expect(screen.queryByRole("textbox", { name: "Příjmení" })).toBeNull()
+    expect(nickname).toHaveValue(initial.nickname)
     expect(place).toHaveValue(brno.id)
     expect(within(selected).getAllByRole("listitem")).toHaveLength(3)
     expect(bio).toHaveValue("")
 
-    await user.clear(name)
-    await user.type(name, "Eliška Nová")
+    await user.clear(nickname)
+    await user.type(nickname, "Eli")
     await user.selectOptions(place, plzen.id)
     await user.selectOptions(interests, "cycling")
     await user.click(screen.getByRole("button", { name: "Návrh bio" }))
-    expect(bio).toHaveValue(
-      "Jsem Eliška Nová a baví mě Volejbal, Běh, Turistika, Cyklistika. (Plzeň)",
-    )
+    expect(bio).toHaveValue("Jsem Eli a baví mě Volejbal, Běh, Turistika, Cyklistika. (Plzeň)")
 
     await user.click(screen.getByRole("button", { name: "Uložit a ukázat akce" }))
     expect(props.onSave).toHaveBeenCalledExactlyOnceWith(
       {
-        name: "Eliška Nová",
-        bio: "Jsem Eliška Nová a baví mě Volejbal, Běh, Turistika, Cyklistika. (Plzeň)",
+        nickname: "Eli",
+        bio: "Jsem Eli a baví mě Volejbal, Běh, Turistika, Cyklistika. (Plzeň)",
         homeLocalityId: plzen.id,
         interestIds: [...initial.interestIds, "cycling"],
       },
@@ -197,9 +198,9 @@ describe("the common profile editor", () => {
     )
   })
 
-  it("allows a generated legacy name to be carried over unchanged", async () => {
+  it("allows a nickname from before to be carried over unchanged", async () => {
     const props = defaults({
-      initial: { ...initial, name: "vylety123" },
+      initial: { ...initial, nickname: "92" },
       onboarding: optional(),
     })
     render(<ProfileEditor {...props} />)
@@ -207,15 +208,15 @@ describe("the common profile editor", () => {
     expect(props.onSave).toHaveBeenCalledExactlyOnceWith(props.initial, undefined)
   })
 
-  it("validates a changed name with the shared name policy", async () => {
+  it("validates a changed nickname with the shared nickname rule", async () => {
     const props = defaults({ onboarding: optional() })
     render(<ProfileEditor {...props} />)
     const user = userEvent.setup()
-    const { name } = controls()
-    await user.clear(name)
-    await user.type(name, "Test 42")
+    const { nickname } = controls()
+    await user.clear(nickname)
+    await user.type(nickname, "Test <3")
     await user.click(screen.getByRole("button", { name: "Uložit a ukázat akce" }))
-    expect(await screen.findByText(/do jména nepatří/i)).toBeVisible()
+    expect(await screen.findByText(/do přezdívky nepatří/i)).toBeVisible()
     expect(props.onSave).not.toHaveBeenCalled()
   })
 
@@ -270,21 +271,21 @@ describe("the common profile editor", () => {
     expect(within(controls().selected).queryByText("Volejbal")).toBeNull()
   })
 
-  it("restores the edited locality, interests and name when drafted in the same editor", async () => {
+  it("restores the edited locality, interests and nickname when drafted in the same editor", async () => {
     const onBack = vi.fn<(draft: ProfileDraft) => void>()
     const props = defaults({ onboarding: optional({ onBack }) })
     const view = render(<ProfileEditor {...props} />)
     const user = userEvent.setup()
-    const { name, place, interests } = controls()
-    await user.clear(name)
-    await user.type(name, "Lucie Horská")
+    const { nickname, place, interests } = controls()
+    await user.clear(nickname)
+    await user.type(nickname, "Lucka")
     await user.selectOptions(place, plzen.id)
     await user.selectOptions(interests, "tennis")
     await user.click(screen.getByRole("button", { name: "Zpět" }))
     const draft = onBack.mock.lastCall?.[0]
     if (!draft) throw new Error("Expected a profile draft")
     expect(draft.settings).toMatchObject({
-      name: "Lucie Horská",
+      nickname: "Lucka",
       homeLocalityId: plzen.id,
       interestIds: [...initial.interestIds, "tennis"],
     })
@@ -295,7 +296,7 @@ describe("the common profile editor", () => {
         draft={draft}
       />,
     )
-    expect(controls().name).toHaveValue("Lucie Horská")
+    expect(controls().nickname).toHaveValue("Lucka")
     expect(controls().place).toHaveValue(plzen.id)
     expect(within(controls().selected).getByText("Tenis")).toBeVisible()
   })
@@ -337,7 +338,7 @@ describe("the common profile editor", () => {
     fireEvent.submit(form)
     fireEvent.submit(form)
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
-    expect(controls().name).toBeDisabled()
+    expect(controls().nickname).toBeDisabled()
     expect(screen.getByRole("button", { name: "Teď ne" })).toBeDisabled()
     fireEvent.submit(form)
     expect(onSave).toHaveBeenCalledTimes(1)
@@ -358,6 +359,10 @@ describe("the common profile editor", () => {
     expect(await within(photoGroup).findByRole("alert")).toHaveTextContent("Zkus jiný soubor.")
     expect(controls().bio).toHaveValue("Ahoj, mám ráda běh.")
     expect(screen.getByRole("button", { name: "Uložit a ukázat akce" })).toBeEnabled()
+    // nothing saved: said at the button too, where the user is (QA-A195)
+    expect(
+      screen.getByText("Profil se neuložil, fotku nejde použít. Zkus jiný soubor."),
+    ).toHaveAttribute("role", "alert")
   })
 
   it("reuses the same fields in normal editing with nullable choices and dirty-only bio", async () => {
@@ -370,7 +375,7 @@ describe("the common profile editor", () => {
     await user.click(screen.getByRole("button", { name: "Vymazat lokalitu" }))
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
     expect(props.onSave).toHaveBeenCalledExactlyOnceWith(
-      { name: initial.name, homeLocalityId: null, interestIds: initial.interestIds },
+      { nickname: initial.nickname, homeLocalityId: null, interestIds: initial.interestIds },
       undefined,
     )
   })
@@ -410,7 +415,7 @@ describe("the common profile editor", () => {
       await user.click(screen.getByRole("button", { name: "Uložit změny" }))
       expect(props.onSave).toHaveBeenCalledExactlyOnceWith(
         {
-          name: initial.name,
+          nickname: initial.nickname,
           homeLocalityId: initial.homeLocalityId,
           interestIds: initial.interestIds,
           bioVisibility: "nobody",

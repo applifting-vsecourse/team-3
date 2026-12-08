@@ -48,7 +48,7 @@ const PASSWORD_FIELD_OF_ERROR: Record<string, "currentPassword" | "newPassword">
 const passwordFieldOfError = (error: unknown) =>
   error instanceof AuthRequestError && error.code ? PASSWORD_FIELD_OF_ERROR[error.code] : undefined
 
-/** Účet on /profil/upravit (Figma B-06, B-06d): password, then e-mail, one under the other. */
+/** Účet on Nastavení, under Přihlašovací údaje: password, then e-mail, one under the other. */
 export function AccountForms({ profile }: { profile: AccountProfile }) {
   return (
     <div className="flex flex-col gap-8">
@@ -60,7 +60,7 @@ export function AccountForms({ profile }: { profile: AccountProfile }) {
           id="password-heading"
           className="text-body font-semibold"
         >
-          Změna hesla
+          Heslo
         </h3>
         {profile.hasPassword ? (
           <ChangePasswordForm profile={profile} />
@@ -84,11 +84,8 @@ export function AccountForms({ profile }: { profile: AccountProfile }) {
           id="email-heading"
           className="text-body font-semibold"
         >
-          Změna e-mailu
+          E-mail
         </h3>
-        <p className="text-sm break-all text-muted-foreground">
-          Aktuální e-mail: <span className="text-foreground">{profile.email}</span>
-        </p>
         <ChangeEmailForm />
       </section>
     </div>
@@ -202,8 +199,10 @@ export function ChangePasswordForm({ profile }: { profile: AccountProfile }) {
             Heslo je změněné. Ostatní přihlášení jsou ukončená.
           </p>
         ) : null}
+        {/* outline like every button on Nastavení (Figma B-12d) */}
         <Button
           type="submit"
+          variant="outline"
           disabled={mutation.isPending || form.formState.isSubmitting}
         >
           {mutation.isPending ? "Měním heslo…" : "Změnit heslo"}
@@ -276,7 +275,7 @@ export function ChangeEmailForm() {
           variant="outline"
           disabled={mutation.isPending || form.formState.isSubmitting}
         >
-          {mutation.isPending ? "Odesílám…" : "Ověřit nový e-mail"}
+          {mutation.isPending ? "Odesílám…" : "Změnit e-mail"}
         </Button>
       </form>
     </Form>

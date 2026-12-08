@@ -28,7 +28,7 @@ export const NO_ONE_YET = "Zatím tu nikoho nemáš. Přátele si přidáš na j
 /** The page's empty friends (#474): the way on is under it, Najdi parťáka and the invite. */
 export const NO_FRIENDS_YET = "Zatím tu nikoho nemáš. Najdi parťáky z okolí, nebo pozvi kamaráda."
 export const INVITE_WARNING =
-  "Přátelé vidí, na které akce jdeš, tak odkaz posílej jen lidem, které znáš."
+  "Kdo se přes odkaz zaregistruje, pošle ti žádost o přátelství. Přijmi jen ty, které znáš – přátelé vidí, na které akce jdeš."
 
 /**
  * /profil/pratele „Lidé, které znám“ (Figma B-09, B-09a, B-09b and desktops, #307): the chips
@@ -66,7 +66,13 @@ export function FriendsPage({
       <PageBand
         title="Lidé, které znám"
         description="Přátelé a žádosti o přátelství."
-        back={{ to: ROUTES.profile, fallbackLabel: "Můj profil", label: "Můj profil" }}
+        // without history back to the tab Přátelé, where the page is reached from (N46)
+        back={{
+          to: ROUTES.profile,
+          search: { zalozka: "pratele" },
+          fallbackLabel: "Můj profil",
+          label: "Můj profil",
+        }}
         // a page under the profile: on a phone one bar with the arrow and the title (Header/Sub)
         isCompactOnMobile
       />

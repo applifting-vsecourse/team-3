@@ -16,9 +16,10 @@ type OnboardingInviteStepProps = {
 }
 
 /**
- * „{jméno} tě sem zve“ (#406, brief §4): after the onboarding is saved, only with a valid
- * invite, in the window of „Máš vybráno!“ (the band on top, the card below). „Přidat do
- * přátel“ is the default; „Teď ne“ (or Escape) goes on without it.
+ * „{jméno} tě sem zve“ (#406, brief §4): the onboarding's last step, only with a valid invite,
+ * in the window of „Máš vybráno!“ (the band on top, the card below). „Poslat žádost“ is the
+ * default (#554, PO 29. 11.): a friend request the inviter accepts or rejects, never friends at
+ * once. „Teď ne“ (or Escape) goes on without it; the inviter still hears who joined.
  */
 export function OnboardingInviteStep({
   inviter,
@@ -51,7 +52,7 @@ export function OnboardingInviteStep({
       >
         <div className="space-y-4 bg-hero p-5 text-on-hero sm:p-6">
           <PersonAvatar
-            name={inviter.name}
+            name={inviter.nickname}
             className="size-12"
           />
           <DialogTitle
@@ -62,11 +63,11 @@ export function OnboardingInviteStep({
               ref={title}
               tabIndex={-1}
             >
-              {inviter.name} tě sem zve
+              {inviter.nickname} tě sem zve
             </h2>
           </DialogTitle>
           <DialogDescription className="text-on-hero-muted">
-            Přidej se k přátelům a uvidíte navzájem, kam chodíte.
+            Pošli žádost o přátelství. Až ji přijme, uvidíte navzájem, kam chodíte.
           </DialogDescription>
         </div>
         <div className="space-y-4 bg-card p-5 sm:p-6">
@@ -78,23 +79,26 @@ export function OnboardingInviteStep({
               {error}
             </p>
           ) : null}
-          <Button
-            type="button"
-            className="min-h-11 whitespace-normal"
-            disabled={isSaving}
-            onClick={onAccept}
-          >
-            <UserPlus aria-hidden /> {isSaving ? "Přidávám…" : "Přidat do přátel"}
-          </Button>
-          <Button
-            type="button"
-            variant="link"
-            className="min-h-11 px-0"
-            disabled={isSaving}
-            onClick={onDecline}
-          >
-            Teď ne
-          </Button>
+          {/* the two answers side by side with a gap, stacked on a narrow phone */}
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-6">
+            <Button
+              type="button"
+              className="min-h-11 whitespace-normal"
+              disabled={isSaving}
+              onClick={onAccept}
+            >
+              <UserPlus aria-hidden /> {isSaving ? "Posílám…" : "Poslat žádost o přátelství"}
+            </Button>
+            <Button
+              type="button"
+              variant="link"
+              className="min-h-11 px-0"
+              disabled={isSaving}
+              onClick={onDecline}
+            >
+              Teď ne
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

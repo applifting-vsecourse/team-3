@@ -1,11 +1,15 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { eventOverWhere } from '@/modules/event/domain/event-over';
+import { notBlockedInGroupWhere } from '@/modules/event/repositories/blocked-group-where';
+import { Config } from '@/shared/config/config.service';
 import { mockDeep } from 'jest-mock-extended';
 import { UserRepository } from './user.repository';
 
 describe('public profile database predicates (#179)', () => {
   const prisma = mockDeep<PrismaService>();
-  const repository = new UserRepository(prisma);
+  const repository = new UserRepository(prisma, {
+    premiumEnabled: true,
+  } as Config);
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.user.findFirst.mockResolvedValue(null);
@@ -110,5 +114,43 @@ describe('public profile database predicates (#179)', () => {
     });
     expect(query.take).toBe(10);
     expect(query.select).not.toHaveProperty('participations');
+  });
+
+  it('visited events leave out a group that blocked the viewer, in the query (#63, review #610)', async () => {
+    prisma.event.findMany.mockResolvedValue([]);
+
+    const now = new Date('2026-11-06T12:00:00Z');
+    prisma.event.findMany.mockClear();
+    await repository.attendedEvents('person', now, 'jakub');
+    const query = prisma.event.findMany.mock.calls[0]![0]!;
+    expect(query.where).toMatchObject({
+      AND: [notBlockedInGroupWhere('jakub')],
+    });
+    expect(query.take).toBe(10);
+  });
+
+  it('eventsHiddenFrom: the events of a group that blocked the viewer, not their own (#63)', async () => {
+    prisma.event.findMany.mockClear();
+    prisma.event.findMany.mockResolvedValue([{ id: 'e1' }] as never);
+
+    await expect(
+      repository.eventsHiddenFrom('jakub', ['e1', 'e2']),
+    ).resolves.toEqual(new Set(['e1']));
+    expect(prisma.event.findMany.mock.calls[0]![0]).toEqual({
+      where: {
+        id: { in: ['e1', 'e2'] },
+        organizerUserId: { not: 'jakub' },
+        group: { members: { some: { userId: 'jakub', status: 'blocked' } } },
+      },
+      select: { id: true },
+    });
+  });
+
+  it('eventsHiddenFrom without events asks nothing', async () => {
+    prisma.event.findMany.mockClear();
+    await expect(repository.eventsHiddenFrom('jakub', [])).resolves.toEqual(
+      new Set(),
+    );
+    expect(prisma.event.findMany).not.toHaveBeenCalled();
   });
 });

@@ -1,3 +1,5 @@
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
+import { toPerson } from '@/modules/person/domain/person-name';
 import {
   EVENT_RATING_SHOWN_REFUSALS,
   EventRating,
@@ -142,8 +144,12 @@ export class RatedEventDto {
   activity!: RatedEventActivityDto;
   @ApiProperty({ type: RatedEventLocalityDto })
   locality!: RatedEventLocalityDto;
-  @ApiProperty({ type: RatedEventPersonDto, description: 'Who created it' })
-  organizer!: RatedEventPersonDto;
+  @ApiProperty({
+    type: PersonResponseDto,
+    description:
+      'Who created it: the nickname, the full name only to the close (#346)',
+  })
+  organizer!: PersonResponseDto;
   @ApiProperty({
     type: RatedEventPersonDto,
     nullable: true,
@@ -152,6 +158,12 @@ export class RatedEventDto {
   group!: RatedEventPersonDto | null;
   @ApiProperty({ description: 'Approved participants', example: 5 })
   approvedCount!: number;
+  @ApiProperty({
+    description:
+      'People who went outside the app (#556); they count to the minimum, nobody rates them',
+    example: 0,
+  })
+  offAppCount!: number;
   @ApiProperty({
     description:
       'How many were missing to the minimum; above 0 the event did not take place („Nekonalo se“)',
@@ -167,7 +179,10 @@ export class RatedEventDto {
   })
   imageKey!: string | null;
 
-  static fromDomain(event: RatedEvent): RatedEventDto {
+  static fromDomain(
+    event: RatedEvent,
+    close: ReadonlySet<string>,
+  ): RatedEventDto {
     return {
       id: event.id,
       title: event.title,
@@ -182,11 +197,12 @@ export class RatedEventDto {
         category: { ...event.activity.category },
       },
       locality: { ...event.locality },
-      organizer: { id: event.organizer.id, name: event.organizer.name },
+      organizer: toPerson(event.organizer, close),
       group: event.group
         ? { id: event.group.id, name: event.group.name }
         : null,
       approvedCount: event.approvedCount,
+      offAppCount: event.offAppCount,
       missingToMin: event.missingToMin,
       imageKey: event.imageKey,
     };
@@ -221,14 +237,13 @@ export class MyEventRatingResponseDto {
   })
   refusal!: EventRatingRefusal | null;
 
-  static fromDomain({
-    event,
-    rating,
-    ratableUntil,
-    refusal,
-  }: MyEventRating): MyEventRatingResponseDto {
+  /** `close`: whether the viewer sees the organizer's full name (#346). */
+  static fromDomain(
+    { event, rating, ratableUntil, refusal }: MyEventRating,
+    close: ReadonlySet<string>,
+  ): MyEventRatingResponseDto {
     return {
-      event: RatedEventDto.fromDomain(event),
+      event: RatedEventDto.fromDomain(event, close),
       rating: rating ? EventRatingDto.fromDomain(rating) : null,
       ratableUntil,
       refusal,

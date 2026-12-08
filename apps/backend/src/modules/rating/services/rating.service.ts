@@ -312,11 +312,12 @@ function toParticipantRatings(
     participants: participants
       // the organizer joined to their own event (Q12) doesn't rate themselves
       .filter((participant) => participant.id !== event.organizerUserId)
-      .map(({ id, name, rating }) => {
+      .map(({ id, name, nickname, rating }) => {
         const deleted = rating !== null && rating.deletedAt !== null;
         return {
           id,
           name,
+          nickname,
           // a rating a superadmin deleted is not shown; it can't be given again
           rating:
             rating && !deleted
@@ -341,5 +342,6 @@ function ratableState(event: RatableEvent): RatableEventState {
     endsAt: event.endsAt,
     minParticipants: event.minParticipants,
     approvedCount: event.approvedCount,
+    offAppCount: event.offAppCount,
   };
 }

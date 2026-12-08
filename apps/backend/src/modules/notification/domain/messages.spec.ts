@@ -2,8 +2,11 @@ import {
   composeAnnouncement,
   composeEventMessage,
   composeFriendMessage,
+  composeGroupDeactivatedMessage,
+  composeGroupMemberRemovedMessage,
   composeGroupRequestMessage,
   composeMessage,
+  composePromotionMessage,
   MessageContext,
 } from './messages';
 import { NotifiedEvent } from './notification';
@@ -16,6 +19,7 @@ const event: NotifiedEvent = {
   address: 'Herna Karlín, Křižíkova 52, Praha 8',
   cancelReason: null,
   approvedCount: 3,
+  offAppCount: 0,
   maxParticipants: 6,
   organizerId: 'u1',
   emailOnJoin: false,
@@ -96,7 +100,9 @@ describe('composeMessage', () => {
       context({ person: null }),
     );
 
-    expect(message.subject).toBe('Akce skrytá správcem: Deskovky ve středu');
+    expect(message.subject).toBe(
+      'Akce skrytá správou HobbyHubu: Deskovky ve středu',
+    );
     expect(message.email.quote).toEqual({
       label: 'Důvod',
       text: 'Podvodná akce',
@@ -143,6 +149,7 @@ describe('composeMessage', () => {
             },
           },
           place: null,
+          price: null,
         },
       },
       context({ person: null }),
@@ -167,7 +174,11 @@ describe('composeMessage', () => {
       to: 'Kavárna Louvre, Praha 1',
     };
     const placeOnly = composeMessage(
-      { type: 'event-changed', eventId: 'e1', change: { when: null, place } },
+      {
+        type: 'event-changed',
+        eventId: 'e1',
+        change: { when: null, place, price: null },
+      },
       context({ person: null }),
     );
     const both = composeMessage(
@@ -183,6 +194,7 @@ describe('composeMessage', () => {
             },
           },
           place,
+          price: null,
         },
       },
       context({ person: null }),
@@ -207,6 +219,65 @@ describe('composeMessage', () => {
     ]);
   });
 
+  // #543: those signed up pay it, so a new price is their news
+  it('a new price tells the new and the old one; free and not given say so', () => {
+    const priced = (
+      from: number | null,
+      to: number | null,
+    ): ReturnType<typeof composeMessage> =>
+      composeMessage(
+        {
+          type: 'event-changed',
+          eventId: 'e1',
+          change: { when: null, place: null, price: { from, to } },
+        },
+        context({ person: null }),
+      );
+
+    expect(priced(0, 150).email.paragraphs[0]).toBe(
+      'U akce „Deskovky ve středu“ se změnila cena.',
+    );
+    expect(priced(0, 150).email.details).toEqual([
+      { label: 'Cena', value: '150 Kč na osobu (dříve zdarma)' },
+    ]);
+    expect(priced(null, 1200).email.details).toEqual([
+      { label: 'Cena', value: '1\u00a0200 Kč na osobu (dříve neuvedena)' },
+    ]);
+    expect(priced(80, 0).email.details).toEqual([
+      { label: 'Cena', value: 'Zdarma (dříve 80 Kč na osobu)' },
+    ]);
+  });
+
+  it('time, place and price together: one verb by the first noun, all three listed', () => {
+    const message = composeMessage(
+      {
+        type: 'event-changed',
+        eventId: 'e1',
+        change: {
+          when: {
+            from: { startsAt: event.startsAt, endsAt: null },
+            to: {
+              startsAt: new Date('2026-11-12T17:00:00.000Z'),
+              endsAt: null,
+            },
+          },
+          place: { from: 'A', to: 'B' },
+          price: { from: 100, to: 120 },
+        },
+      },
+      context({ person: null }),
+    );
+
+    expect(message.email.paragraphs[0]).toBe(
+      'U akce „Deskovky ve středu“ se změnil termín, místo i cena.',
+    );
+    expect(message.email.details.map(({ label }) => label)).toEqual([
+      'Nový termín',
+      'Nové místo',
+      'Cena',
+    ]);
+  });
+
   it('a moved pin with the same address says the position changed', () => {
     const message = composeMessage(
       {
@@ -215,6 +286,7 @@ describe('composeMessage', () => {
         change: {
           when: null,
           place: { from: event.address, to: event.address },
+          price: null,
         },
       },
       context({ person: null }),
@@ -248,6 +320,43 @@ describe('composeMessage', () => {
     expect(message.email.action.url).toBe('https://hobbyhub.example/akce/e1');
   });
 
+  // PO-08 (#547): first come, first served – the e-mail promises no reserved place
+  it('a freed place tells whoever waits, says nothing is held and leads to the event', () => {
+    const message = composeMessage(
+      { type: 'place-freed', eventId: 'e1' },
+      context({ person: null }),
+    );
+
+    expect(message.subject).toBe('Uvolnilo se místo: Deskovky ve středu');
+    expect(message.email.preview).toBe(
+      'Na akci „Deskovky ve středu“ se uvolnilo místo.',
+    );
+    expect(message.email.paragraphs).toEqual([
+      'Na akci „Deskovky ve středu“, která bude st 11. 11. 2026 v 18:00, se uvolnilo místo. Čekáš na něj, tak ti dáváme vědět.',
+      'Místo dostane ten, kdo se přihlásí první – nikomu ho nedržíme.',
+    ]);
+    expect(message.email.action).toEqual({
+      label: 'Přihlásit se na akci',
+      url: 'https://hobbyhub.example/akce/e1',
+    });
+  });
+
+  it('a freed place on an event with approval asks for a request, the organizer decides (#455)', () => {
+    const message = composeMessage(
+      { type: 'place-freed', eventId: 'e1' },
+      context({ event: { ...event, approvalMode: 'approval' }, person: null }),
+    );
+
+    expect(message.email.paragraphs[1]).toBe(
+      'Pošli žádost o účast, rozhodne organizátor.',
+    );
+    expect(textOf(message)).not.toContain('první');
+    expect(message.email.action).toEqual({
+      label: 'Poslat žádost',
+      url: 'https://hobbyhub.example/akce/e1',
+    });
+  });
+
   it('a cancellation without a stored reason has no quote', () => {
     const message = composeMessage(
       { type: 'event-cancelled', eventId: 'e1' },
@@ -278,7 +387,7 @@ describe('composeMessage', () => {
     });
     expect(message.email.action).toEqual({
       label: 'Vyřídit žádost',
-      url: 'https://hobbyhub.example/akce/e1/sprava',
+      url: 'https://hobbyhub.example/akce/e1#zadosti',
     });
   });
 
@@ -311,9 +420,29 @@ describe('composeMessage', () => {
       label: 'Přihlášených',
       value: '3 z 6',
     });
-    expect(message.email.action.url).toBe(
-      'https://hobbyhub.example/akce/e1/sprava',
+    expect(message.email.action).toEqual({
+      label: 'Zobrazit účastníky',
+      url: 'https://hobbyhub.example/akce/e1#ucastnici',
+    });
+  });
+
+  it('the people off the app (#556) take places in the count, and the e-mail says how many', () => {
+    const message = composeMessage(
+      { type: 'participant-left', eventId: 'e1', participantId: 'u2' },
+      context({ event: { ...event, offAppCount: 2 } }),
     );
+    expect(message.email.details).toContainEqual({
+      label: 'Přihlášených',
+      value: '5 z 6, z toho 2 mimo aplikaci',
+    });
+    const noMax = composeMessage(
+      { type: 'participant-left', eventId: 'e1', participantId: 'u2' },
+      context({ event: { ...event, offAppCount: 2, maxParticipants: null } }),
+    );
+    expect(noMax.email.details).toContainEqual({
+      label: 'Přihlášených',
+      value: '5, z toho 2 mimo aplikaci',
+    });
   });
 
   it('every message links to the event, is Czech and says „ty“, and names no gender of the organizer', () => {
@@ -340,11 +469,16 @@ describe('composeMessage', () => {
         {
           type: 'event-changed',
           eventId: 'e1',
-          change: { when: null, place: { from: 'A', to: 'B' } },
+          change: {
+            when: null,
+            place: { from: 'A', to: 'B' },
+            price: null,
+          },
         },
         context(),
       ),
       composeMessage({ type: 'event-cancelled', eventId: 'e1' }, context()),
+      composeMessage({ type: 'place-freed', eventId: 'e1' }, context()),
       composeMessage(
         {
           type: 'request-received',
@@ -480,7 +614,7 @@ describe('composeFriendMessage (#307, #86)', () => {
         type: 'friend-invite-joined',
         fromId: 'u7',
         toId: 'u1',
-        befriended: false,
+        friendship: null,
       },
       petr,
       'https://hobbyhub.example/',
@@ -489,12 +623,96 @@ describe('composeFriendMessage (#307, #86)', () => {
     expect(message.email.paragraphs[0]).toBe(
       'Petr Malý je nově na HobbyHubu díky tvé pozvánce.',
     );
-    expect(message.email.paragraphs[2]).toContain('vytvoř nový odkaz');
+    // „Teď ne“: no request waits, so the e-mail doesn't talk about one
+    expect(message.email.paragraphs[2]).toBe(
+      'Neznáš toho člověka? V Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+    );
     expect(message.email.action).toEqual({
       label: 'Zobrazit profil',
       url: 'https://hobbyhub.example/uzivatele/u7',
     });
   });
+
+  it('joining with a request: one e-mail with the request, to the profile where it is decided (#554)', () => {
+    const message = composeFriendMessage(
+      {
+        type: 'friend-invite-joined',
+        fromId: 'u7',
+        toId: 'u1',
+        friendship: 'requested',
+      },
+      petr,
+      'https://hobbyhub.example/',
+    );
+    expect(message.subject).toBe(
+      'Petr Malý je na HobbyHubu díky tvé pozvánce a chce být v přátelích',
+    );
+    expect(message.email.paragraphs).toEqual([
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce a posílá ti žádost o přátelství.',
+      'Když žádost přijmeš, uvidíte navzájem, na které akce jdete.',
+      'Neznáš toho člověka? Žádost nepřijímej a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+    ]);
+    expect(message.email.action).toEqual({
+      label: 'Zobrazit žádost',
+      url: 'https://hobbyhub.example/uzivatele/u7',
+    });
+  });
+
+  it('the newcomer accepted the inviter’s own request: friends, and how to undo it (#554)', () => {
+    const message = composeFriendMessage(
+      {
+        type: 'friend-invite-joined',
+        fromId: 'u7',
+        toId: 'u1',
+        friendship: 'friends',
+      },
+      petr,
+      'https://hobbyhub.example/',
+    );
+    expect(message.email.paragraphs[0]).toBe(
+      'Petr Malý je nově na HobbyHubu díky tvé pozvánce. Jste přátelé.',
+    );
+    expect(message.email.paragraphs[2]).toBe(
+      'Neznáš toho člověka? Odeber tohoto člověka z přátel a v Můj profil › Pozvi kamaráda si vytvoř nový odkaz, starý tím přestane platit.',
+    );
+  });
+
+  // DESIGN.md › Copy: the app doesn't know the newcomer's gender (review #564)
+  it.each(['requested', 'friends', null] as const)(
+    'the invite e-mail names no gender of the newcomer (%s)',
+    (friendship) => {
+      const message = composeFriendMessage(
+        { type: 'friend-invite-joined', fromId: 'u7', toId: 'u1', friendship },
+        petr,
+        'https://hobbyhub.example/',
+      );
+      const text = [
+        message.subject,
+        message.email.preview,
+        message.email.heading,
+        ...message.email.paragraphs,
+      ].join(' ');
+      const words = text.split(/[^\p{L}]+/u);
+      for (const pronoun of [
+        'ho',
+        'něj',
+        'něho',
+        'jemu',
+        'mu',
+        'jeho',
+        'on',
+        'ona',
+        'jí',
+        'její',
+      ]) {
+        expect(words).not.toContain(pronoun);
+      }
+      // nor a past tense about them („se zaregistroval/a“, „poslal/a“)
+      expect(text).not.toMatch(
+        /(registroval|poslal|přijal|přidal|připojil)a?\b/u,
+      );
+    },
+  );
 });
 
 describe('composeGroupRequestMessage (#86)', () => {
@@ -577,5 +795,105 @@ describe('composeGroupRequestMessage (#86)', () => {
         'https://hobbyhub.example/skupiny/g1',
       );
     }
+  });
+});
+
+describe('composePromotionMessage (#104)', () => {
+  it('why it came, when and where, the weekly promise and the way to switch it off', () => {
+    const message = composePromotionMessage(
+      {
+        id: 'e1',
+        title: 'Volejbal na Ladronce',
+        startsAt: new Date('2026-12-05T16:00:00.000Z'),
+        address: 'Ladronka, Praha 6',
+      },
+      'Volejbal',
+      'https://hobbyhub.test',
+    );
+    expect(message.subject).toBe(
+      'Promovaná akce podle tvých zájmů kousek od tebe: Volejbal na Ladronce',
+    );
+    expect(message.email.preview).toBe(
+      'Promovaná akce podle tvých zájmů kousek od tebe: „Volejbal na Ladronce“, so 5. 12. v 17:00',
+    );
+    expect(message.email.paragraphs.join(' ')).toContain(
+      'nejvýš jednou za týden',
+    );
+    expect(message.email.details).toEqual([
+      { label: 'Termín', value: 'so 5. 12. 2026 v 17:00' },
+      { label: 'Místo', value: 'Ladronka, Praha 6' },
+    ]);
+    expect(message.email.action).toEqual({
+      label: 'Zobrazit akci',
+      url: 'https://hobbyhub.test/akce/e1',
+    });
+  });
+});
+
+describe('composeGroupMemberRemovedMessage (#63, Figma E-01 types 16 and 17)', () => {
+  const group = { id: 'g1', name: 'Florbal Praha 9' };
+  const of = (
+    outcome: 'removed' | 'blocked',
+  ): ReturnType<typeof composeGroupMemberRemovedMessage> =>
+    composeGroupMemberRemovedMessage(
+      { type: 'group-member-removed', groupId: 'g1', userId: 'u1', outcome },
+      group,
+      'https://hobbyhub.example/',
+    );
+
+  it('a removal: they may come back, so it leads to the group', () => {
+    const { subject, email } = of('removed');
+    expect(subject).toBe('Už nejsi ve skupině: Florbal Praha 9');
+    // the first line is the upozornění, word for word
+    expect(email.preview).toBe(
+      'Správa skupiny tě odebrala ze skupiny „Florbal Praha 9“.',
+    );
+    expect(email.paragraphs[1]).toContain(
+      'přihlášky na veřejné akce zůstávají',
+    );
+    expect(email.action).toEqual({
+      label: 'Stránka skupiny',
+      url: 'https://hobbyhub.example/skupiny/g1',
+    });
+  });
+
+  it('a block: no way back, so it leads to other groups', () => {
+    const { subject, email } = of('blocked');
+    expect(subject).toBe('Zablokování ve skupině: Florbal Praha 9');
+    expect(email.preview).toBe(
+      'Správa skupiny „Florbal Praha 9“ tě zablokovala. Akce skupiny už neuvidíš.',
+    );
+    expect(email.paragraphs[1]).toContain(
+      'nemůžeš přidat ani požádat o členství',
+    );
+    expect(email.action).toEqual({
+      label: 'Najít jinou skupinu',
+      url: 'https://hobbyhub.example/skupiny',
+    });
+  });
+});
+
+describe('composeGroupDeactivatedMessage (#463, Figma E-01 type 10)', () => {
+  it('says the group is no longer active and points to other groups', () => {
+    const message = composeGroupDeactivatedMessage(
+      { id: 'g1', name: 'Volejbal Pankrác' },
+      'https://hobbyhub.example/',
+    );
+    expect(message).toEqual({
+      subject: 'Skupina už není aktivní: Volejbal Pankrác',
+      email: {
+        preview: 'Skupina „Volejbal Pankrác“ už není aktivní.',
+        heading: 'Skupina už není aktivní',
+        paragraphs: [
+          'Skupina „Volejbal Pankrác“ je deaktivovaná. Její nadcházející akce se ruší, proběhlé zůstanou v historii.',
+        ],
+        details: [],
+        quote: null,
+        action: {
+          label: 'Najít jinou skupinu',
+          url: 'https://hobbyhub.example/skupiny',
+        },
+      },
+    });
   });
 });

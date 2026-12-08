@@ -1,5 +1,11 @@
 import type { Prisma } from '@/generated/prisma/client';
+import { missingToMinimum } from '@/modules/event/domain/capacity';
 import { eventOverWhere, isEventOver } from '@/modules/event/domain/event-over';
+import {
+  toPerson,
+  type Person,
+  type PersonNameRow,
+} from '@/modules/person/domain/person-name';
 import type { ProfileVisibility } from '@/modules/profile/domain/profile';
 import {
   organizerRatingSummary,
@@ -10,9 +16,9 @@ import {
 import { byCzechName } from '@/shared/text/czech-order';
 import { canSee, type ProfileViewer } from './profile-visibility';
 
-export type PublicPerson = { id: string; name: string };
-export type PublicUserRecord = PublicPerson & {
-  interests: { activity: PublicPerson }[];
+type Named = { id: string; name: string };
+export type PublicUserRecord = PersonNameRow & {
+  interests: { activity: Named }[];
   /** #64: shown only as `…Visibility` allows (`visibleDetails`) */
   bio: string | null;
   photoImageKey: string | null;
@@ -36,7 +42,7 @@ export type ReceivedRatingRecord = {
     id: string;
     title: string;
     visibility: string;
-    organizer: PublicPerson & {
+    organizer: PersonNameRow & {
       deletedAt: Date | null;
       blockedAt: Date | null;
     };
@@ -62,6 +68,7 @@ export type PublicEventRecord = EventBoundary & {
   locality: PublicPlace;
   activity: PublicActivity;
   minParticipants: number;
+  offAppCount: number;
   _count: { participations: number };
 };
 /** An event the person went to (#64): a public one of someone else's, with its ratings' event stars. */
@@ -73,7 +80,7 @@ export type PublicReceivedRating = {
   stars: number;
   comment: string | null;
   createdAt: Date;
-  author: PublicPerson | null;
+  author: Person | null;
   event: { id: string; title: string };
 };
 export type PublicOrganizedEvent = {
@@ -88,12 +95,14 @@ export type PublicOrganizedEvent = {
   locality: PublicPlace;
   activity: PublicActivity;
   approvedCount: number;
+  /** People who went outside the app (#556); they count to the minimum. */
+  offAppCount: number;
   /** Above 0 it didn't take place: the card says „Nekonalo se“, as its detail (review #323). */
   missingToMin: number;
   rating: RatingSummary;
 };
-export type PublicUserProfile = PublicPerson & {
-  interests: PublicPerson[];
+export type PublicUserProfile = Person & {
+  interests: Named[];
   participantSummary: RatingSummary;
   organizerSummary: RatingSummary;
   eventSummary: RatingSummary;
@@ -114,6 +123,8 @@ export function publicProfile(
   personalRows: PersonalRatingRecord[],
   eventRows: PublicEventRecord[],
   now: Date,
+  /** #346: whose full name the viewer sees (PersonNameService.closeTo); required, as in the DTOs */
+  close: ReadonlySet<string>,
 ): PublicUserProfile {
   const received = receivedRows.filter(
     (row) => row.deletedAt === null && visibleFinished(row.event, now),
@@ -132,8 +143,7 @@ export function publicProfile(
     eventRatings.set(row.event.id, stars);
   }
   return {
-    id: user.id,
-    name: user.name,
+    ...toPerson(user, close),
     // in Czech order, not the database's (#370)
     interests: byCzechName(
       user.interests.map(({ activity }) => ({
@@ -157,7 +167,7 @@ export function publicProfile(
         author:
           row.event.organizer.deletedAt || row.event.organizer.blockedAt
             ? null
-            : { id: row.event.organizer.id, name: row.event.organizer.name },
+            : toPerson(row.event.organizer, close),
         event: { id: row.event.id, title: row.event.title },
       })),
     organizedEvents: eventRows
@@ -202,10 +212,11 @@ function pastEventCard(
       },
     },
     approvedCount: event._count.participations,
-    missingToMin: Math.max(
-      0,
-      event.minParticipants - event._count.participations,
-    ),
+    offAppCount: event.offAppCount,
+    missingToMin: missingToMinimum(event.minParticipants, {
+      approvedCount: event._count.participations,
+      offAppCount: event.offAppCount,
+    }),
     rating: summarizeStars(eventStars),
   };
 }

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { HTTPError } from "@/lib/api-client"
 import { catalogKeys } from "@/lib/catalog/catalogQueryOptions"
+import { getRememberedLocality, rememberLocality } from "@/lib/catalog/rememberedLocality"
 
 import type { ProfileInput, SelfProfile } from "@/features/profile/api/profileSchemas"
 
@@ -29,6 +30,9 @@ const locality = { id: "prague", slug: "praha", name: "Praha", parentId: null, l
 const profile: SelfProfile = {
   id: "owner",
   name: "Jana Nová",
+  firstName: "Jana",
+  lastName: "Nová",
+  nickname: "Jana N.",
   email: "jana@example.com",
   emailVerified: true,
   hasPassword: true,
@@ -78,7 +82,9 @@ beforeEach(() => {
   save.mockImplementation((input: ProfileInput) =>
     Promise.resolve({
       ...profile,
-      name: input.name,
+      firstName: input.firstName ?? profile.firstName,
+      lastName: input.lastName ?? profile.lastName,
+      nickname: input.nickname,
       homeLocality: input.homeLocalityId ? locality : null,
       interests: input.interestIds.map((id) => ({ id, name: "Běh" })),
     }),
@@ -92,12 +98,37 @@ describe("profile editing (#178)", () => {
     await user.click(screen.getByRole("button", { name: "Vymazat lokalitu" }))
     await user.click(screen.getByRole("button", { name: "Odebrat zájem Běh" }))
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+    // #346: the first name and surname only when changed
     expect(save).toHaveBeenCalledWith({
-      name: "Jana Nová",
+      nickname: "Jana N.",
       homeLocalityId: null,
       interestIds: [],
     })
   })
+  it("a new home forgets an older pick in this browser, so the lists show it (QA-A236)", async () => {
+    const user = userEvent.setup()
+    rememberLocality("cele-cesko")
+    show({ ...profile, homeLocality: null })
+
+    await user.click(screen.getByRole("button", { name: "Vybrat Prahu" }))
+    await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+
+    await vi.waitFor(() => expect(getRememberedLocality()).toBeUndefined())
+  })
+
+  it("saving without a new home keeps the pick", async () => {
+    const user = userEvent.setup()
+    rememberLocality("brno")
+    show()
+
+    await user.click(screen.getByRole("button", { name: "Odebrat zájem Běh" }))
+    await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+
+    await vi.waitFor(() => expect(save).toHaveBeenCalled())
+    expect(getRememberedLocality()).toBe("brno")
+    rememberLocality(undefined)
+  })
+
   // PO 29. 11.: the switch saves on its own (PartnerVisibilitySwitch); a form save that carried
   // a stale copy would put back what the switch just changed
   it("never sends „Ukazovat mě v Najdi parťáka“ with Uložit změny", async () => {
@@ -118,7 +149,7 @@ describe("profile editing (#178)", () => {
     expect(screen.getByRole("button", { name: /Běh/, pressed: true })).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Uložit změny" }))
     expect(save).toHaveBeenCalledWith({
-      name: "Jana Nová",
+      nickname: "Jana N.",
       homeLocalityId: "prague",
       interestIds: ["running"],
     })
@@ -145,8 +176,50 @@ describe("profile editing (#178)", () => {
     expect(await screen.findByText(/do jména nepatří/)).toBeInTheDocument()
     expect(save).not.toHaveBeenCalled()
   })
+
+  // #346: the first name, surname and nickname, who sees which said under the nickname
+  it("edits the first name, surname and nickname", async () => {
+    const user = userEvent.setup()
+    show()
+    expect(screen.getByLabelText("Jméno")).toHaveValue("Jana")
+    expect(screen.getByLabelText("Příjmení")).toHaveValue("Nová")
+    const nickname = screen.getByLabelText("Přezdívka")
+    expect(nickname).toHaveValue("Jana N.")
+    expect(nickname).toHaveAccessibleDescription(/^Pod přezdívkou tě uvidí všichni\./)
+    await user.clear(screen.getByLabelText("Příjmení"))
+    await user.type(screen.getByLabelText("Příjmení"), "Nováková")
+    await user.clear(nickname)
+    await user.type(nickname, "Janča")
+    await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({ lastName: "Nováková", nickname: "Janča" }),
+    )
+    // the unchanged first name stays out
+    expect(save.mock.calls[0]?.[0]).not.toHaveProperty("firstName")
+  })
+
+  // review #601: accounts from before with a one-word name, and from Google, have no surname
+  it("an account without a surname still saves the rest, and sends no surname", async () => {
+    const user = userEvent.setup()
+    show({ ...profile, lastName: "" })
+    await user.click(screen.getByRole("button", { name: "Odebrat zájem Běh" }))
+    await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+    expect(save).toHaveBeenCalledOnce()
+    expect(save.mock.calls[0]?.[0]).not.toHaveProperty("lastName")
+  })
+
+  it("a surname emptied on purpose is refused", async () => {
+    const user = userEvent.setup()
+    show()
+    await user.clear(screen.getByLabelText("Příjmení"))
+    await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+    expect(await screen.findByText("Vyplň příjmení")).toBeInTheDocument()
+    expect(save).not.toHaveBeenCalled()
+  })
   it.each([
     ["INVALID_NAME", "Jméno", "Do jména nepatří znak „#“."],
+    ["INVALID_LAST_NAME", "Příjmení", "Příjmení může mít nejvýš 60 znaků."],
+    ["INVALID_NICKNAME", "Přezdívka", "Znak „<“ do přezdívky nepatří."],
     ["UNKNOWN_LOCALITY", "Domovská lokalita", "Vyber domovskou lokalitu ze seznamu."],
     [
       "HOME_LOCALITY_CHANGE_LIMIT",

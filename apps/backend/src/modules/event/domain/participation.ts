@@ -1,3 +1,5 @@
+import { wouldOverfill } from './capacity';
+
 /** Mirrors the Prisma enum, so the domain doesn't depend on the client. */
 export type ParticipationStatus =
   'pending' | 'approved' | 'rejected' | 'withdrawn' | 'removed';
@@ -22,6 +24,12 @@ export type JoinState = {
   maxParticipants: number | null;
   isOrganizer: boolean;
   /**
+   * An active admin of the event's group (#466): they manage the event as
+   * the organizer does, so they join it at once too, no request to
+   * themselves (QA-A085).
+   */
+  isGroupAdmin?: boolean;
+  /**
    * A members-only event and the user, not its organizer, has no active
    * membership in its group – read under the lock, so someone who has just
    * left can't take a place (#266).
@@ -30,6 +38,8 @@ export type JoinState = {
   /** The user's participation in this event, if any. */
   existingStatus: ParticipationStatus | null;
   approvedCount: number;
+  /** People going outside the app (#556): they take places too. */
+  offAppCount: number;
 };
 
 /**
@@ -84,15 +94,15 @@ export function decideJoin(state: JoinState, now: Date): JoinDecision {
     return { ok: false, refusal: 'PARTICIPATION_REFUSED' };
   }
   // a request takes no place, but a full event takes none either (B-031):
-  // the organizer couldn't approve it, and waiting lists are not in the MVP
-  if (
-    state.maxParticipants !== null &&
-    state.approvedCount >= state.maxParticipants
-  ) {
+  // the organizer couldn't approve it; a full event has a waitlist instead
+  // (PO-08); the people off the app (#556) fill it as well
+  if (wouldOverfill(state.maxParticipants, state, 1)) {
     return { ok: false, refusal: 'EVENT_FULL' };
   }
   const status =
-    state.isOrganizer || state.approvalMode === 'open' ? 'approved' : 'pending';
+    state.isOrganizer || state.isGroupAdmin || state.approvalMode === 'open'
+      ? 'approved'
+      : 'pending';
   return { ok: true, status };
 }
 
@@ -117,6 +127,8 @@ export type RequestsState = {
   /** Null: no maximum, never full. */
   maxParticipants: number | null;
   approvedCount: number;
+  /** People going outside the app (#556): they take places too. */
+  offAppCount: number;
   /** The participation of each user whose request is decided; null for none. */
   requestStatuses: (ParticipationStatus | null)[];
 };
@@ -142,10 +154,44 @@ export function decideRequests(
   }
   if (
     decision === 'approve' &&
-    state.maxParticipants !== null &&
-    state.approvedCount + state.requestStatuses.length > state.maxParticipants
+    wouldOverfill(state.maxParticipants, state, state.requestStatuses.length)
   ) {
     return { ok: false, refusal: 'EVENT_FULL' };
+  }
+  return { ok: true };
+}
+
+/** Why removing a participant was refused; the API answers 409 with the code. */
+export type RemovalRefusal =
+  'EVENT_CANCELLED' | 'EVENT_UNAVAILABLE' | 'EVENT_STARTED' | 'NOT_APPROVED';
+
+export type RemovalDecision =
+  { ok: true } | { ok: false; refusal: RemovalRefusal };
+
+/**
+ * Whether who manages the event may remove a participant (B-033, #60): only
+ * someone with a place (a waiting request is rejected instead), only while the
+ * event is on and before it starts, like leaving. The participation becomes
+ * `removed`, so they can't join again (`decideJoin`). The caller runs it under
+ * a lock on the event.
+ */
+export function decideRemove(
+  state: {
+    eventStatus: JoinState['eventStatus'];
+    startsAt: Date;
+    existingStatus: ParticipationStatus | null;
+  },
+  now: Date,
+): RemovalDecision {
+  if (state.eventStatus === 'cancelled') {
+    return { ok: false, refusal: 'EVENT_CANCELLED' };
+  }
+  if (state.eventStatus !== 'published') {
+    return { ok: false, refusal: 'EVENT_UNAVAILABLE' };
+  }
+  if (state.startsAt <= now) return { ok: false, refusal: 'EVENT_STARTED' };
+  if (state.existingStatus !== 'approved') {
+    return { ok: false, refusal: 'NOT_APPROVED' };
   }
   return { ok: true };
 }

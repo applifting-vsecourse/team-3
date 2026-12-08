@@ -21,7 +21,10 @@ const organizedByWhere = (userId: string): Prisma.EventWhereInput[] => [
  * sorting into tabs can be tested without a database (CI has none).
  * - `attending`: an approved place or a request still waiting, the user's own
  *   event too when they joined it (Q12); a waiting request only until the
- *   event starts, as it can't be decided after that (#465, review #506);
+ *   event starts, as it can't be decided after that (#465, review #506); and
+ *   an event the user waits for a place at (PO-08, #547) – not a
+ *   participation, so only here – also only until it starts: no one can join
+ *   a started event (EVENT_STARTED) and no place-freed comes then (review #550);
  * - `organizing`: the events the user created and the events of the groups
  *   they are an active admin of (B-055), as they manage those too;
  * - `groups` (Z mých skupin, #304): published events of the active groups the
@@ -42,6 +45,12 @@ const organizedByWhere = (userId: string): Prisma.EventWhereInput[] => [
  * Akce se nekonala“, no rating). `groups` lists only events that haven't
  * started – one can't join once it runs – and no cancelled ones (there is
  * nothing to go to). Hidden and deleted never.
+ * - `saved` (Uložené, PO-07 #546): the events the user bookmarked, past and
+ *   cancelled ones too, with their label (#80, decided 7. 12.: one finds a
+ *   bookmark again after the event, e.g. to go next time). A
+ *   members-only one only while the user may still see it (`canView` of the
+ *   detail: the organizer or an active member of the group), so leaving the
+ *   group takes it away too.
  */
 export const buildMyEventsWhere = (
   tab: MyEventsTab,
@@ -58,6 +67,21 @@ export const buildMyEventsWhere = (
             // PO 26. 11.: an event I ran without joining it left Pořádám once over and
             // showed nowhere; it is my history too, as in Pořádám
             ...organizedByWhere(userId),
+          ],
+        },
+      ],
+    };
+  }
+  if (tab === 'saved') {
+    return {
+      AND: [
+        { status: { in: ['published', 'cancelled'] } },
+        { savedBy: { some: { userId } } },
+        {
+          OR: [
+            { visibility: { not: 'members' } },
+            { organizerUserId: userId },
+            { group: { members: { some: { userId, status: 'active' } } } },
           ],
         },
       ],
@@ -83,6 +107,8 @@ export const buildMyEventsWhere = (
             none: { userId, status: { in: NO_NEW_REQUEST_STATUSES } },
           },
         },
+        // waiting for a place, it is under „Čekám na místo“ in attending, once (QA-A240)
+        { waitlist: { none: { userId } } },
       ],
     };
   }
@@ -98,6 +124,12 @@ export const buildMyEventsWhere = (
               {
                 startsAt: { gt: now },
                 participations: { some: { userId, status: 'pending' } },
+              },
+              // a cancelled event has no place to wait for, nor a started one (review #550)
+              {
+                status: 'published',
+                startsAt: { gt: now },
+                waitlist: { some: { userId } },
               },
             ],
           }

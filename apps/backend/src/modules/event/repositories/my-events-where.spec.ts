@@ -15,7 +15,7 @@ const UPCOMING_NOT_HIDDEN: Prisma.EventWhereInput = {
 };
 
 describe('buildMyEventsWhere', () => {
-  it('attending: events where the user has a place, or a waiting request until the event starts (#465)', () => {
+  it('attending: a place, a waiting request or a waitlist entry – the last two only until the event starts (#465, PO-08 #547)', () => {
     expect(buildMyEventsWhere('attending', 'u1', now)).toEqual({
       AND: [
         UPCOMING_NOT_HIDDEN,
@@ -26,10 +26,32 @@ describe('buildMyEventsWhere', () => {
               startsAt: { gt: now },
               participations: { some: { userId: 'u1', status: 'pending' } },
             },
+            {
+              status: 'published',
+              startsAt: { gt: now },
+              waitlist: { some: { userId: 'u1' } },
+            },
           ],
         },
       ],
     });
+  });
+
+  it('attending: a started event is no longer one to wait for a place at (review #550)', () => {
+    const where = buildMyEventsWhere('attending', 'u1', now) as {
+      AND: [unknown, { OR: Prisma.EventWhereInput[] }];
+    };
+    const waitBranch = where.AND[1].OR.find((branch) => 'waitlist' in branch);
+    expect(waitBranch).toMatchObject({
+      status: 'published',
+      startsAt: { gt: now },
+    });
+  });
+
+  it('past: waiting for a place is no history (PO-08)', () => {
+    expect(JSON.stringify(buildMyEventsWhere('past', 'u1', now))).not.toContain(
+      'waitlist',
+    );
   });
 
   it('organizing: events the user created, whether they joined them or not, and the events of groups they are an active admin of', () => {
@@ -87,7 +109,7 @@ describe('buildMyEventsWhere', () => {
 });
 
 describe('buildMyEventsWhere › groups (Z mých skupin, #304)', () => {
-  const [when, open, notOwn, mine, notGoing] = buildMyEventsWhere(
+  const [when, open, notOwn, mine, notGoing, notWaiting] = buildMyEventsWhere(
     'groups',
     'u1',
     now,
@@ -95,6 +117,10 @@ describe('buildMyEventsWhere › groups (Z mých skupin, #304)', () => {
 
   it('upcoming published events only: nothing to go to in a cancelled one', () => {
     expect(when).toEqual({ status: 'published', startsAt: { gt: now } });
+  });
+
+  it('not one I wait for a place on: that is under „Čekám na místo“ in attending (QA-A240)', () => {
+    expect(notWaiting).toEqual({ waitlist: { none: { userId: 'u1' } } });
   });
 
   it('public and members-only, never link-only', () => {
@@ -120,6 +146,26 @@ describe('buildMyEventsWhere › groups (Z mých skupin, #304)', () => {
       participations: {
         none: { userId: 'u1', status: { in: NO_NEW_REQUEST_STATUSES } },
       },
+    });
+  });
+
+  it('saved: bookmarked events, past and cancelled too (#80), members-only only while the user still sees them (PO-07, #546)', () => {
+    expect(buildMyEventsWhere('saved', 'u1', now)).toEqual({
+      AND: [
+        // past and cancelled stay with their label (#80, 7. 12.); hidden and deleted never
+        { status: { in: ['published', 'cancelled'] } },
+        { savedBy: { some: { userId: 'u1' } } },
+        {
+          OR: [
+            { visibility: { not: 'members' } },
+            { organizerUserId: 'u1' },
+            // as canView: any active member, the group's status doesn't count
+            {
+              group: { members: { some: { userId: 'u1', status: 'active' } } },
+            },
+          ],
+        },
+      ],
     });
   });
 });

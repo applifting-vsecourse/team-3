@@ -9,6 +9,12 @@ import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { ParticipationAction, type Viewer } from "@/features/events/components/ParticipationAction"
 import { anEventDetail } from "@/features/events/test/anEvent"
 
+/** „Jdu · … ▾“ › „Odhlásit se z akce“ (N40): opens the confirmation. */
+const openLeave = async () => {
+  await userEvent.click(screen.getByRole("button", { name: /^Jdu/ }))
+  await userEvent.click(screen.getByRole("menuitem", { name: "Odhlásit se z akce" }))
+}
+
 // the fixture starts Fri 23. 10. 2026 17:30 Prague time
 const before = new Date("2026-10-23T08:00:00.000Z")
 // the fixture starts at 15:30 UTC; an end after 16:00, when the tests say it has started
@@ -23,11 +29,16 @@ type RenderOptions = {
   isPending?: boolean
   now?: Date
   outsideGroup?: ReactNode
+  /** The organizer's next step, as the page builds it (#557). */
+  organizerAction?: ReactNode
 }
+
+/** Stands in for the page's OrganizerAction (#557). */
+const nextStep = <button type="button">Sdílet odkaz</button>
 
 const renderAction = async (event: Partial<EventDetail> = {}, options: RenderOptions = {}) => {
   // a missing viewer is Jakub; an explicit null is a visitor
-  const { viewer = jakub, isPending = false, now = before, outsideGroup } = options
+  const { viewer = jakub, isPending = false, now = before, outsideGroup, organizerAction } = options
   const myEventStars = "myEventStars" in options ? options.myEventStars : null
   const onJoin = vi.fn().mockResolvedValue(anEventDetail({ ...event, myParticipation: "approved" }))
   const onLeave = vi.fn().mockResolvedValue(undefined)
@@ -40,6 +51,7 @@ const renderAction = async (event: Partial<EventDetail> = {}, options: RenderOpt
       onJoin={onJoin}
       onLeave={onLeave}
       outsideGroup={outsideGroup}
+      organizerAction={organizerAction}
       myEventStars={myEventStars}
       now={now}
     />,
@@ -113,27 +125,37 @@ describe("ParticipationAction", () => {
     expect(onJoin).toHaveBeenCalledOnce()
   })
 
-  it("joined before: „Jdu“ and „Odhlásit se“, which asks before leaving", async () => {
+  it("joined before: „Jdu · koná se ▾“, whose menu leaves after asking (N40)", async () => {
     const { onLeave } = await renderAction({ myParticipation: "approved" })
 
     // PO 26. 11.: „Máš místo“ is a flash at joining, not a block hanging at the event
-    expect(screen.getByText("Jdu")).toBeInTheDocument()
     expect(screen.queryByText("Máš místo. Parta je o jednoho větší.")).not.toBeInTheDocument()
-    // no e-mail comes with a change yet: say where it shows
-    expect(screen.getByText("Změny akce uvidíš tady a v Mých akcích.")).toBeInTheDocument()
+    // one button, no second „Odhlásit se“ beside the state
+    expect(screen.getByRole("button", { name: "Jdu · koná se" })).toHaveAttribute(
+      "data-variant",
+      "outline",
+    )
+    expect(screen.queryByRole("button", { name: "Odhlásit se" })).not.toBeInTheDocument()
     // opening the page doesn't move the focus, only a change does
     expect(document.body).toHaveFocus()
-    await userEvent.click(screen.getByRole("button", { name: "Odhlásit se" }))
+    await openLeave()
     const dialog = screen.getByRole("dialog", { name: "Odhlásit se z akce?" })
     expect(onLeave).not.toHaveBeenCalled()
     await userEvent.click(within(dialog).getByRole("button", { name: "Odhlásit se" }))
     expect(onLeave).toHaveBeenCalledOnce()
   })
 
+  it("the menu says where you are: „Jdeš na akci“", async () => {
+    await renderAction({ myParticipation: "approved" })
+
+    await userEvent.click(screen.getByRole("button", { name: "Jdu · koná se" }))
+    expect(screen.getByRole("menu")).toHaveTextContent("Jdeš na akci")
+  })
+
   it("„Zpět“ in the dialog keeps the place", async () => {
     const { onLeave } = await renderAction({ myParticipation: "approved" })
 
-    await userEvent.click(screen.getByRole("button", { name: "Odhlásit se" }))
+    await openLeave()
     await userEvent.click(screen.getByRole("button", { name: "Zpět" }))
     expect(onLeave).not.toHaveBeenCalled()
   })
@@ -146,17 +168,26 @@ describe("ParticipationAction", () => {
     expect(screen.queryByRole("button", { name: "Přijdu" })).not.toBeInTheDocument()
   })
 
-  it("the organizer: „Spravovat akci“ is the primary action, „Přijdu“ outline beside it", async () => {
-    await renderAction({ canManage: true }, { viewer: organizer })
+  it("the organizer: the next step is the primary action, „Jdu taky“ outline beside it (#557, N39)", async () => {
+    await renderAction({ canManage: true }, { viewer: organizer, organizerAction: nextStep })
 
-    expect(screen.getByRole("link", { name: "Spravovat akci" })).toHaveAttribute(
-      "data-variant",
-      "default",
-    )
-    expect(screen.getByRole("button", { name: "Přijdu" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Jdu taky" })).toHaveAttribute(
       "data-variant",
       "outline",
     )
+    // the management is part of the detail now (PO 29. 11.): no click to another page
+    expect(screen.queryByRole("link", { name: "Spravovat akci" })).toBeNull()
+  })
+
+  it("the organizer without a next step: „Přijdu“ is the primary action itself (#557)", async () => {
+    await renderAction({ canManage: true }, { viewer: organizer })
+
+    expect(screen.getByRole("button", { name: "Přijdu" })).toHaveAttribute(
+      "data-variant",
+      "default",
+    )
+    expect(screen.queryByRole("link", { name: "Spravovat akci" })).toBeNull()
   })
 
   // #281 (review #278): not only in the toast after „Zveřejnit“
@@ -175,17 +206,14 @@ describe("ParticipationAction", () => {
     expect(screen.queryByRole("link", { name: "Moje akce › Pořádám" })).toBeNull()
   })
 
-  it("the organizer sees „Spravovat akci“ and next to it „Přijdu“, even with approval", async () => {
+  it("the organizer sees the next step and next to it „Jdu taky“, even with approval", async () => {
     const { onJoin } = await renderAction(
       { approvalMode: "approval", canManage: true },
-      { viewer: organizer },
+      { viewer: organizer, organizerAction: nextStep },
     )
 
-    expect(screen.getByRole("link", { name: "Spravovat akci" })).toHaveAttribute(
-      "href",
-      "/akce/e1/sprava",
-    )
-    await userEvent.click(screen.getByRole("button", { name: "Přijdu" }))
+    expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Jdu taky" }))
     expect(onJoin).toHaveBeenCalledOnce()
   })
 
@@ -222,6 +250,17 @@ describe("ParticipationAction", () => {
 
     const link = screen.getByRole("link", { name: "Přihlásit se na akci" })
     expect(link).toHaveAttribute("href", "/login?from=%2Fakce%2Fe1")
+  })
+
+  it("with approval a visitor is offered the request, not a place (QA-A007)", async () => {
+    await renderAction({ approvalMode: "approval" }, { viewer: null })
+
+    const link = screen.getByRole("link", { name: "Poslat žádost o účast" })
+    expect(link).toHaveAttribute("href", "/login?from=%2Fakce%2Fe1")
+    expect(
+      screen.getByText("Organizátor schvaluje účast. Po přihlášení tě vrátíme sem."),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Přihlásit se na akci" })).not.toBeInTheDocument()
   })
 
   it("with approval, „Poslat žádost“ asks first and then sends the request (A-05a, #53)", async () => {
@@ -347,7 +386,7 @@ describe("ParticipationAction", () => {
       "href",
       expect.stringContaining("/hodnoceni-ucastniku"),
     )
-    expect(screen.getByRole("link", { name: "Spravovat akci" })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Spravovat akci" })).toBeNull()
   })
 
   it("once over, it says when it was; how many came is in the panel above (Figma A-05h, #61)", async () => {
@@ -356,7 +395,7 @@ describe("ParticipationAction", () => {
       { viewer: null, now: new Date("2026-10-24T08:00:00.000Z") },
     )
 
-    expect(screen.getByText("Akce proběhla v pá 23. 10.")).toBeInTheDocument()
+    expect(screen.getByText("Akce proběhla v pátek 23. 10.")).toBeInTheDocument()
     expect(screen.queryByText(/Sešlo se/)).not.toBeInTheDocument()
     // a way on, not just a sentence about it (review #269)
     expect(screen.getByRole("link", { name: "Podobné akce najdeš v Akcích" })).toHaveAttribute(
@@ -488,7 +527,7 @@ describe("ParticipationAction", () => {
     await renderAction(event, { now: new Date("2026-11-06T23:00:00.000Z") })
     expect(screen.queryByRole("link", { name: "Ohodnotit akci" })).not.toBeInTheDocument()
     // the past event still says how it went
-    expect(screen.getByText("Akce proběhla v pá 23. 10.")).toBeInTheDocument()
+    expect(screen.getByText("Akce proběhla v pátek 23. 10.")).toBeInTheDocument()
   })
 
   it("over without its minimum, a participant has nothing to rate: it didn't take place", async () => {
@@ -511,7 +550,7 @@ describe("ParticipationAction", () => {
         { viewer: null, now: new Date("2026-10-24T08:00:00.000Z") },
       )
 
-      expect(screen.getByText("Akce se v pá 23. 10. nekonala")).toBeInTheDocument()
+      expect(screen.getByText("Akce se v pátek 23. 10. nekonala")).toBeInTheDocument()
       expect(screen.getByRole("alert")).not.toHaveTextContent(line)
       expect(screen.getByRole("alert")).not.toHaveTextContent(/Sešl/)
     },
@@ -530,10 +569,10 @@ describe("ParticipationAction", () => {
     ).toBeInTheDocument()
   })
 
-  it("leaving in progress: „Odhlásit se“ can't be sent twice", async () => {
+  it("leaving in progress: it can't be sent twice", async () => {
     await renderAction({ myParticipation: "approved" }, { isPending: true })
 
-    expect(screen.getByRole("button", { name: "Odhlásit se" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Jdu · koná se" })).toBeDisabled()
   })
 
   it("a removed participant is told the place is gone, not that a request was rejected", async () => {
@@ -588,20 +627,27 @@ describe("ParticipationAction", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
   })
 
-  it("the organizer still gets to the management page once the event is cancelled", async () => {
+  // review #538: Moje never lists one (GET /api/me/events, myEventSchema), and the detail neither
+  it("a deactivated event never says „Jdu · koná se“, even to who had a place", async () => {
+    await renderAction({ status: "hidden", myParticipation: "approved", missingToMin: 0 })
+
+    expect(screen.queryByText(/Jdu/)).not.toBeInTheDocument()
+  })
+
+  it("a cancelled event has nothing to do in the action, its lists are in the detail (#557)", async () => {
     await renderAction({ status: "cancelled", canManage: true }, { viewer: organizer })
 
-    expect(screen.getByRole("link", { name: "Spravovat akci" })).toBeInTheDocument()
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
     expect(screen.queryByRole("button")).not.toBeInTheDocument()
   })
 
-  it("…and once it has started", async () => {
+  it("once it has started, the action is the note, no link away (#557)", async () => {
     await renderAction(
       { canManage: true, endsAt: afterNow },
       { viewer: organizer, now: new Date("2026-10-23T16:00:00.000Z") },
     )
 
-    expect(screen.getByRole("link", { name: "Spravovat akci" })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Spravovat akci" })).toBeNull()
     expect(
       screen.getByText(
         /^Akce právě probíhá\. Účastníky ohodnotíš tady na detailu po skončení, od /,
@@ -609,16 +655,22 @@ describe("ParticipationAction", () => {
     ).toBeInTheDocument()
   })
 
-  it("an admin of the event's group gets to the management too, and joins like anyone (#70)", async () => {
+  it("an admin of the event's group gets the next step too, and joins as the organizer does (#70, QA-A085)", async () => {
     const { onJoin } = await renderAction(
       { approvalMode: "approval", canManage: true, group: { id: "g1", name: "Deskovkáři" } },
-      { viewer: jakub },
+      { viewer: jakub, organizerAction: nextStep },
     )
 
-    expect(screen.getByRole("link", { name: "Spravovat akci" })).toBeInTheDocument()
-    // not the organizer: with approval, they ask like anyone else
-    await userEvent.click(screen.getByRole("button", { name: "Poslat žádost" }))
-    expect(onJoin).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
+    // they decide the requests, so no request to themselves: „Jdu taky“ outline beside the step,
+    // as the organizer's (N39)
+    expect(screen.queryByRole("button", { name: "Poslat žádost" })).toBeNull()
+    const join = screen.getByRole("button", { name: "Jdu taky" })
+    expect(join).toHaveAttribute("data-variant", "outline")
+    await userEvent.click(join)
+    expect(onJoin).toHaveBeenCalledOnce()
+    // Moje akce › Pořádám is the organizer's own list, not theirs
+    expect(screen.queryByRole("link", { name: "Moje akce › Pořádám" })).toBeNull()
   })
 
   it("joining in progress: „Přijdu“ is disabled", async () => {
@@ -627,13 +679,11 @@ describe("ParticipationAction", () => {
     expect(screen.getByRole("button", { name: "Přijdu" })).toBeDisabled()
   })
 
-  it("once in, „Odhlásit se“ is quiet (ghost, not a bordered button)", async () => {
+  it("once in, leaving is a quiet menu item, never a button of its own", async () => {
     await renderAction({ approvalMode: "approval", myParticipation: "approved" })
 
-    expect(screen.getByRole("button", { name: "Odhlásit se" })).toHaveAttribute(
-      "data-variant",
-      "ghost",
-    )
+    await openLeave()
+    expect(screen.getByRole("dialog", { name: "Odhlásit se z akce?" })).toBeInTheDocument()
   })
 
   it("a full event points to similar events nearby, for a visitor too", async () => {
@@ -654,8 +704,77 @@ describe("ParticipationAction", () => {
   it("the organizer going to their own event isn't told where its changes show", async () => {
     await renderAction({ myParticipation: "approved" }, { viewer: organizer })
 
-    expect(screen.getByText("Jdu")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Jdu · koná se" })).toBeInTheDocument()
     expect(screen.queryByText(/Změny akce uvidíš/)).not.toBeInTheDocument()
+  })
+
+  describe("my place is not the event happening (PO-06, #533)", () => {
+    it("below the minimum: „Jdu · chybí 2 do minima“ and why to share it", async () => {
+      await renderAction({ myParticipation: "approved", approvedCount: 2, missingToMin: 2 })
+
+      // the page's bar lays these out: why to share on its line, the state after its share (#538)
+      expect(screen.getByRole("button", { name: "Jdu · chybí 2 do minima" })).toHaveAttribute(
+        "data-participation",
+        "leave",
+      )
+      expect(
+        screen.getByText("Chybí 2 lidi – pošli odkaz kamarádům.").closest("[data-participation]"),
+      ).toHaveAttribute("data-participation", "state")
+      // the next step stands in for where changes show, so the phone's bar stays short
+      expect(screen.queryByText(/Změny akce uvidíš/)).not.toBeInTheDocument()
+    })
+
+    it("right after joining an event still short, the flash asks to share too", async () => {
+      const request = aRequest()
+      await renderWithRouter(
+        <Page
+          event={{ approvedCount: 1, missingToMin: 3 }}
+          request={() => request.promise}
+          answer="approved"
+          numbersAfter={{ approvedCount: 2, missingToMin: 2 }}
+        />,
+      )
+
+      await userEvent.click(screen.getByRole("button", { name: "Přijdu" }))
+      await act(async () => {
+        request.resolve()
+        await request.promise
+      })
+
+      expect(await screen.findByText("Máš místo. Parta je o jednoho větší.")).toBeInTheDocument()
+      expect(screen.getByText("Chybí 2 lidi – pošli odkaz kamarádům.")).toBeInTheDocument()
+    })
+
+    // #556: the API's missingToMin counts the people outside the app too
+    it("people outside the app fill the minimum: „Jdu · koná se“, no nudge", async () => {
+      await renderAction({
+        myParticipation: "approved",
+        approvedCount: 2,
+        offAppCount: 2,
+        missingToMin: 0,
+      })
+
+      expect(screen.getByText("Jdu · koná se")).toBeInTheDocument()
+      expect(screen.queryByText(/pošli odkaz/)).not.toBeInTheDocument()
+    })
+
+    // the organizer signed up for their own event: their next step is the one „Sdílet odkaz“
+    it("who manages it gets their action, not the nudge beside it", async () => {
+      await renderAction(
+        { myParticipation: "approved", approvedCount: 2, missingToMin: 2, canManage: true },
+        { viewer: organizer, organizerAction: nextStep },
+      )
+
+      expect(screen.getByText("Jdu · chybí 2 do minima")).toBeInTheDocument()
+      expect(screen.queryByText(/pošli odkaz/)).not.toBeInTheDocument()
+      expect(screen.getAllByRole("button", { name: "Sdílet odkaz" })).toHaveLength(1)
+    })
+
+    it("a request is no place yet: no nudge", async () => {
+      await renderAction({ myParticipation: "pending", approvedCount: 2, missingToMin: 2 })
+
+      expect(screen.queryByText(/pošli odkaz/)).not.toBeInTheDocument()
+    })
   })
 
   describe("while the request is on its way (as „Zrušit akci?“)", () => {
@@ -836,12 +955,156 @@ describe("ParticipationAction", () => {
         />,
       )
 
-      await userEvent.click(screen.getByRole("button", { name: "Odhlásit se" }))
+      await openLeave()
       const dialog = screen.getByRole("dialog", { name: "Odhlásit se z akce?" })
       await userEvent.click(within(dialog).getByRole("button", { name: "Odhlásit se" }))
 
       await waitFor(() => expect(screen.getByRole("button", { name: "Přijdu" })).toHaveFocus())
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     })
+  })
+})
+
+// PO-08 (#547): a full event isn't a dead end
+describe("ParticipationAction: waiting for a place", () => {
+  const full = { isFull: true, freeSpots: 0, approvedCount: 12 }
+
+  const renderWaitlist = async (event: Partial<EventDetail>, viewer: Viewer | null = jakub) => {
+    const waitlist = {
+      isPending: false,
+      onJoin: vi.fn().mockResolvedValue(undefined),
+      onLeave: vi.fn().mockResolvedValue(undefined),
+    }
+    await renderWithRouter(
+      <ParticipationAction
+        event={anEventDetail(event)}
+        viewer={viewer}
+        signInFrom="/akce/e1"
+        isPending={false}
+        onJoin={vi.fn()}
+        onLeave={vi.fn()}
+        waitlist={waitlist}
+        myEventStars={null}
+        now={before}
+      />,
+    )
+    return waitlist
+  }
+
+  it("a full event offers „Čekat na místo“ instead of a disabled „Plno“, similar events stay", async () => {
+    const waitlist = await renderWaitlist(full)
+
+    expect(screen.queryByRole("button", { name: "Plno" })).not.toBeInTheDocument()
+    expect(screen.getByText("Akce je plná. Až se místo uvolní, dáme ti vědět.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Podobné akce v okolí" })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Čekat na místo" }))
+    expect(waitlist.onJoin).toHaveBeenCalledTimes(1)
+  })
+
+  it("with approval too: waiting comes before the request", async () => {
+    await renderWaitlist({ ...full, approvalMode: "approval" })
+
+    expect(screen.getByRole("button", { name: "Čekat na místo" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Poslat žádost" })).not.toBeInTheDocument()
+  })
+
+  it("waiting: „Čekám na místo“, first come first served, and the way out", async () => {
+    const waitlist = await renderWaitlist({ ...full, isOnWaitlist: true })
+
+    expect(screen.getByText("Čekám na místo")).toBeInTheDocument()
+    expect(
+      screen.getByText("Až se místo uvolní, dáme ti vědět. Dostane ho, kdo se přihlásí první."),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Nečekat na místo" }))
+    expect(waitlist.onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it("after „Čekat na místo“ the focus goes to the new state, not to the page", async () => {
+    function Page() {
+      const [detail, setDetail] = useState(() => anEventDetail(full))
+      return (
+        <ParticipationAction
+          event={detail}
+          viewer={jakub}
+          signInFrom="/akce/e1"
+          isPending={false}
+          onJoin={vi.fn()}
+          onLeave={vi.fn()}
+          waitlist={{
+            isPending: false,
+            onJoin: () => {
+              setDetail({ ...detail, isOnWaitlist: true })
+              return Promise.resolve()
+            },
+            onLeave: vi.fn(),
+          }}
+          myEventStars={null}
+          now={before}
+        />
+      )
+    }
+    await renderWithRouter(<Page />)
+
+    await userEvent.click(screen.getByRole("button", { name: "Čekat na místo" }))
+
+    await waitFor(() => expect(screen.getByText("Čekám na místo").closest("p")).toHaveFocus())
+  })
+
+  it("the place waited for is free: „Přijdu“ takes it, or let go of the waiting", async () => {
+    const waitlist = await renderWaitlist({ isOnWaitlist: true })
+
+    expect(screen.getByRole("button", { name: "Přijdu" })).toBeInTheDocument()
+    // review #550: why „Přijdu“ is suddenly there
+    expect(
+      screen.getByText("Uvolnilo se místo. Dostane ho, kdo se přihlásí první."),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Nečekat na místo" }))
+    expect(waitlist.onLeave).toHaveBeenCalledTimes(1)
+  })
+
+  it("with approval nobody gets the place by being first: the request, the organizer decides (#455)", async () => {
+    await renderWaitlist({ ...full, approvalMode: "approval", isOnWaitlist: true })
+    expect(
+      screen.getByText(
+        "Až se místo uvolní, dáme ti vědět. Pak pošleš žádost a rozhodne organizátor.",
+      ),
+    ).toBeInTheDocument()
+    cleanup()
+
+    await renderWaitlist({ approvalMode: "approval", isOnWaitlist: true })
+    expect(
+      screen.getByText("Uvolnilo se místo. Pošli žádost, rozhodne organizátor."),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/přihlásí první/)).not.toBeInTheDocument()
+  })
+
+  it("not waiting: a free place says nothing about a freed one", async () => {
+    await renderWaitlist({ isOnWaitlist: false })
+
+    expect(screen.queryByText(/Uvolnilo se místo/)).not.toBeInTheDocument()
+  })
+
+  it("who manages the event raises the maximum instead: just „Plno“", async () => {
+    await renderWaitlist({ ...full, canManage: true }, organizer)
+
+    expect(screen.getByRole("button", { name: "Plno" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()
+  })
+
+  it("a visitor still sees „Plno“ and the sign-in, not a waitlist they can't join", async () => {
+    await renderWaitlist(full, null)
+
+    expect(screen.getByRole("button", { name: "Plno" })).toBeDisabled()
+    expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()
+  })
+
+  it("a place or a request wins over the waiting", async () => {
+    await renderWaitlist({ ...full, myParticipation: "approved", isOnWaitlist: false })
+
+    expect(screen.getByRole("button", { name: /^Jdu/ })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /na místo/ })).not.toBeInTheDocument()
   })
 })

@@ -86,8 +86,7 @@
 @theme {
   /* the narrowest phones: the section band drops its corner motif under 360 px (#298) */
   --breakpoint-xs: 22.5rem;
-  /* the tab strip on the band's bottom edge (BandTabsItem is this tall): PageBand's motifs end
-     this far above the band's edge, so no tab runs over them (#298) */
+  /* the tab strip on the band's bottom edge (BandTabsItem is this tall, #298) */
   --spacing-band-tabs: 3rem;
   --text-body: 0.9375rem;
   --text-body--line-height: 1.375rem;
@@ -375,8 +374,14 @@
      overflow and pads the body by the scrollbar's width so nothing moves. With html scrolling
      itself the scrollbar stays, so that padding would only narrow the page and move the header
      by half a scrollbar (review #320) — it is taken back. Wheel and touch stay blocked, but on a
-     long page dragging the scrollbar or the keyboard can still scroll the page under the dialog. */
+     long page dragging the scrollbar or the keyboard can still scroll the page under the dialog.
+     Its overflow: hidden is taken back too (#575): with html's own overflow set, the body's
+     isn't passed on to the viewport, so the body became a scroll container of its own — the
+     sticky header stuck to it instead of the page and jumped to the top of the page, off screen,
+     the moment the avatar menu opened further down (the menu with it). It never stopped the
+     page scrolling anyway: html scrolls, not the body. stickyHeader.test.ts holds this. */
   html body[data-scroll-locked] {
+    overflow: visible !important;
     margin-right: 0 !important;
   }
   body {

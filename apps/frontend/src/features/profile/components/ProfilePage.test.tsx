@@ -15,6 +15,9 @@ vi.mock("@/lib/api-client", () => ({ api }))
 const profile: SelfProfile = {
   id: "owner",
   name: "Jana Nová",
+  firstName: "Jana",
+  lastName: "Nová",
+  nickname: "Jana N.",
   email: "jana@example.com",
   emailVerified: true,
   hasPassword: true,
@@ -59,33 +62,43 @@ beforeEach(() => {
   api.get.mockReset()
 })
 
-describe("/profil overview (#178, #367, Figma B-05)", () => {
-  it("shows who I am, the way to editing and my ratings — what I do is in Moje (#367)", async () => {
+const openRatings = async () => {
+  await userEvent.setup().click(await screen.findByRole("tab", { name: "Hodnocení" }))
+}
+
+describe("/profil overview (#178, #367, Figma B-05, N46)", () => {
+  it("shows who I am in the band, the tabs on its edge and O mně first — what I do is in Moje (#367)", async () => {
     respond({ ...empty, participantSummary: { average: 4.5, count: 6 } })
     await show()
 
-    const name = await screen.findByRole("heading", { level: 1, name: "Jana Nová" })
+    const name = await screen.findByRole("heading", { level: 1, name: "Jana N." })
     // who I am sits in the dark band (DESIGN.md › Layout); the avatar is decoration
     expect(name.closest(".on-hero")).not.toBeNull()
+    // #346: the nickname as others see it, the full name and the locality under it
+    expect(screen.getByText("Jana Nová · Praha 7").closest(".on-hero")).not.toBeNull()
     expect(screen.getByText("JN").closest("[aria-hidden='true']")).not.toBeNull()
-    // which role the stars are for, as the public profile says it (#528)
-    expect(
-      screen.getByText(
-        "Praha 7 · Jako účastník ★ 4,5 (6 hodnocení) · Jako organizátor zatím bez hodnocení",
-      ),
-    ).toBeInTheDocument()
-    expect(within(screen.getByRole("list", { name: "Zájmy" })).getByText("Běh")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Upravit profil" })).toHaveAttribute(
       "href",
       "/profil/upravit",
     )
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Moje hodnocení",
-    ])
+    const tabs = screen.getByRole("tablist", { name: "Můj profil" })
+    expect(tabs.closest(".on-hero")).not.toBeNull()
+    expect(
+      within(tabs)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(["O mně", "Přátelé", "Hodnocení"])
+    expect(screen.getByRole("tab", { name: "O mně" })).toHaveAttribute("aria-selected", "true")
+    // the interests are in O mně now, not in the band
+    expect(
+      within(screen.getByRole("list", { name: "Koníčky" })).getByText("Běh"),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("list", { name: "Koníčky" }).closest(".on-hero")).toBeNull()
     // one highlighted keyword per section heading (DESIGN.md › Type)
     expect(
-      screen.getByRole("heading", { level: 2 }).querySelector(".highlight-keyword")?.textContent,
-    ).toBe("hodnocení")
+      screen.getByRole("heading", { level: 2, name: "O mně" }).querySelector(".highlight-keyword")
+        ?.textContent,
+    ).toBe("mně")
     // only the profile and the ratings are asked for: no events, no groups
     expect(api.get.mock.calls.map(([path]) => String(path)).sort()).toEqual([
       "me/profile",
@@ -93,7 +106,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     ])
   })
 
-  it("the people I know come first, before my ratings (#307)", async () => {
+  it("the tab Přátelé holds the people I know, with their count (#307)", async () => {
     respond(empty)
     await renderWithRouter(
       <QueryClientProvider
@@ -101,6 +114,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
       >
         <ProfilePage
           viewerId="owner"
+          friendsCount={14}
           peopleContent={
             <section aria-label="Lidé, které znám">
               <h2>Lidé, které znám</h2>
@@ -110,19 +124,37 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
       </QueryClientProvider>,
     )
 
-    await screen.findByRole("heading", { level: 1, name: "Jana Nová" })
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Lidé, které znám",
-      "Moje hodnocení",
-    ])
+    const friends = await screen.findByRole("tab", { name: "Přátelé 14" })
+    expect(screen.queryByRole("heading", { name: "Lidé, které znám" })).not.toBeInTheDocument()
+    await userEvent.setup().click(friends)
+    expect(screen.getByRole("heading", { level: 2, name: "Lidé, které znám" })).toBeInTheDocument()
+  })
+
+  it("a tab from the URL opens it, and a change goes back to the route", async () => {
+    respond(empty)
+    const onTabChange = vi.fn()
+    await renderWithRouter(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <ProfilePage
+          viewerId="owner"
+          tab="hodnoceni"
+          onTabChange={onTabChange}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Moje hodnocení" })).toBeVisible()
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Přátelé" }))
+    expect(onTabChange).toHaveBeenCalledWith("pratele")
   })
 
   it("says there is no rating yet", async () => {
     respond(empty)
     await show()
+    await openRatings()
 
-    await screen.findByRole("heading", { level: 1, name: "Jana Nová" })
-    expect(screen.getByText("Praha 7 · Zatím bez hodnocení")).toBeInTheDocument()
     expect(within(section("Jako účastník")).getByText("zatím bez hodnocení")).toBeInTheDocument()
     expect(within(section("Jako organizátor")).getByText("zatím bez hodnocení")).toBeInTheDocument()
   })
@@ -137,12 +169,14 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
           comment: "Spolehlivě dorazí.",
           createdAt: new Date("2026-10-30T10:00:00Z"),
           event: { id: "p1", title: "Florbal" },
-          author: { id: "org", name: "Petr" },
+          author: { id: "org", nickname: "Petr", fullName: null },
+          isAuthorDeleted: false,
         },
       ],
       participantSummary: { average: 4.5, count: 6 },
     })
     await show()
+    await openRatings()
 
     const asParticipant = await screen.findByRole("region", { name: "Jako účastník" })
     expect(within(asParticipant).getByText("★ 4,5 (6 hodnocení)")).toBeInTheDocument()
@@ -157,6 +191,61 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     expect(within(asParticipant).getByText("Zobrazeno 1 z 6")).toBeInTheDocument()
   })
 
+  it("an author who deleted the account is „Smazaný uživatel“, as the account module promises (review #697)", async () => {
+    respond({
+      ...empty,
+      participantRatings: [
+        {
+          id: "r1",
+          stars: 4,
+          comment: "Díky.",
+          createdAt: new Date("2026-10-30T10:00:00Z"),
+          event: { id: "p1", title: "Florbal" },
+          author: null,
+          isAuthorDeleted: true,
+        },
+      ],
+      participantSummary: { average: 4, count: 1 },
+    })
+    await show()
+    await openRatings()
+
+    const asParticipant = await screen.findByRole("region", { name: "Jako účastník" })
+    expect(within(asParticipant).getByText("Smazaný uživatel")).toBeInTheDocument()
+    expect(within(asParticipant).queryByRole("link", { name: "Smazaný uživatel" })).toBeNull()
+  })
+
+  it("an author whose account is gone is named by the role, not a link to a 404 profile (QA-A135)", async () => {
+    const gone = {
+      stars: 4,
+      comment: "Díky.",
+      createdAt: new Date("2026-10-30T10:00:00Z"),
+      event: { id: "p1", title: "Florbal" },
+      author: null,
+      isAuthorDeleted: false,
+    }
+    respond({
+      ...empty,
+      participantRatings: [{ ...gone, id: "r1" }],
+      organizerRatings: [{ ...gone, id: "r2" }],
+      participantSummary: { average: 4, count: 1 },
+      organizerSummary: { average: 4, count: 1 },
+    })
+    await show()
+    await openRatings()
+
+    const asParticipant = await screen.findByRole("region", { name: "Jako účastník" })
+    expect(within(asParticipant).getByText("Organizátor")).toBeInTheDocument()
+    const asOrganizer = screen.getByRole("region", { name: "Jako organizátor" })
+    expect(within(asOrganizer).getByText("Účastník")).toBeInTheDocument()
+    // only the event is a link in either row
+    expect(
+      within(asParticipant)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Florbal"])
+  })
+
   // #370: „Zobrazeno 3 z 7“ had no way to the rest
   const rating = (n: number) => ({
     id: `r${n}`,
@@ -164,7 +253,8 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     comment: null,
     createdAt: new Date("2026-10-30T10:00:00Z"),
     event: { id: `e${n}`, title: `Akce ${n}` },
-    author: { id: "org", name: "Petr" },
+    author: { id: "org", nickname: "Petr", fullName: null },
+    isAuthorDeleted: false,
   })
 
   it("shows the latest three ratings and the rest on „Zobrazit další“, a toggle", async () => {
@@ -174,6 +264,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
       participantSummary: { average: 4, count: 5 },
     })
     await show()
+    await openRatings()
     const user = userEvent.setup()
 
     const asParticipant = await screen.findByRole("region", { name: "Jako účastník" })
@@ -198,6 +289,7 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
       participantSummary: { average: 4, count: 70 },
     })
     await show()
+    await openRatings()
 
     const asParticipant = await screen.findByRole("region", { name: "Jako účastník" })
     await userEvent
@@ -214,6 +306,6 @@ describe("/profil overview (#178, #367, Figma B-05)", () => {
     expect(alert).toHaveTextContent("Údaje se nepodařilo načíst.")
     respond(empty)
     await userEvent.setup().click(within(alert).getByRole("button", { name: "Zkusit znovu" }))
-    expect(await screen.findByRole("heading", { level: 1, name: "Jana Nová" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { level: 1, name: "Jana N." })).toBeInTheDocument()
   })
 })

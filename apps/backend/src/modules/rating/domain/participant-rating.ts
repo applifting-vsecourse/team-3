@@ -1,3 +1,4 @@
+import { missingToMinimum } from '@/modules/event/domain/capacity';
 import { isEventOver } from '@/modules/event/domain/event-over';
 import { isWithinRatingWindow } from './rating-window';
 
@@ -23,9 +24,13 @@ export type RatableEventState = {
   eventStatus: 'published' | 'cancelled' | 'hidden' | 'deleted';
   startsAt: Date;
   endsAt: Date | null;
-  /** Its minimum, and how many were approved: below the minimum it didn't take place. */
+  /**
+   * Its minimum, and how many went – approved in the app and off it (#556):
+   * below the minimum it didn't take place.
+   */
   minParticipants: number;
   approvedCount: number;
+  offAppCount: number;
 };
 
 export type ParticipantRatingState = RatableEventState & {
@@ -65,7 +70,9 @@ export function eventNotRatable(
 ): EventNotRatable | null {
   if (event.eventStatus !== 'published') return 'EVENT_NOT_PUBLISHED';
   if (!isEventOver(event, now)) return 'EVENT_NOT_ENDED';
-  if (event.approvedCount < event.minParticipants) return 'EVENT_NOT_HELD';
+  if (missingToMinimum(event.minParticipants, event) > 0) {
+    return 'EVENT_NOT_HELD';
+  }
   if (!isWithinRatingWindow(event, now)) return 'RATING_WINDOW_CLOSED';
   return null;
 }
@@ -158,7 +165,9 @@ export type GivenParticipantRating = {
  */
 export type RatedParticipant = {
   id: string;
+  /** #346: the full name; the organizer who rates gets it (an approved participant is close) */
   name: string;
+  nickname: string;
   rating: GivenParticipantRating | null;
   ratingDeleted: boolean;
 };

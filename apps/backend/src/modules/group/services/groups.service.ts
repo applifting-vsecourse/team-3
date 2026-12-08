@@ -14,15 +14,19 @@ import {
   GroupDetail,
   GroupFilters,
   GroupInput,
+  GroupPatch,
   GroupSummary,
   MyGroup,
   sortMyGroups,
 } from '@/modules/group/domain/group';
 import {
   decideAdminTransfer,
+  decideBlock,
   decideJoin,
   decideLeave,
+  decideRemoval,
   decideRequest,
+  decideUnblock,
   GroupMembers,
   MembershipError,
 } from '@/modules/group/domain/membership';
@@ -46,6 +50,11 @@ const MEMBERSHIP_ERRORS: Record<MembershipError, () => HttpException> = {
       code: 'GROUP_INACTIVE',
       message: 'Skupina už není aktivní',
     }),
+  GROUP_NOT_RECRUITING: () =>
+    new ConflictException({
+      code: 'GROUP_NOT_RECRUITING',
+      message: 'Skupina teď nenabírá nové členy',
+    }),
   MEMBER_BLOCKED: () =>
     new ForbiddenException({
       code: 'MEMBER_BLOCKED',
@@ -65,6 +74,21 @@ const MEMBERSHIP_ERRORS: Record<MembershipError, () => HttpException> = {
     new ConflictException({
       code: 'NOT_ACTIVE_MEMBER',
       message: 'Správcovství jde předat jen členovi skupiny',
+    }),
+  NOT_REMOVABLE: () =>
+    new ConflictException({
+      code: 'NOT_REMOVABLE',
+      message: 'Odebrat jde jen člena skupiny, ne správce',
+    }),
+  NOT_BLOCKABLE: () =>
+    new ConflictException({
+      code: 'NOT_BLOCKABLE',
+      message: 'Zablokovat jde jen člena skupiny nebo žadatele, ne správce',
+    }),
+  NOT_BLOCKED: () =>
+    new ConflictException({
+      code: 'NOT_BLOCKED',
+      message: 'Uživatel už zablokovaný není',
     }),
   NOT_PENDING: () =>
     new ConflictException({
@@ -134,6 +158,27 @@ export class GroupsService {
     }));
   }
 
+  /**
+   * „Podobné skupiny“ on a group's page (#361): see `GroupRepository.findSimilarGroups`; a
+   * signed-in viewer gets their own membership on each, as in the list (QA-05).
+   */
+  async getSimilarGroups(
+    groupId: string,
+    viewerId: string | null = null,
+  ): Promise<GroupSummary[]> {
+    const groups = await this.groupRepository.findSimilarGroups(groupId);
+    if (!groups) throw new NotFoundException('Skupina neexistuje');
+    if (!viewerId || groups.length === 0) return groups;
+    const memberships = await this.groupRepository.findViewerMemberships(
+      groups.map((group) => group.id),
+      viewerId,
+    );
+    return groups.map((group) => ({
+      ...group,
+      viewerMembership: memberships.get(group.id) ?? null,
+    }));
+  }
+
   /** `viewerId`: the signed-in viewer, whose own membership the page shows. */
   /** „Moje skupiny“ (B-056): my waiting requests on top, then my groups, by name. */
   async getMyGroups(userId: string): Promise<MyGroup[]> {
@@ -146,6 +191,13 @@ export class GroupsService {
   ): Promise<GroupDetail> {
     const group = await this.groupRepository.findGroupById(id, viewerId);
     if (!group) throw new NotFoundException('Skupina neexistuje');
+    // deactivated by the superadmin (#71): the same 404 as an unknown group, but for them
+    if (
+      group.status === 'hidden' &&
+      !(viewerId && (await this.groupRepository.isSuperadmin(viewerId)))
+    ) {
+      throw new NotFoundException('Skupina neexistuje');
+    }
     return group;
   }
 
@@ -159,16 +211,34 @@ export class GroupsService {
   /** Only an admin of the group may change it; anyone else gets 403. */
   async updateGroup(
     id: string,
-    patch: Partial<GroupInput>,
+    patch: GroupPatch,
     userId: string,
+    expectedUpdatedAt?: Date,
   ): Promise<GroupDetail> {
     const group = await this.getActiveGroup(id);
     await this.assertAdmin(id, userId, 'Skupinu může upravit jen její správce');
     await this.assertCatalogHas(patch);
-    await this.groupRepository.updateGroup(id, patch, {
+    const approved = await this.groupRepository.updateGroup(id, patch, {
       // in a public group only joining is approved, so nobody is left waiting
       approvePending: group.type === 'closed' && patch.type === 'public',
+      expectedUpdatedAt,
     });
+    if (approved === null) {
+      throw new ConflictException({
+        code: 'GROUP_CHANGED_MEANWHILE',
+        message:
+          'Skupinu mezitím upravil jiný správce. Načti stránku znovu a své změny udělej ještě jednou.',
+      });
+    }
+    // each of them hears they are in, as when an admin approves (QA-A094)
+    for (const memberId of approved) {
+      this.notifications.notify({
+        type: 'group-request-decided',
+        groupId: id,
+        userId: memberId,
+        outcome: 'approved',
+      });
+    }
     return this.getGroup(id, userId);
   }
 
@@ -253,17 +323,140 @@ export class GroupsService {
     // after the commit, as leaving an event does (#398); the leave stands
     // whatever happens to the notification
     for (const eventId of freed) {
-      try {
-        this.notifications.notify({
+      // each on its own: one that can't be scheduled doesn't skip the other (review #550)
+      this.scheduleSafely(
+        {
           type: 'participant-left',
           eventId,
           participantId: userId,
-        });
-      } catch (error) {
-        this.logger.warn(
-          `participant-left for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
-        );
-      }
+        },
+        eventId,
+      );
+      // the place is free for whoever waits for it (PO-08, #547)
+      this.scheduleSafely({ type: 'place-freed', eventId }, eventId);
+    }
+  }
+
+  /**
+   * „Odebrat ze skupiny“ (#63): any admin of an active group removes an
+   * active member (403 for anyone else, 409 NOT_REMOVABLE for an admin, a
+   * request, oneself, or who left meanwhile). They give up the group's
+   * upcoming members-only events as when they leave (#266), whose organizers
+   * hear of it; they hear of the removal in the centre, and may join again.
+   */
+  async removeMember(
+    groupId: string,
+    adminId: string,
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<void> {
+    await this.assertMemberDecision(
+      groupId,
+      adminId,
+      'Členy odebírá jen správce skupiny',
+    );
+    const decision = decideRemoval(
+      await this.groupRepository.findMembership(groupId, userId),
+      userId === adminId,
+    );
+    if (decision.kind === 'error') throw MEMBERSHIP_ERRORS[decision.error]();
+    const freed = await this.groupRepository.removeMember(groupId, userId, now);
+    // changed since the check (S-3): they left, or another admin was first
+    if (freed === null) throw MEMBERSHIP_ERRORS.NOT_REMOVABLE();
+    this.afterLeaving(groupId, userId, freed, 'removed');
+  }
+
+  /**
+   * „Zablokovat“ (#63): any admin of an active group blocks an active member
+   * or an applicant (409 NOT_BLOCKABLE for an admin, oneself, or someone
+   * blocked already). They give up every upcoming event of the group — they
+   * see none of them any more (team decision 4. 12.) — and can't join
+   * again until an admin unblocks them.
+   */
+  async blockMember(
+    groupId: string,
+    adminId: string,
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<void> {
+    await this.assertMemberDecision(
+      groupId,
+      adminId,
+      'Blokovat může jen správce skupiny',
+    );
+    const decision = decideBlock(
+      await this.groupRepository.findMembership(groupId, userId),
+      userId === adminId,
+    );
+    if (decision.kind === 'error') throw MEMBERSHIP_ERRORS[decision.error]();
+    const freed = await this.groupRepository.blockMember(groupId, userId, now);
+    if (freed === null) throw MEMBERSHIP_ERRORS.NOT_BLOCKABLE();
+    this.afterLeaving(groupId, userId, freed, 'blocked');
+  }
+
+  /** „Odblokovat“ (#63): any admin; the user may join or ask again. Nobody is told. */
+  async unblockMember(
+    groupId: string,
+    adminId: string,
+    userId: string,
+  ): Promise<void> {
+    await this.assertMemberDecision(
+      groupId,
+      adminId,
+      'Odblokovat může jen správce skupiny',
+    );
+    const decision = decideUnblock(
+      await this.groupRepository.findMembership(groupId, userId),
+    );
+    if (decision.kind === 'error') throw MEMBERSHIP_ERRORS[decision.error]();
+    if (!(await this.groupRepository.unblockMember(groupId, userId))) {
+      throw MEMBERSHIP_ERRORS.NOT_BLOCKED();
+    }
+  }
+
+  /**
+   * After the commit of a removal or a block: the user hears of it, and the
+   * organizer of each event where a place was freed, as when someone leaves
+   * it (#398), and whoever waits for that place (PO-08, #547).
+   */
+  private afterLeaving(
+    groupId: string,
+    userId: string,
+    freed: string[],
+    outcome: 'removed' | 'blocked',
+  ): void {
+    try {
+      this.notifications.notify({
+        type: 'group-member-removed',
+        groupId,
+        userId,
+        outcome,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `group-member-removed for group ${groupId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
+      );
+    }
+    for (const eventId of freed) {
+      this.scheduleSafely(
+        { type: 'participant-left', eventId, participantId: userId },
+        eventId,
+      );
+      this.scheduleSafely({ type: 'place-freed', eventId }, eventId);
+    }
+  }
+
+  /** Schedules a notification after the commit; a failure is logged, never thrown. */
+  private scheduleSafely(
+    notification: Parameters<NotificationService['notify']>[0],
+    eventId: string,
+  ): void {
+    try {
+      this.notifications.notify(notification);
+    } catch (error) {
+      this.logger.warn(
+        `${notification.type} for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
+      );
     }
   }
 
@@ -357,7 +550,9 @@ export class GroupsService {
    * since nobody will decide them. Its upcoming events are cancelled with
    * the reason „Skupina už není aktivní“ (B-055); past ones and the members
    * stay as history. It is final. The people of each cancelled event hear of
-   * it as of any cancel, upozornění and e-mail with the reason (#463).
+   * it as of any cancel, upozornění and e-mail with the reason; its active
+   * members only in the centre, they have the group's e-mail (#463), which
+   * goes to all of them except the admin who deactivated it.
    */
   async deactivateGroup(groupId: string, userId: string): Promise<void> {
     await this.getActiveGroup(groupId);
@@ -366,20 +561,45 @@ export class GroupsService {
       userId,
       'Skupinu může deaktivovat jen její správce',
     );
-    await this.deactivateAndNotify(groupId, new Date());
+    // another admin at the same moment was first: as if it came after (409)
+    if ((await this.deactivateAndNotify(groupId, new Date(), userId)) === null)
+      throw MEMBERSHIP_ERRORS.GROUP_INACTIVE();
   }
 
   /**
    * The deactivation itself, without asking who does it: „Deaktivovat
    * skupinu“ above and the deletion of the account of its only admin (#64,
    * review #514) both go through here, so the people of each cancelled event
-   * hear of it the same way. Returns the events it cancelled.
+   * hear of it the same way, and so do its members (#463), except `byUserId`
+   * who did it, and so do the requests it ended (QA-A097). Returns the
+   * events it cancelled; null, and nobody is told, when the group was
+   * deactivated meanwhile.
    */
-  async deactivateAndNotify(groupId: string, at: Date): Promise<string[]> {
-    const cancelled = await this.groupRepository.deactivateGroup(groupId, at);
+  async deactivateAndNotify(
+    groupId: string,
+    at: Date,
+    byUserId: string,
+  ): Promise<string[] | null> {
+    const ended = await this.groupRepository.deactivateGroup(groupId, at);
+    // deactivated meanwhile (another admin at the same moment): they told everybody
+    if (ended === null) return null;
+    const { cancelled, requesters } = ended;
     // after the write, as the organizer's cancel (#177): only what really changed
+    this.notifications.notify({ type: 'group-deactivated', groupId, byUserId });
+    for (const userId of requesters) {
+      this.notifications.notify({
+        type: 'group-request-decided',
+        groupId,
+        userId,
+        outcome: 'ended',
+      });
+    }
     for (const eventId of cancelled) {
-      this.notifications.notify({ type: 'event-cancelled', eventId });
+      this.notifications.notify({
+        type: 'event-cancelled',
+        eventId,
+        deactivatedGroupId: groupId,
+      });
     }
     return cancelled;
   }
@@ -494,6 +714,16 @@ export class GroupsService {
       await this.groupRepository.findMembership(groupId, userId),
     );
     if (decision.kind === 'error') throw MEMBERSHIP_ERRORS[decision.error]();
+  }
+
+  /** A removal, a block or an unblock (#63): only an admin of an active group. */
+  private async assertMemberDecision(
+    groupId: string,
+    adminId: string,
+    message: string,
+  ): Promise<void> {
+    await this.getActiveGroup(groupId);
+    await this.assertAdmin(groupId, adminId, message);
   }
 
   private async assertAdmin(

@@ -1,4 +1,4 @@
-import { freeSpotsLabel } from "@/lib/occupancy"
+import { freeSpotsLabel, goingLabel } from "@/lib/occupancy"
 import { cn } from "@/lib/utils"
 
 export type CapacityStatus =
@@ -13,14 +13,31 @@ export type CapacityStatus =
   // started and not over yet (#272): nobody joins or leaves any more, so no occupancy
   | { kind: "in-progress" }
 
-/** The user's own place, in „Moje akce“ (C-01): „Jdu“, „Čeká na schválení“. */
-export type ParticipationBadge = { kind: "going" } | { kind: "pending" }
+/**
+ * The user's own place, in „Moje akce“ (C-01) and the detail's action: „Čeká na schválení“, or
+ * „Jdu“ with whether the event happens (PO-06, #533) — `missing` to the minimum, 0 once reached;
+ * without it just „Jdu“, where the occupancy is said beside it.
+ */
+export type ParticipationBadge = { kind: "going"; missing?: number } | { kind: "pending" }
 
-export type BadgeStatus = CapacityStatus | ParticipationBadge
+/** No place yet: the user waits for one on a full event (PO-08, #547), „Čekám na místo“. */
+export type WaitlistBadge = { kind: "waitlisted" }
+
+/**
+ * A state in Správa HobbyHubu (#353, Figma Badge/Stav › Obrys, Tmavý, Tichý): „Zveřejněná“,
+ * „Deaktivovaná“, „Zablokováno“, „Správce HobbyHubu“ — the same pill, its words from the caller.
+ */
+export type ModerationBadge = {
+  kind: "moderation"
+  label: string
+  tone: "outline" | "dark" | "quiet"
+}
+
+export type BadgeStatus = CapacityStatus | ParticipationBadge | WaitlistBadge | ModerationBadge
 
 // Figma Status badge: every fill carries its own edge, so the badge keeps 3:1 against
 // the card (DESIGN.md › Colour)
-const STYLES: Record<BadgeStatus["kind"], string> = {
+const STYLES: Record<Exclude<BadgeStatus["kind"], "moderation">, string> = {
   // the only highlighted state: the event can't happen without more people
   missing: "border-primary-edge bg-primary text-primary-foreground",
   free: "border-tile-border bg-secondary text-secondary-foreground",
@@ -32,6 +49,14 @@ const STYLES: Record<BadgeStatus["kind"], string> = {
   // Figma draws these as the Volná and Plno variants with their own label
   going: "border-tile-border bg-secondary text-secondary-foreground",
   pending: "border-control-border bg-badge-neutral text-badge-neutral-foreground",
+  // no place yet, like a request: the neutral one (DESIGN.md › Status badge)
+  waitlisted: "border-control-border bg-badge-neutral text-badge-neutral-foreground",
+}
+
+const MODERATION_TONES: Record<ModerationBadge["tone"], string> = {
+  outline: "border-control-border text-foreground",
+  dark: "border-control-border bg-foreground text-background",
+  quiet: "border-control-border bg-badge-neutral text-badge-neutral-foreground",
 }
 
 const label = (status: BadgeStatus): string => {
@@ -51,9 +76,13 @@ const label = (status: BadgeStatus): string => {
     case "in-progress":
       return "Probíhá"
     case "going":
-      return "Jdu"
+      return status.missing === undefined ? "Jdu" : goingLabel(status.missing)
     case "pending":
       return "Čeká na schválení"
+    case "waitlisted":
+      return "Čekám na místo"
+    case "moderation":
+      return status.label
   }
 }
 
@@ -63,7 +92,7 @@ export function StatusBadge({ status, className }: { status: BadgeStatus; classN
     <span
       className={cn(
         "inline-flex h-6 shrink-0 items-center rounded-full border px-2 text-xs font-semibold whitespace-nowrap",
-        STYLES[status.kind],
+        status.kind === "moderation" ? MODERATION_TONES[status.tone] : STYLES[status.kind],
         className,
       )}
     >

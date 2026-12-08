@@ -1,5 +1,6 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import { missingToMinimum } from '@/modules/event/domain/capacity';
 import { EventViewer } from '@/modules/event/domain/event-viewer';
 import {
   publicEventInclude,
@@ -48,12 +49,15 @@ export type RatableEvent = {
   /** Below its minimum it didn't take place (EVENT_NOT_HELD). */
   minParticipants: number;
   approvedCount: number;
+  /** People off the app (#556): they count to the minimum, nobody rates them. */
+  offAppCount: number;
 };
 
 /** An approved participant with the organizer's rating of them. */
 export type ParticipantWithRating = {
   id: string;
   name: string;
+  nickname: string;
   rating: (GivenParticipantRating & { deletedAt: Date | null }) | null;
 };
 
@@ -69,6 +73,7 @@ const ratedEventSelect = {
   endsAt: true,
   organizerUserId: true,
   minParticipants: true,
+  offAppCount: true,
   _count: {
     select: { participations: { where: { status: 'approved' } } },
   },
@@ -199,8 +204,9 @@ export class RatingRepository {
       where: { eventId, deletedAt: null },
       orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
       select: {
+        id: true,
         ...ratingSelect,
-        user: { select: { id: true, name: true } },
+        user: { select: { id: true, name: true, nickname: true } },
       },
     });
     return ratings.map(({ user, ...rating }) => ({ author: user, ...rating }));
@@ -311,6 +317,18 @@ export class RatingRepository {
   }
 }
 
+async function isBlockedInGroup(
+  client: Client,
+  groupId: string,
+  userId: string,
+): Promise<boolean> {
+  const member = await client.groupMember.findUnique({
+    where: { groupId_userId: { groupId, userId } },
+    select: { status: true },
+  });
+  return member?.status === 'blocked';
+}
+
 async function readSnapshot(
   client: Client,
   eventId: string,
@@ -333,6 +351,14 @@ async function readSnapshot(
     }),
   ]);
   if (!event) return null;
+  // a group that blocked the rater shows them none of its events (#63): as if it didn't exist
+  if (
+    event.groupId &&
+    event.organizerUserId !== userId &&
+    (await isBlockedInGroup(client, event.groupId, userId))
+  ) {
+    return null;
+  }
   return {
     state: {
       eventStatus: event.status,
@@ -340,6 +366,7 @@ async function readSnapshot(
       endsAt: event.endsAt,
       minParticipants: event.minParticipants,
       approvedCount: event._count.participations,
+      offAppCount: event.offAppCount,
       organizerUserId: event.organizerUserId,
       raterId: userId,
       participationStatus: participation?.status ?? null,
@@ -371,13 +398,14 @@ async function readParticipants(
     where: { eventId, status: 'approved' },
     orderBy: [{ approvedAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
     select: {
-      user: { select: { id: true, name: true } },
+      user: { select: { id: true, name: true, nickname: true } },
       rating: { select: { ...participantRatingSelect, deletedAt: true } },
     },
   });
   return participations.map(({ user, rating }) => ({
     id: user.id,
     name: user.name,
+    nickname: user.nickname,
     rating,
   }));
 }
@@ -411,9 +439,10 @@ function toRatedEvent(event: PublicEventRow): RatedEvent {
     group: event.group,
     imageKey: event.imageKey,
     approvedCount: event._count.participations,
-    missingToMin: Math.max(
-      0,
-      event.minParticipants - event._count.participations,
-    ),
+    offAppCount: event.offAppCount,
+    missingToMin: missingToMinimum(event.minParticipants, {
+      approvedCount: event._count.participations,
+      offAppCount: event.offAppCount,
+    }),
   };
 }

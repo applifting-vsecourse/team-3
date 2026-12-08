@@ -17,7 +17,7 @@ vi.mock("sonner", () => ({ toast }))
 
 const partner = (id: string, name: string, changes: Partial<Partner> = {}): Partner => ({
   id,
-  name,
+  nickname: name,
   distanceBandKm: 5,
   sharedInterests: [{ id: "volejbal", name: "Volejbal", slug: "volejbal" }],
   otherInterests: [{ id: "beh", name: "Běh", slug: "beh" }],
@@ -45,6 +45,13 @@ const page = (changes: Partial<PartnerPage> = {}): PartnerPage => ({
 })
 const asJson = (body: unknown) => ({ json: () => Promise.resolve(body) })
 const refusal = (message: string) => ({ json: () => Promise.reject(new Error(message)) })
+// as ky's HTTPError: the request itself rejects, and so does reading its body
+const refused = (status: number, message: string) => {
+  const error = Object.assign(new Error(message), { response: { status } })
+  const answer = Promise.reject(error)
+  answer.catch(() => undefined)
+  return Object.assign(answer, { json: () => answer })
+}
 
 const show = async (data: PartnerPage | PartnerPage[] = page(), onWiden = vi.fn()) => {
   const pages = Array.isArray(data) ? data : [data]
@@ -294,6 +301,39 @@ describe("Najdi parťáka: the deck (#84)", () => {
       expect(toast.error).toHaveBeenCalledWith("Žádost se nepodařilo odeslat. Zkus to znovu."),
     )
     expect(topName()).toHaveTextContent("Tomáš Novák")
+  })
+
+  // QA-A225: a refusal that won't change never brings the card back to be refused again
+  it.each([
+    ["Teď ne", "/skip"],
+    ["Přidat", "/request"],
+  ])(
+    "%s on an account deleted or blocked meanwhile (404): the card goes, the next one comes",
+    async (button, endpoint) => {
+      const user = userEvent.setup()
+      await show()
+      api.post.mockImplementation((path: string) =>
+        path.endsWith(endpoint)
+          ? refused(404, "Profil není dostupný.")
+          : { json: () => Promise.resolve(undefined) },
+      )
+
+      await user.click(screen.getByRole("button", { name: button }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Profil už není dostupný."))
+      expect(topName()).toHaveTextContent("Petra Malá")
+    },
+  )
+
+  it("Přidat on someone already asked or a friend (409): done, as if sent now", async () => {
+    const user = userEvent.setup()
+    await show()
+    api.post.mockReturnValue(refused(409, "Žádost už jsi poslal."))
+
+    await user.click(screen.getByRole("button", { name: "Přidat" }))
+
+    await waitFor(() => expect(topName()).toHaveTextContent("Petra Malá"))
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   it("counts down today's additions from five and stops Přidat at zero, Teď ne still works", async () => {

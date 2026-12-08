@@ -10,10 +10,32 @@ const aState = (overrides: Partial<UpdateState> = {}): UpdateState => ({
   minParticipants: 3,
   maxParticipants: 6,
   approvedCount: 2,
+  offAppCount: 0,
   ...overrides,
 });
 
 describe('decideUpdate', () => {
+  it("a save over someone else's newer change is refused, not undoing it (QA-A266)", () => {
+    const opened = new Date('2026-10-22T10:00:00.000Z');
+    const savedSince = new Date('2026-10-22T10:05:00.000Z');
+
+    expect(
+      decideUpdate(
+        aState({ updatedAt: savedSince }),
+        { title: 'X' },
+        now,
+        opened,
+      ),
+    ).toEqual({ ok: false, refusal: { code: 'EVENT_CHANGED_MEANWHILE' } });
+    expect(
+      decideUpdate(aState({ updatedAt: opened }), { title: 'X' }, now, opened),
+    ).toEqual({ ok: true, data: { title: 'X' } });
+    // an older client that sends nothing still saves, as before
+    expect(
+      decideUpdate(aState({ updatedAt: savedSince }), { title: 'X' }, now),
+    ).toEqual({ ok: true, data: { title: 'X' } });
+  });
+
   it('writes the changes as they are when the start stays', () => {
     expect(
       decideUpdate(aState(), { title: 'Deskovky ve středu' }, now),
@@ -50,6 +72,22 @@ describe('decideUpdate', () => {
     });
   });
 
+  it('an end weeks after the start is refused (QA-A029)', () => {
+    expect(
+      decideUpdate(
+        aState(),
+        { endsAt: new Date('2026-11-24T19:00:00.000Z') },
+        now,
+      ),
+    ).toEqual({
+      ok: false,
+      refusal: {
+        code: 'INVALID_END',
+        problem: 'Akce může trvat nejvýš 14 dní.',
+      },
+    });
+  });
+
   it('an event without an end stays without one', () => {
     const sunday = new Date('2026-10-25T17:00:00.000Z');
 
@@ -79,6 +117,41 @@ describe('decideUpdate', () => {
         code: 'INVALID_CAPACITY',
         problem: 'Maximum nejde snížit pod počet přihlášených (5).',
       },
+    });
+  });
+
+  describe('people off the app (#556)', () => {
+    // 2 approved of 6
+    it('as many as fit next to the approved are written', () => {
+      expect(decideUpdate(aState(), { offAppCount: 4 }, now)).toEqual({
+        ok: true,
+        data: { offAppCount: 4 },
+      });
+    });
+
+    it('more is refused with how many fit', () => {
+      expect(decideUpdate(aState(), { offAppCount: 5 }, now)).toEqual({
+        ok: false,
+        refusal: {
+          code: 'INVALID_CAPACITY',
+          problem: 'Mimo aplikaci můžeš zadat nejvýš 4, víc míst akce nemá.',
+        },
+      });
+    });
+
+    it('the stored ones keep the maximum from going below everyone who goes', () => {
+      expect(
+        decideUpdate(aState({ offAppCount: 3 }), { maxParticipants: 4 }, now),
+      ).toMatchObject({ ok: false, refusal: { code: 'INVALID_CAPACITY' } });
+      expect(
+        decideUpdate(aState({ offAppCount: 3 }), { maxParticipants: 5 }, now),
+      ).toMatchObject({ ok: true });
+    });
+
+    it('a cancelled or started event takes no change of them either', () => {
+      expect(
+        decideUpdate(aState({ status: 'cancelled' }), { offAppCount: 1 }, now),
+      ).toEqual({ ok: false, refusal: { code: 'EVENT_CANCELLED' } });
     });
   });
 

@@ -22,7 +22,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 // the rows don't read mutualFriendsCount (#473), but the schema needs it
 const partner = (id: string, name: string, changes: Partial<Partner> = {}): Partner => ({
   id,
-  name,
+  nickname: name,
   distanceBandKm: 5,
   sharedInterests: [{ id: "a1", name: "Volejbal", slug: "volejbal" }],
   otherInterests: [{ id: "a2", name: "Šachy", slug: "sachy" }],

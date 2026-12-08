@@ -70,17 +70,30 @@ export function decideConfirmation(input: {
   ) {
     return { kind: 'refused', refusal: 'CONFIRMATION_MISMATCH' };
   }
-  const age = input.now.getTime() - input.sessionCreatedAt.getTime();
-  if (input.freshAgeSeconds > 0 && age >= input.freshAgeSeconds * 1000) {
+  if (isSessionStale(input)) {
     return { kind: 'refused', refusal: 'REAUTHENTICATION_REQUIRED' };
   }
   return { kind: 'confirmed' };
 }
 
+/**
+ * The session is older than BetterAuth's `freshAge` (0 = no limit): an
+ * account without a password has to sign in again before it is deleted.
+ * The summary says so before the phrase is typed (QA-A246).
+ */
+export const isSessionStale = (input: {
+  sessionCreatedAt: Date;
+  now: Date;
+  freshAgeSeconds: number;
+}): boolean =>
+  input.freshAgeSeconds > 0 &&
+  input.now.getTime() - input.sessionCreatedAt.getTime() >=
+    input.freshAgeSeconds * 1000;
+
 export type AdminMembership = {
   groupId: string;
   groupName: string;
-  groupStatus: 'active' | 'inactive';
+  groupStatus: 'active' | 'inactive' | 'hidden';
   /** active admins of the group, the person included */
   activeAdminCount: number;
 };
@@ -105,7 +118,8 @@ export function groupsRunAlone(
 }
 
 /**
- * The account's row once deleted: the name others see, a freed e-mail, no
+ * The account's row once deleted: the name others see (#346: also as the first
+ * name and the nickname, the surname gone), a freed e-mail, no
  * profile (bio, photo, username, home locality), nothing visible to anyone,
  * not offered in Najdi parťáka, no invite link,
  * no admin role. `deletedAt` keeps it out of every list and the public
@@ -116,6 +130,9 @@ export function anonymizedAccount(
   now: Date,
 ): {
   name: string;
+  firstName: string;
+  lastName: '';
+  nickname: string;
   email: string;
   emailVerified: false;
   image: null;
@@ -137,6 +154,11 @@ export function anonymizedAccount(
 } {
   return {
     name: DELETED_USER_NAME,
+    // #346: the real first name, surname and nickname go too; whoever still sees the account
+    // (the sender of an old message) sees „Smazaný uživatel“ as the nickname
+    firstName: DELETED_USER_NAME,
+    lastName: '',
+    nickname: DELETED_USER_NAME,
     email: deletedEmail(userId),
     emailVerified: false,
     image: null,

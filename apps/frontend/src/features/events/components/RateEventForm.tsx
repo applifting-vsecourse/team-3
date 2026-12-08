@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { RatingStars } from "@/components/RatingStars/RatingStars"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -18,7 +19,8 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Textarea } from "@/components/ui/textarea"
-import { inSentence } from "@/lib/inSentence"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
+import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
 import {
@@ -29,7 +31,7 @@ import {
   type MyEventRating,
 } from "@/features/events/api/ratingSchemas"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
-import { formatEventDay } from "@/features/events/lib/formatEvent"
+import { formatUntilDay } from "@/features/events/lib/formatEvent"
 
 const STARS_MESSAGE = `Vyber 1 až ${RATING_STARS_MAX} hvězdiček`
 
@@ -78,10 +80,13 @@ export function RateEventForm({ data, isSaving, onSave }: RateEventFormProps) {
       comment: rating?.comment ?? "",
     },
   })
+  // stars or a comment not saved yet: leaving asks (#332, as D-05). While saving there is nothing
+  // to ask; once saved the route leaves past the question (useReturnAfterRating)
+  const leave = useConfirmLeave(form.formState.isDirty && !isSaving)
   // for an event of a group the organizer stars count to the group (B-060)
   const rated = event.group
     ? { name: event.group.name, role: "skupina", average: "hodnocení skupiny" }
-    : { name: event.organizer.name, role: "organizátor", average: "hodnocení organizátora" }
+    : { name: personLabel(event.organizer), role: "organizátor", average: "hodnocení organizátora" }
 
   return (
     <Form {...form}>
@@ -211,6 +216,11 @@ export function RateEventForm({ data, isSaving, onSave }: RateEventFormProps) {
             </div>
           </div>
         </div>
+        {/* in a portal, outside the form in the page: its buttons don't submit it */}
+        <ConfirmLeaveDialog
+          guard={leave}
+          description="Neuložené hodnocení se ztratí."
+        />
       </form>
     </Form>
   )
@@ -251,11 +261,11 @@ function Question({
 
 /**
  * Under the button (Figma C-03): until when, with the day, in the words the rest of the page
- * uses — „Hodnotit jde 14 dní po akci, tedy do po 23. 11., a do té doby hodnocení změníš.“
+ * uses — „Hodnotit jde 14 dní po akci, tedy do pondělí 23. 11., a do té doby hodnocení změníš.“
  */
 export function ratingWindowNote(ratableUntil: Date, isGroupEvent: boolean): string {
-  const until = `Hodnotit jde ${RATING_WINDOW_DAYS} dní po akci, tedy do ${inSentence(
-    formatEventDay(ratableUntil),
+  const until = `Hodnotit jde ${RATING_WINDOW_DAYS} dní po akci, tedy ${formatUntilDay(
+    ratableUntil,
   )}, a do té doby hodnocení změníš.`
   return isGroupEvent ? `${until} U akce skupiny se hodnocení organizátora počítá skupině.` : until
 }

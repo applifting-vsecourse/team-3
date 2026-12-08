@@ -33,8 +33,61 @@ describe('CreateEventDto', () => {
     expect(invalid({ ...valid, groupId: '' })).toEqual(['groupId']);
   });
 
+  it('the practical facts are optional: a whole price from 0, a known level, a short „Co s sebou“ (#543)', () => {
+    expect(
+      invalid({
+        ...valid,
+        priceCzk: 120,
+        level: 'intermediate',
+        whatToBring: 'Sálová obuv',
+      }),
+    ).toEqual([]);
+    expect(invalid({ ...valid, priceCzk: 0 })).toEqual([]);
+    expect(
+      invalid({ ...valid, priceCzk: null, level: null, whatToBring: null }),
+    ).toEqual([]);
+    expect(invalid({ ...valid, priceCzk: -1 })).toEqual(['priceCzk']);
+    expect(invalid({ ...valid, priceCzk: 12.5 })).toEqual(['priceCzk']);
+    expect(invalid({ ...valid, priceCzk: '120' })).toEqual(['priceCzk']);
+    expect(invalid({ ...valid, priceCzk: 100_001 })).toEqual(['priceCzk']);
+    expect(invalid({ ...valid, level: 'expert' })).toEqual(['level']);
+    expect(invalid({ ...valid, whatToBring: 'x'.repeat(200) })).toEqual([]);
+    expect(invalid({ ...valid, whatToBring: 'x'.repeat(201) })).toEqual([
+      'whatToBring',
+    ]);
+    // trimmed before counting
+    expect(invalid({ ...valid, whatToBring: ` ${'x'.repeat(200)} ` })).toEqual(
+      [],
+    );
+  });
+
   it('accepts a complete event; the description and the end are optional', () => {
     expect(invalid(valid)).toEqual([]);
+  });
+
+  describe('people off the app (#556)', () => {
+    it('are optional, a whole number from 0', () => {
+      expect(invalid({ ...valid, offAppCount: 0 })).toEqual([]);
+      expect(invalid({ ...valid, offAppCount: 4 })).toEqual([]);
+      expect(invalid({ ...valid, offAppCount: -1 })).toEqual(['offAppCount']);
+      expect(invalid({ ...valid, offAppCount: 1.5 })).toEqual(['offAppCount']);
+      expect(invalid({ ...valid, offAppCount: '3' })).toEqual(['offAppCount']);
+      expect(invalid({ ...valid, offAppCount: null })).toEqual([]);
+    });
+
+    it('fill at most the maximum: nobody from the app has joined yet', () => {
+      expect(invalid({ ...valid, offAppCount: 6 })).toEqual([]);
+      expect(invalid({ ...valid, offAppCount: 7 })).toEqual(['offAppCount']);
+    });
+
+    it('without a maximum only the overall cap holds', () => {
+      const noMax = { ...valid, maxParticipants: undefined };
+      expect(invalid({ ...noMax, offAppCount: 40 })).toEqual([]);
+      expect(
+        invalid({ ...noMax, maxParticipants: null, offAppCount: 500 }),
+      ).toEqual([]);
+      expect(invalid({ ...noMax, offAppCount: 501 })).toEqual(['offAppCount']);
+    });
   });
 
   it('an e-mail for each sign-up is an optional yes or no (#86)', () => {

@@ -1,45 +1,62 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Pencil } from "lucide-react"
+import { Pencil, Settings2 } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { ActivityTag } from "@/components/ActivityTag/ActivityTag"
+import { BandTabs, BandTabsItem } from "@/components/PageBand/BandTabs"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { PAGE } from "@/lib/pageLayout"
-import { ratingRolesLabel } from "@/lib/ratingSummary"
 import { cn } from "@/lib/utils"
 
 import {
   profileOverviewQueryOptions,
   profileQueryOptions,
 } from "@/features/profile/api/profileQueryOptions"
-import type { ProfileOverviewData, SelfProfile } from "@/features/profile/api/profileSchemas"
+import type { SelfProfile } from "@/features/profile/api/profileSchemas"
+import type { ProfileTab } from "@/features/profile/lib/profileTabs"
 
 import { ProfileAvatar } from "./ProfileAvatar"
-import { RatingsSection } from "./ProfileOverview"
+import { HighlightedTitle, RatingsSection, type RenderRatingReport } from "./ProfileOverview"
 import { ProfileError, ProfileLoading } from "./ProfileState"
 
 /**
- * /profil (Figma B-05, B-05d): who I am and whom I know — the band, then the people I know
- * (#307), my ratings and the account (#64). What I do (my events, my groups, the history) is in Moje (#367).
- * Editing is on /profil/upravit.
+ * /profil (Figma B-05, B-05d, N46): who I am and whom I know — the band with three tabs on its
+ * edge: O mně (what I wrote, my interests), Přátelé (the people I know, #307) and Hodnocení. What
+ * I do (my events, my groups, the history) is in Moje (#367). Editing is on /profil/upravit, the
+ * account on /profil/nastaveni (Verča 5. 12.).
  */
 export function ProfilePage({
   viewerId,
+  tab,
+  onTabChange,
+  friendsCount,
   peopleContent,
-  accountContent,
+  aboutContent,
+  renderRatingReport,
 }: {
   viewerId: string
-  /** „Lidé, které znám“, from the friends feature (the route puts it in, #307). */
+  /** The open tab, from the URL (the route's); without it the page keeps its own, O mně first. */
+  tab?: ProfileTab
+  onTabChange?: (tab: ProfileTab) => void
+  /** How many friends, in the tab's pill; left out while it is not known. */
+  friendsCount?: number
+  /** „Lidé, které znám“, the tab Přátelé, from the friends feature (the route puts it in, #307). */
   peopleContent?: ReactNode
-  /** „Účet“ at the end: my data and deleting the account, from the auth feature (#64). */
-  accountContent?: ReactNode
+  /** Under the interests in O mně: the plan (#354), from the premium feature. */
+  aboutContent?: ReactNode
+  /** „Nahlásit“ under a comment about me (#67), from the reports feature (the route puts it in). */
+  renderRatingReport?: RenderRatingReport
 }) {
   const profile = useQuery(profileQueryOptions(viewerId))
   const overview = useQuery(profileOverviewQueryOptions(viewerId))
+  const [ownTab, setOwnTab] = useState<ProfileTab>("o-mne")
+  const current = tab ?? ownTab
+  const changeTab = onTabChange ?? setOwnTab
   const error = profile.error ?? overview.error
   return (
     <>
@@ -64,27 +81,35 @@ export function ProfilePage({
           </div>
         </>
       ) : (
-        <>
+        <Tabs
+          value={current}
+          onValueChange={(value) =>
+            changeTab(value === "pratele" || value === "hodnoceni" ? value : "o-mne")
+          }
+          className="gap-0"
+        >
           <ProfileBand
             profile={profile.data}
-            overview={overview.data}
+            friendsCount={friendsCount}
           />
-          <div className={cn(PAGE, "gap-12 pb-24")}>
-            {profile.data.bio ? (
-              <section
-                aria-labelledby="profile-about"
-                className="space-y-2"
-              >
-                <h2
-                  id="profile-about"
-                  className="type-feature"
-                >
-                  O mně
-                </h2>
-                <p className="max-w-2xl break-words whitespace-pre-wrap">{profile.data.bio}</p>
-              </section>
-            ) : null}
+          {/* the same space under the tabs everywhere: 24 px, 32 px on desktop (PAGE, N46) */}
+          <TabsContent
+            value="o-mne"
+            className={cn(PAGE, "gap-8 pb-24")}
+          >
+            <About profile={profile.data} />
+            {aboutContent}
+          </TabsContent>
+          <TabsContent
+            value="pratele"
+            className={cn(PAGE, "gap-12 pb-24")}
+          >
             {peopleContent}
+          </TabsContent>
+          <TabsContent
+            value="hodnoceni"
+            className={cn(PAGE, "pb-24")}
+          >
             <RatingsSection
               participant={{
                 ratings: overview.data.participantRatings,
@@ -94,68 +119,130 @@ export function ProfilePage({
                 ratings: overview.data.organizerRatings,
                 summary: overview.data.organizerSummary,
               }}
+              renderReport={renderRatingReport}
             />
-            {accountContent}
-          </div>
-        </>
+          </TabsContent>
+        </Tabs>
       )}
     </>
   )
 }
 
 /**
- * The page band (DESIGN.md › Layout): avatar, name as the H1, home locality and the ratings as
- * a participant and as an organizer, interests, and „Upravit profil“ as the page's main action.
+ * O mně (N46): what I wrote about myself, then my interests — out of the band, which keeps only
+ * who I am and where.
  */
-function ProfileBand({
-  profile,
-  overview,
-}: {
-  profile: SelfProfile
-  overview: ProfileOverviewData
-}) {
+function About({ profile }: { profile: SelfProfile }) {
+  return (
+    <section
+      aria-labelledby="profile-about"
+      className="flex flex-col gap-6"
+    >
+      <div className="flex flex-col gap-2">
+        <h2
+          id="profile-about"
+          className="type-feature"
+        >
+          <HighlightedTitle
+            before="O"
+            keyword="mně"
+          />
+        </h2>
+        {profile.bio ? (
+          <p className="max-w-2xl break-words whitespace-pre-wrap">{profile.bio}</p>
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-3">
+        <h3
+          id="profile-interests"
+          className="text-sm font-semibold"
+        >
+          Koníčky
+        </h3>
+        {profile.interests.length ? (
+          <ul
+            aria-labelledby="profile-interests"
+            className="flex flex-wrap gap-2"
+          >
+            {profile.interests.map((interest) => (
+              <li key={interest.id}>
+                <ActivityTag
+                  name={interest.name}
+                  className="border border-tile-border"
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">Zájmy zatím nejsou vyplněné.</p>
+        )}
+      </div>
+    </section>
+  )
+}
+
+/**
+ * The page band (DESIGN.md › Layout, N46): avatar, name as the H1, the full name and home
+ * locality under it, „Upravit profil“ as the page's main action and the tabs on its edge. The
+ * interests are in O mně, the ratings in Hodnocení.
+ */
+function ProfileBand({ profile, friendsCount }: { profile: SelfProfile; friendsCount?: number }) {
+  const locality = profile.homeLocality?.name ?? "Bez domovské lokality"
   return (
     <PageBand
-      title={<span className="break-words">{profile.name}</span>}
+      // #346: the nickname, as everyone sees it; the full name under it (the owner is close)
+      title={<span className="break-words">{profile.nickname}</span>}
       leading={
         // like the avatar in the header on the band (HeaderMenu)
         <ProfileAvatar
-          name={profile.name}
+          name={profile.nickname}
           photoKey={profile.photoKey}
           className="size-12 md:size-16"
         />
       }
-      // the ratings by role, as the public profile says them (#528)
-      description={`${profile.homeLocality?.name ?? "Bez domovské lokality"} · ${ratingRolesLabel({ participant: overview.participantSummary, organizer: overview.organizerSummary })}`}
-      action={
-        <Button
-          asChild
-          size="lg"
-          // a phone has only the pencil beside the name; the label stays the link's name
-          className="size-11 px-0 md:w-auto md:px-4"
-        >
-          <Link to={ROUTES.editProfile}>
-            <Pencil />
-            <span className="max-md:sr-only">Upravit profil</span>
-          </Link>
-        </Button>
+      // #346: the full name under the nickname, for the owner; not twice when they are the same
+      description={profile.name === profile.nickname ? locality : `${profile.name} · ${locality}`}
+      tabs={
+        <BandTabs aria-label="Můj profil">
+          <BandTabsItem value="o-mne">O mně</BandTabsItem>
+          <BandTabsItem
+            value="pratele"
+            count={friendsCount}
+          >
+            Přátelé
+          </BandTabsItem>
+          <BandTabsItem value="hodnoceni">Hodnocení</BandTabsItem>
+        </BandTabs>
       }
-    >
-      {profile.interests.length ? (
-        <ul
-          aria-label="Zájmy"
-          className="flex flex-wrap gap-2"
-        >
-          {profile.interests.map((interest) => (
-            <li key={interest.id}>
-              <ActivityTag
-                name={interest.name}
-                className="border border-tile-border"
-              />
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </PageBand>
+      action={
+        <div className="flex gap-2">
+          {/* a phone has no avatar menu: Nastavení is reached from here, as Instagram's gear */}
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className="size-11 border-on-hero bg-transparent px-0 text-on-hero hover:bg-hero-pattern hover:text-on-hero md:hidden"
+          >
+            <Link
+              to={ROUTES.settings}
+              aria-label="Nastavení"
+            >
+              <Settings2 />
+            </Link>
+          </Button>
+          <Button
+            asChild
+            size="lg"
+            // a phone has only the pencil beside the name; the label stays the link's name
+            className="size-11 px-0 md:w-auto md:px-4"
+          >
+            <Link to={ROUTES.editProfile}>
+              <Pencil />
+              <span className="max-md:sr-only">Upravit profil</span>
+            </Link>
+          </Button>
+        </div>
+      }
+    />
   )
 }

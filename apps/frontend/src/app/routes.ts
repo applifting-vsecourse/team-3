@@ -4,10 +4,9 @@ export const ROUTES = {
   eventDetail: "/akce/$eventId",
   newEvent: "/akce/nova",
   editEvent: "/akce/$eventId/upravit",
-  manageEvent: "/akce/$eventId/sprava",
   // the participant rates the event and its organizer (Figma C-03, #66)
   rateEvent: "/akce/$eventId/hodnoceni",
-  // the organizer rates the participants (Figma D-05, #66): its own page, from the management
+  // the organizer rates the participants (Figma D-05, #66): its own page, from the detail
   rateParticipants: "/akce/$eventId/hodnoceni-ucastniku",
   // Moje (#304): Akce with the chips Přihlášen / Pořádám, Skupiny with Jsem členem / Spravuju
   // the navigation's „Moje“: opens on Akce, or on Skupiny when only requests to join wait
@@ -18,17 +17,23 @@ export const ROUTES = {
   groupDetail: "/skupiny/$groupId",
   profile: "/profil",
   editProfile: "/profil/upravit",
+  // Nastavení (Verča 5. 12.): the account — sign-in, password, e-mails, my data, deleting it
+  settings: "/profil/nastaveni",
   // „Lidé, které znám“ (#307, Figma B-09): the whole list behind the profile's preview
   friends: "/profil/pratele",
   userProfile: "/uzivatele/$userId",
   // Pozvánka od kamaráda (#406): a personal link; it only passes through to the sign-up
   invite: "/pozvanka/$code",
+  // Pozvánka do skupiny odkazem (#352): an admin's link; whoever comes through it joins at once
+  groupInvite: "/pozvanka-do-skupiny/$code",
   // Najdi parťáka (#84): a deck of people nearby who like the same, linked from Můj profil
   partners: "/partaci",
   // the centre of upozornění on a phone (#86, Figma C-07); on desktop the bell opens a panel
   notifications: "/upozorneni",
-  // the superadmin's „Správa HobbyHubu“ (PO 26. 11.): deactivated events, blocked users
+  // the superadmin's „Správa HobbyHubu“ (PO 26. 11.): its tabs Nahlášení, Akce a lidé and Statistiky (#353)
   admin: "/sprava",
+  adminDirectory: "/sprava/akce-a-lide",
+  adminStats: "/sprava/statistiky",
   login: "/login",
   signup: "/signup",
   onboarding: "/vitej",
@@ -40,6 +45,8 @@ export const ROUTES = {
   // linked from the sign-up's consents (#153)
   terms: "/podminky",
   privacy: "/ochrana-osobnich-udaju",
-  // TODO(B-070): the plans page doesn't exist yet; linked only with VITE_PREMIUM_ENABLED (#473)
+  // Tarify Free / Plus (#354); with VITE_PREMIUM_ENABLED only, like everything paid
   plans: "/tarify",
+  // the simulated card payment (#354): ?produkt=plus|plus-rocne|topovani|propagace, from /tarify
+  payment: "/platba",
 } as const

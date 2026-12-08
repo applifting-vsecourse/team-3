@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import { CLUSTER_SIZE, clusterHtml, PIN_BOX, pinHtml, type PinVariant } from "./mapPin"
+import { OSM_ATTRIBUTION } from "./osmAttribution"
 import { PinClusters, spreadSamePlace } from "./pinClusters"
 import { StopZoomOnUnmount } from "./StopZoomOnUnmount"
 import { createUserMoveTracker } from "./userMoveTracker"
@@ -29,6 +30,8 @@ export type MapPinData = {
   variant: PinVariant
   /** Shown above the pin while it is highlighted or selected. */
   label: string
+  /** A topped event (#69): the pin carries the topped mark and stands above the others. */
+  isPromoted?: boolean
 }
 
 export type MapCenter = { lat: number; lng: number; zoom?: number }
@@ -157,7 +160,11 @@ export function MapView({
         boxZoom={!isScrollSafe}
         className="size-full bg-muted"
       >
-        <AttributionControl position="bottomright" />
+        <AttributionControl
+          position="bottomright"
+          // no „Leaflet“ link: a shorter strip to hit by mistake (osmAttribution.ts)
+          prefix={false}
+        />
         {hasZoomControl ? (
           // Czech names: Leaflet's „Zoom in“ / „Zoom out“ would be the title and the label read
           // out (review #416)
@@ -168,7 +175,7 @@ export function MapView({
           />
         ) : null}
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          attribution={OSM_ATTRIBUTION}
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
         {/* leaving the page mid-zoom must not throw (Leaflet 1.9) */}
@@ -319,6 +326,7 @@ function Pin({ pin, isHighlighted, isSelected, onClick }: PinProps) {
     return divIcon({
       html: pinHtml(pin.variant, isHighlighted || isSelected ? pin.label : undefined, {
         isSelected,
+        isPromoted: pin.isPromoted,
       }),
       // Leaflet makes the whole box take taps; only the pin's shape does (mapPin.ts, QA-03)
       className: "pointer-events-none!",
@@ -326,7 +334,7 @@ function Pin({ pin, isHighlighted, isSelected, onClick }: PinProps) {
       // the tip of the pin sits on the place
       iconAnchor: [width / 2, height],
     })
-  }, [pin.variant, pin.label, isHighlighted, isSelected])
+  }, [pin.variant, pin.label, pin.isPromoted, isHighlighted, isSelected])
 
   return (
     <Marker
@@ -339,7 +347,11 @@ function Pin({ pin, isHighlighted, isSelected, onClick }: PinProps) {
       title={onClick ? pin.label : undefined}
       keyboard={false}
       zIndexOffset={
-        isSelected ? 2000 : isHighlighted ? 1000 : pin.variant === "highlighted" ? 100 : 0
+        isSelected
+          ? 2000
+          : isHighlighted
+            ? 1000
+            : (pin.variant === "highlighted" ? 100 : 0) + (pin.isPromoted ? 200 : 0)
       }
     />
   )

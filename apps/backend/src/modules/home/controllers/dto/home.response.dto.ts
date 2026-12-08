@@ -43,6 +43,12 @@ export class HomeSectionDto {
   events?: PublicEventResponseDto[];
 
   @ApiPropertyOptional({
+    description:
+      'Only interests: true when the viewer has no interests yet and the events are a random pick',
+  })
+  isRandom?: boolean;
+
+  @ApiPropertyOptional({
     type: [GroupResponseDto],
     description: 'Only the groups section; at most 3',
   })
@@ -79,7 +85,11 @@ export class HomeResponseDto {
   })
   hasLocalityEvents!: boolean;
 
-  static fromDomain(home: HomeView): HomeResponseDto {
+  /** `close`: whose full name the viewer sees among the organizers (#346). */
+  static fromDomain(
+    home: HomeView,
+    close: ReadonlySet<string>,
+  ): HomeResponseDto {
     return {
       locality: home.locality,
       isWidened: home.isWidened,
@@ -92,7 +102,11 @@ export class HomeResponseDto {
             }
           : {
               key: section.key,
-              events: section.events.map(PublicEventResponseDto.fromDomain),
+              events: section.events.map((event) =>
+                PublicEventResponseDto.fromDomain(event, close),
+              ),
+              // „Podle tvých zájmů“ with nothing to go by (QA-A221)
+              ...(section.isRandom ? { isRandom: true } : {}),
             },
       ),
     };

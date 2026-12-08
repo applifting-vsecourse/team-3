@@ -97,6 +97,7 @@ describe('past events and ratings (#180)', () => {
               endsAt: row.endsAt,
               minParticipants: row.minParticipants,
               approvedCount: row.participations.length,
+              offAppCount: 0,
               organizerUserId: row.organizerKey,
               raterId: row.organizerKey,
               participantId: rating.userKey,

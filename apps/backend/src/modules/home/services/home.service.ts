@@ -3,10 +3,11 @@ import {
   PublicEventFilters,
   PublicEventSort,
 } from '@/modules/event/domain/event';
+import type { EventCursor } from '@/modules/event/domain/event-cursor';
+import { isPromotingList } from '@/modules/event/domain/promoted';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import {
   EventsService,
-  PUBLIC_EVENTS_LIMIT,
   SCAN_LIMIT,
 } from '@/modules/event/services/events.service';
 import { GroupSummary } from '@/modules/group/domain/group';
@@ -25,6 +26,7 @@ import {
 import { keepPicked, PickFilters } from '@/modules/home/domain/picked-events';
 import { HomeRepository } from '@/modules/home/repositories/home.repository';
 import { RatingSummary } from '@/modules/rating/domain/rating-summary';
+import { Config } from '@/shared/config/config.service';
 import { LatLng } from '@/shared/geo/distance';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -46,7 +48,7 @@ export const NEAREST_POOL = 30;
 export const NEAR_KM = 100;
 
 export type HomeSection =
-  | { key: HomeEventSectionKey; events: PublicEvent[] }
+  | { key: HomeEventSectionKey; events: PublicEvent[]; isRandom?: boolean }
   | { key: 'groups'; groups: GroupSummary[] };
 
 export type HomeView = {
@@ -86,6 +88,7 @@ export class HomeService {
     private readonly eventRepository: EventRepository,
     private readonly groupRepository: GroupRepository,
     private readonly eventsService: EventsService,
+    private readonly config: Config,
   ) {}
 
   /**
@@ -96,22 +99,20 @@ export class HomeService {
    */
   async getPickedEvents(
     filters: PublicEventFilters,
-    options: { sort?: PublicEventSort; limit?: number },
+    options: {
+      sort?: PublicEventSort;
+      limit?: number;
+      after?: EventCursor;
+    },
     picks: PickFilters,
     viewerId: string | null,
     now: Date = new Date(),
-  ): Promise<PublicEvent[]> {
+  ): Promise<{ events: PublicEvent[]; nextCursor: string | null }> {
     const isPersonal = Boolean(picks.interests || picks.notJoined);
-    const [events, viewerData] = await Promise.all([
-      this.eventsService.getPublicEvents(
-        filters,
-        { sort: options.sort, limit: SCAN_LIMIT },
-        now,
-      ),
+    const viewerData =
       viewerId && isPersonal
-        ? this.homeRepository.findViewer(viewerId, now)
-        : null,
-    ]);
+        ? await this.homeRepository.findViewer(viewerId, now)
+        : null;
     const viewer: HomeViewer | null = viewerId
       ? {
           id: viewerId,
@@ -119,13 +120,24 @@ export class HomeService {
           joinedEventIds: viewerData?.joinedEventIds ?? [],
         }
       : null;
-    const ratings: Map<string, RatingSummary> = picks.wellRated
-      ? await this.homeRepository.findRatingSummaries(ratingOwnersOf(events))
-      : new Map();
-    const picked = keepPicked(events, picks, viewer, ratings).slice(
-      0,
-      options.limit ?? PUBLIC_EVENTS_LIMIT,
-    );
+    let ratings = new Map<string, RatingSummary>();
+    const { events: picked, nextCursor } =
+      await this.eventsService.getPublicEventsPage(
+        // a group that blocked the viewer shows them none of its events (#63)
+        { ...filters, viewerId: viewerId ?? undefined },
+        {
+          ...options,
+          keep: async (events) => {
+            if (picks.wellRated) {
+              ratings = await this.homeRepository.findRatingSummaries(
+                ratingOwnersOf(events),
+              );
+            }
+            return keepPicked(events, picks, viewer, ratings);
+          },
+        },
+        now,
+      );
     // the card says why the event is in the pick (PO-04, #532): the summaries
     // loaded for the rule, no query more
     const explained = picks.wellRated
@@ -135,7 +147,10 @@ export class HomeService {
         }))
       : picked;
     // the viewer's own role on each card, as GET /events has it (QA-06)
-    return this.eventsService.withViewerRoles(explained, viewerId);
+    return {
+      events: await this.eventsService.withViewerRoles(explained, viewerId),
+      nextCursor,
+    };
   }
 
   /**
@@ -176,7 +191,8 @@ export class HomeService {
     // page (a few events, often no group), so the sections cover its whole
     // city; „Kousek od tebe“ still measures from the district itself.
     const areaId = locality ? (locality.parentId ?? locality.id) : undefined;
-    const filters = { localityId: areaId };
+    // a group that blocked the viewer shows them none of its events (#63)
+    const filters = { localityId: areaId, viewerId: viewerId ?? undefined };
     const [events, interest, groups] = await Promise.all([
       this.eventRepository.findPublicEvents({
         filters,
@@ -194,11 +210,28 @@ export class HomeService {
         limit: GROUP_SCAN_LIMIT,
       }),
     ]);
+    // promoted to the viewer (#104): only on the page of their own home locality, which the
+    // okolí is measured from, and only with the paid plan on
+    const recommended =
+      this.config.premiumEnabled &&
+      viewer &&
+      viewerData &&
+      locality &&
+      locality.id === viewerData.homeLocalityId
+        ? await this.homeRepository.findRecommendedEvents(
+            {
+              id: viewer.id,
+              interestActivityIds: viewerData.profileInterestActivityIds,
+              home: { lat: locality.lat, lng: locality.lng },
+            },
+            now,
+          )
+        : [];
     const ratings = await this.homeRepository.findRatingSummaries(
-      ratingOwnersOf(events),
+      ratingOwnersOf([...events, ...recommended]),
     );
 
-    let sections: HomeSection[] = buildHomeEventSections({
+    const sectionsInput = {
       events,
       interest,
       ratings,
@@ -206,14 +239,30 @@ export class HomeService {
       viewer,
       now,
       random,
+      // all of Czechia without a locality keeps its order, as /api/events does (review #567)
+      isPromoting: isPromotingList(filters),
+    };
+    let sections: HomeSection[] = buildHomeEventSections({
+      ...sectionsInput,
+      recommended,
     });
+    // a paid recommendation adds to the page, it never stands in for its own events (QA-A220):
+    // whether the locality is empty is told without it
+    const isLocalityEmpty =
+      recommended.length === 0
+        ? sections.length === 0
+        : buildHomeEventSections(sectionsInput).length === 0;
     // #299: a locality with nothing to join is no empty page — the nearest
     // events anywhere, by their distance from it. Nothing to join is not
     // nothing at all: full events and the viewer's own leave no section either.
     let isWidened = false;
-    if (locality && sections.length === 0) {
+    if (locality && isLocalityEmpty) {
       const [nearest, interestEverywhere] = await Promise.all([
-        this.nearestEvents({ lat: locality.lat, lng: locality.lng }, now),
+        this.nearestEvents(
+          { lat: locality.lat, lng: locality.lng },
+          viewerId,
+          now,
+        ),
         viewer
           ? new Map<string, number>()
           : this.eventRepository.countInterest({}, now),
@@ -222,12 +271,14 @@ export class HomeService {
         events: nearest,
         interest: interestEverywhere,
         ratings: await this.homeRepository.findRatingSummaries(
-          ratingOwnersOf(nearest),
+          ratingOwnersOf([...nearest, ...recommended]),
         ),
         center: locality,
         viewer,
         now,
         random,
+        // still shown, „Propagováno“, next to the nearest events (QA-A220)
+        recommended,
       });
       // also when nothing near can be joined: the page says so instead of a
       // neutral line over nothing (review #321)
@@ -264,17 +315,19 @@ export class HomeService {
    */
   private async nearestEvents(
     point: LatLng,
+    viewerId: string | null,
     now: Date,
   ): Promise<PublicEvent[]> {
     const options = { sort: 'distance' as const, limit: NEAREST_POOL };
+    const blocked = { viewerId: viewerId ?? undefined };
     const near = await this.eventsService.getPublicEvents(
-      { point, radiusKm: NEAR_KM },
+      { point, radiusKm: NEAR_KM, ...blocked },
       options,
       now,
     );
     if (near.length >= NEAREST_POOL) return near;
     const anywhere = await this.eventsService.getPublicEvents(
-      { point },
+      { point, ...blocked },
       options,
       now,
     );

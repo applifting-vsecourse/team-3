@@ -14,10 +14,35 @@ describe('UpdateEventDto', () => {
     expect(invalid({ title: 'Nový název', maxParticipants: 8 })).toEqual([]);
   });
 
+  it('people off the app (#556): a whole number from 0, never null; the maximum is checked by the service', () => {
+    expect(invalid({ offAppCount: 0 })).toEqual([]);
+    expect(invalid({ offAppCount: 12 })).toEqual([]);
+    expect(invalid({ offAppCount: -1 })).toEqual(['offAppCount']);
+    expect(invalid({ offAppCount: 2.5 })).toEqual(['offAppCount']);
+    expect(invalid({ offAppCount: null })).toEqual(['offAppCount']);
+    expect(invalid({ offAppCount: 501 })).toEqual(['offAppCount']);
+  });
+
   it('the end is a date-time, and null clears it', () => {
     expect(invalid({ endsAt: '2026-11-02T20:00:00.000Z' })).toEqual([]);
     expect(invalid({ endsAt: null })).toEqual([]);
     expect(invalid({ endsAt: 'zítra' })).toEqual(['endsAt']);
+  });
+
+  it('the practical facts can change, and null clears each of them (#543)', () => {
+    expect(invalid({ priceCzk: 0, level: 'all', whatToBring: 'Pití' })).toEqual(
+      [],
+    );
+    expect(invalid({ priceCzk: null, level: null, whatToBring: null })).toEqual(
+      [],
+    );
+    expect(
+      invalid({
+        priceCzk: -5,
+        level: 'pro',
+        whatToBring: 'x'.repeat(201),
+      }).sort(),
+    ).toEqual(['level', 'priceCzk', 'whatToBring']);
   });
 
   it('the activity and the way of joining cannot be changed', () => {

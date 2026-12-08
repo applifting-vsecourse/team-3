@@ -43,9 +43,11 @@ enum ProfileVisibility {
   @@map("profile_visibility")
 }
 
-/// B-020: úroveň akce (začátečník / pokročilý / všichni).
+/// B-020, #543: pro koho akce je – pro všechny, začátečníky, středně
+/// pokročilé, pokročilé. Neuvedená úroveň = null na akci.
 enum EventLevel {
   beginner
+  intermediate
   advanced
   all
 
@@ -102,6 +104,8 @@ enum GroupType {
 enum GroupStatus {
   active
   inactive
+  /// Deaktivovaná superadminem (#71): mimo seznamy, stránka jen pro superadmina, jde vrátit.
+  hidden
 
   @@map("group_status")
 }
@@ -115,6 +119,14 @@ enum GroupMemberRole {
 }
 
 /// B-050, B-053
+/// #352: odkaz, který správce sdílí, nebo osobní pozvánka e-mailem.
+enum GroupInviteKind {
+  link
+  email
+
+  @@map("group_invite_kind")
+}
+
 enum GroupMemberStatus {
   pending
   active
@@ -162,19 +174,40 @@ enum ModerationActionType {
   hide_event
   delete_event
   delete_rating
+  /// Zamítnutí nahlášení (#71): v historii s nepovinným důvodem, vrátit nejde.
+  dismiss_reports
+  /// Deaktivace skupiny superadminem (#71): její nadcházející akce se deaktivují pod ní.
+  hide_group
 
   @@map("moderation_action_type")
 }
 
+/// Druh důvodu blokace (#71, Figma S-02b): volba v dialogu, k ní text.
+enum ModerationReasonKind {
+  spam
+  dangerous
+  repeated
+  other
+
+  @@map("moderation_reason_kind")
+}
+
 /// B-070
 enum PaymentType {
+  /// měsíc tarifu Plus
   subscription
+  /// rok tarifu Plus (#354): 12 kalendářních měsíců
+  subscription_year
+  /// jedno dokoupené topování (#69); název zůstal z B-070
   promotion
+  /// jedno dokoupené promování akce (#104)
+  event_promotion
 
   @@map("payment_type")
 }
 
-/// B-070: platbu potvrzuje jen superadmin.
+/// B-070. Simulovaná platba kartou (#354): pending → confirmed, když projde testovací
+/// karta; zamítnutá karta nechá platbu pending, ať jde zkusit jinou. `rejected` se nepoužívá.
 enum PaymentStatus {
   pending
   confirmed
@@ -253,6 +286,15 @@ model User {
   username        String? @db.VarChar(50)
   displayUsername String? @db.VarChar(50)
 
+  // Přezdívka a celé jméno (#346): přezdívku vidí všichni, celé jméno (`name`,
+  // tj. jméno a příjmení) jen blízcí – já, přátelé, organizátor akce, na kterou
+  // se hlásím, a správce skupiny, kde jsem (modul `person`). `name` drží
+  // BetterAuth, poskládá se z `firstName` a `lastName`. Příjmení může být
+  // prázdné (účet z Googlu bez příjmení), přezdívka nemusí být unikátní.
+  firstName String @db.VarChar(60)
+  lastName  String @db.VarChar(60)
+  nickname  String @db.VarChar(30)
+
   // Profil (B-003, B-013)
   bio                     String?        @db.VarChar(500)
   homeLocalityId          String?
@@ -291,14 +333,29 @@ model User {
   // Pozvánka od kamaráda (#406): náhodný kód osobního odkazu /pozvanka/:code (128 bitů
   // z CSPRNG, bez osobních údajů), vzniká při prvním GET /api/invites/me, jde vyměnit.
   // invitedBy: kdo nového uživatele pozval (jen počet pro zvoucího a denní limit 20)
-  inviteCode   String?   @unique @db.VarChar(32)
-  invitedById  String?
-  invitedBy    User?     @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
-  invitedAt    DateTime?
-  invitedUsers User[]    @relation("UserInvitedBy")
+  inviteCode        String?            @unique @db.VarChar(32)
+  invitedById       String?
+  invitedBy         User?              @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  invitedAt         DateTime?
+  invitedUsers      User[]             @relation("UserInvitedBy")
+  /// #352: odkazy s pozvánkou do skupin, které uživatel jako správce vytvořil
+  groupInvites      GroupInvite[]
+  /// osobní pozvánky do skupin, které poslal (limit na odesílatele, QA-A024)
+  groupEmailInvites GroupEmailInvite[]
+
+  // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/nastaveni, výchozí zapnuto.
+  // Upozornění v centru zůstávají vždy; ověření e-mailu a heslo se nevypínají
+  emailReminders       Boolean @default(true)
+  emailEventUpdates    Boolean @default(true)
+  emailRequests        Boolean @default(true)
+  emailMessages        Boolean @default(true)
+  /// „Promované akce v okolí“ (#104): e-mail o cizí placené akci, nejvýš jeden za 7 dní; jen kdo si ho sám zapne (zákon 480/2004 Sb., § 7)
+  emailRecommendations Boolean @default(false)
 
   organizedEvents        Event[]             @relation("EventOrganizer")
   participations         Participation[]
+  savedEvents            SavedEvent[]
+  waitlists              EventWaitlist[]
   groupMemberships       GroupMember[]
   ratings                Rating[]
   reports                Report[]            @relation("ReportReporter")
@@ -308,6 +365,8 @@ model User {
   payments               Payment[]           @relation("PaymentPayer")
   confirmedPayments      Payment[]           @relation("PaymentConfirmer")
   subscription           Subscription?
+  toppings               Topping[]
+  eventPromotions        EventPromotion[]
   sentEventMessages      EventMessage[]
   sentAnnouncements      GroupAnnouncement[]
   notificationLogs       NotificationLog[]
@@ -397,7 +456,8 @@ model UserInterest {
 // ---------------------------------------------------------------------------
 
 /// Jeden model pro akce jednotlivců i skupin (`groupId`, B-055). Kapacitu (`approvedCount`,
-/// `missingToMin`, `freeSpots`, `isFull`) počítá doménová logika jen ze schválených účastí.
+/// `missingToMin`, `freeSpots`, `isFull`) počítá doménová logika ze schválených účastí
+/// a z lidí mimo aplikaci (`offAppCount`, #556).
 model Event {
   id              String          @id @default(cuid())
   title           String
@@ -414,10 +474,15 @@ model Event {
   minParticipants Int
   /// Bez maxima (null) = bez omezení počtu (PO 26. 11.)
   maxParticipants Int?
-  /// Kč, celé číslo
-  price           Int?
+  /// Kolik lidí jde mimo aplikaci (#556): zadá je organizátor, počítají se do minima
+  /// i maxima (schválení + mimo aplikaci ≤ maxParticipants), nemají jméno ani profil.
+  offAppCount     Int             @default(0)
+  /// Praktické údaje (#543), vše nepovinné. Cena v Kč na osobu, celé číslo:
+  /// 0 = zdarma, null = neuvedeno (nikdy se neukáže jako „zdarma“).
+  priceCzk        Int?            @map("price")
   level           EventLevel?
-  equipment       String?
+  /// „Co s sebou“, nejvýš 200 znaků (hlídá DTO)
+  whatToBring     String?         @map("equipment")
   approvalMode    ApprovalMode    @default(open)
   /// Organizátor chce e-mail ke každé přihlášce na akci bez schvalování (#86);
   /// upozornění v centru dostane vždy, žádosti o účast chodí e-mailem vždy.
@@ -430,7 +495,7 @@ model Event {
   status          EventStatus     @default(published)
   cancelReason    String?         @db.Text
   cancelledAt     DateTime?
-  /// Topování (B-073): po potvrzení platby = startsAt
+  /// Topování (#69): do kdy je akce nahoře, nejvýš 3 dny a nejdéle do startsAt; zrušení akce ho smaže
   promotedUntil   DateTime?
   /// Obrázek nahraný organizátorem (#77); bez něj fotka aktivity
   imageKey        String?         @unique
@@ -439,10 +504,14 @@ model Event {
   updatedAt       DateTime        @default(now()) @updatedAt
 
   participations     Participation[]
+  waitlist           EventWaitlist[]
   ratings            Rating[]
   participantRatings ParticipantRating[]
   payments           Payment[]
+  toppings           Topping[]
+  promotions         EventPromotion[]
   messages           EventMessage[]
+  savedBy            SavedEvent[]
   notifications      NotificationLog[]
 
   @@index([status, visibility, startsAt])
@@ -450,6 +519,7 @@ model Event {
   @@index([localityId])
   @@index([organizerUserId])
   @@index([groupId])
+  @@index([promotedUntil])
   @@map("event")
 }
 
@@ -500,6 +570,39 @@ model Participation {
   @@map("participation")
 }
 
+/// Uložená akce (PO-07, #546): záložka „na později“ bez závazku. Nezabírá místo, nepočítá se do kapacity ani minima a pořadatel ji nevidí.
+model SavedEvent {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, eventId])
+  @@index([eventId])
+  @@map("saved_event")
+}
+
+/// Čekací listina plné akce (PO-08, #547). Úmyslně mimo Participation: čekající
+/// není účastník a nesmí se dostat do žádného počtu, seznamu ani kapacity.
+/// Uvolněné místo se dozví všichni čekající, kdo se přihlásí první, má ho
+/// (u akce se schvalováním pošle žádost a rozhodne organizátor, #455);
+/// přihlášením (i žádostí) záznam zmizí. `notifiedAt` = kdy mu přišlo „uvolnilo se
+/// místo“ o právě volném místě: dokud je volné, druhé nedostane; jakmile je akce
+/// znovu plná, vynuluje se a další uvolněné místo mu přijde znovu (review #550).
+model EventWaitlist {
+  eventId    String
+  event      Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+  notifiedAt DateTime?
+
+  @@id([eventId, userId])
+  @@index([userId])
+  @@map("event_waitlist")
+}
+
 /// Zpráva organizátora všem schváleným účastníkům (B-042). Záznam slouží pro limit 10 zpráv na akci za den.
 model EventMessage {
   id        String   @id @default(cuid())
@@ -548,25 +651,29 @@ model RatingInvitationSchedule {
 
 /// Skupina má právě jednu aktivitu a jednu lokalitu. Fotka je nahraný soubor (`imageKey`, #77), bez ní fotka aktivity.
 model Group {
-  id            String         @id @default(cuid())
-  name          String
-  description   String?        @db.Text
+  id               String         @id @default(cuid())
+  name             String
+  description      String?        @db.Text
   /// Fotka nahraná správcem (#77); bez ní fotka aktivity
-  imageKey      String?        @unique
-  image         UploadedImage? @relation(fields: [imageKey], references: [key], onDelete: SetNull)
-  activityId    String
-  activity      Activity       @relation(fields: [activityId], references: [id], onDelete: Restrict)
-  localityId    String
-  locality      Locality       @relation(fields: [localityId], references: [id], onDelete: Restrict)
-  type          GroupType
-  status        GroupStatus    @default(active)
-  deactivatedAt DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @default(now()) @updatedAt
+  imageKey         String?        @unique
+  image            UploadedImage? @relation(fields: [imageKey], references: [key], onDelete: SetNull)
+  activityId       String
+  activity         Activity       @relation(fields: [activityId], references: [id], onDelete: Restrict)
+  localityId       String
+  locality         Locality       @relation(fields: [localityId], references: [id], onDelete: Restrict)
+  type             GroupType
+  status           GroupStatus    @default(active)
+  deactivatedAt    DateTime?
+  /// „Nenabíráme nové členy“ (#606): mimo katalog a doporučení, nikdo nový se nepřidá
+  recruitingPaused Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @default(now()) @updatedAt
 
   members       GroupMember[]
   events        Event[]
   announcements GroupAnnouncement[]
+  invites       GroupInvite[]
+  emailInvites  GroupEmailInvite[]
 
   @@index([status])
   @@index([activityId])
@@ -584,12 +691,59 @@ model GroupMember {
   role      GroupMemberRole   @default(member)
   status    GroupMemberStatus
   message   String?           @db.Text
+  /// #352: přes jakou pozvánku se přidal (správce to vidí ve správě); null = přidal se sám nebo ho schválil správce
+  joinedVia GroupInviteKind?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @default(now()) @updatedAt
 
   @@unique([groupId, userId])
   @@index([userId])
   @@map("group_member")
+}
+
+/// Odkaz s pozvánkou do skupiny (#352): kdo přijde přes něj, je po přihlášení rovnou členem, i
+/// neveřejné skupiny. Kód: 16 bajtů z CSPRNG jako base64url (jako pozvánka kamaráda #406). Skupina
+/// jich může mít víc vedle sebe (každý správce, každý chat), nový žádný jiný neruší (tým 5. 12.).
+/// Správce zadá platnost (1 hodina až 14 dní) a kolik lidí se přes odkaz přidá (1–50); „Zneplatnit“
+/// řádek smaže. Prošlé a vyčerpané se mažou při vytvoření dalšího.
+model GroupInvite {
+  id          String   @id @default(cuid())
+  groupId     String
+  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  code        String   @unique @db.VarChar(32)
+  expiresAt   DateTime
+  maxUses     Int
+  useCount    Int      @default(0)
+  /// kdo odkaz vytvořil (ostatní správci to vidí); null po smazání jeho účtu
+  createdById String?
+  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+
+  @@index([groupId, expiresAt])
+  @@map("group_invite")
+}
+
+/// Osobní pozvánka do skupiny e-mailem (#352): vlastní kód, platí 14 dní, jde použít jednou a jen s
+/// účtem na tutéž adresu (`email`, malými písmeny), takže přeposlaný e-mail nikoho dalšího nepustí.
+/// Adresu držíme jen, dokud pozvánka čeká: po použití nebo zrušení se hned vymaže, po vypršení ji
+/// vymaže hodinová úloha (GDPR, minimalizace). Řádek bez adresy zůstává kvůli dennímu limitu skupiny.
+model GroupEmailInvite {
+  id          String    @id @default(cuid())
+  groupId     String
+  group       Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  code        String    @unique @db.VarChar(32)
+  email       String?   @db.VarChar(254)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  /// kdo pozvánku poslal: denní limit na odesílatele napříč skupinami (QA-A024); null po smazání účtu
+  createdById String?
+  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([groupId, createdAt])
+  @@index([createdById, createdAt])
+  @@map("group_email_invite")
 }
 
 /// Oznámení správce všem aktivním členům skupiny (#194). Je na stránce skupiny pro členy a správce,
@@ -663,19 +817,25 @@ model ParticipantRating {
 /// (max. 500 znaků). Jedna otevřená nahláška od jednoho člověka na jeden cíl (#542) hlídá
 /// služba pod zámkem řádku nahlašujícího, druhá se nezaloží.
 model Report {
-  id           String           @id @default(cuid())
-  targetType   ReportTargetType
-  targetId     String
-  reason       ReportReason
-  comment      String?          @db.VarChar(500)
-  reporterId   String
-  reporter     User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
-  status       ReportStatus     @default(open)
-  resolvedById String?
-  resolvedBy   User?            @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
-  resolvedAt   DateTime?
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @default(now()) @updatedAt
+  id             String           @id @default(cuid())
+  targetType     ReportTargetType
+  targetId       String
+  reason         ReportReason
+  comment        String?          @db.VarChar(500)
+  /// Nahlášené hodnocení tak, jak bylo v okamžiku nahlášení (#67): { stars, organizerStars, comment }.
+  /// Autor ho může 14 dní upravovat. Null u ostatních cílů, starších nahlášení a po zrušení
+  /// účtu autora hodnocení.
+  targetSnapshot Json?
+  reporterId     String
+  reporter       User             @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  status         ReportStatus     @default(open)
+  resolvedById   String?
+  resolvedBy     User?            @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt     DateTime?
+  /// Proč superadmin nahlášení vyřešil nebo zamítl (#596): důvod zamítnutí, u zásahu jeho důvod; null u otevřených a u starších
+  resolutionNote String?          @db.VarChar(500)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @default(now()) @updatedAt
 
   @@index([targetType, targetId])
   @@index([status])
@@ -685,20 +845,30 @@ model Report {
 
 /// Zásah superadmina a jeho historie (B-063): kdo, co, kdy, důvod, vráceno.
 model ModerationAction {
-  id           String               @id @default(cuid())
+  id           String                @id @default(cuid())
   type         ModerationActionType
   targetType   ReportTargetType
   targetId     String
-  reason       String               @db.Text
+  reason       String                @db.Text
   adminId      String
-  admin        User                 @relation("ModerationAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+  admin        User                  @relation("ModerationAdmin", fields: [adminId], references: [id], onDelete: Restrict)
   revertedAt   DateTime?
   revertedById String?
-  revertedBy   User?                @relation("ModerationReverter", fields: [revertedById], references: [id], onDelete: SetNull)
-  createdAt    DateTime             @default(now())
+  revertedBy   User?                 @relation("ModerationReverter", fields: [revertedById], references: [id], onDelete: SetNull)
+  /// Blokace (#71): volba v dialogu; u ostatních zásahů null.
+  reasonKind   ModerationReasonKind?
+  /// Zásah, který tenhle vyvolal: deaktivace akce blokovaného organizátora (#71, „Jen
+  /// deaktivovat“) patří k jeho blokaci a s odblokováním se vrátí.
+  parentId     String?
+  parent       ModerationAction?     @relation("ModerationParent", fields: [parentId], references: [id], onDelete: SetNull)
+  children     ModerationAction[]    @relation("ModerationParent")
+  /// Kolik otevřených nahlášení zásah vyřídil (#71, sloupec „Nahlášení“ v historii).
+  reportCount  Int                   @default(0)
+  createdAt    DateTime              @default(now())
 
   @@index([targetType, targetId])
   @@index([createdAt])
+  @@index([parentId])
   @@map("moderation_action")
 }
 
@@ -706,7 +876,10 @@ model ModerationAction {
 // Monetizace (B-070 až B-073)
 // ---------------------------------------------------------------------------
 
-/// Simulovaná platba bez brány, potvrzuje ji superadmin. `eventId` jen u topování.
+/// Simulovaná platba bez brány (#354): `subscription` = měsíc tarifu Plus, `promotion` =
+/// jedno dokoupené topování (#69). Údaje z karty se nikdy neukládají, jen částka, typ a stav.
+/// `eventId` jen u topování: akce, z jejíhož dialogu platba vyšla.
+/// `confirmedById` zůstává z návrhu B-070 (potvrzení superadminem); simulace ho nevyplňuje.
 model Payment {
   id            String        @id @default(cuid())
   userId        String
@@ -729,7 +902,7 @@ model Payment {
   @@map("payment")
 }
 
-/// Předplatné organizátora (B-071): potvrzená platba `subscription` prodlouží `validUntil` o měsíc.
+/// Tarif Plus (B-071, #354): potvrzená platba `subscription` prodlouží `validUntil` o kalendářní měsíc, `subscription_year` o 12 měsíců.
 model Subscription {
   id         String   @id @default(cuid())
   userId     String   @unique
@@ -739,6 +912,63 @@ model Subscription {
   updatedAt  DateTime @default(now()) @updatedAt
 
   @@map("subscription")
+}
+
+/// Odkud topování je (#69): z měsíčních 3 v tarifu Plus, nebo jednorázově dokoupené.
+enum ToppingSource {
+  plan
+  purchased
+
+  @@map("topping_source")
+}
+
+/// Jedno použité topování akce (#69). Z tarifu se počítá do kalendářního měsíce v Praze
+/// (`period` = „2026-11“), dokoupené proti potvrzeným platbám `promotion`. Zrušení akce
+/// běžící topování vrátí (`refundedAt`), takže se znovu nepočítá.
+model Topping {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId    String
+  event      Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  source     ToppingSource
+  /// „YYYY-MM“ pražského měsíce u topování z tarifu, jinak null
+  period     String?       @db.VarChar(7)
+  startsAt   DateTime
+  endsAt     DateTime
+  refundedAt DateTime?
+  createdAt  DateTime      @default(now())
+
+  @@index([userId, source, period])
+  @@index([eventId])
+  @@map("topping")
+}
+
+/// Jedno promování akce (#104): akce se po `startsAt`–`endsAt` ukazuje se štítkem „Promováno“
+/// v sekcích úvodní stránky lidem se stejným zájmem do 25 km a ti při spuštění dostanou jedno
+/// upozornění. Jiná služba než topování (`Topping`). Z tarifu (1 měsíčně, `period`) nebo
+/// dokoupená proti potvrzeným platbám `event_promotion`. `notifiedAt`: kdy plánovač zapsal
+/// upozornění (jednou), `emailedAt`: kdy dokončil e-maily. Zrušení akce ji vrátí (`refundedAt`).
+model EventPromotion {
+  id         String        @id @default(cuid())
+  userId     String
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  eventId    String
+  event      Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  source     ToppingSource
+  /// „YYYY-MM“ pražského měsíce u promování z tarifu, jinak null
+  period     String?       @db.VarChar(7)
+  startsAt   DateTime
+  endsAt     DateTime
+  refundedAt DateTime?
+  notifiedAt DateTime?
+  emailedAt  DateTime?
+  createdAt  DateTime      @default(now())
+
+  @@index([userId, source, period])
+  @@index([eventId])
+  @@index([endsAt])
+  @@map("event_promotion")
 }
 
 // ---------------------------------------------------------------------------
@@ -787,6 +1017,8 @@ model FriendRequestLog {
   requesterId String
   requester   User     @relation(fields: [requesterId], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now())
+  /// Žádost z Najdi parťáka: jen ty se počítají do denní kvóty zdarma (#354).
+  fromDeck    Boolean  @default(false)
 
   @@index([requesterId, createdAt])
   @@map("friend_request_log")
@@ -840,7 +1072,27 @@ enum NotificationType {
   friend_accepted
   event_rated
   participant_rated
+  /// #406: někdo se zaregistroval přes pozvánku, bez žádosti o přátelství (po „Teď ne“, nebo už jsou přátelé)
   friend_invite_joined
+  /// PO-13: připomínka účastníkovi den před akcí
+  participant_reminder
+  /// #552: připomínka organizátorovi den před akcí („Zítra pořádáš“)
+  organizer_reminder
+  /// #554: totéž se žádostí o přátelství, která čeká na zvoucího; s vyřízením žádosti zmizí jako `friend_request` (review #564)
+  friend_invite_joined_request
+  /// PO-08 (#547): čekajícím na plnou akci se uvolnilo místo
+  place_freed
+  /// #104: akce podle zájmů kousek od tebe, při spuštění promování
+  event_promoted
+  /// #463: skupina už není aktivní (aktivním členům kromě toho, kdo ji deaktivoval)
+  group_deactivated
+  /// #63: správce člena ze skupiny odebral / zablokoval (člena i žadatele)
+  group_member_removed
+  group_member_blocked
+  /// #60: organizátor účastníka odebral z akce
+  participant_removed
+  /// #352: někdo se přidal do skupiny přes odkaz s pozvánkou (správcům, jen v centru)
+  group_invite_joined
 
   @@map("notification_type")
 }

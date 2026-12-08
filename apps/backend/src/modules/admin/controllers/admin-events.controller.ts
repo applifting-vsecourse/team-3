@@ -50,7 +50,7 @@ export class AdminEventsController {
   @HttpCode(204)
   @ApiOperation({
     summary:
-      'Deactivate the event (status hidden) with a reason; written to the history as hide_event. Not a cancellation: nobody is e-mailed and it can be restored.',
+      'Deactivate the event (status hidden) with a reason; written to the history as hide_event. Not a cancellation: it can be restored. The organizer is notified and e-mailed with the reason, approved and pending participants without it (#464). Resolves the event’s open reports (#71).',
   })
   @ApiResponse({ status: 204, description: 'Deactivated' })
   @ApiResponse({ status: 400, description: 'Missing or too long reason' })
@@ -76,7 +76,11 @@ export class AdminEventsController {
   })
   @ApiResponse({ status: 204, description: 'Restored' })
   @ApiResponse({ status: 404, description: 'No such event' })
-  @ApiResponse({ status: 409, description: 'EVENT_NOT_HIDDEN' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'EVENT_NOT_HIDDEN; EVENT_GROUP_HIDDEN, když superadmin deaktivoval skupinu akce (vrátí ji obnovení skupiny)',
+  })
   async unhide(@Param('id') id: string, @User() user: Identity): Promise<void> {
     await this.moderation.unhideEvent(id, user.id);
   }

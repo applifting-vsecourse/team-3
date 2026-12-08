@@ -46,7 +46,7 @@ Každá role umí i všechno, co přihlášený uživatel. Správce skupiny ří
 | US-24 | Uživatel                   | Podobné akce                            | #351                   |
 | US-25 | Uživatel                   | Najdi parťáka                           | F-35, #84              |
 | US-26 | Uživatel                   | Přezdívka a celé jméno                  | #346                   |
-| US-27 | Uživatel                   | Pozvánka do aplikace od kamaráda        | #406                   |
+| US-27 | Uživatel                   | Pozvánka do aplikace od kamaráda        | #406, #554             |
 | US-28 | Správce skupiny            | Pozvánka do skupiny odkazem             | #352                   |
 
 ---
@@ -286,7 +286,8 @@ Evidence docházky (původně součást předplatného organizátora) je odlože
 
 - [ ] Veřejná skupina: „Přidat se“ a jsem rovnou členem.
 - [ ] Neveřejná skupina: „Požádat o členství“ s nepovinnou zprávou; kterýkoli správce žádost schválí nebo zamítne a žadatel dostane upozornění.
-- [ ] Správce může člena odebrat nebo ve skupině zablokovat (nevidí akce skupiny a nemůže se znovu přidat).
+- [ ] Správce může člena odebrat nebo ve skupině zablokovat (nevidí akce skupiny, ani veřejné, a nemůže se znovu přidat); blokaci může zrušit a zablokovat jde i žadatele o členství.
+- [ ] Odebraný i zablokovaný se to dozví v aplikaci i e-mailem (#63, PO 5. 12.).
 - [ ] Neveřejná skupina je vidět ve vyhledávání; schvaluje se jen přidání.
 - [ ] Člen může ze skupiny kdykoli odejít.
 
@@ -406,11 +407,11 @@ Evidence docházky (původně součást předplatného organizátora) je odlože
 
 ### US-27 Pozvánka do aplikace od kamaráda
 
-`epic: účet` `priorita: MVP` `role: uživatel` · #406, B-094
+`epic: účet` `priorita: MVP` `role: uživatel` · #406, #554, B-094
 
-**Jako** uživatel **chci** pozvat kamaráda do HobbyHubu vlastním odkazem, **abychom** se po jeho registraci rovnou propojili a mohli spolu chodit na akce.
+**Jako** uživatel **chci** pozvat kamaráda do HobbyHubu vlastním odkazem, **abychom** se po jeho registraci snadno propojili a mohli spolu chodit na akce.
 
-- [ ] [návrh] Kamarád při registraci vidí, kdo ho zve, a v onboardingu si mě může přidat do přátel. Kritéria jsou v #406.
+- [ ] [návrh] Odkaz vede na můj profil s rozmazaným „Kam jde“, kamarád při registraci vidí, kdo ho zve, a v onboardingu mi může poslat žádost o přátelství, kterou já schválím nebo odmítnu (PO 29. 11.). Kritéria jsou v #406 a #554.
 
 ---
 

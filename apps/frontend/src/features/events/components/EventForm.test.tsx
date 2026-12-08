@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { Catalog } from "@/lib/catalog/catalogSearch"
+import { renderWithRouter } from "@/test/renderWithRouter"
 
 import { EventForm, type EventFormValues } from "@/features/events/components/EventForm"
 import { CLOCK_TIME_ERROR } from "@/features/events/lib/clockTime"
@@ -458,15 +459,21 @@ describe("EventForm", () => {
 
     for (const message of [
       "Vyplň název akce",
-      "Akce potřebuje aktivitu",
-      "Akce potřebuje lokalitu",
+      "Vyber aktivitu",
+      "Vyber lokalitu",
       "Vyber místo na mapě",
       "Vyplň adresu",
       "Akce potřebuje datum",
       "Vyplň začátek",
       "Vyplň minimum",
     ]) {
-      expect(await screen.findByText(message)).toBeInTheDocument()
+      // „Vyber aktivitu/lokalitu“ is the field's placeholder too (QA-16): the message is one more
+      expect((await screen.findAllByText(message)).at(-1)).toBeInTheDocument()
+    }
+    for (const message of ["Vyber aktivitu", "Vyber lokalitu"]) {
+      expect(
+        screen.getByText(message, { selector: "[data-slot=form-message]" }),
+      ).toBeInTheDocument()
     }
     // PO 26. 11.: the maximum is optional
     expect(screen.queryByText("Vyplň maximum")).not.toBeInTheDocument()
@@ -496,6 +503,38 @@ describe("EventForm", () => {
           "Každá žádost ti přijde do upozornění i e-mailem – čeká na tvé rozhodnutí, proto to vypnout nejde.",
         ),
       ).toBeInTheDocument()
+    })
+
+    it("with request e-mails off in the settings, promises none and says where to turn them on (QA-A289)", async () => {
+      await renderWithRouter(
+        <QueryClientProvider client={new QueryClient()}>
+          <EventForm
+            catalog={catalog}
+            isSubmitting={false}
+            onSubmit={vi.fn()}
+            hasRequestEmailsOff
+          />
+        </QueryClientProvider>,
+      )
+
+      const email = screen.getByRole("checkbox", { name: "Posílat mi e-mail ke každé přihlášce" })
+      expect(email).toBeDisabled()
+      // what will be saved, shown as it is: turning the e-mails on later sends just that (review #696)
+      expect(email).not.toBeChecked()
+      expect(email).toHaveAccessibleDescription(
+        "E-maily o žádostech a přihláškách máš vypnuté v Nastavení.",
+      )
+      expect(screen.getByRole("link", { name: "Nastavení" })).toHaveAttribute(
+        "href",
+        "/profil/nastaveni",
+      )
+
+      await userEvent.click(screen.getByRole("radio", { name: /Schvaluji přihlášky/ }))
+
+      expect(screen.queryByText(/proto to vypnout nejde/)).toBeNull()
+      expect(screen.getByText(/Každá žádost ti přijde do upozornění\./)).toHaveTextContent(
+        "Každá žádost ti přijde do upozornění. E-maily o žádostech a přihláškách máš vypnuté v Nastavení.",
+      )
     })
 
     it("isn't in a fellow group admin's edit: it is the organizer's (review #398)", async () => {
@@ -778,6 +817,72 @@ describe("EventForm", () => {
   })
 
   // QA-11: an end before the start is the next day, and the form says so
+  describe("people off the app (#556)", () => {
+    const offApp = () => screen.getByLabelText("Lidé mimo aplikaci")
+
+    it("is optional: empty, „0“ as the placeholder, and sent as 0", async () => {
+      const { onSubmit } = renderTimedForm()
+
+      expect(offApp()).toHaveValue(null)
+      expect(offApp()).toHaveAttribute("placeholder", "0")
+      expect(screen.getByText(/Počítají se do minima i maxima/)).toBeInTheDocument()
+      await submit()
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+      expect(onSubmit.mock.calls[0]![0]).toMatchObject({ offAppCount: 0 })
+    })
+
+    it("says how many places stay for sign-ups as it is typed, and sends the number", async () => {
+      const { onSubmit } = renderTimedForm() // maximum 6
+
+      expect(screen.getByText(/Pro přihlášky z aplikace zbývá 6 míst\./)).toBeInTheDocument()
+      await userEvent.type(offApp(), "3")
+      expect(screen.getByText(/Pro přihlášky z aplikace zbývají 3 místa\./)).toBeInTheDocument()
+      await submit()
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+      expect(onSubmit.mock.calls[0]![0]).toMatchObject({ offAppCount: 3, maxParticipants: 6 })
+    })
+
+    it("more than the maximum can't be saved; the form says how many fit", async () => {
+      const { onSubmit } = renderTimedForm()
+
+      await userEvent.type(offApp(), "7")
+      await submit()
+
+      expect(
+        await screen.findByText("Mimo aplikaci můžeš zadat nejvýš 6, víc míst akce nemá"),
+      ).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("a negative or a decimal number is refused", async () => {
+      const { onSubmit } = renderTimedForm()
+
+      await userEvent.type(offApp(), "-2")
+      await submit()
+      expect(await screen.findByText("Počet nemůže být záporný")).toBeInTheDocument()
+
+      await userEvent.clear(offApp())
+      await userEvent.type(offApp(), "1.5")
+      await submit()
+      expect(await screen.findByText("Zadej celé číslo")).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("without a maximum any number fits and no places are counted", async () => {
+      const { onSubmit } = renderTimedForm()
+
+      await userEvent.clear(screen.getByLabelText("Maximum"))
+      await userEvent.type(offApp(), "40")
+      expect(screen.queryByText(/Pro přihlášky z aplikace/)).not.toBeInTheDocument()
+      await submit()
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+      expect(onSubmit.mock.calls[0]![0]).toMatchObject({ offAppCount: 40, maxParticipants: null })
+    })
+  })
+
   it("an end before the start: „Končí následující den“ under Konec", async () => {
     renderForm()
 
@@ -805,6 +910,19 @@ describe("EventForm", () => {
 
     expect(await screen.findByText("Maximum nesmí být menší než minimum")).toBeInTheDocument()
     expect(screen.getByText("Termín musí být v budoucnosti")).toBeInTheDocument()
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
+  it("a date more than two years ahead can't be saved (QA-A029)", async () => {
+    const { onSubmit } = renderForm({
+      initialValues: {
+        startsAt: new Date(Date.now() + 3 * 365 * 86_400_000).toISOString(),
+      },
+    })
+
+    await submit()
+
+    expect(await screen.findByText("Termín může být nejvýš 2 roky dopředu")).toBeInTheDocument()
     expect(onSubmit).not.toHaveBeenCalled()
   })
 
@@ -914,12 +1032,139 @@ describe("EventForm", () => {
     expect(await screen.findByText("Konec musí být jiný než začátek")).toBeInTheDocument()
   })
 
-  it("the description says what makes an event worth joining (level, price, gear aren't fields)", () => {
+  it("the description says what the event is like; price, level and gear have fields (#543)", () => {
     renderForm()
 
     expect(screen.getByLabelText("Popis")).toHaveAccessibleDescription(
-      "Napiš, pro koho akce je, jaká úroveň stačí, kolik stojí a co si vzít s sebou.",
+      "Napiš, co tě na akci čeká a jak bude probíhat.",
     )
+  })
+
+  describe("practical facts (#543)", () => {
+    const renderValidForm = (
+      practical: { priceCzk?: number | null; level?: "beginner" | null; whatToBring?: string } = {},
+      mode: "create" | "edit" = "create",
+    ) => {
+      const day = toPragueWallTime(new Date(Date.now() + 3 * 86_400_000)).split("T")[0]!
+      const result = renderForm({
+        mode,
+        initialValues: {
+          title: "Florbal",
+          activityId: "a-deskove-hry",
+          localityId: "l-praha-8",
+          address: "Hala",
+          lat: 50.11,
+          lng: 14.47,
+          startsAt: eventTimes(day, "18:00", "").startsAt.toISOString(),
+          minParticipants: 4,
+          maxParticipants: 10,
+          ...practical,
+        },
+      })
+      const form = screen.getByLabelText("Začátek *").closest("form")!
+      return { ...result, form }
+    }
+    const price = () => screen.getByRole("radiogroup", { name: "Cena" })
+    const level = () => screen.getByRole("radiogroup", { name: "Úroveň" })
+
+    it("are an optional section; left alone, nothing is sent as given — never free", async () => {
+      const { form, onSubmit } = renderValidForm()
+
+      expect(screen.getByRole("region", { name: "Praktické údaje" })).toBeInTheDocument()
+      expect(within(price()).getByRole("radio", { name: "Neuvádět" })).toBeChecked()
+      expect(within(level()).getByRole("radio", { name: "Neuvádět" })).toBeChecked()
+      expect(screen.queryByLabelText("Kč na osobu *")).not.toBeInTheDocument()
+
+      fireEvent.submit(form)
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+      expect(onSubmit.mock.lastCall?.[0]).toMatchObject({
+        priceCzk: null,
+        level: null,
+        whatToBring: null,
+      })
+    })
+
+    it("free is 0; a price, the level and what to bring are sent as picked", async () => {
+      const { form, onSubmit } = renderValidForm()
+
+      await userEvent.click(within(price()).getByRole("radio", { name: "Zdarma" }))
+      fireEvent.submit(form)
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+      expect(onSubmit.mock.lastCall?.[0]).toMatchObject({ priceCzk: 0 })
+
+      await userEvent.click(within(price()).getByRole("radio", { name: "Za poplatek" }))
+      await userEvent.type(screen.getByLabelText("Kč na osobu *"), "120")
+      await userEvent.click(within(level()).getByRole("radio", { name: "Středně pokročilí" }))
+      await userEvent.type(screen.getByLabelText("Co s sebou"), "  Sálová obuv  ")
+      fireEvent.submit(form)
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
+      expect(onSubmit.mock.lastCall?.[0]).toMatchObject({
+        priceCzk: 120,
+        level: "intermediate",
+        whatToBring: "Sálová obuv",
+      })
+    })
+
+    it("a fee needs a whole amount from 1 Kč", async () => {
+      const { form, onSubmit } = renderValidForm()
+
+      await userEvent.click(within(price()).getByRole("radio", { name: "Za poplatek" }))
+      fireEvent.submit(form)
+      expect(
+        await screen.findByText("Vyplň cenu, nebo zvol „Zdarma“ či „Neuvádět“"),
+      ).toBeInTheDocument()
+
+      await userEvent.type(screen.getByLabelText("Kč na osobu *"), "12,5")
+      fireEvent.submit(form)
+      expect(await screen.findByText("Zadej cenu celými korunami")).toBeInTheDocument()
+
+      await userEvent.clear(screen.getByLabelText("Kč na osobu *"))
+      await userEvent.type(screen.getByLabelText("Kč na osobu *"), "0")
+      fireEvent.submit(form)
+      expect(
+        await screen.findByText("Cena musí být aspoň 1 Kč, jinak zvol „Zdarma“"),
+      ).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("what to bring is at most 200 characters", async () => {
+      const { form, onSubmit } = renderValidForm()
+
+      fireEvent.change(screen.getByLabelText("Co s sebou"), { target: { value: "x".repeat(201) } })
+      fireEvent.submit(form)
+
+      expect(await screen.findByText("Nejvýš 200 znaků")).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("editing shows what is stored and can clear it", async () => {
+      const { form, onSubmit } = renderValidForm(
+        { priceCzk: 150, level: "beginner", whatToBring: "Pití" },
+        "edit",
+      )
+
+      expect(within(price()).getByRole("radio", { name: "Za poplatek" })).toBeChecked()
+      expect(screen.getByLabelText("Kč na osobu *")).toHaveValue("150")
+      expect(within(level()).getByRole("radio", { name: "Začátečníci" })).toBeChecked()
+      expect(screen.getByLabelText("Co s sebou")).toHaveValue("Pití")
+
+      await userEvent.click(within(price()).getByRole("radio", { name: "Neuvádět" }))
+      await userEvent.click(within(level()).getByRole("radio", { name: "Neuvádět" }))
+      await userEvent.clear(screen.getByLabelText("Co s sebou"))
+      fireEvent.submit(form)
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce())
+      expect(onSubmit.mock.lastCall?.[0]).toMatchObject({
+        priceCzk: null,
+        level: null,
+        whatToBring: null,
+      })
+    })
+
+    it("a stored free price shows as „Zdarma“", () => {
+      renderValidForm({ priceCzk: 0 }, "edit")
+
+      expect(within(price()).getByRole("radio", { name: "Zdarma" })).toBeChecked()
+    })
   })
 
   it("shows the server's answer and disables the button while saving", () => {
@@ -1194,6 +1439,22 @@ describe("EventForm", () => {
       expect(screen.getByRole("radio", { name: /Veřejná/ })).toBeChecked()
     })
 
+    it("starts members-only while the group paused recruiting, and can be changed (#606)", async () => {
+      renderForm({ group: { ...group, recruitingPaused: true } })
+
+      expect(screen.getByRole("radio", { name: /Jen pro členy skupiny/ })).toBeChecked()
+      await userEvent.click(screen.getByRole("radio", { name: /Veřejná/ }))
+      expect(screen.getByRole("radio", { name: /Veřejná/ })).toBeChecked()
+    })
+
+    it("leaves the topping offer out of a members-only event: it can't be topped (review #599)", async () => {
+      renderForm({ group, offer: <p>Nabídka topování</p> })
+
+      expect(screen.getByText("Nabídka topování")).toBeInTheDocument()
+      await userEvent.click(screen.getByRole("radio", { name: /Jen pro členy skupiny/ }))
+      expect(screen.queryByText("Nabídka topování")).not.toBeInTheDocument()
+    })
+
     it("sends the group and the visibility", async () => {
       const start = new Date(Date.now() + 3 * 86_400_000)
       start.setSeconds(0, 0)
@@ -1224,6 +1485,82 @@ describe("EventForm", () => {
       )
     })
 
+    it("without Plus members-only names the plan, refuses at the field and starts public (#354)", async () => {
+      const onSubmit = vi.fn()
+      const start = new Date(Date.now() + 3 * 86_400_000)
+      start.setSeconds(0, 0)
+      await renderWithRouter(
+        <QueryClientProvider client={new QueryClient()}>
+          <EventForm
+            catalog={catalog}
+            isSubmitting={false}
+            onSubmit={onSubmit}
+            group={{ ...group, recruitingPaused: true }}
+            isMembersOnlyLocked
+            initialValues={{
+              activityId: "a-deskove-hry",
+              localityId: "l-praha-8",
+              startsAt: start.toISOString(),
+            }}
+          />
+        </QueryClientProvider>,
+      )
+
+      // a paused group's event starts members-only (#606), not while it is locked
+      expect(screen.getByRole("radio", { name: /Veřejná/ })).toBeChecked()
+      expect(
+        screen.getByRole("radio", { name: /Jen pro členy skupiny · Plus/ }),
+      ).toBeInTheDocument()
+      expect(screen.getByRole("link", { name: "Co obsahuje Plus" })).toHaveAttribute(
+        "href",
+        "/tarify",
+      )
+
+      await userEvent.type(screen.getByLabelText("Název akce *"), "Středeční deskovky")
+      await userEvent.click(screen.getByRole("button", { name: "Umístit špendlík do středu mapy" }))
+      await userEvent.type(screen.getByLabelText("Adresa *"), "Herna Karlín, Křižíkova 52, Praha 8")
+      await userEvent.type(screen.getByLabelText("Minimum"), "3")
+      await userEvent.click(screen.getByRole("radio", { name: /Jen pro členy skupiny/ }))
+      await submit()
+
+      expect(
+        await screen.findByText("Akce jen pro členy jde založit s tarifem Plus."),
+      ).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("the route's Plus dialog takes the link's place, also once unlocked (PO 7. 12.)", async () => {
+      const { rerender } = await renderWithRouter(
+        <QueryClientProvider client={new QueryClient()}>
+          <EventForm
+            catalog={catalog}
+            isSubmitting={false}
+            onSubmit={vi.fn()}
+            group={group}
+            isMembersOnlyLocked
+            membersOnlyPlus={<button type="button">Plus v dialogu</button>}
+          />
+        </QueryClientProvider>,
+      )
+
+      expect(screen.getByRole("button", { name: "Plus v dialogu" })).toBeInTheDocument()
+      expect(screen.queryByRole("link", { name: "Co obsahuje Plus" })).not.toBeInTheDocument()
+
+      // paying unlocks the option under the open dialog: the dialog must stay mounted
+      rerender(
+        <QueryClientProvider client={new QueryClient()}>
+          <EventForm
+            catalog={catalog}
+            isSubmitting={false}
+            onSubmit={vi.fn()}
+            group={group}
+            membersOnlyPlus={<button type="button">Plus v dialogu</button>}
+          />
+        </QueryClientProvider>,
+      )
+      expect(screen.getByRole("button", { name: "Plus v dialogu" })).toBeInTheDocument()
+    })
+
     it("a person's own event doesn't ask who sees it", () => {
       renderForm()
 
@@ -1245,6 +1582,19 @@ describe("EventForm", () => {
       maxParticipants: 6,
       approvalMode: "approval" as const,
     }
+
+    it("a new time says the participants will hear of it, a new title doesn't (QA-A043)", async () => {
+      renderForm({ mode: "edit", initialValues: existing, approvedCount: 4 })
+      const notice = "Přihlášení (4) dostanou o změně upozornění."
+
+      await userEvent.type(screen.getByRole("textbox", { name: "Název akce *" }), " a hry")
+      expect(screen.queryByText(notice)).toBeNull()
+
+      const start = screen.getByLabelText("Začátek *")
+      await userEvent.clear(start)
+      await userEvent.type(start, "19:30")
+      expect(screen.getByText(notice)).toBeInTheDocument()
+    })
 
     it("keeps the activity and the way of joining, and saves instead of publishing", () => {
       renderForm({ mode: "edit", initialValues: existing, approvedCount: 4 })
@@ -1272,6 +1622,75 @@ describe("EventForm", () => {
         await screen.findByText("Maximum nejde snížit pod počet přihlášených (4)"),
       ).toBeInTheDocument()
       expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("people off the app (#556): prefilled, they fit next to the approved only", async () => {
+      const { onSubmit } = renderForm({
+        mode: "edit",
+        initialValues: { ...existing, offAppCount: 1 },
+        approvedCount: 4,
+      })
+      const offApp = screen.getByLabelText("Lidé mimo aplikaci")
+
+      expect(offApp).toHaveValue(1)
+      expect(screen.getByText(/Pro přihlášky z aplikace zbývá 1 místo\./)).toBeInTheDocument()
+      await userEvent.clear(offApp)
+      await userEvent.type(offApp, "3")
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+      expect(
+        await screen.findByText("Mimo aplikaci můžeš zadat nejvýš 2, víc míst akce nemá"),
+      ).toBeInTheDocument()
+      expect(onSubmit).not.toHaveBeenCalled()
+
+      await userEvent.clear(offApp)
+      await userEvent.type(offApp, "2")
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ offAppCount: 2 }), {
+          kind: "keep",
+        }),
+      )
+    })
+
+    it("people off the app (#556, review #566): a lowered maximum says it on the maximum, as the API", async () => {
+      const { onSubmit } = renderForm({
+        mode: "edit",
+        initialValues: { ...existing, offAppCount: 2 },
+        approvedCount: 3,
+      })
+
+      expect(
+        screen.getByText(
+          "Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni). Bez maxima se může přihlásit kdokoli.",
+        ),
+      ).toBeInTheDocument()
+      await userEvent.clear(screen.getByLabelText("Maximum"))
+      await userEvent.type(screen.getByLabelText("Maximum"), "4")
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+
+      const error = await screen.findByText(
+        "Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni)",
+      )
+      expect(screen.getByLabelText("Maximum")).toHaveAttribute("aria-invalid", "true")
+      expect(error).toBeInTheDocument()
+      expect(screen.getByLabelText("Maximum")).toHaveAccessibleDescription(
+        /Maximum nejde snížit pod počet lidí, kteří jdou \(5: 3 z aplikace a 2 mimo ni\)/,
+      )
+      expect(screen.getByLabelText("Lidé mimo aplikaci")).toHaveAttribute("aria-invalid", "false")
+      expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("people off the app (#556): when the approved filled the event, none can be added", async () => {
+      renderForm({ mode: "edit", initialValues: existing, approvedCount: 6 })
+
+      await userEvent.type(screen.getByLabelText("Lidé mimo aplikaci"), "1")
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+
+      expect(
+        await screen.findByText(
+          "Místa už zabrali přihlášení z aplikace, lidi mimo aplikaci přidat nejde",
+        ),
+      ).toBeInTheDocument()
     })
 
     it("saves the changed values", async () => {

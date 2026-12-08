@@ -1,4 +1,5 @@
 import { LocalityResponseDto } from '@/modules/catalog/controllers/dto/locality.response.dto';
+import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
 import {
   PROFILE_OVERVIEW_TAKE,
   PROFILE_VISIBILITIES,
@@ -26,7 +27,13 @@ class ProfileEventReferenceDto {
 }
 export class SelfProfileResponseDto implements SelfProfile {
   @ApiProperty() id!: string;
-  @ApiProperty() name!: string;
+  @ApiProperty({ description: 'Full name: first name and surname (#346)' })
+  name!: string;
+  @ApiProperty() firstName!: string;
+  @ApiProperty({ description: 'May be empty (a Google account without one)' })
+  lastName!: string;
+  @ApiProperty({ description: 'What everyone sees (#346)' })
+  nickname!: string;
   @ApiProperty() email!: string;
   @ApiProperty() emailVerified!: boolean;
   @ApiProperty() hasPassword!: boolean;
@@ -57,8 +64,17 @@ class ProfileRatingResponseDto implements ProfileRating {
   @ApiProperty() createdAt!: Date;
   @ApiProperty({ type: ProfileEventReferenceDto })
   event!: ProfileRating['event'];
-  @ApiProperty({ type: NamedProfileEntityDto })
+  @ApiProperty({
+    type: PersonResponseDto,
+    nullable: true,
+    description: 'Null for a deleted or blocked account (QA-A135)',
+  })
   author!: ProfileRating['author'];
+  @ApiProperty({
+    description:
+      'The author deleted the account: the page names them „Smazaný uživatel“ (review #697)',
+  })
+  isAuthorDeleted!: boolean;
 }
 class ProfileRatingSummaryDto implements RatingSummary {
   @ApiProperty({ type: Number, nullable: true }) average!: number | null;

@@ -1,3 +1,4 @@
+import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import { Membership } from './group';
 
 // Like an event title and a group description: a subject fits one line, the text a few paragraphs.
@@ -22,7 +23,8 @@ export type GroupAnnouncement = {
   subject: string;
   body: string;
   createdAt: Date;
-  sender: { id: string; name: string };
+  /** #346: named by the viewer in the response, the full name only to the close */
+  sender: PersonNameRow;
 };
 
 export type GroupAnnouncements = {
@@ -40,7 +42,7 @@ export const canReadAnnouncements = (membership: Membership | null): boolean =>
 
 /** Only an active admin of an active group sends them. */
 export const canSendAnnouncements = (
-  group: { status: 'active' | 'inactive' },
+  group: { status: 'active' | 'inactive' | 'hidden' },
   membership: Membership | null,
 ): boolean =>
   group.status === 'active' &&
@@ -55,7 +57,7 @@ export const remainingAnnouncements = (sentToday: number): number =>
  * announcement at the same moment can't slip past it.
  */
 export const decideAnnouncement = (state: {
-  groupStatus: 'active' | 'inactive';
+  groupStatus: 'active' | 'inactive' | 'hidden';
   sentToday: number;
 }): { ok: true } | { ok: false; refusal: AnnouncementRefusal } => {
   if (state.groupStatus !== 'active') {

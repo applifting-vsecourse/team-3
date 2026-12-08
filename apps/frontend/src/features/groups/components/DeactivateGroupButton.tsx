@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Ban, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { DESTRUCTIVE_TRIGGER_CLASS } from "@/components/DestructiveSection/DestructiveSection"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -27,7 +28,7 @@ type DeactivateGroupButtonProps = {
 /**
  * „Deaktivovat skupinu“ with its confirmation (Figma D-07a): the group is
  * kept, not deleted, and it can't be undone, so the dialog says what happens.
- * Destructive only in the dialog (DESIGN.md).
+ * The trigger is the quiet destructive one of its section at the page's bottom (N39).
  */
 export function DeactivateGroupButton({
   groupId,
@@ -45,11 +46,10 @@ export function DeactivateGroupButton({
     >
       <DialogTrigger asChild>
         <Button
-          variant="outline"
-          size="lg"
-          className={cn("h-11", className)}
+          variant="ghost"
+          className={cn(DESTRUCTIVE_TRIGGER_CLASS, className)}
         >
-          <Ban />
+          <Ban className="size-5" />
           Deaktivovat skupinu
         </Button>
       </DialogTrigger>
@@ -57,9 +57,9 @@ export function DeactivateGroupButton({
         <DialogHeader>
           <DialogTitle>Deaktivovat skupinu?</DialogTitle>
           <DialogDescription>
-            {/* Figma D-07a; „a členům přijde e-mail“ waits for the e-mail service (#177) */}
-            {groupName} zmizí z hledání a nikdo nový se nepřidá. Nadcházející akce skupiny se zruší.
-            Členové i proběhlé akce zůstanou.{" "}
+            {/* Figma D-07a (revised 30. 11.): the dialog doesn't mention the e-mail the members get (#463) */}
+            {groupName} zmizí z hledání a nikdo nový se nepřidá. Nadcházející akce skupiny a
+            čekající žádosti o členství se zruší. Členové i proběhlé akce zůstanou.{" "}
             {/* #466: keeping the group is handing it over; in the description, so a screen
                 reader reads it when the dialog opens (review #509) */}
             Chceš skupinu jen opustit a zachovat? Předej správcovství některému členovi v seznamu

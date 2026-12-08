@@ -49,7 +49,9 @@ export function GroupCard({
   titleAs: Title = "h2",
 }: GroupCardProps) {
   const viewer = isRequestPending ? "pending" : viewerInGroup(group)
-  const type = typeLabel ?? (viewer ? GROUP_TYPE_NAME : GROUP_TYPE_SHORT)[group.type]
+  // no call to join where there is no way in (#606)
+  const isTypeOnly = viewer !== null || group.recruitingPaused
+  const type = typeLabel ?? (isTypeOnly ? GROUP_TYPE_NAME : GROUP_TYPE_SHORT)[group.type]
   const TypeIcon = group.type === "closed" ? Lock : Users
   // its own photo (#77), or the activity's
   const photo = photoOf(group)
@@ -71,7 +73,7 @@ export function GroupCard({
           className="size-18 shrink-0 rounded-xl object-cover contrast-110 saturate-86"
         />
       ) : (
-        <ActivityTile icon={group.activity.category.icon} />
+        <ActivityTile activity={group.activity} />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Title className="truncate type-card-heading">{group.name}</Title>

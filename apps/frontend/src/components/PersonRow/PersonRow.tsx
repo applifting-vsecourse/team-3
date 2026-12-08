@@ -6,7 +6,13 @@ import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
 import { cn } from "@/lib/utils"
 
 type PersonRowProps = {
+  /** What everyone sees: a person's nickname (#346), or a group's name. */
   name: string
+  /**
+   * #346: the person's first name and surname, when the API sends it to this viewer (they are
+   * close); shown after the nickname, quieter. Null or left out for anyone else and for a group.
+   */
+  fullName?: string | null
   /** Provided only when the name represents a user, never a group. */
   userId?: string
   /** A second line, e.g. „Skupina“. */
@@ -27,6 +33,7 @@ type PersonRowProps = {
  */
 export function PersonRow({
   name,
+  fullName,
   userId,
   description,
   quote,
@@ -35,27 +42,27 @@ export function PersonRow({
 }: PersonRowProps) {
   const hasMore = Boolean(actions) || Boolean(quote)
   return (
-    <div className={cn("flex min-w-0 gap-3", hasMore ? "items-start" : "items-center", className)}>
-      {userId ? (
-        // the avatar leads to the profile too (#289), for a mouse or a finger:
-        // out of the tab order and hidden, so a keyboard or a screen reader
-        // meets the profile link once, on the name
-        <Link
-          className="shrink-0 rounded-full"
-          to={ROUTES.userProfile}
-          params={{ userId }}
-          tabIndex={-1}
-          aria-hidden
-        >
-          <PersonAvatar name={name} />
-        </Link>
-      ) : (
-        <PersonAvatar name={name} />
+    // `relative`: the name link's hit area reaches over the avatar (below)
+    <div
+      className={cn(
+        "relative flex min-w-0 gap-3",
+        hasMore ? "items-start" : "items-center",
+        className,
       )}
+    >
+      {/* decoration: the name says who it is */}
+      <PersonAvatar name={name} />
       <div className={cn("flex min-w-0 flex-col", hasMore && "gap-1")}>
         {userId ? (
+          // one link per person (QA-08): the avatar leads to the profile too (#289), for a
+          // mouse or a finger, through the name link's ::before laid over it — no second,
+          // nameless link for a keyboard or a screen reader
           <Link
-            className="truncate text-sm font-semibold underline underline-offset-4"
+            className={cn(
+              "truncate text-sm font-semibold underline underline-offset-4",
+              "before:absolute before:left-0 before:size-10 before:rounded-full before:content-['']",
+              hasMore ? "before:top-0" : "before:inset-y-0 before:my-auto",
+            )}
             to={ROUTES.userProfile}
             params={{ userId }}
           >
@@ -64,6 +71,9 @@ export function PersonRow({
         ) : (
           <span className="truncate text-sm font-semibold">{name}</span>
         )}
+        {fullName ? (
+          <span className="truncate text-sm text-muted-foreground">{fullName}</span>
+        ) : null}
         {description ? (
           <span className="truncate text-sm text-muted-foreground">{description}</span>
         ) : null}

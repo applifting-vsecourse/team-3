@@ -59,7 +59,7 @@ export function MembersOnlyEvent({
     <article className="flex flex-col gap-5 md:max-w-xl">
       <header className="flex flex-col gap-5 md:gap-6">
         <div className="flex items-center gap-3">
-          <ActivityTile icon={group.activity.category.icon} />
+          <ActivityTile activity={group.activity} />
           <div className="flex flex-col">
             <span className="text-sm font-semibold">{group.activity.name}</span>
             <span className="text-sm text-muted-foreground">{group.activity.category.name}</span>
@@ -70,8 +70,8 @@ export function MembersOnlyEvent({
         </h1>
       </header>
       <p>
-        Tuhle akci pořádá skupina {group.name} pro své členy. Přidej se ke skupině a uvidíš ji se
-        všemi údaji.
+        Tuhle akci pořádá skupina {group.name} pro své členy.
+        {group.recruitingPaused ? null : " Přidej se ke skupině a uvidíš ji se všemi údaji."}
       </p>
       <GroupCard
         group={group}
