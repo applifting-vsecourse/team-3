@@ -40,6 +40,7 @@ export class UserService {
   async getPublicProfile(
     userId: string,
     viewerId: string | null = null,
+    { isModerator = false }: { isModerator?: boolean } = {},
   ): Promise<PublicUserView> {
     const user = await this.repository.getPublicUser(userId);
     if (!user) throw new NotFoundException('Profil není dostupný.');
@@ -49,13 +50,22 @@ export class UserService {
       viewerId ? this.friendships.state(viewerId, userId) : null,
     ]);
     // #346: the person's own full name and those of the organizers who rated them
-    const [viewer, close] = await Promise.all([
+    const [known, closeToViewer] = await Promise.all([
       this.viewer(user, viewerId, friendship),
       this.personNames.closeTo(viewerId, [
         user.id,
         ...details.received.map((row) => row.event.organizer.id),
       ]),
     ]);
+    // the superadmin sees a reported profile whole, with the full name the queue shows
+    // (QA-A252); any other profile as anyone else does, so browsing the app reveals nothing
+    // somebody chose to keep to their friends (review #702)
+    const isReviewing =
+      isModerator && (await this.repository.hasOpenReport(user.id));
+    const viewer = { ...known, isModerator: isReviewing };
+    const close = isReviewing
+      ? new Set([...closeToViewer, user.id])
+      : closeToViewer;
     // „Kam jde“ is asked for only once friendship is known: nobody else's query sees the events
     const [upcomingEvents, attended] = await Promise.all([
       viewerId && friendship === 'friends'

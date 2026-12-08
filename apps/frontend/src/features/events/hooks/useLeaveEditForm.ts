@@ -16,9 +16,15 @@ export function useLeaveEditForm(eventId: string) {
   const canGoBack = useCanGoBack()
   return () => {
     if (canGoBack) {
-      router.history.back()
+      // saved: nothing left to ask about (QA-A038)
+      router.history.back({ ignoreBlocker: true })
     } else {
-      void navigate({ to: ROUTES.eventDetail, params: { eventId }, replace: true })
+      void navigate({
+        to: ROUTES.eventDetail,
+        params: { eventId },
+        replace: true,
+        ignoreBlocker: true,
+      })
     }
   }
 }

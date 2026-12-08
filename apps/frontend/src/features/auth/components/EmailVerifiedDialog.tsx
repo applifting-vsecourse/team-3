@@ -138,6 +138,21 @@ function VerificationOutcome({
       </DialogClose>
     )
 
+  // the link on the old address (QA-A291): nothing is verified yet, the new address is next
+  if (isVerified && result.emailChangeConfirmed) {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>Změna e-mailu je potvrzená</DialogTitle>
+          <DialogDescription>
+            Teď ještě otevři odkaz, který jsme poslali na novou adresu. Do té doby platí původní.
+          </DialogDescription>
+        </DialogHeader>
+        {closeButton ? <DialogFooter>{closeButton}</DialogFooter> : null}
+      </>
+    )
+  }
+
   if (isVerified) {
     return (
       <>

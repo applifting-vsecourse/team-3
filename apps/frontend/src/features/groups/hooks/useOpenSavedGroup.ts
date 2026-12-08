@@ -9,5 +9,11 @@ import { useNavigate } from "@tanstack/react-router"
 export function useOpenSavedGroup() {
   const navigate = useNavigate()
   return (groupId: string) =>
-    void navigate({ to: "/skupiny/$groupId", params: { groupId }, replace: true })
+    // saved: nothing left to ask „Odejít bez uložení?“ about (QA-A038)
+    void navigate({
+      to: "/skupiny/$groupId",
+      params: { groupId },
+      replace: true,
+      ignoreBlocker: true,
+    })
 }

@@ -4,6 +4,7 @@ import { Link, type LinkProps } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
 import { HomeSection } from "@/components/HomeSection/HomeSection"
+import { LegalLinks } from "@/components/LegalLinks/LegalLinks"
 import { BandButton } from "@/components/PageBand/BandButton"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -33,7 +34,7 @@ import {
 } from "@/features/events/components/MissingOnePanel"
 import { NothingForYou } from "@/features/events/components/NothingForYou"
 import { PickedForYou, type QuickPick } from "@/features/events/components/PickedForYou"
-import { pickSearch, type Radius } from "@/features/events/lib/eventsSearch"
+import { pickSearch, type Okoli } from "@/features/events/lib/eventsSearch"
 import { areaPhrase, weekendLabel } from "@/features/events/lib/homeCopy"
 import { widenedOkoli } from "@/features/events/lib/widenedOkoli"
 
@@ -224,6 +225,7 @@ export function LandingView({
             <SectionSkeleton />
           )}
           <NothingForYou />
+          <LegalLinks className="pt-4" />
         </div>
       </div>
     </main>
@@ -361,7 +363,7 @@ function listSearch(
   home: Home,
   localities: Locality[] | undefined,
   key?: HomeEventSectionKey,
-): { lokalita: string; okoli?: Radius } {
+): { lokalita: string; okoli?: Okoli } {
   if (home.isWidened && home.locality) {
     return { lokalita: home.locality.slug, okoli: widenedOkoli(home, key) }
   }

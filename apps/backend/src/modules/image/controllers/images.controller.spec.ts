@@ -29,7 +29,8 @@ describe('ImagesController (#77)', () => {
       expect.objectContaining({
         'Content-Type': 'image/webp',
         'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        // a day: a hidden event's poster leaves the caches too (QA-A381)
+        'Cache-Control': 'public, max-age=86400',
         'Cross-Origin-Resource-Policy': 'same-site',
       }),
     );

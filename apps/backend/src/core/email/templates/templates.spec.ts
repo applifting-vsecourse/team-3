@@ -1,7 +1,9 @@
 import { text } from 'node:stream/consumers';
 import * as React from 'react';
 import { prerenderToNodeStream } from 'react-dom/static';
+import { ChangeEmail } from './change-email';
 import { EventNotificationEmail } from './event-notification';
+import { ExistingAccount } from './existing-account';
 import { ResetPassword } from './reset-password';
 import { VerifyEmail } from './verify-email';
 
@@ -54,6 +56,48 @@ describe('account e-mails', () => {
     ).toHaveLength(2);
     expect(html).toContain('background-color:rgb(185,245,60)');
     expect(html).not.toMatch(/Reset your password|Hi /);
+  });
+});
+
+describe('the change of the e-mail (QA-A291)', () => {
+  it('asks the old address first, then the new one, never with „Vítej“', async () => {
+    const confirm = await markup(ChangeEmail, {
+      url: 'https://hobbyhub.example/c',
+      newEmail: 'novy@example.com',
+      step: 'confirm',
+    });
+    const verify = await markup(ChangeEmail, {
+      url: 'https://hobbyhub.example/v',
+      newEmail: 'novy@example.com',
+      step: 'verify',
+    });
+
+    expect(confirm).toContain('změnit e-mail na novy@example.com');
+    expect(confirm).toContain('Potvrdit změnu');
+    expect(verify).toContain('Potvrď novou adresu');
+    expect(confirm + verify).not.toContain('Vítej');
+    // gender-neutral (DESIGN.md › Copy, review #702)
+    expect(verify).toContain('Změna nebyla od tebe?');
+  });
+});
+
+describe('the e-mail on a taken address (QA-A384)', () => {
+  it('is Czech, says nothing was set up and leads to a new password', async () => {
+    const html = await markup(ExistingAccount, {
+      url: 'https://hobbyhub.example/zapomenute-heslo',
+    });
+
+    expect(html).toContain('<html dir="ltr" lang="cs">');
+    expect(html).toContain('Účet už máš');
+    expect(html).toContain('se nic nového nezaložilo a zadané heslo');
+    expect(html).toContain('Nastavit nové heslo');
+    expect(
+      html.match(/https:\/\/hobbyhub\.example\/zapomenute-heslo/g),
+    ).toHaveLength(2);
+    // gender-neutral (DESIGN.md › Copy, review #702)
+    expect(html).toContain('Registrace nebyla od tebe?');
+    expect(html).toContain('Jestli šlo o tebe, nastav si nové heslo');
+    expect(html).not.toMatch(/Neregistroval|byl ty/);
   });
 });
 

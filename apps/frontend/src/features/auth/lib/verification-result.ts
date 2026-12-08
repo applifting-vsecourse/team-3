@@ -7,6 +7,8 @@
 export type VerificationResult = {
   /** BetterAuth's code when the link didn't work, e.g. `TOKEN_EXPIRED`. */
   error?: string
+  /** The link on the old address confirmed a change of the e-mail: the new one is next (QA-A291). */
+  emailChangeConfirmed?: boolean
 }
 
 declare module "@tanstack/react-router" {
