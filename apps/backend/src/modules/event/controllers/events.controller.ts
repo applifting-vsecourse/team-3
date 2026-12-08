@@ -268,7 +268,8 @@ export class EventsController {
   @ApiResponse({ status: 200, type: [PublicEventResponseDto] })
   @ApiResponse({
     status: 401,
-    description: 'UNAUTHENTICATED: a members-only event and no session, as its detail',
+    description:
+      'UNAUTHENTICATED: a members-only event and no session, as its detail',
   })
   @ApiResponse({
     status: 403,

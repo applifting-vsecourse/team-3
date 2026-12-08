@@ -3983,9 +3983,9 @@ describe('EventsService „Podobné akce“ (#351)', () => {
       aDetail({ status: 'cancelled' }),
     );
 
-    await expect(service.getSimilarEvents('e1', 'u9', now)).resolves.toHaveLength(
-      1,
-    );
+    await expect(
+      service.getSimilarEvents('e1', 'u9', now),
+    ).resolves.toHaveLength(1);
   });
 
   it.each<[string, EventDetail | null]>([
@@ -4032,14 +4032,14 @@ describe('EventsService „Podobné akce“ (#351)', () => {
     );
     repository.findGroupStanding.mockResolvedValue('member');
 
-    await expect(service.getSimilarEvents('e1', 'u9', now)).resolves.toHaveLength(
-      1,
-    );
+    await expect(
+      service.getSimilarEvents('e1', 'u9', now),
+    ).resolves.toHaveLength(1);
 
     repository.findGroupStanding.mockResolvedValue(null);
     repository.isAdmin.mockResolvedValue(true);
-    await expect(service.getSimilarEvents('e1', 'u7', now)).resolves.toHaveLength(
-      1,
-    );
+    await expect(
+      service.getSimilarEvents('e1', 'u7', now),
+    ).resolves.toHaveLength(1);
   });
 });
