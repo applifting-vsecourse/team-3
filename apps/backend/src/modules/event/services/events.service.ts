@@ -72,6 +72,11 @@ import {
   promotedFirst,
 } from '@/modules/event/domain/promoted';
 import {
+  pickSimilarEvents,
+  SIMILAR_EVENTS_SHOWN,
+  type SimilarSource,
+} from '@/modules/event/domain/similar-events';
+import {
   decideWaitlist,
   freesPlace,
   WaitlistRefusal,
@@ -411,6 +416,55 @@ export class EventsService {
   /** The ids of the events the user saved, for the cards' bookmark (#80). */
   async getSavedEventIds(userId: string): Promise<string[]> {
     return this.eventRepository.findSavedEventIds(userId);
+  }
+
+  /**
+   * „Podobné akce“ under an event's detail (#351): upcoming events of the same activity, then
+   * of the same category, each by distance from this event's place, at most
+   * `SIMILAR_EVENTS_SHOWN`. The list's own rules apply — no cancelled or past event, none of a
+   * group that blocked the viewer (#63) — and besides the public ones the members-only events
+   * of the viewer's groups, so nothing is shown that the viewer couldn't open. The event itself
+   * answers as its detail: 404 unknown, hidden or deleted, 401/403 a members-only one outside
+   * its group.
+   */
+  async getSimilarEvents(
+    eventId: string,
+    viewerId: string | null,
+    now: Date = new Date(),
+  ): Promise<PublicEvent[]> {
+    // the detail's own 404, 401 and 403 MEMBERS_ONLY: nothing about a members-only event, not even
+    // its activity, leaves to who may not open it; the superadmin sees it as on the detail (#308)
+    const { event } = await this.findVisibleEvent(eventId, viewerId, now, {
+      asModerator: true,
+    });
+    // a deactivated event offers no alternatives, to the superadmin neither
+    if (event.status === 'hidden') {
+      throw new NotFoundException('Akce neexistuje.');
+    }
+    const source: SimilarSource = {
+      id: event.id,
+      activityId: event.activity.id,
+      categoryId: event.activity.category.id,
+      lat: event.lat,
+      lng: event.lng,
+    };
+    const { events } = await this.findPublicEvents(
+      {
+        activityIds: [source.activityId],
+        categoryIds: [source.categoryId],
+        point: { lat: source.lat, lng: source.lng },
+        viewerId: viewerId ?? undefined,
+        // a members-only event only for the members of its group (#351)
+        membersOnlyOfViewer: true,
+      },
+      { sort: 'distance', limit: SCAN_LIMIT },
+      now,
+    );
+    return pickSimilarEvents(
+      source,
+      events.map(roundDistance),
+      SIMILAR_EVENTS_SHOWN,
+    );
   }
 
   /**

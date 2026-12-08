@@ -29,6 +29,10 @@ export const eventKeys = {
   // leaving the group changes `membership`, and so the answer
   group: (groupId: string, viewerId: string | null, membership: string | null) =>
     [...eventKeys.lists(), "group", groupId, viewerId, membership] as const,
+  // under lists(), so joining, leaving and cancelling an event refresh its similar ones too (#351);
+  // joining a group refreshes them by this key (`useJoinGroup`)
+  similar: (eventId: string, viewerId: string | null) =>
+    [...eventKeys.lists(), "similar", eventId, viewerId] as const,
   // the cards' bookmark (#80); the viewer's own, so with them
   savedIds: (viewerId: string) => [...eventKeys.all(), "saved-ids", viewerId] as const,
   details: () => [...eventKeys.all(), "detail"] as const,
@@ -225,4 +229,20 @@ export const groupEventsQueryOptions = (
             groupEventsSchema.parse(
               await api.get(`groups/${encodeURIComponent(groupId)}/events`).json(),
             ),
+  })
+
+/**
+ * „Podobné akce“ under an event's detail (#351): up to four upcoming events of the same activity
+ * or category near it — public ones and the members-only events of the viewer's groups. The
+ * viewer is in the key for both: the members-only events are theirs alone, and a group that
+ * blocked them is left out (#63). An error is not shown (the section is an extra), so no retry.
+ */
+export const similarEventsQueryOptions = (eventId: string, viewerId: string | null) =>
+  queryOptions({
+    queryKey: eventKeys.similar(eventId, viewerId),
+    queryFn: async () =>
+      publicEventsSchema.parse(
+        await api.get(`events/${encodeURIComponent(eventId)}/similar`).json(),
+      ),
+    retry: false,
   })

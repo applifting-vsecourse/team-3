@@ -257,6 +257,47 @@ export class EventsController {
     return this.eventsService.getLinkPreview(id, this.config.frontendUrl);
   }
 
+  @Get(':id/similar')
+  @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
+  @ApiOperation({
+    summary:
+      'Podobné akce under the detail (#351): up to 4 upcoming events of the same activity, then of the same category, nearest to this event first',
+    description:
+      'The same cards as the list. Public events, and for a signed-in caller also the members-only events of their groups (active membership or their own event) and none of a group that blocked them (#63). No cancelled or past events. The event itself is never in it; an empty array when there is nothing similar.',
+  })
+  @ApiResponse({ status: 200, type: [PublicEventResponseDto] })
+  @ApiResponse({
+    status: 401,
+    description:
+      'UNAUTHENTICATED: a members-only event and no session, as its detail',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'MEMBERS_ONLY: a members-only event outside its group, as its detail',
+  })
+  @ApiResponse({ status: 404, description: 'Unknown, hidden or deleted event' })
+  async similar(
+    @Param('id') id: string,
+    @OptionalUser() viewer: Identity | null,
+  ): Promise<PublicEventResponseDto[]> {
+    const events = await this.eventsService.getSimilarEvents(
+      id,
+      viewer?.id ?? null,
+    );
+    const withRoles = await this.eventsService.withViewerRoles(
+      events,
+      viewer?.id ?? null,
+    );
+    const close = await this.personNames.closeTo(
+      viewer?.id ?? null,
+      peopleIds(withRoles.map((event) => event.organizer)),
+    );
+    return withRoles.map((event) =>
+      PublicEventResponseDto.fromDomain(event, close),
+    );
+  }
+
   @Get(':id/preview-image')
   @UseGuards(PublicReadThrottlerGuard)
   // the address changes with what is on the card (`?v=`), so a cached copy is never wrong for long

@@ -33,6 +33,7 @@ import { EventMessages } from "@/features/events/components/EventMessages"
 import { ParticipationAction } from "@/features/events/components/ParticipationAction"
 import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
 import { ShareEventButton } from "@/features/events/components/ShareEventButton"
+import { SimilarEvents } from "@/features/events/components/SimilarEvents"
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
@@ -224,6 +225,16 @@ function EventDetailPage() {
                   label="Nahlásit akci"
                 />
               ) : null
+            }
+            similar={
+              // #351: alternatives, also under a cancelled event; a deactivated one has none.
+              // Not before the session is known: the answer depends on the viewer.
+              event && event.status !== "hidden" && viewerId !== undefined ? (
+                <SimilarEvents
+                  event={event}
+                  viewerId={viewerId}
+                />
+              ) : undefined
             }
             management={
               event && viewerId && management.isManaging ? (

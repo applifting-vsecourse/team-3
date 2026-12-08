@@ -3937,3 +3937,130 @@ describe('EventsService: saved events (PO-07, #546)', () => {
     expect(repository.unsaveEvent).toHaveBeenCalledWith('e1', 'u9');
   });
 });
+
+describe('EventsService „Podobné akce“ (#351)', () => {
+  const setup = (
+    found: PublicEvent[],
+    detail: EventDetail | null = aDetail({ lat: 50.1, lng: 14.4 }),
+  ): { repository: MockProxy<EventRepository>; service: EventsService } => {
+    const repository = mock<EventRepository>();
+    repository.findEventDetail.mockResolvedValue(detail);
+    repository.findParticipationStatus.mockResolvedValue(null);
+    repository.findGroupStanding.mockResolvedValue(null);
+    repository.isAdmin.mockResolvedValue(false);
+    repository.findPublicEvents.mockResolvedValue(found);
+    return {
+      repository,
+      service: new EventsService(
+        repository,
+        mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
+      ),
+    };
+  };
+
+  it('asks for the activity and its whole category near the event, for the viewer', async () => {
+    const { repository, service } = setup([]);
+
+    await service.getSimilarEvents('e1', 'u9', now);
+
+    expect(repository.findPublicEvents).toHaveBeenCalledWith({
+      filters: {
+        activityIds: ['a-deskove-hry'],
+        categoryIds: ['c-hry'],
+        point: { lat: 50.1, lng: 14.4 },
+        viewerId: 'u9',
+        membersOnlyOfViewer: true,
+      },
+      now,
+      limit: SCAN_LIMIT,
+    });
+  });
+
+  it('without the event itself, the nearest first, at most four, a visitor without a viewer', async () => {
+    const found = [
+      anEvent('e1', 0),
+      anEvent('e2', 0),
+      anEvent('e3', 0),
+      anEvent('e4', 0),
+      anEvent('e5', 0),
+      anEvent('e6', 0),
+    ];
+    const { repository, service } = setup(found);
+
+    const similar = await service.getSimilarEvents('e1', null, now);
+
+    expect(similar.map((event) => event.id)).toEqual(['e2', 'e3', 'e4', 'e5']);
+    expect(repository.findPublicEvents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: expect.objectContaining({ viewerId: undefined }),
+      }),
+    );
+  });
+
+  it('a cancelled event has alternatives too', async () => {
+    const { service } = setup(
+      [anEvent('e2', 0)],
+      aDetail({ status: 'cancelled' }),
+    );
+
+    await expect(
+      service.getSimilarEvents('e1', 'u9', now),
+    ).resolves.toHaveLength(1);
+  });
+
+  it.each<[string, EventDetail | null]>([
+    ['unknown', null],
+    ['deleted', aDetail({ status: 'deleted' })],
+    ['hidden', aDetail({ status: 'hidden' })],
+  ])('a %s event is 404, as its detail', async (_, detail) => {
+    const { repository, service } = setup([], detail);
+
+    await expect(service.getSimilarEvents('e1', 'u9', now)).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(repository.findPublicEvents).not.toHaveBeenCalled();
+  });
+
+  it('the superadmin gets no alternatives to a deactivated event either', async () => {
+    const { repository, service } = setup([], aDetail({ status: 'hidden' }));
+    repository.isAdmin.mockResolvedValue(true);
+
+    await expect(service.getSimilarEvents('e1', 'u9', now)).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('a members-only event tells nothing to who may not open it: 401 a visitor, 403 outside the group', async () => {
+    const { repository, service } = setup(
+      [anEvent('e2', 0)],
+      groupEventDetail({ visibility: 'members' }),
+    );
+
+    await expect(service.getSimilarEvents('e1', null, now)).rejects.toThrow(
+      UnauthorizedException,
+    );
+    await expect(service.getSimilarEvents('e1', 'u9', now)).rejects.toThrow(
+      ForbiddenException,
+    );
+    expect(repository.findPublicEvents).not.toHaveBeenCalled();
+  });
+
+  it('a member of the group and the superadmin get the alternatives of a members-only event', async () => {
+    const { repository, service } = setup(
+      [anEvent('e2', 0)],
+      groupEventDetail({ visibility: 'members' }),
+    );
+    repository.findGroupStanding.mockResolvedValue('member');
+
+    await expect(
+      service.getSimilarEvents('e1', 'u9', now),
+    ).resolves.toHaveLength(1);
+
+    repository.findGroupStanding.mockResolvedValue(null);
+    repository.isAdmin.mockResolvedValue(true);
+    await expect(
+      service.getSimilarEvents('e1', 'u7', now),
+    ).resolves.toHaveLength(1);
+  });
+});
