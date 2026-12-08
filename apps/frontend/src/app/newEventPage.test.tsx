@@ -8,6 +8,17 @@ import { router } from "@/app/router"
 import { authKeys } from "@/lib/auth-keys"
 
 import { anEventDetail } from "@/features/events/test/anEvent"
+import type * as MembersOnlyLock from "@/features/premium/hooks/useIsMembersOnlyLocked"
+
+// the paid plan is off in tests (vitest.config.ts): the tests of #354 switch it on for the lock
+const premium = vi.hoisted(() => ({ isEnabled: false }))
+vi.mock("@/features/premium/hooks/useIsMembersOnlyLocked", async (importOriginal) => {
+  const actual = await importOriginal<typeof MembersOnlyLock>()
+  return {
+    useIsMembersOnlyLocked: (viewerId: string | undefined) =>
+      actual.useIsMembersOnlyLocked(viewerId, premium.isEnabled),
+  }
+})
 
 // „Pořádá“ (QA-11): the user runs two groups
 vi.mock("@/features/groups/hooks/useMyGroups", () => ({
@@ -119,6 +130,15 @@ beforeEach(() =>
 afterEach(() => {
   localStorage.clear()
   vi.unstubAllGlobals()
+  premium.isEnabled = false
+})
+
+/** GET /api/premium/me of a user on `plan`. */
+const planOf = (plan: "free" | "plus") => ({
+  plan,
+  plusValidUntil: null,
+  toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+  promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
 })
 
 // QA-16: the form started with no locality and its map in Praha, also for someone in Brno
@@ -245,6 +265,23 @@ describe("/akce/nova?z= (Zopakovat akci)", () => {
       "Language exchange: CZ/EN/ES",
     )
     expect(screen.getByRole("radio", { name: /Jen pro členy skupiny/ })).toBeChecked()
+  })
+
+  // review #707: the copy kept members-only, which Free can't publish
+  it("without Plus a members-only event's copy starts public, and says so (#354)", async () => {
+    premium.isEnabled = true
+    await renderNewEvent(undefined, {
+      url: "/skupiny/g1/akce/nova?z=e1",
+      api: { "/events/e1": groupEvent, "/groups/g1": groupOf({}), "/premium/me": planOf("free") },
+    })
+
+    expect(
+      await screen.findByText(
+        "Kopie akce „Language exchange: CZ/EN/ES“. Vyber nový termín. Akce jen pro členy jde založit s tarifem Plus, kopie bude veřejná.",
+      ),
+    ).toBeInTheDocument()
+    expect(await screen.findByRole("radio", { name: /Veřejná/ })).toBeChecked()
+    expect(screen.getByRole("radio", { name: /Jen pro členy skupiny · Plus/ })).not.toBeChecked()
   })
 
   it("an event the API refuses (404) is a refusal, not a failure", async () => {
@@ -434,5 +471,33 @@ describe("„Pořádá“ switch", () => {
     app.history.back()
     expect(await screen.findByText("Pořádá ji skupina Florbal Letná.")).toBeInTheDocument()
     expect(await title()).toHaveValue("")
+  })
+})
+
+// review #707: the form takes its starting values once, so it waits for the plan (#354)
+describe("members-only without Plus", () => {
+  beforeEach(() => {
+    premium.isEnabled = true
+  })
+
+  it("the plan coming after the group: the form waits, a paused group's event starts public", async () => {
+    let sendPlan!: (response: Response) => void
+    const plan = new Promise<Response>((resolve) => (sendPlan = resolve))
+    await renderNewEvent(undefined, {
+      url: "/skupiny/g1/akce/nova",
+      api: {
+        "/groups/g1": { ...adminGroup("g1", "Florbal Letná"), recruitingPaused: true },
+        "/premium/me": () => plan,
+      },
+    })
+
+    expect(await screen.findByText("Pořádá ji skupina Florbal Letná.")).toBeInTheDocument()
+    expect(screen.getByLabelText("Načítám")).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: /Název akce/ })).not.toBeInTheDocument()
+
+    sendPlan(json(planOf("free")))
+
+    expect(await screen.findByRole("radio", { name: /Veřejná/ })).toBeChecked()
+    expect(screen.getByRole("radio", { name: /Jen pro členy skupiny · Plus/ })).not.toBeChecked()
   })
 })

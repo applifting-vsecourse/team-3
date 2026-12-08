@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
@@ -15,12 +16,15 @@ import {
  * which „Přidat“ points at through `aria-describedby`. The card, „Teď ne“ and „Vrátit“ stay.
  * Only with the paid plan on a second sentence and a link (never primary: lime stays „Přidat“);
  * no countdown, no blinking, no dialog opening by itself. Who already has Plus gets no upsell.
+ * The route gives the HobbyHub Plus dialog's trigger in its place (`upsell`, PO 7. 12.), so the
+ * deck stays on screen; without it the link to /tarify.
  */
 export function DailyLimitReached({
   id,
   plan,
   perDay,
   isPremiumEnabled = isPremiumOn,
+  upsell,
 }: {
   /** What „Přidat“ names in its `aria-describedby`. */
   id: string
@@ -29,6 +33,8 @@ export function DailyLimitReached({
   /** Today's limit (`limit.perDay`): on Free with the paid plan on, the free adds (#354). */
   perDay?: number
   isPremiumEnabled?: boolean
+  /** In place of the link: the HobbyHub Plus dialog, opened by a link-looking button. */
+  upsell?: ReactNode
 }) {
   const shouldUpsell = isPremiumEnabled && plan === "free"
   return (
@@ -41,7 +47,9 @@ export function DailyLimitReached({
           ? `${perDay === undefined ? DAILY_LIMIT_REACHED : freeLimitReached(perDay)} ${PLUS_LIMIT_HINT}`
           : DAILY_LIMIT_REACHED}
       </p>
-      {shouldUpsell ? (
+      {shouldUpsell && upsell ? (
+        upsell
+      ) : shouldUpsell ? (
         <Button
           asChild
           variant="link"

@@ -5,6 +5,8 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
+import { Button } from "@/components/ui/button"
+import { isPremiumEnabled } from "@/config/env"
 import { useCatalog } from "@/hooks/useCatalog"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
@@ -26,12 +28,17 @@ import { EventOrganizerChoice } from "@/features/groups/components/EventOrganize
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 import { FormToppingOffer } from "@/features/premium/components/FormToppingOffer"
+import { PlusDialog } from "@/features/premium/components/PlusDialog"
+import { useIsMembersOnlyLocked } from "@/features/premium/hooks/useIsMembersOnlyLocked"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
   validateSearch: eventCopySearchSchema,
   component: NewGroupEventPage,
 })
+
+/** After the copy's note, when a members-only event is copied without Plus (#354). */
+const COPY_MADE_PUBLIC = "Akce jen pro členy jde založit s tarifem Plus, kopie bude veřejná."
 
 /**
  * Figma D-01g, D-01gd (B-055): the event form for a group, opened from the
@@ -59,6 +66,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   const { catalog, queries } = useCatalog()
   const groupQuery = useQuery(groupQueryOptions(groupId, viewerId))
   const createEvent = useCreateEvent()
+  const membersOnly = useIsMembersOnlyLocked(user?.id)
   const group = groupQuery.data
   const isAdmin =
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
@@ -82,6 +90,8 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   const pastOf = copyId ?? carriedCopyId
   const pastPeople = copyId ? copy.pastPeople : carriedPhoto.pastPeople
   const notifyPastOf = pastOf && pastPeople > 0 && shouldNotifyPast ? pastOf : undefined
+  // without Plus a members-only event's copy starts public (#354), and its note says so
+  const isCopyMadePublic = membersOnly.isLocked && copy.values?.visibility === "members"
 
   return (
     <>
@@ -108,16 +118,44 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             />
           ) : null}
           <CarriedDraftNote note={isAdmin && group?.status === "active" ? fitted?.note : null} />
-          {copy.note && isAdmin && group?.status === "active" ? (
-            <p className="text-sm text-muted-foreground">{copy.note}</p>
+          {copy.note && !membersOnly.isPending && isAdmin && group?.status === "active" ? (
+            <p className="text-sm text-muted-foreground">
+              {isCopyMadePublic ? `${copy.note} ${COPY_MADE_PUBLIC}` : copy.note}
+            </p>
           ) : null}
           {group !== undefined && group.status !== "active" ? (
             <InactiveGroupNotice />
           ) : catalog && group && !isAdmin ? (
             <AdminOnlyNotice groupId={groupId} />
-          ) : catalog && group && !copy.isPending && !carriedPhoto.isPending ? (
+          ) : catalog &&
+            group &&
+            !copy.isPending &&
+            !carriedPhoto.isPending &&
+            // the form takes its starting values once: who sees the event depends on the plan
+            !membersOnly.isPending ? (
             <EventForm
               hasRequestEmailsOff={hasRequestEmailsOff}
+              isMembersOnlyLocked={membersOnly.isLocked}
+              // Plus in a dialog: the form stays filled in, the option unlocks once paid (PO 7. 12.)
+              membersOnlyPlus={
+                user && isPremiumEnabled ? (
+                  <PlusDialog
+                    viewerId={user.id}
+                    context="membersOnly"
+                    isTriggerHidden={!membersOnly.isLocked}
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto self-start p-0 text-sm font-medium underline underline-offset-4"
+                      >
+                        Co obsahuje Plus
+                      </Button>
+                    }
+                    continueLabel="Zpět k akci"
+                  />
+                ) : undefined
+              }
               catalog={catalog}
               offer={user ? <FormToppingOffer viewerId={user.id} /> : undefined}
               group={{
@@ -131,8 +169,13 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               initialValues={{
                 localityId: group.locality.id,
                 ...copy.values,
-                // while recruiting is paused even a copy starts members-only (#606)
-                ...(group.recruitingPaused ? { visibility: "members" as const } : {}),
+                // while recruiting is paused even a copy starts members-only (#606); without
+                // Plus members-only is locked, so it starts public, a copy too (#354)
+                ...(membersOnly.isLocked
+                  ? { visibility: "public" as const }
+                  : group.recruitingPaused
+                    ? { visibility: "members" as const }
+                    : {}),
                 activityId: group.activity.id,
               }}
               draft={fitted?.draft}

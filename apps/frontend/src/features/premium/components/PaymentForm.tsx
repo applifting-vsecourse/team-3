@@ -78,7 +78,12 @@ export function PaymentForm({ amount, isPending, onPay, now }: PaymentFormProps)
       <form
         ref={formRef}
         noValidate
-        onSubmit={form.handleSubmit(submit)}
+        // inside a dialog of another form (the event's, #354) React bubbles the submit through
+        // the portal to that form too: this one is only the card's
+        onSubmit={(event) => {
+          event.stopPropagation()
+          void form.handleSubmit(submit)(event)
+        }}
         className="flex flex-col gap-5"
         aria-label="Platba kartou"
       >

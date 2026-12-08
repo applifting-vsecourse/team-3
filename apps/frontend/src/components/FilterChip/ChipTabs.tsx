@@ -24,8 +24,11 @@ export function ChipTabs({ className, ...props }: ComponentProps<typeof TabsList
       ref={stripRef}
       data-fade={fade}
       className={cn(
-        // the kit's grey track is not there: the chips stand on the page, as the filter chips
-        "w-full max-w-full scroll-px-8 [scrollbar-width:none] justify-start gap-2 overflow-x-auto rounded-none bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto [&::-webkit-scrollbar]:hidden",
+        // the kit's grey track is not there: the chips stand on the page, as the filter chips.
+        // Sideways only: overflow-x makes the strip a scroller on both axes, and a wheel or a
+        // finger moved it up and cut the chips' tops off. The 4 px above and below, taken back by
+        // the margin, keep the focus ring in sight
+        "-my-1 w-full max-w-full scroll-px-8 [scrollbar-width:none] justify-start gap-2 overflow-x-auto overflow-y-hidden rounded-none bg-transparent px-0 py-1 group-data-[orientation=horizontal]/tabs:h-auto [&::-webkit-scrollbar]:hidden",
         fade ? edgeFadeClass[fade] : undefined,
         className,
       )}
@@ -47,8 +50,9 @@ export function ChipTabsItem({ count, className, children, ...props }: ChipTabsI
         chipDefault,
         chipActive,
         // the kit stretches its triggers to share the track and lifts the active one with a
-        // shadow; DESIGN.md keeps shadows for what floats
-        "flex-none group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none",
+        // shadow; DESIGN.md keeps shadows for what floats. Its underline of the line variant,
+        // invisible but 5 px below the chip, made the strip taller than itself – it scrolled up
+        "flex-none after:hidden group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none",
         className,
       )}
       {...props}

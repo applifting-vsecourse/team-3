@@ -194,7 +194,10 @@ enum ModerationReasonKind {
 
 /// B-070
 enum PaymentType {
+  /// měsíc tarifu Plus
   subscription
+  /// rok tarifu Plus (#354): 12 kalendářních měsíců
+  subscription_year
   /// jedno dokoupené topování (#69); název zůstal z B-070
   promotion
   /// jedno dokoupené promování akce (#104)
@@ -877,7 +880,7 @@ model ModerationAction {
 
 /// Simulovaná platba bez brány (#354): `subscription` = měsíc tarifu Plus, `promotion` =
 /// jedno dokoupené topování (#69). Údaje z karty se nikdy neukládají, jen částka, typ a stav.
-/// `eventId` jen u topování: akce, ze které platba vyšla (návrat na její detail).
+/// `eventId` jen u topování: akce, z jejíhož dialogu platba vyšla.
 /// `confirmedById` zůstává z návrhu B-070 (potvrzení superadminem); simulace ho nevyplňuje.
 model Payment {
   id            String        @id @default(cuid())
@@ -901,7 +904,7 @@ model Payment {
   @@map("payment")
 }
 
-/// Tarif Plus (B-071, #354): potvrzená platba `subscription` prodlouží `validUntil` o kalendářní měsíc.
+/// Tarif Plus (B-071, #354): potvrzená platba `subscription` prodlouží `validUntil` o kalendářní měsíc, `subscription_year` o 12 měsíců.
 model Subscription {
   id         String   @id @default(cuid())
   userId     String   @unique
