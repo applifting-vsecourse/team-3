@@ -46,7 +46,7 @@ export type QuickPick = (typeof PICKS)[number]
 
 /** ?termin=probehle — Proběhlé (#61, Figma A-02h): the events that are over instead of a range. */
 export const PAST_TERM = "probehle"
-/** The picks' tabs as the band names them (DESIGN.md › Quick picks). */
+/** The picks as „Rychlé filtry“ and the landing page's tabs name them (DESIGN.md › Quick picks). */
 export const PICK_LABELS: Record<QuickPick, string> = {
   "tady-chybis": "Tady chybíš",
   "tento-vikend": "Tento víkend",
@@ -224,15 +224,15 @@ export function withPicksOkoli(search: EventsSearch, now: Date): EventsSearch {
 }
 
 /**
- * A pick typed or shared as `?vyber=` alone applies as its tab does: the filters it sets fill in
- * where the URL has none, so the tab's count and the list agree. A pick whose filters were changed
+ * A pick typed or shared as `?vyber=` alone applies as picking it in „Rychlé filtry“ does: the
+ * filters it sets fill in where the URL has none, so the pick's count and the list agree. A pick whose filters were changed
  * has no `vyber` any more (pickPatch), so this only completes a URL, never overrides it. Its okolí
  * stays with withPicksOkoli, out of the URL (#328).
  */
 export function withPickFilters(search: EventsSearch, now: Date): EventsSearch {
   if (!search.vyber) return search
   // „Tento víkend“ is always this weekend: a link saved or shared last week lists today's, as its
-  // tab counts them (QA-A150). Its days changed by hand would have left the pick (pickPatch).
+  // count in „Rychlé filtry“ does (QA-A150). Its days changed by hand would have left the pick (pickPatch).
   if (search.vyber === "tento-vikend") {
     return { ...search, ...pickPreset("tento-vikend", undefined, now) }
   }
@@ -295,7 +295,7 @@ export function changesPick(
 }
 
 /**
- * „Všechny akce“ is the active tab: no pick and no filter but the locality and its okolí,
+ * „Všechny akce“ is the active pick in „Rychlé filtry“: no pick and no filter but the locality and its okolí,
  * which hold for every tab (team 4. 11.).
  */
 export const isAllEvents = (search: EventsSearch): boolean =>

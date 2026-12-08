@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
@@ -32,6 +32,7 @@ export function PartnersPage({
   onRadiusChange,
   onFriendsChanged,
   onVisibilityChanged,
+  plusUpsell,
 }: {
   viewerId: string
   viewerName: string
@@ -39,6 +40,8 @@ export function PartnersPage({
   onRadiusChange: (radius: PartnerRadius) => void
   onFriendsChanged?: () => Promise<unknown>
   onVisibilityChanged?: () => Promise<unknown>
+  /** At today's limit on Free: the HobbyHub Plus dialog's trigger, from the route (PO 7. 12.). */
+  plusUpsell?: ReactNode
 }) {
   const [matches, setMatches] = useState<Partner[]>([])
   const radiusLabelId = useId()
@@ -148,6 +151,7 @@ export function PartnersPage({
               onFriendsChanged={onFriendsChanged}
               onVisibilityChanged={onVisibilityChanged}
               onMatch={(partner) => setMatches((previous) => [partner, ...previous])}
+              plusUpsell={plusUpsell}
             />
           </div>
         </div>

@@ -30,6 +30,12 @@ class PricesDto {
   @ApiProperty({ example: PRICES.plus, description: 'Kč a month' })
   plus!: number;
 
+  @ApiProperty({
+    example: PRICES.plus_year,
+    description: 'Kč a year of Plus: 12 calendar months',
+  })
+  plus_year!: number;
+
   @ApiProperty({ example: PRICES.topping, description: 'Kč for one topping' })
   topping!: number;
 
@@ -124,7 +130,8 @@ export class PremiumStatusResponseDto {
 export class CreatePaymentDto {
   @ApiProperty({
     enum: PRODUCTS,
-    description: 'A month of Plus, one topping or one promotion (#104)',
+    description:
+      'A month of Plus, a year of Plus, one topping or one promotion (#104)',
   })
   @IsIn(PRODUCTS, { message: 'Vyber Plus, topování, nebo promování.' })
   product!: Product;

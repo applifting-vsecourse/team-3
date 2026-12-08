@@ -2,6 +2,7 @@ import { PrismaService } from '@/core/prisma/prisma.service';
 import type { Prisma } from '@/generated/prisma/client';
 import {
   planOf,
+  plusMonthsOf,
   plusValidUntilAfterPayment,
   pragueMonthOf,
   startOfPragueMonth,
@@ -251,8 +252,8 @@ export class PremiumRepository {
   /**
    * Confirms a pending payment and gives what it bought, once: the status changes only from
    * pending, so a retry (a double click, a second tab, a lost answer) finds it confirmed and
-   * changes nothing. A month of Plus extends `validUntil`; a topping is counted from the
-   * confirmed payments (`toppingCounts`), so it needs no write of its own.
+   * changes nothing. A month (or a year) of Plus extends `validUntil`; a topping is counted
+   * from the confirmed payments (`toppingCounts`), so it needs no write of its own.
    */
   confirmPayment(
     id: string,
@@ -275,10 +276,12 @@ export class PremiumRepository {
           ? 'already-confirmed'
           : 'not-found';
       }
-      if (payment.type === 'subscription') {
+      const months = plusMonthsOf(payment.type);
+      if (months > 0) {
         const validUntil = plusValidUntilAfterPayment(
           await this.plusValidUntil(userId, db),
           now,
+          months,
         );
         await db.subscription.upsert({
           where: { userId },
