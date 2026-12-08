@@ -352,6 +352,75 @@ describe('GroupRepository', () => {
     });
   });
 
+  describe('leaveGroup of two admins at once (#594, BE-1)', () => {
+    const setup = (
+      own: { role: 'admin' | 'member'; status: 'active' | 'pending' } | null,
+      otherAdmins: number,
+    ): ReturnType<typeof mockDeep<PrismaService>> => {
+      const prisma = mockDeep<PrismaService>();
+      // the transaction client is the same mock
+      prisma.$transaction.mockImplementation((async (
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => run(prisma)) as never);
+      prisma.groupMember.findUnique.mockResolvedValue(own as never);
+      prisma.groupMember.count.mockResolvedValue(otherAdmins);
+      prisma.groupMember.deleteMany.mockResolvedValue({ count: 1 });
+      // no members-only events upcoming: nothing to withdraw from
+      prisma.event.findMany.mockResolvedValue([]);
+      return prisma;
+    };
+    const leave = (
+      prisma: ReturnType<typeof mockDeep<PrismaService>>,
+    ): Promise<string[] | null> =>
+      new GroupRepository(prisma).leaveGroup(
+        'g1',
+        'u-petra',
+        new Date('2026-12-05T10:00:00.000Z'),
+      );
+
+    it('takes the group lock before it counts, and counts the other active admins', async () => {
+      const prisma = setup({ role: 'admin', status: 'active' }, 1);
+
+      await leave(prisma);
+
+      expect(prisma.$executeRaw).toHaveBeenCalled();
+      expect(prisma.$executeRaw.mock.invocationCallOrder[0]!).toBeLessThan(
+        prisma.groupMember.count.mock.invocationCallOrder[0]!,
+      );
+      expect(prisma.groupMember.count).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          role: 'admin',
+          status: 'active',
+          userId: { not: 'u-petra' },
+        },
+      });
+      expect(prisma.groupMember.deleteMany).toHaveBeenCalled();
+    });
+
+    it('the other admin got out first: this one is the last, null and nothing written', async () => {
+      const prisma = setup({ role: 'admin', status: 'active' }, 0);
+
+      await expect(leave(prisma)).resolves.toBeNull();
+
+      expect(prisma.groupMember.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.participation.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [{ role: 'member', status: 'active' } as const],
+      [{ role: 'member', status: 'pending' } as const],
+      [null],
+    ])('%j needs no admin left: no count, it leaves', async (own) => {
+      const prisma = setup(own, 0);
+
+      await expect(leave(prisma)).resolves.toEqual([]);
+
+      expect(prisma.groupMember.count).not.toHaveBeenCalled();
+      expect(prisma.groupMember.deleteMany).toHaveBeenCalled();
+    });
+  });
+
   describe('createMembership (#175)', () => {
     it('a request keeps its message', async () => {
       const prisma = mockDeep<PrismaService>();
