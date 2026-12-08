@@ -94,6 +94,20 @@ describe("EmptyGroups (Figma A-07e)", () => {
     expect(screen.getByRole("button", { name: "Zrušit typ aktivity" })).toBeInTheDocument()
   })
 
+  it("keeps the whole country when its count failed to load: groups may be there (review #735)", async () => {
+    await renderWithRouter(
+      <EmptyGroups
+        search={search}
+        catalog={catalog}
+        isVisitor={false}
+        onSearchChange={vi.fn()}
+        hasCountryCountFailed
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: "Hledat v celém Česku" })).toBeInTheDocument()
+  })
+
   it("an empty locality alone is one sentence, not a filter, and founding is the way on (QA-A017)", async () => {
     await renderWithRouter(
       <EmptyGroups

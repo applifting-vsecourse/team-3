@@ -28,6 +28,8 @@ type EmptyGroupsProps = {
    * „Hledat v celém Česku“ only when it finds some (QA-A154).
    */
   countryCount?: number
+  /** The whole country's count failed to load: the way there stays, groups may be there (review #735). */
+  hasCountryCountFailed?: boolean
 }
 
 /**
@@ -46,11 +48,13 @@ export function EmptyGroups({
   onSearchChange,
   nearest = [],
   countryCount,
+  hasCountryCountFailed = false,
 }: EmptyGroupsProps) {
   const isEverywhere = search.lokalita === ALL_LOCALITIES_SLUG
   const hasActivity = search.kategorie !== undefined || search.aktivita !== undefined
   const isUpcomingOnly = search.akce !== undefined
-  const canWidenToCountry = !isEverywhere && countryCount !== undefined && countryCount > 0
+  const canWidenToCountry =
+    !isEverywhere && (countryCount === undefined ? hasCountryCountFailed : countryCount > 0)
   const isLocalityOnly = search.q === undefined && !hasActivity && !isUpcomingOnly
   const canWiden = canWidenToCountry || !isLocalityOnly
   const filters = catalog

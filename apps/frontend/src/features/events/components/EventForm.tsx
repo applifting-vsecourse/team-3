@@ -115,12 +115,13 @@ const offAppCountField = z
 const offAppNumber = (value: string): number | null =>
   value.trim() === "" ? 0 : /^\d+$/.test(value.trim()) ? Number(value) : null
 
+/** What the organizer can do when the people in don't fit a lower maximum (QA-A269). */
+const MAX_FLOOR_NEXT_STEP = "Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce."
+
 /**
  * Why the maximum can't go lower (#41, #556), the API's words: the approved alone, or everyone
  * who goes with how many from the app and how many outside it.
  */
-/** What the organizer can do when the people in don't fit a lower maximum (QA-A269). */
-const MAX_FLOOR_NEXT_STEP = "Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce."
 
 const maxFloorMessage = (approvedCount: number, offAppCount: number): string =>
   offAppCount === 0
