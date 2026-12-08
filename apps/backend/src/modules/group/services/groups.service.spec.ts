@@ -1,6 +1,7 @@
 import { GroupDetail, GroupInput } from '@/modules/group/domain/group';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { sharp } from '@/shared/sharp';
 import {
   BadRequestException,
   ConflictException,
@@ -9,7 +10,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { mock, MockProxy } from 'jest-mock-extended';
-import * as sharp from 'sharp';
 import { GROUPS_LIMIT, GroupsService } from './groups.service';
 
 const input: GroupInput = {

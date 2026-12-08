@@ -14,6 +14,7 @@ import { NotificationService } from '@/modules/notification/services/notificatio
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { PremiumService } from '@/modules/premium/services/premium.service';
 import { Config } from '@/shared/config/config.service';
+import { sharp } from '@/shared/sharp';
 import {
   BadRequestException,
   ConflictException,
@@ -24,7 +25,6 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { mock, MockProxy } from 'jest-mock-extended';
-import * as sharp from 'sharp';
 import { EventPreviewCardService } from './event-preview-card.service';
 import {
   EventsService,
