@@ -9,8 +9,9 @@ import { EventsViewerContext } from "@/features/events/hooks/useEvents"
 import { toEventFilters, type EventsSearch } from "@/features/events/lib/eventsSearch"
 
 /**
- * The count on each quick pick's tab (#250): what the tab would show, so a count always
- * matches its list (okolí included). The same queries as the list, so the active tab's count
+ * The count on each quick pick in „Rychlé filtry“ (#250, #349): what the pick would show, so a
+ * count always matches its list (okolí included). The same queries as the list, so the active
+ * pick's count
  * costs nothing. „200+“ at the API's limit; undefined while it loads.
  */
 export function usePickCounts(

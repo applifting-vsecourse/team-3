@@ -19,7 +19,7 @@ vi.mock("@/lib/api-client", () => ({
 vi.mock("sonner", () => ({ toast }))
 
 const plans = {
-  prices: { plus: 99, topping: 49, promotion: 99 },
+  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,
@@ -43,6 +43,33 @@ const state = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
+const freeStatus = {
+  plan: "free",
+  plusValidUntil: null,
+  toppings: balance(0),
+  promotions: balance(0),
+}
+const payment = (product: string, status: "pending" | "confirmed") => ({
+  id: "p1",
+  product,
+  amount: product === "topping" ? 49 : 99,
+  status,
+  eventId: "e1",
+  createdAt: "2026-12-07T10:00:00.000Z",
+  confirmedAt: status === "confirmed" ? "2026-12-07T10:00:00.000Z" : null,
+})
+/** The simulated payment's two calls, then the topping's: each by its URL. */
+const postAnswers = (product: string, premium: Record<string, unknown>) => (url: string) =>
+  url === "payments"
+    ? answer(payment(product, "pending"))
+    : url === "payments/p1/confirm"
+      ? answer({ payment: payment(product, "confirmed"), premium: { ...freeStatus, ...premium } })
+      : answer({ promotedUntil: "2026-12-02T10:00:00.000Z", source: "plan", toppings: balance(2) })
+const fillCard = async () => {
+  await userEvent.type(await screen.findByLabelText("Číslo karty *"), "4242424242424242")
+  await userEvent.type(screen.getByLabelText("Platnost *"), "1234")
+  await userEvent.type(screen.getByLabelText("CVC *"), "123")
+}
 
 const promotionState = (overrides: Record<string, unknown> = {}) => ({
   refusal: null,
@@ -63,9 +90,11 @@ beforeEach(() => {
     .mockImplementation((url: string) =>
       url === "plans"
         ? answer(plans)
-        : url === "events/e1/promotion"
-          ? promotionAnswer()
-          : toppingAnswer(),
+        : url === "premium/me"
+          ? answer(freeStatus)
+          : url === "events/e1/promotion"
+            ? promotionAnswer()
+            : toppingAnswer(),
     )
   api.post.mockReset().mockReturnValue(
     answer({
@@ -160,24 +189,20 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
     expect(onChange).toHaveBeenLastCalledWith(false)
   })
 
-  it("no topping on Free: Plus or one topping, both to the payment and back to this event", async () => {
+  it("no topping on Free: Plus or one topping, and what Plus holds, all inside the dialog (PO 7. 12.)", async () => {
     toppingAnswer = () => answer(state({ toppings: balance(0), plan: "free" }))
     await renderDialog({ isInitiallyOpen: true })
 
     const dialog = await screen.findByRole("dialog", { name: "Topovat akci" })
     expect(
-      await within(dialog).findByRole("link", { name: "Pořídit Plus · 99 Kč měsíčně" }),
-    ).toHaveAttribute("href", "/platba?produkt=plus&akce=e1")
-    expect(within(dialog).getByRole("link", { name: "Koupit 1 topování · 49 Kč" })).toHaveAttribute(
-      "href",
-      "/platba?produkt=topovani&akce=e1",
-    )
+      await within(dialog).findByRole("button", { name: "Pořídit Plus · 99 Kč měsíčně" }),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole("button", { name: "Koupit 1 topování · 49 Kč" }),
+    ).toBeInTheDocument()
+    expect(within(dialog).queryByRole("link")).toBeNull()
     expect(within(dialog).getByText(/^Platba je jen simulovaná, nic se neplatí\./)).toBeVisible()
-    // what Plus holds, before paying for it (review #567)
-    expect(within(dialog).getByRole("link", { name: "Co obsahuje Plus" })).toHaveAttribute(
-      "href",
-      "/tarify",
-    )
+    expect(within(dialog).getByRole("button", { name: "Co obsahuje Plus" })).toBeInTheDocument()
     expect(
       within(dialog).getByText(
         /^Topovaná akce je 3 dny první v seznamu akcí ve své lokalitě a na úvodní stránce,/,
@@ -197,8 +222,51 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
 
     const dialog = await screen.findByRole("dialog", { name: "Topování ti došlo" })
     expect(dialog).toHaveAccessibleDescription(/Doplní se 1\. 12\. 2026 na 3\./)
-    expect(within(dialog).queryByRole("link", { name: /Pořídit Plus/ })).not.toBeInTheDocument()
-    expect(within(dialog).getByRole("link", { name: /Koupit 1 topování/ })).toBeInTheDocument()
+    expect(within(dialog).queryByRole("button", { name: /Pořídit Plus/ })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole("button", { name: /Koupit 1 topování/ })).toBeInTheDocument()
+  })
+
+  it("buys one topping in the dialog, then „Topovat akci“ asks to use it; the page never left", async () => {
+    let toppings = balance(0)
+    toppingAnswer = () => answer(state({ toppings, plan: "free" }))
+    api.post.mockImplementation((url: string) => {
+      if (url === "payments/p1/confirm") toppings = balance(0, 1)
+      return postAnswers("topping", { toppings: balance(0, 1) })(url)
+    })
+    await renderDialog({ isInitiallyOpen: true })
+
+    await userEvent.click(await screen.findByRole("button", { name: "Koupit 1 topování · 49 Kč" }))
+    expect(await screen.findByRole("heading", { name: "Koupit topování" })).toHaveFocus()
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 49 Kč" }))
+
+    expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toHaveFocus()
+    expect(api.post).toHaveBeenCalledWith("payments", {
+      json: { product: "topping", eventId: "e1" },
+    })
+    expect(screen.getByText("Zbývá 1 topování.")).toBeVisible()
+    await userEvent.click(screen.getByRole("button", { name: "Topovat akci" }))
+    expect(await screen.findByRole("button", { name: "Potvrdit" })).toBeInTheDocument()
+  })
+
+  it("„Co obsahuje Plus“ opens HobbyHub Plus in the dialog; ← from the payment goes back to it", async () => {
+    toppingAnswer = () => answer(state({ toppings: balance(0), plan: "free" }))
+    await renderDialog({ isInitiallyOpen: true })
+
+    await userEvent.click(await screen.findByRole("button", { name: "Co obsahuje Plus" }))
+    const offer = await screen.findByRole("dialog", { name: "HobbyHub Plus" })
+    expect(offer).toHaveAccessibleDescription("S Plus máš 3 topování každý měsíc v ceně.")
+    expect(within(offer).getByRole("link", { name: "Všechny tarify" })).toHaveAttribute(
+      "href",
+      "/tarify",
+    )
+    await userEvent.click(within(offer).getByRole("radio", { name: /^Ročně/ }))
+    await userEvent.click(within(offer).getByRole("button", { name: "Pořídit Plus" }))
+    expect(await screen.findByRole("heading", { name: "Pořídit Plus" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Zaplatit 990 Kč" })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole("button", { name: "Zpět" }))
+    expect(await screen.findByRole("dialog", { name: "HobbyHub Plus" })).toBeInTheDocument()
   })
 
   it("topped already: until when, nothing to confirm", async () => {
@@ -320,16 +388,55 @@ describe("TopEventDialog: promování (#104, US-15)", () => {
     expect(onChange).toHaveBeenLastCalledWith(false)
   })
 
-  it("none left on Free: Plus or one promotion, both to the payment and back here", async () => {
-    promotionAnswer = () => answer(promotionState({ promotions: balance(0), plan: "free" }))
+  it("none left on Free: Plus or one promotion, paid for in the dialog, then „Promovat akci“", async () => {
+    let promotions = balance(0)
+    promotionAnswer = () => answer(promotionState({ promotions, plan: "free" }))
+    api.post.mockImplementation((url: string) => {
+      if (url === "payments/p1/confirm") promotions = balance(1)
+      return postAnswers("plus", {
+        plan: "plus",
+        plusValidUntil: "2027-01-07T10:00:00.000Z",
+        toppings: balance(3),
+        promotions: balance(1),
+      })(url)
+    })
     await renderDialog({ isInitiallyOpen: true, missingToMin: 3 })
 
-    const buy = await screen.findByRole("link", { name: /Koupit 1 promování · 99\sKč/ })
-    expect(buy).toHaveAttribute("href", "/platba?produkt=propagace&akce=e1")
-    expect(screen.getByRole("link", { name: /Pořídit Plus/ })).toHaveAttribute(
-      "href",
-      "/platba?produkt=plus&akce=e1&zalozka=propagace",
-    )
+    expect(
+      await screen.findByRole("button", { name: /Koupit 1 promování · 99\sKč/ }),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: /Pořídit Plus/ }))
+    // straight from the choice: the period is picked in the payment
+    expect(await screen.findByRole("radio", { name: "Měsíčně" })).toBeChecked()
+    // while buying the tabs step aside: switching them can't drop the payment (review #727)
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument()
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99 Kč" }))
+
+    expect(
+      await screen.findByText("Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 promování."),
+    ).toBeVisible()
+    await userEvent.click(screen.getByRole("button", { name: "Promovat akci" }))
+    expect(await screen.findByRole("button", { name: "Promovat" })).toBeInTheDocument()
+    expect(screen.getByRole("tab", { name: "Promovat", selected: true })).toBeInTheDocument()
+  })
+
+  it("a purchase started on the tab picked by hand comes back to that tab (review #727)", async () => {
+    let promotions = balance(0)
+    promotionAnswer = () => answer(promotionState({ promotions, plan: "free" }))
+    api.post.mockImplementation((url: string) => {
+      if (url === "payments/p1/confirm") promotions = balance(1)
+      return postAnswers("promotion", { ...freeStatus, promotions: balance(1) })(url)
+    })
+    await renderDialog({ isInitiallyOpen: true })
+
+    await userEvent.click(await screen.findByRole("tab", { name: "Promovat" }))
+    await userEvent.click(await screen.findByRole("button", { name: /Koupit 1 promování/ }))
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 99/ }))
+    await userEvent.click(await screen.findByRole("button", { name: "Promovat akci" }))
+
+    expect(await screen.findByRole("tab", { name: "Promovat", selected: true })).toBeInTheDocument()
   })
 
   it("already promoted: until when, nothing to spend", async () => {

@@ -31,8 +31,9 @@ import {
 import { PremiumEnabledGuard } from './premium-enabled.guard';
 
 /**
- * The simulated payment (#354): create a pending payment for a month of Plus or one topping,
- * then pay it with a test card. No gateway, no money; the card is never stored.
+ * The simulated payment (#354): create a pending payment for a month or a year of Plus, one
+ * topping or one promotion, then pay it with a test card. No gateway, no money; the card is
+ * never stored.
  */
 @ApiTags('premium')
 @Controller('payments')
@@ -51,7 +52,7 @@ export class PaymentsController {
   @Post()
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiOperation({
-    summary: `A pending payment for a month of Plus (${PRICES.plus} Kč), one topping (${PRICES.topping} Kč) or one promotion (${PRICES.promotion} Kč, #104); the price is the server’s`,
+    summary: `A pending payment for a month of Plus (${PRICES.plus} Kč), a year of Plus (${PRICES.plus_year} Kč), one topping (${PRICES.topping} Kč) or one promotion (${PRICES.promotion} Kč, #104); the price is the server’s`,
   })
   @ApiResponse({ status: 201, type: PaymentResponseDto })
   @ApiResponse({ status: 400, description: 'Validation' })
@@ -88,7 +89,7 @@ export class PaymentsController {
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiOperation({
     summary:
-      'Pay with the simulated card: 4242 4242 4242 4242 passes, 4000 0000 0000 0002 is declined. Idempotent: a confirmed payment answers the same and gives nothing more',
+      'Pay with the simulated card: 4242 4242 4242 4242 passes, 4000 0000 0000 0002 is declined. Sends „Platba proběhla“ by e-mail once, after the payment is confirmed. Idempotent: a confirmed payment answers the same and gives nothing more (no second e-mail)',
   })
   @ApiResponse({ status: 200, type: ConfirmedPaymentResponseDto })
   @ApiResponse({
@@ -104,6 +105,6 @@ export class PaymentsController {
     @Body() card: ConfirmPaymentDto,
     @User() user: Identity,
   ): Promise<ConfirmedPaymentResponseDto> {
-    return this.premium.confirmPayment(user.id, id, card);
+    return this.premium.confirmPayment(user, id, card);
   }
 }

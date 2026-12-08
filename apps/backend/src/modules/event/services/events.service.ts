@@ -81,6 +81,7 @@ import { EventPreviewCardService } from '@/modules/event/services/event-preview-
 import { NewImage, prepareImage } from '@/modules/image/domain/uploaded-image';
 import { summarizeChange } from '@/modules/notification/domain/event-change';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PremiumService } from '@/modules/premium/services/premium.service';
 import { distanceKm, LatLng } from '@/shared/geo/distance';
 import {
   BadRequestException,
@@ -90,6 +91,7 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 
@@ -242,6 +244,8 @@ export class EventsService {
     private readonly eventRepository: EventRepository,
     private readonly notifications: NotificationService,
     private readonly previewCards: EventPreviewCardService,
+    // the paywall of members-only events (#354); absent in unit tests that don't need it
+    @Optional() private readonly premium?: PremiumService,
   ) {}
 
   /**
@@ -1070,6 +1074,21 @@ export class EventsService {
     // the form locks the activity to the group's; the server holds to it too
     if (event.activityId !== group.activityId) {
       throw new BadRequestException(['Akce skupiny má aktivitu skupiny.']);
+    }
+    // a new members-only event is a Plus feature (#354, sprint 5); those created before stay
+    if (
+      event.visibility === 'members' &&
+      this.premium?.isEnabled === true &&
+      (await this.premium.planOf(userId)) !== 'plus'
+    ) {
+      throw new HttpException(
+        {
+          code: 'PLUS_REQUIRED',
+          message:
+            'Akce jen pro členy jde založit s tarifem Plus. Veřejnou akci založíš i bez něj.',
+        },
+        HttpStatus.PAYMENT_REQUIRED,
+      );
     }
   }
 
