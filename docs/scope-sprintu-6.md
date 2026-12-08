@@ -28,6 +28,13 @@ HobbyHub dnes přináší hodnotu hledajícím (najdu partu na svůj koníček) 
 
 Příjem plyne z tarifu Plus, topování a promování akcí. Větší peníze by byly u klubů a oddílů. Ti by ale platili za to, že se jejich akce opravdu konají a aplikace jim přináší hodnotu, a to dnes neumíme ukázat: nikde nevidíme, kolik akcí skutečně dosáhne minima, a organizátor nevidí, co mu přineslo zaplacené promování.
 
+Dál bychom už nevětvili do šířky. Přidávali bychom jen to, co společně uzavírá životní cyklus akce a dává organizátorovi i účastníkovi důvod si Plus zaplatit:
+
+- **Před akcí:** hlasování o termínu a u skupin víc komunikace (diskuze, chat). Poptávka po aktivitě z návrhu z hackathonu: chci akci, ale nejsem organizátor, a organizátor ji podle zájmu založí (souvisí #83).
+- **Přihlašování:** u placené akce (třeba pronájem hřiště) termín, po kterém už nejde zrušit účast. Uvolněné místo pak přebírají náhradníci (#79, čekací listina #547).
+- **Po akci:** docházka jako další statistika (#68, #325) a formálnější zpětná vazba pro organizátora e-mailem nebo odkazem na vlastní formulář. Vlastní šablona formuláře může být v Plus.
+- **Přehledy:** pro organizátory a skupiny mapa, odkud účastníci jsou, jako souhrnná metrika pro dosah a cílení (jen po lokalitách, bez jednotlivců). Pro účastníky „měsíc v kostce“ ve stylu Spotify Wrapped.
+
 ## Feature „Jak se akce plní“ [návrh, čeká na PO]
 
 Statistiky, jak se akce plní: kolik procent proběhlých akcí dosáhlo minima, za jak dlouho a kolik jich bylo zrušeno kvůli lidem.
