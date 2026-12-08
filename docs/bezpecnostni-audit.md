@@ -7,7 +7,7 @@ Kdo nález opraví, změní ve stejném PR i jeho stav v tomto reportu.
 ## Shrnutí
 
 - **Node.js:** aplikace běžela na `node:24-alpine` bez pevné verze, takže nebylo jisté, zda obsahuje opravu CVE-2026-111497 (Brotli). Verze je teď pevně 24.22.2 (#196) a na stagingu je ověřená z logu backendu.
-- **Balíčky:** `pnpm audit` hlásil 10 critical a 55 high. Po aktualizaci (#196) a vynucení `js-yaml` přes override (#283) bylo 0 critical a 0 high. Do 8. 12. přibyly nové nálezy (2 critical, 8 high), mimo jiné ve `sharp`, přes který jdou nahrané fotky. Po aktualizaci `sharp` a dalších overrides (#594) je znovu 0 critical a 0 high, zbývá 11 moderate ve vývojových nástrojích.
+- **Balíčky:** `pnpm audit` hlásil 10 critical a 55 high. Po aktualizaci (#196) a vynucení `js-yaml` přes override (#283) bylo 0 critical a 0 high. Do 8. 12. přibyly nové nálezy (2 critical, 8 high), mimo jiné ve `sharp`, přes který jdou nahrané fotky. Po aktualizaci `sharp` a dalších overrides (#738) je znovu 0 critical a 0 high, zbývá 11 moderate ve vývojových nástrojích.
 - **Kód:** nezávislá analýza nenašla žádný kritický nález, přístup k cizím datům (IDOR) ani SQL injection. Našla 1 vysoký, 4 střední a 8 nízkých nálezů. Vysoký nález (CSRF) je opravený v #140. Ze čtyř středních jsou N-3 a N-4 opravené, u N-2 a N-5 zbývá část popsaná níže. Z nízkých jsou N-6 a N-9 opravené v #240, N-12 a N-13 v #401, N-7 s blokací uživatele v #441, u N-10 zbývá část, N-11 je přijaté a N-8 je otevřený.
 - **Dřívější nálezy:** všech pět (S-1 až S-5) je opravených.
 - **Průběžná kontrola:** přibyl Dependabot a CodeQL (#196).
@@ -50,7 +50,7 @@ Na `node:24.22.2-alpine` jsme přešli, protože to byla v době opravy nejnově
 
 ## Závislosti
 
-| Závažnost | Před #196 | Po #196 a #283 | 8. 12. před #594 | Po #594 |
+| Závažnost | Před #196 | Po #196 a #283 | 8. 12. před #738 | Po #738 |
 | --------- | --------- | -------------- | ---------------- | ------- |
 | critical  | 10        | 0              | 2                | 0       |
 | high      | 55        | 0              | 8                | 0       |
@@ -59,11 +59,11 @@ Na `node:24.22.2-alpine` jsme přešli, protože to byla v době opravy nejnově
 
 Nejzávažnější opravené položky: `better-auth` (přihlášení za jiného uživatele), `next` (spuštění kódu; v aplikaci se nepoužívá, do stromu se dostal jen jako volitelná závislost `better-auth`), `proxy-addr`, `handlebars`, `shell-quote`, `multer`, `nodemailer`.
 
-Přes `pnpm.overrides` jsou vynucené `next`, `multer` a `js-yaml` pod `@nestjs/swagger`, protože je jinak drží starší verze závislostí. Až to `@nestjs/platform-express`, `better-auth` a `@nestjs/swagger` vyřeší samy, je možné override odebrat. `js-yaml` 5.5.0 místo 5.3.0 opravuje [GHSA-r3ph-w7gj-g6xm](https://github.com/advisories/GHSA-r3ph-w7gj-g6xm). Upgrade na NestJS 12 zatím neplánujeme (#231). Až přijde, override `@nestjs/swagger>js-yaml` je potřeba odebrat, jinak by natvrdo držel `js-yaml` 5.x.
+Od #196 a #283 jsou přes `pnpm.overrides` vynucené `next`, `multer` a `js-yaml` pod `@nestjs/swagger`, protože je jinak drží starší verze závislostí. Až to `@nestjs/platform-express`, `better-auth` a `@nestjs/swagger` vyřeší samy, je možné override odebrat. `js-yaml` 5.5.0 místo 5.3.0 opravuje [GHSA-r3ph-w7gj-g6xm](https://github.com/advisories/GHSA-r3ph-w7gj-g6xm). Upgrade na NestJS 12 zatím neplánujeme (#231). Až přijde, override `@nestjs/swagger>js-yaml` je potřeba odebrat, jinak by natvrdo držel `js-yaml` 5.x.
 
 `js-yaml` je od 9. 11. vynucený na 5.5.0 a z výpisu zmizel.
 
-Do 8. 12. přibyly nálezy v balíčcích, které override zatím nedržel (#594):
+Do 8. 12. přibyly nálezy v balíčcích, které override zatím nedržel (#738):
 
 - **`sharp`** 0.34.5: tři high nálezy v knihovnách libvips, libheif a librsvg. Jde přes něj každá nahraná fotka akce, skupiny i profilu, proto je to nejdůležitější oprava. Aktualizace na 0.35.6. Od 0.35 se `sharp` v backendu importuje jen přes `src/shared/sharp.ts`, protože jeho typy jsou ESM a backend je zatím CommonJS.
 - **`cross-spawn`** (critical a high): přes `prisma` CLI a `npm-run-all`. Override na 7.1.1 a 6.0.8 nebo vyšší.
@@ -71,7 +71,7 @@ Do 8. 12. přibyly nálezy v balíčcích, které override zatím nedržel (#594
 - **`terser`** (moderate): přes `vitest`, který tahá `better-auth`. Override na 5.51.3 nebo vyšší.
 - **`minimatch`** 11 (low): přes `rimraf`. Override na 11.0.10 nebo vyšší.
 
-`cross-spawn`, `effect` a `terser` v běžícím backendu nejsou, override je tu proto, aby audit zůstal čistý a nový nález nezapadl mezi starými. `pnpm audit --prod` je po #594 bez nálezů.
+`cross-spawn`, `effect` a `terser` v běžícím backendu nejsou, override je tu proto, aby audit zůstal čistý a nový nález nezapadl mezi starými. `pnpm audit --prod` je po #738 bez nálezů. Tyto overrides jde odebrat, až `prisma`, `npm-run-all`, `better-auth` a `rimraf` samy přejdou na opravené verze. Do té doby drží jen spodní hranici v rámci hlavní verze, takže novější opravy nezablokují.
 
 `pnpm audit` počítá každý výskyt zvlášť, proto 11 moderate znamená dva balíčky (`minimatch` a `glob`) v pěti hlášeních.
 
