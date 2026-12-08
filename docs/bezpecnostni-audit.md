@@ -9,6 +9,7 @@ Kdo nález opraví, změní ve stejném PR i jeho stav v tomto reportu.
 - **Node.js:** aplikace běžela na `node:24-alpine` bez pevné verze, takže nebylo jisté, zda obsahuje opravu CVE-2026-111497 (Brotli). Verze je teď pevně 24.22.2 (#196) a na stagingu je ověřená z logu backendu.
 - **Balíčky:** `pnpm audit` hlásil 10 critical a 55 high. Po aktualizaci (#196) a vynucení `js-yaml` přes override (#283) je 0 critical a 0 high, zbývá 4 moderate a 1 low.
 - **Kód:** nezávislá analýza nenašla žádný kritický nález, přístup k cizím datům (IDOR) ani SQL injection. Našla 1 vysoký, 4 střední a 8 nízkých nálezů. Vysoký nález (CSRF) je opravený v #140. Ze čtyř středních jsou N-3 a N-4 opravené, u N-2 a N-5 zbývá část popsaná níže. Z nízkých jsou N-6 a N-9 opravené v #240, N-12 a N-13 v #401, N-7 s blokací uživatele v #441, u N-10 zbývá část, N-11 je přijaté a N-8 je otevřený.
+- **Staging:** ověřené je tajemství `BETTER_AUTH_SECRET`, jedna proxy před backendem, která přidává skutečnou IP klienta, a adresy `FRONTEND_URL` a `BACKEND_URL`. Neověřený zůstává přímý přístup k backendu mimo proxy, session uživatelů s neověřeným e-mailem a uid nginx (viz [Kontrola na stagingu](#kontrola-na-stagingu)).
 - **Dřívější nálezy:** všech pět (S-1 až S-5) je opravených.
 - **Průběžná kontrola:** přibyl Dependabot a CodeQL (#196).
 
