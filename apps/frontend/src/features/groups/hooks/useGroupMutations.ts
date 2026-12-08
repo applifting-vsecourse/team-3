@@ -124,11 +124,16 @@ export function useSetRecruitingPaused(groupId: string) {
  * import from another.
  */
 const HOME_KEY = ["events", "list", "home"] as const
+/**
+ * „Podobné akce“ under an event's detail (#351) add the members-only events of the viewer's
+ * groups: the events feature's `eventKeys.similar`, which a feature can't import either.
+ */
+const SIMILAR_EVENTS_KEY = ["events", "list", "similar"] as const
 
 function useMembershipMutation<Variables = void>(
   groupId: string,
   request: (variables: Variables) => Promise<unknown>,
-  eventsKey: readonly string[] = HOME_KEY,
+  eventsKeys: readonly (readonly string[])[] = [HOME_KEY],
 ) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -137,18 +142,22 @@ function useMembershipMutation<Variables = void>(
       Promise.all([
         queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
         queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: eventsKey }),
+        ...eventsKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       ]),
   })
 }
 
 /**
  * „Přidat se“ (public: a member at once) or „Požádat o členství“ (closed: a
- * request, which may carry a message for the admins, #175).
+ * request, which may carry a message for the admins, #175). A new member gets the group's
+ * members-only events in „Podobné akce“ (#351).
  */
 export const useJoinGroup = (groupId: string) =>
-  useMembershipMutation(groupId, (message?: string | null) =>
-    api.post(`groups/${groupId}/join`, { json: message ? { message } : {} }).json(),
+  useMembershipMutation(
+    groupId,
+    (message?: string | null) =>
+      api.post(`groups/${groupId}/join`, { json: message ? { message } : {} }).json(),
+    [HOME_KEY, SIMILAR_EVENTS_KEY],
   )
 
 /**
@@ -157,7 +166,7 @@ export const useJoinGroup = (groupId: string) =>
  * query goes stale, Moje akce › Přihlášen too (`["events"]`, as deactivating).
  */
 export const useLeaveGroup = (groupId: string) =>
-  useMembershipMutation(groupId, () => api.post(`groups/${groupId}/leave`), ["events"])
+  useMembershipMutation(groupId, () => api.post(`groups/${groupId}/leave`), [["events"]])
 
 /** An admin approves or rejects a request (D-07); rejecting removes it. */
 export const useDecideRequest = (groupId: string) =>
@@ -203,7 +212,7 @@ export const useRemoveMember = (groupId: string) =>
     groupId,
     ({ userId, action }: { userId: string; action: "remove" | "block" }) =>
       api.post(`groups/${groupId}/members/${encodeURIComponent(userId)}/${action}`),
-    ["events"],
+    [["events"]],
   )
 
 /** „Odblokovat“ (#63): the user may join or ask again; nothing else changes. */

@@ -103,7 +103,10 @@ type EventDetailViewProps = {
    * ratings, in place of „Kdo jde“; only for who manages the event, the page builds it.
    */
   management?: ReactNode
-  /** „Podobné akce“ (#351, Figma A-05v/A-05vd): under „Pořádá“, in the main column; the page builds it. */
+  /**
+   * „Podobné akce“ (#351, Figma A-05v/A-05vd): under „Pořádá“ (and the organizer's „Zrušit akci“,
+   * which stays by the management), before „Nahlásit“, in the main column; the page builds it.
+   */
   similar?: ReactNode
   /** The action already shares the link (the organizer's next step, #557): no second „Sdílet“. */
   isShareInAction?: boolean
@@ -413,8 +416,8 @@ export function EventDetailView({
               {messages}
               {participants}
               {organizer}
-              {similar}
               {cancelSection}
+              {similar}
               {report}
             </div>
             {/* Figma: Panel akce — the buttons first, „Sdílet odkaz“ among them, the action's
@@ -501,8 +504,8 @@ export function EventDetailView({
         {messages}
         {participants}
         {organizer}
-        {similar}
         {cancelSection}
+        {similar}
         {report}
         {/* Figma: Lišta s akcí — above the bottom navigation, it stays while
             scrolling; empty (a cancelled event for a visitor) it isn't drawn */}

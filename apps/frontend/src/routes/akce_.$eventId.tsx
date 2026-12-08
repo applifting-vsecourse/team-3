@@ -227,8 +227,8 @@ function EventDetailPage() {
               ) : null
             }
             similar={
-              // #351: alternatives, also under a cancelled event; a deactivated one has none
-              // not before the session is known: the answer depends on the viewer
+              // #351: alternatives, also under a cancelled event; a deactivated one has none.
+              // Not before the session is known: the answer depends on the viewer.
               event && event.status !== "hidden" && viewerId !== undefined ? (
                 <SimilarEvents
                   event={event}
