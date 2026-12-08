@@ -124,6 +124,25 @@ describe('GroupsService', () => {
     );
   });
 
+  it('a group the superadmin deactivated is a 404 for everyone but them (#71)', async () => {
+    const { repository, service } = setup();
+    repository.findGroupById.mockResolvedValue({
+      ...aGroup('g1'),
+      status: 'hidden',
+    });
+    repository.isSuperadmin.mockImplementation(async (id) => id === 'admin');
+
+    await expect(service.getGroup('g1')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(service.getGroup('g1', 'u9')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    await expect(service.getGroup('g1', 'admin')).resolves.toMatchObject({
+      status: 'hidden',
+    });
+  });
+
   describe('createGroup', () => {
     it('creates the group with the founder and returns it', async () => {
       const { repository, service } = setup();
@@ -174,6 +193,25 @@ describe('GroupsService', () => {
         service.updateGroup('g1', { name: 'Moje skupina' }, 'u-jakub'),
       ).rejects.toBeInstanceOf(ForbiddenException);
       expect(repository.updateGroup).not.toHaveBeenCalled();
+    });
+
+    it("another admin saved meanwhile: 409, their change isn't undone (QA-A434)", async () => {
+      const { repository, service } = setup();
+      repository.findGroupById.mockResolvedValue(aGroup('g1'));
+      repository.isActiveAdmin.mockResolvedValue(true);
+      repository.updateGroup.mockResolvedValue(null);
+      const opened = new Date('2026-12-06T10:00:00.000Z');
+
+      await expect(
+        service.updateGroup('g1', { name: 'Nový název' }, 'admin', opened),
+      ).rejects.toMatchObject({
+        response: { code: 'GROUP_CHANGED_MEANWHILE' },
+      });
+      expect(repository.updateGroup).toHaveBeenCalledWith(
+        'g1',
+        { name: 'Nový název' },
+        expect.objectContaining({ expectedUpdatedAt: opened }),
+      );
     });
 
     it('an unknown group is a 404 before the admin check', async () => {

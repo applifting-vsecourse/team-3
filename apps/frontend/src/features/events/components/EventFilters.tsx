@@ -37,6 +37,8 @@ type EventFiltersProps = {
   isFloating?: boolean
   /** Desktop: the search at the right end of the bar (Figma A-02d, #57). */
   searchControl?: ReactNode
+  /** „Rychlé filtry“, the first chip (#349, Figma A-02rd). */
+  quickPicks?: ReactNode
   className?: string
 }
 
@@ -51,6 +53,7 @@ export function EventFilters({
   localityDefault,
   isFloating,
   searchControl,
+  quickPicks,
   className,
 }: EventFiltersProps) {
   // the chips scroll sideways on a phone: the edge with more behind it fades (QA-18)
@@ -68,6 +71,7 @@ export function EventFilters({
         fade && edgeFadeClass[fade],
       )}
     >
+      {quickPicks}
       {/* until the default locality is known, no name: never „Celé Česko“ for a moment */}
       {catalog && search.lokalita !== undefined ? (
         <EventLocalityFilter

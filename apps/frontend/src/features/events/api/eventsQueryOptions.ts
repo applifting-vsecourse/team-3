@@ -32,6 +32,8 @@ export const eventKeys = {
   // under lists(), so joining, leaving and cancelling an event refresh its similar ones too (#351)
   similar: (eventId: string, viewerId: string | null) =>
     [...eventKeys.lists(), "similar", eventId, viewerId] as const,
+  // the cards' bookmark (#80); the viewer's own, so with them
+  savedIds: (viewerId: string) => [...eventKeys.all(), "saved-ids", viewerId] as const,
   details: () => [...eventKeys.all(), "detail"] as const,
   // The viewer is part of the key, and it must stay the user, not just
   // signed-in vs. visitor: whether the names come depends on the viewer's

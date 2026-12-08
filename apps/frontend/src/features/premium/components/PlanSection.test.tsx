@@ -12,7 +12,7 @@ vi.mock("@/lib/api-client", () => ({ api }))
 
 const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
 const plans = {
-  prices: { plus: 99, topping: 49, promotion: 99 },
+  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,
@@ -58,6 +58,21 @@ describe("PlanSection in Můj profil (#354)", () => {
       "href",
       "/platba?produkt=plus",
     )
+  })
+
+  it("Plus with the promotion used up: the line stays, with when it refills (#104)", async () => {
+    status = () =>
+      answer({
+        plan: "plus",
+        plusValidUntil: "2026-12-29T10:00:00.000Z",
+        toppings: { fromPlan: 3, purchased: 0, total: 3, refillsAt: "2026-11-30T23:00:00.000Z" },
+        promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: "2026-11-30T23:00:00.000Z" },
+      })
+    await renderSection()
+
+    expect(
+      await screen.findByText("Žádné promování ti nezbývá. Doplní se 1. 12. 2026 na 1."),
+    ).toBeVisible()
   })
 
   it("Free without toppings: what Plus adds and the way to the plans", async () => {

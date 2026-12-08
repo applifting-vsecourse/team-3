@@ -1,9 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
 import { Loader2, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
-import { ROUTES } from "@/app/routes"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -20,27 +18,28 @@ import {
   plansQueryOptions,
   promotionStateQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
-import type { PromotionState } from "@/features/premium/api/premiumSchemas"
+import type { Product, PromotionState } from "@/features/premium/api/premiumSchemas"
 import { usePromoteEvent } from "@/features/premium/hooks/usePremiumMutations"
 import {
   formatPrice,
   formatToppingEnd,
-  PRODUCT_SEARCH,
   promotionQuestion,
   promotionUntilSentence,
   promotionWhoSentence,
   refillSentence,
 } from "@/features/premium/lib/premiumCopy"
 
+import type { PurchaseStep } from "./PurchaseSteps"
+
 /** „Akci chybí 2 lidé.“ — why promoting is the way for this event (US-15). */
 export const missingSentence = (missing: number): string =>
   `Akci chybí ${missing} ${missing === 1 ? "člověk" : missing <= 4 ? "lidé" : "lidí"}.`
 
 /**
- * „Propagovat“ in the event's dialog (#104, US-15): the event recommended to the people it fits
+ * „Promovat“ in the event's dialog (#104, US-15): the event recommended to the people it fits
  * (their interest, living near) for 3 days, and told to them once. With a promotion left
- * Potvrdit / Zrušit; without one the way to Plus or to one promotion, whose payment comes back
- * here (`?propagovat=1`).
+ * Potvrdit / Zrušit; without one the way to Plus or to one promotion, paid for right here in the
+ * dialog (PO 7. 12.).
  */
 export function PromoteEventBody({
   eventId,
@@ -48,12 +47,15 @@ export function PromoteEventBody({
   missingToMin,
   onPromoted,
   onDone,
+  onBuy,
 }: {
   eventId: string
   viewerId: string
   missingToMin: number
   onPromoted?: () => void
   onDone: () => void
+  /** None left: the purchase takes the dialog's place (PurchaseSteps in TopEventDialog). */
+  onBuy: (step: PurchaseStep) => void
 }) {
   const state = useQuery(promotionStateQueryOptions(eventId, viewerId))
   const plans = useQuery(plansQueryOptions())
@@ -64,14 +66,14 @@ export function PromoteEventBody({
     return (
       <>
         <DialogHeader>
-          <DialogTitle>Propagovat akci</DialogTitle>
+          <DialogTitle>Promovat akci</DialogTitle>
           <DialogDescription className="sr-only">
-            Načítám, kolik propagací ti zbývá.
+            Načítám, kolik promování ti zbývá.
           </DialogDescription>
         </DialogHeader>
         <div
           aria-busy
-          aria-label="Načítám propagaci"
+          aria-label="Načítám promování"
           className="flex flex-col gap-3"
         >
           <Skeleton className="h-5 w-3/4" />
@@ -85,11 +87,11 @@ export function PromoteEventBody({
     return (
       <>
         <DialogHeader>
-          <DialogTitle>Propagovat akci</DialogTitle>
-          <DialogDescription className="sr-only">Propagaci se nepodařilo načíst.</DialogDescription>
+          <DialogTitle>Promovat akci</DialogTitle>
+          <DialogDescription className="sr-only">Promování se nepodařilo načíst.</DialogDescription>
         </DialogHeader>
         <Alert variant="destructive">
-          <AlertTitle>Propagaci se nepodařilo načíst</AlertTitle>
+          <AlertTitle>Promování se nepodařilo načíst</AlertTitle>
           <AlertDescription>{state.error.message}</AlertDescription>
         </Alert>
         <DialogFooter>
@@ -121,9 +123,10 @@ export function PromoteEventBody({
   }
   return (
     <BuyPromotion
-      eventId={eventId}
       state={promotion}
       why={why}
+      onBuy={(product) => onBuy({ kind: "pay", product, back: null })}
+      onShowPlus={() => onBuy({ kind: "offer", product: "plus" })}
     />
   )
 }
@@ -132,16 +135,16 @@ function Refused({ state }: { state: PromotionState }) {
   const { title, text } =
     state.refusal === "ALREADY_RECOMMENDED" && state.recommendedUntil
       ? {
-          title: "Akce je propagovaná",
-          text: `Lidé se stejným zájmem v okolí ji vidí se štítkem „Propagováno“ do ${formatToppingEnd(state.recommendedUntil)}.`,
+          title: "Akce je promovaná",
+          text: `Lidé se stejným zájmem v okolí ji vidí se štítkem „Promováno“ do ${formatToppingEnd(state.recommendedUntil)}.`,
         }
       : state.refusal === "EVENT_STARTED"
-        ? { title: "Propagovat už nejde", text: "Akce už začala." }
+        ? { title: "Promovat už nejde", text: "Akce už začala." }
         : state.refusal === "EVENT_NOT_PUBLIC"
-          ? { title: "Propagovat nejde", text: "Propagovat jde jen veřejnou akci." }
+          ? { title: "Promovat nejde", text: "Promovat jde jen veřejnou akci." }
           : state.refusal === "EVENT_FULL"
-            ? { title: "Propagovat nejde", text: "Akce je plná, další místo na ní není." }
-            : { title: "Propagovat nejde", text: "Zrušenou akci propagovat nejde." }
+            ? { title: "Promovat nejde", text: "Akce je plná, další místo na ní není." }
+            : { title: "Promovat nejde", text: "Zrušenou akci promovat nejde." }
   return (
     <>
       <DialogHeader>
@@ -189,7 +192,7 @@ function Confirm({
           variant="destructive"
           role="alert"
         >
-          <AlertTitle>Propagovat se nepovedlo</AlertTitle>
+          <AlertTitle>Promovat se nepovedlo</AlertTitle>
           <AlertDescription>{error.message}</AlertDescription>
         </Alert>
       ) : null}
@@ -209,7 +212,7 @@ function Confirm({
             promote.mutate(undefined, {
               onSuccess: (promoted) => {
                 toast.success(
-                  `Akce je propagovaná do ${formatToppingEnd(promoted.recommendedUntil)}.`,
+                  `Akce je promovaná do ${formatToppingEnd(promoted.recommendedUntil)}.`,
                 )
                 onDone()
               },
@@ -222,22 +225,24 @@ function Confirm({
               className="size-4 animate-spin"
             />
           ) : null}
-          Propagovat
+          Promovat
         </Button>
       </DialogFooter>
     </>
   )
 }
 
-/** None left: Plus with 1 a month, or one promotion; the payment comes back here. */
+/** None left: Plus with 1 a month, or one promotion, both paid for here (PO 7. 12.). */
 function BuyPromotion({
-  eventId,
   state,
   why,
+  onBuy,
+  onShowPlus,
 }: {
-  eventId: string
   state: PromotionState
   why: string
+  onBuy: (product: Product) => void
+  onShowPlus: () => void
 }) {
   const plans = useQuery(plansQueryOptions())
   const prices = plans.data?.prices
@@ -246,48 +251,38 @@ function BuyPromotion({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{hasPlus ? "Propagace ti došla" : "Propagovat akci"}</DialogTitle>
+        <DialogTitle>{hasPlus ? "Promování ti došlo" : "Promovat akci"}</DialogTitle>
         <DialogDescription>
           {hasPlus
-            ? `Propagaci z Plus máš tento měsíc použitou.${state.promotions.refillsAt ? ` ${refillSentence(state.promotions.refillsAt, perMonth)}` : ""} Další můžeš dokoupit.`
-            : `${why} Plus má ${perMonth} propagaci každý měsíc, jedna jde dokoupit i bez něj.`}
+            ? `Promování z Plus máš tento měsíc použité.${state.promotions.refillsAt ? ` ${refillSentence(state.promotions.refillsAt, perMonth)}` : ""} Další můžeš dokoupit.`
+            : `${why} Plus má ${perMonth} promování každý měsíc, jedno jde dokoupit i bez něj.`}
         </DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-3">
         {hasPlus ? null : (
           <Button
-            asChild
             size="lg"
+            onClick={() => onBuy("plus")}
           >
-            <Link
-              to={ROUTES.payment}
-              // back to this tab after paying, not to topping (#104)
-              search={{ produkt: PRODUCT_SEARCH.plus, akce: eventId, zalozka: "propagace" }}
-            >
-              Pořídit Plus{prices ? ` · ${formatPrice(prices.plus)} měsíčně` : ""}
-            </Link>
+            Pořídit Plus{prices ? ` · ${formatPrice(prices.plus)} měsíčně` : ""}
           </Button>
         )}
         <Button
-          asChild
           variant={hasPlus ? "default" : "outline"}
           size="lg"
+          onClick={() => onBuy("promotion")}
         >
-          <Link
-            to={ROUTES.payment}
-            search={{ produkt: PRODUCT_SEARCH.promotion, akce: eventId }}
-          >
-            Koupit 1 propagaci{prices ? ` · ${formatPrice(prices.promotion)}` : ""}
-          </Link>
+          Koupit 1 promování{prices ? ` · ${formatPrice(prices.promotion)}` : ""}
         </Button>
         <p className="text-sm text-muted-foreground">
           Platba je jen simulovaná, nic se neplatí.{" "}
-          <Link
-            to={ROUTES.plans}
-            className="font-medium text-foreground underline underline-offset-4"
+          <Button
+            variant="link"
+            className="h-auto p-0 font-medium text-foreground underline underline-offset-4"
+            onClick={onShowPlus}
           >
             Co obsahuje Plus
-          </Link>
+          </Button>
         </p>
       </div>
       <DialogFooter>

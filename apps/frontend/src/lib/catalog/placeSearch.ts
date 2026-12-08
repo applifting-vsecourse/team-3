@@ -17,18 +17,10 @@ const CZECHIA_BBOX = "12.09,48.55,18.86,51.06"
 export const PLACE_SEARCH_MIN_LENGTH = 2
 const MAX_PLACES = 6
 const TIMEOUT_MS = 5000
-// a municipality also comes as its cadastral area; the rest are no places to meet in
-const PLACE_KINDS = new Set([
-  "city",
-  "town",
-  "village",
-  "municipality",
-  "suburb",
-  "quarter",
-  "neighbourhood",
-  "hamlet",
-  "locality",
-])
+// a municipality also comes as its cadastral area; the rest are no places to meet in. Not a
+// part of a town (suburb, quarter, neighbourhood: Karlín, Vinohrady): saved as a municipality of
+// its own it would fall out of „Praha“ and „Praha 8“ (QA-A386); the address puts it there.
+const PLACE_KINDS = new Set(["city", "town", "village", "municipality", "hamlet", "locality"])
 
 const photonPlacesSchema = z.object({
   features: z.array(

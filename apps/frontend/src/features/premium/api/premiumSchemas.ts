@@ -1,7 +1,10 @@
 import { z } from "zod"
 
-/** What the simulated payment sells (#354): a month of Plus, one topping (#69) or one promotion (#104). */
-export const PRODUCTS = ["plus", "topping", "promotion"] as const
+/**
+ * What the simulated payment sells (#354): a month or a year of Plus, one topping (#69) or one
+ * promotion (#104).
+ */
+export const PRODUCTS = ["plus", "plus_year", "topping", "promotion"] as const
 export type Product = (typeof PRODUCTS)[number]
 
 export const PLANS = ["free", "plus"] as const
@@ -9,7 +12,13 @@ export type Plan = (typeof PLANS)[number]
 
 /** GET /api/plans — public, for /tarify. */
 export const plansSchema = z.object({
-  prices: z.object({ plus: z.number(), topping: z.number(), promotion: z.number() }),
+  /** Kč: a month of Plus, a year of Plus (12 calendar months), one topping, one promotion. */
+  prices: z.object({
+    plus: z.number(),
+    plus_year: z.number(),
+    topping: z.number(),
+    promotion: z.number(),
+  }),
   plusToppingsPerMonth: z.number(),
   toppingDays: z.number(),
   /** Promotion (#104): 1 a month in Plus, 3 days, the okolí in km, at most this many people told. */

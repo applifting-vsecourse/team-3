@@ -44,6 +44,7 @@ import {
   Put,
   Query,
   Res,
+  StreamableFile,
   UploadedFile,
   UseGuards,
   UsePipes,
@@ -260,9 +261,9 @@ export class EventsController {
   @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
   @ApiOperation({
     summary:
-      'Podobné akce under the detail (#351): up to 4 upcoming public events of the same activity, then of the same category, nearest to this event first',
+      'Podobné akce under the detail (#351): up to 4 upcoming events of the same activity, then of the same category, nearest to this event first',
     description:
-      'The same cards as the list. No cancelled, past or members-only events, and for a signed-in caller none of a group that blocked them (#63). The event itself is never in it; an empty array when there is nothing similar.',
+      'The same cards as the list. Public events, and for a signed-in caller also the members-only events of their groups (active membership or their own event) and none of a group that blocked them (#63). No cancelled or past events. The event itself is never in it; an empty array when there is nothing similar.',
   })
   @ApiResponse({ status: 200, type: [PublicEventResponseDto] })
   @ApiResponse({ status: 404, description: 'Unknown, hidden or deleted event' })
@@ -285,6 +286,27 @@ export class EventsController {
     return withRoles.map((event) =>
       PublicEventResponseDto.fromDomain(event, close),
     );
+  }
+
+  @Get(':id/preview-image')
+  @UseGuards(PublicReadThrottlerGuard)
+  // the address changes with what is on the card (`?v=`), so a cached copy is never wrong for long
+  @Header('Cache-Control', 'public, max-age=600')
+  @ApiOperation({
+    summary: 'The picture of an event’s link preview (JPEG 1200 × 630, N44)',
+    description:
+      'The event’s photo with its title, start, locality, occupancy and „Chybí N“ drawn over it, for og:image. Only for an event the preview names (public, published or cancelled).',
+  })
+  @ApiProduces('image/jpeg')
+  @ApiResponse({ status: 200, description: 'The picture' })
+  @ApiResponse({ status: 404, description: 'No such event, or not public' })
+  @ApiResponse({ status: 429, description: 'Too many requests from one IP' })
+  async previewImage(@Param('id') id: string): Promise<StreamableFile> {
+    const image = await this.eventsService.getLinkPreviewImage(
+      id,
+      this.config.frontendUrl,
+    );
+    return new StreamableFile(image, { type: 'image/jpeg' });
   }
 
   // Keep below any fixed path like /events/facets, or `:id` would catch it.
@@ -763,31 +785,42 @@ export class EventsController {
   @ApiResponse({ status: 404, description: 'No such event for this user' })
   @ApiResponse({
     status: 409,
-    description: 'EVENT_CANCELLED, or EVENT_HIDDEN (deactivated, #308)',
+    description:
+      'EVENT_CANCELLED, EVENT_HIDDEN (deactivated, #308), or EVENT_CHANGED_MEANWHILE (saved by someone else since `expectedUpdatedAt`, QA-A266)',
   })
   async update(
     @Param('id') id: string,
-    @Body() body: UpdateEventDto,
+    @Body() { expectedUpdatedAt, ...body }: UpdateEventDto,
     @User() user: Identity,
   ): Promise<EventDetailResponseDto> {
     return this.detailResponse(
-      await this.eventsService.updateEvent(id, user.id, {
-        ...body,
-        // an emptied description is no description
-        description:
-          body.description === undefined ? undefined : body.description || null,
-        // likewise an emptied „Co s sebou“ (#543); null clears it
-        whatToBring:
-          body.whatToBring === undefined ? undefined : body.whatToBring || null,
-        startsAt: body.startsAt ? new Date(body.startsAt) : undefined,
-        // null clears the end, a missing field keeps it
-        endsAt:
-          body.endsAt === undefined
-            ? undefined
-            : body.endsAt === null
-              ? null
-              : new Date(body.endsAt),
-      }),
+      await this.eventsService.updateEvent(
+        id,
+        user.id,
+        {
+          ...body,
+          // an emptied description is no description
+          description:
+            body.description === undefined
+              ? undefined
+              : body.description || null,
+          // likewise an emptied „Co s sebou“ (#543); null clears it
+          whatToBring:
+            body.whatToBring === undefined
+              ? undefined
+              : body.whatToBring || null,
+          startsAt: body.startsAt ? new Date(body.startsAt) : undefined,
+          // null clears the end, a missing field keeps it
+          endsAt:
+            body.endsAt === undefined
+              ? undefined
+              : body.endsAt === null
+                ? null
+                : new Date(body.endsAt),
+        },
+        new Date(),
+        expectedUpdatedAt ? new Date(expectedUpdatedAt) : undefined,
+      ),
       user.id,
     );
   }

@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useState, type Ref, type RefObject } from "react"
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link } from "@tanstack/react-router"
 import { ChevronDown, Loader2, Users } from "lucide-react"
@@ -120,7 +128,11 @@ const maxFloorMessage = (approvedCount: number, offAppCount: number): string =>
  * `approvedCount`: when editing, the maximum can't go below the people already in (#41) – the
  * approved and the people off the app (#556); `initialOffAppCount` is the saved number of them.
  */
-const buildSchema = (approvedCount: number, initialOffAppCount: number) =>
+const buildSchema = (
+  approvedCount: number,
+  initialOffAppCount: number,
+  isMembersOnlyLocked = false,
+) =>
   z
     .object({
       title: z
@@ -225,6 +237,16 @@ const buildSchema = (approvedCount: number, initialOffAppCount: number) =>
     // #556: the approved and the people off the app together never above the maximum, the same
     // as the API (capacityChangeProblem): more people off the app than fit is the off-app
     // field's error, anything else (a lowered maximum) the maximum's
+    // #354: a new members-only event is a Plus feature; said at the field, before the API's 402
+    .superRefine((values, context) => {
+      if (isMembersOnlyLocked && values.visibility === "members") {
+        context.addIssue({
+          code: "custom",
+          path: ["visibility"],
+          message: MEMBERS_ONLY_LOCKED,
+        })
+      }
+    })
     .superRefine((values, context) => {
       if (!/^\d+$/.test(values.maxParticipants.trim())) return
       const max = Number(values.maxParticipants)
@@ -271,6 +293,8 @@ const APPROVAL_OPTIONS: RadioCardOption<EventInput["approvalMode"]>[] = [
   },
 ]
 
+const MEMBERS_ONLY_LOCKED = "Akce jen pro členy jde založit s tarifem Plus."
+
 /** Figma D-01g: who sees a group's event (B-055); „Veřejná“ is the default. */
 const VISIBILITY_OPTIONS: RadioCardOption<NonNullable<EventInput["visibility"]>>[] = [
   {
@@ -284,6 +308,12 @@ const VISIBILITY_OPTIONS: RadioCardOption<NonNullable<EventInput["visibility"]>>
     hint: "Uvidí ji a přihlásí se jen členové. V hledání, na mapě ani na úvodní stránce se neukáže.",
   },
 ]
+
+const LOCKED_VISIBILITY_OPTIONS = VISIBILITY_OPTIONS.map((option) =>
+  option.value === "members"
+    ? { ...option, title: `${option.title} · Plus`, hint: `${option.hint} Jen s tarifem Plus.` }
+    : option,
+)
 
 /** #543: the price as the form asks for it — not given, free, or an amount. */
 const PRICE_OPTIONS = [
@@ -331,6 +361,8 @@ function RequestEmailsOffNote() {
 
 type EventFormProps = {
   catalog: Catalog
+  /** Before the submit button: the topping offer of a new event (N15b); the route builds it. */
+  offer?: ReactNode
   /**
    * `edit` (#41): the same form, but the activity and the way of joining stay
    * as they are (design decision for D-02), and the maximum can't go below
@@ -366,6 +398,13 @@ type EventFormProps = {
    * (QA-A289), and says where to turn them on.
    */
   hasRequestEmailsOff?: boolean
+  /** A new members-only event needs Plus (#354): the option says so and leads to the plans. */
+  isMembersOnlyLocked?: boolean
+  /**
+   * Under the option: the HobbyHub Plus dialog from the route (PO 7. 12.), so the form stays
+   * filled in; it hides its own trigger once unlocked. Without it, locked, the link to /tarify.
+   */
+  membersOnlyPlus?: ReactNode
   isSubmitting: boolean
   errorMessage?: string | null
   /** `image`: what to do with the event's own image after saving it (#77). */
@@ -389,9 +428,12 @@ export function EventForm({
   initialMapCenter,
   initialImageSrc,
   hasRequestEmailsOff = false,
+  isMembersOnlyLocked = false,
+  membersOnlyPlus,
   isSubmitting,
   errorMessage,
   onSubmit,
+  offer,
 }: EventFormProps) {
   const placeLabelId = useId()
   const placeErrorId = useId()
@@ -410,8 +452,8 @@ export function EventForm({
   const canSetEmailOnJoin = !isEdit || initialValues?.emailOnJoin !== undefined
   const initialOffAppCount = initialValues?.offAppCount ?? 0
   const schema = useMemo(
-    () => buildSchema(approvedCount, initialOffAppCount),
-    [approvedCount, initialOffAppCount],
+    () => buildSchema(approvedCount, initialOffAppCount, isGroupCreate && isMembersOnlyLocked),
+    [approvedCount, initialOffAppCount, isGroupCreate, isMembersOnlyLocked],
   )
   const [initialDay, initialStart] = splitWallTime(initialValues?.startsAt)
   const [, initialEnd] = splitWallTime(initialValues?.endsAt)
@@ -438,7 +480,10 @@ export function EventForm({
       approvalMode: initialValues?.approvalMode ?? "open",
       emailOnJoin: initialValues?.emailOnJoin ?? false,
       // a group that paused recruiting (#606) starts members-only; the admin may change it
-      visibility: initialValues?.visibility ?? (group?.recruitingPaused ? "members" : "public"),
+      // without Plus a paused group's event starts public too: members-only is locked (#354)
+      visibility:
+        initialValues?.visibility ??
+        (group?.recruitingPaused && !isMembersOnlyLocked ? "members" : "public"),
       priceKind: priceKindOf(initialValues?.priceCzk),
       price: initialValues?.priceCzk ? initialValues.priceCzk.toString() : "",
       level: initialValues?.level ?? "none",
@@ -486,6 +531,13 @@ export function EventForm({
   })
   const endHint = nextDayEndHint(watchedDay, watchedStart, watchedEnd)
   const priceKind = useWatch({ control: form.control, name: "priceKind" })
+  // what the API tells the participants of (#177, #543): the time, the place, the price
+  const { dirtyFields } = form.formState
+  const isNewsForParticipants = (
+    ["day", "start", "end", "address", "place", "priceKind", "price"] as const
+  ).some((name) => dirtyFields[name] === true || typeof dirtyFields[name] === "object")
+  // a members-only event never shows in the lists a topping lifts (review #599)
+  const visibility = useWatch({ control: form.control, name: "visibility" })
   const [didChangeLocality, setDidChangeLocality] = useState(false)
   const [isPickingLocality, setIsPickingLocality] = useState(false)
   const selectedLocality = catalog.localities.find((l) => l.id === localityId)
@@ -967,12 +1019,25 @@ export function EventForm({
                       <RadioCards
                         id={visibilityId}
                         ref={field.ref}
-                        options={VISIBILITY_OPTIONS}
+                        options={
+                          isMembersOnlyLocked ? LOCKED_VISIBILITY_OPTIONS : VISIBILITY_OPTIONS
+                        }
                         value={field.value}
                         onValueChange={field.onChange}
                       />
                     </FormControl>
                     <FormMessage />
+                    {/* the route's dialog stays mounted while unlocked too: paying unlocks the
+                        option under the open dialog; without it, locked, the link (#354) */}
+                    {membersOnlyPlus ??
+                      (isMembersOnlyLocked ? (
+                        <Link
+                          to={ROUTES.plans}
+                          className="self-start text-sm font-medium underline underline-offset-4"
+                        >
+                          Co obsahuje Plus
+                        </Link>
+                      ) : null)}
                   </FormItem>
                 )}
               />
@@ -1309,6 +1374,21 @@ export function EventForm({
           </section>
         </div>
 
+        {/* N15b: in the left column's width on desktop, as Figma D-01d */}
+        {offer && visibility !== "members" ? (
+          <div className="md:max-w-[calc(50%-1.5rem)]">{offer}</div>
+        ) : null}
+
+        {/* a new time, place or price reaches those coming: said before the save (QA-A043, as
+            Google Calendar asks before mailing the guests) */}
+        {isEdit && approvedCount > 0 && isNewsForParticipants ? (
+          <p
+            role="status"
+            className="text-sm text-muted-foreground"
+          >
+            Přihlášení ({approvedCount}) dostanou o změně upozornění.
+          </p>
+        ) : null}
         <Button
           type="submit"
           size="lg"

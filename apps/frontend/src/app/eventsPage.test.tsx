@@ -65,8 +65,11 @@ async function renderEvents(
   return app
 }
 
+let isDesktopLayout = false
+
 /** `isDesktop`: every media query matches; otherwise none does — the phone layout. */
 function stubMatchMedia(isDesktop: boolean) {
+  isDesktopLayout = isDesktop
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: isDesktop,
     media: query,
@@ -75,32 +78,76 @@ function stubMatchMedia(isDesktop: boolean) {
   }))
 }
 
-beforeEach(() => stubMatchMedia(false))
+/**
+ * „Rychlé filtry“ opened (#349), its option named `name` (the pick, then „· count“): the menu's on
+ * desktop, the bottom panel's on a phone.
+ */
+async function quickPick(name: RegExp) {
+  await userEvent.click(await screen.findByRole("button", { name: /^Rychlé filtry/ }))
+  return screen.findByRole(isDesktopLayout ? "menuitemradio" : "button", { name })
+}
+
+/** Picks `name` in „Rychlé filtry“. */
+async function choosePick(name: RegExp) {
+  await userEvent.click(await quickPick(name))
+}
+
+beforeEach(() => {
+  stubMatchMedia(false)
+  // the phone's „Rychlé filtry“ is vaul's bottom panel, which captures the pointer; jsdom can't
+  Object.defineProperty(Element.prototype, "setPointerCapture", {
+    value: () => undefined,
+    configurable: true,
+  })
+})
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
-// #469: with nothing in the locality every tab said „0“, while the list and the landing page
+// #469: with nothing in the locality every pick said „0“, while the list and the landing page
 // show the nearest events
 describe("/akce: the quick picks' counts", () => {
-  it("show what each tab holds", async () => {
+  it("show what each pick holds", async () => {
     await renderEvents("/akce?lokalita=praha", [anEvent({ id: "e1" })], {
       localities: [{ id: "l1", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }],
     })
 
-    expect(await screen.findByRole("tab", { name: /^Všechny akce 1$/ })).toBeInTheDocument()
+    const all = await quickPick(/^Všechny akce · 1$/)
+    expect(all).toHaveAccessibleDescription("Všechny nadcházející akce v lokalitě Praha")
   })
 
-  it("go without a count when no tab has an event, okolí included", async () => {
+  it("go without a count when no pick has an event, okolí included", async () => {
     await renderEvents("/akce?lokalita=praha", [], {
       localities: [{ id: "l1", slug: "praha", name: "Praha", parentId: null, lat: 50, lng: 14 }],
     })
 
-    const all = await screen.findByRole("tab", { name: /^Všechny akce/ })
     await screen.findByText(/žádná nadcházející akce není|neodpovídá filtrům/)
-    expect(all).toHaveAccessibleName("Všechny akce")
-    expect(screen.getByRole("tab", { name: /^Tady chybíš/ })).toHaveAccessibleName("Tady chybíš")
+    expect(await quickPick(/^Všechny akce/)).toHaveAccessibleName("Všechny akce")
+    expect(screen.getByRole("button", { name: /^Tady chybíš/ })).toHaveAccessibleName("Tady chybíš")
+  })
+})
+
+// #349: nobody noticed the picks as tabs on the band; they are the first chip of the filters
+describe("/akce: „Rychlé filtry“", () => {
+  it("is the first filter, and the band has no tabs", async () => {
+    await renderEvents("/akce")
+
+    const filters = await screen.findByRole("group", { name: "Filtry" })
+    expect(within(filters).getAllByRole("button")[0]).toHaveAccessibleName("Rychlé filtry")
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument()
+  })
+
+  it("on desktop, a pick from the menu names the chip and keeps ?vyber=", async () => {
+    stubMatchMedia(true)
+    const app = await renderEvents("/akce")
+
+    await choosePick(/^Tento víkend/)
+
+    expect(app.state.location.search).toMatchObject({ vyber: "tento-vikend" })
+    expect(
+      await screen.findByRole("button", { name: /^Rychlé filtry: Tento víkend/ }),
+    ).toBeInTheDocument()
   })
 })
 
@@ -119,14 +166,15 @@ describe("/akce: the landing page's „Tady chybíš“ link", () => {
     return url.searchParams.get("notJoined") === "true" ? [open] : [own, joined, open]
   }
 
-  it("is the pick: its tab is on and one's own and joined events are not listed", async () => {
+  it("is the pick: its chip names it and one's own and joined events are not listed", async () => {
     await renderEvents("/akce?obsazenost=chybi&lokalita=praha&vyber=tady-chybis", [], {
       localities: [praha],
       respond,
     })
 
-    const tab = await screen.findByRole("tab", { name: /^Tady chybíš/ })
-    expect(tab).toHaveAttribute("aria-selected", "true")
+    expect(
+      await screen.findByRole("button", { name: /^Rychlé filtry: Tady chybíš/ }),
+    ).toBeInTheDocument()
     expect((await screen.findAllByRole("link", { name: "Volná akce" })).length).toBeGreaterThan(0)
     expect(screen.queryByRole("link", { name: "Moje akce" })).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Akce, kam jdu" })).not.toBeInTheDocument()
@@ -140,31 +188,11 @@ describe("/akce: the landing page's „Tady chybíš“ link", () => {
 
     expect((await screen.findAllByRole("link", { name: "Moje akce" })).length).toBeGreaterThan(0)
     expect(screen.getAllByRole("link", { name: "Akce, kam jdu" }).length).toBeGreaterThan(0)
-    expect(screen.getByRole("tab", { name: /^Tady chybíš/ })).toHaveAttribute(
-      "aria-selected",
-      "false",
+    // no pick on: the chip names none, and no option is the current one
+    expect(screen.getByRole("button", { name: /^Rychlé filtry/ })).toHaveAccessibleName(
+      "Rychlé filtry",
     )
-  })
-})
-
-// #298: the list and the map are the quick picks' tab panel
-describe("/akce: the tabs' panel", () => {
-  it("is what the active tab points at, and not a Tab stop of its own", async () => {
-    await renderEvents("/akce")
-
-    const tab = await screen.findByRole("tab", { name: /Všechny akce/ })
-    const panel = screen.getByRole("tabpanel", { name: /Všechny akce/ })
-    expect(tab).toHaveAttribute("aria-controls", panel.id)
-    // Radix makes it focusable; it has no ring, and its first control takes focus anyway
-    expect(panel).toHaveAttribute("tabindex", "-1")
-  })
-
-  it("is named by the title when a hand-changed filter leaves no tab active", async () => {
-    await renderEvents("/akce?obsazenost=chybi")
-
-    await screen.findAllByRole("tab")
-    const panel = screen.getByRole("tabpanel", { name: "Akce podle tvých filtrů" })
-    expect(panel).not.toHaveAttribute("aria-labelledby")
+    expect(await quickPick(/^Tady chybíš/)).not.toHaveAttribute("aria-current")
   })
 })
 
@@ -246,19 +274,29 @@ describe("/akce: old ?obsazenost= links", () => {
 })
 
 // A quick pick lights up its chip („Chybí lidé“): without a filter of one's own there was no way
-// out but the „Všechny akce“ tab. „Zrušit rychlý výběr“ goes there, the locality stays — and
-// nothing the pick turned on by itself does: the tab adds okolí +10 km (review #326, #328).
+// out but „Všechny akce“. „Zrušit rychlý výběr“ goes there, the locality stays — and nothing the
+// pick turned on by itself does: the pick adds okolí +10 km (review #326, #328).
+// The pick is chosen in the desktop menu: in jsdom vaul keeps the phone's closed bottom panel
+// mounted (its close animation never ends), which hides the page behind it. A phone starts from
+// the URL the pick writes; the panel itself is QuickPickFilter.test's.
 describe("/akce: „Zrušit rychlý výběr“", () => {
+  it("a pick writes ?vyber= and its filters, its okolí stays out (#328)", async () => {
+    stubMatchMedia(true)
+    // no locality in the URL: the visitor's default, which isn't a filter of their own
+    const app = await renderEvents("/akce")
+    await choosePick(/^Tady chybíš/)
+
+    expect(app.state.location.search).toEqual({ vyber: "tady-chybis", obsazenost: "chybi" })
+  })
+
   it.each([
     ["on a phone", false],
     ["on desktop", true],
   ])("%s leaves the pick for Všechny akce", async (_, isDesktop) => {
     stubMatchMedia(isDesktop)
-    // no locality in the URL: the visitor's default, which isn't a filter of their own
-    const app = await renderEvents("/akce")
-    await userEvent.click(await screen.findByRole("tab", { name: /^Tady chybíš/ }))
-    // its okolí applies, but stays out of the URL (#328)
-    expect(app.state.location.search).toEqual({ vyber: "tady-chybis", obsazenost: "chybi" })
+    const app = await renderEvents("/akce?vyber=tady-chybis&obsazenost=chybi")
+    // the empty list's message: the page has loaded what the pick shows
+    await screen.findByText(/neodpovídá filtrům|žádná nadcházející akce není/)
 
     // the count's (phone) and the bar's (desktop) – CSS shows one of them
     const buttons = await screen.findAllByRole("button", { name: "Zrušit rychlý výběr" })
@@ -276,15 +314,15 @@ describe("/akce: the pick's sentence under the band", () => {
   it("names what the active pick shows, and goes with it", async () => {
     stubMatchMedia(true)
     await renderEvents("/akce")
-    await userEvent.click(await screen.findByRole("tab", { name: /^Tady chybíš/ }))
+    await choosePick(/^Tady chybíš/)
     expect(await screen.findByText(/Chybí jim lidi do minima\./)).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole("tab", { name: /^Od dobře hodnocených/ }))
+    await choosePick(/^Od dobře hodnocených/)
     expect(
       await screen.findByText(/s průměrem aspoň 4,5 z nejméně 3 hodnocení\./),
     ).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole("tab", { name: /^Všechny akce/ }))
+    await choosePick(/^Všechny akce/)
     expect(screen.queryByText(/Chybí jim lidi|z nejméně 3 hodnocení/)).not.toBeInTheDocument()
   })
 
@@ -347,13 +385,21 @@ describe("/akce: the okolí of „Tady chybíš“ (#328)", () => {
       .mock.calls.map(([input]) => (input instanceof Request ? input.url : String(input)))
       .filter((href) => /\/events(\?|$)/.test(href))
 
-  it.each([
-    ["on a phone", false],
-    ["on desktop", true],
-  ])("%s the chip shows the pick's okolí, which leaves with it", async (_, isDesktop) => {
-    stubMatchMedia(isDesktop)
+  // the phone from the URL the pick writes: see „Zrušit rychlý výběr“ above for why; leaving the
+  // pick is the page's logic, the same on desktop below
+  it("on a phone the chip shows the pick's okolí", async () => {
+    await renderEvents("/akce?lokalita=praha-8&vyber=tady-chybis", [], { localities: [praha8] })
+
+    expect(
+      await screen.findByRole("button", { name: "Lokalita: Praha 8 · +10 km" }),
+    ).toBeInTheDocument()
+    expect(eventsUrls().some((href) => href.includes("radiusKm=10"))).toBe(true)
+  })
+
+  it("on desktop the chip shows the pick's okolí, which leaves with it", async () => {
+    stubMatchMedia(true)
     const app = await renderEvents("/akce?lokalita=praha-8", [], { localities: [praha8] })
-    await userEvent.click(await screen.findByRole("tab", { name: /^Tady chybíš/ }))
+    await choosePick(/^Tady chybíš/)
 
     expect(app.state.location.search).not.toHaveProperty("okoli")
     expect(
@@ -361,18 +407,19 @@ describe("/akce: the okolí of „Tady chybíš“ (#328)", () => {
     ).toBeInTheDocument()
     expect(eventsUrls().some((href) => href.includes("radiusKm=10"))).toBe(true)
 
-    await userEvent.click(screen.getByRole("tab", { name: /^Všechny akce/ }))
+    await choosePick(/^Všechny akce/)
     expect(app.state.location.search).toEqual({ lokalita: "praha-8" })
     expect(await screen.findByRole("button", { name: "Lokalita: Praha 8" })).toBeInTheDocument()
   })
 
   it("an okolí of +10 km set by hand stays after the pick", async () => {
+    stubMatchMedia(true)
     // the app writes okolí as a string, „"10"“
     const app = await renderEvents("/akce?lokalita=praha-8&okoli=%2210%22", [], {
       localities: [praha8],
     })
-    await userEvent.click(await screen.findByRole("tab", { name: /^Tady chybíš/ }))
-    await userEvent.click(screen.getByRole("tab", { name: /^Všechny akce/ }))
+    await choosePick(/^Tady chybíš/)
+    await choosePick(/^Všechny akce/)
 
     expect(app.state.location.search).toEqual({ lokalita: "praha-8", okoli: "10" })
     expect(

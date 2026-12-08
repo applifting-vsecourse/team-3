@@ -5,10 +5,15 @@ import { ROUTES } from "@/app/routes"
 import { ActivityLine } from "@/components/ActivityLine/ActivityLine"
 import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { gatheredLabel, missedMinimumLabel, takenCount, wasHeld } from "@/lib/occupancy"
+import { cn } from "@/lib/utils"
 
 import type { NextEvent, PublicEvent } from "@/features/events/api/eventSchemas"
 import { EventPhoto } from "@/features/events/components/EventPhoto"
 import { NextEventLine } from "@/features/events/components/NextEventLine"
+import {
+  SaveEventToggle,
+  type SaveEventToggleProps,
+} from "@/features/events/components/SaveEventToggle"
 import { formatEventDay, isEventOver, placeName } from "@/features/events/lib/formatEvent"
 
 /**
@@ -49,6 +54,8 @@ type PastEventCardProps = {
   isLinked?: boolean
   /** „Příště“ (#548): the next date after an event the user went to (Moje › Proběhlé). */
   nextEvent?: NextEvent | null
+  /** The bookmark, from `CardSave` (#80): a saved one can be taken back, nothing else saved. */
+  save?: SaveEventToggleProps | null
   now?: Date
 }
 
@@ -67,6 +74,7 @@ export function PastEventCard({
   titleAs: Title = "h3",
   isLinked = true,
   nextEvent,
+  save,
   now = new Date(),
 }: PastEventCardProps) {
   // from the event, not the rating: a cancelled event never offers „Ohodnotit“
@@ -94,13 +102,14 @@ export function PastEventCard({
     .join(" · ")
 
   return (
-    <article className="relative flex items-center gap-3 rounded-2xl border border-card-border bg-card p-3 text-card-foreground has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring">
+    // isolate: the bookmark's z-1 stays inside the card, as in EventCard (review #730)
+    <article className="relative isolate flex items-center gap-3 rounded-2xl border border-card-border bg-card p-3 text-card-foreground has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring">
       <EventPhoto
         event={event}
         variant="past"
       />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <Title className="line-clamp-2 type-row-title">
+        <Title className={cn("line-clamp-2 type-row-title", save && "pr-9")}>
           {isLinked ? (
             <Link
               to={ROUTES.eventDetail}
@@ -113,10 +122,21 @@ export function PastEventCard({
             event.title
           )}
         </Title>
+        {/* the bookmark (#80, Figma Karta akce/Záložka): top right in the content, never on the
+            photo; after the title in the DOM, beside the link and not in it. Its negative margins
+            let the lines below start beside it, which leave it room on the right */}
+        {save ? (
+          <SaveEventToggle
+            {...save}
+            placement="card"
+            label={`Uložit akci ${event.title}`}
+            className={cn("order-first -mt-2 -mr-2 self-end", "-mb-9")}
+          />
+        ) : null}
         {/* above the title on screen, after it in the DOM, as on the event card (#348) */}
         <ActivityLine
           activity={event.activity}
-          className="order-first"
+          className={cn("order-first", save && "pr-9")}
         />
         {/* the day once, for the eye and a screen reader alike (QA-16) */}
         <p className="truncate text-caption text-muted-foreground">
