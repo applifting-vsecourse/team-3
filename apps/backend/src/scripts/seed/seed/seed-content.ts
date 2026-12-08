@@ -22,8 +22,9 @@ import {
  * 4 = komentáře k hodnocení účastníků (PO 4. 11.), 5 = oznámení skupin (#194),
  * 6 = lidé a akce mimo Prahu, přátelé a upozornění demo účtů (#460).
  * 7 = skutečná místa akcí podle OSM (#489, #385, #572).
+ * 8 = žádosti v upozorněních demo účtů s žadatelem, ať jsou v „Čeká na tebe“ (#596).
  */
-export const SEED_DATA_VERSION = 7;
+export const SEED_DATA_VERSION = 8;
 
 /** Řádek `SeedState` s verzí testovacích dat. */
 export const SEED_STATE_KEY = 'demo';

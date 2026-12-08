@@ -41,6 +41,9 @@ function useManagementMutation<TVariables>(
   // last place went. The lists (Moje akce, /akce) needn't hold the buttons.
   const refreshEvent = () => {
     void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
+    // a decided request no longer waits on the bell (#596); the notifications feature's
+    // `notificationKeys.all()`, which a feature can't import from another
+    void queryClient.invalidateQueries({ queryKey: ["notifications"] })
     return queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId, viewerId) })
   }
   return useMutation({

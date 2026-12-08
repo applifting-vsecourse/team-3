@@ -125,6 +125,13 @@ export function useSetRecruitingPaused(groupId: string) {
  */
 const HOME_KEY = ["events", "list", "home"] as const
 
+/**
+ * The notifications feature's `notificationKeys.all()` (a feature can't import from another): a
+ * request decided, an applicant blocked or the admin handed over no longer waits on the bell
+ * (#596) — also after a refusal, when another admin decided it meanwhile.
+ */
+const NOTIFICATIONS_KEY = ["notifications"] as const
+
 function useMembershipMutation<Variables = void>(
   groupId: string,
   request: (variables: Variables) => Promise<unknown>,
@@ -138,6 +145,7 @@ function useMembershipMutation<Variables = void>(
         queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
         queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: eventsKey }),
+        queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
       ]),
   })
 }

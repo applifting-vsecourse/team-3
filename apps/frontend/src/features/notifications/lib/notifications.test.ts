@@ -45,10 +45,10 @@ describe("the bell", () => {
     expect(unreadBadge(12)).toBe("9+")
   })
 
-  it("says how many are unread, in Czech plural", () => {
+  it("says how many wait for the user, in Czech plural (#596)", () => {
     expect(bellLabel(0)).toBe("Upozornění")
-    expect(bellLabel(1)).toBe("Upozornění, 1 nepřečtené")
-    expect(bellLabel(3)).toBe("Upozornění, 3 nepřečtená")
-    expect(bellLabel(12)).toBe("Upozornění, 12 nepřečtených")
+    expect(bellLabel(1)).toBe("Upozornění, 1 čeká na tebe")
+    expect(bellLabel(3)).toBe("Upozornění, 3 čekají na tebe")
+    expect(bellLabel(12)).toBe("Upozornění, 12 čeká na tebe")
   })
 })

@@ -328,7 +328,8 @@ export function notificationMessage(
         {
           type: 'request-received',
           eventId: '',
-          applicantId: '',
+          // the asker, so „Čeká na tebe“ can tell the request still waits (#596)
+          applicantId: refs.person(notification.personKey).id,
           message: null,
         },
         eventOf(notification.eventKey),
@@ -392,7 +393,7 @@ export function notificationMessage(
         {
           type: 'group-join-request',
           groupId: '',
-          applicantId: '',
+          applicantId: refs.person(notification.personKey).id,
           message: null,
         },
         refs.group(notification.groupKey),

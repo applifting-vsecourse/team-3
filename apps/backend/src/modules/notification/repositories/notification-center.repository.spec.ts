@@ -30,6 +30,49 @@ describe('NotificationCenterRepository (#86)', () => {
     );
   });
 
+  describe('the history (#596)', () => {
+    it('pages after a cursor of the user’s own: older, or the same moment and a smaller id', async () => {
+      const { prisma, repository } = setup();
+      const at = new Date('2026-11-20T10:00:00.000Z');
+      prisma.notification.findFirst.mockResolvedValue({
+        createdAt: at,
+      } as never);
+      prisma.notification.findMany.mockResolvedValue([]);
+
+      await repository.list('u1', 51, 'n7');
+
+      expect(prisma.notification.findFirst).toHaveBeenCalledWith({
+        where: { id: 'n7', userId: 'u1' },
+        select: { createdAt: true },
+      });
+      expect(prisma.notification.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          // AND, not a spread: the visible rows' own OR (hidden events) must stay
+          where: {
+            AND: [
+              { userId: 'u1' },
+              {
+                OR: [
+                  { createdAt: { lt: at } },
+                  { createdAt: at, id: { lt: 'n7' } },
+                ],
+              },
+            ],
+          },
+          take: 51,
+        }),
+      );
+    });
+
+    it('a cursor that is gone or somebody else’s has no page after it', async () => {
+      const { prisma, repository } = setup();
+      prisma.notification.findFirst.mockResolvedValue(null);
+
+      await expect(repository.list('u1', 51, 'other')).resolves.toEqual([]);
+      expect(prisma.notification.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   it('counts the user’s unread ones', async () => {
     const { prisma, repository } = setup();
     prisma.notification.count.mockResolvedValue(3);

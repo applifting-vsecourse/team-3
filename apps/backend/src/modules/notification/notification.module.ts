@@ -8,6 +8,7 @@ import { EventReminderRepository } from './repositories/event-reminder.repositor
 import { ExpiredRequestRepository } from './repositories/expired-request.repository';
 import { NotificationCenterRepository } from './repositories/notification-center.repository';
 import { NotificationCleanupRepository } from './repositories/notification-cleanup.repository';
+import { NotificationWaitingRepository } from './repositories/notification-waiting.repository';
 import { NotificationRepository } from './repositories/notification.repository';
 import { PromotionNotificationRepository } from './repositories/promotion-notification.repository';
 import { RatingInvitationRepository } from './repositories/rating-invitation.repository';
@@ -32,6 +33,7 @@ import { RatingInvitationService } from './services/rating-invitation.service';
   providers: [
     NotificationCenterService,
     NotificationCenterRepository,
+    NotificationWaitingRepository,
     NotificationCleanupService,
     NotificationCleanupRepository,
     NotificationService,

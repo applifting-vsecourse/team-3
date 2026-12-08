@@ -33,6 +33,11 @@ function useParticipationMutation<Variables = void>(
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId, viewerId) })
     },
+    // a freed place taken (or gone) no longer waits on the bell (#596); the notifications
+    // feature's `notificationKeys.all()`, which a feature can't import from another
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] })
+    },
   })
 }
 

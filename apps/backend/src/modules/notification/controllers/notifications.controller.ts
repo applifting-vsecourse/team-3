@@ -11,6 +11,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
   UsePipes,
   ValidationPipe,
@@ -26,6 +27,7 @@ import {
   UpdateEmailPreferencesDto,
 } from './dto/email-preferences.dto';
 import {
+  ListNotificationsQueryDto,
   MarkAllReadResponseDto,
   NotificationListResponseDto,
   UnreadCountResponseDto,
@@ -43,21 +45,38 @@ export class NotificationsController {
   constructor(private readonly centre: NotificationCenterService) {}
 
   @Get()
+  // the app has no global pipe: without this the query would check nothing
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
   @ApiOperation({
-    summary: 'My upozornění, newest first, and how many are unread (#86)',
+    summary:
+      'My upozornění, newest first, and how many are unread (#86); `before` pages back through the history (#596)',
   })
   @ApiResponse({ status: 200, type: NotificationListResponseDto })
+  @ApiResponse({ status: 400, description: 'A malformed `before`' })
   @ApiResponse({ status: 401, description: 'Not signed in' })
-  list(@User() user: Identity): Promise<NotificationListResponseDto> {
-    return this.centre.list(user.id);
+  list(
+    @User() user: Identity,
+    @Query() query: ListNotificationsQueryDto,
+  ): Promise<NotificationListResponseDto> {
+    return this.centre.list(user.id, query.before);
   }
 
   @Get('unread-count')
-  @ApiOperation({ summary: 'How many of my upozornění are unread (the bell)' })
+  @ApiOperation({
+    summary:
+      'The bell: how many unread upozornění still wait for me, and how many are unread at all (#596)',
+  })
   @ApiResponse({ status: 200, type: UnreadCountResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })
   async unreadCount(@User() user: Identity): Promise<UnreadCountResponseDto> {
-    return { count: await this.centre.unreadCount(user.id) };
+    const { waitingUnread, unread } = await this.centre.bellCounts(user.id);
+    return { count: waitingUnread, unread };
   }
 
   @Get('email-preferences')

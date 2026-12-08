@@ -74,10 +74,33 @@ export class NotificationCenterRepository {
     };
   }
 
-  /** The newest first (the id breaks a tie within one write). */
-  async list(userId: string, limit: number): Promise<StoredNotification[]> {
+  /**
+   * The newest first (the id breaks a tie within one write). `beforeId`: the page after that
+   * upozornění of the user's own, for the history; one that is gone (cleaned up meanwhile, or
+   * not theirs) has no page after it, so the result is empty, never someone else's.
+   */
+  async list(
+    userId: string,
+    limit: number,
+    beforeId?: string,
+  ): Promise<StoredNotification[]> {
+    let after: Prisma.NotificationWhereInput = {};
+    if (beforeId) {
+      const cursor = await this.prisma.notification.findFirst({
+        where: { id: beforeId, userId },
+        select: { createdAt: true },
+      });
+      if (!cursor) return [];
+      after = {
+        OR: [
+          { createdAt: { lt: cursor.createdAt } },
+          { createdAt: cursor.createdAt, id: { lt: beforeId } },
+        ],
+      };
+    }
+    const visible = await this.visibleWhere(userId);
     return this.prisma.notification.findMany({
-      where: await this.visibleWhere(userId),
+      where: beforeId ? { AND: [visible, after] } : visible,
       select: {
         id: true,
         type: true,
