@@ -113,9 +113,9 @@ const TEXTS: Record<
     title: "Odebrat ze skupiny?",
     paragraphs: [
       `${name} přestane být členem skupiny a přijde o místa na nadcházejících akcích jen pro členy. Jejich organizátoři se to dozvědí. Přihlášky na veřejné akce skupiny zůstanou.`,
-      // paused, joining is closed to everyone, so no „come back“ that can't happen (QA-A099)
+      // paused, a request is refused, only an admin's invite lets one back in (QA-A099)
       isRecruitingPaused
-        ? "Dostane upozornění a e-mail. Vrátit se bude moct, až nábor zase zapneš."
+        ? "Dostane upozornění a e-mail. Vrátit se může na pozvánku od správce, nebo až nábor zase zapneš."
         : "Dostane upozornění a e-mail. Do skupiny se může vrátit stejně jako kdokoli jiný.",
     ],
     confirm: "Odebrat",

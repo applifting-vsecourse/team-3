@@ -723,10 +723,10 @@ export const composeGroupMemberRemovedMessage = (
       heading: 'Už nejsi ve skupině',
       paragraphs: [
         first,
-        // while recruiting is paused (#606) joining is refused, so no promise of a way back (QA-A081)
+        // while recruiting is paused (#606) a request is refused, only an admin's invite gets one back (QA-A081)
         `Případné přihlášky na nadcházející akce skupiny jen pro členy se zrušily, přihlášky na veřejné akce zůstávají. ${
           group.recruitingPaused
-            ? 'Skupina teď nové členy nepřijímá, vrátit se půjde, až nábor zase otevře.'
+            ? 'Skupina teď nové členy nepřijímá, vrátit se můžeš na pozvánku od správce, nebo až nábor zase otevře.'
             : 'Do skupiny se můžeš vrátit stejně jako kdokoli jiný.'
         }`,
       ],

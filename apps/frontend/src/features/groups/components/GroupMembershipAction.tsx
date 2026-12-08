@@ -407,7 +407,7 @@ function LeaveGroupButton({
             Odchodem se odhlásíš i z nadcházejících akcí skupiny jen pro členy a zruší se tvoje
             čekající žádosti na ně.
             {isRecruitingPaused
-              ? " Skupina teď nenabírá, takže se zatím nebudeš moct vrátit."
+              ? " Skupina teď nenabírá, takže se vrátíš jen na pozvánku od správce, nebo až nábor zase otevře."
               : null}
           </DialogDescription>
         </DialogHeader>

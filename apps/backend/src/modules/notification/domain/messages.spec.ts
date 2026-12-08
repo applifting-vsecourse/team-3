@@ -923,7 +923,7 @@ describe('composeGroupMemberRemovedMessage (#63, Figma E-01 types 16 and 17)', (
       'https://hobbyhub.example/',
     );
     expect(email.paragraphs[1]).toContain(
-      'Skupina teď nové členy nepřijímá, vrátit se půjde, až nábor zase otevře.',
+      'Skupina teď nové členy nepřijímá, vrátit se můžeš na pozvánku od správce, nebo až nábor zase otevře.',
     );
     expect(email.paragraphs[1]).not.toContain('stejně jako kdokoli jiný');
     expect(of('removed').email.paragraphs[1]).toContain(

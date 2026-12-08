@@ -302,10 +302,6 @@ export class GroupInviteService {
     };
   }
 
-  /**
-   * The link preview's page for crawlers (#352, as #475): the group's public facts, or the
-   * generic page for any code that leads nowhere — never answering differently from `lookup`.
-   */
   /** The link preview of the group's page `/skupiny/:id` (QA-A018); only an active group. */
   async pagePreview(id: string): Promise<string> {
     const group = await this.groupsService.getGroup(id).catch(() => null);
@@ -316,6 +312,10 @@ export class GroupInviteService {
     });
   }
 
+  /**
+   * The link preview's page for crawlers (#352, as #475): the group's public facts, or the
+   * generic page for any code that leads nowhere — never answering differently from `lookup`.
+   */
   async preview(code: string, now: Date = new Date()): Promise<string> {
     const invite = await this.findUsable(code, now);
     const group = invite

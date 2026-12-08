@@ -225,7 +225,7 @@ describe("GroupMembershipAction", () => {
     await userEvent.click(screen.getByRole("button", { name: "Odejít ze skupiny" }))
     const dialog = await screen.findByRole("dialog", { name: "Odejít ze skupiny?" })
     expect(dialog).toHaveAccessibleDescription(
-      /Skupina teď nenabírá, takže se zatím nebudeš moct vrátit\.$/,
+      /Skupina teď nenabírá, takže se vrátíš jen na pozvánku od správce, nebo až nábor zase otevře\.$/,
     )
   })
 
