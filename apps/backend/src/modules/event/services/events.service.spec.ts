@@ -3933,7 +3933,11 @@ describe('EventsService „Podobné akce“ (#351)', () => {
     repository.findPublicEvents.mockResolvedValue(found);
     return {
       repository,
-      service: new EventsService(repository, mock<NotificationService>()),
+      service: new EventsService(
+        repository,
+        mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
+      ),
     };
   };
 
@@ -3948,6 +3952,7 @@ describe('EventsService „Podobné akce“ (#351)', () => {
         categoryIds: ['c-hry'],
         point: { lat: 50.1, lng: 14.4 },
         viewerId: 'u9',
+        membersOnlyOfViewer: true,
       },
       now,
       limit: SCAN_LIMIT,

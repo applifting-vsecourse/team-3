@@ -9,6 +9,34 @@ import { boxAround } from '@/shared/geo/distance';
 import { notBlockedInGroupWhere } from './blocked-group-where';
 
 /**
+ * Public events only; with `membersOnlyOfViewer` (Podobné akce, #351) also the members-only
+ * events of the viewer's groups – active membership or their own event, as „Příště“ has it.
+ */
+const visibilityWhere = (
+  filters: PublicEventFilters,
+): Prisma.EventWhereInput =>
+  filters.membersOnlyOfViewer && filters.viewerId
+    ? {
+        OR: [
+          { visibility: 'public' },
+          {
+            visibility: 'members',
+            OR: [
+              {
+                group: {
+                  members: {
+                    some: { userId: filters.viewerId, status: 'active' },
+                  },
+                },
+              },
+              { organizerUserId: filters.viewerId },
+            ],
+          },
+        ],
+      }
+    : { visibility: 'public' };
+
+/**
  * Prisma `where` for the public event list. A pure function so it can be
  * tested without a database (CI has none). `capacity` is not here: it
  * compares approved participations with the minimum and maximum, which
@@ -25,7 +53,11 @@ export const buildPublicEventsWhere = (
   const conditions: Prisma.EventWhereInput[] = [
     filters.past
       ? { status: 'published', visibility: 'public', ...eventOverWhere(now) }
-      : { status: 'published', visibility: 'public', startsAt: { gt: now } },
+      : {
+          status: 'published',
+          startsAt: { gt: now },
+          ...visibilityWhere(filters),
+        },
   ];
 
   // a group that blocked the viewer shows them none of its events (#63)

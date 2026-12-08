@@ -437,6 +437,8 @@ export class EventsService {
         categoryIds: [source.categoryId],
         point: { lat: source.lat, lng: source.lng },
         viewerId: viewerId ?? undefined,
+        // a members-only event only for the members of its group (#351)
+        membersOnlyOfViewer: true,
       },
       { sort: 'distance', limit: SCAN_LIMIT },
       now,

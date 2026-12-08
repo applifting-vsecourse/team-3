@@ -16,7 +16,8 @@ export type SimilarSource = {
  * „Podobné akce“ (#351): out of the upcoming public events of the same category — which
  * come nearest to the source first — the ones of the same activity go before the rest, each
  * group still by distance from the source's place. Never the event itself. The caller has
- * already left out cancelled, past and members-only events and a group that blocked the viewer.
+ * already left out cancelled and past events, members-only events outside the viewer's groups
+ * and a group that blocked the viewer.
  */
 export function pickSimilarEvents(
   source: SimilarSource,
