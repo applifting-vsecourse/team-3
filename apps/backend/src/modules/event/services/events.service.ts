@@ -544,6 +544,7 @@ export class EventsService {
       saved,
       isOnWaitlist,
       nextEvents,
+      hasNotifiedPast,
     ] = await Promise.all([
       canSeeParticipants(viewer)
         ? this.eventRepository.findApprovedParticipants(event.id)
@@ -566,6 +567,12 @@ export class EventsService {
       isEventOver(event, now)
         ? this.findNextEvents([event], viewerId, now)
         : null,
+      // „Dát vědět lidem z minula“ only once (review #735): who runs the past event needs to know
+      canManageEvent(viewer) &&
+      event.status === 'published' &&
+      isEventOver(event, now)
+        ? this.eventRepository.hasNotifiedPast(event.id)
+        : false,
     ]);
     // someone who withdrew is simply not in
     const mine = viewer?.participation ?? null;
@@ -580,6 +587,7 @@ export class EventsService {
       canManage: canManageEvent(viewer),
       canEdit: canManageEvent(viewer) || isAdmin,
       canModerate: isAdmin,
+      hasNotifiedPast,
       hiddenReason,
       hiddenWithGroup: hiddenGroup?.status === 'hidden',
       saved,
@@ -737,7 +745,11 @@ export class EventsService {
     const id = await this.eventRepository.createEvent(event, organizerId);
     // deactivated between the check and the write (e.g. in another tab)
     if (id === null) throw groupInactive();
-    if (notifyPastOf !== undefined) {
+    if (
+      notifyPastOf !== undefined &&
+      // once per past event, also with two new events at once (review #735)
+      (await this.eventRepository.claimPastNotify(notifyPastOf, now))
+    ) {
       // after the write, never failing it: who went last time hears of the next one (QA-A062)
       this.notifications.notify({
         type: 'event-repeated',
@@ -1068,6 +1080,13 @@ export class EventsService {
     if (source.status !== 'published' || !isEventOver(source, now)) {
       throw new BadRequestException([
         'Lidem z minula jde dát vědět jen u akce, která už proběhla.',
+      ]);
+    }
+    // else one past event lets its people be messaged again and again, past the daily limit of
+    // messages to participants (review #735)
+    if (source.hasNotifiedPast) {
+      throw new BadRequestException([
+        'Lidem z téhle akce už o další akci upozornění přišlo.',
       ]);
     }
   }

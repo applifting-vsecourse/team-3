@@ -172,6 +172,7 @@ erDiagram
         event_status status "published / cancelled / hidden / deleted"
         string cancelReason
         datetime cancelledAt
+        datetime pastNotifiedAt "lidem z minula jen jednou"
         datetime promotedUntil "topování do, nejvýš 3 dny"
         string imageKey FK "vlastní obrázek (#77)"
     }

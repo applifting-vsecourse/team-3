@@ -107,10 +107,14 @@ export function useEventCopy(
 
 /**
  * QA-A062: who went to the copied event, once it is over, besides the viewer who runs the copy;
- * a cancelled one never took place, nobody went (the API refuses it too).
+ * a cancelled one never took place, nobody went (the API refuses it too). Its people hear of a
+ * next event only once, so after that there is nobody to tell (review #735).
  */
 const pastPeopleOf = (event: EventDetail | undefined, viewerId: string | null | undefined) =>
-  event?.participants && event.status === "published" && isEventOver(event, new Date())
+  event?.participants &&
+  event.status === "published" &&
+  !event.hasNotifiedPast &&
+  isEventOver(event, new Date())
     ? event.participants.filter(({ id }) => id !== viewerId).length
     : 0
 

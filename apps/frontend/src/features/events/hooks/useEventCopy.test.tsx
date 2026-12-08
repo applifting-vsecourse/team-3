@@ -156,6 +156,23 @@ describe("useEventCopy › pastPeople (QA-A062)", () => {
     expect(result.current.pastPeople).toBe(0)
   })
 
+  it("its people already heard of a next event: no second time (review #735)", async () => {
+    answer({
+      event: anEventDetail({
+        canManage: true,
+        imageKey: null,
+        startsAt: new Date("2020-01-01T17:00:00Z"),
+        endsAt: null,
+        participants: people,
+        hasNotifiedPast: true,
+      }),
+    })
+    const { result } = renderCopy()
+
+    await waitFor(() => expect(result.current.values).toBeDefined())
+    expect(result.current.pastPeople).toBe(0)
+  })
+
   it("an event still ahead: nobody to tell", async () => {
     answer({
       event: anEventDetail({

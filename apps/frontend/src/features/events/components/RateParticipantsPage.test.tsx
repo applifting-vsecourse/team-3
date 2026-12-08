@@ -80,6 +80,7 @@ const detail = {
   canModerate: false,
   hiddenReason: null,
   hiddenWithGroup: false,
+  hasNotifiedPast: false,
   saved: false,
 }
 

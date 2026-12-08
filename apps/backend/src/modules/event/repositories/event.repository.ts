@@ -707,6 +707,27 @@ export class EventRepository {
    * Why the superadmin deactivated the event (#308, review #380): the reason
    * of its latest deactivation that is not reverted; null without one.
    */
+  /** Whether the people of this past event already heard of a next one (QA-A062, review #735). */
+  async hasNotifiedPast(eventId: string): Promise<boolean> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { pastNotifiedAt: true },
+    });
+    return Boolean(event?.pastNotifiedAt);
+  }
+
+  /**
+   * Marks that the people of this past event hear of a next one; false when that already
+   * happened, so two events at once never both send it (QA-A062, review #735).
+   */
+  async claimPastNotify(eventId: string, now: Date): Promise<boolean> {
+    const { count } = await this.prisma.event.updateMany({
+      where: { id: eventId, pastNotifiedAt: null },
+      data: { pastNotifiedAt: now },
+    });
+    return count === 1;
+  }
+
   async findHideReason(eventId: string): Promise<string | null> {
     const action = await this.prisma.moderationAction.findFirst({
       where: {

@@ -114,6 +114,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   hiddenReason: z.string().nullable(),
   /** The superadmin deactivated its group too (#71): only restoring the group brings it back. */
   hiddenWithGroup: z.boolean(),
+  /** Its people already heard of a next event (QA-A062, review #735): only once; false for anyone else. */
+  hasNotifiedPast: z.boolean(),
   /** The signed-in user saved it for later (PO-07, #546): a bookmark, no place; false for a visitor. */
   saved: z.boolean(),
   /** „Příště“ (#548): for who went to the event once it is over, else null. */

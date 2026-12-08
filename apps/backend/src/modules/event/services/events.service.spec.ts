@@ -989,6 +989,8 @@ describe('EventsService.createEvent', () => {
       repository.findEventDetail.mockImplementation((id) =>
         Promise.resolve(id === 'e-old' ? source : created),
       );
+      repository.hasNotifiedPast.mockResolvedValue(false);
+      repository.claimPastNotify.mockResolvedValue(true);
     };
 
     it('tells who went to the past event, after the new one is written', async () => {
@@ -1009,6 +1011,42 @@ describe('EventsService.createEvent', () => {
         eventId: 'e-new',
         fromEventId: 'e-old',
       });
+    });
+
+    it('lets the past event be used once: a second new event is refused before writing (review #735)', async () => {
+      const repository = setup().repository;
+      const notifications = mock<NotificationService>();
+      const service = new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      );
+      withSource(repository, past('u1'));
+      repository.hasNotifiedPast.mockResolvedValue(true);
+
+      await expect(
+        service.createEvent(newEvent(), 'u1', now, 'e-old'),
+      ).rejects.toThrow(BadRequestException);
+      expect(repository.createEvent).not.toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when another new event claimed the past one first (review #735)', async () => {
+      const repository = setup().repository;
+      const notifications = mock<NotificationService>();
+      const service = new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      );
+      withSource(repository, past('u1'));
+      repository.claimPastNotify.mockResolvedValue(false);
+
+      await service.createEvent(newEvent(), 'u1', now, 'e-old');
+
+      expect(repository.claimPastNotify).toHaveBeenCalledWith('e-old', now);
+      expect(repository.createEvent).toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalled();
     });
 
     it("refuses someone else's event, and one not over yet, before writing anything", async () => {
