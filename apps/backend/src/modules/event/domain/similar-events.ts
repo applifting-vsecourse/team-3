@@ -3,7 +3,7 @@ import type { PublicEvent } from './event';
 /** At most this many „Podobné akce“ under an event's detail (#351). */
 export const SIMILAR_EVENTS_SHOWN = 4;
 
-/** What „similar“ is measured against: the event whose detail is open. */
+/** What „similar“ is measured against: the event whose detail is open, once the viewer may see it. */
 export type SimilarSource = {
   id: string;
   activityId: string;

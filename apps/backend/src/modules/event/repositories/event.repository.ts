@@ -46,7 +46,6 @@ import {
   isPromotingList,
   withPromoted,
 } from '@/modules/event/domain/promoted';
-import type { SimilarSource } from '@/modules/event/domain/similar-events';
 import { summarize } from '@/modules/event/domain/summary';
 import {
   isFull,
@@ -1175,32 +1174,6 @@ export class EventRepository {
     });
     if (member?.status === 'blocked') return 'blocked';
     return member?.status === 'active' ? member.role : null;
-  }
-
-  /**
-   * What „Podobné akce“ (#351) is measured against: the event's activity, its category and its
-   * place. A published or cancelled event only — a hidden or deleted one is unknown, as in its
-   * detail (null).
-   */
-  async findSimilarSource(eventId: string): Promise<SimilarSource | null> {
-    const event = await this.prisma.event.findFirst({
-      where: { id: eventId, status: { in: ['published', 'cancelled'] } },
-      select: {
-        id: true,
-        activityId: true,
-        lat: true,
-        lng: true,
-        activity: { select: { categoryId: true } },
-      },
-    });
-    if (!event) return null;
-    return {
-      id: event.id,
-      activityId: event.activityId,
-      categoryId: event.activity.categoryId,
-      lat: event.lat,
-      lng: event.lng,
-    };
   }
 
   /**

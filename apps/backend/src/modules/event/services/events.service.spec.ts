@@ -3918,18 +3918,15 @@ describe('EventsService: saved events (PO-07, #546)', () => {
 });
 
 describe('EventsService „Podobné akce“ (#351)', () => {
-  const source = {
-    id: 'e1',
-    activityId: 'a-deskove-hry',
-    categoryId: 'c-hry',
-    lat: 50.1,
-    lng: 14.4,
-  };
   const setup = (
     found: PublicEvent[],
+    detail: EventDetail | null = aDetail({ lat: 50.1, lng: 14.4 }),
   ): { repository: MockProxy<EventRepository>; service: EventsService } => {
     const repository = mock<EventRepository>();
-    repository.findSimilarSource.mockResolvedValue(source);
+    repository.findEventDetail.mockResolvedValue(detail);
+    repository.findParticipationStatus.mockResolvedValue(null);
+    repository.findGroupStanding.mockResolvedValue(null);
+    repository.isAdmin.mockResolvedValue(false);
     repository.findPublicEvents.mockResolvedValue(found);
     return {
       repository,
@@ -3980,13 +3977,69 @@ describe('EventsService „Podobné akce“ (#351)', () => {
     );
   });
 
-  it('an unknown, hidden or deleted event is 404, as its detail', async () => {
-    const { repository, service } = setup([]);
-    repository.findSimilarSource.mockResolvedValue(null);
+  it('a cancelled event has alternatives too', async () => {
+    const { service } = setup(
+      [anEvent('e2', 0)],
+      aDetail({ status: 'cancelled' }),
+    );
 
-    await expect(service.getSimilarEvents('nope', null, now)).rejects.toThrow(
+    await expect(service.getSimilarEvents('e1', 'u9', now)).resolves.toHaveLength(
+      1,
+    );
+  });
+
+  it.each<[string, EventDetail | null]>([
+    ['unknown', null],
+    ['deleted', aDetail({ status: 'deleted' })],
+    ['hidden', aDetail({ status: 'hidden' })],
+  ])('a %s event is 404, as its detail', async (_, detail) => {
+    const { repository, service } = setup([], detail);
+
+    await expect(service.getSimilarEvents('e1', 'u9', now)).rejects.toThrow(
       NotFoundException,
     );
     expect(repository.findPublicEvents).not.toHaveBeenCalled();
+  });
+
+  it('the superadmin gets no alternatives to a deactivated event either', async () => {
+    const { repository, service } = setup([], aDetail({ status: 'hidden' }));
+    repository.isAdmin.mockResolvedValue(true);
+
+    await expect(service.getSimilarEvents('e1', 'u9', now)).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('a members-only event tells nothing to who may not open it: 401 a visitor, 403 outside the group', async () => {
+    const { repository, service } = setup(
+      [anEvent('e2', 0)],
+      groupEventDetail({ visibility: 'members' }),
+    );
+
+    await expect(service.getSimilarEvents('e1', null, now)).rejects.toThrow(
+      UnauthorizedException,
+    );
+    await expect(service.getSimilarEvents('e1', 'u9', now)).rejects.toThrow(
+      ForbiddenException,
+    );
+    expect(repository.findPublicEvents).not.toHaveBeenCalled();
+  });
+
+  it('a member of the group and the superadmin get the alternatives of a members-only event', async () => {
+    const { repository, service } = setup(
+      [anEvent('e2', 0)],
+      groupEventDetail({ visibility: 'members' }),
+    );
+    repository.findGroupStanding.mockResolvedValue('member');
+
+    await expect(service.getSimilarEvents('e1', 'u9', now)).resolves.toHaveLength(
+      1,
+    );
+
+    repository.findGroupStanding.mockResolvedValue(null);
+    repository.isAdmin.mockResolvedValue(true);
+    await expect(service.getSimilarEvents('e1', 'u7', now)).resolves.toHaveLength(
+      1,
+    );
   });
 });

@@ -74,6 +74,7 @@ import {
 import {
   pickSimilarEvents,
   SIMILAR_EVENTS_SHOWN,
+  type SimilarSource,
 } from '@/modules/event/domain/similar-events';
 import {
   decideWaitlist,
@@ -418,19 +419,35 @@ export class EventsService {
   }
 
   /**
-   * „Podobné akce“ under an event's detail (#351): upcoming public events of the same
-   * activity, then of the same category, each by distance from this event's place, at most
-   * `SIMILAR_EVENTS_SHOWN`. The list's own rules apply — no cancelled or past event, no
-   * members-only one, none of a group that blocked the viewer (#63) — so nothing is shown that
-   * the viewer couldn't open. Unknown, hidden or deleted event: 404, as its detail.
+   * „Podobné akce“ under an event's detail (#351): upcoming events of the same activity, then
+   * of the same category, each by distance from this event's place, at most
+   * `SIMILAR_EVENTS_SHOWN`. The list's own rules apply — no cancelled or past event, none of a
+   * group that blocked the viewer (#63) — and besides the public ones the members-only events
+   * of the viewer's groups, so nothing is shown that the viewer couldn't open. The event itself
+   * answers as its detail: 404 unknown, hidden or deleted, 401/403 a members-only one outside
+   * its group.
    */
   async getSimilarEvents(
     eventId: string,
     viewerId: string | null,
     now: Date = new Date(),
   ): Promise<PublicEvent[]> {
-    const source = await this.eventRepository.findSimilarSource(eventId);
-    if (!source) throw new NotFoundException('Akce neexistuje.');
+    // the detail's own 404, 401 and 403 MEMBERS_ONLY: nothing about a members-only event, not even
+    // its activity, leaves to who may not open it; the superadmin sees it as on the detail (#308)
+    const { event } = await this.findVisibleEvent(eventId, viewerId, now, {
+      asModerator: true,
+    });
+    // a deactivated event offers no alternatives, to the superadmin neither
+    if (event.status === 'hidden') {
+      throw new NotFoundException('Akce neexistuje.');
+    }
+    const source: SimilarSource = {
+      id: event.id,
+      activityId: event.activity.id,
+      categoryId: event.activity.category.id,
+      lat: event.lat,
+      lng: event.lng,
+    };
     const { events } = await this.findPublicEvents(
       {
         activityIds: [source.activityId],

@@ -266,6 +266,15 @@ export class EventsController {
       'The same cards as the list. Public events, and for a signed-in caller also the members-only events of their groups (active membership or their own event) and none of a group that blocked them (#63). No cancelled or past events. The event itself is never in it; an empty array when there is nothing similar.',
   })
   @ApiResponse({ status: 200, type: [PublicEventResponseDto] })
+  @ApiResponse({
+    status: 401,
+    description: 'UNAUTHENTICATED: a members-only event and no session, as its detail',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'MEMBERS_ONLY: a members-only event outside its group, as its detail',
+  })
   @ApiResponse({ status: 404, description: 'Unknown, hidden or deleted event' })
   async similar(
     @Param('id') id: string,
