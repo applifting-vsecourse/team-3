@@ -200,18 +200,14 @@ export function PageBand({
       )}
     >
       {isDetail || hasSubTabs ? <LogoMotif /> : null}
-      {isSection ? (
-        <SectionMotif actionWidth={actionWidth} />
-      ) : null}
+      {isSection ? <SectionMotif actionWidth={actionWidth} /> : null}
       {/* a phone has the corner motif on the landing page too (Figma A-01 › Motiv loga (návrh 16)) */}
       {/* the landing page keeps it until its big motif shows (lg), the detail until md (review #263) */}
       {isDetail || isHero ? <CornerMotif isUntilLg={isHero} /> : null}
       {/* a section's band on a phone too (#298), above its tabs: the mark and the title are short */}
       {/* every section's action floats on a phone or stays on desktop (N19: /akce's too), so
           the corner's lime ring never sits behind a lime button (review #421) */}
-      {(isSection && hasCornerMotif) || hasSubTabs ? (
-        <SectionCornerMotif />
-      ) : null}
+      {(isSection && hasCornerMotif) || hasSubTabs ? <SectionCornerMotif /> : null}
       <div
         className={cn(
           "relative mx-auto flex w-full max-w-7xl flex-col px-4 md:px-10",
