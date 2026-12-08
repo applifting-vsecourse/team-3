@@ -7,7 +7,12 @@ import type { ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
 
 import type { ProfileInput } from "@/features/profile/api/profileSchemas"
 
-import { ProfileEditor, type ProfileDraft, type ProfileEditorProps } from "./ProfileEditor"
+import {
+  DEFAULT_VISIBILITY,
+  ProfileEditor,
+  type ProfileDraft,
+  type ProfileEditorProps,
+} from "./ProfileEditor"
 
 vi.mock("@/components/CatalogCombobox/LocalityCombobox", () => ({
   LocalityCombobox: ({
@@ -189,6 +194,8 @@ describe("the common profile editor", () => {
     await user.click(screen.getByRole("button", { name: "Uložit a ukázat akce" }))
     expect(props.onSave).toHaveBeenCalledExactlyOnceWith(
       {
+        // the onboarding always says who sees what (QA-A359)
+        ...DEFAULT_VISIBILITY,
         nickname: "Eli",
         bio: "Jsem Eli a baví mě Volejbal, Běh, Turistika, Cyklistika. (Plzeň)",
         homeLocalityId: plzen.id,
@@ -205,7 +212,10 @@ describe("the common profile editor", () => {
     })
     render(<ProfileEditor {...props} />)
     await userEvent.setup().click(screen.getByRole("button", { name: "Uložit a ukázat akce" }))
-    expect(props.onSave).toHaveBeenCalledExactlyOnceWith(props.initial, undefined)
+    expect(props.onSave).toHaveBeenCalledExactlyOnceWith(
+      { ...DEFAULT_VISIBILITY, ...props.initial },
+      undefined,
+    )
   })
 
   it("validates a changed nickname with the shared nickname rule", async () => {
@@ -237,7 +247,12 @@ describe("the common profile editor", () => {
     await user.selectOptions(interests, "cycling")
     await user.click(save)
     expect(props.onSave).toHaveBeenCalledExactlyOnceWith(
-      { ...initial, homeLocalityId: plzen.id, interestIds: ["volleyball", "running", "cycling"] },
+      {
+        ...DEFAULT_VISIBILITY,
+        ...initial,
+        homeLocalityId: plzen.id,
+        interestIds: ["volleyball", "running", "cycling"],
+      },
       undefined,
     )
   })
@@ -424,6 +439,22 @@ describe("the common profile editor", () => {
       )
     })
 
+    it("a choice brought back after „Zpět“ is still sent, never dropped as unchanged (QA-A359)", async () => {
+      const props = defaults({ onboarding: optional() })
+      render(
+        <ProfileEditor
+          {...props}
+          draft={{ settings: { photoVisibility: "nobody", bioVisibility: "nobody" } }}
+        />,
+      )
+      await userEvent.setup().click(screen.getByRole("button", { name: "Uložit a ukázat akce" }))
+
+      expect(props.onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ photoVisibility: "nobody", bioVisibility: "nobody" }),
+        undefined,
+      )
+    })
+
     it("offers the choice in the optional onboarding step too", async () => {
       const props = defaults({ onboarding: optional() })
       render(<ProfileEditor {...props} />)
@@ -432,7 +463,7 @@ describe("the common profile editor", () => {
       await user.click(await screen.findByRole("option", { name: "Přátelé a organizátoři" }))
       await user.click(screen.getByRole("button", { name: "Uložit a ukázat akce" }))
       expect(props.onSave).toHaveBeenCalledExactlyOnceWith(
-        { ...initial, photoVisibility: "friends" },
+        { ...DEFAULT_VISIBILITY, ...initial, photoVisibility: "friends" },
         undefined,
       )
     })

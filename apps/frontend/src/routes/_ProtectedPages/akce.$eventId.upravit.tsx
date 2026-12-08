@@ -1,12 +1,15 @@
+import { useState } from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCatalog } from "@/hooks/useCatalog"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { useOpenedVersion } from "@/hooks/useOpenedVersion"
 import { imageUrl } from "@/lib/image"
 import { FORM, PAGE } from "@/lib/pageLayout"
@@ -41,6 +44,9 @@ function EditEventPage() {
   )
   const { catalog, queries } = useCatalog()
   const updateEvent = useUpdateEvent(eventId, session.user?.id ?? "")
+  // something typed and not saved: leaving asks first, also after a failed save (QA-A038)
+  const [isDirty, setIsDirty] = useState(false)
+  const leaveGuard = useConfirmLeave(isDirty && !updateEvent.isPending)
   // back to the detail, the organizer's management included (#557), the superadmin's too (#308)
   const leaveForm = useLeaveEditForm(eventId)
   // the version the form opened with, not the refreshed one: a second „Uložit“ after a 409
@@ -52,6 +58,10 @@ function EditEventPage() {
   return (
     <>
       <Seo title="Upravit akci" />
+      <ConfirmLeaveDialog
+        guard={leaveGuard}
+        description="Neuložené změny akce se ztratí."
+      />
       <PageBand
         title="Upravit akci"
         description={event?.title}
@@ -112,6 +122,7 @@ function EditEventPage() {
                 </Alert>
               ) : null}
               <EventForm
+                onDirtyChange={setIsDirty}
                 hasRequestEmailsOff={hasRequestEmailsOff}
                 mode="edit"
                 catalog={catalog}

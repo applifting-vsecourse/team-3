@@ -2101,8 +2101,29 @@ describe('EventsService.getGroupEvents (B-055)', () => {
     await expect(service.getGroupEvents('g1', 'u9', now)).resolves.toEqual({
       upcoming: [],
       past: [],
+      membersOnlyUpcoming: 0,
     });
     expect(repository.findGroupEvents).not.toHaveBeenCalled();
+  });
+
+  it('someone outside the group learns how many members-only events it has, a member not (QA-A469)', async () => {
+    const outside = setup();
+    outside.repository.findGroupStanding.mockResolvedValue(null);
+    outside.repository.countMembersOnlyUpcoming.mockResolvedValue(3);
+    await expect(
+      outside.service.getGroupEvents('g1', 'u9', now),
+    ).resolves.toMatchObject({ membersOnlyUpcoming: 3 });
+    expect(outside.repository.countMembersOnlyUpcoming).toHaveBeenCalledWith(
+      'g1',
+      now,
+    );
+
+    const member = setup();
+    member.repository.findGroupStanding.mockResolvedValue('member');
+    await expect(
+      member.service.getGroupEvents('g1', 'u9', now),
+    ).resolves.toMatchObject({ membersOnlyUpcoming: 0 });
+    expect(member.repository.countMembersOnlyUpcoming).not.toHaveBeenCalled();
   });
 
   it('a visitor does not, and no membership is looked up', async () => {

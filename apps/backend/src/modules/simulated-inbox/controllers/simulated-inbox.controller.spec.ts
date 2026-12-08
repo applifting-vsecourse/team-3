@@ -34,12 +34,14 @@ describe('SimulatedInboxController', () => {
     );
 
     for (let i = 0; i < SIMULATED_INBOX_ADDRESS_LIMIT; i++) {
-      await expect(controller.open(body)).rejects.toBeInstanceOf(
+      await expect(controller.open(body, '10.0.0.1')).rejects.toBeInstanceOf(
         UnauthorizedException,
       );
     }
 
     expect(limits.isAddressLocked('eva.mala@example.com')).toBe(true);
+    // and against the IP, where only failures count too (QA-A262)
+    expect(limits.trackedKeys.ips).toBe(1);
   });
 
   it('clears the address after a successful look', async () => {
@@ -49,9 +51,11 @@ describe('SimulatedInboxController', () => {
       .mockResolvedValueOnce([]);
     const { controller, limits } = setUp(getMessages);
 
-    await expect(controller.open(body)).rejects.toThrow();
+    await expect(controller.open(body, '10.0.0.1')).rejects.toThrow();
     expect(limits.trackedKeys.addresses).toBe(1);
-    await expect(controller.open(body)).resolves.toEqual({ messages: [] });
+    await expect(controller.open(body, '10.0.0.1')).resolves.toEqual({
+      messages: [],
+    });
 
     expect(limits.trackedKeys.addresses).toBe(0);
   });
@@ -61,7 +65,7 @@ describe('SimulatedInboxController', () => {
       jest.fn().mockRejectedValue(new ForbiddenException()),
     );
 
-    await expect(controller.open(body)).rejects.toBeInstanceOf(
+    await expect(controller.open(body, '10.0.0.1')).rejects.toBeInstanceOf(
       ForbiddenException,
     );
     expect(limits.trackedKeys.addresses).toBe(0);

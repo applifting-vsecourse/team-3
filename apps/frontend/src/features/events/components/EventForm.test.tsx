@@ -816,6 +816,20 @@ describe("EventForm", () => {
     expect(screen.getByText("Zadej celé číslo")).toBeInTheDocument()
   })
 
+  it("„15+“ or „10-12“ stays as typed and is refused, never sent as no maximum or 0 (QA-A422)", async () => {
+    const { onSubmit } = renderTimedForm()
+
+    await userEvent.clear(screen.getByLabelText("Maximum"))
+    await userEvent.type(screen.getByLabelText("Maximum"), "15+")
+    await userEvent.clear(screen.getByLabelText("Lidé mimo aplikaci"))
+    await userEvent.type(screen.getByLabelText("Lidé mimo aplikaci"), "10-12")
+    await submit()
+
+    expect(screen.getByLabelText("Maximum")).toHaveValue("15+")
+    expect(await screen.findAllByText("Zadej celé číslo")).toHaveLength(2)
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   // QA-11: an end before the start is the next day, and the form says so
   describe("people off the app (#556)", () => {
     const offApp = () => screen.getByLabelText("Lidé mimo aplikaci")
@@ -823,7 +837,7 @@ describe("EventForm", () => {
     it("is optional: empty, „0“ as the placeholder, and sent as 0", async () => {
       const { onSubmit } = renderTimedForm()
 
-      expect(offApp()).toHaveValue(null)
+      expect(offApp()).toHaveValue("")
       expect(offApp()).toHaveAttribute("placeholder", "0")
       expect(screen.getByText(/Počítají se do minima i maxima/)).toBeInTheDocument()
       await submit()
@@ -1652,7 +1666,7 @@ describe("EventForm", () => {
       })
       const offApp = screen.getByLabelText("Lidé mimo aplikaci")
 
-      expect(offApp).toHaveValue(1)
+      expect(offApp).toHaveValue("1")
       expect(screen.getByText(/Pro přihlášky z aplikace zbývá 1 místo\./)).toBeInTheDocument()
       await userEvent.clear(offApp)
       await userEvent.type(offApp, "3")

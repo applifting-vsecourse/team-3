@@ -92,6 +92,8 @@ type GroupFormProps = {
    * until another is picked, not only in a toast (QA-A196). A new object for each save.
    */
   imageRefusal?: { imageError: string } | null
+  /** Whether something typed isn't saved yet, for the page's useConfirmLeave (QA-A038). */
+  onDirtyChange?: (isDirty: boolean) => void
   /** `image`: what to do with the group's own photo after saving it (#77). */
   onSubmit: (input: GroupInput, image: ImageChange) => void | Promise<void>
 }
@@ -106,6 +108,7 @@ export function GroupForm({
   isSubmitting,
   errorMessage,
   imageRefusal,
+  onDirtyChange,
   onSubmit,
 }: GroupFormProps) {
   const typeId = useId()
@@ -125,7 +128,12 @@ export function GroupForm({
       description: initialValues?.description ?? "",
       image: initialImageValue(initialImageSrc),
     },
-  })
+  }) // changed and not saved: what the page asks about before leaving (QA-A038)
+  const isDirty = form.formState.isDirty
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
+
   const formRef = useRevealFormErrors(form, errorMessage)
   // a picked photo still being made ready: saving now would leave it out (review #704)
   const [isPreparingImage, setIsPreparingImage] = useState(false)

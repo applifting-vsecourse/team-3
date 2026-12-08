@@ -3,11 +3,13 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
 import { isPremiumEnabled } from "@/config/env"
 import { useCatalog } from "@/hooks/useCatalog"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
@@ -66,6 +68,9 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   const { catalog, queries } = useCatalog()
   const groupQuery = useQuery(groupQueryOptions(groupId, viewerId))
   const createEvent = useCreateEvent()
+  // something typed and not saved: leaving asks first, also after a failed save (QA-A038)
+  const [isDirty, setIsDirty] = useState(false)
+  const leaveGuard = useConfirmLeave(isDirty && !createEvent.isPending)
   const membersOnly = useIsMembersOnlyLocked(user?.id)
   const group = groupQuery.data
   const isAdmin =
@@ -96,6 +101,10 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   return (
     <>
       <Seo title="Nová akce skupiny" />
+      <ConfirmLeaveDialog
+        guard={leaveGuard}
+        description="Rozepsaná akce se ztratí."
+      />
       {/* the same band as the other forms (Figma D-01g, #469): one bar on a phone */}
       <PageBand
         title="Nová akce skupiny"
@@ -134,6 +143,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             // the form takes its starting values once: who sees the event depends on the plan
             !membersOnly.isPending ? (
             <EventForm
+              onDirtyChange={setIsDirty}
               hasRequestEmailsOff={hasRequestEmailsOff}
               isMembersOnlyLocked={membersOnly.isLocked}
               // Plus in a dialog: the form stays filled in, the option unlocks once paid (PO 7. 12.)
@@ -210,6 +220,8 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
                   // „Akce je venku“ (N26)
                   search: { zverejneno: 1 },
                   replace: true,
+                  // saved: nothing to ask about (QA-A038)
+                  ignoreBlocker: true,
                 })
               }}
             />

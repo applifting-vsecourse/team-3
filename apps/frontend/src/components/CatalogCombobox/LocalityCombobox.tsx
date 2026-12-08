@@ -7,6 +7,7 @@ import {
   type CatalogComboboxGroup,
   type CatalogComboboxProps,
 } from "@/components/CatalogCombobox/CatalogCombobox"
+import { Button } from "@/components/ui/button"
 import { CommandGroup, CommandItem } from "@/components/ui/command"
 import { catalogKeys } from "@/lib/catalog/catalogQueryOptions"
 import type { Locality } from "@/lib/catalog/catalogSchemas"
@@ -143,6 +144,26 @@ function OnlinePlaces({
       ) : null}
       {!places.isFetching && places.isSuccess && fresh.length === 0 ? (
         <p className="px-3 py-2 text-sm text-muted-foreground">Jinou obec tohoto jména nevidím.</p>
+      ) : null}
+      {/* the map search failed or timed out: said, with the way to try again, not an empty
+          promise of places „níž“ (QA-A237, DESIGN.md › Loading, empty, and error) */}
+      {!places.isFetching && places.isError ? (
+        <div className="flex flex-wrap items-center gap-x-2 px-3 py-2 text-sm">
+          <p
+            role="alert"
+            className="text-destructive"
+          >
+            Obce z mapy se teď nepodařilo načíst.
+          </p>
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto p-0"
+            onClick={() => void places.refetch()}
+          >
+            Zkusit znovu
+          </Button>
+        </div>
       ) : null}
       {add.isError ? (
         <p

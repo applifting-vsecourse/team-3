@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react"
 import { ROUTES } from "@/app/routes"
 import { ActivityTile } from "@/components/ActivityTile/ActivityTile"
 import { CapacityBar } from "@/components/CapacityBar/CapacityBar"
+import { CardTag } from "@/components/CardTag/CardTag"
 import { DateTile } from "@/components/DateTile/DateTile"
 import { LogoMark } from "@/components/Logo/Logo"
 import { Button } from "@/components/ui/button"
@@ -103,6 +104,14 @@ export function MissingOnePanel({ event, now }: { event: PublicEvent; now: Date 
         <p className="text-sm text-muted-foreground">
           {placeName(event.address)} · {event.locality.name}
         </p>
+        {/* a topped event leads here as the PO decided (#69): said, so a paid place never passes
+            for the app's own pick (QA-A389, the EU Omnibus directive) */}
+        {event.isPromoted ? (
+          <CardTag
+            kind="promoted"
+            className="w-fit"
+          />
+        ) : null}
         <p className="text-body">{missingNowSentence(event)}</p>
         <CapacityBar
           variant="compact"

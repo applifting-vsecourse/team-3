@@ -62,7 +62,14 @@ export function GroupList({ groups, isLoading, error, onRetry, empty }: GroupLis
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm font-semibold">{groupCountLabel(groups.length)}</p>
+      {/* a filter or a search changes the count: said to a screen reader too (QA-A173) */}
+      <p
+        role="status"
+        aria-atomic
+        className="text-sm font-semibold"
+      >
+        {groupCountLabel(groups.length)}
+      </p>
       {groups.length === 0 ? (
         empty
       ) : (

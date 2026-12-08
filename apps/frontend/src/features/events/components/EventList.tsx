@@ -128,7 +128,12 @@ export function EventList({
         data-peek-min
         className="flex items-center justify-between gap-3"
       >
-        <p className="flex items-center gap-1 text-sm font-semibold">
+        {/* a filter or a search changes the count: said to a screen reader too (QA-A173) */}
+        <p
+          role="status"
+          aria-atomic
+          className="flex items-center gap-1 text-sm font-semibold"
+        >
           {isPast
             ? pastEventCountLabel(events.length, hasMore)
             : eventCountLabel(events.length, hasMore)}

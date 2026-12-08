@@ -117,6 +117,26 @@ describe("EmailVerifiedDialog", () => {
     expect(dialog).not.toHaveTextContent("nic dalšího dělat nemusíš")
   })
 
+  it("the link on the old address only confirms a change of the e-mail: the new one is next (review #702)", async () => {
+    await renderDialog({ url: "/profil", result: { emailChangeConfirmed: true } })
+
+    const dialog = screen.getByRole("dialog", { name: "Změna e-mailu je potvrzená" })
+    expect(dialog).toHaveTextContent(
+      "Teď ještě otevři odkaz, který jsme poslali na novou adresu. Do té doby platí původní.",
+    )
+    expect(dialog).not.toHaveTextContent("E-mail je ověřený")
+    expect(within(dialog).getByRole("button", { name: "Pokračovat" })).toBeInTheDocument()
+  })
+
+  it("an expired link on the old address says it didn't work", async () => {
+    await renderDialog({
+      url: "/profil",
+      result: { error: "TOKEN_EXPIRED", emailChangeConfirmed: true },
+    })
+
+    expect(screen.getByRole("dialog", { name: "E-mail se nepodařilo ověřit" })).toBeInTheDocument()
+  })
+
   it("an older email-change link on the profile leads on to Nastavení (QA-A136)", async () => {
     await renderDialog({ url: "/profil", result: { error: "TOKEN_EXPIRED" }, user: verified })
     const dialog = screen.getByRole("dialog", { name: "E-mail se nepodařilo ověřit" })

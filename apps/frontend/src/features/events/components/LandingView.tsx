@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { HomeSection } from "@/components/HomeSection/HomeSection"
+import { LegalLinks } from "@/components/LegalLinks/LegalLinks"
 import { BandButton } from "@/components/PageBand/BandButton"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -249,6 +250,7 @@ export function LandingView({
             <SectionSkeleton />
           )}
           <NothingForYou />
+          <LegalLinks className="pt-4" />
         </div>
       </div>
     </main>

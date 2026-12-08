@@ -196,7 +196,7 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
 
     const incoming = await screen.findByRole("region", { name: "Příchozí (1)" })
     expect(within(incoming).getByText("Posílá ti žádost · 17. 11.")).toBeInTheDocument()
-    await userEvent.click(within(incoming).getByRole("button", { name: "Přijmout" }))
+    await userEvent.click(within(incoming).getByRole("button", { name: /^Přijmout/ }))
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("friends/tomas", {
         searchParams: { intent: "accept" },
@@ -205,12 +205,35 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
 
     const outgoing = screen.getByRole("region", { name: "Odeslané (1)" })
     expect(within(outgoing).getByText("Žádost odeslána 16. 11.")).toBeInTheDocument()
-    await userEvent.click(within(outgoing).getByRole("button", { name: "Zrušit žádost" }))
+    await userEvent.click(within(outgoing).getByRole("button", { name: /^Zrušit žádost/ }))
     await waitFor(() =>
       expect(api.delete).toHaveBeenCalledWith("friends/simona", {
         searchParams: { intent: "cancel" },
       }),
     )
+  })
+
+  it("the only request decided: the focus stays in the tab, not on <body> (QA-A172)", async () => {
+    api.post.mockReturnValue(asJson({ state: "friends" }))
+    await show(
+      lists({
+        incoming: [
+          {
+            person: person("tomas", "Tomáš Dvořák"),
+            requestedAt: new Date("2026-11-17T10:00:00Z"),
+          },
+        ],
+      }),
+      "zadosti",
+    )
+
+    const incoming = await screen.findByRole("region", { name: "Příchozí (1)" })
+    // accepted, the request is gone from the lists, and its section with it
+    api.get.mockReturnValue(asJson(lists()))
+    await userEvent.click(within(incoming).getByRole("button", { name: /^Přijmout/ }))
+
+    expect(await screen.findByText("Žádné žádosti o přátelství.")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveFocus())
   })
 
   it("a decided request lets the route refresh the bell, its upozornění is gone (#430)", async () => {
@@ -232,7 +255,7 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
     )
 
     const incoming = await screen.findByRole("region", { name: "Příchozí (1)" })
-    await userEvent.click(within(incoming).getByRole("button", { name: "Odmítnout" }))
+    await userEvent.click(within(incoming).getByRole("button", { name: /^Odmítnout/ }))
     await waitFor(() => expect(onRequestDecided).toHaveBeenCalled())
   })
 

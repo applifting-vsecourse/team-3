@@ -222,7 +222,15 @@ export type GroupEventsWhen = 'upcoming' | 'past';
 export type GroupEvent = PublicEvent & { visibility: 'public' | 'members' };
 
 /** A group's events, as its page lists them. */
-export type GroupEvents = { upcoming: GroupEvent[]; past: GroupEvent[] };
+export type GroupEvents = {
+  upcoming: GroupEvent[];
+  past: GroupEvent[];
+  /**
+   * Upcoming members-only events the viewer can't see, only how many (QA-A469): the page then
+   * says they are there for members, not that the group plans nothing. 0 for a member.
+   */
+  membersOnlyUpcoming: number;
+};
 
 /**
  * Tabs of „Moje akce“ (B-035). Under `organizing` are the events of the groups

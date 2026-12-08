@@ -180,6 +180,8 @@ describe("GroupMembershipAction", () => {
   it("a pending request waits for the named admin", async () => {
     await render(as({ role: "member", status: "pending" }))
     expect(screen.getByText("Žádost čeká na schválení")).toBeInTheDocument()
+    // it replaces the request's button with no toast: a screen reader hears it (QA-A174)
+    expect(screen.getByRole("status")).toHaveTextContent("Žádost čeká na schválení")
     expect(screen.getByText("Schválí nebo zamítne ji Tomáš Dvořák.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Stáhnout žádost" })).toBeEnabled()
   })

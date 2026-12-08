@@ -40,7 +40,7 @@ export class ImagesController {
     summary:
       "An event's or a group's own image by its `imageKey` (#77), or a profile photo (#64)",
     description:
-      'WebP, at most 1600 px wide. Cached for a year: a replaced image gets a new key, so a key never shows anything else. A profile photo is never cached (`private, no-store`).',
+      'WebP, at most 1600 px wide. Cached for a day, so an image taken down (a hidden event) goes from caches too (QA-A381). A profile photo is never cached (`private, no-store`). 404 for the poster of a hidden event.',
   })
   @ApiProduces('image/webp', 'image/jpeg', 'image/png')
   @ApiResponse({ status: 200, description: 'The image' })
@@ -68,7 +68,9 @@ export class ImagesController {
         'Content-Security-Policy': "default-src 'none'; sandbox",
         'Cache-Control': image.profilePhoto
           ? 'private, no-store'
-          : 'public, max-age=31536000, immutable',
+          : // a day, not a year: an image taken down (a hidden event, QA-A381) doesn't stay in
+            // shared caches and browsers for a year
+            'public, max-age=86400',
         // helmet's same-origin would block the <img> wherever the app and the
         // API are two origins of one site (localhost:3050 and :4050)
         'Cross-Origin-Resource-Policy': 'same-site',
