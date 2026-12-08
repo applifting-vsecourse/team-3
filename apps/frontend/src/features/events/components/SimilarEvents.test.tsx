@@ -8,7 +8,7 @@ import { renderWithRouter } from "@/test/renderWithRouter"
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
 import { similarEventsQueryOptions } from "@/features/events/api/eventsQueryOptions"
 import { SimilarEvents } from "@/features/events/components/SimilarEvents"
-import { anEvent } from "@/features/events/test/anEvent"
+import { anEvent, anEventDetail } from "@/features/events/test/anEvent"
 
 vi.mock("@/lib/api-client", () => ({ api: { get: vi.fn() } }))
 
@@ -24,7 +24,7 @@ const render = async (events: PublicEvent[] | "error") => {
   await renderWithRouter(
     <QueryClientProvider client={queryClient}>
       <SimilarEvents
-        eventId="e1"
+        event={anEventDetail({ id: "e1" })}
         viewerId="u1"
       />
     </QueryClientProvider>,
@@ -49,6 +49,24 @@ describe("SimilarEvents", () => {
     expect(
       within(section).getByRole("heading", { level: 3, name: /Deskovky v Karlíně/ }),
     ).toBeVisible()
+  })
+
+  it("ends each card's line with the distance from this event (Figma A-05v)", async () => {
+    await render([anEvent({ id: "e2", title: "Středeční deskovky", distanceKm: 2.1 })])
+
+    const card = screen.getByRole("article")
+    expect(within(card).getByText(/2,1 km/)).toBeVisible()
+  })
+
+  it("links to the whole list: /akce with the activity in the event's locality", async () => {
+    const event = anEventDetail()
+    await render([anEvent({ id: "e2" })])
+
+    const link = screen.getByRole("link", { name: "Další podobné akce v Akcích" })
+    const href = new URL(link.getAttribute("href") ?? "", "http://localhost")
+    expect(href.pathname).toBe("/akce")
+    expect(href.searchParams.get("lokalita")).toBe(event.locality.slug)
+    expect(href.searchParams.get("aktivita")).toBe(event.activity.slug)
   })
 
   it("draws nothing when there is nothing similar", async () => {

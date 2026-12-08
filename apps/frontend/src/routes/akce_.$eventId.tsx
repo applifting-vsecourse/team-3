@@ -231,7 +231,7 @@ function EventDetailPage() {
               // not before the session is known: the answer depends on the viewer
               event && event.status !== "hidden" && viewerId !== undefined ? (
                 <SimilarEvents
-                  eventId={event.id}
+                  event={event}
                   viewerId={viewerId}
                 />
               ) : undefined

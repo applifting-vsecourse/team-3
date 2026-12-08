@@ -40,6 +40,7 @@ import {
 } from "@/features/events/lib/formatEvent"
 import { canRateEvent, canRateParticipants, ratingOpensPhrase } from "@/features/events/lib/rating"
 import { shareNudge } from "@/features/events/lib/shareNudge"
+import { similarEventsSearch } from "@/features/events/lib/similarEvents"
 
 // Signed in means verified (#236): an unverified e-mail can't sign in, and an
 // old session gets the API's 403 EMAIL_NOT_VERIFIED as the error message.
@@ -779,12 +780,6 @@ function Note({ children }: { children: string }) {
     </p>
   )
 }
-
-/** /akce with the same activity in the same locality (UX audit U2). */
-const similarEventsSearch = (event: EventDetail) => ({
-  lokalita: event.locality.slug,
-  aktivita: event.activity.slug,
-})
 
 /**
  * „Podobné akce v okolí“ (Figma A-05 · Stavy, UX audit U2): /akce with the same activity in
