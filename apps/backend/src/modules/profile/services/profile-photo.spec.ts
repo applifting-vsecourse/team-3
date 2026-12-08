@@ -5,9 +5,9 @@ import {
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import type { ProfileRow } from '@/modules/profile/domain/profile';
 import type { ProfileRepository } from '@/modules/profile/repositories/profile.repository';
+import { sharp } from '@/shared/sharp';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { mock, mockReset } from 'jest-mock-extended';
-import * as sharp from 'sharp';
 import { ProfileService } from './profile.service';
 
 const owner = 'profile-owner';
