@@ -74,4 +74,32 @@ describe("DailyLimitReached (#473)", () => {
     expect(screen.queryByText(/tarif|Plus/i)).not.toBeInTheDocument()
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
   })
+
+  it("with the route's HobbyHub Plus dialog: its trigger in place of the link (PO 7. 12.)", () => {
+    render(
+      <DailyLimitReached
+        id="limit"
+        plan="free"
+        perDay={3}
+        isPremiumEnabled
+        upsell={<button type="button">Zobrazit tarify</button>}
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: "Zobrazit tarify" })).toBeInTheDocument()
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
+  })
+
+  it("Plus already: no upsell, not even the dialog", () => {
+    render(
+      <DailyLimitReached
+        id="limit"
+        plan="plus"
+        isPremiumEnabled
+        upsell={<button type="button">Zobrazit tarify</button>}
+      />,
+    )
+
+    expect(screen.queryByRole("button", { name: "Zobrazit tarify" })).not.toBeInTheDocument()
+  })
 })

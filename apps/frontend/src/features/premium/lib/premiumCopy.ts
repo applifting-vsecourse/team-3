@@ -1,4 +1,9 @@
-import type { Product, ToppingBalance } from "@/features/premium/api/premiumSchemas"
+import type {
+  Plans,
+  PremiumStatus,
+  Product,
+  ToppingBalance,
+} from "@/features/premium/api/premiumSchemas"
 
 // The app's times are Prague's wherever the browser is (formatEvent.ts).
 const PRAGUE_TZ = "Europe/Prague"
@@ -68,14 +73,38 @@ export const TOPPING_WHERE = "v seznamu akcí ve své lokalitě a na úvodní st
 export const toppingFirstSentence = (days: number): string =>
   `Akce bude ${toppingDaysLabel(days)} první ${TOPPING_WHERE}`
 
+/** Plus bought for a month or for a year (#354). */
+export type PlusProduct = Extract<Product, "plus" | "plus_year">
+
+export const isPlusProduct = (product: Product): product is PlusProduct =>
+  product === "plus" || product === "plus_year"
+
+/** „měsíc“ or „rok“: what one payment of Plus adds. */
+const plusPeriodWord = (product: PlusProduct): string => (product === "plus_year" ? "rok" : "měsíc")
+
 /**
- * What one more paid month of Plus does: from the payment, or — paid early — a month after the
- * running one ends, never from the payment (`plusValidUntilAfterPayment` on the server).
+ * What one more paid month (or year) of Plus does: from the payment, or — paid early — after the
+ * running period ends, never from the payment (`plusValidUntilAfterPayment` on the server).
  */
-export const plusMonthSentence = (plusValidUntil: Date | null): string =>
+export const plusMonthSentence = (
+  plusValidUntil: Date | null,
+  product: PlusProduct = "plus",
+): string =>
   plusValidUntil
-    ? `Prodlouží Plus o měsíc po ${formatPlanDay(plusValidUntil)}, sám se neobnoví`
-    : "Platí měsíc od zaplacení, sám se neobnoví"
+    ? `Prodlouží Plus o ${plusPeriodWord(product)} po ${formatPlanDay(plusValidUntil)}, sám se neobnoví`
+    : `Platí ${plusPeriodWord(product)} od zaplacení, sám se neobnoví`
+
+/** „2 měsíce zdarma“: how many monthly payments a year of Plus saves; null when none. */
+export const plusYearSavingLabel = (prices: Plans["prices"]): string | null => {
+  if (prices.plus <= 0) return null
+  const months = Math.floor((prices.plus * 12 - prices.plus_year) / prices.plus)
+  if (months < 1) return null
+  return `${months} ${months === 1 ? "měsíc" : months <= 4 ? "měsíce" : "měsíců"} zdarma`
+}
+
+/** „99 Kč měsíčně“, „990 Kč ročně“: Plus's price with its period. */
+export const plusPriceLabel = (product: PlusProduct, prices: Plans["prices"]): string =>
+  `${formatPrice(prices[product])} ${product === "plus_year" ? "ročně" : "měsíčně"}`
 
 /** „Akce bude nahoře do 6. 12. v 18:00.“ */
 export const toppingUntilSentence = (endsAt: Date): string =>
@@ -109,18 +138,21 @@ export const refillSentence = (refillsAt: Date, perMonth: number): string =>
 
 export const PRODUCT_NAMES: Record<Product, string> = {
   plus: "Tarif Plus na měsíc",
+  plus_year: "Tarif Plus na rok",
   topping: "1 topování akce",
   promotion: "1 promování akce",
 }
 
 /** The search value of /platba for each product, in Czech as the app's URLs are. */
-export const PRODUCT_SEARCH = { plus: "plus", topping: "topovani", promotion: "propagace" } as const
+export const PRODUCT_SEARCH = {
+  plus: "plus",
+  plus_year: "plus-rocne",
+  topping: "topovani",
+  promotion: "propagace",
+} as const satisfies Record<Product, string>
 export const productFromSearch = (value: string): Product =>
-  value === PRODUCT_SEARCH.topping
-    ? "topping"
-    : value === PRODUCT_SEARCH.promotion
-      ? "promotion"
-      : "plus"
+  (Object.keys(PRODUCT_SEARCH) as Product[]).find((product) => PRODUCT_SEARCH[product] === value) ??
+  "plus"
 
 /**
  * Who a promoted event is shown to (#104, US-15 „zobrazení relevantním uživatelům“): the same
@@ -144,17 +176,60 @@ export const promotionsLeftLabel = (total: number): string => {
   return total <= 4 ? `Zbývají ${total} promování` : `Zbývá ${total} promování`
 }
 
-/** The dialog's tab in /platba's search (`zalozka`), in Czech as the app's URLs are. */
-export type DialogTabSearch = "topovani" | "propagace"
+/**
+ * After paying, what the purchase gave: „Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 promování.“ The same
+ * words on /platba and in the HobbyHub Plus dialog.
+ */
+export const paidSentence = (product: Product, premium: PremiumStatus): string =>
+  isPlusProduct(product) && premium.plusValidUntil
+    ? `Plus máš do ${formatPlanDay(premium.plusValidUntil)}. ${toppingsLeftLabel(premium.toppings.total)}. ${promotionsLeftLabel(premium.promotions.total)}.`
+    : product === "promotion"
+      ? `${promotionsLeftLabel(premium.promotions.total)}.`
+      : `${toppingsLeftLabel(premium.toppings.total)}.`
+
+/** „1 promování“, „2 promování“, „5 promování“: the word doesn't change with the count. */
+const promotionsCount = (count: number): string => `${count} promování`
+
+/** Where the HobbyHub Plus dialog was opened from (Figma T-04): its first sentence follows it. */
+export type PlusDialogContext = "topping" | "promotion" | "membersOnly" | "partners"
 
 /**
- * The way back from paying: the event's dialog on the tab the payment started from (Plus bought
- * from „Promovat“ returns there, #104), else on the tab of what was bought.
+ * The dialog's first sentence by where it was opened (Figma T-04, Popis; [návrh] there): what
+ * Plus gives for the thing just tried.
  */
-export const dialogSearchFor = (
-  product: Product,
-  tab?: DialogTabSearch,
-): { topovat?: 1; propagovat?: 1 } =>
-  (tab ?? (product === "promotion" ? "propagace" : "topovani")) === "propagace"
-    ? { propagovat: 1 }
-    : { topovat: 1 }
+export const plusIntroSentence = (context: PlusDialogContext, plans: Plans): string => {
+  switch (context) {
+    case "topping":
+      return `S Plus máš ${plans.plusToppingsPerMonth} topování každý měsíc v ceně.`
+    case "promotion":
+      return `S Plus máš ${promotionsCount(plans.plusPromotionsPerMonth)} každý měsíc v ceně.`
+    case "membersOnly":
+      return "S Plus můžeš pořádat akce jen pro členy skupiny."
+    case "partners":
+      return `S Plus přidáš až ${plans.friendRequestsPerDay.plus} lidí denně místo ${plans.friendRequestsPerDay.free}.`
+  }
+}
+
+/** One line of Plus in the dialog's card; `id` says what it is about, so its icon follows it. */
+export type PlusPoint = {
+  id: "toppings" | "promotions" | "membersOnly" | "partners" | "extras"
+  text: string
+}
+
+/** What Plus holds, as the dialog's card lists it (Figma T-04). */
+export const plusDialogPoints = (plans: Plans): PlusPoint[] => [
+  { id: "toppings", text: `${plans.plusToppingsPerMonth} topování každý měsíc v ceně` },
+  {
+    id: "promotions",
+    text: `${promotionsCount(plans.plusPromotionsPerMonth)} každý měsíc v ceně`,
+  },
+  { id: "membersOnly", text: "Akce skupiny jen pro členy" },
+  {
+    id: "partners",
+    text: `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka`,
+  },
+  {
+    id: "extras",
+    text: `Další topování za ${formatPrice(plans.prices.topping)}, promování za ${formatPrice(plans.prices.promotion)}`,
+  },
+]

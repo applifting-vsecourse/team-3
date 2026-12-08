@@ -31,7 +31,7 @@ Schéma vzniklo v rámci #47 (testovací data), protože bez něj nešla data na
 | `ParticipantRating` | `participant_rating` | Hodnocení účastníka organizátorem akce                                                                                                          | B-060, #180         | ne       |
 | `Report`            | `report`             | Nahlášení uživatele, akce, skupiny nebo hodnocení                                                                                               | B-061               | ne       |
 | `ModerationAction`  | `moderation_action`  | Zásah superadmina a jeho vrácení                                                                                                                | B-063               | ne       |
-| `Payment`           | `payment`            | Simulovaná platba kartou: měsíc tarifu Plus, jedno dokoupené topování nebo jedna propagace (#354, #104)                                         | B-070, #354         | ne       |
+| `Payment`           | `payment`            | Simulovaná platba kartou: měsíc nebo rok tarifu Plus, jedno topování nebo jedno promování (#354, #104)                                          | B-070, #354         | ne       |
 | `Subscription`      | `subscription`       | Tarif Plus: do kdy je zaplacený (`validUntil`, #354)                                                                                            | B-071, #354         | ne       |
 | `Topping`           | `topping`            | Jedno použité topování akce: z tarifu Plus (3 za měsíc), nebo dokoupené (enum `topping_source`, #69)                                            | B-073, #69          | ne       |
 | `EventPromotion`    | `event_promotion`    | Jedna propagace akce lidem se stejným zájmem v okolí: z tarifu Plus (1 za měsíc), nebo dokoupená; `notifiedAt`/`emailedAt` pro plánovač (#104)  | B-074, #104         | ne       |
@@ -338,7 +338,7 @@ erDiagram
     Payment {
         string id PK
         string userId FK
-        payment_type type "subscription / promotion (topování) / event_promotion (#104)"
+        payment_type type "subscription / subscription_year / promotion (topování) / event_promotion (#104)"
         string eventId FK "jen u topování a propagace"
         int amount "Kč"
         payment_status status "pending / confirmed, rejected se nepoužívá"
