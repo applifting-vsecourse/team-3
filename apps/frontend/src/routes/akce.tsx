@@ -45,11 +45,12 @@ import {
   pickSearch,
   toMapArea,
   toOblast,
+  WHOLE_COUNTRY,
   withPickFilters,
   withPicksOkoli,
   type EventsSearch,
+  type Okoli,
   type QuickPick,
-  type Radius,
 } from "@/features/events/lib/eventsSearch"
 import { pickOptionDescription } from "@/features/events/lib/quickPickCopy"
 
@@ -115,10 +116,15 @@ function EventsPage() {
   // Proběhlé (#61, Figma A-02h): the events that are over, newest first, with past cards and pins
   const isPast = search.termin === PAST_TERM
   const which = isPast ? "Proběhlé" : "Nadcházející"
-  const order = isPast ? ", od nejnovější" : ""
   // the range the list really covers (QA-14): an okolí, also the one a pick turns on by itself,
-  // reaches past the locality, so the line says so rather than „v lokalitě X“ alone
-  const reach = search.okoli && locality ? ` a okolí do ${search.okoli} km` : ""
+  // reaches past the locality, so the line says so rather than „v lokalitě X“ alone; all of
+  // Czechia from the locality (#327) is no okolí, the locality comes with the order
+  const isWholeCountry = search.okoli === WHOLE_COUNTRY
+  const where = !locality
+    ? ""
+    : isWholeCountry
+      ? "v celém Česku"
+      : `v lokalitě ${locality.name}${search.okoli ? ` a okolí do ${search.okoli} km` : ""}`
   // lowered sheet: what is below its edge is out of the Tab order
   const listInertAfter = isDesktop || isListExpanded ? undefined : panelSnap === "map" ? 0 : 1
 
@@ -151,7 +157,7 @@ function EventsPage() {
     void navigate({ search: pickSearch(pick, urlSearch, now), replace: true })
   }
   // a pick in the locality chip: remembered in this browser (#55), with its okolí (#57)
-  const pickLocality = (lokalita: string, okoli?: Radius) => {
+  const pickLocality = (lokalita: string, okoli?: Okoli) => {
     shownLocality.pick(lokalita)
     setSearch({ lokalita, okoli })
   }
@@ -177,6 +183,14 @@ function EventsPage() {
   // the order and the distances need the chosen locality's centre (#57)
   const center = catalog ? localityCenter(search, catalog) : undefined
   const sort = catalog ? effectiveSort(search, catalog) : "termin"
+  // the order the cards are in: all of Czechia from the locality (#327) says nearest first only
+  // when the sort is by distance, soonest first it says nothing; Proběhlé newest first
+  const order =
+    isWholeCountry && sort === "vzdalenost" && locality
+      ? `, nejbližší k lokalitě ${locality.name} první`
+      : isPast
+        ? ", od nejnovější"
+        : ""
   // with okolí, or ordered by distance: an order the cards don't explain looks random (review #279)
   const isDistanceShown = Boolean(center) && (search.okoli !== undefined || sort === "vzdalenost")
   // the quick picks (#250): „Podle tvých zájmů“ for a signed-in user, „Kousek od tebe“ with a
@@ -284,7 +298,7 @@ function EventsPage() {
                 ? `${which} akce v celém Česku${order}.`
                 : locality
                   ? // a guess says where it comes from (Figma A-02d, #299)
-                    `${which} akce v lokalitě ${locality.name}${reach}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
+                    `${which} akce ${where}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
                   : // the line keeps its place until the catalog names the locality
                     " "
           }${
