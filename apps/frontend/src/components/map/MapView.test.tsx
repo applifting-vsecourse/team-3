@@ -212,6 +212,32 @@ describe("MapView zoomed out (#306)", () => {
     expect(map.getZoom()).toBeGreaterThanOrEqual(before + 2)
     for (const { lat, lng } of region) expect(map.getBounds().contains([lat, lng])).toBe(true)
   })
+
+  it("with „Omezit pohyb“ it goes straight there, no flight (QA-A176)", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("reduce"),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    const region = [...praguePins, pin("hostivice", 50.081, 14.258)]
+    render(
+      <MapView
+        center={czechia}
+        pins={[...region, brno]}
+        isClustered
+        area={{ west: 12, south: 48.5, east: 19, north: 51 }}
+      />,
+    )
+    const map = lastMap()
+    const flyTo = vi.spyOn(map, "flyTo")
+    const before = map.getZoom()
+
+    fireEvent.click(screen.getByTitle("6 akcí – přiblížit"))
+
+    expect(flyTo).not.toHaveBeenCalled()
+    expect(map.getZoom()).toBeGreaterThanOrEqual(before + 2)
+    vi.unstubAllGlobals()
+  })
 })
 
 describe("clusterZoom (#306)", () => {
@@ -246,6 +272,14 @@ describe("viewKey: what a user's move belongs to (review #276)", () => {
     expect(viewKey({ ...view, pins: [pin("a"), { ...pin("b"), variant: "highlighted" }] })).toBe(
       viewKey(view),
     )
+  })
+
+  it("with a fitKey (the filters) more pins of the same search keep it, so the button stays (QA-A280)", () => {
+    const fitKey = "lokalita=praha-8"
+    expect(viewKey({ ...view, pins: [pin("a"), pin("b"), pin("c")], fitKey })).toBe(
+      viewKey({ ...view, fitKey }),
+    )
+    expect(viewKey({ ...view, fitKey: "lokalita=brno" })).not.toBe(viewKey({ ...view, fitKey }))
   })
 
   it("in a searched area is the area, not the pins it found", () => {

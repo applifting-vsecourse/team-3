@@ -4,6 +4,10 @@ import { EventNotificationEmail } from '@/core/email/templates/event-notificatio
 import { emailSettingsUrl } from '@/modules/notification/domain/email-preferences';
 import { composePromotionMessage } from '@/modules/notification/domain/messages';
 import {
+  sendPersonal,
+  unsubscribeSlotOf,
+} from '@/modules/notification/domain/unsubscribe';
+import {
   DuePromotion,
   promotionEmailKey,
   PromotionNotificationRepository,
@@ -112,6 +116,7 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
     const html = await renderEmail(EventNotificationEmail, {
       ...message.email,
       settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+      unsubscribeUrl: unsubscribeSlotOf('event-promoted'),
     });
     let isUnfinished = false;
     for (const recipient of recipients) {
@@ -138,7 +143,12 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
       }
       let accepted = false;
       try {
-        await this.email.sendEmail(recipient.email, message.subject, html);
+        await sendPersonal(
+          this.email,
+          { to: recipient.email, subject: message.subject, html: html },
+          { type: 'event-promoted', userId: recipient.id },
+          this.config,
+        );
         accepted = true;
         await this.repository.markSent(key, claim.claimToken, now());
       } catch {

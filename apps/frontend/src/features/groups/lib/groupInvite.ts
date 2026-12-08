@@ -14,7 +14,7 @@ export const groupInvitePath = (code: string): string =>
 
 /** Why a group's invite leads nowhere: replaced, revoked, expired, or the group is gone. */
 export const GROUP_INVITE_INVALID =
-  "Pozvánka vypršela, už se přes ni přidal plný počet lidí, nebo ji správce zneplatnil či nahradil novou. Popros správce skupiny o aktuální pozvánku."
+  "Pozvánka vypršela, už se přes ni přidal plný počet lidí, správce ji zneplatnil nebo poslal novou, anebo ten, kdo ji vytvořil, už skupinu nespravuje. Popros správce skupiny o aktuální pozvánku."
 
 /** „Platí do 19. 12.“ — the day the link stops working, in Prague time. */
 export const inviteValidUntil = (expiresAt: Date): string =>

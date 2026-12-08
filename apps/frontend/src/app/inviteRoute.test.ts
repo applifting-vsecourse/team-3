@@ -123,10 +123,10 @@ describe("the invite link /pozvanka/:code (#406, #554)", () => {
     await expect(leadsTo(CODE, user(), null)).resolves.toBe("stays")
   })
 
-  it("signed in, the lookup failed: on to the events", async () => {
+  it("signed in, the lookup failed: stays on the link to try again (QA-A217)", async () => {
     vi.mocked(api.get).mockReturnValue({
       json: () => Promise.reject(new Error("offline")),
     } as never)
-    await expect(leadsTo(CODE, user())).resolves.toMatchObject({ to: "/akce" })
+    await expect(leadsTo(CODE, user())).resolves.toBe("stays")
   })
 })

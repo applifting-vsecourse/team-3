@@ -99,7 +99,7 @@ describe("„Pozvat do skupiny“ in the group's management (#352)", () => {
 
     expect(trigger).toHaveAttribute("aria-expanded", "true")
     expect(screen.getByRole("button", { name: /Sdílet stránku skupiny/ })).toHaveTextContent(
-      "Pozvaný požádá o členství a ty ho schválíš.",
+      "Kdo stránku otevře, požádá o členství a ty žádost schválíš.",
     )
     expect(screen.getByRole("button", { name: /Odkaz bez schvalování/ })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /Osobní pozvánka e-mailem/ })).toBeInTheDocument()
@@ -108,7 +108,7 @@ describe("„Pozvat do skupiny“ in the group's management (#352)", () => {
   it("a public group: whoever opens the page joins by themselves", () => {
     show({}, { group: group({ type: "public" }) })
     expect(screen.getByRole("button", { name: /Sdílet stránku skupiny/ })).toHaveTextContent(
-      "Pozvaný se přidá sám.",
+      "Kdo stránku otevře, přidá se sám.",
     )
   })
 

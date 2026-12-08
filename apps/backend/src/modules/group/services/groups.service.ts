@@ -439,7 +439,12 @@ export class GroupsService {
     }
     for (const eventId of freed) {
       this.scheduleSafely(
-        { type: 'participant-left', eventId, participantId: userId },
+        {
+          type: 'participant-left',
+          eventId,
+          participantId: userId,
+          reason: 'removed',
+        },
         eventId,
       );
       this.scheduleSafely({ type: 'place-freed', eventId }, eventId);

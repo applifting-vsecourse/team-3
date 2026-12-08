@@ -150,6 +150,7 @@ export function GroupMembershipAction({
     return (
       <div className="flex flex-wrap items-center gap-2 md:flex-col md:items-stretch">
         <LeaveGroupButton
+          isRecruitingPaused={group.recruitingPaused === true}
           isPending={leave.isPending}
           onConfirm={() => leave.mutate(undefined, { onError: showError })}
         />
@@ -373,7 +374,16 @@ function WithdrawRequestButton({
  * request is. The dialog says what leaving takes with it, the places on the group's members-only
  * events (#266) — the sentence the bar used to carry under the button.
  */
-function LeaveGroupButton({ isPending, onConfirm }: { isPending: boolean; onConfirm: () => void }) {
+function LeaveGroupButton({
+  isPending,
+  isRecruitingPaused,
+  onConfirm,
+}: {
+  isPending: boolean
+  /** Paused (#606): whoever leaves can't come back until it recruits again (QA-A099). */
+  isRecruitingPaused: boolean
+  onConfirm: () => void
+}) {
   const [isOpen, setIsOpen] = useState(false)
   return (
     <Dialog
@@ -400,6 +410,9 @@ function LeaveGroupButton({ isPending, onConfirm }: { isPending: boolean; onConf
           <DialogDescription>
             Odchodem se odhlásíš i z nadcházejících akcí skupiny jen pro členy a zruší se tvoje
             čekající žádosti na ně.
+            {isRecruitingPaused
+              ? " Skupina teď nenabírá, takže se vrátíš jen na pozvánku od správce, nebo až nábor zase otevře."
+              : null}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

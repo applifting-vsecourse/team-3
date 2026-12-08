@@ -15,6 +15,7 @@ import "leaflet/dist/leaflet.css"
 import "./map.css"
 
 import { Button } from "@/components/ui/button"
+import { REDUCED_MOTION_QUERY } from "@/hooks/useMediaQuery"
 import { cn } from "@/lib/utils"
 
 import { CLUSTER_SIZE, clusterHtml, PIN_BOX, pinHtml, type PinVariant } from "./mapPin"
@@ -41,6 +42,12 @@ export type MapArea = { west: number; south: number; east: number; north: number
 
 type MapViewProps = {
   pins: MapPinData[]
+  /**
+   * What the view fits to (QA-A280): the page's filters, so more pins of the same search
+   * („Načíst další“, a refetch on returning to the tab) leave a map the user moved where it is.
+   * Without it, the set of pins.
+   */
+  fitKey?: string
   /** Pin to raise and label, e.g. the event card under the mouse. */
   highlightedId?: string
   /** The tapped pin (#56): bigger, labelled, never in a cluster; its preview is the page's. */
@@ -87,14 +94,16 @@ export function viewKey({
   area,
   pins,
   center,
+  fitKey,
 }: {
   area?: MapArea
   pins: MapPinData[]
   center: MapCenter
+  fitKey?: string
 }): string {
   if (area) return `area:${Object.values(area).join(",")}`
   // FitToPins refits on a new centre too, even with the same pins
-  return `pins:${pinsKey(pins)}@${center.lat},${center.lng},${center.zoom ?? ""}`
+  return `pins:${fitKey ?? pinsKey(pins)}@${center.lat},${center.lng},${center.zoom ?? ""}`
 }
 
 const pinsKey = (pins: { id: string }[]) => pins.map((pin) => pin.id).join(",")
@@ -123,6 +132,7 @@ const FIT_MAX_ZOOM = 14
  */
 export function MapView({
   pins,
+  fitKey,
   highlightedId,
   selectedId,
   center,
@@ -139,7 +149,7 @@ export function MapView({
 }: MapViewProps) {
   // the move belongs to the view it followed: a new search, or the map fitting itself to
   // another set of pins (another filter), puts the button away (review #276)
-  const shownKey = viewKey({ area, pins, center })
+  const shownKey = viewKey({ area, pins, center, fitKey })
   const [moved, setMoved] = useState<{ area: MapArea; after: string }>()
   const movedArea = moved?.after === shownKey ? moved.area : undefined
 
@@ -186,6 +196,7 @@ export function MapView({
           <FitToPins
             pins={pins}
             center={center}
+            fitKey={fitKey}
           />
         )}
         {onMapClick || onAreaSearch ? (
@@ -310,7 +321,14 @@ function zoomToCluster(map: LeafletMap, clusters: PinClusters, clusterId: number
   const bounds = latLngBounds([south, west], [north, east])
   // the same margin as fitting the pins: 48 px on each side
   const fitZoom = map.getBoundsZoom(bounds, false, point(96, 96))
-  map.flyTo(bounds.getCenter(), clusterZoom(fitZoom, clusters.expansionZoom(clusterId)))
+  const center = bounds.getCenter()
+  const zoom = clusterZoom(fitZoom, clusters.expansionZoom(clusterId))
+  // „Omezit pohyb“: straight there, no flight out and in across zoom levels (QA-A176)
+  if (window.matchMedia?.(REDUCED_MOTION_QUERY).matches) {
+    map.setView(center, zoom, { animate: false })
+  } else {
+    map.flyTo(center, zoom)
+  }
 }
 
 type PinProps = {
@@ -481,9 +499,17 @@ function FitToArea({ area }: { area: MapArea }) {
  * Fits the view to the pins when the set of pins changes (another filter),
  * not on every render — so opening the list panel keeps the map where it is.
  */
-function FitToPins({ pins, center }: { pins: MapPinData[]; center: MapCenter }) {
+function FitToPins({
+  pins,
+  center,
+  fitKey,
+}: {
+  pins: MapPinData[]
+  center: MapCenter
+  fitKey?: string
+}) {
   const map = useMap()
-  const key = pinsKey(pins)
+  const key = fitKey ?? pinsKey(pins)
 
   useEffect(() => {
     if (pins.length === 0) {

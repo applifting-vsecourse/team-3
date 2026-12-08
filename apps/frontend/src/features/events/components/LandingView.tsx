@@ -1,12 +1,15 @@
 import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, type LinkProps } from "@tanstack/react-router"
+import { RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { HomeSection } from "@/components/HomeSection/HomeSection"
 import { LegalLinks } from "@/components/LegalLinks/LegalLinks"
 import { BandButton } from "@/components/PageBand/BandButton"
 import { PageBand } from "@/components/PageBand/PageBand"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { LocalityState } from "@/hooks/useLocality"
 import { localitiesQueryOptions } from "@/lib/catalog/catalogQueryOptions"
@@ -220,7 +223,29 @@ export function LandingView({
           ) : homeQuery.isError ? (
             isVisitor ? (
               <HowItWorks />
-            ) : null
+            ) : (
+              // signed in, the picks are the page: say they failed, with a retry, and keep
+              // „Tvoje nejbližší akce“ and „Parťáci v okolí“, which have their own queries
+              // (QA-A223), in the order of `Sections`
+              <>
+                {nextEventsSection}
+                <Alert variant="destructive">
+                  <AlertTitle>Akce pro tebe se nepodařilo načíst</AlertTitle>
+                  <AlertDescription className="flex items-center justify-between gap-3">
+                    <span>Zkontroluj připojení a zkus to znovu.</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void homeQuery.refetch()}
+                    >
+                      <RefreshCw className="size-4" />
+                      Zkusit znovu
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+                {partnersSection}
+              </>
+            )
           ) : (
             <SectionSkeleton />
           )}
@@ -251,8 +276,10 @@ function Panel({ home, isSignedIn, localities, now }: SectionsContext & { isSign
   return (
     <EmptyMissingOnePanel
       hasOtherEvents={home.sections.some((section) => "events" in section)}
-      // the locality has nothing to join (isWidened): there may be events, just none to join
-      isNothingToJoin={home.isWidened}
+      // the locality has nothing to join (isWidened): there may be events, just none to join;
+      // all of Czechia isn't widened, its own events and full ones still count (QA-A224)
+      isNothingToJoin={home.isWidened || (home.locality === null && home.hasLocalityEvents)}
+      isWholeCountry={home.locality === null}
       isSignedIn={isSignedIn}
       eventsSearch={listSearch(home, localities)}
     />

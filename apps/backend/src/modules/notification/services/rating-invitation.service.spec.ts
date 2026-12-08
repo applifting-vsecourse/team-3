@@ -22,6 +22,8 @@ const setup = (): {
   const email = mockDeep<EmailService>();
   const service = new RatingInvitationService(repository, email, {
     frontendUrl: 'https://hobbyhub.test',
+    backendUrl: 'https://hobbyhub.test',
+    betterAuthSecret: 'test-secret',
   } as Config);
   repository.getActivationTime.mockResolvedValue(
     new Date('2026-11-16T00:00:00Z'),
@@ -125,6 +127,8 @@ describe('scheduled rating invitation delivery', () => {
     });
     const other = new RatingInvitationService(repository, email, {
       frontendUrl: 'https://hobbyhub.test',
+      backendUrl: 'https://hobbyhub.test',
+      betterAuthSecret: 'test-secret',
     } as Config);
     await Promise.all([service.run(), other.run()]);
     await other.run();

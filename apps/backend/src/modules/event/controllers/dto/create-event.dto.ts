@@ -279,4 +279,14 @@ export class CreateEventDto extends EventPracticalInfoDto {
   @IsOptional()
   @IsIn(GROUP_EVENT_VISIBILITIES)
   visibility?: (typeof GROUP_EVENT_VISIBILITIES)[number];
+
+  @ApiPropertyOptional({
+    description:
+      '„Dát vědět lidem z minula“ (QA-A062): a past event the user runs, whose participants hear of this one (upozornění and e-mail). Only from „Zopakovat akci“',
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  notifyPastOf?: string;
 }

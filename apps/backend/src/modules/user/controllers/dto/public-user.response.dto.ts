@@ -126,6 +126,12 @@ export class PublicUserResponseDto
       'Kam jde (#307), for a friend only: at most 3 nearest events that are not over, where the person has an approved place or which they organize, only public ones and members-only ones of a group the viewer is a member of. Null for anyone who is not a friend.',
   })
   upcomingEvents!: PublicEventResponseDto[] | null;
+  @ApiProperty({
+    type: [PublicEventResponseDto],
+    description:
+      'Pořádá (QA-A013), for everyone: at most 3 nearest upcoming public events the person organizes; never members-only or link-only, nor of a group that blocked the viewer.',
+  })
+  organizingEvents!: PublicEventResponseDto[];
 
   static fromView({ close, ...view }: PublicUserView): PublicUserResponseDto {
     return {
@@ -135,6 +141,9 @@ export class PublicUserResponseDto
         view.upcomingEvents?.map((event) =>
           PublicEventResponseDto.fromDomain(event, close),
         ) ?? null,
+      organizingEvents: view.organizingEvents.map((event) =>
+        PublicEventResponseDto.fromDomain(event, close),
+      ),
     };
   }
 }

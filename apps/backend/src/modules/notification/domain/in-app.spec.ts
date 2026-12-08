@@ -65,6 +65,17 @@ describe('composeEventInApp', () => {
       'participant_left',
       'Jana Nováková už na akci „Deskovky ve středu“ nejde.',
     ],
+    // QA-A077: the group's admins took the place, they didn't leave
+    [
+      {
+        type: 'participant-left',
+        eventId: 'e1',
+        participantId: 'u2',
+        reason: 'removed',
+      },
+      'participant_left',
+      'Jana Nováková: přihlášku na akci „Deskovky ve středu“ odebrala správa skupiny.',
+    ],
     [
       { type: 'participant-removed', eventId: 'e1', participantId: 'u2' },
       'participant_removed',
@@ -143,6 +154,24 @@ describe('composeEventInApp', () => {
       text,
       ...(named ? { actorId: 'u2' } : {}),
     });
+  });
+
+  it('the next event to who went last time names who organizes it (QA-A062)', () => {
+    const message = composeEventInApp(
+      { type: 'event-repeated', eventId: 'e1', fromEventId: 'e0' },
+      event,
+      jana,
+    );
+
+    expect(message).toMatchObject({
+      type: 'event_repeated',
+      targetType: 'event',
+      targetId: 'e1',
+    });
+    expect(message.text).toMatch(
+      /^Jana .* pořádá další termín akce „Deskovky ve středu“, .+\. Minule to bylo i s tebou\.$/,
+    );
+    expect(notificationPath('event_repeated', 'e1')).toBe('/akce/e1');
   });
 
   it('is the first line of the matching e-mail, so the two read as one', () => {

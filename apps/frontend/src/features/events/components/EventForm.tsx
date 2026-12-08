@@ -115,10 +115,14 @@ const offAppCountField = z
 const offAppNumber = (value: string): number | null =>
   value.trim() === "" ? 0 : /^\d+$/.test(value.trim()) ? Number(value) : null
 
+/** What the organizer can do when the people in don't fit a lower maximum (QA-A269). */
+const MAX_FLOOR_NEXT_STEP = "Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce."
+
 /**
  * Why the maximum can't go lower (#41, #556), the API's words: the approved alone, or everyone
  * who goes with how many from the app and how many outside it.
  */
+
 const maxFloorMessage = (approvedCount: number, offAppCount: number): string =>
   offAppCount === 0
     ? `Maximum nejde snížit pod počet přihlášených (${approvedCount})`
@@ -268,7 +272,8 @@ const buildSchema = (
       context.addIssue({
         code: "custom",
         path: ["maxParticipants"],
-        message: maxFloorMessage(approvedCount, offApp),
+        // and what to do instead, as the API says it (QA-A269)
+        message: `${maxFloorMessage(approvedCount, offApp)}. ${MAX_FLOOR_NEXT_STEP}`,
       })
     })
 
@@ -398,6 +403,8 @@ type EventFormProps = {
    * (QA-A289), and says where to turn them on.
    */
   hasRequestEmailsOff?: boolean
+  /** What the page adds just above „Zveřejnit akci“, e.g. „Dát vědět lidem z minula“ (QA-A062). */
+  beforeSubmit?: ReactNode
   /** A new members-only event needs Plus (#354): the option says so and leads to the plans. */
   isMembersOnlyLocked?: boolean
   /**
@@ -407,6 +414,11 @@ type EventFormProps = {
   membersOnlyPlus?: ReactNode
   isSubmitting: boolean
   errorMessage?: string | null
+  /**
+   * The last save's refused image (`imageError`), the rest saved: shown at the image field
+   * until another is picked, not only in a toast (QA-A196). A new object for each save.
+   */
+  imageRefusal?: { imageError: string } | null
   /** Whether something typed isn't saved yet, for the page's useConfirmLeave (QA-A038). */
   onDirtyChange?: (isDirty: boolean) => void
   /** `image`: what to do with the event's own image after saving it (#77). */
@@ -430,10 +442,12 @@ export function EventForm({
   initialMapCenter,
   initialImageSrc,
   hasRequestEmailsOff = false,
+  beforeSubmit,
   isMembersOnlyLocked = false,
   membersOnlyPlus,
   isSubmitting,
   errorMessage,
+  imageRefusal,
   onDirtyChange,
   onSubmit,
   offer,
@@ -513,8 +527,15 @@ export function EventForm({
   }, [isDirty, onDirtyChange])
 
   const formRef = useRevealFormErrors(form, errorMessage)
+  useEffect(() => {
+    if (imageRefusal) {
+      form.setError("image", { message: imageRefusal.imageError }, { shouldFocus: true })
+    }
+  }, [form, imageRefusal])
   // the page's request, or its own work before it (a copied photo's download, PO-11): one submit
   const isBusy = isSubmitting || form.formState.isSubmitting
+  // a picked photo still being made ready: saving now would leave it out (review #704)
+  const [isPreparingImage, setIsPreparingImage] = useState(false)
 
   const finishTime = (name: "start" | "end") => {
     const raw = form.getValues(name)
@@ -541,10 +562,11 @@ export function EventForm({
   })
   const endHint = nextDayEndHint(watchedDay, watchedStart, watchedEnd)
   const priceKind = useWatch({ control: form.control, name: "priceKind" })
-  // what the API tells the participants of (#177, #543): the time, the place, the price
+  // what the API tells the participants of (#177, #543): the time, the place, the price — the
+  // locality alone too, the API takes it for a new place (`summarizeChange`)
   const { dirtyFields } = form.formState
   const isNewsForParticipants = (
-    ["day", "start", "end", "address", "place", "priceKind", "price"] as const
+    ["day", "start", "end", "address", "place", "localityId", "priceKind", "price"] as const
   ).some((name) => dirtyFields[name] === true || typeof dirtyFields[name] === "object")
   // a members-only event never shows in the lists a topping lifts (review #599)
   const visibility = useWatch({ control: form.control, name: "visibility" })
@@ -917,7 +939,8 @@ export function EventForm({
                 )}
               />
               <p className="text-sm text-muted-foreground">
-                {isEdit
+                {/* the floor only where there is one: nobody in yet, the creation's words (QA-A107) */}
+                {isEdit && approvedCount + (offAppNumber(watchedOffApp) ?? initialOffAppCount) > 0
                   ? `${maxFloorMessage(approvedCount, offAppNumber(watchedOffApp) ?? initialOffAppCount)}. Bez maxima se může přihlásit kdokoli.`
                   : "U akce se ukáže „Chybí ještě X“. Maximum je nepovinné: po jeho naplnění se přihlašování zavře, bez něj se může přihlásit kdokoli. Organizátor se do počtu počítá, jen když se na akci sám přihlásí."}
               </p>
@@ -1069,13 +1092,14 @@ export function EventForm({
                         form.clearErrors("image")
                       }}
                       onRefuse={(message) => form.setError("image", { message })}
+                      onPreparingChange={setIsPreparingImage}
                       addLabel="Přidat plakát nebo fotku"
                       labelId={imageLabelId}
                     />
                   </FormControl>
                   <FormDescription>
-                    Nepovinné. JPEG, PNG nebo WebP, nejvýš 5 MB. Bez vlastního obrázku se u akce
-                    ukáže fotka aktivity.
+                    Nepovinné. JPEG, PNG nebo WebP, velký obrázek zmenšíme. Bez vlastního obrázku se
+                    u akce ukáže fotka aktivity.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -1399,12 +1423,13 @@ export function EventForm({
             Přihlášení ({approvedCount}) dostanou o změně upozornění.
           </p>
         ) : null}
+        {beforeSubmit}
         <Button
           type="submit"
           size="lg"
           // D-01d: as wide as its label on desktop
           className="h-11 w-full md:w-auto md:self-start"
-          disabled={isBusy}
+          disabled={isBusy || isPreparingImage}
         >
           {isBusy ? <Loader2 className="size-4 animate-spin" /> : null}
           {isEdit ? "Uložit změny" : "Zveřejnit akci"}

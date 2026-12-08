@@ -821,7 +821,12 @@ describe('GroupsService', () => {
           userId: 'u-jakub',
           outcome: 'removed',
         },
-        { type: 'participant-left', eventId: 'e1', participantId: 'u-jakub' },
+        {
+          type: 'participant-left',
+          eventId: 'e1',
+          participantId: 'u-jakub',
+          reason: 'removed',
+        },
         { type: 'place-freed', eventId: 'e1' },
       ]);
     });

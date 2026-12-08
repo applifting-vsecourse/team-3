@@ -76,8 +76,8 @@ export function GroupInviteMenu({ group, isRow = false }: { group: GroupDetail; 
               label="Sdílet stránku skupiny"
               description={
                 group.type === "closed"
-                  ? "Pozvaný požádá o členství a ty ho schválíš."
-                  : "Pozvaný se přidá sám."
+                  ? "Kdo stránku otevře, požádá o členství a ty žádost schválíš."
+                  : "Kdo stránku otevře, přidá se sám."
               }
               onSelect={() =>
                 void shareLink({

@@ -106,7 +106,10 @@ export function ratingInvitations(
   // Only the event's creator rates participants, also for a group event.
   if (
     deliverable(event.organizer) &&
-    others.some(({ rating }) => rating === null)
+    // a deleted account is nobody to rate (QA-A170)
+    others.some(
+      ({ user, rating }) => rating === null && user.deletedAt === null,
+    )
   ) {
     invitations.push({
       role: 'organizer',

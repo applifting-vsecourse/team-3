@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 
+import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { PAGE } from "@/lib/pageLayout"
@@ -49,7 +50,17 @@ function AdminRoute() {
             hasCornerMotif={false}
           />
           <div className={PAGE}>
-            <p className="text-muted-foreground">Sem má přístup jen správce HobbyHubu.</p>
+            {/* with a next step (DESIGN.md › Copy, QA-A121) */}
+            <p className="text-muted-foreground">
+              Sem má přístup jen správce HobbyHubu.{" "}
+              <Link
+                to={ROUTES.events}
+                className="text-foreground underline underline-offset-4"
+              >
+                Pokračuj na akce
+              </Link>
+              .
+            </p>
           </div>
         </>
       )}

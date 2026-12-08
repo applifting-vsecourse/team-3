@@ -23,6 +23,7 @@ const KNOWN_TYPES = [
   'friend-request',
   'friend-accepted',
   'friend-invite-joined',
+  'event-repeated',
 ];
 
 describe('which switch decides an e-mail (PO-13)', () => {
@@ -47,6 +48,8 @@ describe('which switch decides an e-mail (PO-13)', () => {
     ['friend-invite-joined', 'emailRequests'],
     ['event-message', 'emailMessages'],
     ['group-announcement', 'emailMessages'],
+    // QA-A062: the organizer's word about the next event
+    ['event-repeated', 'emailMessages'],
     // #104: its own switch, „Promované akce v okolí“ isn't news of an event I go to
     ['event-promoted', 'emailRecommendations'],
   ])('%s → %s', (type, group) => {

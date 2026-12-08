@@ -174,6 +174,27 @@ describe("the organizer's part of the detail (#557)", () => {
     expect(screen.getByRole("button", { name: /Napsat účastníkům/ })).toBeInTheDocument()
   })
 
+  it("today's messages used up: writing isn't the next step, sharing is (QA-A181)", async () => {
+    get.mockImplementation(((path: string) => {
+      if (path === "events/e1/participants") {
+        return asJson({
+          requests: [],
+          participants: [{ id: "u2", nickname: "Jana Svobodová", fullName: null }],
+        })
+      }
+      if (path.startsWith("events/e1/messages")) {
+        return asJson({ messages: [], total: 0, remainingToday: 0 })
+      }
+      throw new Error(`unexpected ${path}`)
+    }) as never)
+    await renderParts(anEventDetail({ canManage: true, maxParticipants: 8 }))
+
+    expect(
+      await screen.findByText("Akce se koná a místa ještě jsou. Pošli odkaz dál."),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Napsat účastníkům/ })).toBeNull()
+  })
+
   it("cancelled: who was coming, read-only — no step, no requests", async () => {
     answer({ participants: [{ id: "u2", nickname: "Jana Svobodová", fullName: null }] })
     await renderParts(

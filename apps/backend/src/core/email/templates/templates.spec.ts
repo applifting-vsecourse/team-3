@@ -135,6 +135,24 @@ describe('the shared layout (B-040)', () => {
       expect(mail).not.toContain('/profil/nastaveni');
     }
   });
+
+  it('links „Odhlásit tyhle e-maily“ where the service gives the slot (QA-A059)', async () => {
+    const slot = 'https://odhlaseni.invalid/hobbyhub';
+    const mail = await markup(
+      EventNotificationEmail,
+      notification({
+        unsubscribeUrl: slot,
+        settingsUrl: 'https://hobbyhub.example/profil/nastaveni',
+      }),
+    );
+
+    expect(mail).toContain('Odhlásit tyhle e-maily');
+    // the slot survives rendering as it is, so each recipient's link can replace it
+    expect(mail).toContain(`href="${slot}"`);
+    expect(await markup(EventNotificationEmail, notification())).not.toContain(
+      'Odhlásit tyhle e-maily',
+    );
+  });
 });
 
 const notification = (

@@ -14,6 +14,7 @@ const response = {
   eventSummary: { average: null, count: 0 },
   participantRatings: [],
   organizedEvents: [],
+  organizingEvents: [],
   bio: null,
   photoKey: null,
   pastEvents: null,

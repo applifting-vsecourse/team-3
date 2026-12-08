@@ -180,6 +180,13 @@ describe('full name, split and nicknames (#346)', () => {
     expect(defaultNickname('ř'.repeat(40))).toBe('ř'.repeat(30));
   });
 
+  it('a one-letter first name gets the initial or a dot, so it passes the rule (QA-A082)', () => {
+    expect(defaultNickname('J', 'nováková')).toBe('J N.');
+    expect(defaultNickname('J')).toBe('J.');
+    expect(nicknameProblem(defaultNickname('J'))).toBeNull();
+    expect(nicknameProblem(defaultNickname('J', 'Nová'))).toBeNull();
+  });
+
   it('makes all of them from a name for sign-ups made on the server', () => {
     expect(signUpNames('Petra Nováková')).toEqual({
       name: 'Petra Nováková',

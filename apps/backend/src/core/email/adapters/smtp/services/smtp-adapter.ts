@@ -23,7 +23,7 @@ export class SMTPAdapter extends EmailSender {
   protected async sendContent(
     to: string,
     subject: string,
-    { html, text }: EmailContent,
+    { html, text, headers }: EmailContent,
   ): Promise<void> {
     await this.transporter.sendMail({
       from: this.config.from?.trim() || this.config.user,
@@ -31,6 +31,7 @@ export class SMTPAdapter extends EmailSender {
       subject,
       html,
       text,
+      ...(headers ? { headers } : {}),
     });
   }
 }

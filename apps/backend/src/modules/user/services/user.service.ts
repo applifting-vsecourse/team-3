@@ -25,6 +25,8 @@ export type PublicUserView = PublicUserProfile &
     friendship: FriendshipState | null;
     /** „Kam jde“, for a friend only; null for anyone else. */
     upcomingEvents: PublicEvent[] | null;
+    /** „Pořádá“ (QA-A013): upcoming public events they organize, for everyone. */
+    organizingEvents: PublicEvent[];
     /** #346: whose full name the viewer sees, for the organizers of Kam jde; not in the API. */
     close: ReadonlySet<string>;
   };
@@ -67,7 +69,7 @@ export class UserService {
       ? new Set([...closeToViewer, user.id])
       : closeToViewer;
     // „Kam jde“ is asked for only once friendship is known: nobody else's query sees the events
-    const [upcomingEvents, attended] = await Promise.all([
+    const [upcomingEvents, attended, organizingEvents] = await Promise.all([
       viewerId && friendship === 'friends'
         ? this.repository.friendUpcomingEvents(userId, viewerId, now)
         : null,
@@ -75,6 +77,7 @@ export class UserService {
       canSee(user.pastEventsVisibility, viewer)
         ? this.repository.attendedEvents(userId, now, viewerId)
         : null,
+      this.repository.organizingEvents(userId, viewerId, now),
     ]);
     const profile = publicProfile(
       user,
@@ -105,9 +108,14 @@ export class UserService {
       ...visibleDetails(user, viewer, attended, now),
       friendship,
       upcomingEvents,
+      organizingEvents,
       close: await this.personNames.closeTo(
         viewerId,
-        peopleIds((upcomingEvents ?? []).map((event) => event.organizer)),
+        peopleIds(
+          [...(upcomingEvents ?? []), ...organizingEvents].map(
+            (event) => event.organizer,
+          ),
+        ),
       ),
     };
   }

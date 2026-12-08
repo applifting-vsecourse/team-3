@@ -23,6 +23,7 @@ const profile = (changes: Partial<PublicProfile> = {}): PublicProfile => ({
   eventSummary: empty,
   participantRatings: [],
   organizedEvents: [],
+  organizingEvents: [],
   bio: null,
   photoKey: null,
   pastEvents: null,
@@ -527,5 +528,50 @@ describe("„Nahlásit“ under a participant's rating (#67)", () => {
     const section = screen.getByRole("region", { name: "Jako účastník" })
     const [item] = within(section).getAllByRole("listitem")
     expect(within(item!).getByRole("button", { name: "Nahlásit pr1" })).toBeInTheDocument()
+  })
+})
+
+describe("Pořádá on the public profile (QA-A013)", () => {
+  // in the Akce tab, under Kam jde (N46)
+  const show = async (changes: Partial<PublicProfile>) => {
+    await renderWithRouter(
+      <PublicProfileView
+        profile={profile(changes)}
+        onRetry={vi.fn()}
+        renderOrganizedEvent={card}
+        renderUpcomingEvent={upcomingCard}
+      />,
+    )
+    await openTab("Akce")
+  }
+
+  it("a visitor sees the upcoming public events the person organizes", async () => {
+    await show({ organizingEvents: [anUpcomingEvent("e1", "Ranní plavání")] })
+
+    const section = screen.getByRole("region", { name: "Pořádá" })
+    expect(within(section).getByRole("link", { name: "Ranní plavání" })).toHaveAttribute(
+      "href",
+      "/akce/e1",
+    )
+  })
+
+  it("nothing organized, no section", async () => {
+    await show({})
+
+    expect(screen.queryByRole("region", { name: "Pořádá" })).not.toBeInTheDocument()
+  })
+
+  it("a friend doesn't get an event twice: what is in Kam jde stays out of Pořádá", async () => {
+    const swim = anUpcomingEvent("e1", "Ranní plavání")
+    await show({
+      friendship: "friends",
+      upcomingEvents: [swim],
+      organizingEvents: [swim, anUpcomingEvent("e2", "Večerní běh")],
+    })
+
+    const section = screen.getByRole("region", { name: "Pořádá" })
+    expect(Array.from(section.querySelectorAll("li"), (item) => item.textContent)).toEqual([
+      "Večerní běh",
+    ])
   })
 })

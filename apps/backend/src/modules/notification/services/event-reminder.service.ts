@@ -14,6 +14,10 @@ import {
   eventReminders,
   ReminderEvent,
 } from '@/modules/notification/domain/event-reminder';
+import {
+  sendPersonal,
+  unsubscribeSlotOf,
+} from '@/modules/notification/domain/unsubscribe';
 import { EventReminderRepository } from '@/modules/notification/repositories/event-reminder.repository';
 import { Config } from '@/shared/config/config.service';
 import {
@@ -137,11 +141,22 @@ export class EventReminderService implements OnApplicationBootstrap {
                 this.config.frontendUrl,
                 this.config.premiumEnabled,
               );
+      // the switch „Připomínky akcí“ decides every reminder (PO-13)
+      const emailType =
+        current.kind === 'participant'
+          ? 'event-reminder-participant'
+          : 'event-reminder-organizer';
       const html = await renderEmail(EventNotificationEmail, {
         ...message.email,
         settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+        unsubscribeUrl: unsubscribeSlotOf(emailType),
       });
-      await this.email.sendEmail(current.email, message.subject, html);
+      await sendPersonal(
+        this.email,
+        { to: current.email, subject: message.subject, html: html },
+        { type: emailType, userId: reminder.userId },
+        this.config,
+      );
       accepted = true;
       await this.repository.markSent(key, claimToken, new Date());
     } catch {

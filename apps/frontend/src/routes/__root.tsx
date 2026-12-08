@@ -7,6 +7,7 @@ import { ROUTES } from "@/app/routes"
 import { BottomNav } from "@/components/BottomNav/BottomNav"
 import { OfflineBanner } from "@/components/OfflineBanner/OfflineBanner"
 import { RouteAnnouncer } from "@/components/RouteAnnouncer/RouteAnnouncer"
+import { SkipLink } from "@/components/SkipLink/SkipLink"
 import { useToastClearance } from "@/components/Toast/useToastClearance"
 import { Toaster } from "@/components/ui/sonner"
 
@@ -48,6 +49,8 @@ function RootComponent() {
 
   return (
     <>
+      {/* the first Tab stop on every page, past the header to the content (QA-A069) */}
+      <SkipLink />
       {/* Pages fill the viewport (main is flex-1); bottom padding keeps content
           clear of the fixed mobile navigation. */}
       <div className="flex min-h-svh flex-col pb-16 md:pb-0">

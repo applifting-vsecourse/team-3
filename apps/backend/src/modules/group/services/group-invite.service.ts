@@ -21,7 +21,10 @@ import {
   type GroupInviteKind,
 } from '@/modules/group/domain/invite';
 import { composeGroupInviteEmail } from '@/modules/group/domain/invite-email';
-import { groupInvitePreviewHtml } from '@/modules/group/domain/invite-preview';
+import {
+  groupInvitePreviewHtml,
+  groupPagePreviewHtml,
+} from '@/modules/group/domain/invite-preview';
 import {
   GroupInviteRepository,
   type PendingEmailInvite,
@@ -299,6 +302,16 @@ export class GroupInviteService {
     };
   }
 
+  /** The link preview of the group's page `/skupiny/:id` (QA-A018); only an active group. */
+  async pagePreview(id: string): Promise<string> {
+    const group = await this.groupsService.getGroup(id).catch(() => null);
+    return groupPagePreviewHtml({
+      id,
+      group: group?.status === 'active' ? group : null,
+      frontendUrl: this.config.frontendUrl,
+    });
+  }
+
   /**
    * The link preview's page for crawlers (#352, as #475): the group's public facts, or the
    * generic page for any code that leads nowhere — never answering differently from `lookup`.
@@ -311,6 +324,7 @@ export class GroupInviteService {
     return groupInvitePreviewHtml({
       code,
       group,
+      kind: invite?.kind,
       frontendUrl: this.config.frontendUrl,
     });
   }

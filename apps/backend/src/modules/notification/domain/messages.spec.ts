@@ -42,6 +42,28 @@ const textOf = (message: ReturnType<typeof composeMessage>): string =>
     message.email.quote?.text ?? '',
   ].join('\n');
 
+describe('the next event to who went last time (QA-A062)', () => {
+  it('says who organizes it, when and where, and why the e-mail came', () => {
+    const message = composeMessage(
+      { type: 'event-repeated', eventId: 'e1', fromEventId: 'e0' },
+      context(),
+    );
+
+    expect(message.subject).toBe('Další termín: Deskovky ve středu');
+    expect(message.email.paragraphs[0]).toBe(
+      'Jana Nováková pořádá další termín akce „Deskovky ve středu“. Dáváme ti vědět, protože minule to bylo i s tebou.',
+    );
+    expect(message.email.details.map(({ label }) => label)).toEqual([
+      'Termín',
+      'Místo',
+    ]);
+    expect(message.email.action).toEqual({
+      label: 'Zobrazit akci',
+      url: 'https://hobbyhub.example/akce/e1',
+    });
+  });
+});
+
 describe('composeMessage', () => {
   it('an approved request says the user has a place, with the time and the place', () => {
     const message = composeMessage(
@@ -426,6 +448,34 @@ describe('composeMessage', () => {
     });
   });
 
+  it('without a maximum there is no place to free, so it says nothing of one (QA-A160)', () => {
+    const message = composeMessage(
+      { type: 'participant-left', eventId: 'e1', participantId: 'u2' },
+      context({ event: { ...event, maxParticipants: null } }),
+    );
+    expect(message.email.paragraphs[0]).toBe(
+      'Jana Nováková už na akci „Deskovky ve středu“ nejde.',
+    );
+  });
+
+  it('a place the group’s admins took says so, not „už nejde“ (QA-A077)', () => {
+    const message = composeMessage(
+      {
+        type: 'participant-left',
+        eventId: 'e1',
+        participantId: 'u2',
+        reason: 'removed',
+      },
+      context(),
+    );
+
+    expect(message.subject).toBe('Odebrání z akce: Deskovky ve středu');
+    expect(message.email.heading).toBe('Odebrání z akce');
+    expect(message.email.paragraphs[0]).toBe(
+      'Jana Nováková: přihlášku na akci „Deskovky ve středu“ odebrala správa skupiny. Místo je zase volné.',
+    );
+  });
+
   it('the people off the app (#556) take places in the count, and the e-mail says how many', () => {
     const message = composeMessage(
       { type: 'participant-left', eventId: 'e1', participantId: 'u2' },
@@ -479,6 +529,10 @@ describe('composeMessage', () => {
       ),
       composeMessage({ type: 'event-cancelled', eventId: 'e1' }, context()),
       composeMessage({ type: 'place-freed', eventId: 'e1' }, context()),
+      composeMessage(
+        { type: 'event-repeated', eventId: 'e1', fromEventId: 'e0' },
+        context(),
+      ),
       composeMessage(
         {
           type: 'request-received',
@@ -855,6 +909,26 @@ describe('composeGroupMemberRemovedMessage (#63, Figma E-01 types 16 and 17)', (
       label: 'Stránka skupiny',
       url: 'https://hobbyhub.example/skupiny/g1',
     });
+  });
+
+  it('a removal while recruiting is paused promises no way back for now (QA-A081)', () => {
+    const { email } = composeGroupMemberRemovedMessage(
+      {
+        type: 'group-member-removed',
+        groupId: 'g1',
+        userId: 'u1',
+        outcome: 'removed',
+      },
+      { ...group, recruitingPaused: true },
+      'https://hobbyhub.example/',
+    );
+    expect(email.paragraphs[1]).toContain(
+      'Skupina teď nové členy nepřijímá, vrátit se můžeš na pozvánku od správce, nebo až nábor zase otevře.',
+    );
+    expect(email.paragraphs[1]).not.toContain('stejně jako kdokoli jiný');
+    expect(of('removed').email.paragraphs[1]).toContain(
+      'Do skupiny se můžeš vrátit stejně jako kdokoli jiný.',
+    );
   });
 
   it('a block: no way back, so it leads to other groups', () => {

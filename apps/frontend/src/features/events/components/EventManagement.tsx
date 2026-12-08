@@ -1,4 +1,5 @@
 import { useEffect, useId, useState, type ReactNode } from "react"
+import { useQuery } from "@tanstack/react-query"
 import { useLocation } from "@tanstack/react-router"
 import { toast } from "sonner"
 
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { personLabel } from "@/lib/person"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
+import { eventMessagesQueryOptions } from "@/features/events/api/eventsQueryOptions"
 import { ManagedParticipants } from "@/features/events/components/ManagedParticipants"
 import { ManagedRatings } from "@/features/events/components/ManagedRatings"
 import { ManagedRequests } from "@/features/events/components/ManagedRequests"
@@ -17,6 +19,7 @@ import { eventDetailPath, ShareEventButton } from "@/features/events/components/
 import { useDecideRequest, useRemoveParticipant } from "@/features/events/hooks/useDecideRequest"
 import { useEventParticipants } from "@/features/events/hooks/useEventParticipants"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
+import { isEventOver } from "@/features/events/lib/formatEvent"
 import {
   eventEmptySteps,
   MANAGEMENT_ANCHORS,
@@ -49,15 +52,26 @@ export function useEventManagement(
 ): EventManagementState {
   // a deactivated event is the superadmin's to look at, nobody manages it (#308)
   const isManaging = event?.canManage === true && event.status !== "hidden" && Boolean(viewerId)
-  const participants = useEventParticipants(eventId, viewerId, isManaging)
+  const participants = useEventParticipants(
+    eventId,
+    viewerId,
+    isManaging,
+    event !== undefined && (event.status === "cancelled" || isEventOver(event, now)),
+  )
   const canWrite = event !== undefined && canWriteToParticipants(event, viewerId)
+  // the same query as the messages on the detail: with today's limit used up, writing isn't
+  // the next step, its dialog could only refuse (QA-A181)
+  const messages = useQuery(
+    eventMessagesQueryOptions(eventId, viewerId, { isEnabled: isManaging && canWrite }),
+  )
+  const canWriteToday = canWrite && messages.data?.remainingToday !== 0
   const recipientCount =
     event && isManaging
       ? messageRecipientCount(participants.participants, event.organizer.id)
       : undefined
   const step =
     event && isManaging
-      ? organizerStep(event, participants.requests?.length, recipientCount, canWrite, now)
+      ? organizerStep(event, participants.requests?.length, recipientCount, canWriteToday, now)
       : null
   return { isManaging, participants, recipientCount, canWrite, step }
 }

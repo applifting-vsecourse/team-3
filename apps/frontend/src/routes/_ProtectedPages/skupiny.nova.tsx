@@ -56,7 +56,7 @@ function NewGroupPage() {
               catalog={catalog}
               initialValues={newGroupPrefill(search, catalog)}
               submitLabel="Založit skupinu"
-              note="Zakladatel se stane správcem skupiny."
+              note="Skupinu budeš spravovat ty."
               isSubmitting={createGroup.isPending}
               errorMessage={createGroup.error?.message}
               onSubmit={(input, image) =>

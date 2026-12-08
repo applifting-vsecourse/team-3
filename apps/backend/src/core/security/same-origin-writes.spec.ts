@@ -73,4 +73,14 @@ describe('sameOriginWrites', () => {
         .passed,
     ).toBe(true);
   });
+
+  it("lets a mail client's one-click unsubscribe POST without an Origin (QA-A059)", () => {
+    expect(
+      run('POST', '/api/email-unsubscribe/u1.emailReminders.sig').passed,
+    ).toBe(true);
+    // only the POST of RFC 8058; „Vrátit“ comes from the app with its Origin
+    expect(
+      run('DELETE', '/api/email-unsubscribe/u1.emailReminders.sig').status,
+    ).toBe(403);
+  });
 });

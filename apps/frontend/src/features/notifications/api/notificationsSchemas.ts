@@ -31,7 +31,21 @@ export const emailPreferencesSchema = z.object({
   emailRequests: z.boolean(),
   emailMessages: z.boolean(),
   /** „Promované akce v okolí“ (#104): at most one a week. */
-  emailRecommendations: z.boolean().default(true),
+  // off when missing, as the API and the database default it: an offer nobody asked for (review #579)
+  emailRecommendations: z.boolean().default(false),
 })
 export type EmailPreferences = z.infer<typeof emailPreferencesSchema>
 export type EmailGroup = keyof EmailPreferences
+
+/** /api/email-unsubscribe/:token (QA-A059): the switch the e-mail's link is for. */
+export const emailUnsubscribeSchema = z.object({
+  group: z.enum([
+    "emailReminders",
+    "emailEventUpdates",
+    "emailRequests",
+    "emailMessages",
+    "emailRecommendations",
+  ]),
+  isSubscribed: z.boolean(),
+})
+export type EmailUnsubscribe = z.infer<typeof emailUnsubscribeSchema>

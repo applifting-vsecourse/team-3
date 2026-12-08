@@ -30,7 +30,9 @@ export function RecruitingPauseSwitch({ group }: { group: GroupDetail }) {
             id={hintId}
             className="text-sm text-muted-foreground"
           >
-            Skupina zmizí z nabídky skupin a nikdo nový se nepřidá. Čekající žádosti zůstanou.
+            {/* the team's rule (5. 12.): the admins' invites still work, so say it (QA-A098) */}
+            Skupina zmizí z nabídky skupin a nikdo nový se nepřidá ani nepožádá. Pozvánky od správců
+            platí dál, čekající žádosti zůstanou.
           </p>
         </div>
         <Switch

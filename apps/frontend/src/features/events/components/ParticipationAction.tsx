@@ -48,6 +48,10 @@ export type Viewer = { id: string }
 /** Where a joined user sees what the organizer changes. */
 const changesLine = "Změny akce uvidíš tady a v Mých akcích."
 
+/** The way back from signing in that puts the visitor on the waitlist (QA-A008). */
+export const withWaitIntent = (from: string): string =>
+  `${from}${from.includes("?") ? "&" : "?"}cekat=1`
+
 type ParticipationActionProps = {
   event: EventDetail
   /** null for a visitor */
@@ -184,12 +188,33 @@ export function ParticipationAction({
 
   if (outsideGroup !== undefined) return outsideGroup === null ? null : <Row>{outsideGroup}</Row>
 
-  // A visitor isn't sent to sign in for a place there isn't (B-032: „Plno“);
-  // someone signed out who has a place or a request still gets back to it.
+  // A full event offers a visitor no place, only waiting for one, through signing in (QA-A008,
+  // past PO-08's „Plno“ for a visitor); someone signed out who has a place or a request still
+  // gets back to it.
   if (!viewer && event.isFull) {
     return (
       <Row>
-        <FullButton />
+        {waitlist ? (
+          // QA-A008: waiting is open to a visitor too, through signing in; back on the detail
+          // `?cekat=1` puts them on the waitlist (Eventbrite, Meetup „Join waitlist“)
+          <>
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+            >
+              <Link
+                to={ROUTES.login}
+                search={{ from: withWaitIntent(signInFrom) }}
+              >
+                Čekat na místo
+              </Link>
+            </Button>
+            <Note>Akce je plná. Až se místo uvolní, dáme ti vědět.</Note>
+          </>
+        ) : (
+          <FullButton />
+        )}
         <SimilarEvents event={event} />
         <p className="text-sm text-muted-foreground">
           Máš na akci místo nebo žádost?{" "}
@@ -267,7 +292,9 @@ export function ParticipationAction({
         waitlist={event.canManage ? undefined : waitlist}
         event={event}
         isManager={isManager}
-        isPending={isPending}
+        // „Přijdu“ beside „Nečekat na místo“ waits for it too: two answers at once would only
+        // contradict each other (QA-A093)
+        isPending={isPending || waitlist?.isPending === true}
         onJoin={onJoin}
         onLeave={onLeave}
         now={now}
@@ -733,7 +760,15 @@ function RateLink({ eventId, stars }: { eventId: string; stars: number | null })
         to={ROUTES.rateEvent}
         params={{ eventId }}
       >
-        {stars === null ? "Ohodnotit akci" : `Tvoje hodnocení ★ ${stars} · Upravit`}
+        {stars === null ? (
+          "Ohodnotit akci"
+        ) : (
+          // the star is read „4 z 5 hvězd“, not „černá hvězda 4“ (QA-A142, as StarsShown)
+          <>
+            Tvoje hodnocení <span aria-hidden>★ {stars}</span>
+            <span className="sr-only">{stars} z 5 hvězd</span> · Upravit
+          </>
+        )}
       </Link>
     </Button>
   )

@@ -1,4 +1,4 @@
-import { useEffect, useId } from "react"
+import { useEffect, useId, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
@@ -83,10 +83,15 @@ type GroupFormProps = {
   /** The photo the group already has (#77), when editing. */
   initialImageSrc?: string | null
   submitLabel: string
-  /** Under the fields, e.g. „Zakladatel se stane správcem skupiny.“ */
+  /** Under the fields, e.g. „Skupinu budeš spravovat ty.“ */
   note?: string
   isSubmitting: boolean
   errorMessage?: string | null
+  /**
+   * The last save's refused image (`imageError`), the rest saved: shown at the image field
+   * until another is picked, not only in a toast (QA-A196). A new object for each save.
+   */
+  imageRefusal?: { imageError: string } | null
   /** Whether something typed isn't saved yet, for the page's useConfirmLeave (QA-A038). */
   onDirtyChange?: (isDirty: boolean) => void
   /** `image`: what to do with the group's own photo after saving it (#77). */
@@ -102,6 +107,7 @@ export function GroupForm({
   note,
   isSubmitting,
   errorMessage,
+  imageRefusal,
   onDirtyChange,
   onSubmit,
 }: GroupFormProps) {
@@ -129,6 +135,13 @@ export function GroupForm({
   }, [isDirty, onDirtyChange])
 
   const formRef = useRevealFormErrors(form, errorMessage)
+  // a picked photo still being made ready: saving now would leave it out (review #704)
+  const [isPreparingImage, setIsPreparingImage] = useState(false)
+  useEffect(() => {
+    if (imageRefusal) {
+      form.setError("image", { message: imageRefusal.imageError }, { shouldFocus: true })
+    }
+  }, [form, imageRefusal])
 
   return (
     <Form {...form}>
@@ -261,13 +274,14 @@ export function GroupForm({
                         form.clearErrors("image")
                       }}
                       onRefuse={(message) => form.setError("image", { message })}
+                      onPreparingChange={setIsPreparingImage}
                       addLabel="Přidat fotku skupiny"
                       labelId={imageLabelId}
                     />
                   </FormControl>
                   <FormDescription>
-                    Nepovinné. JPEG, PNG nebo WebP, nejvýš 5 MB. Bez vlastní fotky se u skupiny
-                    ukáže fotka aktivity.
+                    Nepovinné. JPEG, PNG nebo WebP, velkou fotku zmenšíme. Bez vlastní fotky se u
+                    skupiny ukáže fotka aktivity.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -337,7 +351,7 @@ export function GroupForm({
           size="lg"
           // D-06d: under both columns, as wide as its label on desktop
           className="h-11 w-full md:w-auto md:self-start"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isPreparingImage}
         >
           {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : null}
           {submitLabel}

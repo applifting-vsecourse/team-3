@@ -6,7 +6,11 @@ import { describe, expect, it, vi } from "vitest"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
-import { ParticipationAction, type Viewer } from "@/features/events/components/ParticipationAction"
+import {
+  ParticipationAction,
+  withWaitIntent,
+  type Viewer,
+} from "@/features/events/components/ParticipationAction"
 import { anEventDetail } from "@/features/events/test/anEvent"
 
 /** „Jdu · … ▾“ › „Odhlásit se z akce“ (N40): opens the confirmation. */
@@ -468,8 +472,8 @@ describe("ParticipationAction", () => {
       { now: new Date("2026-10-24T08:00:00.000Z"), myEventStars: 5 },
     )
 
-    // the accessible name is the visible text
-    const link = screen.getByRole("link", { name: "Tvoje hodnocení ★ 5 · Upravit" })
+    // the star read as words (QA-A142)
+    const link = screen.getByRole("link", { name: "Tvoje hodnocení 5 z 5 hvězd · Upravit" })
     expect(link).toHaveAttribute("href", "/akce/e1/hodnoceni")
     expect(link).toHaveAttribute("data-variant", "outline")
     expect(screen.queryByRole("link", { name: "Ohodnotit akci" })).not.toBeInTheDocument()
@@ -993,6 +997,25 @@ describe("ParticipationAction: waiting for a place", () => {
     return waitlist
   }
 
+  it("a visitor at a full event can wait too: sign in, and back with ?cekat=1 (QA-A008)", async () => {
+    const waitlist = await renderWaitlist(full, null)
+
+    expect(screen.queryByRole("button", { name: "Plno" })).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Čekat na místo" })).toHaveAttribute(
+      "href",
+      "/login?from=%2Fakce%2Fe1%3Fcekat%3D1",
+    )
+    expect(screen.getByText("Akce je plná. Až se místo uvolní, dáme ti vědět.")).toBeInTheDocument()
+    // who already has a place or a request still gets back to it
+    expect(screen.getByRole("link", { name: "Přihlas se k účtu" })).toBeInTheDocument()
+    expect(waitlist.onJoin).not.toHaveBeenCalled()
+  })
+
+  it("withWaitIntent keeps a search the page already has (QA-A008)", () => {
+    expect(withWaitIntent("/akce/e1")).toBe("/akce/e1?cekat=1")
+    expect(withWaitIntent("/akce/e1?topovat=1")).toBe("/akce/e1?topovat=1&cekat=1")
+  })
+
   it("a full event offers „Čekat na místo“ instead of a disabled „Plno“, similar events stay", async () => {
     const waitlist = await renderWaitlist(full)
 
@@ -1067,6 +1090,24 @@ describe("ParticipationAction: waiting for a place", () => {
     expect(waitlist.onLeave).toHaveBeenCalledTimes(1)
   })
 
+  it("while „Nečekat na místo“ runs, „Přijdu“ waits too (QA-A093)", async () => {
+    await renderWithRouter(
+      <ParticipationAction
+        event={anEventDetail({ isOnWaitlist: true })}
+        viewer={jakub}
+        signInFrom="/akce/e1"
+        isPending={false}
+        onJoin={vi.fn()}
+        onLeave={vi.fn()}
+        waitlist={{ isPending: true, onJoin: vi.fn(), onLeave: vi.fn() }}
+        myEventStars={null}
+        now={before}
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: "Přijdu" })).toBeDisabled()
+  })
+
   it("with approval nobody gets the place by being first: the request, the organizer decides (#455)", async () => {
     await renderWaitlist({ ...full, approvalMode: "approval", isOnWaitlist: true })
     expect(
@@ -1091,13 +1132,6 @@ describe("ParticipationAction: waiting for a place", () => {
 
   it("who manages the event raises the maximum instead: just „Plno“", async () => {
     await renderWaitlist({ ...full, canManage: true }, organizer)
-
-    expect(screen.getByRole("button", { name: "Plno" })).toBeDisabled()
-    expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()
-  })
-
-  it("a visitor still sees „Plno“ and the sign-in, not a waitlist they can't join", async () => {
-    await renderWaitlist(full, null)
 
     expect(screen.getByRole("button", { name: "Plno" })).toBeDisabled()
     expect(screen.queryByRole("button", { name: "Čekat na místo" })).not.toBeInTheDocument()

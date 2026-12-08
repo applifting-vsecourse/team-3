@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils"
 import { adminKeys } from "@/features/admin/api/adminApi"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
+import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { homeKeys } from "@/features/events/api/homeQueryOptions"
 import { myEventRatingQueryOptions } from "@/features/events/api/ratingQueryOptions"
@@ -45,6 +46,7 @@ import {
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
 import { announceSaved, useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
+import { eventStructuredData, structuredDataJson } from "@/features/events/lib/eventStructuredData"
 import { isEventNoIndex, isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
 import { canRateEvent, myEventStarsOf } from "@/features/events/lib/rating"
@@ -59,6 +61,7 @@ import {
   dialogTabOf,
   eventDetailSearchSchema,
   toppingSignInFrom,
+  type EventDetailSearch,
 } from "@/features/premium/lib/premiumSearch"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
 import { canReportEvent, canReportRating } from "@/features/reports/lib/canReport"
@@ -70,6 +73,11 @@ export const Route = createFileRoute("/akce_/$eventId")({
   // ?topovat=1 opens the organizer's topping dialog (#69), ?propagovat=1 on its promotion tab (#104)
   validateSearch: eventDetailSearchSchema,
 })
+
+const eventJsonLd = (event: EventDetail | undefined): string | null => {
+  const data = event ? eventStructuredData(event, window.location.origin) : null
+  return data ? structuredDataJson(data) : null
+}
 
 function EventDetailPage() {
   const { eventId } = Route.useParams()
@@ -120,7 +128,7 @@ function EventDetailPage() {
   // taken from the location (or a <Navigate> rendered on every pass) kept
   // sending the visitor to a login of the login.
   const navigate = useNavigate()
-  const { topovat, propagovat, zverejneno } = Route.useSearch()
+  const { topovat, propagovat, cekat, zverejneno } = Route.useSearch()
   const queryClient = useQueryClient()
   // a deactivation here changes Správa (#353): its lists, the panel and the header's count
   const refreshAdmin = () => void queryClient.invalidateQueries({ queryKey: adminKeys.all() })
@@ -144,6 +152,25 @@ function EventDetailPage() {
     }
   }, [signInTo, navigate])
 
+  // QA-A008: signed in from „Čekat na místo“ of a full event: on the waitlist once, then the
+  // address forgets it; a place freed meanwhile leaves „Přijdu“ to them instead
+  const hasWaitIntentRun = useRef(false)
+  useEffect(() => {
+    if (cekat !== 1 || !viewerId || !event || hasWaitIntentRun.current) return
+    hasWaitIntentRun.current = true
+    void navigate({
+      to: ".",
+      search: (prev: EventDetailSearch) => ({ ...prev, cekat: undefined }),
+      replace: true,
+    })
+    if (event.isFull && !event.isOnWaitlist && event.myParticipation === null) {
+      joinWaitlist.mutateAsync().then(
+        () => toast.success("Čekáš na místo. Až se uvolní, dáme ti vědět."),
+        (waitError: Error) => toast.error(waitError.message),
+      )
+    }
+  }, [cekat, viewerId, event, navigate, joinWaitlist])
+
   return (
     <>
       <Seo
@@ -151,6 +178,8 @@ function EventDetailPage() {
         // „jen přes odkaz“, members-only or unavailable: not for search results, where the place,
         // the time and the organizer would be found by anyone (QA-A431)
         isNoIndex={isEventNoIndex(event, isPending)}
+        // schema.org/Event for Google's event results, a public event only (QA-A019)
+        structuredData={eventJsonLd(event)}
       />
       <AppHeader />
       <main className="flex-1">
@@ -196,6 +225,9 @@ function EventDetailPage() {
                   eventId={eventId}
                   viewerId={viewerId}
                   isOrganizer={event.organizer.id === viewerId}
+                  canWrite={
+                    canWriteToParticipants(event, viewerId) && !isEventOver(event, new Date())
+                  }
                   // PO 26. 11.: writing from the detail too; not twice when writing is already
                   // the organizer's next step in the action (#557)
                   writeAction={

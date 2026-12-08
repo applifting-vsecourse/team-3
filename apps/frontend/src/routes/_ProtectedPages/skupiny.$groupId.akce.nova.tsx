@@ -17,6 +17,7 @@ import { useSession } from "@/features/auth/hooks/useSession"
 import { announcePublished } from "@/features/events/components/announcePublished"
 import { CarriedDraftNote } from "@/features/events/components/CarriedDraftNote"
 import { EventForm } from "@/features/events/components/EventForm"
+import { NotifyPastPeople } from "@/features/events/components/NotifyPastPeople"
 import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
 import { useCarriedCopyPhoto, useEventCopy } from "@/features/events/hooks/useEventCopy"
@@ -76,16 +77,24 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
   // QA-11: what was typed in the other form before „Pořádá“ switched to this group
   const { z: copyId } = Route.useSearch()
-  const { draftRef, carried, carriedCopyId, carryTo } = useCarriedEventDraft(groupId, copyId)
+  const { draftRef, carried, carriedCopyId, shouldNotifyPastCarried, carryTo } =
+    useCarriedEventDraft(groupId, copyId)
   const fitted =
     carried && group
       ? fitCarriedDraft(carried, { activityId: group.activity.id, localityId: group.locality.id })
       : undefined
 
   const copy = useEventCopy(copyId, viewerId, groupId)
-  // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534)
+  // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534), and so does
+  // „Dát vědět lidem z minula“ (QA-A062)
   const carriedPhoto = useCarriedCopyPhoto(copyId ? undefined : carriedCopyId, viewerId)
   const photoSource = copyId ? copy : carriedPhoto
+  // QA-A062: on by default, the copied event's people hear of the new one; a carried draft keeps
+  // the choice made on the previous form
+  const [shouldNotifyPast, setShouldNotifyPast] = useState(shouldNotifyPastCarried ?? true)
+  const pastOf = copyId ?? carriedCopyId
+  const pastPeople = copyId ? copy.pastPeople : carriedPhoto.pastPeople
+  const notifyPastOf = pastOf && pastPeople > 0 && shouldNotifyPast ? pastOf : undefined
   // without Plus a members-only event's copy starts public (#354), and its note says so
   const isCopyMadePublic = membersOnly.isLocked && copy.values?.visibility === "members"
 
@@ -114,7 +123,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             <EventOrganizerChoice
               viewerId={user.id}
               groupId={groupId}
-              onSwitch={carryTo}
+              onSwitch={(next) => carryTo(next, shouldNotifyPast)}
             />
           ) : null}
           <CarriedDraftNote note={isAdmin && group?.status === "active" ? fitted?.note : null} />
@@ -182,6 +191,15 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               draft={fitted?.draft}
               draftRef={draftRef}
               initialImageSrc={photoSource.imageSrc}
+              beforeSubmit={
+                pastPeople > 0 ? (
+                  <NotifyPastPeople
+                    count={pastPeople}
+                    isChecked={shouldNotifyPast}
+                    onCheckedChange={setShouldNotifyPast}
+                  />
+                ) : null
+              }
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}
               // awaited to the end, the copied photo's download too: the form stays submitting,
@@ -190,7 +208,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
                 const photo = await photoSource.imageFor(image)
                 // a failure is the form's error (createEvent.error)
                 const created = await createEvent
-                  .mutateAsync({ input, image: photo.file })
+                  .mutateAsync({ input, image: photo.file, notifyPastOf })
                   .catch(() => null)
                 if (!created) return
                 // the detail with „Akce je venku“ (N26); a toast only when the image failed

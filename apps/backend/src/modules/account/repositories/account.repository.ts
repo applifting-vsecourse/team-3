@@ -27,6 +27,7 @@ import {
   type AccountExportRows,
 } from '@/modules/account/domain/account-export';
 import { deleteImage } from '@/modules/image/repositories/image.repository';
+import { compareCzech } from '@/shared/text/czech-order';
 import { Injectable } from '@nestjs/common';
 
 /** The places and requests a deleted account gives up: on events not started yet. */
@@ -117,14 +118,16 @@ export class AccountRepository {
           },
         },
       },
-      orderBy: { group: { name: 'asc' } },
     });
-    return rows.map(({ group }) => ({
-      groupId: group.id,
-      groupName: group.name,
-      groupStatus: group.status,
-      activeAdminCount: group._count.members,
-    }));
+    // in Czech order here: the database's collation puts „Š“ after „Z“ (QA-A274)
+    return rows
+      .map(({ group }) => ({
+        groupId: group.id,
+        groupName: group.name,
+        groupStatus: group.status,
+        activeAdminCount: group._count.members,
+      }))
+      .sort((a, b) => compareCzech(a.groupName, b.groupName));
   }
 
   /** How many events the person organizes that haven't started yet. */
