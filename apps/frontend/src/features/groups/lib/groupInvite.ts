@@ -13,7 +13,7 @@ export const GROUP_INVITE_INVALID =
  * through each, so the rest of a chat it went to asks to join on the group's page.
  */
 export const GROUP_INVITE_SPENT =
-  "Přes každou pozvánku se přidá jen jeden člověk a platí 7 dní, takže tahle už neplatí. Na stránce skupiny můžeš požádat o členství, nebo popros správce o novou pozvánku."
+  "Přes každou pozvánku se přidá jen jeden člověk a platí 7 dní, takže tahle už neplatí. Na stránce skupiny uvidíš, jestli se dá požádat o členství, nebo popros správce o novou pozvánku."
 
 /** „Platí do 18. 12. v 14:30“ — when the invite stops working, in Prague time. */
 export const inviteValidUntil = (expiresAt: Date): string => {
