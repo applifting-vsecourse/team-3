@@ -1,6 +1,4 @@
 import { useId, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
-import { X } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -14,14 +12,13 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
-import { groupEmailInvitesQueryOptions } from "@/features/groups/api/groupInviteQueryOptions"
-import {
-  useRevokeGroupEmailInvite,
-  useSendGroupInviteEmail,
-} from "@/features/groups/hooks/useGroupInvite"
-import { inviteValidUntil } from "@/features/groups/lib/groupInvite"
+import { useSendGroupInviteEmail } from "@/features/groups/hooks/useGroupInvite"
 
-/** Figma D-07id: the address and „Poslat“, then the invites that still wait, each revocable. */
+/**
+ * Figma D-07id (#742): the address and „Poslat“. The e-mail carries a one-time link like the one
+ * to copy, valid 7 days, for whoever opens it; the address isn't kept, so no list waits here
+ * (PO 6.–7. 12.).
+ */
 export function EmailInviteDialog({
   groupId,
   isOpen,
@@ -32,8 +29,6 @@ export function EmailInviteDialog({
   onClose: () => void
 }) {
   const send = useSendGroupInviteEmail(groupId)
-  const revoke = useRevokeGroupEmailInvite(groupId)
-  const invites = useQuery(groupEmailInvitesQueryOptions(groupId))
   const [email, setEmail] = useState("")
   const emailId = useId()
   const errorId = useId()
@@ -51,10 +46,10 @@ export function EmailInviteDialog({
       }}
     >
       <DialogContent className="border-card-border">
-        <DialogTitle>Osobní pozvánka e-mailem</DialogTitle>
+        <DialogTitle>Pozvánka e-mailem</DialogTitle>
         <DialogDescription>
-          Komu ji pošleš, bude rovnou členem bez schvalování. Pozvánka platí jen pro jednu adresu,
-          14 dní a jde použít jednou. Funguje i pro někoho, kdo ještě nemá účet.
+          Pošleme odkaz s pozvánkou. Kdo ho otevře, je rovnou členem bez schvalování, i když ještě
+          nemá účet. Odkaz platí 7 dní a jde použít jednou.
         </DialogDescription>
         <form
           className="flex flex-col gap-2"
@@ -102,40 +97,6 @@ export function EmailInviteDialog({
             </p>
           ) : null}
         </form>
-        {invites.data && invites.data.length > 0 ? (
-          <div className="flex flex-col gap-1">
-            <p className="text-sm font-semibold">Čekající pozvánky ({invites.data.length})</p>
-            <ul className="max-h-[40vh] overflow-y-auto">
-              {invites.data.map((invite) => (
-                <li
-                  key={invite.id}
-                  className="flex items-center justify-between gap-3 border-b border-border py-2"
-                >
-                  <span className="flex min-w-0 flex-col">
-                    <span className="truncate">{invite.email}</span>
-                    <span className="text-caption text-muted-foreground">
-                      {inviteValidUntil(invite.expiresAt)}
-                    </span>
-                  </span>
-                  <Button
-                    variant="ghost"
-                    className="h-11 shrink-0"
-                    aria-label={`Zrušit pozvánku pro ${invite.email}`}
-                    disabled={revoke.isPending && revoke.variables === invite.id}
-                    onClick={() =>
-                      revoke.mutate(invite.id, {
-                        onSuccess: () => toast.success("Pozvánka je zrušená."),
-                        onError: (error) => toast.error(error.message),
-                      })
-                    }
-                  >
-                    <X /> Zrušit
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
         <DialogFooter>
           <Button
             variant="outline"
