@@ -137,6 +137,31 @@ describe("„Pozvat do skupiny“ in the group's management (#352, #742)", () =>
       expect(await within(ready).findByDisplayValue(URL_2)).toBeInTheDocument()
     })
 
+    it("„Vytvořit další“ keeps the link on screen while it runs and when it fails", async () => {
+      const user = userEvent.setup()
+      show()
+      let fail: (error: Error) => void = () => undefined
+      api.post.mockReturnValueOnce(json(created(URL_1))).mockReturnValueOnce({
+        json: () =>
+          new Promise((_, reject) => {
+            fail = reject
+          }),
+      })
+
+      await user.click(screen.getByRole("button", { name: /Odkaz bez schvalování/ }))
+      await user.click(screen.getByRole("button", { name: "Vytvořit odkaz" }))
+      const ready = await screen.findByRole("dialog", { name: "Odkaz je připravený" })
+      await user.click(within(ready).getByRole("button", { name: "Vytvořit další" }))
+
+      expect(within(ready).getByRole("button", { name: "Vytvářím…" })).toBeDisabled()
+      expect(within(ready).getByLabelText("Odkaz s pozvánkou")).toHaveValue(URL_1)
+      fail(new Error("Skupina má 50 nepoužitých odkazů."))
+      expect(await within(ready).findByRole("alert")).toHaveTextContent(
+        "Skupina má 50 nepoužitých odkazů.",
+      )
+      expect(within(ready).getByLabelText("Odkaz s pozvánkou")).toHaveValue(URL_1)
+    })
+
     it("copies the link", async () => {
       const user = userEvent.setup()
       const writeText = vi.fn().mockResolvedValue(undefined)

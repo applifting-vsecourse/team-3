@@ -1,4 +1,4 @@
-import { useId } from "react"
+import { useId, useState } from "react"
 import { Copy } from "lucide-react"
 import { toast } from "sonner"
 
@@ -41,8 +41,13 @@ export function InviteLinksDialog({
   onClose: () => void
 }) {
   const create = useCreateGroupInviteLink(groupId)
+  // kept apart from the mutation's data, which a new „Vytvořit další“ clears while it runs: the
+  // link already made stays on screen, and stays there when the next one fails
+  const [link, setLink] = useState<GroupInviteLink | null>(null)
+  const createLink = () => create.mutate(undefined, { onSuccess: setLink })
   const close = () => {
     create.reset()
+    setLink(null)
     onClose()
   }
 
@@ -54,11 +59,12 @@ export function InviteLinksDialog({
       }}
     >
       <DialogContent className="border-card-border">
-        {create.data ? (
+        {link ? (
           <ReadyLink
-            link={create.data}
+            link={link}
             isCreating={create.isPending}
-            onCreateAnother={() => create.mutate()}
+            error={create.error?.message}
+            onCreateAnother={createLink}
             onDone={close}
           />
         ) : (
@@ -86,7 +92,7 @@ export function InviteLinksDialog({
               </Button>
               <Button
                 disabled={create.isPending}
-                onClick={() => create.mutate()}
+                onClick={createLink}
               >
                 {create.isPending ? "Vytvářím…" : "Vytvořit odkaz"}
               </Button>
@@ -102,11 +108,14 @@ export function InviteLinksDialog({
 function ReadyLink({
   link,
   isCreating,
+  error,
   onCreateAnother,
   onDone,
 }: {
   link: GroupInviteLink
   isCreating: boolean
+  /** Why „Vytvořit další“ failed; the link above still works. */
+  error?: string
   onCreateAnother: () => void
   onDone: () => void
 }) {
@@ -138,6 +147,14 @@ function ReadyLink({
           <Copy /> Kopírovat
         </Button>
       </div>
+      {error ? (
+        <p
+          role="alert"
+          className="text-sm text-destructive"
+        >
+          {error}
+        </p>
+      ) : null}
       <DialogFooter>
         <Button
           variant="outline"
