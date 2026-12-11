@@ -167,7 +167,7 @@ export class GroupInvitesController {
   @ApiResponse({
     status: 404,
     description:
-      'GROUP_INVITE_NOT_FOUND: unknown, expired or used-up code, or a deactivated group — all alike',
+      'GROUP_INVITE_NOT_FOUND: unknown, expired or used-up code, or a deactivated group. A real code of an active group, used up or expired, carries `groupId`, so the person can ask to join there (#742)',
   })
   @ApiResponse({ status: 429, description: 'Too many lookups from one IP' })
   async lookup(
@@ -196,7 +196,7 @@ export class GroupInvitesController {
   @ApiResponse({
     status: 404,
     description:
-      'GROUP_INVITE_NOT_FOUND, also when someone else used it meanwhile',
+      'GROUP_INVITE_NOT_FOUND, also when someone else used it meanwhile; with `groupId` as at the lookup',
   })
   @ApiResponse({ status: 409, description: 'MEMBERSHIP_CHANGED (rare)' })
   async accept(

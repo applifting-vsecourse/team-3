@@ -204,6 +204,44 @@ describe('GroupInviteService (#352, #742)', () => {
       });
     });
 
+    it('a used or expired code of an active group says which group, so the next person may ask to join (#742)', async () => {
+      const { service, invites, groups } = setup();
+      const bodyOf = async (promise: Promise<unknown>) =>
+        promise.then(
+          () => undefined,
+          (error: HttpException) => error.getResponse(),
+        );
+
+      invites.findByCode.mockResolvedValue({ ...link, usedAt: now });
+      await expect(bodyOf(service.lookup(CODE, now))).resolves.toMatchObject({
+        code: 'GROUP_INVITE_NOT_FOUND',
+        groupId: 'g1',
+      });
+      groups.findMembership.mockResolvedValue(null);
+      await expect(
+        bodyOf(service.accept(CODE, 'u2', now)),
+      ).resolves.toMatchObject({ groupId: 'g1' });
+
+      invites.findByCode.mockResolvedValue({ ...link, expiresAt: now });
+      await expect(bodyOf(service.lookup(CODE, now))).resolves.toMatchObject({
+        groupId: 'g1',
+      });
+
+      // a deactivated group, or no such code: nothing to tell
+      invites.findByCode.mockResolvedValue({
+        ...link,
+        usedAt: now,
+        groupStatus: 'inactive',
+      });
+      await expect(
+        bodyOf(service.lookup(CODE, now)),
+      ).resolves.not.toHaveProperty('groupId');
+      invites.findByCode.mockResolvedValue(null);
+      await expect(
+        bodyOf(service.lookup(CODE, now)),
+      ).resolves.not.toHaveProperty('groupId');
+    });
+
     it('a member who opens their used link again lands on the group, nobody else learns anything', async () => {
       const { service, invites, groups, notifications } = setup();
       invites.findByCode.mockResolvedValue({ ...link, usedAt: now });

@@ -46,10 +46,16 @@ import {
 /** A link the admin just created (#742): to copy and send, until when it is valid. */
 export type GroupInviteLinkView = { url: string; expiresAt: Date };
 
-const inviteNotFound = (): HttpException =>
+/**
+ * Any code that leads nowhere is one 404. A real code of an active group, used up or expired,
+ * also says which group (#742): a one-time link forwarded to a whole chat leaves the second
+ * person on the group's page, where they may ask to join. A made-up code learns nothing.
+ */
+const inviteNotFound = (groupId?: string): HttpException =>
   new NotFoundException({
     code: 'GROUP_INVITE_NOT_FOUND',
     message: 'Pozvánka neplatí.',
+    ...(groupId ? { groupId } : {}),
   });
 
 const groupInactive = (): HttpException =>
@@ -250,7 +256,7 @@ export class GroupInviteService {
         decision.kind,
         now,
       );
-      if (result === 'used-up') throw inviteNotFound();
+      if (result === 'used-up') throw inviteNotFound(groupId);
       if (result === 'joined') {
         this.notifications.notify({
           type: 'group-invite-joined',
@@ -270,31 +276,32 @@ export class GroupInviteService {
   /**
    * A code that leads nowhere any more — used up or expired — opened again by someone it
    * already let in (review #631): they land on their group as a member, not on „Pozvánka už
-   * neplatí“. Anyone else gets the one 404, so it tells nothing to whoever isn't in the group.
+   * neplatí“. Anyone else gets the 404, with the group to ask to join (#742).
    */
   private async alreadyMember(
     code: string,
     userId: string,
   ): Promise<{ groupId: string; status: 'active' }> {
-    const known = GROUP_INVITE_CODE_PATTERN.test(code)
-      ? await this.invites.findByCode(code)
-      : null;
-    if (known && known.groupStatus === 'active') {
-      const membership = await this.groups.findMembership(
-        known.groupId,
-        userId,
-      );
-      if (membership?.status === 'active') {
-        return { groupId: known.groupId, status: 'active' };
-      }
+    const groupId = await this.spentGroupOf(code);
+    if (groupId) {
+      const membership = await this.groups.findMembership(groupId, userId);
+      if (membership?.status === 'active') return { groupId, status: 'active' };
     }
-    throw inviteNotFound();
+    throw inviteNotFound(groupId);
   }
 
   private async usable(code: string, now: Date): Promise<GroupInviteByCode> {
     const invite = await this.findUsable(code, now);
-    if (!invite) throw inviteNotFound();
+    if (!invite) throw inviteNotFound(await this.spentGroupOf(code));
     return invite;
+  }
+
+  /** The active group of a real code that leads nowhere any more (#742), for the 404. */
+  private async spentGroupOf(code: string): Promise<string | undefined> {
+    const known = GROUP_INVITE_CODE_PATTERN.test(code)
+      ? await this.invites.findByCode(code)
+      : null;
+    return known?.groupStatus === 'active' ? known.groupId : undefined;
   }
 
   /**
