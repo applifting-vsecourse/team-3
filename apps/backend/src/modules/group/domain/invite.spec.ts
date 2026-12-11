@@ -9,8 +9,6 @@ import {
   groupInviteExpiresAt,
   isGroupInviteExpired,
   isGroupInviteUsable,
-  isGroupInviteUsedUp,
-  isInviteForAccount,
   normalizeEmail,
   SENDER_INVITE_EMAILS_PER_DAY,
   type GroupInviteByCode,
@@ -19,46 +17,26 @@ import {
 const now = new Date('2026-12-05T12:00:00Z');
 const inAWeek = new Date('2026-12-12T12:00:00Z');
 
-const link = (
-  patch: Partial<Extract<GroupInviteByCode, { kind: 'link' }>> = {},
-): GroupInviteByCode => ({
+const invite = (patch: Partial<GroupInviteByCode> = {}): GroupInviteByCode => ({
   kind: 'link',
   id: 'l1',
   groupId: 'g1',
   groupStatus: 'active',
   expiresAt: inAWeek,
-  useCount: 0,
-  maxUses: 10,
+  usedAt: null,
   createdById: 'admin',
   ...patch,
 });
 
-const personal = (
-  patch: Partial<Extract<GroupInviteByCode, { kind: 'email' }>> = {},
-): GroupInviteByCode => ({
-  kind: 'email',
-  id: 'i1',
-  groupId: 'g1',
-  groupStatus: 'active',
-  expiresAt: inAWeek,
-  email: 'eva@example.cz',
-  usedAt: null,
-  revokedAt: null,
-  ...patch,
-});
-
-describe('group invite (#352)', () => {
+describe('group invite (#352, #742)', () => {
   it('draws a 22-character base64url code from 16 bytes', () => {
     const code = groupInviteCodeOf(new Uint8Array(16).fill(255));
     expect(code).toHaveLength(22);
     expect(GROUP_INVITE_CODE_PATTERN.test(code)).toBe(true);
   });
 
-  it('is valid for the hours chosen, until that very moment', () => {
-    expect(groupInviteExpiresAt(now, 7 * 24)).toEqual(inAWeek);
-    expect(groupInviteExpiresAt(now, 2).toISOString()).toBe(
-      '2026-12-05T14:00:00.000Z',
-    );
+  it('is valid for 7 days, until that very moment (PO 6. 12.)', () => {
+    expect(groupInviteExpiresAt(now)).toEqual(inAWeek);
     expect(
       isGroupInviteExpired(
         { expiresAt: inAWeek },
@@ -68,28 +46,25 @@ describe('group invite (#352)', () => {
     expect(isGroupInviteExpired({ expiresAt: inAWeek }, inAWeek)).toBe(true);
   });
 
-  it('a link is used up once as many joined as the admin allowed', () => {
-    expect(isGroupInviteUsedUp({ useCount: 9, maxUses: 10 })).toBe(false);
-    expect(isGroupInviteUsedUp({ useCount: 10, maxUses: 10 })).toBe(true);
-  });
-
   describe('isGroupInviteUsable', () => {
-    it('a link leads to an active group until it expires or is used up', () => {
-      expect(isGroupInviteUsable(link(), now)).toBe(true);
-      expect(isGroupInviteUsable(link({ useCount: 10 }), now)).toBe(false);
-      expect(isGroupInviteUsable(link({ expiresAt: now }), now)).toBe(false);
-      expect(isGroupInviteUsable(link({ groupStatus: 'inactive' }), now)).toBe(
-        false,
-      );
-    });
+    it.each(['link', 'email'] as const)(
+      'a %s leads to an active group once, until it expires',
+      (kind) => {
+        expect(isGroupInviteUsable(invite({ kind }), now)).toBe(true);
+        expect(isGroupInviteUsable(invite({ kind, usedAt: now }), now)).toBe(
+          false,
+        );
+        expect(isGroupInviteUsable(invite({ kind, expiresAt: now }), now)).toBe(
+          false,
+        );
+      },
+    );
 
-    it('a personal invite works once, until revoked or expired', () => {
-      expect(isGroupInviteUsable(personal(), now)).toBe(true);
-      expect(isGroupInviteUsable(personal({ usedAt: now }), now)).toBe(false);
-      expect(isGroupInviteUsable(personal({ revokedAt: now }), now)).toBe(
-        false,
-      );
-      expect(isGroupInviteUsable(personal({ expiresAt: now }), now)).toBe(
+    it('not into a group that is no longer active', () => {
+      expect(
+        isGroupInviteUsable(invite({ groupStatus: 'inactive' }), now),
+      ).toBe(false);
+      expect(isGroupInviteUsable(invite({ groupStatus: 'hidden' }), now)).toBe(
         false,
       );
     });
@@ -99,22 +74,7 @@ describe('group invite (#352)', () => {
     });
   });
 
-  describe('isInviteForAccount', () => {
-    it('a link works for anyone', () => {
-      expect(isInviteForAccount(link(), 'kdokoli@example.cz')).toBe(true);
-    });
-
-    it('a personal invite only for an account on its address, ignoring case and spaces', () => {
-      expect(isInviteForAccount(personal(), ' Eva@Example.CZ ')).toBe(true);
-      expect(isInviteForAccount(personal(), 'adam@example.cz')).toBe(false);
-      // its address gone (used, revoked, expired): nobody matches
-      expect(
-        isInviteForAccount(personal({ email: null }), 'eva@example.cz'),
-      ).toBe(false);
-    });
-  });
-
-  it('normalizes an address for storing and comparing', () => {
+  it('normalizes an address for comparing', () => {
     expect(normalizeEmail('  Eva@Example.CZ ')).toBe('eva@example.cz');
   });
 
