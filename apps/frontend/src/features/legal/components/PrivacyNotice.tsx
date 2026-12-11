@@ -130,8 +130,8 @@ export function PrivacyNotice() {
           ostatní uživatelé. Jde o výukový projekt, takže se data můžou smazat i dřív.
         </p>
         <p>
-          Adresu z pozvánky do skupiny máme jen, dokud pozvánka čeká: po přijetí nebo zrušení ji
-          smažeme hned, nepoužitou nejpozději hodinu po vypršení (pozvánka platí 14 dní).
+          Adresu, na kterou správce pošle pozvánku do skupiny, použijeme jen k odeslání e-mailu a
+          neukládáme ji.
         </p>
       </LegalSection>
 

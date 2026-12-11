@@ -23,20 +23,6 @@ const group: GroupInvitePreviewFacts = {
 };
 
 describe('group invite preview (#352)', () => {
-  it('a personal invite by e-mail promises only the account it came to (QA-A076)', () => {
-    const html = groupInvitePreviewHtml({
-      code: CODE,
-      group,
-      kind: 'email',
-      frontendUrl,
-    });
-
-    expect(html).toContain(
-      'Florbal · Praha 9 · 5 členů. Osobní pozvánka, platí pro účet s e-mailem, na který přišla.',
-    );
-    expect(html).not.toContain('bez schvalování');
-  });
-
   it('names the group, escaped, and says joining needs no approval', () => {
     const html = groupInvitePreviewHtml({ code: CODE, group, frontendUrl });
 

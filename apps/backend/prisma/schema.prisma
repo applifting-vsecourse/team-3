@@ -119,7 +119,7 @@ enum GroupMemberRole {
 }
 
 /// B-050, B-053
-/// #352: odkaz, který správce sdílí, nebo osobní pozvánka e-mailem.
+/// #352: odkaz, který správce sdílí, nebo pozvánka poslaná e-mailem.
 enum GroupInviteKind {
   link
   email
@@ -338,10 +338,8 @@ model User {
   invitedBy         User?              @relation("UserInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
   invitedAt         DateTime?
   invitedUsers      User[]             @relation("UserInvitedBy")
-  /// #352: odkazy s pozvánkou do skupin, které uživatel jako správce vytvořil
+  /// #352, #742: pozvánky do skupin, které uživatel jako správce vytvořil nebo poslal e-mailem
   groupInvites      GroupInvite[]
-  /// osobní pozvánky do skupin, které poslal (limit na odesílatele, QA-A024)
-  groupEmailInvites GroupEmailInvite[]
 
   // E-maily (PO-13): jeden vypínač na skupinu e-mailů v /profil/nastaveni, výchozí zapnuto.
   // Upozornění v centru zůstávají vždy; ověření e-mailu a heslo se nevypínají
@@ -675,7 +673,6 @@ model Group {
   events        Event[]
   announcements GroupAnnouncement[]
   invites       GroupInvite[]
-  emailInvites  GroupEmailInvite[]
 
   @@index([status])
   @@index([activityId])
@@ -703,49 +700,30 @@ model GroupMember {
   @@map("group_member")
 }
 
-/// Odkaz s pozvánkou do skupiny (#352): kdo přijde přes něj, je po přihlášení rovnou členem, i
-/// neveřejné skupiny. Kód: 16 bajtů z CSPRNG jako base64url (jako pozvánka kamaráda #406). Skupina
-/// jich může mít víc vedle sebe (každý správce, každý chat), nový žádný jiný neruší (tým 5. 12.).
-/// Správce zadá platnost (1 hodina až 14 dní) a kolik lidí se přes odkaz přidá (1–50); „Zneplatnit“
-/// řádek smaže. Prošlé a vyčerpané se mažou při vytvoření dalšího.
+/// Pozvánka do skupiny (#352, #742): kdo přijde přes ni, je po přihlášení rovnou členem, i
+/// neveřejné skupiny. Kód: 16 bajtů z CSPRNG jako base64url (jako pozvánka kamaráda #406).
+/// Jednorázová (PO 6. 12.): platí 7 dní a prvním přidáním se spotřebuje (`usedAt`). Odkaz ke
+/// sdílení i pozvánka e-mailem jsou totéž, liší se jen `kind`; adresa pozvaného se neukládá.
+/// Prošlé se mažou při vytvoření další, použité do vypršení zůstávají (denní limit e-mailů, člen
+/// se přes starý odkaz dostane na svou skupinu).
 model GroupInvite {
-  id          String   @id @default(cuid())
+  id          String          @id @default(cuid())
   groupId     String
-  group       Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  code        String   @unique @db.VarChar(32)
-  expiresAt   DateTime
-  maxUses     Int
-  useCount    Int      @default(0)
-  /// kdo odkaz vytvořil (ostatní správci to vidí); null po smazání jeho účtu
-  createdById String?
-  createdBy   User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt   DateTime @default(now())
-
-  @@index([groupId, expiresAt])
-  @@map("group_invite")
-}
-
-/// Osobní pozvánka do skupiny e-mailem (#352): vlastní kód, platí 14 dní, jde použít jednou a jen s
-/// účtem na tutéž adresu (`email`, malými písmeny), takže přeposlaný e-mail nikoho dalšího nepustí.
-/// Adresu držíme jen, dokud pozvánka čeká: po použití nebo zrušení se hned vymaže, po vypršení ji
-/// vymaže hodinová úloha (GDPR, minimalizace). Řádek bez adresy zůstává kvůli dennímu limitu skupiny.
-model GroupEmailInvite {
-  id          String    @id @default(cuid())
-  groupId     String
-  group       Group     @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  code        String    @unique @db.VarChar(32)
-  email       String?   @db.VarChar(254)
+  group       Group           @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  code        String          @unique @db.VarChar(32)
+  kind        GroupInviteKind
   expiresAt   DateTime
   usedAt      DateTime?
-  revokedAt   DateTime?
-  createdAt   DateTime  @default(now())
-  /// kdo pozvánku poslal: denní limit na odesílatele napříč skupinami (QA-A024); null po smazání účtu
+  /// kdo ji vytvořil: platí jen, dokud je aktivním správcem; denní limit e-mailů na odesílatele
+  /// (QA-A024). Null po smazání účtu.
   createdById String?
-  createdBy   User?     @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy   User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
 
+  @@index([groupId, expiresAt])
   @@index([groupId, createdAt])
   @@index([createdById, createdAt])
-  @@map("group_email_invite")
+  @@map("group_invite")
 }
 
 /// Oznámení správce všem aktivním členům skupiny (#194). Je na stránce skupiny pro členy a správce,
