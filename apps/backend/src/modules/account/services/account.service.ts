@@ -229,8 +229,8 @@ export class AccountService {
   /**
    * `deleteAccount`, and when it finds the account is the last admin of a group after all — the
    * other admin got out between the check above and its locks (#594, BE-1) — the group is
-   * deactivated as above and the deletion goes once more. Twice at most: it cannot loop on and
-   * on, and the second answer is the final one.
+   * deactivated as above and the deletion goes once more. At most two retries (three tries in
+   * all): it cannot loop on and on, and the last answer is the final one.
    */
   private async deleteWhileGroupsAreCovered(
     userId: string,
