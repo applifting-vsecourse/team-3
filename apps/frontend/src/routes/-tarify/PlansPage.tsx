@@ -17,6 +17,7 @@ import {
   premiumStatusQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
 import type { Plans } from "@/features/premium/api/premiumSchemas"
+import { PlusPeriodToggle } from "@/features/premium/components/PlusPeriodToggle"
 import {
   formatPlanDay,
   formatPrice,
@@ -27,8 +28,6 @@ import {
   toppingFirstSentence,
   type PlusProduct,
 } from "@/features/premium/lib/premiumCopy"
-
-import { PlusPeriodToggle } from "./PlusPeriodToggle"
 
 type Row = { label: string; free: ReactNode; plus: ReactNode }
 

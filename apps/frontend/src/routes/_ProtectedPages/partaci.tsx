@@ -6,12 +6,13 @@ import { useSession } from "@/features/auth/hooks/useSession"
 import { friendsKeys } from "@/features/friends/api/friendsQueryOptions"
 import { notificationKeys } from "@/features/notifications/api/notificationsQueryOptions"
 import { partnersKeys } from "@/features/partners/api/partnersQueryOptions"
-import { PartnersPage } from "@/features/partners/components/PartnersPage"
 import { useRecordPartnersVisit } from "@/features/partners/hooks/usePartnerActions"
 import { partnersSearchSchema, radiusFromSearch } from "@/features/partners/lib/partnersSearch"
 import { PlusDialog } from "@/features/premium/components/PlusDialog"
 import { profileKeys } from "@/features/profile/api/profileQueryOptions"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
+
+import { PartnersPage } from "./-partaci/PartnersPage"
 
 export const Route = createFileRoute("/_ProtectedPages/partaci")({
   component: PartnersRoute,

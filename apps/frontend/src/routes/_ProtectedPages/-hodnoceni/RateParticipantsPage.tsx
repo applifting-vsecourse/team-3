@@ -39,7 +39,6 @@ import {
   type ParticipantRatingsRefusal,
 } from "@/features/events/api/ratingSchemas"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
-import { RATE_CRUMBS } from "@/features/events/components/RateEventPage"
 import { RatingExplained } from "@/features/events/components/RatingExplained"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useRateParticipants } from "@/features/events/hooks/useRateParticipants"
@@ -62,6 +61,8 @@ import {
 } from "@/features/events/lib/participantRatingsForm"
 import { ratingBandLine } from "@/features/events/lib/rating"
 import { NOT_RATABLE } from "@/features/events/lib/ratingRefusal"
+
+import { RATE_CRUMBS } from "./RateEventPage"
 
 type RateParticipantsPageProps = {
   eventId: string

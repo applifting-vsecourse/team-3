@@ -16,6 +16,8 @@ import {
   premiumStatusQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
 import type { Plans, PremiumStatus, Product } from "@/features/premium/api/premiumSchemas"
+import { PaymentForm } from "@/features/premium/components/PaymentForm"
+import { PlusPeriodToggle } from "@/features/premium/components/PlusPeriodToggle"
 import { usePay } from "@/features/premium/hooks/usePremiumMutations"
 import {
   formatPrice,
@@ -29,9 +31,6 @@ import {
   toppingFirstSentence,
   type PlusProduct,
 } from "@/features/premium/lib/premiumCopy"
-
-import { PaymentForm } from "./PaymentForm"
-import { PlusPeriodToggle } from "./PlusPeriodToggle"
 
 type PaymentPageProps = {
   viewerId: string

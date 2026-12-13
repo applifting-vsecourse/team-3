@@ -18,11 +18,14 @@ import {
   profileQueryOptions,
 } from "@/features/profile/api/profileQueryOptions"
 import type { SelfProfile } from "@/features/profile/api/profileSchemas"
+import { ProfileAvatar } from "@/features/profile/components/ProfileAvatar"
+import {
+  HighlightedTitle,
+  RatingsSection,
+  type RenderRatingReport,
+} from "@/features/profile/components/ProfileOverview"
+import { ProfileError, ProfileLoading } from "@/features/profile/components/ProfileState"
 import type { ProfileTab } from "@/features/profile/lib/profileTabs"
-
-import { ProfileAvatar } from "./ProfileAvatar"
-import { HighlightedTitle, RatingsSection, type RenderRatingReport } from "./ProfileOverview"
-import { ProfileError, ProfileLoading } from "./ProfileState"
 
 /**
  * /profil (Figma B-05, B-05d, N46): who I am and whom I know — the band with three tabs on its

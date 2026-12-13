@@ -6,7 +6,8 @@ import { AccountSection } from "@/features/auth/components/AccountSection"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { EmailPreferences } from "@/features/notifications/components/EmailPreferences"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
-import { SettingsPage } from "@/features/profile/components/SettingsPage"
+
+import { SettingsPage } from "./-profil/SettingsPage"
 
 export const Route = createFileRoute("/_ProtectedPages/profil/nastaveni")({
   component: SettingsRoute,

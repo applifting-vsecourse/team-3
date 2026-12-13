@@ -5,7 +5,8 @@ import { ROUTES } from "@/app/routes"
 import { isPremiumEnabled } from "@/config/env"
 
 import { useSession } from "@/features/auth/hooks/useSession"
-import { PlansPage } from "@/features/premium/components/PlansPage"
+
+import { PlansPage } from "./-tarify/PlansPage"
 
 /** /tarify (#354): public, so a visitor sees what Plus holds before signing up. */
 export const Route = createFileRoute("/tarify")({

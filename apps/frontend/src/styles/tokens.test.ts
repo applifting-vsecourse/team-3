@@ -219,7 +219,7 @@ describe("light mode only", () => {
   const COMPONENT_STEPS: Record<string, number[]> = {
     "components/SearchField/SearchField.tsx": [9], // the field's icon inset
     "components/ActivityFilter/ActivityFilter.tsx": [9],
-    "features/friends/components/FriendsPage.tsx": [9],
+    "routes/_ProtectedPages/-profil/FriendsPage.tsx": [9],
     "components/PageBand/PageBand.tsx": [9], // the band's bottom padding
     "features/events/components/HowItWorks.tsx": [11, 14], // the panel on the band
     "features/events/components/LandingView.tsx": [18], // the landing band's vertical padding

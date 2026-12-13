@@ -7,8 +7,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { FriendLists } from "@/features/friends/api/friendsSchemas"
-import { FriendsPage } from "@/features/friends/components/FriendsPage"
 import type { FriendsTab } from "@/features/friends/lib/friends"
+
+import { FriendsPage } from "./FriendsPage"
 
 const { api } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },

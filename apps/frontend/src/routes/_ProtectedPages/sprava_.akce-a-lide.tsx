@@ -14,7 +14,6 @@ import {
   type AdminEventDetail,
   type AdminUserDetail,
 } from "@/features/admin/api/directoryApi"
-import { AdminPage } from "@/features/admin/components/AdminPage"
 import { BlockUserDialog } from "@/features/admin/components/BlockUserDialog"
 import { DirectoryView } from "@/features/admin/components/DirectoryView"
 import { useUnblockUser } from "@/features/admin/hooks/useModerateUser"
@@ -23,6 +22,7 @@ import { useSession } from "@/features/auth/hooks/useSession"
 import { HideEventDialog } from "@/features/events/components/HideEventDialog"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
 
+import { AdminPage } from "./-sprava/AdminPage"
 import { DismissDecision } from "./-sprava/ReportDecisions"
 
 export const Route = createFileRoute("/_ProtectedPages/sprava_/akce-a-lide")({

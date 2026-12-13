@@ -14,9 +14,8 @@ import {
   type Partner,
   type PartnerRadius,
 } from "@/features/partners/api/partnersSchemas"
+import { PartnerDeck } from "@/features/partners/components/PartnerDeck"
 import { sharedInterestsLabel } from "@/features/partners/lib/partnerDeck"
-
-import { PartnerDeck } from "./PartnerDeck"
 
 /**
  * /partaci, Najdi parťáka (#84): the band, the okolí, and on desktop a narrow column on the

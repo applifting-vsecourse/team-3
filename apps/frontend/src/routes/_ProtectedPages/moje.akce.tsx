@@ -3,9 +3,6 @@ import { createFileRoute } from "@tanstack/react-router"
 import { ROUTES } from "@/app/routes"
 import { ChipTabs, ChipTabsItem } from "@/components/FilterChip/ChipTabs"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
-import { attentionRows, eventsToShare } from "@/routes/_ProtectedPages/-moje/attentionRows"
-import { MyPage } from "@/routes/_ProtectedPages/-moje/MyPage"
-import { OrganizerAttention } from "@/routes/_ProtectedPages/-moje/OrganizerAttention"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { RATING_WINDOW_DAYS } from "@/features/events/api/ratingSchemas"
@@ -29,6 +26,10 @@ import {
   type MyEventsTabName,
 } from "@/features/events/lib/myEvents"
 import { useMyGroups } from "@/features/groups/hooks/useMyGroups"
+
+import { attentionRows, eventsToShare } from "./-moje/attentionRows"
+import { MyPage } from "./-moje/MyPage"
+import { OrganizerAttention } from "./-moje/OrganizerAttention"
 
 export const Route = createFileRoute("/_ProtectedPages/moje/akce")({
   component: MyEventsPage,

@@ -9,8 +9,7 @@ import { cn } from "@/lib/utils"
 
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 import type { SelfProfile } from "@/features/profile/api/profileSchemas"
-
-import { ProfileError, ProfileLoading } from "./ProfileState"
+import { ProfileError, ProfileLoading } from "@/features/profile/components/ProfileState"
 
 /**
  * /profil/nastaveni (Verča 5. 12.): the account apart from the profile, as GitHub, Strava and

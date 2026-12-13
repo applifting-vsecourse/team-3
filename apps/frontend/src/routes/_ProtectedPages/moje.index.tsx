@@ -1,10 +1,10 @@
 import { createFileRoute, redirect } from "@tanstack/react-router"
 
-import { initialMySection } from "@/routes/_ProtectedPages/-moje/initialMySection"
-
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
 import { myEventsQueryOptions } from "@/features/events/api/eventsQueryOptions"
 import { myGroupsQueryOptions } from "@/features/groups/api/groupsQueryOptions"
+
+import { initialMySection } from "./-moje/initialMySection"
 
 /**
  * „Moje“ from the navigation (#304): Akce, or Skupiny when the only requests to decide wait

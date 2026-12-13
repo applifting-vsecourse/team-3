@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
-import { PartnersPage } from "@/features/partners/components/PartnersPage"
+import { PartnersPage } from "./PartnersPage"
 
 const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn(), delete: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))
