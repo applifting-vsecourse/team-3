@@ -532,7 +532,7 @@ describe("„Nahlásit“ under a participant's rating (#67)", () => {
     expect(within(item!).getByRole("button", { name: "Nahlásit pr1" })).toBeInTheDocument()
   })
 
-  it("says what the viewer has in common with the person, in one line under the ratings (#608)", async () => {
+  it("says what the viewer has in common with the person, in one line in the band under the name (#608)", async () => {
     await renderWithRouter(
       <PublicProfileView
         profile={profile({ mutualFriendsCount: 2, sharedEventsCount: 1 })}
