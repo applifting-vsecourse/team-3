@@ -88,6 +88,9 @@
   --breakpoint-xs: 22.5rem;
   /* the tab strip on the band's bottom edge (BandTabsItem is this tall, #298) */
   --spacing-band-tabs: 3rem;
+  /* room under a page's content for the phone's bottom navigation (BottomNav, 56 px bar plus air):
+     `pb-bottom-nav`, through PAGE_WITH_NAV — not a hand-written pb-24 on every page */
+  --spacing-bottom-nav: 6rem;
   --text-body: 0.9375rem;
   --text-body--line-height: 1.375rem;
   --text-caption: 0.8125rem;

@@ -6,6 +6,7 @@ import type { LatLng } from "@/components/map/LocationPicker"
 import { Command, CommandItem, CommandList } from "@/components/ui/command"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
+import { DEBOUNCE_MS } from "@/lib/time"
 
 import {
   ADDRESS_SEARCH_MIN_LENGTH,
@@ -14,7 +15,6 @@ import {
   type AddressSuggestion,
 } from "@/features/events/api/addressSearch"
 
-const DEBOUNCE_MS = 300
 // cmdk highlights the first item unless something else is set; this matches no item
 const NONE = "-"
 
@@ -54,19 +54,18 @@ export function AddressCombobox({
   const [search, setSearch] = useState<AddressSearch | null>(null)
   const [isOpen, setIsOpen] = useState(false)
   const [active, setActive] = useState(NONE)
-  const lastValue = useRef(value)
+  // the value this field set itself; any other one came from outside (a reset, a draft)
+  const [lastValue, setLastValue] = useState(value)
   // cmdk names the list itself; the field points at it while it is open
   const [listId, setListId] = useState<string>()
-
-  useEffect(() => {
-    if (lastValue.current !== value) {
-      lastValue.current = value
-      setTyped("")
-      setSearch(null)
-      setIsOpen(false)
-      setActive(NONE)
-    }
-  }, [value])
+  // adjusted while rendering, not in an effect: an effect would first paint the old suggestions
+  if (lastValue !== value) {
+    setLastValue(value)
+    setTyped("")
+    setSearch(null)
+    setIsOpen(false)
+    setActive(NONE)
+  }
 
   useEffect(() => {
     const text = typed.trim()
@@ -90,7 +89,7 @@ export function AddressCombobox({
   const isExpanded = isOpen && suggestions.length > 0
 
   const pick = (suggestion: AddressSuggestion) => {
-    lastValue.current = suggestion.address
+    setLastValue(suggestion.address)
     setTyped("")
     setSearch(null)
     setIsOpen(false)
@@ -120,7 +119,7 @@ export function AddressCombobox({
             listId={listId}
             hasActive={active !== NONE}
             onChange={(event) => {
-              lastValue.current = event.target.value
+              setLastValue(event.target.value)
               onChange(event.target.value)
               setTyped(event.target.value)
               setActive(NONE)

@@ -37,4 +37,9 @@ describe("cn", () => {
     expect(cn("h-[calc(100%-1px)]", "h-band-tabs")).toBe("h-band-tabs")
     expect(cn("bottom-0", "bottom-band-tabs")).toBe("bottom-band-tabs")
   })
+
+  it("lets a page's own bottom padding replace the bottom-nav spacing", () => {
+    expect(cn("pb-bottom-nav", "pb-4")).toBe("pb-4")
+    expect(cn("pb-24", "pb-bottom-nav")).toBe("pb-bottom-nav")
+  })
 })

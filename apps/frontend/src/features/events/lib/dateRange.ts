@@ -1,3 +1,5 @@
+import { DAY_MS, PRAGUE_TZ } from "@/lib/time"
+
 /**
  * Calendar days as "YYYY-MM-DD" in Prague — the same shape as ?od= and ?do=
  * in the URL and dateFrom/dateTo in the API, which also counts Prague days.
@@ -5,7 +7,7 @@
 export type DayRange = { od?: string; do?: string }
 
 const pragueDayFormat = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",
@@ -77,7 +79,7 @@ export function formatDayRange(range: DayRange): string | undefined {
 export function rangeLengthLabel(range: Required<DayRange>): string {
   const [y1, m1, d1] = parts(range.od)
   const [y2, m2, d2] = parts(range.do)
-  const days = Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000) + 1
+  const days = Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / DAY_MS) + 1
   if (days === 1) return "1 den"
   if (days >= 2 && days <= 4) return `${days} dny`
   return `${days} dní`
