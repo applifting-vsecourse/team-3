@@ -54,19 +54,18 @@ export function AddressCombobox({
   const [search, setSearch] = useState<AddressSearch | null>(null)
   const [isOpen, setIsOpen] = useState(false)
   const [active, setActive] = useState(NONE)
-  const lastValue = useRef(value)
+  // the value this field set itself; any other one came from outside (a reset, a draft)
+  const [lastValue, setLastValue] = useState(value)
   // cmdk names the list itself; the field points at it while it is open
   const [listId, setListId] = useState<string>()
-
-  useEffect(() => {
-    if (lastValue.current !== value) {
-      lastValue.current = value
-      setTyped("")
-      setSearch(null)
-      setIsOpen(false)
-      setActive(NONE)
-    }
-  }, [value])
+  // adjusted while rendering, not in an effect: an effect would first paint the old suggestions
+  if (lastValue !== value) {
+    setLastValue(value)
+    setTyped("")
+    setSearch(null)
+    setIsOpen(false)
+    setActive(NONE)
+  }
 
   useEffect(() => {
     const text = typed.trim()
@@ -90,7 +89,7 @@ export function AddressCombobox({
   const isExpanded = isOpen && suggestions.length > 0
 
   const pick = (suggestion: AddressSuggestion) => {
-    lastValue.current = suggestion.address
+    setLastValue(suggestion.address)
     setTyped("")
     setSearch(null)
     setIsOpen(false)
@@ -120,7 +119,7 @@ export function AddressCombobox({
             listId={listId}
             hasActive={active !== NONE}
             onChange={(event) => {
-              lastValue.current = event.target.value
+              setLastValue(event.target.value)
               onChange(event.target.value)
               setTyped(event.target.value)
               setActive(NONE)
