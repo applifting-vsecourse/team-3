@@ -1,6 +1,7 @@
 import { computeCapacity } from './capacity';
 import type { PublicEvent } from './event';
 import {
+  isSettledNear,
   pickSimilarEvents,
   SIMILAR_EVENTS_SHOWN,
   type SimilarSource,
@@ -76,5 +77,35 @@ describe('pickSimilarEvents (#351)', () => {
     expect(pickSimilarEvents(source, many)).toHaveLength(4);
     expect(pickSimilarEvents(source, [event('self', 'a-beh')])).toEqual([]);
     expect(pickSimilarEvents(source, [])).toEqual([]);
+  });
+
+  it('by distance whatever order they came in: a list with a radius puts topped events first', () => {
+    const candidates = [
+      {
+        ...event('beh-topovany-daleko', 'a-beh'),
+        distanceKm: 20,
+        isPromoted: true,
+      },
+      { ...event('beh-blizko', 'a-beh'), distanceKm: 2 },
+    ];
+
+    expect(
+      pickSimilarEvents(source, candidates).map((found) => found.id),
+    ).toEqual(['beh-blizko', 'beh-topovany-daleko']);
+  });
+});
+
+describe('isSettledNear (#351)', () => {
+  it('four others of the same activity nearby settle it, the event itself and the category do not count', () => {
+    const three = ['b1', 'b2', 'b3'].map((id) => event(id, 'a-beh'));
+
+    expect(isSettledNear(source, [...three, event('b4', 'a-beh')])).toBe(true);
+    expect(
+      isSettledNear(source, [
+        ...three,
+        event('self', 'a-beh'),
+        event('kolo', 'a-kolo'),
+      ]),
+    ).toBe(false);
   });
 });

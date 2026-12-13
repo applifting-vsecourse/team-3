@@ -72,8 +72,10 @@ import {
   promotedFirst,
 } from '@/modules/event/domain/promoted';
 import {
+  isSettledNear,
   pickSimilarEvents,
   SIMILAR_EVENTS_SHOWN,
+  SIMILAR_NEAR_KM,
   type SimilarSource,
 } from '@/modules/event/domain/similar-events';
 import {
@@ -448,22 +450,28 @@ export class EventsService {
       lat: event.lat,
       lng: event.lng,
     };
-    const { events } = await this.findPublicEvents(
-      {
-        activityIds: [source.activityId],
-        categoryIds: [source.categoryId],
-        point: { lat: source.lat, lng: source.lng },
-        viewerId: viewerId ?? undefined,
-        // a members-only event only for the members of its group (#351)
-        membersOnlyOfViewer: true,
-      },
-      { sort: 'distance', limit: SCAN_LIMIT },
-      now,
-    );
-    return pickSimilarEvents(
-      source,
-      events.map(roundDistance),
-      SIMILAR_EVENTS_SHOWN,
+    const filters: PublicEventFilters = {
+      activityIds: [source.activityId],
+      categoryIds: [source.categoryId],
+      point: { lat: source.lat, lng: source.lng },
+      viewerId: viewerId ?? undefined,
+      // a members-only event only for the members of its group (#351)
+      membersOnlyOfViewer: true,
+    };
+    const scan = async (radiusKm?: number): Promise<PublicEvent[]> =>
+      (
+        await this.findPublicEvents(
+          { ...filters, radiusKm },
+          { sort: 'distance', limit: SCAN_LIMIT },
+          now,
+        )
+      ).events;
+    // every detail asks this, so first only the events near it, which the database narrows by
+    // their box; the whole category only when those don't settle the answer (the same result)
+    const near = await scan(SIMILAR_NEAR_KM);
+    const candidates = isSettledNear(source, near) ? near : await scan();
+    return pickSimilarEvents(source, candidates, SIMILAR_EVENTS_SHOWN).map(
+      roundDistance,
     );
   }
 

@@ -8,6 +8,7 @@ import {
 } from '@/modules/event/domain/event';
 import { decodeCursor, EventCursor } from '@/modules/event/domain/event-cursor';
 import { JoinState } from '@/modules/event/domain/participation';
+import { SIMILAR_NEAR_KM } from '@/modules/event/domain/similar-events';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
@@ -4104,17 +4105,34 @@ describe('EventsService „Podobné akce“ (#351)', () => {
 
     await service.getSimilarEvents('e1', 'u9', now);
 
-    expect(repository.findPublicEvents).toHaveBeenCalledWith({
-      filters: {
-        activityIds: ['a-deskove-hry'],
-        categoryIds: ['c-hry'],
-        point: { lat: 50.1, lng: 14.4 },
-        viewerId: 'u9',
-        membersOnlyOfViewer: true,
-      },
+    const filters = {
+      activityIds: ['a-deskove-hry'],
+      categoryIds: ['c-hry'],
+      point: { lat: 50.1, lng: 14.4 },
+      viewerId: 'u9',
+      membersOnlyOfViewer: true,
+    };
+    // first only around the event; with too few of its activity there, the whole category
+    expect(repository.findPublicEvents).toHaveBeenNthCalledWith(1, {
+      filters: { ...filters, radiusKm: SIMILAR_NEAR_KM },
       now,
       limit: SCAN_LIMIT,
     });
+    expect(repository.findPublicEvents).toHaveBeenNthCalledWith(2, {
+      filters: { ...filters, radiusKm: undefined },
+      now,
+      limit: SCAN_LIMIT,
+    });
+  });
+
+  it('enough of the same activity near the event settle it without the whole category', async () => {
+    const near = ['e2', 'e3', 'e4', 'e5'].map((id) => anEvent(id, 0));
+    const { repository, service } = setup(near);
+
+    const similar = await service.getSimilarEvents('e1', 'u9', now);
+
+    expect(similar.map((event) => event.id)).toEqual(['e2', 'e3', 'e4', 'e5']);
+    expect(repository.findPublicEvents).toHaveBeenCalledTimes(1);
   });
 
   it('without the event itself, the nearest first, at most four, a visitor without a viewer', async () => {
