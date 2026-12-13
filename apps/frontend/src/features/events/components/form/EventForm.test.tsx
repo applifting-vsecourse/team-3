@@ -6,10 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Catalog } from "@/lib/catalog/catalogSearch"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
-import { EventForm } from "./EventForm"
 import { CLOCK_TIME_ERROR } from "@/features/events/lib/clockTime"
 import type { EventFormValues } from "@/features/events/lib/eventFormSchema"
 import { eventTimes, toPragueWallTime } from "@/features/events/lib/pragueTime"
+
+import { EventForm } from "./EventForm"
 
 const catalog: Catalog = {
   localities: [
