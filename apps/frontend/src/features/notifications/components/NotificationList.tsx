@@ -1,6 +1,5 @@
-import { useEffect, type MouseEvent } from "react"
+import { useEffect, useId, useRef, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { useRouter } from "@tanstack/react-router"
 import { Bell } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -12,34 +11,68 @@ import {
   notificationKeys,
   notificationListQueryOptions,
 } from "@/features/notifications/api/notificationsQueryOptions"
-import type { AppNotification } from "@/features/notifications/api/notificationsSchemas"
-import { useMarkNotificationRead } from "@/features/notifications/hooks/useNotificationMutations"
-import { notificationTime } from "@/features/notifications/lib/notifications"
+import type {
+  AppNotification,
+  BellCounts,
+  WaitingNotification,
+} from "@/features/notifications/api/notificationsSchemas"
+import { NotificationRow } from "@/features/notifications/components/NotificationRow"
+import { WaitingActions } from "@/features/notifications/components/WaitingActions"
+import { useOpenNotification } from "@/features/notifications/hooks/useOpenNotification"
 
 type NotificationListProps = {
   viewerId: string
   /** After a click on one, before it leads on: the panel closes (C-07d). */
   onNavigate?: () => void
+  /** The sections' headings: under the panel's h2 they are h3, under the page's h1 h2. */
+  headingLevel?: 2 | 3
 }
 
 /**
  * The upozornění (#86, Figma C-07, C-07d, Upozornění/Řádek): newest first, the unread with a
  * dot and bold text (colour alone is not enough). Each is a link to its detail and opening it
- * marks it read. Loading, empty and error, as every list (DESIGN.md).
+ * marks it read. What still waits for the user goes first under „Čeká na tebe (N)“, the rest
+ * under „Ostatní“ (N13, #596); with nothing waiting, one list without headings. Loading, empty
+ * and error, as every list (DESIGN.md).
  */
-export function NotificationList({ viewerId, onNavigate }: NotificationListProps) {
+export function NotificationList({
+  viewerId,
+  onNavigate,
+  headingLevel = 3,
+}: NotificationListProps) {
   const query = useQuery(notificationListQueryOptions(viewerId))
   const queryClient = useQueryClient()
   const unreadCount = query.data?.unreadCount
-  // the bell asks once a minute; the list's own count is fresher, so the two agree (review #398)
+  const waitingUnreadCount = query.data?.waitingUnreadCount
+  // the bell asks once a minute; the list's own counts are fresher, so the two agree (review #398)
   useEffect(() => {
-    if (unreadCount !== undefined) {
-      queryClient.setQueryData(notificationKeys.unreadCount(viewerId), unreadCount)
+    if (unreadCount !== undefined && waitingUnreadCount !== undefined) {
+      queryClient.setQueryData<BellCounts>(notificationKeys.unreadCount(viewerId), {
+        waiting: waitingUnreadCount,
+        unread: unreadCount,
+      })
     }
-  }, [queryClient, viewerId, unreadCount])
-  const markRead = useMarkNotificationRead()
-  const router = useRouter()
+  }, [queryClient, viewerId, unreadCount, waitingUnreadCount])
+  const { open, openAux } = useOpenNotification(onNavigate)
+  // the panel and the page can both be in the DOM: the headings' ids must differ
+  const headingId = useId()
+  // a decided row leaves with its buttons, the last one with its section: the focus goes to
+  // what stays, the whole list (review #318, #705)
+  const listRef = useRef<HTMLDivElement>(null)
   const now = new Date()
+
+  // named, so a screen reader says where the focus came back to after a decision
+  const frame = (content: ReactNode) => (
+    <div
+      ref={listRef}
+      tabIndex={-1}
+      role="region"
+      aria-label="Upozornění"
+      className="flex flex-col rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      {content}
+    </div>
+  )
 
   if (query.error) {
     return (
@@ -71,8 +104,9 @@ export function NotificationList({ viewerId, onNavigate }: NotificationListProps
       </div>
     )
   }
-  if (query.data.items.length === 0) {
-    return (
+  const { items, waiting } = query.data
+  if (items.length === 0 && waiting.length === 0) {
+    return frame(
       <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
         <Bell
           className="size-8 text-muted-foreground"
@@ -82,63 +116,58 @@ export function NotificationList({ viewerId, onNavigate }: NotificationListProps
         <p className="max-w-75 text-sm text-muted-foreground">
           Až se u tvých akcí, skupin nebo přátel něco stane, dáme ti vědět.
         </p>
-      </div>
+      </div>,
     )
   }
 
-  const open = (event: MouseEvent<HTMLAnchorElement>, item: AppNotification) => {
-    // opened, so read — in a new tab or window too (review #398)
-    if (!item.readAt) markRead.mutate(item.id)
-    // a new tab or window keeps the browser's own handling
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return
-    event.preventDefault()
-    onNavigate?.()
-    void router.navigate({ href: item.path })
-  }
+  const rows = (list: (AppNotification | WaitingNotification)[]) =>
+    list.map((item) => (
+      <NotificationRow
+        key={item.id}
+        item={item}
+        now={now}
+        onOpen={open}
+        onOpenAux={openAux}
+        actions={
+          "decision" in item && item.decision ? (
+            <WaitingActions
+              id={item.id}
+              decision={item.decision}
+              fallbackFocusRef={listRef}
+            />
+          ) : null
+        }
+      />
+    ))
+  if (waiting.length === 0) return frame(<ul aria-label="Upozornění">{rows(items)}</ul>)
 
-  return (
-    <ul aria-label="Upozornění">
-      {query.data.items.map((item) => {
-        const isUnread = item.readAt === null
-        return (
-          <li
-            key={item.id}
-            className="border-b border-border"
+  const waitingIds = new Set(waiting.map((item) => item.id))
+  const others = items.filter((item) => !waitingIds.has(item.id))
+  const Heading = headingLevel === 2 ? "h2" : "h3"
+  // on the page as „Starší upozornění“ under them; in the panel quieter, under its own heading
+  const headingType = headingLevel === 2 ? "type-card-heading" : "text-sm font-semibold"
+  return frame(
+    <>
+      <section aria-labelledby={`${headingId}-waiting`}>
+        <Heading
+          id={`${headingId}-waiting`}
+          className={cn("pt-2 pb-1", headingType)}
+        >
+          Čeká na tebe ({waiting.length})
+        </Heading>
+        <ul aria-labelledby={`${headingId}-waiting`}>{rows(waiting)}</ul>
+      </section>
+      {others.length > 0 ? (
+        <section aria-labelledby={`${headingId}-others`}>
+          <Heading
+            id={`${headingId}-others`}
+            className={cn("pt-4 pb-1", headingType)}
           >
-            <a
-              href={item.path}
-              onClick={(event) => open(event, item)}
-              // the middle button opens a new tab without a click event
-              onAuxClick={(event) => {
-                if (event.button === 1 && !item.readAt) markRead.mutate(item.id)
-              }}
-              className="-mx-2 flex gap-3 rounded-md px-2 py-3 outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span
-                className={cn(
-                  "mt-1.5 size-2 shrink-0 rounded-full",
-                  isUnread ? "bg-foreground" : "bg-transparent",
-                )}
-                aria-hidden
-              />
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className={cn("text-sm", isUnread && "font-semibold")}>
-                  {isUnread ? <span className="sr-only">Nepřečtené:</span> : null}
-                  {isUnread ? " " : null}
-                  {item.text}
-                </span>
-                {/* a space for the link's name; flex lays it out as nothing */}{" "}
-                <time
-                  dateTime={item.createdAt.toISOString()}
-                  className="text-xs text-muted-foreground"
-                >
-                  {notificationTime(item.createdAt, now)}
-                </time>
-              </span>
-            </a>
-          </li>
-        )
-      })}
-    </ul>
+            Ostatní
+          </Heading>
+          <ul>{rows(others)}</ul>
+        </section>
+      ) : null}
+    </>,
   )
 }
