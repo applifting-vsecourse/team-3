@@ -1,13 +1,11 @@
 import { useId, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { RefreshCw, Search } from "lucide-react"
+import { Search } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { ChipTabs, ChipTabsItem } from "@/components/FilterChip/ChipTabs"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
@@ -17,6 +15,7 @@ import { cn } from "@/lib/utils"
 import { friendListsQueryOptions } from "@/features/friends/api/friendsQueryOptions"
 import type { FriendLists } from "@/features/friends/api/friendsSchemas"
 import { FriendRequestRow, FriendRow, ROWS } from "@/features/friends/components/FriendRows"
+import { FriendsError } from "@/features/friends/components/FriendsError"
 import {
   initialFriendsTab,
   matchesName,
@@ -24,7 +23,6 @@ import {
   type FriendsTab,
 } from "@/features/friends/lib/friends"
 
-export const NO_ONE_YET = "Zatím tu nikoho nemáš. Přátele si přidáš na jejich profilu."
 /** The page's empty friends (#474): the way on is under it, Najdi parťáka and the invite. */
 export const NO_FRIENDS_YET = "Zatím tu nikoho nemáš. Najdi parťáky z okolí, nebo pozvi kamaráda."
 export const INVITE_WARNING =
@@ -266,24 +264,5 @@ function FriendsLoading() {
         />
       ))}
     </div>
-  )
-}
-
-export function FriendsError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <Alert variant="destructive">
-      <AlertTitle>Lidi, které znáš, se nepodařilo načíst</AlertTitle>
-      <AlertDescription className="flex items-center justify-between gap-3">
-        <span>Zkontroluj připojení a zkus to znovu.</span>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onRetry}
-        >
-          <RefreshCw className="size-4" />
-          Zkusit znovu
-        </Button>
-      </AlertDescription>
-    </Alert>
   )
 }
