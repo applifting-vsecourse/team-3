@@ -28,13 +28,13 @@ import { EventDetailView, EVENTS_BACK } from "@/features/events/components/detai
 import { EventMessages } from "@/features/events/components/detail/EventMessages"
 import { ParticipationAction } from "@/features/events/components/detail/ParticipationAction"
 import { ShareEventButton } from "@/features/events/components/detail/ShareEventButton"
+import { SimilarEvents } from "@/features/events/components/detail/SimilarEvents"
 import {
   EventManagement,
   OrganizerAction,
   useEventManagement,
 } from "@/features/events/components/management/EventManagement"
 import { SendEventMessageButton } from "@/features/events/components/management/SendEventMessageButton"
-import { SimilarEvents } from "@/features/events/components/detail/SimilarEvents"
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
@@ -54,7 +54,10 @@ import { canRateEvent, myEventStarsOf } from "@/features/events/lib/rating"
 import { canSaveEvent } from "@/features/events/lib/savedEvents"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/profile/GroupOrganizer"
-import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/profile/MembersOnlyEvent"
+import {
+  MembersOnlyEvent,
+  MembersOnlyJoin,
+} from "@/features/groups/components/profile/MembersOnlyEvent"
 import { EventTopping } from "@/features/premium/components/EventTopping"
 import { PublishedDialog } from "@/features/premium/components/PublishedDialog"
 import {

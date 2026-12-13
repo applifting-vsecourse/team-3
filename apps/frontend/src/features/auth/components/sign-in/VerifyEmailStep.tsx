@@ -8,6 +8,7 @@ import {
   simulatedInboxQueryOptions,
   type InboxCredentials,
 } from "@/features/auth/api/simulatedInbox"
+
 import { ResendVerificationButton } from "./ResendVerificationButton"
 import { SimulatedInboxDialog } from "./SimulatedInboxDialog"
 

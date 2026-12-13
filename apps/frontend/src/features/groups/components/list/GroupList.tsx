@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import type { Group } from "@/features/groups/api/groupSchemas"
-import { GroupCard } from "./GroupCard"
 import { groupCountLabel } from "@/features/groups/lib/formatGroup"
+
+import { GroupCard } from "./GroupCard"
 
 // Figma A-07d: three columns on a wide desktop, one on mobile
 // grid-cols-1 = minmax(0, 1fr): a long title truncates instead of widening the page on mobile

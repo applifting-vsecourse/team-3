@@ -7,10 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton"
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupCard } from "@/features/groups/components/list/GroupCard"
-import {
-  GroupMembershipAction,
-  hasMembershipAction,
-} from "./GroupMembershipAction"
+
+import { GroupMembershipAction, hasMembershipAction } from "./GroupMembershipAction"
 
 type MembersOnlyEventProps = {
   groupId: string

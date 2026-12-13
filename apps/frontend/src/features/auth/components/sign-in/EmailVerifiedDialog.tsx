@@ -20,12 +20,13 @@ import {
 } from "@/components/ui/dialog"
 
 import type { SessionUser } from "@/features/auth/api/authSessionQueryOptions"
-import { ResendVerificationButton } from "./ResendVerificationButton"
-import { ResendVerificationForm } from "./ResendVerificationForm"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { resendFrom } from "@/features/auth/lib/callback-url"
 import { redirectFrom } from "@/features/auth/lib/redirect"
 import type { VerificationResult } from "@/features/auth/lib/verification-result"
+
+import { ResendVerificationButton } from "./ResendVerificationButton"
+import { ResendVerificationForm } from "./ResendVerificationForm"
 
 /** BetterAuth's codes on a link that didn't work, said shortly. */
 const REASONS: Record<string, string> = {

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
 import type { Group } from "@/features/groups/api/groupSchemas"
+
 import { GroupList } from "./GroupList"
 
 // The card links to the group page; a plain anchor is enough without a router.

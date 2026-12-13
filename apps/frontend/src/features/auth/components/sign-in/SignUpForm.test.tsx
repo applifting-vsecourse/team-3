@@ -5,8 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
-import { SignUpForm } from "./SignUpForm"
 import type { PasswordCheck } from "@/features/auth/lib/password"
+
+import { SignUpForm } from "./SignUpForm"
 
 // The strength estimator stands in for the real one (its own tests use the
 // dictionaries): here it is about what the form shows, and when.

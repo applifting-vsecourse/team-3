@@ -7,6 +7,7 @@ import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { Group } from "@/features/groups/api/groupSchemas"
 import { similarGroupsQueryOptions } from "@/features/groups/api/groupsQueryOptions"
+
 import { SimilarGroups } from "./SimilarGroups"
 
 vi.mock("@/lib/api-client", () => ({ api: { get: vi.fn() } }))

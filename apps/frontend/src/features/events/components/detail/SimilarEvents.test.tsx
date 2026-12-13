@@ -7,8 +7,9 @@ import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
 import { similarEventsQueryOptions } from "@/features/events/api/eventsQueryOptions"
-import { SimilarEvents } from "./SimilarEvents"
 import { anEvent, anEventDetail } from "@/features/events/test/anEvent"
+
+import { SimilarEvents } from "./SimilarEvents"
 
 vi.mock("@/lib/api-client", () => ({ api: { get: vi.fn() } }))
 

@@ -8,10 +8,11 @@ import { authKeys } from "@/lib/auth-keys"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { SessionUser } from "@/features/auth/api/authSessionQueryOptions"
-import { EmailVerifiedDialog } from "./EmailVerifiedDialog"
 import { authClient } from "@/features/auth/lib/auth-client"
 import { safeRedirect } from "@/features/auth/lib/redirect"
 import type { VerificationResult } from "@/features/auth/lib/verification-result"
+
+import { EmailVerifiedDialog } from "./EmailVerifiedDialog"
 
 vi.mock("@/features/auth/lib/auth-client", () => ({
   authClient: {

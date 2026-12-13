@@ -25,15 +25,15 @@ import {
   groupMembersQueryOptions,
   groupQueryOptions,
 } from "@/features/groups/api/groupsQueryOptions"
-import { AdminOnlyNotice } from "@/features/groups/components/management/AdminOnlyNotice"
 import { CatalogState } from "@/features/groups/components/form/CatalogState"
+import { AdminOnlyNotice } from "@/features/groups/components/management/AdminOnlyNotice"
 import { DeactivateGroupButton } from "@/features/groups/components/management/DeactivateGroupButton"
 import { GroupInviteMenu } from "@/features/groups/components/management/GroupInviteMenu"
 import { GroupManagement } from "@/features/groups/components/management/GroupManagement"
-import { GroupFacts } from "@/features/groups/components/profile/GroupSummary"
-import { InactiveGroupNotice } from "@/features/groups/components/profile/InactiveGroupNotice"
 import { RecruitingPauseSwitch } from "@/features/groups/components/management/RecruitingPauseSwitch"
 import { SendAnnouncementButton } from "@/features/groups/components/management/SendAnnouncementButton"
+import { GroupFacts } from "@/features/groups/components/profile/GroupSummary"
+import { InactiveGroupNotice } from "@/features/groups/components/profile/InactiveGroupNotice"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
 import { GROUP_TYPE_FOR_ADMIN, groupBandLine } from "@/features/groups/lib/formatGroup"
 import { groupEmptySteps, groupNextStep } from "@/features/groups/lib/manageGroup"

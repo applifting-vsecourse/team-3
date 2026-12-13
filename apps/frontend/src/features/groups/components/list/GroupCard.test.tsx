@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import type { Group } from "@/features/groups/api/groupSchemas"
+
 import { GroupCard } from "./GroupCard"
 
 vi.mock("@tanstack/react-router", () => ({

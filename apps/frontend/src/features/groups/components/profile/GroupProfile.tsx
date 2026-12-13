@@ -13,13 +13,11 @@ import { photoOf } from "@/lib/image"
 import { PAGE } from "@/lib/pageLayout"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
-import { BlockedGroupNotice } from "./BlockedGroupNotice"
-import {
-  GroupMembershipAction,
-  hasMembershipAction,
-} from "./GroupMembershipAction"
-import { GroupFacts } from "./GroupSummary"
 import { groupBandLine } from "@/features/groups/lib/formatGroup"
+
+import { BlockedGroupNotice } from "./BlockedGroupNotice"
+import { GroupMembershipAction, hasMembershipAction } from "./GroupMembershipAction"
+import { GroupFacts } from "./GroupSummary"
 
 type GroupProfileProps = {
   group: GroupDetail

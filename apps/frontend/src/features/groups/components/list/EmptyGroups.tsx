@@ -7,12 +7,13 @@ import { toActivitySelection, type Catalog } from "@/lib/catalog/catalogSearch"
 import { ALL_LOCALITIES_SLUG, localityName } from "@/lib/catalog/localityOptions"
 import { cn } from "@/lib/utils"
 
-import { GroupCard } from "./GroupCard"
-import { GROUP_GRID } from "./GroupList"
 import { groupFacts } from "@/features/groups/lib/formatGroup"
 import type { GroupsSearch } from "@/features/groups/lib/groupsSearch"
 import type { NearGroup } from "@/features/groups/lib/nearestGroups"
 import { newGroupSearchFrom } from "@/features/groups/lib/newGroupSearch"
+
+import { GroupCard } from "./GroupCard"
+import { GROUP_GRID } from "./GroupList"
 
 type EmptyGroupsProps = {
   search: GroupsSearch

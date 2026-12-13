@@ -9,6 +9,7 @@ import type * as ApiClient from "@/lib/api-client"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { GroupDetail, Membership } from "@/features/groups/api/groupSchemas"
+
 import { GroupMembershipAction } from "./GroupMembershipAction"
 
 const { api } = vi.hoisted(() => ({

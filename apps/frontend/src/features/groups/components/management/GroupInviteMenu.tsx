@@ -9,6 +9,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { cn } from "@/lib/utils"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
+
 import { EmailInviteDialog } from "./EmailInviteDialog"
 import { InviteLinksDialog } from "./InviteLinksDialog"
 import { groupInviteText } from "./ShareGroupInviteButton"

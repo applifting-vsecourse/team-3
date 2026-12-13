@@ -22,11 +22,12 @@ import { personLabel } from "@/lib/person"
 
 import { groupInviteLookupQueryOptions } from "@/features/groups/api/groupInviteQueryOptions"
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
-import { InactiveGroupNotice } from "./InactiveGroupNotice"
 import { ShareGroupInviteButton } from "@/features/groups/components/management/ShareGroupInviteButton"
 import { useAcceptGroupInvite } from "@/features/groups/hooks/useGroupInvite"
 import { useJoinGroup, useLeaveGroup } from "@/features/groups/hooks/useGroupMutations"
 import { groupInvitePath } from "@/features/groups/lib/groupInvite"
+
+import { InactiveGroupNotice } from "./InactiveGroupNotice"
 
 type GroupMembershipActionProps = {
   group: GroupDetail

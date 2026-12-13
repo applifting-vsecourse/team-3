@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { cn } from "@/lib/utils"
 
 import { similarGroupsQueryOptions } from "@/features/groups/api/groupsQueryOptions"
+
 import { GroupCard } from "./GroupCard"
 
 type SimilarGroupsProps = {

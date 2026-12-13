@@ -28,17 +28,15 @@ import { cn } from "@/lib/utils"
 import type { GroupMemberEntry } from "@/features/groups/api/groupSchemas"
 import { groupMembersQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import {
-  MemberActionsMenu,
-  memberActionsTrigger,
-} from "./MemberActionsMenu"
-import { RemoveMemberDialog, type Removal } from "./RemoveMemberDialog"
-import { TransferAdminDialog } from "./TransferAdminDialog"
-import {
   useDecideRequest,
   useRemoveMember,
   useTransferAdmin,
   useUnblockMember,
 } from "@/features/groups/hooks/useGroupMutations"
+
+import { MemberActionsMenu, memberActionsTrigger } from "./MemberActionsMenu"
+import { RemoveMemberDialog, type Removal } from "./RemoveMemberDialog"
+import { TransferAdminDialog } from "./TransferAdminDialog"
 
 type GroupManagementProps = {
   groupId: string

@@ -5,6 +5,7 @@ import { homeGridColumns, HomeSection } from "@/components/HomeSection/HomeSecti
 import { cn } from "@/lib/utils"
 
 import { groupsSchema } from "@/features/groups/api/groupSchemas"
+
 import { GroupCard } from "./GroupCard"
 
 type RecruitingGroupsProps = {

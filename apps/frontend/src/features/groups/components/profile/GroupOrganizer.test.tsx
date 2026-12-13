@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
+
 import { GroupOrganizer } from "./GroupOrganizer"
 
 const group: GroupDetail = {

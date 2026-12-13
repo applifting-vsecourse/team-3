@@ -6,8 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { MyGroup } from "@/features/groups/api/groupSchemas"
-import { MemberGroups, RunningGroups } from "./MyGroups"
 import { useMyGroups } from "@/features/groups/hooks/useMyGroups"
+
+import { MemberGroups, RunningGroups } from "./MyGroups"
 
 const { api } = vi.hoisted(() => ({ api: { get: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))

@@ -21,7 +21,6 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 
-import { PasswordStrength } from "./PasswordStrength"
 import { preloadPasswordChecker } from "@/features/auth/lib/load-password-checker"
 import {
   lastNameSchema,
@@ -30,6 +29,8 @@ import {
   nicknameSchema,
 } from "@/features/auth/lib/name"
 import { passwordSchema, passwordUserInputs } from "@/features/auth/lib/password"
+
+import { PasswordStrength } from "./PasswordStrength"
 
 // B-010: name, e-mail and password; #153: the password twice and both consents;
 // #346: the name as a first name, a surname and a nickname

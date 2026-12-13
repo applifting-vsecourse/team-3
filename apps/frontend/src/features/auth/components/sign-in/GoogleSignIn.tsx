@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 
 import { signInProvidersQueryOptions } from "@/features/auth/api/signInProviders"
-import { GoogleMark } from "./GoogleMark"
 import { useGoogleSignIn } from "@/features/auth/hooks/useGoogleSignIn"
 import type { GooglePage } from "@/features/auth/lib/callback-url"
+
+import { GoogleMark } from "./GoogleMark"
 
 type GoogleSignInProps = {
   /** The page to come back to once signed in (B-012), as on the form. */

@@ -15,10 +15,11 @@ import {
 import { api } from "@/lib/api-client"
 
 import { accountSummaryQueryOptions } from "@/features/auth/api/accountApi"
-import { DeleteAccountDialog } from "./DeleteAccountDialog"
 import { useDownloadMyData } from "@/features/auth/hooks/useAccountActions"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { useSignOut } from "@/features/auth/hooks/useSignOut"
+
+import { DeleteAccountDialog } from "./DeleteAccountDialog"
 
 /**
  * Existing and Google accounts confirm once; e-mail sign-ups confirm in the form. Who isn't 18

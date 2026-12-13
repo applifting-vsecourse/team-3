@@ -16,9 +16,10 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 
-import { PasswordStrength } from "./PasswordStrength"
 import { preloadPasswordChecker } from "@/features/auth/lib/load-password-checker"
 import { passwordSchema } from "@/features/auth/lib/password"
+
+import { PasswordStrength } from "./PasswordStrength"
 
 const schema = z
   .object({

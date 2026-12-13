@@ -7,6 +7,7 @@ import { expectValidDescriptionList } from "@/test/expectValidDescriptionList"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
+
 import { GroupProfile } from "./GroupProfile"
 
 const group: GroupDetail = {

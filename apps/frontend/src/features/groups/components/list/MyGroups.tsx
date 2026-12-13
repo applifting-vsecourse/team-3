@@ -7,14 +7,15 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
 import type { MyGroup } from "@/features/groups/api/groupSchemas"
-import { GroupCard } from "./GroupCard"
-import { GROUP_GRID, GroupCardSkeleton } from "./GroupList"
 import type { MyGroupsQuery } from "@/features/groups/hooks/useMyGroups"
 import {
   membershipRequestsSummary,
   MY_GROUP_TYPE,
   runningFacts,
 } from "@/features/groups/lib/myGroups"
+
+import { GroupCard } from "./GroupCard"
+import { GROUP_GRID, GroupCardSkeleton } from "./GroupList"
 
 /**
  * Moje › Skupiny › Jsem členem (Figma C-04, C-04d; #304), as Přihlášen in Moje › Akce: my
