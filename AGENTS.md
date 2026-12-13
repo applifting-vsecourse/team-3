@@ -40,7 +40,7 @@ Don't reach for the browser to check your own work. Tests and type-checks are th
 
 ### Screenshots in a PR
 
-Screenshots go to the `screenshots` release, never into a branch or a commit: every `git clone` downloads all branches, release assets it does not. `pnpm screenshots <PR number> <files>` converts them to WebP, uploads them as `pr-<number>--<name>.webp` and prints the Markdown for the PR description. Uploading the same name again replaces the picture and keeps its links.
+Screenshots go to the `screenshots` release, never into a branch or a commit: every `git clone` downloads all branches, release assets it does not. `pnpm screenshots <PR number> <files>` converts them to WebP, uploads them as `pr-<number>--<name>.webp` and prints the Markdown for the PR description. Uploading the same name again replaces the picture everywhere it is linked, older comments of the PR included: a new version (after a fix, before and after) gets a new name.
 
 ### One change, one PR
 

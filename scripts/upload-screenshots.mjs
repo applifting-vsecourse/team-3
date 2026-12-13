@@ -30,18 +30,32 @@ const sharp = createRequire(
 const outDir = path.join(tmpdir(), 'hobbyhub-screenshots');
 mkdirSync(outDir, { recursive: true });
 
-const assets = [];
-for (const file of files) {
-  // GitHub renames an asset with other characters, and the printed link would break
-  const base = path
+// GitHub renames an asset with other characters, and the printed link would break
+const assetName = (file) =>
+  `pr-${pr}--${path
     .basename(file, path.extname(file))
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Za-z0-9._-]+/g, '-');
-  const name = `pr-${pr}--${base}.webp`;
-  const out = path.join(outDir, name);
+    .replace(/\p{M}/gu, '')
+    .replace(/[^A-Za-z0-9._-]+/g, '-')}.webp`;
+
+// before/detail.png and after/detail.png would both be pr-N--detail.webp: the second
+// would silently replace the first, and both printed links would show it
+const names = files.map(assetName);
+const clashes = files.filter(
+  (_, i) => names.indexOf(names[i]) !== names.lastIndexOf(names[i]),
+);
+if (clashes.length > 0) {
+  console.error(
+    `These files would get the same name: ${clashes.join(', ')}. Rename them, e.g. detail-before.png and detail-after.png.`,
+  );
+  process.exit(1);
+}
+
+const assets = [];
+for (const [i, file] of files.entries()) {
+  const out = path.join(outDir, names[i]);
   await sharp(file).webp({ quality: 85, effort: 6 }).toFile(out);
-  assets.push({ name, out });
+  assets.push({ name: names[i], out });
 }
 
 // --clobber: uploading the same name again replaces the picture, the links stay
