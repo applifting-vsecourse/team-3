@@ -210,10 +210,10 @@ describe("light mode only", () => {
     },
   )
 
-  // Review #1 (FE-6): the spacing scale was a sentence in DESIGN.md and drifted — the code
-  // used 7, 9, 10, 11, 14 and 24 where the sentence listed none of them. Padding, margin and
-  // gap now use the scale there, and this checks it the way the colours are checked. Half
-  // steps (1.5, 2.5) are for the small brand components and are not matched.
+  // A scale that is only a sentence in DESIGN.md drifts: the code had used 7, 9, 10, 11, 14
+  // and 24 where the sentence listed none of them. So padding, margin and gap are checked
+  // the way the colours are. Half steps (1.5, 2.5) are for the small brand components and
+  // are not matched.
   const SCALE = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 24])
   // a step outside the scale where Figma sets it inside one component
   const COMPONENT_STEPS: Record<string, number[]> = {
@@ -223,12 +223,15 @@ describe("light mode only", () => {
     "components/PageBand/PageBand.tsx": [9], // the band's bottom padding
     "features/events/components/HowItWorks.tsx": [11, 14], // the panel on the band
     "features/events/components/LandingView.tsx": [18], // the landing band's vertical padding
+    "features/events/components/EventCard.tsx": [9], // room for the 36 px save toggle
+    "features/events/components/PastEventCard.tsx": [9],
   }
   const SPACING = /(?<![\w-])-?(?:p|m|gap|gap-x|gap-y|space-x|space-y)[xytblr]?-(\d+)(?![\d.])/g
 
   it.each(
     sources
-      .map((path): [string, string] => [relative(src, path), path])
+      // "/" on every system, so the keys of COMPONENT_STEPS match on Windows too
+      .map((path): [string, string] => [relative(src, path).replaceAll("\\", "/"), path])
       .filter(([name]) => !name.includes(".test.")),
   )("%s keeps padding, margin and gap on DESIGN.md's scale", (name, path) => {
     const allowed = COMPONENT_STEPS[name] ?? []
