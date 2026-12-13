@@ -14,7 +14,7 @@ import { VerifyEmailStep } from "@/features/auth/components/VerifyEmailStep"
 import { useSignUp } from "@/features/auth/hooks/useSignUp"
 import { googleSignInErrorMessage } from "@/features/auth/lib/auth-errors"
 import { authBackLink, safeRedirect } from "@/features/auth/lib/redirect"
-import { UpcomingEvents } from "@/features/events/components/UpcomingEvents"
+import { UpcomingEvents } from "@/features/events/components/home/UpcomingEvents"
 import { InviteBanner } from "@/features/invites/components/InviteBanner"
 import { pendingInvite } from "@/features/invites/lib/invite"
 

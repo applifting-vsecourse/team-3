@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 
-import type { EventFormValues } from "@/features/events/components/EventForm"
+import type { EventFormValues } from "@/features/events/components/form/EventForm"
 import {
   carryEventDraft,
   clearEventDraft,

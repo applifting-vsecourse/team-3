@@ -19,7 +19,7 @@ import {
   googleSignInErrorMessage,
 } from "@/features/auth/lib/auth-errors"
 import { authBackLink, safeRedirect } from "@/features/auth/lib/redirect"
-import { UpcomingEvents } from "@/features/events/components/UpcomingEvents"
+import { UpcomingEvents } from "@/features/events/components/home/UpcomingEvents"
 
 // `from`: the page to come back to, e.g. the event (B-012); `error`: why
 // Google sent the user back here without signing in (#154)

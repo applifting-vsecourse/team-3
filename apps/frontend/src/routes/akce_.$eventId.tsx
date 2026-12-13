@@ -23,17 +23,17 @@ import {
   EventActions,
   EventCancelSection,
   EventEditButton,
-} from "@/features/events/components/EventActions"
-import { EventDetailView, EVENTS_BACK } from "@/features/events/components/EventDetailView"
+} from "@/features/events/components/detail/EventActions"
+import { EventDetailView, EVENTS_BACK } from "@/features/events/components/detail/EventDetailView"
+import { EventMessages } from "@/features/events/components/detail/EventMessages"
+import { ParticipationAction } from "@/features/events/components/detail/ParticipationAction"
+import { ShareEventButton } from "@/features/events/components/detail/ShareEventButton"
 import {
   EventManagement,
   OrganizerAction,
   useEventManagement,
-} from "@/features/events/components/EventManagement"
-import { EventMessages } from "@/features/events/components/EventMessages"
-import { ParticipationAction } from "@/features/events/components/ParticipationAction"
-import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
-import { ShareEventButton } from "@/features/events/components/ShareEventButton"
+} from "@/features/events/components/management/EventManagement"
+import { SendEventMessageButton } from "@/features/events/components/management/SendEventMessageButton"
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"

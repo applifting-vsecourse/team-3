@@ -9,7 +9,7 @@ import { isPremiumEnabled } from "@/config/env"
 import { occupancyInBand } from "@/lib/occupancy"
 
 import type { MyEvent } from "@/features/events/api/eventSchemas"
-import { ShareEventButton } from "@/features/events/components/ShareEventButton"
+import { ShareEventButton } from "@/features/events/components/detail/ShareEventButton"
 import { startsIn } from "@/features/events/lib/homeCopy"
 import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
 import { promotionWhoSentence } from "@/features/premium/lib/premiumCopy"

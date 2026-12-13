@@ -38,8 +38,8 @@ import {
   type ParticipantRatings,
   type ParticipantRatingsRefusal,
 } from "@/features/events/api/ratingSchemas"
-import { PastEventCard } from "@/features/events/components/PastEventCard"
-import { RatingExplained } from "@/features/events/components/RatingExplained"
+import { PastEventCard } from "@/features/events/components/card/PastEventCard"
+import { RatingExplained } from "@/features/events/components/rating/RatingExplained"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useRateParticipants } from "@/features/events/hooks/useRateParticipants"
 import { formatUntilDay } from "@/features/events/lib/formatEvent"

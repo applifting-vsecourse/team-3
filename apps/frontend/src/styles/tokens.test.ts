@@ -221,10 +221,10 @@ describe("light mode only", () => {
     "components/ActivityFilter/ActivityFilter.tsx": [9],
     "routes/_ProtectedPages/-profil/FriendsPage.tsx": [9],
     "components/PageBand/PageBand.tsx": [9], // the band's bottom padding
-    "features/events/components/HowItWorks.tsx": [11, 14], // the panel on the band
-    "features/events/components/LandingView.tsx": [18], // the landing band's vertical padding
-    "features/events/components/EventCard.tsx": [9], // room for the 36 px save toggle
-    "features/events/components/PastEventCard.tsx": [9],
+    "features/events/components/home/HowItWorks.tsx": [11, 14], // the panel on the band
+    "features/events/components/home/LandingView.tsx": [18], // the landing band's vertical padding
+    "features/events/components/card/EventCard.tsx": [9], // room for the 36 px save toggle
+    "features/events/components/card/PastEventCard.tsx": [9],
   }
   const SPACING = /(?<![\w-])-?(?:p|m|gap|gap-x|gap-y|space-x|space-y)[xytblr]?-(\d+)(?![\d.])/g
 

@@ -19,7 +19,7 @@ import { DirectoryView } from "@/features/admin/components/DirectoryView"
 import { useUnblockUser } from "@/features/admin/hooks/useModerateUser"
 import { directorySearchSchema, type DirectorySearch } from "@/features/admin/lib/directory"
 import { useSession } from "@/features/auth/hooks/useSession"
-import { HideEventDialog } from "@/features/events/components/HideEventDialog"
+import { HideEventDialog } from "@/features/events/components/detail/HideEventDialog"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
 
 import { AdminPage } from "./-sprava/AdminPage"

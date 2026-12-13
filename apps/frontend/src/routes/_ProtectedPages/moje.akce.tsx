@@ -12,7 +12,7 @@ import {
   OrganizingEvents,
   PastEvents,
   SavedEvents,
-} from "@/features/events/components/MyEvents"
+} from "@/features/events/components/my/MyEvents"
 import {
   useAttendingEvents,
   useMyEventsTab,

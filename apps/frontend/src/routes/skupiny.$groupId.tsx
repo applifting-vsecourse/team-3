@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
-import { GroupEvents } from "@/features/events/components/GroupEvents"
+import { GroupEvents } from "@/features/events/components/list/GroupEvents"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupAnnouncements } from "@/features/groups/components/GroupAnnouncements"
 import { GroupProfile, GROUPS_BACK } from "@/features/groups/components/GroupProfile"
