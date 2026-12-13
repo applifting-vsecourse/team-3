@@ -107,8 +107,7 @@ export function useShareImages(
       isCancelled = true
       for (const url of urls) URL.revokeObjectURL(url)
     }
-    // `key` stands for `text`, `photoSrc` and `place`
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `text`, `photoSrc` and `place`
   }, [isEnabled, key])
 
   return result?.key === key ? result.images : undefined

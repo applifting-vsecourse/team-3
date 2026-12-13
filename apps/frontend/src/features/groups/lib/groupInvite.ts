@@ -1,4 +1,5 @@
 import { ROUTES } from "@/app/routes"
+import { PRAGUE_TZ } from "@/lib/time"
 
 /** The invite link's page (#352), where signing in or up comes back to. */
 export const groupInvitePath = (code: string): string =>
@@ -18,7 +19,7 @@ export const GROUP_INVITE_SPENT =
 /** „Platí do 18. 12. v 14:30“ — when the invite stops working, in Prague time. */
 export const inviteValidUntil = (expiresAt: Date): string => {
   const part = (options: Intl.DateTimeFormatOptions) =>
-    new Intl.DateTimeFormat("cs-CZ", { ...options, timeZone: "Europe/Prague" }).format(expiresAt)
+    new Intl.DateTimeFormat("cs-CZ", { ...options, timeZone: PRAGUE_TZ }).format(expiresAt)
   return `Platí do ${part({ day: "numeric", month: "numeric" })} v ${part({ hour: "2-digit", minute: "2-digit" })}`
 }
 

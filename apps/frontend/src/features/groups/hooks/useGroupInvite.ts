@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { EVENTS_ROOT } from "@/lib/query-roots"
 
 import {
   acceptGroupInviteSchema,
@@ -46,7 +47,7 @@ export function useAcceptGroupInvite(code: string) {
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: groupKeys.all() }),
-        queryClient.invalidateQueries({ queryKey: ["events"] }),
+        queryClient.invalidateQueries({ queryKey: EVENTS_ROOT }),
       ]),
   })
 }

@@ -45,6 +45,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type { Catalog } from "@/lib/catalog/catalogSearch"
 import { PRAHA_SLUG } from "@/lib/catalog/localityOptions"
 import type { ImageChange } from "@/lib/image"
+import { DAY_MS } from "@/lib/time"
 import { cn } from "@/lib/utils"
 
 import { distanceKm } from "@/features/events/api/addressSearch"
@@ -70,7 +71,7 @@ import { LEVEL_LABELS } from "@/features/events/lib/practicalInfo"
 import { eventTimes, toPragueWallTime } from "@/features/events/lib/pragueTime"
 
 /** How far ahead an event may start, as the API (`MAX_START_AHEAD_DAYS`, QA-A029). */
-const MAX_START_AHEAD_MS = 730 * 24 * 60 * 60 * 1000
+const MAX_START_AHEAD_MS = 730 * DAY_MS
 
 const count = (name: string) =>
   z

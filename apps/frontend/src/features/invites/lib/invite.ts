@@ -1,5 +1,6 @@
 import { BROWSER_INVITE_KEY, forgetBrowserInvite } from "@/lib/browserInvite"
 import { inSentence } from "@/lib/inSentence"
+import { DAY_MS } from "@/lib/time"
 
 /**
  * Pozvánka od kamaráda (#406): the code from `/pozvanka/{kód}` travels through the sign-up two
@@ -9,7 +10,7 @@ import { inSentence } from "@/lib/inSentence"
  */
 
 const KEY = BROWSER_INVITE_KEY
-const KEPT_MS = 30 * 24 * 60 * 60 * 1000
+const KEPT_MS = 30 * DAY_MS
 // the backend's INVITE_CODE_PATTERN: 16 random bytes as base64url
 const CODE = /^[A-Za-z0-9_-]{22}$/
 

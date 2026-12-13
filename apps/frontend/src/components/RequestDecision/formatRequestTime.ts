@@ -1,4 +1,4 @@
-const PRAGUE_TZ = "Europe/Prague"
+import { PRAGUE_TZ } from "@/lib/time"
 
 const dayMonthFormat = new Intl.DateTimeFormat("cs-CZ", {
   timeZone: PRAGUE_TZ,
