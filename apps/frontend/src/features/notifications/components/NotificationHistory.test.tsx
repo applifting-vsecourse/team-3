@@ -67,10 +67,14 @@ describe("NotificationHistory (#596)", () => {
     })
     await show()
 
+    // why the history ends (Figma C-07, #399)
+    expect(await screen.findByText("Po 90 dnech se smažou.")).toBeInTheDocument()
     await userEvent.click(await screen.findByRole("button", { name: "Starší upozornění" }))
 
     const list = await screen.findByRole("list", { name: /Starší upozornění/ })
     expect(within(list).getByRole("link", { name: /Starší jedna/ })).toBeInTheDocument()
+    // and under the open history's heading (C-07h)
+    expect(screen.getByText("Po 90 dnech se smažou.")).toBeInTheDocument()
     expect(api.get).toHaveBeenLastCalledWith("notifications", { searchParams: { before: "n50" } })
     // the end: no further button
     expect(screen.queryByRole("button", { name: "Ukázat další" })).not.toBeInTheDocument()

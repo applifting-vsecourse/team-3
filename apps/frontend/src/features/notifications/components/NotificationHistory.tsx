@@ -12,6 +12,9 @@ import {
 import { NotificationRow } from "@/features/notifications/components/NotificationRow"
 import { useOpenNotification } from "@/features/notifications/hooks/useOpenNotification"
 
+/** Figma C-07 under the button, C-07h under the heading (#399, cleanup #633) */
+const RETENTION = "Po 90 dnech se smažou."
+
 /**
  * „Starší upozornění“ (#596): under the newest 50, on /upozorneni only (the bell's panel is for
  * what is new). Nothing until there is something older; then one button, and the history comes
@@ -31,13 +34,15 @@ export function NotificationHistory({ viewerId }: { viewerId: string }) {
   if (firstBefore === undefined) return null
   if (!isOpen) {
     return (
-      <Button
-        variant="outline"
-        className="mt-4 self-start"
-        onClick={() => setIsOpen(true)}
-      >
-        Starší upozornění
-      </Button>
+      <div className="mt-4 flex flex-col items-start gap-1">
+        <Button
+          variant="outline"
+          onClick={() => setIsOpen(true)}
+        >
+          Starší upozornění
+        </Button>
+        <p className="text-caption text-muted-foreground">{RETENTION}</p>
+      </div>
     )
   }
   if (history.error && !history.data) {
@@ -89,6 +94,7 @@ export function NotificationHistory({ viewerId }: { viewerId: string }) {
       >
         Starší upozornění
       </h2>
+      <p className="text-caption text-muted-foreground">{RETENTION}</p>
       {/* a page of only waiting ones leaves no empty list behind (review #703) */}
       {items.length > 0 ? (
         <ul aria-label="Starší upozornění, seznam">
