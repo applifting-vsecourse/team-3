@@ -1,12 +1,15 @@
+import { useState } from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCatalog } from "@/hooks/useCatalog"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { useOpenedVersion } from "@/hooks/useOpenedVersion"
 import { imageUrl } from "@/lib/image"
 import { FORM, PAGE } from "@/lib/pageLayout"
@@ -41,6 +44,9 @@ function EditEventPage() {
   )
   const { catalog, queries } = useCatalog()
   const updateEvent = useUpdateEvent(eventId, session.user?.id ?? "")
+  // something typed and not saved: leaving asks first, also after a failed save (QA-A038)
+  const [isDirty, setIsDirty] = useState(false)
+  const leaveGuard = useConfirmLeave(isDirty && !updateEvent.isPending)
   // back to the detail, the organizer's management included (#557), the superadmin's too (#308)
   const leaveForm = useLeaveEditForm(eventId)
   // the version the form opened with, not the refreshed one: a second „Uložit“ after a 409
@@ -52,6 +58,10 @@ function EditEventPage() {
   return (
     <>
       <Seo title="Upravit akci" />
+      <ConfirmLeaveDialog
+        guard={leaveGuard}
+        description="Neuložené změny akce se ztratí."
+      />
       <PageBand
         title="Upravit akci"
         description={event?.title}
@@ -112,6 +122,7 @@ function EditEventPage() {
                 </Alert>
               ) : null}
               <EventForm
+                onDirtyChange={setIsDirty}
                 hasRequestEmailsOff={hasRequestEmailsOff}
                 mode="edit"
                 catalog={catalog}
@@ -120,6 +131,7 @@ function EditEventPage() {
                 initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
                 isSubmitting={updateEvent.isPending}
                 errorMessage={updateEvent.error?.message}
+                imageRefusal={updateEvent.data?.imageError ? updateEvent.data : null}
                 onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
                   updateEvent.mutate(
                     // a save over someone else's newer change is refused, not undoing it (QA-A266)
@@ -129,10 +141,9 @@ function EditEventPage() {
                         // saved: the next save goes over this version
                         version.renew()
                         if (imageError) {
-                          // the rest is saved; the picked image stays in the form to try again
-                          toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
-                            duration: 10_000,
-                          })
+                          // the rest is saved; the picked image stays in the form with why at
+                          // its field (QA-A196)
+                          toast.error("Změny jsou uložené, obrázek ale ne.")
                           return
                         }
                         toast.success("Změny jsou uložené.")

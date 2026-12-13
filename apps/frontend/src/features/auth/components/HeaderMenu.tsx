@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { LogOut, Settings2, ShieldCheck, UserRound } from "lucide-react"
+import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -115,7 +116,10 @@ export function HeaderMenu() {
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuItem
-          onSelect={() => signOut.mutate()}
+          // a failure says so; the session stays as it was (QA-A148)
+          onSelect={() =>
+            signOut.mutate(undefined, { onError: (error) => toast.error(error.message) })
+          }
           disabled={signOut.isPending}
         >
           <LogOut className="size-4" />

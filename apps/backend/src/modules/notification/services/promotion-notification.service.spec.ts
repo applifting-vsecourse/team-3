@@ -60,6 +60,8 @@ const setup = ({
   const service = new PromotionNotificationService(repository, email, {
     premiumEnabled: enabled,
     frontendUrl: 'https://hobbyhub.test',
+    backendUrl: 'https://hobbyhub.test',
+    betterAuthSecret: 'test-secret',
   } as Config);
   return { repository, email, service };
 };
@@ -85,6 +87,15 @@ describe('PromotionNotificationService (#104)', () => {
       'u1@x.cz',
       'Promovaná akce podle tvých zájmů kousek od tebe: Volejbal na Ladronce',
       '<html>mail</html>',
+      // a commercial message: one click turns these off (QA-A059, § 7 of 480/2004)
+      {
+        headers: {
+          'List-Unsubscribe': expect.stringMatching(
+            /^<https:\/\/hobbyhub\.test\/api\/email-unsubscribe\/u1\.emailRecommendations\./,
+          ) as string,
+          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+        },
+      },
     );
     expect(repository.markSent).toHaveBeenCalledWith(
       'event-promoted:pr1:u1',

@@ -34,7 +34,9 @@ function Alert({
   return (
     <div
       data-slot="alert"
-      role="alert"
+      // only an error interrupts a screen reader; a note or a state is read in its place (QA-A174,
+      // ARIA APG: role=alert is for important, time-sensitive messages)
+      role={variant === "destructive" ? "alert" : undefined}
       className={cn(alertVariants({ variant }), className)}
       {...props}
     />
@@ -45,7 +47,8 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-title"
-      className={cn("col-start-2 line-clamp-1 min-h-4 font-medium tracking-tight", className)}
+      // wraps: a long title (a refusal from the API) is read whole, also at 320 px (QA-A174)
+      className={cn("col-start-2 min-h-4 font-medium tracking-tight", className)}
       {...props}
     />
   )

@@ -147,9 +147,13 @@ export function RateParticipantsPage({ eventId, viewerId, onSaved }: RatePartici
           />
         ) : query.data.participants.length === 0 ? (
           <RatingExplained title="Není koho hodnotit">
-            {event.offAppCount > 0
-              ? "Na akci byli kromě tebe jen lidé mimo aplikaci, ty se nehodnotí."
-              : "Na akci kromě tebe nikdo nebyl."}{" "}
+            {/* someone in the app came besides the organizer, yet nobody is listed: their
+                accounts are gone since, and a deleted account isn't rated (QA-A170) */}
+            {event.approvedCount - (event.myParticipation === "approved" ? 1 : 0) > 0
+              ? "Ostatní účastníci si mezitím smazali účet."
+              : event.offAppCount > 0
+                ? "Na akci byli kromě tebe jen lidé mimo aplikaci, ty se nehodnotí."
+                : "Na akci kromě tebe nikdo nebyl."}{" "}
             <Link
               to={ROUTES.eventDetail}
               params={{ eventId }}

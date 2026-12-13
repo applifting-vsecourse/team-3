@@ -30,7 +30,7 @@ describe("account changes use BetterAuth (#178)", () => {
     await act(async () => result.current.mutateAsync("new@example.com"))
     expect(clients.changeEmail).toHaveBeenCalledWith({
       newEmail: "new@example.com",
-      callbackURL: `${window.location.origin}/email-overen?from=%2Fprofil`,
+      callbackURL: `${window.location.origin}/email-overen?from=%2Fprofil%2Fnastaveni`,
     })
   })
   it("requires the old password and asks BetterAuth to revoke other sessions", async () => {

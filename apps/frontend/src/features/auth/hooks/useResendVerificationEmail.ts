@@ -16,7 +16,8 @@ type ResendInput = {
 /**
  * Sends a new verification link (it works for 24 hours, B-011); BetterAuth
  * limits how often. If the e-mail was verified meanwhile, e.g. in another
- * tab, it refreshes the session instead.
+ * tab, it refreshes the session instead. BetterAuth says so only to the signed-in
+ * account; signed out it answers „sent“ for a verified e-mail too (QA-A263).
  */
 export function useResendVerificationEmail() {
   const queryClient = useQueryClient()

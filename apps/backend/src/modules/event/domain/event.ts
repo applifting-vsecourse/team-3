@@ -199,6 +199,11 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   canEdit: boolean;
   /** The superadmin (#308): may deactivate and restore the event. */
   canModerate: boolean;
+  /**
+   * Its people already heard of a next event (QA-A062, review #735): „Dát vědět lidem z minula“
+   * works once per event. Only for who manages a past event, false for anyone else.
+   */
+  hasNotifiedPast: boolean;
   /** Why it was deactivated; only for the superadmin, null for anyone else (#308, review #380). */
   hiddenReason: string | null;
   /**
@@ -222,7 +227,15 @@ export type GroupEventsWhen = 'upcoming' | 'past';
 export type GroupEvent = PublicEvent & { visibility: 'public' | 'members' };
 
 /** A group's events, as its page lists them. */
-export type GroupEvents = { upcoming: GroupEvent[]; past: GroupEvent[] };
+export type GroupEvents = {
+  upcoming: GroupEvent[];
+  past: GroupEvent[];
+  /**
+   * Upcoming members-only events the viewer can't see, only how many (QA-A469): the page then
+   * says they are there for members, not that the group plans nothing. 0 for a member.
+   */
+  membersOnlyUpcoming: number;
+};
 
 /**
  * Tabs of „Moje akce“ (B-035). Under `organizing` are the events of the groups

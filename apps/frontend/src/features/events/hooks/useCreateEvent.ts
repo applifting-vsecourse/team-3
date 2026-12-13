@@ -10,7 +10,12 @@ import {
 } from "@/features/events/api/eventSchemas"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 
-type CreateEventVariables = { input: EventInput; image?: File | null }
+type CreateEventVariables = {
+  input: EventInput
+  image?: File | null
+  /** „Dát vědět lidem z minula“ (QA-A062): the past event whose participants hear of this one. */
+  notifyPastOf?: string
+}
 
 /**
  * POST /api/events. The new event is at once in the list and on the map (#40).
@@ -21,8 +26,12 @@ type CreateEventVariables = { input: EventInput; image?: File | null }
 export function useCreateEvent() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ input, image }: CreateEventVariables) => {
-      const created = createdEventSchema.parse(await api.post("events", { json: input }).json())
+    mutationFn: async ({ input, image, notifyPastOf }: CreateEventVariables) => {
+      const created = createdEventSchema.parse(
+        await api
+          .post("events", { json: notifyPastOf ? { ...input, notifyPastOf } : input })
+          .json(),
+      )
       if (!image) return { event: created, imageError: null }
       try {
         const detail = eventDetailSchema.parse(

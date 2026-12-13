@@ -25,6 +25,8 @@ export type PublicUserView = PublicUserProfile &
     friendship: FriendshipState | null;
     /** „Kam jde“, for a friend only; null for anyone else. */
     upcomingEvents: PublicEvent[] | null;
+    /** „Pořádá“ (QA-A013): upcoming public events they organize, for everyone. */
+    organizingEvents: PublicEvent[];
     /** #346: whose full name the viewer sees, for the organizers of Kam jde; not in the API. */
     close: ReadonlySet<string>;
   };
@@ -40,6 +42,7 @@ export class UserService {
   async getPublicProfile(
     userId: string,
     viewerId: string | null = null,
+    { isModerator = false }: { isModerator?: boolean } = {},
   ): Promise<PublicUserView> {
     const user = await this.repository.getPublicUser(userId);
     if (!user) throw new NotFoundException('Profil není dostupný.');
@@ -49,15 +52,24 @@ export class UserService {
       viewerId ? this.friendships.state(viewerId, userId) : null,
     ]);
     // #346: the person's own full name and those of the organizers who rated them
-    const [viewer, close] = await Promise.all([
+    const [known, closeToViewer] = await Promise.all([
       this.viewer(user, viewerId, friendship),
       this.personNames.closeTo(viewerId, [
         user.id,
         ...details.received.map((row) => row.event.organizer.id),
       ]),
     ]);
+    // the superadmin sees a reported profile whole, with the full name the queue shows
+    // (QA-A252); any other profile as anyone else does, so browsing the app reveals nothing
+    // somebody chose to keep to their friends (review #702)
+    const isReviewing =
+      isModerator && (await this.repository.hasOpenReport(user.id));
+    const viewer = { ...known, isModerator: isReviewing };
+    const close = isReviewing
+      ? new Set([...closeToViewer, user.id])
+      : closeToViewer;
     // „Kam jde“ is asked for only once friendship is known: nobody else's query sees the events
-    const [upcomingEvents, attended] = await Promise.all([
+    const [upcomingEvents, attended, organizingEvents] = await Promise.all([
       viewerId && friendship === 'friends'
         ? this.repository.friendUpcomingEvents(userId, viewerId, now)
         : null,
@@ -65,6 +77,7 @@ export class UserService {
       canSee(user.pastEventsVisibility, viewer)
         ? this.repository.attendedEvents(userId, now, viewerId)
         : null,
+      this.repository.organizingEvents(userId, viewerId, now),
     ]);
     const profile = publicProfile(
       user,
@@ -95,9 +108,14 @@ export class UserService {
       ...visibleDetails(user, viewer, attended, now),
       friendship,
       upcomingEvents,
+      organizingEvents,
       close: await this.personNames.closeTo(
         viewerId,
-        peopleIds((upcomingEvents ?? []).map((event) => event.organizer)),
+        peopleIds(
+          [...(upcomingEvents ?? []), ...organizingEvents].map(
+            (event) => event.organizer,
+          ),
+        ),
       ),
     };
   }

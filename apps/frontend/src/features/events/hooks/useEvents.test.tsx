@@ -4,6 +4,7 @@ import { renderHook, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import { eventPagesQueryOptions } from "@/features/events/api/eventsQueryOptions"
+import { firstOfEach } from "@/features/events/hooks/useEvents"
 import { anEvent } from "@/features/events/test/anEvent"
 
 const get = vi.fn((_: string, { searchParams }: { searchParams: URLSearchParams }) => {
@@ -40,5 +41,14 @@ describe("pages of the events list (#374)", () => {
       "activityId=a1",
       "activityId=a1&after=c1",
     ])
+  })
+})
+
+describe("firstOfEach (QA-A080)", () => {
+  it("keeps each event once, where it came first, as it was there", () => {
+    const top = { id: "e1", isPromoted: true }
+    expect(
+      firstOfEach([top, { id: "e2", isPromoted: false }, { id: "e1", isPromoted: false }]),
+    ).toEqual([top, { id: "e2", isPromoted: false }])
   })
 })

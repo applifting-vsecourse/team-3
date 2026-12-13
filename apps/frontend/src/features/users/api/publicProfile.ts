@@ -108,6 +108,8 @@ export const publicProfileSchema = personSchema.extend({
   friendship: z.enum(["none", "outgoing", "incoming", "friends", "self"]).nullable(),
   /** „Kam jde“, for a friend only (at most 3 they could see themselves); null for anyone else. */
   upcomingEvents: z.array(upcomingEventSchema).nullable(),
+  /** „Pořádá“ (QA-A013), for everyone: the nearest upcoming public events they organize. */
+  organizingEvents: z.array(upcomingEventSchema),
 })
 export type PublicProfile = z.infer<typeof publicProfileSchema>
 export type PublicSummary = PublicProfile["participantSummary"]

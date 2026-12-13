@@ -1,6 +1,7 @@
 import { GroupDetail, GroupInput } from '@/modules/group/domain/group';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { sharp } from '@/shared/sharp';
 import {
   BadRequestException,
   ConflictException,
@@ -9,7 +10,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { mock, MockProxy } from 'jest-mock-extended';
-import * as sharp from 'sharp';
 import { GROUPS_LIMIT, GroupsService } from './groups.service';
 
 const input: GroupInput = {
@@ -505,6 +505,22 @@ describe('GroupsService', () => {
       expect(notifications.notify).not.toHaveBeenCalled();
     });
 
+    it('the other admin left first, so the repository finds this one last: 409 LAST_ADMIN, nobody told (#594, BE-1)', async () => {
+      const { repository, notifications, service } = setup();
+      repository.findGroupById.mockResolvedValue({
+        ...aGroup('g1'),
+        viewerMembership: { role: 'admin', status: 'active' },
+      });
+      // the quick check saw two admins, the transaction under the lock one
+      repository.countActiveAdmins.mockResolvedValue(2);
+      repository.leaveGroup.mockResolvedValue(null);
+
+      await expect(service.leave('g1', 'u-petra')).rejects.toMatchObject({
+        response: { code: 'LAST_ADMIN' },
+      });
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
+
     describe('the organizers hear of the freed places (#266, #398)', () => {
       const asMember = (): ReturnType<typeof setup> => {
         const context = setup();
@@ -821,7 +837,12 @@ describe('GroupsService', () => {
           userId: 'u-jakub',
           outcome: 'removed',
         },
-        { type: 'participant-left', eventId: 'e1', participantId: 'u-jakub' },
+        {
+          type: 'participant-left',
+          eventId: 'e1',
+          participantId: 'u-jakub',
+          reason: 'removed',
+        },
         { type: 'place-freed', eventId: 'e1' },
       ]);
     });

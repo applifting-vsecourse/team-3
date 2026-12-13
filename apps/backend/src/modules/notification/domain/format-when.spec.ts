@@ -13,10 +13,10 @@ describe('formatWhen', () => {
     );
   });
 
-  it('writes the hour after midnight as 00, not 24', () => {
+  it('writes the hour after midnight as 0, not 24, without a leading zero as the app (QA-A020)', () => {
     // 22:30 UTC is 00:30 the next day in Prague, still on summer time
     expect(formatWhen(new Date('2026-10-24T22:30:00.000Z'))).toBe(
-      'ne 25. 10. 2026 v 00:30',
+      'ne 25. 10. 2026 v 0:30',
     );
   });
 });
@@ -37,7 +37,7 @@ describe('formatRange', () => {
   it('adds the whole end when it falls on another day in Prague', () => {
     // 23:30 UTC is already the next day in Prague
     expect(formatRange(start, new Date('2026-10-24T23:30:00.000Z'))).toBe(
-      'so 24. 10. 2026 v 18:00 až ne 25. 10. 2026 v 01:30',
+      'so 24. 10. 2026 v 18:00 až ne 25. 10. 2026 v 1:30',
     );
   });
 });
@@ -51,7 +51,7 @@ describe('formatShortStart (#511)', () => {
 
   it('is Prague time in summer too', () => {
     expect(formatShortStart(new Date('2026-10-24T22:30:00.000Z'))).toBe(
-      'Ne 25. 10. · 00:30',
+      'Ne 25. 10. · 0:30',
     );
   });
 });

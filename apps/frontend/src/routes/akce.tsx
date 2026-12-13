@@ -21,6 +21,7 @@ import { EventMapPreview } from "@/features/events/components/EventMapPreview"
 import { EventSearch } from "@/features/events/components/EventSearch"
 import { EventsMap } from "@/features/events/components/EventsMap"
 import { ListPanel, type PanelSnap } from "@/features/events/components/ListPanel"
+import { NearestBeyond, SHORT_LIST } from "@/features/events/components/NearestBeyond"
 import { QuickPickFilter } from "@/features/events/components/QuickPickFilter"
 import { SortMenu } from "@/features/events/components/SortMenu"
 import {
@@ -45,11 +46,12 @@ import {
   pickSearch,
   toMapArea,
   toOblast,
+  WHOLE_COUNTRY,
   withPickFilters,
   withPicksOkoli,
   type EventsSearch,
+  type Okoli,
   type QuickPick,
-  type Radius,
 } from "@/features/events/lib/eventsSearch"
 import { pickOptionDescription } from "@/features/events/lib/quickPickCopy"
 
@@ -88,15 +90,44 @@ function EventsPage() {
     withPickFilters({ ...urlSearch, lokalita: shownLocality.slug }, now),
     now,
   )
-  const { events, catalog, isPending, error, retry, ...more } = useEventPages(search, {
-    // nothing for all of Czechia first while the default locality loads
-    isEnabled: shownLocality.slug !== undefined,
-  })
+  const { events, catalog, isPending, error, retry, isPlaceholderData, ...more } = useEventPages(
+    search,
+    {
+      // nothing for all of Czechia first while the default locality loads
+      isEnabled: shownLocality.slug !== undefined,
+    },
+  )
   // an empty list shows the nearest events instead (#299): only then are they fetched
   const isListEmpty = !isPending && !error && events?.length === 0
-  const nearest = useNearestEvents(search, { isEnabled: isListEmpty })
-  // the map shows what the list shows: the nearest events when the locality has none
-  const shownEvents = (isListEmpty ? nearest.events : events) ?? []
+  // …and a short one has them under it (QA-A004): never under the past, nor while more can load
+  const isListShort =
+    !isPending &&
+    !error &&
+    search.termin !== PAST_TERM &&
+    !more.hasMore &&
+    events !== undefined &&
+    events.length > 0 &&
+    events.length < SHORT_LIST
+  const nearest = useNearestEvents(search, { isEnabled: isListEmpty || isListShort })
+  const listedIds = new Set((events ?? []).map((event) => event.id))
+  const beyond = isListShort
+    ? (nearest.events ?? []).filter((event) => !listedIds.has(event.id))
+    : []
+  // the map shows what the list shows: the nearest events when the locality has none, or below
+  const shownEvents = (isListEmpty ? nearest.events : [...(events ?? []), ...beyond]) ?? []
+  // the map fits to the search, not to the pins: „Načíst další“ or a refetch leaves a map the
+  // user moved alone (QA-A280); the list arriving, the nearest instead of it, or the nearest
+  // under it is a new view. Without pins the pins decide as before: the default locality
+  // loading is no new view of an empty map
+  const shownFitKey =
+    shownEvents.length > 0
+      ? [JSON.stringify(search), isListEmpty ? "nearest" : "list", beyond.length > 0].join("|")
+      : undefined
+  // …and while the previous filters' events stay on screen, so does their key: the map fits to
+  // the new search once its events are there, not to the old pins (React's „storing
+  // information from previous renders“)
+  const [fitKey, setFitKey] = useState(shownFitKey)
+  if (!isPlaceholderData && fitKey !== shownFitKey) setFitKey(shownFitKey)
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
   const [overlayRef, overlayHeight] = useElementHeight<HTMLDivElement>()
   const [panelSnap, setPanelSnap] = useState<PanelSnap>("peek")
@@ -115,10 +146,15 @@ function EventsPage() {
   // Proběhlé (#61, Figma A-02h): the events that are over, newest first, with past cards and pins
   const isPast = search.termin === PAST_TERM
   const which = isPast ? "Proběhlé" : "Nadcházející"
-  const order = isPast ? ", od nejnovější" : ""
   // the range the list really covers (QA-14): an okolí, also the one a pick turns on by itself,
-  // reaches past the locality, so the line says so rather than „v lokalitě X“ alone
-  const reach = search.okoli && locality ? ` a okolí do ${search.okoli} km` : ""
+  // reaches past the locality, so the line says so rather than „v lokalitě X“ alone; all of
+  // Czechia from the locality (#327) is no okolí, the locality comes with the order
+  const isWholeCountry = search.okoli === WHOLE_COUNTRY
+  const where = !locality
+    ? ""
+    : isWholeCountry
+      ? "v celém Česku"
+      : `v lokalitě ${locality.name}${search.okoli ? ` a okolí do ${search.okoli} km` : ""}`
   // lowered sheet: what is below its edge is out of the Tab order
   const listInertAfter = isDesktop || isListExpanded ? undefined : panelSnap === "map" ? 0 : 1
 
@@ -151,7 +187,7 @@ function EventsPage() {
     void navigate({ search: pickSearch(pick, urlSearch, now), replace: true })
   }
   // a pick in the locality chip: remembered in this browser (#55), with its okolí (#57)
-  const pickLocality = (lokalita: string, okoli?: Radius) => {
+  const pickLocality = (lokalita: string, okoli?: Okoli) => {
     shownLocality.pick(lokalita)
     setSearch({ lokalita, okoli })
   }
@@ -177,6 +213,17 @@ function EventsPage() {
   // the order and the distances need the chosen locality's centre (#57)
   const center = catalog ? localityCenter(search, catalog) : undefined
   const sort = catalog ? effectiveSort(search, catalog) : "termin"
+  // the order the cards are in: all of Czechia from the locality (#327) says nearest first only
+  // when the sort is by distance, soonest first it says nothing; Proběhlé with an okolí go
+  // nearest first (QA-A155), otherwise newest first
+  const order =
+    isWholeCountry && sort === "vzdalenost" && locality
+      ? `, nejbližší k lokalitě ${locality.name} první`
+      : !isPast
+        ? ""
+        : sort === "vzdalenost"
+          ? ", nejbližší první"
+          : ", od nejnovější"
   // with okolí, or ordered by distance: an order the cards don't explain looks random (review #279)
   const isDistanceShown = Boolean(center) && (search.okoli !== undefined || sort === "vzdalenost")
   // the quick picks (#250): „Podle tvých zájmů“ for a signed-in user, „Kousek od tebe“ with a
@@ -284,7 +331,7 @@ function EventsPage() {
                 ? `${which} akce v celém Česku${order}.`
                 : locality
                   ? // a guess says where it comes from (Figma A-02d, #299)
-                    `${which} akce v lokalitě ${locality.name}${reach}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
+                    `${which} akce ${where}${order}.${shownLocality.source === "ip" ? " Lokalitu odhadujeme podle připojení." : ""}`
                   : // the line keeps its place until the catalog names the locality
                     " "
           }${
@@ -383,6 +430,16 @@ function EventsPage() {
                 }
                 isDistanceShown={isDistanceShown}
                 isPast={isPast}
+                after={
+                  isListShort ? (
+                    <NearestBeyond
+                      events={nearest.events}
+                      shown={listedIds}
+                      highlightedId={highlightedId ?? selectedEvent?.id}
+                      onHighlight={setHighlightedId}
+                    />
+                  ) : null
+                }
                 empty={
                   <EmptyEvents
                     search={search}
@@ -419,6 +476,7 @@ function EventsPage() {
               <div className="relative size-full overflow-hidden md:rounded-2xl md:border md:border-card-border">
                 <EventsMap
                   events={shownEvents}
+                  fitKey={fitKey}
                   highlightedId={highlightedId}
                   selectedId={selectedEvent?.id}
                   onSelect={setSelectedId}

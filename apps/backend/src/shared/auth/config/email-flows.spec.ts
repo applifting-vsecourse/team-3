@@ -3,8 +3,11 @@ import { Config } from '@/shared/config/config.service';
 import { mock } from 'jest-mock-extended';
 import { betterAuthCoreConfig } from './better-auth.config';
 import {
+  CHANGE_EMAIL_CONFIRM_SUBJECT,
+  CHANGE_EMAIL_VERIFY_SUBJECT,
   EMAIL_VERIFICATION_TTL_SECONDS,
   emailFlowOptions,
+  EXISTING_ACCOUNT_SUBJECT,
   PASSWORD_RESET_TTL_SECONDS,
   RESET_PASSWORD_SUBJECT,
   VERIFY_EMAIL_SUBJECT,
@@ -20,6 +23,12 @@ jest.mock('@/core/email/render', () => ({
 }));
 jest.mock('@/core/email/templates/reset-password', () => ({
   ResetPassword: 'ResetPassword',
+}));
+jest.mock('@/core/email/templates/change-email', () => ({
+  ChangeEmail: 'ChangeEmail',
+}));
+jest.mock('@/core/email/templates/existing-account', () => ({
+  ExistingAccount: 'ExistingAccount',
 }));
 jest.mock('@/core/email/templates/verify-email', () => ({
   VerifyEmail: 'VerifyEmail',
@@ -82,6 +91,116 @@ describe('emailFlowOptions', () => {
     );
   });
 
+  it('a sign-up on a taken address tells its owner how to get in, with a password of their own (QA-A384)', async () => {
+    const email = mock<EmailService>();
+    const { emailAndPassword } = emailFlowOptions(config, email);
+
+    await emailAndPassword.onExistingUserSignUp!({ user }, undefined);
+
+    expect(email.sendEmail).toHaveBeenCalledWith(
+      'jakub@example.com',
+      EXISTING_ACCOUNT_SUBJECT,
+      expect.stringContaining('https://hobbyhub.example/zapomenute-heslo'),
+    );
+  });
+
+  it('a change of the e-mail is confirmed on the old address first (QA-A291)', async () => {
+    const email = mock<EmailService>();
+    const { changeEmail } = emailFlowOptions(config, email);
+
+    await changeEmail.sendChangeEmailConfirmation!(
+      {
+        user,
+        newEmail: 'novy@example.com',
+        url: 'https://api.example/verify?token=t',
+        token: 't',
+      },
+      undefined,
+    );
+
+    expect(email.sendEmail).toHaveBeenCalledWith(
+      'jakub@example.com',
+      CHANGE_EMAIL_CONFIRM_SUBJECT,
+      expect.stringContaining('https://api.example/verify?token=t'),
+    );
+  });
+
+  it("the new address gets its own e-mail, not the sign-up's „Vítej“ (QA-A291)", async () => {
+    const email = mock<EmailService>();
+    const { emailVerification } = emailFlowOptions(config, email);
+    // only a verified account changes its e-mail: told without reading BetterAuth's token
+    await emailVerification.sendVerificationEmail!(
+      {
+        user: {
+          ...(user as object),
+          email: 'novy@example.com',
+          emailVerified: true,
+        } as never,
+        url: 'https://api.example/verify?token=x',
+        token: 'x',
+      },
+      undefined,
+    );
+
+    expect(email.sendEmail).toHaveBeenCalledWith(
+      'novy@example.com',
+      CHANGE_EMAIL_VERIFY_SUBJECT,
+      expect.any(String),
+    );
+  });
+
+  it('the old address leads back marked, the new one to „E-mail je ověřený“ (review #702)', async () => {
+    const email = mock<EmailService>();
+    const { changeEmail, emailVerification } = emailFlowOptions(config, email);
+    const callback = 'https://hobbyhub.example/email-overen?from=%2Fprofil';
+    const linkIn = (call: number): URL =>
+      new URL(/href="([^"]+)"/.exec(email.sendEmail.mock.calls[call]![2])![1]);
+
+    await changeEmail.sendChangeEmailConfirmation!(
+      {
+        user,
+        newEmail: 'novy@example.com',
+        url: `https://api.example/verify-email?token=t&callbackURL=${encodeURIComponent(callback)}`,
+        token: 't',
+      },
+      undefined,
+    );
+    const confirmed = linkIn(0).searchParams.get('callbackURL')!;
+    expect(linkIn(0).searchParams.get('token')).toBe('t');
+    expect(confirmed).toBe(`${callback}&zmena=potvrzena`);
+
+    // BetterAuth passes the old address's callback on to the new address's link
+    await emailVerification.sendVerificationEmail!(
+      {
+        user: {
+          ...(user as object),
+          email: 'novy@example.com',
+          emailVerified: true,
+        } as never,
+        url: `https://api.example/verify-email?token=v&callbackURL=${encodeURIComponent(confirmed)}`,
+        token: 'v',
+      },
+      undefined,
+    );
+    expect(linkIn(1).searchParams.get('token')).toBe('v');
+    expect(linkIn(1).searchParams.get('callbackURL')).toBe(callback);
+  });
+
+  it('„Účet už máš“ goes at most once an hour to an address, so nobody floods it (review #702)', async () => {
+    const email = mock<EmailService>();
+    let clock = 0;
+    const { emailAndPassword } = emailFlowOptions(config, email, () => clock);
+
+    await emailAndPassword.onExistingUserSignUp!({ user }, undefined);
+    clock = 59 * 60 * 1000;
+    await emailAndPassword.onExistingUserSignUp!({ user }, undefined);
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+
+    clock = 61 * 60 * 1000;
+    await emailAndPassword.onExistingUserSignUp!({ user }, undefined);
+    expect(email.sendEmail).toHaveBeenCalledTimes(2);
+  });
+
   it('the verification e-mail carries the link BetterAuth made', async () => {
     const email = mock<EmailService>();
     const { emailVerification } = emailFlowOptions(config, email);
@@ -119,7 +238,11 @@ describe('withEmailFlows', () => {
     expect(options.emailAndPassword.enabled).toBe(true);
     expect(options.emailVerification.expiresIn).toBe(86_400);
     expect(options.emailVerification.autoSignInAfterVerification).toBe(true);
-    expect(options.user).toBe(core.user);
+    expect(options.user?.additionalFields).toBe(core.user.additionalFields);
+    // the change of the e-mail, confirmed on the old address (QA-A291)
+    expect(options.user?.changeEmail?.sendChangeEmailConfirmation).toBe(
+      flows.changeEmail.sendChangeEmailConfirmation,
+    );
   });
 
   it('a changed e-mail starts to count only once the new address is verified (B-015)', () => {
@@ -134,6 +257,8 @@ describe('withEmailFlows', () => {
     expect(options.user?.changeEmail).toEqual({
       enabled: true,
       updateEmailWithoutVerification: false,
+      // and the old address confirms it first (QA-A291)
+      sendChangeEmailConfirmation: expect.any(Function),
     });
     expect(options.emailVerification.sendVerificationEmail).toEqual(
       expect.any(Function),

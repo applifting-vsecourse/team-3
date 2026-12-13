@@ -1,7 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, within } from "@testing-library/react"
+import { screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { renderWithRouter } from "@/test/renderWithRouter"
 
 import { GroupAnnouncements } from "@/features/groups/components/GroupAnnouncements"
 
@@ -27,7 +29,7 @@ const announcements = [
 ]
 
 const renderSection = ({ canSend = false } = {}) =>
-  render(
+  renderWithRouter(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
@@ -37,6 +39,7 @@ const renderSection = ({ canSend = false } = {}) =>
         canSend={canSend}
       />
     </QueryClientProvider>,
+    { url: "/skupiny/g-florbal" },
   )
 
 beforeEach(() => {
@@ -47,7 +50,7 @@ beforeEach(() => {
 
 describe("GroupAnnouncements (#194)", () => {
   it("lists them newest first: who and when, the subject and the text as written", async () => {
-    renderSection()
+    await renderSection()
 
     const section = await screen.findByRole("region", { name: "Oznámení (2)" })
     const [latest, older] = within(section).getAllByRole("listitem")
@@ -68,7 +71,7 @@ describe("GroupAnnouncements (#194)", () => {
     api.get.mockReturnValue({
       json: () => Promise.resolve({ announcements: [], total: 0, remainingToday: null }),
     })
-    renderSection()
+    await renderSection()
 
     expect(await screen.findByText(/Až správce skupiny něco napíše/)).toBeInTheDocument()
     expect(screen.getByRole("region", { name: "Oznámení" })).toBeInTheDocument()
@@ -78,9 +81,13 @@ describe("GroupAnnouncements (#194)", () => {
     api.get.mockReturnValue({
       json: () => Promise.resolve({ announcements: [], total: 0, remainingToday: 10 }),
     })
-    renderSection({ canSend: true })
+    await renderSection({ canSend: true })
 
-    expect(await screen.findByText(/přes „Napsat členům“ ve správě skupiny/)).toBeInTheDocument()
+    // the way there, not only its name (QA-A184)
+    expect(await screen.findByRole("link", { name: "ve správě skupiny" })).toHaveAttribute(
+      "href",
+      "/skupiny/g-florbal/sprava",
+    )
     expect(screen.queryByText(/Až správce skupiny něco napíše/)).not.toBeInTheDocument()
   })
 
@@ -88,22 +95,22 @@ describe("GroupAnnouncements (#194)", () => {
     api.get.mockReturnValue({
       json: () => Promise.resolve({ announcements, total: 70, remainingToday: null }),
     })
-    renderSection()
+    await renderSection()
 
     expect(await screen.findByRole("region", { name: "Oznámení (70)" })).toBeInTheDocument()
   })
 
-  it("shows it is loading", () => {
+  it("shows it is loading", async () => {
     // never answers
     api.get.mockReturnValue({ json: () => new Promise(vi.fn()) })
-    renderSection()
+    await renderSection()
 
     expect(screen.getByLabelText("Načítám oznámení")).toBeInTheDocument()
   })
 
   it("a failure says so and can be retried", async () => {
     api.get.mockReturnValueOnce({ json: () => Promise.reject(new Error("offline")) })
-    renderSection()
+    await renderSection()
 
     expect(await screen.findByText("Oznámení se nepodařilo načíst")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))

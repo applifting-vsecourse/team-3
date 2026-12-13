@@ -816,6 +816,20 @@ describe("EventForm", () => {
     expect(screen.getByText("Zadej celé číslo")).toBeInTheDocument()
   })
 
+  it("„15+“ or „10-12“ stays as typed and is refused, never sent as no maximum or 0 (QA-A422)", async () => {
+    const { onSubmit } = renderTimedForm()
+
+    await userEvent.clear(screen.getByLabelText("Maximum"))
+    await userEvent.type(screen.getByLabelText("Maximum"), "15+")
+    await userEvent.clear(screen.getByLabelText("Lidé mimo aplikaci"))
+    await userEvent.type(screen.getByLabelText("Lidé mimo aplikaci"), "10-12")
+    await submit()
+
+    expect(screen.getByLabelText("Maximum")).toHaveValue("15+")
+    expect(await screen.findAllByText("Zadej celé číslo")).toHaveLength(2)
+    expect(onSubmit).not.toHaveBeenCalled()
+  })
+
   // QA-11: an end before the start is the next day, and the form says so
   describe("people off the app (#556)", () => {
     const offApp = () => screen.getByLabelText("Lidé mimo aplikaci")
@@ -823,7 +837,7 @@ describe("EventForm", () => {
     it("is optional: empty, „0“ as the placeholder, and sent as 0", async () => {
       const { onSubmit } = renderTimedForm()
 
-      expect(offApp()).toHaveValue(null)
+      expect(offApp()).toHaveValue("")
       expect(offApp()).toHaveAttribute("placeholder", "0")
       expect(screen.getByText(/Počítají se do minima i maxima/)).toBeInTheDocument()
       await submit()
@@ -1596,6 +1610,17 @@ describe("EventForm", () => {
       expect(screen.getByText(notice)).toBeInTheDocument()
     })
 
+    it("a new locality alone says so too: the API writes of a new place (QA-A043, review #704)", async () => {
+      renderForm({ mode: "edit", initialValues: existing, approvedCount: 4 })
+      const notice = "Přihlášení (4) dostanou o změně upozornění."
+
+      await userEvent.click(screen.getByRole("button", { name: /^Změnit lokalitu/ }))
+      await pick("Lokalita *", "Hledat lokalitu", "Louny")
+
+      expect(addressField()).toHaveValue(existing.address)
+      expect(screen.getByText(notice)).toBeInTheDocument()
+    })
+
     it("keeps the activity and the way of joining, and saves instead of publishing", () => {
       renderForm({ mode: "edit", initialValues: existing, approvedCount: 4 })
 
@@ -1619,9 +1644,18 @@ describe("EventForm", () => {
       await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
 
       expect(
-        await screen.findByText("Maximum nejde snížit pod počet přihlášených (4)"),
+        await screen.findByText(
+          "Maximum nejde snížit pod počet přihlášených (4). Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce.",
+        ),
       ).toBeInTheDocument()
       expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("nobody in yet: no floor to speak of, the creation's words (QA-A107)", () => {
+      renderForm({ mode: "edit", initialValues: existing, approvedCount: 0 })
+
+      expect(screen.queryByText(/Maximum nejde snížit/)).not.toBeInTheDocument()
+      expect(screen.getByText(/Maximum je nepovinné/)).toBeInTheDocument()
     })
 
     it("people off the app (#556): prefilled, they fit next to the approved only", async () => {
@@ -1632,7 +1666,7 @@ describe("EventForm", () => {
       })
       const offApp = screen.getByLabelText("Lidé mimo aplikaci")
 
-      expect(offApp).toHaveValue(1)
+      expect(offApp).toHaveValue("1")
       expect(screen.getByText(/Pro přihlášky z aplikace zbývá 1 místo\./)).toBeInTheDocument()
       await userEvent.clear(offApp)
       await userEvent.type(offApp, "3")
@@ -1669,7 +1703,7 @@ describe("EventForm", () => {
       await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
 
       const error = await screen.findByText(
-        "Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni)",
+        "Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni). Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce.",
       )
       expect(screen.getByLabelText("Maximum")).toHaveAttribute("aria-invalid", "true")
       expect(error).toBeInTheDocument()
@@ -1768,6 +1802,31 @@ describe("EventForm", () => {
       expect(onSubmit).toHaveBeenCalledWith(expect.anything(), { kind: "set", file })
     })
 
+    it("while a picked photo is made ready, the field says so and saving waits for it (review #704)", async () => {
+      let decode!: (bitmap: ImageBitmap) => void
+      vi.stubGlobal(
+        "createImageBitmap",
+        vi.fn(() => new Promise<ImageBitmap>((resolve) => (decode = resolve))),
+      )
+      const { onSubmit } = renderForm({ mode: "edit", initialValues: existing })
+      const file = png()
+
+      pickFile(file)
+
+      expect(
+        await screen.findByRole("button", { name: "Připravujeme obrázek… Plakát nebo fotka" }),
+      ).toBeDisabled()
+      // saving now would leave the photo out
+      expect(screen.getByRole("button", { name: "Uložit změny" })).toBeDisabled()
+
+      // small enough: it goes as it is
+      decode({ width: 800, height: 600, close: vi.fn() })
+      await screen.findByRole("button", { name: "Vyměnit obrázek Plakát nebo fotka" })
+      expect(screen.getByRole("button", { name: "Uložit změny" })).toBeEnabled()
+      await save()
+      expect(onSubmit).toHaveBeenCalledWith(expect.anything(), { kind: "set", file })
+    })
+
     it.each([
       [
         "a GIF",
@@ -1821,5 +1880,16 @@ describe("EventForm", () => {
 
       expect(onSubmit).toHaveBeenCalledWith(expect.anything(), { kind: "keep" })
     })
+  })
+})
+
+describe("a refused image after saving (QA-A196)", () => {
+  it("says why at the image field, not only in a toast", async () => {
+    renderForm({
+      mode: "edit",
+      imageRefusal: { imageError: "Obrázek má moc velké rozměry." },
+    })
+
+    expect(await screen.findByText("Obrázek má moc velké rozměry.")).toBeInTheDocument()
   })
 })

@@ -6,11 +6,12 @@ import type { MembershipError } from './membership';
  * once signed in, also of a closed group — no request, no approval (PO 16. 11.: „pozvánka od
  * správce se nemusí schvalovat“). Two kinds, both at `/pozvanka-do-skupiny/:code`:
  *
- * - `link`: a shared link, for a team chat. A forwarded link lets anyone in, so the admin chooses
- *   how long it is valid and how many people may join through it (team 5. 12.). A group may have
- *   several side by side — another admin's new link stops none of them.
- * - `email`: a personal invite, one code per address, used once and only by an account on that
- *   address — a forwarded e-mail lets nobody else in (team 5. 12.).
+ * - `link`: a link the admin copies and sends;
+ * - `email`: the same link, sent by e-mail from the app.
+ *
+ * Both are one-time tokens (PO 6. 12., #742): valid 7 days, used up by the first person who joins
+ * through it. Nothing to choose, no list to keep, no address stored — a forwarded invite lets in at
+ * most one person, and only within the week.
  *
  * Both work while the group recruits nobody else (#618, team 5. 12.): the admin invites on
  * purpose. The rules are pure, like the membership rules, so every case is tested without a
@@ -30,103 +31,58 @@ export const groupInviteCodeOf = (bytes: Uint8Array): string =>
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** Every invite is valid for a week (PO 6. 12.: „trvá odkaz 7 dní“). */
+export const GROUP_INVITE_VALID_DAYS = 7;
+
 /**
- * How long a shared link is valid, as the admin types it (team 5. 12.): from an hour to 14 days,
- * a week by default. In hours, so „2 hodiny“ and „3 dny“ are one number for the API.
+ * Unused links a group may have waiting at once: there is no list to revoke them from (PO 7. 12.),
+ * so a hijacked admin account can't mint them without end. A whole team invited one by one in a
+ * week stays under it.
  */
-export const GROUP_INVITE_MIN_HOURS = 1;
-export const GROUP_INVITE_MAX_HOURS = 14 * 24;
-export const GROUP_INVITE_DEFAULT_HOURS = 7 * 24;
+export const GROUP_INVITE_UNUSED_LINKS_MAX = 50;
 
-/** How many people may join through a shared link, as the admin types it: 1–50, ten by default. */
-export const GROUP_INVITE_MIN_USES = 1;
-export const GROUP_INVITE_MAX_USES = 50;
-export const GROUP_INVITE_DEFAULT_USES = 10;
-
-/** Links a group may have working at once (review #631): the list stays readable. */
-export const GROUP_INVITE_ACTIVE_LINKS_MAX = 20;
-
-/** A personal invite by e-mail is valid for 14 days (#352 [návrh]). */
-export const GROUP_EMAIL_INVITE_VALID_DAYS = 14;
-
-const HOUR_MS = 60 * 60 * 1000;
-
-export const groupInviteExpiresAt = (now: Date, hours: number): Date =>
-  new Date(now.getTime() + hours * HOUR_MS);
+export const groupInviteExpiresAt = (now: Date): Date =>
+  new Date(now.getTime() + GROUP_INVITE_VALID_DAYS * DAY_MS);
 
 export const isGroupInviteExpired = (
   invite: { expiresAt: Date },
   now: Date,
 ): boolean => now.getTime() >= invite.expiresAt.getTime();
 
-/** A shared link nobody more may join through. */
-export const isGroupInviteUsedUp = (invite: {
-  useCount: number;
-  maxUses: number;
-}): boolean => invite.useCount >= invite.maxUses;
-
-/** The address as stored and compared: trimmed, lower case (an address's domain ignores case). */
+/** The address as compared: trimmed, lower case (an address's domain ignores case). */
 export const normalizeEmail = (email: string): string =>
   email.trim().toLowerCase();
 
 /** A code as the invitee's lookup reads it. */
-export type GroupInviteByCode =
-  | {
-      kind: 'link';
-      id: string;
-      groupId: string;
-      groupStatus: 'active' | 'inactive' | 'hidden';
-      expiresAt: Date;
-      useCount: number;
-      maxUses: number;
-      /** Who created it; the link works only while they are an active admin (review #631). */
-      createdById: string | null;
-    }
-  | {
-      kind: 'email';
-      id: string;
-      groupId: string;
-      groupStatus: 'active' | 'inactive' | 'hidden';
-      expiresAt: Date;
-      /** Null once it was used, revoked or expired: the address is kept only while it waits. */
-      email: string | null;
-      usedAt: Date | null;
-      revokedAt: Date | null;
-    };
+export type GroupInviteByCode = {
+  kind: GroupInviteKind;
+  id: string;
+  groupId: string;
+  groupStatus: 'active' | 'inactive' | 'hidden';
+  expiresAt: Date;
+  usedAt: Date | null;
+  /** Who created it; it works only while they are an active admin (review #631). */
+  createdById: string | null;
+};
 
 /**
- * Whether a code leads somewhere: a link that hasn't expired nor been used up, or a personal
- * invite neither used, revoked nor expired, of a group that is still active. Anything else is the
- * same 404, so the public lookup tells a guesser nothing.
+ * Whether a code leads somewhere: an invite nobody used yet, not expired, of a group that is still
+ * active. Anything else is the same 404, so the public lookup tells a guesser nothing.
  */
 export const isGroupInviteUsable = (
   invite: GroupInviteByCode | null,
   now: Date,
-): invite is GroupInviteByCode => {
-  if (!invite || invite.groupStatus !== 'active') return false;
-  if (isGroupInviteExpired(invite, now)) return false;
-  return invite.kind === 'link'
-    ? !isGroupInviteUsedUp(invite)
-    : invite.usedAt === null && invite.revokedAt === null;
-};
-
-/**
- * A personal invite works only for an account on its address (team 5. 12.): a forwarded e-mail
- * lets nobody else in. A shared link works for anyone.
- */
-export const isInviteForAccount = (
-  invite: GroupInviteByCode,
-  accountEmail: string,
-): boolean =>
-  invite.kind === 'link' ||
-  (invite.email !== null &&
-    normalizeEmail(accountEmail) === normalizeEmail(invite.email));
+): invite is GroupInviteByCode =>
+  invite !== null &&
+  invite.groupStatus === 'active' &&
+  invite.usedAt === null &&
+  !isGroupInviteExpired(invite, now);
 
 /**
  * Accepting the invite, for a usable code (#352):
  * - `create`: nobody in the group yet → an active member at once, also in a closed group;
  * - `approve`: their request waited → it is approved, the invite is the admin's „yes“;
- * - `unchanged`: a member or an admin already → nothing written, nothing used up;
+ * - `unchanged`: a member or an admin already → nothing written, the invite not used up;
  * - `MEMBER_BLOCKED`: an admin blocked them (#63) — an invite doesn't undo a block.
  */
 export function decideInviteJoin(
@@ -142,9 +98,8 @@ export function decideInviteJoin(
 }
 
 /**
- * Invites by e-mail per group in 24 hours (#352 [návrh]): a group's admins inviting a whole team
- * stay under it; a hijacked account can't send a flood from our domain. Revoked and used ones
- * count too, so revoking doesn't reset the limit.
+ * Invites by e-mail per group in 24 hours (#352): a group's admins inviting a whole team stay
+ * under it; a hijacked account can't send a flood from our domain. Used ones count too.
  */
 export const GROUP_INVITE_EMAILS_PER_DAY = 20;
 

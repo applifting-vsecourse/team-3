@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { apiValidationMessages } from "@/lib/api-client"
+import { subjectBodyErrorsOf } from "@/lib/subjectBodyErrors"
 import { cn } from "@/lib/utils"
 
 import {
@@ -66,25 +66,6 @@ type SendEventMessageButtonProps = {
   /** The management's next step makes it the primary button (#371). */
   variant?: "default" | "outline"
   className?: string
-}
-
-// Which field a validation message of the API is about: the DTO words them per field
-// („Napiš předmět“, „Předmět může mít…“, „Napiš text zprávy“, „Text může mít…“, review #395).
-// One it doesn't recognise still shows, in the dialog's Alert.
-const FIELD_OF_MESSAGE: [RegExp, keyof FormInput][] = [
-  [/předmět/i, "subject"],
-  [/text/i, "body"],
-]
-
-const fieldErrorsOf = (error: unknown) => {
-  const errors: Partial<Record<keyof FormInput, string>> = {}
-  const rest: string[] = []
-  for (const message of apiValidationMessages(error)) {
-    const field = FIELD_OF_MESSAGE.find(([words]) => words.test(message))?.[1]
-    if (field && !errors[field]) errors[field] = message
-    else if (!field) rest.push(message)
-  }
-  return { errors, rest }
 }
 
 /**
@@ -145,7 +126,7 @@ export function SendEventMessageButton({
                 await send.mutateAsync(values)
               } catch (error) {
                 // the text stays in the dialog to try again
-                const { errors, rest } = fieldErrorsOf(error)
+                const { errors, rest } = subjectBodyErrorsOf(error)
                 const fieldErrors = Object.entries(errors) as [keyof FormInput, string][]
                 fieldErrors.forEach(([field, message], i) =>
                   form.setError(field, { message }, { shouldFocus: i === 0 }),

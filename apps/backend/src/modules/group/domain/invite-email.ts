@@ -2,11 +2,10 @@ import type { EventNotificationEmailProps } from '@/core/email/templates/event-n
 import { formatWhen } from '@/modules/notification/domain/format-when';
 
 /**
- * The personal invite by e-mail (#352 [návrh], team 5. 12.): its own link, used once and only by
- * an account on this address, so a forwarded e-mail lets nobody else in. Someone without an
- * account signs up with this address on the way and comes back to it. The recipient may be
- * nobody the app knows, so the admin goes by the nickname (#346) and there is no „Nastavení
- * e-mailů“: no account to set anything on.
+ * The invite by e-mail (#352, #742): a one-time link like the one the admin copies, valid 7 days,
+ * for whoever opens it with any account (PO 6. 12.); someone without one signs up on the way. The
+ * recipient may be nobody the app knows, so the admin goes by the nickname (#346) and there is no
+ * „Nastavení e-mailů“: no account to set anything on.
  */
 export type GroupInviteEmailInput = {
   inviterNickname: string;
@@ -29,7 +28,7 @@ export function composeGroupInviteEmail(input: GroupInviteEmailInput): {
       heading: `Pozvánka do skupiny ${input.groupName}`,
       paragraphs: [
         `${lead}.`,
-        'Přes odkaz se přidáš rovnou, bez schvalování. Pozvánka platí jen pro tuhle e-mailovou adresu: přihlas se účtem na ni, nebo se s ní zaregistruj.',
+        'Přes odkaz se přidáš rovnou, bez schvalování. Když ještě nemáš účet, cestou se zaregistruješ. Odkaz jde použít jen jednou.',
         'Jestli pozvánku nečekáš, e-mail klidně ignoruj.',
       ],
       details: [

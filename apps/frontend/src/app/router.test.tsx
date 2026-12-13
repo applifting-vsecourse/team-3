@@ -211,6 +211,16 @@ describe("router", () => {
       },
     )
 
+    it("the link that confirmed a change on the old address: the new address is next, nothing is verified yet (review #702)", async () => {
+      stubApi()
+      await renderApp("/email-overen?from=%2Fmoje%2Fakce&zmena=potvrzena", { isSignedIn: true })
+
+      expect(
+        await screen.findByRole("dialog", { name: "Změna e-mailu je potvrzená" }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole("dialog", { name: "E-mail je ověřený" })).not.toBeInTheDocument()
+    })
+
     it("does not trust a cached account if refreshing the verification session fails", async () => {
       stubApi()
       const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -319,7 +329,7 @@ describe("router", () => {
       })
       await userEvent.type(await screen.findByLabelText("E-mail"), "jana@example.com")
       await userEvent.click(screen.getByRole("button", { name: /Poslat odkaz/ }))
-      await screen.findByRole("status")
+      await screen.findByText(/Pokud k e-mailu/)
 
       // the link in the e-mail: a new tab without `from`
       cleanup()

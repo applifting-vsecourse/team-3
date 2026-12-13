@@ -22,6 +22,11 @@ export interface EmailLayoutProps {
    * password e-mails.
    */
   settingsUrl?: string;
+  /**
+   * „Odhlásit tyhle e-maily“ next to it (QA-A059): one click to the app's page that turns off
+   * this kind of e-mail without signing in. Each recipient's own signed link.
+   */
+  unsubscribeUrl?: string;
   children: React.ReactNode;
 }
 
@@ -37,6 +42,7 @@ export const EmailLayout = ({
   preview,
   footnote,
   settingsUrl,
+  unsubscribeUrl,
   children,
 }: EmailLayoutProps): React.JSX.Element => (
   <Html lang="cs">
@@ -56,11 +62,22 @@ export const EmailLayout = ({
           <Text className="text-[#505e56] text-xs m-0">
             Tenhle e-mail ti poslal HobbyHub.
           </Text>
-          {settingsUrl ? (
+          {settingsUrl || unsubscribeUrl ? (
             <Text className="text-xs mt-2 mb-0">
-              <Link href={settingsUrl} className="text-[#505e56] underline">
-                Nastavení e-mailů
-              </Link>
+              {unsubscribeUrl ? (
+                <Link
+                  href={unsubscribeUrl}
+                  className="text-[#505e56] underline"
+                >
+                  Odhlásit tyhle e-maily
+                </Link>
+              ) : null}
+              {unsubscribeUrl && settingsUrl ? ' · ' : null}
+              {settingsUrl ? (
+                <Link href={settingsUrl} className="text-[#505e56] underline">
+                  Nastavení e-mailů
+                </Link>
+              ) : null}
             </Text>
           ) : null}
         </Container>

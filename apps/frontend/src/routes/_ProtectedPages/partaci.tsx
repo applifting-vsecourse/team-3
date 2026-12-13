@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { friendsKeys } from "@/features/friends/api/friendsQueryOptions"
+import { notificationKeys } from "@/features/notifications/api/notificationsQueryOptions"
 import { partnersKeys } from "@/features/partners/api/partnersQueryOptions"
 import { PartnersPage } from "@/features/partners/components/PartnersPage"
 import { useRecordPartnersVisit } from "@/features/partners/hooks/usePartnerActions"
@@ -34,8 +35,14 @@ function PartnersRoute() {
       radiusKm={radiusFromSearch(search)}
       // replace: widening the okolí shouldn't fill the back button, as the filters of /akce
       onRadiusChange={(radius) => void navigate({ search: { okoli: `${radius}` }, replace: true })}
-      // a request or a match changes „Lidé, které znám“ on the profile
-      onFriendsChanged={() => queryClient.invalidateQueries({ queryKey: friendsKeys.all() })}
+      // a request or a match changes „Lidé, které znám“ on the profile; a match accepts their
+      // request and takes its upozornění along, so the bell counts it no longer (QA-A112)
+      onFriendsChanged={() =>
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: friendsKeys.all() }),
+          queryClient.invalidateQueries({ queryKey: notificationKeys.all() }),
+        ])
+      }
       // „Ukázat mě“ changes the profile's „Ukazovat mě v Najdi parťáka“
       onVisibilityChanged={() =>
         queryClient.invalidateQueries({ queryKey: profileKeys.self(user.id) })

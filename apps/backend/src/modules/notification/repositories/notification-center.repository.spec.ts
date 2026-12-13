@@ -11,6 +11,8 @@ const setup = (): {
   const prisma = mockDeep<PrismaService>();
   // nobody blocked by the superadmin unless a test says so
   prisma.user.findMany.mockResolvedValue([]);
+  // nor an event hidden
+  prisma.event.findMany.mockResolvedValue([]);
   return { prisma, repository: new NotificationCenterRepository(prisma) };
 };
 
@@ -70,6 +72,34 @@ describe('NotificationCenterRepository (#86)', () => {
     });
   });
 
+  it('leaves out the older ones about an event the superadmin hid, not „Akce už není dostupná“ (QA-A111)', async () => {
+    const { prisma, repository } = setup();
+    prisma.event.findMany.mockResolvedValue([{ id: 'e-hidden' }] as never);
+    prisma.notification.count.mockResolvedValue(0);
+
+    await repository.countUnread('u1');
+
+    expect(prisma.event.findMany).toHaveBeenCalledWith({
+      where: { status: 'hidden' },
+      select: { id: true },
+    });
+    expect(prisma.notification.count).toHaveBeenCalledWith({
+      where: {
+        userId: 'u1',
+        AND: [
+          {
+            OR: [
+              { targetType: { not: 'event' } },
+              { targetId: { notIn: ['e-hidden'] } },
+              { type: { in: ['event_hidden', 'event_hidden_organizer'] } },
+            ],
+          },
+        ],
+        readAt: null,
+      },
+    });
+  });
+
   it('marks one of the user’s own as read', async () => {
     const { prisma, repository } = setup();
     prisma.notification.updateMany.mockResolvedValue({ count: 1 });
@@ -109,5 +139,15 @@ describe('NotificationCenterRepository (#86)', () => {
       where: { userId: 'u1', readAt: null },
       data: { readAt: now },
     });
+  });
+
+  it('a deleted account has no e-mail settings: its row stays, anonymized (B-080, QA-A059)', async () => {
+    const { prisma, repository } = setup();
+    prisma.user.findFirst.mockResolvedValue(null);
+
+    await expect(repository.findEmailPreferences('u1')).resolves.toBeNull();
+    expect(prisma.user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'u1', deletedAt: null } }),
+    );
   });
 });

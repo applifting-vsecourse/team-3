@@ -13,6 +13,15 @@ import type { EventFilters } from "@/features/events/api/eventSchemas"
 import { isoDay, weekendDays } from "@/features/events/lib/homeCopy"
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
+/** A day of the calendar, not only its shape: 2026-02-30 is dropped as the API would refuse it (QA-A152). */
+const isRealDay = (value: string): boolean => {
+  const [year, month, day] = value.split("-").map(Number) as [number, number, number]
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  )
+}
+const daySchema = z.string().regex(DAY).refine(isRealDay)
 // ?oblast=west,south,east,north — the map's area after „Hledat v této oblasti“ (#56).
 // The same shape and limits as the API's `bbox` (backend domain/bounding-box.ts): keep them in step.
 const NUMBER = String.raw`-?\d{1,3}(?:\.\d{1,8})?`
@@ -30,6 +39,19 @@ const CAPACITY_OF = { volna: "free", chybi: "missing" } as const
 /** ?okoli= km around the chosen locality's centre (#57, Figma A-02gd); none = just the locality. */
 export const RADII = ["10", "25", "50"] as const
 export type Radius = (typeof RADII)[number]
+
+/**
+ * ?okoli=vse (#327): all of Czechia, nearest to the locality's centre first, with the distances —
+ * where „Zobrazit všechny“ of a widened landing page leads when its nearest events lie past the
+ * widest okolí. Not a chip of the panel; „Jen obec“ or another okolí leaves it.
+ */
+export const WHOLE_COUNTRY = "vse"
+export const OKOLI = [...RADII, WHOLE_COUNTRY] as const
+export type Okoli = (typeof OKOLI)[number]
+
+/** The okolí in words: „+10 km“, „celé Česko“. */
+export const okoliLabel = (okoli: string): string =>
+  okoli === WHOLE_COUNTRY ? "celé Česko" : `+${okoli} km`
 
 /**
  * ?vyber= — the quick picks in the band of /akce (#250, Figma A-02d; DESIGN.md › Quick picks).
@@ -87,8 +109,8 @@ export const eventsSearchSchema = z.object({
   ...catalogSearchShape,
   // Proběhlé replaces the range (Figma A-02c: „ruší rozsah“)
   termin: z.literal(PAST_TERM).optional().catch(undefined),
-  od: z.string().regex(DAY).optional().catch(undefined),
-  do: z.string().regex(DAY).optional().catch(undefined),
+  od: daySchema.optional().catch(undefined),
+  do: daySchema.optional().catch(undefined),
   // volna = not full yet, chybi = still missing people (a subset of volna); see OCCUPANCY
   obsazenost: z.enum(OCCUPANCY).optional().catch(undefined),
   // a hand-edited area the API would refuse (corners swapped, off the Earth) is dropped, not a 400
@@ -106,7 +128,7 @@ export const eventsSearchSchema = z.object({
     .transform((q) => q || undefined)
     .optional()
     .catch(undefined),
-  okoli: z.enum(RADII).optional().catch(undefined),
+  okoli: z.enum(OKOLI).optional().catch(undefined),
   razeni: z.enum(SORTS).optional().catch(undefined),
   vyber: z.enum(PICKS).optional().catch(undefined),
 })
@@ -136,20 +158,26 @@ export function toEventFilters(search: EventsSearch, catalog: Catalog): EventFil
 
   const filters = toCatalogFilters(search, catalog)
   const center = localityCenter(search, catalog)
-  const radiusKm = search.okoli && center ? Number(search.okoli) : undefined
+  const isWholeCountry = search.okoli === WHOLE_COUNTRY && center !== undefined
+  const radiusKm =
+    search.okoli && search.okoli !== WHOLE_COUNTRY && center ? Number(search.okoli) : undefined
   const sort = effectiveSort(search, catalog)
   return {
     ...filters,
     // the area replaces the locality: moving the map from Praha to Brno would otherwise find nothing;
     // okolí replaces it too: „do 10 km od středu Prahy 8“ (Figma A-02gd)
-    localityId: search.oblast || radiusKm ? undefined : filters.localityId,
+    // and all of Czechia from its centre (#327) leaves it out as well
+    localityId: search.oblast || radiusKm || isWholeCountry ? undefined : filters.localityId,
     dateFrom: isPast ? undefined : search.od,
     dateTo: isPast ? undefined : dateTo,
     capacity: isPast ? undefined : search.obsazenost && CAPACITY_OF[search.obsazenost],
     bbox: search.oblast,
     q: search.q,
-    // the centre only when something needs it: the circle, or the distance order
-    ...(center && (radiusKm || sort === "vzdalenost") ? { lat: center.lat, lng: center.lng } : {}),
+    // the centre only when something needs it: the circle, the distances of all of Czechia from
+    // the locality (#327, soonest first too), or the distance order
+    ...(center && (radiusKm || isWholeCountry || sort === "vzdalenost")
+      ? { lat: center.lat, lng: center.lng }
+      : {}),
     radiusKm,
     sort: sort === "vzdalenost" ? "distance" : undefined,
     // a pick's personal parts are about events still to come; Proběhlé leaves the pick anyway,
@@ -182,7 +210,7 @@ const DEFAULT_RADIUS: Radius = "10"
  */
 export function pickPreset(
   pick: QuickPick,
-  okoli: Radius | undefined,
+  okoli: Okoli | undefined,
   now: Date,
 ): Partial<EventsSearch> {
   switch (pick) {

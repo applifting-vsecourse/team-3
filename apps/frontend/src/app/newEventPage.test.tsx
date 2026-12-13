@@ -187,6 +187,18 @@ describe("/akce/nova?z= (Zopakovat akci)", () => {
     ...overrides,
   })
 
+  /** The term the copy leaves empty: a day next month, at 18:00. */
+  async function pickTerm() {
+    const ui = userEvent.setup()
+    await ui.click(await screen.findByRole("button", { name: /^Datum/ }))
+    const calendar = await screen.findByRole("dialog")
+    await ui.click(within(calendar).getByRole("button", { name: /další|next/i }))
+    await ui.click(within(calendar).getAllByRole("button", { name: /15/ })[0]!)
+    await ui.type(screen.getByLabelText("Začátek *"), "18:00")
+    await ui.tab()
+    return ui
+  }
+
   it("starts as a copy of one's own event, with the term empty", async () => {
     await copyOf(anEventDetail({ canManage: true, locality: { ...localities[1]!, id: "l-brno" } }))
 
@@ -315,18 +327,6 @@ describe("/akce/nova?z= (Zopakovat akci)", () => {
       return posts
     }
 
-    /** The term the copy leaves empty: a day next month, at 18:00. */
-    async function pickTerm() {
-      const ui = userEvent.setup()
-      await ui.click(await screen.findByRole("button", { name: /^Datum/ }))
-      const calendar = await screen.findByRole("dialog")
-      await ui.click(within(calendar).getByRole("button", { name: /další|next/i }))
-      await ui.click(within(calendar).getAllByRole("button", { name: /15/ })[0]!)
-      await ui.type(screen.getByLabelText("Začátek *"), "18:00")
-      await ui.tab()
-      return ui
-    }
-
     it("shows the photo the copy keeps", async () => {
       await copyWithPhoto(() => new Promise(() => undefined))
 
@@ -375,6 +375,74 @@ describe("/akce/nova?z= (Zopakovat akci)", () => {
       await ui.click(screen.getByRole("button", { name: "Zveřejnit akci" }))
 
       await waitFor(() => expect(posts).toEqual(["POST event", "PUT image"]))
+    })
+  })
+
+  describe("„Dát vědět lidem z minula“ (QA-A062)", () => {
+    // over, and four people went besides the organizer who copies it
+    const past = anEventDetail({
+      canManage: true,
+      imageKey: null,
+      startsAt: new Date("2020-01-01T17:00:00.000Z"),
+      endsAt: null,
+    })
+    const created = { ...anEventDetail({ id: "e2", canManage: true }), shareUrl: "/akce/e2" }
+    const offer = () => screen.findByRole("checkbox", { name: "Dát vědět lidem z minula (4)" })
+
+    /** The copy of `past`; returns the bodies of POST /api/events. */
+    async function copyPast() {
+      const bodies: Record<string, unknown>[] = []
+      await renderNewEvent(undefined, {
+        url: "/akce/nova?z=e1",
+        api: {
+          "/events/e1": past,
+          "/events": async (request: Request) => {
+            if (request.method !== "POST") return json([])
+            bodies.push((await request.json()) as Record<string, unknown>)
+            return json(created)
+          },
+        },
+      })
+      return bodies
+    }
+
+    it("on by default: the new event says whose people hear of it", async () => {
+      const bodies = await copyPast()
+      expect(await offer()).toBeChecked()
+
+      const ui = await pickTerm()
+      await ui.click(screen.getByRole("button", { name: "Zveřejnit akci" }))
+
+      await waitFor(() => expect(bodies).toHaveLength(1))
+      expect(bodies[0]).toMatchObject({ notifyPastOf: "e1" })
+    })
+
+    it("turned off, nobody hears of it", async () => {
+      const bodies = await copyPast()
+      const ui = await pickTerm()
+      await ui.click(await offer())
+      expect(await offer()).not.toBeChecked()
+
+      await ui.click(screen.getByRole("button", { name: "Zveřejnit akci" }))
+
+      await waitFor(() => expect(bodies).toHaveLength(1))
+      expect(bodies[0]).not.toHaveProperty("notifyPastOf")
+    })
+
+    // #521 × #534: the group's form has no `?z=`, the copy comes only with the carried draft
+    it("a copy switched to a group's form keeps the offer, as it was left", async () => {
+      const bodies = await copyPast()
+      await userEvent.click(await offer())
+
+      fireEvent.click(screen.getByRole("link", { name: "Florbal Letná" }))
+      expect(await screen.findByRole("heading", { name: "Nová akce skupiny" })).toBeInTheDocument()
+      expect(await offer()).not.toBeChecked()
+      const ui = await pickTerm()
+      await ui.click(await offer())
+      await ui.click(screen.getByRole("button", { name: "Zveřejnit akci" }))
+
+      await waitFor(() => expect(bodies).toHaveLength(1))
+      expect(bodies[0]).toMatchObject({ notifyPastOf: "e1" })
     })
   })
 })

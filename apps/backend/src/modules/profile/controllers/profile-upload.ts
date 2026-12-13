@@ -1,8 +1,5 @@
-import { ImageUploadFilter } from '@/modules/image/controllers/image-upload.filter';
-import {
-  IMAGE_FIELD,
-  IMAGE_MAX_BYTES,
-} from '@/modules/image/domain/uploaded-image';
+import { ImageUploadFilter } from '@/shared/image/image-upload.filter';
+import { IMAGE_FIELD, IMAGE_MAX_BYTES } from '@/shared/image/uploaded-image';
 import {
   applyDecorators,
   BadRequestException,

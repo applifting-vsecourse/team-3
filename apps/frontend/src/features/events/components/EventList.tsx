@@ -43,6 +43,8 @@ type EventListProps = {
    * the filters and ways on (/akce). Marks its own `data-peek-end`.
    */
   empty?: ReactNode
+  /** Under a list that has events, before „Načíst další“: e.g. the nearest beyond it (QA-A004). */
+  after?: ReactNode
   /** „Řadit: …“ beside the count (SortMenu, #57); a plain label without it. */
   sortControl?: ReactNode
   /** With okolí the cards say how far each event is (#57, Figma A-02gd). */
@@ -68,6 +70,7 @@ export function EventList({
   onClearFilters,
   clearFiltersLabel = "Zrušit filtry",
   empty,
+  after,
   sortControl,
   isDistanceShown = false,
   isPast = false,
@@ -125,7 +128,12 @@ export function EventList({
         data-peek-min
         className="flex items-center justify-between gap-3"
       >
-        <p className="flex items-center gap-1 text-sm font-semibold">
+        {/* a filter or a search changes the count: said to a screen reader too (QA-A173) */}
+        <p
+          role="status"
+          aria-atomic
+          className="flex items-center gap-1 text-sm font-semibold"
+        >
           {isPast
             ? pastEventCountLabel(events.length, hasMore)
             : eventCountLabel(events.length, hasMore)}
@@ -213,6 +221,11 @@ export function EventList({
           ))}
         </ul>
       )}
+
+      {events.length > 0 && after ? (
+        // out of reach in a lowered sheet, like the cards above it
+        <div inert={inertAfter !== undefined}>{after}</div>
+      ) : null}
 
       {hasMore && onLoadMore ? (
         // out of reach in a lowered sheet, like the cards above it

@@ -90,7 +90,9 @@ export function PartnersPage({
         </div>
 
         <div className="grid gap-12 md:grid-cols-[minmax(0,17rem)_minmax(0,1fr)]">
-          <aside className="flex flex-col gap-8 max-md:hidden">
+          {/* on a phone under the deck, never hidden: without it nobody there learns what „Přidat“
+              does or sees a match (QA-A053) */}
+          <aside className="flex flex-col gap-8 max-md:order-last">
             <section
               aria-labelledby={matchesHeadingId}
               className="flex flex-col gap-3"

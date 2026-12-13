@@ -30,10 +30,13 @@ const emailPreferencesSelect = {
 export class NotificationCenterRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The e-mail settings (PO-13); null when the user is gone. */
+  /**
+   * The e-mail settings (PO-13); null when the user is gone, a deleted account too: its row
+   * stays, anonymized (B-080), but an old e-mail's unsubscribe link has nothing to change.
+   */
   findEmailPreferences(userId: string): Promise<EmailPreferences | null> {
-    return this.prisma.user.findUnique({
-      where: { id: userId },
+    return this.prisma.user.findFirst({
+      where: { id: userId, deletedAt: null },
       select: emailPreferencesSelect,
     });
   }
@@ -52,26 +55,43 @@ export class NotificationCenterRepository {
 
   /**
    * The recipient's upozornění without those about someone the superadmin blocked (QA-A110):
-   * a request from them that is no longer in any list, a profile that answers 404. Left out,
-   * not deleted: unblocking brings them back. A deleted account deletes them already (B-080).
+   * a request from them that is no longer in any list, a profile that answers 404. Nor the older
+   * ones about an event the superadmin hid (QA-A111): they would lead to „Akce není dostupná“
+   * and hold the bell's number; „Akce už není dostupná“ itself stays. Left out, not deleted:
+   * unblocking or restoring brings them back. A deleted account deletes them already (B-080).
    */
   private async visibleWhere(
     userId: string,
   ): Promise<Prisma.NotificationWhereInput> {
-    const blocked = await this.prisma.user.findMany({
-      where: { blockedAt: { not: null } },
-      select: { id: true },
-    });
-    if (blocked.length === 0) return { userId };
-    const ids = blocked.map(({ id }) => id);
-    return {
-      userId,
-      AND: [
+    const [blocked, hidden] = await Promise.all([
+      this.prisma.user.findMany({
+        where: { blockedAt: { not: null } },
+        select: { id: true },
+      }),
+      this.prisma.event.findMany({
+        where: { status: 'hidden' },
+        select: { id: true },
+      }),
+    ]);
+    const conditions: Prisma.NotificationWhereInput[] = [];
+    if (blocked.length > 0) {
+      const ids = blocked.map(({ id }) => id);
+      conditions.push(
         // spelled out: NOT IN alone would drop the rows without an actor (NULL)
         { OR: [{ actorId: null }, { actorId: { notIn: ids } }] },
         { OR: [{ targetType: { not: 'user' } }, { targetId: { notIn: ids } }] },
-      ],
-    };
+      );
+    }
+    if (hidden.length > 0) {
+      conditions.push({
+        OR: [
+          { targetType: { not: 'event' } },
+          { targetId: { notIn: hidden.map(({ id }) => id) } },
+          { type: { in: ['event_hidden', 'event_hidden_organizer'] } },
+        ],
+      });
+    }
+    return conditions.length > 0 ? { userId, AND: conditions } : { userId };
   }
 
   /** The newest first (the id breaks a tie within one write). */

@@ -193,8 +193,11 @@ export function RateEventForm({ data, isSaving, onSave }: RateEventFormProps) {
                     />
                   </FormControl>
                   <FormDescription>
-                    Komentář uvidí organizátor. Hvězdičky se započítají do průměru akce a{" "}
-                    {rated.average}.
+                    {/* not anonymous: said before it is given (QA-A426, as Airbnb and BlaBlaCar) */}
+                    {event.group
+                      ? "Organizátor a správci skupiny uvidí tvé jméno, hvězdičky i komentář."
+                      : "Organizátor uvidí tvé jméno, hvězdičky i komentář."}{" "}
+                    Hvězdičky se započítají do průměru akce a {rated.average}.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

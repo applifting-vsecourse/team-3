@@ -128,9 +128,12 @@ export function requestsLeftLabel(left: number): string | undefined {
 /** Under the buttons at zero (#473): true about when, no countdown, no false urgency. */
 export const DAILY_LIMIT_REACHED =
   "Na dnešek máš přidáno dost. Další lidi můžeš přidat zítra od 0:00."
-/** Free's adds of the day used up, with the paid plan on (#354): how many were free. */
+/**
+ * Free's adds of the day used up, with the paid plan on (#354): how many were free. Only here:
+ * „Přidat do přátel“ on a profile — the card's name leads there — stays free (review #658).
+ */
 export const freeLimitReached = (perDay: number) =>
-  `Dnešní ${perDay} přidání zdarma máš za sebou. Další lidi můžeš přidat zítra od 0:00.`
+  `Dnešní ${perDay} přidání zdarma máš za sebou. Tady můžeš zase přidávat zítra od 0:00.`
 /** Only with the paid plan on (#473, B-071). */
 export const PLUS_LIMIT_HINT = "S tarifem Plus jich přidáš až 50 denně."
 

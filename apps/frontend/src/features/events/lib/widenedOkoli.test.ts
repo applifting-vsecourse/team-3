@@ -42,12 +42,15 @@ describe("widenedOkoli (review #321)", () => {
       ],
     }
     expect(widenedOkoli(page, "missing")).toBe("10")
-    expect(widenedOkoli(page, "popular")).toBeUndefined()
-    expect(widenedOkoli(page)).toBeUndefined()
+    expect(widenedOkoli(page, "popular")).toBe("vse")
+    expect(widenedOkoli(page)).toBe("vse")
   })
 
-  it("none beyond the widest okolí, without events, or when not widened", () => {
-    expect(widenedOkoli(home(true, 22.7, 63.5))).toBeUndefined()
+  it("beyond the widest okolí: all of Czechia nearest first (#327)", () => {
+    expect(widenedOkoli(home(true, 22.7, 63.5))).toBe("vse")
+  })
+
+  it("none without events, or when not widened", () => {
     expect(widenedOkoli(home(true))).toBeUndefined()
     expect(widenedOkoli(home(false, 3))).toBeUndefined()
   })

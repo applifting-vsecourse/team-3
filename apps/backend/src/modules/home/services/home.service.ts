@@ -44,7 +44,11 @@ export const GROUP_SCAN_LIMIT = 500;
  */
 export const NEAREST_POOL = 30;
 
-/** „Nearest“ is looked for within this many km first (the API's widest okolí). */
+/**
+ * „Nearest“ is looked for within this many km first: the widest radius the API takes, wider
+ * than the okolí /akce offers (50 km). Cards past 50 km lead to /akce?okoli=vse, all of Czechia
+ * nearest first (#327).
+ */
 export const NEAR_KM = 100;
 
 export type HomeSection =

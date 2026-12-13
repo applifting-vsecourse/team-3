@@ -54,6 +54,7 @@ export const anEventDetail = (overrides: Partial<EventDetail> = {}): EventDetail
   canModerate: false,
   hiddenReason: null,
   hiddenWithGroup: false,
+  hasNotifiedPast: false,
   saved: false,
   ...overrides,
 })

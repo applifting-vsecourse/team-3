@@ -33,6 +33,8 @@ const reached = (): ReminderEvent => ({
 });
 const config = {
   frontendUrl: 'https://hobbyhub.test',
+  backendUrl: 'https://hobbyhub.test',
+  betterAuthSecret: 'test-secret',
   premiumEnabled: false,
 } as Config;
 
@@ -80,7 +82,7 @@ describe('scheduled reminders before an event', () => {
   it('sends the participants and the organizer their e-mail and records each', async () => {
     const { service, repository, email } = setup();
     await service.run();
-    expect(email.sendEmail.mock.calls).toEqual([
+    expect(email.sendEmail.mock.calls.map((call) => call.slice(0, 3))).toEqual([
       ['alice@example.test', subject, '<html>reminder</html>'],
       ['bob@example.test', subject, '<html>reminder</html>'],
       [
@@ -89,6 +91,12 @@ describe('scheduled reminders before an event', () => {
         '<html>reminder</html>',
       ],
     ]);
+    // the mail client's „Odhlásit“ turns off „Připomínky akcí“ (QA-A059)
+    expect(
+      email.sendEmail.mock.calls[0][3]?.headers?.['List-Unsubscribe'],
+    ).toMatch(
+      /^<https:\/\/hobbyhub\.test\/api\/email-unsubscribe\/alice\.emailReminders\./,
+    );
     // „Nastavení e-mailů“ in the footer of each (PO-13, review #553)
     expect(
       jest
@@ -404,7 +412,9 @@ describe('scheduled reminders before an event', () => {
       const { service, repository, email } = setup();
       repository.findEvent.mockImplementation(() => Promise.resolve(reached()));
       await service.run();
-      expect(email.sendEmail.mock.calls).toEqual([
+      expect(
+        email.sendEmail.mock.calls.map((call) => call.slice(0, 3)),
+      ).toEqual([
         ['alice@example.test', subject, '<html>reminder</html>'],
         ['bob@example.test', subject, '<html>reminder</html>'],
         [

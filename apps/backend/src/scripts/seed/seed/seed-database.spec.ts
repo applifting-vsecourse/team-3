@@ -357,6 +357,7 @@ describe('seedDatabase', () => {
       const { password } = jest.mocked(ensureUser).mock.calls[0]![2];
       expect(passwordProblem(password)).toBeNull();
       expect(logged()).not.toContain(password);
+      expect(logged()).not.toContain(stagingConfig.superadminEmail);
       expect(console.log).toHaveBeenCalledWith(
         expect.stringContaining('„Zapomenuté heslo“'),
       );
@@ -385,6 +386,26 @@ describe('seedDatabase', () => {
       expect(console.error).toHaveBeenCalledWith(
         expect.stringContaining('existing regular account'),
       );
+      expect(logged()).not.toContain(stagingConfig.superadminEmail);
+    });
+
+    it('when account creation fails, logs the error and its code without the message (review #614)', async () => {
+      jest
+        .mocked(ensureUser)
+        .mockRejectedValue(
+          Object.assign(
+            new Error(`Account error: ${stagingConfig.superadminEmail}`),
+            { code: 'EAUTH' },
+          ),
+        );
+
+      await inProduction(() => seedDatabase(prisma, stagingConfig, auth));
+
+      expect(console.error).toHaveBeenCalledWith(
+        expect.stringContaining('Superadmin could not be created'),
+        expect.objectContaining({ error: 'Error', code: 'EAUTH' }),
+      );
+      expect(logged()).not.toContain(stagingConfig.superadminEmail);
     });
 
     it('without SMTP: no superadmin, and the log says why', async () => {

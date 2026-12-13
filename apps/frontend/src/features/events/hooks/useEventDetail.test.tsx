@@ -113,6 +113,8 @@ describe("useEventDetail", () => {
 
 // P-C-1: two windows side by side never lose sight, so focus alone refreshes nothing
 describe("useEventDetail – asking again while someone else decides (#53)", () => {
+  // still ahead: an event that started asks no more (QA-A089)
+  const ahead = new Date(Date.now() + 7 * 86_400_000)
   beforeEach(() => {
     get.mockReset()
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -120,7 +122,7 @@ describe("useEventDetail – asking again while someone else decides (#53)", () 
   afterEach(() => vi.useRealTimers())
 
   it("while the viewer's request waits, asks every 10 s, until the organizer decides", async () => {
-    get.mockReturnValue(asJson(anEventDetail({ myParticipation: "pending" })))
+    get.mockReturnValue(asJson(anEventDetail({ myParticipation: "pending", startsAt: ahead })))
     const { result } = renderDetail("u9")
     await waitFor(() => expect(result.current.event?.myParticipation).toBe("pending"))
 
@@ -145,7 +147,11 @@ describe("useEventDetail – asking again while someone else decides (#53)", () 
   })
 
   it("on the management page (isLive) it keeps asking, for the capacity", async () => {
-    get.mockReturnValue(asJson(anEventDetail({ myParticipation: null, canManage: true })))
+    get.mockReturnValue(
+      asJson(
+        anEventDetail({ myParticipation: null, canManage: true, startsAt: ahead, endsAt: null }),
+      ),
+    )
     const { result } = renderDetail("u1", { isLive: true })
     await waitFor(() => expect(result.current.event).toBeDefined())
 
