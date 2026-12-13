@@ -1,0 +1,62 @@
+import { useState, type Dispatch } from "react"
+import { toast } from "sonner"
+
+import type { Partner } from "@/features/partners/api/partnersSchemas"
+import { buzz } from "@/features/partners/components/PartnerDeck/deckMotion"
+import { usePartnerRequest } from "@/features/partners/hooks/usePartnerActions"
+import { announce, type DeckAction } from "@/features/partners/lib/partnerDeck"
+import { GONE_MESSAGE, requestRefusal } from "@/features/partners/lib/partnerRefusal"
+
+type Options = {
+  dispatch: Dispatch<DeckAction>
+  say: (message: string) => void
+  /** The deck's first page now: a fresher one replaces what the last answer said. */
+  firstPage: unknown
+  /** The count the first page brought. */
+  pageLeft: number
+  onFriendsChanged?: () => Promise<unknown>
+  onMatch?: (partner: Partner) => void
+}
+
+/**
+ * „Přidat“: sent at once, a failure brings the card back with a toast. A request to someone who
+ * asked first is a match. `left`: the requests left today, as the last answer said it.
+ */
+export function useDeckRequest({ dispatch, say, firstPage, pageLeft, ...options }: Options) {
+  const request = usePartnerRequest(options.onFriendsChanged)
+  const [match, setMatch] = useState<Partner>()
+  // what the last „Přidat“ answered, as long as no fresher first page came meanwhile
+  const [answered, setAnswered] = useState<{ left: number; after: unknown }>()
+  const left = answered && answered.after === firstPage ? answered.left : pageLeft
+
+  const send = (partner: Partner, after: Partner | undefined) =>
+    request.mutate(partner.id, {
+      onSuccess: (result) => {
+        setAnswered({ left: result.limit.left, after: firstPage })
+        if (result.state !== "friends") {
+          say(announce("request", partner, after))
+          return
+        }
+        buzz([20, 40, 20])
+        say(announce("match", partner, after))
+        setMatch(partner)
+        options.onMatch?.(partner)
+      },
+      onError: (error) => {
+        const refusal = requestRefusal(error)
+        if (refusal === "gone") {
+          toast.error(GONE_MESSAGE)
+          return
+        }
+        if (refusal === "done") {
+          say(announce("request", partner, after))
+          return
+        }
+        dispatch({ type: "failed", partner })
+        if (refusal === "limit") setAnswered({ left: 0, after: firstPage })
+        toast.error(error.message || "Žádost se nepodařilo odeslat. Zkus to znovu.")
+      },
+    })
+
+  return { send, left, match, closeMatch: () => setMatch(undefined) }
+}
