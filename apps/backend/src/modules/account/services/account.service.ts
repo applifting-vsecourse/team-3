@@ -157,6 +157,7 @@ export class AccountService {
    *    transaction (AccountRepository.deleteAccount);
    * 4. organizers of events they had a place at hear they left, and the
    *    waitlists of those events hear a place is free.
+   * Why this order: docs/adr/0004-smazani-uctu.md.
    */
   async delete(
     userId: string,
