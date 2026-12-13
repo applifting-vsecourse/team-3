@@ -1,12 +1,12 @@
 /**
  * #467: the main flow through the real API on a real database, as a user
  * would go through it: sign-up → e-mail verification → an event with
- * approval → a request → approval → a full event → cancellation. On the way it
- * checks what tests over a mocked Prisma cannot (BE-4, #594): two people racing
- * for the last place, two admins leaving a group at once, and a stranger
- * refused with 403. It boots the
- * whole app the way main.ts does (`configureApp`), on a random port, and talks
- * to it over HTTP with each user's own cookies.
+ * approval → a request → approval → a full event → cancellation. On the way
+ * it checks what tests over a mocked Prisma cannot (BE-4, #594): two people
+ * racing for the last place, two admins leaving a group at once, and a
+ * stranger refused with 403. It boots the whole app the way main.ts does
+ * (`configureApp`), on a random port, and talks to it over HTTP with each
+ * user's own cookies.
  *
  * It needs a throwaway database with the migrations applied and no e-mail
  * service, so the simulated inbox (#58) holds the verification e-mails. It can
@@ -18,8 +18,9 @@
  *   DATABASE_URL=<throwaway db> pnpm backend check:main-flow
  *
  * Don't point it at a database you care about: each run adds three users, a
- * cancelled event, a few full events and groups from the races, and it adds a one-activity catalog („Test toku“, slug
- * `flow-check`). It exits with 1 when any step fails.
+ * cancelled event, a few full events and groups from the races, and it adds
+ * a one-activity catalog („Test toku“, slug `flow-check`). It exits with 1
+ * when any step fails.
  */
 import { AddressInfo } from 'node:net';
 import { AppModule } from '@/app.module';

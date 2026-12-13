@@ -8,7 +8,9 @@ type LogDb = Pick<Prisma.TransactionClient, 'notificationLog'>;
  * The send log of the scheduled e-mails (B-043): rating invitations (#65) and
  * the reminders before an event (#405). One row per unique `key`; `sentAt`
  * stays null until the transport accepted the mail. Plain functions over
- * Prisma so each repository keeps its own constructor and specs.
+ * Prisma so each repository keeps its own constructor and specs. Why the
+ * scheduled e-mails have this log and the immediate ones don't:
+ * docs/adr/0003-dorucovani-upozorneni.md.
  */
 export const MAX_SCHEDULED_EMAIL_ATTEMPTS = 3;
 const CLAIM_MS = 3600_000;
