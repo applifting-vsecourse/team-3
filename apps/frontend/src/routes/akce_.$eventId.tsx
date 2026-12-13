@@ -23,18 +23,18 @@ import {
   EventActions,
   EventCancelSection,
   EventEditButton,
-} from "@/features/events/components/EventActions"
-import { EventDetailView, EVENTS_BACK } from "@/features/events/components/EventDetailView"
+} from "@/features/events/components/detail/EventActions"
+import { EventDetailView, EVENTS_BACK } from "@/features/events/components/detail/EventDetailView"
+import { EventMessages } from "@/features/events/components/detail/EventMessages"
+import { ParticipationAction } from "@/features/events/components/detail/ParticipationAction"
+import { ShareEventButton } from "@/features/events/components/detail/ShareEventButton"
+import { SimilarEvents } from "@/features/events/components/detail/SimilarEvents"
 import {
   EventManagement,
   OrganizerAction,
   useEventManagement,
-} from "@/features/events/components/EventManagement"
-import { EventMessages } from "@/features/events/components/EventMessages"
-import { ParticipationAction } from "@/features/events/components/ParticipationAction"
-import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
-import { ShareEventButton } from "@/features/events/components/ShareEventButton"
-import { SimilarEvents } from "@/features/events/components/SimilarEvents"
+} from "@/features/events/components/management/EventManagement"
+import { SendEventMessageButton } from "@/features/events/components/management/SendEventMessageButton"
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
@@ -53,8 +53,11 @@ import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
 import { canRateEvent, myEventStarsOf } from "@/features/events/lib/rating"
 import { canSaveEvent } from "@/features/events/lib/savedEvents"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
-import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
-import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
+import { GroupOrganizer } from "@/features/groups/components/profile/GroupOrganizer"
+import {
+  MembersOnlyEvent,
+  MembersOnlyJoin,
+} from "@/features/groups/components/profile/MembersOnlyEvent"
 import { EventTopping } from "@/features/premium/components/EventTopping"
 import { PublishedDialog } from "@/features/premium/components/PublishedDialog"
 import {

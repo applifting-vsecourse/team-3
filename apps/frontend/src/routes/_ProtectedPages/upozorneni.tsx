@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router"
 
 import { useSession } from "@/features/auth/hooks/useSession"
-import { NotificationsPage } from "@/features/notifications/components/NotificationsPage"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
+
+import { NotificationsPage } from "./-upozorneni/NotificationsPage"
 
 export const Route = createFileRoute("/_ProtectedPages/upozorneni")({
   component: NotificationsRoute,

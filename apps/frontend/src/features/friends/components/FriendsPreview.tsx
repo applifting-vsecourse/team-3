@@ -11,8 +11,10 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { friendListsQueryOptions } from "@/features/friends/api/friendsQueryOptions"
 import type { FriendLists } from "@/features/friends/api/friendsSchemas"
 import { FriendRow } from "@/features/friends/components/FriendRows"
-import { FriendsError, NO_ONE_YET } from "@/features/friends/components/FriendsPage"
+import { FriendsError } from "@/features/friends/components/FriendsError"
 import { requestNames, requestsLabel } from "@/features/friends/lib/friends"
+
+const NO_ONE_YET = "Zatím tu nikoho nemáš. Přátele si přidáš na jejich profilu."
 
 /** Friends before „Všichni přátelé“: three rows of two on a phone, two of three on desktop. */
 const FRIENDS_SHOWN = 6

@@ -12,11 +12,12 @@ import { InviteFriendSection } from "@/features/invites/components/InviteFriendS
 import { PartnerFindButton } from "@/features/partners/components/PartnerFindButton"
 import { PlanSection } from "@/features/premium/components/PlanSection"
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
-import { ProfilePage } from "@/features/profile/components/ProfilePage"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
 import { profileSearchSchema } from "@/features/profile/lib/profileTabs"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
 import { canReportRating } from "@/features/reports/lib/canReport"
+
+import { ProfilePage } from "./-profil/ProfilePage"
 
 export const Route = createFileRoute("/_ProtectedPages/profil/")({
   component: ProfileRoute,

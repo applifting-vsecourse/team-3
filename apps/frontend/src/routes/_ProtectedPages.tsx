@@ -6,7 +6,7 @@ import { Seo } from "@/components/Seo"
 import { InsideMainContext } from "@/lib/mainLandmark"
 
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
-import { SessionExpiredDialog } from "@/features/auth/components/SessionExpiredDialog"
+import { SessionExpiredDialog } from "@/features/auth/components/account/SessionExpiredDialog"
 import { redirectFrom } from "@/features/auth/lib/redirect"
 
 export const Route = createFileRoute("/_ProtectedPages")({

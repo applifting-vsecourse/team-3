@@ -17,7 +17,7 @@ import {
 import { useSession } from "@/features/auth/hooks/useSession"
 import { safeRedirect } from "@/features/auth/lib/redirect"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
-import { OnboardingEventPreview } from "@/features/events/components/OnboardingEventPreview"
+import { OnboardingEventPreview } from "@/features/events/components/home/OnboardingEventPreview"
 import { useOnboardingInvite } from "@/features/invites/hooks/useOnboardingInvite"
 import { OnboardingBioSuggestion } from "@/features/onboarding/components/OnboardingBioSuggestion"
 import {

@@ -9,7 +9,7 @@ import {
   needsOnboarding,
 } from "@/features/auth/api/authSessionQueryOptions"
 import { useSession } from "@/features/auth/hooks/useSession"
-import { UpcomingEvents } from "@/features/events/components/UpcomingEvents"
+import { UpcomingEvents } from "@/features/events/components/home/UpcomingEvents"
 import { inviterQueryOptions } from "@/features/invites/api/invitesQueryOptions"
 import { InviteInvalid } from "@/features/invites/components/InviteInvalid"
 import { InviteLookupFailed } from "@/features/invites/components/InviteLookupFailed"

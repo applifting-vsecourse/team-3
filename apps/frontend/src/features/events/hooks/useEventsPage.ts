@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 
 import { useLocality } from "@/hooks/useLocality"
 
-import type { PanelSnap } from "@/features/events/components/ListPanel"
+import type { PanelSnap } from "@/features/events/components/list/ListPanel"
 import { useEventsPageList } from "@/features/events/hooks/useEventsPageList"
 import { useEventsPageNavigation } from "@/features/events/hooks/useEventsPageNavigation"
 import { useQuickPickOptions } from "@/features/events/hooks/useQuickPickOptions"

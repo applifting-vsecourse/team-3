@@ -5,7 +5,6 @@ import { isPremiumEnabled } from "@/config/env"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { partnersKeys } from "@/features/partners/api/partnersQueryOptions"
-import { PaymentPage } from "@/features/premium/components/PaymentPage"
 import {
   isPlusProduct,
   PRODUCT_SEARCH,
@@ -13,6 +12,8 @@ import {
 } from "@/features/premium/lib/premiumCopy"
 import { paymentSearchSchema } from "@/features/premium/lib/premiumSearch"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
+
+import { PaymentPage } from "./-platba/PaymentPage"
 
 /**
  * /platba (#354): the simulated card payment for a month or a year of Plus, one topping (#69) or

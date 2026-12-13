@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button"
 
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
 import type { InboxCredentials } from "@/features/auth/api/simulatedInbox"
-import { GoogleSignIn } from "@/features/auth/components/GoogleSignIn"
-import { SignInForm } from "@/features/auth/components/SignInForm"
-import { VerifyEmailStep } from "@/features/auth/components/VerifyEmailStep"
+import { GoogleSignIn } from "@/features/auth/components/sign-in/GoogleSignIn"
+import { SignInForm } from "@/features/auth/components/sign-in/SignInForm"
+import { VerifyEmailStep } from "@/features/auth/components/sign-in/VerifyEmailStep"
 import { useSignIn } from "@/features/auth/hooks/useSignIn"
 import {
   AuthRequestError,
@@ -19,7 +19,7 @@ import {
   googleSignInErrorMessage,
 } from "@/features/auth/lib/auth-errors"
 import { authBackLink, safeRedirect } from "@/features/auth/lib/redirect"
-import { UpcomingEvents } from "@/features/events/components/UpcomingEvents"
+import { UpcomingEvents } from "@/features/events/components/home/UpcomingEvents"
 
 // `from`: the page to come back to, e.g. the event (B-012); `error`: why
 // Google sent the user back here without signing in (#154)
