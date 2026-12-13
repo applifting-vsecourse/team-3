@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { CalendarCheck, Check, UsersRound } from "lucide-react"
+import { CalendarCheck, Check, Users } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { activityPhoto } from "@/assets/activity-photos"
@@ -97,7 +97,7 @@ export function PartnerCard({
         {/* only how many, never who; the API sends null below two (#473) */}
         {partner.mutualFriendsCount !== null && partner.mutualFriendsCount >= 2 ? (
           <p className="flex items-center gap-2 text-sm">
-            <UsersRound
+            <Users
               aria-hidden
               className="size-4 shrink-0"
             />
