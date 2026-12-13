@@ -39,6 +39,11 @@ export type PublicEventFilters = {
    * events of a group that blocked them are left out (#63).
    */
   viewerId?: string;
+  /**
+   * Also the members-only events of the viewer's groups (Podobné akce, #351); never on the
+   * public list, whose filters come from the request. Needs `viewerId`.
+   */
+  membersOnlyOfViewer?: boolean;
 };
 
 /**

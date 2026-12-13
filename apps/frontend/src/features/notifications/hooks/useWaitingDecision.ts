@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { EVENTS_ROOT, GROUPS_ROOT } from "@/lib/query-roots"
 
 import { notificationKeys } from "@/features/notifications/api/notificationsQueryOptions"
 import type { WaitingDecision } from "@/features/notifications/api/notificationsSchemas"
@@ -8,13 +9,13 @@ import type { WaitingDecision } from "@/features/notifications/api/notifications
 export type Answer = "approve" | "reject"
 
 /**
- * The other features' query roots (`eventKeys.all()`, `groupKeys.all()`, `friendsKeys.all()`,
- * the public profile's `["public-users"]`), which a feature can't import from another: a decided
- * request changes the event's or group's management, the friends' lists and the person's profile.
+ * A decided request changes the event's or group's management, the friends' lists and the
+ * person's profile. The friends' and the public profile's roots are written out: a feature can't
+ * import them from another, and only the events' and groups' roots are shared in lib/.
  */
 const DECIDED_ELSEWHERE = {
-  event: [["events"]],
-  group: [["groups"]],
+  event: [EVENTS_ROOT],
+  group: [GROUPS_ROOT],
   friend: [["friends"], ["public-users"]],
 } as const
 
