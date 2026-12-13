@@ -577,25 +577,6 @@ describe('GroupRepository', () => {
       expect(where).toMatchObject({ groupId: 'g1', startsAt: { gt: at } });
     });
 
-    it('blocking revokes the open personal invites to their address (QA-A321)', async () => {
-      const { prisma, repository } = setup(1);
-      prisma.user.findUnique.mockResolvedValue({
-        email: 'Jakub@Example.cz',
-      } as never);
-
-      await repository.blockMember('g1', 'u-jakub', at);
-
-      expect(prisma.groupEmailInvite.updateMany).toHaveBeenCalledWith({
-        where: {
-          groupId: 'g1',
-          email: { equals: 'Jakub@Example.cz', mode: 'insensitive' },
-          usedAt: null,
-          revokedAt: null,
-        },
-        data: { revokedAt: at, email: null },
-      });
-    });
-
     it('changed meanwhile (S-3): null, and no event is touched', async () => {
       const { prisma, repository } = setup(0);
 
@@ -607,7 +588,6 @@ describe('GroupRepository', () => {
       ).resolves.toBeNull();
       expect(prisma.event.findMany).not.toHaveBeenCalled();
       expect(prisma.participation.updateMany).not.toHaveBeenCalled();
-      expect(prisma.groupEmailInvite.updateMany).not.toHaveBeenCalled();
     });
 
     it('unblocking removes only a blocked row', async () => {

@@ -7,15 +7,13 @@ import {
   canSenderSendInviteEmail,
   canSendGroupInviteEmail,
   decideInviteJoin,
-  GROUP_EMAIL_INVITE_VALID_DAYS,
-  GROUP_INVITE_ACTIVE_LINKS_MAX,
   GROUP_INVITE_CODE_BYTES,
   GROUP_INVITE_CODE_PATTERN,
+  GROUP_INVITE_UNUSED_LINKS_MAX,
   groupInviteCodeOf,
   groupInviteEmailsSince,
   groupInviteExpiresAt,
   isGroupInviteUsable,
-  isInviteForAccount,
   normalizeEmail,
   type GroupInviteByCode,
   type GroupInviteKind,
@@ -27,8 +25,7 @@ import {
 } from '@/modules/group/domain/invite-preview';
 import {
   GroupInviteRepository,
-  type PendingEmailInvite,
-  type StoredGroupInvite,
+  type CreatedGroupInvite,
 } from '@/modules/group/repositories/group-invite.repository';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { GroupsService } from '@/modules/group/services/groups.service';
@@ -45,18 +42,20 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
 
-/** A shared link as the group's admins see it in the management (#352). */
-export type GroupInviteView = Omit<StoredGroupInvite, 'code'> & {
-  code: string;
-  url: string;
-};
+/** A link the admin just created (#742): to copy and send, until when it is valid. */
+export type GroupInviteLinkView = { url: string; expiresAt: Date };
 
-const inviteNotFound = (): HttpException =>
+/**
+ * Any code that leads nowhere is one 404. A real code of an active group, used up or expired,
+ * also says which group (#742): a one-time link forwarded to a whole chat leaves the second
+ * person on the group's page, where they may ask to join. A made-up code learns nothing.
+ */
+const inviteNotFound = (groupId?: string): HttpException =>
   new NotFoundException({
     code: 'GROUP_INVITE_NOT_FOUND',
     message: 'Pozvánka neplatí.',
+    ...(groupId ? { groupId } : {}),
   });
 
 const groupInactive = (): HttpException =>
@@ -66,11 +65,11 @@ const groupInactive = (): HttpException =>
   });
 
 /**
- * Pozvánka do skupiny (#352). The admins' side: shared links, several side by side (validity and
- * how many may join through each chosen by the admin), personal invites by e-mail, revoking any. The
- * invitee's side: where a code leads, and accepting it — an active member at once, also of a
- * closed group, never someone an admin blocked (#63), a personal invite only with an account on
- * its address. Any code that leads nowhere is one 404.
+ * Pozvánka do skupiny (#352, #742). The admins' side: a one-time link to copy, or one sent by
+ * e-mail — valid 7 days, nothing to choose, nothing listed (PO 6.–7. 12.). The invitee's side:
+ * where a code leads, and accepting it — an active member at once, also of a closed group, never
+ * someone an admin blocked (#63); the first to join uses the invite up. Any code that leads
+ * nowhere is one 404.
  */
 @Injectable()
 export class GroupInviteService {
@@ -88,91 +87,40 @@ export class GroupInviteService {
   /** The CSPRNG; a test may put a fixed one in. */
   random: (size: number) => Uint8Array = randomBytes;
 
-  /** The group's links that still work, newest first, each with who created it. */
-  async listLinks(
-    groupId: string,
-    adminId: string,
-    now: Date = new Date(),
-  ): Promise<GroupInviteView[]> {
-    await this.assertAdminOfActive(groupId, adminId);
-    const links = await this.invites.findActiveLinks(groupId, now);
-    return links.map((link) => this.viewOf(link));
-  }
-
   /**
-   * „Vytvořit odkaz“: one more link, valid `validHours` (1 hour to 14 days), for at most
-   * `maxUses` people (1–50); the group's other links stay as they are (team 5. 12.).
+   * „Vytvořit odkaz“: a one-time link valid 7 days (PO 6. 12.); the group's other links stay as
+   * they are. At most 50 unused at once (409 GROUP_INVITE_LINK_LIMIT).
    */
   async createLink(
     groupId: string,
     adminId: string,
-    options: { validHours: number; maxUses: number },
     now: Date = new Date(),
-  ): Promise<GroupInviteView> {
+  ): Promise<GroupInviteLinkView> {
     await this.assertAdminOfActive(groupId, adminId);
-    const active = await this.invites.findActiveLinks(groupId, now);
-    if (active.length >= GROUP_INVITE_ACTIVE_LINKS_MAX) {
+    const unused = await this.invites.countUnusedLinks(groupId, now);
+    if (unused >= GROUP_INVITE_UNUSED_LINKS_MAX) {
       throw new ConflictException({
         code: 'GROUP_INVITE_LINK_LIMIT',
-        message: `Skupina může mít nejvýš ${GROUP_INVITE_ACTIVE_LINKS_MAX} aktivních odkazů. Nějaký nejdřív zneplatni.`,
+        message: `Skupina má ${GROUP_INVITE_UNUSED_LINKS_MAX} nepoužitých odkazů. Další půjde vytvořit, až se některý použije nebo vyprší.`,
       });
     }
-    const expiresAt = groupInviteExpiresAt(now, options.validHours);
-    // a collision of 128 random bits won't happen; the loop is the belt to the braces
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const link = await this.invites.createLink(
-        groupId,
-        this.draw(),
-        expiresAt,
-        options.maxUses,
-        adminId,
-        now,
-      );
-      if (link) return this.viewOf(link);
-    }
-    throw new InternalServerErrorException('Odkaz se nepodařilo vytvořit.');
-  }
-
-  /** „Zneplatnit“ at one link, any admin's: nobody joins through it any more. 404 when gone. */
-  async revokeLink(
-    groupId: string,
-    adminId: string,
-    linkId: string,
-  ): Promise<void> {
-    await this.assertAdminOfActive(groupId, adminId);
-    if (!(await this.invites.revokeLink(groupId, linkId))) {
-      throw new NotFoundException({
-        code: 'GROUP_INVITE_NOT_FOUND',
-        message: 'Odkaz už neplatí.',
-      });
-    }
-  }
-
-  /** The personal invites that still wait, for the management. */
-  async listEmailInvites(
-    groupId: string,
-    adminId: string,
-    now: Date = new Date(),
-  ): Promise<PendingEmailInvite[]> {
-    await this.assertAdminOfActive(groupId, adminId);
-    return this.invites.findPendingEmailInvites(groupId, now);
+    const link = await this.create(groupId, 'link', adminId, now);
+    return { url: this.urlOf(link.code), expiresAt: link.expiresAt };
   }
 
   /**
-   * „Poslat e-mailem“: a personal invite — its own code, valid 14 days, used once and only by an
-   * account on this address (team 5. 12.). An earlier one to the same address stops working once
-   * this e-mail went out — not when sending fails (review #631). At
-   * most 20 per group and 30 per sender over all their groups in 24 hours (429
+   * „Poslat e-mailem“: the same one-time link, valid 7 days, sent to the address (PO 6. 12.). The
+   * address only addresses the e-mail: it is neither stored nor logged, and whoever opens the link
+   * may use it. At most 20 per group and 30 per sender over all their groups in 24 hours (429
    * GROUP_INVITE_EMAIL_LIMIT, QA-A024). Not to a member or someone blocked in the group (409
-   * GROUP_INVITE_ALREADY_MEMBER / GROUP_INVITE_BLOCKED, QA-A096). The address is shown to the
-   * group's admins in the list of waiting invites, never logged.
+   * GROUP_INVITE_ALREADY_MEMBER / GROUP_INVITE_BLOCKED, QA-A096).
    */
   async sendByEmail(
     groupId: string,
     adminId: string,
     to: string,
     now: Date = new Date(),
-  ): Promise<PendingEmailInvite> {
+  ): Promise<{ expiresAt: Date }> {
     const group = await this.assertAdminOfActive(groupId, adminId);
     const since = groupInviteEmailsSince(now);
     const [sentToday, sentBySender] = await Promise.all([
@@ -209,45 +157,24 @@ export class GroupInviteService {
         message: 'Člověk na téhle adrese už je členem skupiny.',
       });
     }
-    const expiresAt = groupInviteExpiresAt(
-      now,
-      GROUP_EMAIL_INVITE_VALID_DAYS * 24,
-    );
-    let code: string | null = null;
-    let invite: PendingEmailInvite | null = null;
     // count, then write: two at the very same moment may pass the limit by one, which a limit
     // against floods (not an exact quota) accepts
-    for (let attempt = 0; attempt < 3 && !invite; attempt++) {
-      code = this.draw();
-      invite = await this.invites.createEmailInvite(
-        groupId,
-        code,
-        email,
-        expiresAt,
-        now,
-        adminId,
-      );
-    }
-    if (!invite || !code) {
-      throw new InternalServerErrorException(
-        'Pozvánku se nepodařilo vytvořit.',
-      );
-    }
+    const invite = await this.create(groupId, 'email', adminId, now);
     const inviter = group.admins.find((admin) => admin.id === adminId);
     const message = composeGroupInviteEmail({
       inviterNickname: inviter?.nickname ?? 'Správce skupiny',
       groupName: group.name,
       activityName: group.activity.name,
       localityName: group.locality.name,
-      url: this.urlOf(code),
-      expiresAt,
+      url: this.urlOf(invite.code),
+      expiresAt: invite.expiresAt,
     });
     const html = await renderEmail(EventNotificationEmail, message.email);
     try {
       await this.email.sendEmail(email, message.subject, html);
     } catch (error) {
-      // an invite nobody got doesn't wait in the list
-      await this.invites.revokeEmailInvite(groupId, invite.id, now);
+      // nobody got it: it goes, and doesn't count against the limit
+      await this.invites.delete(groupId, invite.id);
       // ids only, never the address
       this.logger.warn(
         `Pozvánku do skupiny ${groupId} se nepodařilo poslat e-mailem: ${error instanceof Error ? error.name : 'unknown error'}`,
@@ -260,46 +187,16 @@ export class GroupInviteService {
         HttpStatus.BAD_GATEWAY,
       );
     }
-    // only now the earlier invite to this address stops: a failed send above left it working
-    await this.invites.revokeEarlierEmailInvites(
-      groupId,
-      email,
-      invite.id,
-      now,
-    );
-    return invite;
+    return { expiresAt: invite.expiresAt };
   }
 
-  /** „Zrušit“ at a waiting personal invite: its link stops working. 404 when it doesn't wait. */
-  async revokeEmailInvite(
-    groupId: string,
-    adminId: string,
-    inviteId: string,
-    now: Date = new Date(),
-  ): Promise<void> {
-    await this.assertAdminOfActive(groupId, adminId);
-    if (!(await this.invites.revokeEmailInvite(groupId, inviteId, now))) {
-      throw new NotFoundException({
-        code: 'GROUP_INVITE_NOT_FOUND',
-        message: 'Pozvánka už nečeká.',
-      });
-    }
-  }
-
-  /**
-   * Where a code leads, for the invitee's landing (public): the group, until when, and whether it
-   * is personal — so the page can say „s účtem na adresu, na kterou přišla“. Never the address.
-   */
+  /** Where a code leads, for the invitee's landing (public): the group and until when. */
   async lookup(
     code: string,
     now: Date = new Date(),
-  ): Promise<{ groupId: string; expiresAt: Date; kind: GroupInviteKind }> {
+  ): Promise<{ groupId: string; expiresAt: Date }> {
     const invite = await this.usable(code, now);
-    return {
-      groupId: invite.groupId,
-      expiresAt: invite.expiresAt,
-      kind: invite.kind,
-    };
+    return { groupId: invite.groupId, expiresAt: invite.expiresAt };
   }
 
   /** The link preview of the group's page `/skupiny/:id` (QA-A018); only an active group. */
@@ -324,36 +221,27 @@ export class GroupInviteService {
     return groupInvitePreviewHtml({
       code,
       group,
-      kind: invite?.kind,
       frontendUrl: this.config.frontendUrl,
     });
   }
 
   /**
    * „Přidat se do skupiny“ through the invite: an active member at once (`decideInviteJoin`), a
-   * waiting request approved, a member already unchanged (nothing used up); 403 MEMBER_BLOCKED
-   * for someone an admin blocked, 403 GROUP_INVITE_OTHER_EMAIL when a personal invite is opened
-   * by another account. Joining takes one of the link's places or uses up the personal invite;
-   * when none is left meanwhile, 404. The admins hear who is new, in the centre only.
+   * waiting request approved, a member already unchanged (the invite not used up); 403
+   * MEMBER_BLOCKED for someone an admin blocked. Joining uses the invite up; when someone else
+   * did meanwhile, 404. The admins hear who is new, in the centre only.
    */
   async accept(
     code: string,
-    user: { id: string; email: string },
+    userId: string,
     now: Date = new Date(),
   ): Promise<{ groupId: string; status: 'active' }> {
     const invite = await this.findUsable(code, now);
-    if (!invite) return this.alreadyMember(code, user.id);
+    if (!invite) return this.alreadyMember(code, userId);
     const { groupId } = invite;
-    if (!isInviteForAccount(invite, user.email)) {
-      throw new ForbiddenException({
-        code: 'GROUP_INVITE_OTHER_EMAIL',
-        message:
-          'Pozvánka je pro jinou e-mailovou adresu. Přihlas se účtem na adresu, na kterou přišla.',
-      });
-    }
     for (let attempt = 0; attempt < 2; attempt++) {
       const decision = decideInviteJoin(
-        await this.groups.findMembership(groupId, user.id),
+        await this.groups.findMembership(groupId, userId),
       );
       if (decision.kind === 'error') {
         throw new ForbiddenException({
@@ -364,16 +252,16 @@ export class GroupInviteService {
       if (decision.kind === 'unchanged') return { groupId, status: 'active' };
       const result = await this.invites.join(
         invite,
-        user.id,
+        userId,
         decision.kind,
         now,
       );
-      if (result === 'used-up') throw inviteNotFound();
+      if (result === 'used-up') throw inviteNotFound(groupId);
       if (result === 'joined') {
         this.notifications.notify({
           type: 'group-invite-joined',
           groupId,
-          userId: user.id,
+          userId,
         });
         return { groupId, status: 'active' };
       }
@@ -386,39 +274,40 @@ export class GroupInviteService {
   }
 
   /**
-   * A code that leads nowhere any more — used up, expired, revoked — opened again by someone it
+   * A code that leads nowhere any more — used up or expired — opened again by someone it
    * already let in (review #631): they land on their group as a member, not on „Pozvánka už
-   * neplatí“. Anyone else gets the one 404, so it tells nothing to whoever isn't in the group.
+   * neplatí“. Anyone else gets the 404, with the group to ask to join (#742).
    */
   private async alreadyMember(
     code: string,
     userId: string,
   ): Promise<{ groupId: string; status: 'active' }> {
-    const known = GROUP_INVITE_CODE_PATTERN.test(code)
-      ? await this.invites.findByCode(code)
-      : null;
-    if (known && known.groupStatus === 'active') {
-      const membership = await this.groups.findMembership(
-        known.groupId,
-        userId,
-      );
-      if (membership?.status === 'active') {
-        return { groupId: known.groupId, status: 'active' };
-      }
+    const groupId = await this.spentGroupOf(code);
+    if (groupId) {
+      const membership = await this.groups.findMembership(groupId, userId);
+      if (membership?.status === 'active') return { groupId, status: 'active' };
     }
-    throw inviteNotFound();
+    throw inviteNotFound(groupId);
   }
 
   private async usable(code: string, now: Date): Promise<GroupInviteByCode> {
     const invite = await this.findUsable(code, now);
-    if (!invite) throw inviteNotFound();
+    if (!invite) throw inviteNotFound(await this.spentGroupOf(code));
     return invite;
   }
 
+  /** The active group of a real code that leads nowhere any more (#742), for the 404. */
+  private async spentGroupOf(code: string): Promise<string | undefined> {
+    const known = GROUP_INVITE_CODE_PATTERN.test(code)
+      ? await this.invites.findByCode(code)
+      : null;
+    return known?.groupStatus === 'active' ? known.groupId : undefined;
+  }
+
   /**
-   * The invite a code leads to, or null: unknown, replaced, revoked, expired, used up, a
-   * deactivated group — or a link whose creator is no longer an active admin of the group
-   * (review #631: a former admin's links stop letting people in).
+   * The invite a code leads to, or null: unknown, expired, used up, a deactivated group — or one
+   * whose creator is no longer an active admin of the group (review #631: a former admin's
+   * invites stop letting people in).
    */
   private async findUsable(
     code: string,
@@ -427,32 +316,10 @@ export class GroupInviteService {
     if (!GROUP_INVITE_CODE_PATTERN.test(code)) return null;
     const invite = await this.invites.findByCode(code);
     if (!isGroupInviteUsable(invite, now)) return null;
-    if (invite.kind === 'link') {
-      const isCreatorAdmin =
-        invite.createdById !== null &&
-        (await this.groups.isActiveAdmin(invite.groupId, invite.createdById));
-      if (!isCreatorAdmin) return null;
-    }
-    return invite;
-  }
-
-  /**
-   * Every hour (review #631): the addresses of personal invites that expired unused go, as the
-   * privacy notice says — used and revoked ones lose theirs at once.
-   */
-  @Cron('0 7 * * * *', {
-    name: 'group-invite-emails',
-    timeZone: 'Europe/Prague',
-    waitForCompletion: true,
-  })
-  async forgetExpiredEmails(now: Date = new Date()): Promise<void> {
-    try {
-      await this.invites.forgetExpiredEmails(now);
-    } catch {
-      this.logger.warn(
-        'Expired group invite addresses not cleared; retry next hour',
-      );
-    }
+    const isCreatorAdmin =
+      invite.createdById !== null &&
+      (await this.groups.isActiveAdmin(invite.groupId, invite.createdById));
+    return isCreatorAdmin ? invite : null;
   }
 
   /** Only an active admin of an active group (403 / 409 GROUP_INACTIVE / 404). */
@@ -468,8 +335,27 @@ export class GroupInviteService {
     return group;
   }
 
-  private viewOf(link: StoredGroupInvite): GroupInviteView {
-    return { ...link, url: this.urlOf(link.code) };
+  /** A new invite with a fresh code, valid 7 days. */
+  private async create(
+    groupId: string,
+    kind: GroupInviteKind,
+    adminId: string,
+    now: Date,
+  ): Promise<CreatedGroupInvite> {
+    const expiresAt = groupInviteExpiresAt(now);
+    // a collision of 128 random bits won't happen; the loop is the belt to the braces
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const invite = await this.invites.create(
+        groupId,
+        kind,
+        this.draw(),
+        expiresAt,
+        adminId,
+        now,
+      );
+      if (invite) return invite;
+    }
+    throw new InternalServerErrorException('Pozvánku se nepodařilo vytvořit.');
   }
 
   private draw(): string {
