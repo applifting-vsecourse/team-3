@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 import type * as ApiClient from "@/lib/api-client"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
-import { GroupInviteMenu } from "@/features/groups/components/GroupInviteMenu"
+import { GroupInviteMenu } from "./GroupInviteMenu"
 
 const { api } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn() },

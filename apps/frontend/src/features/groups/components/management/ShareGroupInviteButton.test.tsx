@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { ShareGroupInviteButton } from "@/features/groups/components/ShareGroupInviteButton"
+import { ShareGroupInviteButton } from "./ShareGroupInviteButton"
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 

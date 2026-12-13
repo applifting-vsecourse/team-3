@@ -6,11 +6,11 @@ import { Skeleton } from "@/components/ui/skeleton"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
-import { GroupCard } from "@/features/groups/components/GroupCard"
+import { GroupCard } from "@/features/groups/components/list/GroupCard"
 import {
   GroupMembershipAction,
   hasMembershipAction,
-} from "@/features/groups/components/GroupMembershipAction"
+} from "./GroupMembershipAction"
 
 type MembersOnlyEventProps = {
   groupId: string

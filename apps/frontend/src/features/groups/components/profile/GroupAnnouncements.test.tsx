@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
-import { GroupAnnouncements } from "@/features/groups/components/GroupAnnouncements"
+import { GroupAnnouncements } from "./GroupAnnouncements"
 
 const { api } = vi.hoisted(() => ({ api: { get: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))

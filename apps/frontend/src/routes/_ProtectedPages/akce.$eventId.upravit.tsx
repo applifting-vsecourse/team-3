@@ -22,7 +22,7 @@ import { useLeaveEditForm } from "@/features/events/hooks/useLeaveEditForm"
 import { useUpdateEvent } from "@/features/events/hooks/useUpdateEvent"
 import { editFormValues } from "@/features/events/lib/editFormValues"
 import { editRefusal } from "@/features/events/lib/editRefusal"
-import { CatalogState } from "@/features/groups/components/CatalogState"
+import { CatalogState } from "@/features/groups/components/form/CatalogState"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 
 export const Route = createFileRoute("/_ProtectedPages/akce/$eventId/upravit")({

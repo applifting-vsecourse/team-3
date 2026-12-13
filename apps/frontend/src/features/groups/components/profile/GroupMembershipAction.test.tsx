@@ -9,7 +9,7 @@ import type * as ApiClient from "@/lib/api-client"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { GroupDetail, Membership } from "@/features/groups/api/groupSchemas"
-import { GroupMembershipAction } from "@/features/groups/components/GroupMembershipAction"
+import { GroupMembershipAction } from "./GroupMembershipAction"
 
 const { api } = vi.hoisted(() => ({
   api: { post: vi.fn(() => Promise.resolve()), get: vi.fn() },

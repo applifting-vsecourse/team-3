@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
-import { RecruitingGroups } from "@/features/groups/components/RecruitingGroups"
+import { RecruitingGroups } from "./RecruitingGroups"
 
 const group = (id: string, type: "public" | "closed") => ({
   id,

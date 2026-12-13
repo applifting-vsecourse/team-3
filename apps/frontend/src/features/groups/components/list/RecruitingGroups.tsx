@@ -5,7 +5,7 @@ import { homeGridColumns, HomeSection } from "@/components/HomeSection/HomeSecti
 import { cn } from "@/lib/utils"
 
 import { groupsSchema } from "@/features/groups/api/groupSchemas"
-import { GroupCard } from "@/features/groups/components/GroupCard"
+import { GroupCard } from "./GroupCard"
 
 type RecruitingGroupsProps = {
   /** The groups section of GET /api/home, checked here against GET /api/groups' shape; if it doesn't fit, no section. */

@@ -30,9 +30,9 @@ import { groupMembersQueryOptions } from "@/features/groups/api/groupsQueryOptio
 import {
   MemberActionsMenu,
   memberActionsTrigger,
-} from "@/features/groups/components/MemberActionsMenu"
-import { RemoveMemberDialog, type Removal } from "@/features/groups/components/RemoveMemberDialog"
-import { TransferAdminDialog } from "@/features/groups/components/TransferAdminDialog"
+} from "./MemberActionsMenu"
+import { RemoveMemberDialog, type Removal } from "./RemoveMemberDialog"
+import { TransferAdminDialog } from "./TransferAdminDialog"
 import {
   useDecideRequest,
   useRemoveMember,

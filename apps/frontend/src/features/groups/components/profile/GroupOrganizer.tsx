@@ -1,7 +1,7 @@
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
-import { GroupCard } from "@/features/groups/components/GroupCard"
+import { GroupCard } from "@/features/groups/components/list/GroupCard"
 
 /**
  * Figma A-05g, „Pořádá“ on the detail of a group's event (#70): the group's

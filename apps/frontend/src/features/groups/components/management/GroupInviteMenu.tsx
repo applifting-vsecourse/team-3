@@ -9,9 +9,9 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { cn } from "@/lib/utils"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
-import { EmailInviteDialog } from "@/features/groups/components/EmailInviteDialog"
-import { InviteLinksDialog } from "@/features/groups/components/InviteLinksDialog"
-import { groupInviteText } from "@/features/groups/components/ShareGroupInviteButton"
+import { EmailInviteDialog } from "./EmailInviteDialog"
+import { InviteLinksDialog } from "./InviteLinksDialog"
+import { groupInviteText } from "./ShareGroupInviteButton"
 
 /**
  * „Pozvat do skupiny“ in the group's management (#352, Figma D-07h, D-07hd, D-07h1, D-07hd1): one

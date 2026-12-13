@@ -6,7 +6,7 @@ import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
-import { MembersOnlyEvent } from "@/features/groups/components/MembersOnlyEvent"
+import { MembersOnlyEvent } from "./MembersOnlyEvent"
 
 vi.mock("@/lib/api-client", () => ({ api: { get: vi.fn(), post: vi.fn() } }))
 

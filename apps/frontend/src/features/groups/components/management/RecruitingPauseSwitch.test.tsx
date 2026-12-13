@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
-import { RecruitingPauseSwitch } from "@/features/groups/components/RecruitingPauseSwitch"
+import { RecruitingPauseSwitch } from "./RecruitingPauseSwitch"
 
 const { api } = vi.hoisted(() => ({ api: { patch: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))

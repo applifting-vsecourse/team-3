@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { DeactivateGroupButton } from "@/features/groups/components/DeactivateGroupButton"
+import { DeactivateGroupButton } from "./DeactivateGroupButton"
 
 const { api } = vi.hoisted(() => ({ api: { post: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))

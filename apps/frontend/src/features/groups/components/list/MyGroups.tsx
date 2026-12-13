@@ -7,8 +7,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
 import type { MyGroup } from "@/features/groups/api/groupSchemas"
-import { GroupCard } from "@/features/groups/components/GroupCard"
-import { GROUP_GRID, GroupCardSkeleton } from "@/features/groups/components/GroupList"
+import { GroupCard } from "./GroupCard"
+import { GROUP_GRID, GroupCardSkeleton } from "./GroupList"
 import type { MyGroupsQuery } from "@/features/groups/hooks/useMyGroups"
 import {
   membershipRequestsSummary,

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Catalog } from "@/lib/catalog/catalogSearch"
 
 import type { GroupInput } from "@/features/groups/api/groupSchemas"
-import { GroupForm } from "@/features/groups/components/GroupForm"
+import { GroupForm } from "./GroupForm"
 
 const catalog: Catalog = {
   localities: [
