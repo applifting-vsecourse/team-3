@@ -4,9 +4,6 @@ import type { PublicEvent } from "@/features/events/api/eventSchemas"
 import { CardSave } from "@/features/events/components/card/CardSave"
 import { EventCard } from "@/features/events/components/card/EventCard"
 
-/** Fewer than this in the list: the nearest events outside it follow (QA-A004). */
-export const SHORT_LIST = 5
-
 /**
  * QA-A004: under a short list the nearest events it doesn't hold, by distance — a list of one
  * card is a dead end (Airbnb „Results outside your search“, Booking „Properties just outside“).

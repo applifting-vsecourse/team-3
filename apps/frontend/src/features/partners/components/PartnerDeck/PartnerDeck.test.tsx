@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { Partner, PartnerPage } from "@/features/partners/api/partnersSchemas"
-import { PartnerDeck } from "@/features/partners/components/PartnerDeck"
+import { PartnerDeck } from "@/features/partners/components/PartnerDeck/PartnerDeck"
 
 const { api, toast } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn(), delete: vi.fn(), patch: vi.fn() },

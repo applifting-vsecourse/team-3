@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react"
 
-import type { EventFormValues } from "@/features/events/components/form/EventForm"
 import {
   carryEventDraft,
   clearEventDraft,
@@ -9,6 +8,7 @@ import {
   peekEventDraftNotifyPast,
   type DraftTarget,
 } from "@/features/events/lib/eventDraftCarry"
+import type { EventFormValues } from "@/features/events/lib/eventFormSchema"
 
 /**
  * QA-11: the new-event form's side of „Pořádá“. `draftRef` goes to the EventForm, `carryTo` to

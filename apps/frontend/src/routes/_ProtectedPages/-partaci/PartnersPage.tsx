@@ -14,7 +14,7 @@ import {
   type Partner,
   type PartnerRadius,
 } from "@/features/partners/api/partnersSchemas"
-import { PartnerDeck } from "@/features/partners/components/PartnerDeck"
+import { PartnerDeck } from "@/features/partners/components/PartnerDeck/PartnerDeck"
 import { sharedInterestsLabel } from "@/features/partners/lib/partnerDeck"
 
 /**
