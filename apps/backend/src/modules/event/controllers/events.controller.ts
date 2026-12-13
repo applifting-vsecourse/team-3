@@ -11,11 +11,6 @@ import type {
   EventMessages,
 } from '@/modules/event/domain/event-message';
 import { EventsService } from '@/modules/event/services/events.service';
-import {
-  ImageUpload,
-  uploadedBytes,
-  type UploadedImageFile,
-} from '@/modules/image/controllers/image-upload';
 import { peopleIds } from '@/modules/person/domain/person-name';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { OptionalUser } from '@/shared/auth/decorators/optional-user.decorator';
@@ -25,6 +20,11 @@ import { AuthenticatedUserGuard } from '@/shared/auth/guards/authenticated-user.
 import { OptionalUserGuard } from '@/shared/auth/guards/optional-user.guard';
 import { VerifiedUserGuard } from '@/shared/auth/guards/verified-user.guard';
 import { Config } from '@/shared/config/config.service';
+import {
+  ImageUpload,
+  uploadedBytes,
+  type UploadedImageFile,
+} from '@/shared/image/image-upload';
 import {
   CreateThrottlerGuard,
   PublicReadThrottlerGuard,

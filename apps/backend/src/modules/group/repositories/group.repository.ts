@@ -28,11 +28,6 @@ import {
   rankSimilarGroups,
   SIMILAR_GROUPS_SHOWN,
 } from '@/modules/group/domain/similar-groups';
-import { NewImage } from '@/modules/image/domain/uploaded-image';
-import {
-  createImage,
-  deleteImage,
-} from '@/modules/image/repositories/image.repository';
 import {
   refundGroupEventPromotions,
   refundGroupEventToppings,
@@ -41,6 +36,8 @@ import {
   isSuperadmin,
   SUPERADMIN_ACCOUNT_SELECT,
 } from '@/shared/auth/domain/superadmin';
+import { createImage, deleteImage } from '@/shared/image/image-records';
+import { NewImage } from '@/shared/image/uploaded-image';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import {
@@ -485,13 +482,35 @@ export class GroupRepository {
    * already: that ends the same, with nothing freed, not a 500 (S-3,
    * review #400). So is a block at the same moment: the row is only deleted
    * while it is still a membership or a request, a block stays (QA-A073).
+   *
+   * Under the group's lock, as `transferAdmin` (#594, BE-1): of two admins
+   * leaving at once the first writes, and the second counts the admins left
+   * only after it — `null` when this one is the last active admin, nothing
+   * written (the service answers LAST_ADMIN). The check before the call is
+   * only the quick answer; this one decides.
    */
   async leaveGroup(
     groupId: string,
     userId: string,
     at: Date,
-  ): Promise<string[]> {
+  ): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
+      const own = await tx.groupMember.findUnique({
+        where: { groupId_userId: { groupId, userId } },
+        select: { role: true, status: true },
+      });
+      if (own?.role === 'admin' && own.status === 'active') {
+        const others = await tx.groupMember.count({
+          where: {
+            groupId,
+            role: 'admin',
+            status: 'active',
+            userId: { not: userId },
+          },
+        });
+        if (others === 0) return null;
+      }
       const { count } = await tx.groupMember.deleteMany({
         where: { groupId, userId, status: { in: ['active', 'pending'] } },
       });

@@ -1,9 +1,5 @@
 import { Prisma } from '@/generated/prisma/client';
 import { pragueDayOf } from '@/modules/event/domain/prague-day';
-import {
-  prepareImage,
-  type NewImage,
-} from '@/modules/image/domain/uploaded-image';
 import { toPerson } from '@/modules/person/domain/person-name';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { decideHomeChange } from '@/modules/profile/domain/home-change';
@@ -26,6 +22,7 @@ import {
   trimName,
   type NamePart,
 } from '@/shared/auth/domain/name-policy';
+import { prepareImage, type NewImage } from '@/shared/image/uploaded-image';
 import {
   BadRequestException,
   ConflictException,

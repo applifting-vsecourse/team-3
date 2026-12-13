@@ -13,9 +13,10 @@ export type Hold = { id: string; reason: string };
  * other still holds, the event must not be published (review #706): its `hide_event` moves
  * under the other (`parentId`), with that one's reason, and comes back with it.
  *
- * Locks: the group before the user, everywhere (unblocking locks the groups of its events
+ * Locks: the group before the user, in moderation (unblocking locks the groups of its events
  * first, restoring a group locks the organizers after the group), so that the one restoring
- * second reads what the first wrote.
+ * second reads what the first wrote. Deleting an account goes the other way (its user, then
+ * the active groups it runs); why the two never meet is in docs/adr/0002-zamek-skupiny.md.
  */
 
 /** Share locks on the groups, in id order. */

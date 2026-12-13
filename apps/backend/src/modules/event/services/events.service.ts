@@ -78,11 +78,11 @@ import {
 } from '@/modules/event/domain/waitlist';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { EventPreviewCardService } from '@/modules/event/services/event-preview-card.service';
-import { NewImage, prepareImage } from '@/modules/image/domain/uploaded-image';
 import { summarizeChange } from '@/modules/notification/domain/event-change';
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import { PremiumService } from '@/modules/premium/services/premium.service';
 import { distanceKm, LatLng } from '@/shared/geo/distance';
+import { NewImage, prepareImage } from '@/shared/image/uploaded-image';
 import {
   BadRequestException,
   ConflictException,

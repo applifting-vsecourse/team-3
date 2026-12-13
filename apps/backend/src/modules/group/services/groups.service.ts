@@ -31,8 +31,8 @@ import {
   MembershipError,
 } from '@/modules/group/domain/membership';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
-import { NewImage, prepareImage } from '@/modules/image/domain/uploaded-image';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { NewImage, prepareImage } from '@/shared/image/uploaded-image';
 import {
   BadRequestException,
   ConflictException,
@@ -320,6 +320,8 @@ export class GroupsService {
     );
     if (decision.kind === 'error') throw MEMBERSHIP_ERRORS[decision.error]();
     const freed = await this.groupRepository.leaveGroup(groupId, userId, now);
+    // the last admin as the transaction saw it, under the group's lock (#594, BE-1)
+    if (freed === null) throw MEMBERSHIP_ERRORS.LAST_ADMIN();
     // after the commit, as leaving an event does (#398); the leave stands
     // whatever happens to the notification
     for (const eventId of freed) {
