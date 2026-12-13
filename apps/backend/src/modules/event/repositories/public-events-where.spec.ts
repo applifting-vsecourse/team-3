@@ -30,6 +30,47 @@ describe('buildPublicEventsWhere', () => {
     );
   });
 
+  describe('members-only events of the viewer’s groups (Podobné akce, #351)', () => {
+    it('adds those of an active membership or the viewer’s own, never private ones', () => {
+      expect(
+        conditionsOf({ viewerId: 'u-jakub', membersOnlyOfViewer: true })[0],
+      ).toEqual({
+        status: 'published',
+        startsAt: { gt: now },
+        OR: [
+          { visibility: 'public' },
+          {
+            visibility: 'members',
+            OR: [
+              {
+                group: {
+                  members: { some: { userId: 'u-jakub', status: 'active' } },
+                },
+              },
+              { organizerUserId: 'u-jakub' },
+            ],
+          },
+        ],
+      });
+    });
+
+    it('a visitor without a viewer still gets only public events', () => {
+      expect(conditionsOf({ membersOnlyOfViewer: true })[0]).toEqual(
+        VISIBLE_ONLY,
+      );
+    });
+
+    it('Proběhlé stays public only', () => {
+      expect(
+        conditionsOf({
+          past: true,
+          viewerId: 'u-jakub',
+          membersOnlyOfViewer: true,
+        })[0],
+      ).toMatchObject({ visibility: 'public' });
+    });
+  });
+
   // Past (startsAt <= now), cancelled / hidden / deleted (status), private and
   // members-only (visibility) events are excluded under every combination.
   it.each<[string, PublicEventFilters]>([

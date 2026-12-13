@@ -120,11 +120,16 @@ export function useSetRecruitingPaused(groupId: string) {
  * detail (with its members) and the lists refetch.
  */
 /**
- * The landing page's sections (#182) — „Tyhle skupiny rozšiřují partu“ leaves out the groups
+ * The landing page's sections — „Tyhle skupiny rozšiřují partu“ leaves out the groups
  * the user is in or waits for. The events feature's `homeKeys.all()`, which a feature can't
  * import from another.
  */
-const HOME_KEY = ["events", "list", "home"] as const
+const HOME_KEY = [...EVENTS_ROOT, "list", "home"] as const
+/**
+ * „Podobné akce“ under an event's detail add the members-only events of the viewer's
+ * groups: the events feature's `eventKeys.similar`, which a feature can't import either.
+ */
+const SIMILAR_EVENTS_KEY = [...EVENTS_ROOT, "list", "similar"] as const
 
 /**
  * The notifications feature's `notificationKeys.all()` (a feature can't import from another): a
@@ -136,7 +141,7 @@ const NOTIFICATIONS_KEY = ["notifications"] as const
 function useMembershipMutation<Variables = void>(
   groupId: string,
   request: (variables: Variables) => Promise<unknown>,
-  eventsKey: readonly string[] = HOME_KEY,
+  eventsKeys: readonly (readonly string[])[] = [HOME_KEY],
 ) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -145,7 +150,7 @@ function useMembershipMutation<Variables = void>(
       Promise.all([
         queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
         queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: eventsKey }),
+        ...eventsKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
         queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
       ]),
   })
@@ -153,11 +158,15 @@ function useMembershipMutation<Variables = void>(
 
 /**
  * „Přidat se“ (public: a member at once) or „Požádat o členství“ (closed: a
- * request, which may carry a message for the admins, #175).
+ * request, which may carry a message for the admins, #175). A new member gets the group's
+ * members-only events in „Podobné akce“ (#351).
  */
 export const useJoinGroup = (groupId: string) =>
-  useMembershipMutation(groupId, (message?: string | null) =>
-    api.post(`groups/${groupId}/join`, { json: message ? { message } : {} }).json(),
+  useMembershipMutation(
+    groupId,
+    (message?: string | null) =>
+      api.post(`groups/${groupId}/join`, { json: message ? { message } : {} }).json(),
+    [HOME_KEY, SIMILAR_EVENTS_KEY],
   )
 
 /**
@@ -166,7 +175,7 @@ export const useJoinGroup = (groupId: string) =>
  * query goes stale, Moje akce › Přihlášen too (`EVENTS_ROOT`, as deactivating).
  */
 export const useLeaveGroup = (groupId: string) =>
-  useMembershipMutation(groupId, () => api.post(`groups/${groupId}/leave`), EVENTS_ROOT)
+  useMembershipMutation(groupId, () => api.post(`groups/${groupId}/leave`), [EVENTS_ROOT])
 
 /** An admin approves or rejects a request (D-07); rejecting removes it. */
 export const useDecideRequest = (groupId: string) =>
@@ -212,7 +221,7 @@ export const useRemoveMember = (groupId: string) =>
     groupId,
     ({ userId, action }: { userId: string; action: "remove" | "block" }) =>
       api.post(`groups/${groupId}/members/${encodeURIComponent(userId)}/${action}`),
-    EVENTS_ROOT,
+    [EVENTS_ROOT],
   )
 
 /** „Odblokovat“ (#63): the user may join or ask again; nothing else changes. */
