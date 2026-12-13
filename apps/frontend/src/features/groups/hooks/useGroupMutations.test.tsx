@@ -38,6 +38,12 @@ describe("joining or leaving a group", () => {
     })
   })
 
+  it("joining refreshes „Podobné akce“: a member gets the group's members-only events there (#351)", async () => {
+    expect(await run(useJoinGroup)).toHaveBeenCalledWith({
+      queryKey: ["events", "list", "similar"],
+    })
+  })
+
   it("leaving refreshes every event query, the landing page too: the places on members-only events go with it (#266)", async () => {
     // Moje akce › Přihlášen and the event pages are under it
     expect(await run(useLeaveGroup)).toHaveBeenCalledWith({ queryKey: ["events"] })
