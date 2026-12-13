@@ -378,6 +378,8 @@ model User {
   @@unique([email])
   @@unique([username])
   @@index([invitedById, invitedAt])
+  /// Domovská lokalita: Najdi parťáka a promování hledají lidi v okolí přes ni (#594)
+  @@index([homeLocalityId])
   @@map("user")
 }
 
@@ -743,6 +745,8 @@ model GroupAnnouncement {
   createdAt DateTime @default(now())
 
   @@index([groupId, createdAt])
+  /// Odesílatel: export dat hledá oznámení podle něj (#594)
+  @@index([senderId])
   @@map("group_announcement")
 }
 
