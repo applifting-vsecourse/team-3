@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { toast } from "sonner"
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type * as ApiClient from "@/lib/api-client"
 
@@ -83,6 +83,12 @@ describe("„Pozvat do skupiny“ in the group's management (#352)", () => {
     }
   })
 
+  // the fixtures' links and invites expire on fixed days: every test runs on NOW, not on the
+  // day it happens to run (the counts went wrong on 12. 12. 2026, when the link expired)
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW })
+  })
+
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
@@ -137,7 +143,6 @@ describe("„Pozvat do skupiny“ in the group's management (#352)", () => {
 
   describe("links without approval (D-07ld)", () => {
     it("lists every admin's links, the soonest to expire first, with a countdown in its last day", async () => {
-      vi.useFakeTimers({ toFake: ["Date"], now: NOW })
       const user = userEvent.setup()
       show({
         links: [
@@ -166,7 +171,6 @@ describe("„Pozvat do skupiny“ in the group's management (#352)", () => {
     })
 
     it("an expired link isn't listed even before the list refreshes", async () => {
-      vi.useFakeTimers({ toFake: ["Date"], now: NOW })
       const user = userEvent.setup()
       show({ links: [link({ expiresAt: "2026-12-05T11:59:00.000Z" })] })
 
