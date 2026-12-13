@@ -219,6 +219,12 @@ const myRating = (
   myRatingDeleted: Boolean(rating?.deletedAt),
 });
 
+/**
+ * Every write that decides on the places of an event or changes them locks the
+ * event's row before it reads what it decides on; for a group's event the
+ * membership is locked before the event. Why, and what a new write must do:
+ * docs/adr/0001-zamek-akce.md.
+ */
 @Injectable()
 export class EventRepository {
   constructor(
@@ -1247,7 +1253,7 @@ export class EventRepository {
  * members-only one needs an active membership, and none takes someone the
  * group blocked (#63) — a block at the same moment either waits for the join
  * and then withdraws it, or is seen here. See `EventRepository.join`. Null
- * when the event doesn't exist.
+ * when the event doesn't exist. The lock order: docs/adr/0001-zamek-akce.md.
  */
 async function readJoinStateLocked(
   tx: Prisma.TransactionClient,
