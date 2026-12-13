@@ -94,7 +94,7 @@ export function PartnerCard({
             {sharedEventsLabel(partner.sharedEventsCount)}
           </p>
         ) : null}
-        {/* only how many, never who; the API sends null below two (#473) */}
+        {/* only how many, never who; the API sends null below two */}
         {partner.mutualFriendsCount !== null && partner.mutualFriendsCount >= 2 ? (
           <p className="flex items-center gap-2 text-sm">
             <Users

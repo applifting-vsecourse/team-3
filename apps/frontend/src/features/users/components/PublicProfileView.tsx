@@ -147,9 +147,9 @@ export function PublicProfileView({
             photoKey={profile.photoKey}
           />
         }
-        // #346: the full name only when the API sends it, i.e. the viewer is close to the person,
-        // and not twice when the nickname is the full name (as /profil); under it what the viewer
-        // has in common with them (#608, Figma Profil/Co vás spojuje), nothing when nothing
+        // the full name only when the API sends it, i.e. the viewer is close to the person, and
+        // not twice when the nickname is the full name (as /profil); under it what the viewer has
+        // in common with them, nothing when nothing
         description={
           fullName || commonGround ? (
             <>
