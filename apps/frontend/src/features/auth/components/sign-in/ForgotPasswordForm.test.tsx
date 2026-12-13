@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import { ForgotPasswordForm } from "@/features/auth/components/ForgotPasswordForm"
+import { ForgotPasswordForm } from "./ForgotPasswordForm"
 
 describe("ForgotPasswordForm", () => {
   it("shows the problem under the field and doesn't send an invalid e-mail", async () => {

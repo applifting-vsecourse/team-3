@@ -15,7 +15,7 @@ import {
 import { api } from "@/lib/api-client"
 
 import { accountSummaryQueryOptions } from "@/features/auth/api/accountApi"
-import { DeleteAccountDialog } from "@/features/auth/components/DeleteAccountDialog"
+import { DeleteAccountDialog } from "./DeleteAccountDialog"
 import { useDownloadMyData } from "@/features/auth/hooks/useAccountActions"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { useSignOut } from "@/features/auth/hooks/useSignOut"

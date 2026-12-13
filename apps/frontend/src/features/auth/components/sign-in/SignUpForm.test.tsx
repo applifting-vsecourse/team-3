@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
-import { SignUpForm } from "@/features/auth/components/SignUpForm"
+import { SignUpForm } from "./SignUpForm"
 import type { PasswordCheck } from "@/features/auth/lib/password"
 
 // The strength estimator stands in for the real one (its own tests use the

@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import { ResetPasswordForm } from "@/features/auth/components/ResetPasswordForm"
+import { ResetPasswordForm } from "./ResetPasswordForm"
 
 const fill = async (password: string, again: string) => {
   await userEvent.type(screen.getByLabelText("Nové heslo"), password)

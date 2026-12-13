@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest"
 import { authKeys } from "@/lib/auth-keys"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
-import { HeaderMenu } from "@/features/auth/components/HeaderMenu"
+import { HeaderMenu } from "./HeaderMenu"
 
 // which page signing in returns to is the hook's (tested with the app's routes in router.test.tsx)
 vi.mock("@/features/auth/hooks/useAuthLinkFrom", () => ({

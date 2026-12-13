@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 
 import { signInProvidersQueryOptions } from "@/features/auth/api/signInProviders"
-import { GoogleMark } from "@/features/auth/components/GoogleMark"
+import { GoogleMark } from "./GoogleMark"
 import { useGoogleSignIn } from "@/features/auth/hooks/useGoogleSignIn"
 import type { GooglePage } from "@/features/auth/lib/callback-url"
 

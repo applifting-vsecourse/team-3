@@ -21,7 +21,7 @@ vi.mock("@/features/auth/hooks/useAccountMutations", () => ({
     error: null,
   }),
 }))
-vi.mock("@/features/auth/components/PasswordStrength", () => ({ PasswordStrength: () => null }))
+vi.mock("@/features/auth/components/sign-in/PasswordStrength", () => ({ PasswordStrength: () => null }))
 const profile = {
   id: "owner",
   name: "Jana Nová",

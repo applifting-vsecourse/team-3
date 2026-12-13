@@ -8,8 +8,8 @@ import {
   simulatedInboxQueryOptions,
   type InboxCredentials,
 } from "@/features/auth/api/simulatedInbox"
-import { ResendVerificationButton } from "@/features/auth/components/ResendVerificationButton"
-import { SimulatedInboxDialog } from "@/features/auth/components/SimulatedInboxDialog"
+import { ResendVerificationButton } from "./ResendVerificationButton"
+import { SimulatedInboxDialog } from "./SimulatedInboxDialog"
 
 type VerifyEmailStepProps = InboxCredentials & {
   /** The page the sign-in or sign-up was opened for: the new link leads back there. */

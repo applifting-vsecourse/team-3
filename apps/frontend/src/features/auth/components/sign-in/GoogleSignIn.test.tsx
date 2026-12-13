@@ -7,7 +7,7 @@ import { api, HTTPError } from "@/lib/api-client"
 import type * as ApiClient from "@/lib/api-client"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
-import { GoogleSignIn } from "@/features/auth/components/GoogleSignIn"
+import { GoogleSignIn } from "./GoogleSignIn"
 import { authClient } from "@/features/auth/lib/auth-client"
 import type { GooglePage } from "@/features/auth/lib/callback-url"
 

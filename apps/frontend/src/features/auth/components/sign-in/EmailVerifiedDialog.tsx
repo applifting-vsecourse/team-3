@@ -20,8 +20,8 @@ import {
 } from "@/components/ui/dialog"
 
 import type { SessionUser } from "@/features/auth/api/authSessionQueryOptions"
-import { ResendVerificationButton } from "@/features/auth/components/ResendVerificationButton"
-import { ResendVerificationForm } from "@/features/auth/components/ResendVerificationForm"
+import { ResendVerificationButton } from "./ResendVerificationButton"
+import { ResendVerificationForm } from "./ResendVerificationForm"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { resendFrom } from "@/features/auth/lib/callback-url"
 import { redirectFrom } from "@/features/auth/lib/redirect"

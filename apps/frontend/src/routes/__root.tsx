@@ -12,8 +12,8 @@ import { useToastClearance } from "@/components/Toast/useToastClearance"
 import { Toaster } from "@/components/ui/sonner"
 
 import { needsOnboarding } from "@/features/auth/api/authSessionQueryOptions"
-import { AgeConfirmationDialog } from "@/features/auth/components/AgeConfirmationDialog"
-import { EmailVerifiedDialog } from "@/features/auth/components/EmailVerifiedDialog"
+import { AgeConfirmationDialog } from "@/features/auth/components/account/AgeConfirmationDialog"
+import { EmailVerifiedDialog } from "@/features/auth/components/sign-in/EmailVerifiedDialog"
 import { useAuthLinkFrom } from "@/features/auth/hooks/useAuthLinkFrom"
 import { useSession } from "@/features/auth/hooks/useSession"
 

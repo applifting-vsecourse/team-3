@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
 
-import { PasswordStrength } from "@/features/auth/components/PasswordStrength"
+import { PasswordStrength } from "@/features/auth/components/sign-in/PasswordStrength"
 import { useChangeEmail, useChangePassword } from "@/features/auth/hooks/useAccountMutations"
 import { AuthRequestError } from "@/features/auth/lib/auth-errors"
 import { preloadPasswordChecker } from "@/features/auth/lib/load-password-checker"

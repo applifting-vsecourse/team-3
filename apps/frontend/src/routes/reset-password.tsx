@@ -8,7 +8,7 @@ import { AuthLayout } from "@/components/AuthLayout"
 import { Seo } from "@/components/Seo"
 import { authKeys } from "@/lib/auth-keys"
 
-import { ResetPasswordForm } from "@/features/auth/components/ResetPasswordForm"
+import { ResetPasswordForm } from "@/features/auth/components/sign-in/ResetPasswordForm"
 import { useResetPassword } from "@/features/auth/hooks/usePasswordReset"
 import { AuthRequestError } from "@/features/auth/lib/auth-errors"
 import { takeResetFrom } from "@/features/auth/lib/resetReturn"
