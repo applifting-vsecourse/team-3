@@ -4,31 +4,39 @@
 
 ## Scope sprintu 6
 
-1. **Produktové zamyšlení: monetizace.** Navrhnout, jak by monetizace dávala smysl, a schválit to s PO. Podklad je byznysový pohled a feature „Jak se akce plní“ níže.
+1. **Produktové zamyšlení: monetizace.** Navrhnout, jak by monetizace dávala smysl, a schválit to s PO. Směr a feature „Jak se akce plní“ níže PO schválil 10. 12. 2026 v Teams.
 2. **Doladění aplikace: code review.**
    - bezpečnost kódu (#172, #593, #594)
    - zranitelné knihovny a aktualizace knihoven (#172, #396)
    - shrnutí PR
    - smoke test (#50, #467)
-3. **Další features: každý navrhne jednu, kterou si chce vyzkoušet.** Nápady jsou v tabulce níže.
+   - monitoring, logy a zálohy (#51), přesunuté ze sprintu 5
+3. **Další features: každý navrhne jednu, kterou si chce vyzkoušet.** Vybírá z nápadů níže.
 
 ## Nápady na features
 
-| Nápad                               | Co to je                                                            | Souvisí                                |
-| ----------------------------------- | ------------------------------------------------------------------- | -------------------------------------- |
-| **Jak se akce plní** (favorit)      | Statistiky naplnění akcí pro organizátora i superadmina, popis níže | –                                      |
-| Náhradníci                          | Náhradníci na akci                                                  | #79, navazuje na čekací listinu (#547) |
-| Docházka                            | Kdo na akci opravdu přišel                                          | #68, #82, #325                         |
-| Sledování organizátora nebo skupiny | Upozornění, když zveřejní novou akci                                | #359, #362                             |
-| Hlasování o termínu akce            | Organizátor nabídne víc termínů, lidé hlasují                       | #83                                    |
+**Směr [PO 10. 12. 2026, Teams]:** dál nevětvíme do šířky. Přidáváme jen to, co společně uzavírá životní cyklus akce a dává organizátorovi i účastníkovi důvod si Plus zaplatit. Nápady jsou seřazené podle fáze akce.
+
+| Fáze         | Nápad                                                       | Co to je                                                                                                                                                                                                         | Souvisí                                                  |
+| ------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Před akcí    | Hlasování o termínu                                         | U skupin: správce nabídne víc termínů, členové hlasují                                                                                                                                                           | –                                                        |
+| Před akcí    | Komunikace ve skupinách                                     | Víc komunikace ve skupině (diskuze, chat)                                                                                                                                                                        | –                                                        |
+| Před akcí    | Poptávka po aktivitě                                        | Návrh z hackathonu: chci akci, ale nejsem organizátor, a organizátor ji podle zájmu založí                                                                                                                       | #83                                                      |
+| Před akcí    | Sledování organizátora nebo skupiny [zkonzultujeme 14. 12.] | Upozornění, když organizátor nebo skupina zveřejní novou akci. Do směru zapadá tím, že se o další akci dozví lidé, kteří organizátora už znají: akce rychleji dosáhne minima a parta zůstane pohromadě i po akci | #359, #362                                               |
+| Přihlašování | Termín pro zrušení účasti a náhradníci                      | U placené akce (třeba pronájem hřiště) termín, po kterém už nejde zrušit účast; uvolněné místo pak přebírají náhradníci. Čekací listinu s upozorněním na uvolněné místo už máme (#547), znovu se nestaví         | #79, #547                                                |
+| Po akci      | Docházka                                                    | Kdo na akci opravdu přišel, jako další statistika                                                                                                                                                                | #68, #82, #325                                           |
+| Po akci      | Zpětná vazba pro organizátora                               | Formálnější zpětná vazba e-mailem nebo odkazem na vlastní formulář; vlastní šablona formuláře může být v Plus                                                                                                    | –                                                        |
+| Přehledy     | **Jak se akce plní** (favorit)                              | Statistiky naplnění akcí pro organizátora i superadmina, popis níže                                                                                                                                              | Správa › Statistiky (#353, Figma S-03), promování (#104) |
+| Přehledy     | Mapa, odkud účastníci jsou                                  | Pro organizátory a skupiny, souhrnná metrika pro dosah a cílení; jen po lokalitách, bez jednotlivců                                                                                                              | –                                                        |
+| Přehledy     | Měsíc v kostce                                              | Pro účastníky, ve stylu Spotify Wrapped                                                                                                                                                                          | –                                                        |
 
 ## Byznysový pohled
 
 HobbyHub dnes přináší hodnotu hledajícím (najdu partu na svůj koníček) a organizátorům (doplním lidi do minima, aby se akce konala). Do budoucna i klubům a obcím, teoreticky s napojením na Munipolis.
 
-Příjem plyne z tarifu Plus, topování a promování akcí. Větší peníze by byly u klubů a oddílů. Ti by ale platili za to, že se jejich akce opravdu konají a aplikace jim přináší hodnotu, a to dnes neumíme ukázat: nikde nevidíme, kolik akcí skutečně dosáhne minima, a organizátor nevidí, co mu přineslo zaplacené promování.
+Příjem plyne z tarifu Plus, topování a promování akcí ([tarify-a-topovani.md](tarify-a-topovani.md)). Větší peníze by byly u klubů a oddílů. Ti by ale platili za to, že se jejich akce opravdu konají a aplikace jim přináší hodnotu, a to dnes neumíme ukázat: nikde nevidíme, kolik akcí skutečně dosáhne minima, a organizátor nevidí, co mu přineslo zaplacené promování.
 
-## Feature „Jak se akce plní“ [návrh, čeká na PO]
+## Feature „Jak se akce plní“ [PO 10. 12. 2026, Teams] schváleno
 
 Statistiky, jak se akce plní: kolik procent proběhlých akcí dosáhlo minima, za jak dlouho a kolik jich bylo zrušeno kvůli lidem.
 
@@ -36,4 +44,4 @@ Statistiky, jak se akce plní: kolik procent proběhlých akcí dosáhlo minima,
 - **Superadmin** vidí ve Statistikách, jak aplikace funguje, jestli přináší hodnotu a jak moc ji lidé využívají. Jako rozšíření by šla přidat zpětná vazba od účastníků i organizátorů, podle které by se aplikace dál rozvíjela.
 - **Závěrečná prezentace:** využití aplikace v číslech pro zákazníka a management.
 
-Aby šlo spočítat i akce zrušené kvůli lidem, přibude při zrušení akce výběr důvodu (Nesešlo se dost lidí / Počasí / Osobní důvody / Jiný). Základní statistiky budou zdarma, protože vedou organizátora k placeným funkcím; podrobnější přehled může být výhodou Plus.
+Aby šlo spočítat i akce zrušené kvůli lidem, přibude při zrušení akce výběr důvodu (Nesešlo se dost lidí / Počasí / Osobní důvody / Jiný). Dnes je důvod jen volný text (`cancelReason`), který se ukazuje na detailu akce a ve správě. Základní statistiky budou zdarma, protože vedou organizátora k placeným funkcím; podrobnější přehled může být výhodou Plus.
