@@ -21,12 +21,12 @@ const typeProperties: Record<TypeGroup, string[]> = {
 }
 
 // text-body and text-caption are font sizes from global.css; unknown text-* would otherwise
-// count as a colour and text-muted-foreground would drop them. band-tabs is a spacing from
-// global.css: unknown, h-band-tabs would not replace the kit's height and only the CSS order
-// would decide which wins (review #311).
+// count as a colour and text-muted-foreground would drop them. band-tabs and bottom-nav are
+// spacings from global.css: unknown, h-band-tabs would not replace the kit's height, nor a
+// page's own pb-* the pb-bottom-nav of PAGE_WITH_NAV, and only the CSS order would decide.
 const twMerge = extendTailwindMerge<TypeGroup>({
   extend: {
-    theme: { text: ["body", "caption"], spacing: ["band-tabs"] },
+    theme: { text: ["body", "caption"], spacing: ["band-tabs", "bottom-nav"] },
     classGroups: Object.fromEntries(
       typeGroups.map((group) => [group, [{ type: [...typeStyles[group]] }]]),
     ),

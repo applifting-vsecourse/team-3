@@ -8,7 +8,7 @@ import { backLabel } from "@/components/BackLink/backTarget"
  * href, search included (`/akce?lokalita=praha-8`). Not encoded here — the
  * router encodes search values once when it writes the URL and decodes them
  * once when it reads it, as does URLSearchParams in the e-mail links. Encoding
- * here too gave `?from=%252Fmoje-akce` (#186), so nothing downstream decodes it
+ * here too gave `?from=%252Fmoje-akce`, so nothing downstream decodes it
  * again either: a path's own `%26` in a filter would turn into `&`.
  */
 export const redirectFrom = (location: ParsedLocation) => location.href

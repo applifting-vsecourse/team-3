@@ -120,11 +120,11 @@ export function useSetRecruitingPaused(groupId: string) {
  * detail (with its members) and the lists refetch.
  */
 /**
- * The landing page's sections (#182) — „Tyhle skupiny rozšiřují partu“ leaves out the groups
+ * The landing page's sections — „Tyhle skupiny rozšiřují partu“ leaves out the groups
  * the user is in or waits for. The events feature's `homeKeys.all()`, which a feature can't
  * import from another.
  */
-const HOME_KEY = ["events", "list", "home"] as const
+const HOME_KEY = [...EVENTS_ROOT, "list", "home"] as const
 
 /**
  * The notifications feature's `notificationKeys.all()` (a feature can't import from another): a

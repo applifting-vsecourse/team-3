@@ -150,8 +150,7 @@ describe("router", () => {
 
   // #155: the result in a dialog over that page, not on an empty page of its own
   describe("the link in the verification e-mail (/email-overen)", () => {
-    // where the sign-up started, as the link carries it: encoded once since #186,
-    // twice in links sent before it (still valid for 24 h)
+    // where the sign-up started, as the link carries it: encoded once
     const fromGroups = "/skupiny?q=volejbal"
 
     it("starts onboarding after verifying a new account and keeps the return page", async () => {
