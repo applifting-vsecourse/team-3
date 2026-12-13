@@ -7,8 +7,6 @@ import type {
   ToppingBalance,
 } from "@/features/premium/api/premiumSchemas"
 
-// The app's times are Prague's wherever the browser is (formatEvent.ts).
-
 const dayFormat = new Intl.DateTimeFormat("cs-CZ", {
   timeZone: PRAGUE_TZ,
   day: "numeric",

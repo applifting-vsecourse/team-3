@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { imageUrl } from "@/lib/image"
 import { initials } from "@/lib/initials"
-import { PAGE } from "@/lib/pageLayout"
+import { PAGE, PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { formatAverage } from "@/lib/ratingSummary"
 import { cn } from "@/lib/utils"
 
@@ -120,7 +120,7 @@ export function PublicProfileView({
   // the invite's wall or the superadmin's block, on top of whichever tab is open
   const notice =
     inviteWall ?? (blockAction ? <div className="lg:max-w-105">{blockAction}</div> : null)
-  const tabPanel = cn(PAGE, "gap-12 pb-24")
+  const tabPanel = cn(PAGE_WITH_NAV, "gap-12")
   const hasNoRatings =
     profile.participantSummary.count === 0 &&
     profile.organizerSummary.count === 0 &&
