@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type RefObject } from "react"
 
 import type { Partner, PartnerPage } from "@/features/partners/api/partnersSchemas"
-import { flyBackIn } from "@/features/partners/components/PartnerDeck/deckMotion"
+import { flyBackIn } from "@/features/partners/lib/deckMotion"
 import { useDeckCommit } from "@/features/partners/hooks/useDeckCommit"
 import { useDeckRequest } from "@/features/partners/hooks/useDeckRequest"
 import { useDeckSkip } from "@/features/partners/hooks/useDeckSkip"

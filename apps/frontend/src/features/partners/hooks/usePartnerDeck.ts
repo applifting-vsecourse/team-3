@@ -1,7 +1,7 @@
 import { useEffect, useReducer, type RefObject } from "react"
 
 import type { Partner, PartnerRadius } from "@/features/partners/api/partnersSchemas"
-import type { Stamps } from "@/features/partners/components/PartnerDeck/deckMotion"
+import type { Stamps } from "@/features/partners/lib/deckMotion"
 import { useDeckActions } from "@/features/partners/hooks/useDeckActions"
 import { useDeckDrag } from "@/features/partners/hooks/useDeckDrag"
 import { usePartnerDeckQueue } from "@/features/partners/hooks/usePartnerDeckQueue"

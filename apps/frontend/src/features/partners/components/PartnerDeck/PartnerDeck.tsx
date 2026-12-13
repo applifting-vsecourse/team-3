@@ -4,12 +4,12 @@ import type { Partner, PartnerRadius } from "@/features/partners/api/partnersSch
 import { DeckBody } from "@/features/partners/components/PartnerDeck/DeckBody"
 import { DeckCards } from "@/features/partners/components/PartnerDeck/DeckCards"
 import { DeckControls } from "@/features/partners/components/PartnerDeck/DeckControls"
-import type { Stamps } from "@/features/partners/components/PartnerDeck/deckMotion"
 import { PartnerMatch } from "@/features/partners/components/PartnerMatch"
 import { PartnersHidden, PartnersSetup } from "@/features/partners/components/PartnersEmpty"
 import { useDeckKeys } from "@/features/partners/hooks/useDeckKeys"
 import { useShowMe } from "@/features/partners/hooks/usePartnerActions"
 import { usePartnerDeck } from "@/features/partners/hooks/usePartnerDeck"
+import type { Stamps } from "@/features/partners/lib/deckMotion"
 
 import "@/features/partners/components/partners-motion.css"
 

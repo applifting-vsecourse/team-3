@@ -1,6 +1,5 @@
 import { ALL_LOCALITIES_SLUG } from "@/lib/catalog/localityOptions"
 
-import { SHORT_LIST } from "@/features/events/components/NearestBeyond"
 import {
   hasActiveFilters,
   hasFiltersBeyondPick,
@@ -14,6 +13,9 @@ import {
   type EventsSearch,
   type QuickPick,
 } from "@/features/events/lib/eventsSearch"
+
+/** Fewer than this in the list: the nearest events outside it follow. */
+const SHORT_LIST = 5
 
 /** The quick picks in the order of DESIGN.md › Quick picks, „Všechny akce“ first. */
 export const PICK_TABS: { pick: QuickPick | undefined; label: string }[] = [

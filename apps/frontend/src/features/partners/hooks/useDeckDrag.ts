@@ -4,7 +4,7 @@ import {
   paintDrag,
   springBack,
   type Stamps,
-} from "@/features/partners/components/PartnerDeck/deckMotion"
+} from "@/features/partners/lib/deckMotion"
 import type { FlingStart } from "@/features/partners/lib/partnerFling"
 import {
   dragIntent,

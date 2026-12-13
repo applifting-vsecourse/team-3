@@ -2,9 +2,10 @@ import type { ComponentProps, RefObject } from "react"
 
 import type { Partner } from "@/features/partners/api/partnersSchemas"
 import { PartnerCard } from "@/features/partners/components/PartnerCard"
-import type { Stamps } from "@/features/partners/components/PartnerDeck/deckMotion"
 import { DeckStamps } from "@/features/partners/components/PartnerDeck/DeckStamps"
-import { LeavingCard, type Leaving } from "@/features/partners/components/PartnerDeck/LeavingCard"
+import { LeavingCard } from "@/features/partners/components/PartnerDeck/LeavingCard"
+import type { Stamps } from "@/features/partners/lib/deckMotion"
+import type { Leaving } from "@/features/partners/lib/partnerFling"
 
 type DeckCardsProps = {
   /** The top card first, then the one under it. */

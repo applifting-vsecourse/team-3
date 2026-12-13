@@ -2,15 +2,10 @@ import { useLayoutEffect, useRef } from "react"
 
 import { cn } from "@/lib/utils"
 
-import type { Partner } from "@/features/partners/api/partnersSchemas"
 import { PartnerCard } from "@/features/partners/components/PartnerCard"
-import { FLY_EASING } from "@/features/partners/components/PartnerDeck/deckMotion"
 import { DeckStamps } from "@/features/partners/components/PartnerDeck/DeckStamps"
-import type { Fling } from "@/features/partners/lib/partnerFling"
-import type { SwipeDirection } from "@/features/partners/lib/partnerGesture"
-
-/** A card on its way off; the deck has moved on underneath already. */
-export type Leaving = Fling & { partner: Partner; direction: SwipeDirection }
+import { FLY_EASING } from "@/features/partners/lib/deckMotion"
+import type { Leaving } from "@/features/partners/lib/partnerFling"
 
 /**
  * The card on its way off: from where the drag let go (or the middle, for a button or a key),

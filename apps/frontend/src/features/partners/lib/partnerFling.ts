@@ -1,3 +1,4 @@
+import type { Partner } from "@/features/partners/api/partnersSchemas"
 import {
   BUTTON_FLING,
   CROSSFADE_MS,
@@ -15,6 +16,9 @@ export type FlingStart = { dx: number; dy: number; vx: number }
 
 /** How a card leaves: from where it is, out past the screen's edge, or a fade in place. */
 export type Fling = { from: string; to: string; durationMs: number; isFade: boolean }
+
+/** A card on its way off; the deck has moved on underneath already. */
+export type Leaving = Fling & { partner: Partner; direction: SwipeDirection }
 
 type FlingContext = { cardWidth: number; viewportWidth: number; isReducedMotion: boolean }
 
