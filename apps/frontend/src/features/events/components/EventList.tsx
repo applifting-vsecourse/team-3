@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
 
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
+import { CardSave } from "@/features/events/components/CardSave"
 import { EventCard } from "@/features/events/components/EventCard"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
 import {
@@ -42,6 +43,8 @@ type EventListProps = {
    * the filters and ways on (/akce). Marks its own `data-peek-end`.
    */
   empty?: ReactNode
+  /** Under a list that has events, before „Načíst další“: e.g. the nearest beyond it (QA-A004). */
+  after?: ReactNode
   /** „Řadit: …“ beside the count (SortMenu, #57); a plain label without it. */
   sortControl?: ReactNode
   /** With okolí the cards say how far each event is (#57, Figma A-02gd). */
@@ -67,6 +70,7 @@ export function EventList({
   onClearFilters,
   clearFiltersLabel = "Zrušit filtry",
   empty,
+  after,
   sortControl,
   isDistanceShown = false,
   isPast = false,
@@ -124,7 +128,12 @@ export function EventList({
         data-peek-min
         className="flex items-center justify-between gap-3"
       >
-        <p className="flex items-center gap-1 text-sm font-semibold">
+        {/* a filter or a search changes the count: said to a screen reader too (QA-A173) */}
+        <p
+          role="status"
+          aria-atomic
+          className="flex items-center gap-1 text-sm font-semibold"
+        >
           {isPast
             ? pastEventCountLabel(events.length, hasMore)
             : eventCountLabel(events.length, hasMore)}
@@ -184,24 +193,39 @@ export function EventList({
                     event.id === highlightedId && "ring-2 ring-foreground",
                   )}
                 >
-                  <PastEventCard
-                    event={event}
-                    detail={eventRatingLabel(event.rating)}
-                  />
+                  <CardSave event={event}>
+                    {(save) => (
+                      <PastEventCard
+                        event={event}
+                        detail={eventRatingLabel(event.rating)}
+                        save={save}
+                      />
+                    )}
+                  </CardSave>
                 </div>
               ) : (
-                <EventCard
-                  distanceKm={isDistanceShown ? event.distanceKm : undefined}
-                  event={event}
-                  isHighlighted={event.id === highlightedId}
-                  onMouseEnter={() => onHighlight?.(event.id)}
-                  onMouseLeave={() => onHighlight?.(undefined)}
-                />
+                <CardSave event={event}>
+                  {(save) => (
+                    <EventCard
+                      distanceKm={isDistanceShown ? event.distanceKm : undefined}
+                      event={event}
+                      isHighlighted={event.id === highlightedId}
+                      onMouseEnter={() => onHighlight?.(event.id)}
+                      onMouseLeave={() => onHighlight?.(undefined)}
+                      save={save}
+                    />
+                  )}
+                </CardSave>
               )}
             </li>
           ))}
         </ul>
       )}
+
+      {events.length > 0 && after ? (
+        // out of reach in a lowered sheet, like the cards above it
+        <div inert={inertAfter !== undefined}>{after}</div>
+      ) : null}
 
       {hasMore && onLoadMore ? (
         // out of reach in a lowered sheet, like the cards above it

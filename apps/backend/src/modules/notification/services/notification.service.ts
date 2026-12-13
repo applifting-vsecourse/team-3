@@ -3,6 +3,7 @@ import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
 import {
   emailAllowed,
+  emailGroupOf,
   emailSettingsUrl,
 } from '@/modules/notification/domain/email-preferences';
 import {
@@ -15,6 +16,7 @@ import {
   composeGroupMemberRemovedInApp,
   composeGroupRequestInApp,
   composeRatingInApp,
+  composeSaverInApp,
   InAppMessage,
 } from '@/modules/notification/domain/in-app';
 import {
@@ -45,6 +47,10 @@ import {
   REPEAT_WINDOW_MS,
   repeatKeyOf,
 } from '@/modules/notification/domain/repeat';
+import {
+  sendPersonal,
+  unsubscribeSlotOf,
+} from '@/modules/notification/domain/unsubscribe';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
@@ -58,6 +64,8 @@ type Audience = {
   recipients: Recipient[];
   person: { name: string } | null;
   waitlistClaim?: Date;
+  /** Told in the centre only, no e-mail, in their own words: who saved the event and isn't going (#80). */
+  savers?: string[];
 };
 
 /**
@@ -76,6 +84,8 @@ type InAppOnly = {
   inApp: InAppMessage;
   inAppRecipientIds: string[];
   waitlistClaim?: Date;
+  /** Who saved the event, told in the centre in their own words (#80, Figma C-07). */
+  saversInApp?: { inApp: InAppMessage; recipientIds: string[] };
 };
 
 /** What a log line names: ids only, never an address. */
@@ -230,15 +240,18 @@ export class NotificationService {
       if (recipients.length === 0) return;
 
       const { message, organizerCopy } = prepared;
-      const settingsUrl = emailSettingsUrl(this.config.frontendUrl);
+      const settingsUrl = this.settingsUrlFor(notification.type);
+      const unsubscribeUrl = unsubscribeSlotOf(notification.type);
       const html = await renderEmail(EventNotificationEmail, {
         ...message.email,
         settingsUrl,
+        unsubscribeUrl,
       });
       const organizerHtml = organizerCopy
         ? await renderEmail(EventNotificationEmail, {
             ...organizerCopy.message.email,
             settingsUrl,
+            unsubscribeUrl,
           })
         : null;
       // one by one: the mail provider's rate limit counts, and nobody waits
@@ -350,6 +363,13 @@ export class NotificationService {
         prepared.inAppRecipientIds,
         prepared.inApp,
       );
+      // no caller with a change or a cancellation yet; kept so the two paths write the same
+      if (prepared.saversInApp) {
+        await this.repository.createInApp(
+          prepared.saversInApp.recipientIds,
+          prepared.saversInApp.inApp,
+        );
+      }
     }
     const { message } = prepared;
     // the e-mail settings (PO-13) count here too; the upozornění stays
@@ -359,12 +379,28 @@ export class NotificationService {
     if (recipients.length === 0) return true;
     const html = await renderEmail(EventNotificationEmail, {
       ...message.email,
-      settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+      settingsUrl: this.settingsUrlFor(notification.type),
+      unsubscribeUrl: unsubscribeSlotOf(notification.type),
     });
     for (const recipient of recipients) {
-      await this.email.sendEmail(recipient.email, message.subject, html);
+      await sendPersonal(
+        this.email,
+        { to: recipient.email, subject: message.subject, html: html },
+        { type: notification.type, userId: recipient.id },
+        this.config,
+      );
     }
     return true;
+  }
+
+  /**
+   * „Nastavení e-mailů“ in the footer only where a switch there stops this e-mail; a freed place,
+   * a removal or the end of a group always go, and the link would promise otherwise (QA-A159).
+   */
+  private settingsUrlFor(type: string): string | undefined {
+    return emailGroupOf(type) === null
+      ? undefined
+      : emailSettingsUrl(this.config.frontendUrl);
   }
 
   /** Null when the event is gone or there is nobody to tell. */
@@ -373,11 +409,13 @@ export class NotificationService {
   ): Promise<Prepared | null> {
     const event = await this.repository.findEvent(notification.eventId);
     if (!event) return null;
-    const { recipients, person, waitlistClaim } = await this.audienceOf(
-      notification,
-      event,
-    );
-    if (recipients.length === 0) return null;
+    const {
+      recipients,
+      person,
+      waitlistClaim,
+      savers = [],
+    } = await this.audienceOf(notification, event);
+    if (recipients.length === 0 && savers.length === 0) return null;
     // a sign-up to an open event is e-mailed only to an organizer who asked for it (#86)
     let emailed =
       notification.type === 'participant-joined' && !event.emailOnJoin
@@ -418,6 +456,16 @@ export class NotificationService {
         inApp: composeEventInApp(notification, event, person),
         inAppRecipientIds: recipients.map(({ id }) => id),
         waitlistClaim,
+        ...((notification.type === 'event-changed' ||
+          notification.type === 'event-cancelled') &&
+        savers.length > 0
+          ? {
+              saversInApp: {
+                inApp: composeSaverInApp(notification, event),
+                recipientIds: savers,
+              },
+            }
+          : {}),
       };
     } catch (error) {
       // claimed but nothing to deliver: `deliver` never sees the claim, give it back here (review #550)
@@ -657,14 +705,23 @@ export class NotificationService {
   /** Writes the upozornění in the centre (#86); a failure is logged, the e-mails still go. */
   private async store(
     notification: Notification,
-    { inApp, inAppRecipientIds }: InAppOnly,
+    { inApp, inAppRecipientIds, saversInApp }: InAppOnly,
   ): Promise<void> {
-    try {
-      await this.repository.createInApp(inAppRecipientIds, inApp);
-    } catch (error) {
-      this.logger.error(
-        `Upozornění ${notification.type} (${aboutOf(notification)}) se nepodařilo uložit do centra: ${describeError(error)}`,
-      );
+    // each batch on its own: the participants' failing leaves who saved it told, and back
+    const batches = [
+      { userIds: inAppRecipientIds, message: inApp },
+      ...(saversInApp
+        ? [{ userIds: saversInApp.recipientIds, message: saversInApp.inApp }]
+        : []),
+    ];
+    for (const { userIds, message } of batches) {
+      try {
+        await this.repository.createInApp(userIds, message);
+      } catch (error) {
+        this.logger.error(
+          `Upozornění ${notification.type} (${aboutOf(notification)}) se nepodařilo uložit do centra: ${describeError(error)}`,
+        );
+      }
     }
   }
 
@@ -675,7 +732,13 @@ export class NotificationService {
     html: string,
   ): Promise<boolean> {
     try {
-      await this.email.sendEmail(recipient.email, subject, html);
+      // the recipient's own „Odhlásit tyhle e-maily“ and List-Unsubscribe (QA-A059)
+      await sendPersonal(
+        this.email,
+        { to: recipient.email, subject: subject, html: html },
+        { type: notification.type, userId: recipient.id },
+        this.config,
+      );
       return true;
     } catch (error) {
       this.logger.warn(
@@ -751,17 +814,36 @@ export class NotificationService {
       // „dáme ti vědět“ holds for a cancellation too: the waitlist hears of it
       // and is cleared, nothing to wait for any more (PO-08, review #550)
       case 'event-cancelled': {
-        const [audience, waiting] = await Promise.all([
+        const [audience, waiting, savers] = await Promise.all([
           this.changeAudience(event, notification.byUserId),
           this.cancelledWaitlist(event.id),
+          this.repository.findSaverIds(
+            event.id,
+            notification.byUserId ?? event.organizerId,
+          ),
         ]);
-        return { recipients: withoutRepeats(audience, waiting), person: null };
-      }
-      case 'event-changed':
+        const recipients = withoutRepeats(audience, waiting);
         return {
-          recipients: await this.changeAudience(event, notification.byUserId),
+          recipients,
           person: null,
+          savers: notToldYet(savers, recipients),
         };
+      }
+      // #80: who saved it hears of a change or a cancellation too, in the centre
+      case 'event-changed': {
+        const [recipients, savers] = await Promise.all([
+          this.changeAudience(event, notification.byUserId),
+          this.repository.findSaverIds(
+            event.id,
+            notification.byUserId ?? event.organizerId,
+          ),
+        ]);
+        return {
+          recipients,
+          person: null,
+          savers: notToldYet(savers, recipients),
+        };
+      }
       case 'event-hidden-participants':
         return {
           recipients: await this.repository.findAudience(
@@ -780,6 +862,19 @@ export class NotificationService {
           this.repository.findRecipients([event.organizerId]),
           this.personNameFor([event.organizerId], personId),
         ]);
+        return { recipients, person: name ? { name } : null };
+      }
+      // who went last time hears of the next one, from who organizes it (QA-A062)
+      case 'event-repeated': {
+        const recipients = await this.repository.findPastParticipants(
+          notification.fromEventId,
+          event.id,
+        );
+        if (recipients.length === 0) return { recipients, person: null };
+        const name = await this.personNameFor(
+          recipients.map(({ id }) => id),
+          event.organizerId,
+        );
         return { recipients, person: name ? { name } : null };
       }
       // whoever can decide the request or fill the place, the group's admins too (QA-A330)
@@ -810,4 +905,10 @@ const withoutRepeats = (
 ): Recipient[] => {
   const known = new Set(first.map(({ id }) => id));
   return [...first, ...second.filter(({ id }) => !known.has(id))];
+};
+
+/** Who saved it and isn't among the recipients already (a participant who saved it too). */
+const notToldYet = (savers: string[], recipients: Recipient[]): string[] => {
+  const told = new Set(recipients.map(({ id }) => id));
+  return savers.filter((id) => !told.has(id));
 };

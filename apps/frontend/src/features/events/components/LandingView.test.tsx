@@ -137,6 +137,7 @@ const renderLanding = ({
         localityControl={localityControl}
         renderGroups={(groups) => <p>{groups.length} skupin z API</p>}
         partnersSection={<p>Parťáci z partners</p>}
+        nextEventsSection={<p>Nejbližší z events</p>}
         // Sunday 8. 11. 2026, so „Tento víkend“ is just today
         now={new Date("2026-11-08T10:00:00.000Z")}
       />
@@ -265,11 +266,12 @@ describe("LandingView", () => {
       expect(await screen.findByText("1 skupin z API")).toBeInTheDocument()
     })
 
-    it("a visitor has no „Parťáci v okolí“ (#474)", async () => {
+    it("a visitor has no „Parťáci v okolí“ (#474) nor „Tvoje nejbližší akce“ (N42)", async () => {
       await renderLanding()
 
       await screen.findByText("1 skupin z API")
       expect(screen.queryByText("Parťáci z partners")).not.toBeInTheDocument()
+      expect(screen.queryByText("Nejbližší z events")).not.toBeInTheDocument()
     })
 
     it("without a locality lets the API decide; with ?lokalita= asks for its id", async () => {
@@ -336,6 +338,23 @@ describe("LandingView", () => {
       expect(screen.queryByText(/aktivity z tvého profilu/)).toBeNull()
     })
 
+    it("a failed home says so with a retry and keeps „Tvoje nejbližší akce“ and „Parťáci v okolí“ (QA-A223)", async () => {
+      home = new Error("offline")
+      await renderLanding({ session: "signedIn" })
+
+      const failed = await screen.findByText("Akce pro tebe se nepodařilo načíst")
+      expect(screen.getByText("Parťáci z partners")).toBeInTheDocument()
+      // first, as in the page that loaded (DESIGN.md › Tvoje nejbližší akce)
+      expect(
+        screen.getByText("Nejbližší z events").compareDocumentPosition(failed) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      home = signedInHome
+      const retries = screen.getAllByRole("button", { name: "Zkusit znovu" })
+      await userEvent.click(retries[retries.length - 1]!)
+      expect(await screen.findByRole("heading", { name: "Pro tebe" })).toBeInTheDocument()
+    })
+
     it("„Parťáci v okolí“ come after „Pro tebe“ and before the groups (#474)", async () => {
       home = {
         ...signedInHome,
@@ -351,6 +370,16 @@ describe("LandingView", () => {
       ).toBeTruthy()
       expect(
         partners.compareDocumentPosition(groups) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
+
+    it("„Tvoje nejbližší akce“ come first, before „Pro tebe“ (N42)", async () => {
+      await renderLanding({ session: "signedIn" })
+
+      const picks = await screen.findByRole("heading", { name: "Pro tebe" })
+      expect(
+        screen.getByText("Nejbližší z events").compareDocumentPosition(picks) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy()
     })
 
@@ -436,6 +465,15 @@ describe("LandingView", () => {
       // no section headings beyond the page's own blocks
       expect(screen.queryByRole("heading", { name: "Tady chybíš" })).not.toBeInTheDocument()
     })
+  })
+
+  it("all of Czechia with only one's own or full events: nothing to join, said of Czechia (QA-A224)", async () => {
+    home = { locality: null, sections: [], hasLocalityEvents: true }
+    await renderLanding({ session: "signedIn" })
+
+    expect(await screen.findByText("V Česku teď není kam se přidat")).toBeInTheDocument()
+    expect(screen.queryByText(/V okolí teď/)).toBeNull()
+    expect(screen.queryByText(/žádná akce není/)).toBeNull()
   })
 
   it("a failed refetch keeps the loaded panel and sections (review #263)", async () => {

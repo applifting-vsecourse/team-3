@@ -17,9 +17,15 @@ const aGroupEvent = (overrides: Partial<GroupEvent> = {}): GroupEvent => ({
   ...overrides,
 })
 
-const render = async (events: { upcoming: GroupEvent[]; past: GroupEvent[] }, now?: Date) => {
+const render = async (
+  events: { upcoming: GroupEvent[]; past: GroupEvent[]; membersOnlyUpcoming?: number },
+  now?: Date,
+) => {
   const queryClient = new QueryClient()
-  queryClient.setQueryData(groupEventsQueryOptions("g1", "u-jakub", "active").queryKey, events)
+  queryClient.setQueryData(groupEventsQueryOptions("g1", "u-jakub", "active").queryKey, {
+    membersOnlyUpcoming: 0,
+    ...events,
+  })
   await renderWithRouter(
     <QueryClientProvider client={queryClient}>
       <GroupEvents
@@ -34,6 +40,14 @@ const render = async (events: { upcoming: GroupEvent[]; past: GroupEvent[] }, no
 
 // Figma A-08e (#70)
 describe("GroupEvents", () => {
+  it("someone outside hears of the members-only events, not „nothing planned“ (QA-A469)", async () => {
+    await render({ upcoming: [], past: [], membersOnlyUpcoming: 2 })
+
+    expect(
+      screen.getByText("Skupina má 2 akce jen pro členy. Uvidíš je, až budeš členem."),
+    ).toBeInTheDocument()
+  })
+
   it("lists the upcoming and the past events; members-only ones say so", async () => {
     await render({
       upcoming: [
@@ -45,9 +59,11 @@ describe("GroupEvents", () => {
 
     const upcoming = screen.getByRole("region", { name: "Nadcházející akce skupiny" })
     expect(within(upcoming).getAllByRole("listitem")).toHaveLength(2)
-    // the card's own tag, not words in the line (QA-13)
+    // the card's properties line, not words in the title (QA-13, N43)
     const membersOnly = within(upcoming).getAllByRole("listitem")[1]!
-    expect(within(membersOnly).getByText("Jen pro členy")).toHaveAttribute("data-slot", "card-tag")
+    expect(
+      within(membersOnly).getByText("Jen pro členy").closest("[data-slot=event-properties]"),
+    ).not.toBeNull()
     expect(within(upcoming).getAllByText("Jen pro členy")).toHaveLength(1)
     const past = screen.getByRole("region", { name: "Proběhlé akce skupiny" })
     expect(within(past).getByRole("link", { name: "Středeční florbal" })).toHaveAttribute(

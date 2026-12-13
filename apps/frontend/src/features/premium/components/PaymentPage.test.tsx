@@ -14,7 +14,7 @@ vi.mock("@/lib/api-client", () => ({
 }))
 
 const plans = {
-  prices: { plus: 99, topping: 49, promotion: 99 },
+  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,
@@ -30,9 +30,9 @@ const refusal = (code: string, message: string) => ({
 const payment = (status: "pending" | "confirmed", product = "topping") => ({
   id: "p1",
   product,
-  amount: product === "plus" ? 99 : 49,
+  amount: product === "plus" ? 99 : product === "plus_year" ? 990 : 49,
   status,
-  eventId: "e1",
+  eventId: null,
   createdAt: "2026-11-29T10:00:00.000Z",
   confirmedAt: status === "confirmed" ? "2026-11-29T10:00:00.000Z" : null,
 })
@@ -40,18 +40,23 @@ const paid = (product = "topping") =>
   answer({
     payment: payment("confirmed", product),
     premium: {
-      plan: product === "plus" ? "plus" : "free",
-      plusValidUntil: product === "plus" ? "2026-12-29T10:00:00.000Z" : null,
+      plan: product === "plus" || product === "plus_year" ? "plus" : "free",
+      plusValidUntil:
+        product === "plus"
+          ? "2026-12-29T10:00:00.000Z"
+          : product === "plus_year"
+            ? "2027-11-29T10:00:00.000Z"
+            : null,
       toppings: {
-        fromPlan: product === "plus" ? 3 : 0,
-        purchased: product === "plus" ? 0 : 1,
-        total: product === "plus" ? 3 : 1,
+        fromPlan: product.startsWith("plus") ? 3 : 0,
+        purchased: product.startsWith("plus") ? 0 : 1,
+        total: product.startsWith("plus") ? 3 : 1,
         refillsAt: null,
       },
       promotions: {
-        fromPlan: product === "plus" ? 1 : 0,
+        fromPlan: product.startsWith("plus") ? 1 : 0,
         purchased: product === "promotion" ? 1 : 0,
-        total: product === "plus" || product === "promotion" ? 1 : 0,
+        total: product.startsWith("plus") || product === "promotion" ? 1 : 0,
         refillsAt: null,
       },
     },
@@ -81,9 +86,8 @@ beforeEach(() => {
 
 const renderPage = (
   props: {
-    product?: "plus" | "topping" | "promotion"
-    eventId?: string
-    returnTab?: "topovani" | "propagace"
+    product?: "plus" | "plus_year" | "topping" | "promotion"
+    onPlusProductChange?: (product: "plus" | "plus_year") => void
   } = {},
 ) =>
   renderWithRouter(
@@ -93,8 +97,7 @@ const renderPage = (
       <PaymentPage
         viewerId="org"
         product={props.product ?? "topping"}
-        eventId={"eventId" in props ? props.eventId : "e1"}
-        returnTab={props.returnTab}
+        onPlusProductChange={props.onPlusProductChange}
       />
     </QueryClientProvider>,
   )
@@ -139,68 +142,141 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     expect(api.post).not.toHaveBeenCalled()
   })
 
-  it("pays for one topping and returns to the event with the dialog open", async () => {
+  it("pays for one topping from /tarify: no event, back to the profile", async () => {
     await renderPage()
     await fillCard()
-    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 49 Kč" }))
+    await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 49/ }))
 
     const heading = await screen.findByRole("heading", { name: "Zaplaceno" })
     expect(heading).toHaveFocus()
-    expect(api.post).toHaveBeenCalledWith("payments", {
-      json: { product: "topping", eventId: "e1" },
-    })
+    // an event's dialog pays inside itself (PO 7. 12.): /platba belongs to no event
+    expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "topping" } })
     expect(api.post).toHaveBeenCalledWith("payments/p1/confirm", {
       json: { cardNumber: "4242 4242 4242 4242", expiry: "12/34", cvc: "123" },
     })
     expect(screen.getByText("Zbývá 1 topování.")).toBeVisible()
-    expect(screen.getByRole("link", { name: "Dokončit topování" })).toHaveAttribute(
-      "href",
-      "/akce/e1?topovat=1",
-    )
+    expect(screen.getByRole("link", { name: "Zpět na profil" })).toHaveAttribute("href", "/profil")
   })
 
-  it("pays for one promotion and returns to the event's promotion tab (#104)", async () => {
+  it("pays for one promotion (#104)", async () => {
     confirm = () => paid("promotion")
     await renderPage({ product: "promotion" })
-    expect(await screen.findByRole("heading", { name: "1 propagace akce" })).toBeVisible()
+    expect(await screen.findByRole("heading", { name: "1 promování akce" })).toBeVisible()
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 99/ }))
 
-    expect(await screen.findByText("Zbývá 1 propagace.")).toBeVisible()
-    expect(api.post).toHaveBeenCalledWith("payments", {
-      json: { product: "promotion", eventId: "e1" },
-    })
-    expect(screen.getByRole("link", { name: "Dokončit propagaci" })).toHaveAttribute(
-      "href",
-      "/akce/e1?propagovat=1",
-    )
+    expect(await screen.findByText("Zbývá 1 promování.")).toBeVisible()
+    expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "promotion" } })
   })
 
-  it("Plus bought from the promotion tab goes back to that tab (#104)", async () => {
+  it("Plus: until when, and back to the profile", async () => {
     confirm = () => paid("plus")
-    await renderPage({ product: "plus", returnTab: "propagace" })
-    await fillCard()
-    await userEvent.click(screen.getByRole("button", { name: /^Zaplatit 99/ }))
-
-    expect(await screen.findByRole("link", { name: "Dokončit propagaci" })).toHaveAttribute(
-      "href",
-      "/akce/e1?propagovat=1",
-    )
-  })
-
-  it("Plus without an event: until when, and back to the profile", async () => {
-    confirm = () => paid("plus")
-    await renderPage({ product: "plus", eventId: undefined })
+    await renderPage({ product: "plus" })
     await fillCard()
     await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99 Kč" }))
 
-    expect(await screen.findByText("Plus máš do 29. 12. 2026. Zbývají 3 topování.")).toBeVisible()
+    expect(
+      await screen.findByText("Plus máš do 29. 12. 2026. Zbývají 3 topování. Zbývá 1 promování."),
+    ).toBeVisible()
     expect(screen.getByRole("link", { name: "Zpět na profil" })).toHaveAttribute("href", "/profil")
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
   })
 
+  it("a year of Plus: 990 Kč a year, 12 months from paying, and the e-mail is promised (#354)", async () => {
+    confirm = () => paid("plus_year")
+    api.post.mockImplementation((url: string) =>
+      url === "payments" ? answer(payment("pending", "plus_year")) : confirm(),
+    )
+    await renderPage({ product: "plus_year" })
+
+    expect(await screen.findByRole("heading", { name: "Tarif Plus na rok" })).toBeVisible()
+    expect(screen.getByText("Platí rok od zaplacení, sám se neobnoví")).toBeVisible()
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 990\u00a0Kč" }))
+
+    expect(
+      await screen.findByText("Plus máš do 29. 11. 2027. Zbývají 3 topování. Zbývá 1 promování."),
+    ).toBeVisible()
+    expect(screen.getByText(/Potvrzení ti pošleme e-mailem/)).toBeVisible()
+    expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus_year" } })
+  })
+
+  it("Měsíčně / Ročně on the payment page asks for the other Plus (#354)", async () => {
+    const onPlusProductChange = vi.fn()
+    await renderPage({ product: "plus", onPlusProductChange })
+
+    expect(await screen.findByRole("radio", { name: "Měsíčně" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    )
+    await userEvent.click(screen.getByRole("radio", { name: "Ročně · 990\u00a0Kč" }))
+    expect(onPlusProductChange).toHaveBeenCalledWith("plus_year")
+  })
+
+  it("while paying, Měsíčně / Ročně can't be switched: the payment is for the period picked (review)", async () => {
+    confirm = () => ({ json: () => new Promise(() => undefined) })
+    await renderPage({ product: "plus", onPlusProductChange: vi.fn() })
+    await fillCard()
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99\u00a0Kč" }))
+
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Ročně · 990\u00a0Kč" })).toBeDisabled(),
+    )
+    expect(screen.getByRole("radio", { name: "Měsíčně" })).toBeDisabled()
+  })
+
+  it("a declined month, then Ročně: a new payment for the year is confirmed, not the month's (review)", async () => {
+    let created = 0
+    api.post.mockImplementation((url: string, options: { json: { product: string } }) =>
+      url === "payments"
+        ? answer({ ...payment("pending", options.json.product), id: `p${++created}` })
+        : confirm(),
+    )
+    confirm = () => refusal("CARD_DECLINED", "Banka platbu zamítla. Zkus jinou kartu.")
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    // the route keeps the page (one key) when Měsíčně / Ročně changes the product
+    const page = (product: "plus" | "plus_year") => (
+      <QueryClientProvider client={client}>
+        <PaymentPage
+          viewerId="org"
+          product={product}
+          onPlusProductChange={vi.fn()}
+        />
+      </QueryClientProvider>
+    )
+    const view = await renderWithRouter(page("plus"))
+    await fillCard("4000000000000002")
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 99\u00a0Kč" }))
+    expect(await screen.findByText("Banka platbu zamítla. Zkus jinou kartu.")).toBeVisible()
+
+    view.rerender(page("plus_year"))
+    confirm = () => paid("plus_year")
+    const number = screen.getByLabelText("Číslo karty *")
+    await userEvent.clear(number)
+    await userEvent.type(number, "4242424242424242")
+    await userEvent.click(screen.getByRole("button", { name: "Zaplatit 990\u00a0Kč" }))
+
+    expect(
+      await screen.findByText("Plus máš do 29. 11. 2027. Zbývají 3 topování. Zbývá 1 promování."),
+    ).toBeVisible()
+    // the month's p1 is left pending; the year's own p2 is the one confirmed
+    expect(api.post.mock.calls.map(([url]) => url as string)).toEqual([
+      "payments",
+      "payments/p1/confirm",
+      "payments",
+      "payments/p2/confirm",
+    ])
+    expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus_year" } })
+  })
+
+  it("a topping offers no Měsíčně / Ročně", async () => {
+    await renderPage({ onPlusProductChange: vi.fn() })
+    await screen.findByRole("heading", { name: "1 topování akce" })
+    expect(screen.queryByRole("radio", { name: /^Ročně/ })).not.toBeInTheDocument()
+  })
+
   it("Plus for a month from paying, or paid early a month after the running one (review #567)", async () => {
-    await renderPage({ product: "plus", eventId: undefined })
+    await renderPage({ product: "plus" })
     expect(await screen.findByText("Platí měsíc od zaplacení, sám se neobnoví")).toBeVisible()
   })
 
@@ -210,7 +286,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
       plan: "plus",
       plusValidUntil: "2026-12-29T10:00:00.000Z",
     }
-    await renderPage({ product: "plus", eventId: undefined })
+    await renderPage({ product: "plus" })
     expect(
       await screen.findByText("Prodlouží Plus o měsíc po 29. 12. 2026, sám se neobnoví"),
     ).toBeVisible()

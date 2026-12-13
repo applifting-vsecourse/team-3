@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -10,42 +11,77 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+
+type Candidate = { userId: string; name: string }
 
 type TransferAdminDialogProps = {
-  /** Who takes the group over; null closes the dialog. */
-  memberName: string | null
+  /** The members who may take the group over (not the admins). */
+  candidates: Candidate[]
+  isOpen: boolean
   onOpenChange: (open: boolean) => void
   /** The hand-over is on its way: no second confirmation, no closing. */
   isPending: boolean
-  onConfirm: () => void
+  onConfirm: (candidate: Candidate) => unknown
 }
 
 /**
  * „Předat správcovství?“ (#466): handing the group over can't be taken back by the giver
- * (only the new admin can hand it back), so it asks first and says what follows.
+ * (only the new admin can hand it back), so it asks first and says what follows. One entry
+ * under the members (N39, N2): the dialog asks to whom — a lone member is picked already.
  */
 export function TransferAdminDialog({
-  memberName,
+  candidates,
+  isOpen,
   onOpenChange,
   isPending,
   onConfirm,
 }: TransferAdminDialogProps) {
+  const [pickedId, setPickedId] = useState<string | null>(null)
+  const picked =
+    candidates.length === 1
+      ? candidates[0]
+      : candidates.find((candidate) => candidate.userId === pickedId)
+
   return (
     <Dialog
-      open={memberName !== null}
-      onOpenChange={(isOpen) => {
+      open={isOpen}
+      onOpenChange={(isNowOpen) => {
         // closing while it's on its way would hide whether it went through (review #262)
-        if (!isOpen && isPending) return
-        onOpenChange(isOpen)
+        if (!isNowOpen && isPending) return
+        if (!isNowOpen) setPickedId(null)
+        onOpenChange(isNowOpen)
       }}
     >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Předat správcovství?</DialogTitle>
           <DialogDescription>
-            {`${memberName ?? ""} bude správce skupiny a ty běžný člen. Skupina zůstane a nadcházející akce skupiny, které pořádáš, přejdou na nového správce. Pak můžeš skupinu opustit. Vrátit to může jen nový správce.`}
+            {`${picked ? picked.name : "Vybraný člen"} bude správce skupiny a ty běžný člen. Skupina zůstane a nadcházející akce skupiny, které pořádáš, přejdou na nového správce. Pak můžeš skupinu opustit. Vrátit to může jen nový správce.`}
           </DialogDescription>
         </DialogHeader>
+        {candidates.length > 1 ? (
+          <RadioGroup
+            aria-label="Komu předat správcovství"
+            value={pickedId ?? ""}
+            onValueChange={setPickedId}
+            className="max-h-72 overflow-y-auto"
+          >
+            {candidates.map((candidate) => (
+              <div
+                key={candidate.userId}
+                className="flex min-h-10 items-center gap-3"
+              >
+                <RadioGroupItem
+                  id={`transfer-${candidate.userId}`}
+                  value={candidate.userId}
+                />
+                <Label htmlFor={`transfer-${candidate.userId}`}>{candidate.name}</Label>
+              </div>
+            ))}
+          </RadioGroup>
+        ) : null}
         <DialogFooter>
           <DialogClose asChild>
             <Button
@@ -56,8 +92,10 @@ export function TransferAdminDialog({
             </Button>
           </DialogClose>
           <Button
-            disabled={isPending}
-            onClick={onConfirm}
+            disabled={isPending || !picked}
+            onClick={() => {
+              if (picked) void onConfirm(picked)
+            }}
           >
             {isPending ? <Loader2 className="animate-spin" /> : null}
             Předat správcovství

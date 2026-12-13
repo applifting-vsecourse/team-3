@@ -5,6 +5,11 @@ import { ReasonDialog } from "@/features/events/components/ReasonDialog"
 type HideEventDialogProps = {
   isPending: boolean
   /**
+   * Správa's panel (#353, Figma S-02d): „Deaktivovat akci“ as its main button. The detail keeps
+   * the outline „Deaktivovat“ among its actions.
+   */
+  isMainAction?: boolean
+  /**
    * Resolves once the event is deactivated, and the dialog closes; rejects
    * when it couldn't be, and the dialog stays open to try again.
    */
@@ -17,10 +22,14 @@ type HideEventDialogProps = {
  * Unlike cancelling, it can be undone. The organizer is e-mailed with the
  * reason, the participants and the waiting without it (#464).
  */
-export function HideEventDialog({ isPending, onHide }: HideEventDialogProps) {
+export function HideEventDialog({ isPending, isMainAction = false, onHide }: HideEventDialogProps) {
   return (
     <ReasonDialog
-      trigger={{ label: "Deaktivovat", icon: <EyeOff /> }}
+      trigger={
+        isMainAction
+          ? { label: "Deaktivovat akci", icon: <EyeOff />, variant: "default" }
+          : { label: "Deaktivovat", icon: <EyeOff /> }
+      }
       title="Deaktivovat akci?"
       description="Akce zmizí z výpisu, mapy, úvodní stránky i z Moje akce a na odkazu se ukáže, že není dostupná. Organizátor dostane e-mail s důvodem, účastníci a čekající e-mail bez důvodu. Akci jde kdykoli obnovit."
       label="Důvod deaktivace *"

@@ -61,6 +61,7 @@ const setup = (): {
   repository.findRecipients.mockResolvedValue([]);
   repository.findEventManagers.mockResolvedValue([]);
   repository.findAudience.mockResolvedValue([]);
+  repository.findSaverIds.mockResolvedValue([]);
   repository.takeCancelledWaitlist.mockResolvedValue([]);
   repository.findPersonNames.mockResolvedValue({
     name: 'Jana Nováková',
@@ -79,7 +80,11 @@ const setup = (): {
   const service = new NotificationService(
     repository,
     email,
-    { frontendUrl } as Config,
+    {
+      frontendUrl,
+      backendUrl: frontendUrl,
+      betterAuthSecret: 'test-secret',
+    } as Config,
     new PersonNameService(people),
   );
   return { repository, email, service, people };
@@ -167,6 +172,81 @@ describe('NotificationService.deliver', () => {
       expect(subject).toBe('Akce zrušena: Deskovky ve středu');
       expect(html).toContain('Herna má zavřeno.');
       expect(html).toContain(`${frontendUrl}/akce/e1`);
+      // each their own „Odhlásit tyhle e-maily“ and List-Unsubscribe (QA-A059)
+      const [, , tomasHtml, tomasOptions] = email.sendEmail.mock.calls[1]!;
+      expect(html).toContain(
+        `${frontendUrl}/odhlasit-emaily/${jana.id}.emailEventUpdates.`,
+      );
+      expect(tomasHtml).toContain(
+        `${frontendUrl}/odhlasit-emaily/${tomas.id}.emailEventUpdates.`,
+      );
+      expect(tomasOptions?.headers?.['List-Unsubscribe']).toContain(
+        `/api/email-unsubscribe/${tomas.id}.emailEventUpdates.`,
+      );
+    });
+
+    it('who saved the event hears of a change in the centre, without an e-mail (#80)', async () => {
+      const { repository, email, service } = setup();
+      repository.findAudience.mockResolvedValue([jana]);
+      // jana has a place and saved it too: told once; u7 only saved it
+      repository.findSaverIds.mockResolvedValue(['u2', 'u7']);
+
+      await service.deliver({
+        type: 'event-changed',
+        eventId: 'e1',
+        change: {
+          when: null,
+          place: { from: 'Herna', to: 'Louvre' },
+          price: null,
+        },
+      });
+
+      expect(repository.findSaverIds).toHaveBeenCalledWith('e1', 'u1');
+      expect(repository.createInApp).toHaveBeenCalledWith(
+        ['u2'],
+        expect.objectContaining({
+          text: 'U akce „Deskovky ve středu“ se změnilo místo.',
+        }),
+      );
+      // their own words (Figma C-07): the line says it is the one they saved
+      expect(repository.createInApp).toHaveBeenCalledWith(['u7'], {
+        type: 'event_changed',
+        targetType: 'event',
+        targetId: 'e1',
+        text: 'U uložené akce „Deskovky ve středu“ se změnilo místo.',
+      });
+      expect(sentTo(email)).toEqual([jana.email]);
+    });
+
+    it('who saved it is told even when the participants’ upozornění fails to save (review #710)', async () => {
+      const { repository, service } = setup();
+      repository.findAudience.mockResolvedValue([jana]);
+      repository.findSaverIds.mockResolvedValue(['u7']);
+      repository.createInApp.mockRejectedValueOnce(new Error('db down'));
+
+      await service.deliver({ type: 'event-cancelled', eventId: 'e1' });
+
+      expect(repository.createInApp).toHaveBeenLastCalledWith(
+        ['u7'],
+        expect.objectContaining({
+          text: 'Uložená akce „Deskovky ve středu“ byla zrušena.',
+        }),
+      );
+    });
+
+    it('a cancellation reaches who saved it, even with nobody signed up (#80)', async () => {
+      const { repository, email, service } = setup();
+      repository.findSaverIds.mockResolvedValue(['u7']);
+
+      await service.deliver({ type: 'event-cancelled', eventId: 'e1' });
+
+      expect(repository.createInApp).toHaveBeenCalledWith(['u7'], {
+        type: 'event_cancelled',
+        targetType: 'event',
+        targetId: 'e1',
+        text: 'Uložená akce „Deskovky ve středu“ byla zrušena.',
+      });
+      expect(email.sendEmail).not.toHaveBeenCalled();
     });
 
     it('a change by a group’s admin: the organizer hears of it, the admin does not (QA-A177)', async () => {
@@ -552,6 +632,53 @@ describe('NotificationService.deliver', () => {
     });
   });
 
+  describe('a repeated event (QA-A062)', () => {
+    it('goes to who went to the past event, named after the new one’s organizer', async () => {
+      const { repository, email, service } = setup();
+      repository.findPastParticipants.mockResolvedValue([jana, tomas]);
+      repository.findPersonNames.mockResolvedValue({
+        name: 'Petra Nováková',
+        nickname: 'Petra N.',
+      });
+
+      await service.deliver({
+        type: 'event-repeated',
+        eventId: 'e1',
+        fromEventId: 'e0',
+      });
+
+      // the past event's people, left out those already on the new one
+      expect(repository.findPastParticipants).toHaveBeenCalledWith('e0', 'e1');
+      expect(repository.findPersonNames).toHaveBeenCalledWith('u1');
+      expect(repository.createInApp).toHaveBeenCalledWith(
+        ['u2', 'u3'],
+        expect.objectContaining({
+          type: 'event_repeated',
+          targetType: 'event',
+          targetId: 'e1',
+          text: expect.stringMatching(
+            /^Petra Nováková pořádá další termín akce .*Minule to bylo i s tebou\.$/,
+          ),
+        }),
+      );
+      expect(sentTo(email)).toEqual([jana.email, tomas.email]);
+    });
+
+    it('nobody from last time: nothing written or sent', async () => {
+      const { repository, email, service } = setup();
+      repository.findPastParticipants.mockResolvedValue([]);
+
+      await service.deliver({
+        type: 'event-repeated',
+        eventId: 'e1',
+        fromEventId: 'e0',
+      });
+
+      expect(repository.createInApp).not.toHaveBeenCalled();
+      expect(email.sendEmail).not.toHaveBeenCalled();
+    });
+  });
+
   describe('when there is nothing to send', () => {
     it('an event that is gone sends nothing', async () => {
       const { repository, email, service } = setup();
@@ -722,6 +849,17 @@ describe('NotificationService.deliver: the centre (#86)', () => {
       expect(sentTo(email)).toEqual([jana.email, tomas.email]);
       // never the participants or the organizer: they have their place
       expect(repository.findAudience).not.toHaveBeenCalled();
+    });
+
+    it('no „Nastavení e-mailů“ in it: no switch stops this e-mail (QA-A159)', async () => {
+      const { repository, email, service } = setup();
+      repository.findEvent.mockResolvedValue(ahead);
+      repository.claimWaitlist.mockResolvedValue([jana]);
+
+      await service.deliver({ type: 'place-freed', eventId: 'e1' });
+
+      const [, , html] = email.sendEmail.mock.calls[0]!;
+      expect(JSON.parse(html).settingsUrl).toBeUndefined();
     });
 
     it('taken again before it went out: nobody is told, the waitlist is not even read', async () => {

@@ -49,4 +49,20 @@ describe("useSignOut", () => {
     expect(signOut).toHaveBeenCalledOnce()
     expect(screen.queryByRole("dialog", { name: "Odejít bez uložení?" })).not.toBeInTheDocument()
   })
+
+  it("a refused sign-out stays where it was and fails, the person is still signed in (QA-A148)", async () => {
+    signOut.mockResolvedValue({ error: { status: 500, message: "Internal" } })
+    const user = userEvent.setup()
+    const { router } = await renderWithRouter(
+      <QueryClientProvider client={new QueryClient()}>
+        <UnsavedPage />
+      </QueryClientProvider>,
+      { url: "/akce/e1/hodnoceni-ucastniku" },
+    )
+
+    await user.click(screen.getByRole("button", { name: "Odhlásit se" }))
+
+    await waitFor(() => expect(signOut).toHaveBeenCalledOnce())
+    expect(router.state.location.pathname).toBe("/akce/e1/hodnoceni-ucastniku")
+  })
 })

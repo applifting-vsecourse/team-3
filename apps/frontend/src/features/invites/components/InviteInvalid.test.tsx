@@ -33,4 +33,24 @@ describe("„Pozvánka už neplatí“ (#554)", () => {
     expect(screen.queryByRole("link", { name: "Zaregistrovat se" })).not.toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Procházet akce" })).toBeInTheDocument()
   })
+
+  const SPENT = "Přes každou pozvánku se přidá jen jeden člověk."
+
+  it("a group's used-up invite leads to the group's page, to ask to join there (#742)", async () => {
+    await renderWithRouter(
+      <InviteInvalid
+        isVisitor={false}
+        description={SPENT}
+        browse={{ to: "/skupiny", label: "Procházet skupiny" }}
+        groupId="g-florbal"
+      />,
+    )
+
+    expect(screen.getByText(SPENT)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Na stránku skupiny" })).toHaveAttribute(
+      "href",
+      "/skupiny/g-florbal",
+    )
+    expect(screen.queryByRole("link", { name: "Procházet skupiny" })).not.toBeInTheDocument()
+  })
 })

@@ -499,7 +499,7 @@ describe('Czech wording', () => {
         { ...reminderEvent(), startsAt: new Date('2026-11-28T23:30:00Z') },
         new Date('2026-11-28T03:00:00Z'),
       ).text,
-    ).toMatch(/^Zítra v 00:30: Večer u deskovek · Herna Karlín, Praha\. /);
+    ).toMatch(/^Zítra v 0:30: Večer u deskovek · Herna Karlín, Praha\. /);
   });
 
   it.each([
@@ -592,7 +592,7 @@ describe('Czech wording', () => {
     });
     expect(email.links).toEqual([
       {
-        label: 'Propagovat akci',
+        label: 'Promovat akci',
         url: 'https://hobbyhub.test/akce/event-1?propagovat=1',
       },
       {
@@ -636,7 +636,7 @@ describe('Czech wording', () => {
     );
     expect(email.action.label).toBe('Sdílet odkaz');
     expect(email.links?.map((link) => link.label)).toEqual([
-      'Propagovat akci',
+      'Promovat akci',
       'Zrušit akci',
     ]);
   });
@@ -681,7 +681,7 @@ describe('Czech wording', () => {
       true,
     );
     expect(email.links?.map((link) => link.label)).toEqual([
-      'Propagovat akci',
+      'Promovat akci',
       'Topovat akci',
       'Zrušit akci',
     ]);

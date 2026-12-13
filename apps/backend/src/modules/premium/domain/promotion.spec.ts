@@ -242,7 +242,7 @@ describe('promotionEmailDecision: at most one a week, only with the switch on', 
     expect(promotionEmailDecision(inDays(-7), true, now)).toBe('send');
   });
 
-  it('„Propagované akce v okolí“ off: never', () => {
+  it('„Promované akce v okolí“ off: never', () => {
     expect(promotionEmailDecision(null, false, now)).toBe('switched-off');
   });
 });

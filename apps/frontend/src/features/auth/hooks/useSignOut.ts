@@ -7,13 +7,19 @@ import { dropViewerScopedLists } from "@/lib/dropViewerScopedLists"
 import { announceViewerChange } from "@/lib/viewerChange"
 
 import { authClient } from "@/features/auth/lib/auth-client"
+import { toAuthRequestError } from "@/features/auth/lib/auth-errors"
 
 export function useSignOut() {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
 
   return useMutation({
-    mutationFn: () => authClient.signOut().then(() => undefined),
+    // BetterAuth answers a failure with `error`, it doesn't throw: a refused sign-out must not
+    // look like one that went through, the person stays signed in (QA-A148)
+    mutationFn: async () => {
+      const { error } = await authClient.signOut()
+      if (error) throw toAuthRequestError(error, "Odhlášení se nepovedlo. Zkus to prosím znovu.")
+    },
     onSuccess: async () => {
       dropViewerScopedLists(queryClient)
       // a code a visitor opened here isn't the next person's (QA-A214)

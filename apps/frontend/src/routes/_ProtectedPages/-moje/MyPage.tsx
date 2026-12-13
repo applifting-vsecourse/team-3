@@ -30,9 +30,12 @@ type MyPageProps = {
 export function MyPage({ section, description, create, children }: MyPageProps) {
   const navigate = useNavigate()
 
+  // the heading names the section shown, as the document title does (#596)
+  const title = section === "akce" ? "Moje akce" : "Moje skupiny"
+
   return (
     <>
-      <Seo title={section === "akce" ? "Moje akce" : "Moje skupiny"} />
+      <Seo title={title} />
       <Tabs
         value={section}
         // replace, as the chips: switching tabs shouldn't fill the back button
@@ -43,8 +46,7 @@ export function MyPage({ section, description, create, children }: MyPageProps) 
       >
         <PageBand
           variant="section"
-          isMarkFull
-          title="Moje"
+          title={title}
           description={description}
           action={
             <Button

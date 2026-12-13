@@ -9,7 +9,12 @@ import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 /** What an edit sends: not the activity nor the way of joining (#41, D-02). */
 export type EventChangesInput = Omit<EventInput, "activityId" | "approvalMode">
 
-type UpdateEventVariables = { changes: EventChangesInput; image?: ImageChange }
+type UpdateEventVariables = {
+  changes: EventChangesInput
+  image?: ImageChange
+  /** The detail's `updatedAt` the form opened with (QA-A266): 409 when someone saved since. */
+  expectedUpdatedAt?: Date
+}
 
 /**
  * PATCH /api/events/:id, then the image's change (#77) — the detail and the
@@ -20,9 +25,17 @@ type UpdateEventVariables = { changes: EventChangesInput; image?: ImageChange }
 export function useUpdateEvent(eventId: string, viewerId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ changes, image = { kind: "keep" } }: UpdateEventVariables) => {
+    mutationFn: async ({
+      changes,
+      image = { kind: "keep" },
+      expectedUpdatedAt,
+    }: UpdateEventVariables) => {
       const updated = eventDetailSchema.parse(
-        await api.patch(`events/${encodeURIComponent(eventId)}`, { json: changes }).json(),
+        await api
+          .patch(`events/${encodeURIComponent(eventId)}`, {
+            json: { ...changes, expectedUpdatedAt: expectedUpdatedAt?.toISOString() },
+          })
+          .json(),
       )
       try {
         const answer = await sendImageChange(`events/${encodeURIComponent(eventId)}/image`, image)

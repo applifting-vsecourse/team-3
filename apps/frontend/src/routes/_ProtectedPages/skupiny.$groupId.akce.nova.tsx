@@ -1,10 +1,15 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
+import { Button } from "@/components/ui/button"
+import { isPremiumEnabled } from "@/config/env"
 import { useCatalog } from "@/hooks/useCatalog"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
@@ -12,6 +17,7 @@ import { useSession } from "@/features/auth/hooks/useSession"
 import { announcePublished } from "@/features/events/components/announcePublished"
 import { CarriedDraftNote } from "@/features/events/components/CarriedDraftNote"
 import { EventForm } from "@/features/events/components/EventForm"
+import { NotifyPastPeople } from "@/features/events/components/NotifyPastPeople"
 import { useCarriedEventDraft } from "@/features/events/hooks/useCarriedEventDraft"
 import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
 import { useCarriedCopyPhoto, useEventCopy } from "@/features/events/hooks/useEventCopy"
@@ -23,12 +29,18 @@ import { CatalogState } from "@/features/groups/components/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/EventOrganizerChoice"
 import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
+import { FormToppingOffer } from "@/features/premium/components/FormToppingOffer"
+import { PlusDialog } from "@/features/premium/components/PlusDialog"
+import { useIsMembersOnlyLocked } from "@/features/premium/hooks/useIsMembersOnlyLocked"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
   validateSearch: eventCopySearchSchema,
   component: NewGroupEventPage,
 })
+
+/** After the copy's note, when a members-only event is copied without Plus (#354). */
+const COPY_MADE_PUBLIC = "Akce jen pro členy jde založit s tarifem Plus, kopie bude veřejná."
 
 /**
  * Figma D-01g, D-01gd (B-055): the event form for a group, opened from the
@@ -56,25 +68,43 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   const { catalog, queries } = useCatalog()
   const groupQuery = useQuery(groupQueryOptions(groupId, viewerId))
   const createEvent = useCreateEvent()
+  // something typed and not saved: leaving asks first, also after a failed save (QA-A038)
+  const [isDirty, setIsDirty] = useState(false)
+  const leaveGuard = useConfirmLeave(isDirty && !createEvent.isPending)
+  const membersOnly = useIsMembersOnlyLocked(user?.id)
   const group = groupQuery.data
   const isAdmin =
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
   // QA-11: what was typed in the other form before „Pořádá“ switched to this group
   const { z: copyId } = Route.useSearch()
-  const { draftRef, carried, carriedCopyId, carryTo } = useCarriedEventDraft(groupId, copyId)
+  const { draftRef, carried, carriedCopyId, shouldNotifyPastCarried, carryTo } =
+    useCarriedEventDraft(groupId, copyId)
   const fitted =
     carried && group
       ? fitCarriedDraft(carried, { activityId: group.activity.id, localityId: group.locality.id })
       : undefined
 
   const copy = useEventCopy(copyId, viewerId, groupId)
-  // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534)
+  // a copy's draft carried over by „Pořádá“: its photo comes along (#521 × #534), and so does
+  // „Dát vědět lidem z minula“ (QA-A062)
   const carriedPhoto = useCarriedCopyPhoto(copyId ? undefined : carriedCopyId, viewerId)
   const photoSource = copyId ? copy : carriedPhoto
+  // QA-A062: on by default, the copied event's people hear of the new one; a carried draft keeps
+  // the choice made on the previous form
+  const [shouldNotifyPast, setShouldNotifyPast] = useState(shouldNotifyPastCarried ?? true)
+  const pastOf = copyId ?? carriedCopyId
+  const pastPeople = copyId ? copy.pastPeople : carriedPhoto.pastPeople
+  const notifyPastOf = pastOf && pastPeople > 0 && shouldNotifyPast ? pastOf : undefined
+  // without Plus a members-only event's copy starts public (#354), and its note says so
+  const isCopyMadePublic = membersOnly.isLocked && copy.values?.visibility === "members"
 
   return (
     <>
       <Seo title="Nová akce skupiny" />
+      <ConfirmLeaveDialog
+        guard={leaveGuard}
+        description="Rozepsaná akce se ztratí."
+      />
       {/* the same band as the other forms (Figma D-01g, #469): one bar on a phone */}
       <PageBand
         title="Nová akce skupiny"
@@ -93,21 +123,51 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
             <EventOrganizerChoice
               viewerId={user.id}
               groupId={groupId}
-              onSwitch={carryTo}
+              onSwitch={(next) => carryTo(next, shouldNotifyPast)}
             />
           ) : null}
-          <CarriedDraftNote note={isAdmin && group?.status !== "inactive" ? fitted?.note : null} />
-          {copy.note && isAdmin && group?.status !== "inactive" ? (
-            <p className="text-sm text-muted-foreground">{copy.note}</p>
+          <CarriedDraftNote note={isAdmin && group?.status === "active" ? fitted?.note : null} />
+          {copy.note && !membersOnly.isPending && isAdmin && group?.status === "active" ? (
+            <p className="text-sm text-muted-foreground">
+              {isCopyMadePublic ? `${copy.note} ${COPY_MADE_PUBLIC}` : copy.note}
+            </p>
           ) : null}
-          {group?.status === "inactive" ? (
+          {group !== undefined && group.status !== "active" ? (
             <InactiveGroupNotice />
           ) : catalog && group && !isAdmin ? (
             <AdminOnlyNotice groupId={groupId} />
-          ) : catalog && group && !copy.isPending && !carriedPhoto.isPending ? (
+          ) : catalog &&
+            group &&
+            !copy.isPending &&
+            !carriedPhoto.isPending &&
+            // the form takes its starting values once: who sees the event depends on the plan
+            !membersOnly.isPending ? (
             <EventForm
+              onDirtyChange={setIsDirty}
               hasRequestEmailsOff={hasRequestEmailsOff}
+              isMembersOnlyLocked={membersOnly.isLocked}
+              // Plus in a dialog: the form stays filled in, the option unlocks once paid (PO 7. 12.)
+              membersOnlyPlus={
+                user && isPremiumEnabled ? (
+                  <PlusDialog
+                    viewerId={user.id}
+                    context="membersOnly"
+                    isTriggerHidden={!membersOnly.isLocked}
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="h-auto self-start p-0 text-sm font-medium underline underline-offset-4"
+                      >
+                        Co obsahuje Plus
+                      </Button>
+                    }
+                    continueLabel="Zpět k akci"
+                  />
+                ) : undefined
+              }
               catalog={catalog}
+              offer={user ? <FormToppingOffer viewerId={user.id} /> : undefined}
               group={{
                 id: group.id,
                 name: group.name,
@@ -119,13 +179,27 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               initialValues={{
                 localityId: group.locality.id,
                 ...copy.values,
-                // while recruiting is paused even a copy starts members-only (#606)
-                ...(group.recruitingPaused ? { visibility: "members" as const } : {}),
+                // while recruiting is paused even a copy starts members-only (#606); without
+                // Plus members-only is locked, so it starts public, a copy too (#354)
+                ...(membersOnly.isLocked
+                  ? { visibility: "public" as const }
+                  : group.recruitingPaused
+                    ? { visibility: "members" as const }
+                    : {}),
                 activityId: group.activity.id,
               }}
               draft={fitted?.draft}
               draftRef={draftRef}
               initialImageSrc={photoSource.imageSrc}
+              beforeSubmit={
+                pastPeople > 0 ? (
+                  <NotifyPastPeople
+                    count={pastPeople}
+                    isChecked={shouldNotifyPast}
+                    onCheckedChange={setShouldNotifyPast}
+                  />
+                ) : null
+              }
               isSubmitting={createEvent.isPending}
               errorMessage={createEvent.error?.message}
               // awaited to the end, the copied photo's download too: the form stays submitting,
@@ -134,16 +208,20 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
                 const photo = await photoSource.imageFor(image)
                 // a failure is the form's error (createEvent.error)
                 const created = await createEvent
-                  .mutateAsync({ input, image: photo.file })
+                  .mutateAsync({ input, image: photo.file, notifyPastOf })
                   .catch(() => null)
                 if (!created) return
-                // the detail as before; the toast leads on to Moje akce › Pořádám (#188)
+                // the detail with „Akce je venku“ (N26); a toast only when the image failed
                 announcePublished(created.imageError ?? photo.error)
                 // replace: „Zpět“ from the new event goes back to the group, not to an empty form
                 void navigate({
                   to: ROUTES.eventDetail,
                   params: { eventId: created.event.id },
+                  // „Akce je venku“ (N26)
+                  search: { zverejneno: 1 },
                   replace: true,
+                  // saved: nothing to ask about (QA-A038)
+                  ignoreBlocker: true,
                 })
               }}
             />

@@ -14,7 +14,14 @@ import { DEFAULT_PARTNER_RADIUS } from "@/features/partners/lib/partnersSearch"
  * only end on its own empty state, a dead end (EDPB 03/2022). It reads the deck /partaci opens
  * with, so the visit there starts from the cache.
  */
-export function PartnerFindButton({ viewerId }: { viewerId: string }) {
+export function PartnerFindButton({
+  viewerId,
+  variant,
+}: {
+  viewerId: string
+  /** `outline` beside „Pozvi kamaráda“ on Můj profil (N46); the main one under empty friends. */
+  variant?: "outline"
+}) {
   const deck = useInfiniteQuery(partnerDeckQueryOptions(viewerId, DEFAULT_PARTNER_RADIUS))
   const missing = deck.data?.pages[0]?.missing ?? []
   const isProfileMissing = missing.length > 0
@@ -24,6 +31,7 @@ export function PartnerFindButton({ viewerId }: { viewerId: string }) {
     <Button
       asChild
       size="lg"
+      variant={variant}
     >
       {isProfileMissing ? (
         <Link to={fillIn}>

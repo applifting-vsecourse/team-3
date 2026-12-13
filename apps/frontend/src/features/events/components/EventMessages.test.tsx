@@ -30,7 +30,8 @@ const messages = [
 const renderSection = ({
   isOrganizer = false,
   writeAction,
-}: { isOrganizer?: boolean; writeAction?: ReactNode } = {}) =>
+  canWrite = true,
+}: { isOrganizer?: boolean; writeAction?: ReactNode; canWrite?: boolean } = {}) =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -40,6 +41,7 @@ const renderSection = ({
         viewerId="u-jakub"
         isOrganizer={isOrganizer}
         writeAction={writeAction}
+        canWrite={canWrite}
       />
     </QueryClientProvider>,
   )
@@ -84,6 +86,16 @@ describe("EventMessages (#176)", () => {
     renderSection({ isOrganizer: true })
 
     expect(await screen.findByText(/přes „Napsat účastníkům“\.$/)).toBeInTheDocument()
+  })
+
+  it("over or cancelled, nothing more to write: no pointer to a button that isn't there (QA-A180)", async () => {
+    api.get.mockReturnValue({
+      json: () => Promise.resolve({ messages: [], total: 0, remainingToday: 10 }),
+    })
+    renderSection({ isOrganizer: true, canWrite: false })
+
+    expect(await screen.findByText("Zatím tu žádná zpráva není.")).toBeInTheDocument()
+    expect(screen.queryByText(/Napsat účastníkům/)).not.toBeInTheDocument()
   })
 
   // PO 26. 11.: a message stands out as a message, not as a description; writing from the detail

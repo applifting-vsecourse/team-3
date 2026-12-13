@@ -43,6 +43,7 @@ export class NotificationRepository {
         offAppCount: true,
         organizerUserId: true,
         emailOnJoin: true,
+        approvalMode: true,
         _count: {
           select: { participations: { where: { status: 'approved' } } },
         },
@@ -136,6 +137,101 @@ export class NotificationRepository {
       orderBy: { id: 'asc' },
     });
     return participations.map((participation) => participation.user);
+  }
+
+  /**
+   * Who took part in `fromEventId` and may hear of its next event `eventId` (QA-A062): an
+   * approved place there, the account still reachable, not who runs the new event, nobody
+   * already in it (a place, a request or the waitlist), and for a group's event never someone the
+   * group blocked; a members-only event only to its active members.
+   */
+  async findPastParticipants(
+    fromEventId: string,
+    eventId: string,
+  ): Promise<Recipient[]> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { organizerUserId: true, groupId: true, visibility: true },
+    });
+    if (!event) return [];
+    const participations = await this.prisma.participation.findMany({
+      where: {
+        eventId: fromEventId,
+        status: 'approved',
+        userId: { not: event.organizerUserId },
+        user: {
+          ...deliverable,
+          participations: { none: { eventId } },
+          waitlists: { none: { eventId } },
+          ...(event.groupId
+            ? {
+                groupMemberships:
+                  event.visibility === 'members'
+                    ? { some: { groupId: event.groupId, status: 'active' } }
+                    : { none: { groupId: event.groupId, status: 'blocked' } },
+              }
+            : {}),
+        },
+      },
+      select: { user: { select: recipientSelect } },
+      orderBy: { id: 'asc' },
+    });
+    return participations.map((participation) => participation.user);
+  }
+
+  /**
+   * Who saved the event for later (#80, PO-07 #546), except `exceptUserId` (who changed or
+   * cancelled it), while they may still see it: a members-only event only for its organizer and
+   * the group's active members, nobody the group blocked, as Moje › Uložené lists it. A bookmark gets the upozornění in
+   * the centre, not an e-mail.
+   */
+  async findSaverIds(eventId: string, exceptUserId: string): Promise<string[]> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { visibility: true, organizerUserId: true, groupId: true },
+    });
+    if (!event) return [];
+    const saved = await this.prisma.savedEvent.findMany({
+      where: {
+        eventId,
+        userId: { not: exceptUserId },
+        user: {
+          ...deliverable,
+          // a group that blocked them shows them none of its events (#63)
+          ...(event.groupId
+            ? {
+                groupMemberships: {
+                  none: { groupId: event.groupId, status: 'blocked' as const },
+                },
+              }
+            : {}),
+        },
+        ...(event.visibility === 'members'
+          ? {
+              OR: [
+                { userId: event.organizerUserId },
+                ...(event.groupId
+                  ? [
+                      {
+                        user: {
+                          groupMemberships: {
+                            some: {
+                              groupId: event.groupId,
+                              status: 'active' as const,
+                            },
+                          },
+                        },
+                      },
+                    ]
+                  : []),
+              ],
+            }
+          : {}),
+      },
+      select: { userId: true },
+      orderBy: { createdAt: 'asc' },
+    });
+    return saved.map(({ userId }) => userId);
   }
 
   /**
@@ -299,7 +395,7 @@ export class NotificationRepository {
   async findGroup(groupId: string): Promise<NotifiedGroup | null> {
     return this.prisma.group.findUnique({
       where: { id: groupId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, recruitingPaused: true },
     });
   }
 

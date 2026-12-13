@@ -8,6 +8,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, TransformFnParams } from 'class-transformer';
 import {
   IsBoolean,
+  IsDateString,
   IsIn,
   IsNotEmpty,
   IsOptional,
@@ -121,4 +122,12 @@ export class UpdateGroupDto {
   @ValidateIf(isPresent)
   @IsBoolean()
   recruitingPaused?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "The detail's `updatedAt` the form opened with: a save over another admin's newer change is 409 GROUP_CHANGED_MEANWHILE (QA-A434)",
+  })
+  @IsOptional()
+  @IsDateString()
+  expectedUpdatedAt?: string;
 }

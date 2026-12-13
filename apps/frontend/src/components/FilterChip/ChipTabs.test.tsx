@@ -106,4 +106,15 @@ describe("ChipTabs (#304)", () => {
       expect(screen.getByRole("tablist", { name: "Moje akce" })).not.toHaveAttribute("data-fade")
     })
   })
+
+  it("scroll only sideways, so a wheel or a finger can't cut the chips' tops off", () => {
+    renderChips()
+
+    expect(screen.getByRole("tablist", { name: "Moje akce" })).toHaveClass(
+      "overflow-x-auto",
+      "overflow-y-hidden",
+    )
+    // the kit's underline sat 5 px below the chip and made the strip taller than itself
+    expect(screen.getByRole("tab", { name: "Přihlášen · 4" })).toHaveClass("after:hidden")
+  })
 })

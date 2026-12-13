@@ -5,11 +5,6 @@ import type {
 import type { GroupDetail } from '@/modules/group/domain/group';
 import type { GroupMembers } from '@/modules/group/domain/membership';
 import { GroupsService } from '@/modules/group/services/groups.service';
-import {
-  ImageUpload,
-  uploadedBytes,
-  type UploadedImageFile,
-} from '@/modules/image/controllers/image-upload';
 import { peopleIds } from '@/modules/person/domain/person-name';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { OptionalUser } from '@/shared/auth/decorators/optional-user.decorator';
@@ -18,6 +13,11 @@ import { Identity } from '@/shared/auth/domain/identity';
 import { AuthenticatedUserGuard } from '@/shared/auth/guards/authenticated-user.guard';
 import { OptionalUserGuard } from '@/shared/auth/guards/optional-user.guard';
 import { VerifiedUserGuard } from '@/shared/auth/guards/verified-user.guard';
+import {
+  ImageUpload,
+  uploadedBytes,
+  type UploadedImageFile,
+} from '@/shared/image/image-upload';
 import {
   CreateThrottlerGuard,
   PublicReadThrottlerGuard,
@@ -229,13 +229,22 @@ export class GroupsController {
   @ApiResponse({ status: 401, description: 'Not signed in' })
   @ApiResponse({ status: 403, description: 'Not an admin of the group' })
   @ApiResponse({ status: 404, description: 'No such group' })
-  @ApiResponse({ status: 409, description: 'GROUP_INACTIVE' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'GROUP_INACTIVE, or GROUP_CHANGED_MEANWHILE (saved by another admin since expectedUpdatedAt, QA-A434)',
+  })
   async update(
     @Param('id') id: string,
-    @Body() body: UpdateGroupDto,
+    @Body() { expectedUpdatedAt, ...body }: UpdateGroupDto,
     @User() user: Identity,
   ): Promise<GroupDetailResponseDto> {
-    const group = await this.groupsService.updateGroup(id, body, user.id);
+    const group = await this.groupsService.updateGroup(
+      id,
+      body,
+      user.id,
+      expectedUpdatedAt ? new Date(expectedUpdatedAt) : undefined,
+    );
     return this.detailResponse(group, user.id);
   }
 

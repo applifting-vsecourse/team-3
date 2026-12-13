@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
-import { api } from "@/lib/api-client"
+import { api, apiErrorCode } from "@/lib/api-client"
 import { sendImageChange, type ImageChange } from "@/lib/image"
 
 import {
@@ -53,12 +53,19 @@ export function useUpdateGroup(id: string) {
     mutationFn: async ({
       input,
       image = { kind: "keep" },
+      expectedUpdatedAt,
     }: {
       input: GroupInput
       image?: ImageChange
+      /** The detail's `updatedAt` the form opened with (QA-A434): 409 when another admin saved since. */
+      expectedUpdatedAt?: Date
     }) => {
       const updated = groupDetailSchema.parse(
-        await api.patch(`groups/${id}`, { json: input }).json(),
+        await api
+          .patch(`groups/${id}`, {
+            json: { ...input, expectedUpdatedAt: expectedUpdatedAt?.toISOString() },
+          })
+          .json(),
       )
       try {
         const answer = await sendImageChange(groupImagePath(id), image)
@@ -244,5 +251,15 @@ export function useSendAnnouncement(groupId: string) {
       queryClient.invalidateQueries({
         queryKey: [...groupKeys.detail(groupId), "announcements"],
       }),
+    // refused because another admin deactivated the group meanwhile: the detail says so (QA-A182);
+    // not its members, which a deactivated group answers with 409, as `useDeactivateGroup` (#304)
+    onError: (error) => {
+      if (apiErrorCode(error) === "GROUP_INACTIVE") {
+        void queryClient.invalidateQueries({
+          queryKey: groupKeys.detail(groupId),
+          predicate: (query) => query.queryKey[3] !== "members",
+        })
+      }
+    },
   })
 }

@@ -1,34 +1,37 @@
-import { useId, type ReactNode } from "react"
+import { useId, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
+import { ArrowRight, ChevronDown, ChevronUp } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { cn } from "@/lib/utils"
 
 import { friendListsQueryOptions } from "@/features/friends/api/friendsQueryOptions"
-import { FriendRequestRow, FriendRow, ROWS } from "@/features/friends/components/FriendRows"
+import type { FriendLists } from "@/features/friends/api/friendsSchemas"
+import { FriendRow } from "@/features/friends/components/FriendRows"
 import { FriendsError, NO_ONE_YET } from "@/features/friends/components/FriendsPage"
+import { requestNames, requestsLabel } from "@/features/friends/lib/friends"
 
-/** How many of each the preview shows (Figma B-05f, B-05fd; decided 18. 11.). */
-const REQUESTS_SHOWN = 2
-const FRIENDS_SHOWN_PHONE = 4
+/** Friends before „Všichni přátelé“: three rows of two on a phone, two of three on desktop. */
 const FRIENDS_SHOWN = 6
+/** Avatars in the request row, overlapping (Figma B-05 · Přátelé). */
+const REQUEST_AVATARS = 2
 
 /**
- * „Lidé, které znám“ on Můj profil (#307, Figma B-05f, B-05fd, B-05 · Stavy sekce): a preview —
- * the newest requests waiting for me with Odmítnout / Přijmout, my own requests only as a link,
- * the first friends by name — and the way to the whole list on /profil/pratele, shown only when
- * there is more to see there.
+ * „Lidé, které znám“, the tab Přátelé of Můj profil (N46, Figma B-05, B-05d · Přátelé): the ways
+ * to new friends on top (`actions`: Pozvi kamaráda, Najdi parťáka), the requests waiting for me
+ * as one row to /profil/pratele, where they are answered, then the friends without lines, two
+ * or three side by side, the rest behind „Všichni přátelé (N)“.
  */
 export function FriendsPreview({
   viewerId,
-  onRequestDecided,
+  actions,
 }: {
   viewerId: string
-  /** a decided request takes its upozornění along (#430): the route refreshes the bell */
-  onRequestDecided?: () => Promise<unknown>
+  /** „Pozvi kamaráda“ and „Najdi parťáka“, from the invites and partners features. */
+  actions?: ReactNode
 }) {
   const query = useQuery(friendListsQueryOptions(viewerId))
   const headingId = useId()
@@ -36,14 +39,22 @@ export function FriendsPreview({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-6"
     >
-      <h2
-        id={headingId}
-        className="type-feature"
-      >
-        Lidé, které <span className="highlight-keyword">znám</span>
-      </h2>
+      <div className="flex flex-col gap-4">
+        <h2
+          id={headingId}
+          className="type-feature"
+        >
+          Lidé, které <span className="highlight-keyword">znám</span>
+        </h2>
+        {/* two halves on a phone, as in Figma; side by side from md */}
+        {actions ? (
+          <div className="grid grid-cols-2 gap-3 md:flex md:flex-wrap [&>*]:max-md:w-full">
+            {actions}
+          </div>
+        ) : null}
+      </div>
       {query.error ? (
         <FriendsError onRetry={() => void query.refetch()} />
       ) : !lists ? (
@@ -57,58 +68,11 @@ export function FriendsPreview({
         </div>
       ) : (
         <>
-          {lists.incoming.length > 0 ? (
-            <Part title={`Žádosti o přátelství (${lists.incoming.length})`}>
-              <ul className={ROWS}>
-                {lists.incoming.slice(0, REQUESTS_SHOWN).map((request) => (
-                  <FriendRequestRow
-                    key={request.person.id}
-                    request={request}
-                    direction="incoming"
-                    onDecided={onRequestDecided}
-                  />
-                ))}
-              </ul>
-            </Part>
-          ) : null}
-          {lists.incoming.length > REQUESTS_SHOWN || lists.outgoing.length > 0 ? (
-            <div className="flex flex-wrap gap-x-2">
-              {lists.incoming.length > REQUESTS_SHOWN ? (
-                // incoming only: the sent ones have their own link beside it (Figma B-05f, review #517)
-                <MoreLink tab="zadosti">Všechny žádosti ({lists.incoming.length})</MoreLink>
-              ) : null}
-              {lists.outgoing.length > 0 ? (
-                <MoreLink tab="zadosti">Odeslané žádosti ({lists.outgoing.length})</MoreLink>
-              ) : null}
-            </div>
-          ) : null}
+          <Requests lists={lists} />
           {lists.friends.length === 0 ? (
             <p className="text-sm text-muted-foreground">{NO_ONE_YET}</p>
           ) : (
-            <Part title={`Přátelé (${lists.friends.length})`}>
-              <ul
-                aria-label="Přátelé"
-                className={ROWS}
-              >
-                {lists.friends.slice(0, FRIENDS_SHOWN).map((person, index) => (
-                  <FriendRow
-                    key={person.id}
-                    person={person}
-                    // a phone shows fewer, so the profile stays short (decided 18. 11.)
-                    className={cn(index >= FRIENDS_SHOWN_PHONE && "max-md:hidden")}
-                  />
-                ))}
-              </ul>
-              {lists.friends.length > FRIENDS_SHOWN_PHONE ? (
-                <MoreLink
-                  tab="pratele"
-                  // between 5 and 6 friends a desktop shows them all
-                  className={cn(lists.friends.length <= FRIENDS_SHOWN && "md:hidden")}
-                >
-                  Všichni přátelé ({lists.friends.length})
-                </MoreLink>
-              ) : null}
-            </Part>
+            <Friends friends={lists.friends} />
           )}
         </>
       )}
@@ -116,8 +80,67 @@ export function FriendsPreview({
   )
 }
 
-function Part({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * The requests waiting for me as one row (N46): who asks and how many, to the page where they
+ * are answered. Only my own requests: the quiet link to them, as before.
+ */
+function Requests({ lists }: { lists: FriendLists }) {
+  if (lists.incoming.length === 0) {
+    return lists.outgoing.length > 0 ? (
+      <Button
+        asChild
+        variant="ghost"
+        className="-ml-3 w-fit"
+      >
+        <Link
+          to={ROUTES.friends}
+          search={{ tab: "zadosti" }}
+        >
+          Odeslané žádosti ({lists.outgoing.length})
+        </Link>
+      </Button>
+    ) : null
+  }
+  const people = lists.incoming.map(({ person }) => person)
+  return (
+    <Link
+      to={ROUTES.friends}
+      search={{ tab: "zadosti" }}
+      // a phone's row reaches the edge with the arrow there; on desktop the arrow follows the
+      // text, not half a screen away from it (Verča 6. 12.)
+      className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-accent md:w-fit md:max-w-md md:gap-6"
+    >
+      <span
+        aria-hidden
+        className="flex shrink-0 -space-x-3"
+      >
+        {people.slice(0, REQUEST_AVATARS).map((person) => (
+          <PersonAvatar
+            key={person.id}
+            name={person.nickname}
+            className="ring-2 ring-background"
+          />
+        ))}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col md:flex-none">
+        <span className="text-sm font-semibold">{requestsLabel(people.length)}</span>
+        <span className="truncate text-sm text-muted-foreground">
+          {requestNames(people.map(({ nickname }) => nickname))}
+        </span>
+      </span>
+      <ArrowRight
+        aria-hidden
+        className="size-5 shrink-0"
+      />
+    </Link>
+  )
+}
+
+function Friends({ friends }: { friends: FriendLists["friends"] }) {
   const headingId = useId()
+  const listId = useId()
+  const [isExpanded, setIsExpanded] = useState(false)
+  const shown = isExpanded ? friends : friends.slice(0, FRIENDS_SHOWN)
   return (
     <div
       role="group"
@@ -126,36 +149,36 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
     >
       <h3
         id={headingId}
-        className="text-body font-semibold"
+        className="text-sm font-semibold"
       >
-        {title}
+        Přátelé ({friends.length})
       </h3>
-      {children}
-    </div>
-  )
-}
-
-function MoreLink({
-  tab,
-  className,
-  children,
-}: {
-  tab: "pratele" | "zadosti"
-  className?: string
-  children: ReactNode
-}) {
-  return (
-    <Button
-      asChild
-      variant="ghost"
-      className={cn("-ml-3 w-fit", className)}
-    >
-      <Link
-        to={ROUTES.friends}
-        search={{ tab }}
+      {/* no lines between people (N46): the space separates them */}
+      <ul
+        id={listId}
+        aria-label="Přátelé"
+        className="grid grid-cols-2 gap-x-4 md:grid-cols-3 md:gap-x-6"
       >
-        {children}
-      </Link>
-    </Button>
+        {shown.map((person) => (
+          <FriendRow
+            key={person.id}
+            person={person}
+          />
+        ))}
+      </ul>
+      {/* a toggle, so the focus stays on it (as Zobrazit další under the ratings) */}
+      {friends.length > FRIENDS_SHOWN ? (
+        <Button
+          variant="ghost"
+          className="-ml-3 w-fit"
+          aria-expanded={isExpanded}
+          aria-controls={listId}
+          onClick={() => setIsExpanded((isOpen) => !isOpen)}
+        >
+          {isExpanded ? "Zobrazit méně" : `Všichni přátelé (${friends.length})`}
+          {isExpanded ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+        </Button>
+      ) : null}
+    </div>
   )
 }

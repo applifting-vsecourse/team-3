@@ -1,5 +1,9 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { MY_EVENTS_TABS } from '@/modules/event/domain/event';
+import {
+  eventNotOverWhere,
+  eventOverWhere,
+} from '@/modules/event/domain/event-over';
 import { decideUpdate } from '@/modules/event/domain/event-update';
 import {
   decideJoin,
@@ -1342,6 +1346,56 @@ describe('EventRepository.findMyEvents', () => {
     );
   });
 
+  it('saved: what is ahead the soonest first, then what is over or cancelled the latest first (#80)', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.event.findMany
+      .mockResolvedValueOnce([
+        { ...aRow([]), id: 'ahead-1' },
+        { ...aRow([]), id: 'ahead-2' },
+      ] as never)
+      .mockResolvedValueOnce([
+        { ...aRow([], 'cancelled'), id: 'over-1' },
+        { ...aRow([]), id: 'over-2' },
+      ] as never);
+
+    const events = await new EventRepository(prisma, premiumOn).findMyEvents({
+      tab: 'saved',
+      userId: 'u1',
+      now,
+      limit: 3,
+    });
+
+    // at most the limit, the upcoming ones first
+    expect(events.map((event) => event.id)).toEqual([
+      'ahead-1',
+      'ahead-2',
+      'over-1',
+    ]);
+    expect(events[2]?.status).toBe('cancelled');
+    const [ahead, over] = prisma.event.findMany.mock.calls.map(
+      ([args]) => args,
+    );
+    // a cancelled one still to come goes with the over ones, the latest first (review #710)
+    expect(ahead).toMatchObject({
+      where: {
+        AND: expect.arrayContaining([
+          { AND: [eventNotOverWhere(now), { status: 'published' }] },
+        ]),
+      },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: 3,
+    });
+    expect(over).toMatchObject({
+      where: {
+        AND: expect.arrayContaining([
+          { OR: [eventOverWhere(now), { status: 'cancelled' }] },
+        ]),
+      },
+      orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
+      take: 3,
+    });
+  });
+
   it('a members-only event says so on its card (QA-13)', async () => {
     const prisma = mockDeep<PrismaService>();
     prisma.event.findMany.mockResolvedValue([
@@ -1787,6 +1841,73 @@ describe('EventRepository: the request message stays with the organizer (#175)',
 describe('EventRepository – Proběhlé (#61)', () => {
   const at = new Date('2026-10-23T08:00:00.000Z');
 
+  it('a later page behind the topped ones: every event in its place, a topped one as ordinary (QA-A080)', async () => {
+    const prisma = mockDeep<PrismaService>();
+    // what the mapping reads of a row; topped until a week later
+    const toppedMeanwhile = {
+      id: 'e-topped',
+      title: 'Deskovky',
+      description: null,
+      startsAt: new Date('2026-10-25T16:00:00.000Z'),
+      endsAt: null,
+      address: 'Herna Karlín',
+      lat: 50.09,
+      lng: 14.45,
+      activity: {
+        id: 'a1',
+        slug: 'deskove-hry',
+        name: 'Deskové hry',
+        keywords: [],
+        category: { id: 'c1', slug: 'hry', name: 'Hry', icon: 'dice' },
+      },
+      locality: { id: 'l1', slug: 'praha-8', name: 'Praha 8' },
+      organizer: { id: 'u-org', name: 'Petra', nickname: 'Petra' },
+      group: null,
+      minParticipants: null,
+      maxParticipants: 6,
+      offAppCount: 0,
+      approvalMode: 'open',
+      imageKey: null,
+      visibility: 'public',
+      promotedUntil: new Date('2026-10-30T08:00:00.000Z'),
+      _count: { participations: 2 },
+    };
+    prisma.event.findMany.mockResolvedValue([toppedMeanwhile] as never);
+    const filters = { localityId: 'praha' };
+    const after = {
+      isPromoted: false,
+      key: 0,
+      startsAt: new Date('2026-10-24T17:00:00.000Z'),
+      id: 'e9',
+    };
+
+    const events = await new EventRepository(
+      prisma,
+      premiumOn,
+    ).findPublicEvents({ filters, now: at, limit: 10, after });
+
+    // one query, with nothing topped left out
+    expect(prisma.event.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            buildPublicEventsWhere(filters, at),
+            {
+              OR: [
+                { startsAt: { gt: after.startsAt } },
+                { startsAt: after.startsAt, id: { gt: 'e9' } },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    expect(events.map(({ id, isPromoted }) => ({ id, isPromoted }))).toEqual([
+      { id: 'e-topped', isPromoted: false },
+    ]);
+  });
+
   it.each([
     [{}, 'asc'],
     [{ past: true }, 'desc'],
@@ -2114,6 +2235,24 @@ describe('EventRepository: saved events (PO-07, #546)', () => {
     expect(prisma.savedEvent.createMany).toHaveBeenCalledWith({
       data: [{ userId: 'u1', eventId: 'e1' }],
       skipDuplicates: true,
+    });
+  });
+
+  it('the ids of what the user saved, for the cards’ bookmark (#80)', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.savedEvent.findMany.mockResolvedValue([
+      { eventId: 'e1' },
+      { eventId: 'e2' },
+    ] as never);
+
+    const ids = await new EventRepository(prisma, premiumOn).findSavedEventIds(
+      'u1',
+    );
+
+    expect(ids).toEqual(['e1', 'e2']);
+    expect(prisma.savedEvent.findMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+      select: { eventId: true },
     });
   });
 

@@ -4,6 +4,10 @@ import { EventNotificationEmail } from '@/core/email/templates/event-notificatio
 import { emailSettingsUrl } from '@/modules/notification/domain/email-preferences';
 import { composePromotionMessage } from '@/modules/notification/domain/messages';
 import {
+  sendPersonal,
+  unsubscribeSlotOf,
+} from '@/modules/notification/domain/unsubscribe';
+import {
   DuePromotion,
   promotionEmailKey,
   PromotionNotificationRepository,
@@ -25,7 +29,7 @@ import { Cron } from '@nestjs/schedule';
  *
  * 1. the upozornění, once, in one transaction with marking the promotion told
  *    (`notifyAudience`): at most 200 people, the nearest first;
- * 2. the e-mails to those of them with „Propagované akce v okolí“ on, at most one promotion
+ * 2. the e-mails to those of them with „Promované akce v okolí“ on, at most one promotion
  *    e-mail per person in 7 days (`promotionEmailDecision`, claimed under a per-user lock),
  *    one by one through the shared send log (claim → send → keep, release on a failure, at
  *    most three attempts); when nothing is left to retry, the promotion's e-mails are done.
@@ -112,6 +116,7 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
     const html = await renderEmail(EventNotificationEmail, {
       ...message.email,
       settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+      unsubscribeUrl: unsubscribeSlotOf('event-promoted'),
     });
     let isUnfinished = false;
     for (const recipient of recipients) {
@@ -138,7 +143,12 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
       }
       let accepted = false;
       try {
-        await this.email.sendEmail(recipient.email, message.subject, html);
+        await sendPersonal(
+          this.email,
+          { to: recipient.email, subject: message.subject, html: html },
+          { type: 'event-promoted', userId: recipient.id },
+          this.config,
+        );
         accepted = true;
         await this.repository.markSent(key, claim.claimToken, now());
       } catch {

@@ -9,6 +9,7 @@ import { ALL_LOCALITIES_SLUG, localityName } from "@/lib/catalog/localityOptions
 import { cn } from "@/lib/utils"
 
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
+import { CardSave } from "@/features/events/components/CardSave"
 import { EventCard } from "@/features/events/components/EventCard"
 import { occupancyLabel } from "@/features/events/components/OccupancyFilter"
 import { useEvents } from "@/features/events/hooks/useEvents"
@@ -204,16 +205,21 @@ export function EmptyEvents({
                 data-peek-end={index === 0 ? "" : undefined}
                 inert={inertAfter !== undefined && index >= inertAfter}
               >
-                <EventCard
-                  event={event}
-                  // under the section's „Nejbližší akce“ (h2), not beside it (review #321)
-                  titleAs="h3"
-                  // ordered by distance: the cards say how far (DESIGN.md › Okolí)
-                  distanceKm={event.distanceKm}
-                  isHighlighted={event.id === highlightedId}
-                  onMouseEnter={() => onHighlight?.(event.id)}
-                  onMouseLeave={() => onHighlight?.(undefined)}
-                />
+                <CardSave event={event}>
+                  {(save) => (
+                    <EventCard
+                      event={event}
+                      save={save}
+                      // under the section's „Nejbližší akce“ (h2), not beside it (review #321)
+                      titleAs="h3"
+                      // ordered by distance: the cards say how far (DESIGN.md › Okolí)
+                      distanceKm={event.distanceKm}
+                      isHighlighted={event.id === highlightedId}
+                      onMouseEnter={() => onHighlight?.(event.id)}
+                      onMouseLeave={() => onHighlight?.(undefined)}
+                    />
+                  )}
+                </CardSave>
               </li>
             ))}
           </ul>

@@ -1,21 +1,22 @@
 # Bezpečnostní audit HobbyHubu
 
-Analýza vychází z `main` (`1f264ab`), stav oprav k 23. 11. 2026 (`main` `1a38f75`). Issue: #172. Zveřejnění reportu i s otevřenými nálezy schválil PO 3. 11.
+Analýza vychází z `main` (`1f264ab`), stav oprav k 23. 11. 2026 (`main` `1a38f75`), kontrola stagingu k 30. 11. 2026, závislosti k 8. 12. 2026 (#738). Issue: #172. Zveřejnění reportu i s otevřenými nálezy schválil PO 3. 11.
 
 Kdo nález opraví, změní ve stejném PR i jeho stav v tomto reportu.
 
 ## Shrnutí
 
 - **Node.js:** aplikace běžela na `node:24-alpine` bez pevné verze, takže nebylo jisté, zda obsahuje opravu CVE-2026-111497 (Brotli). Verze je teď pevně 24.22.2 (#196) a na stagingu je ověřená z logu backendu.
-- **Balíčky:** `pnpm audit` hlásil 10 critical a 55 high. Po aktualizaci (#196) a vynucení `js-yaml` přes override (#283) je 0 critical a 0 high, zbývá 4 moderate a 1 low.
+- **Balíčky:** `pnpm audit` hlásil 10 critical a 55 high. Po aktualizaci (#196) a vynucení `js-yaml` přes override (#283) bylo 0 critical a 0 high. Do 8. 12. přibyly nové nálezy (2 critical, 8 high), mimo jiné ve `sharp`, přes který jdou nahrané fotky. Po aktualizaci `sharp` a dalších overrides (#738) je znovu 0 critical a 0 high, zbývá 11 moderate ve vývojových nástrojích.
 - **Kód:** nezávislá analýza nenašla žádný kritický nález, přístup k cizím datům (IDOR) ani SQL injection. Našla 1 vysoký, 4 střední a 8 nízkých nálezů. Vysoký nález (CSRF) je opravený v #140. Ze čtyř středních jsou N-3 a N-4 opravené, u N-2 a N-5 zbývá část popsaná níže. Z nízkých jsou N-6 a N-9 opravené v #240, N-12 a N-13 v #401, N-7 s blokací uživatele v #441, u N-10 zbývá část, N-11 je přijaté a N-8 je otevřený.
+- **Staging:** ověřené je tajemství `BETTER_AUTH_SECRET`, jedna proxy před backendem, která přidává skutečnou IP klienta, a adresy `FRONTEND_URL` a `BACKEND_URL`. Neověřený zůstává přímý přístup k backendu mimo proxy, session uživatelů s neověřeným e-mailem a uid nginx (viz [Kontrola na stagingu](#kontrola-na-stagingu)).
 - **Dřívější nálezy:** všech pět (S-1 až S-5) je opravených.
 - **Průběžná kontrola:** přibyl Dependabot a CodeQL (#196).
 
 ## Co ještě chybí
 
-- [ ] Ověřit `BETTER_AUTH_SECRET` a ostatní nastavení na stagingu, ověří Tomáš Klíma (viz [Ke kontrole na stagingu](#ke-kontrole-na-stagingu)).
-- [ ] Před vznikem administrace (B-063) nastavit na stagingu superadmina se silným heslem (viz [Ke kontrole na stagingu](#ke-kontrole-na-stagingu)). `deploy.yml` předává od #308 jen `SUPERADMIN_EMAIL`; hotovo, až bude variable nastavená, superadmin po nasazení existuje a nastaví si heslo přes „Zapomenuté heslo“.
+- [x] Ověřit `BETTER_AUTH_SECRET` a ostatní nastavení na stagingu: `BETTER_AUTH_SECRET` potvrdil vyučující 27. 11., proxy tým ověřil 30. 11. Přímý přístup k backendu, session neověřených uživatelů a uid nginx zůstávají neověřené, tým se dál neptá (viz [Kontrola na stagingu](#kontrola-na-stagingu)).
+- [ ] Před vznikem administrace (B-063) nastavit na stagingu superadmina se silným heslem (viz [Kontrola na stagingu](#kontrola-na-stagingu)). `deploy.yml` předává od #308 jen `SUPERADMIN_EMAIL`; hotovo, až bude variable nastavená, superadmin po nasazení existuje a nastaví si heslo přes „Zapomenuté heslo“.
 
 ## Jak audit proběhl
 
@@ -50,24 +51,35 @@ Na `node:24.22.2-alpine` jsme přešli, protože to byla v době opravy nejnově
 
 ## Závislosti
 
-| Závažnost | Před | Po  |
-| --------- | ---- | --- |
-| critical  | 10   | 0   |
-| high      | 55   | 0   |
-| moderate  | 61   | 4   |
-| low       | 14   | 1   |
+| Závažnost | Před #196 | Po #196 a #283 | 8. 12. před #738 | Po #738 |
+| --------- | --------- | -------------- | ---------------- | ------- |
+| critical  | 10        | 0              | 2                | 0       |
+| high      | 55        | 0              | 8                | 0       |
+| moderate  | 61        | 4              | 12               | 11      |
+| low       | 14        | 1              | 1                | 0       |
 
 Nejzávažnější opravené položky: `better-auth` (přihlášení za jiného uživatele), `next` (spuštění kódu; v aplikaci se nepoužívá, do stromu se dostal jen jako volitelná závislost `better-auth`), `proxy-addr`, `handlebars`, `shell-quote`, `multer`, `nodemailer`.
 
-Přes `pnpm.overrides` jsou vynucené `next`, `multer` a `js-yaml` pod `@nestjs/swagger`, protože je jinak drží starší verze závislostí. Až to `@nestjs/platform-express`, `better-auth` a `@nestjs/swagger` vyřeší samy, je možné override odebrat. `js-yaml` 5.5.0 místo 5.3.0 opravuje [GHSA-r3ph-w7gj-g6xm](https://github.com/advisories/GHSA-r3ph-w7gj-g6xm). Upgrade na NestJS 12 zatím neplánujeme (#231). Až přijde, override `@nestjs/swagger>js-yaml` je potřeba odebrat, jinak by natvrdo držel `js-yaml` 5.x.
+Od #196 a #283 jsou přes `pnpm.overrides` vynucené `next`, `multer` a `js-yaml` pod `@nestjs/swagger`, protože je jinak drží starší verze závislostí. Až to `@nestjs/platform-express`, `better-auth` a `@nestjs/swagger` vyřeší samy, je možné override odebrat. `js-yaml` 5.5.0 místo 5.3.0 opravuje [GHSA-r3ph-w7gj-g6xm](https://github.com/advisories/GHSA-r3ph-w7gj-g6xm). Upgrade na NestJS 12 zatím neplánujeme (#231). Až přijde, override `@nestjs/swagger>js-yaml` je potřeba odebrat, jinak by natvrdo držel `js-yaml` 5.x.
 
-`pnpm audit` počítá výskyty, proto 4 moderate znamenají dva balíčky (`minimatch` a `glob`, každý dvakrát). `js-yaml` je od 9. 11. vynucený na 5.5.0 a z výpisu zmizel.
+`js-yaml` je od 9. 11. vynucený na 5.5.0 a z výpisu zmizel.
 
-| Co zůstává                                                                                   | Závažnost | Důvod                                                                                                |
-| -------------------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------- |
-| `minimatch` ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249))       | moderate  | Přichází přes `react-email`, `@nestjs/cli`, `jest` a `npm-run-all`; oprava je až v nové hlavní verzi |
-| `glob` ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4))            | moderate  | Přichází přes `react-email`, `@nestjs/cli` a `jest`; oprava je až v nové hlavní verzi                |
-| `deepmerge` 4.3.1 ([GHSA-gcqx-w48m-w2h4](https://github.com/advisories/GHSA-gcqx-w48m-w2h4)) | low       | Opravená verze neexistuje; jen vývojový nástroj `@nestjs/cli`                                        |
+Do 8. 12. přibyly nálezy v balíčcích, které override zatím nedržel (#738):
+
+- **`sharp`** 0.34.5: tři high nálezy v knihovnách libvips, libheif a librsvg. Jde přes něj každá nahraná fotka akce, skupiny i profilu, proto je to nejdůležitější oprava. Aktualizace na 0.35.6. Od 0.35 se `sharp` v backendu importuje jen přes `src/shared/sharp.ts`, protože jeho typy jsou ESM a backend je zatím CommonJS.
+- **`cross-spawn`** (critical a high): přes `prisma` CLI a `npm-run-all`. Override na 7.1.1 a 6.0.8 nebo vyšší.
+- **`effect`** (high): přes `prisma` CLI. Override na 3.22.1 nebo vyšší.
+- **`terser`** (moderate): přes `vitest`, který tahá `better-auth`. Override na 5.51.3 nebo vyšší.
+- **`minimatch`** 11 (low): přes `rimraf`. Override na 11.0.10 nebo vyšší.
+
+`cross-spawn`, `effect` a `terser` v běžícím backendu nejsou, override je tu proto, aby audit zůstal čistý a nový nález nezapadl mezi starými. `pnpm audit --prod` je po #738 bez nálezů. Tyto overrides jde odebrat, až `prisma`, `npm-run-all`, `better-auth` a `rimraf` samy přejdou na opravené verze. Do té doby drží jen spodní hranici v rámci hlavní verze, takže novější opravy nezablokují.
+
+`pnpm audit` počítá každý výskyt zvlášť, proto 11 moderate znamená dva balíčky (`minimatch` a `glob`) v pěti hlášeních.
+
+| Co zůstává                                                                                                                                                                                                                                    | Závažnost | Důvod                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- | ------------------------------------------------------------------------------ |
+| `minimatch` 9 a 10 ([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249), [GHSA-c859-jr93-m5j4](https://github.com/advisories/GHSA-c859-jr93-m5j4))                                                                       | moderate  | Jen vývojové nástroje `@nestjs/cli` a `jest`; oprava je až v nové hlavní verzi |
+| `glob` 10 a 13 ([GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c), [GHSA-c6wh-w8c3-cv3g](https://github.com/advisories/GHSA-c6wh-w8c3-cv3g)) | moderate  | Jen vývojové nástroje `@nestjs/cli` a `jest`; oprava je až v nové hlavní verzi |
 
 ## Nálezy v kódu
 
@@ -80,7 +92,7 @@ Stav: **opraveno** = sloučeno do `main`, **částečně** = opravená jen čás
 | N-3  | Demo účty s heslem zveřejněným v repu se zakládaly při každém startu, pokud se to výslovně nevyplo                                             | střední   | opraveno v #216, #234 a #235 | Viz [Zbývá u N-2 a N-3](#zbývá-u-n-2-a-n-3)                                                                                       |
 | N-4  | Chyběly bezpečnostní hlavičky (CSP, `frame-ancestors`, HSTS, `nosniff`), stránku šlo vložit do cizího rámce; #140 to neřeší                    | střední   | opraveno v #216              | Hlavičky v `nginx`, `helmet` v backendu; CSP viz níže                                                                             |
 | N-5  | Neověřený účet mohl bez omezení přidávat lokality do veřejného katalogu; `/api` nemá rate limit                                                | střední   | částečně v #216 a #230       | Limity zápisů na uživatele, viz [Zbývá u N-5](#zbývá-u-n-5)                                                                       |
-| N-6  | Bez e-mailové služby se odkazy pro obnovu hesla a ověření vypisují do logu i v produkci                                                        | nízká     | opraveno v #240              | V produkci se loguje jen příjemce a předmět, i při seedu                                                                          |
+| N-6  | Bez e-mailové služby se odkazy pro obnovu hesla a ověření vypisují do logu i v produkci                                                        | nízká     | opraveno v #240 a #614       | V produkci se loguje jen statická událost bez údajů z e-mailu, i při seedu                                                        |
 | N-7  | Zablokovaného uživatele zastaví jen některé cesty; projeví se až s blokací (B-063)                                                             | nízká     | opravený (#441)              | Blokace smaže session a BetterAuth blokovanému novou nezaloží (403 USER_BLOCKED)                                                  |
 | N-8  | Cookie session nemá prefix `__Host-`, jiná aplikace na doméně může podstrčit vlastní cookie                                                    | nízká     | otevřený                     | Samostatná doména pro každý tým, nebo prefix `__Host-`                                                                            |
 | N-9  | Swagger a referenční stránka BetterAuth jsou v produkci veřejné, referenční stránka načítá nepřipnutý skript z CDN                             | nízká     | opraveno v #240              | V produkci vypnuté, pokud není `API_DOCS=true`; staging je má zapnuté, viz [Zbývá u N-9](#zbývá-u-n-9)                            |
@@ -101,6 +113,8 @@ V produkci se simulovaná schránka ani demo účty nezapnou samy. Demo účty m
 - `SIMULATED_INBOX` je v `Dockerfile.deploy` build argument s výchozí hodnotou `true` a `deploy.yml` mu předává GitHub variable `SIMULATED_INBOX` (bez ní `true`). Dokud je SMTP nastavené, nemá účinek; kdyby klíče SMTP z image zmizely, schránka se zase zapne. Pro skutečnou produkci předat `SIMULATED_INBOX=false`.
 
 **Klíče na stagingu:** proměnné v Coolify nastavují vyučující, takže vlastní klíče (Google, Resend, SMTP) se na staging dostanou jen při sestavení image: GitHub secret, build-arg v `deploy.yml` a `ENV` v `Dockerfile.deploy`. Hodnoty pak jsou uvnitř image a přečte je každý, kdo k image má přístup. Proto pro staging použít samostatné klíče jen pro staging (u Resendu klíč jen s právem odesílat, u Googlu samostatného OAuth klienta), aby šly při úniku zneplatnit bez dopadu jinam. Klíče nepatří do repa, ani jako výchozí hodnota v `Dockerfile.deploy`.
+
+K image má přístup každý, kdo má přístupové údaje k registru. Ty má každý tým vlastní (`REGISTRY_USER`, `REGISTRY_PASSWORD`); vyučující 27. 11. potvrdil, že je to záměr a pro účely kurzu to stačí. Riziko je přijaté, ochranou zůstávají samostatné klíče jen pro staging.
 
 **Limity simulované schránky (#236)** platí, jen dokud je schránka zapnutá. Na stagingu je od #165 vypnutá, takže následující dvě slabiny se teď neprojeví:
 
@@ -129,9 +143,9 @@ Zůstává:
 
 Veřejná čtení vracejí jména a id lidí: organizátora akce v `GET /api/events`, `GET /api/events/:id`, `GET /api/home`, `GET /api/home/events` a `GET /api/groups/:groupId/events`, správců skupiny v `GET /api/groups` a `GET /api/groups/:id`, a veřejný profil v `GET /api/users/:userId`. Od #230 mají všechna dohromady limit 600 požadavků za minutu. Nepřihlášený se počítá podle IP. Přihlášený se počítá podle účtu všude, kde se načítá session, tedy kromě seznamů `GET /api/events` a `GET /api/groups` (u nich by to byl dotaz do databáze navíc). Detail akce se totiž sám ptá každých 10 s a celá učebna na jedné IP by si jinak sdílela jedno počítadlo. Limit je velkorysý a hromadné stahování jen zpomalí. Test `rate-limit.coverage.spec.ts` hlídá, že nová veřejná cesta bez limitu neprojde, pokud není mezi vyjmenovanými cestami, které o lidech nic nevracejí (katalog, obrázky, stav aplikace).
 
-- IP je `request.ip` z Expressu. Za proxy na stagingu ji určuje `trust proxy` (`TRUST_PROXY_HOPS=1`, od #236) a limit tak spoléhá na stejné nastavení proxy jako limit simulované schránky (viz [Ke kontrole na stagingu](#ke-kontrole-na-stagingu)). Dokud to vyučující nepotvrdí, může se stát:
-  - Proxy do `X-Forwarded-For` nepřidává adresu klienta: kdo hlavičku nepošle, má IP proxy, takže 600 požadavků za minutu si sdílejí všichni nepřihlášení a seznamy akcí a skupin všech návštěvníků. Kdo ji pošle sám, IP si zvolí a limit obejde.
-  - Backend je dostupný přímo, mimo proxy: klient si IP podvrhne stejnou hlavičkou.
+- IP je `request.ip` z Expressu. Za proxy na stagingu ji určuje `trust proxy` (`TRUST_PROXY_HOPS=1`, od #236) a limit tak spoléhá na stejné nastavení proxy jako limit simulované schránky (viz [Kontrola na stagingu](#kontrola-na-stagingu)).
+  - Přes veřejnou adresu je to ověřené (30. 11.): proxy přidává do `X-Forwarded-For` adresu klienta a podvržená hlavička IP nezmění.
+  - Neověřené zůstává, zda je backend dostupný i přímo, mimo proxy. Pak by si klient IP podvrhl hlavičkou `X-Forwarded-For` a limit obešel.
 - Jméno organizátora a správců ve veřejném API: od #346 vrací veřejná čtení jen přezdívku, celé jméno dostane jen ten, komu je člověk blízký (přítel, kdo spravuje akci s jeho přihláškou, správce jeho skupiny), nepřihlášený nikdy (modul `person`).
 
 ### Zbývá u N-9
@@ -144,7 +158,7 @@ Tým se rozhodl dokumentaci API na stagingu ponechat, proto ji `apps/backend/Doc
   - Neprivilegovaný proces může port 80 použít jen díky tomu, že Docker 20.10+ to v síťovém namespace kontejneru povolí (`net.ipv4.ip_unprivileged_port_start=0`).
   - Se `network_mode: host` nebo se starším runtime by nginx nenaběhl. V logu frontendu by bylo `bind() to 0.0.0.0:80 failed (13: Permission denied)`.
   - Běh bez roota je ověřený lokálně v #401: všechny procesy nginx běží pod uživatelem `nginx` (uid 101).
-  - Na stagingu je po nasazení #401 (23. 11.) ověřené jen to, že je dostupný a hlavičky zůstaly: úvodní stránka vrací 200 a bezpečnostní hlavičky z #216. Běh bez roota to nedokládá, stejnou verzi `nginx/1.30.6` a stejné hlavičky vracel i předchozí image. Potvrdit ho jde jen v Coolify (viz [Ke kontrole na stagingu](#ke-kontrole-na-stagingu)).
+  - Na stagingu je po nasazení #401 (23. 11.) ověřené jen to, že je dostupný a hlavičky zůstaly: úvodní stránka vrací 200 a bezpečnostní hlavičky z #216. Běh bez roota to nedokládá, stejnou verzi `nginx/1.30.6` a stejné hlavičky vracel i předchozí image. Potvrdit ho jde jen v Coolify, a to tým nechal neověřené (viz [Kontrola na stagingu](#kontrola-na-stagingu)).
   - Kdyby to po změně runtime selhalo, vrátit commit se změnou `apps/frontend/Dockerfile.deploy` z #401, workflow můžou zůstat.
 - **Image v registru přibývají:** každý push na `main` přidá dva image s tagem commitu a nikdo je nemaže.
   - Image backendu obsahuje klíče z build-args (viz [Klíče na stagingu](#zbývá-u-n-2-a-n-3)).
@@ -152,24 +166,29 @@ Tým se rozhodl dokumentaci API na stagingu ponechat, proto ji `apps/backend/Doc
   - Proto zůstává pravidlo: na stagingu jen klíče pro staging, po úniku je zneplatnit. Hodnota v image tím ztratí cenu.
   - Úklid starých tagů zatím nikdo neřeší.
 
-## Ke kontrole na stagingu
+## Kontrola na stagingu
 
-Z kódu nejde zjistit a tým nemá přístup do Coolify. Ověří to Tomáš Klíma:
+Z kódu to nejde zjistit a tým nemá přístup do Coolify. Na dotaz z 2. 11. odpověděl vyučující Tomáš Klíma 27. 11., část tým ověřil 30. 11. sám přes veřejnou adresu. Na zbylé body se tým rozhodl dál neptat (30. 11.), zůstávají neověřené.
 
-- `BETTER_AUTH_SECRET` nastavuje Coolify, nesmí mít hodnotu z `.env.example`.
-- Backend nesmí být dostupný přímo mimo proxy.
-- Proxy musí přepisovat hlavičku `X-Forwarded-For`, jinak nemusí správně fungovat rate limit přihlášení a limit veřejného čtení akcí a skupin (#230).
-- Před backendem je právě jedna proxy (`TRUST_PROXY_HOPS=1`). Při víc proxy by limit simulované schránky počítal adresu vnější proxy, ne klienta.
-- Po nasazení #236 nemá žádný uživatel s neověřeným e-mailem platnou session (migrace `20261107120000_end_unverified_sessions`). Dotaz musí vrátit 0: `SELECT count(*) FROM "session" s JOIN "user" u ON u."id" = s."userId" WHERE u."emailVerified" = false AND s."expiresAt" > now();`
-- `FRONTEND_URL` a `BACKEND_URL` musí odpovídat skutečným adresám, jinak ochrana z #140 odmítne všechny zápisy.
-- Frontend běží z image z #401 nebo novějšího a proces nginx má uid 101, ne 0 (N-13). Coolify stahuje `:latest`, takže v jeho nastavení je vidět jen tento tag: digest běžícího image porovnat s digestem odpovídajícího tagu commitu v registru.
+**Potvrzené:**
+
+- `BETTER_AUTH_SECRET` nemá hodnotu z `.env.example` (potvrdil vyučující 27. 11.).
+- Podvržená hlavička `X-Forwarded-For` přes veřejnou adresu nic nezmění (ověřeno 30. 11.). `GET /api/geo/locality` odhaduje lokalitu z IP: s hlavičkou s adresou z Brna i z Ostravy (obě jsou v tabulce IP adres) vrátil lokalitu podle skutečné IP volajícího. Proxy podle vyučujícího hlavičky nepřepisuje, adresu klienta ale přidává na konec, a ten záznam backend s `TRUST_PROXY_HOPS=1` bere. Rate limit přihlášení, limit veřejného čtení (#230) i limit simulované schránky tak přes proxy počítají skutečnou IP.
+- Před backendem je právě jedna proxy (`TRUST_PROXY_HOPS=1`). Plyne to ze stejného pokusu: při víc proxy by backend viděl adresu vnější proxy, a ta v tabulce IP adres není, takže by lokalitu z IP neodhadl.
+- `FRONTEND_URL` a `BACKEND_URL` odpovídají skutečným adresám, nepřímo: jinak by ochrana z #140 odmítla všechny zápisy, a zápisy na stagingu fungují (N-1, registrace v #165).
+
+**Neověřené:**
+
+- Backend není dostupný přímo mimo proxy. Odpověď vyučujícího „je to public“ to nerozhodla: může znamenat veřejnou doménu za proxy, nebo i přímý přístup. Kdyby byl backend dostupný přímo, klient si IP podvrhne hlavičkou `X-Forwarded-For` a obejde limity podle IP (přihlášení, veřejné čtení, simulovaná schránka).
+- Po nasazení #236 nemá žádný uživatel s neověřeným e-mailem platnou session (migrace `20261107120000_end_unverified_sessions`). Dotaz by musel vrátit 0: `SELECT count(*) FROM "session" s JOIN "user" u ON u."id" = s."userId" WHERE u."emailVerified" = false AND s."expiresAt" > now();`
+- Frontend běží z image z #401 nebo novějšího a proces nginx má uid 101, ne 0 (N-13). Coolify stahuje `:latest`, takže v jeho nastavení je vidět jen tento tag: digest běžícího image by se porovnal s digestem odpovídajícího tagu commitu v registru.
 
 **Superadmin:** do #308 na stagingu nebyl nastavený `SUPERADMIN_EMAIL` ani `SUPERADMIN_PASSWORD` (`deploy.yml` je nepředával a proměnné v Coolify nastavit nejde), takže se superadmin nezaložil (seed to hlásí v logu, ověřeno 2. 11.). Od #308 předává `deploy.yml` jen GitHub variable `SUPERADMIN_EMAIL` (build-arg). Heslo ani jeho hash v image nejsou (review #380): seed založí účet s ověřeným e-mailem a náhodným heslem, které nikde neuloží ani nezaloguje, a superadmin si heslo nastaví přes „Zapomenuté heslo“. Odkaz dojde jen majiteli schránky, proto to seed udělá jen se skutečným e-mailem (SMTP nebo Resend); se simulovanou schránkou superadmina nezaloží a vypíše proč. Existující účet se stejnou adresou, i běžný, nepovýší a heslo mu nemění; superadminovi heslo nemění ani při dalších startech. Zbývající riziko: kdo ovládne schránku `SUPERADMIN_EMAIL`, ovládne i superadmina, proto adresa jen pro tým, s dvoufázovým ověřením. Superadmin má od #308 práva navíc (deaktivace a úprava akcí).
 
 ## Co je v pořádku
 
 - **Oprávnění:** všechny controllery prošly kontrolou. Uživatel se bere ze session a akce i skupiny hlídají organizátora a správce.
-- **Osobní údaje:** API o lidech vrací jen `id` a jméno, e-mail vidí jen jeho majitel. Zprávu k žádosti (#243) vidí v aplikaci jen organizátor akce nebo správci skupiny, a jen dokud žádost čeká. Organizátorovi akce ji navíc pošle e-mail o nové žádosti (#177), takže mu ve schránce zůstane i po rozhodnutí. Bez e-mailové služby se u každého upozornění zapisuje do logu adresa příjemce a předmět s názvem akce (N-6). U oznámení skupiny (#194) je v předmětu i text, který napsal správce („{skupina}: {předmět}“), takže do logu jde u každého příjemce volný text od uživatele. Staging od #165 posílá e-maily přes SMTP, takže se tam do logu nezapisují.
+- **Osobní údaje:** API o lidech vrací jen `id` a jméno, e-mail vidí jen jeho majitel. Zprávu k žádosti (#243) vidí v aplikaci jen organizátor akce nebo správci skupiny, a jen dokud žádost čeká. Organizátorovi akce ji navíc pošle e-mail o nové žádosti (#177), takže mu ve schránce zůstane i po rozhodnutí. Bez e-mailové služby se v produkci u každého e-mailu zapíše do logu jen statická událost, bez adresy, předmětu a odkazů (N-6, #614). Staging od #165 posílá e-maily přes SMTP, takže se tam do logu nezapisují.
 - **Vstupy:** DTO odmítají neznámá pole a seznamy mají strop. Raw SQL je parametrizované.
 - **Přihlášení:** platnost tokenů, ochranu přihlášení limitem a kontrolu uniklých hesel agent v kódu našel.
 - **XSS a přesměrování:** aplikace nepoužívá `dangerouslySetInnerHTML` a návratové adresy prochází přes `safeRedirect`.

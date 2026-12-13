@@ -36,8 +36,8 @@ export function SectionHeading({ before, keyword, after, hasLogo, id }: SectionH
 
 type HomeSectionProps = {
   heading: Omit<SectionHeadingProps, "id">
-  /** The line under the heading (Figma Body/Intro). */
-  description: ReactNode
+  /** The line under the heading (Figma Body/Intro); „Tvoje nejbližší akce“ has none (N42). */
+  description?: ReactNode
   /** „Zobrazit všechny →“ — /akce with the closest filter. */
   more: MoreLinkProps
   children: ReactNode
@@ -70,7 +70,9 @@ export function HomeSection({
             {...heading}
             id={headingId}
           />
-          <p className="text-body text-muted-foreground md:type-intro">{description}</p>
+          {description ? (
+            <p className="text-body text-muted-foreground md:type-intro">{description}</p>
+          ) : null}
         </div>
         <MoreLink
           {...more}

@@ -1,6 +1,6 @@
 import { ROUTES } from "@/app/routes"
 
-export type NavSection = "events" | "groups" | "my" | "profile" | "login"
+export type NavSection = "events" | "groups" | "partners" | "my" | "profile" | "login" | "admin"
 
 /**
  * Which navigation item a page belongs to. The router's own active state
@@ -20,8 +20,11 @@ export function navSection(pathname: string): NavSection | null {
 
   if (path === ROUTES.events) return isOwnPage ? "my" : "events"
   if (path === ROUTES.groups) return isOwnPage ? "my" : "groups"
+  if (path === ROUTES.partners) return "partners"
   if (path === "/moje") return "my"
   if (path === ROUTES.profile) return "profile"
   if (path === ROUTES.login) return "login"
+  // the superadmin's Správa with its tabs (#353)
+  if (path === ROUTES.admin) return "admin"
   return null
 }

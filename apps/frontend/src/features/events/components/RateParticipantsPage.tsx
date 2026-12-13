@@ -39,6 +39,7 @@ import {
   type ParticipantRatingsRefusal,
 } from "@/features/events/api/ratingSchemas"
 import { PastEventCard } from "@/features/events/components/PastEventCard"
+import { RATE_CRUMBS } from "@/features/events/components/RateEventPage"
 import { RatingExplained } from "@/features/events/components/RatingExplained"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useRateParticipants } from "@/features/events/hooks/useRateParticipants"
@@ -97,6 +98,7 @@ export function RateParticipantsPage({ eventId, viewerId, onSaved }: RatePartici
         // Figma D-05d: „Volejbal na Letné · Po 19. 10. · Sportovní areál Letná, Praha 7 · …“
         description={event ? ratingBandLine(event) : undefined}
         back={back}
+        breadcrumbs={RATE_CRUMBS}
         // a form: on a phone one bar with the arrow and the title (Figma D-05, Header/Sub)
         isCompactOnMobile
       />
@@ -145,9 +147,13 @@ export function RateParticipantsPage({ eventId, viewerId, onSaved }: RatePartici
           />
         ) : query.data.participants.length === 0 ? (
           <RatingExplained title="Není koho hodnotit">
-            {event.offAppCount > 0
-              ? "Na akci byli kromě tebe jen lidé mimo aplikaci, ty se nehodnotí."
-              : "Na akci kromě tebe nikdo nebyl."}{" "}
+            {/* someone in the app came besides the organizer, yet nobody is listed: their
+                accounts are gone since, and a deleted account isn't rated (QA-A170) */}
+            {event.approvedCount - (event.myParticipation === "approved" ? 1 : 0) > 0
+              ? "Ostatní účastníci si mezitím smazali účet."
+              : event.offAppCount > 0
+                ? "Na akci byli kromě tebe jen lidé mimo aplikaci, ty se nehodnotí."
+                : "Na akci kromě tebe nikdo nebyl."}{" "}
             <Link
               to={ROUTES.eventDetail}
               params={{ eventId }}

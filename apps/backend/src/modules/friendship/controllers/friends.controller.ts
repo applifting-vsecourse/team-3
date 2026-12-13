@@ -95,7 +95,9 @@ export class FriendsController {
     @User() user: Identity,
   ): Promise<FriendshipStateResponseDto> {
     return {
-      state: await this.friends.request(user.id, userId, new Date(), intent),
+      state: await this.friends.request(user.id, userId, new Date(), {
+        intent,
+      }),
     };
   }
 

@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { Info, Loader2 } from "lucide-react"
+import { Check, ChevronDown, Info, Loader2, LogOut, Plus } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { RequestDialog } from "@/components/RequestDialog/RequestDialog"
-import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -17,7 +16,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { happeningThanks, isMinimumReachedByLast } from "@/lib/occupancy"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { goingLabel, happeningThanks, isMinimumReachedByLast } from "@/lib/occupancy"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { HasPlace } from "@/features/events/components/HasPlace"
@@ -41,6 +47,10 @@ export type Viewer = { id: string }
 
 /** Where a joined user sees what the organizer changes. */
 const changesLine = "Změny akce uvidíš tady a v Mých akcích."
+
+/** The way back from signing in that puts the visitor on the waitlist (QA-A008). */
+export const withWaitIntent = (from: string): string =>
+  `${from}${from.includes("?") ? "&" : "?"}cekat=1`
 
 type ParticipationActionProps = {
   event: EventDetail
@@ -178,12 +188,33 @@ export function ParticipationAction({
 
   if (outsideGroup !== undefined) return outsideGroup === null ? null : <Row>{outsideGroup}</Row>
 
-  // A visitor isn't sent to sign in for a place there isn't (B-032: „Plno“);
-  // someone signed out who has a place or a request still gets back to it.
+  // A full event offers a visitor no place, only waiting for one, through signing in (QA-A008,
+  // past PO-08's „Plno“ for a visitor); someone signed out who has a place or a request still
+  // gets back to it.
   if (!viewer && event.isFull) {
     return (
       <Row>
-        <FullButton />
+        {waitlist ? (
+          // QA-A008: waiting is open to a visitor too, through signing in; back on the detail
+          // `?cekat=1` puts them on the waitlist (Eventbrite, Meetup „Join waitlist“)
+          <>
+            <Button
+              asChild
+              variant="outline"
+              size="lg"
+            >
+              <Link
+                to={ROUTES.login}
+                search={{ from: withWaitIntent(signInFrom) }}
+              >
+                Čekat na místo
+              </Link>
+            </Button>
+            <Note>Akce je plná. Až se místo uvolní, dáme ti vědět.</Note>
+          </>
+        ) : (
+          <FullButton />
+        )}
         <SimilarEvents event={event} />
         <p className="text-sm text-muted-foreground">
           Máš na akci místo nebo žádost?{" "}
@@ -261,7 +292,9 @@ export function ParticipationAction({
         waitlist={event.canManage ? undefined : waitlist}
         event={event}
         isManager={isManager}
-        isPending={isPending}
+        // „Přijdu“ beside „Nečekat na místo“ waits for it too: two answers at once would only
+        // contradict each other (QA-A093)
+        isPending={isPending || waitlist?.isPending === true}
         onJoin={onJoin}
         onLeave={onLeave}
         now={now}
@@ -270,7 +303,12 @@ export function ParticipationAction({
       {waitlist && event.isOnWaitlist && !event.isFull && event.myParticipation === null ? (
         <>
           {/* ties „Přijdu“ to the upozornění that brought them here (review #550) */}
-          <Note>Uvolnilo se místo. Dostane ho, kdo se přihlásí první.</Note>
+          {/* with approval nobody gets it by being first: the organizer decides (#53) */}
+          <Note>
+            {event.approvalMode === "approval"
+              ? "Uvolnilo se místo. Pošli žádost, rozhodne organizátor."
+              : "Uvolnilo se místo. Dostane ho, kdo se přihlásí první."}
+          </Note>
           <LeaveWaitlistButton
             isPending={isPending || waitlist.isPending}
             onLeave={waitlist.onLeave}
@@ -400,26 +438,15 @@ function JoinControl({
                 }
                 isFillAnimated
               />
-            ) : (
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                {/* my place and whether the event happens (PO-06, #533) */}
-                <StatusBadge status={{ kind: "going", missing: event.missingToMin }} />
-                {nudge ? (
-                  <span className="font-medium">{nudge}</span>
-                ) : isManager ? null : (
-                  <span className="text-muted-foreground">{changesLine}</span>
-                )}
-              </p>
-            )}
+            ) : nudge ? (
+              // below the minimum, why the page's „Sdílet odkaz“ is the main button (#533)
+              <p className="text-sm font-medium">{nudge}</p>
+            ) : null}
           </div>
-          <ConfirmButton
-            // the page puts it after its main „Sdílet odkaz“ while that is the next step (#538)
-            data-participation="leave"
-            label="Odhlásit se"
-            title="Odhlásit se z akce?"
-            description="Místo se uvolní pro další zájemce."
+          <GoingMenu
+            label={goingLabel(event.missingToMin)}
             isPending={isPending}
-            onConfirm={change(onLeave)}
+            onLeave={change(onLeave)}
           />
         </>
       )
@@ -536,8 +563,9 @@ function JoinControl({
       // a refusal is the page's toast; the button stays to try again
       onClick={() => join().catch(() => undefined)}
     >
-      {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-      Přijdu
+      {isPending ? <Loader2 className="size-4 animate-spin" /> : isSecondary ? <Plus /> : null}
+      {/* beside the organizer's „Vyřídit žádosti“ it is clearly their own place (N39) */}
+      {isSecondary ? "Jdu taky" : "Přijdu"}
     </Button>
   )
 }
@@ -633,6 +661,90 @@ function ConfirmButton({
 }
 
 /**
+ * „Jdu · koná se ▾“ (N40, N39, Figma A-05g · Lišta s akcí): my place and whether the event
+ * happens (PO-06, #533) as one outline button; its menu says „Jdeš na akci“ and holds „Odhlásit
+ * se z akce“ — a quiet item, never a second button beside the state — confirmed in a dialog, so
+ * a stray tap doesn't give the place away (A-05b). The page puts it after its main „Sdílet
+ * odkaz“ while that is the next step (#538).
+ */
+function GoingMenu({
+  label,
+  isPending,
+  onLeave,
+}: {
+  label: string
+  isPending: boolean
+  /** Resolves once done, and the dialog closes; rejects, and it stays open to try again. */
+  onLeave: () => Promise<unknown>
+}) {
+  const [isConfirming, setIsConfirming] = useState(false)
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="outline"
+            size="lg"
+            data-participation="leave"
+            disabled={isPending}
+          >
+            <Check
+              aria-hidden
+              className="size-4"
+            />
+            {label}
+            <ChevronDown
+              aria-hidden
+              className="size-4"
+            />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          className="min-w-(--radix-dropdown-menu-trigger-width)"
+        >
+          <DropdownMenuLabel className="text-muted-foreground">Jdeš na akci</DropdownMenuLabel>
+          <DropdownMenuItem onSelect={() => setIsConfirming(true)}>
+            <LogOut aria-hidden />
+            Odhlásit se z akce
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog
+        open={isConfirming}
+        onOpenChange={setIsConfirming}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Odhlásit se z akce?</DialogTitle>
+            <DialogDescription>Místo se uvolní pro další zájemce.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Zpět</Button>
+            </DialogClose>
+            <Button
+              disabled={isPending}
+              onClick={async () => {
+                try {
+                  await onLeave()
+                  setIsConfirming(false)
+                } catch {
+                  // the page's toast says why; the dialog stays to try again
+                }
+              }}
+            >
+              {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+              Odhlásit se
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+/**
  * The past event's one primary action for who was there: the rating page (C-03, #66). Once
  * rated, the same page to change it, as a secondary button that says the stars given — the
  * primary „Ohodnotit akci“ read as if the rating hadn't been saved (#528).
@@ -648,7 +760,15 @@ function RateLink({ eventId, stars }: { eventId: string; stars: number | null })
         to={ROUTES.rateEvent}
         params={{ eventId }}
       >
-        {stars === null ? "Ohodnotit akci" : `Tvoje hodnocení ★ ${stars} · Upravit`}
+        {stars === null ? (
+          "Ohodnotit akci"
+        ) : (
+          // the star is read „4 z 5 hvězd“, not „černá hvězda 4“ (QA-A142, as StarsShown)
+          <>
+            Tvoje hodnocení <span aria-hidden>★ {stars}</span>
+            <span className="sr-only">{stars} z 5 hvězd</span> · Upravit
+          </>
+        )}
       </Link>
     </Button>
   )

@@ -180,6 +180,8 @@ describe("GroupMembershipAction", () => {
   it("a pending request waits for the named admin", async () => {
     await render(as({ role: "member", status: "pending" }))
     expect(screen.getByText("Žádost čeká na schválení")).toBeInTheDocument()
+    // it replaces the request's button with no toast: a screen reader hears it (QA-A174)
+    expect(screen.getByRole("status")).toHaveTextContent("Žádost čeká na schválení")
     expect(screen.getByText("Schválí nebo zamítne ji Tomáš Dvořák.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Stáhnout žádost" })).toBeEnabled()
   })
@@ -196,9 +198,9 @@ describe("GroupMembershipAction", () => {
   })
 
   // #469: one row — the status, a quiet „Odejít“ and „Sdílet pozvánku“ as the primary
-  it("a member sees the status, shares an invite as the main action and can leave", async () => {
+  it("a member shares an invite as the main action and can leave; the status is the band's (N1)", async () => {
     await render(as({ role: "member", status: "active" }))
-    expect(screen.getByText("Jsi členem")).toBeInTheDocument()
+    expect(screen.queryByText("Jsi členem")).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Sdílet pozvánku" })).toBeEnabled()
     expect(screen.getByRole("button", { name: "Odejít ze skupiny" })).toBeEnabled()
     // the sentence about leaving is in the confirmation, not in the bar
@@ -217,6 +219,16 @@ describe("GroupMembershipAction", () => {
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Odejít ze skupiny" }))
     expect(api.post).toHaveBeenCalledWith("groups/g-florbal/leave")
+  })
+
+  it("leaving a group that recruits nobody says one can't come back yet (QA-A099)", async () => {
+    await render({ recruitingPaused: true, ...as({ role: "member", status: "active" }) })
+
+    await userEvent.click(screen.getByRole("button", { name: "Odejít ze skupiny" }))
+    const dialog = await screen.findByRole("dialog", { name: "Odejít ze skupiny?" })
+    expect(dialog).toHaveAccessibleDescription(
+      /Skupina teď nenabírá, takže se vrátíš jen na pozvánku od správce, nebo až nábor zase otevře\.$/,
+    )
   })
 
   it("„Zpět“ keeps the membership", async () => {
@@ -309,7 +321,7 @@ describe("GroupMembershipAction", () => {
 
     it("a member stays a member", async () => {
       await render(as({ role: "member", status: "active" }), { inviteCode: CODE })
-      expect(screen.getByText("Jsi členem")).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "Odejít ze skupiny" })).toBeInTheDocument()
       expect(screen.queryByRole("button", { name: "Přidat se do skupiny" })).not.toBeInTheDocument()
     })
 

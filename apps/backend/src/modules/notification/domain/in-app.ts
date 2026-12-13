@@ -2,6 +2,7 @@ import { formatShortWhen } from './format-when';
 import {
   groupMemberRemovedText,
   inviteJoinedText,
+  removedByGroupText,
   whatChanged,
 } from './messages';
 import {
@@ -52,7 +53,8 @@ export type InAppType =
   | 'organizer_reminder'
   | 'friend_invite_joined_request'
   | 'place_freed'
-  | 'event_promoted';
+  | 'event_promoted'
+  | 'event_repeated';
 
 export type InAppTargetType = 'event' | 'group' | 'user';
 
@@ -111,7 +113,9 @@ export const composeEventInApp = (
     case 'participant-left':
       return about(
         'participant_left',
-        `${name} už na akci ${title} nejde.`,
+        notification.reason === 'removed'
+          ? removedByGroupText(name, title)
+          : `${name} už na akci ${title} nejde.`,
         notification.participantId,
       );
     case 'participant-removed':
@@ -152,7 +156,39 @@ export const composeEventInApp = (
       return about('event_hidden', `Akce ${title} už není dostupná.`);
     case 'place-freed':
       return about('place_freed', `Na akci ${title} se uvolnilo místo.`);
+    case 'event-repeated':
+      return about(
+        'event_repeated',
+        `${name} pořádá další termín akce ${title}, ${formatShortWhen(event.startsAt)}. Minule to bylo i s tebou.`,
+      );
   }
+};
+
+/**
+ * The same change or cancellation for someone who saved the event and isn't
+ * going (#80, Figma C-07): the line says it is the one they saved.
+ */
+export const composeSaverInApp = (
+  notification: Extract<
+    EventNotification,
+    { type: 'event-changed' | 'event-cancelled' }
+  >,
+  event: NotifiedEvent,
+): InAppMessage => {
+  const title = quoted(event.title);
+  return notification.type === 'event-changed'
+    ? {
+        type: 'event_changed',
+        targetType: 'event',
+        targetId: event.id,
+        text: `U uložené akce ${title} ${whatChanged(notification.change)}.`,
+      }
+    : {
+        type: 'event_cancelled',
+        targetType: 'event',
+        targetId: event.id,
+        text: `Uložená akce ${title} byla zrušena.`,
+      };
 };
 
 /** The organizer's message (#176): its subject, at its event. */
@@ -332,7 +368,7 @@ export const composePromotionInApp = (event: {
   type: 'event_promoted',
   targetType: 'event',
   targetId: event.id,
-  text: `Propagovaná akce podle tvých zájmů kousek od tebe: ${quoted(event.title)}, ${formatShortWhen(event.startsAt)}`,
+  text: `Promovaná akce podle tvých zájmů kousek od tebe: ${quoted(event.title)}, ${formatShortWhen(event.startsAt)}`,
 });
 
 /**
@@ -360,6 +396,7 @@ export const notificationPath = (type: InAppType, targetId: string): string => {
     case 'organizer_reminder':
     case 'place_freed':
     case 'event_promoted':
+    case 'event_repeated':
       return `/akce/${id}`;
     // the event is the superadmin's only now, Moje included (#464, review #507)
     case 'event_hidden_organizer':

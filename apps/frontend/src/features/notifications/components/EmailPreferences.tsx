@@ -10,18 +10,24 @@ import { emailPreferencesQueryOptions } from "@/features/notifications/api/notif
 import type { EmailGroup } from "@/features/notifications/api/notificationsSchemas"
 import { useSaveEmailPreference } from "@/features/notifications/hooks/useNotificationMutations"
 
+/** Each switch's name, here and on the unsubscribe page (QA-A059). */
+export const EMAIL_GROUP_LABELS: Record<EmailGroup, string> = {
+  emailReminders: "Připomínky akcí",
+  emailEventUpdates: "Změny a zrušení akcí, na které jdu",
+  emailRequests: "Žádosti a přátelé",
+  emailMessages: "Zprávy organizátorů a oznámení skupin",
+  emailRecommendations: "Promované akce v okolí",
+}
+
 /** The switches in the order the API's groups are documented (PO-13). */
-const GROUPS: { group: EmailGroup; label: string }[] = [
-  { group: "emailReminders", label: "Připomínky akcí" },
-  { group: "emailEventUpdates", label: "Změny a zrušení akcí, na které jdu" },
-  { group: "emailRequests", label: "Žádosti a přátelé" },
-  { group: "emailMessages", label: "Zprávy organizátorů a oznámení skupin" },
-]
+const GROUPS: { group: EmailGroup; label: string }[] = (
+  ["emailReminders", "emailEventUpdates", "emailRequests", "emailMessages"] as const
+).map((group) => ({ group, label: EMAIL_GROUP_LABELS[group] }))
 
 /** Promoted events (#104) exist only with the paid plan on; so does their switch. */
 const RECOMMENDATIONS: { group: EmailGroup; label: string } = {
   group: "emailRecommendations",
-  label: "Propagované akce v okolí (nejvýš jednou týdně)",
+  label: `${EMAIL_GROUP_LABELS.emailRecommendations} (nejvýš jednou týdně)`,
 }
 
 /**

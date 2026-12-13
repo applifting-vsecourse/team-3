@@ -48,6 +48,10 @@ Before deciding something doesn't exist yet (a route, a component, another issue
 
 Several agents may work at once. If a branch or the main checkout is in use by another agent, work in your own git worktree (`git worktree add ../team-3-<task> <branch>`). Never check out, stash, rebase or edit files in a tree someone else is using, not even for a review: read through `git show` and `git diff` against fetched refs instead.
 
+### Architecture decisions
+
+Why the code is done the way it is, in the whole application, is in [`docs/adr/`](docs/adr/README.md): the row locks of an event and a group, how notifications are delivered, what deleting an account does. Read the one that fits before you change that area, and add a record there when you decide between two approaches the next person would expect the other way, or when a fix to a race, to security or to personal data changes the rule for every later change.
+
 ### Issues: check against the sources
 
 Implement and review an issue against all its sources, not only its text: the acceptance criteria, `BACKLOG.md` (B-xxx), `docs/` (user stories, `design-rozhodnuti.md`, sprint planning notes) and the Figma design with its „Popis obrazovky“ frames. Where they disagree, ask before choosing.

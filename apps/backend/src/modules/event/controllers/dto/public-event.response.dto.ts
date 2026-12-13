@@ -162,7 +162,7 @@ export class PublicEventResponseDto {
 
   @ApiProperty({
     description:
-      'Promoted to the signed-in viewer (#104): only in the interests and nearby sections of GET /home, for an event of their interests within 25 km of their home locality; the card says „Propagováno“. Elsewhere false.',
+      'Promoted to the signed-in viewer (#104): only in the interests and nearby sections of GET /home, for an event of their interests within 25 km of their home locality; the card says „Promováno“. Elsewhere false.',
   })
   isRecommended!: boolean;
 
@@ -206,6 +206,12 @@ export class PublicEventResponseDto {
       "members: only the group's members see it and join it (B-055); every card says so (QA-13)",
   })
   membersOnly!: boolean;
+
+  @ApiProperty({
+    description:
+      'private: only through its link (B-020), never in the lists; Moje › Pořádám offers no topping or promotion then (review #599)',
+  })
+  isPrivate!: boolean;
 
   @ApiProperty({
     enum: VIEWER_ROLES,
@@ -266,6 +272,7 @@ export class PublicEventResponseDto {
       organizerRating: event.organizerRating ?? null,
       imageKey: event.imageKey,
       membersOnly: event.membersOnly ?? false,
+      isPrivate: event.isPrivate ?? false,
       viewerRole: event.viewerRole ?? null,
     };
   }

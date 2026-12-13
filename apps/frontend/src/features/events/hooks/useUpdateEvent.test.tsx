@@ -53,6 +53,18 @@ describe("useUpdateEvent with the event's image (#77)", () => {
     ).toBe("k1")
   })
 
+  it("sends when the form opened the event, so a newer save by someone else is refused (QA-A266)", async () => {
+    const { result } = setup()
+    const opened = new Date("2026-10-22T10:00:00.000Z")
+
+    act(() => result.current.mutate({ changes, expectedUpdatedAt: opened }))
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+    expect(vi.mocked(api.patch)).toHaveBeenCalledWith(`events/${saved.id}`, {
+      json: { ...changes, expectedUpdatedAt: "2026-10-22T10:00:00.000Z" },
+    })
+  })
+
   it("„Odebrat“ deletes the image", async () => {
     vi.mocked(api.delete).mockReturnValue(answer({ ...saved, imageKey: null }))
     const { result } = setup()

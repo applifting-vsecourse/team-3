@@ -1,3 +1,4 @@
+import { useRef, useState } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -110,7 +111,7 @@ describe("ReportDialog (#542)", () => {
     expect(dialog).toHaveTextContent(REPORT_ALREADY)
     expect(dialog).not.toHaveTextContent("Nahlášení je odeslané")
     expect(dialog).not.toHaveTextContent(REPORT_THANKS)
-    expect(REPORT_ALREADY).toBe("Už jsi to nahlásil(a), superadmin se tím zabývá.")
+    expect(REPORT_ALREADY).toBe("Nahlášení už máme, správce HobbyHubu se jím zabývá.")
   })
 
   it("after a second report, the next one starts again from the form", async () => {
@@ -222,6 +223,66 @@ describe("ReportDialog at a rating without a comment (#67, review #605)", () => 
 
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "akce ★ 2 · organizátor ★ 1 · bez komentáře",
+    )
+  })
+
+  it("opened from a menu (N46): no trigger of its own, closing tells the opener", async () => {
+    const onOpenChange = vi.fn()
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ReportDialog
+          targetType="user"
+          targetId="u1"
+          label="Nahlásit uživatele"
+          isOpen
+          onOpenChange={onOpenChange}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByRole("dialog", { name: "Nahlásit uživatele" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Nahlásit uživatele" })).not.toBeInTheDocument()
+    await userEvent.keyboard("{Escape}")
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it("closed, it gives the focus back to the menu's button, not to <body> (review #429)", async () => {
+    const client = new QueryClient()
+    function FromMenu() {
+      const [isOpen, setIsOpen] = useState(false)
+      const opener = useRef<HTMLButtonElement>(null)
+      return (
+        <QueryClientProvider client={client}>
+          <button
+            ref={opener}
+            type="button"
+          >
+            Přátelé – možnosti
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsOpen(true)}
+          >
+            Menu item
+          </button>
+          <ReportDialog
+            targetType="user"
+            targetId="u1"
+            label="Nahlásit uživatele"
+            isOpen={isOpen}
+            onOpenChange={setIsOpen}
+            returnFocusTo={opener}
+          />
+        </QueryClientProvider>
+      )
+    }
+    render(<FromMenu />)
+
+    await userEvent.click(screen.getByRole("button", { name: "Menu item" }))
+    await userEvent.keyboard("{Escape}")
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Přátelé – možnosti" })).toHaveFocus(),
     )
   })
 })

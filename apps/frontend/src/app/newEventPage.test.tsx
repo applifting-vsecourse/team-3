@@ -8,6 +8,17 @@ import { router } from "@/app/router"
 import { authKeys } from "@/lib/auth-keys"
 
 import { anEventDetail } from "@/features/events/test/anEvent"
+import type * as MembersOnlyLock from "@/features/premium/hooks/useIsMembersOnlyLocked"
+
+// the paid plan is off in tests (vitest.config.ts): the tests of #354 switch it on for the lock
+const premium = vi.hoisted(() => ({ isEnabled: false }))
+vi.mock("@/features/premium/hooks/useIsMembersOnlyLocked", async (importOriginal) => {
+  const actual = await importOriginal<typeof MembersOnlyLock>()
+  return {
+    useIsMembersOnlyLocked: (viewerId: string | undefined) =>
+      actual.useIsMembersOnlyLocked(viewerId, premium.isEnabled),
+  }
+})
 
 // „Pořádá“ (QA-11): the user runs two groups
 vi.mock("@/features/groups/hooks/useMyGroups", () => ({
@@ -119,6 +130,15 @@ beforeEach(() =>
 afterEach(() => {
   localStorage.clear()
   vi.unstubAllGlobals()
+  premium.isEnabled = false
+})
+
+/** GET /api/premium/me of a user on `plan`. */
+const planOf = (plan: "free" | "plus") => ({
+  plan,
+  plusValidUntil: null,
+  toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+  promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
 })
 
 // QA-16: the form started with no locality and its map in Praha, also for someone in Brno
@@ -166,6 +186,18 @@ describe("/akce/nova?z= (Zopakovat akci)", () => {
     viewerMembership: { role: "admin", status: "active" },
     ...overrides,
   })
+
+  /** The term the copy leaves empty: a day next month, at 18:00. */
+  async function pickTerm() {
+    const ui = userEvent.setup()
+    await ui.click(await screen.findByRole("button", { name: /^Datum/ }))
+    const calendar = await screen.findByRole("dialog")
+    await ui.click(within(calendar).getByRole("button", { name: /další|next/i }))
+    await ui.click(within(calendar).getAllByRole("button", { name: /15/ })[0]!)
+    await ui.type(screen.getByLabelText("Začátek *"), "18:00")
+    await ui.tab()
+    return ui
+  }
 
   it("starts as a copy of one's own event, with the term empty", async () => {
     await copyOf(anEventDetail({ canManage: true, locality: { ...localities[1]!, id: "l-brno" } }))
@@ -235,6 +267,23 @@ describe("/akce/nova?z= (Zopakovat akci)", () => {
     expect(screen.getByRole("radio", { name: /Jen pro členy skupiny/ })).toBeChecked()
   })
 
+  // review #707: the copy kept members-only, which Free can't publish
+  it("without Plus a members-only event's copy starts public, and says so (#354)", async () => {
+    premium.isEnabled = true
+    await renderNewEvent(undefined, {
+      url: "/skupiny/g1/akce/nova?z=e1",
+      api: { "/events/e1": groupEvent, "/groups/g1": groupOf({}), "/premium/me": planOf("free") },
+    })
+
+    expect(
+      await screen.findByText(
+        "Kopie akce „Language exchange: CZ/EN/ES“. Vyber nový termín. Akce jen pro členy jde založit s tarifem Plus, kopie bude veřejná.",
+      ),
+    ).toBeInTheDocument()
+    expect(await screen.findByRole("radio", { name: /Veřejná/ })).toBeChecked()
+    expect(screen.getByRole("radio", { name: /Jen pro členy skupiny · Plus/ })).not.toBeChecked()
+  })
+
   it("an event the API refuses (404) is a refusal, not a failure", async () => {
     await renderNewEvent(undefined, {
       url: "/akce/nova?z=e1",
@@ -276,18 +325,6 @@ describe("/akce/nova?z= (Zopakovat akci)", () => {
         },
       })
       return posts
-    }
-
-    /** The term the copy leaves empty: a day next month, at 18:00. */
-    async function pickTerm() {
-      const ui = userEvent.setup()
-      await ui.click(await screen.findByRole("button", { name: /^Datum/ }))
-      const calendar = await screen.findByRole("dialog")
-      await ui.click(within(calendar).getByRole("button", { name: /další|next/i }))
-      await ui.click(within(calendar).getAllByRole("button", { name: /15/ })[0]!)
-      await ui.type(screen.getByLabelText("Začátek *"), "18:00")
-      await ui.tab()
-      return ui
     }
 
     it("shows the photo the copy keeps", async () => {
@@ -340,6 +377,74 @@ describe("/akce/nova?z= (Zopakovat akci)", () => {
       await waitFor(() => expect(posts).toEqual(["POST event", "PUT image"]))
     })
   })
+
+  describe("„Dát vědět lidem z minula“ (QA-A062)", () => {
+    // over, and four people went besides the organizer who copies it
+    const past = anEventDetail({
+      canManage: true,
+      imageKey: null,
+      startsAt: new Date("2020-01-01T17:00:00.000Z"),
+      endsAt: null,
+    })
+    const created = { ...anEventDetail({ id: "e2", canManage: true }), shareUrl: "/akce/e2" }
+    const offer = () => screen.findByRole("checkbox", { name: "Dát vědět lidem z minula (4)" })
+
+    /** The copy of `past`; returns the bodies of POST /api/events. */
+    async function copyPast() {
+      const bodies: Record<string, unknown>[] = []
+      await renderNewEvent(undefined, {
+        url: "/akce/nova?z=e1",
+        api: {
+          "/events/e1": past,
+          "/events": async (request: Request) => {
+            if (request.method !== "POST") return json([])
+            bodies.push((await request.json()) as Record<string, unknown>)
+            return json(created)
+          },
+        },
+      })
+      return bodies
+    }
+
+    it("on by default: the new event says whose people hear of it", async () => {
+      const bodies = await copyPast()
+      expect(await offer()).toBeChecked()
+
+      const ui = await pickTerm()
+      await ui.click(screen.getByRole("button", { name: "Zveřejnit akci" }))
+
+      await waitFor(() => expect(bodies).toHaveLength(1))
+      expect(bodies[0]).toMatchObject({ notifyPastOf: "e1" })
+    })
+
+    it("turned off, nobody hears of it", async () => {
+      const bodies = await copyPast()
+      const ui = await pickTerm()
+      await ui.click(await offer())
+      expect(await offer()).not.toBeChecked()
+
+      await ui.click(screen.getByRole("button", { name: "Zveřejnit akci" }))
+
+      await waitFor(() => expect(bodies).toHaveLength(1))
+      expect(bodies[0]).not.toHaveProperty("notifyPastOf")
+    })
+
+    // #521 × #534: the group's form has no `?z=`, the copy comes only with the carried draft
+    it("a copy switched to a group's form keeps the offer, as it was left", async () => {
+      const bodies = await copyPast()
+      await userEvent.click(await offer())
+
+      fireEvent.click(screen.getByRole("link", { name: "Florbal Letná" }))
+      expect(await screen.findByRole("heading", { name: "Nová akce skupiny" })).toBeInTheDocument()
+      expect(await offer()).not.toBeChecked()
+      const ui = await pickTerm()
+      await ui.click(await offer())
+      await ui.click(screen.getByRole("button", { name: "Zveřejnit akci" }))
+
+      await waitFor(() => expect(bodies).toHaveLength(1))
+      expect(bodies[0]).toMatchObject({ notifyPastOf: "e1" })
+    })
+  })
 })
 
 // QA-11 (review #521): the parts are tested alone; this is the path that joins them
@@ -366,5 +471,33 @@ describe("„Pořádá“ switch", () => {
     app.history.back()
     expect(await screen.findByText("Pořádá ji skupina Florbal Letná.")).toBeInTheDocument()
     expect(await title()).toHaveValue("")
+  })
+})
+
+// review #707: the form takes its starting values once, so it waits for the plan (#354)
+describe("members-only without Plus", () => {
+  beforeEach(() => {
+    premium.isEnabled = true
+  })
+
+  it("the plan coming after the group: the form waits, a paused group's event starts public", async () => {
+    let sendPlan!: (response: Response) => void
+    const plan = new Promise<Response>((resolve) => (sendPlan = resolve))
+    await renderNewEvent(undefined, {
+      url: "/skupiny/g1/akce/nova",
+      api: {
+        "/groups/g1": { ...adminGroup("g1", "Florbal Letná"), recruitingPaused: true },
+        "/premium/me": () => plan,
+      },
+    })
+
+    expect(await screen.findByText("Pořádá ji skupina Florbal Letná.")).toBeInTheDocument()
+    expect(screen.getByLabelText("Načítám")).toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: /Název akce/ })).not.toBeInTheDocument()
+
+    sendPlan(json(planOf("free")))
+
+    expect(await screen.findByRole("radio", { name: /Veřejná/ })).toBeChecked()
+    expect(screen.getByRole("radio", { name: /Jen pro členy skupiny · Plus/ })).not.toBeChecked()
   })
 })

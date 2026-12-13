@@ -108,6 +108,8 @@ function GroupsPage() {
             isVisitor={!user}
             onSearchChange={setSearch}
             nearest={nearest}
+            countryCount={country.groups?.length}
+            hasCountryCountFailed={country.error !== undefined}
           />
         }
       />
@@ -134,7 +136,6 @@ function GroupsPage() {
   const band = (
     <PageBand
       variant="section"
-      isMarkFull
       title="Skupiny"
       description="Party, které se scházejí pravidelně. Přidej se, nebo založ vlastní."
       action={createGroup}

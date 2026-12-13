@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useRef } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router"
 import { toast } from "sonner"
@@ -12,12 +12,18 @@ import { PAGE } from "@/lib/pageLayout"
 import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
+import { adminKeys } from "@/features/admin/api/adminApi"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { redirectFrom } from "@/features/auth/lib/redirect"
+import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { homeKeys } from "@/features/events/api/homeQueryOptions"
 import { myEventRatingQueryOptions } from "@/features/events/api/ratingQueryOptions"
-import { EventActions } from "@/features/events/components/EventActions"
+import {
+  EventActions,
+  EventCancelSection,
+  EventEditButton,
+} from "@/features/events/components/EventActions"
 import { EventDetailView, EVENTS_BACK } from "@/features/events/components/EventDetailView"
 import {
   EventManagement,
@@ -27,6 +33,7 @@ import {
 import { EventMessages } from "@/features/events/components/EventMessages"
 import { ParticipationAction } from "@/features/events/components/ParticipationAction"
 import { SendEventMessageButton } from "@/features/events/components/SendEventMessageButton"
+import { ShareEventButton } from "@/features/events/components/ShareEventButton"
 import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
@@ -37,8 +44,9 @@ import {
   useLeaveWaitlist,
 } from "@/features/events/hooks/useParticipation"
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
-import { useSaveEvent } from "@/features/events/hooks/useSaveEvent"
+import { announceSaved, useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
+import { eventStructuredData, structuredDataJson } from "@/features/events/lib/eventStructuredData"
 import { isEventNoIndex, isEventOver } from "@/features/events/lib/formatEvent"
 import { isOutsideGroup } from "@/features/events/lib/outsideGroup"
 import { canRateEvent, myEventStarsOf } from "@/features/events/lib/rating"
@@ -47,11 +55,13 @@ import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { GroupOrganizer } from "@/features/groups/components/GroupOrganizer"
 import { MembersOnlyEvent, MembersOnlyJoin } from "@/features/groups/components/MembersOnlyEvent"
 import { EventTopping } from "@/features/premium/components/EventTopping"
+import { PublishedDialog } from "@/features/premium/components/PublishedDialog"
 import {
   dialogSearchOnOpen,
   dialogTabOf,
   eventDetailSearchSchema,
   toppingSignInFrom,
+  type EventDetailSearch,
 } from "@/features/premium/lib/premiumSearch"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
 import { canReportEvent, canReportRating } from "@/features/reports/lib/canReport"
@@ -63,6 +73,11 @@ export const Route = createFileRoute("/akce_/$eventId")({
   // ?topovat=1 opens the organizer's topping dialog (#69), ?propagovat=1 on its promotion tab (#104)
   validateSearch: eventDetailSearchSchema,
 })
+
+const eventJsonLd = (event: EventDetail | undefined): string | null => {
+  const data = event ? eventStructuredData(event, window.location.origin) : null
+  return data ? structuredDataJson(data) : null
+}
 
 function EventDetailPage() {
   const { eventId } = Route.useParams()
@@ -113,8 +128,10 @@ function EventDetailPage() {
   // taken from the location (or a <Navigate> rendered on every pass) kept
   // sending the visitor to a login of the login.
   const navigate = useNavigate()
-  const { topovat, propagovat } = Route.useSearch()
+  const { topovat, propagovat, cekat, zverejneno } = Route.useSearch()
   const queryClient = useQueryClient()
+  // a deactivation here changes Správa (#353): its lists, the panel and the header's count
+  const refreshAdmin = () => void queryClient.invalidateQueries({ queryKey: adminKeys.all() })
   // The organizer's e-mail opens the dialog (?topovat=1, #69; ?propagovat=1, #104): a visitor
   // signs in first and comes back to it (review #567).
   const toppingFrom = toppingSignInFrom({
@@ -135,6 +152,25 @@ function EventDetailPage() {
     }
   }, [signInTo, navigate])
 
+  // QA-A008: signed in from „Čekat na místo“ of a full event: on the waitlist once, then the
+  // address forgets it; a place freed meanwhile leaves „Přijdu“ to them instead
+  const hasWaitIntentRun = useRef(false)
+  useEffect(() => {
+    if (cekat !== 1 || !viewerId || !event || hasWaitIntentRun.current) return
+    hasWaitIntentRun.current = true
+    void navigate({
+      to: ".",
+      search: (prev: EventDetailSearch) => ({ ...prev, cekat: undefined }),
+      replace: true,
+    })
+    if (event.isFull && !event.isOnWaitlist && event.myParticipation === null) {
+      joinWaitlist.mutateAsync().then(
+        () => toast.success("Čekáš na místo. Až se uvolní, dáme ti vědět."),
+        (waitError: Error) => toast.error(waitError.message),
+      )
+    }
+  }, [cekat, viewerId, event, navigate, joinWaitlist])
+
   return (
     <>
       <Seo
@@ -142,6 +178,8 @@ function EventDetailPage() {
         // „jen přes odkaz“, members-only or unavailable: not for search results, where the place,
         // the time and the organizer would be found by anyone (QA-A431)
         isNoIndex={isEventNoIndex(event, isPending)}
+        // schema.org/Event for Google's event results, a public event only (QA-A019)
+        structuredData={eventJsonLd(event)}
       />
       <AppHeader />
       <main className="flex-1">
@@ -171,12 +209,7 @@ function EventDetailPage() {
                     isPending: saveEvent.isPending,
                     onSavedChange: (shouldSave) =>
                       saveEvent.mutate(shouldSave, {
-                        onSuccess: (updated) =>
-                          updated.saved
-                            ? toast.success("Akce je uložená.", {
-                                description: "Najdeš ji v Moje › Akce › Uložené.",
-                              })
-                            : toast.success("Akce už není mezi uloženými."),
+                        onSuccess: (updated) => announceSaved(updated.saved),
                         // the API's 409 says why, in Czech (e.g. „Zrušenou akci uložit nejde.“)
                         onError: (saveError) => toast.error(saveError.message),
                       }),
@@ -192,6 +225,9 @@ function EventDetailPage() {
                   eventId={eventId}
                   viewerId={viewerId}
                   isOrganizer={event.organizer.id === viewerId}
+                  canWrite={
+                    canWriteToParticipants(event, viewerId) && !isEventOver(event, new Date())
+                  }
                   // PO 26. 11.: writing from the detail too; not twice when writing is already
                   // the organizer's next step in the action (#557)
                   writeAction={
@@ -339,36 +375,84 @@ function EventDetailPage() {
                 />
               ) : null
             }
+            editAction={event ? <EventEditButton event={event} /> : null}
+            cancelSection={
+              event ? (
+                <EventCancelSection
+                  event={event}
+                  isCancelling={cancelEvent.isPending}
+                  onCancel={(reason) =>
+                    cancelEvent.mutateAsync(reason).then(
+                      () => toast.success("Akce je zrušená."),
+                      (cancelError: Error) => {
+                        toast.error(cancelError.message)
+                        throw cancelError
+                      },
+                    )
+                  }
+                />
+              ) : null
+            }
             organizerActions={
               event ? (
                 <>
                   <EventActions
                     event={event}
-                    isCancelling={cancelEvent.isPending}
-                    onCancel={(reason) =>
-                      cancelEvent.mutateAsync(reason).then(
-                        () => toast.success("Akce je zrušená."),
-                        (cancelError: Error) => {
-                          toast.error(cancelError.message)
-                          throw cancelError
-                        },
-                      )
-                    }
                     isModerating={hideEvent.isPending || unhideEvent.isPending}
                     onHide={(reason) =>
-                      hideEvent.mutateAsync(reason).then(
-                        () => toast.success("Akce je deaktivovaná."),
-                        (hideError: Error) => {
-                          toast.error(hideError.message)
-                          throw hideError
-                        },
-                      )
+                      hideEvent
+                        .mutateAsync(reason)
+                        .then(
+                          () => toast.success("Akce je deaktivovaná."),
+                          (hideError: Error) => {
+                            toast.error(hideError.message)
+                            throw hideError
+                          },
+                        )
+                        // Správa's lists and the header's count know it too (#353)
+                        .finally(refreshAdmin)
                     }
                     onUnhide={() =>
                       unhideEvent.mutate(undefined, {
                         onSuccess: () => toast.success("Akce je zase zveřejněná."),
                         onError: (unhideError) => toast.error(unhideError.message),
+                        onSettled: refreshAdmin,
                       })
+                    }
+                  />
+                  {/* N26: just published — „Akce je venku“, share it or top it */}
+                  <PublishedDialog
+                    viewerId={event.organizer.id}
+                    isOpen={zverejneno === 1 && viewerId === event.organizer.id}
+                    onClose={() =>
+                      void navigate({
+                        to: ".",
+                        search: (prev) => ({ ...prev, zverejneno: undefined }),
+                        replace: true,
+                      })
+                    }
+                    share={
+                      <ShareEventButton
+                        event={event}
+                        label="Sdílet odkaz"
+                        variant="default"
+                        className="h-11"
+                      />
+                    }
+                    onTop={
+                      // the rules of EventTopping: the paid plan on, the organizer, a public
+                      // published event still ahead
+                      isPremiumEnabled &&
+                      event.status === "published" &&
+                      event.visibility === "public" &&
+                      event.startsAt > new Date()
+                        ? () =>
+                            void navigate({
+                              to: ".",
+                              search: (prev) => ({ ...prev, zverejneno: undefined, topovat: 1 }),
+                              replace: true,
+                            })
+                        : undefined
                     }
                   />
                   <EventTopping

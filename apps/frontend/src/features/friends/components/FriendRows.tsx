@@ -1,8 +1,10 @@
+import { useRef } from "react"
 import { Check, Loader2, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { Button } from "@/components/ui/button"
+import { focusAfterRemoval } from "@/lib/focusAfterRemoval"
 import { personLabel } from "@/lib/person"
 import { cn } from "@/lib/utils"
 
@@ -14,9 +16,10 @@ const date = (value: Date) =>
   value.toLocaleDateString("cs-CZ", { day: "numeric", month: "numeric" })
 const showError = (error: Error) => toast.error(error.message)
 
-// rows under one another on a phone, two side by side from md (Figma B-05fd, B-09d)
-export const ROWS = "grid grid-cols-1 gap-x-12 divide-y divide-border md:grid-cols-2 md:divide-y-0"
-const ROW = "py-3 md:border-b md:border-border"
+// rows under one another on a phone, two side by side from md (Figma B-05fd, B-09d); no lines
+// between people, the space separates them (N46)
+export const ROWS = "grid grid-cols-1 gap-x-12 md:grid-cols-2"
+const ROW = "py-3"
 
 /** A friend: avatar, name to their profile, interests (Figma Person row, Member). */
 export function FriendRow({ person, className }: { person: FriendPerson; className?: string }) {
@@ -52,8 +55,26 @@ export function FriendRequestRow({
   const isPending = accept.isPending || reject.isPending || cancel.isPending
   const { person } = request
   const isIncoming = direction === "incoming"
+  const row = useRef<HTMLLIElement>(null)
+  // decided, the row goes: the focus moves on, not to <body> (QA-A172). The last one takes its
+  // section and heading along; the tab's panel stays
+  const decided = (message: string) => {
+    const moveFocus = focusAfterRemoval(
+      row.current,
+      row.current?.closest<HTMLElement>('[role="tabpanel"]'),
+    )
+    return () => {
+      toast.success(message)
+      moveFocus()
+    }
+  }
+  // the same three words in every row: whose request, for a screen reader (QA-A172)
+  const whose = <span className="sr-only"> žádost od {personLabel(person)}</span>
   return (
-    <li className={ROW}>
+    <li
+      ref={row}
+      className={ROW}
+    >
       <PersonRow
         name={person.nickname}
         fullName={person.fullName}
@@ -71,26 +92,28 @@ export function FriendRequestRow({
                 disabled={isPending}
                 onClick={() =>
                   reject.mutate(person.id, {
-                    onSuccess: () => toast.success("Žádost odmítnuta."),
+                    onSuccess: decided("Žádost odmítnuta."),
                     onError: showError,
                   })
                 }
               >
                 {reject.isPending ? <Loader2 className="animate-spin" /> : <X aria-hidden />}
                 Odmítnout
+                {whose}
               </Button>
               <Button
                 variant="outline"
                 disabled={isPending}
                 onClick={() =>
                   accept.mutate(person.id, {
-                    onSuccess: () => toast.success(`${personLabel(person)} je teď mezi přáteli.`),
+                    onSuccess: decided(`${personLabel(person)} je teď mezi přáteli.`),
                     onError: showError,
                   })
                 }
               >
                 {accept.isPending ? <Loader2 className="animate-spin" /> : <Check aria-hidden />}
                 Přijmout
+                {whose}
               </Button>
             </div>
           ) : (
@@ -100,13 +123,14 @@ export function FriendRequestRow({
               disabled={isPending}
               onClick={() =>
                 cancel.mutate(person.id, {
-                  onSuccess: () => toast.success("Žádost je zrušená."),
+                  onSuccess: decided("Žádost je zrušená."),
                   onError: showError,
                 })
               }
             >
               {cancel.isPending ? <Loader2 className="animate-spin" /> : <X aria-hidden />}
               Zrušit žádost
+              <span className="sr-only"> pro {personLabel(person)}</span>
             </Button>
           )
         }

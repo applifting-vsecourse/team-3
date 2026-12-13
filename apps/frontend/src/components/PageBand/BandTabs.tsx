@@ -5,8 +5,8 @@ import { edgeFadeClass, useEdgeFade } from "@/lib/useEdgeFade"
 import { cn } from "@/lib/utils"
 
 /**
- * Tabs on the band's bottom edge (Figma Tab/Rychlý výběr, Pozadí=Tmavé — Moje akce, Skupiny,
- * later the quick picks on /akce): a phone scrolls them sideways. Built on the kit's Tabs, so
+ * Tabs on the band's bottom edge (Figma Tab/Rychlý výběr, Pozadí=Tmavé — Moje: Akce / Skupiny;
+ * /akce's quick picks were here until #349 made them a filter chip): a phone scrolls them sideways. Built on the kit's Tabs, so
  * the page wraps the band and the content in one `<Tabs>`.
  *
  * The strip reaches past its container by the page's padding (`-mx-4 md:-mx-10`), so it expects a
@@ -62,8 +62,7 @@ export function BandTabsItem({
       className={cn(
         // the kit's line indicator and shadow are not used; it sits 5 px below the tab and made
         // the strip scroll, so it is hidden too.
-        // The strip is `h-band-tabs` tall, the same token PageBand's motif ends above (#298),
-        // so the two cannot drift apart; the text is centred above the underline.
+        // The strip is `h-band-tabs` tall (#298); the text is centred above the underline.
         "group/tab h-band-tabs flex-none gap-1.5 rounded-none border-0 border-b-3 border-transparent px-0 py-0 text-body after:hidden",
         // The focus ring as a frame 4 px into the gap beside the tab, as tall as the tab: the
         // strip scrolls sideways and the band clips, so the kit's ring outside the tab lost its

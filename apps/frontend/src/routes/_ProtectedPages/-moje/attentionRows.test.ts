@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { aMyEvent } from "@/features/events/test/anEvent"
 import type { MyGroup } from "@/features/groups/api/groupSchemas"
 
-import { attentionRows } from "./attentionRows"
+import { attentionRows, eventsToShare } from "./attentionRows"
 
 // anEvent starts Fri 23. 10. 2026 at 17:30 Prague time; this is Thu 22. 10. at 10:00
 const now = new Date("2026-10-22T08:00:00.000Z")
@@ -55,18 +55,10 @@ describe("attentionRows (PO-12, #536)", () => {
     ])
   })
 
-  it("an event within 48 h below its minimum says when and how many, with the share hint", () => {
-    expect(attentionRows([organized({ id: "e2", title: "Běh", ...short })], [], now)).toEqual([
-      {
-        kind: "event",
-        id: "e2",
-        title: "Běh",
-        reason: "zítra v 17:30, do minima chybí 2",
-        hint: "Pošli odkaz partě.",
-        // below the minimum without requests: the management in the detail (#557)
-        anchor: "sprava",
-      },
-    ])
+  it("an event within 48 h below its minimum gets the offer card, not a row (N26)", () => {
+    const event = organized({ id: "e2", title: "Běh", ...short })
+    expect(attentionRows([event], [], now)).toEqual([])
+    expect(eventsToShare([event], now)).toEqual([event])
   })
 
   // #556: the API's missingToMin (missingToMinimum) counts the people outside the app too
@@ -74,16 +66,12 @@ describe("attentionRows (PO-12, #536)", () => {
     const filled = organized({ approvedCount: 2, offAppCount: 2, missingToMin: 0 })
     expect(attentionRows([filled], [], now)).toEqual([])
 
-    const [still] = attentionRows(
-      [organized({ title: "Běh", approvedCount: 2, offAppCount: 1, missingToMin: 1 })],
-      [],
-      now,
-    )
-    expect(still).toMatchObject({ reason: "zítra v 17:30, do minima chybí 1" })
+    const still = organized({ title: "Běh", approvedCount: 2, offAppCount: 1, missingToMin: 1 })
+    expect(eventsToShare([still], now)).toEqual([still])
   })
 
   it("48 h is the edge: later, or already started, it isn't urgent for the minimum", () => {
-    const at = (startsAt: Date) => attentionRows([organized({ startsAt, ...short })], [], now)
+    const at = (startsAt: Date) => eventsToShare([organized({ startsAt, ...short })], now)
     expect(at(hours(48))).toHaveLength(1)
     expect(at(new Date(hours(48).getTime() + 60 * 1000))).toEqual([])
     expect(at(hours(49))).toEqual([])
@@ -91,7 +79,7 @@ describe("attentionRows (PO-12, #536)", () => {
     expect(at(hours(-1))).toEqual([])
   })
 
-  it("one row per event with both reasons; no share hint when the requests can fill it", () => {
+  it("one row per event with both reasons when the requests can fill it; else the card (N26)", () => {
     const [enough] = attentionRows(
       [organized({ title: "Deskovky", pendingRequests: 2, ...short })],
       [],
@@ -102,10 +90,13 @@ describe("attentionRows (PO-12, #536)", () => {
       // the requests come first: they are what the organizer decides
       anchor: "zadosti",
     })
-    expect(enough).not.toHaveProperty("hint")
 
-    const [notEnough] = attentionRows([organized({ pendingRequests: 1, ...short })], [], now)
-    expect(notEnough).toMatchObject({ hint: "Pošli odkaz partě." })
+    // its requests can't fill it: the row has the requests, the card the rest
+    const notEnough = organized({ pendingRequests: 1, ...short })
+    expect(attentionRows([notEnough], [], now)).toMatchObject([
+      { reason: "1 žádost čeká", anchor: "zadosti" },
+    ])
+    expect(eventsToShare([notEnough], now)).toEqual([notEnough])
   })
 
   it("leaves out cancelled events, full ones and those with the minimum reached", () => {

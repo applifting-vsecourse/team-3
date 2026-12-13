@@ -1,5 +1,6 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { AuthenticatedUserGuard } from '@/shared/auth/guards/authenticated-user.guard';
+import { OptionalUserGuard } from '@/shared/auth/guards/optional-user.guard';
 import { Config } from '@/shared/config/config.service';
 import { RateLimitModule } from '@/shared/rate-limit/rate-limit.module';
 import { DynamicModule, Module } from '@nestjs/common';
@@ -56,6 +57,8 @@ describe('NotificationModule', () => {
       organizerUserId: 'u1',
       _count: { participations: 1 },
     } as never);
+    // nobody saved it (#80)
+    prisma.savedEvent.findMany.mockResolvedValue([]);
     prisma.participation.findMany.mockResolvedValue([
       { user: { id: 'u2', name: 'Jana', email: 'jana@example.com' } },
     ] as never);
@@ -63,6 +66,8 @@ describe('NotificationModule', () => {
       imports: [
         withConfig({
           frontendUrl: 'https://hobbyhub.example',
+          backendUrl: 'https://hobbyhub.example',
+          betterAuthSecret: 'test-secret',
           emailFrom: 'HobbyHub <x@example.com>',
         }),
         // global in the app (AppModule), for the controller's rate limit
@@ -73,6 +78,8 @@ describe('NotificationModule', () => {
       .overrideProvider(PrismaService)
       .useValue(prisma)
       .overrideGuard(AuthenticatedUserGuard)
+      .useValue({ canActivate: () => true })
+      .overrideGuard(OptionalUserGuard)
       .useValue({ canActivate: () => true })
       .compile();
 

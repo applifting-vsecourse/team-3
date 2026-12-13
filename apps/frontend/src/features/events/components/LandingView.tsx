@@ -1,11 +1,15 @@
 import type { ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link, type LinkProps } from "@tanstack/react-router"
+import { RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { HomeSection } from "@/components/HomeSection/HomeSection"
+import { LegalLinks } from "@/components/LegalLinks/LegalLinks"
 import { BandButton } from "@/components/PageBand/BandButton"
 import { PageBand } from "@/components/PageBand/PageBand"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { LocalityState } from "@/hooks/useLocality"
 import { localitiesQueryOptions } from "@/lib/catalog/catalogQueryOptions"
@@ -33,7 +37,7 @@ import {
 } from "@/features/events/components/MissingOnePanel"
 import { NothingForYou } from "@/features/events/components/NothingForYou"
 import { PickedForYou, type QuickPick } from "@/features/events/components/PickedForYou"
-import { pickSearch, type Radius } from "@/features/events/lib/eventsSearch"
+import { pickSearch, type Okoli } from "@/features/events/lib/eventsSearch"
 import { areaPhrase, weekendLabel } from "@/features/events/lib/homeCopy"
 import { widenedOkoli } from "@/features/events/lib/widenedOkoli"
 
@@ -74,6 +78,11 @@ type LandingViewProps = {
    * partners feature's section, passed in by the route. It decides itself whether it is there.
    */
   partnersSection?: ReactNode
+  /**
+   * „Tvoje nejbližší akce“ (N42), signed in only, before „Pro tebe“: passed in by the route,
+   * it decides itself whether it is there.
+   */
+  nextEventsSection?: ReactNode
   /** For the dates in the sections' lines; now by default. */
   now?: Date
   /**
@@ -109,6 +118,7 @@ export function LandingView({
   localitySlug,
   renderGroups,
   partnersSection,
+  nextEventsSection,
   now = new Date(),
   localityControl,
 }: LandingViewProps) {
@@ -208,15 +218,39 @@ export function LandingView({
               now={now}
               renderGroups={renderGroups}
               partnersSection={partnersSection}
+              nextEventsSection={nextEventsSection}
             />
           ) : homeQuery.isError ? (
             isVisitor ? (
               <HowItWorks />
-            ) : null
+            ) : (
+              // signed in, the picks are the page: say they failed, with a retry, and keep
+              // „Tvoje nejbližší akce“ and „Parťáci v okolí“, which have their own queries
+              // (QA-A223), in the order of `Sections`
+              <>
+                {nextEventsSection}
+                <Alert variant="destructive">
+                  <AlertTitle>Akce pro tebe se nepodařilo načíst</AlertTitle>
+                  <AlertDescription className="flex items-center justify-between gap-3">
+                    <span>Zkontroluj připojení a zkus to znovu.</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void homeQuery.refetch()}
+                    >
+                      <RefreshCw className="size-4" />
+                      Zkusit znovu
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+                {partnersSection}
+              </>
+            )
           ) : (
             <SectionSkeleton />
           )}
           <NothingForYou />
+          <LegalLinks className="pt-4" />
         </div>
       </div>
     </main>
@@ -242,8 +276,10 @@ function Panel({ home, isSignedIn, localities, now }: SectionsContext & { isSign
   return (
     <EmptyMissingOnePanel
       hasOtherEvents={home.sections.some((section) => "events" in section)}
-      // the locality has nothing to join (isWidened): there may be events, just none to join
-      isNothingToJoin={home.isWidened}
+      // the locality has nothing to join (isWidened): there may be events, just none to join;
+      // all of Czechia isn't widened, its own events and full ones still count (QA-A224)
+      isNothingToJoin={home.isWidened || (home.locality === null && home.hasLocalityEvents)}
+      isWholeCountry={home.locality === null}
       isSignedIn={isSignedIn}
       eventsSearch={listSearch(home, localities)}
     />
@@ -257,8 +293,11 @@ function Sections({
   now,
   renderGroups,
   partnersSection,
+  nextEventsSection,
 }: SectionsContext &
-  Pick<LandingViewProps, "renderGroups" | "partnersSection"> & { isVisitor: boolean }) {
+  Pick<LandingViewProps, "renderGroups" | "partnersSection" | "nextEventsSection"> & {
+    isVisitor: boolean
+  }) {
   const copy = sectionCopy({ home, localities, now })
   const groups = home.sections.find(
     (section): section is HomeGroupsSection => section.key === "groups",
@@ -275,7 +314,10 @@ function Sections({
         description={description}
         more={{ label: "Zobrazit všechny", link: more }}
       >
-        <HomeEventGrid events={events} />
+        <HomeEventGrid
+          events={events}
+          hasSave
+        />
       </HomeSection>
     )
   }
@@ -300,6 +342,7 @@ function Sections({
         </>
       ) : (
         <>
+          {nextEventsSection}
           <PickedForYou picks={picks} />
           {partnersSection}
         </>
@@ -347,7 +390,7 @@ function listSearch(
   home: Home,
   localities: Locality[] | undefined,
   key?: HomeEventSectionKey,
-): { lokalita: string; okoli?: Radius } {
+): { lokalita: string; okoli?: Okoli } {
   if (home.isWidened && home.locality) {
     return { lokalita: home.locality.slug, okoli: widenedOkoli(home, key) }
   }

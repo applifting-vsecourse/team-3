@@ -3,7 +3,13 @@ export type ModeratedStatus = 'published' | 'cancelled' | 'hidden' | 'deleted';
 
 /** Why the superadmin can't deactivate or restore the event (#308). */
 export type ModerationRefusal =
-  'EVENT_CANCELLED' | 'EVENT_ALREADY_HIDDEN' | 'EVENT_NOT_HIDDEN';
+  | 'EVENT_CANCELLED'
+  | 'EVENT_ALREADY_HIDDEN'
+  | 'EVENT_NOT_HIDDEN'
+  | 'EVENT_GROUP_HIDDEN';
+
+/** The status of the event's group, null for an event without one. */
+export type ModeratedGroupStatus = 'active' | 'inactive' | 'hidden' | null;
 
 export type ModerationDecision =
   { ok: true } | { ok: false; refusal: ModerationRefusal };
@@ -22,11 +28,19 @@ export function decideHide(status: ModeratedStatus): ModerationDecision {
   return { ok: false, refusal: 'EVENT_CANCELLED' };
 }
 
-/** Restoring brings a deactivated event back as published (#308). */
-export function decideUnhide(status: ModeratedStatus): ModerationDecision {
-  return status === 'hidden'
-    ? { ok: true }
-    : { ok: false, refusal: 'EVENT_NOT_HIDDEN' };
+/**
+ * Restoring brings a deactivated event back as published (#308), but not
+ * while the superadmin has its group deactivated (#71, review #706): it would
+ * be public in a group nobody can open. Restoring the group brings it back.
+ */
+export function decideUnhide(
+  status: ModeratedStatus,
+  groupStatus: ModeratedGroupStatus = null,
+): ModerationDecision {
+  if (status !== 'hidden') return { ok: false, refusal: 'EVENT_NOT_HIDDEN' };
+  if (groupStatus === 'hidden')
+    return { ok: false, refusal: 'EVENT_GROUP_HIDDEN' };
+  return { ok: true };
 }
 
 /** The longest reason the history keeps (B-063, the same as cancelling). */

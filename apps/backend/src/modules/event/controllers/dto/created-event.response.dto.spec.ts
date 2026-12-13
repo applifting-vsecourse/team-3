@@ -49,7 +49,9 @@ const created: EventDetailView = {
   canManage: true,
   canEdit: true,
   canModerate: false,
+  hasNotifiedPast: false,
   hiddenReason: null,
+  hiddenWithGroup: false,
   saved: false,
 };
 

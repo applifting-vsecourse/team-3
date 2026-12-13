@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useState, type RefObject } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Flag, Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
@@ -39,7 +39,7 @@ import { REPORT_NOTE_MAX_LENGTH, useReport } from "@/features/reports/api/report
 export const REPORT_THANKS = "Díky, podíváme se na to. Nahlášený se nedozví, kdo to nahlásil."
 
 /** A second report while the first is open (#67): nothing new is written, nothing to thank for. */
-export const REPORT_ALREADY = "Už jsi to nahlásil(a), superadmin se tím zabývá."
+export const REPORT_ALREADY = "Nahlášení už máme, správce HobbyHubu se jím zabývá."
 
 const starsLabel = ({ stars, organizerStars }: NonNullable<ReportDialogProps["stars"]>) =>
   (organizerStars ?? null) === null
@@ -82,6 +82,17 @@ type ReportDialogProps = {
    */
   stars?: { stars: number; organizerStars?: number | null }
   className?: string
+  /**
+   * Opened from elsewhere, e.g. the friendship menu on a profile (N46): then it has no trigger of
+   * its own, the menu item is the way in.
+   */
+  isOpen?: boolean
+  onOpenChange?: (isOpen: boolean) => void
+  /**
+   * Opened from a menu, whose item is gone once the dialog closes: the focus goes back here, to
+   * the menu's button, not to <body> (review #429).
+   */
+  returnFocusTo?: RefObject<HTMLElement | null>
 }
 
 /**
@@ -89,7 +100,7 @@ type ReportDialogProps = {
  * profile or a group's page, or beside a rating's comment, then one dialog for all of them with the reason (Spam nebo podvod / Nevhodný obsah / Nebezpečné chování / Něco
  * jiného), an optional note and „Odeslat“. Once sent, the dialog says thanks and that the
  * reported won't learn who it was; a second report of the same target while the first is open
- * says the superadmin is on it already (#67).
+ * says the HobbyHub admin is on it already (#67).
  */
 export function ReportDialog({
   targetType,
@@ -100,9 +111,18 @@ export function ReportDialog({
   quote,
   stars,
   className,
+  isOpen: isOpenFromOutside,
+  onOpenChange,
+  returnFocusTo,
 }: ReportDialogProps) {
   const id = useId()
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOwnOpen, setIsOwnOpen] = useState(false)
+  const isControlled = isOpenFromOutside !== undefined
+  const isOpen = isOpenFromOutside ?? isOwnOpen
+  const setIsOpen = (isNowOpen: boolean) => {
+    setIsOwnOpen(isNowOpen)
+    onOpenChange?.(isNowOpen)
+  }
   /** What the dialog says once sent: thanks, or that it was reported already (#67). */
   const [sent, setSent] = useState<"new" | "already" | null>(null)
   const report = useReport()
@@ -124,18 +144,29 @@ export function ReportDialog({
         }
       }}
     >
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          aria-label={triggerName}
-          // quiet, but a 40 px target on a phone (DESIGN.md › Accessibility)
-          className={cn("h-10 self-start px-2 text-muted-foreground", className)}
-        >
-          <Flag />
-          {label}
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
+      {isControlled ? null : (
+        <DialogTrigger asChild>
+          <Button
+            variant="ghost"
+            aria-label={triggerName}
+            // quiet, but a 40 px target on a phone (DESIGN.md › Accessibility)
+            className={cn("h-10 self-start px-2 text-muted-foreground", className)}
+          >
+            <Flag />
+            {label}
+          </Button>
+        </DialogTrigger>
+      )}
+      <DialogContent
+        onCloseAutoFocus={
+          returnFocusTo
+            ? (event) => {
+                event.preventDefault()
+                returnFocusTo.current?.focus()
+              }
+            : undefined
+        }
+      >
         {sent ? (
           <>
             <DialogHeader>

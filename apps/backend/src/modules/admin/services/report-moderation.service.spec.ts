@@ -1,38 +1,28 @@
 import { ReportModerationRepository } from '@/modules/admin/repositories/report-moderation.repository';
-import { ConflictException, NotFoundException } from '@nestjs/common';
-import { mock, MockProxy } from 'jest-mock-extended';
+import { mock } from 'jest-mock-extended';
 import { ReportModerationService } from './report-moderation.service';
 
-const now = new Date('2026-11-29T20:00:00.000Z');
+const now = new Date('2026-12-06T10:00:00.000Z');
 
-describe('ReportModerationService (#542)', () => {
-  let repository: MockProxy<ReportModerationRepository>;
-  let service: ReportModerationService;
+describe('ReportModerationService (#71)', () => {
+  it('dismisses the targets’ open reports with why and says how many', async () => {
+    const repository = mock<ReportModerationRepository>();
+    repository.dismiss.mockResolvedValue(3);
+    const targets = [{ targetType: 'event' as const, targetId: 'e1' }];
 
-  beforeEach(() => {
-    repository = mock<ReportModerationRepository>();
-    service = new ReportModerationService(repository);
-  });
-
-  it('resolves as the signed-in admin', async () => {
-    repository.resolve.mockResolvedValue('resolved');
-
-    await service.resolve('r1', 'admin', now);
-
-    expect(repository.resolve).toHaveBeenCalledWith('r1', 'admin', now);
-  });
-
-  it('an unknown report is 404, one resolved already 409 REPORT_NOT_OPEN', async () => {
-    repository.resolve.mockResolvedValueOnce(null);
-    await expect(service.resolve('nope', 'admin', now)).rejects.toBeInstanceOf(
-      NotFoundException,
+    await expect(
+      new ReportModerationService(repository).dismiss(
+        targets,
+        'Nic urážlivého',
+        'admin1',
+        now,
+      ),
+    ).resolves.toEqual({ dismissed: 3 });
+    expect(repository.dismiss).toHaveBeenCalledWith(
+      targets,
+      'Nic urážlivého',
+      'admin1',
+      now,
     );
-
-    repository.resolve.mockResolvedValueOnce('not-open');
-    const refusal = service.resolve('r1', 'admin', now);
-    await expect(refusal).rejects.toBeInstanceOf(ConflictException);
-    await expect(refusal).rejects.toMatchObject({
-      response: { code: 'REPORT_NOT_OPEN' },
-    });
   });
 });

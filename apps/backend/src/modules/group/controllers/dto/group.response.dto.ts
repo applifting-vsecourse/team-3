@@ -7,7 +7,7 @@ import {
 } from '@/modules/group/domain/group';
 import { PersonResponseDto } from '@/modules/person/controllers/dto/person.response.dto';
 import { toPerson } from '@/modules/person/domain/person-name';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 class GroupCategoryDto {
   @ApiProperty()
@@ -125,11 +125,17 @@ export class GroupDetailResponseDto extends GroupResponseDto {
   @ApiProperty({ type: String, nullable: true })
   description!: string | null;
 
-  @ApiProperty({ enum: ['active', 'inactive'] })
-  status!: 'active' | 'inactive';
+  @ApiProperty({ enum: ['active', 'inactive', 'hidden'] })
+  status!: 'active' | 'inactive' | 'hidden';
 
   @ApiProperty({ type: [GroupAdminDto] })
   admins!: GroupAdminDto[];
+
+  @ApiPropertyOptional({
+    description:
+      'When it was last saved; the edit form sends it back (QA-A434)',
+  })
+  updatedAt?: Date;
 
   /**
    * Inherited from the card, it would answer a group page without its admins: the page goes
@@ -152,6 +158,7 @@ export class GroupDetailResponseDto extends GroupResponseDto {
       status: group.status,
       // only who they are and where their profile is, whatever the domain carries
       admins: group.admins.map((admin) => toPerson(admin, close)),
+      updatedAt: group.updatedAt,
     };
   }
 }

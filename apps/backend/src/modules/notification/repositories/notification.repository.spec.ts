@@ -81,6 +81,83 @@ describe('NotificationRepository', () => {
     });
   });
 
+  describe('findSaverIds (#80)', () => {
+    const repository = (
+      event: Record<string, unknown> | null,
+    ): {
+      prisma: ReturnType<typeof mockDeep<PrismaService>>;
+      repo: NotificationRepository;
+    } => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findUnique.mockResolvedValue(event as never);
+      prisma.savedEvent.findMany.mockResolvedValue([{ userId: 'u5' }] as never);
+      return { prisma, repo: new NotificationRepository(prisma) };
+    };
+
+    it('a public event: everyone who saved it but the author, never a blocked or deleted one', async () => {
+      const { prisma, repo } = repository({
+        visibility: 'public',
+        organizerUserId: 'u1',
+        groupId: null,
+      });
+
+      await expect(repo.findSaverIds('e1', 'u1')).resolves.toEqual(['u5']);
+
+      expect(prisma.savedEvent.findMany).toHaveBeenCalledWith({
+        where: {
+          eventId: 'e1',
+          userId: { not: 'u1' },
+          user: { blockedAt: null, deletedAt: null },
+        },
+        select: { userId: true },
+        orderBy: { createdAt: 'asc' },
+      });
+    });
+
+    it('a members-only group event: only the organizer and active members, nobody the group blocked', async () => {
+      const { prisma, repo } = repository({
+        visibility: 'members',
+        organizerUserId: 'u1',
+        groupId: 'g1',
+      });
+
+      await repo.findSaverIds('e1', 'u3');
+
+      expect(prisma.savedEvent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            eventId: 'e1',
+            userId: { not: 'u3' },
+            user: {
+              blockedAt: null,
+              deletedAt: null,
+              groupMemberships: {
+                none: { groupId: 'g1', status: 'blocked' },
+              },
+            },
+            OR: [
+              { userId: 'u1' },
+              {
+                user: {
+                  groupMemberships: {
+                    some: { groupId: 'g1', status: 'active' },
+                  },
+                },
+              },
+            ],
+          },
+        }),
+      );
+    });
+
+    it('an event that is gone: nobody, nothing asked', async () => {
+      const { prisma, repo } = repository(null);
+
+      await expect(repo.findSaverIds('e1', 'u1')).resolves.toEqual([]);
+      expect(prisma.savedEvent.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('hasUndecidedInAppSince (QA-A207)', () => {
     const key = {
       type: 'request_received' as const,
@@ -239,6 +316,78 @@ describe('NotificationRepository', () => {
           },
         }),
       );
+    });
+  });
+
+  describe('findPastParticipants (QA-A062)', () => {
+    const jana = { id: 'u2', name: 'Jana', email: 'jana@example.com' };
+
+    it('who went to the past event, not the new one’s organizer, nor who is already in or waiting', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findUnique.mockResolvedValue({
+        organizerUserId: 'u1',
+        groupId: null,
+        visibility: 'public',
+      } as never);
+      prisma.participation.findMany.mockResolvedValue([
+        { user: jana },
+      ] as never);
+
+      await expect(
+        new NotificationRepository(prisma).findPastParticipants('e0', 'e1'),
+      ).resolves.toEqual([jana]);
+      expect(prisma.participation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            eventId: 'e0',
+            status: 'approved',
+            userId: { not: 'u1' },
+            user: {
+              ...deliverable,
+              participations: { none: { eventId: 'e1' } },
+              waitlists: { none: { eventId: 'e1' } },
+            },
+          },
+        }),
+      );
+    });
+
+    it.each([
+      ['members', { some: { groupId: 'g1', status: 'active' } }],
+      ['public', { none: { groupId: 'g1', status: 'blocked' } }],
+    ])(
+      'a group’s %s event: only who may see it',
+      async (visibility, groupMemberships) => {
+        const prisma = mockDeep<PrismaService>();
+        prisma.event.findUnique.mockResolvedValue({
+          organizerUserId: 'u1',
+          groupId: 'g1',
+          visibility,
+        } as never);
+        prisma.participation.findMany.mockResolvedValue([]);
+
+        await new NotificationRepository(prisma).findPastParticipants(
+          'e0',
+          'e1',
+        );
+        expect(prisma.participation.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              user: expect.objectContaining({ groupMemberships }),
+            }),
+          }),
+        );
+      },
+    );
+
+    it('nobody for a new event that is gone', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findUnique.mockResolvedValue(null);
+
+      await expect(
+        new NotificationRepository(prisma).findPastParticipants('e0', 'e1'),
+      ).resolves.toEqual([]);
+      expect(prisma.participation.findMany).not.toHaveBeenCalled();
     });
   });
 

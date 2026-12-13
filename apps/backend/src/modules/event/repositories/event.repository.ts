@@ -20,6 +20,10 @@ import {
   MessageRefusal,
 } from '@/modules/event/domain/event-message';
 import {
+  eventNotOverWhere,
+  eventOverWhere,
+} from '@/modules/event/domain/event-over';
+import {
   UpdateDecision,
   UpdateRefusal,
   UpdateState,
@@ -48,11 +52,6 @@ import {
   WaitlistDecision,
   waitlistToldBefore,
 } from '@/modules/event/domain/waitlist';
-import { NewImage } from '@/modules/image/domain/uploaded-image';
-import {
-  createImage,
-  deleteImage,
-} from '@/modules/image/repositories/image.repository';
 import {
   refundEventPromotions,
   refundEventToppings,
@@ -66,6 +65,8 @@ import {
   SUPERADMIN_ACCOUNT_SELECT,
 } from '@/shared/auth/domain/superadmin';
 import { Config } from '@/shared/config/config.service';
+import { createImage, deleteImage } from '@/shared/image/image-records';
+import { NewImage } from '@/shared/image/uploaded-image';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import { notBlockedInGroupWhere } from './blocked-group-where';
@@ -204,6 +205,7 @@ export const toPublicEvent = (
   isPromoted: premiumEnabled && isPromotedAt(event, now),
   imageKey: event.imageKey,
   membersOnly: event.visibility === 'members',
+  isPrivate: event.visibility === 'private',
 });
 
 /**
@@ -248,12 +250,15 @@ export class EventRepository {
         { startsAt: after.startsAt, id: { [next]: after.id } },
       ],
     };
-    // A later page of a promoting list: the topped ones have a query of their own, so this one
-    // leaves them out, or those shown on the first page would come again. Behind a topped event
-    // every other one still follows.
+    // A later page behind the topped ones: every event in its place, a topped one too, as an
+    // ordinary one (QA-A080) — one topped between two pages would otherwise be on none. One the
+    // first page showed on top comes again here; the list keeps it once (`useEvents`).
+    const isPastPromoted = Boolean(after && !after.isPromoted);
+    // A page still among the topped ones: they have a query of their own, so this one leaves
+    // them out and starts the ordinary ones from the beginning.
     const rest: Prisma.EventWhereInput[] = !later
       ? []
-      : !isPromoting
+      : !isPromoting || isPastPromoted
         ? [later]
         : [
             {
@@ -262,7 +267,6 @@ export class EventRepository {
                 { promotedUntil: { lte: query.now } },
               ],
             },
-            ...(after!.isPromoted ? [] : [later]),
           ];
     const [events, promoted] = await Promise.all([
       this.prisma.event.findMany({
@@ -274,7 +278,7 @@ export class EventRepository {
       }),
       // topped events go first (#69), also those the limit would cut off; only in a list with a
       // place, never in Proběhlé
-      !isPromoting || (after && !after.isPromoted)
+      !isPromoting || isPastPromoted
         ? []
         : this.prisma.event.findMany({
             where: {
@@ -289,8 +293,12 @@ export class EventRepository {
             take: query.limit,
           }),
     ]);
-    const toEvent = (event: PublicEventRow): PublicEvent =>
-      toPublicEvent(event, query.now, this.config.premiumEnabled);
+    const toEvent = (event: PublicEventRow): PublicEvent => {
+      const shown = toPublicEvent(event, query.now, this.config.premiumEnabled);
+      return isPromoting && isPastPromoted
+        ? { ...shown, isPromoted: false }
+        : shown;
+    };
     return withPromoted(
       events.map(toEvent),
       promoted.map(toEvent),
@@ -375,41 +383,70 @@ export class EventRepository {
     limit: number;
   }): Promise<MyEvent[]> {
     const { tab, userId, now } = query;
-    const events = await this.prisma.event.findMany({
-      // a group that blocked me shows me none of its events (#63), my history
-      // and bookmarks included: their detail is 404 for me
-      where: {
-        AND: [
-          buildMyEventsWhere(tab, userId, now),
-          notBlockedInGroupWhere(userId),
-        ],
-      },
-      include: {
-        ...publicEventInclude,
-        participations: {
-          where:
-            tab === 'organizing'
-              ? { OR: [{ userId }, { status: 'pending' }] }
-              : { userId },
-          select: { userId: true, status: true },
-        },
-        // Přihlášen only: whether I wait for a place (PO-08, #547)
-        waitlist: tab === 'attending' && {
-          where: { userId },
-          select: { userId: true },
-        },
-        // Proběhlé only (#367): my own rating, a deleted one too – it can't be given again
-        ratings: tab === 'past' && {
-          where: { userId },
-          select: { eventStars: true, deletedAt: true },
-        },
-      },
-      orderBy:
-        tab === 'past'
-          ? [{ startsAt: 'desc' }, { id: 'desc' }]
-          : [{ startsAt: 'asc' }, { id: 'asc' }],
-      take: query.limit,
+    // a group that blocked me shows me none of its events (#63), my history
+    // and bookmarks included: their detail is 404 for me
+    const where = (when: Prisma.EventWhereInput): Prisma.EventWhereInput => ({
+      AND: [
+        buildMyEventsWhere(tab, userId, now),
+        notBlockedInGroupWhere(userId),
+        when,
+      ],
     });
+    const orderBy = (
+      order: Prisma.SortOrder,
+    ): Prisma.EventOrderByWithRelationInput[] => [
+      { startsAt: order },
+      { id: order },
+    ];
+    const include = {
+      ...publicEventInclude,
+      participations: {
+        where:
+          tab === 'organizing'
+            ? { OR: [{ userId }, { status: 'pending' as const }] }
+            : { userId },
+        select: { userId: true, status: true },
+      },
+      // Přihlášen only: whether I wait for a place (PO-08, #547)
+      waitlist: tab === 'attending' && {
+        where: { userId },
+        select: { userId: true },
+      },
+      // Proběhlé only (#367): my own rating, a deleted one too – it can't be given again
+      ratings: tab === 'past' && {
+        where: { userId },
+        select: { eventStars: true, deletedAt: true },
+      },
+    } satisfies Prisma.EventInclude;
+    const take = query.limit;
+    // Uložené (#80): what is still ahead the soonest first, then what is over or cancelled the
+    // latest first – a cancelled one still to come too, or it would come first in its section
+    const events =
+      tab === 'saved'
+        ? [
+            ...(await this.prisma.event.findMany({
+              where: where({
+                AND: [eventNotOverWhere(now), { status: 'published' }],
+              }),
+              include,
+              orderBy: orderBy('asc'),
+              take,
+            })),
+            ...(await this.prisma.event.findMany({
+              where: where({
+                OR: [eventOverWhere(now), { status: 'cancelled' }],
+              }),
+              include,
+              orderBy: orderBy('desc'),
+              take,
+            })),
+          ].slice(0, take)
+        : await this.prisma.event.findMany({
+            where: where({}),
+            include,
+            orderBy: orderBy(tab === 'past' ? 'desc' : 'asc'),
+            take,
+          });
     return events.map((event) => {
       const mine = event.participations.find(
         (participation) => participation.userId === userId,
@@ -458,6 +495,18 @@ export class EventRepository {
     }));
   }
 
+  /** How many upcoming members-only events the group has, for someone outside it (QA-A469). */
+  async countMembersOnlyUpcoming(groupId: string, now: Date): Promise<number> {
+    return this.prisma.event.count({
+      where: {
+        AND: [
+          { groupId, status: 'published', visibility: 'members' },
+          eventNotOverWhere(now),
+        ],
+      },
+    });
+  }
+
   /**
    * Any event by id, whatever its status and visibility; who may see it is
    * the service's call.
@@ -479,6 +528,7 @@ export class EventRepository {
       priceCzk: event.priceCzk,
       level: event.level,
       whatToBring: event.whatToBring,
+      updatedAt: event.updatedAt,
     };
   }
 
@@ -535,7 +585,7 @@ export class EventRepository {
     userId: string,
   ): Promise<{
     activityId: string;
-    status: 'active' | 'inactive';
+    status: 'active' | 'inactive' | 'hidden';
     role: 'admin' | 'member' | null;
   } | null> {
     const group = await this.prisma.group.findUnique({
@@ -666,6 +716,27 @@ export class EventRepository {
    * Why the superadmin deactivated the event (#308, review #380): the reason
    * of its latest deactivation that is not reverted; null without one.
    */
+  /** Whether the people of this past event already heard of a next one (QA-A062, review #735). */
+  async hasNotifiedPast(eventId: string): Promise<boolean> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { pastNotifiedAt: true },
+    });
+    return Boolean(event?.pastNotifiedAt);
+  }
+
+  /**
+   * Marks that the people of this past event hear of a next one; false when that already
+   * happened, so two events at once never both send it (QA-A062, review #735).
+   */
+  async claimPastNotify(eventId: string, now: Date): Promise<boolean> {
+    const { count } = await this.prisma.event.updateMany({
+      where: { id: eventId, pastNotifiedAt: null },
+      data: { pastNotifiedAt: now },
+    });
+    return count === 1;
+  }
+
   async findHideReason(eventId: string): Promise<string | null> {
     const action = await this.prisma.moderationAction.findFirst({
       where: {
@@ -698,6 +769,18 @@ export class EventRepository {
       data: [{ userId, eventId }],
       skipDuplicates: true,
     });
+  }
+
+  /**
+   * The ids of every event the user saved (#80): the cards light their bookmark from them, so
+   * no list has to carry it. Ids only – what the user may still open the lists decide.
+   */
+  async findSavedEventIds(userId: string): Promise<string[]> {
+    const rows = await this.prisma.savedEvent.findMany({
+      where: { userId },
+      select: { eventId: true },
+    });
+    return rows.map(({ eventId }) => eventId);
   }
 
   /** Forgets the saved event; one that wasn't saved is fine too (DELETE, #546). */
@@ -987,6 +1070,7 @@ export class EventRepository {
           minParticipants: true,
           maxParticipants: true,
           offAppCount: true,
+          updatedAt: true,
         },
       });
       if (!event) return null;

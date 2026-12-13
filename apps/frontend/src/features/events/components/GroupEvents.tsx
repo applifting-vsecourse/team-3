@@ -8,6 +8,7 @@ import { wasHeld } from "@/lib/occupancy"
 
 import type { GroupEvent } from "@/features/events/api/eventSchemas"
 import { groupEventsQueryOptions } from "@/features/events/api/eventsQueryOptions"
+import { CardSave } from "@/features/events/components/CardSave"
 import { EventCard } from "@/features/events/components/EventCard"
 import { EventCardSkeleton } from "@/features/events/components/EventList"
 import { isEventInProgress, pastEventFacts } from "@/features/events/lib/formatEvent"
@@ -60,7 +61,12 @@ export function GroupEvents({
       <EventsSection
         title="Nadcházející akce skupiny"
         events={events?.upcoming}
-        empty="Skupina zatím nemá naplánovanou žádnou akci."
+        // members-only events are there, just not for this viewer: never „nothing planned“ (QA-A469)
+        empty={
+          events?.membersOnlyUpcoming
+            ? `Skupina má ${membersOnlyLabel(events.membersOnlyUpcoming)} jen pro členy. Uvidíš je, až budeš členem.`
+            : "Skupina zatím nemá naplánovanou žádnou akci."
+        }
         now={now}
       />
       {/* nothing yet is no news: the section shows once there is history */}
@@ -110,19 +116,24 @@ function EventsSection({
         <ul className="flex flex-col gap-3">
           {events.map((event) => (
             <li key={event.id}>
-              <EventCard
-                event={event}
-                titleAs="h3"
-                status={
-                  isPast
-                    ? { kind: wasHeld(event) ? "past" : "not-held" }
-                    : // still upcoming until it's over (#272): one going on now says so
-                      isEventInProgress(event, now)
-                      ? { kind: "in-progress" }
-                      : undefined
-                }
-                rowTail={isPast ? pastEventFacts(event) : undefined}
-              />
+              <CardSave event={event}>
+                {(save) => (
+                  <EventCard
+                    event={event}
+                    titleAs="h3"
+                    save={save}
+                    status={
+                      isPast
+                        ? { kind: wasHeld(event) ? "past" : "not-held" }
+                        : // still upcoming until it's over (#272): one going on now says so
+                          isEventInProgress(event, now)
+                          ? { kind: "in-progress" }
+                          : undefined
+                    }
+                    rowTail={isPast ? pastEventFacts(event) : undefined}
+                  />
+                )}
+              </CardSave>
             </li>
           ))}
         </ul>
@@ -130,3 +141,7 @@ function EventsSection({
     </section>
   )
 }
+
+/** „1 akci“, „3 akce“, „5 akcí“ (after „Skupina má“). */
+const membersOnlyLabel = (count: number): string =>
+  count === 1 ? "1 akci" : count >= 2 && count <= 4 ? `${count} akce` : `${count} akcí`

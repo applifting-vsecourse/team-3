@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type PointerEvent,
+  type ReactNode,
 } from "react"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Undo2, UserPlus, X } from "lucide-react"
@@ -109,6 +110,7 @@ export function PartnerDeck({
   onFriendsChanged,
   onVisibilityChanged,
   onMatch,
+  plusUpsell,
 }: {
   viewerId: string
   viewerName: string
@@ -121,6 +123,8 @@ export function PartnerDeck({
   onVisibilityChanged?: () => Promise<unknown>
   /** A match, for the page's „Nové shody“. */
   onMatch?: (partner: Partner) => void
+  /** At today's limit on Free: the HobbyHub Plus dialog's trigger, from the route (PO 7. 12.). */
+  plusUpsell?: ReactNode
 }) {
   const query = useInfiniteQuery(partnerDeckQueryOptions(viewerId, radiusKm))
   const [state, dispatch] = useReducer(moveDeck, undefined, emptyDeck)
@@ -620,6 +624,8 @@ export function PartnerDeck({
             <DailyLimitReached
               id={`${headingId}-limit`}
               plan={firstPage?.limit.plan ?? "free"}
+              perDay={firstPage?.limit.perDay}
+              upsell={plusUpsell}
             />
           ) : requestsLeftLabel(left) ? (
             <p className="text-caption text-muted-foreground">{requestsLeftLabel(left)}</p>

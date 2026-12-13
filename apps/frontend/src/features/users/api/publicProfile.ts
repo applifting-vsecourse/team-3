@@ -114,6 +114,8 @@ export const publicProfileSchema = personSchema.extend({
    */
   mutualFriendsCount: z.number().int().nullable(),
   sharedEventsCount: z.number().int().nullable(),
+  /** „Pořádá“ (QA-A013), for everyone: the nearest upcoming public events they organize. */
+  organizingEvents: z.array(upcomingEventSchema),
 })
 export type PublicProfile = z.infer<typeof publicProfileSchema>
 export type PublicSummary = PublicProfile["participantSummary"]

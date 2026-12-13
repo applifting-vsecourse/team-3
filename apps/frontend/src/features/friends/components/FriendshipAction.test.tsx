@@ -16,7 +16,11 @@ const { api, toast } = vi.hoisted(() => ({
 vi.mock("@/lib/api-client", () => ({ api }))
 vi.mock("sonner", () => ({ toast }))
 
-const show = (state: FriendshipState | null, onChanged = vi.fn().mockResolvedValue(undefined)) =>
+const show = (
+  state: FriendshipState | null,
+  onChanged = vi.fn().mockResolvedValue(undefined),
+  onReport?: () => void,
+) =>
   renderWithRouter(
     <QueryClientProvider client={new QueryClient()}>
       <FriendshipAction
@@ -25,11 +29,12 @@ const show = (state: FriendshipState | null, onChanged = vi.fn().mockResolvedVal
         state={state}
         signInFrom="/uzivatele/petra"
         onChanged={onChanged}
+        onReport={onReport}
       />
     </QueryClientProvider>,
   )
 
-describe("FriendshipAction (Figma B-07 · Stavy tlačítka přátelství, #307)", () => {
+describe("FriendshipAction: an icon beside the name (N46, #596 › Přátelé, Figma B-07 · Stavy)", () => {
   beforeEach(() => vi.clearAllMocks())
 
   it("a visitor signs in first and comes back to the profile", async () => {
@@ -41,14 +46,22 @@ describe("FriendshipAction (Figma B-07 · Stavy tlačítka přátelství, #307)"
     )
   })
 
-  it("no friend: „Přidat do přátel“ sends a request and refreshes the profile", async () => {
+  it("no friend: the icon sends a request at once, the toast says what follows", async () => {
     api.post.mockReturnValue(answer("outgoing"))
     const onChanged = vi.fn().mockResolvedValue(undefined)
-    await show("none", onChanged)
+    await show("none", onChanged, vi.fn())
 
-    await userEvent.click(screen.getByRole("button", { name: "Přidat do přátel" }))
+    const icon = screen.getByRole("button", { name: "Přidat do přátel" })
+    // an icon, no menu of one item: reporting stays at the profile's bottom then
+    expect(icon).not.toHaveAttribute("aria-haspopup")
+    expect(icon).toHaveTextContent("")
+    await userEvent.click(icon)
 
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Žádost odeslána."))
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Žádost odeslána. Až ji přijme, uvidíš, kam chodí.",
+      ),
+    )
     expect(api.post).toHaveBeenCalledWith("friends/petra")
     expect(onChanged).toHaveBeenCalled()
   })
@@ -64,13 +77,29 @@ describe("FriendshipAction (Figma B-07 · Stavy tlačítka přátelství, #307)"
     )
   })
 
-  it("my request waits: says so and can be cancelled", async () => {
+  it("my request waits: the menu says so, cancels it and reports", async () => {
+    api.delete.mockReturnValue(answer("none"))
+    const onReport = vi.fn()
+    await show("outgoing", undefined, onReport)
+
+    expect(screen.queryByRole("button", { name: "Přidat do přátel" })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Žádost odeslána – možnosti" }))
+    expect(screen.getByText("Žádost odeslána")).toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: "Nahlásit uživatele" })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("menuitem", { name: "Zrušit žádost" }))
+
+    await waitFor(() =>
+      expect(api.delete).toHaveBeenCalledWith("friends/petra", {
+        searchParams: { intent: "cancel" },
+      }),
+    )
+    expect(toast.success).toHaveBeenCalledWith("Žádost je zrušená.")
+  })
+
+  it("only one thing to do (no reporting, e.g. a superadmin): the icon does it, no menu", async () => {
     api.delete.mockReturnValue(answer("none"))
     await show("outgoing")
 
-    expect(screen.getByText("Žádost odeslána")).toBeInTheDocument()
-    expect(screen.getByText("Až ji přijme, uvidíš, kam chodí.")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Přidat do přátel" })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Zrušit žádost" }))
 
     await waitFor(() =>
@@ -78,22 +107,26 @@ describe("FriendshipAction (Figma B-07 · Stavy tlačítka přátelství, #307)"
         searchParams: { intent: "cancel" },
       }),
     )
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument()
   })
 
-  it("their request waits: accept or quietly reject, no „Přidat do přátel“", async () => {
+  it("their request waits: accept or quietly reject in the menu, no „Přidat do přátel“", async () => {
     api.post.mockReturnValue(answer("friends"))
     api.patch.mockReturnValue(answer("none"))
     await show("incoming")
 
+    const icon = screen.getByRole("button", { name: "Žádost o přátelství – možnosti" })
+    await userEvent.click(icon)
     expect(screen.getByText("Posílá ti žádost o přátelství")).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Přidat do přátel" })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole("button", { name: "Odmítnout" }))
+    expect(screen.queryByRole("menuitem", { name: "Přidat do přátel" })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("menuitem", { name: "Odmítnout" }))
     await waitFor(() =>
       expect(api.patch).toHaveBeenCalledWith("friends/petra", { json: { status: "rejected" } }),
     )
     expect(toast.success).toHaveBeenCalledWith("Žádost odmítnuta.")
 
-    await userEvent.click(screen.getByRole("button", { name: "Přijmout žádost" }))
+    await userEvent.click(icon)
+    await userEvent.click(screen.getByRole("menuitem", { name: "Přijmout žádost" }))
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("friends/petra", {
         searchParams: { intent: "accept" },
@@ -101,14 +134,15 @@ describe("FriendshipAction (Figma B-07 · Stavy tlačítka přátelství, #307)"
     )
   })
 
-  it("friends: removing asks first (B-07h), „Zpět“ keeps the friend", async () => {
+  it("friends: „Jste přátelé“ over the menu, removing asks first (B-07h), „Zpět“ keeps the friend", async () => {
     api.delete.mockReturnValue(answer("none"))
-    await show("friends")
+    const onReport = vi.fn()
+    await show("friends", undefined, onReport)
 
-    // PO 26. 11.: one quiet button with the state; removing is in its menu
-    expect(screen.queryByText("Jste přátelé")).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Odebrat z přátel" })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole("button", { name: "Přátelé" }))
+    const icon = screen.getByRole("button", { name: "Přátelé – možnosti" })
+    expect(icon).not.toHaveTextContent("Přátelé")
+    await userEvent.click(icon)
+    expect(screen.getByText("Jste přátelé")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("menuitem", { name: "Odebrat z přátel" }))
     const dialog = screen.getByRole("dialog", { name: "Odebrat z přátel?" })
     expect(
@@ -117,11 +151,15 @@ describe("FriendshipAction (Figma B-07 · Stavy tlačítka přátelství, #307)"
       ),
     ).toBeInTheDocument()
     await userEvent.click(within(dialog).getByRole("button", { name: "Zpět" }))
-    // back on the button the menu came from, not lost on <body> (review #429)
-    await waitFor(() => expect(screen.getByRole("button", { name: "Přátelé" })).toHaveFocus())
+    // back on the icon the menu came from, not lost on <body> (review #429)
+    await waitFor(() => expect(icon).toHaveFocus())
     expect(api.delete).not.toHaveBeenCalled()
 
-    await userEvent.click(screen.getByRole("button", { name: "Přátelé" }))
+    await userEvent.click(icon)
+    await userEvent.click(screen.getByRole("menuitem", { name: "Nahlásit uživatele" }))
+    expect(onReport).toHaveBeenCalledOnce()
+
+    await userEvent.click(icon)
     await userEvent.click(screen.getByRole("menuitem", { name: "Odebrat z přátel" }))
     await userEvent.click(
       within(screen.getByRole("dialog")).getByRole("button", { name: "Odebrat" }),

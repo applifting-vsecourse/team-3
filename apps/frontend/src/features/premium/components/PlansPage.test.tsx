@@ -11,7 +11,7 @@ const { api } = vi.hoisted(() => ({ api: { get: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))
 
 const plans = {
-  prices: { plus: 99, topping: 49, promotion: 99 },
+  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,
@@ -46,6 +46,13 @@ const renderPage = (viewerId: string | null = null) =>
   )
 
 describe("PlansPage (#354)", () => {
+  it("the title names the product, the pitch goes under it (PO 7. 12., Figma T-01)", async () => {
+    await renderPage()
+
+    expect(screen.getByRole("heading", { level: 1, name: "HobbyHub Plus" })).toBeInTheDocument()
+    expect(screen.getByText("Doplň lidi dřív, než musíš akci zrušit.")).toBeVisible()
+  })
+
   it("Free and Plus side by side, row by feature, with the API's numbers", async () => {
     await renderPage()
 
@@ -80,10 +87,26 @@ describe("PlansPage (#354)", () => {
     const questions = await screen.findByRole("region", { name: "Časté otázky" })
     expect(within(questions).getByText("Co topování udělá?")).toBeVisible()
     expect(within(questions).getByText(/^Akce bude 3 dny první/)).toBeVisible()
-    expect(within(questions).getByText(/^Prvního dne každého měsíce na 3/)).toBeVisible()
     expect(
-      within(questions).getByText(/měsíc se přidá až za konec toho, který ti běží/),
+      within(questions).getByText(/^Prvního dne každého měsíce.*topování na 3, promování na 1\./),
     ).toBeVisible()
+    expect(
+      within(questions).getByText(/nové období se přidá až za konec toho, které ti běží/),
+    ).toBeVisible()
+  })
+
+  it("monthly or yearly Plus: the year's price, its saving and its own payment (#354)", async () => {
+    await renderPage()
+
+    const price = await screen.findByRole("row", { name: /Cena/ })
+    expect(within(price).getByText("99 Kč měsíčně nebo 990 Kč ročně")).toBeVisible()
+    expect(screen.getByRole("radio", { name: "Měsíčně" })).toHaveAttribute("aria-checked", "true")
+    expect(screen.getByText("Ročně máš 2 měsíce zdarma.")).toBeVisible()
+
+    await userEvent.click(screen.getByRole("radio", { name: "Ročně · 990\u00a0Kč" }))
+    expect(
+      screen.getByRole("link", { name: "Pořídit Plus na rok za 990\u00a0Kč" }),
+    ).toHaveAttribute("href", "/platba?produkt=plus-rocne")
   })
 
   it("with Plus running: until when, and a month more", async () => {

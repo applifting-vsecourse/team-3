@@ -45,11 +45,13 @@ export const groupsSchema = z.array(groupSchema)
 
 export const groupDetailSchema = groupSchema.extend({
   description: z.string().nullable(),
-  status: z.enum(["active", "inactive"]),
+  status: z.enum(["active", "inactive", "hidden"]),
   // #346: the nickname, the full name only for whom the admin is close to
   admins: z.array(personSchema),
   /** The signed-in viewer's own membership; null for a visitor or a non-member. */
   viewerMembership: membershipSchema.nullable(),
+  /** When it was last saved; the edit form sends it back (QA-A434). */
+  updatedAt: z.coerce.date().optional(),
 })
 
 const memberEntrySchema = z.object({

@@ -4,7 +4,7 @@ import { BoundedWindowCounter } from './bounded-window-counter';
 export const SIMULATED_INBOX_WINDOW_MS = 10 * 60 * 1000;
 /** Failed looks per address in the window: far too few for guessing. */
 export const SIMULATED_INBOX_ADDRESS_LIMIT = 20;
-/** Looks per IP in the window, against trying one password on many addresses. */
+/** Failed looks per IP in the window, against trying one password on many addresses. */
 export const SIMULATED_INBOX_IP_LIMIT = 100;
 /** Keys each counter keeps at most; a full counter refuses new ones. */
 export const SIMULATED_INBOX_MAX_KEYS = 10_000;
@@ -16,9 +16,10 @@ export const inboxAddress = (email: string): string =>
 /**
  * The simulated inbox's limits (#236), shared by the guard, which checks them
  * before anything else, and the controller, which knows how the look ended.
- * Per IP every look counts. Per address only the failed ones (401), and a
- * successful look forgets them: the owner opening the inbox again and again
- * never locks it, a stranger guessing passwords does. Per address rather
+ * Only the failed looks (401) count, per address and per IP (QA-A262, OWASP: limit failed
+ * attempts): a whole class opening its inboxes again and again behind one NAT never locks
+ * anybody out, a stranger guessing passwords does. A successful look forgets its address's
+ * failures. Per address rather
  * than only per IP: a whole classroom on one Wi-Fi is one IP (see
  * shared/auth/config/rate-limit.ts). In memory and bounded, like the inbox itself.
  */
@@ -35,9 +36,9 @@ export class SimulatedInboxLimits {
     maxKeys: SIMULATED_INBOX_MAX_KEYS,
   });
 
-  /** Counts a look from the IP; false once it is over its limit. */
-  hitIp(ip: string): boolean {
-    return this.perIp.hit(ip);
+  /** Too many failed looks from the IP (or no room to count them). */
+  isIpLocked(ip: string): boolean {
+    return this.perIp.isRefused(ip);
   }
 
   /** Too many failed looks at the address (or no room to count them). */
@@ -45,8 +46,9 @@ export class SimulatedInboxLimits {
     return this.failuresPerAddress.isRefused(address);
   }
 
-  recordFailure(address: string): void {
+  recordFailure(address: string, ip: string): void {
     this.failuresPerAddress.hit(address);
+    this.perIp.hit(ip);
   }
 
   recordSuccess(address: string): void {
