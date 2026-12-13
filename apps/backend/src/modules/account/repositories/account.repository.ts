@@ -349,8 +349,8 @@ export class AccountRepository {
       if (count === 0) return null;
       // BE-1 (#594): of two admins deleting at once each saw the other as the one who stays.
       // Under the groups' locks (in id order, as leaving takes them) the admins are counted
-      // again; a group this account would leave without any is not left to it.
-      // The user's row before the groups: docs/adr/0002-zamek-skupiny.md
+      // again; a group this account would leave without any is not left to it
+      // (the user's row before the groups: docs/adr/0002-zamek-skupiny.md)
       const adminOf = await tx.groupMember.findMany({
         where: {
           userId,

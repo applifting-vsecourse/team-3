@@ -101,10 +101,13 @@ const toSummary = (group: SummaryRow): GroupSummary => ({
 });
 
 /**
- * A write whose outcome depends on who is in the group or on the group's state
- * (leaving, handing over, a photo, an announcement) locks the group's row first
- * and decides under it, so the group never loses its last admin (B-054). Why,
- * and the order of the locks: docs/adr/0002-zamek-skupiny.md.
+ * `transferAdmin`, `leaveGroup`, `replaceImage` and `createAnnouncement` lock
+ * the group's row first and decide under it: leaving and handing over so the
+ * group never loses its last admin (B-054), a photo and an announcement so
+ * they don't cross a deactivation. The other membership writes (joining,
+ * requests, removing, blocking) take no group lock: each writes one row, kept
+ * by its unique key or only while the row is still what the service saw.
+ * Why, and the order of the locks: docs/adr/0002-zamek-skupiny.md.
  */
 @Injectable()
 export class GroupRepository {
