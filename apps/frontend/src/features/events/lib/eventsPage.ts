@@ -140,8 +140,9 @@ export function eventsPageLine(source: LineSource): string {
       ? `${which} akce v celém Česku${order}.`
       : source.localityName
         ? `${which} akce ${placePhrase(source)}${order}.${source.isLocalityGuessed ? " Lokalitu odhadujeme podle připojení." : ""}`
-        : // the line keeps its place until the catalog names the locality
-          " "
+        : // the line keeps its place until the catalog names the locality: a no-break space,
+          // as a paragraph of a plain space has no height and the band would jump
+          "\u00a0"
   const pick = source.offeredPick
   if (!pick) return scope
   const signedIn = source.isSignedIn ? PICK_DESCRIPTION_SIGNED_IN[pick] : undefined

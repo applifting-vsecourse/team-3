@@ -89,7 +89,7 @@ describe("eventsPageLine", () => {
   })
 
   it("keeps its place until the catalog names the locality, and adds what a pick shows", () => {
-    expect(eventsPageLine({ ...base, localityName: undefined })).toBe(" ")
+    expect(eventsPageLine({ ...base, localityName: undefined })).toBe("\u00a0")
     expect(eventsPageLine({ ...base, offeredPick: "tento-vikend" })).toBe(
       `Nadcházející akce v lokalitě Praha 3. ${PICK_DESCRIPTIONS["tento-vikend"]}`,
     )
