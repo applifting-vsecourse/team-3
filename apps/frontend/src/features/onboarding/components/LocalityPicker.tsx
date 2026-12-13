@@ -13,6 +13,7 @@ import {
   placeSuggestionsQueryOptions,
 } from "@/lib/catalog/placeSearch"
 import { foldText } from "@/lib/catalog/textSearch"
+import { DEBOUNCE_MS } from "@/lib/time"
 import { cn } from "@/lib/utils"
 
 import {
@@ -57,7 +58,7 @@ export function LocalityPicker({
   const places = useQuery(placeSuggestionsQueryOptions(isCurrent ? debounced : ""))
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebounced(remoteTerm), 275)
+    const timer = setTimeout(() => setDebounced(remoteTerm), DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [remoteTerm])
 

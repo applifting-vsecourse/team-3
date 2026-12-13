@@ -32,6 +32,9 @@ export default defineConfig(({ mode }) => {
         eslint: {
           useFlatConfig: true,
           lintCommand: 'eslint "./src/**/*.{ts,tsx,js,cjs,mjs}"',
+          // errors only: the warnings (long functions, several components in a file) are
+          // split as files get touched, and their count would sit over the phone's bottom nav
+          dev: { logLevel: ["error"] },
         },
         overlay: { initialIsOpen: false },
       }),

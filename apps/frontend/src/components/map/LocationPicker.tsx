@@ -183,8 +183,7 @@ function FollowCenter({ center, hasPoint }: { center: LatLng; hasPoint: boolean 
   const map = useMap()
   useEffect(() => {
     if (!hasPoint) map.setView([center.lat, center.lng], ZOOM)
-    // only a new locality moves the map; picking a place doesn't
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new locality moves the map; picking a place doesn't
   }, [center.lat, center.lng, map])
   return null
 }
@@ -205,8 +204,7 @@ function ShowPlace({
     if (!value || isSamePoint(value, shownRef.current)) return
     shownRef.current = value
     map.setView([value.lat, value.lng], Math.max(map.getZoom(), PLACE_ZOOM))
-    // only a new place moves the map
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new place moves the map
   }, [value?.lat, value?.lng, map])
   return null
 }

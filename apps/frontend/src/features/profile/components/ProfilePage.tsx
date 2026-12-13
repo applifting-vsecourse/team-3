@@ -10,7 +10,7 @@ import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
-import { PAGE } from "@/lib/pageLayout"
+import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import {
@@ -67,7 +67,7 @@ export function ProfilePage({
             title="Můj profil"
             action={<ProfileActions />}
           />
-          <div className={cn(PAGE, "pb-24")}>
+          <div className={PAGE_WITH_NAV}>
             <ProfileError
               retry={() => {
                 if (profile.error) void profile.refetch()
@@ -82,7 +82,7 @@ export function ProfilePage({
             title="Můj profil"
             action={<ProfileActions />}
           />
-          <div className={cn(PAGE, "pb-24")}>
+          <div className={PAGE_WITH_NAV}>
             <ProfileLoading />
           </div>
         </>
@@ -101,20 +101,20 @@ export function ProfilePage({
           {/* the same space under the tabs everywhere: 24 px, 32 px on desktop (PAGE, N46) */}
           <TabsContent
             value="o-mne"
-            className={cn(PAGE, "gap-8 pb-24")}
+            className={cn(PAGE_WITH_NAV, "gap-8")}
           >
             <About profile={profile.data} />
             {aboutContent}
           </TabsContent>
           <TabsContent
             value="pratele"
-            className={cn(PAGE, "gap-12 pb-24")}
+            className={cn(PAGE_WITH_NAV, "gap-12")}
           >
             {peopleContent}
           </TabsContent>
           <TabsContent
             value="hodnoceni"
-            className={cn(PAGE, "pb-24")}
+            className={PAGE_WITH_NAV}
           >
             <RatingsSection
               participant={{
