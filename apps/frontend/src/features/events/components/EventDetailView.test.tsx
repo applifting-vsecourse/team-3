@@ -130,6 +130,30 @@ describe("EventDetailView", () => {
     })
   })
 
+  it.each([true, false])(
+    "puts what the page gives as „similar“ under „Pořádá“, before „Nahlásit“ (#351, Figma A-05v/A-05vd, desktop %s)",
+    async (isDesktop) => {
+      stubDesktop(isDesktop)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail()}
+          similar={<section aria-label="Podobné akce">Podobné</section>}
+          report={<button type="button">Nahlásit akci</button>}
+        />,
+      )
+
+      const similar = screen.getByRole("region", { name: "Podobné akce" })
+      const organizer = screen.getByRole("heading", { name: "Pořádá" })
+      const report = screen.getByRole("button", { name: "Nahlásit akci" })
+      const follows = (a: Node, b: Node) =>
+        Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(follows(organizer, similar)).toBe(true)
+      expect(follows(similar, report)).toBe(true)
+      // on desktop in the main column, not under the panel
+      expect(similar.closest("article")).not.toBeNull()
+    },
+  )
+
   it("the organizer's own image is the detail's photo (#77)", async () => {
     const { container } = await renderWithRouter(
       <EventDetailView event={anEventDetail({ imageKey: "k-plakat" })} />,
