@@ -144,7 +144,7 @@ export class PublicUserResponseDto
     type: Number,
     nullable: true,
     description:
-      'Společně na N akcích (#608): past public events where both had an approved place; never which. Null for a visitor, on one’s own profile and when there is none.',
+      'Společně na N akcích (#608): past published events (of any visibility) where both had an approved place; never which. Null for a visitor, on one’s own profile and when there is none.',
   })
   sharedEventsCount!: number | null;
 
