@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { api, apiErrorCode } from "@/lib/api-client"
 import { sendImageChange, type ImageChange } from "@/lib/image"
+import { EVENTS_ROOT } from "@/lib/query-roots"
 
 import {
   announcementSchema,
@@ -119,16 +120,16 @@ export function useSetRecruitingPaused(groupId: string) {
  * detail (with its members) and the lists refetch.
  */
 /**
- * The landing page's sections (#182) — „Tyhle skupiny rozšiřují partu“ leaves out the groups
+ * The landing page's sections — „Tyhle skupiny rozšiřují partu“ leaves out the groups
  * the user is in or waits for. The events feature's `homeKeys.all()`, which a feature can't
  * import from another.
  */
-const HOME_KEY = ["events", "list", "home"] as const
+const HOME_KEY = [...EVENTS_ROOT, "list", "home"] as const
 /**
- * „Podobné akce“ under an event's detail (#351) add the members-only events of the viewer's
+ * „Podobné akce“ under an event's detail add the members-only events of the viewer's
  * groups: the events feature's `eventKeys.similar`, which a feature can't import either.
  */
-const SIMILAR_EVENTS_KEY = ["events", "list", "similar"] as const
+const SIMILAR_EVENTS_KEY = [...EVENTS_ROOT, "list", "similar"] as const
 
 /**
  * The notifications feature's `notificationKeys.all()` (a feature can't import from another): a
@@ -171,10 +172,10 @@ export const useJoinGroup = (groupId: string) =>
 /**
  * „Odejít ze skupiny“; the last admin gets LAST_ADMIN. The places on the
  * group's upcoming members-only events go with it (#266), so every event
- * query goes stale, Moje akce › Přihlášen too (`["events"]`, as deactivating).
+ * query goes stale, Moje akce › Přihlášen too (`EVENTS_ROOT`, as deactivating).
  */
 export const useLeaveGroup = (groupId: string) =>
-  useMembershipMutation(groupId, () => api.post(`groups/${groupId}/leave`), [["events"]])
+  useMembershipMutation(groupId, () => api.post(`groups/${groupId}/leave`), [EVENTS_ROOT])
 
 /** An admin approves or rejects a request (D-07); rejecting removes it. */
 export const useDecideRequest = (groupId: string) =>
@@ -220,7 +221,7 @@ export const useRemoveMember = (groupId: string) =>
     groupId,
     ({ userId, action }: { userId: string; action: "remove" | "block" }) =>
       api.post(`groups/${groupId}/members/${encodeURIComponent(userId)}/${action}`),
-    [["events"]],
+    [EVENTS_ROOT],
   )
 
 /** „Odblokovat“ (#63): the user may join or ask again; nothing else changes. */
@@ -232,7 +233,7 @@ export const useUnblockMember = (groupId: string) =>
 /**
  * „Deaktivovat skupinu“ (B-051): only an admin; the group becomes read-only
  * and its upcoming events are cancelled (#70), so every event query goes
- * stale too. `["events"]` is the events feature's `eventKeys.all()`, which a
+ * stale too. `EVENTS_ROOT` is the events feature's `eventKeys.all()`, which a
  * feature can't import from another. The members are left out: a deactivated
  * group has no management, and refetching them on the page being left only
  * got a 409 GROUP_INACTIVE (#304).
@@ -248,7 +249,7 @@ export function useDeactivateGroup(groupId: string) {
           predicate: (query) => query.queryKey[3] !== "members",
         }),
         queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: ["events"] }),
+        queryClient.invalidateQueries({ queryKey: EVENTS_ROOT }),
       ]),
   })
 }

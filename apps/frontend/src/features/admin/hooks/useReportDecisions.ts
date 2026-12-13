@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { GROUPS_ROOT } from "@/lib/query-roots"
 
 import { adminKeys } from "@/features/admin/api/adminApi"
 import type { QueueTarget } from "@/features/admin/api/reportQueueApi"
@@ -55,7 +56,7 @@ export function useHideGroup(groupId: string) {
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey: adminKeys.all() })
       // groupKeys.all() of the groups feature, which this one may not import
-      void queryClient.invalidateQueries({ queryKey: ["groups"] })
+      void queryClient.invalidateQueries({ queryKey: GROUPS_ROOT })
     },
   })
 }

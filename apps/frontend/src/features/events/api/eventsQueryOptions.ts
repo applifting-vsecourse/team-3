@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { EVENTS_ROOT } from "@/lib/query-roots"
 
 import {
   eventDetailSchema,
@@ -20,7 +21,7 @@ import {
 import { isEventOver } from "@/features/events/lib/formatEvent"
 
 export const eventKeys = {
-  all: () => ["events"] as const,
+  all: () => EVENTS_ROOT,
   lists: () => [...eventKeys.all(), "list"] as const,
   list: (filters: EventFilters | undefined) => [...eventKeys.lists(), filters] as const,
   // under lists(), so joining, leaving, creating, editing and cancelling refresh it too

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 
+import { DEBOUNCE_MS } from "@/lib/time"
+
 import {
   loadPasswordChecker,
   type PasswordChecker,
@@ -10,10 +12,6 @@ import {
   strengthBars,
   type PasswordStrengthResult,
 } from "@/features/auth/lib/password"
-
-// Clerk waits 350 ms, Bitwarden 300 ms: the verdict (and what a screen reader
-// says) follows a pause in typing, not every key.
-const DEBOUNCE_MS = 300
 
 /**
  * #153: the strength of the password being typed, or null — while the field is

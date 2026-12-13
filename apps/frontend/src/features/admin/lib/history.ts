@@ -1,4 +1,5 @@
 import { ROUTES } from "@/app/routes"
+import { PRAGUE_TZ } from "@/lib/time"
 
 import type { HistoryItem, HistoryParams } from "@/features/admin/api/historyApi"
 import { countLabel, INTERVENTION_LABELS, type BadgeTone } from "@/features/admin/lib/directory"
@@ -49,7 +50,7 @@ export const targetKindLabel = (targetType: string): string =>
 export const actionLabel = (type: string): string => INTERVENTION_LABELS[type] ?? type
 
 const historyTime = new Intl.DateTimeFormat("cs-CZ", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   day: "numeric",
   month: "numeric",
   hour: "numeric",

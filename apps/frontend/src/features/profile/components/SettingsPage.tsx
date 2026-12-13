@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query"
 import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
-import { PAGE } from "@/lib/pageLayout"
+import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
@@ -39,7 +39,7 @@ export function SettingsPage({
         back={{ to: ROUTES.profile, fallbackLabel: "Můj profil", label: "Můj profil" }}
         isCompactOnMobile
       />
-      <div className={cn(PAGE, "gap-6 pb-24")}>
+      <div className={cn(PAGE_WITH_NAV, "gap-6")}>
         {/* only Účet needs the profile; e-mails, the data and deleting the account load on
             their own, so a failed profile doesn't hide them (QA-A137) */}
         <div className="grid gap-12 md:grid-cols-2 md:gap-16">

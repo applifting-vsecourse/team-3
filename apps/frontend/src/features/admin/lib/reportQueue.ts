@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { REPORT_REASON_LABELS } from "@/lib/reportReasons"
+import { PRAGUE_TZ } from "@/lib/time"
 
 import type {
   QueueParams,
@@ -71,7 +72,7 @@ export const queueParams = (search: ReportQueueSearch): QueueParams => ({
 })
 
 const reportDate = new Intl.DateTimeFormat("cs-CZ", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   day: "numeric",
   month: "numeric",
   hour: "numeric",

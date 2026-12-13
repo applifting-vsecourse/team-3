@@ -1,8 +1,9 @@
+import { PRAGUE_TZ } from "@/lib/time"
+
 import { addDays } from "@/features/events/lib/dateRange"
 
 // Events happen in Prague: their times are entered and shown as Prague wall
 // time, whatever time zone the device is in.
-const PRAGUE_TZ = "Europe/Prague"
 
 const partsFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: PRAGUE_TZ,
