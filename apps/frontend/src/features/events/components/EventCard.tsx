@@ -146,7 +146,9 @@ export function EventCard({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       className={cn(
-        "relative rounded-2xl border border-card-border bg-card text-card-foreground transition-colors hover:border-foreground",
+        // isolate: the bookmark's z-1 (SaveEventToggle) stays inside the card, over its stretched
+        // link, never over a sticky bar of the page (review #730: GroupProfile's „Přidat se“)
+        "relative isolate rounded-2xl border border-card-border bg-card text-card-foreground transition-colors hover:border-foreground",
         "has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring",
         isHighlighted && "ring-2 ring-foreground",
         {

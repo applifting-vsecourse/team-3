@@ -1,4 +1,4 @@
-import * as sharp from 'sharp';
+import { sharp, type ResizeOptions } from '@/shared/sharp';
 
 /**
  * The stored image's width: enough for the detail on a wide screen (760 px at
@@ -18,7 +18,7 @@ export const IMAGE_MAX_PIXELS = 40_000_000;
 
 export type ResizedImage = { data: Uint8Array; small: Uint8Array };
 
-const toWidth = (width: number): sharp.ResizeOptions => ({
+const toWidth = (width: number): ResizeOptions => ({
   width,
   height: width * MAX_HEIGHT_RATIO,
   fit: 'inside',

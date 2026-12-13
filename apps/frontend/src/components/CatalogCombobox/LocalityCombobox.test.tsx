@@ -318,6 +318,27 @@ describe("LocalityCombobox", () => {
     expect(saved?.url).toMatch(/\/localities$/)
   })
 
+  it("a failed map search says so and offers to try again, instead of an empty promise (QA-A237)", async () => {
+    let isDown = true
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        isDown
+          ? Promise.resolve(new Response(null, { status: 503 }))
+          : Promise.resolve(Response.json({ type: "FeatureCollection", features: [privrat] })),
+      ),
+    )
+    render(<Field onChange={vi.fn()} />)
+
+    await userEvent.click(field())
+    await userEvent.type(searchField(), "privrat")
+
+    expect(await screen.findByText("Obce z mapy se teď nepodařilo načíst.")).toBeInTheDocument()
+    isDown = false
+    await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
+    expect(await screen.findByRole("option", { name: /Přívrat/ })).toBeInTheDocument()
+  })
+
   it("offers no part of a town (Karlín), which saved alone would fall out of Praha (QA-A386)", async () => {
     const karlin = {
       ...privrat,

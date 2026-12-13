@@ -27,6 +27,7 @@ import { Route as ProtectedPagesSpravaRouteImport } from './routes/_ProtectedPag
 import { Route as ProtectedPagesUpozorneniRouteImport } from './routes/_ProtectedPages/upozorneni'
 import { Route as ProtectedPagesVitejRouteImport } from './routes/_ProtectedPages/vitej'
 import { Route as AkceEventIdRouteImport } from './routes/akce_.$eventId'
+import { Route as OdhlasitEmailyTokenRouteImport } from './routes/odhlasit-emaily.$token'
 import { Route as PozvankaDoSkupinyCodeRouteImport } from './routes/pozvanka-do-skupiny.$code'
 import { Route as PozvankaCodeRouteImport } from './routes/pozvanka.$code'
 import { Route as SkupinyIndexRouteImport } from './routes/skupiny.index'
@@ -139,6 +140,11 @@ const ProtectedPagesVitejRoute = ProtectedPagesVitejRouteImport.update({
 const AkceEventIdRoute = AkceEventIdRouteImport.update({
   id: '/akce_/$eventId',
   path: '/akce/$eventId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OdhlasitEmailyTokenRoute = OdhlasitEmailyTokenRouteImport.update({
+  id: '/odhlasit-emaily/$token',
+  path: '/odhlasit-emaily/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PozvankaDoSkupinyCodeRoute = PozvankaDoSkupinyCodeRouteImport.update({
@@ -290,6 +296,7 @@ export interface FileRoutesByFullPath {
   '/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/vitej': typeof ProtectedPagesVitejRoute
   '/akce/$eventId': typeof AkceEventIdRoute
+  '/odhlasit-emaily/$token': typeof OdhlasitEmailyTokenRoute
   '/pozvanka-do-skupiny/$code': typeof PozvankaDoSkupinyCodeRoute
   '/pozvanka/$code': typeof PozvankaCodeRoute
   '/skupiny/$groupId': typeof SkupinyGroupIdRoute
@@ -332,6 +339,7 @@ export interface FileRoutesByTo {
   '/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/vitej': typeof ProtectedPagesVitejRoute
   '/akce/$eventId': typeof AkceEventIdRoute
+  '/odhlasit-emaily/$token': typeof OdhlasitEmailyTokenRoute
   '/pozvanka-do-skupiny/$code': typeof PozvankaDoSkupinyCodeRoute
   '/pozvanka/$code': typeof PozvankaCodeRoute
   '/skupiny/$groupId': typeof SkupinyGroupIdRoute
@@ -376,6 +384,7 @@ export interface FileRoutesById {
   '/_ProtectedPages/upozorneni': typeof ProtectedPagesUpozorneniRoute
   '/_ProtectedPages/vitej': typeof ProtectedPagesVitejRoute
   '/akce_/$eventId': typeof AkceEventIdRoute
+  '/odhlasit-emaily/$token': typeof OdhlasitEmailyTokenRoute
   '/pozvanka-do-skupiny/$code': typeof PozvankaDoSkupinyCodeRoute
   '/pozvanka/$code': typeof PozvankaCodeRoute
   '/skupiny/$groupId': typeof SkupinyGroupIdRoute
@@ -420,6 +429,7 @@ export interface FileRouteTypes {
     | '/upozorneni'
     | '/vitej'
     | '/akce/$eventId'
+    | '/odhlasit-emaily/$token'
     | '/pozvanka-do-skupiny/$code'
     | '/pozvanka/$code'
     | '/skupiny/$groupId'
@@ -462,6 +472,7 @@ export interface FileRouteTypes {
     | '/upozorneni'
     | '/vitej'
     | '/akce/$eventId'
+    | '/odhlasit-emaily/$token'
     | '/pozvanka-do-skupiny/$code'
     | '/pozvanka/$code'
     | '/skupiny/$groupId'
@@ -505,6 +516,7 @@ export interface FileRouteTypes {
     | '/_ProtectedPages/upozorneni'
     | '/_ProtectedPages/vitej'
     | '/akce_/$eventId'
+    | '/odhlasit-emaily/$token'
     | '/pozvanka-do-skupiny/$code'
     | '/pozvanka/$code'
     | '/skupiny/$groupId'
@@ -544,6 +556,7 @@ export interface RootRouteChildren {
   TarifyRoute: typeof TarifyRoute
   ZapomenuteHesloRoute: typeof ZapomenuteHesloRoute
   AkceEventIdRoute: typeof AkceEventIdRoute
+  OdhlasitEmailyTokenRoute: typeof OdhlasitEmailyTokenRoute
   PozvankaDoSkupinyCodeRoute: typeof PozvankaDoSkupinyCodeRoute
   PozvankaCodeRoute: typeof PozvankaCodeRoute
   SkupinyGroupIdRoute: typeof SkupinyGroupIdRoute
@@ -677,6 +690,13 @@ declare module '@tanstack/react-router' {
       path: '/akce/$eventId'
       fullPath: '/akce/$eventId'
       preLoaderRoute: typeof AkceEventIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/odhlasit-emaily/$token': {
+      id: '/odhlasit-emaily/$token'
+      path: '/odhlasit-emaily/$token'
+      fullPath: '/odhlasit-emaily/$token'
+      preLoaderRoute: typeof OdhlasitEmailyTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pozvanka-do-skupiny/$code': {
@@ -918,6 +938,7 @@ const rootRouteChildren: RootRouteChildren = {
   TarifyRoute: TarifyRoute,
   ZapomenuteHesloRoute: ZapomenuteHesloRoute,
   AkceEventIdRoute: AkceEventIdRoute,
+  OdhlasitEmailyTokenRoute: OdhlasitEmailyTokenRoute,
   PozvankaDoSkupinyCodeRoute: PozvankaDoSkupinyCodeRoute,
   PozvankaCodeRoute: PozvankaCodeRoute,
   SkupinyGroupIdRoute: SkupinyGroupIdRoute,

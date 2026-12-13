@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react"
 import { ROUTES } from "@/app/routes"
 import { ActivityTile } from "@/components/ActivityTile/ActivityTile"
 import { CapacityBar } from "@/components/CapacityBar/CapacityBar"
+import { CardTag } from "@/components/CardTag/CardTag"
 import { DateTile } from "@/components/DateTile/DateTile"
 import { LogoMark } from "@/components/Logo/Logo"
 import { Button } from "@/components/ui/button"
@@ -103,6 +104,14 @@ export function MissingOnePanel({ event, now }: { event: PublicEvent; now: Date 
         <p className="text-sm text-muted-foreground">
           {placeName(event.address)} · {event.locality.name}
         </p>
+        {/* a topped event leads here as the PO decided (#69): said, so a paid place never passes
+            for the app's own pick (QA-A389, the EU Omnibus directive) */}
+        {event.isPromoted ? (
+          <CardTag
+            kind="promoted"
+            className="w-fit"
+          />
+        ) : null}
         <p className="text-body">{missingNowSentence(event)}</p>
         <CapacityBar
           variant="compact"
@@ -143,6 +152,8 @@ type EmptyPanelProps = {
    * review #321): the panel then says the former.
    */
   isNothingToJoin?: boolean
+  /** All of Czechia, no locality: „V Česku“, there is no okolí to speak of (QA-A224). */
+  isWholeCountry?: boolean
   isSignedIn: boolean
   /** /akce of the page's locality. */
   eventsSearch: Record<string, string | undefined>
@@ -156,9 +167,11 @@ type EmptyPanelProps = {
 export function EmptyMissingOnePanel({
   hasOtherEvents,
   isNothingToJoin = false,
+  isWholeCountry = false,
   isSignedIn,
   eventsSearch,
 }: EmptyPanelProps) {
+  const where = isWholeCountry ? "V Česku" : "V okolí"
   return (
     <div className={cn(PANEL, "gap-2 px-6 pt-5.5 pb-6")}>
       {hasOtherEvents ? (
@@ -185,13 +198,13 @@ export function EmptyMissingOnePanel({
       ) : (
         <>
           <PanelLabel>
-            {isNothingToJoin ? "V okolí teď není kam se přidat" : "V okolí teď nic není"}
+            {isNothingToJoin ? `${where} teď není kam se přidat` : `${where} teď nic není`}
           </PanelLabel>
           <h2 className="type-feature">Buď první</h2>
           <p className="text-body">
             {isNothingToJoin
-              ? "V okolí teď není akce, kam se dá přidat. Založ vlastní a dej o ní vědět – lidi se přidají."
-              : "V okolí teď žádná akce není. Založ ji a dej o ní vědět – lidi se přidají."}
+              ? `${where} teď není akce, kam se dá přidat. Založ vlastní a dej o ní vědět – lidi se přidají.`
+              : `${where} teď žádná akce není. Založ ji a dej o ní vědět – lidi se přidají.`}
           </p>
           <PanelButton>
             {isSignedIn ? (

@@ -36,6 +36,12 @@ export class GroupEventsResponseDto {
   })
   past!: GroupEventResponseDto[];
 
+  @ApiProperty({
+    description:
+      'Upcoming members-only events the viewer may not see, only how many (QA-A469); 0 for a member',
+  })
+  membersOnlyUpcoming!: number;
+
   static fromDomain(
     events: GroupEvents,
     close: ReadonlySet<string>,
@@ -45,6 +51,7 @@ export class GroupEventsResponseDto {
     return {
       upcoming: events.upcoming.map(toDto),
       past: events.past.map(toDto),
+      membersOnlyUpcoming: events.membersOnlyUpcoming,
     };
   }
 }

@@ -9,6 +9,8 @@ import {
 import {
   FRIEND_UPCOMING_TAKE,
   friendUpcomingEventsWhere,
+  ORGANIZING_TAKE,
+  organizingEventsWhere,
 } from '@/modules/user/domain/friend-events';
 import {
   finishedEventWhere,
@@ -99,6 +101,23 @@ export class UserRepository {
     );
   }
 
+  /** „Pořádá“ (QA-A013): the nearest upcoming public events the person organizes. */
+  async organizingEvents(
+    personId: string,
+    viewerId: string | null,
+    now: Date,
+  ): Promise<PublicEvent[]> {
+    const events = await this.prisma.event.findMany({
+      where: organizingEventsWhere(personId, viewerId, now),
+      include: publicEventInclude,
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: ORGANIZING_TAKE,
+    });
+    return events.map((event) =>
+      toPublicEvent(event, now, this.config.premiumEnabled),
+    );
+  }
+
   async details(userId: string, now: Date): Promise<PublicProfileDetails> {
     const finished = finishedEventWhere(now);
     const [received, personal, events] = await Promise.all([
@@ -175,6 +194,15 @@ export class UserRepository {
       }),
     ]);
     return { received, personal, events };
+  }
+
+  /** Someone reported the person and the report is still open (QA-A252, review #702). */
+  async hasOpenReport(personId: string): Promise<boolean> {
+    const report = await this.prisma.report.findFirst({
+      where: { targetType: 'user', targetId: personId, status: 'open' },
+      select: { id: true },
+    });
+    return report !== null;
   }
 
   /**

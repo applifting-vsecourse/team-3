@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   HttpCode,
+  Ip,
   Post,
   UnauthorizedException,
   UseGuards,
@@ -64,10 +65,11 @@ export class SimulatedInboxController {
   @ApiResponse({
     status: 429,
     description:
-      'Too many requests from this IP, or too many failed ones for this address',
+      'Too many failed looks from this IP or for this address (QA-A262: only failures count)',
   })
   async open(
     @Body() body: SimulatedInboxRequestDto,
+    @Ip() ip: string,
   ): Promise<SimulatedInboxResponseDto> {
     // only now, after the DTO, is the address valid enough to be a key
     const address = inboxAddress(body.email);
@@ -77,7 +79,7 @@ export class SimulatedInboxController {
       return SimulatedInboxResponseDto.fromDomain(messages);
     } catch (error) {
       if (error instanceof UnauthorizedException) {
-        this.limits.recordFailure(address);
+        this.limits.recordFailure(address, ip);
       }
       throw error;
     }

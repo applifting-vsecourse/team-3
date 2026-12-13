@@ -9,6 +9,11 @@ export type ProfileViewer = {
   isSelf: boolean;
   isFriend: boolean;
   isOrganizer: boolean;
+  /**
+   * The superadmin (QA-A252): sees what was reported, whatever the audience, as Meta's and
+   * Discord's moderators do (DSA art. 16–17: a decision on the content itself).
+   */
+  isModerator?: boolean;
 };
 
 export const STRANGER: ProfileViewer = {
@@ -26,7 +31,7 @@ export function canSee(
   visibility: ProfileVisibility,
   viewer: ProfileViewer,
 ): boolean {
-  if (viewer.isSelf) return true;
+  if (viewer.isSelf || viewer.isModerator) return true;
   switch (visibility) {
     case 'everyone':
       return true;

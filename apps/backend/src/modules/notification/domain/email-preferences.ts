@@ -61,6 +61,8 @@ const GROUP_OF: Record<string, EmailGroup> = {
   // somebody's own words (#176, #194)
   'event-message': 'emailMessages',
   'group-announcement': 'emailMessages',
+  // the organizer's word about the next event to who went last time (QA-A062)
+  'event-repeated': 'emailMessages',
   // an event somebody promoted to the people it fits (#104), at most one a week
   'event-promoted': 'emailRecommendations',
 };

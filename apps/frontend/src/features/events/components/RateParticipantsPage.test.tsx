@@ -80,6 +80,7 @@ const detail = {
   canModerate: false,
   hiddenReason: null,
   hiddenWithGroup: false,
+  hasNotifiedPast: false,
   saved: false,
 }
 
@@ -728,22 +729,38 @@ describe("/akce/:id/hodnoceni for the organizer (Figma D-05, #66)", () => {
 
   it("nobody else came: nothing to rate", async () => {
     participants = { ...list, participants: [] }
+    api.get.mockImplementation((path: string) =>
+      path === "events/e1" ? asJson({ ...detail, approvedCount: 0 }) : asJson(participants),
+    )
     await renderPage()
 
     expect(await screen.findByText("Není koho hodnotit")).toBeInTheDocument()
+    expect(await screen.findByText(/Na akci kromě tebe nikdo nebyl\./)).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Uložit hodnocení" })).not.toBeInTheDocument()
   })
 
   it("only people off the app came besides the organizer: says they aren't rated (QA-A130)", async () => {
     participants = { ...list, participants: [] }
     api.get.mockImplementation((path: string) =>
-      path === "events/e1" ? asJson({ ...detail, offAppCount: 4 }) : asJson(participants),
+      path === "events/e1"
+        ? asJson({ ...detail, approvedCount: 0, offAppCount: 4 })
+        : asJson(participants),
     )
     await renderPage()
 
     expect(
       await screen.findByText(/Na akci byli kromě tebe jen lidé mimo aplikaci, ty se nehodnotí\./),
     ).toBeInTheDocument()
+  })
+
+  it("the others came, but have deleted their accounts since: says so, not that nobody came (QA-A170)", async () => {
+    participants = { ...list, participants: [] }
+    await renderPage()
+
+    expect(
+      await screen.findByText(/Ostatní účastníci si mezitím smazali účet\./),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/nikdo nebyl/)).not.toBeInTheDocument()
   })
 })
 

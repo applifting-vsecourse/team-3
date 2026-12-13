@@ -78,10 +78,11 @@ import {
 } from '@/modules/event/domain/waitlist';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { EventPreviewCardService } from '@/modules/event/services/event-preview-card.service';
-import { NewImage, prepareImage } from '@/modules/image/domain/uploaded-image';
 import { summarizeChange } from '@/modules/notification/domain/event-change';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import { PremiumService } from '@/modules/premium/services/premium.service';
 import { distanceKm, LatLng } from '@/shared/geo/distance';
+import { NewImage, prepareImage } from '@/shared/image/uploaded-image';
 import {
   BadRequestException,
   ConflictException,
@@ -90,6 +91,7 @@ import {
   HttpStatus,
   Injectable,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 
@@ -242,6 +244,8 @@ export class EventsService {
     private readonly eventRepository: EventRepository,
     private readonly notifications: NotificationService,
     private readonly previewCards: EventPreviewCardService,
+    // the paywall of members-only events (#354); absent in unit tests that don't need it
+    @Optional() private readonly premium?: PremiumService,
   ) {}
 
   /**
@@ -484,7 +488,9 @@ export class EventsService {
     // no such group: 404 as on its page, not two empty lists (QA-A067)
     if (!exists) throw new NotFoundException('Skupina neexistuje');
     // a group that blocked the viewer shows them none of its events (#63)
-    if (standing === 'blocked') return { upcoming: [], past: [] };
+    if (standing === 'blocked') {
+      return { upcoming: [], past: [], membersOnlyUpcoming: 0 };
+    }
     const includeMembersOnly = standing === 'admin' || standing === 'member';
     const query = {
       groupId,
@@ -492,9 +498,12 @@ export class EventsService {
       now,
       limit: GROUP_EVENTS_LIMIT,
     };
-    const [upcoming, past] = await Promise.all([
+    const [upcoming, past, membersOnlyUpcoming] = await Promise.all([
       this.eventRepository.findGroupEvents({ ...query, when: 'upcoming' }),
       this.eventRepository.findGroupEvents({ ...query, when: 'past' }),
+      includeMembersOnly
+        ? Promise.resolve(0)
+        : this.eventRepository.countMembersOnlyUpcoming(groupId, now),
     ]);
     // one query for both sections
     const withRoles = await this.withViewerRoles(
@@ -504,6 +513,7 @@ export class EventsService {
     return {
       upcoming: withRoles.slice(0, upcoming.length),
       past: withRoles.slice(upcoming.length),
+      membersOnlyUpcoming,
     };
   }
 
@@ -544,6 +554,7 @@ export class EventsService {
       saved,
       isOnWaitlist,
       nextEvents,
+      hasNotifiedPast,
     ] = await Promise.all([
       canSeeParticipants(viewer)
         ? this.eventRepository.findApprovedParticipants(event.id)
@@ -566,6 +577,12 @@ export class EventsService {
       isEventOver(event, now)
         ? this.findNextEvents([event], viewerId, now)
         : null,
+      // „Dát vědět lidem z minula“ only once (review #735): who runs the past event needs to know
+      canManageEvent(viewer) &&
+      event.status === 'published' &&
+      isEventOver(event, now)
+        ? this.eventRepository.hasNotifiedPast(event.id)
+        : false,
     ]);
     // someone who withdrew is simply not in
     const mine = viewer?.participation ?? null;
@@ -580,6 +597,7 @@ export class EventsService {
       canManage: canManageEvent(viewer),
       canEdit: canManageEvent(viewer) || isAdmin,
       canModerate: isAdmin,
+      hasNotifiedPast,
       hiddenReason,
       hiddenWithGroup: hiddenGroup?.status === 'hidden',
       saved,
@@ -706,6 +724,7 @@ export class EventsService {
     event: NewEvent,
     organizerId: string,
     now: Date = new Date(),
+    notifyPastOf?: string,
   ): Promise<EventDetailView> {
     // a date in the past can't be saved (the DTO can't know „now“ in tests)
     if (event.startsAt <= now) {
@@ -729,10 +748,25 @@ export class EventsService {
       throw new BadRequestException(problems);
     }
     await this.assertCanCreateFor(event, organizerId);
+    if (notifyPastOf !== undefined) {
+      await this.assertCanNotifyPastOf(notifyPastOf, organizerId, now);
+    }
 
     const id = await this.eventRepository.createEvent(event, organizerId);
     // deactivated between the check and the write (e.g. in another tab)
     if (id === null) throw groupInactive();
+    if (
+      notifyPastOf !== undefined &&
+      // once per past event, also with two new events at once (review #735)
+      (await this.eventRepository.claimPastNotify(notifyPastOf, now))
+    ) {
+      // after the write, never failing it: who went last time hears of the next one (QA-A062)
+      this.notifications.notify({
+        type: 'event-repeated',
+        eventId: id,
+        fromEventId: notifyPastOf,
+      });
+    }
     return this.getEventDetail(id, organizerId, now);
   }
 
@@ -1020,6 +1054,7 @@ export class EventsService {
         type: 'participant-left',
         eventId,
         participantId,
+        reason: 'removed',
       });
     }
     this.notifications.notify({ type: 'place-freed', eventId });
@@ -1033,6 +1068,36 @@ export class EventsService {
   private assertCanManage(event: EventDetailView, message: string): void {
     if (!event.canManage) {
       throw new ForbiddenException({ code: 'NOT_ORGANIZER', message });
+    }
+  }
+
+  /**
+   * „Dát vědět lidem z minula“ (QA-A062, as Partiful's „Invite past guests“): only from an event
+   * the creator runs (its organizer or, for a group's, an admin) and that is over — its people
+   * are the ones from last time, not those still to come. A cancelled one never took place, so
+   * „minule to bylo i s tebou“ wouldn't be true (as „Příště“, #548).
+   */
+  private async assertCanNotifyPastOf(
+    fromEventId: string,
+    userId: string,
+    now: Date,
+  ): Promise<void> {
+    const source = await this.getEventDetail(fromEventId, userId, now);
+    this.assertCanManage(
+      source,
+      'Lidem z minula dá vědět jen ten, kdo minulou akci pořádal.',
+    );
+    if (source.status !== 'published' || !isEventOver(source, now)) {
+      throw new BadRequestException([
+        'Lidem z minula jde dát vědět jen u akce, která už proběhla.',
+      ]);
+    }
+    // else one past event lets its people be messaged again and again, past the daily limit of
+    // messages to participants (review #735)
+    if (source.hasNotifiedPast) {
+      throw new BadRequestException([
+        'Lidem z téhle akce už o další akci upozornění přišlo.',
+      ]);
     }
   }
 
@@ -1070,6 +1135,21 @@ export class EventsService {
     // the form locks the activity to the group's; the server holds to it too
     if (event.activityId !== group.activityId) {
       throw new BadRequestException(['Akce skupiny má aktivitu skupiny.']);
+    }
+    // a new members-only event is a Plus feature (#354, sprint 5); those created before stay
+    if (
+      event.visibility === 'members' &&
+      this.premium?.isEnabled === true &&
+      (await this.premium.planOf(userId)) !== 'plus'
+    ) {
+      throw new HttpException(
+        {
+          code: 'PLUS_REQUIRED',
+          message:
+            'Akce jen pro členy jde založit s tarifem Plus. Veřejnou akci založíš i bez něj.',
+        },
+        HttpStatus.PAYMENT_REQUIRED,
+      );
     }
   }
 

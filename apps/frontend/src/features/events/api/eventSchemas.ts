@@ -114,6 +114,8 @@ export const eventDetailSchema = publicEventSchema.extend({
   hiddenReason: z.string().nullable(),
   /** The superadmin deactivated its group too (#71): only restoring the group brings it back. */
   hiddenWithGroup: z.boolean(),
+  /** Its people already heard of a next event (QA-A062, review #735): only once; false for anyone else. */
+  hasNotifiedPast: z.boolean(),
   /** The signed-in user saved it for later (PO-07, #546): a bookmark, no place; false for a visitor. */
   saved: z.boolean(),
   /** „Příště“ (#548): for who went to the event once it is over, else null. */
@@ -205,6 +207,8 @@ export type GroupEvent = z.infer<typeof groupEventSchema>
 export const groupEventsSchema = z.object({
   upcoming: z.array(groupEventSchema),
   past: z.array(groupEventSchema),
+  /** Members-only events someone outside the group can't see, only how many (QA-A469). */
+  membersOnlyUpcoming: z.number().int().nonnegative().default(0),
 })
 
 /** POST /api/events answers with the detail and the link to share (B-021). */

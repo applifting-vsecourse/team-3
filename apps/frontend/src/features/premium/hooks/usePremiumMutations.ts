@@ -17,7 +17,8 @@ export type CardInput = { cardNumber: string; expiry: string; cvc: string }
 /**
  * „Zaplatit“ (#354): a pending payment on the first try, then the card. A declined card keeps
  * the same payment, so trying another card never makes a second one; paying it again is safe
- * (the API confirms once).
+ * (the API confirms once). Switching between a month and a year of Plus on the page makes a new
+ * payment for the other product.
  */
 export function usePay(
   viewerId: string,
@@ -27,17 +28,20 @@ export function usePay(
   onPaid?: () => void,
 ) {
   const queryClient = useQueryClient()
-  const paymentId = useRef<string | undefined>(undefined)
+  const pending = useRef<{ id: string; product: Product } | undefined>(undefined)
   return useMutation({
     // the card is the mutation's variable: dropped from the cache as soon as the page is left
     gcTime: 0,
     mutationFn: async (card: CardInput) => {
-      paymentId.current ??= paymentSchema.parse(
-        await api.post("payments", { json: { product, ...(eventId ? { eventId } : {}) } }).json(),
-      ).id
+      if (pending.current?.product !== product) {
+        const created = paymentSchema.parse(
+          await api.post("payments", { json: { product, ...(eventId ? { eventId } : {}) } }).json(),
+        )
+        pending.current = { id: created.id, product }
+      }
       return confirmedPaymentSchema.parse(
         await api
-          .post(`payments/${encodeURIComponent(paymentId.current)}/confirm`, { json: card })
+          .post(`payments/${encodeURIComponent(pending.current.id)}/confirm`, { json: card })
           .json(),
       )
     },

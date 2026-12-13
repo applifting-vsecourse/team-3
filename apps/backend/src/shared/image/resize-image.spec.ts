@@ -1,4 +1,4 @@
-import * as sharp from 'sharp';
+import { sharp } from '@/shared/sharp';
 import {
   IMAGE_MAX_PIXELS,
   IMAGE_MAX_WIDTH,

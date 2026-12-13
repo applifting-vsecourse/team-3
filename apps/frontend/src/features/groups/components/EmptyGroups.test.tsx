@@ -33,6 +33,7 @@ describe("EmptyGroups (Figma A-07e)", () => {
         catalog={catalog}
         isVisitor={false}
         onSearchChange={onSearchChange}
+        countryCount={4}
       />,
     )
 
@@ -75,6 +76,55 @@ describe("EmptyGroups (Figma A-07e)", () => {
     const link = screen.getByRole("link", { name: "Založit skupinu" })
     expect(new URL(link.getAttribute("href")!, "http://x").searchParams.get("from")).toBe(
       "/skupiny/nova?aktivita=komunitni-zahrada&lokalita=novy-bor",
+    )
+  })
+
+  it("doesn't offer the whole country when it has nothing either (QA-A154)", async () => {
+    await renderWithRouter(
+      <EmptyGroups
+        search={search}
+        catalog={catalog}
+        isVisitor={false}
+        onSearchChange={vi.fn()}
+        countryCount={0}
+      />,
+    )
+
+    expect(screen.queryByRole("button", { name: "Hledat v celém Česku" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Zrušit typ aktivity" })).toBeInTheDocument()
+  })
+
+  it("keeps the whole country when its count failed to load: groups may be there (review #735)", async () => {
+    await renderWithRouter(
+      <EmptyGroups
+        search={search}
+        catalog={catalog}
+        isVisitor={false}
+        onSearchChange={vi.fn()}
+        hasCountryCountFailed
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: "Hledat v celém Česku" })).toBeInTheDocument()
+  })
+
+  it("an empty locality alone is one sentence, not a filter, and founding is the way on (QA-A017)", async () => {
+    await renderWithRouter(
+      <EmptyGroups
+        search={{ lokalita: "novy-bor" }}
+        catalog={catalog}
+        isVisitor={false}
+        onSearchChange={vi.fn()}
+        countryCount={0}
+      />,
+    )
+
+    expect(screen.getByText("V lokalitě Nový Bor zatím žádná skupina není.")).toBeInTheDocument()
+    expect(screen.queryByText(/neodpovídá filtrům/)).not.toBeInTheDocument()
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Založit skupinu" })).toHaveAttribute(
+      "data-variant",
+      "default",
     )
   })
 

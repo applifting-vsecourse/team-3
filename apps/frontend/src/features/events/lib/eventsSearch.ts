@@ -13,6 +13,15 @@ import type { EventFilters } from "@/features/events/api/eventSchemas"
 import { isoDay, weekendDays } from "@/features/events/lib/homeCopy"
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
+/** A day of the calendar, not only its shape: 2026-02-30 is dropped as the API would refuse it (QA-A152). */
+const isRealDay = (value: string): boolean => {
+  const [year, month, day] = value.split("-").map(Number) as [number, number, number]
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  )
+}
+const daySchema = z.string().regex(DAY).refine(isRealDay)
 // ?oblast=west,south,east,north — the map's area after „Hledat v této oblasti“ (#56).
 // The same shape and limits as the API's `bbox` (backend domain/bounding-box.ts): keep them in step.
 const NUMBER = String.raw`-?\d{1,3}(?:\.\d{1,8})?`
@@ -32,6 +41,19 @@ export const RADII = ["10", "25", "50"] as const
 export type Radius = (typeof RADII)[number]
 
 /**
+ * ?okoli=vse (#327): all of Czechia, nearest to the locality's centre first, with the distances —
+ * where „Zobrazit všechny“ of a widened landing page leads when its nearest events lie past the
+ * widest okolí. Not a chip of the panel; „Jen obec“ or another okolí leaves it.
+ */
+export const WHOLE_COUNTRY = "vse"
+export const OKOLI = [...RADII, WHOLE_COUNTRY] as const
+export type Okoli = (typeof OKOLI)[number]
+
+/** The okolí in words: „+10 km“, „celé Česko“. */
+export const okoliLabel = (okoli: string): string =>
+  okoli === WHOLE_COUNTRY ? "celé Česko" : `+${okoli} km`
+
+/**
  * ?vyber= — the quick picks in the band of /akce (#250, Figma A-02d; DESIGN.md › Quick picks).
  * None is „Všechny akce“: the locality, with okolí when it is on.
  */
@@ -46,7 +68,7 @@ export type QuickPick = (typeof PICKS)[number]
 
 /** ?termin=probehle — Proběhlé (#61, Figma A-02h): the events that are over instead of a range. */
 export const PAST_TERM = "probehle"
-/** The picks' tabs as the band names them (DESIGN.md › Quick picks). */
+/** The picks as „Rychlé filtry“ and the landing page's tabs name them (DESIGN.md › Quick picks). */
 export const PICK_LABELS: Record<QuickPick, string> = {
   "tady-chybis": "Tady chybíš",
   "tento-vikend": "Tento víkend",
@@ -87,8 +109,8 @@ export const eventsSearchSchema = z.object({
   ...catalogSearchShape,
   // Proběhlé replaces the range (Figma A-02c: „ruší rozsah“)
   termin: z.literal(PAST_TERM).optional().catch(undefined),
-  od: z.string().regex(DAY).optional().catch(undefined),
-  do: z.string().regex(DAY).optional().catch(undefined),
+  od: daySchema.optional().catch(undefined),
+  do: daySchema.optional().catch(undefined),
   // volna = not full yet, chybi = still missing people (a subset of volna); see OCCUPANCY
   obsazenost: z.enum(OCCUPANCY).optional().catch(undefined),
   // a hand-edited area the API would refuse (corners swapped, off the Earth) is dropped, not a 400
@@ -106,7 +128,7 @@ export const eventsSearchSchema = z.object({
     .transform((q) => q || undefined)
     .optional()
     .catch(undefined),
-  okoli: z.enum(RADII).optional().catch(undefined),
+  okoli: z.enum(OKOLI).optional().catch(undefined),
   razeni: z.enum(SORTS).optional().catch(undefined),
   vyber: z.enum(PICKS).optional().catch(undefined),
 })
@@ -136,20 +158,26 @@ export function toEventFilters(search: EventsSearch, catalog: Catalog): EventFil
 
   const filters = toCatalogFilters(search, catalog)
   const center = localityCenter(search, catalog)
-  const radiusKm = search.okoli && center ? Number(search.okoli) : undefined
+  const isWholeCountry = search.okoli === WHOLE_COUNTRY && center !== undefined
+  const radiusKm =
+    search.okoli && search.okoli !== WHOLE_COUNTRY && center ? Number(search.okoli) : undefined
   const sort = effectiveSort(search, catalog)
   return {
     ...filters,
     // the area replaces the locality: moving the map from Praha to Brno would otherwise find nothing;
     // okolí replaces it too: „do 10 km od středu Prahy 8“ (Figma A-02gd)
-    localityId: search.oblast || radiusKm ? undefined : filters.localityId,
+    // and all of Czechia from its centre (#327) leaves it out as well
+    localityId: search.oblast || radiusKm || isWholeCountry ? undefined : filters.localityId,
     dateFrom: isPast ? undefined : search.od,
     dateTo: isPast ? undefined : dateTo,
     capacity: isPast ? undefined : search.obsazenost && CAPACITY_OF[search.obsazenost],
     bbox: search.oblast,
     q: search.q,
-    // the centre only when something needs it: the circle, or the distance order
-    ...(center && (radiusKm || sort === "vzdalenost") ? { lat: center.lat, lng: center.lng } : {}),
+    // the centre only when something needs it: the circle, the distances of all of Czechia from
+    // the locality (#327, soonest first too), or the distance order
+    ...(center && (radiusKm || isWholeCountry || sort === "vzdalenost")
+      ? { lat: center.lat, lng: center.lng }
+      : {}),
     radiusKm,
     sort: sort === "vzdalenost" ? "distance" : undefined,
     // a pick's personal parts are about events still to come; Proběhlé leaves the pick anyway,
@@ -182,7 +210,7 @@ const DEFAULT_RADIUS: Radius = "10"
  */
 export function pickPreset(
   pick: QuickPick,
-  okoli: Radius | undefined,
+  okoli: Okoli | undefined,
   now: Date,
 ): Partial<EventsSearch> {
   switch (pick) {
@@ -224,15 +252,15 @@ export function withPicksOkoli(search: EventsSearch, now: Date): EventsSearch {
 }
 
 /**
- * A pick typed or shared as `?vyber=` alone applies as its tab does: the filters it sets fill in
- * where the URL has none, so the tab's count and the list agree. A pick whose filters were changed
+ * A pick typed or shared as `?vyber=` alone applies as picking it in „Rychlé filtry“ does: the
+ * filters it sets fill in where the URL has none, so the pick's count and the list agree. A pick whose filters were changed
  * has no `vyber` any more (pickPatch), so this only completes a URL, never overrides it. Its okolí
  * stays with withPicksOkoli, out of the URL (#328).
  */
 export function withPickFilters(search: EventsSearch, now: Date): EventsSearch {
   if (!search.vyber) return search
   // „Tento víkend“ is always this weekend: a link saved or shared last week lists today's, as its
-  // tab counts them (QA-A150). Its days changed by hand would have left the pick (pickPatch).
+  // count in „Rychlé filtry“ does (QA-A150). Its days changed by hand would have left the pick (pickPatch).
   if (search.vyber === "tento-vikend") {
     return { ...search, ...pickPreset("tento-vikend", undefined, now) }
   }
@@ -295,7 +323,7 @@ export function changesPick(
 }
 
 /**
- * „Všechny akce“ is the active tab: no pick and no filter but the locality and its okolí,
+ * „Všechny akce“ is the active pick in „Rychlé filtry“: no pick and no filter but the locality and its okolí,
  * which hold for every tab (team 4. 11.).
  */
 export const isAllEvents = (search: EventsSearch): boolean =>

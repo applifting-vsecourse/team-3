@@ -1,6 +1,6 @@
 import { composeGroupInviteEmail } from './invite-email';
 
-describe('composeGroupInviteEmail (#352)', () => {
+describe('composeGroupInviteEmail (#352, #742)', () => {
   const message = composeGroupInviteEmail({
     inviterNickname: 'Jana N.',
     groupName: 'Volejbal Letná',
@@ -26,6 +26,13 @@ describe('composeGroupInviteEmail (#352)', () => {
       label: 'Pozvánka platí do',
       value: 'so 19. 12. 2026 v 13:00',
     });
+  });
+
+  it('is not tied to the address: any account may use it, once (PO 6. 12.)', () => {
+    expect(message.email.paragraphs[1]).toBe(
+      'Přes odkaz se přidáš rovnou, bez schvalování. Když ještě nemáš účet, cestou se zaregistruješ. Odkaz jde použít jen jednou.',
+    );
+    expect(message.email.paragraphs.join(' ')).not.toMatch(/adres/);
   });
 
   it('has no e-mail settings link: the recipient may have no account', () => {

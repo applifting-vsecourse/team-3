@@ -76,33 +76,14 @@ describe("PageBand", () => {
     }
   })
 
-  // #298: the motifs never run under the band's tabs. jsdom has no layout, so this checks the
-  // motif boxes end the tab strip's height (the band-tabs token BandTabsItem is) above the band's edge.
+  // jsdom has no layout, so this checks the motif boxes reach the band's edge. /akce's six quick
+  // picks ran under the motif and lifted it above the tabs (#298) until they became a filter chip
+  // (#349); no band's tabs reach under it now.
   const motifBoxes = (container: HTMLElement) => [
     ...container.querySelectorAll("div.absolute[aria-hidden='true']"),
   ]
 
-  it("on /akce the big motif and the phone's corner motif end above the tabs", async () => {
-    const { container } = await renderWithRouter(
-      <Tabs value="vse">
-        <PageBand
-          variant="section"
-          isMotifAboveTabs
-          title="Akce"
-        >
-          <BandTabs>
-            <BandTabsItem value="vse">Všechny akce</BandTabsItem>
-          </BandTabs>
-        </PageBand>
-      </Tabs>,
-    )
-
-    const boxes = motifBoxes(container)
-    expect(boxes).toHaveLength(2)
-    for (const box of boxes) expect(box).toHaveClass("bottom-band-tabs")
-  })
-
-  it("elsewhere the motifs rise from the band's edge (N41)", async () => {
+  it("the motifs rise from the band's edge (N41)", async () => {
     const { container } = await renderWithRouter(
       <Tabs value="poradam">
         <PageBand
@@ -118,8 +99,8 @@ describe("PageBand", () => {
     )
 
     const [big, corner] = motifBoxes(container)
-    expect(big).toHaveClass("xl:block", "bottom-0")
-    expect(corner).toHaveClass("md:hidden", "bottom-0")
+    expect(big).toHaveClass("xl:block", "inset-0")
+    expect(corner).toHaveClass("md:hidden", "inset-0")
   })
 
   it("no logo by a section's title: the header has it right above (Verča 5. 12.)", async () => {
@@ -132,29 +113,6 @@ describe("PageBand", () => {
 
     const title = screen.getByRole("heading", { name: "Skupiny" })
     expect(title.parentElement!.querySelector("svg")).toBeNull()
-  })
-
-  it("/akce: the action beside the lifted motif keeps the line short; a phone keeps its corner motif (N19)", async () => {
-    const { container } = await renderWithRouter(
-      <Tabs value="vse">
-        <PageBand
-          variant="section"
-          title="Od dobře hodnocených"
-          description="Akce s nejlepším hodnocením"
-          isMotifAboveTabs
-          action={<button type="button">Založit akci</button>}
-        >
-          <BandTabs>
-            <BandTabsItem value="vse">Vše</BandTabsItem>
-          </BandTabs>
-        </PageBand>
-      </Tabs>,
-    )
-
-    // the button floats on a phone (N19): no lime button beside the corner's ring any more
-    expect(motifBoxes(container)).toHaveLength(2)
-    // the line ends before the ring moved left of the button
-    expect(screen.getByText("Akce s nejlepším hodnocením")).toHaveClass("xl:max-w-2xl")
   })
 
   // review #368: an isolated band shut in Moje's floating „Založit akci“, and the cards scrolling

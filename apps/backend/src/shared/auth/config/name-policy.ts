@@ -90,7 +90,7 @@ export const personNames = (user: {
   const nickname =
     typeof user.nickname === 'string' && user.nickname.trim()
       ? trimName(user.nickname)
-      : defaultNickname(given.firstName);
+      : defaultNickname(given.firstName, given.lastName);
   return {
     ...given,
     name: fullName(given.firstName, given.lastName),

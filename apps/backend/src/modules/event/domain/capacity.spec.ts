@@ -200,7 +200,7 @@ describe('capacityChangeProblem', () => {
   it('the maximum can go down to the people already approved, not below', () => {
     expect(capacityChangeProblem(current, { maxParticipants: 5 })).toBeNull();
     expect(capacityChangeProblem(current, { maxParticipants: 4 })).toBe(
-      'Maximum nejde snížit pod počet přihlášených (5).',
+      'Maximum nejde snížit pod počet přihlášených (5). Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce.',
     );
   });
 
@@ -231,7 +231,9 @@ describe('capacityChangeProblem', () => {
         { ...current, maxParticipants: null },
         { maxParticipants: 4 },
       ),
-    ).toBe('Maximum nejde snížit pod počet přihlášených (5).');
+    ).toBe(
+      'Maximum nejde snížit pod počet přihlášených (5). Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce.',
+    );
   });
 
   it('no change to the limits is fine', () => {
@@ -273,7 +275,7 @@ describe('capacityChangeProblem with people off the app (#556)', () => {
   it('the maximum can go down to both kinds together, not below', () => {
     expect(capacityChangeProblem(current, { maxParticipants: 5 })).toBeNull();
     expect(capacityChangeProblem(current, { maxParticipants: 4 })).toBe(
-      'Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni).',
+      'Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni). Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce.',
     );
   });
 
@@ -281,7 +283,7 @@ describe('capacityChangeProblem with people off the app (#556)', () => {
     expect(
       capacityChangeProblem(current, { maxParticipants: 4, offAppCount: 2 }),
     ).toBe(
-      'Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni).',
+      'Maximum nejde snížit pod počet lidí, kteří jdou (5: 3 z aplikace a 2 mimo ni). Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce.',
     );
   });
 

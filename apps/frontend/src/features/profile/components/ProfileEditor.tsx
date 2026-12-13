@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { X } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
@@ -118,6 +118,8 @@ export type ProfileEditorProps = {
    * right, so the form doesn't leave half the page empty; the wizard's dialog stays one column.
    */
   hasColumns?: boolean
+  /** Whether something isn't saved yet (a field or a picked photo), for useConfirmLeave (QA-A038). */
+  onDirtyChange?: (isDirty: boolean) => void
   onboarding?: {
     minimumInterests: number
     onBack: (draft: ProfileDraft) => void
@@ -195,6 +197,7 @@ export function ProfileEditor({
   interestChoice,
   onSave,
   hasColumns = false,
+  onDirtyChange,
   onboarding,
 }: ProfileEditorProps) {
   const [photo, setPhoto] = useState(draft?.photo)
@@ -203,6 +206,8 @@ export function ProfileEditor({
   const [photoError, setPhotoError] = useState<string>()
   const [isSaved, setSaved] = useState(false)
   const [isSaving, setSaving] = useState(false)
+  // a picked photo still being made ready: saving now would leave it out (review #704)
+  const [isPreparingPhoto, setPreparingPhoto] = useState(false)
   const isPending = useRef(false)
   const visibilityId = useId()
   const schema = onboarding
@@ -213,6 +218,11 @@ export function ProfileEditor({
     defaultValues: { ...DEFAULT_VISIBILITY, ...initial, ...draft?.settings },
   })
   const values = useWatch({ control: form.control })
+  // a changed field or a newly picked photo, not saved yet (QA-A038)
+  const isDirty = form.formState.isDirty || photo !== undefined
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
   const isBusy = form.formState.isSubmitting || isSaving
   const allActivities = categories.flatMap(({ activities }) => activities)
   const interestName = (id: string) =>
@@ -243,9 +253,11 @@ export function ProfileEditor({
           ...(changed("firstName") ? { firstName } : {}),
           ...(changed("lastName") ? { lastName } : {}),
           ...(onboarding || changed("bio") ? { bio } : {}),
-          ...(changed("photoVisibility") ? { photoVisibility } : {}),
-          ...(changed("bioVisibility") ? { bioVisibility } : {}),
-          ...(changed("pastEventsVisibility") ? { pastEventsVisibility } : {}),
+          // the onboarding always says who sees what: a choice brought back after „Zpět“ is the
+          // form's starting value, not a change, and would be dropped (QA-A359)
+          ...(onboarding || changed("photoVisibility") ? { photoVisibility } : {}),
+          ...(onboarding || changed("bioVisibility") ? { bioVisibility } : {}),
+          ...(onboarding || changed("pastEventsVisibility") ? { pastEventsVisibility } : {}),
         },
         photo,
       )
@@ -313,6 +325,7 @@ export function ProfileEditor({
                 setSaved(false)
                 setPhotoError(undefined)
               }}
+              onPreparingChange={setPreparingPhoto}
             />
             {/* #346: the wizard offers the nickname alone, the first name and surname are here */}
             {onboarding ? null : (
@@ -637,7 +650,7 @@ export function ProfileEditor({
             <Button
               type="submit"
               className="min-h-11"
-              disabled={isBusy}
+              disabled={isBusy || isPreparingPhoto}
             >
               {isBusy ? "Ukládám…" : onboarding ? "Uložit a ukázat akce" : "Uložit změny"}
             </Button>

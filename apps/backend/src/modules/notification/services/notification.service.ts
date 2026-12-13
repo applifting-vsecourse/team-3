@@ -3,6 +3,7 @@ import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
 import {
   emailAllowed,
+  emailGroupOf,
   emailSettingsUrl,
 } from '@/modules/notification/domain/email-preferences';
 import {
@@ -46,6 +47,10 @@ import {
   REPEAT_WINDOW_MS,
   repeatKeyOf,
 } from '@/modules/notification/domain/repeat';
+import {
+  sendPersonal,
+  unsubscribeSlotOf,
+} from '@/modules/notification/domain/unsubscribe';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { Config } from '@/shared/config/config.service';
@@ -235,15 +240,18 @@ export class NotificationService {
       if (recipients.length === 0) return;
 
       const { message, organizerCopy } = prepared;
-      const settingsUrl = emailSettingsUrl(this.config.frontendUrl);
+      const settingsUrl = this.settingsUrlFor(notification.type);
+      const unsubscribeUrl = unsubscribeSlotOf(notification.type);
       const html = await renderEmail(EventNotificationEmail, {
         ...message.email,
         settingsUrl,
+        unsubscribeUrl,
       });
       const organizerHtml = organizerCopy
         ? await renderEmail(EventNotificationEmail, {
             ...organizerCopy.message.email,
             settingsUrl,
+            unsubscribeUrl,
           })
         : null;
       // one by one: the mail provider's rate limit counts, and nobody waits
@@ -371,12 +379,28 @@ export class NotificationService {
     if (recipients.length === 0) return true;
     const html = await renderEmail(EventNotificationEmail, {
       ...message.email,
-      settingsUrl: emailSettingsUrl(this.config.frontendUrl),
+      settingsUrl: this.settingsUrlFor(notification.type),
+      unsubscribeUrl: unsubscribeSlotOf(notification.type),
     });
     for (const recipient of recipients) {
-      await this.email.sendEmail(recipient.email, message.subject, html);
+      await sendPersonal(
+        this.email,
+        { to: recipient.email, subject: message.subject, html: html },
+        { type: notification.type, userId: recipient.id },
+        this.config,
+      );
     }
     return true;
+  }
+
+  /**
+   * „Nastavení e-mailů“ in the footer only where a switch there stops this e-mail; a freed place,
+   * a removal or the end of a group always go, and the link would promise otherwise (QA-A159).
+   */
+  private settingsUrlFor(type: string): string | undefined {
+    return emailGroupOf(type) === null
+      ? undefined
+      : emailSettingsUrl(this.config.frontendUrl);
   }
 
   /** Null when the event is gone or there is nobody to tell. */
@@ -708,7 +732,13 @@ export class NotificationService {
     html: string,
   ): Promise<boolean> {
     try {
-      await this.email.sendEmail(recipient.email, subject, html);
+      // the recipient's own „Odhlásit tyhle e-maily“ and List-Unsubscribe (QA-A059)
+      await sendPersonal(
+        this.email,
+        { to: recipient.email, subject: subject, html: html },
+        { type: notification.type, userId: recipient.id },
+        this.config,
+      );
       return true;
     } catch (error) {
       this.logger.warn(
@@ -832,6 +862,19 @@ export class NotificationService {
           this.repository.findRecipients([event.organizerId]),
           this.personNameFor([event.organizerId], personId),
         ]);
+        return { recipients, person: name ? { name } : null };
+      }
+      // who went last time hears of the next one, from who organizes it (QA-A062)
+      case 'event-repeated': {
+        const recipients = await this.repository.findPastParticipants(
+          notification.fromEventId,
+          event.id,
+        );
+        if (recipients.length === 0) return { recipients, person: null };
+        const name = await this.personNameFor(
+          recipients.map(({ id }) => id),
+          event.organizerId,
+        );
         return { recipients, person: name ? { name } : null };
       }
       // whoever can decide the request or fill the place, the group's admins too (QA-A330)

@@ -304,6 +304,15 @@ describe("/profil overview (#178, #367, Figma B-05, N46)", () => {
 
     const alert = await screen.findByRole("alert")
     expect(alert).toHaveTextContent("Údaje se nepodařilo načíst.")
+    // a phone still reaches Nastavení and the editing from the band (QA-A137)
+    expect(screen.getByRole("link", { name: "Nastavení" })).toHaveAttribute(
+      "href",
+      "/profil/nastaveni",
+    )
+    expect(screen.getByRole("link", { name: "Upravit profil" })).toHaveAttribute(
+      "href",
+      "/profil/upravit",
+    )
     respond(empty)
     await userEvent.setup().click(within(alert).getByRole("button", { name: "Zkusit znovu" }))
     expect(await screen.findByRole("heading", { level: 1, name: "Jana N." })).toBeInTheDocument()

@@ -221,6 +221,26 @@ describe("EventFilters", () => {
     )
   })
 
+  it("all of Czechia from the locality shows on the chip and leaves with „Jen obec“ (#327)", async () => {
+    const { onChange } = renderFilters({ search: { lokalita: "praha", okoli: "vse" } })
+
+    await userEvent.click(screen.getByRole("button", { name: "Lokalita: Praha · celé Česko" }))
+    const panel = await screen.findByRole("dialog", { name: "Lokalita" })
+    const okoli = within(panel).getByRole("radiogroup", { name: "Okolí" })
+    expect(within(okoli).getByRole("radio", { name: "celé Česko" })).toBeChecked()
+    await userEvent.click(within(okoli).getByRole("radio", { name: "Jen obec" }))
+    await userEvent.click(within(panel).getByRole("button", { name: /^Zobrazit/ }))
+    expect(onChange).toHaveBeenCalledWith({ lokalita: "praha" })
+  })
+
+  it("has no „celé Česko“ chip while it is off", async () => {
+    renderFilters({ search: { lokalita: "praha", okoli: "10" } })
+
+    await userEvent.click(screen.getByRole("button", { name: "Lokalita: Praha · +10 km" }))
+    const panel = await screen.findByRole("dialog", { name: "Lokalita" })
+    expect(within(panel).queryByRole("radio", { name: "celé Česko" })).not.toBeInTheDocument()
+  })
+
   it("offers no okolí for all of Czechia", async () => {
     renderFilters({ search: { lokalita: "cele-cesko" } })
 

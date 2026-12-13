@@ -12,7 +12,7 @@ vi.mock("@/lib/api-client", () => ({ api }))
 
 const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
 const plans = {
-  prices: { plus: 99, topping: 49, promotion: 99 },
+  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
   plusToppingsPerMonth: 3,
   plusPromotionsPerMonth: 1,
   promotionDays: 3,

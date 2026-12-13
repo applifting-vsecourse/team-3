@@ -64,6 +64,7 @@ const event = {
   canModerate: false,
   hiddenReason: null,
   hiddenWithGroup: false,
+  hasNotifiedPast: false,
   saved: false,
 } satisfies EventDetail
 

@@ -121,6 +121,12 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
 
   @ApiProperty({
     description:
+      'Its people already heard of a next event („Dát vědět lidem z minula“, QA-A062): only once per event. Only for who manages a past event, false for anyone else.',
+  })
+  hasNotifiedPast!: boolean;
+
+  @ApiProperty({
+    description:
       'The superadmin deactivated its group too: restoring the event alone is 409 EVENT_GROUP_HIDDEN, restoring the group brings it back (#71). False for anyone but the superadmin',
   })
   hiddenWithGroup!: boolean;
@@ -182,6 +188,7 @@ export class EventDetailResponseDto extends PublicEventResponseDto {
       canManage: event.canManage,
       canEdit: event.canEdit,
       canModerate: event.canModerate,
+      hasNotifiedPast: event.hasNotifiedPast,
       hiddenReason: event.hiddenReason,
       hiddenWithGroup: event.hiddenWithGroup,
       saved: event.saved,

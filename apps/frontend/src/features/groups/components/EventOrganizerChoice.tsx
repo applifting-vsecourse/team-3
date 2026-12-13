@@ -58,6 +58,8 @@ export function EventOrganizerChoice({ viewerId, groupId, onSwitch }: EventOrgan
           >
             <Link
               to={ROUTES.newEvent}
+              // the draft goes along (QA-11): nothing is lost, nothing to ask (QA-A038)
+              ignoreBlocker
               onClick={switchTo(null)}
               aria-current={groupId === null ? "page" : undefined}
             >
@@ -76,6 +78,7 @@ export function EventOrganizerChoice({ viewerId, groupId, onSwitch }: EventOrgan
               <Link
                 to="/skupiny/$groupId/akce/nova"
                 params={{ groupId: group.id }}
+                ignoreBlocker
                 onClick={switchTo(group.id)}
                 aria-current={groupId === group.id ? "page" : undefined}
               >

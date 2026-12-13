@@ -156,7 +156,7 @@ function GroupLists({
   // once shown, the list stays: unblocking the last one doesn't hide where the focus is (#63)
   const [hasSeenBlocked, setHasSeenBlocked] = useState(blocked.length > 0)
   if (blocked.length > 0 && !hasSeenBlocked) setHasSeenBlocked(true)
-  const removal = useMemberRemoval(groupId)
+  const removal = useMemberRemoval(groupId, isRecruitingPaused === true)
 
   return (
     <div className="flex flex-col gap-8">
@@ -234,7 +234,10 @@ type AskRemoval = (removal: Removal, fallback: HTMLElement | null) => void
  * Removing and blocking (#63), from either list: one confirmation that says what follows, then
  * the toast. The focus goes back to the row's „⋯“, or — once the row is gone — to its list.
  */
-function useMemberRemoval(groupId: string): { ask: AskRemoval; dialog: ReactNode } {
+function useMemberRemoval(
+  groupId: string,
+  isRecruitingPaused: boolean,
+): { ask: AskRemoval; dialog: ReactNode } {
   const remove = useRemoveMember(groupId)
   const [removal, setRemoval] = useState<Removal | null>(null)
   const focusTarget = useRef<{ userId: string; fallback: HTMLElement | null } | null>(null)
@@ -263,6 +266,7 @@ function useMemberRemoval(groupId: string): { ask: AskRemoval; dialog: ReactNode
     dialog: (
       <RemoveMemberDialog
         removal={removal}
+        isRecruitingPaused={isRecruitingPaused}
         onOpenChange={(isOpen) => {
           if (!isOpen) setRemoval(null)
         }}
@@ -295,10 +299,15 @@ function RequestList({
   const [isRejectOpen, setIsRejectOpen] = useState(false)
   // the focus comes back here after a rejection: the rejected row is gone (review #318)
   const listRef = useRef<HTMLDivElement>(null)
+  // „Schválit všechny“ (QA-A046), as an event's requests have it: one after another, one toast
+  const [isApproveAllOpen, setIsApproveAllOpen] = useState(false)
+  const [isApprovingAll, setIsApprovingAll] = useState(false)
+  const approveAllTrigger = useRef<HTMLButtonElement>(null)
   // the rows whose decision is on its way: one mutation keeps only its last call's variables,
-  // so a second row clicked meanwhile would unlock the first (review #318)
+  // so a second row clicked meanwhile would unlock the first (review #318); while approving
+  // all, every row — the one still waiting would go out twice
   const [deciding, setDeciding] = useState<ReadonlySet<string>>(new Set())
-  const isDeciding = (request: GroupMemberEntry) => deciding.has(request.userId)
+  const isDeciding = (request: GroupMemberEntry) => isApprovingAll || deciding.has(request.userId)
 
   // the same toasts as an event's requests (#304); the API's message says why it failed
   const handle = (request: GroupMemberEntry, decision: "approve" | "reject") => {
@@ -326,25 +335,25 @@ function RequestList({
       )
   }
 
-  // „Schválit všechny“ (QA-A046), as an event's requests have it: one after another, one toast
-  const [isApproveAllOpen, setIsApproveAllOpen] = useState(false)
-  const [isApprovingAll, setIsApprovingAll] = useState(false)
   const approveAll = async () => {
     setIsApprovingAll(true)
     let approved = 0
+    // the first refusal's reason, as one „Schválit“ says it: decided meanwhile, but also no
+    // connection, the group deactivated or no admin any more (review #704)
+    let reason: string | undefined
     for (const request of requests) {
       try {
         await decide.mutateAsync({ userId: request.userId, decision: "approve" })
         approved++
-      } catch {
-        // withdrawn or decided meanwhile: the list reloads and shows what is left
+      } catch (error) {
+        // the list reloads and shows what is left
+        reason ??= (error as Error).message
       }
     }
     setIsApprovingAll(false)
     setIsApproveAllOpen(false)
     if (approved === requests.length) toast.success(`Schváleno žádostí: ${approved}`)
-    else toast.error(`Schváleno ${approved} z ${requests.length}, ostatní se mezitím změnily.`)
-    listRef.current?.focus()
+    else toast.error(`Schváleno ${approved} z ${requests.length}. ${reason}`)
   }
 
   return (
@@ -356,13 +365,20 @@ function RequestList({
       aria-label="Žádosti o členství"
       className="outline-none"
     >
-      {requests.length > 1 ? (
+      {/* the list reloads after each approval: while it runs or is open, the dialog stays, even
+          with one request left (as the rejection, review #318) */}
+      {requests.length > 1 || isApproveAllOpen || isApprovingAll ? (
         <Dialog
           open={isApproveAllOpen}
-          onOpenChange={setIsApproveAllOpen}
+          onOpenChange={(isOpen) => {
+            // Esc, a click outside and the ✕ wait for the end: closing would hide how it went
+            if (!isOpen && isApprovingAll) return
+            setIsApproveAllOpen(isOpen)
+          }}
         >
           <DialogTrigger asChild>
             <Button
+              ref={approveAllTrigger}
               variant="outline"
               className="mb-2"
               disabled={isApprovingAll || deciding.size > 0}
@@ -370,7 +386,14 @@ function RequestList({
               Schválit všechny ({requests.length})
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent
+            onCloseAutoFocus={(event) => {
+              // all approved, the button gone with them: the list, not <body> (review #318)
+              if (approveAllTrigger.current?.isConnected) return
+              event.preventDefault()
+              listRef.current?.focus()
+            }}
+          >
             <DialogHeader>
               <DialogTitle>Schválit všechny žádosti?</DialogTitle>
               <DialogDescription>
@@ -380,7 +403,12 @@ function RequestList({
             </DialogHeader>
             <DialogFooter>
               <DialogClose asChild>
-                <Button variant="outline">Zpět</Button>
+                <Button
+                  variant="outline"
+                  disabled={isApprovingAll}
+                >
+                  Zpět
+                </Button>
               </DialogClose>
               <Button
                 disabled={isApprovingAll}

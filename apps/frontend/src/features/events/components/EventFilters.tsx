@@ -17,7 +17,14 @@ import { cn } from "@/lib/utils"
 import { DateFilter } from "@/features/events/components/DateFilter"
 import { OccupancyFilter } from "@/features/events/components/OccupancyFilter"
 import { useEvents } from "@/features/events/hooks/useEvents"
-import { RADII, type EventsSearch, type Radius } from "@/features/events/lib/eventsSearch"
+import {
+  OKOLI,
+  okoliLabel,
+  RADII,
+  WHOLE_COUNTRY,
+  type EventsSearch,
+  type Okoli,
+} from "@/features/events/lib/eventsSearch"
 import { showEventsLabel } from "@/features/events/lib/formatEvent"
 
 type EventFiltersProps = {
@@ -26,7 +33,7 @@ type EventFiltersProps = {
   catalog: { localities: Locality[]; categories: ActivityCategory[] } | undefined
   onChange: (patch: Partial<EventsSearch>) => void
   /** A pick in the locality chip, which the page remembers (#55), with its okolí (#57); without it, `onChange`. */
-  onLocalityChange?: (slug: string, radius?: Radius) => void
+  onLocalityChange?: (slug: string, radius?: Okoli) => void
   /** „Zrušit vše“; only when something was picked (a default locality isn't) or a quick pick is on. */
   onClearAll?: () => void
   /** Its label; „Zrušit rychlý výběr“ when only a quick pick is on. */
@@ -37,6 +44,8 @@ type EventFiltersProps = {
   isFloating?: boolean
   /** Desktop: the search at the right end of the bar (Figma A-02d, #57). */
   searchControl?: ReactNode
+  /** „Rychlé filtry“, the first chip (#349, Figma A-02rd). */
+  quickPicks?: ReactNode
   className?: string
 }
 
@@ -51,6 +60,7 @@ export function EventFilters({
   localityDefault,
   isFloating,
   searchControl,
+  quickPicks,
   className,
 }: EventFiltersProps) {
   // the chips scroll sideways on a phone: the edge with more behind it fades (QA-18)
@@ -68,6 +78,7 @@ export function EventFilters({
         fade && edgeFadeClass[fade],
       )}
     >
+      {quickPicks}
       {/* until the default locality is known, no name: never „Celé Česko“ for a moment */}
       {catalog && search.lokalita !== undefined ? (
         <EventLocalityFilter
@@ -132,7 +143,7 @@ function EventLocalityFilter({
 }: {
   search: EventsSearch
   localities: Locality[]
-  onChange: (lokalita: string, okoli?: Radius) => void
+  onChange: (lokalita: string, okoli?: Okoli) => void
   localityDefault?: LocalityDefault
 }) {
   const [draft, setDraft] = useState<LocalityDraft>()
@@ -148,7 +159,12 @@ function EventLocalityFilter({
       localities={localities}
       onChange={(slug, km) => onChange(slug, toRadius(km))}
       onDraftChange={setDraft}
-      radius={{ value: search.okoli, options: RADII }}
+      // all of Czechia from the locality (#327) is no chip of its own, only while it is on
+      radius={{
+        value: search.okoli,
+        options: search.okoli === WHOLE_COUNTRY ? OKOLI : RADII,
+        labelOf: okoliLabel,
+      }}
       applyLabel={applyLabel}
       localityDefault={localityDefault}
       areaLabel={search.oblast ? "Výřez mapy" : undefined}
@@ -181,5 +197,5 @@ function EventActivityFilter({
 }
 
 /** A radius from the locality panel as ?okoli=; one it doesn't know is „Jen obec“. */
-const toRadius = (km: string | undefined): Radius | undefined =>
-  RADII.find((radius) => radius === km)
+const toRadius = (km: string | undefined): Okoli | undefined =>
+  OKOLI.find((radius) => radius === km)

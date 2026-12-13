@@ -213,6 +213,26 @@ describe('PremiumRepository.confirmPayment (#354)', () => {
     });
   });
 
+  it('a year of Plus extends it by 12 calendar months', async () => {
+    const { prisma, repository } = setup();
+    withEvent(prisma, undefined);
+    prisma.payment.updateMany.mockResolvedValue({ count: 1 });
+    prisma.payment.findFirst.mockResolvedValue({
+      type: 'subscription_year',
+      status: 'confirmed',
+    } as never);
+
+    await expect(repository.confirmPayment('p1', 'u1', now)).resolves.toBe(
+      'confirmed',
+    );
+    const validUntil = new Date('2027-11-29T10:00:00.000Z');
+    expect(prisma.subscription.upsert).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+      create: { userId: 'u1', validUntil },
+      update: { validUntil },
+    });
+  });
+
   it('a retry finds it confirmed: the same answer, no second month (idempotent)', async () => {
     const { prisma, repository } = setup();
     withEvent(prisma, undefined);

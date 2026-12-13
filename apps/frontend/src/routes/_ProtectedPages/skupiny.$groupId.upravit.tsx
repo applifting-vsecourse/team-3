@@ -3,9 +3,11 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { toast } from "sonner"
 
+import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { useCatalog } from "@/hooks/useCatalog"
+import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { useOpenedVersion } from "@/hooks/useOpenedVersion"
 import { imageUrl, type ImageChange } from "@/lib/image"
 import { FORM, PAGE } from "@/lib/pageLayout"
@@ -41,6 +43,9 @@ function EditGroupPage() {
   const { catalog, queries } = useCatalog()
   const groupQuery = useQuery(groupQueryOptions(groupId, viewerId))
   const updateGroup = useUpdateGroup(groupId)
+  // something typed and not saved: leaving asks first, also after a failed save (QA-A038)
+  const [isDirty, setIsDirty] = useState(false)
+  const leaveGuard = useConfirmLeave(isDirty && !updateGroup.isPending)
   const group = groupQuery.data
   const isAdmin =
     group?.viewerMembership?.role === "admin" && group.viewerMembership.status === "active"
@@ -64,10 +69,9 @@ function EditGroupPage() {
           // saved: the next save goes over this version
           version.renew()
           if (imageError) {
-            // the rest is saved; the picked photo stays in the form to try again
-            toast.error(`Změny jsou uložené, fotka ale ne. ${imageError}`, {
-              duration: 10_000,
-            })
+            // the rest is saved; the picked photo stays in the form with why at its field
+            // (QA-A196)
+            toast.error("Změny jsou uložené, fotka ale ne.")
             return
           }
           toast.success("Změny jsou uložené")
@@ -79,6 +83,10 @@ function EditGroupPage() {
   return (
     <>
       <Seo title="Upravit skupinu" />
+      <ConfirmLeaveDialog
+        guard={leaveGuard}
+        description="Neuložené změny skupiny se ztratí."
+      />
       <PageBand
         title="Upravit skupinu"
         description={group?.name}
@@ -97,6 +105,7 @@ function EditGroupPage() {
             <AdminOnlyNotice groupId={groupId} />
           ) : catalog && group ? (
             <GroupForm
+              onDirtyChange={setIsDirty}
               catalog={catalog}
               initialValues={{
                 name: group.name,
@@ -109,6 +118,7 @@ function EditGroupPage() {
               submitLabel="Uložit změny"
               isSubmitting={updateGroup.isPending || isCounting}
               errorMessage={updateGroup.error?.message}
+              imageRefusal={updateGroup.data?.imageError ? updateGroup.data : null}
               onSubmit={async (input, image) => {
                 if (group.type === "closed" && input.type === "public") {
                   setIsCounting(true)

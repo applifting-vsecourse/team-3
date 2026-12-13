@@ -243,7 +243,7 @@ describe("EventDetailView", () => {
       />,
     )
 
-    const notice = screen.getByRole("alert")
+    const notice = document.querySelector<HTMLElement>("[data-slot=alert]")!
     expect(notice).toHaveTextContent("Akce je deaktivovaná")
     expect(notice).toHaveTextContent("Důvod: Placené doučování.")
     expect(notice).toHaveTextContent(
@@ -256,7 +256,7 @@ describe("EventDetailView", () => {
   it("without a reason the notice says no „Důvod“", async () => {
     await renderWithRouter(<EventDetailView event={anEventDetail({ status: "hidden" })} />)
 
-    expect(screen.getByRole("alert")).not.toHaveTextContent("Důvod")
+    expect(document.querySelector<HTMLElement>("[data-slot=alert]")!).not.toHaveTextContent("Důvod")
   })
 
   it("an event of a deactivated group says it comes back with the group (review #706)", async () => {
@@ -264,9 +264,13 @@ describe("EventDetailView", () => {
       <EventDetailView event={anEventDetail({ status: "hidden", hiddenWithGroup: true })} />,
     )
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Deaktivovaná je i její skupina, takže akci teď obnovit nejde. Skupinu obnovíš v historii zásahů.",
-    )
+    // a state, not an error: read in its place, no role=alert (QA-A174)
+    expect(
+      screen.getByText(
+        "Deaktivovaná je i její skupina, takže akci teď obnovit nejde. Skupinu obnovíš v historii zásahů.",
+        { exact: false },
+      ),
+    ).toBeInTheDocument()
   })
 
   it("a published event has no such notice", async () => {
