@@ -326,6 +326,9 @@ export class AccountRepository {
    * „Smazaný uživatel“. Returns the events where an approved place was given
    * up, for their organizers to hear of it; null when the account was deleted
    * meanwhile (a second click), and then nothing is written.
+   *
+   * Why anonymize and not delete the row, and the rule that every new table
+   * pointing at a user belongs here and in the export: docs/adr/0004-smazani-uctu.md.
    */
   async deleteAccount(userId: string, now: Date): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
@@ -347,6 +350,7 @@ export class AccountRepository {
       // BE-1 (#594): of two admins deleting at once each saw the other as the one who stays.
       // Under the groups' locks (in id order, as leaving takes them) the admins are counted
       // again; a group this account would leave without any is not left to it
+      // (the user's row before the groups: docs/adr/0002-zamek-skupiny.md)
       const adminOf = await tx.groupMember.findMany({
         where: {
           userId,

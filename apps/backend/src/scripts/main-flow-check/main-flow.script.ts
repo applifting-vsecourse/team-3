@@ -1,9 +1,12 @@
 /**
  * #467: the main flow through the real API on a real database, as a user
  * would go through it: sign-up → e-mail verification → an event with
- * approval → a request → approval → a full event → cancellation. It boots the
- * whole app the way main.ts does (`configureApp`), on a random port, and talks
- * to it over HTTP with each user's own cookies.
+ * approval → a request → approval → a full event → cancellation. On the way
+ * it checks what tests over a mocked Prisma cannot (BE-4, #594): two people
+ * racing for the last place, two admins leaving a group at once, and a
+ * stranger refused with 403. It boots the whole app the way main.ts does
+ * (`configureApp`), on a random port, and talks to it over HTTP with each
+ * user's own cookies.
  *
  * It needs a throwaway database with the migrations applied and no e-mail
  * service, so the simulated inbox (#58) holds the verification e-mails. It can
@@ -14,9 +17,10 @@
  *   DATABASE_URL=<throwaway db> pnpm backend migrate
  *   DATABASE_URL=<throwaway db> pnpm backend check:main-flow
  *
- * Don't point it at a database you care about: each run adds three users and a
- * cancelled event, and it adds a one-activity catalog („Test toku“, slug
- * `flow-check`). It exits with 1 when any step fails.
+ * Don't point it at a database you care about: each run adds three users, a
+ * cancelled event, a few full events and groups from the races, and it adds
+ * a one-activity catalog („Test toku“, slug `flow-check`). It exits with 1
+ * when any step fails.
  */
 import { AddressInfo } from 'node:net';
 import { AppModule } from '@/app.module';
@@ -106,6 +110,24 @@ const field = (value: unknown, key: string): unknown =>
   value && typeof value === 'object'
     ? (value as Record<string, unknown>)[key]
     : undefined;
+
+/**
+ * The bell's number (#596, N13): unread upozornění that still wait for the user. The upozornění
+ * go out after the answer, so it is asked again for a while before it counts as wrong.
+ */
+const expectBell = async (client: Client, expected: number): Promise<void> => {
+  let count: unknown;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const bell = await client.request('GET', '/api/notifications/unread-count');
+    expectStatus('bell', bell, 200);
+    count = field(bell.json, 'count');
+    if (count === expected) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new StepFailed(
+    `the bell: expected ${expected}, got ${JSON.stringify(count)}`,
+  );
+};
 
 /** Signs up, follows the link from the simulated inbox and ends signed in. */
 const signUpAndVerify = async (
@@ -268,6 +290,8 @@ const main = async (): Promise<void> => {
           `expected pending, got ${JSON.stringify(field(detail.json, 'myParticipation'))}`,
         );
       }
+      // the request waits for the organizer: the bell says so (#596, N13)
+      await expectBell(organizer, 1);
     });
 
     await step('organizer approves the request', async () => {
@@ -298,6 +322,8 @@ const main = async (): Promise<void> => {
           `expected approved, got ${JSON.stringify(field(detail.json, 'myParticipation'))}`,
         );
       }
+      // decided: it no longer waits, though the upozornění stays unread (#596, N13)
+      await expectBell(organizer, 0);
     });
 
     // #346 on a real database: who manages the event sees the applicant's full name,
@@ -444,6 +470,159 @@ const main = async (): Promise<void> => {
         ) {
           throw new StepFailed(
             `the member expected the admin as Olga O., got ${JSON.stringify(admin)}`,
+          );
+        }
+      },
+    );
+
+    // BE-4 (#594, #574): what a mock cannot show — the row locks on a real database, and the
+    // guards over HTTP. A race is caught only when the two requests really meet, so each one
+    // runs a few times: without the lock a round may still pass by luck, with it a round never
+    // fails.
+    const RACE_ROUNDS = 3;
+    const statusesOf = (results: { status: number }[]): string =>
+      results
+        .map(({ status }) => status)
+        .sort()
+        .join(',');
+
+    await step(
+      'two people take the last place at once: exactly one gets it',
+      async () => {
+        for (let round = 1; round <= RACE_ROUNDS; round++) {
+          const created = await organizer.request('POST', '/api/events', {
+            title: `Souběh o poslední místo ${round}`,
+            activityId: activity.id,
+            localityId: locality.id,
+            lat: locality.lat,
+            lng: locality.lng,
+            address: 'Testovací 1',
+            startsAt: new Date(Date.now() + 2 * DAY_MS).toISOString(),
+            minParticipants: 1,
+            maxParticipants: 1,
+            approvalMode: 'open',
+          });
+          expectStatus('create event', created, 201);
+          const raceId = String(field(created.json, 'id') ?? '');
+          const joins = await Promise.all(
+            [participant, latecomer].map((client) =>
+              client.request('POST', `/api/events/${raceId}/participation`, {}),
+            ),
+          );
+          const refused = joins.find(({ status }) => status === 409);
+          if (
+            statusesOf(joins) !== '200,409' ||
+            !JSON.stringify(refused?.json).includes('EVENT_FULL')
+          ) {
+            throw new StepFailed(
+              `round ${round}: expected one 200 and one 409 EVENT_FULL, got ${JSON.stringify(joins.map(({ status, json }) => ({ status, json })))}`,
+            );
+          }
+          const approved = await prisma.participation.count({
+            where: { eventId: raceId, status: 'approved' },
+          });
+          if (approved !== 1) {
+            throw new StepFailed(
+              `round ${round}: expected 1 approved place, the database has ${approved}`,
+            );
+          }
+        }
+      },
+    );
+
+    let guardedGroupId = '';
+    await step(
+      'two admins leaving at once: the group keeps one (B-054, #594 BE-1)',
+      async () => {
+        for (let round = 1; round <= RACE_ROUNDS; round++) {
+          const created = await organizer.request('POST', '/api/groups', {
+            name: `Souběh správců ${round} ${run}`,
+            activityId: activity.id,
+            localityId: locality.id,
+            type: 'public',
+          });
+          expectStatus('create group', created, 201);
+          const groupId = String(field(created.json, 'id') ?? '');
+          guardedGroupId ||= groupId;
+          const joined = await latecomer.request(
+            'POST',
+            `/api/groups/${groupId}/join`,
+            {},
+          );
+          expectStatus('join group', joined, 200);
+          // the API never makes a second admin (#466 hands the group over), but groups from
+          // before it and the seed have two; the race is theirs, so the setup goes straight in
+          await prisma.groupMember.updateMany({
+            where: { groupId, userId: latecomerId },
+            data: { role: 'admin' },
+          });
+          const leaves = await Promise.all(
+            [organizer, latecomer].map((client) =>
+              client.request('POST', `/api/groups/${groupId}/leave`),
+            ),
+          );
+          const refused = leaves.find(({ status }) => status === 409);
+          if (
+            statusesOf(leaves) !== '204,409' ||
+            !JSON.stringify(refused?.json).includes('LAST_ADMIN')
+          ) {
+            throw new StepFailed(
+              `round ${round}: expected one 204 and one 409 LAST_ADMIN, got ${JSON.stringify(leaves.map(({ status, json }) => ({ status, json })))}`,
+            );
+          }
+          const admins = await prisma.groupMember.count({
+            where: { groupId, role: 'admin', status: 'active' },
+          });
+          if (admins !== 1) {
+            throw new StepFailed(
+              `round ${round}: expected 1 active admin, the database has ${admins}`,
+            );
+          }
+        }
+      },
+    );
+
+    await step(
+      "a stranger is refused over HTTP (403): someone else's event and group",
+      async () => {
+        // latecomer is neither the organizer nor a participant of the main event; participant
+        // is no member of the group, whoever of the two admins stayed in it
+        const refusals: [string, Client, string, string, unknown?][] = [
+          [
+            'participants',
+            latecomer,
+            'GET',
+            `/api/events/${eventId}/participants`,
+          ],
+          [
+            'approve',
+            latecomer,
+            'POST',
+            `/api/events/${eventId}/participants/approve`,
+            { userIds: [latecomerId] },
+          ],
+          [
+            'cancel',
+            latecomer,
+            'POST',
+            `/api/events/${eventId}/cancel`,
+            { reason: 'Cizí zrušení.' },
+          ],
+          [
+            'group members',
+            participant,
+            'GET',
+            `/api/groups/${guardedGroupId}/members`,
+          ],
+        ];
+        for (const [label, client, method, path, body] of refusals) {
+          expectStatus(label, await client.request(method, path, body), 403);
+        }
+        const detail = await organizer.request('GET', `/api/events/${eventId}`);
+        expectStatus('detail after the refusals', detail, 200);
+        if (field(detail.json, 'status') !== 'published') {
+          throw new StepFailed(
+            `a refused stranger changed the event: ${JSON.stringify(field(detail.json, 'status'))}`,
           );
         }
       },

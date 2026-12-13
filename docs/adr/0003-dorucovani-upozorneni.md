@@ -1,6 +1,6 @@
 # 0003 – Okamžitá upozornění v paměti, plánovaná s evidencí v databázi
 
-Stav: přijato (zapsáno zpětně, #594). Otevřená otázka na konci.
+Stav: přijato (zapsáno zpětně, #594). Otázku ke ztraceným upozorněním o zrušení tým rozhodl 13. 12., viz konec.
 
 ## Kontext
 
@@ -17,9 +17,9 @@ Aplikace posílá dvojí e-mail a upozornění v centru. První druh je odpově�
 - Plánované upozornění přečká restart i víc instancí, ale není přesně jednou: transport a zápis `sentAt` nemají společnou transakci, takže pád po přijetí zprávy poskytovatelem může po vypršení rezervace dát duplicitu.
 - Nové upozornění, které vzniká časem, patří do plánovače s `NotificationLog` a klíčem; nové upozornění jako odpověď na akci uživatele do `notify`. Neposílat e-mail přímo z doménové služby.
 
-## Otevřená otázka (tým)
+## Rozhodnutí týmu: upozornění o zrušení (13. 12., #594)
 
-Zrušení akce nebo skupiny se po restartu ztratí, přitom je pro účastníky důležitější než připomínka. Varianty: ponechat (nízká pravděpodobnost, restart trvá sekundy), nebo okamžitá upozornění s doručením zapsat do `NotificationLog` a nedoručená dohnat plánovačem. Druhé je samostatná issue, tady se nemění nic.
+Zrušení akce nebo skupiny se po restartu ztratí, přitom je pro účastníky důležitější než připomínka (otázka 1 z code review #1, #574). **Ponecháváme**: ztratí se jen při pádu nebo restartu mezi zápisem a odesláním a restart trvá sekundy. Zapsat okamžitá upozornění s doručením do `NotificationLog` a nedoručená dohnat plánovačem je správná oprava, ale víc práce, než se vejde do posledního sprintu. Kdyby se to mělo měnit, je to samostatná issue.
 
 ## Zvažované jinak
 
