@@ -14,11 +14,12 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const asJson = (body: unknown) => ({
   json: () => Promise.resolve(JSON.parse(JSON.stringify(body))),
 })
-const answer = (count: number) =>
+/** `count`: unread that wait (the bell's number); `unread`: all unread (#596). */
+const answer = (count: number, unread = count) =>
   api.get.mockImplementation((path: string) =>
     asJson(
       path === "notifications/unread-count"
-        ? { count }
+        ? { count, unread }
         : {
             items: [
               {
@@ -30,7 +31,9 @@ const answer = (count: number) =>
                 readAt: null,
               },
             ],
-            unreadCount: count,
+            unreadCount: unread,
+            waiting: [],
+            waitingUnreadCount: count,
           },
     ),
   )
@@ -50,11 +53,11 @@ describe("NotificationBell (#86, Figma Zvonek)", () => {
     api.post.mockResolvedValue(undefined)
   })
 
-  it("on a phone leads to /upozorneni, named with how many are unread", async () => {
+  it("on a phone leads to /upozorneni, named with how many wait for the user", async () => {
     answer(3)
     await show()
 
-    const link = await screen.findByRole("link", { name: "Upozornění, 3 nepřečtená" })
+    const link = await screen.findByRole("link", { name: "Upozornění, 3 čekají na tebe" })
     expect(link).toHaveAttribute("href", "/upozorneni")
     expect(link).toHaveTextContent("3")
   })
@@ -63,7 +66,7 @@ describe("NotificationBell (#86, Figma Zvonek)", () => {
     answer(12)
     const { unmount } = await show()
     expect(
-      await screen.findByRole("link", { name: "Upozornění, 12 nepřečtených" }),
+      await screen.findByRole("link", { name: "Upozornění, 12 čeká na tebe" }),
     ).toHaveTextContent("9+")
     unmount()
 
@@ -76,7 +79,7 @@ describe("NotificationBell (#86, Figma Zvonek)", () => {
     answer(1)
     await show()
 
-    await userEvent.click(await screen.findByRole("button", { name: "Upozornění, 1 nepřečtené" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Upozornění, 1 čeká na tebe" }))
 
     expect(await screen.findByRole("heading", { name: "Upozornění" })).toBeInTheDocument()
     expect(await screen.findByRole("link", { name: /Deskovky ve středu/ })).toBeInTheDocument()
@@ -84,24 +87,51 @@ describe("NotificationBell (#86, Figma Zvonek)", () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("notifications/read-all"))
   })
 
+  it("the panel leads to /upozorneni, where the older ones are, and closes (#596)", async () => {
+    answer(1)
+    await show()
+
+    await userEvent.click(await screen.findByRole("button", { name: "Upozornění, 1 čeká na tebe" }))
+    const all = await screen.findByRole("link", { name: /Všechna upozornění/ })
+    expect(all).toHaveAttribute("href", "/upozorneni")
+    await userEvent.click(all)
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Upozornění" })).toBeNull())
+  })
+
   it("opening the panel brings the bell's number up to the list's (review #398)", async () => {
     api.get.mockImplementation((path: string) =>
-      asJson(path === "notifications/unread-count" ? { count: 1 } : { items: [], unreadCount: 3 }),
+      asJson(
+        path === "notifications/unread-count"
+          ? { count: 1, unread: 1 }
+          : { items: [], unreadCount: 5, waiting: [], waitingUnreadCount: 3 },
+      ),
     )
     await show()
 
-    await userEvent.click(await screen.findByRole("button", { name: "Upozornění, 1 nepřečtené" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Upozornění, 1 čeká na tebe" }))
 
     expect(
-      await screen.findByRole("button", { name: "Upozornění, 3 nepřečtená" }),
+      await screen.findByRole("button", { name: "Upozornění, 3 čekají na tebe" }),
     ).toBeInTheDocument()
+  })
+
+  it("news alone raises no number, but can still be marked read (#596)", async () => {
+    answer(0, 2)
+    await show()
+
+    await userEvent.click(await screen.findByRole("button", { name: "Upozornění" }))
+
+    expect(
+      await screen.findByRole("button", { name: "Označit vše jako přečtené" }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Upozornění" })).toHaveTextContent("")
   })
 
   it("the list isn't asked for until the panel opens", async () => {
     answer(2)
     await show()
 
-    await screen.findByRole("link", { name: "Upozornění, 2 nepřečtená" })
+    await screen.findByRole("link", { name: "Upozornění, 2 čekají na tebe" })
     expect(api.get).not.toHaveBeenCalledWith("notifications")
   })
 })
