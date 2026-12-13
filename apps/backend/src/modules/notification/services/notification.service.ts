@@ -181,7 +181,12 @@ export class NotificationService {
       : person.nickname;
   }
 
-  /** Schedules delivery without waiting for mail or delaying the domain operation. */
+  /**
+   * Schedules delivery without waiting for mail or delaying the domain operation.
+   * In this process, after the commit: a restart between the two loses it, a
+   * known limit. Why, and where a new upozornění belongs:
+   * docs/adr/0003-dorucovani-upozorneni.md.
+   */
   notify(notification: Notification): void {
     setImmediate(() => {
       void this.deliver(notification);

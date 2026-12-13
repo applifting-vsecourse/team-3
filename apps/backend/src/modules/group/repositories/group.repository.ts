@@ -100,6 +100,12 @@ const toSummary = (group: SummaryRow): GroupSummary => ({
   recruitingPaused: group.recruitingPaused,
 });
 
+/**
+ * A write whose outcome depends on who is in the group or on the group's state
+ * (leaving, handing over, a photo, an announcement) locks the group's row first
+ * and decides under it, so the group never loses its last admin (B-054). Why,
+ * and the order of the locks: docs/adr/0002-zamek-skupiny.md.
+ */
 @Injectable()
 export class GroupRepository {
   constructor(private readonly prisma: PrismaService) {}
