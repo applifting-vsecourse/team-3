@@ -1,4 +1,4 @@
-import type { EventFormValues } from "@/features/events/components/EventForm"
+import type { EventFormValues } from "@/features/events/lib/eventFormSchema"
 
 /**
  * QA-11: „Pořádá: Já / skupina“ opens another form; what was typed comes along. Kept in memory

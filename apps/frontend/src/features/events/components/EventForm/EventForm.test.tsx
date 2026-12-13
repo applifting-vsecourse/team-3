@@ -6,8 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type { Catalog } from "@/lib/catalog/catalogSearch"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
-import { EventForm, type EventFormValues } from "@/features/events/components/EventForm"
+import { EventForm } from "@/features/events/components/EventForm/EventForm"
 import { CLOCK_TIME_ERROR } from "@/features/events/lib/clockTime"
+import type { EventFormValues } from "@/features/events/lib/eventFormSchema"
 import { eventTimes, toPragueWallTime } from "@/features/events/lib/pragueTime"
 
 const catalog: Catalog = {

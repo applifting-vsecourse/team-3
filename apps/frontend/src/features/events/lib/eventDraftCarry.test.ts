@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest"
 
-import type { EventFormValues } from "@/features/events/components/EventForm"
+import type { EventFormValues } from "@/features/events/lib/eventFormSchema"
 
 import {
   carryEventDraft,
