@@ -17,6 +17,7 @@ export function InviteInvalid({
   more,
   description = "Odkaz je neplatný, nebo ho mezitím nahradil nový. Popros o aktuální odkaz toho, od koho ho máš.",
   browse = { to: ROUTES.events, label: "Procházet akce" },
+  groupId,
 }: {
   /** Undefined while the session loads: no sign-up offered to someone signed in. */
   isVisitor?: boolean
@@ -26,6 +27,8 @@ export function InviteInvalid({
   description?: string
   /** Where to go on: the events, or the groups for a group's invite (#352). */
   browse?: { to: typeof ROUTES.events | typeof ROUTES.groups; label: string }
+  /** A group's used-up invite (#742): its page, where one may ask to join, instead of `browse`. */
+  groupId?: string | null
 }) {
   return (
     <main className="flex-1">
@@ -43,7 +46,16 @@ export function InviteInvalid({
             asChild
             variant={isVisitor ? "outline" : "default"}
           >
-            <Link to={browse.to}>{browse.label}</Link>
+            {groupId ? (
+              <Link
+                to={ROUTES.groupDetail}
+                params={{ groupId }}
+              >
+                Na stránku skupiny
+              </Link>
+            ) : (
+              <Link to={browse.to}>{browse.label}</Link>
+            )}
           </BandButton>
         </div>
       </PageBand>
