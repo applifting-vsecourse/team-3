@@ -108,6 +108,8 @@ export function revertConsequence(item: Pick<HistoryItem, "type" | "target">): s
       return `${name} se zase přihlásí a profil uvidí ostatní. Akce, které blokace jen deaktivovala, se znovu zveřejní; zrušené zůstanou zrušené.`
     case "hide_event":
       return `Akce ${name} bude zase veřejná ve výpisu, na mapě i na úvodní stránce.`
+    case "hide_group":
+      return `Skupina ${name} bude zase k nalezení a její akce, které deaktivace skryla, se znovu zveřejní.`
     case "delete_rating":
       return "Hodnocení se vrátí na akci, do profilu i do průměrů."
     default:

@@ -26,6 +26,7 @@ const tomas = {
   eventSummary: empty,
   participantRatings: [],
   organizedEvents: [],
+  organizingEvents: [],
   upcomingEvents: null,
   bio: null,
   photoKey: null,

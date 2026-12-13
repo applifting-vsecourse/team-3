@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Download, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { LegalLinks } from "@/components/LegalLinks/LegalLinks"
 import { Button } from "@/components/ui/button"
 
 import { accountSummaryQueryOptions } from "@/features/auth/api/accountApi"
@@ -37,6 +38,8 @@ export function AccountSection({ viewerId }: { viewerId: string }) {
           {download.isPending ? <Loader2 className="animate-spin" /> : <Download />}
           Stáhnout moje data
         </Button>
+        {/* what is done with the data and the rules, here where people come for their data (QA-A443) */}
+        <LegalLinks />
       </div>
       <div className="flex flex-col gap-3">
         <h3 className="text-body font-semibold">Smazání účtu</h3>

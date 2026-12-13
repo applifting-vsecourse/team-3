@@ -336,8 +336,13 @@ describe('UserModerationRepository.unblockUser (PO 26. 11., B-063)', () => {
   it('publishes again the events the block only deactivated, and marks them reverted (#71)', async () => {
     const { prisma, repository } = setup(blocked);
     prisma.moderationAction.findMany
+      // the groups to lock first: an event without a group
+      .mockResolvedValueOnce([{ targetId: 'e1' }] as never)
       .mockResolvedValueOnce([{ id: 'block1' }] as never)
       .mockResolvedValueOnce([{ id: 'h1', targetId: 'e1' }] as never);
+    prisma.event.findMany.mockResolvedValue([
+      { id: 'e1', groupId: null },
+    ] as never);
 
     await repository.unblockUser('u1', 'admin1', now, decideUnblock);
 
@@ -345,7 +350,7 @@ describe('UserModerationRepository.unblockUser (PO 26. 11., B-063)', () => {
       where: { id: { in: ['block1'] } },
       data: { revertedAt: now, revertedById: 'admin1' },
     });
-    expect(prisma.moderationAction.findMany).toHaveBeenLastCalledWith({
+    expect(prisma.moderationAction.findMany).toHaveBeenCalledWith({
       where: {
         parentId: { in: ['block1'] },
         type: 'hide_event',
@@ -361,6 +366,60 @@ describe('UserModerationRepository.unblockUser (PO 26. 11., B-063)', () => {
     expect(prisma.moderationAction.updateMany).toHaveBeenCalledWith({
       where: { id: { in: ['h1'] } },
       data: { revertedAt: now, revertedById: 'admin1' },
+    });
+  });
+
+  it('an event whose group was deactivated meanwhile stays hidden and moves under the group (review #706)', async () => {
+    const { prisma, repository } = setup(blocked);
+    prisma.moderationAction.findMany
+      .mockResolvedValueOnce([{ targetId: 'e1' }, { targetId: 'e2' }] as never)
+      .mockResolvedValueOnce([{ id: 'block1' }] as never)
+      .mockResolvedValueOnce([
+        { id: 'h1', targetId: 'e1' },
+        { id: 'h2', targetId: 'e2' },
+      ] as never)
+      // g2 deactivated after the block: e2 was hidden already, so the group didn't take it
+      .mockResolvedValueOnce([
+        { id: 'hg1', targetId: 'g2', reason: 'Skupina prodává doplňky.' },
+      ] as never);
+    prisma.event.findMany.mockResolvedValue([
+      { id: 'e1', groupId: 'g1' },
+      { id: 'e2', groupId: 'g2' },
+    ] as never);
+
+    await repository.unblockUser('u1', 'admin1', now, decideUnblock);
+
+    // the groups locked before the user, as restoring a group takes them
+    const locks = prisma.$executeRaw.mock.calls.map(([sql]) =>
+      (sql as unknown as TemplateStringsArray).join('?'),
+    );
+    expect(locks.slice(0, 3)).toEqual([
+      'SELECT 1 FROM "group" WHERE "id" = ? FOR SHARE',
+      'SELECT 1 FROM "group" WHERE "id" = ? FOR SHARE',
+      'SELECT 1 FROM "user" WHERE "id" = ? FOR UPDATE',
+    ]);
+    expect(prisma.moderationAction.findMany).toHaveBeenLastCalledWith({
+      where: {
+        type: 'hide_group',
+        targetType: 'group',
+        targetId: { in: ['g1', 'g2'] },
+        revertedAt: null,
+      },
+      select: { id: true, targetId: true, reason: true },
+    });
+    // its group link would be 404 (EVENT_GROUP_HIDDEN)
+    expect(prisma.event.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['e1'] }, status: 'hidden' },
+      data: { status: 'published' },
+    });
+    expect(prisma.moderationAction.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['h1'] } },
+      data: { revertedAt: now, revertedById: 'admin1' },
+    });
+    // comes back with the group, with the group's reason
+    expect(prisma.moderationAction.update).toHaveBeenCalledWith({
+      where: { id: 'h2' },
+      data: { parentId: 'hg1', reason: 'Skupina prodává doplňky.' },
     });
   });
 

@@ -43,10 +43,9 @@ const HANDLING: Record<string, typeof DELETED | string> = {
   ModerationAction: 'the admin’s audit trail',
   Payment: 'accounting record (onDelete: Restrict)',
   // only `createdById` points to the person, the row is the group's (#631); the anonymized
-  // account shows as „Smazaný uživatel“, and an e-mail invite holds the invitee's address,
-  // not the deleted person's
-  GroupInvite: 'the group’s invite link, its creator anonymized',
-  GroupEmailInvite: 'the group’s invitation, its sender anonymized',
+  // account shows as „Smazaný uživatel“. A one-time invite, copied or sent by e-mail, stores
+  // no address of the invitee (#742)
+  GroupInvite: 'the group’s invite, its creator anonymized',
 };
 
 const schema = readFileSync(
@@ -84,6 +83,8 @@ describe('what deleting an account does with every table that has a user (#594)'
     prisma.user.findUnique.mockResolvedValue({
       photoImageKey: 'photo',
     } as never);
+    // admin of no group: what happens to their groups is BE-1, tested in account.repository.spec
+    prisma.groupMember.findMany.mockResolvedValue([]);
     prisma.participation.findMany.mockResolvedValue([]);
     prisma.rating.findMany.mockResolvedValue([]);
     prisma.participantRating.findMany.mockResolvedValue([]);

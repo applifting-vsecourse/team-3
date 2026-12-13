@@ -3,6 +3,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
 import { AppHeader } from "@/app/AppHeader"
 import { ROUTES } from "@/app/routes"
 import { Seo } from "@/components/Seo"
+import { InsideMainContext } from "@/lib/mainLandmark"
 
 import { authSessionQueryOptions } from "@/features/auth/api/authSessionQueryOptions"
 import { SessionExpiredDialog } from "@/features/auth/components/SessionExpiredDialog"
@@ -30,7 +31,9 @@ function Layout() {
       <Seo />
       <AppHeader />
       <main className="flex-1">
-        <Outlet />
+        <InsideMainContext.Provider value>
+          <Outlet />
+        </InsideMainContext.Provider>
       </main>
       <SessionExpiredDialog />
     </>

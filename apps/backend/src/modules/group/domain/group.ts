@@ -63,11 +63,13 @@ export type RecruitingGroup = GroupSummary & { nextEventAt: Date };
 /** A group on its own page. */
 export type GroupDetail = GroupSummary & {
   description: string | null;
-  status: 'active' | 'inactive';
+  status: 'active' | 'inactive' | 'hidden';
   /** Active admins, first appointed first. */
   admins: PersonNameRow[];
   /** The signed-in viewer's own membership; null for a visitor or a non-member. */
   viewerMembership: Membership | null;
+  /** When it was last saved; the edit form sends it back (QA-A434). */
+  updatedAt?: Date;
 };
 
 /** What the founder fills in (D-06) and an admin can change later (D-07). */

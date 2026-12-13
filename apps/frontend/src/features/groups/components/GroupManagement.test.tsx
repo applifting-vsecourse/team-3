@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { renderWithRouter } from "@/test/renderWithRouter"
 import { stubResizableWindow } from "@/test/stubResizableWindow"
 
-import { GroupManagement } from "@/features/groups/components/GroupManagement"
+import { GroupManagement, joinCountSentence } from "@/features/groups/components/GroupManagement"
 
 const { api, toast } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn() },
@@ -173,6 +173,27 @@ describe("GroupManagement", () => {
     )
   })
 
+  it("removing from a group that recruits nobody doesn't promise a way back (QA-A099)", async () => {
+    const user = userEvent.setup()
+    await renderWithRouter(
+      <QueryClientProvider client={new QueryClient()}>
+        <GroupManagement
+          groupId="g-florbal"
+          isRecruitingPaused
+        />
+      </QueryClientProvider>,
+    )
+
+    await user.click(await screen.findByRole("button", { name: "Další akce: Ondřej Procházka" }))
+    await user.click(await screen.findByRole("menuitem", { name: "Odebrat ze skupiny" }))
+
+    const dialog = await screen.findByRole("dialog", { name: "Odebrat ze skupiny?" })
+    expect(dialog).toHaveTextContent(
+      "Vrátit se může na pozvánku od správce, nebo až nábor zase zapneš.",
+    )
+    expect(dialog).not.toHaveTextContent("kdokoli jiný")
+  })
+
   it("blocking a member says they lose every event of the group and can't come back", async () => {
     const user = userEvent.setup()
     await renderManagement()
@@ -322,6 +343,77 @@ describe("GroupManagement", () => {
 
     expect(api.post).toHaveBeenCalledExactlyOnceWith("groups/g-florbal/requests/u-jakub/approve")
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  it("„Schválit všechny“ asks first, then approves every request (QA-A046)", async () => {
+    const user = userEvent.setup()
+    await renderManagement()
+
+    await user.click(await screen.findByRole("button", { name: "Schválit všechny (2)" }))
+    const dialog = await screen.findByRole("dialog", { name: "Schválit všechny žádosti?" })
+    expect(dialog).toHaveTextContent("Do skupiny se přidají 2 lidé.")
+    await user.click(within(dialog).getByRole("button", { name: "Schválit všechny" }))
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+    expect(api.post).toHaveBeenCalledWith("groups/g-florbal/requests/u-jakub/approve")
+    expect(api.post).toHaveBeenCalledWith("groups/g-florbal/requests/u-petr/approve")
+  })
+
+  it("„Schválit všechny“ stays open while the list reloads, and no row can go out twice (review #704)", async () => {
+    const user = userEvent.setup()
+    const withRequests = (requests: typeof members.requests) => ({
+      json: () => Promise.resolve({ ...members, requests }),
+    })
+    // each approval reloads the list: Jakub is gone from it before Petr's approval is through
+    api.get
+      .mockReturnValueOnce(withRequests(members.requests))
+      .mockReturnValueOnce(withRequests([members.requests[1]!]))
+      .mockReturnValue(withRequests([]))
+    let finishPetr!: () => void
+    api.post
+      .mockResolvedValueOnce(undefined)
+      .mockReturnValueOnce(new Promise<void>((resolve) => (finishPetr = resolve)))
+    await renderManagement()
+
+    await user.click(await screen.findByRole("button", { name: "Schválit všechny (2)" }))
+    const dialog = await screen.findByRole("dialog", { name: "Schválit všechny žádosti?" })
+    await user.click(within(dialog).getByRole("button", { name: "Schválit všechny" }))
+
+    await waitFor(() => expect(screen.queryByText("Jakub Král")).not.toBeInTheDocument())
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2))
+    // one request left, and the dialog still waits for it
+    expect(dialog).toBeInTheDocument()
+    expect(within(dialog).getByRole("button", { name: "Zpět" })).toBeDisabled()
+    // Petr's approval is on its way: his row can't send another one
+    expect(
+      screen.getByRole("button", { name: "Schválit žádost: Petr Holub", hidden: true }),
+    ).toBeDisabled()
+
+    finishPetr()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Schváleno žádostí: 2"))
+    expect(api.post).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    // the button went with the requests: the focus is on the list, not <body> (review #318)
+    await waitFor(() =>
+      expect(screen.getByRole("region", { name: "Žádosti o členství" })).toHaveFocus(),
+    )
+  })
+
+  it("„Schválit všechny“ that doesn't get through says why, as one „Schválit“ does (review #704)", async () => {
+    const user = userEvent.setup()
+    api.post
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("Žádost už je vyřízená"))
+    await renderManagement()
+
+    await user.click(await screen.findByRole("button", { name: "Schválit všechny (2)" }))
+    const dialog = await screen.findByRole("dialog", { name: "Schválit všechny žádosti?" })
+    await user.click(within(dialog).getByRole("button", { name: "Schválit všechny" }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Schváleno 1 z 2. Žádost už je vyřízená"),
+    )
+    expect(toast.success).not.toHaveBeenCalled()
   })
 
   it("rejecting asks first and says what the applicant will see (#304, as D-03a)", async () => {
@@ -543,5 +635,15 @@ describe("GroupManagement", () => {
 
     expect(await screen.findByRole("tab", { name: "Žádosti (2)" })).toBeInTheDocument()
     expect(screen.queryByText("Jak to půjde dál")).not.toBeInTheDocument()
+  })
+})
+
+describe("joinCountSentence (review #704)", () => {
+  it.each([
+    [1, "Do skupiny se přidá 1 člověk."],
+    [3, "Do skupiny se přidají 3 lidé."],
+    [5, "Do skupiny se přidá 5 lidí."],
+  ])("%i", (count, sentence) => {
+    expect(joinCountSentence(count)).toBe(sentence)
   })
 })

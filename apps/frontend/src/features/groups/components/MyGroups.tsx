@@ -25,10 +25,30 @@ export function MemberGroups({ groups: { sections, error, retry } }: { groups: M
   if (error) return <MyGroupsError onRetry={retry} />
   if (!sections) return <MyGroupsLoading />
 
-  const { pending, joined } = sections
+  const { pending, joined, running } = sections
   return (
     <div className="flex flex-col gap-6">
-      {pending.length + joined.length === 0 ? (
+      {pending.length + joined.length === 0 && running.length > 0 ? (
+        // an admin is in their groups too, only not as a plain member: the truth, and where they
+        // are (QA-A133)
+        <MyGroupsEmpty>
+          <p>
+            Jako člen tu nemáš žádnou skupinu. Ty, které spravuješ ({running.length}), najdeš ve
+            Spravuju.
+          </p>
+          <Button
+            asChild
+            variant="outline"
+          >
+            <Link
+              to={ROUTES.myGroups}
+              search={{ tab: "spravuju" }}
+            >
+              Spravuju
+            </Link>
+          </Button>
+        </MyGroupsEmpty>
+      ) : pending.length + joined.length === 0 ? (
         <MyGroupsEmpty>
           <p>Zatím nejsi v žádné skupině. Najdi partu, se kterou se budete potkávat pravidelně.</p>
           <Button

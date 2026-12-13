@@ -115,10 +115,14 @@ const offAppCountField = z
 const offAppNumber = (value: string): number | null =>
   value.trim() === "" ? 0 : /^\d+$/.test(value.trim()) ? Number(value) : null
 
+/** What the organizer can do when the people in don't fit a lower maximum (QA-A269). */
+const MAX_FLOOR_NEXT_STEP = "Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce."
+
 /**
  * Why the maximum can't go lower (#41, #556), the API's words: the approved alone, or everyone
  * who goes with how many from the app and how many outside it.
  */
+
 const maxFloorMessage = (approvedCount: number, offAppCount: number): string =>
   offAppCount === 0
     ? `Maximum nejde snížit pod počet přihlášených (${approvedCount})`
@@ -128,7 +132,11 @@ const maxFloorMessage = (approvedCount: number, offAppCount: number): string =>
  * `approvedCount`: when editing, the maximum can't go below the people already in (#41) – the
  * approved and the people off the app (#556); `initialOffAppCount` is the saved number of them.
  */
-const buildSchema = (approvedCount: number, initialOffAppCount: number) =>
+const buildSchema = (
+  approvedCount: number,
+  initialOffAppCount: number,
+  isMembersOnlyLocked = false,
+) =>
   z
     .object({
       title: z
@@ -233,6 +241,16 @@ const buildSchema = (approvedCount: number, initialOffAppCount: number) =>
     // #556: the approved and the people off the app together never above the maximum, the same
     // as the API (capacityChangeProblem): more people off the app than fit is the off-app
     // field's error, anything else (a lowered maximum) the maximum's
+    // #354: a new members-only event is a Plus feature; said at the field, before the API's 402
+    .superRefine((values, context) => {
+      if (isMembersOnlyLocked && values.visibility === "members") {
+        context.addIssue({
+          code: "custom",
+          path: ["visibility"],
+          message: MEMBERS_ONLY_LOCKED,
+        })
+      }
+    })
     .superRefine((values, context) => {
       if (!/^\d+$/.test(values.maxParticipants.trim())) return
       const max = Number(values.maxParticipants)
@@ -254,7 +272,8 @@ const buildSchema = (approvedCount: number, initialOffAppCount: number) =>
       context.addIssue({
         code: "custom",
         path: ["maxParticipants"],
-        message: maxFloorMessage(approvedCount, offApp),
+        // and what to do instead, as the API says it (QA-A269)
+        message: `${maxFloorMessage(approvedCount, offApp)}. ${MAX_FLOOR_NEXT_STEP}`,
       })
     })
 
@@ -279,6 +298,8 @@ const APPROVAL_OPTIONS: RadioCardOption<EventInput["approvalMode"]>[] = [
   },
 ]
 
+const MEMBERS_ONLY_LOCKED = "Akce jen pro členy jde založit s tarifem Plus."
+
 /** Figma D-01g: who sees a group's event (B-055); „Veřejná“ is the default. */
 const VISIBILITY_OPTIONS: RadioCardOption<NonNullable<EventInput["visibility"]>>[] = [
   {
@@ -292,6 +313,12 @@ const VISIBILITY_OPTIONS: RadioCardOption<NonNullable<EventInput["visibility"]>>
     hint: "Uvidí ji a přihlásí se jen členové. V hledání, na mapě ani na úvodní stránce se neukáže.",
   },
 ]
+
+const LOCKED_VISIBILITY_OPTIONS = VISIBILITY_OPTIONS.map((option) =>
+  option.value === "members"
+    ? { ...option, title: `${option.title} · Plus`, hint: `${option.hint} Jen s tarifem Plus.` }
+    : option,
+)
 
 /** #543: the price as the form asks for it — not given, free, or an amount. */
 const PRICE_OPTIONS = [
@@ -376,8 +403,24 @@ type EventFormProps = {
    * (QA-A289), and says where to turn them on.
    */
   hasRequestEmailsOff?: boolean
+  /** What the page adds just above „Zveřejnit akci“, e.g. „Dát vědět lidem z minula“ (QA-A062). */
+  beforeSubmit?: ReactNode
+  /** A new members-only event needs Plus (#354): the option says so and leads to the plans. */
+  isMembersOnlyLocked?: boolean
+  /**
+   * Under the option: the HobbyHub Plus dialog from the route (PO 7. 12.), so the form stays
+   * filled in; it hides its own trigger once unlocked. Without it, locked, the link to /tarify.
+   */
+  membersOnlyPlus?: ReactNode
   isSubmitting: boolean
   errorMessage?: string | null
+  /**
+   * The last save's refused image (`imageError`), the rest saved: shown at the image field
+   * until another is picked, not only in a toast (QA-A196). A new object for each save.
+   */
+  imageRefusal?: { imageError: string } | null
+  /** Whether something typed isn't saved yet, for the page's useConfirmLeave (QA-A038). */
+  onDirtyChange?: (isDirty: boolean) => void
   /** `image`: what to do with the event's own image after saving it (#77). */
   onSubmit: (input: EventInput, image: ImageChange) => void | Promise<void>
 }
@@ -399,8 +442,13 @@ export function EventForm({
   initialMapCenter,
   initialImageSrc,
   hasRequestEmailsOff = false,
+  beforeSubmit,
+  isMembersOnlyLocked = false,
+  membersOnlyPlus,
   isSubmitting,
   errorMessage,
+  imageRefusal,
+  onDirtyChange,
   onSubmit,
   offer,
 }: EventFormProps) {
@@ -421,8 +469,8 @@ export function EventForm({
   const canSetEmailOnJoin = !isEdit || initialValues?.emailOnJoin !== undefined
   const initialOffAppCount = initialValues?.offAppCount ?? 0
   const schema = useMemo(
-    () => buildSchema(approvedCount, initialOffAppCount),
-    [approvedCount, initialOffAppCount],
+    () => buildSchema(approvedCount, initialOffAppCount, isGroupCreate && isMembersOnlyLocked),
+    [approvedCount, initialOffAppCount, isGroupCreate, isMembersOnlyLocked],
   )
   const [initialDay, initialStart] = splitWallTime(initialValues?.startsAt)
   const [, initialEnd] = splitWallTime(initialValues?.endsAt)
@@ -449,7 +497,10 @@ export function EventForm({
       approvalMode: initialValues?.approvalMode ?? "open",
       emailOnJoin: initialValues?.emailOnJoin ?? false,
       // a group that paused recruiting (#606) starts members-only; the admin may change it
-      visibility: initialValues?.visibility ?? (group?.recruitingPaused ? "members" : "public"),
+      // without Plus a paused group's event starts public too: members-only is locked (#354)
+      visibility:
+        initialValues?.visibility ??
+        (group?.recruitingPaused && !isMembersOnlyLocked ? "members" : "public"),
       priceKind: priceKindOf(initialValues?.priceCzk),
       price: initialValues?.priceCzk ? initialValues.priceCzk.toString() : "",
       level: initialValues?.level ?? "none",
@@ -468,9 +519,23 @@ export function EventForm({
     }
   }, [draftRef, form])
 
+  // changed and not saved: what the page asks about before leaving (QA-A038). Not reset by a
+  // submit, so a save that fails still keeps the question (QA-A492)
+  const isDirty = form.formState.isDirty
+  useEffect(() => {
+    onDirtyChange?.(isDirty)
+  }, [isDirty, onDirtyChange])
+
   const formRef = useRevealFormErrors(form, errorMessage)
+  useEffect(() => {
+    if (imageRefusal) {
+      form.setError("image", { message: imageRefusal.imageError }, { shouldFocus: true })
+    }
+  }, [form, imageRefusal])
   // the page's request, or its own work before it (a copied photo's download, PO-11): one submit
   const isBusy = isSubmitting || form.formState.isSubmitting
+  // a picked photo still being made ready: saving now would leave it out (review #704)
+  const [isPreparingImage, setIsPreparingImage] = useState(false)
 
   const finishTime = (name: "start" | "end") => {
     const raw = form.getValues(name)
@@ -497,6 +562,12 @@ export function EventForm({
   })
   const endHint = nextDayEndHint(watchedDay, watchedStart, watchedEnd)
   const priceKind = useWatch({ control: form.control, name: "priceKind" })
+  // what the API tells the participants of (#177, #543): the time, the place, the price — the
+  // locality alone too, the API takes it for a new place (`summarizeChange`)
+  const { dirtyFields } = form.formState
+  const isNewsForParticipants = (
+    ["day", "start", "end", "address", "place", "localityId", "priceKind", "price"] as const
+  ).some((name) => dirtyFields[name] === true || typeof dirtyFields[name] === "object")
   // a members-only event never shows in the lists a topping lifts (review #599)
   const visibility = useWatch({ control: form.control, name: "visibility" })
   const [didChangeLocality, setDidChangeLocality] = useState(false)
@@ -803,10 +874,10 @@ export function EventForm({
                       <FormLabel>Minimum</FormLabel>
                       <FormControl>
                         <Input
-                          type="number"
+                          // text, not number: „10-12“ or „15+“ stays what was typed and gets
+                          // „Zadej celé číslo“, never silently „bez omezení“ or 0 (QA-A422, GOV.UK)
+                          type="text"
                           inputMode="numeric"
-                          min={1}
-                          max={EVENT_MAX_PARTICIPANTS}
                           placeholder="např. 4"
                           className="h-11"
                           {...field}
@@ -824,10 +895,10 @@ export function EventForm({
                       <FormLabel>Maximum</FormLabel>
                       <FormControl>
                         <Input
-                          type="number"
+                          // text, not number: „10-12“ or „15+“ stays what was typed and gets
+                          // „Zadej celé číslo“, never silently „bez omezení“ or 0 (QA-A422, GOV.UK)
+                          type="text"
                           inputMode="numeric"
-                          min={1}
-                          max={EVENT_MAX_PARTICIPANTS}
                           placeholder="bez omezení"
                           className="h-11"
                           {...field}
@@ -848,10 +919,10 @@ export function EventForm({
                     <div className="grid grid-cols-2 gap-3">
                       <FormControl>
                         <Input
-                          type="number"
+                          // text, not number: „10-12“ or „15+“ stays what was typed and gets
+                          // „Zadej celé číslo“, never silently „bez omezení“ or 0 (QA-A422, GOV.UK)
+                          type="text"
                           inputMode="numeric"
-                          min={0}
-                          max={EVENT_MAX_PARTICIPANTS}
                           placeholder="0"
                           className="h-11"
                           {...field}
@@ -868,7 +939,8 @@ export function EventForm({
                 )}
               />
               <p className="text-sm text-muted-foreground">
-                {isEdit
+                {/* the floor only where there is one: nobody in yet, the creation's words (QA-A107) */}
+                {isEdit && approvedCount + (offAppNumber(watchedOffApp) ?? initialOffAppCount) > 0
                   ? `${maxFloorMessage(approvedCount, offAppNumber(watchedOffApp) ?? initialOffAppCount)}. Bez maxima se může přihlásit kdokoli.`
                   : "U akce se ukáže „Chybí ještě X“. Maximum je nepovinné: po jeho naplnění se přihlašování zavře, bez něj se může přihlásit kdokoli. Organizátor se do počtu počítá, jen když se na akci sám přihlásí."}
               </p>
@@ -980,12 +1052,25 @@ export function EventForm({
                       <RadioCards
                         id={visibilityId}
                         ref={field.ref}
-                        options={VISIBILITY_OPTIONS}
+                        options={
+                          isMembersOnlyLocked ? LOCKED_VISIBILITY_OPTIONS : VISIBILITY_OPTIONS
+                        }
                         value={field.value}
                         onValueChange={field.onChange}
                       />
                     </FormControl>
                     <FormMessage />
+                    {/* the route's dialog stays mounted while unlocked too: paying unlocks the
+                        option under the open dialog; without it, locked, the link (#354) */}
+                    {membersOnlyPlus ??
+                      (isMembersOnlyLocked ? (
+                        <Link
+                          to={ROUTES.plans}
+                          className="self-start text-sm font-medium underline underline-offset-4"
+                        >
+                          Co obsahuje Plus
+                        </Link>
+                      ) : null)}
                   </FormItem>
                 )}
               />
@@ -1007,13 +1092,14 @@ export function EventForm({
                         form.clearErrors("image")
                       }}
                       onRefuse={(message) => form.setError("image", { message })}
+                      onPreparingChange={setIsPreparingImage}
                       addLabel="Přidat plakát nebo fotku"
                       labelId={imageLabelId}
                     />
                   </FormControl>
                   <FormDescription>
-                    Nepovinné. JPEG, PNG nebo WebP, nejvýš 5 MB. Bez vlastního obrázku se u akce
-                    ukáže fotka aktivity.
+                    Nepovinné. JPEG, PNG nebo WebP, velký obrázek zmenšíme. Bez vlastního obrázku se
+                    u akce ukáže fotka aktivity.
                   </FormDescription>
                   <FormMessage />
                 </FormItem>
@@ -1327,12 +1413,23 @@ export function EventForm({
           <div className="md:max-w-[calc(50%-1.5rem)]">{offer}</div>
         ) : null}
 
+        {/* a new time, place or price reaches those coming: said before the save (QA-A043, as
+            Google Calendar asks before mailing the guests) */}
+        {isEdit && approvedCount > 0 && isNewsForParticipants ? (
+          <p
+            role="status"
+            className="text-sm text-muted-foreground"
+          >
+            Přihlášení ({approvedCount}) dostanou o změně upozornění.
+          </p>
+        ) : null}
+        {beforeSubmit}
         <Button
           type="submit"
           size="lg"
           // D-01d: as wide as its label on desktop
           className="h-11 w-full md:w-auto md:self-start"
-          disabled={isBusy}
+          disabled={isBusy || isPreparingImage}
         >
           {isBusy ? <Loader2 className="size-4 animate-spin" /> : null}
           {isEdit ? "Uložit změny" : "Zveřejnit akci"}

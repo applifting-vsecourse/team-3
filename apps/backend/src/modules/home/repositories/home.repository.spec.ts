@@ -116,6 +116,35 @@ describe('HomeRepository', () => {
       expect(select).not.toHaveProperty('comment');
     });
 
+    it('leaves out ratings a superadmin deleted', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.rating.findMany.mockResolvedValue([
+        {
+          organizerStars: 5,
+          deletedAt: null,
+          event: { organizerUserId: 'u1', groupId: null },
+        },
+        {
+          organizerStars: 1,
+          deletedAt: new Date(),
+          event: { organizerUserId: 'u1', groupId: null },
+        },
+        {
+          organizerStars: 1,
+          deletedAt: new Date(),
+          event: { organizerUserId: 'u1', groupId: 'g1' },
+        },
+      ] as never);
+
+      const summaries = await new HomeRepository(prisma).findRatingSummaries({
+        userIds: ['u1'],
+        groupIds: ['g1'],
+      });
+
+      expect(summaries.get('user:u1')).toEqual({ average: 5, count: 1 });
+      expect(summaries.get('group:g1')).toEqual({ average: null, count: 0 });
+    });
+
     it('nobody to ask about: no query', async () => {
       const prisma = mockDeep<PrismaService>();
 

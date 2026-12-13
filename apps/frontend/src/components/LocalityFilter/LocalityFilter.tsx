@@ -47,7 +47,11 @@ export type LocalityRadius = {
   /** The applied radius; undefined = „Jen obec“. */
   value: string | undefined
   options: readonly string[]
+  /** An option in words; `+10 km` by default (#327: „celé Česko“). */
+  labelOf?: (value: string) => string
 }
+
+const kmLabel = (km: string) => `+${km} km`
 
 /** What the panel is picking: the locality and, with `radius`, the okolí around it. */
 export type LocalityDraft = { slug: string; radius: string | undefined }
@@ -98,7 +102,7 @@ export function LocalityFilter({
   const isDefault = (localityDefault?.isDefault ?? false) && !appliedRadius
   const chipLabel =
     currentName && appliedRadius
-      ? `${currentName} · +${appliedRadius} km`
+      ? `${currentName} · ${(radius?.labelOf ?? kmLabel)(appliedRadius)}`
       : currentName && isDefault && localityDefault?.hint
         ? `${currentName} · ${localityDefault.hint}`
         : currentName
@@ -185,6 +189,7 @@ export function LocalityFilter({
           radius ? (
             <RadiusPicker
               options={radius.options}
+              labelOf={radius.labelOf ?? kmLabel}
               value={draftRadius}
               // no centre to measure from in all of Czechia
               isDisabled={draft === ALL_LOCALITIES_SLUG}
@@ -337,11 +342,13 @@ function LocalitySearch({
  */
 function RadiusPicker({
   options,
+  labelOf,
   value,
   isDisabled,
   onChange,
 }: {
   options: readonly string[]
+  labelOf: (value: string) => string
   value: string | undefined
   isDisabled: boolean
   onChange: (km: string | undefined) => void
@@ -377,7 +384,7 @@ function RadiusPicker({
             // Figma: the chips of the filter bar, dark when picked
             className="h-9 rounded-full px-4 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background"
           >
-            {option === JUST_THE_LOCALITY ? "Jen obec" : `+${option} km`}
+            {option === JUST_THE_LOCALITY ? "Jen obec" : labelOf(option)}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>

@@ -147,4 +147,12 @@ export class UpdateEventDto extends EventPracticalInfoDto {
   @IsOptionalNotNull()
   @IsBoolean()
   emailOnJoin?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "The detail's `updatedAt` the form opened with: a save over someone else's newer change is 409 EVENT_CHANGED_MEANWHILE (QA-A266)",
+  })
+  @IsOptionalNotNull()
+  @Validate(ParsableDate)
+  expectedUpdatedAt?: string;
 }

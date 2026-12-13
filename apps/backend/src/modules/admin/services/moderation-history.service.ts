@@ -10,6 +10,7 @@ import {
 } from '@/modules/admin/repositories/moderation-history.repository';
 import type { RatingKind } from '@/modules/admin/repositories/rating-moderation.repository';
 import { EventModerationService } from '@/modules/admin/services/event-moderation.service';
+import { GroupModerationService } from '@/modules/admin/services/group-moderation.service';
 import { UserModerationService } from '@/modules/admin/services/user-moderation.service';
 import {
   ConflictException,
@@ -25,7 +26,8 @@ const REFUSAL_MESSAGES: Record<RevertRefusal, string> = {
 /**
  * „Historie zásahů“ (#71, B-063): the list, the CSV and „Vrátit“. Reverting goes the way the
  * panel's own buttons do: a block is undone by unblocking (its deactivated events come back),
- * a deactivation by publishing the event again, a deleted rating is put back.
+ * a deactivation by publishing the event (or activating the group) again, a deleted rating is
+ * put back.
  */
 @Injectable()
 export class ModerationHistoryService {
@@ -33,6 +35,7 @@ export class ModerationHistoryService {
     private readonly repository: ModerationHistoryRepository,
     private readonly users: UserModerationService,
     private readonly events: EventModerationService,
+    private readonly groups: GroupModerationService,
   ) {}
 
   list(params: HistoryParams, now: Date = new Date()): Promise<HistoryPage> {
@@ -65,6 +68,8 @@ export class ModerationHistoryService {
         return this.users.unblockUser(action.targetId, adminId, now);
       case 'unhide':
         return this.events.unhideEvent(action.targetId, adminId, now);
+      case 'unhide-group':
+        return this.groups.unhideGroup(action.targetId, adminId, now);
       case 'restore-rating': {
         const outcome = await this.repository.restoreRating(
           action.targetType as RatingKind,

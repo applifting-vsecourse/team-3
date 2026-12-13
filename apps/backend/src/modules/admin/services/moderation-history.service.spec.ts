@@ -1,5 +1,6 @@
 import type { ModerationHistoryRepository } from '@/modules/admin/repositories/moderation-history.repository';
 import type { EventModerationService } from '@/modules/admin/services/event-moderation.service';
+import type { GroupModerationService } from '@/modules/admin/services/group-moderation.service';
 import type { UserModerationService } from '@/modules/admin/services/user-moderation.service';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { mock } from 'jest-mock-extended';
@@ -11,16 +12,19 @@ const setup = (): {
   repository: ReturnType<typeof mock<ModerationHistoryRepository>>;
   users: ReturnType<typeof mock<UserModerationService>>;
   events: ReturnType<typeof mock<EventModerationService>>;
+  groups: ReturnType<typeof mock<GroupModerationService>>;
   service: ModerationHistoryService;
 } => {
   const repository = mock<ModerationHistoryRepository>();
   const users = mock<UserModerationService>();
   const events = mock<EventModerationService>();
+  const groups = mock<GroupModerationService>();
   return {
     repository,
     users,
     events,
-    service: new ModerationHistoryService(repository, users, events),
+    groups,
+    service: new ModerationHistoryService(repository, users, events, groups),
   };
 };
 
@@ -53,6 +57,20 @@ describe('ModerationHistoryService.revert (#71, B-063: „Zásah jde vrátit“)
     await service.revert('a1', 'admin1', now);
 
     expect(events.unhideEvent).toHaveBeenCalledWith('e1', 'admin1', now);
+  });
+
+  it('a group deactivation: activates the group again (#71)', async () => {
+    const { repository, groups, service } = setup();
+    repository.findAction.mockResolvedValue({
+      ...action,
+      type: 'hide_group',
+      targetType: 'group',
+      targetId: 'g1',
+    });
+
+    await service.revert('a1', 'admin1', now);
+
+    expect(groups.unhideGroup).toHaveBeenCalledWith('g1', 'admin1', now);
   });
 
   it('a deleted rating: puts it back', async () => {

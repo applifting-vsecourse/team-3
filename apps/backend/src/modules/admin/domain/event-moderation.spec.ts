@@ -35,6 +35,22 @@ describe('decideUnhide (#308)', () => {
       });
     }
   });
+  it('not while the superadmin has its group deactivated (review #706)', () => {
+    expect(decideUnhide('hidden', 'hidden')).toEqual({
+      ok: false,
+      refusal: 'EVENT_GROUP_HIDDEN',
+    });
+    expect(decideUnhide('published', 'hidden')).toEqual({
+      ok: false,
+      refusal: 'EVENT_NOT_HIDDEN',
+    });
+  });
+
+  it('an active group, or none, does not stand in the way', () => {
+    for (const groupStatus of ['active', null] as const) {
+      expect(decideUnhide('hidden', groupStatus)).toEqual({ ok: true });
+    }
+  });
 });
 
 describe('moderationReason (#308, review #380)', () => {

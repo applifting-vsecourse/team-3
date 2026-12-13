@@ -15,7 +15,7 @@ export const eventCopySearchSchema = z.object({ z: z.string().min(1).optional().
  * the whole detail; a feature reads only itself).
  */
 export const copyGroupSchema = z.object({
-  status: z.enum(["active", "inactive"]),
+  status: z.enum(["active", "inactive", "hidden"]),
   viewerMembership: z.object({ role: z.string(), status: z.string() }).nullable(),
 })
 
@@ -23,7 +23,7 @@ export type CopyGroup = z.infer<typeof copyGroupSchema>
 
 /** A copy stays the group's only while the viewer runs it: its active admin, and it is running. */
 export const canOrganizeFor = (group: CopyGroup): boolean =>
-  group.status !== "inactive" &&
+  group.status === "active" &&
   group.viewerMembership?.role === "admin" &&
   group.viewerMembership.status === "active"
 

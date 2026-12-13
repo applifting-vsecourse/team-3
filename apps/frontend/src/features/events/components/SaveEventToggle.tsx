@@ -48,9 +48,11 @@ export function SaveEventToggle({
         // the state is the filled icon, not the kit's accent fill (1.29:1 on a card)
         "data-[state=on]:bg-transparent data-[state=on]:text-current",
         placement === "panel" && "border-control-border",
-        // above the card's stretched link, so it stays its own target; the icon in the text's
+        // above the card's stretched link, so it stays its own target. `relative` alone is not
+        // enough: the card puts it `order-first`, and a flex item paints in that order, under the
+        // title's link that comes later – a click opened the detail. The icon in the text's
         // colour, outlined or filled (Figma Karta akce/Záložka)
-        placement === "card" && "relative text-foreground",
+        placement === "card" && "relative z-1 text-foreground",
         className,
       )}
     >

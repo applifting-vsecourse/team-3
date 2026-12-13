@@ -2,29 +2,144 @@
 <html lang="cs">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
     <!-- Browser chrome colour = --hero (global.css): the header sits on the band. Light mode only; tokens.test.ts keeps it in sync. -->
-    <meta name="theme-color" content="#0f3626" />
-    <meta name="description" content="HobbyHub – najdi partu na sport, hry a další koníčky ve svém okolí." />
+    <meta
+      name="theme-color"
+      content="#0f3626"
+    />
+    <meta
+      name="description"
+      content="HobbyHub – najdi partu na sport, hry a další koníčky ve svém okolí."
+    />
     <!-- HobbyHub mark (Figma Logo/Mark); the .ico is the same image for older browsers. -->
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link
+      rel="icon"
+      href="/favicon.svg"
+      type="image/svg+xml"
+    />
+    <link
+      rel="icon"
+      href="/favicon.ico"
+      sizes="32x32"
+    />
+    <link
+      rel="apple-touch-icon"
+      href="/apple-touch-icon.png"
+    />
     <title>HobbyHub</title>
     <!-- Link previews (WhatsApp, Messenger, iMessage, X…, #475): crawlers run no JavaScript, so these are static. og:image is absolute from the VITE_PUBLIC_URL build arg. An invite link and a public event's link get their own preview from the backend (nginx.conf). -->
-    <meta property="og:site_name" content="HobbyHub" />
-    <meta property="og:type" content="website" />
-    <meta property="og:locale" content="cs_CZ" />
-    <meta property="og:title" content="HobbyHub – akce a parťáci na koníčky" />
-    <meta property="og:description" content="HobbyHub – najdi partu na sport, hry a další koníčky ve svém okolí." />
-    <meta property="og:image" content="%VITE_PUBLIC_URL%/og-hobbyhub.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Logo HobbyHub na zeleném pozadí" />
-    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      property="og:site_name"
+      content="HobbyHub"
+    />
+    <meta
+      property="og:type"
+      content="website"
+    />
+    <meta
+      property="og:locale"
+      content="cs_CZ"
+    />
+    <meta
+      property="og:title"
+      content="HobbyHub – akce a parťáci na koníčky"
+    />
+    <meta
+      property="og:description"
+      content="HobbyHub – najdi partu na sport, hry a další koníčky ve svém okolí."
+    />
+    <meta
+      property="og:image"
+      content="%VITE_PUBLIC_URL%/og-hobbyhub.png"
+    />
+    <meta
+      property="og:image:width"
+      content="1200"
+    />
+    <meta
+      property="og:image:height"
+      content="630"
+    />
+    <meta
+      property="og:image:alt"
+      content="Logo HobbyHub na zeleném pozadí"
+    />
+    <meta
+      name="twitter:card"
+      content="summary_large_image"
+    />
+    <!-- QA-A037, Figma X-01 „Načítání aplikace“: what a phone shows before the JavaScript arrives —
+         the mark (Logo/Mark, 70 px) in the middle of the page's cream, no text and no spinner,
+         instead of a blank white screen. React replaces it on its first render; tokens.test.ts
+         keeps the colours in sync with the tokens (--background, --logo-dot, --logo-dot-stroke). -->
+    <style>
+      body {
+        margin: 0;
+        background: #f4f1e8;
+      }
+      .boot {
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <div id="root">
+      <div
+        class="boot"
+        aria-hidden="true"
+      >
+        <svg
+          viewBox="0 0 28 28"
+          width="70"
+          height="70"
+        >
+          <circle
+            cx="7"
+            cy="7"
+            r="4.25"
+            fill="#b9f53c"
+            stroke="#14201a"
+            stroke-width="1.5"
+          />
+          <circle
+            cx="21"
+            cy="7"
+            r="4.25"
+            fill="#b9f53c"
+            stroke="#14201a"
+            stroke-width="1.5"
+          />
+          <circle
+            cx="7"
+            cy="21"
+            r="4.25"
+            fill="#b9f53c"
+            stroke="#14201a"
+            stroke-width="1.5"
+          />
+          <circle
+            cx="21"
+            cy="21"
+            r="3.75"
+            fill="none"
+            stroke="#14201a"
+            stroke-width="1.5"
+            pathLength="16"
+            stroke-dasharray="1 1"
+          />
+        </svg>
+      </div>
+    </div>
+    <script
+      type="module"
+      src="/src/main.tsx"
+    ></script>
   </body>
 </html>

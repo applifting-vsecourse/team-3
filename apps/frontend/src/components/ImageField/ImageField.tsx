@@ -1,9 +1,9 @@
-import { useEffect, useId, useMemo, useRef, type Ref } from "react"
-import { ImagePlus } from "lucide-react"
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from "react"
+import { ImagePlus, Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { IMAGE_ACCEPT, imageProblem, type ImageChange } from "@/lib/image"
+import { IMAGE_ACCEPT, imageProblem, prepareImage, type ImageChange } from "@/lib/image"
 
 /**
  * An event's or a group's own image in its form (#77): none (the activity's
@@ -24,6 +24,9 @@ export const imageChangeOf = (value: ImageFieldValue, hasImage: boolean): ImageC
       ? { kind: "remove" }
       : { kind: "keep" }
 
+/** While a picked photo is made ready (review #704). */
+const PREPARING = "Připravujeme obrázek…"
+
 type ImageFieldProps = {
   /** The visible control; FormControl gives it the label's id and the error's description. */
   ref?: Ref<HTMLButtonElement>
@@ -35,6 +38,11 @@ type ImageFieldProps = {
   labelId: string
   /** A picked file that can't be used: the field keeps what it had and shows why. */
   onRefuse: (message: string) => void
+  /**
+   * A picked photo is being made ready (a big one shrunk, QA-A193): until then the form waits,
+   * else it would save without it (review #704).
+   */
+  onPreparingChange?: (isPreparing: boolean) => void
   /** From FormControl, for the visible control. */
   id?: string
   "aria-describedby"?: string
@@ -56,6 +64,7 @@ export function ImageField({
   value,
   onChange,
   onRefuse,
+  onPreparingChange,
   addLabel,
   labelId,
   ...control
@@ -63,6 +72,7 @@ export function ImageField({
   const textId = useId()
   const fileRef = useRef<HTMLInputElement>(null)
   const pickRef = useRef<HTMLButtonElement | null>(null)
+  const [isPreparing, setIsPreparing] = useState(false)
   const file = value.kind === "file" ? value.file : null
   const fileUrl = useMemo(() => (file ? URL.createObjectURL(file) : null), [file])
   useEffect(
@@ -90,14 +100,24 @@ export function ImageField({
       // the button is the control and opens it; `hidden`, not `sr-only`: the kit's `w-full`
       // beat its 1 px and the page scrolled sideways by the field's offset
       className="hidden"
-      onChange={(event) => {
-        const picked = event.target.files?.[0]
+      onChange={async (event) => {
+        const chosen = event.target.files?.[0]
         // the same file again must fire a change next time too
         event.target.value = ""
-        if (!picked) return
-        const problem = imageProblem(picked)
-        if (problem) onRefuse(problem)
-        else onChange({ kind: "file", file: picked })
+        if (!chosen) return
+        // a big phone photo is shrunk here, not refused (QA-A193); a 50 Mpx one takes seconds on
+        // a phone, so the field says so meanwhile and the form waits (review #704)
+        setIsPreparing(true)
+        onPreparingChange?.(true)
+        try {
+          const picked = await prepareImage(chosen)
+          const problem = imageProblem(picked)
+          if (problem) onRefuse(problem)
+          else onChange({ kind: "file", file: picked })
+        } finally {
+          setIsPreparing(false)
+          onPreparingChange?.(false)
+        }
         refocus()
       }}
     />
@@ -111,12 +131,17 @@ export function ImageField({
           type="button"
           variant="outline"
           className="h-22 w-full flex-col gap-1 border-dashed bg-card font-normal"
+          disabled={isPreparing}
           onClick={() => fileRef.current?.click()}
           {...control}
           {...named(`${textId}-pick`)}
         >
-          <ImagePlus className="size-5 text-muted-foreground" />
-          <span id={`${textId}-pick`}>{addLabel}</span>
+          {isPreparing ? (
+            <Loader2 className="size-5 animate-spin text-muted-foreground" />
+          ) : (
+            <ImagePlus className="size-5 text-muted-foreground" />
+          )}
+          <span id={`${textId}-pick`}>{isPreparing ? PREPARING : addLabel}</span>
         </Button>
         {fileInput}
       </>
@@ -136,11 +161,13 @@ export function ImageField({
           ref={setPickRef}
           type="button"
           variant="outline"
+          disabled={isPreparing}
           onClick={() => fileRef.current?.click()}
           {...control}
           {...named(`${textId}-replace`)}
         >
-          <span id={`${textId}-replace`}>Vyměnit obrázek</span>
+          {isPreparing ? <Loader2 className="size-4 animate-spin" /> : null}
+          <span id={`${textId}-replace`}>{isPreparing ? PREPARING : "Vyměnit obrázek"}</span>
         </Button>
         <Button
           type="button"

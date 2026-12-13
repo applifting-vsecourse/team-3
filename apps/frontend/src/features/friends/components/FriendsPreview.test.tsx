@@ -84,7 +84,7 @@ describe("„Lidé, které znám“, Můj profil › Přátelé (N46, Figma B-05
       "href",
       "/profil/pratele?tab=zadosti",
     )
-    expect(screen.queryByRole("button", { name: "Zrušit žádost" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Zrušit žádost/ })).not.toBeInTheDocument()
     expect(
       screen.getByText("Zatím tu nikoho nemáš. Přátele si přidáš na jejich profilu."),
     ).toBeInTheDocument()

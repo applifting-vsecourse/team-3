@@ -33,7 +33,8 @@ type EventActionsProps = {
  */
 export function EventActions({ event, isModerating, onHide, onUnhide }: EventActionsProps) {
   const canHide = event.canModerate && event.status === "published"
-  const canUnhide = event.canModerate && event.status === "hidden"
+  // review #706: an event of a deactivated group comes back with its group, not alone
+  const canUnhide = event.canModerate && event.status === "hidden" && !event.hiddenWithGroup
   const canRepeat = event.canManage && event.status !== "hidden"
   if (!canHide && !canUnhide && !canRepeat) return null
 

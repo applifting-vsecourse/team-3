@@ -41,3 +41,21 @@ export function useDeleteRating(rating: { kind: "rating" | "participant_rating";
     onSettled: () => queryClient.invalidateQueries({ queryKey: adminKeys.all() }),
   })
 }
+
+/**
+ * POST /api/admin/groups/:id/hide with the required reason (#71, decided 7. 12.): „Deaktivovat
+ * skupinu“. The group's lists and page are read again too: it leaves all of them.
+ */
+export function useHideGroup(groupId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (reason: string) => {
+      await api.post(`admin/groups/${encodeURIComponent(groupId)}/hide`, { json: { reason } })
+    },
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: adminKeys.all() })
+      // groupKeys.all() of the groups feature, which this one may not import
+      void queryClient.invalidateQueries({ queryKey: ["groups"] })
+    },
+  })
+}

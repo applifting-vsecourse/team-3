@@ -28,7 +28,7 @@ const tooManyRequests = (): HttpException =>
 /**
  * In front of the simulated inbox, which checks a password: 404 first where
  * the inbox is off (production with real e-mails), so nothing is counted
- * there; then 100 looks per IP and 20 failed looks per address in 10 minutes
+ * there; then 100 failed looks per IP and 20 per address in 10 minutes
  * (429, SimulatedInboxLimits). The IP is Express's `request.ip`, never a
  * header the client could set: behind a proxy it comes from `trust proxy`
  * (TRUST_PROXY_HOPS). The e-mail is only read here; whether it is valid is
@@ -47,7 +47,8 @@ export class SimulatedInboxThrottlerGuard implements CanActivate {
     if (!this.inbox) throw simulatedInboxOff();
 
     const request = context.switchToHttp().getRequest<InboxRequest>();
-    if (!this.limits.hitIp(request.ip ?? 'unknown')) throw tooManyRequests();
+    if (this.limits.isIpLocked(request.ip ?? 'unknown'))
+      throw tooManyRequests();
     const email = request.body?.email;
     if (
       typeof email === 'string' &&

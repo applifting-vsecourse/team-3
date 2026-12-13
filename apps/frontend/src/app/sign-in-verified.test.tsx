@@ -186,6 +186,10 @@ describe("signing in needs a verified e-mail (#236)", () => {
     const [{ email, callbackURL }] = sendVerificationEmail.mock.lastCall!
     expect(email).toBe("eva.mala@example.com")
     expect(new URL(callbackURL!).searchParams.get("from")).toBe("/akce/e1")
+    // signed out, the API can't tell a verified e-mail, so nothing is promised (QA-A263)
+    expect(
+      await screen.findByText(/^Pokud e-mail čeká na ověření, nový odkaz je na cestě na eva/),
+    ).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole("button", { name: "Zpět na přihlášení" }))
     expect(screen.getByRole("heading", { level: 1, name: "Přihlášení" })).toBeInTheDocument()

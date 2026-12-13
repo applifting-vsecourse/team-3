@@ -12,9 +12,9 @@ import {
 } from './topping';
 
 /**
- * Propagace akce (#104, F-78, US-15): a different service from topping (#69). Topping puts the
+ * Promování akce (#104, F-78, US-15): a different service from topping (#69). Topping puts the
  * event first in its locality's lists; promoting shows it to the people it fits — the same
- * interest, living near — as „Propagováno“ in „Podle tvých zájmů“ and „Kousek od tebe“ on their
+ * interest, living near — as „Promováno“ in „Podle tvých zájmů“ and „Kousek od tebe“ on their
  * home page, and tells them once when it starts. Mainly for an event still missing people
  * (US-15: „organizátor akce, které chybí lidé“), allowed for any public upcoming one.
  */
@@ -204,7 +204,7 @@ export const isWithinPromotionRadius = (home: LatLng, event: LatLng): boolean =>
 export type PromotionEmailDecision = 'send' | 'switched-off' | 'weekly-limit';
 
 /**
- * Whether the promotion's e-mail goes to this user: only with „Propagované akce v okolí“ on,
+ * Whether the promotion's e-mail goes to this user: only with „Promované akce v okolí“ on,
  * and only when no promotion e-mail went (or is going) to them in the last 7 days. The
  * upozornění in the centre goes either way.
  */

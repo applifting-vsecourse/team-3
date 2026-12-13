@@ -32,6 +32,10 @@ import {
   refundGroupEventPromotions,
   refundGroupEventToppings,
 } from '@/modules/premium/repositories/topping-refund';
+import {
+  isSuperadmin,
+  SUPERADMIN_ACCOUNT_SELECT,
+} from '@/shared/auth/domain/superadmin';
 import { createImage, deleteImage } from '@/shared/image/image-records';
 import { NewImage } from '@/shared/image/uploaded-image';
 import { requestMessageFor } from '@/shared/request-message/request-message';
@@ -308,7 +312,17 @@ export class GroupRepository {
       status: group.status,
       admins: group.members.map((member) => member.user),
       viewerMembership,
+      updatedAt: group.updatedAt,
     };
+  }
+
+  /** Whether the user is the superadmin (#71): only they see a group they deactivated. */
+  async isSuperadmin(userId: string): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: SUPERADMIN_ACCOUNT_SELECT,
+    });
+    return isSuperadmin(user);
   }
 
   private findGroupRow(id: string): Promise<DetailRow | null> {
@@ -468,13 +482,35 @@ export class GroupRepository {
    * already: that ends the same, with nothing freed, not a 500 (S-3,
    * review #400). So is a block at the same moment: the row is only deleted
    * while it is still a membership or a request, a block stays (QA-A073).
+   *
+   * Under the group's lock, as `transferAdmin` (#594, BE-1): of two admins
+   * leaving at once the first writes, and the second counts the admins left
+   * only after it — `null` when this one is the last active admin, nothing
+   * written (the service answers LAST_ADMIN). The check before the call is
+   * only the quick answer; this one decides.
    */
   async leaveGroup(
     groupId: string,
     userId: string,
     at: Date,
-  ): Promise<string[]> {
+  ): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
+      const own = await tx.groupMember.findUnique({
+        where: { groupId_userId: { groupId, userId } },
+        select: { role: true, status: true },
+      });
+      if (own?.role === 'admin' && own.status === 'active') {
+        const others = await tx.groupMember.count({
+          where: {
+            groupId,
+            role: 'admin',
+            status: 'active',
+            userId: { not: userId },
+          },
+        });
+        if (others === 0) return null;
+      }
       const { count } = await tx.groupMember.deleteMany({
         where: { groupId, userId, status: { in: ['active', 'pending'] } },
       });
@@ -541,22 +577,6 @@ export class GroupRepository {
         data: { status: 'blocked', message: null },
       });
       if (count === 0) return null;
-      // a personal invite they got before would only lead to „nemůžeš se přidat“ (QA-A321)
-      const user = await tx.user.findUnique({
-        where: { id: userId },
-        select: { email: true },
-      });
-      if (user) {
-        await tx.groupEmailInvite.updateMany({
-          where: {
-            groupId,
-            email: { equals: user.email, mode: 'insensitive' },
-            usedAt: null,
-            revokedAt: null,
-          },
-          data: { revokedAt: at, email: null },
-        });
-      }
       return withdrawFromMembersOnlyEvents(tx, groupId, userId, at, 'all');
     });
   }
@@ -739,7 +759,7 @@ export class GroupRepository {
     input: AnnouncementInput,
     since: Date,
     decide: (state: {
-      groupStatus: 'active' | 'inactive';
+      groupStatus: 'active' | 'inactive' | 'hidden';
       sentToday: number;
     }) => { ok: true } | { ok: false; refusal: AnnouncementRefusal },
   ): Promise<
@@ -807,15 +827,27 @@ export class GroupRepository {
   /**
    * `approvePending`: the group became public, where only joining is approved,
    * so the waiting requests become members in the same write. Returns who
-   * was let in that way, so each of them hears of it (QA-A094).
+   * was let in that way, so each of them hears of it (QA-A094); null, writing
+   * nothing, when the group was saved since `expectedUpdatedAt` (QA-A434):
+   * another admin's newer change isn't silently undone.
    */
   async updateGroup(
     id: string,
     patch: GroupPatch,
-    { approvePending = false } = {},
-  ): Promise<string[]> {
+    {
+      approvePending = false,
+      expectedUpdatedAt,
+    }: { approvePending?: boolean; expectedUpdatedAt?: Date } = {},
+  ): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
-      await tx.group.update({ where: { id }, data: patch });
+      const { count } = await tx.group.updateMany({
+        where: {
+          id,
+          ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}),
+        },
+        data: patch,
+      });
+      if (count === 0) return null;
       if (!approvePending) return [];
       const approved = await tx.groupMember.updateManyAndReturn({
         where: { groupId: id, status: 'pending' },

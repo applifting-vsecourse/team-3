@@ -18,10 +18,12 @@ import { safeRedirect } from "@/features/auth/lib/redirect"
  */
 export const Route = createFileRoute("/email-overen")({
   // BetterAuth adds `error` (e.g. TOKEN_EXPIRED) when the link didn't work;
-  // `from` is the page the sign-up started from (B-012)
+  // `from` is the page the sign-up started from (B-012); `zmena` marks the
+  // link that confirmed a change of the e-mail on the old address (review #702)
   validateSearch: z.object({
     error: z.string().optional().catch(undefined),
     from: z.string().optional().catch(undefined),
+    zmena: z.literal("potvrzena").optional().catch(undefined),
   }),
   beforeLoad: async ({ context, search }) => {
     // BetterAuth sets the cookie before this callback. Refresh before a protected
@@ -40,7 +42,12 @@ export const Route = createFileRoute("/email-overen")({
       href: from,
       // „Zpět“ then leads where the link was opened from, not here again
       replace: true,
-      state: { emailVerification: { error: search.error } },
+      state: {
+        emailVerification: {
+          error: search.error,
+          ...(search.zmena ? { emailChangeConfirmed: true } : {}),
+        },
+      },
     })
   },
 })

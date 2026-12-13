@@ -15,7 +15,7 @@ export type HistoryParams = {
 
 const personSchema = z.object({ id: z.string(), name: z.string() })
 
-const historyItemSchema = z.object({
+export const historyItemSchema = z.object({
   id: z.string(),
   type: z.string(),
   targetType: z.string(),

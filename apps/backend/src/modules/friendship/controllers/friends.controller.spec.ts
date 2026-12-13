@@ -51,7 +51,7 @@ describe('FriendsController: the intent (QA-A108, QA-A109)', () => {
       'me',
       'other',
       expect.any(Date),
-      'accept',
+      { intent: 'accept' },
     );
     expect(friends.remove).toHaveBeenCalledWith('me', 'other', 'cancel');
   });

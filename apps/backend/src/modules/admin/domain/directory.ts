@@ -116,8 +116,10 @@ export const groupDirectoryWhere = (
   reportedIds: readonly string[],
 ): Prisma.GroupWhereInput => {
   const and: Prisma.GroupWhereInput[] = [];
-  if (filter === 'active' || filter === 'inactive')
-    and.push({ status: filter });
+  if (filter === 'active') and.push({ status: 'active' });
+  // deactivated by its admin or by the superadmin (#71)
+  if (filter === 'inactive')
+    and.push({ status: { in: ['inactive', 'hidden'] } });
   if (filter === 'reported') and.push({ id: { in: [...reportedIds] } });
   if (search)
     and.push({

@@ -621,7 +621,7 @@ describe('buildHomeEventSections: promoted to the viewer (#104)', () => {
     expect(labelled).toEqual(['r1', 'r2', 'r3', 'r4']);
   });
 
-  it('is kept from the sections above, where „Propagováno“ wouldn’t say why it is there', () => {
+  it('is kept from the sections above, where „Promováno“ wouldn’t say why it is there', () => {
     // misses people and is this weekend: without the promotion „Tady chybíš“ would take it
     const sections = buildHomeEventSections(
       input({

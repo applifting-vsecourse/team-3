@@ -8,9 +8,9 @@ import {
   type PreviewCardFaces,
   type PreviewCardFacts,
 } from '@/modules/event/domain/event-preview-card';
+import { sharp } from '@/shared/sharp';
 import { loadFace } from '@/shared/text/text-path';
 import { Injectable, Logger } from '@nestjs/common';
-import * as sharp from 'sharp';
 
 /** The @fontsource files of a weight, Latin first, then Czech's ě š č ř ž ů (latin-ext). */
 const fontFiles = (pkg: string, name: string, weight: number): string[] =>

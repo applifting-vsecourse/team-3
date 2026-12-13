@@ -250,12 +250,15 @@ export class EventRepository {
         { startsAt: after.startsAt, id: { [next]: after.id } },
       ],
     };
-    // A later page of a promoting list: the topped ones have a query of their own, so this one
-    // leaves them out, or those shown on the first page would come again. Behind a topped event
-    // every other one still follows.
+    // A later page behind the topped ones: every event in its place, a topped one too, as an
+    // ordinary one (QA-A080) — one topped between two pages would otherwise be on none. One the
+    // first page showed on top comes again here; the list keeps it once (`useEvents`).
+    const isPastPromoted = Boolean(after && !after.isPromoted);
+    // A page still among the topped ones: they have a query of their own, so this one leaves
+    // them out and starts the ordinary ones from the beginning.
     const rest: Prisma.EventWhereInput[] = !later
       ? []
-      : !isPromoting
+      : !isPromoting || isPastPromoted
         ? [later]
         : [
             {
@@ -264,7 +267,6 @@ export class EventRepository {
                 { promotedUntil: { lte: query.now } },
               ],
             },
-            ...(after!.isPromoted ? [] : [later]),
           ];
     const [events, promoted] = await Promise.all([
       this.prisma.event.findMany({
@@ -276,7 +278,7 @@ export class EventRepository {
       }),
       // topped events go first (#69), also those the limit would cut off; only in a list with a
       // place, never in Proběhlé
-      !isPromoting || (after && !after.isPromoted)
+      !isPromoting || isPastPromoted
         ? []
         : this.prisma.event.findMany({
             where: {
@@ -291,8 +293,12 @@ export class EventRepository {
             take: query.limit,
           }),
     ]);
-    const toEvent = (event: PublicEventRow): PublicEvent =>
-      toPublicEvent(event, query.now, this.config.premiumEnabled);
+    const toEvent = (event: PublicEventRow): PublicEvent => {
+      const shown = toPublicEvent(event, query.now, this.config.premiumEnabled);
+      return isPromoting && isPastPromoted
+        ? { ...shown, isPromoted: false }
+        : shown;
+    };
     return withPromoted(
       events.map(toEvent),
       promoted.map(toEvent),
@@ -489,6 +495,18 @@ export class EventRepository {
     }));
   }
 
+  /** How many upcoming members-only events the group has, for someone outside it (QA-A469). */
+  async countMembersOnlyUpcoming(groupId: string, now: Date): Promise<number> {
+    return this.prisma.event.count({
+      where: {
+        AND: [
+          { groupId, status: 'published', visibility: 'members' },
+          eventNotOverWhere(now),
+        ],
+      },
+    });
+  }
+
   /**
    * Any event by id, whatever its status and visibility; who may see it is
    * the service's call.
@@ -510,6 +528,7 @@ export class EventRepository {
       priceCzk: event.priceCzk,
       level: event.level,
       whatToBring: event.whatToBring,
+      updatedAt: event.updatedAt,
     };
   }
 
@@ -566,7 +585,7 @@ export class EventRepository {
     userId: string,
   ): Promise<{
     activityId: string;
-    status: 'active' | 'inactive';
+    status: 'active' | 'inactive' | 'hidden';
     role: 'admin' | 'member' | null;
   } | null> {
     const group = await this.prisma.group.findUnique({
@@ -697,6 +716,27 @@ export class EventRepository {
    * Why the superadmin deactivated the event (#308, review #380): the reason
    * of its latest deactivation that is not reverted; null without one.
    */
+  /** Whether the people of this past event already heard of a next one (QA-A062, review #735). */
+  async hasNotifiedPast(eventId: string): Promise<boolean> {
+    const event = await this.prisma.event.findUnique({
+      where: { id: eventId },
+      select: { pastNotifiedAt: true },
+    });
+    return Boolean(event?.pastNotifiedAt);
+  }
+
+  /**
+   * Marks that the people of this past event hear of a next one; false when that already
+   * happened, so two events at once never both send it (QA-A062, review #735).
+   */
+  async claimPastNotify(eventId: string, now: Date): Promise<boolean> {
+    const { count } = await this.prisma.event.updateMany({
+      where: { id: eventId, pastNotifiedAt: null },
+      data: { pastNotifiedAt: now },
+    });
+    return count === 1;
+  }
+
   async findHideReason(eventId: string): Promise<string | null> {
     const action = await this.prisma.moderationAction.findFirst({
       where: {
@@ -1030,6 +1070,7 @@ export class EventRepository {
           minParticipants: true,
           maxParticipants: true,
           offAppCount: true,
+          updatedAt: true,
         },
       });
       if (!event) return null;

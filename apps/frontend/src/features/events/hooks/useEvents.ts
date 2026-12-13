@@ -60,15 +60,15 @@ export function useEventPages(search: EventsSearch, { isEnabled = true } = {}) {
     ),
   )
   const pages = query.data?.pages
-  // once each: an event topped or more popular meanwhile could come on two pages
-  const events = useMemo(
-    () => pages && [...new Map(pages.flatMap((p) => p.events).map((e) => [e.id, e])).values()],
-    [pages],
-  )
+  // once each, where it came first: an event topped or more popular meanwhile could come on two
+  // pages, and a topped one keeps its place and its mark on top (QA-A080)
+  const events = useMemo(() => pages && firstOfEach(pages.flatMap((p) => p.events)), [pages])
   // a failed next page keeps the list; its error and retry are under it
   const listError = query.isFetchNextPageError ? null : query.error
   return {
     events,
+    /** The shown events belong to the previous filters while the new ones load. */
+    isPlaceholderData: query.isPlaceholderData,
     catalog,
     isPending: query.isPending || queries.some((q) => q.isPending),
     error: queries.find((q) => q.error)?.error ?? listError ?? undefined,
@@ -111,4 +111,14 @@ export function useNearestEvents(search: EventsSearch, { isEnabled = true } = {}
             ? undefined
             : query.data,
   }
+}
+
+/** Each event once, where it came first. */
+export function firstOfEach<T extends { id: string }>(events: T[]): T[] {
+  const seen = new Set<string>()
+  return events.filter(({ id }) => {
+    if (seen.has(id)) return false
+    seen.add(id)
+    return true
+  })
 }

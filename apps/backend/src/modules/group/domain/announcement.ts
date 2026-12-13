@@ -42,7 +42,7 @@ export const canReadAnnouncements = (membership: Membership | null): boolean =>
 
 /** Only an active admin of an active group sends them. */
 export const canSendAnnouncements = (
-  group: { status: 'active' | 'inactive' },
+  group: { status: 'active' | 'inactive' | 'hidden' },
   membership: Membership | null,
 ): boolean =>
   group.status === 'active' &&
@@ -57,7 +57,7 @@ export const remainingAnnouncements = (sentToday: number): number =>
  * announcement at the same moment can't slip past it.
  */
 export const decideAnnouncement = (state: {
-  groupStatus: 'active' | 'inactive';
+  groupStatus: 'active' | 'inactive' | 'hidden';
   sentToday: number;
 }): { ok: true } | { ok: false; refusal: AnnouncementRefusal } => {
   if (state.groupStatus !== 'active') {

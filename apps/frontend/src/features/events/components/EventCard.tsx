@@ -146,7 +146,9 @@ export function EventCard({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       className={cn(
-        "relative rounded-2xl border border-card-border bg-card text-card-foreground transition-colors hover:border-foreground",
+        // isolate: the bookmark's z-1 (SaveEventToggle) stays inside the card, over its stretched
+        // link, never over a sticky bar of the page (review #730: GroupProfile's „Přidat se“)
+        "relative isolate rounded-2xl border border-card-border bg-card text-card-foreground transition-colors hover:border-foreground",
         "has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring",
         isHighlighted && "ring-2 ring-foreground",
         {
@@ -372,13 +374,13 @@ type EventProperty = { label: string; icon: LucideIcon }
 
 /**
  * What the event is like, one quiet line under where and when (N43, DESIGN.md › Card tags):
- * paid placement — „Propagováno“ to the viewer (#104), else „Topováno“ (#69), one is enough, and
+ * paid placement — „Promováno“ to the viewer (#104), else „Topováno“ (#69), one is enough, and
  * never hidden (team 17. 11.) — and „Jen pro členy“ from the data (QA-13), never from the title.
  */
 function eventProperties(event: CardEvent): EventProperty[] {
   const properties: EventProperty[] = []
   if (event.status !== "cancelled") {
-    if (event.isRecommended) properties.push({ label: "Propagováno", icon: Sparkles })
+    if (event.isRecommended) properties.push({ label: "Promováno", icon: Sparkles })
     else if (event.isPromoted) properties.push({ label: "Topováno", icon: TrendingUp })
   }
   if (event.membersOnly || event.visibility === "members") {

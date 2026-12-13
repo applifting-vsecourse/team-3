@@ -125,6 +125,24 @@ describe('EventModerationService (#308)', () => {
     );
   });
 
+  it('restoring an event of a deactivated group is 409 EVENT_GROUP_HIDDEN (review #706)', async () => {
+    const { repository, service } = setup();
+    repository.unhideEvent.mockResolvedValue({
+      ok: false,
+      refusal: 'EVENT_GROUP_HIDDEN',
+    });
+
+    const error = (await service
+      .unhideEvent('e1', 'admin1')
+      .catch((e: unknown) => e)) as ConflictException;
+    expect(error).toBeInstanceOf(ConflictException);
+    expect(error.getResponse()).toMatchObject({
+      code: 'EVENT_GROUP_HIDDEN',
+      message:
+        'Skupina akce je deaktivovaná. Akci vrátíš obnovením skupiny v historii zásahů.',
+    });
+  });
+
   describe('the reason, checked on the server (review #380)', () => {
     it('goes to the history trimmed', async () => {
       const { repository, service } = setup();

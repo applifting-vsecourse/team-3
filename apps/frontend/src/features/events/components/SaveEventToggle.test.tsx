@@ -66,4 +66,23 @@ describe("SaveEventToggle (PO-07, #546)", () => {
 
     expect(screen.getByRole("button", { name: "Uložit akci" })).toHaveClass("size-10")
   })
+
+  it("on a card lies above the card's stretched link, though the card puts it order-first", () => {
+    // a flex item paints in its order: without a z-index the title's link, later in the order,
+    // covered it and a click opened the detail instead of saving (Moje › Uložené)
+    render(
+      <SaveEventToggle
+        isSaved
+        isPending={false}
+        onSavedChange={vi.fn()}
+        placement="card"
+        label="Uložit akci Florbal"
+      />,
+    )
+
+    expect(screen.getByRole("button", { name: "Uložit akci Florbal" })).toHaveClass(
+      "relative",
+      "z-1",
+    )
+  })
 })

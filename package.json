@@ -20,7 +20,7 @@
   "devDependencies": {
     "dotenv-flow": "^4.1.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.2",
+    "lint-staged": "^17.6.3",
     "npm-run-all": "^4.1.5",
     "prettier": "catalog:",
     "typescript": "catalog:"
@@ -29,8 +29,13 @@
   "pnpm": {
     "overrides": {
       "@nestjs/swagger>js-yaml": "^5.4.1",
+      "cross-spawn@^6": "^6.0.8",
+      "cross-spawn@^7": "^7.1.1",
+      "effect@^3": "^3.22.1",
+      "minimatch@^11": "^11.0.10",
       "multer": "^2.5.0",
-      "next": "^15.5.28"
+      "next": "^15.5.28",
+      "terser@^5": "^5.51.3"
     },
     "onlyBuiltDependencies": [
       "@nestjs/core",

@@ -18,6 +18,7 @@ import {
   type EventFilters,
   type MyEventsTab,
 } from "@/features/events/api/eventSchemas"
+import { isEventOver } from "@/features/events/lib/formatEvent"
 
 export const eventKeys = {
   all: () => EVENTS_ROOT,
@@ -147,11 +148,15 @@ export const eventDetailQueryOptions = (
         : async () =>
             eventDetailSchema.parse(await api.get(`events/${encodeURIComponent(eventId)}`).json()),
     refetchInterval: ({ state }) => {
+      const event = state.data
       // a missing or cancelled event has nothing left to wait for
-      if (state.status === "error" || state.data?.status === "cancelled") return false
-      return (isLive && state.data?.canManage) || state.data?.myParticipation === "pending"
-        ? LIVE_REFRESH_MS
-        : false
+      if (state.status === "error" || !event || event.status === "cancelled") return false
+      const now = new Date()
+      // a request is decided before the start at the latest, the capacity matters until the end
+      // (QA-A089: an old event's page asked again every 10 s forever)
+      const isWaiting = event.myParticipation === "pending" && event.startsAt > now
+      const isManagedLive = isLive && event.canManage && !isEventOver(event, now)
+      return isWaiting || isManagedLive ? LIVE_REFRESH_MS : false
     },
   })
 
@@ -164,6 +169,8 @@ export const eventParticipantsQueryOptions = (
   eventId: string,
   viewerId: string | null | undefined,
   isOrganizer: boolean,
+  /** Over or cancelled: nothing new comes, so it is asked once (QA-A089). */
+  isFinal = false,
 ) =>
   queryOptions({
     queryKey: eventKeys.participants(eventId, viewerId ?? null),
@@ -173,7 +180,7 @@ export const eventParticipantsQueryOptions = (
             await api.get(`events/${encodeURIComponent(eventId)}/participants`).json(),
           )
       : skipToken,
-    refetchInterval: LIVE_REFRESH_MS,
+    refetchInterval: isFinal ? false : LIVE_REFRESH_MS,
   })
 
 /**

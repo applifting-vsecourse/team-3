@@ -76,7 +76,11 @@ export class AdminEventsController {
   })
   @ApiResponse({ status: 204, description: 'Restored' })
   @ApiResponse({ status: 404, description: 'No such event' })
-  @ApiResponse({ status: 409, description: 'EVENT_NOT_HIDDEN' })
+  @ApiResponse({
+    status: 409,
+    description:
+      'EVENT_NOT_HIDDEN; EVENT_GROUP_HIDDEN, když superadmin deaktivoval skupinu akce (vrátí ji obnovení skupiny)',
+  })
   async unhide(@Param('id') id: string, @User() user: Identity): Promise<void> {
     await this.moderation.unhideEvent(id, user.id);
   }

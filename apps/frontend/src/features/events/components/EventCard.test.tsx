@@ -467,18 +467,18 @@ describe("EventCard", () => {
     expect(screen.queryByText(/hodnocení/)).not.toBeInTheDocument()
   })
 
-  it("promoted to the viewer (#104) says „Propagováno“, one paid label even when topped too", async () => {
+  it("promoted to the viewer (#104) says „Promováno“, one paid label even when topped too", async () => {
     await renderWithRouter(
       <EventCard event={{ ...anEvent(), isPromoted: true, isRecommended: true }} />,
     )
-    expect(screen.getByText("Propagováno")).toBeInTheDocument()
+    expect(screen.getByText("Promováno")).toBeInTheDocument()
     expect(screen.queryByText("Topováno")).not.toBeInTheDocument()
   })
 
   it("a topped event without a recommendation keeps „Topováno“", async () => {
     await renderWithRouter(<EventCard event={{ ...anEvent(), isPromoted: true }} />)
     expect(screen.getByText("Topováno")).toBeInTheDocument()
-    expect(screen.queryByText("Propagováno")).not.toBeInTheDocument()
+    expect(screen.queryByText("Promováno")).not.toBeInTheDocument()
   })
 })
 

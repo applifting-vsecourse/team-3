@@ -86,8 +86,7 @@
 @theme {
   /* the narrowest phones: the section band drops its corner motif under 360 px (#298) */
   --breakpoint-xs: 22.5rem;
-  /* the tab strip on the band's bottom edge (BandTabsItem is this tall): PageBand's motifs end
-     this far above the band's edge, so no tab runs over them (#298) */
+  /* the tab strip on the band's bottom edge (BandTabsItem is this tall, #298) */
   --spacing-band-tabs: 3rem;
   /* room under a page's content for the phone's bottom navigation (BottomNav, 56 px bar plus air):
      `pb-bottom-nav`, through PAGE_WITH_NAV — not a hand-written pb-24 on every page */
@@ -362,6 +361,15 @@
      beside the dark band. Overlay scrollbars (macOS, phones) take no room either way. */
   html {
     overflow-y: scroll;
+  }
+  /* QA-A394 (WCAG 2.4.11): a control reached with Tab is scrolled clear of the fixed bottom
+     navigation on a phone (h-16) and of a page's sticky action bar over it (bottom-16, about
+     h-20: the group's page, the event's detail; review #702), not left under them. The header's
+     sticky part is handled by the anchors' own scroll-mt-16, so no top padding counts it twice. */
+  @media (max-width: 767px) {
+    html {
+      scroll-padding-bottom: calc(4rem + 5rem + 1rem);
+    }
   }
   /* PO 26. 11. (#447, video): on a Mac, Chrome bounces the page past its end (the trackpad's
      elastic overscroll) and afterwards the sticky header disappeared for a few seconds while the

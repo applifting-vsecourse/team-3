@@ -12,16 +12,21 @@ import type { RequestPlan } from '@/modules/friendship/domain/request-limit';
 export const PLANS = ['free', 'plus'] as const satisfies readonly RequestPlan[];
 export type Plan = (typeof PLANS)[number];
 
-/** What the simulated payment sells: a month of Plus, one topping, or one promotion (#104). */
-export const PRODUCTS = ['plus', 'topping', 'promotion'] as const;
+/**
+ * What the simulated payment sells: a month of Plus, a year of Plus (#354), one topping, or one
+ * promotion (#104).
+ */
+export const PRODUCTS = ['plus', 'plus_year', 'topping', 'promotion'] as const;
 export type Product = (typeof PRODUCTS)[number];
 
 /**
  * Kč, whole crowns. A proposal for the PO (#354), in one place. A promotion reaches up to 200
- * people with an upozornění, so it costs more than a topping; a month of Plus holds one.
+ * people with an upozornění, so it costs more than a topping; a month of Plus holds one. A year
+ * of Plus costs ten months („2 měsíce zdarma“, as Spotify, Strava and Duolingo price theirs).
  */
 export const PRICES: Record<Product, number> = {
   plus: 99,
+  plus_year: 990,
   topping: 49,
   promotion: 99,
 };
@@ -30,23 +35,32 @@ export const PRICES: Record<Product, number> = {
 export const PLUS_TOPPINGS_PER_MONTH = 3;
 
 /**
- * The Payment row's type (schema `PaymentType`). `promotion` is a topping (its name stayed
- * from B-070); a promotion of an event (#104) is `event_promotion`.
+ * The Payment row's type (schema `PaymentType`). `subscription` is a month of Plus,
+ * `subscription_year` a year of it; `promotion` is a topping (its name stayed from B-070); a
+ * promotion of an event (#104) is `event_promotion`.
  */
-export type PaymentType = 'subscription' | 'promotion' | 'event_promotion';
+export type PaymentType =
+  'subscription' | 'subscription_year' | 'promotion' | 'event_promotion';
 
 export const PAYMENT_TYPE_OF: Record<Product, PaymentType> = {
   plus: 'subscription',
+  plus_year: 'subscription_year',
   topping: 'promotion',
   promotion: 'event_promotion',
 };
 
-export const productOf = (type: PaymentType): Product =>
-  type === 'subscription'
-    ? 'plus'
-    : type === 'promotion'
-      ? 'topping'
-      : 'promotion';
+const PRODUCT_OF: Record<PaymentType, Product> = {
+  subscription: 'plus',
+  subscription_year: 'plus_year',
+  promotion: 'topping',
+  event_promotion: 'promotion',
+};
+
+export const productOf = (type: PaymentType): Product => PRODUCT_OF[type];
+
+/** How many calendar months of Plus a confirmed payment adds: 1, 12, or none (a topping). */
+export const plusMonthsOf = (type: PaymentType): number =>
+  type === 'subscription' ? 1 : type === 'subscription_year' ? 12 : 0;
 
 /**
  * The user's plan at the moment: Plus while a paid month lasts. With the paid plan switched off
@@ -77,19 +91,20 @@ export const startOfNextPragueMonth = (instant: Date): Date => {
 };
 
 /**
- * Until when Plus lasts after one more paid month: a calendar month from now, or from the end
- * of the month still running (paying early never loses days). 31. 1. + 1 month is the last
- * day of February, not 3. 3.
+ * Until when Plus lasts after one more paid month (or `months`, 12 for a year): calendar months
+ * from now, or from the end of the period still running (paying early never loses days).
+ * 31. 1. + 1 month is the last day of February, not 3. 3.; 29. 2. + 12 months is 28. 2.
  */
 export const plusValidUntilAfterPayment = (
   current: Date | null,
   now: Date,
+  months = 1,
 ): Date => {
   const from = current !== null && current > now ? current : now;
   const next = new Date(from.getTime());
   const day = next.getUTCDate();
   next.setUTCDate(1);
-  next.setUTCMonth(next.getUTCMonth() + 1);
+  next.setUTCMonth(next.getUTCMonth() + months);
   const lastDay = new Date(
     Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 0),
   ).getUTCDate();

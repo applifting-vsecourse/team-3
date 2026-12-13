@@ -48,7 +48,7 @@ describe("OrganizerAttention (PO-12, #536)", () => {
     api.get.mockReturnValue({
       json: () =>
         Promise.resolve({
-          prices: { plus: 99, topping: 49, promotion: 199 },
+          prices: { plus: 99, plus_year: 990, topping: 49, promotion: 199 },
           plusToppingsPerMonth: 3,
           plusPromotionsPerMonth: 1,
           promotionDays: 3,
@@ -79,7 +79,7 @@ describe("OrganizerAttention (PO-12, #536)", () => {
     const offer = screen.getByRole("region", { name: /^Volejbal na Letné: do minima chybí 2, / })
     expect(
       await within(offer).findByText(
-        "Pošli odkaz kamarádům. Ukážeme ji se štítkem „Propagováno“ lidem, kteří mají její aktivitu v zájmech a bydlí do 25 km, a jednou jim o ní dáme vědět.",
+        "Pošli odkaz kamarádům. Ukážeme ji se štítkem „Promováno“ lidem, kteří mají její aktivitu v zájmech a bydlí do 25 km, a jednou jim o ní dáme vědět.",
       ),
     ).toBeInTheDocument()
     expect(within(offer).getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()

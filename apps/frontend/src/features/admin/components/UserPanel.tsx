@@ -56,7 +56,7 @@ function RunState({ run }: { run: AdminUserDetail["runs"][number] }) {
         kind: "moderation",
         ...(run.type === "event"
           ? eventStatus(run.status as "cancelled" | "hidden")
-          : groupStatus(run.status as "inactive")),
+          : groupStatus(run.status as "inactive" | "hidden")),
       }}
     />
   )

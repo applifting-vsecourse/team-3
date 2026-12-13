@@ -16,6 +16,8 @@ export interface EventNotificationEmailProps {
   links?: { label: string; url: string }[];
   /** „Nastavení e-mailů“ in the footer (PO-13); the services add it. */
   settingsUrl?: string;
+  /** „Odhlásit tyhle e-maily“ (QA-A059): `UNSUBSCRIBE_LINK_SLOT`, each recipient's link later. */
+  unsubscribeUrl?: string;
 }
 
 /**
@@ -32,8 +34,13 @@ export const EventNotificationEmail = ({
   action,
   links = [],
   settingsUrl,
+  unsubscribeUrl,
 }: EventNotificationEmailProps): React.JSX.Element => (
-  <EmailLayout preview={preview} settingsUrl={settingsUrl}>
+  <EmailLayout
+    preview={preview}
+    settingsUrl={settingsUrl}
+    unsubscribeUrl={unsubscribeUrl}
+  >
     <Heading className="text-2xl font-bold text-[#14201a] m-0">
       {heading}
     </Heading>

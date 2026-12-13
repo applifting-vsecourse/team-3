@@ -28,6 +28,7 @@ import {
   type AccountExportRows,
 } from '@/modules/account/domain/account-export';
 import { deleteImage } from '@/shared/image/image-records';
+import { compareCzech } from '@/shared/text/czech-order';
 import { Injectable } from '@nestjs/common';
 
 /** The places and requests a deleted account gives up: on events not started yet. */
@@ -76,6 +77,17 @@ const clearReportedRatingSnapshots = async (
   });
 };
 
+/**
+ * The account was the last active admin of these groups when the deletion looked under their
+ * locks — the other admin deleted theirs or left in between (#594, BE-1). Nothing was written;
+ * the service deactivates them (B-080) and tries again.
+ */
+export class GroupsRunAloneError extends Error {
+  constructor(readonly groupIds: string[]) {
+    super('Account is the last admin of a group');
+  }
+}
+
 @Injectable()
 export class AccountRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -118,14 +130,16 @@ export class AccountRepository {
           },
         },
       },
-      orderBy: { group: { name: 'asc' } },
     });
-    return rows.map(({ group }) => ({
-      groupId: group.id,
-      groupName: group.name,
-      groupStatus: group.status,
-      activeAdminCount: group._count.members,
-    }));
+    // in Czech order here: the database's collation puts „Š“ after „Z“ (QA-A274)
+    return rows
+      .map(({ group }) => ({
+        groupId: group.id,
+        groupName: group.name,
+        groupStatus: group.status,
+        activeAdminCount: group._count.members,
+      }))
+      .sort((a, b) => compareCzech(a.groupName, b.groupName));
   }
 
   /** Records when the person confirmed being 18; a repeat keeps the first time. */
@@ -316,8 +330,11 @@ export class AccountRepository {
   async deleteAccount(userId: string, now: Date): Promise<string[] | null> {
     return this.prisma.$transaction(async (tx) => {
       // first, under the row's lock: of two deletions at once one writes, and
-      // a photo uploaded meanwhile (#64) waits, so the one read here is the last
-      await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR UPDATE`;
+      // a photo uploaded meanwhile (#64) waits, so the one read here is the last.
+      // NO KEY UPDATE, not UPDATE: the anonymizing never changes the key, and a plain UPDATE
+      // lock would block the foreign-key check (KEY SHARE) of a row that points at the user,
+      // inserted under a group's lock below, which waits for this very transaction (deadlock)
+      await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
       const row = await tx.user.findUnique({
         where: { id: userId },
         select: { photoImageKey: true },
@@ -327,6 +344,34 @@ export class AccountRepository {
         data: anonymizedAccount(userId, now),
       });
       if (count === 0) return null;
+      // BE-1 (#594): of two admins deleting at once each saw the other as the one who stays.
+      // Under the groups' locks (in id order, as leaving takes them) the admins are counted
+      // again; a group this account would leave without any is not left to it
+      const adminOf = await tx.groupMember.findMany({
+        where: {
+          userId,
+          role: 'admin',
+          status: 'active',
+          group: { status: 'active' },
+        },
+        select: { groupId: true },
+        orderBy: { groupId: 'asc' },
+      });
+      if (adminOf.length > 0) {
+        const groupIds = adminOf.map(({ groupId }) => groupId);
+        for (const groupId of groupIds) {
+          await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
+        }
+        const admins = await tx.groupMember.groupBy({
+          by: ['groupId'],
+          where: { groupId: { in: groupIds }, role: 'admin', status: 'active' },
+          _count: { _all: true },
+        });
+        const alone = admins
+          .filter((row) => row._count._all <= 1)
+          .map((row) => row.groupId);
+        if (alone.length > 0) throw new GroupsRunAloneError(alone);
+      }
       // the profile photo (#64): the row let go of it above, the image goes too
       const photoKey = row?.photoImageKey ?? null;
       if (photoKey) await deleteImage(tx, photoKey);

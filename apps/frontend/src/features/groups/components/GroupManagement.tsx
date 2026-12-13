@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { Ban, Check, Crown, RefreshCw, UserMinus, X } from "lucide-react"
+import { Ban, Check, Crown, Loader2, RefreshCw, UserMinus, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { ManagementTabs } from "@/components/ManagementTabs/ManagementTabs"
@@ -10,6 +10,16 @@ import { formatRequestTime } from "@/components/RequestDecision/formatRequestTim
 import { RejectRequestDialog } from "@/components/RequestDecision/RejectRequestDialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 import { personLabel } from "@/lib/person"
 import { PRAGUE_TZ } from "@/lib/time"
@@ -147,7 +157,7 @@ function GroupLists({
   // once shown, the list stays: unblocking the last one doesn't hide where the focus is (#63)
   const [hasSeenBlocked, setHasSeenBlocked] = useState(blocked.length > 0)
   if (blocked.length > 0 && !hasSeenBlocked) setHasSeenBlocked(true)
-  const removal = useMemberRemoval(groupId)
+  const removal = useMemberRemoval(groupId, isRecruitingPaused === true)
 
   return (
     <div className="flex flex-col gap-8">
@@ -225,7 +235,10 @@ type AskRemoval = (removal: Removal, fallback: HTMLElement | null) => void
  * Removing and blocking (#63), from either list: one confirmation that says what follows, then
  * the toast. The focus goes back to the row's „⋯“, or — once the row is gone — to its list.
  */
-function useMemberRemoval(groupId: string): { ask: AskRemoval; dialog: ReactNode } {
+function useMemberRemoval(
+  groupId: string,
+  isRecruitingPaused: boolean,
+): { ask: AskRemoval; dialog: ReactNode } {
   const remove = useRemoveMember(groupId)
   const [removal, setRemoval] = useState<Removal | null>(null)
   const focusTarget = useRef<{ userId: string; fallback: HTMLElement | null } | null>(null)
@@ -254,6 +267,7 @@ function useMemberRemoval(groupId: string): { ask: AskRemoval; dialog: ReactNode
     dialog: (
       <RemoveMemberDialog
         removal={removal}
+        isRecruitingPaused={isRecruitingPaused}
         onOpenChange={(isOpen) => {
           if (!isOpen) setRemoval(null)
         }}
@@ -286,10 +300,15 @@ function RequestList({
   const [isRejectOpen, setIsRejectOpen] = useState(false)
   // the focus comes back here after a rejection: the rejected row is gone (review #318)
   const listRef = useRef<HTMLDivElement>(null)
+  // „Schválit všechny“ (QA-A046), as an event's requests have it: one after another, one toast
+  const [isApproveAllOpen, setIsApproveAllOpen] = useState(false)
+  const [isApprovingAll, setIsApprovingAll] = useState(false)
+  const approveAllTrigger = useRef<HTMLButtonElement>(null)
   // the rows whose decision is on its way: one mutation keeps only its last call's variables,
-  // so a second row clicked meanwhile would unlock the first (review #318)
+  // so a second row clicked meanwhile would unlock the first (review #318); while approving
+  // all, every row — the one still waiting would go out twice
   const [deciding, setDeciding] = useState<ReadonlySet<string>>(new Set())
-  const isDeciding = (request: GroupMemberEntry) => deciding.has(request.userId)
+  const isDeciding = (request: GroupMemberEntry) => isApprovingAll || deciding.has(request.userId)
 
   // the same toasts as an event's requests (#304); the API's message says why it failed
   const handle = (request: GroupMemberEntry, decision: "approve" | "reject") => {
@@ -317,6 +336,27 @@ function RequestList({
       )
   }
 
+  const approveAll = async () => {
+    setIsApprovingAll(true)
+    let approved = 0
+    // the first refusal's reason, as one „Schválit“ says it: decided meanwhile, but also no
+    // connection, the group deactivated or no admin any more (review #704)
+    let reason: string | undefined
+    for (const request of requests) {
+      try {
+        await decide.mutateAsync({ userId: request.userId, decision: "approve" })
+        approved++
+      } catch (error) {
+        // the list reloads and shows what is left
+        reason ??= (error as Error).message
+      }
+    }
+    setIsApprovingAll(false)
+    setIsApproveAllOpen(false)
+    if (approved === requests.length) toast.success(`Schváleno žádostí: ${approved}`)
+    else toast.error(`Schváleno ${approved} z ${requests.length}. ${reason}`)
+  }
+
   return (
     // named, so a screen reader says where the focus came back to after a rejection
     <div
@@ -326,6 +366,62 @@ function RequestList({
       aria-label="Žádosti o členství"
       className="outline-none"
     >
+      {/* the list reloads after each approval: while it runs or is open, the dialog stays, even
+          with one request left (as the rejection, review #318) */}
+      {requests.length > 1 || isApproveAllOpen || isApprovingAll ? (
+        <Dialog
+          open={isApproveAllOpen}
+          onOpenChange={(isOpen) => {
+            // Esc, a click outside and the ✕ wait for the end: closing would hide how it went
+            if (!isOpen && isApprovingAll) return
+            setIsApproveAllOpen(isOpen)
+          }}
+        >
+          <DialogTrigger asChild>
+            <Button
+              ref={approveAllTrigger}
+              variant="outline"
+              className="mb-2"
+              disabled={isApprovingAll || deciding.size > 0}
+            >
+              Schválit všechny ({requests.length})
+            </Button>
+          </DialogTrigger>
+          <DialogContent
+            onCloseAutoFocus={(event) => {
+              // all approved, the button gone with them: the list, not <body> (review #318)
+              if (approveAllTrigger.current?.isConnected) return
+              event.preventDefault()
+              listRef.current?.focus()
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle>Schválit všechny žádosti?</DialogTitle>
+              <DialogDescription>
+                {joinCountSentence(requests.length)} Každý dostane upozornění. Koho nechceš, zamítni
+                nejdřív zvlášť.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button
+                  variant="outline"
+                  disabled={isApprovingAll}
+                >
+                  Zpět
+                </Button>
+              </DialogClose>
+              <Button
+                disabled={isApprovingAll}
+                onClick={() => void approveAll()}
+              >
+                {isApprovingAll ? <Loader2 className="size-4 animate-spin" /> : null}
+                Schválit všechny
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
       {requests.length === 0 ? (
         <p className="py-6 text-sm text-muted-foreground">Žádné žádosti o členství teď nečekají.</p>
       ) : (
@@ -640,3 +736,11 @@ const formatBlockedSince = (since: Date, now: Date = new Date()): string => {
     timeZone: PRAGUE_TZ,
   })
 }
+
+/** „Do skupiny se přidají 2 lidé.“ with the Czech plural (review #704). */
+export const joinCountSentence = (count: number): string =>
+  count === 1
+    ? "Do skupiny se přidá 1 člověk."
+    : count >= 2 && count <= 4
+      ? `Do skupiny se přidají ${count} lidé.`
+      : `Do skupiny se přidá ${count} lidí.`

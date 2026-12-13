@@ -22,7 +22,7 @@ export type MembershipError =
 export function decideJoin(
   group: {
     type: GroupType;
-    status: 'active' | 'inactive';
+    status: 'active' | 'inactive' | 'hidden';
     recruitingPaused: boolean;
   },
   existing: Membership | null,

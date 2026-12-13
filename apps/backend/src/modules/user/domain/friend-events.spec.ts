@@ -1,7 +1,9 @@
 import { Prisma } from '@/generated/prisma/client';
 import { eventNotOverWhere } from '@/modules/event/domain/event-over';
+import { notBlockedInGroupWhere } from '@/modules/event/repositories/blocked-group-where';
 import {
   friendUpcomingEventsWhere,
+  organizingEventsWhere,
   publicUpcomingEventsWhere,
 } from './friend-events';
 
@@ -140,5 +142,26 @@ describe('publicUpcomingEventsWhere (počet akcí u pozvánky, #554)', () => {
           where,
         ),
       ).toBe(false);
+  });
+});
+
+describe('organizingEventsWhere („Pořádá“, QA-A013)', () => {
+  const now = new Date('2026-12-07T10:00:00.000Z');
+
+  it('upcoming public events the person organizes, nothing members-only or link-only', () => {
+    const where = organizingEventsWhere('u-petra', null, now);
+    const rules = where.AND as Prisma.EventWhereInput[];
+
+    expect(rules).toContainEqual({ organizerUserId: 'u-petra' });
+    expect(rules).toContainEqual({ visibility: 'public' });
+    expect(rules[0]).toMatchObject({ status: 'published' });
+    expect(rules).toHaveLength(3);
+  });
+
+  it('a signed-in viewer never sees the events of a group that blocked them (#63)', () => {
+    const rules = organizingEventsWhere('u-petra', 'u-jakub', now)
+      .AND as Prisma.EventWhereInput[];
+
+    expect(rules).toContainEqual(notBlockedInGroupWhere('u-jakub'));
   });
 });

@@ -319,6 +319,78 @@ describe('NotificationRepository', () => {
     });
   });
 
+  describe('findPastParticipants (QA-A062)', () => {
+    const jana = { id: 'u2', name: 'Jana', email: 'jana@example.com' };
+
+    it('who went to the past event, not the new one’s organizer, nor who is already in or waiting', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findUnique.mockResolvedValue({
+        organizerUserId: 'u1',
+        groupId: null,
+        visibility: 'public',
+      } as never);
+      prisma.participation.findMany.mockResolvedValue([
+        { user: jana },
+      ] as never);
+
+      await expect(
+        new NotificationRepository(prisma).findPastParticipants('e0', 'e1'),
+      ).resolves.toEqual([jana]);
+      expect(prisma.participation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            eventId: 'e0',
+            status: 'approved',
+            userId: { not: 'u1' },
+            user: {
+              ...deliverable,
+              participations: { none: { eventId: 'e1' } },
+              waitlists: { none: { eventId: 'e1' } },
+            },
+          },
+        }),
+      );
+    });
+
+    it.each([
+      ['members', { some: { groupId: 'g1', status: 'active' } }],
+      ['public', { none: { groupId: 'g1', status: 'blocked' } }],
+    ])(
+      'a group’s %s event: only who may see it',
+      async (visibility, groupMemberships) => {
+        const prisma = mockDeep<PrismaService>();
+        prisma.event.findUnique.mockResolvedValue({
+          organizerUserId: 'u1',
+          groupId: 'g1',
+          visibility,
+        } as never);
+        prisma.participation.findMany.mockResolvedValue([]);
+
+        await new NotificationRepository(prisma).findPastParticipants(
+          'e0',
+          'e1',
+        );
+        expect(prisma.participation.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({
+              user: expect.objectContaining({ groupMemberships }),
+            }),
+          }),
+        );
+      },
+    );
+
+    it('nobody for a new event that is gone', async () => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findUnique.mockResolvedValue(null);
+
+      await expect(
+        new NotificationRepository(prisma).findPastParticipants('e0', 'e1'),
+      ).resolves.toEqual([]);
+      expect(prisma.participation.findMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe('claimWaitlist (PO-08, #547, review #550)', () => {
     const now = new Date('2026-11-29T10:00:00.000Z');
 

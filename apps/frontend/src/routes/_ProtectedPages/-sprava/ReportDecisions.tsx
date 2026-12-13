@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Trash2, X } from "lucide-react"
+import { EyeOff, Trash2, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { adminKeys } from "@/features/admin/api/adminApi"
@@ -8,6 +8,7 @@ import { BlockUserDialog } from "@/features/admin/components/BlockUserDialog"
 import {
   useDeleteRating,
   useDismissReports,
+  useHideGroup,
   type ReportRef,
 } from "@/features/admin/hooks/useReportDecisions"
 import { countLabel } from "@/features/admin/lib/directory"
@@ -27,8 +28,8 @@ const failed = (error: Error) => {
  * The decision of an open target (#71, Figma S-01d), set apart by weight: the main
  * intervention dark („Deaktivovat akci“, „Smazat hodnocení“), „Zamítnout nahlášení“ outlined,
  * blocking the person behind it red on its own line. Each answers all the target's reports.
- * A group has no main intervention (superadmin's group deactivation isn't in the design) and a
- * reported user's main decision is the block itself.
+ * A group's main decision is „Deaktivovat skupinu“ (decided by the team 7. 12., beyond Adela's
+ * design); a reported user's main decision is the block itself.
  */
 export function ReportDecisions({ target, viewerId }: { target: QueueTarget; viewerId: string }) {
   return (
@@ -86,6 +87,10 @@ function MainDecision({ target, viewerId }: { target: QueueTarget; viewerId: str
       />
     ) : null
   }
+  if (target.targetType === "group") {
+    // a group its admin or the superadmin deactivated has nothing more to deactivate
+    return target.targetState === "active" ? <HideGroupDecision groupId={target.targetId} /> : null
+  }
   if (
     (target.targetType === "rating" || target.targetType === "participant_rating") &&
     target.rating
@@ -112,6 +117,32 @@ function HideDecision({ eventId, viewerId }: { eventId: string; viewerId: string
           toast.success("Akce je deaktivovaná a nahlášení vyřízená.")
           await queryClient.invalidateQueries({ queryKey: adminKeys.all() })
         }, failed)
+      }
+    />
+  )
+}
+
+/**
+ * „Deaktivovat skupinu“ (#71): out of every list, its page only the superadmin's; its upcoming
+ * events are deactivated with it and come back with „Vrátit“ in the history.
+ */
+function HideGroupDecision({ groupId }: { groupId: string }) {
+  const hide = useHideGroup(groupId)
+  return (
+    <ReasonDialog
+      trigger={{ label: "Deaktivovat skupinu", icon: <EyeOff />, variant: "default" }}
+      title="Deaktivovat skupinu?"
+      description="Skupina zmizí z hledání i z Moje skupiny a na odkazu se ukáže, že neexistuje. Její nadcházející akce se deaktivují. Správci dostanou e-mail s důvodem, členové nic. Skupinu jde vrátit v historii zásahů."
+      label="Důvod deaktivace *"
+      placeholder="např. Skupina nabízí placené služby, ne společný koníček."
+      requiredMessage="Napiš, proč skupinu deaktivuješ"
+      // it can be undone: not the destructive tone, as „Deaktivovat akci“
+      submit={{ label: "Deaktivovat", variant: "default" }}
+      isPending={hide.isPending}
+      onSubmit={(reason) =>
+        hide
+          .mutateAsync(reason)
+          .then(() => toast.success("Skupina je deaktivovaná a nahlášení vyřízená."), failed)
       }
     />
   )

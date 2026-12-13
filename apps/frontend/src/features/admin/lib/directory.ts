@@ -212,11 +212,15 @@ export const userStatus = (user: Pick<DirectoryUser, "blocked">) =>
 export const groupStatus = (status: DirectoryGroup["status"]) =>
   status === "active"
     ? { label: "Aktivní", tone: "outline" as const }
-    : { label: "Neaktivní", tone: "dark" as const }
+    : status === "hidden"
+      ? // deactivated by the superadmin (#71), as an event's „Deaktivovaná“
+        { label: "Deaktivovaná", tone: "dark" as const }
+      : { label: "Neaktivní", tone: "dark" as const }
 
 /** The history's kinds of intervention. */
 export const INTERVENTION_LABELS: Record<string, string> = {
   hide_event: "Deaktivace akce",
+  hide_group: "Deaktivace skupiny",
   block_user: "Blokace uživatele",
   delete_event: "Smazání akce",
   delete_rating: "Smazání hodnocení",
