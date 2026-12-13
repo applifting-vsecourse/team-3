@@ -38,6 +38,10 @@ Assume the dev servers are up. If something is listening on the app's ports, tha
 
 Don't reach for the browser to check your own work. Tests and type-checks are the evidence; open the running app when asked to, not on your own initiative.
 
+### Screenshots in a PR
+
+Screenshots go to the `screenshots` release, never into a branch or a commit: every `git clone` downloads all branches, release assets it does not. `pnpm screenshots <PR number> <files>` converts them to WebP, uploads them as `pr-<number>--<name>.webp` and prints the Markdown for the PR description. Uploading the same name again replaces the picture and keeps its links.
+
 ### One change, one PR
 
 Before changing something for a PR or issue, check whether another open PR already changes the same thing: the same files, the same behaviour, the same DESIGN.md rule (`gh pr list --state open`, then `gh pr view <n> --json files`, or `git merge-tree` against its branch). If one does, build on it or leave the change to it, and say which PR covers it. Changing the same thing in two PRs means doing it twice and resolving it again in the merge conflict.
