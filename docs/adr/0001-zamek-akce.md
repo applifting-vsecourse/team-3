@@ -16,7 +16,7 @@ U akce skupiny se před zámkem akce čte řádek členství s `FOR SHARE` (#266
 
 - Operace na téže akci se řadí za sebe; na různých akcích se neblokují. Zámek drží jen krátkou transakci, žádné volání ven (e-mail se plánuje až po commitu přes `NotificationService.notify`).
 - Nová operace, která mění přihlášky nebo kapacitu, musí zámek vzít také a rozhodnout nad stavem přečteným po něm. Přečíst stav před transakcí a pak zapsat je přesně ta chyba, kterou zámek zavírá.
-- Souběh se v CI zkouší jen nad mockem Prismy (pořadí zámku před čtením). Skutečný souběh na databázi je cíl rozšíření testu hlavního toku (#467).
+- Souběh se v CI zkouší dvakrát: jednotkové testy nad mockem Prismy hlídají pořadí zámku před čtením a test hlavního toku (#467, BE-4) na skutečné databázi pouští dva lidi naráz na poslední místo a dva správce naráz ze skupiny (ADR 0002).
 
 ## Zvažované jinak
 

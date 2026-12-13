@@ -454,7 +454,8 @@ const main = async (): Promise<void> => {
 
     // BE-4 (#594, #574): what a mock cannot show — the row locks on a real database, and the
     // guards over HTTP. A race is caught only when the two requests really meet, so each one
-    // runs a few times; with the lock in place it never passes by luck the wrong way.
+    // runs a few times: without the lock a round may still pass by luck, with it a round never
+    // fails.
     const RACE_ROUNDS = 3;
     const statusesOf = (results: { status: number }[]): string =>
       results
