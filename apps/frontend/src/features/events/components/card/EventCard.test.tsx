@@ -34,7 +34,6 @@ describe("EventCard", () => {
     expect(container.querySelector("[data-slot=capacity-track]")).toBeNull()
   })
 
-  // Figma Karta akce/Foto řádek
   it("row: the activity photo with the small date tile, the line and the compact bar", async () => {
     const { container } = await renderWithRouter(<EventCard event={withActivity(florbal)} />)
 
@@ -83,7 +82,6 @@ describe("EventCard", () => {
     },
   )
 
-  // Figma Karta akce/Foto
   it("grid: the big date tile with the time, place · district, the numbers and the bar", async () => {
     const { container } = await renderWithRouter(
       <EventCard

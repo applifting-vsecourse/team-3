@@ -33,7 +33,6 @@ const render = async (events: PublicEvent[] | "error") => {
   return queryClient
 }
 
-// #351
 describe("SimilarEvents", () => {
   it("lists the similar events as the lists' cards, each opening its own detail", async () => {
     await render([

@@ -129,7 +129,6 @@ describe("AttendingEvents", () => {
     ).toBeInTheDocument()
   })
 
-  // PO-08 (#547)
   it("lists the full events I wait for a place at, with „Čekám na místo“ and first come, first served", async () => {
     attendingAnswers(
       asJson([

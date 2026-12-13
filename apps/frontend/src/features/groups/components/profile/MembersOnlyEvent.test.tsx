@@ -49,7 +49,6 @@ const render = async (overrides: Partial<GroupDetail> = {}) => {
   return { onMember }
 }
 
-// Figma A-05i (#70)
 describe("MembersOnlyEvent", () => {
   it("says who organizes it and offers the way into a public group", async () => {
     await render()

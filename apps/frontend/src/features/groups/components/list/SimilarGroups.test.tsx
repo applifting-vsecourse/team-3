@@ -46,7 +46,6 @@ const render = async (groups: Group[] | "error") => {
   return queryClient
 }
 
-// #361
 describe("SimilarGroups", () => {
   it("lists the groups as the list's cards, each opening its own page", async () => {
     await render([aGroup("g2", "Volejbal Holešovice"), aGroup("g3", "Plážový volejbal")])

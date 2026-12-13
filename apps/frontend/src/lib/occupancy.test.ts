@@ -167,7 +167,6 @@ describe("occupancySummary", () => {
 })
 
 describe("occupancyInBand", () => {
-  // Figma A-05d, A-05c
   it("below the minimum how many are missing, from the API", () => {
     expect(occupancyInBand(occupancy(5, 6, 10))).toBe("do minima chybí 1")
     expect(occupancyInBand(occupancy(5, 6, 10, { missingToMin: 2 }))).toBe("do minima chybí 2")

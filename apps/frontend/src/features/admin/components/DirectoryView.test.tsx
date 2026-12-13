@@ -93,7 +93,6 @@ beforeEach(() => {
   }))
 })
 
-// Adela's design approved by the PO (Figma S-02d)
 describe("DirectoryView (#353)", () => {
   it("counts the lists in the switch and the filters in the chips", async () => {
     await show({ typ: "akce" })

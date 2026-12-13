@@ -26,7 +26,6 @@ beforeEach(() => {
   api.post.mockReset().mockResolvedValue(undefined)
 })
 
-// Figma D-07a
 describe("DeactivateGroupButton", () => {
   it("asks first and says what happens", async () => {
     renderButton()

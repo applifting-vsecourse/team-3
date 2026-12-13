@@ -61,7 +61,6 @@ const schema = z.object({
 
 type FormValues = z.input<typeof schema>
 
-/** Figma D-06: Radio card */
 const TYPE_OPTIONS: { value: GroupType; title: string; hint: string }[] = [
   { value: "public", title: "Veřejná", hint: "Kdokoli se přidá jedním klepnutím." },
   { value: "closed", title: "Neveřejná", hint: "O členství se žádá, žádosti schvaluješ ty." },

@@ -20,7 +20,6 @@ const volleyball = () => {
   }
 }
 
-// Figma Karta akce/Proběhlá řádek
 describe("PastEventCard", () => {
   it("given: „Proběhlo“, how many came and the user's stars; photo desaturated, tile neutral", async () => {
     const { container } = await renderWithRouter(

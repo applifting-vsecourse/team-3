@@ -129,7 +129,6 @@ export function GroupProfile({
               <GroupAdmins admins={group.admins} />
               {report}
             </div>
-            {/* Figma: Panel skupiny */}
             <div className="flex w-100 flex-col gap-4 rounded-2xl border border-card-border bg-card p-6 text-card-foreground">
               <GroupFacts group={group} />
               {action}

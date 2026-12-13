@@ -63,7 +63,6 @@ beforeEach(() => {
   api.post.mockClear()
 })
 
-// Figma: A-08 · Stavy tlačítka skupiny
 describe("GroupMembershipAction", () => {
   it("a visitor goes to sign in and comes back", async () => {
     await render({ type: "public" }, { isSignedIn: false })

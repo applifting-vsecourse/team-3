@@ -39,7 +39,6 @@ const render = async (
   )
 }
 
-// Figma A-08e (#70)
 describe("GroupEvents", () => {
   it("someone outside hears of the members-only events, not „nothing planned“ (QA-A469)", async () => {
     await render({ upcoming: [], past: [], membersOnlyUpcoming: 2 })

@@ -78,7 +78,6 @@ describe("useLeaveEvent", () => {
   })
 })
 
-// PO-08 (#547)
 describe("useJoinWaitlist / useLeaveWaitlist", () => {
   const setup = () => {
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: 0 } } })

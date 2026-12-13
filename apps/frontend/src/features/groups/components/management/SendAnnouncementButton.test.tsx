@@ -57,7 +57,6 @@ beforeEach(() => {
   toast.error.mockReset()
 })
 
-// Figma D-08, D-08d
 describe("SendAnnouncementButton (#194)", () => {
   it("says who gets it — all five active members, the admin too — and what is left today", async () => {
     renderButton()

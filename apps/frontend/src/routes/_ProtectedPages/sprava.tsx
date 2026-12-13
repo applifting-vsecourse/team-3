@@ -77,8 +77,7 @@ function AdminReportsPage({ viewerId, search }: { viewerId: string; search: Repo
       tab="nahlaseni"
       description={
         search.stav === "historie"
-          ? // Figma S-01hd
-            "Každý zásah: kdo, kdy, proč a jestli platí."
+          ? "Každý zásah: kdo, kdy, proč a jestli platí."
           : queue.data
             ? bandLine(queue.data.open, new Date())
             : "Co lidé nahlásili."
