@@ -9,8 +9,6 @@ import {
   type PublicEvent,
 } from "@/features/events/api/eventSchemas"
 
-// Events happen in Prague, so their time is Prague time wherever the browser is.
-
 const startFormat = new Intl.DateTimeFormat("cs-CZ", {
   timeZone: PRAGUE_TZ,
   weekday: "short",

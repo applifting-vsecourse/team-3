@@ -5,8 +5,6 @@ import { Input } from "@/components/ui/input"
 import { DEBOUNCE_MS } from "@/lib/time"
 import { cn } from "@/lib/utils"
 
-// typing settles before the list is asked again
-
 type SearchFieldProps = {
   /** `?q=` of the page. */
   value: string | undefined

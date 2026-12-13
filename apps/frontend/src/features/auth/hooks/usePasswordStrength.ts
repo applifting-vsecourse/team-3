@@ -13,9 +13,6 @@ import {
   type PasswordStrengthResult,
 } from "@/features/auth/lib/password"
 
-// Clerk waits 350 ms, Bitwarden 300 ms: the verdict (and what a screen reader
-// says) follows a pause in typing, not every key.
-
 /**
  * #153: the strength of the password being typed, or null — while the field is
  * empty (at once), before the first pause in typing, and while the estimator
