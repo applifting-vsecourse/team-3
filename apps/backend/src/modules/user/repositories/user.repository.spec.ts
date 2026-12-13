@@ -1,6 +1,7 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { eventOverWhere } from '@/modules/event/domain/event-over';
 import { notBlockedInGroupWhere } from '@/modules/event/repositories/blocked-group-where';
+import { sharedEventsWhere } from '@/modules/partner/domain/partner-suggestions';
 import { Config } from '@/shared/config/config.service';
 import { mockDeep } from 'jest-mock-extended';
 import { UserRepository } from './user.repository';
@@ -16,6 +17,15 @@ describe('public profile database predicates (#179)', () => {
     prisma.participantRating.findMany.mockResolvedValue([]);
     prisma.rating.findMany.mockResolvedValue([]);
     prisma.event.findMany.mockResolvedValue([]);
+  });
+  it('counts past events together by the Najdi parťáka rule, nothing about which (#608)', async () => {
+    prisma.participation.count.mockResolvedValue(2);
+    const now = new Date('2026-12-05T10:00:00.000Z');
+
+    expect(await repository.sharedEventsCount('viewer', 'petra', now)).toBe(2);
+    expect(prisma.participation.count).toHaveBeenCalledWith({
+      where: sharedEventsWhere('viewer', ['petra'], now),
+    });
   });
   it('does not fetch private user account fields or expose deleted/blocked profiles', async () => {
     await repository.getPublicUser('user');

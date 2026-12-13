@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react"
+import { Users } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { ActivityTag } from "@/components/ActivityTag/ActivityTag"
@@ -8,6 +9,7 @@ import { RatingRow } from "@/components/RatingRow/RatingRow"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
+import { commonGroundLine } from "@/lib/commonGround"
 import { imageUrl } from "@/lib/image"
 import { initials } from "@/lib/initials"
 import { PAGE, PAGE_WITH_NAV } from "@/lib/pageLayout"
@@ -117,6 +119,9 @@ export function PublicProfileView({
     )
   }
 
+  const fullName =
+    profile.fullName && profile.fullName !== profile.nickname ? profile.fullName : null
+  const commonGround = commonGroundLine(profile.mutualFriendsCount, profile.sharedEventsCount)
   // the invite's wall or the superadmin's block, on top of whichever tab is open
   const notice =
     inviteWall ?? (blockAction ? <div className="lg:max-w-105">{blockAction}</div> : null)
@@ -142,10 +147,24 @@ export function PublicProfileView({
             photoKey={profile.photoKey}
           />
         }
-        // #346: the full name only when the API sends it, i.e. the viewer is close to the person,
-        // and not twice when the nickname is the full name (as /profil)
+        // the full name only when the API sends it, i.e. the viewer is close to the person, and
+        // not twice when the nickname is the full name (as /profil); under it what the viewer has
+        // in common with them, nothing when nothing
         description={
-          profile.fullName && profile.fullName !== profile.nickname ? profile.fullName : undefined
+          fullName || commonGround ? (
+            <>
+              {fullName ? <span className="block">{fullName}</span> : null}
+              {commonGround ? (
+                <span className="flex items-center gap-2">
+                  <Users
+                    aria-hidden
+                    className="size-4 shrink-0"
+                  />
+                  {commonGround}
+                </span>
+              ) : null}
+            </>
+          ) : undefined
         }
         action={bandAction}
         tabs={
