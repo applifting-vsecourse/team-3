@@ -2,8 +2,8 @@ import { useState, type Dispatch } from "react"
 import { toast } from "sonner"
 
 import type { Partner } from "@/features/partners/api/partnersSchemas"
-import { buzz } from "@/features/partners/lib/deckMotion"
 import { usePartnerRequest } from "@/features/partners/hooks/usePartnerActions"
+import { buzz } from "@/features/partners/lib/deckMotion"
 import { announce, type DeckAction } from "@/features/partners/lib/partnerDeck"
 import { GONE_MESSAGE, requestRefusal } from "@/features/partners/lib/partnerRefusal"
 

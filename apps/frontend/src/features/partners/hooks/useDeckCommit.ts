@@ -2,8 +2,8 @@ import { useCallback, useRef, useState, type Dispatch, type RefObject } from "re
 
 import type { Partner } from "@/features/partners/api/partnersSchemas"
 import { buzz, isReducedMotion } from "@/features/partners/lib/deckMotion"
-import { flingOf, type FlingStart, type Leaving } from "@/features/partners/lib/partnerFling"
 import type { DeckAction } from "@/features/partners/lib/partnerDeck"
+import { flingOf, type FlingStart, type Leaving } from "@/features/partners/lib/partnerFling"
 import type { SwipeDirection } from "@/features/partners/lib/partnerGesture"
 
 /** A double click must not skip two people: input waits this long after a commit. */

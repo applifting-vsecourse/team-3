@@ -1,10 +1,6 @@
 import { useEffect, useRef, type MouseEvent, type PointerEvent, type RefObject } from "react"
 
-import {
-  paintDrag,
-  springBack,
-  type Stamps,
-} from "@/features/partners/lib/deckMotion"
+import { paintDrag, springBack, type Stamps } from "@/features/partners/lib/deckMotion"
 import type { FlingStart } from "@/features/partners/lib/partnerFling"
 import {
   dragIntent,

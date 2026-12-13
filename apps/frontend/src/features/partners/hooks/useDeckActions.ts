@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState, type Dispatch, type RefObject } from "react"
 
 import type { Partner, PartnerPage } from "@/features/partners/api/partnersSchemas"
-import { flyBackIn } from "@/features/partners/lib/deckMotion"
 import { useDeckCommit } from "@/features/partners/hooks/useDeckCommit"
 import { useDeckRequest } from "@/features/partners/hooks/useDeckRequest"
 import { useDeckSkip } from "@/features/partners/hooks/useDeckSkip"
+import { flyBackIn } from "@/features/partners/lib/deckMotion"
 import type { DeckAction, DeckState } from "@/features/partners/lib/partnerDeck"
 
 /** A button or a key: the card leaves from the middle. */
