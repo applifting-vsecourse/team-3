@@ -221,7 +221,7 @@ const myRating = (
 
 /**
  * Every write that decides on the places of an event or changes them locks the
- * event's row first and decides on what it read under that lock; a group's
+ * event's row before it reads what it decides on; for a group's event the
  * membership is locked before the event. Why, and what a new write must do:
  * docs/adr/0001-zamek-akce.md.
  */
