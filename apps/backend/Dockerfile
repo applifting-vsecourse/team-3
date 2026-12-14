@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-FROM node:24.22.3-alpine
+FROM node:24.23.0-alpine
 
 USER root
 
