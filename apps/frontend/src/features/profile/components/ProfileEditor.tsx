@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { X } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
@@ -17,15 +17,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { apiErrorCode } from "@/lib/api-client"
 import type { Activity, ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
 import { cn } from "@/lib/utils"
 import { BIO_MAX_LENGTH } from "@/lib/validation/limits"
@@ -37,26 +29,13 @@ import {
   nicknameProblem,
 } from "@/lib/validation/name"
 
-import {
-  PROFILE_VISIBILITIES,
-  profileInputSchema,
-  type ProfileInput,
-  type ProfileVisibility,
-} from "@/features/profile/api/profileSchemas"
+import { profileInputSchema, type ProfileInput } from "@/features/profile/api/profileSchemas"
 import type { PhotoChange } from "@/features/profile/api/profileUpload"
+import { useProfileSave } from "@/features/profile/hooks/useProfileSave"
+import { DEFAULT_VISIBILITY } from "@/features/profile/lib/profileSave"
 
 import { ProfilePhotoField } from "./ProfilePhotoField"
-
-const FIELD_OF_ERROR: Partial<Record<string, keyof ProfileInput>> = {
-  // #346: the API says which, the first name or the surname
-  INVALID_NAME: "firstName",
-  INVALID_LAST_NAME: "lastName",
-  INVALID_NICKNAME: "nickname",
-  UNKNOWN_LOCALITY: "homeLocalityId",
-  // a new home at most three times a day (#84)
-  HOME_LOCALITY_CHANGE_LIMIT: "homeLocalityId",
-  UNKNOWN_ACTIVITY: "interestIds",
-}
+import { ProfileVisibilityFields } from "./ProfileVisibilityFields"
 
 /** What the interest picker gets: the catalog, what is picked and how to (un)pick one. */
 export type InterestChoice = {
@@ -69,25 +48,6 @@ export type InterestChoice = {
 
 /** As many as the API takes (profileInputSchema). */
 const MAX_INTERESTS = 50
-
-/** Who sees it (B-014, #64); the circles are nested, the widest first. */
-export const VISIBILITY_LABEL: Record<ProfileVisibility, string> = {
-  everyone: "Všichni",
-  friends: "Přátelé a organizátoři",
-  organizers: "Jen organizátoři",
-  nobody: "Jen já",
-}
-const VISIBILITY_FIELDS = [
-  { name: "photoVisibility", label: "Fotka" },
-  { name: "bioVisibility", label: "O mně" },
-  { name: "pastEventsVisibility", label: "Navštívené akce" },
-] as const
-/** What a profile shows until its owner chooses (the database's defaults). */
-export const DEFAULT_VISIBILITY = {
-  photoVisibility: "everyone",
-  bioVisibility: "everyone",
-  pastEventsVisibility: "friends",
-} as const satisfies Partial<ProfileInput>
 
 export type ProfileDraft = { settings: Partial<ProfileInput>; photo?: PhotoChange }
 
@@ -200,22 +160,31 @@ export function ProfileEditor({
   onDirtyChange,
   onboarding,
 }: ProfileEditorProps) {
-  const [photo, setPhoto] = useState(draft?.photo)
-  const [savedPhoto, setSavedPhoto] = useState(photoKey)
-  const [errorMessage, setErrorMessage] = useState<string>()
-  const [photoError, setPhotoError] = useState<string>()
-  const [isSaved, setSaved] = useState(false)
-  const [isSaving, setSaving] = useState(false)
   // a picked photo still being made ready: saving now would leave it out (review #704)
   const [isPreparingPhoto, setPreparingPhoto] = useState(false)
-  const isPending = useRef(false)
-  const visibilityId = useId()
   const schema = onboarding
     ? onboardingSchema(initial.nickname, onboarding.minimumInterests)
     : editSchema(initial)
   const form = useForm<ProfileInput>({
     resolver: zodResolver(schema),
     defaultValues: { ...DEFAULT_VISIBILITY, ...initial, ...draft?.settings },
+  })
+  const {
+    photo,
+    savedPhoto,
+    errorMessage,
+    photoError,
+    isSaved,
+    isSaving,
+    save,
+    skip,
+    changePhoto,
+  } = useProfileSave({
+    form,
+    onSave,
+    onSkip: onboarding?.onSkip,
+    initialPhoto: draft?.photo,
+    photoKey,
   })
   const values = useWatch({ control: form.control })
   // a changed field or a newly picked photo, not saved yet (QA-A038)
@@ -228,81 +197,11 @@ export function ProfileEditor({
   const interestName = (id: string) =>
     allActivities.find((activity) => activity.id === id)?.name ??
     knownInterests.find((activity) => activity.id === id)?.name
-  async function saveProfile({
-    bio,
-    photoVisibility,
-    bioVisibility,
-    pastEventsVisibility,
-    firstName,
-    lastName,
-    ...settings
-  }: ProfileInput) {
-    if (isPending.current) return
-    isPending.current = true
-    setSaving(true)
-    setErrorMessage(undefined)
-    setPhotoError(undefined)
-    setSaved(false)
-    try {
-      // Only what changed: an untouched field keeps what the server has.
-      const changed = (name: keyof ProfileInput) => form.getFieldState(name).isDirty
-      const next = await onSave(
-        {
-          ...settings,
-          // #346: the first name and surname only when changed (a one-word name keeps no surname)
-          ...(changed("firstName") ? { firstName } : {}),
-          ...(changed("lastName") ? { lastName } : {}),
-          ...(onboarding || changed("bio") ? { bio } : {}),
-          // the onboarding always says who sees what: a choice brought back after „Zpět“ is the
-          // form's starting value, not a change, and would be dropped (QA-A359)
-          ...(onboarding || changed("photoVisibility") ? { photoVisibility } : {}),
-          ...(onboarding || changed("bioVisibility") ? { bioVisibility } : {}),
-          ...(onboarding || changed("pastEventsVisibility") ? { pastEventsVisibility } : {}),
-        },
-        photo,
-      )
-      if (next) {
-        form.reset({ ...DEFAULT_VISIBILITY, ...next.settings })
-        setSavedPhoto(next.photoKey)
-        setPhoto(undefined)
-        setSaved(true)
-      }
-    } catch (error) {
-      const code = apiErrorCode(error)
-      const message = error instanceof Error ? error.message : "Profil se nepodařilo uložit."
-      const field = code ? FIELD_OF_ERROR[code] : undefined
-      if (field) form.setError(field, { message }, { shouldFocus: true })
-      else if (code === "INVALID_PHOTO") {
-        setPhotoError(message)
-        // nothing was saved: said at the button too, the photo field may be far above (QA-A195)
-        setErrorMessage(`Profil se neuložil, fotku nejde použít. ${message}`)
-      } else setErrorMessage(message)
-    } finally {
-      isPending.current = false
-      setSaving(false)
-    }
-  }
-
-  async function skip() {
-    if (!onboarding || isPending.current) return
-    isPending.current = true
-    setSaving(true)
-    setErrorMessage(undefined)
-    try {
-      await onboarding.onSkip()
-    } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Předvolby se nepodařilo uložit.")
-    } finally {
-      isPending.current = false
-      setSaving(false)
-    }
-  }
-
   return (
     <Form {...form}>
       <form
         noValidate
-        onSubmit={(event) => void form.handleSubmit(saveProfile)(event)}
+        onSubmit={(event) => void form.handleSubmit(save)(event)}
         className="space-y-6"
       >
         <fieldset
@@ -320,11 +219,7 @@ export function ProfileEditor({
               value={photo}
               isDisabled={isBusy}
               error={photoError}
-              onChange={(value) => {
-                setPhoto(value)
-                setSaved(false)
-                setPhotoError(undefined)
-              }}
+              onChange={changePhoto}
               onPreparingChange={setPreparingPhoto}
             />
             {/* #346: the wizard offers the nickname alone, the first name and surname are here */}
@@ -423,55 +318,10 @@ export function ProfileEditor({
           </div>
           {/* what the others see of it */}
           <div className="min-w-0 space-y-5">
-            <fieldset
-              aria-describedby={`${visibilityId}-hint`}
-              className="min-w-0 space-y-3"
-            >
-              <legend className="text-sm font-semibold">Kdo co uvidí</legend>
-              <p
-                id={`${visibilityId}-hint`}
-                className="text-xs text-muted-foreground"
-              >
-                Organizátoři jsou ti, na jejichž akce se hlásíš. Přezdívku a zájmy vidí všichni.
-              </p>
-              {VISIBILITY_FIELDS.map(({ name, label }) => (
-                <FormField
-                  key={name}
-                  control={form.control}
-                  name={name}
-                  render={({ field }) => (
-                    <FormItem className="grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] items-center gap-3">
-                      <FormLabel className="font-normal">{label}</FormLabel>
-                      <Select
-                        value={field.value ?? DEFAULT_VISIBILITY[name]}
-                        disabled={isBusy}
-                        onValueChange={field.onChange}
-                      >
-                        <FormControl>
-                          <SelectTrigger
-                            ref={field.ref}
-                            onBlur={field.onBlur}
-                            className="h-11 w-full rounded-lg"
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent className="rounded-lg border-card-border">
-                          {PROFILE_VISIBILITIES.map((visibility) => (
-                            <SelectItem
-                              key={visibility}
-                              value={visibility}
-                            >
-                              {VISIBILITY_LABEL[visibility]}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </FormItem>
-                  )}
-                />
-              ))}
-            </fieldset>
+            <ProfileVisibilityFields
+              control={form.control}
+              isDisabled={isBusy}
+            />
             <FormField
               control={form.control}
               name="homeLocalityId"
