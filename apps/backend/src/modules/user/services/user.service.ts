@@ -49,7 +49,11 @@ export class UserService {
     { isModerator = false }: { isModerator?: boolean } = {},
   ): Promise<PublicUserView> {
     const user = await this.repository.getPublicUser(userId);
-    if (!user) throw new NotFoundException('Profil není dostupný.');
+    if (!user)
+      throw new NotFoundException({
+        code: 'PROFILE_NOT_FOUND',
+        message: 'Profil není dostupný.',
+      });
     const now = new Date();
     const [details, friendship] = await Promise.all([
       this.repository.details(userId, now),

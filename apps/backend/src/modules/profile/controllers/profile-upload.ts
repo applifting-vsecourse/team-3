@@ -61,16 +61,25 @@ export class ProfilePayloadPipe<T> implements PipeTransform<
       typeof value !== 'string' ||
       Buffer.byteLength(value) > PROFILE_FIELD_LIMIT
     ) {
-      throw new BadRequestException('Údaje profilu se nepodařilo načíst.');
+      throw new BadRequestException({
+        code: 'INVALID_PROFILE_FORM',
+        message: 'Údaje profilu se nepodařilo načíst.',
+      });
     }
     let object: unknown;
     try {
       object = JSON.parse(value);
     } catch {
-      throw new BadRequestException('Údaje profilu se nepodařilo načíst.');
+      throw new BadRequestException({
+        code: 'INVALID_PROFILE_FORM',
+        message: 'Údaje profilu se nepodařilo načíst.',
+      });
     }
     if (!object || typeof object !== 'object' || Array.isArray(object)) {
-      throw new BadRequestException('Údaje profilu se nepodařilo načíst.');
+      throw new BadRequestException({
+        code: 'INVALID_PROFILE_FORM',
+        message: 'Údaje profilu se nepodařilo načíst.',
+      });
     }
     return (await this.validation.transform(object, {
       type: 'body',

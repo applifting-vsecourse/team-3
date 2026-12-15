@@ -66,13 +66,21 @@ export class AdminDirectoryService {
 
   async event(id: string): Promise<AdminEventDetail> {
     const detail = await this.directory.eventDetail(id);
-    if (!detail) throw new NotFoundException('Akce neexistuje.');
+    if (!detail)
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     return detail;
   }
 
   async user(id: string): Promise<AdminUserDetail> {
     const detail = await this.directory.userDetail(id, new Date());
-    if (!detail) throw new NotFoundException('Uživatel neexistuje.');
+    if (!detail)
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        message: 'Uživatel neexistuje.',
+      });
     return detail;
   }
 }

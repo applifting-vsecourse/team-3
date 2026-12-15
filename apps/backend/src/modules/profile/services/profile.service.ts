@@ -59,7 +59,11 @@ export class ProfileService {
 
   private async owner(userId: string): Promise<ProfileRow> {
     const row = await this.repository.get(userId);
-    if (!row || row.deletedAt) throw new UnauthorizedException();
+    if (!row || row.deletedAt)
+      throw new UnauthorizedException({
+        code: 'UNAUTHENTICATED',
+        message: 'Přihlas se.',
+      });
     return row;
   }
 
@@ -129,7 +133,10 @@ export class ProfileService {
         ? null
         : undefined;
     if (Object.keys(data).length === 0 && image === undefined)
-      throw new BadRequestException('Vyber aspoň jeden údaj ke změně.');
+      throw new BadRequestException({
+        code: 'NOTHING_TO_CHANGE',
+        message: 'Vyber aspoň jeden údaj ke změně.',
+      });
     data.updatedAt = new Date();
     // fewer people may see the kept photo: it moves to a new key, the old URL stops working (#64)
     const rekeyPhoto =
@@ -185,7 +192,11 @@ export class ProfileService {
           await this.checkedPhoto(photo),
         )
       : await this.repository.finishOnboarding(userId, preferences);
-    if (!saved?.onboardingCompletedAt) throw new UnauthorizedException();
+    if (!saved?.onboardingCompletedAt)
+      throw new UnauthorizedException({
+        code: 'UNAUTHENTICATED',
+        message: 'Přihlas se.',
+      });
     return {
       onboardingCompletedAt: saved.onboardingCompletedAt,
       localitySlug: saved.homeLocality?.slug ?? null,

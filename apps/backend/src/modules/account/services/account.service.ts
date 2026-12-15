@@ -115,7 +115,11 @@ export class AccountService {
     now = new Date(),
   ): Promise<AccountSummary> {
     const account = await this.repository.findAccount(userId);
-    if (!account) throw new UnauthorizedException();
+    if (!account)
+      throw new UnauthorizedException({
+        code: 'UNAUTHENTICATED',
+        message: 'Přihlas se.',
+      });
     const [memberships, upcomingOrganizedCount] = await Promise.all([
       this.repository.findAdminMemberships(userId),
       this.repository.countUpcomingOrganized(userId, now),
@@ -137,7 +141,11 @@ export class AccountService {
 
   async export(userId: string, now = new Date()): Promise<AccountExport> {
     const rows = await this.repository.exportRows(userId);
-    if (!rows) throw new UnauthorizedException();
+    if (!rows)
+      throw new UnauthorizedException({
+        code: 'UNAUTHENTICATED',
+        message: 'Přihlas se.',
+      });
     // #346: the others by the full name only where the app shows it to me
     const close = await this.personNames.closeTo(userId, exportPeopleIds(rows));
     return toAccountExport(userId, rows, now, close);
@@ -166,7 +174,11 @@ export class AccountService {
     now = new Date(),
   ): Promise<void> {
     const account = await this.repository.findAccount(userId);
-    if (!account) throw new UnauthorizedException();
+    if (!account)
+      throw new UnauthorizedException({
+        code: 'UNAUTHENTICATED',
+        message: 'Přihlas se.',
+      });
 
     const decision = decideConfirmation({
       hasPassword: account.hasPassword,
@@ -202,7 +214,11 @@ export class AccountService {
     );
     const freed = await this.deleteWhileGroupsAreCovered(userId, now);
     // deleted meanwhile, e.g. in another tab: the session is gone either way
-    if (freed === null) throw new UnauthorizedException();
+    if (freed === null)
+      throw new UnauthorizedException({
+        code: 'UNAUTHENTICATED',
+        message: 'Přihlas se.',
+      });
     for (const eventId of freed) {
       this.scheduleSafely(
         { type: 'participant-left', eventId, participantId: userId },
