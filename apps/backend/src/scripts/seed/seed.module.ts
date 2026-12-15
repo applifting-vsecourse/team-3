@@ -1,3 +1,4 @@
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { EmailModule } from '@/core/email/email.module';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { betterAuthProvider } from '@/shared/auth/providers/better-auth.provider';
@@ -16,6 +17,12 @@ import { SeedService } from './seed.service';
       inject: [Config],
     }),
   ],
-  providers: [Config, PrismaService, betterAuthProvider, SeedService],
+  providers: [
+    Config,
+    PrismaService,
+    BackgroundWork,
+    betterAuthProvider,
+    SeedService,
+  ],
 })
 export class SeedModule {}

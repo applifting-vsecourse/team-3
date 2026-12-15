@@ -1,3 +1,4 @@
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { computeCapacity } from '@/modules/event/domain/capacity';
 import {
@@ -3117,6 +3118,7 @@ describe('EventsService notifications (#177)', () => {
         betterAuthSecret: 'test-secret',
       } as Config,
       mock<PersonNameService>(),
+      new BackgroundWork(),
     );
     const service = new EventsService(
       repository,
@@ -3405,6 +3407,7 @@ describe('EventsService messages to the participants (#176)', () => {
             betterAuthSecret: 'test-secret',
           } as Config,
           mock<PersonNameService>(),
+          new BackgroundWork(),
         ),
         mock<EventPreviewCardService>(),
       );

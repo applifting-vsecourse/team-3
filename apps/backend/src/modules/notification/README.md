@@ -174,4 +174,4 @@ V Moje › Akce se čekající žádost po začátku akce už neukazuje (`buildM
 
 ## Omezení okamžitých upozornění
 
-Okamžitá upozornění přes `NotificationService.notify` běží v paměti procesu: e-mail, který čeká při pádu nebo restartu backendu, se nedoručí a nezkouší se znovu. Evidence a opakování popsané výše se týkají výzvy k hodnocení, připomínek před akcí a nevyřízených žádostí; nejsou obecnou frontou pro všechny e-maily.
+Okamžitá upozornění přes `NotificationService.notify` běží v paměti procesu. Při nasazení (SIGTERM) na ně backend před odpojením databáze počká, nejdéle 8 s (`BackgroundWork`). E-mail, který čeká při pádu backendu, se nedoručí a nezkouší se znovu. Evidence a opakování popsané výše se týkají výzvy k hodnocení, připomínek před akcí a nevyřízených žádostí; nejsou obecnou frontou pro všechny e-maily.

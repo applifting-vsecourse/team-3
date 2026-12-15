@@ -53,6 +53,7 @@ import {
 } from '@/modules/notification/domain/unsubscribe';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { Config } from '@/shared/config/config.service';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
@@ -160,6 +161,7 @@ export class NotificationService {
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
     private readonly personNames: PersonNameService,
+    private readonly background: BackgroundWork,
   ) {}
 
   /**
@@ -183,14 +185,12 @@ export class NotificationService {
 
   /**
    * Schedules delivery without waiting for mail or delaying the domain operation.
-   * In this process, after the commit: a restart between the two loses it, a
-   * known limit. Why, and where a new upozornění belongs:
+   * In this process, after the commit: a deploy waits for it, a crash between
+   * the two loses it, a known limit. Why, and where a new upozornění belongs:
    * docs/adr/0003-dorucovani-upozorneni.md.
    */
   notify(notification: Notification): void {
-    setImmediate(() => {
-      void this.deliver(notification);
-    });
+    this.background.run(() => this.deliver(notification));
   }
 
   /**
