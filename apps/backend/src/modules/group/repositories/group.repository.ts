@@ -29,8 +29,8 @@ import {
   SIMILAR_GROUPS_SHOWN,
 } from '@/modules/group/domain/similar-groups';
 import {
-  refundGroupEventPromotions,
-  refundGroupEventToppings,
+  refundEventPromotions,
+  refundEventToppings,
 } from '@/modules/premium/repositories/topping-refund';
 import {
   isSuperadmin,
@@ -654,9 +654,11 @@ export class GroupRepository {
         where: { ...upcoming, status: 'hidden' },
         data: cancel,
       });
-      // their running toppings and promotions go back to the organizers, as with any cancel (#69, #104)
-      await refundGroupEventToppings(tx, id, at);
-      await refundGroupEventPromotions(tx, id, at);
+      // the published ones give their topping and promotion back, as with any cancel;
+      // a hidden one already lost its audience when the superadmin hid it
+      const refunded = cancelled.map((event) => event.id);
+      await refundEventToppings(tx, refunded, at);
+      await refundEventPromotions(tx, refunded, at);
       return {
         cancelled: cancelled.map((event) => event.id),
         requesters: waiting.map((member) => member.userId),
