@@ -1,5 +1,5 @@
-import { BackgroundWork } from '@/core/shutdown/background-work';
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import * as messages from '@/modules/notification/domain/messages';
 import {
   EventNotification,

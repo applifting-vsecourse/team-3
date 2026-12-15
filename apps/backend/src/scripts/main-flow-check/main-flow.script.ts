@@ -635,7 +635,11 @@ const main = async (): Promise<void> => {
       async () => {
         for (let round = 1; round <= RACE_ROUNDS; round++) {
           const leaver = user(`leaver${round}`);
-          await signUpAndVerify(leaver, 'Lenka Odcházející', config.frontendUrl);
+          await signUpAndVerify(
+            leaver,
+            'Lenka Odcházející',
+            config.frontendUrl,
+          );
           const created = await organizer.request('POST', '/api/groups', {
             name: `Souběh smazání ${round} ${run}`,
             activityId: activity.id,
@@ -739,7 +743,11 @@ const main = async (): Promise<void> => {
             );
           }
           const used = await prisma.topping.count({
-            where: { userId: organizerId, source: 'purchased', refundedAt: null },
+            where: {
+              userId: organizerId,
+              source: 'purchased',
+              refundedAt: null,
+            },
           });
           if (used !== round) {
             throw new StepFailed(
