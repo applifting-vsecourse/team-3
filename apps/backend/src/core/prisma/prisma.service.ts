@@ -1,5 +1,5 @@
-import { PrismaClient } from '@/generated/prisma/client';
 import { BackgroundWork } from '@/core/shutdown/background-work';
+import { PrismaClient } from '@/generated/prisma/client';
 import {
   Injectable,
   OnApplicationShutdown,
