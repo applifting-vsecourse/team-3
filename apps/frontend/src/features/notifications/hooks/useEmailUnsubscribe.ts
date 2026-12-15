@@ -1,6 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { NOTIFICATIONS_ROOT } from "@/lib/query-roots"
 
 import { emailUnsubscribeSchema } from "@/features/notifications/api/notificationsSchemas"
 
@@ -26,7 +27,7 @@ export function useSetEmailSubscription(token: string) {
     onSuccess: (state) => {
       queryClient.setQueryData(emailUnsubscribeQueryOptions(token).queryKey, state)
       // the switches on /profil/nastaveni, if this browser has them
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] })
+      void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT })
     },
   })
 }

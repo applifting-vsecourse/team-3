@@ -28,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { apiErrorCode } from "@/lib/api-client"
 import type { Activity, ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
 import { cn } from "@/lib/utils"
+import { BIO_MAX_LENGTH } from "@/lib/validation/limits"
 import {
   NAME_MAX_LENGTH,
   nameProblem,
@@ -37,7 +38,6 @@ import {
 } from "@/lib/validation/name"
 
 import {
-  BIO_MAX_LENGTH,
   PROFILE_VISIBILITIES,
   profileInputSchema,
   type ProfileInput,

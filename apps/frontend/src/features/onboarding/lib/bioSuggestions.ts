@@ -1,6 +1,5 @@
 import { inSentence } from "@/lib/inSentence"
-
-export const BIO_MAX_LENGTH = 500
+import { BIO_MAX_LENGTH } from "@/lib/validation/limits"
 
 export type BioSuggestionContext = {
   displayName?: string | null
