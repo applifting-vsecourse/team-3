@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { api, apiErrorCode } from "@/lib/api-client"
 import { sendImageChange, type ImageChange } from "@/lib/image"
-import { EVENTS_ROOT } from "@/lib/query-roots"
+import { EVENTS_ROOT, NOTIFICATIONS_ROOT } from "@/lib/query-roots"
 
 import {
   announcementSchema,
@@ -136,7 +136,6 @@ const SIMILAR_EVENTS_KEY = [...EVENTS_ROOT, "list", "similar"] as const
  * request decided, an applicant blocked or the admin handed over no longer waits on the bell
  * (#596) — also after a refusal, when another admin decided it meanwhile.
  */
-const NOTIFICATIONS_KEY = ["notifications"] as const
 
 function useMembershipMutation<Variables = void>(
   groupId: string,
@@ -151,7 +150,7 @@ function useMembershipMutation<Variables = void>(
         queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
         queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
         ...eventsKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
-        queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+        queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT }),
       ]),
   })
 }

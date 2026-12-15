@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { BIO_MAX_LENGTH, createBioSuggestions, nextBioSuggestionIndex } from "./bioSuggestions"
+import { BIO_MAX_LENGTH } from "@/lib/validation/limits"
+
+import { createBioSuggestions, nextBioSuggestionIndex } from "./bioSuggestions"
 
 const exampleProfile = {
   displayName: "Alex Veselý",

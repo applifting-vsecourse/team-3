@@ -31,6 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
+import { REASON_MAX_LENGTH } from "@/lib/validation/limits"
 
 import { blockPreviewQueryOptions } from "@/features/admin/api/blockPreviewApi"
 import { useBlockUser } from "@/features/admin/hooks/useModerateUser"
@@ -40,9 +41,6 @@ import {
   cancelHint,
   type BlockPreview,
 } from "@/features/admin/lib/blockUser"
-
-// the same limit as the API's BlockUserDto
-const REASON_MAX_LENGTH = 500
 
 const schema = z.object({
   reasonKind: z.enum(["spam", "dangerous", "repeated", "other"], {
