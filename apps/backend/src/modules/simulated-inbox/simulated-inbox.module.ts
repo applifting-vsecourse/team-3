@@ -4,6 +4,7 @@ import { Module } from '@nestjs/common';
 import { SimulatedInboxLimits } from './controllers/simulated-inbox-limits';
 import { SimulatedInboxThrottlerGuard } from './controllers/simulated-inbox-throttler.guard';
 import { SimulatedInboxController } from './controllers/simulated-inbox.controller';
+import { SimulatedInboxRepository } from './repositories/simulated-inbox.repository';
 import { SimulatedInboxService } from './services/simulated-inbox.service';
 
 // The inbox itself comes from the global MailModule (null unless console mailer).
@@ -12,6 +13,7 @@ import { SimulatedInboxService } from './services/simulated-inbox.service';
   controllers: [SimulatedInboxController],
   providers: [
     SimulatedInboxService,
+    SimulatedInboxRepository,
     SimulatedInboxLimits,
     SimulatedInboxThrottlerGuard,
   ],

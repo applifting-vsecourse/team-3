@@ -2,7 +2,7 @@ import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
 import { PROFILE_OVERVIEW_TAKE } from '@/modules/profile/domain/profile';
 import { mockDeep } from 'jest-mock-extended';
-import { ProfileRepository } from './profile.repository';
+import { ProfileRepository, toUserUpdate } from './profile.repository';
 
 describe('private profile queries (#178)', () => {
   const prisma = mockDeep<PrismaService>();
@@ -323,5 +323,35 @@ describe('saving a new home (#84)', () => {
     await expect(
       repository.save('owner', { homeLocalityChangeCount: 3 }, { expected }),
     ).resolves.toBeNull();
+  });
+});
+
+describe('toUserUpdate', () => {
+  it('connects the home and replaces the interests in one nested update', () => {
+    expect(
+      toUserUpdate({
+        homeLocalityId: 'brno',
+        interestIds: ['walking'],
+        bio: 'Ahoj',
+      }),
+    ).toEqual({
+      bio: 'Ahoj',
+      homeLocality: { connect: { id: 'brno' } },
+      interests: {
+        deleteMany: {},
+        create: [{ activity: { connect: { id: 'walking' } } }],
+      },
+    });
+  });
+
+  it('disconnects a removed home and clears the interests', () => {
+    expect(toUserUpdate({ homeLocalityId: null, interestIds: [] })).toEqual({
+      homeLocality: { disconnect: true },
+      interests: { deleteMany: {}, create: [] },
+    });
+  });
+
+  it('leaves out what did not come', () => {
+    expect(toUserUpdate({ nickname: 'Jana' })).toEqual({ nickname: 'Jana' });
   });
 });

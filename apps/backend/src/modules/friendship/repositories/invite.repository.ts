@@ -1,5 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
-import { Prisma } from '@/generated/prisma/client';
+import { isUniqueViolation } from '@/core/prisma/unique-violation';
 import type { InviteeAccount } from '@/modules/friendship/domain/invite';
 import {
   FRIEND_UPCOMING_TAKE,
@@ -16,10 +16,6 @@ export type Inviter = { id: string; nickname: string; interests: string[] };
 
 /** The interests the sign-up's banner names („Volejbal, běh“). */
 const INVITER_INTERESTS = 3;
-
-const isUniqueViolation = (error: unknown): boolean =>
-  error instanceof Prisma.PrismaClientKnownRequestError &&
-  error.code === 'P2002';
 
 /** Pozvánka od kamaráda (#406): the personal codes on `user.inviteCode`. */
 @Injectable()

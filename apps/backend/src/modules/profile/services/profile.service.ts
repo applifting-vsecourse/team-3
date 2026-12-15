@@ -1,4 +1,3 @@
-import { Prisma } from '@/generated/prisma/client';
 import { pragueDayOf } from '@/modules/event/domain/prague-day';
 import { toPerson } from '@/modules/person/domain/person-name';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
@@ -7,6 +6,7 @@ import {
   narrowsAudience,
   selfProfile,
   type OnboardingInput,
+  type ProfileChanges,
   type ProfileOverview,
   type ProfileRating,
   type ProfileRatingRecord,
@@ -39,8 +39,8 @@ function details(
     UpdateProfileInput,
     'bio' | 'photoVisibility' | 'bioVisibility' | 'pastEventsVisibility'
   >,
-): Prisma.UserUpdateInput {
-  const data: Prisma.UserUpdateInput = {};
+): ProfileChanges {
+  const data: ProfileChanges = {};
   if (input.bio !== undefined) data.bio = input.bio?.trim() || null;
   if (input.photoVisibility) data.photoVisibility = input.photoVisibility;
   if (input.bioVisibility) data.bioVisibility = input.bioVisibility;
@@ -79,7 +79,7 @@ export class ProfileService {
         code: 'USER_BLOCKED',
         message: 'Tvůj účet je zablokovaný.',
       });
-    const data: Prisma.UserUpdateInput = {};
+    const data: ProfileChanges = {};
     let expected:
       | {
           homeLocalityChangeDay: string | null;
@@ -214,8 +214,8 @@ export class ProfileService {
   private names(
     row: Pick<ProfileRow, 'firstName' | 'lastName'>,
     input: Pick<UpdateProfileInput, 'firstName' | 'lastName' | 'nickname'>,
-  ): Prisma.UserUpdateInput {
-    const data: Prisma.UserUpdateInput = {};
+  ): ProfileChanges {
+    const data: ProfileChanges = {};
     if (input.firstName !== undefined) {
       data.firstName = this.validName(input.firstName, 'firstName');
     }
@@ -224,8 +224,8 @@ export class ProfileService {
     }
     if (data.firstName !== undefined || data.lastName !== undefined) {
       data.name = fullName(
-        (data.firstName as string | undefined) ?? row.firstName,
-        (data.lastName as string | undefined) ?? row.lastName,
+        data.firstName ?? row.firstName,
+        data.lastName ?? row.lastName,
       );
     }
     if (input.nickname !== undefined) {
@@ -257,8 +257,8 @@ export class ProfileService {
 
   private async preferences(
     input: Pick<UpdateProfileInput, 'homeLocalityId' | 'interestIds'>,
-  ): Promise<Prisma.UserUpdateInput> {
-    const data: Prisma.UserUpdateInput = {};
+  ): Promise<ProfileChanges> {
+    const data: ProfileChanges = {};
     if (input.homeLocalityId !== undefined) {
       if (
         input.homeLocalityId !== null &&
@@ -269,10 +269,7 @@ export class ProfileService {
           message: 'Vyber domovskou lokalitu ze seznamu.',
         });
       }
-      data.homeLocality =
-        input.homeLocalityId === null
-          ? { disconnect: true }
-          : { connect: { id: input.homeLocalityId } };
+      data.homeLocalityId = input.homeLocalityId;
     }
     if (input.interestIds !== undefined) {
       if (!(await this.repository.interestsExist(input.interestIds))) {
@@ -281,13 +278,7 @@ export class ProfileService {
           message: 'Vyber zájmy z nabídky aktivit.',
         });
       }
-      // One nested update replaces this owner's interests atomically.
-      data.interests = {
-        deleteMany: {},
-        create: input.interestIds.map((id) => ({
-          activity: { connect: { id } },
-        })),
-      };
+      data.interestIds = input.interestIds;
     }
     return data;
   }

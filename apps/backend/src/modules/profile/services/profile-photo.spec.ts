@@ -105,13 +105,8 @@ describe('profile photos', () => {
     expect(repository.finishOnboarding).toHaveBeenCalledWith(
       owner,
       expect.objectContaining({
-        homeLocality: { connect: { id: 'brno' } },
-        interests: {
-          deleteMany: {},
-          create: preferences.interestIds.map((id) => ({
-            activity: { connect: { id } },
-          })),
-        },
+        homeLocalityId: 'brno',
+        interestIds: preferences.interestIds,
         bio: 'Let’s go!',
         bioVisibility: 'friends',
       }),

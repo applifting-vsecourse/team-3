@@ -1,4 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { isUniqueViolation } from '@/core/prisma/unique-violation';
 import { Prisma, type NotificationType } from '@/generated/prisma/client';
 import type { FriendshipRecord } from '@/modules/friendship/domain/friend-list';
 import {
@@ -45,10 +46,6 @@ export const activeFriendsOfWhere = (
     },
   ],
 });
-
-const isUniqueViolation = (error: unknown): boolean =>
-  error instanceof Prisma.PrismaClientKnownRequestError &&
-  error.code === 'P2002';
 
 /**
  * Every write is conditional on the state the rules decided from (`updateMany`/`deleteMany`
