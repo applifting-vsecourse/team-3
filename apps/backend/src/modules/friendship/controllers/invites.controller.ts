@@ -2,6 +2,7 @@ import { InviteService } from '@/modules/friendship/services/invite.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
 import { VerifiedUserGuard } from '@/shared/auth/guards/verified-user.guard';
+import { InviteLookupThrottlerGuard } from '@/shared/rate-limit/invite-lookup-throttler.guard';
 import {
   PublicReadThrottlerGuard,
   WriteThrottlerGuard,
@@ -31,7 +32,6 @@ import {
   InviteStateResponseDto,
   MyInviteResponseDto,
 } from './dto/invite.dto';
-import { InviteLookupThrottlerGuard } from './invite-lookup-throttler.guard';
 
 /**
  * Pozvánka od kamaráda (#406): my personal link, who a link belongs to (public, for the

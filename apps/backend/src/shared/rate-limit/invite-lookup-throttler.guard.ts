@@ -1,4 +1,3 @@
-import { BoundedWindowCounter } from '@/modules/simulated-inbox/controllers/bounded-window-counter';
 import {
   CanActivate,
   ExecutionContext,
@@ -6,6 +5,7 @@ import {
   HttpStatus,
   Injectable,
 } from '@nestjs/common';
+import { BoundedWindowCounter } from './bounded-window-counter';
 
 export const INVITE_LOOKUP_WINDOW_MS = 10 * 60 * 1000;
 /**
