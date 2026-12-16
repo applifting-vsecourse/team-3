@@ -109,11 +109,21 @@ describe("useLocality", () => {
     expect(get).not.toHaveBeenCalled()
   })
 
-  it("takes the URL first, without asking the API", () => {
-    const { result } = renderLocality("praha-8")
+  it("takes the URL first, without asking the API for a default", async () => {
+    const { result } = renderLocality("ostrava")
 
-    expect(result.current).toMatchObject({ slug: "praha-8", source: "url", isPicked: true })
-    expect(get).not.toHaveBeenCalled()
+    expect(result.current).toMatchObject({ slug: "ostrava", source: "url", isPicked: true })
+    // only the catalog, to know the URL's locality exists (QA-A153)
+    await waitFor(() => expect(get).toHaveBeenCalledWith("localities"))
+    expect(result.current).toMatchObject({ slug: "ostrava", source: "url" })
+    expect(get.mock.calls.every(([path]) => path === "localities")).toBe(true)
+  })
+
+  it("a locality in the URL the catalog doesn't have is no pick: the default, not all of Czechia (QA-A153)", async () => {
+    const { result } = renderLocality("praha-21")
+
+    await waitFor(() => expect(result.current).toMatchObject({ slug: "brno", source: "ip" }))
+    expect(result.current.isPicked).toBe(false)
   })
 
   it("remembers a pick in this browser and „Zrušit vše“ forgets it", async () => {

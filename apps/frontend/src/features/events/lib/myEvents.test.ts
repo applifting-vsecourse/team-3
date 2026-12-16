@@ -109,7 +109,6 @@ describe("attendingStatus", () => {
   it("is „Jdu“ for a place and „Čeká na schválení“ for a request", () => {
     expect(attendingStatus(aMyEvent())).toEqual({ kind: "going", missing: 0 })
     expect(attendingStatus(aMyEvent({ myParticipation: "pending" }))).toEqual({ kind: "pending" })
-    // PO-08 (#547)
     expect(attendingStatus(aMyEvent({ myParticipation: null, isOnWaitlist: true }))).toEqual({
       kind: "waitlisted",
     })

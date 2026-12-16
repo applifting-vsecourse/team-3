@@ -16,11 +16,11 @@ import { cn } from "@/lib/utils"
 import { useSession } from "@/features/auth/hooks/useSession"
 import type { GroupInput } from "@/features/groups/api/groupSchemas"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
-import { AdminOnlyNotice } from "@/features/groups/components/AdminOnlyNotice"
-import { CatalogState } from "@/features/groups/components/CatalogState"
-import { GroupForm } from "@/features/groups/components/GroupForm"
-import { InactiveGroupNotice } from "@/features/groups/components/InactiveGroupNotice"
-import { MakePublicDialog } from "@/features/groups/components/MakePublicDialog"
+import { CatalogState } from "@/features/groups/components/form/CatalogState"
+import { GroupForm } from "@/features/groups/components/form/GroupForm"
+import { MakePublicDialog } from "@/features/groups/components/form/MakePublicDialog"
+import { AdminOnlyNotice } from "@/features/groups/components/management/AdminOnlyNotice"
+import { InactiveGroupNotice } from "@/features/groups/components/profile/InactiveGroupNotice"
 import { useFreshRequestCount } from "@/features/groups/hooks/useFreshRequestCount"
 import { useUpdateGroup } from "@/features/groups/hooks/useGroupMutations"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
@@ -69,10 +69,9 @@ function EditGroupPage() {
           // saved: the next save goes over this version
           version.renew()
           if (imageError) {
-            // the rest is saved; the picked photo stays in the form to try again
-            toast.error(`Změny jsou uložené, fotka ale ne. ${imageError}`, {
-              duration: 10_000,
-            })
+            // the rest is saved; the picked photo stays in the form with why at its field
+            // (QA-A196)
+            toast.error("Změny jsou uložené, fotka ale ne.")
             return
           }
           toast.success("Změny jsou uložené")
@@ -119,6 +118,7 @@ function EditGroupPage() {
               submitLabel="Uložit změny"
               isSubmitting={updateGroup.isPending || isCounting}
               errorMessage={updateGroup.error?.message}
+              imageRefusal={updateGroup.data?.imageError ? updateGroup.data : null}
               onSubmit={async (input, image) => {
                 if (group.type === "closed" && input.type === "public") {
                   setIsCounting(true)

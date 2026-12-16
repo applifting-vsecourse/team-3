@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router"
 
-import { AccountDetails } from "@/features/auth/components/AccountDetails"
-import { AccountForms } from "@/features/auth/components/AccountForms"
-import { AccountSection } from "@/features/auth/components/AccountSection"
+import { AccountDetails } from "@/features/auth/components/account/AccountDetails"
+import { AccountForms } from "@/features/auth/components/account/AccountForms"
+import { AccountSection } from "@/features/auth/components/account/AccountSection"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { EmailPreferences } from "@/features/notifications/components/EmailPreferences"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
-import { SettingsPage } from "@/features/profile/components/SettingsPage"
+
+import { SettingsPage } from "./-profil/SettingsPage"
 
 export const Route = createFileRoute("/_ProtectedPages/profil/nastaveni")({
   component: SettingsRoute,

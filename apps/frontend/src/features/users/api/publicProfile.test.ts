@@ -14,11 +14,14 @@ const response = {
   eventSummary: { average: null, count: 0 },
   participantRatings: [],
   organizedEvents: [],
+  organizingEvents: [],
   bio: null,
   photoKey: null,
   pastEvents: null,
   friendship: null,
   upcomingEvents: null,
+  mutualFriendsCount: null,
+  sharedEventsCount: null,
 }
 afterEach(() => vi.restoreAllMocks())
 describe("public profile API", () => {

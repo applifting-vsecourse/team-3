@@ -1,7 +1,9 @@
+import { Prisma } from '@/generated/prisma/client';
 import { ActivityCategory } from '@/modules/catalog/domain/activity';
 import { Locality } from '@/modules/catalog/domain/locality';
 import { CatalogRepository } from '@/modules/catalog/repositories/catalog.repository';
 import { distanceKm } from '@/shared/geo/distance';
+import { compareCzech } from '@/shared/text/czech-order';
 import { foldText } from '@/shared/text/fold-text';
 import { Injectable } from '@nestjs/common';
 
@@ -9,8 +11,6 @@ import { Injectable } from '@nestjs/common';
 // is limited: without a query the whole catalog comes back, because the /akce
 // locality filter resolves slugs from it and lists every locality.
 const LOCALITY_LIMIT = 50;
-
-const collator = new Intl.Collator('cs', { numeric: true });
 
 /** "Plzeň" -> "plzen", the same shape as Locality.slug. */
 export const toSlug = (value: string): string =>
@@ -42,7 +42,7 @@ export class CatalogService {
     return [...localities].sort(
       (a, b) =>
         Number(a.parentId !== null) - Number(b.parentId !== null) ||
-        collator.compare(a.name, b.name),
+        compareCzech(a.name, b.name),
     );
   }
 
@@ -52,6 +52,24 @@ export class CatalogService {
    * elsewhere gets its district in the name and the slug: „Lhota (Kladno)“.
    */
   async addPlace(place: {
+    name: string;
+    county?: string;
+    lat: number;
+    lng: number;
+  }): Promise<Locality> {
+    // Two people adding the same village at once both find nothing and both
+    // create it: the second hits the unique slug. Looking again then finds the
+    // first one's (or, for a different place, takes the next free slug).
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await this.findOrCreatePlace(place);
+      } catch (error) {
+        if (attempt >= PLACE_ATTEMPTS || !isUniqueViolation(error)) throw error;
+      }
+    }
+  }
+
+  private async findOrCreatePlace(place: {
     name: string;
     county?: string;
     lat: number;
@@ -83,6 +101,12 @@ export class CatalogService {
     });
   }
 }
+
+const PLACE_ATTEMPTS = 3;
+
+const isUniqueViolation = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2002';
 
 /** Two places of the same name this close are one place. */
 const SAME_PLACE_KM = 10;

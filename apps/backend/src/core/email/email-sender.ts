@@ -1,8 +1,15 @@
 import { ConsoleLogger } from '@nestjs/common';
 import { toPlainText } from 'react-email';
-import type { EmailService } from './interfaces/email-service.interface';
+import type {
+  EmailOptions,
+  EmailService,
+} from './interfaces/email-service.interface';
 
-export type EmailContent = { html: string; text: string };
+export type EmailContent = {
+  html: string;
+  text: string;
+  headers?: Record<string, string>;
+};
 
 const logger = new ConsoleLogger('Email', { json: true });
 
@@ -33,9 +40,18 @@ export function deliveryFailure(error: unknown): {
 
 /** Every transport receives the same HTML and text content. */
 export abstract class EmailSender implements EmailService {
-  async sendEmail(to: string, subject: string, html: string): Promise<void> {
+  async sendEmail(
+    to: string,
+    subject: string,
+    html: string,
+    options?: EmailOptions,
+  ): Promise<void> {
     try {
-      await this.sendContent(to, subject, { html, text: toPlainText(html) });
+      await this.sendContent(to, subject, {
+        html,
+        text: toPlainText(html),
+        ...(options?.headers ? { headers: options.headers } : {}),
+      });
     } catch (error) {
       // Transport failures can include the recipient or the SMTP conversation.
       if (process.env.NODE_ENV === 'production') {

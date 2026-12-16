@@ -1,12 +1,11 @@
+import { PRAGUE_TZ } from "@/lib/time"
+
 import type {
   Plans,
   PremiumStatus,
   Product,
   ToppingBalance,
 } from "@/features/premium/api/premiumSchemas"
-
-// The app's times are Prague's wherever the browser is (formatEvent.ts).
-const PRAGUE_TZ = "Europe/Prague"
 
 const dayFormat = new Intl.DateTimeFormat("cs-CZ", {
   timeZone: PRAGUE_TZ,

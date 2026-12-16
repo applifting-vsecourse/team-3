@@ -299,6 +299,18 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
     expect(within(dialog).queryByRole("link", { name: /Koupit|Pořídit/ })).not.toBeInTheDocument()
   })
 
+  it("the promotion's error has the same way out as the topping's (QA-A129)", async () => {
+    promotionAnswer = () => ({
+      json: () => Promise.reject(new Error("Nepodařilo se spojit se serverem.")),
+    })
+    await renderDialog({ isInitiallyOpen: true, initialTab: "promotion" })
+
+    expect(await screen.findByText("Promování se nepodařilo načíst")).toBeInTheDocument()
+    // the dialog's cross and the footer's own button, as on the topping's tab
+    expect(screen.getAllByRole("button", { name: "Zavřít" })).toHaveLength(2)
+    expect(screen.getByRole("button", { name: "Zkusit znovu" })).toBeInTheDocument()
+  })
+
   it("loading, then an error with a way to try again", async () => {
     let isFailing = true
     toppingAnswer = () =>

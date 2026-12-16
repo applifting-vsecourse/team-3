@@ -8,8 +8,9 @@ import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { groupKeys } from "@/features/groups/api/groupsQueryOptions"
 import { InterestBrowser } from "@/features/onboarding/components/InterestPicker"
 import { partnersKeys } from "@/features/partners/api/partnersQueryOptions"
-import { ProfileEditPage } from "@/features/profile/components/ProfileEditPage"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
+
+import { ProfileEditPage } from "./-profil/ProfileEditPage"
 
 export const Route = createFileRoute("/_ProtectedPages/profil/upravit")({
   component: EditProfileRoute,

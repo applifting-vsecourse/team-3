@@ -39,6 +39,11 @@ export type PublicEventFilters = {
    * events of a group that blocked them are left out (#63).
    */
   viewerId?: string;
+  /**
+   * Also the members-only events of the viewer's groups (Podobné akce, #351); never on the
+   * public list, whose filters come from the request. Needs `viewerId`.
+   */
+  membersOnlyOfViewer?: boolean;
 };
 
 /**
@@ -194,6 +199,11 @@ export type EventDetailView = Omit<EventDetail, 'emailOnJoin'> & {
   canEdit: boolean;
   /** The superadmin (#308): may deactivate and restore the event. */
   canModerate: boolean;
+  /**
+   * Its people already heard of a next event (QA-A062, review #735): „Dát vědět lidem z minula“
+   * works once per event. Only for who manages a past event, false for anyone else.
+   */
+  hasNotifiedPast: boolean;
   /** Why it was deactivated; only for the superadmin, null for anyone else (#308, review #380). */
   hiddenReason: string | null;
   /**

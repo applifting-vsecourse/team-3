@@ -352,6 +352,75 @@ describe('GroupRepository', () => {
     });
   });
 
+  describe('leaveGroup of two admins at once (#594, BE-1)', () => {
+    const setup = (
+      own: { role: 'admin' | 'member'; status: 'active' | 'pending' } | null,
+      otherAdmins: number,
+    ): ReturnType<typeof mockDeep<PrismaService>> => {
+      const prisma = mockDeep<PrismaService>();
+      // the transaction client is the same mock
+      prisma.$transaction.mockImplementation((async (
+        run: (tx: PrismaService) => Promise<unknown>,
+      ) => run(prisma)) as never);
+      prisma.groupMember.findUnique.mockResolvedValue(own as never);
+      prisma.groupMember.count.mockResolvedValue(otherAdmins);
+      prisma.groupMember.deleteMany.mockResolvedValue({ count: 1 });
+      // no members-only events upcoming: nothing to withdraw from
+      prisma.event.findMany.mockResolvedValue([]);
+      return prisma;
+    };
+    const leave = (
+      prisma: ReturnType<typeof mockDeep<PrismaService>>,
+    ): Promise<string[] | null> =>
+      new GroupRepository(prisma).leaveGroup(
+        'g1',
+        'u-petra',
+        new Date('2026-12-05T10:00:00.000Z'),
+      );
+
+    it('takes the group lock before it counts, and counts the other active admins', async () => {
+      const prisma = setup({ role: 'admin', status: 'active' }, 1);
+
+      await leave(prisma);
+
+      expect(prisma.$executeRaw).toHaveBeenCalled();
+      expect(prisma.$executeRaw.mock.invocationCallOrder[0]!).toBeLessThan(
+        prisma.groupMember.count.mock.invocationCallOrder[0]!,
+      );
+      expect(prisma.groupMember.count).toHaveBeenCalledWith({
+        where: {
+          groupId: 'g1',
+          role: 'admin',
+          status: 'active',
+          userId: { not: 'u-petra' },
+        },
+      });
+      expect(prisma.groupMember.deleteMany).toHaveBeenCalled();
+    });
+
+    it('the other admin got out first: this one is the last, null and nothing written', async () => {
+      const prisma = setup({ role: 'admin', status: 'active' }, 0);
+
+      await expect(leave(prisma)).resolves.toBeNull();
+
+      expect(prisma.groupMember.deleteMany).not.toHaveBeenCalled();
+      expect(prisma.participation.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [{ role: 'member', status: 'active' } as const],
+      [{ role: 'member', status: 'pending' } as const],
+      [null],
+    ])('%j needs no admin left: no count, it leaves', async (own) => {
+      const prisma = setup(own, 0);
+
+      await expect(leave(prisma)).resolves.toEqual([]);
+
+      expect(prisma.groupMember.count).not.toHaveBeenCalled();
+      expect(prisma.groupMember.deleteMany).toHaveBeenCalled();
+    });
+  });
+
   describe('createMembership (#175)', () => {
     it('a request keeps its message', async () => {
       const prisma = mockDeep<PrismaService>();
@@ -577,25 +646,6 @@ describe('GroupRepository', () => {
       expect(where).toMatchObject({ groupId: 'g1', startsAt: { gt: at } });
     });
 
-    it('blocking revokes the open personal invites to their address (QA-A321)', async () => {
-      const { prisma, repository } = setup(1);
-      prisma.user.findUnique.mockResolvedValue({
-        email: 'Jakub@Example.cz',
-      } as never);
-
-      await repository.blockMember('g1', 'u-jakub', at);
-
-      expect(prisma.groupEmailInvite.updateMany).toHaveBeenCalledWith({
-        where: {
-          groupId: 'g1',
-          email: { equals: 'Jakub@Example.cz', mode: 'insensitive' },
-          usedAt: null,
-          revokedAt: null,
-        },
-        data: { revokedAt: at, email: null },
-      });
-    });
-
     it('changed meanwhile (S-3): null, and no event is touched', async () => {
       const { prisma, repository } = setup(0);
 
@@ -607,7 +657,6 @@ describe('GroupRepository', () => {
       ).resolves.toBeNull();
       expect(prisma.event.findMany).not.toHaveBeenCalled();
       expect(prisma.participation.updateMany).not.toHaveBeenCalled();
-      expect(prisma.groupEmailInvite.updateMany).not.toHaveBeenCalled();
     });
 
     it('unblocking removes only a blocked row', async () => {

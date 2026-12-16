@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { useViewerId } from "@/lib/useViewerId"
 
 import type { PublicEvent } from "@/features/events/api/eventSchemas"
-import type { SaveEventToggleProps } from "@/features/events/components/SaveEventToggle"
+import type { SaveEventToggleProps } from "@/features/events/components/card/SaveEventToggle"
 import { useSavedEventIds } from "@/features/events/hooks/useSavedEventIds"
 import { announceSaved, useSaveEvent } from "@/features/events/hooks/useSaveEvent"
 import { canSaveEvent } from "@/features/events/lib/savedEvents"

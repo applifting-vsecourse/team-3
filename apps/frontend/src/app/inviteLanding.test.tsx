@@ -26,10 +26,13 @@ const tomas = {
   eventSummary: empty,
   participantRatings: [],
   organizedEvents: [],
+  organizingEvents: [],
   upcomingEvents: null,
   bio: null,
   photoKey: null,
   pastEvents: null,
+  mutualFriendsCount: null,
+  sharedEventsCount: null,
 }
 const member = {
   id: "me",

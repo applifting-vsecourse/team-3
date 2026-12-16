@@ -5,6 +5,7 @@
     "backend": "pnpm --filter backend",
     "frontend": "pnpm --filter frontend",
     "env:check": "node scripts/check-env.js",
+    "screenshots": "node scripts/upload-screenshots.mjs",
     "dev": "run-s env:check \"backend docker:up:wait\" \"backend migrate\" \"backend seed\" dev:servers",
     "dev:servers": "run-p \"backend start:dev\" \"frontend dev\"",
     "dev:down": "pnpm backend docker:down",
@@ -20,7 +21,7 @@
   "devDependencies": {
     "dotenv-flow": "^4.1.0",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.2",
+    "lint-staged": "^17.6.3",
     "npm-run-all": "^4.1.5",
     "prettier": "catalog:",
     "typescript": "catalog:"

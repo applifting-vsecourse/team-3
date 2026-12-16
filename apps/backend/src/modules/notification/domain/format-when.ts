@@ -15,7 +15,7 @@ const shortDayOf = new Intl.DateTimeFormat('cs-CZ', {
   timeZone: PRAGUE,
 });
 const timeOf = new Intl.DateTimeFormat('cs-CZ', {
-  hour: '2-digit',
+  hour: 'numeric', // „6:30“, as the app writes it (ČSN 01 6910, QA-A020)
   minute: '2-digit',
   hourCycle: 'h23',
   timeZone: PRAGUE,

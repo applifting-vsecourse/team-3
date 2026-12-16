@@ -35,6 +35,9 @@ const setup = (): {
     events: [],
   });
   repository.eventsHiddenFrom.mockResolvedValue(new Set());
+  friendships.mutualFriendsCounts.mockResolvedValue(new Map());
+  repository.sharedEventsCount.mockResolvedValue(0);
+  repository.organizingEvents.mockResolvedValue([]);
   return {
     repository,
     friendships,
@@ -122,6 +125,32 @@ describe('public profile and friendship (#307)', () => {
       upcomingEvents: events,
     });
     expect(repository.friendUpcomingEvents).toHaveBeenCalledWith(
+      'petra',
+      'jakub',
+      expect.any(Date),
+    );
+  });
+});
+
+describe('Pořádá (QA-A013)', () => {
+  it('everyone gets what the person organizes, a visitor too, asked with the viewer', async () => {
+    const { repository, service } = setup();
+    const events = [{ id: 'e1' }] as PublicEvent[];
+    repository.organizingEvents.mockResolvedValue(events);
+
+    await expect(
+      service.getPublicProfile('petra', null),
+    ).resolves.toMatchObject({
+      organizingEvents: events,
+    });
+    expect(repository.organizingEvents).toHaveBeenCalledWith(
+      'petra',
+      null,
+      expect.any(Date),
+    );
+
+    await service.getPublicProfile('petra', 'jakub');
+    expect(repository.organizingEvents).toHaveBeenLastCalledWith(
       'petra',
       'jakub',
       expect.any(Date),
@@ -337,6 +366,57 @@ describe('the full name on the public profile (#346)', () => {
 
     expect(people.closeAmong).toHaveBeenCalledTimes(1);
     expect(people.closeAmong).toHaveBeenCalledWith('jakub', ['petra', 'host']);
+  });
+});
+
+describe('„Co vás spojuje“ (#608)', () => {
+  it('a signed-in viewer gets both counts of someone else', async () => {
+    const { repository, friendships, service } = setup();
+    friendships.state.mockResolvedValue('none');
+    friendships.mutualFriendsCounts.mockResolvedValue(new Map([['petra', 3]]));
+    repository.sharedEventsCount.mockResolvedValue(2);
+
+    const view = await service.getPublicProfile('petra', 'viewer');
+
+    expect(view).toMatchObject({ mutualFriendsCount: 3, sharedEventsCount: 2 });
+    expect(friendships.mutualFriendsCounts).toHaveBeenCalledWith('viewer', [
+      'petra',
+    ]);
+    expect(repository.sharedEventsCount).toHaveBeenCalledWith(
+      'viewer',
+      'petra',
+      expect.any(Date),
+    );
+  });
+
+  it('a part below its threshold is null: one friend would name them, no event is none', async () => {
+    const { repository, friendships, service } = setup();
+    friendships.state.mockResolvedValue('none');
+    friendships.mutualFriendsCounts.mockResolvedValue(
+      new Map([['petra', null]]),
+    );
+    repository.sharedEventsCount.mockResolvedValue(0);
+
+    expect(await service.getPublicProfile('petra', 'viewer')).toMatchObject({
+      mutualFriendsCount: null,
+      sharedEventsCount: null,
+    });
+  });
+
+  it('a visitor and the person themself are not even asked', async () => {
+    const { repository, friendships, service } = setup();
+    friendships.state.mockResolvedValue('self');
+
+    expect(await service.getPublicProfile('petra')).toMatchObject({
+      mutualFriendsCount: null,
+      sharedEventsCount: null,
+    });
+    expect(await service.getPublicProfile('petra', 'petra')).toMatchObject({
+      mutualFriendsCount: null,
+      sharedEventsCount: null,
+    });
+    expect(friendships.mutualFriendsCounts).not.toHaveBeenCalled();
+    expect(repository.sharedEventsCount).not.toHaveBeenCalled();
   });
 });
 

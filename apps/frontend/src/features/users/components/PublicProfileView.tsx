@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react"
+import { Users } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { ActivityTag } from "@/components/ActivityTag/ActivityTag"
@@ -8,9 +9,10 @@ import { RatingRow } from "@/components/RatingRow/RatingRow"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
+import { commonGroundLine } from "@/lib/commonGround"
 import { imageUrl } from "@/lib/image"
 import { initials } from "@/lib/initials"
-import { PAGE } from "@/lib/pageLayout"
+import { PAGE, PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { formatAverage } from "@/lib/ratingSummary"
 import { cn } from "@/lib/utils"
 
@@ -117,10 +119,13 @@ export function PublicProfileView({
     )
   }
 
+  const fullName =
+    profile.fullName && profile.fullName !== profile.nickname ? profile.fullName : null
+  const commonGround = commonGroundLine(profile.mutualFriendsCount, profile.sharedEventsCount)
   // the invite's wall or the superadmin's block, on top of whichever tab is open
   const notice =
     inviteWall ?? (blockAction ? <div className="lg:max-w-105">{blockAction}</div> : null)
-  const tabPanel = cn(PAGE, "gap-12 pb-24")
+  const tabPanel = cn(PAGE_WITH_NAV, "gap-12")
   const hasNoRatings =
     profile.participantSummary.count === 0 &&
     profile.organizerSummary.count === 0 &&
@@ -142,10 +147,24 @@ export function PublicProfileView({
             photoKey={profile.photoKey}
           />
         }
-        // #346: the full name only when the API sends it, i.e. the viewer is close to the person,
-        // and not twice when the nickname is the full name (as /profil)
+        // the full name only when the API sends it, i.e. the viewer is close to the person, and
+        // not twice when the nickname is the full name (as /profil); under it what the viewer has
+        // in common with them, nothing when nothing
         description={
-          profile.fullName && profile.fullName !== profile.nickname ? profile.fullName : undefined
+          fullName || commonGround ? (
+            <>
+              {fullName ? <span className="block">{fullName}</span> : null}
+              {commonGround ? (
+                <span className="flex items-center gap-2">
+                  <Users
+                    aria-hidden
+                    className="size-4 shrink-0"
+                  />
+                  {commonGround}
+                </span>
+              ) : null}
+            </>
+          ) : undefined
         }
         action={bandAction}
         tabs={
@@ -219,14 +238,19 @@ export function PublicProfileView({
         {notice}
         {/* two columns on desktop, so no half of the screen stays empty (DESIGN.md › Layout) */}
         <div className="grid grid-cols-1 gap-12 lg:grid-cols-2 lg:gap-16">
-          {inviteWall ? null : (
-            <div className="flex min-w-0 flex-col gap-12">
+          <div className="flex min-w-0 flex-col gap-12">
+            {inviteWall ? null : (
               <UpcomingEvents
                 profile={profile}
                 renderUpcomingEvent={renderUpcomingEvent}
               />
-            </div>
-          )}
+            )}
+            {/* „Pořádá“: the upcoming public events they organize, for anyone (QA, #708) */}
+            <OrganizingEvents
+              profile={profile}
+              renderUpcomingEvent={renderUpcomingEvent}
+            />
+          </div>
           <div className="flex min-w-0 flex-col gap-12">
             {profile.pastEvents ? (
               <section
@@ -395,6 +419,44 @@ function UpcomingEvents({
           </p>
         </>
       )}
+    </section>
+  )
+}
+
+/**
+ * „Pořádá“ (QA-A013, Luma „Hosting“, Meetup organizer page): the upcoming public events the
+ * person organizes, for everyone — whether to trust an organizer is decided here. A friend
+ * already sees them in Kam jde, so only those not there; nothing left, no section.
+ */
+function OrganizingEvents({
+  profile,
+  renderUpcomingEvent,
+}: {
+  profile: PublicProfile
+  renderUpcomingEvent: (event: PublicUpcomingEvent) => ReactNode
+}) {
+  const inKamJde = new Set(
+    profile.friendship === "friends" ? (profile.upcomingEvents ?? []).map((event) => event.id) : [],
+  )
+  const events = profile.organizingEvents.filter((event) => !inKamJde.has(event.id))
+  if (events.length === 0) return null
+  return (
+    <section
+      className="flex flex-col gap-4"
+      aria-labelledby="organizing-events"
+    >
+      <h2
+        id="organizing-events"
+        className="type-feature"
+      >
+        <span className="highlight-keyword">Pořádá</span>
+      </h2>
+      {/* grid-cols-1 = minmax(0, 1fr): a long title truncates instead of widening the column */}
+      <ul className="grid grid-cols-1 gap-3">
+        {events.map((event) => (
+          <li key={event.id}>{renderUpcomingEvent(event)}</li>
+        ))}
+      </ul>
     </section>
   )
 }

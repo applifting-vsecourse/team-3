@@ -75,6 +75,12 @@ const commonRules = {
     },
   ],
   curly: ["error", "multi-line"],
+  // Warnings, not errors: a long function or a second component in a file is
+  // split when the file is touched, not in one sweep (AGENTS.md > Frontend code)
+  "max-lines-per-function": [
+    "warn",
+    { max: 100, skipBlankLines: true, skipComments: true },
+  ],
   "no-restricted-imports": [
     "error",
     {
@@ -174,9 +180,15 @@ export default [
       ...pluginReactHooks.configs.recommended.rules,
       "react/react-in-jsx-scope": "off",
       "react/prop-types": "off",
+      "react/no-multi-comp": "warn",
       ...typescriptRules,
       ...commonRules,
       ...importRules,
     },
+  },
+  {
+    // a `describe` is one long function and a test file holds small helper components
+    files: ["**/*.test.{ts,tsx}"],
+    rules: { "max-lines-per-function": "off", "react/no-multi-comp": "off" },
   },
 ]

@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { EVENTS_ROOT } from "@/lib/query-roots"
 
 import {
   eventDetailSchema,
@@ -17,9 +18,10 @@ import {
   type EventFilters,
   type MyEventsTab,
 } from "@/features/events/api/eventSchemas"
+import { isEventOver } from "@/features/events/lib/formatEvent"
 
 export const eventKeys = {
-  all: () => ["events"] as const,
+  all: () => EVENTS_ROOT,
   lists: () => [...eventKeys.all(), "list"] as const,
   list: (filters: EventFilters | undefined) => [...eventKeys.lists(), filters] as const,
   // under lists(), so joining, leaving, creating, editing and cancelling refresh it too
@@ -29,6 +31,10 @@ export const eventKeys = {
   // leaving the group changes `membership`, and so the answer
   group: (groupId: string, viewerId: string | null, membership: string | null) =>
     [...eventKeys.lists(), "group", groupId, viewerId, membership] as const,
+  // under lists(), so joining, leaving and cancelling an event refresh its similar ones too (#351);
+  // joining a group refreshes them by this key (`useJoinGroup`)
+  similar: (eventId: string, viewerId: string | null) =>
+    [...eventKeys.lists(), "similar", eventId, viewerId] as const,
   // the cards' bookmark (#80); the viewer's own, so with them
   savedIds: (viewerId: string) => [...eventKeys.all(), "saved-ids", viewerId] as const,
   details: () => [...eventKeys.all(), "detail"] as const,
@@ -146,11 +152,15 @@ export const eventDetailQueryOptions = (
         : async () =>
             eventDetailSchema.parse(await api.get(`events/${encodeURIComponent(eventId)}`).json()),
     refetchInterval: ({ state }) => {
+      const event = state.data
       // a missing or cancelled event has nothing left to wait for
-      if (state.status === "error" || state.data?.status === "cancelled") return false
-      return (isLive && state.data?.canManage) || state.data?.myParticipation === "pending"
-        ? LIVE_REFRESH_MS
-        : false
+      if (state.status === "error" || !event || event.status === "cancelled") return false
+      const now = new Date()
+      // a request is decided before the start at the latest, the capacity matters until the end
+      // (QA-A089: an old event's page asked again every 10 s forever)
+      const isWaiting = event.myParticipation === "pending" && event.startsAt > now
+      const isManagedLive = isLive && event.canManage && !isEventOver(event, now)
+      return isWaiting || isManagedLive ? LIVE_REFRESH_MS : false
     },
   })
 
@@ -163,6 +173,8 @@ export const eventParticipantsQueryOptions = (
   eventId: string,
   viewerId: string | null | undefined,
   isOrganizer: boolean,
+  /** Over or cancelled: nothing new comes, so it is asked once (QA-A089). */
+  isFinal = false,
 ) =>
   queryOptions({
     queryKey: eventKeys.participants(eventId, viewerId ?? null),
@@ -172,7 +184,7 @@ export const eventParticipantsQueryOptions = (
             await api.get(`events/${encodeURIComponent(eventId)}/participants`).json(),
           )
       : skipToken,
-    refetchInterval: LIVE_REFRESH_MS,
+    refetchInterval: isFinal ? false : LIVE_REFRESH_MS,
   })
 
 /**
@@ -225,4 +237,20 @@ export const groupEventsQueryOptions = (
             groupEventsSchema.parse(
               await api.get(`groups/${encodeURIComponent(groupId)}/events`).json(),
             ),
+  })
+
+/**
+ * „Podobné akce“ under an event's detail (#351): up to four upcoming events of the same activity
+ * or category near it — public ones and the members-only events of the viewer's groups. The
+ * viewer is in the key for both: the members-only events are theirs alone, and a group that
+ * blocked them is left out (#63). An error is not shown (the section is an extra), so no retry.
+ */
+export const similarEventsQueryOptions = (eventId: string, viewerId: string | null) =>
+  queryOptions({
+    queryKey: eventKeys.similar(eventId, viewerId),
+    queryFn: async () =>
+      publicEventsSchema.parse(
+        await api.get(`events/${encodeURIComponent(eventId)}/similar`).json(),
+      ),
+    retry: false,
   })

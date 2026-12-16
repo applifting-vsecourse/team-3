@@ -14,8 +14,8 @@ import {
 import { countLabel } from "@/features/admin/lib/directory"
 import { DISMISS_DIALOG, dismissedToast } from "@/features/admin/lib/dismissal"
 import { blockLabel } from "@/features/admin/lib/reportQueue"
-import { HideEventDialog } from "@/features/events/components/HideEventDialog"
-import { ReasonDialog } from "@/features/events/components/ReasonDialog"
+import { HideEventDialog } from "@/features/events/components/detail/HideEventDialog"
+import { ReasonDialog } from "@/features/events/components/detail/ReasonDialog"
 import { useHideEvent } from "@/features/events/hooks/useModerateEvent"
 
 /** A failed decision says why and keeps its dialog open with what was written. */

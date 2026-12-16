@@ -25,6 +25,12 @@ export type PublicUserView = PublicUserProfile &
     friendship: FriendshipState | null;
     /** „Kam jde“, for a friend only; null for anyone else. */
     upcomingEvents: PublicEvent[] | null;
+    /** #608: společní přátelé, only how many and only from two (#473); null for a visitor and on one's own profile. */
+    mutualFriendsCount: number | null;
+    /** #608: past events together (#555), only how many, never which; null when none, for a visitor and for oneself. */
+    sharedEventsCount: number | null;
+    /** „Pořádá“ (QA-A013): upcoming public events they organize, for everyone. */
+    organizingEvents: PublicEvent[];
     /** #346: whose full name the viewer sees, for the organizers of Kam jde; not in the API. */
     close: ReadonlySet<string>;
   };
@@ -50,12 +56,13 @@ export class UserService {
       viewerId ? this.friendships.state(viewerId, userId) : null,
     ]);
     // #346: the person's own full name and those of the organizers who rated them
-    const [known, closeToViewer] = await Promise.all([
+    const [known, closeToViewer, common] = await Promise.all([
       this.viewer(user, viewerId, friendship),
       this.personNames.closeTo(viewerId, [
         user.id,
         ...details.received.map((row) => row.event.organizer.id),
       ]),
+      this.commonGround(userId, viewerId, now),
     ]);
     // the superadmin sees a reported profile whole, with the full name the queue shows
     // (QA-A252); any other profile as anyone else does, so browsing the app reveals nothing
@@ -67,7 +74,7 @@ export class UserService {
       ? new Set([...closeToViewer, user.id])
       : closeToViewer;
     // „Kam jde“ is asked for only once friendship is known: nobody else's query sees the events
-    const [upcomingEvents, attended] = await Promise.all([
+    const [upcomingEvents, attended, organizingEvents] = await Promise.all([
       viewerId && friendship === 'friends'
         ? this.repository.friendUpcomingEvents(userId, viewerId, now)
         : null,
@@ -75,6 +82,7 @@ export class UserService {
       canSee(user.pastEventsVisibility, viewer)
         ? this.repository.attendedEvents(userId, now, viewerId)
         : null,
+      this.repository.organizingEvents(userId, viewerId, now),
     ]);
     const profile = publicProfile(
       user,
@@ -104,11 +112,40 @@ export class UserService {
         : [],
       ...visibleDetails(user, viewer, attended, now),
       friendship,
+      ...common,
       upcomingEvents,
+      organizingEvents,
       close: await this.personNames.closeTo(
         viewerId,
-        peopleIds((upcomingEvents ?? []).map((event) => event.organizer)),
+        peopleIds(
+          [...(upcomingEvents ?? []), ...organizingEvents].map(
+            (event) => event.organizer,
+          ),
+        ),
       ),
+    };
+  }
+
+  /**
+   * „Co vás spojuje“ (#608): the same two numbers as on a Najdi parťáka card, for a signed-in
+   * viewer looking at someone else. Counts only: the friend list isn't public, so a count of
+   * one friend would name them (`shownMutualFriends`), and which events would too (#555).
+   */
+  private async commonGround(
+    userId: string,
+    viewerId: string | null,
+    now: Date,
+  ): Promise<Pick<PublicUserView, 'mutualFriendsCount' | 'sharedEventsCount'>> {
+    if (viewerId === null || viewerId === userId) {
+      return { mutualFriendsCount: null, sharedEventsCount: null };
+    }
+    const [mutual, shared] = await Promise.all([
+      this.friendships.mutualFriendsCounts(viewerId, [userId]),
+      this.repository.sharedEventsCount(viewerId, userId, now),
+    ]);
+    return {
+      mutualFriendsCount: mutual.get(userId) ?? null,
+      sharedEventsCount: shared > 0 ? shared : null,
     };
   }
 

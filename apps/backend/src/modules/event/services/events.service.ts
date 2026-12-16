@@ -72,17 +72,24 @@ import {
   promotedFirst,
 } from '@/modules/event/domain/promoted';
 import {
+  isSettledNear,
+  pickSimilarEvents,
+  SIMILAR_EVENTS_SHOWN,
+  SIMILAR_NEAR_KM,
+  type SimilarSource,
+} from '@/modules/event/domain/similar-events';
+import {
   decideWaitlist,
   freesPlace,
   WaitlistRefusal,
 } from '@/modules/event/domain/waitlist';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { EventPreviewCardService } from '@/modules/event/services/event-preview-card.service';
-import { NewImage, prepareImage } from '@/modules/image/domain/uploaded-image';
 import { summarizeChange } from '@/modules/notification/domain/event-change';
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import { PremiumService } from '@/modules/premium/services/premium.service';
 import { distanceKm, LatLng } from '@/shared/geo/distance';
+import { NewImage, prepareImage } from '@/shared/image/uploaded-image';
 import {
   BadRequestException,
   ConflictException,
@@ -414,6 +421,61 @@ export class EventsService {
   }
 
   /**
+   * „Podobné akce“ under an event's detail (#351): upcoming events of the same activity, then
+   * of the same category, each by distance from this event's place, at most
+   * `SIMILAR_EVENTS_SHOWN`. The list's own rules apply — no cancelled or past event, none of a
+   * group that blocked the viewer (#63) — and besides the public ones the members-only events
+   * of the viewer's groups, so nothing is shown that the viewer couldn't open. The event itself
+   * answers as its detail: 404 unknown, hidden or deleted, 401/403 a members-only one outside
+   * its group.
+   */
+  async getSimilarEvents(
+    eventId: string,
+    viewerId: string | null,
+    now: Date = new Date(),
+  ): Promise<PublicEvent[]> {
+    // the detail's own 404, 401 and 403 MEMBERS_ONLY: nothing about a members-only event, not even
+    // its activity, leaves to who may not open it; the superadmin sees it as on the detail (#308)
+    const { event } = await this.findVisibleEvent(eventId, viewerId, now, {
+      asModerator: true,
+    });
+    // a deactivated event offers no alternatives, to the superadmin neither
+    if (event.status === 'hidden') {
+      throw new NotFoundException('Akce neexistuje.');
+    }
+    const source: SimilarSource = {
+      id: event.id,
+      activityId: event.activity.id,
+      categoryId: event.activity.category.id,
+      lat: event.lat,
+      lng: event.lng,
+    };
+    const filters: PublicEventFilters = {
+      activityIds: [source.activityId],
+      categoryIds: [source.categoryId],
+      point: { lat: source.lat, lng: source.lng },
+      viewerId: viewerId ?? undefined,
+      // a members-only event only for the members of its group (#351)
+      membersOnlyOfViewer: true,
+    };
+    const scan = async (radiusKm?: number): Promise<PublicEvent[]> =>
+      (
+        await this.findPublicEvents(
+          { ...filters, radiusKm },
+          { sort: 'distance', limit: SCAN_LIMIT },
+          now,
+        )
+      ).events;
+    // every detail asks this, so first only the events near it, which the database narrows by
+    // their box; the whole category only when those don't settle the answer (the same result)
+    const near = await scan(SIMILAR_NEAR_KM);
+    const candidates = isSettledNear(source, near) ? near : await scan();
+    return pickSimilarEvents(source, candidates, SIMILAR_EVENTS_SHOWN).map(
+      roundDistance,
+    );
+  }
+
+  /**
    * A tab of „Moje akce“ (B-035), soonest first. Personal lists stay short;
    * the limit only bounds the query.
    */
@@ -554,6 +616,7 @@ export class EventsService {
       saved,
       isOnWaitlist,
       nextEvents,
+      hasNotifiedPast,
     ] = await Promise.all([
       canSeeParticipants(viewer)
         ? this.eventRepository.findApprovedParticipants(event.id)
@@ -576,6 +639,12 @@ export class EventsService {
       isEventOver(event, now)
         ? this.findNextEvents([event], viewerId, now)
         : null,
+      // „Dát vědět lidem z minula“ only once (review #735): who runs the past event needs to know
+      canManageEvent(viewer) &&
+      event.status === 'published' &&
+      isEventOver(event, now)
+        ? this.eventRepository.hasNotifiedPast(event.id)
+        : false,
     ]);
     // someone who withdrew is simply not in
     const mine = viewer?.participation ?? null;
@@ -590,6 +659,7 @@ export class EventsService {
       canManage: canManageEvent(viewer),
       canEdit: canManageEvent(viewer) || isAdmin,
       canModerate: isAdmin,
+      hasNotifiedPast,
       hiddenReason,
       hiddenWithGroup: hiddenGroup?.status === 'hidden',
       saved,
@@ -716,6 +786,7 @@ export class EventsService {
     event: NewEvent,
     organizerId: string,
     now: Date = new Date(),
+    notifyPastOf?: string,
   ): Promise<EventDetailView> {
     // a date in the past can't be saved (the DTO can't know „now“ in tests)
     if (event.startsAt <= now) {
@@ -739,10 +810,25 @@ export class EventsService {
       throw new BadRequestException(problems);
     }
     await this.assertCanCreateFor(event, organizerId);
+    if (notifyPastOf !== undefined) {
+      await this.assertCanNotifyPastOf(notifyPastOf, organizerId, now);
+    }
 
     const id = await this.eventRepository.createEvent(event, organizerId);
     // deactivated between the check and the write (e.g. in another tab)
     if (id === null) throw groupInactive();
+    if (
+      notifyPastOf !== undefined &&
+      // once per past event, also with two new events at once (review #735)
+      (await this.eventRepository.claimPastNotify(notifyPastOf, now))
+    ) {
+      // after the write, never failing it: who went last time hears of the next one (QA-A062)
+      this.notifications.notify({
+        type: 'event-repeated',
+        eventId: id,
+        fromEventId: notifyPastOf,
+      });
+    }
     return this.getEventDetail(id, organizerId, now);
   }
 
@@ -1030,6 +1116,7 @@ export class EventsService {
         type: 'participant-left',
         eventId,
         participantId,
+        reason: 'removed',
       });
     }
     this.notifications.notify({ type: 'place-freed', eventId });
@@ -1043,6 +1130,36 @@ export class EventsService {
   private assertCanManage(event: EventDetailView, message: string): void {
     if (!event.canManage) {
       throw new ForbiddenException({ code: 'NOT_ORGANIZER', message });
+    }
+  }
+
+  /**
+   * „Dát vědět lidem z minula“ (QA-A062, as Partiful's „Invite past guests“): only from an event
+   * the creator runs (its organizer or, for a group's, an admin) and that is over — its people
+   * are the ones from last time, not those still to come. A cancelled one never took place, so
+   * „minule to bylo i s tebou“ wouldn't be true (as „Příště“, #548).
+   */
+  private async assertCanNotifyPastOf(
+    fromEventId: string,
+    userId: string,
+    now: Date,
+  ): Promise<void> {
+    const source = await this.getEventDetail(fromEventId, userId, now);
+    this.assertCanManage(
+      source,
+      'Lidem z minula dá vědět jen ten, kdo minulou akci pořádal.',
+    );
+    if (source.status !== 'published' || !isEventOver(source, now)) {
+      throw new BadRequestException([
+        'Lidem z minula jde dát vědět jen u akce, která už proběhla.',
+      ]);
+    }
+    // else one past event lets its people be messaged again and again, past the daily limit of
+    // messages to participants (review #735)
+    if (source.hasNotifiedPast) {
+      throw new BadRequestException([
+        'Lidem z téhle akce už o další akci upozornění přišlo.',
+      ]);
     }
   }
 

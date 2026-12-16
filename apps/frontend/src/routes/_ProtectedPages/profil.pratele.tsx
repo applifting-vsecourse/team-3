@@ -2,13 +2,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
 import { useSession } from "@/features/auth/hooks/useSession"
-import { FriendsPage } from "@/features/friends/components/FriendsPage"
 import { friendsSearchSchema } from "@/features/friends/lib/friends"
 import { InviteShareButton } from "@/features/invites/components/InviteShareButton"
 import { notificationKeys } from "@/features/notifications/api/notificationsQueryOptions"
 import { PartnerFindButton } from "@/features/partners/components/PartnerFindButton"
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
+
+import { FriendsPage } from "./-profil/FriendsPage"
 
 export const Route = createFileRoute("/_ProtectedPages/profil/pratele")({
   component: FriendsRoute,

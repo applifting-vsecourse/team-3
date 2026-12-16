@@ -41,16 +41,6 @@ describe("safeRedirect (B-012)", () => {
     expect(safeRedirect(undefined, "/akce")).toBe("/akce")
     expect(safeRedirect("%E0%A4%A", "/akce")).toBe("/akce")
   })
-
-  it("still reads a `from` encoded twice before #186 (verification e-mails sent then)", () => {
-    expect(safeRedirect("%2Fmoje-akce", "/akce")).toBe("/moje-akce")
-    expect(safeRedirect(encodeURIComponent("/akce?lokalita=praha-8"), "/akce")).toBe(
-      "/akce?lokalita=praha-8",
-    )
-    // and the old form gets the same checks
-    expect(safeRedirect(encodeURIComponent("//evil.com"), "/akce")).toBe("/akce")
-    expect(safeRedirect(encodeURIComponent("/login"), "/akce")).toBe("/akce")
-  })
 })
 
 describe("`from` roundtrip through the router (#186)", () => {

@@ -8,6 +8,7 @@ import {
 } from '@/modules/event/domain/event';
 import { decodeCursor, EventCursor } from '@/modules/event/domain/event-cursor';
 import { JoinState } from '@/modules/event/domain/participation';
+import { SIMILAR_NEAR_KM } from '@/modules/event/domain/similar-events';
 import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
@@ -36,7 +37,9 @@ import {
 } from './events.service';
 
 // the real NotificationService is built in one test; its mails are never rendered here
-jest.mock('@/core/email/render', () => ({ renderEmail: jest.fn() }));
+jest.mock('@/core/email/render', () => ({
+  renderEmail: jest.fn().mockResolvedValue('<html>mail</html>'),
+}));
 
 const now = new Date('2026-10-23T08:00:00.000Z');
 
@@ -969,6 +972,136 @@ describe('EventsService.createEvent', () => {
     });
   });
 
+  describe('„Dát vědět lidem z minula“ (QA-A062)', () => {
+    const past = (organizerId: string) =>
+      aDetail({
+        id: 'e-old',
+        startsAt: new Date(now.getTime() - 7 * 86_400_000),
+        endsAt: new Date(now.getTime() - 7 * 86_400_000 + 7_200_000),
+        organizer: { id: organizerId, name: 'Petra', nickname: 'Petra' },
+      });
+    const withSource = (
+      repository: MockProxy<EventRepository>,
+      source: ReturnType<typeof aDetail>,
+    ): void => {
+      const created = aDetail({
+        id: 'e-new',
+        organizer: { id: 'u1', name: 'Petra', nickname: 'Petra' },
+      });
+      repository.findEventDetail.mockImplementation((id) =>
+        Promise.resolve(id === 'e-old' ? source : created),
+      );
+      repository.hasNotifiedPast.mockResolvedValue(false);
+      repository.claimPastNotify.mockResolvedValue(true);
+    };
+
+    it('tells who went to the past event, after the new one is written', async () => {
+      const repository = setup().repository;
+      const notifications = mock<NotificationService>();
+      const service = new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      );
+      withSource(repository, past('u1'));
+
+      await service.createEvent(newEvent(), 'u1', now, 'e-old');
+
+      expect(repository.createEvent).toHaveBeenCalled();
+      expect(notifications.notify).toHaveBeenCalledWith({
+        type: 'event-repeated',
+        eventId: 'e-new',
+        fromEventId: 'e-old',
+      });
+    });
+
+    it('lets the past event be used once: a second new event is refused before writing (review #735)', async () => {
+      const repository = setup().repository;
+      const notifications = mock<NotificationService>();
+      const service = new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      );
+      withSource(repository, past('u1'));
+      repository.hasNotifiedPast.mockResolvedValue(true);
+
+      await expect(
+        service.createEvent(newEvent(), 'u1', now, 'e-old'),
+      ).rejects.toThrow(BadRequestException);
+      expect(repository.createEvent).not.toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when another new event claimed the past one first (review #735)', async () => {
+      const repository = setup().repository;
+      const notifications = mock<NotificationService>();
+      const service = new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      );
+      withSource(repository, past('u1'));
+      repository.claimPastNotify.mockResolvedValue(false);
+
+      await service.createEvent(newEvent(), 'u1', now, 'e-old');
+
+      expect(repository.claimPastNotify).toHaveBeenCalledWith('e-old', now);
+      expect(repository.createEvent).toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
+
+    it("refuses someone else's event, and one not over yet, before writing anything", async () => {
+      const repository = setup().repository;
+      const notifications = mock<NotificationService>();
+      const service = new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      );
+      withSource(repository, past('u2'));
+
+      await expect(
+        service.createEvent(newEvent(), 'u1', now, 'e-old'),
+      ).rejects.toMatchObject({ response: { code: 'NOT_ORGANIZER' } });
+
+      withSource(
+        repository,
+        aDetail({
+          id: 'e-old',
+          startsAt: new Date(now.getTime() + 86_400_000),
+          organizer: { id: 'u1', name: 'Petra', nickname: 'Petra' },
+        }),
+      );
+      await expect(
+        service.createEvent(newEvent(), 'u1', now, 'e-old'),
+      ).rejects.toThrow(BadRequestException);
+      expect(repository.createEvent).not.toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
+
+    it('refuses a cancelled event, though its time is over: it never took place', async () => {
+      const repository = setup().repository;
+      const notifications = mock<NotificationService>();
+      const service = new EventsService(
+        repository,
+        notifications,
+        mock<EventPreviewCardService>(),
+      );
+      withSource(repository, {
+        ...past('u1'),
+        status: 'cancelled',
+        cancelReason: 'Prší',
+      });
+
+      await expect(
+        service.createEvent(newEvent(), 'u1', now, 'e-old'),
+      ).rejects.toThrow(BadRequestException);
+      expect(repository.createEvent).not.toHaveBeenCalled();
+      expect(notifications.notify).not.toHaveBeenCalled();
+    });
+  });
+
   it('creates the event with the signed-in user as organizer and returns its detail', async () => {
     const { repository, service } = setup();
     const event = newEvent();
@@ -1598,7 +1731,7 @@ describe('EventsService.updateEvent', () => {
 
     expect(error).toBeInstanceOf(BadRequestException);
     expect(JSON.stringify(error.getResponse())).toContain(
-      'Maximum nejde snížit pod počet přihlášených (2).',
+      'Maximum nejde snížit pod počet přihlášených (2). Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce.',
     );
   });
 
@@ -2978,7 +3111,11 @@ describe('EventsService notifications (#177)', () => {
     const notifications = new NotificationService(
       notificationRepository,
       email,
-      { frontendUrl: 'https://hobbyhub.example' } as Config,
+      {
+        frontendUrl: 'https://hobbyhub.example',
+        backendUrl: 'https://hobbyhub.example',
+        betterAuthSecret: 'test-secret',
+      } as Config,
       mock<PersonNameService>(),
     );
     const service = new EventsService(
@@ -3262,7 +3399,11 @@ describe('EventsService messages to the participants (#176)', () => {
         new NotificationService(
           notificationRepository,
           email,
-          { frontendUrl: 'https://hobbyhub.example' } as Config,
+          {
+            frontendUrl: 'https://hobbyhub.example',
+            backendUrl: 'https://hobbyhub.example',
+            betterAuthSecret: 'test-secret',
+          } as Config,
           mock<PersonNameService>(),
         ),
         mock<EventPreviewCardService>(),
@@ -3935,5 +4076,149 @@ describe('EventsService: saved events (PO-07, #546)', () => {
       ForbiddenException,
     );
     expect(repository.unsaveEvent).toHaveBeenCalledWith('e1', 'u9');
+  });
+});
+
+describe('EventsService „Podobné akce“ (#351)', () => {
+  const setup = (
+    found: PublicEvent[],
+    detail: EventDetail | null = aDetail({ lat: 50.1, lng: 14.4 }),
+  ): { repository: MockProxy<EventRepository>; service: EventsService } => {
+    const repository = mock<EventRepository>();
+    repository.findEventDetail.mockResolvedValue(detail);
+    repository.findParticipationStatus.mockResolvedValue(null);
+    repository.findGroupStanding.mockResolvedValue(null);
+    repository.isAdmin.mockResolvedValue(false);
+    repository.findPublicEvents.mockResolvedValue(found);
+    return {
+      repository,
+      service: new EventsService(
+        repository,
+        mock<NotificationService>(),
+        mock<EventPreviewCardService>(),
+      ),
+    };
+  };
+
+  it('asks for the activity and its whole category near the event, for the viewer', async () => {
+    const { repository, service } = setup([]);
+
+    await service.getSimilarEvents('e1', 'u9', now);
+
+    const filters = {
+      activityIds: ['a-deskove-hry'],
+      categoryIds: ['c-hry'],
+      point: { lat: 50.1, lng: 14.4 },
+      viewerId: 'u9',
+      membersOnlyOfViewer: true,
+    };
+    // first only around the event; with too few of its activity there, the whole category
+    expect(repository.findPublicEvents).toHaveBeenNthCalledWith(1, {
+      filters: { ...filters, radiusKm: SIMILAR_NEAR_KM },
+      now,
+      limit: SCAN_LIMIT,
+    });
+    expect(repository.findPublicEvents).toHaveBeenNthCalledWith(2, {
+      filters: { ...filters, radiusKm: undefined },
+      now,
+      limit: SCAN_LIMIT,
+    });
+  });
+
+  it('enough of the same activity near the event settle it without the whole category', async () => {
+    const near = ['e2', 'e3', 'e4', 'e5'].map((id) => anEvent(id, 0));
+    const { repository, service } = setup(near);
+
+    const similar = await service.getSimilarEvents('e1', 'u9', now);
+
+    expect(similar.map((event) => event.id)).toEqual(['e2', 'e3', 'e4', 'e5']);
+    expect(repository.findPublicEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('without the event itself, the nearest first, at most four, a visitor without a viewer', async () => {
+    const found = [
+      anEvent('e1', 0),
+      anEvent('e2', 0),
+      anEvent('e3', 0),
+      anEvent('e4', 0),
+      anEvent('e5', 0),
+      anEvent('e6', 0),
+    ];
+    const { repository, service } = setup(found);
+
+    const similar = await service.getSimilarEvents('e1', null, now);
+
+    expect(similar.map((event) => event.id)).toEqual(['e2', 'e3', 'e4', 'e5']);
+    expect(repository.findPublicEvents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: expect.objectContaining({ viewerId: undefined }),
+      }),
+    );
+  });
+
+  it('a cancelled event has alternatives too', async () => {
+    const { service } = setup(
+      [anEvent('e2', 0)],
+      aDetail({ status: 'cancelled' }),
+    );
+
+    await expect(
+      service.getSimilarEvents('e1', 'u9', now),
+    ).resolves.toHaveLength(1);
+  });
+
+  it.each<[string, EventDetail | null]>([
+    ['unknown', null],
+    ['deleted', aDetail({ status: 'deleted' })],
+    ['hidden', aDetail({ status: 'hidden' })],
+  ])('a %s event is 404, as its detail', async (_, detail) => {
+    const { repository, service } = setup([], detail);
+
+    await expect(service.getSimilarEvents('e1', 'u9', now)).rejects.toThrow(
+      NotFoundException,
+    );
+    expect(repository.findPublicEvents).not.toHaveBeenCalled();
+  });
+
+  it('the superadmin gets no alternatives to a deactivated event either', async () => {
+    const { repository, service } = setup([], aDetail({ status: 'hidden' }));
+    repository.isAdmin.mockResolvedValue(true);
+
+    await expect(service.getSimilarEvents('e1', 'u9', now)).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('a members-only event tells nothing to who may not open it: 401 a visitor, 403 outside the group', async () => {
+    const { repository, service } = setup(
+      [anEvent('e2', 0)],
+      groupEventDetail({ visibility: 'members' }),
+    );
+
+    await expect(service.getSimilarEvents('e1', null, now)).rejects.toThrow(
+      UnauthorizedException,
+    );
+    await expect(service.getSimilarEvents('e1', 'u9', now)).rejects.toThrow(
+      ForbiddenException,
+    );
+    expect(repository.findPublicEvents).not.toHaveBeenCalled();
+  });
+
+  it('a member of the group and the superadmin get the alternatives of a members-only event', async () => {
+    const { repository, service } = setup(
+      [anEvent('e2', 0)],
+      groupEventDetail({ visibility: 'members' }),
+    );
+    repository.findGroupStanding.mockResolvedValue('member');
+
+    await expect(
+      service.getSimilarEvents('e1', 'u9', now),
+    ).resolves.toHaveLength(1);
+
+    repository.findGroupStanding.mockResolvedValue(null);
+    repository.isAdmin.mockResolvedValue(true);
+    await expect(
+      service.getSimilarEvents('e1', 'u7', now),
+    ).resolves.toHaveLength(1);
   });
 });

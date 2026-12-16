@@ -96,7 +96,12 @@ describe('RatingRepository – participant ratings (#66)', () => {
       ]);
       expect(prisma.participation.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { eventId: 'e1', status: 'approved' },
+          // a deleted account is nobody to rate (QA-A170)
+          where: {
+            eventId: 'e1',
+            status: 'approved',
+            user: { deletedAt: null },
+          },
           orderBy: [
             { approvedAt: { sort: 'asc', nulls: 'last' } },
             { id: 'asc' },

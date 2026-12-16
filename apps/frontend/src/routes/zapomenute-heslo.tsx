@@ -6,7 +6,7 @@ import { ROUTES } from "@/app/routes"
 import { AuthLayout } from "@/components/AuthLayout"
 import { Seo } from "@/components/Seo"
 
-import { ForgotPasswordForm } from "@/features/auth/components/ForgotPasswordForm"
+import { ForgotPasswordForm } from "@/features/auth/components/sign-in/ForgotPasswordForm"
 import { useRequestPasswordReset } from "@/features/auth/hooks/usePasswordReset"
 import { rememberResetFrom } from "@/features/auth/lib/resetReturn"
 

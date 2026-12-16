@@ -1,3 +1,5 @@
+import { PRAGUE_TZ } from "@/lib/time"
+
 import type { GroupType } from "@/features/groups/api/groupSchemas"
 
 /** "1 člen", "3 členové", "5 členů" — approved members only. */
@@ -90,7 +92,7 @@ export const groupBandLine = (group: {
 
 const announcementTimeFormat = new Intl.DateTimeFormat("cs-CZ", {
   // a group meets in Prague, so its announcements are in Prague time wherever the browser is
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   weekday: "short",
   day: "numeric",
   month: "numeric",

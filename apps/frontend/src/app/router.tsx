@@ -8,7 +8,7 @@ import { RootErrorBoundary } from "@/components/Error/RootErrorBoundary"
 import { queryClient } from "@/config/react-query"
 import { routeTree } from "@/routeTree.gen"
 
-import { UpcomingEvents } from "@/features/events/components/UpcomingEvents"
+import { UpcomingEvents } from "@/features/events/components/home/UpcomingEvents"
 
 /**
  * A page of this app like any other, with the header (DESIGN.md › Layout:

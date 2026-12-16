@@ -100,4 +100,23 @@ describe('SMTP sender (#165)', () => {
       });
     },
   );
+
+  it('passes the List-Unsubscribe headers on (QA-A059)', async () => {
+    const sendMail = jest.fn().mockResolvedValue({});
+    jest.mocked(nodemailer.createTransport).mockReturnValue({
+      sendMail,
+    } as unknown as nodemailer.Transporter);
+    const email = new SMTPAdapter({
+      host: 'smtp.example.com',
+      port: 465,
+      secure: true,
+      user: 'sender@example.com',
+      pass: 'test-password',
+    });
+    const headers = { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' };
+
+    await email.sendEmail('r@example.com', 'Akce', '<p>x</p>', { headers });
+
+    expect(sendMail.mock.calls[0]![0].headers).toEqual(headers);
+  });
 });

@@ -6,9 +6,12 @@ import {
   publicEventInclude,
   toPublicEvent,
 } from '@/modules/event/repositories/event.repository';
+import { sharedEventsWhere } from '@/modules/partner/domain/partner-suggestions';
 import {
   FRIEND_UPCOMING_TAKE,
   friendUpcomingEventsWhere,
+  ORGANIZING_TAKE,
+  organizingEventsWhere,
 } from '@/modules/user/domain/friend-events';
 import {
   finishedEventWhere,
@@ -93,6 +96,23 @@ export class UserRepository {
       include: publicEventInclude,
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       take: FRIEND_UPCOMING_TAKE,
+    });
+    return events.map((event) =>
+      toPublicEvent(event, now, this.config.premiumEnabled),
+    );
+  }
+
+  /** „Pořádá“ (QA-A013): the nearest upcoming public events the person organizes. */
+  async organizingEvents(
+    personId: string,
+    viewerId: string | null,
+    now: Date,
+  ): Promise<PublicEvent[]> {
+    const events = await this.prisma.event.findMany({
+      where: organizingEventsWhere(personId, viewerId, now),
+      include: publicEventInclude,
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+      take: ORGANIZING_TAKE,
     });
     return events.map((event) =>
       toPublicEvent(event, now, this.config.premiumEnabled),
@@ -184,6 +204,20 @@ export class UserRepository {
       select: { id: true },
     });
     return report !== null;
+  }
+
+  /**
+   * „Společně na N akcích“ (#608, #555): past events where both had an approved place — the
+   * same rule as a Najdi parťáka card (`sharedEventsWhere`). Only the count leaves here.
+   */
+  async sharedEventsCount(
+    viewerId: string,
+    personId: string,
+    now: Date,
+  ): Promise<number> {
+    return this.prisma.participation.count({
+      where: sharedEventsWhere(viewerId, [personId], now),
+    });
   }
 
   /**

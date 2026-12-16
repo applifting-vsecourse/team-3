@@ -15,7 +15,8 @@ Refs #
 
 ## Screenshots
 
-<!-- If the UI changed: desktop and mobile -->
+<!-- If the UI changed: desktop and mobile. `pnpm screenshots <PR number> <files>` uploads them
+     to the `screenshots` release and prints the Markdown; never commit them to a branch. -->
 
 ## Checklist
 

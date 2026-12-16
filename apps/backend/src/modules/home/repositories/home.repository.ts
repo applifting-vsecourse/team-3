@@ -151,13 +151,25 @@ export class HomeRepository {
         event: { select: { groupId: true, organizerUserId: true } },
       },
     });
+    // one pass into buckets, not a filter of all rows per owner (QA-A451)
+    const byUser = new Map<string, typeof rows>();
+    const byGroup = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const { groupId, organizerUserId } = row.event;
+      const [buckets, key] =
+        groupId === null ? [byUser, organizerUserId] : [byGroup, groupId];
+      const bucket = buckets.get(key);
+      if (bucket) bucket.push(row);
+      else buckets.set(key, [row]);
+    }
     const summaries = new Map<string, RatingSummary>();
     for (const userId of owners.userIds) {
-      const own = rows.filter((row) => row.event.organizerUserId === userId);
+      const own = byUser.get(userId) ?? [];
       summaries.set(`user:${userId}`, organizerRatingSummary(own));
     }
     for (const groupId of owners.groupIds) {
-      summaries.set(`group:${groupId}`, groupRatingSummary(rows, groupId));
+      const own = byGroup.get(groupId) ?? [];
+      summaries.set(`group:${groupId}`, groupRatingSummary(own, groupId));
     }
     return summaries;
   }

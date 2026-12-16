@@ -11,9 +11,9 @@ import { PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
-import { EmptyGroups } from "@/features/groups/components/EmptyGroups"
-import { GroupFilters } from "@/features/groups/components/GroupFilters"
-import { GroupList } from "@/features/groups/components/GroupList"
+import { EmptyGroups } from "@/features/groups/components/list/EmptyGroups"
+import { GroupFilters } from "@/features/groups/components/list/GroupFilters"
+import { GroupList } from "@/features/groups/components/list/GroupList"
 import { useGroups } from "@/features/groups/hooks/useGroups"
 import {
   groupsSearchSchema,
@@ -108,6 +108,8 @@ function GroupsPage() {
             isVisitor={!user}
             onSearchChange={setSearch}
             nearest={nearest}
+            countryCount={country.groups?.length}
+            hasCountryCountFailed={country.error !== undefined}
           />
         }
       />
@@ -141,7 +143,7 @@ function GroupsPage() {
   )
 
   // the floating „Založit skupinu“ must not cover the last card
-  const content = cn(PAGE, "flex-1 gap-6", user && "pb-24")
+  const content = cn(PAGE, "flex-1 gap-6", user && "pb-bottom-nav")
 
   return (
     <>

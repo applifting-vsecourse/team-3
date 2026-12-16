@@ -1,10 +1,9 @@
 import { occupancyCount, takenCount } from "@/lib/occupancy"
-
-const DAY_MS = 24 * 60 * 60 * 1000
+import { DAY_MS, PRAGUE_TZ } from "@/lib/time"
 
 // the Prague calendar day of an instant, as a UTC midnight (so arithmetic ignores time zones)
 const pragueDayParts = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   year: "numeric",
   month: "2-digit",
   day: "2-digit",

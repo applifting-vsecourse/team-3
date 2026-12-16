@@ -16,13 +16,13 @@ import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import { useSession } from "@/features/auth/hooks/useSession"
-import { EventForm } from "@/features/events/components/EventForm"
+import { EventForm } from "@/features/events/components/form/EventForm"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useLeaveEditForm } from "@/features/events/hooks/useLeaveEditForm"
 import { useUpdateEvent } from "@/features/events/hooks/useUpdateEvent"
 import { editFormValues } from "@/features/events/lib/editFormValues"
 import { editRefusal } from "@/features/events/lib/editRefusal"
-import { CatalogState } from "@/features/groups/components/CatalogState"
+import { CatalogState } from "@/features/groups/components/form/CatalogState"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
 
 export const Route = createFileRoute("/_ProtectedPages/akce/$eventId/upravit")({
@@ -131,6 +131,7 @@ function EditEventPage() {
                 initialImageSrc={event.imageKey ? imageUrl(event.imageKey) : null}
                 isSubmitting={updateEvent.isPending}
                 errorMessage={updateEvent.error?.message}
+                imageRefusal={updateEvent.data?.imageError ? updateEvent.data : null}
                 onSubmit={({ activityId: _activity, approvalMode: _approval, ...changes }, image) =>
                   updateEvent.mutate(
                     // a save over someone else's newer change is refused, not undoing it (QA-A266)
@@ -140,10 +141,9 @@ function EditEventPage() {
                         // saved: the next save goes over this version
                         version.renew()
                         if (imageError) {
-                          // the rest is saved; the picked image stays in the form to try again
-                          toast.error(`Změny jsou uložené, obrázek ale ne. ${imageError}`, {
-                            duration: 10_000,
-                          })
+                          // the rest is saved; the picked image stays in the form with why at
+                          // its field (QA-A196)
+                          toast.error("Změny jsou uložené, obrázek ale ne.")
                           return
                         }
                         toast.success("Změny jsou uložené.")

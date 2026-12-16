@@ -11,7 +11,7 @@ import { anEventDetail } from "@/features/events/test/anEvent"
 
 vi.mock("@/features/auth/lib/auth-client", () => ({ authClient: { getSession: vi.fn() } }))
 // the form has its own tests: here only whether it stays on the page
-vi.mock("@/features/events/components/EventForm", () => ({
+vi.mock("@/features/events/components/form/EventForm", () => ({
   EventForm: () => <p>Formulář akce</p>,
 }))
 vi.mock("@/hooks/useCatalog", () => ({

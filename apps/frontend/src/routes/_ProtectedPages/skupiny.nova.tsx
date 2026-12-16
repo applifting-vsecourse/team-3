@@ -11,8 +11,8 @@ import { useConfirmLeave } from "@/hooks/useConfirmLeave"
 import { FORM, PAGE } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
-import { CatalogState } from "@/features/groups/components/CatalogState"
-import { GroupForm } from "@/features/groups/components/GroupForm"
+import { CatalogState } from "@/features/groups/components/form/CatalogState"
+import { GroupForm } from "@/features/groups/components/form/GroupForm"
 import { useCreateGroup } from "@/features/groups/hooks/useGroupMutations"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
 import { newGroupPrefill, newGroupSearchSchema } from "@/features/groups/lib/newGroupSearch"
@@ -56,7 +56,7 @@ function NewGroupPage() {
               catalog={catalog}
               initialValues={newGroupPrefill(search, catalog)}
               submitLabel="Založit skupinu"
-              note="Zakladatel se stane správcem skupiny."
+              note="Skupinu budeš spravovat ty."
               isSubmitting={createGroup.isPending}
               errorMessage={createGroup.error?.message}
               onSubmit={(input, image) =>

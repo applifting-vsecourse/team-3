@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import type { ModerationBadge } from "@/components/StatusBadge/StatusBadge"
 import { occupancyCount } from "@/lib/occupancy"
+import { PRAGUE_TZ } from "@/lib/time"
 
 import type {
   AdminUserDetail,
@@ -67,7 +68,7 @@ export const chipOf = <Chip extends { value: string }>(
 ): Chip => chips.find((chip) => chip.value === stav) ?? chips[0]!
 
 const dateTime = new Intl.DateTimeFormat("cs-CZ", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   weekday: "short",
   day: "numeric",
   month: "numeric",
@@ -75,13 +76,13 @@ const dateTime = new Intl.DateTimeFormat("cs-CZ", {
   minute: "2-digit",
 })
 const date = new Intl.DateTimeFormat("cs-CZ", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   day: "numeric",
   month: "numeric",
   year: "numeric",
 })
 const shortDate = new Intl.DateTimeFormat("cs-CZ", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   day: "numeric",
   month: "numeric",
 })

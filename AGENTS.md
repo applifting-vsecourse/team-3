@@ -32,11 +32,28 @@ It also adds its own `dark:` shades (`dark:bg-input/30`, `dark:aria-invalid:ring
 
 Its focus rings are translucent (`ring-ring/50`, `ring-destructive/20`, `outline-ring/50`): 2.45 : 1 and less, under the 3 : 1 a focus indicator needs. Make them full colour (`ring-ring`, `ring-destructive`, `outline-ring`); `tokens.test.ts` fails on the translucent ones anywhere in `src`.
 
+### Frontend code
+
+ESLint warns, not fails, on two things the code review of 30. 11. counted (#569, #593):
+
+- A function or component over 100 lines (`max-lines-per-function`; tests are exempt). Split it by what it shows or what it decides, into a named component or a pure function in `lib/`, and test the pure part. New code adds no such warning; an old one is split when you change that file anyway, not as a drive-by in files you don't touch, which only makes merge conflicts for open PRs.
+- More than one component in a file (`react/no-multi-comp`). One component per file; a second one gets its own file as soon as it grows or something else uses it.
+
+A screen belongs to its route. The route file in `src/routes/` holds the page and builds it from a feature's components, hooks and `lib/`, as `routes/skupiny.index.tsx` does; no `*Page.tsx` goes into `src/features/`. A page with its own test, or a frame several routes share, lives next to its route in a folder whose name starts with `-` (`routes/_ProtectedPages/-profil/ProfilePage.tsx`, `-sprava/AdminPage.tsx`): the router skips such folders, and a route file exports only `Route`, so a test would have nothing to import.
+
+A feature's `components/` is split into folders by screen, as in `events` (`card`, `list`, `detail`, `management`, `form`, `rating`, `home`, `my`), `groups` and `auth`. A new component goes into the folder of the screen that shows it; one that several screens use goes where its closest relatives are (a card into `card`). Split a flat folder the same way once it gets hard to find things in, in a PR of its own, because moves conflict with every open PR. Only siblings import each other as `./X`; everything else goes through `@/`.
+
+A comment says **why**, never what the spec says. Don't copy a Figma frame, an issue or a review number into a comment to explain the code: the PR and `git blame` already hold them, and the comment is wrong the day the spec changes. Keep a comment when the code can't show its reason: a constraint from outside (a browser quirk, an API limit), a bug the obvious version has, a rule whose source is [`DESIGN.md`](DESIGN.md) or an architecture decision record. An existing comment that only points to a frame or an issue goes when you change the line next to it.
+
 ### The app is already running
 
 Assume the dev servers are up. If something is listening on the app's ports, that is this application: use it. Don't start a second instance, don't restart it, don't run `pnpm dev`.
 
 Don't reach for the browser to check your own work. Tests and type-checks are the evidence; open the running app when asked to, not on your own initiative.
+
+### Screenshots in a PR
+
+Screenshots go to the `screenshots` release, never into a branch or a commit: every `git clone` downloads all branches, release assets it does not. The command needs the PR's number, so open the PR first (a draft is fine), then run `pnpm screenshots <PR number> <files>` and paste what it prints into the description. It converts the pictures to WebP and uploads them as `pr-<number>--<name>.webp`. A name already in the release is refused: a new version of a picture (after a fix, before and after) gets a new name, so older comments keep showing what they showed; `--replace` changes the picture everywhere it is linked.
 
 ### One change, one PR
 
@@ -47,6 +64,10 @@ Before deciding something doesn't exist yet (a route, a component, another issue
 ### Parallel agents
 
 Several agents may work at once. If a branch or the main checkout is in use by another agent, work in your own git worktree (`git worktree add ../team-3-<task> <branch>`). Never check out, stash, rebase or edit files in a tree someone else is using, not even for a review: read through `git show` and `git diff` against fetched refs instead.
+
+### Architecture decisions
+
+Why the code is done the way it is, in the whole application, is in [`docs/adr/`](docs/adr/README.md): the row locks of an event and a group, how notifications are delivered, what deleting an account does. Read the one that fits before you change that area, and add a record there when you decide between two approaches the next person would expect the other way, or when a fix to a race, to security or to personal data changes the rule for every later change.
 
 ### Issues: check against the sources
 

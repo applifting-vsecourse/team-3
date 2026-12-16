@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router"
-import { act, render, screen, within } from "@testing-library/react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { Map as LeafletMap } from "leaflet"
+import { Map as LeafletMap, type LatLngBounds } from "leaflet"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { router } from "@/app/router"
@@ -356,6 +356,12 @@ describe("/akce: the band's line names the range the list covers", () => {
       "Nadcházející akce v lokalitě Praha a okolí do 10 km.",
     ],
     ["/akce?lokalita=praha&okoli=%2250%22", "Nadcházející akce v lokalitě Praha a okolí do 50 km."],
+    // QA-A155: the order the cards are really in
+    ["/akce?lokalita=praha&termin=probehle", "Proběhlé akce v lokalitě Praha, od nejnovější."],
+    [
+      "/akce?lokalita=praha&okoli=%2210%22&termin=probehle",
+      "Proběhlé akce v lokalitě Praha a okolí do 10 km, nejbližší první.",
+    ],
     // #327: all of Czechia from the locality, nearest first only when ordered so
     [
       "/akce?lokalita=praha&okoli=vse",
@@ -485,6 +491,53 @@ describe("/akce: „Hledat v této oblasti“ after the map is moved", () => {
     const button = await renderAndMoveMap()
 
     expect(button.style.top).toBe("")
+  })
+})
+
+// QA-A280: the map fits to the search. While a changed filter loads, the list keeps the previous
+// events on screen; the map fitted to those under the new key and stayed on Praha 8 with Brno
+// in the list.
+describe("/akce: the map after a filter change", () => {
+  const praha8 = {
+    id: "l-p8",
+    slug: "praha-8",
+    name: "Praha 8",
+    parentId: null,
+    lat: 50.1,
+    lng: 14.45,
+  }
+  const brno = { id: "l-brno", slug: "brno", name: "Brno", parentId: null, lat: 49.19, lng: 16.6 }
+
+  it("fits to the new locality's events once they are there", async () => {
+    const fitBounds = vi.spyOn(LeafletMap.prototype, "fitBounds")
+    const app = await renderEvents("/akce?lokalita=praha-8", [], {
+      localities: [praha8, brno],
+      // the list per locality; the nearest under it (asked by a point) add nothing
+      respond: (href) => {
+        const localityId = new URL(href).searchParams.get("localityId")
+        if (localityId === praha8.id) {
+          return [anEvent({ id: "p1", title: "Deskovky v Karlíně", lat: 50.1, lng: 14.45 })]
+        }
+        if (localityId === brno.id) {
+          return [anEvent({ id: "b1", title: "Běh v Lužánkách", lat: 49.21, lng: 16.6 })]
+        }
+        return []
+      },
+    })
+    expect(
+      (await screen.findAllByRole("link", { name: "Deskovky v Karlíně" })).length,
+    ).toBeGreaterThan(0)
+
+    await act(() => app.navigate({ href: "/akce?lokalita=brno" }))
+
+    expect(
+      (await screen.findAllByRole("link", { name: "Běh v Lužánkách" })).length,
+    ).toBeGreaterThan(0)
+    await waitFor(() => {
+      const lastFit = fitBounds.mock.calls.at(-1)?.[0] as LatLngBounds
+      expect(lastFit.contains([49.21, 16.6])).toBe(true)
+      expect(lastFit.contains([50.1, 14.45])).toBe(false)
+    })
   })
 })
 

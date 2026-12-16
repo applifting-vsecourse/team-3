@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 
+import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { PAGE } from "@/lib/pageLayout"
@@ -8,7 +9,6 @@ import { PAGE } from "@/lib/pageLayout"
 import { isSuperadmin } from "@/features/admin/api/adminApi"
 import { adminOpenReportsQueryOptions } from "@/features/admin/api/directoryApi"
 import { reportQueueQueryOptions } from "@/features/admin/api/reportQueueApi"
-import { AdminPage } from "@/features/admin/components/AdminPage"
 import { ReportQueue } from "@/features/admin/components/ReportQueue"
 import {
   bandLine,
@@ -18,6 +18,7 @@ import {
 } from "@/features/admin/lib/reportQueue"
 import { useSession } from "@/features/auth/hooks/useSession"
 
+import { AdminPage } from "./-sprava/AdminPage"
 import { DismissSelectedDecision, ReportDecisions } from "./-sprava/ReportDecisions"
 
 export const Route = createFileRoute("/_ProtectedPages/sprava")({
@@ -49,7 +50,17 @@ function AdminRoute() {
             hasCornerMotif={false}
           />
           <div className={PAGE}>
-            <p className="text-muted-foreground">Sem má přístup jen správce HobbyHubu.</p>
+            {/* with a next step (DESIGN.md › Copy, QA-A121) */}
+            <p className="text-muted-foreground">
+              Sem má přístup jen správce HobbyHubu.{" "}
+              <Link
+                to={ROUTES.events}
+                className="text-foreground underline underline-offset-4"
+              >
+                Pokračuj na akce
+              </Link>
+              .
+            </p>
           </div>
         </>
       )}
@@ -66,8 +77,7 @@ function AdminReportsPage({ viewerId, search }: { viewerId: string; search: Repo
       tab="nahlaseni"
       description={
         search.stav === "historie"
-          ? // Figma S-01hd
-            "Každý zásah: kdo, kdy, proč a jestli platí."
+          ? "Každý zásah: kdo, kdy, proč a jestli platí."
           : queue.data
             ? bandLine(queue.data.open, new Date())
             : "Co lidé nahlásili."

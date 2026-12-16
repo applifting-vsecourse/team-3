@@ -75,6 +75,9 @@ export const matchesCapacity = (
 ): boolean =>
   filter === 'missing' ? capacity.missingToMin > 0 : !capacity.isFull;
 
+const MAX_FLOOR_NEXT_STEP =
+  'Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce.';
+
 /**
  * Whether the limits may change to `changes` (B-028): max not below min, and
  * the maximum never below the people who already have a place – approved and
@@ -113,9 +116,10 @@ export const capacityChangeProblem = (
     if (offAppCount > current.offAppCount && max >= current.approvedCount) {
       return offAppOverflowProblem(max - current.approvedCount);
     }
+    // and what to do instead, the organizer stays in the form (QA-A269)
     return offAppCount === 0
-      ? `Maximum nejde snížit pod počet přihlášených (${taken}).`
-      : `Maximum nejde snížit pod počet lidí, kteří jdou (${taken}: ${current.approvedCount} z aplikace a ${offAppCount} mimo ni).`;
+      ? `Maximum nejde snížit pod počet přihlášených (${taken}). ${MAX_FLOOR_NEXT_STEP}`
+      : `Maximum nejde snížit pod počet lidí, kteří jdou (${taken}: ${current.approvedCount} z aplikace a ${offAppCount} mimo ni). ${MAX_FLOOR_NEXT_STEP}`;
   }
   return null;
 };

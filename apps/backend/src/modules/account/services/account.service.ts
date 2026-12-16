@@ -11,7 +11,10 @@ import {
   toAccountExport,
   type AccountExport,
 } from '@/modules/account/domain/account-export';
-import { AccountRepository } from '@/modules/account/repositories/account.repository';
+import {
+  AccountRepository,
+  GroupsRunAloneError,
+} from '@/modules/account/repositories/account.repository';
 import { EventsService } from '@/modules/event/services/events.service';
 import { GroupsService } from '@/modules/group/services/groups.service';
 import { NotificationService } from '@/modules/notification/services/notification.service';
@@ -100,6 +103,11 @@ export class AccountService {
     private readonly personNames: PersonNameService,
   ) {}
 
+  /** The 18+ confirmation after sign-up (the time is the server's, never the client's). */
+  confirmAge(userId: string, now = new Date()): Promise<void> {
+    return this.repository.confirmAge(userId, now);
+  }
+
   /** What the deletion dialog says will happen, before anything does. */
   async summary(
     userId: string,
@@ -149,6 +157,7 @@ export class AccountService {
    *    transaction (AccountRepository.deleteAccount);
    * 4. organizers of events they had a place at hear they left, and the
    *    waitlists of those events hear a place is free.
+   * Why this order: docs/adr/0004-smazani-uctu.md.
    */
   async delete(
     userId: string,
@@ -191,7 +200,7 @@ export class AccountService {
       ORGANIZER_DELETED_CANCEL_REASON,
       now,
     );
-    const freed = await this.repository.deleteAccount(userId, now);
+    const freed = await this.deleteWhileGroupsAreCovered(userId, now);
     // deleted meanwhile, e.g. in another tab: the session is gone either way
     if (freed === null) throw new UnauthorizedException();
     for (const eventId of freed) {
@@ -215,6 +224,29 @@ export class AccountService {
       this.logger.warn(
         `${notification.type} for event ${eventId} not scheduled: ${error instanceof Error ? error.name : 'unknown error'}`,
       );
+    }
+  }
+
+  /**
+   * `deleteAccount`, and when it finds the account is the last admin of a group after all — the
+   * other admin got out between the check above and its locks (#594, BE-1) — the group is
+   * deactivated as above and the deletion goes once more. At most two retries (three tries in
+   * all): it cannot loop on and on, and the last answer is the final one.
+   */
+  private async deleteWhileGroupsAreCovered(
+    userId: string,
+    now: Date,
+  ): Promise<string[] | null> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.repository.deleteAccount(userId, now);
+      } catch (error) {
+        if (!(error instanceof GroupsRunAloneError) || attempt >= 2)
+          throw error;
+        for (const groupId of error.groupIds) {
+          await this.groups.deactivateAndNotify(groupId, now, userId);
+        }
+      }
     }
   }
 }

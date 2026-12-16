@@ -1,7 +1,7 @@
+import { DAY_MS, PRAGUE_TZ } from "@/lib/time"
+
 import type { AdminStats } from "@/features/admin/api/statsApi"
 import { countLabel } from "@/features/admin/lib/directory"
-
-const DAY_MS = 24 * 60 * 60 * 1000
 
 /** „1,4 dne“, „3 dny“, „5 dní“ (Figma S-03); under a day in hours, „bez dat“ without any. */
 export function resolutionLabel(averageHours: number | null): string {
@@ -79,7 +79,7 @@ export const percentOf = (part: number, total: number): number | null =>
 const pragueDayMonth = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "numeric",
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
 })
 
 /** „13.10.“ under a week's bar (Figma S-03): its Monday, in Prague. */

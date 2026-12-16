@@ -126,6 +126,27 @@ export class PublicUserResponseDto
       'Kam jde (#307), for a friend only: at most 3 nearest events that are not over, where the person has an approved place or which they organize, only public ones and members-only ones of a group the viewer is a member of. Null for anyone who is not a friend.',
   })
   upcomingEvents!: PublicEventResponseDto[] | null;
+  @ApiProperty({
+    type: [PublicEventResponseDto],
+    description:
+      'Pořádá (QA-A013), for everyone: at most 3 nearest upcoming public events the person organizes; never members-only or link-only, nor of a group that blocked the viewer.',
+  })
+  organizingEvents!: PublicEventResponseDto[];
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Společní přátelé (#608): how many of the viewer’s friends are also friends of the person, only from 2 (a count of 1 would name them), never who. Null for a visitor, on one’s own profile and below 2.',
+  })
+  mutualFriendsCount!: number | null;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'Společně na N akcích (#608): past published events (of any visibility) where both had an approved place; never which. Null for a visitor, on one’s own profile and when there is none.',
+  })
+  sharedEventsCount!: number | null;
 
   static fromView({ close, ...view }: PublicUserView): PublicUserResponseDto {
     return {
@@ -135,6 +156,9 @@ export class PublicUserResponseDto
         view.upcomingEvents?.map((event) =>
           PublicEventResponseDto.fromDomain(event, close),
         ) ?? null,
+      organizingEvents: view.organizingEvents.map((event) =>
+        PublicEventResponseDto.fromDomain(event, close),
+      ),
     };
   }
 }

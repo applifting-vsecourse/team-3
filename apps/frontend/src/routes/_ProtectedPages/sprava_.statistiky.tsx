@@ -7,9 +7,10 @@ import { PAGE } from "@/lib/pageLayout"
 
 import { isSuperadmin } from "@/features/admin/api/adminApi"
 import { adminOpenReportsQueryOptions } from "@/features/admin/api/directoryApi"
-import { AdminPage } from "@/features/admin/components/AdminPage"
 import { StatsView } from "@/features/admin/components/StatsView"
 import { useSession } from "@/features/auth/hooks/useSession"
+
+import { AdminPage } from "./-sprava/AdminPage"
 
 export const Route = createFileRoute("/_ProtectedPages/sprava_/statistiky")({
   component: AdminStatsRoute,

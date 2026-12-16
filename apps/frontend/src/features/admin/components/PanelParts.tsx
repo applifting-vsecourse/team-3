@@ -6,6 +6,7 @@ import { ROUTES } from "@/app/routes"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { PRAGUE_TZ } from "@/lib/time"
 
 import type { HistoryEntry, ReportQuote } from "@/features/admin/api/directoryApi"
 import {
@@ -16,7 +17,7 @@ import {
 import { reasonLabel } from "@/features/admin/lib/reportQueue"
 
 const historyTime = new Intl.DateTimeFormat("cs-CZ", {
-  timeZone: "Europe/Prague",
+  timeZone: PRAGUE_TZ,
   day: "numeric",
   month: "numeric",
   hour: "numeric",

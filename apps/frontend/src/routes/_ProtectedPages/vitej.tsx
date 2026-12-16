@@ -4,6 +4,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { z } from "zod"
 
 import { ROUTES } from "@/app/routes"
+import { Seo } from "@/components/Seo"
 import { authKeys } from "@/lib/auth-keys"
 import { defaultLocalityQueryOptions } from "@/lib/catalog/defaultLocality"
 import { forgetLocality } from "@/lib/catalog/rememberedLocality"
@@ -16,7 +17,7 @@ import {
 import { useSession } from "@/features/auth/hooks/useSession"
 import { safeRedirect } from "@/features/auth/lib/redirect"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
-import { OnboardingEventPreview } from "@/features/events/components/OnboardingEventPreview"
+import { OnboardingEventPreview } from "@/features/events/components/home/OnboardingEventPreview"
 import { useOnboardingInvite } from "@/features/invites/hooks/useOnboardingInvite"
 import { OnboardingBioSuggestion } from "@/features/onboarding/components/OnboardingBioSuggestion"
 import {
@@ -101,6 +102,8 @@ function OnboardingPage() {
 
   return (
     <>
+      {/* its own title, so a screen reader hears where it landed after signing up (QA-A190) */}
+      <Seo title="Vítej" />
       <OnboardingWizard
         key={viewerId}
         viewerId={viewerId}

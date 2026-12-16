@@ -1,0 +1,137 @@
+import { useId, useRef, type ReactNode } from "react"
+
+import type { Partner, PartnerRadius } from "@/features/partners/api/partnersSchemas"
+import { DeckBody } from "@/features/partners/components/PartnerDeck/DeckBody"
+import { DeckCards } from "@/features/partners/components/PartnerDeck/DeckCards"
+import { DeckControls } from "@/features/partners/components/PartnerDeck/DeckControls"
+import { PartnerMatch } from "@/features/partners/components/PartnerMatch"
+import { PartnersHidden, PartnersSetup } from "@/features/partners/components/PartnersEmpty"
+import { useDeckKeys } from "@/features/partners/hooks/useDeckKeys"
+import { useShowMe } from "@/features/partners/hooks/usePartnerActions"
+import { usePartnerDeck } from "@/features/partners/hooks/usePartnerDeck"
+import type { Stamps } from "@/features/partners/lib/deckMotion"
+
+import "@/features/partners/components/partners-motion.css"
+
+type PartnerDeckProps = {
+  viewerId: string
+  viewerName: string
+  radiusKm: PartnerRadius
+  /** „Hledat do 25 km“: the page puts the wider radius in the URL. */
+  onWiden: (radius: PartnerRadius) => void
+  /** After „Přidat“: the route refreshes what the friends feature shows. */
+  onFriendsChanged?: () => Promise<unknown>
+  /** After „Ukázat mě“: the route refreshes the profile, which another feature shows. */
+  onVisibilityChanged?: () => Promise<unknown>
+  /** A match, for the page's „Nové shody“. */
+  onMatch?: (partner: Partner) => void
+  /** At today's limit on Free: the HobbyHub Plus dialog's trigger, from the route. */
+  plusUpsell?: ReactNode
+}
+
+/**
+ * The deck of Najdi parťáka. The buttons „Teď ne“ · „Vrátit“ · „Přidat“ are the main controls;
+ * the swipe and the arrow keys are shortcuts doing the same (WCAG 2.5.1, 2.5.7, 2.1.1). Each
+ * action is sent at once and the card flies off without waiting; a failure brings it back with a
+ * toast. Focus stays on the button pressed and a live region says what happened and who is next
+ * (WCAG 4.1.3).
+ */
+export function PartnerDeck(props: PartnerDeckProps) {
+  const headingId = useId()
+  const nameId = useId()
+  const showMe = useShowMe(props.onVisibilityChanged)
+  const emptyHeadingRef = useRef<HTMLHeadingElement>(null)
+  const topRef = useRef<HTMLDivElement>(null)
+  const nextRef = useRef<HTMLDivElement>(null)
+  const stampsRef = useRef<Stamps>({ request: null, skip: null })
+  const skipButtonRef = useRef<HTMLButtonElement>(null)
+  const requestButtonRef = useRef<HTMLButtonElement>(null)
+  const deck = usePartnerDeck(props, {
+    emptyHeadingRef,
+    topRef,
+    nextRef,
+    stampsRef,
+    skipButtonRef,
+    requestButtonRef,
+  })
+  const attachKeys = useDeckKeys(deck.onKeyDown)
+  const { firstPage, current } = deck
+
+  if (firstPage && firstPage.missing.length > 0) {
+    return <PartnersSetup missing={firstPage.missing} />
+  }
+  if (firstPage?.hidden) {
+    return (
+      <PartnersHidden
+        isPending={showMe.isPending}
+        error={showMe.error?.message}
+        onShow={() => showMe.mutate()}
+      />
+    )
+  }
+
+  return (
+    <section
+      aria-labelledby={headingId}
+      ref={attachKeys}
+      aria-roledescription="balíček karet"
+      className="flex w-full max-w-100 flex-col gap-4"
+    >
+      <h2
+        id={headingId}
+        className="sr-only"
+      >
+        Lidé z okolí
+      </h2>
+      <p
+        role="status"
+        className="sr-only"
+      >
+        {deck.message}
+      </p>
+      <DeckBody
+        status={deck.status}
+        onRetry={() => void deck.query.refetch()}
+        emptyHeadingRef={emptyHeadingRef}
+        radiusKm={props.radiusKm}
+        onWiden={props.onWiden}
+      >
+        <DeckCards
+          cards={deck.queue.slice(0, 2)}
+          nameId={nameId}
+          topRef={topRef}
+          nextRef={nextRef}
+          stampsRef={stampsRef}
+          drag={deck.drag}
+          leaving={deck.leaving}
+          onLeft={deck.clearLeaving}
+        />
+      </DeckBody>
+      {/* the row stays while loading and after the last card: „Vrátit“ can still bring one back */}
+      {deck.status === "failed" ? null : (
+        <DeckControls
+          hasCard={Boolean(current)}
+          canRequest={deck.canRequest}
+          canUndo={Boolean(deck.state.undoable)}
+          left={deck.request.left}
+          limit={firstPage?.limit}
+          limitId={`${headingId}-limit`}
+          plusUpsell={props.plusUpsell}
+          skipButtonRef={skipButtonRef}
+          requestButtonRef={requestButtonRef}
+          onSkip={deck.sendSkip}
+          onUndo={deck.undo}
+          onRequest={deck.sendRequest}
+        />
+      )}
+      {deck.request.match ? (
+        <PartnerMatch
+          partner={deck.request.match}
+          viewerName={props.viewerName}
+          onClose={deck.request.closeMatch}
+          onRestoreFocus={deck.restoreFocusAfterMatch}
+        />
+      ) : null}
+    </section>
+  )
+}

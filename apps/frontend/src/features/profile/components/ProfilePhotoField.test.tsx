@@ -18,11 +18,13 @@ function PhotoFixture({
   error,
   isDisabled,
   notify,
+  onPreparingChange,
 }: {
   photoKey?: string
   error?: string
   isDisabled?: boolean
   notify?: (value?: PhotoChange) => void
+  onPreparingChange?: (isPreparing: boolean) => void
 }) {
   const [value, setValue] = useState<PhotoChange>()
   return (
@@ -36,6 +38,7 @@ function PhotoFixture({
         notify?.(change)
         setValue(change)
       }}
+      onPreparingChange={onPreparingChange}
     />
   )
 }
@@ -82,7 +85,28 @@ describe("profile photo field (#64)", () => {
     expect(view.getGroup().getByText("JN")).toBeVisible()
     expect(
       view.getGroup().getByRole("button", { name: "Nahrát fotku" }),
-    ).toHaveAccessibleDescription(/JPEG, PNG nebo WebP do 5 MB.*Kdo fotku uvidí/i)
+    ).toHaveAccessibleDescription(/JPEG, PNG nebo WebP, velkou fotku zmenšíme.*Kdo fotku uvidí/i)
+  })
+
+  it("while a picked photo is made ready, the button says so and saving waits (review #704)", async () => {
+    let decode!: (bitmap: ImageBitmap) => void
+    vi.stubGlobal(
+      "createImageBitmap",
+      vi.fn(() => new Promise<ImageBitmap>((resolve) => (decode = resolve))),
+    )
+    const onPreparingChange = vi.fn<(isPreparing: boolean) => void>()
+    const view = renderPhoto({ onPreparingChange })
+
+    await view.upload(first)
+
+    expect(view.getGroup().getByRole("button", { name: "Připravujeme fotku…" })).toBeDisabled()
+    expect(onPreparingChange).toHaveBeenLastCalledWith(true)
+
+    // small enough: it goes as it is
+    decode({ width: 800, height: 600, close: vi.fn() })
+    await waitFor(() => expect(view.getPreview()).toHaveAttribute("src", "blob://portrait-1"))
+    expect(view.getGroup().getByRole("button", { name: "Vyměnit fotku" })).toBeEnabled()
+    expect(onPreparingChange).toHaveBeenLastCalledWith(false)
   })
 
   it("shows the uploaded photo from the image module and falls back if it stops loading", () => {

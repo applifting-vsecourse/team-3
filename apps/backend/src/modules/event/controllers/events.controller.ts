@@ -11,11 +11,6 @@ import type {
   EventMessages,
 } from '@/modules/event/domain/event-message';
 import { EventsService } from '@/modules/event/services/events.service';
-import {
-  ImageUpload,
-  uploadedBytes,
-  type UploadedImageFile,
-} from '@/modules/image/controllers/image-upload';
 import { peopleIds } from '@/modules/person/domain/person-name';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { OptionalUser } from '@/shared/auth/decorators/optional-user.decorator';
@@ -25,6 +20,11 @@ import { AuthenticatedUserGuard } from '@/shared/auth/guards/authenticated-user.
 import { OptionalUserGuard } from '@/shared/auth/guards/optional-user.guard';
 import { VerifiedUserGuard } from '@/shared/auth/guards/verified-user.guard';
 import { Config } from '@/shared/config/config.service';
+import {
+  ImageUpload,
+  uploadedBytes,
+  type UploadedImageFile,
+} from '@/shared/image/image-upload';
 import {
   CreateThrottlerGuard,
   PublicReadThrottlerGuard,
@@ -228,6 +228,8 @@ export class EventsController {
         whatToBring: body.whatToBring || null,
       },
       user.id,
+      new Date(),
+      body.notifyPastOf,
     );
     // the founder is the viewer: their own full name, nobody else's is in it yet
     return CreatedEventResponseDto.fromCreated(
@@ -255,6 +257,47 @@ export class EventsController {
   @ApiResponse({ status: 429, description: 'Too many requests from one IP' })
   preview(@Param('id') id: string): Promise<string> {
     return this.eventsService.getLinkPreview(id, this.config.frontendUrl);
+  }
+
+  @Get(':id/similar')
+  @UseGuards(OptionalUserGuard, PublicReadThrottlerGuard)
+  @ApiOperation({
+    summary:
+      'Podobné akce under the detail (#351): up to 4 upcoming events of the same activity, then of the same category, nearest to this event first',
+    description:
+      'The same cards as the list. Public events, and for a signed-in caller also the members-only events of their groups (active membership or their own event) and none of a group that blocked them (#63). No cancelled or past events. The event itself is never in it; an empty array when there is nothing similar.',
+  })
+  @ApiResponse({ status: 200, type: [PublicEventResponseDto] })
+  @ApiResponse({
+    status: 401,
+    description:
+      'UNAUTHENTICATED: a members-only event and no session, as its detail',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'MEMBERS_ONLY: a members-only event outside its group, as its detail',
+  })
+  @ApiResponse({ status: 404, description: 'Unknown, hidden or deleted event' })
+  async similar(
+    @Param('id') id: string,
+    @OptionalUser() viewer: Identity | null,
+  ): Promise<PublicEventResponseDto[]> {
+    const events = await this.eventsService.getSimilarEvents(
+      id,
+      viewer?.id ?? null,
+    );
+    const withRoles = await this.eventsService.withViewerRoles(
+      events,
+      viewer?.id ?? null,
+    );
+    const close = await this.personNames.closeTo(
+      viewer?.id ?? null,
+      peopleIds(withRoles.map((event) => event.organizer)),
+    );
+    return withRoles.map((event) =>
+      PublicEventResponseDto.fromDomain(event, close),
+    );
   }
 
   @Get(':id/preview-image')

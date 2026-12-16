@@ -33,8 +33,8 @@ const { formStub } = vi.hoisted(() => ({
     </>
   ),
 }))
-vi.mock("@/features/events/components/EventForm", () => ({ EventForm: formStub }))
-vi.mock("@/features/groups/components/GroupForm", () => ({ GroupForm: formStub }))
+vi.mock("@/features/events/components/form/EventForm", () => ({ EventForm: formStub }))
+vi.mock("@/features/groups/components/form/GroupForm", () => ({ GroupForm: formStub }))
 vi.mock("@/hooks/useCatalog", () => ({
   useCatalog: () => ({ catalog: { categories: [], localities: [] }, queries: [] }),
 }))

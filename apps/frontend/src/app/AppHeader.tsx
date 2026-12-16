@@ -5,7 +5,7 @@ import { Header } from "@/components/Header/Header"
 
 import { isSuperadmin } from "@/features/admin/api/adminApi"
 import { adminOpenReportsQueryOptions } from "@/features/admin/api/directoryApi"
-import { HeaderMenu } from "@/features/auth/components/HeaderMenu"
+import { HeaderMenu } from "@/features/auth/components/account/HeaderMenu"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { NotificationBell } from "@/features/notifications/components/NotificationBell"
 
