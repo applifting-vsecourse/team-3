@@ -60,14 +60,12 @@ Aby šlo spočítat i akce zrušené kvůli lidem, přibude při zrušení akce 
 
 ## Backlog mimo sprint [stav 16. 12. 2026]
 
-Otevřené issues v Product Backlogu, které nejsou v žádném sprintu.
+Otevřené issues v Product Backlogu, které nejsou v žádném sprintu. Hotové jsme 16. 12. zavřeli: #62 (další správci a obrázek skupiny), #75 (jeden účet pro účast i pořádání), #270 (fotky aktivit jsou vygenerované AI, licence řešit nepotřebujeme) a #364 (upozornění na hodnocení řeší #432). Tady zůstává, co ještě není dořešené.
 
 ### S prioritou MVP
 
 | Issue                                                                     | Co už je                                                                                                                | Co zbývá                                                                                                                         |
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| #62 Další správci a obrázek skupiny                                       | Jmenování dalšího správce, obrázek skupiny (#77), předání správcovství (#509)                                           | Asi nic: ověřit kritérium „poslední správce se role nevzdá“ (#749) a issue zavřít                                                |
-| #75 Jeden účet pro účast i pořádání                                       | Funguje tak: organizátor je role, ne zvláštní účet                                                                      | Nic, issue zavřít                                                                                                                |
 | #94 Bezpečnost a ochrana osobních údajů                                   | Bezpečnostní audit (#172), smazání účtu a export dat (#64), stránka s podmínkami (`/podminky`)                          | Kritéria nejsou doplněná. Ověřit souhlas se zpracováním údajů a informaci o cookies, pak doplnit kritéria, nebo zavřít           |
 | #98 Profil skupiny s historií akcí                                        | Stránka skupiny ukazuje nadcházející i proběhlé akce skupiny                                                            | Hodnocení skupiny: průměr zatím není (B-060)                                                                                     |
 | #100 Správci a organizátoři ve skupině                                    | Víc správců se stejnými právy (#62)                                                                                     | Role organizátora: akci skupiny dnes založí jen správce (`NOT_GROUP_ADMIN`)                                                      |
@@ -75,7 +73,6 @@ Otevřené issues v Product Backlogu, které nejsou v žádném sprintu.
 
 ### Ostatní
 
-- **Fotky aktivit (#270):** všechny fotky jsou vygenerované AI (v Claude a ve Figma AI) a README knihovny u každé uvádí původ, takže licenci cizích fotek řešit nepotřebujeme. Issue jde zavřít.
-- **Asi už hotové jinde:** upozornění na obdržené hodnocení (#364) řeší #432, obrázek akce ke sdílení (#102) řeší sdílení jako ve Stravě (#511). Obě issues jde zavřít.
+- **Obrázek akce ke sdílení (#102):** řeší ho sdílení jako ve Stravě (#511). Zavřít, až se #511 dokončí.
 - **Nápady na features navíc:** opakovaná akce (#76) a docházka (#68, #82, #325) jsou v tabulce nápadů výše. #325 má na boardu stav Sprint Backlog, ale žádný sprint.
 - **Další nápady s prioritou „nice to have“:** doporučení podle navštívených akcí (#72), aktuální poloha zařízení (#73), upozornění na nové akce v okolí (#74), odkaz na externí vstupenky (#78), soukromé zprávy (#85), akce z vnějších zdrojů (#87–#92), prémium bez reklam (#93), Google Kalendář (#96), kalendářní pohled (#97), kurátorované seznamy (#99), zastřešující oddíl (#101), přání opakování akce (#103), reklamní plocha (#105), gamifikace (#106), blokace účastníka organizátorem (#360).
