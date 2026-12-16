@@ -1,34 +1,43 @@
 # HobbyHub – scope sprintu 6
 
-**Zapsáno:** 8. 12. 2026 · **Sprint 6:** od 8. 12. 2026, poslední sprint
+**Zapsáno:** 8. 12. 2026, priority upravené 16. 12. 2026 · **Sprint 6:** od 8. 12. 2026, poslední sprint
 
 ## Scope sprintu 6
 
-1. **Produktové zamyšlení: monetizace.** Navrhnout, jak by monetizace dávala smysl, a schválit to s PO. Směr a feature „Jak se akce plní“ níže PO schválil 10. 12. 2026 v Teams.
-2. **Doladění aplikace: code review.**
-   - bezpečnost kódu (#172, #593, #594)
-   - zranitelné knihovny a aktualizace knihoven (#172, #396)
-   - shrnutí PR
-   - smoke test (#50, #467)
-   - monitoring, logy a zálohy (#51), přesunuté ze sprintu 5
-3. **Další features: každý navrhne jednu, kterou si chce vyzkoušet.** Vybírá z nápadů níže.
+Body jsou seřazené podle priority.
+
+1. **Dodělat a vymazlit, co máme.** Dodělat nedodělané features, opravit bugy a nepřesnosti a aplikaci vylepšit. Issues přesunuté ze sprintu 5 jsou na boardu v iteraci Sprint 6.
+2. **Monetizace.** Ucelit ji a zamyslet se, kde by ještě dávala smysl. Průběžně ji schvalujeme s PO. Směr a feature „Jak se akce plní“ níže PO schválil 10. 12. 2026 v Teams.
+3. **Doladění aplikace: code review.** Na stejné úrovni jako monetizace.
+   - **Naše vlastní code review:**
+     - bezpečnost kódu (#172, #593, #594)
+     - zranitelné knihovny a aktualizace knihoven (#172, #396)
+     - shrnutí PR
+     - smoke test (#50, #467)
+     - monitoring, logy a zálohy (#51), přesunuté ze sprintu 5
+   - **Zapracovat code review #2 od kolegů** (14. a 15. 12. 2026): bezpečnost, škálovatelnost a principy. Frontend a struktura projektu #762, backend #763; co změníme, co ne a proč, je v #764 a #765.
+4. **Další features: každý si vybere jednu, kterou si chce vyzkoušet.** Vybírá z nápadů níže. Není to striktní: když je nestihneme, nevadí to, a kdo bude chtít zkusit něco jiného, může si feature změnit. Předběžně:
+   - Verča: termín pro zrušení účasti a náhradníci
+   - Eliška: Jak se akce plní
+   - Adela: hlasování o termínu ve skupině
+   - Martin: měsíc v kostce
 
 ## Nápady na features
 
 **Směr [PO 10. 12. 2026, Teams]:** dál nevětvíme do šířky. Přidáváme jen to, co společně uzavírá životní cyklus akce a dává organizátorovi i účastníkovi důvod si Plus zaplatit. Nápady jsou seřazené podle fáze akce.
 
-| Fáze         | Nápad                                                       | Co to je                                                                                                                                                                                                         | Souvisí                                                  |
-| ------------ | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| Před akcí    | Hlasování o termínu                                         | U skupin: správce nabídne víc termínů, členové hlasují                                                                                                                                                           | –                                                        |
-| Před akcí    | Komunikace ve skupinách                                     | Víc komunikace ve skupině (diskuze, chat)                                                                                                                                                                        | –                                                        |
-| Před akcí    | Poptávka po aktivitě                                        | Návrh z hackathonu: chci akci, ale nejsem organizátor, a organizátor ji podle zájmu založí                                                                                                                       | #83                                                      |
-| Před akcí    | Sledování organizátora nebo skupiny [zkonzultujeme 14. 12.] | Upozornění, když organizátor nebo skupina zveřejní novou akci. Do směru zapadá tím, že se o další akci dozví lidé, kteří organizátora už znají: akce rychleji dosáhne minima a parta zůstane pohromadě i po akci | #359, #362                                               |
-| Přihlašování | Termín pro zrušení účasti a náhradníci                      | U placené akce (třeba pronájem hřiště) termín, po kterém už nejde zrušit účast; uvolněné místo pak přebírají náhradníci. Čekací listinu s upozorněním na uvolněné místo už máme (#547), znovu se nestaví         | #79, #547                                                |
-| Po akci      | Docházka                                                    | Kdo na akci opravdu přišel, jako další statistika                                                                                                                                                                | #68, #82, #325                                           |
-| Po akci      | Zpětná vazba pro organizátora                               | Formálnější zpětná vazba e-mailem nebo odkazem na vlastní formulář; vlastní šablona formuláře může být v Plus                                                                                                    | –                                                        |
-| Přehledy     | **Jak se akce plní** (favorit)                              | Statistiky naplnění akcí pro organizátora i superadmina, popis níže                                                                                                                                              | Správa › Statistiky (#353, Figma S-03), promování (#104) |
-| Přehledy     | Mapa, odkud účastníci jsou                                  | Pro organizátory a skupiny, souhrnná metrika pro dosah a cílení; jen po lokalitách, bez jednotlivců                                                                                                              | –                                                        |
-| Přehledy     | Měsíc v kostce                                              | Pro účastníky, ve stylu Spotify Wrapped                                                                                                                                                                          | –                                                        |
+| Fáze         | Nápad                                                                | Co to je                                                                                                                                                                                                         | Souvisí                                                  |
+| ------------ | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Před akcí    | Hlasování o termínu                                                  | U skupin: správce nabídne víc termínů, členové hlasují                                                                                                                                                           | –                                                        |
+| Před akcí    | Komunikace ve skupinách                                              | Víc komunikace ve skupině (diskuze, chat)                                                                                                                                                                        | –                                                        |
+| Před akcí    | Poptávka po aktivitě                                                 | Návrh z hackathonu: chci akci, ale nejsem organizátor, a organizátor ji podle zájmu založí                                                                                                                       | #83                                                      |
+| Před akcí    | Sledování organizátora nebo skupiny [PO: možné, spíš když zbude čas] | Upozornění, když organizátor nebo skupina zveřejní novou akci. Do směru zapadá tím, že se o další akci dozví lidé, kteří organizátora už znají: akce rychleji dosáhne minima a parta zůstane pohromadě i po akci | #359, #362                                               |
+| Přihlašování | Termín pro zrušení účasti a náhradníci                               | U placené akce (třeba pronájem hřiště) termín, po kterém už nejde zrušit účast; uvolněné místo pak přebírají náhradníci. Čekací listinu s upozorněním na uvolněné místo už máme (#547), znovu se nestaví         | #79, #547                                                |
+| Po akci      | Docházka                                                             | Kdo na akci opravdu přišel, jako další statistika                                                                                                                                                                | #68, #82, #325                                           |
+| Po akci      | Zpětná vazba pro organizátora                                        | Formálnější zpětná vazba e-mailem nebo odkazem na vlastní formulář; vlastní šablona formuláře může být v Plus                                                                                                    | –                                                        |
+| Přehledy     | **Jak se akce plní** (favorit)                                       | Statistiky naplnění akcí pro organizátora i superadmina, popis níže                                                                                                                                              | Správa › Statistiky (#353, Figma S-03), promování (#104) |
+| Přehledy     | Mapa, odkud účastníci jsou                                           | Pro organizátory a skupiny, souhrnná metrika pro dosah a cílení; jen po lokalitách, bez jednotlivců                                                                                                              | –                                                        |
+| Přehledy     | Měsíc v kostce                                                       | Pro účastníky, ve stylu Spotify Wrapped                                                                                                                                                                          | –                                                        |
 
 ## Byznysový pohled
 
