@@ -58,11 +58,11 @@ Statistiky, jak se akce plní: kolik procent proběhlých akcí dosáhlo minima,
 
 Aby šlo spočítat i akce zrušené kvůli lidem, přibude při zrušení akce výběr důvodu (Nesešlo se dost lidí / Počasí / Osobní důvody / Jiný). Dnes je důvod jen volný text (`cancelReason`), který se ukazuje na detailu akce a ve správě. Základní statistiky budou zdarma, protože vedou organizátora k placeným funkcím; podrobnější přehled může být výhodou Plus.
 
-## Backlog mimo sprint [stav 16. 12. 2026]
+## Z backlogu: dořešit ve sprintu 6 [stav 16. 12. 2026]
 
-Otevřené issues v Product Backlogu, které nejsou v žádném sprintu. Hotové jsme 16. 12. zavřeli: #62 (další správci a obrázek skupiny), #75 (jeden účet pro účast i pořádání), #270 (fotky aktivit jsou vygenerované AI, licence řešit nepotřebujeme) a #364 (upozornění na hodnocení řeší #432). Tady zůstává, co ještě není dořešené.
+Issues, které byly v Product Backlogu bez sprintu. Hotové jsme 16. 12. zavřeli a zařadili do sprintu 6: #62 (další správci a obrázek skupiny), #75 (jeden účet pro účast i pořádání), #270 (fotky aktivit jsou vygenerované AI, licence řešit nepotřebujeme) a #364 (upozornění na hodnocení řeší #432). Tady zůstává, co ještě není dořešené. Issues v tabulce a #102 jsou na boardu ve Sprintu 6, aby se na ně nezapomnělo.
 
-### S prioritou MVP
+### S prioritou MVP: dořešit
 
 | Issue                                                                     | Co už je                                                                                                                | Co zbývá                                                                                                                         |
 | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
@@ -71,7 +71,7 @@ Otevřené issues v Product Backlogu, které nejsou v žádném sprintu. Hotové
 | #100 Správci a organizátoři ve skupině                                    | Víc správců se stejnými právy (#62)                                                                                     | Role organizátora: akci skupiny dnes založí jen správce (`NOT_GROUP_ADMIN`)                                                      |
 | #365 Kontrola: veřejný profil bez přihlášení a nepoužité hodnoty v modelu | Pole viditelnosti profilu už čte profil (#64), veřejný profil bez přihlášení je záměr (#307) a ukazuje přezdívku (#346) | Hodnota `private` u viditelnosti akce: založit ji pořád nejde, takže je v modelu nepoužitá. Projít model na další nepoužitá pole |
 
-### Ostatní
+### Ostatní (nápady zůstávají v backlogu)
 
 - **Obrázek akce ke sdílení (#102):** řeší ho sdílení jako ve Stravě (#511). Zavřít, až se #511 dokončí.
 - **Nápady na features navíc:** opakovaná akce (#76) a docházka (#68, #82, #325) jsou v tabulce nápadů výše. #325 má na boardu stav Sprint Backlog, ale žádný sprint.
