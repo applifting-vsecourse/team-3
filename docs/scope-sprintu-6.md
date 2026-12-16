@@ -60,7 +60,7 @@ Aby šlo spočítat i akce zrušené kvůli lidem, přibude při zrušení akce 
 
 ## Z backlogu: dořešit ve sprintu 6 [stav 16. 12. 2026]
 
-Issues, které byly v Product Backlogu bez sprintu. Hotové jsme 16. 12. zavřeli a zařadili do sprintu 6: #62 (další správci a obrázek skupiny), #75 (jeden účet pro účast i pořádání), #270 (fotky aktivit jsou vygenerované AI, licence řešit nepotřebujeme) a #364 (upozornění na hodnocení řeší #432). Tady zůstává, co ještě není dořešené. Issues v tabulce a #102 jsou na boardu ve Sprintu 6, aby se na ně nezapomnělo.
+Issues, které byly v Product Backlogu bez sprintu. Hotové jsme 16. 12. zavřeli a zařadili do sprintu 6: #62 (další správci a obrázek skupiny), #75 (jeden účet pro účast i pořádání), #270 (fotky aktivit jsou vygenerované AI, licence řešit nepotřebujeme) #364 (upozornění na hodnocení řeší #432) a #102 (obrázek ke sdílení řeší #511). Tady zůstává, co ještě není dořešené. Issues v tabulce jsou na boardu ve Sprintu 6 a v každém je komentář, co už je hotové a co zbývá, aby se na ně nezapomnělo.
 
 ### S prioritou MVP: dořešit
 
@@ -73,6 +73,5 @@ Issues, které byly v Product Backlogu bez sprintu. Hotové jsme 16. 12. zavřel
 
 ### Ostatní (nápady zůstávají v backlogu)
 
-- **Obrázek akce ke sdílení (#102):** řeší ho sdílení jako ve Stravě (#511). Zavřít, až se #511 dokončí.
 - **Nápady na features navíc:** opakovaná akce (#76) a docházka (#68, #82, #325) jsou v tabulce nápadů výše. #325 má na boardu stav Sprint Backlog, ale žádný sprint.
 - **Další nápady s prioritou „nice to have“:** doporučení podle navštívených akcí (#72), aktuální poloha zařízení (#73), upozornění na nové akce v okolí (#74), odkaz na externí vstupenky (#78), soukromé zprávy (#85), akce z vnějších zdrojů (#87–#92), prémium bez reklam (#93), Google Kalendář (#96), kalendářní pohled (#97), kurátorované seznamy (#99), zastřešující oddíl (#101), přání opakování akce (#103), reklamní plocha (#105), gamifikace (#106), blokace účastníka organizátorem (#360).
