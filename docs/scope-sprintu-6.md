@@ -60,7 +60,15 @@ Aby šlo spočítat i akce zrušené kvůli lidem, přibude při zrušení akce 
 
 ## Z backlogu: dořešit ve sprintu 6 [stav 16. 12. 2026]
 
-Issues, které byly v Product Backlogu bez sprintu. Hotové jsme 16. 12. zavřeli a zařadili do sprintu 6: #62 (další správci a obrázek skupiny), #75 (jeden účet pro účast i pořádání), #270 (fotky aktivit jsou vygenerované AI, licence řešit nepotřebujeme) #364 (upozornění na hodnocení řeší #432) a #102 (obrázek ke sdílení řeší #511). Tady zůstává, co ještě není dořešené. Issues v tabulce jsou na boardu ve Sprintu 6 a v každém je komentář, co už je hotové a co zbývá, aby se na ně nezapomnělo.
+Issues, které byly v Product Backlogu bez sprintu. Hotové jsme 16. 12. zavřeli (na boardu jsou ve sprintu 5):
+
+- #62 další správci a obrázek skupiny
+- #364 upozornění na obdržené hodnocení
+- #102 obrázek akce ke sdílení
+
+Zrušili jsme jako zastaralé: #75 (jeden účet pro účast i pořádání, aplikace tak funguje od začátku) a #270 (licence fotek aktivit, fotky jsou vygenerované AI).
+
+Tady zůstává, co ještě není dořešené. Issues v tabulce jsou na boardu ve sprintu 6 a v každém je komentář, co už je hotové a co zbývá, aby se na ně nezapomnělo.
 
 ### S prioritou MVP: dořešit
 
