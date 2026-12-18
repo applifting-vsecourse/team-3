@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { PrismaService } from '@/core/prisma/prisma.service';
 import { activityPhotoPath } from '@/modules/event/domain/activity-photo';
 import {
   PREVIEW_CARD_SIZE,
@@ -8,6 +7,7 @@ import {
   type PreviewCardFaces,
   type PreviewCardFacts,
 } from '@/modules/event/domain/event-preview-card';
+import { ImageRepository } from '@/modules/image/repositories/image.repository';
 import { sharp } from '@/shared/sharp';
 import { loadFace } from '@/shared/text/text-path';
 import { Injectable, Logger } from '@nestjs/common';
@@ -37,7 +37,7 @@ export class EventPreviewCardService {
   private readonly logger = new Logger(EventPreviewCardService.name);
   private faces: PreviewCardFaces | undefined;
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly images: ImageRepository) {}
 
   private loadFaces(): PreviewCardFaces {
     this.faces ??= {
@@ -83,10 +83,7 @@ export class EventPreviewCardService {
     frontendUrl: string,
   ): Promise<Buffer | null> {
     if (imageKey) {
-      const image = await this.prisma.uploadedImage.findUnique({
-        where: { key: imageKey },
-        select: { data: true },
-      });
+      const image = await this.images.findImage(imageKey);
       if (image) return Buffer.from(image.data);
     }
     const publicPath = activityPhotoPath(activitySlug);

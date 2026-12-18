@@ -39,7 +39,11 @@ const REASON_MESSAGES: Record<ReasonRefusal, string> = {
 };
 
 const answer = (decision: GroupModerationDecision | null): void => {
-  if (!decision) throw new NotFoundException('Skupina neexistuje.');
+  if (!decision)
+    throw new NotFoundException({
+      code: 'GROUP_NOT_FOUND',
+      message: 'Skupina neexistuje.',
+    });
   if (!decision.ok) {
     throw new ConflictException({
       code: decision.refusal,

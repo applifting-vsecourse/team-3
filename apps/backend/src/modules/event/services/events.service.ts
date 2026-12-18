@@ -172,10 +172,16 @@ const updateRefused = (refusal: UpdateRefusal): HttpException => {
       });
     case 'EVENT_STARTED':
       // B-028: changing a started event is a 400
-      return new BadRequestException(['Akce už začala, upravit ji nejde.']);
+      return new BadRequestException({
+        code: 'EVENT_STARTED',
+        message: 'Akce už začala, upravit ji nejde.',
+      });
     case 'INVALID_CAPACITY':
     case 'INVALID_END':
-      return new BadRequestException([refusal.problem]);
+      return new BadRequestException({
+        code: refusal.code,
+        message: refusal.problem,
+      });
     case 'EVENT_CHANGED_MEANWHILE':
       return new ConflictException({
         code: refusal.code,
@@ -441,7 +447,10 @@ export class EventsService {
     });
     // a deactivated event offers no alternatives, to the superadmin neither
     if (event.status === 'hidden') {
-      throw new NotFoundException('Akce neexistuje.');
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     }
     const source: SimilarSource = {
       id: event.id,
@@ -548,7 +557,11 @@ export class EventsService {
         : null,
     ]);
     // no such group: 404 as on its page, not two empty lists (QA-A067)
-    if (!exists) throw new NotFoundException('Skupina neexistuje');
+    if (!exists)
+      throw new NotFoundException({
+        code: 'GROUP_NOT_FOUND',
+        message: 'Skupina neexistuje',
+      });
     // a group that blocked the viewer shows them none of its events (#63)
     if (standing === 'blocked') {
       return { upcoming: [], past: [], membersOnlyUpcoming: 0 };
@@ -696,7 +709,10 @@ export class EventsService {
       ? await this.eventRepository.findEventDetail(id, now)
       : null;
     if (!event || !isPreviewable(event)) {
-      throw new NotFoundException('Akce neexistuje.');
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     }
     return this.previewCards.render(
       previewCardFacts(event, now),
@@ -764,7 +780,11 @@ export class EventsService {
       startOfPragueDayOf(now),
       decideMessage,
     );
-    if (!result) throw new NotFoundException('Akce neexistuje.');
+    if (!result)
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     if (!result.ok) throw messageRefused(result.refusal);
     // after the write: the participants get the e-mail, the organizer doesn't wait for it
     this.notifications.notify({
@@ -791,13 +811,20 @@ export class EventsService {
     // a date in the past can't be saved (the DTO can't know „now“ in tests)
     if (event.startsAt <= now) {
       // shown as they are in the form, so in Czech (like the groups service)
-      throw new BadRequestException(['Termín musí být v budoucnosti.']);
+      throw new BadRequestException({
+        code: 'INVALID_START',
+        message: 'Termín musí být v budoucnosti.',
+      });
     }
     // nor years ahead, nor for weeks (QA-A029)
     const datesProblem =
       startAheadProblem(event.startsAt, now) ??
       durationProblem(event.startsAt, event.endsAt);
-    if (datesProblem) throw new BadRequestException([datesProblem]);
+    if (datesProblem)
+      throw new BadRequestException({
+        code: 'INVALID_DATES',
+        message: datesProblem,
+      });
     const refs = await this.eventRepository.catalogRefsExist(
       event.activityId,
       event.localityId,
@@ -914,19 +941,30 @@ export class EventsService {
     const refusal = lifecycleRefusal(event, now);
     if (refusal) throw updateRefused(refusal);
     if (changes.startsAt && changes.startsAt <= now) {
-      throw new BadRequestException(['Termín musí být v budoucnosti.']);
+      throw new BadRequestException({
+        code: 'INVALID_START',
+        message: 'Termín musí být v budoucnosti.',
+      });
     }
     // the length is decided under the lock (decideUpdate), with the stored end
     if (changes.startsAt) {
       const datesProblem = startAheadProblem(changes.startsAt, now);
-      if (datesProblem) throw new BadRequestException([datesProblem]);
+      if (datesProblem)
+        throw new BadRequestException({
+          code: 'INVALID_DATES',
+          message: datesProblem,
+        });
     }
     if (changes.localityId) {
       const refs = await this.eventRepository.catalogRefsExist(
         event.activity.id,
         changes.localityId,
       );
-      if (!refs.locality) throw new BadRequestException(['Neznámá lokalita.']);
+      if (!refs.locality)
+        throw new BadRequestException({
+          code: 'UNKNOWN_LOCALITY',
+          message: 'Neznámá lokalita.',
+        });
     }
     // the e-mail for each sign-up goes to the organizer alone: another admin's choice isn't theirs (#86)
     const { emailOnJoin, ...others } = changes;
@@ -937,7 +975,11 @@ export class EventsService {
     const decision = await this.eventRepository.updateEvent(id, (state) =>
       decideUpdate(state, allowed, now, expectedUpdatedAt),
     );
-    if (!decision) throw new NotFoundException('Akce neexistuje.');
+    if (!decision)
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     if (!decision.ok) throw updateRefused(decision.refusal);
     const updated = await this.getEventDetail(id, userId, now);
     // a new title or a higher maximum is nobody's news; time and place are (#177)
@@ -987,13 +1029,21 @@ export class EventsService {
     let image: NewImage | null = null;
     if (file) {
       const check = await prepareImage(file);
-      if (!check.ok) throw new BadRequestException([check.message]);
+      if (!check.ok)
+        throw new BadRequestException({
+          code: 'INVALID_IMAGE',
+          message: check.message,
+        });
       image = check.image;
     }
     const result = await this.eventRepository.replaceImage(id, image, (state) =>
       lifecycleRefusal(state, now),
     );
-    if (!result) throw new NotFoundException('Akce neexistuje.');
+    if (!result)
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     if (!result.ok) throw updateRefused(result.refusal);
     return this.getEventDetail(id, userId, now);
   }
@@ -1053,7 +1103,11 @@ export class EventsService {
       },
       now,
     );
-    if (!result) throw new NotFoundException('Akce neexistuje.');
+    if (!result)
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     if (!result.ok) {
       const count = new Set(requesterIds).size;
       if (result.refusal === 'EVENT_FULL' && count > 1) {
@@ -1097,7 +1151,11 @@ export class EventsService {
       participantId,
       (state) => decideRemove(state, now),
     );
-    if (!result) throw new NotFoundException('Akce neexistuje.');
+    if (!result)
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     if (!result.ok) {
       throw new ConflictException({
         code: result.refusal,
@@ -1150,16 +1208,18 @@ export class EventsService {
       'Lidem z minula dá vědět jen ten, kdo minulou akci pořádal.',
     );
     if (source.status !== 'published' || !isEventOver(source, now)) {
-      throw new BadRequestException([
-        'Lidem z minula jde dát vědět jen u akce, která už proběhla.',
-      ]);
+      throw new BadRequestException({
+        code: 'PAST_EVENT_REQUIRED',
+        message: 'Lidem z minula jde dát vědět jen u akce, která už proběhla.',
+      });
     }
     // else one past event lets its people be messaged again and again, past the daily limit of
     // messages to participants (review #735)
     if (source.hasNotifiedPast) {
-      throw new BadRequestException([
-        'Lidem z téhle akce už o další akci upozornění přišlo.',
-      ]);
+      throw new BadRequestException({
+        code: 'PAST_PARTICIPANTS_ALREADY_TOLD',
+        message: 'Lidem z téhle akce už o další akci upozornění přišlo.',
+      });
     }
   }
 
@@ -1175,9 +1235,10 @@ export class EventsService {
   ): Promise<void> {
     if (!event.groupId) {
       if (event.visibility === 'members') {
-        throw new BadRequestException([
-          'Jen pro členy může být jen akce skupiny.',
-        ]);
+        throw new BadRequestException({
+          code: 'MEMBERS_ONLY_NEEDS_GROUP',
+          message: 'Jen pro členy může být jen akce skupiny.',
+        });
       }
       return;
     }
@@ -1185,7 +1246,11 @@ export class EventsService {
       event.groupId,
       userId,
     );
-    if (!group) throw new BadRequestException(['Neznámá skupina.']);
+    if (!group)
+      throw new BadRequestException({
+        code: 'UNKNOWN_GROUP',
+        message: 'Neznámá skupina.',
+      });
     // fail fast; checked again under the group's lock when writing
     if (group.status !== 'active') throw groupInactive();
     if (group.role !== 'admin') {
@@ -1196,7 +1261,10 @@ export class EventsService {
     }
     // the form locks the activity to the group's; the server holds to it too
     if (event.activityId !== group.activityId) {
-      throw new BadRequestException(['Akce skupiny má aktivitu skupiny.']);
+      throw new BadRequestException({
+        code: 'GROUP_ACTIVITY_MISMATCH',
+        message: 'Akce skupiny má aktivitu skupiny.',
+      });
     }
     // a new members-only event is a Plus feature (#354, sprint 5); those created before stay
     if (
@@ -1253,7 +1321,11 @@ export class EventsService {
       message,
       (state) => decideJoin(state, now),
     );
-    if (!decision) throw new NotFoundException('Akce neexistuje.');
+    if (!decision)
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     if (!decision.ok) throw refused(decision.refusal);
     // a request waits for the organizer, who hears of it (#177); a place at once too (#86)
     if (decision.status === 'pending') {
@@ -1295,7 +1367,11 @@ export class EventsService {
         return decideLeave(state, now);
       },
     );
-    if (!decision) throw new NotFoundException('Akce neexistuje.');
+    if (!decision)
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     if (!decision.ok) throw refused(decision.refusal);
     if (leftStatus === 'approved') {
       this.notifications.notify({
@@ -1376,7 +1452,11 @@ export class EventsService {
       userId,
       (state) => decideWaitlist(state, now, canManage),
     );
-    if (!decision) throw new NotFoundException('Akce neexistuje.');
+    if (!decision)
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     if (!decision.ok) throw waitlistRefused(decision.refusal);
     return this.getEventDetail(eventId, userId, now);
   }
@@ -1412,7 +1492,10 @@ export class EventsService {
     const event = await this.eventRepository.findEventDetail(id, now);
     // a cancelled event stays reachable, with its reason (#52)
     if (!event || event.status === 'deleted') {
-      throw new NotFoundException('Akce neexistuje.');
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     }
     const [viewer, isAdmin] = viewerId
       ? await Promise.all([
@@ -1423,7 +1506,10 @@ export class EventsService {
     const moderating = asModerator && isAdmin;
     // the same 404 as an unknown event: nobody learns a hidden one exists
     if (event.status === 'hidden' && !moderating) {
-      throw new NotFoundException('Akce neexistuje.');
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     }
     if (!moderating && !this.canView(event, viewer)) {
       throw this.membersOnly(event, viewer);
@@ -1464,7 +1550,10 @@ export class EventsService {
     // a members-only event always has a group; without one it is nobody's.
     // Blocked in the group (#63): as if the event didn't exist, nothing to ask for
     if (!event.group || viewer?.isBlockedInGroup) {
-      return new NotFoundException('Akce neexistuje.');
+      return new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     }
     if (!viewer) {
       return new UnauthorizedException({

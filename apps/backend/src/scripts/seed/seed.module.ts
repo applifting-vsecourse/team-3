@@ -1,5 +1,6 @@
 import { EmailModule } from '@/core/email/email.module';
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { betterAuthProvider } from '@/shared/auth/providers/better-auth.provider';
 import { Config } from '@/shared/config/config.service';
 import { ConfigModule } from '@applifting-io/nestjs-decorated-config';
@@ -16,6 +17,12 @@ import { SeedService } from './seed.service';
       inject: [Config],
     }),
   ],
-  providers: [Config, PrismaService, betterAuthProvider, SeedService],
+  providers: [
+    Config,
+    PrismaService,
+    BackgroundWork,
+    betterAuthProvider,
+    SeedService,
+  ],
 })
 export class SeedModule {}

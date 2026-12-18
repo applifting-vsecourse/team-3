@@ -47,7 +47,11 @@ export class RatingModerationService {
       checked.reason,
       now,
     );
-    if (!outcome) throw new NotFoundException('Hodnocení neexistuje.');
+    if (!outcome)
+      throw new NotFoundException({
+        code: 'RATING_NOT_FOUND',
+        message: 'Hodnocení neexistuje.',
+      });
     if (outcome === 'already-deleted') {
       throw new ConflictException({
         code: 'RATING_ALREADY_DELETED',

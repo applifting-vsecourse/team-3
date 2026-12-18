@@ -1,6 +1,16 @@
 import type { Prisma } from '@/generated/prisma/client';
 
 /**
+ * One cancelled event, or several at once (a deactivated group). The caller passes only the
+ * events that were published: a hidden or draft one was never offered to anyone, so cancelling
+ * it doesn't give anything back, whoever cancels it.
+ */
+type EventIds = string | readonly string[];
+
+const eventIdFilter = (eventIds: EventIds): string | { in: string[] } =>
+  typeof eventIds === 'string' ? eventIds : { in: [...eventIds] };
+
+/**
  * Cancelling an event gives its running topping back (#69, PO 29. 11. proposal): the row is
  * marked refunded, so it no longer counts against the month's 3 or the bought ones. A plan
  * topping of a month that is already over (used 30. 11., cancelled 1. 12.) is added to the
@@ -10,26 +20,12 @@ import type { Prisma } from '@/generated/prisma/client';
  */
 export const refundEventToppings = (
   tx: Prisma.TransactionClient,
-  eventId: string,
-  now: Date,
-): Promise<Prisma.BatchPayload> =>
-  tx.topping.updateMany({
-    where: { eventId, refundedAt: null, endsAt: { gt: now } },
-    data: { refundedAt: now },
-  });
-
-/**
- * The same for a group that is being deactivated: all its upcoming events are cancelled in
- * one write (`GroupRepository.deactivateGroup`), so their running toppings go back at once.
- */
-export const refundGroupEventToppings = (
-  tx: Prisma.TransactionClient,
-  groupId: string,
+  eventIds: EventIds,
   now: Date,
 ): Promise<Prisma.BatchPayload> =>
   tx.topping.updateMany({
     where: {
-      event: { groupId, startsAt: { gt: now } },
+      eventId: eventIdFilter(eventIds),
       refundedAt: null,
       endsAt: { gt: now },
     },
@@ -43,23 +39,12 @@ export const refundGroupEventToppings = (
  */
 export const refundEventPromotions = (
   tx: Prisma.TransactionClient,
-  eventId: string,
-  now: Date,
-): Promise<Prisma.BatchPayload> =>
-  tx.eventPromotion.updateMany({
-    where: { eventId, refundedAt: null, endsAt: { gt: now } },
-    data: { refundedAt: now },
-  });
-
-/** The same for a deactivated group's upcoming events (`GroupRepository.deactivateGroup`). */
-export const refundGroupEventPromotions = (
-  tx: Prisma.TransactionClient,
-  groupId: string,
+  eventIds: EventIds,
   now: Date,
 ): Promise<Prisma.BatchPayload> =>
   tx.eventPromotion.updateMany({
     where: {
-      event: { groupId, startsAt: { gt: now } },
+      eventId: eventIdFilter(eventIds),
       refundedAt: null,
       endsAt: { gt: now },
     },

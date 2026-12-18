@@ -40,7 +40,10 @@ export class VerifiedUserGuard implements CanActivate {
 
     const session = await getSessionFromRequest(request, this.betterAuth);
     if (!session) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException({
+        code: 'UNAUTHENTICATED',
+        message: 'Přihlas se.',
+      });
     }
 
     const user = await this.prisma.user.findUnique({
@@ -48,7 +51,10 @@ export class VerifiedUserGuard implements CanActivate {
       select: { emailVerified: true, blockedAt: true, ageConfirmedAt: true },
     });
     if (!user) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException({
+        code: 'UNAUTHENTICATED',
+        message: 'Přihlas se.',
+      });
     }
     if (user.blockedAt) {
       throw new ForbiddenException({

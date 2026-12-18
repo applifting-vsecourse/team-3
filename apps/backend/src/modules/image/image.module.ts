@@ -12,5 +12,6 @@ import { ImageRepository } from './repositories/image.repository';
   imports: [PrismaModule],
   controllers: [ImagesController],
   providers: [ImageRepository],
+  exports: [ImageRepository],
 })
 export class ImageModule {}

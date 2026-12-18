@@ -42,7 +42,11 @@ const REASON_MESSAGES: Record<ReasonRefusal, string> = {
 };
 
 const answer = (decision: UserModerationDecision | null): void => {
-  if (!decision) throw new NotFoundException('Uživatel neexistuje.');
+  if (!decision)
+    throw new NotFoundException({
+      code: 'USER_NOT_FOUND',
+      message: 'Uživatel neexistuje.',
+    });
   if (!decision.ok) {
     throw new ConflictException({
       code: decision.refusal,
@@ -74,7 +78,11 @@ export class UserModerationService {
     now: Date = new Date(),
   ): Promise<Omit<BlockPreview, 'email'>> {
     const preview = await this.repository.blockPreview(userId, now);
-    if (!preview) throw new NotFoundException('Uživatel neexistuje.');
+    if (!preview)
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        message: 'Uživatel neexistuje.',
+      });
     // the address is only for the blocked user's e-mail, not for the answer
     return {
       name: preview.name,

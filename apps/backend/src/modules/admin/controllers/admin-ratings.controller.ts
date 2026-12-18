@@ -65,7 +65,10 @@ export class AdminRatingsController {
     @User() user: Identity,
   ): Promise<void> {
     if (!RATING_KINDS.includes(kind as RatingKind)) {
-      throw new NotFoundException('Hodnocení neexistuje.');
+      throw new NotFoundException({
+        code: 'RATING_NOT_FOUND',
+        message: 'Hodnocení neexistuje.',
+      });
     }
     await this.moderation.deleteRating(
       kind as RatingKind,

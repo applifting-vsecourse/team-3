@@ -58,7 +58,11 @@ export class ImagesController {
     response: Response,
   ): Promise<void> {
     const image = await this.images.findImage(key, size);
-    if (!image) throw new NotFoundException('Obrázek neexistuje.');
+    if (!image)
+      throw new NotFoundException({
+        code: 'IMAGE_NOT_FOUND',
+        message: 'Obrázek neexistuje.',
+      });
     response
       .status(200)
       .set({

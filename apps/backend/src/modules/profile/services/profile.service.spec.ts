@@ -48,17 +48,7 @@ describe('ProfileService.finishOnboarding (#296)', () => {
     homeLocality: { slug: 'brno' },
     _count: { interests: 3 },
   };
-  const nestedPreferences = {
-    homeLocality: { connect: { id: 'brno' } },
-    interests: {
-      deleteMany: {},
-      create: [
-        { activity: { connect: { id: 'walking' } } },
-        { activity: { connect: { id: 'running' } } },
-        { activity: { connect: { id: 'games' } } },
-      ],
-    },
-  };
+  const nestedPreferences = localPreferences;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -368,8 +358,8 @@ describe('ProfileService (#178)', () => {
   it('clears the locality and replaces interests in one nested update', async () => {
     await service.update('owner', { homeLocalityId: null, interestIds: [] });
     expect(repository.save).toHaveBeenCalledWith('owner', {
-      homeLocality: { disconnect: true },
-      interests: { deleteMany: {}, create: [] },
+      homeLocalityId: null,
+      interestIds: [],
       updatedAt: expect.any(Date),
     });
   });
@@ -407,7 +397,7 @@ describe('ProfileService (#178)', () => {
     expect(repository.save).toHaveBeenCalledWith(
       'owner',
       expect.objectContaining({
-        homeLocality: { connect: { id: 'brno' } },
+        homeLocalityId: 'brno',
         homeLocalityChangeDay: '2026-11-23',
         homeLocalityChangeCount: 1,
       }),

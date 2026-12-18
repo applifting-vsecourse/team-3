@@ -1,5 +1,10 @@
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { PrismaClient } from '@/generated/prisma/client';
-import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  OnApplicationShutdown,
+  OnModuleInit,
+} from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 
 // Prisma 7 connects through a driver adapter rather than a `url` in the schema,
@@ -8,9 +13,9 @@ import { PrismaPg } from '@prisma/adapter-pg';
 @Injectable()
 export class PrismaService
   extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
+  implements OnModuleInit, OnApplicationShutdown
 {
-  constructor() {
+  constructor(private readonly background: BackgroundWork) {
     super({
       adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
     });
@@ -20,7 +25,9 @@ export class PrismaService
     await this.$connect();
   }
 
-  async onModuleDestroy(): Promise<void> {
+  // After the HTTP server has closed, so no request is left to start more work.
+  async onApplicationShutdown(): Promise<void> {
+    await this.background.drain();
     await this.$disconnect();
   }
 }

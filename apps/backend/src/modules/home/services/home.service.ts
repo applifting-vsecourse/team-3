@@ -188,7 +188,10 @@ export class HomeService {
       : null;
     if (resolved && !locality) {
       // shown as it is, so in Czech (like creating an event)
-      throw new BadRequestException(['Neznámá lokalita.']);
+      throw new BadRequestException({
+        code: 'UNKNOWN_LOCALITY',
+        message: 'Neznámá lokalita.',
+      });
     }
 
     // „v okolí Prahy 3“ (Figma A-01pd): a district alone is too small for the

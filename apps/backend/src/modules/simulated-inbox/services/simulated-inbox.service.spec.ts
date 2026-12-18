@@ -1,6 +1,7 @@
 import { ConsoleMailerAdapter } from '@/core/email/adapters/console-mailer/services/console-mailer-adapter';
 import { SimulatedInbox } from '@/core/email/simulated-inbox/simulated-inbox';
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { SimulatedInboxRepository } from '@/modules/simulated-inbox/repositories/simulated-inbox.repository';
 import {
   emailFlowOptions,
   VERIFY_EMAIL_SUBJECT,
@@ -74,7 +75,11 @@ const setup = (
     $context: Promise.resolve({ password: { verify } }),
   } as unknown as BetterAuth;
   return {
-    service: new SimulatedInboxService(inbox, prisma, auth),
+    service: new SimulatedInboxService(
+      inbox,
+      new SimulatedInboxRepository(prisma),
+      auth,
+    ),
     prisma,
     verify,
   };

@@ -75,19 +75,19 @@ describe('GroupRepository', () => {
         data: { status: 'inactive', deactivatedAt: at },
       });
       expect(written).toEqual(['group', 'published', 'hidden']);
-      // the cancelled events' running toppings go back (#69), in the same transaction
+      // the published events give their running topping and promotion back, in the same
+      // transaction; the hidden ones don't, as when an organizer is blocked
       expect(prisma.topping.updateMany).toHaveBeenCalledWith({
         where: {
-          event: { groupId: 'g1', startsAt: { gt: at } },
+          eventId: { in: ['e1', 'e2'] },
           refundedAt: null,
           endsAt: { gt: at },
         },
         data: { refundedAt: at },
       });
-      // and their running promotions (#104)
       expect(prisma.eventPromotion.updateMany).toHaveBeenCalledWith({
         where: {
-          event: { groupId: 'g1', startsAt: { gt: at } },
+          eventId: { in: ['e1', 'e2'] },
           refundedAt: null,
           endsAt: { gt: at },
         },

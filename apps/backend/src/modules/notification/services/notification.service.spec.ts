@@ -1,4 +1,5 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import * as messages from '@/modules/notification/domain/messages';
 import {
   EventNotification,
@@ -86,6 +87,7 @@ const setup = (): {
       betterAuthSecret: 'test-secret',
     } as Config,
     new PersonNameService(people),
+    new BackgroundWork(),
   );
   return { repository, email, service, people };
 };

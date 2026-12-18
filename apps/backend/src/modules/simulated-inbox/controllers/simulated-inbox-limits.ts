@@ -1,5 +1,5 @@
+import { BoundedWindowCounter } from '@/shared/rate-limit/bounded-window-counter';
 import { Injectable } from '@nestjs/common';
-import { BoundedWindowCounter } from './bounded-window-counter';
 
 export const SIMULATED_INBOX_WINDOW_MS = 10 * 60 * 1000;
 /** Failed looks per address in the window: far too few for guessing. */

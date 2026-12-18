@@ -1,8 +1,8 @@
-import { InviteLookupThrottlerGuard } from '@/modules/friendship/controllers/invite-lookup-throttler.guard';
 import { GroupInviteService } from '@/modules/group/services/group-invite.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
 import { Identity } from '@/shared/auth/domain/identity';
 import { VerifiedUserGuard } from '@/shared/auth/guards/verified-user.guard';
+import { InviteLookupThrottlerGuard } from '@/shared/rate-limit/invite-lookup-throttler.guard';
 import {
   PublicReadThrottlerGuard,
   WriteThrottlerGuard,

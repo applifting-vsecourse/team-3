@@ -177,7 +177,11 @@ export class RatingService {
       input,
       (state) => decideEventRating(state, now),
     );
-    if (!result) throw new NotFoundException('Akce neexistuje.');
+    if (!result)
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     if (!result.ok) throw refused(result.refusal);
     // PO 26. 11.: the organizer hears of a new rating, not of each change
     if (result.isNew)
@@ -236,7 +240,11 @@ export class RatingService {
           now,
         ),
     );
-    if (!result) throw new NotFoundException('Akce neexistuje.');
+    if (!result)
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     if (!result.ok) {
       throw participantRatingRefused(result.refusal, result.participantId);
     }
@@ -261,7 +269,11 @@ export class RatingService {
     userId: string,
   ): Promise<ReceivedRatings> {
     const viewer = await this.ratingRepository.findEventViewer(eventId, userId);
-    if (!viewer) throw new NotFoundException('Akce neexistuje.');
+    if (!viewer)
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     // who manages the event sees them: the one shared check (B-055, review #322)
     if (!canManageEvent(viewer)) {
       throw new ForbiddenException({
@@ -280,7 +292,10 @@ export class RatingService {
   ): Promise<RatableEvent> {
     const event = await this.ratingRepository.findRatableEvent(eventId);
     if (!event || isEventGone(event.status)) {
-      throw new NotFoundException('Akce neexistuje.');
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     }
     if (event.organizerUserId !== userId) {
       throw participantRatingRefused('NOT_ORGANIZER');
@@ -297,7 +312,10 @@ export class RatingService {
       userId,
     );
     if (!snapshot || isEventGone(snapshot.state.eventStatus)) {
-      throw new NotFoundException('Akce neexistuje.');
+      throw new NotFoundException({
+        code: 'EVENT_NOT_FOUND',
+        message: 'Akce neexistuje.',
+      });
     }
     return snapshot;
   }

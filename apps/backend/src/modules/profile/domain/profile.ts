@@ -184,6 +184,29 @@ export type UpdateProfileInput = {
   partnerDiscoverable?: boolean;
 };
 
+/**
+ * What a save writes on the user: only the fields that came, already checked.
+ * The repository turns it into Prisma's update, so the service needs no Prisma.
+ */
+export type ProfileChanges = {
+  firstName?: string;
+  lastName?: string;
+  name?: string;
+  nickname?: string;
+  bio?: string | null;
+  photoVisibility?: ProfileVisibility;
+  bioVisibility?: ProfileVisibility;
+  pastEventsVisibility?: ProfileVisibility;
+  /** null: no home any more */
+  homeLocalityId?: string | null;
+  homeLocalityChangeDay?: string;
+  homeLocalityChangeCount?: number;
+  /** replaces all the interests */
+  interestIds?: string[];
+  partnerDiscoverable?: boolean;
+  updatedAt?: Date;
+};
+
 export type OnboardingInput = Omit<
   UpdateProfileInput,
   'firstName' | 'lastName' | 'homeLocalityId' | 'interestIds'
