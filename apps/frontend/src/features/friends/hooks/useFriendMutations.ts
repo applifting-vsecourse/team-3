@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { NOTIFICATIONS_ROOT } from "@/lib/query-roots"
 
 import { friendsKeys } from "@/features/friends/api/friendsQueryOptions"
 import { friendshipChangeSchema, type FriendshipState } from "@/features/friends/api/friendsSchemas"
@@ -9,7 +10,6 @@ import { friendshipChangeSchema, type FriendshipState } from "@/features/friends
  * The notifications feature's `notificationKeys.all()` (a feature can't import from another): an
  * accepted or refused request no longer waits on the bell (#596).
  */
-const NOTIFICATIONS_KEY = ["notifications"] as const
 
 const friendPath = (userId: string) => `friends/${encodeURIComponent(userId)}`
 
@@ -46,7 +46,7 @@ export function useFriendshipChange(change: Change, onSettled?: () => Promise<un
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: friendsKeys.all() }),
-        queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+        queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT }),
         onSettled?.(),
       ]),
   })

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { NOTIFICATIONS_ROOT } from "@/lib/query-roots"
 
 import { eventDetailSchema } from "@/features/events/api/eventSchemas"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
@@ -21,7 +22,7 @@ export function useCancelEvent(eventId: string, viewerId: string) {
       void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
       // its waiting requests no longer wait on the bell (#596, review #703); the notifications
       // feature's `notificationKeys.all()`, which a feature can't import from another
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] })
+      void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT })
     },
     // a refusal (already cancelled elsewhere, already started) means the
     // cached detail is out of date: refetch it, so „Zrušit akci“ goes away
