@@ -218,8 +218,8 @@ describe("light mode only", () => {
   // a step outside the scale where Figma sets it inside one component
   const COMPONENT_STEPS: Record<string, number[]> = {
     "components/SearchField/SearchField.tsx": [9], // the field's icon inset
-    "components/ActivityFilter/ActivityFilter.tsx": [9],
-    "routes/_ProtectedPages/-profil/FriendsPage.tsx": [9],
+    "components/ActivityFilter/ActivitySearchField.tsx": [9],
+    "routes/_ProtectedPages/-profil/FriendsList.tsx": [9],
     "components/PageBand/PageBand.tsx": [9], // the band's bottom padding
     "features/events/components/home/HowItWorks.tsx": [11, 14], // the panel on the band
     "features/events/components/home/LandingView.tsx": [18], // the landing band's vertical padding
