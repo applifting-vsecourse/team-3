@@ -12,8 +12,8 @@ type Saved = { settings: ProfileInput; photoKey?: string | null }
 type Options = {
   form: UseFormReturn<ProfileInput>
   onSave: (settings: ProfileInput, photo?: PhotoChange) => Promise<Saved | void>
-  /** the wizard's „Přeskočit“; undefined on /profil/upravit */
-  onSkip?: () => Promise<void>
+  /** undefined on /profil/upravit; `onSkip` is the wizard's „Teď ne“ */
+  onboarding?: { onSkip: () => Promise<void> }
   initialPhoto?: PhotoChange
   photoKey?: string | null
 }
@@ -22,7 +22,7 @@ type Options = {
  * Saving the profile editor: the picked photo, what is saved, and where a refusal is said. One
  * save at a time; a second click while it runs does nothing.
  */
-export function useProfileSave({ form, onSave, onSkip, initialPhoto, photoKey }: Options) {
+export function useProfileSave({ form, onSave, onboarding, initialPhoto, photoKey }: Options) {
   const [photo, setPhoto] = useState(initialPhoto)
   const [savedPhoto, setSavedPhoto] = useState(photoKey)
   const [errorMessage, setErrorMessage] = useState<string>()
@@ -50,7 +50,7 @@ export function useProfileSave({ form, onSave, onSkip, initialPhoto, photoKey }:
       setSaved(false)
       try {
         const next = await onSave(
-          profileChanges(values, (field) => form.getFieldState(field).isDirty, Boolean(onSkip)),
+          profileChanges(values, (field) => form.getFieldState(field).isDirty, Boolean(onboarding)),
           photo,
         )
         if (next) {
@@ -75,9 +75,9 @@ export function useProfileSave({ form, onSave, onSkip, initialPhoto, photoKey }:
 
   const skip = () =>
     once(async () => {
-      if (!onSkip) return
+      if (!onboarding) return
       try {
-        await onSkip()
+        await onboarding.onSkip()
       } catch (error) {
         setErrorMessage(error instanceof Error ? error.message : "Předvolby se nepodařilo uložit.")
       }

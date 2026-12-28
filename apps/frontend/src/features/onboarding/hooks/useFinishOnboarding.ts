@@ -1,10 +1,10 @@
 import { useRef } from "react"
 import { useMutation } from "@tanstack/react-query"
-import { NetworkError, TimeoutError } from "ky"
 import { z } from "zod"
 
-import { api, HTTPError } from "@/lib/api-client"
+import { api } from "@/lib/api-client"
 
+import { exitErrorOf } from "@/features/onboarding/lib/exitError"
 import type { OnboardingPreferences } from "@/features/onboarding/lib/onboardingFlow"
 
 const resultSchema = z.object({
@@ -75,16 +75,7 @@ export function useFinishOnboarding(onFinish: OnFinishOnboarding) {
   }
 
   const errorMessage = finish.isError ? "Nastavení se nepodařilo uložit. Zkus to znovu." : undefined
-  let exitError: string | undefined
-  if (finish.isError) {
-    const error = finish.error
-    exitError =
-      error instanceof NetworkError ||
-      error instanceof TimeoutError ||
-      (error instanceof HTTPError && error.response.status < 500)
-        ? error.message
-        : "Průvodce se nepodařilo přeskočit. Zkus to znovu."
-  }
+  const exitError = finish.isError ? exitErrorOf(finish.error) : undefined
 
   return {
     isPending: finish.isPending,

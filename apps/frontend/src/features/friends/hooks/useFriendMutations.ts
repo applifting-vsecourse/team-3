@@ -6,11 +6,6 @@ import { NOTIFICATIONS_ROOT } from "@/lib/query-roots"
 import { friendsKeys } from "@/features/friends/api/friendsQueryOptions"
 import { friendshipChangeSchema, type FriendshipState } from "@/features/friends/api/friendsSchemas"
 
-/**
- * The notifications feature's `notificationKeys.all()` (a feature can't import from another): an
- * accepted or refused request no longer waits on the bell (#596).
- */
-
 const friendPath = (userId: string) => `friends/${encodeURIComponent(userId)}`
 
 /**
@@ -46,6 +41,7 @@ export function useFriendshipChange(change: Change, onSettled?: () => Promise<un
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: friendsKeys.all() }),
+        // an accepted or refused request no longer waits on the bell (#596)
         queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT }),
         onSettled?.(),
       ]),

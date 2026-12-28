@@ -1,7 +1,6 @@
 import type { ReactNode } from "react"
 
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
-import { wasHeld } from "@/lib/occupancy"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import type { SaveEventToggleProps } from "@/features/events/components/card/SaveEventToggle"
@@ -9,10 +8,12 @@ import { isEventOver } from "@/features/events/lib/formatEvent"
 import { shareNudge } from "@/features/events/lib/shareNudge"
 
 import { AddToCalendar } from "./AddToCalendar"
+import { EventAbout } from "./EventAbout"
 import { EventCapacity } from "./EventCapacity"
 import { EventDetailBand } from "./EventDetailBand"
 import { EventDetailDesktop } from "./EventDetailDesktop"
 import { EventDetailError } from "./EventDetailError"
+import { EventDetailParticipants } from "./EventDetailParticipants"
 import { EventDetailPhone } from "./EventDetailPhone"
 import { EventDetailPhoto } from "./EventDetailPhoto"
 import { EventDetailSkeleton } from "./EventDetailSkeleton"
@@ -20,7 +21,6 @@ import { EventDetailStatePage } from "./EventDetailStatePage"
 import { EventFacts } from "./EventFacts"
 import { EventNotFound } from "./EventNotFound"
 import { EventOrganizer } from "./EventOrganizer"
-import { EventParticipants } from "./EventParticipants"
 import { EventPlaceMap } from "./EventPlaceMap"
 import { HiddenEventNotice } from "./HiddenEventNotice"
 
@@ -123,31 +123,16 @@ export function EventDetailView({
         isProminent={event.myParticipation === "approved"}
       />
     ) : null
-  const about = event.description ? (
-    <section className="flex flex-col gap-2">
-      <h2 className="type-card-heading">O akci</h2>
-      <p className="text-body whitespace-pre-line">{event.description}</p>
-    </section>
-  ) : null
-  // a cancelled event still shows who was coming to those who get the names (#43, #183);
-  // there is just nothing to promise about names to anyone else
   // the organizer's own lists stand in for it (#557)
   const participants =
     management ??
+    // a cancelled event still shows who was coming to those who get the names (#43, #183);
+    // there is just nothing to promise about names to anyone else
     (isCancelled && !event.participants ? null : (
-      <EventParticipants
-        approvedCount={event.approvedCount}
-        offAppCount={event.offAppCount}
-        maxParticipants={event.maxParticipants}
-        participants={event.participants}
-        isWaitingForApproval={event.myParticipation === "pending"}
+      <EventDetailParticipants
+        event={event}
         viewerId={viewerId}
-        isClosed={isCancelled || isOver}
-        isFull={event.isFull}
-        // a cancelled event never took place: no „Kdo byl“, it keeps who had signed up
-        isOver={isOver && !isCancelled}
-        // nor one over below its minimum, „Nekonalo se“ (QA-A036)
-        isNotHeld={isOver && !isCancelled && !wasHeld(event)}
+        isOver={isOver}
       />
     ))
 
@@ -179,7 +164,7 @@ export function EventDetailView({
         facts: <EventFacts event={event} />,
         map: <EventPlaceMap event={event} />,
         calendar,
-        about,
+        about: event.description ? <EventAbout description={event.description} /> : null,
         participants,
         organizer: (
           <EventOrganizer

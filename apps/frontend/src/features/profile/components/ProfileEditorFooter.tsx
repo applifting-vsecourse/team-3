@@ -8,7 +8,7 @@ type ProfileEditorFooterProps = {
   /** Saving now would leave the picked photo out. */
   isPreparingPhoto: boolean
   /** In the onboarding's dialog: the way back and „Teď ne“. */
-  wizard?: { onBack: () => void; onSkip: () => void }
+  onboarding?: { onBack: () => void; onSkip: () => void }
 }
 
 /** Under both columns: how the save went and the buttons. */
@@ -17,7 +17,7 @@ export function ProfileEditorFooter({
   isSaved,
   isBusy,
   isPreparingPhoto,
-  wizard,
+  onboarding,
 }: ProfileEditorFooterProps) {
   return (
     <div className="space-y-6">
@@ -42,18 +42,18 @@ export function ProfileEditorFooter({
           "flex flex-wrap items-center gap-2",
           // sticky to the dialog's own bottom edge, past the scroll area's padding (py-5,
           // sm:py-7): at bottom-0 it stopped above it and the fields showed below the bar
-          wizard &&
+          onboarding &&
             "sticky -bottom-5 z-10 -mx-1 border-t border-card-border bg-background px-1 pt-3 pb-8 sm:-bottom-7 sm:pb-10",
         )}
       >
-        {wizard ? (
+        {onboarding ? (
           <>
             <Button
               type="button"
               variant="ghost"
               className="min-h-11"
               disabled={isBusy}
-              onClick={wizard.onBack}
+              onClick={onboarding.onBack}
             >
               Zpět
             </Button>
@@ -62,7 +62,7 @@ export function ProfileEditorFooter({
               variant="link"
               className="min-h-11 sm:ml-auto"
               disabled={isBusy}
-              onClick={wizard.onSkip}
+              onClick={onboarding.onSkip}
             >
               Teď ne
             </Button>
@@ -73,7 +73,7 @@ export function ProfileEditorFooter({
           className="min-h-11"
           disabled={isBusy || isPreparingPhoto}
         >
-          {isBusy ? "Ukládám…" : wizard ? "Uložit a ukázat akce" : "Uložit změny"}
+          {isBusy ? "Ukládám…" : onboarding ? "Uložit a ukázat akce" : "Uložit změny"}
         </Button>
       </div>
     </div>

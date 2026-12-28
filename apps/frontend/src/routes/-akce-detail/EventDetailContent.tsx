@@ -3,14 +3,13 @@ import { EventDetailView } from "@/features/events/components/detail/EventDetail
 import { SimilarEvents } from "@/features/events/components/detail/SimilarEvents"
 import { GroupOrganizer } from "@/features/groups/components/profile/GroupOrganizer"
 import type { EventDetailSearch } from "@/features/premium/lib/premiumSearch"
-import { type canReportEvent } from "@/features/reports/lib/canReport"
+import type { ReportViewer } from "@/features/reports/lib/canReport"
 
 import { CancelSection } from "./CancelSection"
-import { EventDetailDialogs } from "./EventDetailDialogs"
-import { EventModeration } from "./EventModeration"
 import { EventReport } from "./EventReport"
 import { ManagementSection } from "./ManagementSection"
 import { MessagesSection } from "./MessagesSection"
+import { OrganizerActions } from "./OrganizerActions"
 import { ParticipationSection } from "./ParticipationSection"
 import type { useEventDetailData } from "./useEventDetailData"
 import type { useParticipationCallbacks } from "./useParticipationCallbacks"
@@ -20,7 +19,7 @@ type EventDetailContentProps = {
   eventId: string
   data: ReturnType<typeof useEventDetailData>
   viewerId: string | null | undefined
-  user: Parameters<typeof canReportEvent>[1]
+  user: ReportViewer
   signInFrom: string
   participation: ReturnType<typeof useParticipationCallbacks>
   search: EventDetailSearch
@@ -119,17 +118,11 @@ export function EventDetailContent({
       }
       organizerActions={
         event ? (
-          <>
-            <EventModeration
-              event={event}
-              viewerId={user?.id ?? ""}
-            />
-            <EventDetailDialogs
-              event={event}
-              viewerId={viewerId}
-              search={search}
-            />
-          </>
+          <OrganizerActions
+            event={event}
+            viewerId={viewerId}
+            search={search}
+          />
         ) : null
       }
     />

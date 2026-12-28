@@ -73,9 +73,8 @@ export function ProfileEditor({
     initial,
     draft,
     photoKey,
-    minimumInterests: onboarding?.minimumInterests,
+    onboarding,
     onSave,
-    onSkip: onboarding?.onSkip,
     onDirtyChange,
   })
   const allActivities = categories.flatMap(({ activities }) => activities)
@@ -151,7 +150,7 @@ export function ProfileEditor({
           isSaved={saving.isSaved && !form.formState.isDirty}
           isBusy={isBusy}
           isPreparingPhoto={isPreparingPhoto}
-          wizard={
+          onboarding={
             onboarding && {
               onBack: () =>
                 onboarding.onBack(

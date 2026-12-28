@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 
 import type { OnFinishOnboarding } from "@/features/onboarding/hooks/useFinishOnboarding"
 import { useOnboardingWizard } from "@/features/onboarding/hooks/useOnboardingWizard"
-import type { OnboardingProfileContext } from "@/features/onboarding/lib/onboardingContext"
+import type { OnboardingProfileContext } from "@/features/onboarding/lib/onboardingProfileContext"
 
 import { InterestStep } from "./InterestStep"
 import { InterestTray } from "./InterestTray"

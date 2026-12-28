@@ -70,7 +70,7 @@ export function InterestsField({
             <p className="text-sm text-muted-foreground">Vyber aktivity, které tě zajímají.</p>
           )}
           {/* a pick over the limit does nothing, so say why — here by the picked ones, not under
-                    a picker several screens long (review #419) */}
+              a picker several screens long (review #419) */}
           {field.value.length >= MAX_INTERESTS ? (
             <p
               role="status"
@@ -80,7 +80,7 @@ export function InterestsField({
             </p>
           ) : null}
           {/* PO 26. 11.: the same choice by category and activity as in the onboarding;
-                    locked while saving, so no pick is lost when the saved profile comes back */}
+              locked while saving, so no pick is lost when the saved profile comes back */}
           {interestChoice?.({
             categories,
             selected: field.value,

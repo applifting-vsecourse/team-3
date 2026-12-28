@@ -11,8 +11,9 @@ import { PAGE_WITH_NAV } from "@/lib/pageLayout"
 import { cn } from "@/lib/utils"
 
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
+import type { InterestChoice } from "@/features/profile/components/InterestsField"
 import { PartnerVisibilitySwitch } from "@/features/profile/components/PartnerVisibilitySwitch"
-import { ProfileForm, type InterestChoice } from "@/features/profile/components/ProfileForm"
+import { ProfileForm } from "@/features/profile/components/ProfileForm"
 import { ProfileError, ProfileLoading } from "@/features/profile/components/ProfileState"
 
 type ProfileEditPageProps = {

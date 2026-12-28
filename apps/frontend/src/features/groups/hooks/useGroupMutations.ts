@@ -131,12 +131,6 @@ const HOME_KEY = [...EVENTS_ROOT, "list", "home"] as const
  */
 const SIMILAR_EVENTS_KEY = [...EVENTS_ROOT, "list", "similar"] as const
 
-/**
- * The notifications feature's `notificationKeys.all()` (a feature can't import from another): a
- * request decided, an applicant blocked or the admin handed over no longer waits on the bell
- * (#596) — also after a refusal, when another admin decided it meanwhile.
- */
-
 function useMembershipMutation<Variables = void>(
   groupId: string,
   request: (variables: Variables) => Promise<unknown>,
@@ -150,6 +144,8 @@ function useMembershipMutation<Variables = void>(
         queryClient.invalidateQueries({ queryKey: groupKeys.detail(groupId) }),
         queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
         ...eventsKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+        // a request decided, an applicant blocked or the admin handed over no longer waits on the
+        // bell (#596) — also after a refusal, when another admin decided it meanwhile
         queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT }),
       ]),
   })

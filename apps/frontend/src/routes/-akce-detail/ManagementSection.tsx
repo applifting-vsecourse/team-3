@@ -6,13 +6,13 @@ import {
   type EventManagementState,
 } from "@/features/events/components/management/EventManagement"
 import { ReportDialog } from "@/features/reports/components/ReportDialog"
-import { canReportRating } from "@/features/reports/lib/canReport"
+import { canReportRating, type ReportViewer } from "@/features/reports/lib/canReport"
 
 type ManagementSectionProps = {
   event: EventDetail
   viewerId: string
   /** Who may report a rating. */
-  user: Parameters<typeof canReportRating>[1]
+  user: ReportViewer
   state: EventManagementState
 }
 

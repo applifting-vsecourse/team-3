@@ -15,12 +15,11 @@ type Options = {
   draft?: ProfileDraft
   photoKey?: string | null
   /** In the onboarding only; it also requires a home. */
-  minimumInterests?: number
+  onboarding?: { minimumInterests: number; onSkip: () => Promise<void> }
   onSave: (
     settings: ProfileInput,
     photo?: PhotoChange,
   ) => Promise<{ settings: ProfileInput; photoKey?: string | null } | void>
-  onSkip?: () => Promise<void>
   onDirtyChange?: (isDirty: boolean) => void
 }
 
@@ -29,15 +28,13 @@ export function useProfileEditor({
   initial,
   draft,
   photoKey,
-  minimumInterests,
+  onboarding,
   onSave,
-  onSkip,
   onDirtyChange,
 }: Options) {
-  const schema =
-    minimumInterests !== undefined
-      ? onboardingSchema(initial.nickname, minimumInterests)
-      : editSchema(initial)
+  const schema = onboarding
+    ? onboardingSchema(initial.nickname, onboarding.minimumInterests)
+    : editSchema(initial)
   const form = useForm<ProfileInput>({
     resolver: zodResolver(schema),
     defaultValues: { ...DEFAULT_VISIBILITY, ...initial, ...draft?.settings },
@@ -45,7 +42,7 @@ export function useProfileEditor({
   const saving = useProfileSave({
     form,
     onSave,
-    onSkip,
+    onboarding,
     initialPhoto: draft?.photo,
     photoKey,
   })

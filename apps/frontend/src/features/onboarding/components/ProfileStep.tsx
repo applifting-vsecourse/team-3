@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
 import type { OnboardingWizardState } from "@/features/onboarding/hooks/useOnboardingWizard"
-import type { OnboardingProfileContext } from "@/features/onboarding/lib/onboardingContext"
+import type { OnboardingProfileContext } from "@/features/onboarding/lib/onboardingProfileContext"
 
 type ProfileStepProps = {
   wizard: OnboardingWizardState

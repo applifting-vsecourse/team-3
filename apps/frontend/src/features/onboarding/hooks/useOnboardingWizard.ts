@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react"
 
 import type { Activity } from "@/lib/catalog/catalogSchemas"
 
-import { photoFlight, type PhotoFlight } from "@/features/onboarding/components/SelectionFlight"
 import {
   fillsSelection,
   INTEREST_GOAL,
@@ -12,6 +11,7 @@ import {
   withPartnerChoice,
   type OnboardingPreferences,
 } from "@/features/onboarding/lib/onboardingFlow"
+import { photoFlight, type PhotoFlight } from "@/features/onboarding/lib/photoFlight"
 
 import { useFinishOnboarding, type OnFinishOnboarding } from "./useFinishOnboarding"
 import { useOnboardingCatalog } from "./useOnboardingCatalog"

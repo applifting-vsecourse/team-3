@@ -11,8 +11,6 @@ import type { InterestChoice } from "./InterestsField"
 import { ProfileEditor } from "./ProfileEditor"
 import { ProfileError, ProfileLoading } from "./ProfileState"
 
-export type { InterestChoice }
-
 /**
  * Údaje on /profil/upravit (Figma B-06, B-06d): photo, first name, surname and nickname (#346),
  * bio, who sees what, home locality
