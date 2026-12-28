@@ -106,6 +106,14 @@ describe("DirectoryView (#353)", () => {
     expect(screen.getByRole("tab", { name: "Vše · 540" })).toHaveAttribute("data-state", "active")
   })
 
+  it("the switch is tall enough for its items: the kit's h-9 hides behind a variant (#734)", async () => {
+    await show({ typ: "akce" })
+
+    const tablist = await screen.findByRole("tablist", { name: "Co hledáš" })
+    expect(tablist).not.toHaveClass("group-data-[orientation=horizontal]/tabs:h-9")
+    expect(tablist).toHaveClass("group-data-[orientation=horizontal]/tabs:h-11")
+  })
+
   it("lists an event with why it needs attention, opening its panel", async () => {
     await show({ typ: "akce" })
 
