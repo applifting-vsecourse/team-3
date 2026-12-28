@@ -135,6 +135,7 @@ export default [
   {
     ignores: [
       "build/**",
+      "e2e-build/**",
       "dist/**",
       "src/routeTree.gen.ts",
             // Vendored shadcn/ui primitives follow upstream conventions
