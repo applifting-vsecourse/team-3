@@ -31,7 +31,9 @@ describe('GroupRepository', () => {
         const { status } = args.where;
         if (inTransaction) written.push(status);
         return Promise.resolve(
-          status === 'published' ? [{ id: 'e1' }, { id: 'e2' }] : [{ id: 'e3' }],
+          status === 'published'
+            ? [{ id: 'e1' }, { id: 'e2' }]
+            : [{ id: 'e3' }],
         );
       }) as never);
 

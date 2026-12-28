@@ -284,7 +284,11 @@ describe('PremiumRepository.toppingCounts – a topping given back next month', 
     await refundEventToppings(prisma, ['e1'], cancelled);
     // topped 30. 11. 19:00 (period 2026-11, until 3. 12.): still running, so it is given back
     expect(prisma.topping.updateMany).toHaveBeenCalledWith({
-      where: { eventId: { in: ['e1'] }, refundedAt: null, endsAt: { gt: cancelled } },
+      where: {
+        eventId: { in: ['e1'] },
+        refundedAt: null,
+        endsAt: { gt: cancelled },
+      },
       data: { refundedAt: cancelled },
     });
 

@@ -58,12 +58,17 @@ const setup = ({
         : { kind: 'limited' },
   );
   email.sendEmail.mockResolvedValue(undefined);
-  const service = new PromotionNotificationService(repository, email, {
-    premiumEnabled: enabled,
-    frontendUrl: 'https://hobbyhub.test',
-    backendUrl: 'https://hobbyhub.test',
-    betterAuthSecret: 'test-secret',
-  } as Config, new BackgroundWork());
+  const service = new PromotionNotificationService(
+    repository,
+    email,
+    {
+      premiumEnabled: enabled,
+      frontendUrl: 'https://hobbyhub.test',
+      backendUrl: 'https://hobbyhub.test',
+      betterAuthSecret: 'test-secret',
+    } as Config,
+    new BackgroundWork(),
+  );
   return { repository, email, service };
 };
 

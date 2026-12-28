@@ -29,9 +29,14 @@ describe('GroupModerationService (#71)', () => {
     repository = mock<GroupModerationRepository>();
     email = mock<EmailService>();
     background = new BackgroundWork();
-    service = new GroupModerationService(repository, email, {
-      frontendUrl: 'https://hobbyhub.test',
-    } as Config, background);
+    service = new GroupModerationService(
+      repository,
+      email,
+      {
+        frontendUrl: 'https://hobbyhub.test',
+      } as Config,
+      background,
+    );
   });
 
   it('deactivates with the trimmed reason and e-mails each admin why', async () => {

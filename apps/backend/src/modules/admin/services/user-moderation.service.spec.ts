@@ -40,9 +40,15 @@ describe('UserModerationService (PO 26. 11.)', () => {
       groups: [],
       openReports: 4,
     });
-    service = new UserModerationService(repository, notifications, email, {
-      frontendUrl: 'https://hobbyhub.test',
-    } as Config, background);
+    service = new UserModerationService(
+      repository,
+      notifications,
+      email,
+      {
+        frontendUrl: 'https://hobbyhub.test',
+      } as Config,
+      background,
+    );
   });
 
   const request = (

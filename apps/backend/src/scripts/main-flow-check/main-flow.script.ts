@@ -731,7 +731,10 @@ const main = async (): Promise<void> => {
             eventId: String(field(event.json, 'id') ?? ''),
           });
         }
-        for (const [index, { groupId, eventId: hiddenId }] of rounds.entries()) {
+        for (const [
+          index,
+          { groupId, eventId: hiddenId },
+        ] of rounds.entries()) {
           const round = index + 1;
           expectStatus(
             'hide group',
@@ -757,7 +760,10 @@ const main = async (): Promise<void> => {
           );
           const [unhidden, unblocked] = await Promise.all([
             superadmin.request('POST', `/api/admin/groups/${groupId}/unhide`),
-            superadmin.request('POST', `/api/admin/users/${restoredId}/unblock`),
+            superadmin.request(
+              'POST',
+              `/api/admin/users/${restoredId}/unblock`,
+            ),
           ]);
           expectStatus(`round ${round}: restore group`, unhidden, 204);
           expectStatus(`round ${round}: unblock`, unblocked, 204);
