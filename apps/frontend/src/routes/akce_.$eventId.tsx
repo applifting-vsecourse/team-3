@@ -17,7 +17,7 @@ import {
   EventCancelSection,
   EventEditButton,
 } from "@/features/events/components/detail/EventActions"
-import { EventDetailView, EVENTS_BACK } from "@/features/events/components/detail/EventDetailView"
+import { EventDetailView } from "@/features/events/components/detail/EventDetailView"
 import { EventMessages } from "@/features/events/components/detail/EventMessages"
 import { ParticipationAction } from "@/features/events/components/detail/ParticipationAction"
 import { SimilarEvents } from "@/features/events/components/detail/SimilarEvents"
@@ -31,6 +31,7 @@ import { useCancelEvent } from "@/features/events/hooks/useCancelEvent"
 import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { useRefreshExpiredSession } from "@/features/events/hooks/useRefreshExpiredSession"
 import { announceSaved, useSaveEvent } from "@/features/events/hooks/useSaveEvent"
+import { EVENTS_BACK } from "@/features/events/lib/eventDetailNav"
 import { canWriteToParticipants, messageRecipientCount } from "@/features/events/lib/eventMessages"
 import { eventStructuredData, structuredDataJson } from "@/features/events/lib/eventStructuredData"
 import { isEventNoIndex, isEventOver } from "@/features/events/lib/formatEvent"
