@@ -210,6 +210,23 @@ describe("light mode only", () => {
     },
   )
 
+  // DESIGN.md › Colour: lime is a fill, never text — on a light surface it is about 1.1:1, so a
+  // link that turns lime on hover all but vanishes. Only on the dark band it reads as text.
+  const LIME_TEXT_ON_HERO = new Set([
+    "features/events/components/home/HowItWorks.tsx",
+    "features/events/components/home/LandingView.tsx",
+    "features/onboarding/components/OnboardingArtwork.tsx",
+  ])
+
+  it.each(
+    sources
+      .map((path): [string, string] => [relative(src, path).replaceAll("\\", "/"), path])
+      .filter(([name]) => !name.includes(".test.") && !LIME_TEXT_ON_HERO.has(name)),
+  )("%s colours no text lime", (_, path) => {
+    const source = readFileSync(path, "utf8")
+    expect(source.match(/(?<![\w-])text-primary(?![\w-])/g) ?? []).toEqual([])
+  })
+
   // A scale that is only a sentence in DESIGN.md drifts: the code had used 7, 9, 10, 11, 14
   // and 24 where the sentence listed none of them. So padding, margin and gap are checked
   // the way the colours are. Half steps (1.5, 2.5) are for the small brand components and

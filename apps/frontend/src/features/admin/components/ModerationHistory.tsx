@@ -231,7 +231,7 @@ function HistoryRow({ item }: { item: HistoryItem }) {
       {link ? (
         <Link
           {...link}
-          className="text-sm break-words underline underline-offset-4 hover:text-primary"
+          className="text-sm break-words underline underline-offset-4"
         >
           {item.target.label}
         </Link>
