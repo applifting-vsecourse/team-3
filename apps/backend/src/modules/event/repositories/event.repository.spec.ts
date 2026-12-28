@@ -223,7 +223,9 @@ describe('EventRepository.cancelEvent', () => {
     prisma.$transaction.mockImplementation(((
       run: (tx: PrismaService) => Promise<unknown>,
     ) => run(prisma)) as never);
-    prisma.event.updateMany.mockResolvedValue({ count });
+    prisma.event.updateManyAndReturn.mockResolvedValue(
+      (count === 1 ? [{ id: 'e1' }] : []) as never,
+    );
     prisma.topping.updateMany.mockResolvedValue({ count: 1 });
     prisma.eventPromotion.updateMany.mockResolvedValue({ count: 1 });
     return prisma;
@@ -235,7 +237,7 @@ describe('EventRepository.cancelEvent', () => {
     await expect(
       new EventRepository(prisma, premiumOn).cancelEvent('e1', 'Důvod', now),
     ).resolves.toBe(false);
-    expect(prisma.event.updateMany).toHaveBeenCalledWith({
+    expect(prisma.event.updateManyAndReturn).toHaveBeenCalledWith({
       where: { id: 'e1', status: 'published', startsAt: { gt: now } },
       data: {
         status: 'cancelled',
@@ -243,6 +245,7 @@ describe('EventRepository.cancelEvent', () => {
         cancelledAt: now,
         promotedUntil: null,
       },
+      select: { id: true },
     });
     // nothing cancelled, nothing given back
     expect(prisma.topping.updateMany).not.toHaveBeenCalled();
@@ -256,7 +259,7 @@ describe('EventRepository.cancelEvent', () => {
       new EventRepository(prisma, premiumOn).cancelEvent('e1', 'Důvod', now),
     ).resolves.toBe(true);
     expect(prisma.eventPromotion.updateMany).toHaveBeenCalledWith({
-      where: { eventId: 'e1', refundedAt: null, endsAt: { gt: now } },
+      where: { eventId: { in: ['e1'] }, refundedAt: null, endsAt: { gt: now } },
       data: { refundedAt: now },
     });
   });
@@ -269,7 +272,7 @@ describe('EventRepository.cancelEvent', () => {
     ).resolves.toBe(true);
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(prisma.topping.updateMany).toHaveBeenCalledWith({
-      where: { eventId: 'e1', refundedAt: null, endsAt: { gt: now } },
+      where: { eventId: { in: ['e1'] }, refundedAt: null, endsAt: { gt: now } },
       data: { refundedAt: now },
     });
   });

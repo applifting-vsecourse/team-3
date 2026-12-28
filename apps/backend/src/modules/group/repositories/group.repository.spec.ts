@@ -25,13 +25,14 @@ describe('GroupRepository', () => {
         if (inTransaction) written.push('group');
         return Promise.resolve({ count: 1 });
       }) as never);
-      prisma.event.updateManyAndReturn.mockImplementation((() => {
-        if (inTransaction) written.push('published');
-        return Promise.resolve([{ id: 'e1' }, { id: 'e2' }]);
-      }) as never);
-      prisma.event.updateMany.mockImplementation((() => {
-        if (inTransaction) written.push('hidden');
-        return Promise.resolve({ count: 1 });
+      prisma.event.updateManyAndReturn.mockImplementation(((args: {
+        where: { status: string };
+      }) => {
+        const { status } = args.where;
+        if (inTransaction) written.push(status);
+        return Promise.resolve(
+          status === 'published' ? [{ id: 'e1' }, { id: 'e2' }] : [{ id: 'e3' }],
+        );
       }) as never);
 
       prisma.groupMember.findMany.mockResolvedValue([
@@ -65,9 +66,10 @@ describe('GroupRepository', () => {
         select: { id: true },
       });
       // hidden by the superadmin: cancelled too, nobody told (only the admin sees its page)
-      expect(prisma.event.updateMany).toHaveBeenCalledWith({
+      expect(prisma.event.updateManyAndReturn).toHaveBeenCalledWith({
         where: { groupId: 'g1', startsAt: { gt: at }, status: 'hidden' },
         data,
+        select: { id: true },
       });
       // only an active group (#463)
       expect(prisma.group.updateMany).toHaveBeenCalledWith({
