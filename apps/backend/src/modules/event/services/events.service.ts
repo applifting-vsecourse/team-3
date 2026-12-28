@@ -834,7 +834,10 @@ export class EventsService {
       refs.locality ? null : 'Neznámá lokalita.',
     ].filter((problem): problem is string => problem !== null);
     if (problems.length > 0) {
-      throw new BadRequestException(problems);
+      throw new BadRequestException({
+        code: refs.activity ? 'UNKNOWN_LOCALITY' : 'UNKNOWN_ACTIVITY',
+        message: problems.join(' '),
+      });
     }
     await this.assertCanCreateFor(event, organizerId);
     if (notifyPastOf !== undefined) {

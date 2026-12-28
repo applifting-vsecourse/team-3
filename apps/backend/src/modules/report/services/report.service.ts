@@ -18,12 +18,18 @@ const REFUSAL_MESSAGES: Record<ReportRefusal, string> = {
   GROUP_INACTIVE: 'Skupina už není aktivní.',
 };
 
-const NOT_FOUND_MESSAGES: Record<NewReport['targetType'], string> = {
-  event: 'Akce neexistuje.',
-  user: 'Uživatel neexistuje.',
-  group: 'Skupina neexistuje.',
-  rating: 'Hodnocení neexistuje.',
-  participant_rating: 'Hodnocení neexistuje.',
+const NOT_FOUND: Record<
+  NewReport['targetType'],
+  { code: string; message: string }
+> = {
+  event: { code: 'EVENT_NOT_FOUND', message: 'Akce neexistuje.' },
+  user: { code: 'USER_NOT_FOUND', message: 'Uživatel neexistuje.' },
+  group: { code: 'GROUP_NOT_FOUND', message: 'Skupina neexistuje.' },
+  rating: { code: 'RATING_NOT_FOUND', message: 'Hodnocení neexistuje.' },
+  participant_rating: {
+    code: 'RATING_NOT_FOUND',
+    message: 'Hodnocení neexistuje.',
+  },
 };
 
 /**
@@ -47,7 +53,8 @@ export class ReportService {
       decideReport,
     );
     if (!decision) {
-      throw new NotFoundException(NOT_FOUND_MESSAGES[report.targetType]);
+      const { code, message } = NOT_FOUND[report.targetType];
+      throw new NotFoundException({ code, message });
     }
     if (!decision.ok) {
       throw new ConflictException({

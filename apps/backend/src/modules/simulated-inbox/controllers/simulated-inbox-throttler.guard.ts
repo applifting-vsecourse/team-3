@@ -3,6 +3,7 @@ import {
   SimulatedInbox,
 } from '@/core/email/simulated-inbox/simulated-inbox';
 import { simulatedInboxOff } from '@/modules/simulated-inbox/services/simulated-inbox.service';
+import { RATE_LIMITED } from '@/shared/rate-limit/rate-limits';
 import {
   CanActivate,
   ExecutionContext,
@@ -18,7 +19,7 @@ type InboxRequest = { body?: { email?: unknown }; ip?: string };
 const tooManyRequests = (): HttpException =>
   new HttpException(
     {
-      statusCode: HttpStatus.TOO_MANY_REQUESTS,
+      code: RATE_LIMITED,
       // shown as it is in the inbox dialog
       message: 'Příliš mnoho pokusů. Zkus to prosím za pár minut.',
     },

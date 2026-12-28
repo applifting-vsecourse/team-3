@@ -67,7 +67,8 @@ export class AdminGuard implements CanActivate {
     }
     const refusal = superadminRefusal(user);
     if (refusal) {
-      throw new ForbiddenException(REFUSALS[refusal]);
+      const { code, message } = REFUSALS[refusal];
+      throw new ForbiddenException({ code, message });
     }
 
     request.session = session;

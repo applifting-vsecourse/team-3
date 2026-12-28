@@ -758,7 +758,7 @@ export class GroupsService {
     message: string,
   ): Promise<void> {
     if (!(await this.groupRepository.isActiveAdmin(groupId, userId))) {
-      throw new ForbiddenException(message);
+      throw new ForbiddenException({ code: 'NOT_GROUP_ADMIN', message });
     }
   }
 

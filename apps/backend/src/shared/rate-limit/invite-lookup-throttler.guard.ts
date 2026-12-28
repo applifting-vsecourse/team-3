@@ -6,6 +6,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { BoundedWindowCounter } from './bounded-window-counter';
+import { RATE_LIMITED } from './rate-limits';
 
 export const INVITE_LOOKUP_WINDOW_MS = 10 * 60 * 1000;
 /**
@@ -36,7 +37,7 @@ export class InviteLookupThrottlerGuard implements CanActivate {
     if (this.perIp.hit(request.ip ?? 'unknown')) return true;
     throw new HttpException(
       {
-        statusCode: HttpStatus.TOO_MANY_REQUESTS,
+        code: RATE_LIMITED,
         message: 'Příliš mnoho pokusů. Zkus to prosím za pár minut.',
       },
       HttpStatus.TOO_MANY_REQUESTS,

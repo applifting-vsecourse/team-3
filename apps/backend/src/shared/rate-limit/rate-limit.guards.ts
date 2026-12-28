@@ -1,10 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import {
   ThrottlerException,
   ThrottlerGuard,
   ThrottlerRequest,
 } from '@nestjs/throttler';
-import { RATE_LIMITS, RateLimitName } from './rate-limits';
+import { RATE_LIMITED, RATE_LIMITS, RateLimitName } from './rate-limits';
 
 /**
  * A guard that applies only the named limits from rate-limits.ts, with each
@@ -26,8 +26,12 @@ abstract class RateLimitGuard extends ThrottlerGuard {
       return await super.handleRequest(request);
     } catch (error) {
       if (!(error instanceof ThrottlerException)) throw error;
-      throw new ThrottlerException(
-        RATE_LIMITS[request.throttler.name as RateLimitName].message,
+      throw new HttpException(
+        {
+          code: RATE_LIMITED,
+          message: RATE_LIMITS[request.throttler.name as RateLimitName].message,
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
       );
     }
   }

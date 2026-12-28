@@ -60,13 +60,10 @@ const FORBIDDEN: ReadonlySet<EventRatingRefusal> = new Set(
 );
 
 const refused = (refusal: EventRatingRefusal): HttpException => {
-  const body = {
-    code: refusal,
-    message: EVENT_RATING_REFUSAL_MESSAGES[refusal],
-  };
+  const message = EVENT_RATING_REFUSAL_MESSAGES[refusal];
   return FORBIDDEN.has(refusal)
-    ? new ForbiddenException(body)
-    : new ConflictException(body);
+    ? new ForbiddenException({ code: refusal, message })
+    : new ConflictException({ code: refusal, message });
 };
 
 /** For the organizer rating the participants (Figma D-05). */
@@ -100,16 +97,15 @@ const participantRatingRefused = (
   refusal: ParticipantRatingRefusal,
   participantId?: string,
 ): HttpException => {
-  const body = {
-    code: refusal,
+  const about = {
     message: PARTICIPANT_RATING_REFUSAL_MESSAGES[refusal],
     ...(participantId && ABOUT_PARTICIPANT.has(refusal)
       ? { participantId }
       : {}),
   };
   return refusal === 'NOT_ORGANIZER'
-    ? new ForbiddenException(body)
-    : new ConflictException(body);
+    ? new ForbiddenException({ code: refusal, ...about })
+    : new ConflictException({ code: refusal, ...about });
 };
 
 /**
