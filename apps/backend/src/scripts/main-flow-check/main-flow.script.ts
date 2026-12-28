@@ -4,8 +4,9 @@
  * approval → a request → approval → a full event → cancellation. On the way
  * it checks what tests over a mocked Prisma cannot (BE-4, #594): two people
  * racing for the last place, two admins leaving a group at once, a stranger
- * refused with 403, an admin deleting the account while the other leaves, and
- * two toppings at once with one left (#763). It boots the whole app the way main.ts does
+ * refused with 403, an admin deleting the account while the other leaves,
+ * a group restored while its organizer is unblocked, and two toppings at once with one left
+ * (#763). It boots the whole app the way main.ts does
  * (`configureApp`), on a random port, and talks to it over HTTP with each
  * user's own cookies.
  *
@@ -18,8 +19,8 @@
  *   DATABASE_URL=<throwaway db> pnpm backend migrate
  *   DATABASE_URL=<throwaway db> pnpm backend check:main-flow
  *
- * Don't point it at a database you care about: each run adds three users, a
- * cancelled event, a few full events and groups from the races, and it adds
+ * Don't point it at a database you care about: each run adds users (one of
+ * them a superadmin), a cancelled event, a few full events and groups from the races, and it adds
  * a one-activity catalog („Test toku“, slug `flow-check`). It exits with 1
  * when any step fails.
  */
@@ -682,6 +683,91 @@ const main = async (): Promise<void> => {
           if (group.status === 'active' && group._count.members === 0) {
             throw new StepFailed(
               `round ${round}: the group is active without an admin (leave ${left.status})`,
+            );
+          }
+        }
+      },
+    );
+
+    await step(
+      'a group is restored while the organizer of its event is unblocked: the event is public again',
+      async () => {
+        const superadmin = user('superadmin');
+        const restored = user('restored');
+        await signUpAndVerify(superadmin, 'Sára Správní', config.frontendUrl);
+        await signUpAndVerify(restored, 'Radek Vrácený', config.frontendUrl);
+        await prisma.user.update({
+          where: { email: superadmin.email },
+          data: { role: 'admin' },
+        });
+        const restoredId = await idOf(restored);
+        // all created first: a block signs the organizer out
+        const rounds: { groupId: string; eventId: string }[] = [];
+        for (let round = 1; round <= RACE_ROUNDS; round++) {
+          const group = await restored.request('POST', '/api/groups', {
+            name: `Souběh obnovení ${round} ${run}`,
+            activityId: activity.id,
+            localityId: locality.id,
+            type: 'public',
+          });
+          expectStatus('create group', group, 201);
+          const groupId = String(field(group.json, 'id') ?? '');
+          const event = await restored.request('POST', '/api/events', {
+            title: `Souběh obnovení ${round}`,
+            groupId,
+            activityId: activity.id,
+            localityId: locality.id,
+            lat: locality.lat,
+            lng: locality.lng,
+            address: 'Testovací 1',
+            startsAt: new Date(Date.now() + 5 * DAY_MS).toISOString(),
+            minParticipants: 1,
+            maxParticipants: 5,
+            approvalMode: 'open',
+          });
+          expectStatus('create event', event, 201);
+          rounds.push({
+            groupId,
+            eventId: String(field(event.json, 'id') ?? ''),
+          });
+        }
+        for (const [index, { groupId, eventId: hiddenId }] of rounds.entries()) {
+          const round = index + 1;
+          expectStatus(
+            'hide group',
+            await superadmin.request(
+              'POST',
+              `/api/admin/groups/${groupId}/hide`,
+              { reason: 'Test souběhu' },
+            ),
+            204,
+          );
+          expectStatus(
+            'block organizer',
+            await superadmin.request(
+              'POST',
+              `/api/admin/users/${restoredId}/block`,
+              {
+                reason: 'Test souběhu',
+                reasonKind: 'spam',
+                upcoming: 'deactivate',
+              },
+            ),
+            204,
+          );
+          const [unhidden, unblocked] = await Promise.all([
+            superadmin.request('POST', `/api/admin/groups/${groupId}/unhide`),
+            superadmin.request('POST', `/api/admin/users/${restoredId}/unblock`),
+          ]);
+          expectStatus(`round ${round}: restore group`, unhidden, 204);
+          expectStatus(`round ${round}: unblock`, unblocked, 204);
+          const event = await prisma.event.findUniqueOrThrow({
+            where: { id: hiddenId },
+            select: { status: true },
+          });
+          if (event.status !== 'published') {
+            throw new StepFailed(
+              `round ${round}: nothing holds the event any more, yet it is ${event.status}`,
             );
           }
         }
