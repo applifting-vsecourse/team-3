@@ -36,6 +36,7 @@ const setup = ({
   repository: MockProxy<PromotionNotificationRepository>;
   email: MockProxy<EmailService>;
   service: PromotionNotificationService;
+  background: BackgroundWork;
 } => {
   const repository = mock<PromotionNotificationRepository>();
   const email = mock<EmailService>();
@@ -58,6 +59,7 @@ const setup = ({
         : { kind: 'limited' },
   );
   email.sendEmail.mockResolvedValue(undefined);
+  const background = new BackgroundWork();
   const service = new PromotionNotificationService(
     repository,
     email,
@@ -67,9 +69,9 @@ const setup = ({
       backendUrl: 'https://hobbyhub.test',
       betterAuthSecret: 'test-secret',
     } as Config,
-    new BackgroundWork(),
+    background,
   );
-  return { repository, email, service };
+  return { repository, email, service, background };
 };
 
 describe('PromotionNotificationService (#104)', () => {
@@ -122,6 +124,19 @@ describe('PromotionNotificationService (#104)', () => {
     await service.run(() => now);
 
     expect(email.sendEmail.mock.calls.map(([to]) => to)).toEqual(['u3@x.cz']);
+  });
+
+  it('a deploy during the batch: the promotion stays unfinished, so the rest goes after the start', async () => {
+    const { repository, email, service, background } = setup();
+    email.sendEmail.mockImplementationOnce(async () => {
+      background.onModuleDestroy();
+    });
+
+    await service.run(() => now);
+
+    expect(email.sendEmail.mock.calls.map(([to]) => to)).toEqual(['u1@x.cz']);
+    expect(repository.markSent).toHaveBeenCalledTimes(1);
+    expect(repository.markEmailed).not.toHaveBeenCalled();
   });
 
   it('a failed e-mail is released for the next tick and the promotion stays unfinished', async () => {

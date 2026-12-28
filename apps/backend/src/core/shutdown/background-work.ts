@@ -41,6 +41,24 @@ export class BackgroundWork implements OnModuleDestroy {
     this.running.add(task);
   }
 
+  /**
+   * One step of a scheduled batch that a shutdown must not cut in half (an e-mail and the note
+   * that it went): a started one is waited for, and once the shutdown began none is started.
+   * Null then; the batch after the next start picks up the rest.
+   */
+  async step<T>(work: () => Promise<T>): Promise<T | null> {
+    if (this.deadline !== null) return null;
+    const task = work();
+    const settled: Promise<void> = task
+      .then(
+        () => undefined,
+        () => undefined,
+      )
+      .finally(() => this.running.delete(settled));
+    this.running.add(settled);
+    return task;
+  }
+
   /** Resolves once nothing runs, or when the time is up, whichever comes first. */
   async drain(timeoutMs = this.timeLeft()): Promise<void> {
     let timer: NodeJS.Timeout | undefined;

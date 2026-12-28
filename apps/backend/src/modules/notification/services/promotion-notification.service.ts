@@ -126,42 +126,56 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
       if (await this.repository.isEmailSettled(key)) continue;
       // cancelled or over during the batch: the rest doesn't go
       if (!(await this.repository.isDue(promotion.id, now()))) return;
-      const at = now();
-      const claim = await this.repository.claimEmail(
-        {
-          promotionId: promotion.id,
-          eventId: promotion.eventId,
-          userId: recipient.id,
-        },
-        at,
-        (last) => promotionEmailDecision(last, true, at) === 'send',
+      const outcome = await this.background.step(() =>
+        this.sendTo(promotion, recipient, { ...message, html }, now),
       );
-      if (claim.kind === 'limited') continue;
-      if (claim.kind === 'busy') {
-        isUnfinished = true;
-        continue;
-      }
-      let accepted = false;
-      try {
-        await sendPersonal(
-          this.email,
-          { to: recipient.email, subject: message.subject, html: html },
-          { type: 'event-promoted', userId: recipient.id },
-          this.config,
-        );
-        accepted = true;
-        await this.repository.markSent(key, claim.claimToken, now());
-      } catch {
-        this.logger.warn(
-          `Promotion e-mail failed: promotion ${promotion.id}, user ${recipient.id}`,
-        );
-        // accepted but not recorded: keep the claim, a retry could send it twice
-        if (!accepted) {
-          isUnfinished = true;
-          await this.repository.release(key, claim.claimToken);
-        }
-      }
+      // the server is stopping: the rest goes after the next start
+      if (outcome === null) return;
+      if (outcome === 'retry') isUnfinished = true;
     }
     if (!isUnfinished) await this.repository.markEmailed(promotion.id, now());
+  }
+
+  /** Claim, send and note it: one step, never cut in half by a deploy. */
+  private async sendTo(
+    promotion: DuePromotion,
+    recipient: { id: string; email: string },
+    message: { subject: string; html: string },
+    now: () => Date,
+  ): Promise<'settled' | 'retry'> {
+    const key = promotionEmailKey(promotion.id, recipient.id);
+    const at = now();
+    const claim = await this.repository.claimEmail(
+      {
+        promotionId: promotion.id,
+        eventId: promotion.eventId,
+        userId: recipient.id,
+      },
+      at,
+      (last) => promotionEmailDecision(last, true, at) === 'send',
+    );
+    if (claim.kind === 'limited') return 'settled';
+    if (claim.kind === 'busy') return 'retry';
+    let accepted = false;
+    try {
+      await sendPersonal(
+        this.email,
+        { to: recipient.email, subject: message.subject, html: message.html },
+        { type: 'event-promoted', userId: recipient.id },
+        this.config,
+      );
+      accepted = true;
+      await this.repository.markSent(key, claim.claimToken, now());
+    } catch {
+      this.logger.warn(
+        `Promotion e-mail failed: promotion ${promotion.id}, user ${recipient.id}`,
+      );
+      // accepted but not recorded: keep the claim, a retry could send it twice
+      if (!accepted) {
+        await this.repository.release(key, claim.claimToken);
+        return 'retry';
+      }
+    }
+    return 'settled';
   }
 }

@@ -1,6 +1,7 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { emailSettingsUrl } from '@/modules/notification/domain/email-preferences';
 import {
   composeRatingInvitation,
@@ -32,6 +33,7 @@ export class RatingInvitationService implements OnApplicationBootstrap {
     private readonly repository: RatingInvitationRepository,
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
+    private readonly background: BackgroundWork,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -77,7 +79,9 @@ export class RatingInvitationService implements OnApplicationBootstrap {
             );
             for (const invitation of invitations) {
               if (!unavailable.has(ratingInvitationKey(id, invitation))) {
-                await this.deliver(id, invitation, activatedAt);
+                await this.background.step(() =>
+                  this.deliver(id, invitation, activatedAt),
+                );
               }
             }
           } catch {

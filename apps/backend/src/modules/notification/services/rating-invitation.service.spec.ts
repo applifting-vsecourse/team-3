@@ -1,5 +1,6 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { ratingInvitationKey } from '@/modules/notification/domain/rating-invitation';
 import { RatingInvitationRepository } from '@/modules/notification/repositories/rating-invitation.repository';
 import { invitationEvent } from '@/modules/notification/testing/rating-invitation.fixture';
@@ -20,11 +21,16 @@ const setup = (): {
 } => {
   const repository = mockDeep<RatingInvitationRepository>();
   const email = mockDeep<EmailService>();
-  const service = new RatingInvitationService(repository, email, {
-    frontendUrl: 'https://hobbyhub.test',
-    backendUrl: 'https://hobbyhub.test',
-    betterAuthSecret: 'test-secret',
-  } as Config);
+  const service = new RatingInvitationService(
+    repository,
+    email,
+    {
+      frontendUrl: 'https://hobbyhub.test',
+      backendUrl: 'https://hobbyhub.test',
+      betterAuthSecret: 'test-secret',
+    } as Config,
+    new BackgroundWork(),
+  );
   repository.getActivationTime.mockResolvedValue(
     new Date('2026-11-16T00:00:00Z'),
   );
@@ -125,11 +131,16 @@ describe('scheduled rating invitation delivery', () => {
       claimed.delete(key);
       return Promise.resolve();
     });
-    const other = new RatingInvitationService(repository, email, {
-      frontendUrl: 'https://hobbyhub.test',
-      backendUrl: 'https://hobbyhub.test',
-      betterAuthSecret: 'test-secret',
-    } as Config);
+    const other = new RatingInvitationService(
+      repository,
+      email,
+      {
+        frontendUrl: 'https://hobbyhub.test',
+        backendUrl: 'https://hobbyhub.test',
+        betterAuthSecret: 'test-secret',
+      } as Config,
+      new BackgroundWork(),
+    );
     await Promise.all([service.run(), other.run()]);
     await other.run();
     expect(email.sendEmail).toHaveBeenCalledTimes(3);

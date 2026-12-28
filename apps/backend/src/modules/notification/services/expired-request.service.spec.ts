@@ -1,3 +1,4 @@
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { EventNotification } from '@/modules/notification/domain/notification';
 import { ExpiredRequestRepository } from '@/modules/notification/repositories/expired-request.repository';
 import { Logger } from '@nestjs/common';
@@ -65,7 +66,11 @@ const setup = (
   return {
     repository,
     notifications,
-    service: new ExpiredRequestService(repository, notifications),
+    service: new ExpiredRequestService(
+      repository,
+      notifications,
+      new BackgroundWork(),
+    ),
     log,
   };
 };
@@ -99,8 +104,16 @@ describe('ExpiredRequestService.run', () => {
 
   it('never twice: not on the next tick, nor from a second instance', async () => {
     const { repository, notifications, log } = setup();
-    const first = new ExpiredRequestService(repository, notifications);
-    const second = new ExpiredRequestService(repository, notifications);
+    const first = new ExpiredRequestService(
+      repository,
+      notifications,
+      new BackgroundWork(),
+    );
+    const second = new ExpiredRequestService(
+      repository,
+      notifications,
+      new BackgroundWork(),
+    );
 
     await Promise.all([first.run(), second.run()]);
     await first.run();

@@ -14,7 +14,7 @@ Aplikace posílá dvojí e-mail a upozornění v centru. První druh je odpově�
 ## Důsledky
 
 - Okamžité upozornění se při pádu, který přijde mezi zápisem a odesláním, ztratí a nezkouší se znovu. Je to vědomé omezení (README modulu notification). Při nasazení na něj backend počká: na SIGTERM přestane přijímat požadavky a odpojí databázi až po rozeslání, nejdéle ale 8 s od SIGTERM (`BackgroundWork`, viz níže). E-maily jdou po jednom, takže u akce s mnoha účastníky se část za tu dobu poslat nestihne. Upozornění v centru mají i tak všichni, zapisují se před e-maily.
-- Plánované upozornění přečká restart i víc instancí, ale není přesně jednou: transport a zápis `sentAt` nemají společnou transakci, takže pád nebo nasazení (na běžící dávku se nečeká) po přijetí zprávy poskytovatelem může po vypršení rezervace dát duplicitu.
+- Plánované upozornění přečká restart i víc instancí, ale není přesně jednou: transport a zápis `sentAt` nemají společnou transakci, takže pád po přijetí zprávy poskytovatelem může po vypršení rezervace dát duplicitu. Nasazení na rozesílaný e-mail i jeho zápis počká (`BackgroundWork.step`, stejný strop 8 s), další už nezačne a zbytek dávky pošle běh po startu.
 - Nové upozornění, které vzniká časem, patří do plánovače s `NotificationLog` a klíčem; nové upozornění jako odpověď na akci uživatele do `notify`. Neposílat e-mail přímo z doménové služby, výjimky jsou níže.
 
 ## Rozhodnutí týmu: upozornění o zrušení (13. 12., #594)

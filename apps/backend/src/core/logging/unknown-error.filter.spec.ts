@@ -101,7 +101,7 @@ describe('UnknownErrorFilter (#51, review #614)', () => {
       .spyOn(BaseExceptionFilter.prototype, 'catch')
       .mockImplementation();
     const { host } = httpHost({ requestId: 'req-2' });
-    const error = new NotFoundException();
+    const error = new NotFoundException({ code: 'EVENT_NOT_FOUND' });
 
     new UnknownErrorFilter({} as HttpAdapterHost['httpAdapter']).catch(
       error,
@@ -110,5 +110,22 @@ describe('UnknownErrorFilter (#51, review #614)', () => {
 
     expect(nest).toHaveBeenCalledWith(error, host);
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it('an unknown route: a 404 with a code, as every other error', () => {
+    const nest = jest
+      .spyOn(BaseExceptionFilter.prototype, 'catch')
+      .mockImplementation();
+    const { host } = httpHost({ requestId: 'req-4' });
+
+    // what Nest's router throws
+    new UnknownErrorFilter({} as HttpAdapterHost['httpAdapter']).catch(
+      new NotFoundException('Cannot GET /api/nic'),
+      host,
+    );
+
+    const answered = nest.mock.calls[0][0] as NotFoundException;
+    expect(answered.getStatus()).toBe(404);
+    expect(answered.getResponse()).toMatchObject({ code: 'ROUTE_NOT_FOUND' });
   });
 });

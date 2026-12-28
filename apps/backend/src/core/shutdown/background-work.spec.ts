@@ -59,6 +59,32 @@ describe('BackgroundWork', () => {
     expect(Date.now() - start).toBeLessThan(1_000);
   });
 
+  it('a shutdown waits for a started step of a batch and starts no other', async () => {
+    const work = new BackgroundWork();
+    const done: string[] = [];
+    const first = work.step(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      done.push('first');
+      return 'sent';
+    });
+    work.onModuleDestroy();
+    await expect(
+      work.step(async () => {
+        done.push('second');
+      }),
+    ).resolves.toBeNull();
+    await work.drain();
+    expect(done).toEqual(['first']);
+    await expect(first).resolves.toBe('sent');
+  });
+
+  it('a failed step fails its caller, not the shutdown', async () => {
+    const work = new BackgroundWork();
+    const step = work.step(() => Promise.reject(new Error('no')));
+    await expect(step).rejects.toThrow('no');
+    await expect(work.drain()).resolves.toBeUndefined();
+  });
+
   it('resolves at once with nothing running', async () => {
     await expect(new BackgroundWork().drain(10)).resolves.toBeUndefined();
   });
