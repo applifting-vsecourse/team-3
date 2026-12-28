@@ -7,7 +7,8 @@ import { forgetLocality } from "@/lib/catalog/rememberedLocality"
 import type { ProfileInput, SelfProfile } from "@/features/profile/api/profileSchemas"
 import { useSaveProfile } from "@/features/profile/hooks/useProfileMutations"
 
-import { ProfileEditor, type InterestChoice } from "./ProfileEditor"
+import type { InterestChoice } from "./InterestsField"
+import { ProfileEditor } from "./ProfileEditor"
 import { ProfileError, ProfileLoading } from "./ProfileState"
 
 export type { InterestChoice }

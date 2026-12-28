@@ -6,9 +6,10 @@ import { HTTPError } from "@/lib/api-client"
 import type { ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
 
 import type { ProfileInput } from "@/features/profile/api/profileSchemas"
+import type { ProfileDraft } from "@/features/profile/lib/profileDraft"
 import { DEFAULT_VISIBILITY } from "@/features/profile/lib/profileSave"
 
-import { ProfileEditor, type ProfileDraft, type ProfileEditorProps } from "./ProfileEditor"
+import { ProfileEditor, type ProfileEditorProps } from "./ProfileEditor"
 
 vi.mock("@/components/CatalogCombobox/LocalityCombobox", () => ({
   LocalityCombobox: ({
