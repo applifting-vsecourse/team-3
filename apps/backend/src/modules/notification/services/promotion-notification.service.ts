@@ -1,6 +1,7 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { emailSettingsUrl } from '@/modules/notification/domain/email-preferences';
 import { composePromotionMessage } from '@/modules/notification/domain/messages';
 import {
@@ -46,17 +47,16 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
     private readonly repository: PromotionNotificationRepository,
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
+    private readonly background: BackgroundWork,
   ) {}
 
   onApplicationBootstrap(): void {
     void this.run();
   }
 
-  /** Right after a promotion: the request has answered already when this runs. */
+  /** Right after a promotion, without the request waiting for it; a deploy does. */
   schedule(): void {
-    setImmediate(() => {
-      void this.run();
-    });
+    this.background.run(() => this.run());
   }
 
   @Cron('0 */15 * * * *', {

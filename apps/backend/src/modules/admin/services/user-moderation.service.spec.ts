@@ -1,4 +1,5 @@
 import type { EmailService } from '@/core/email/interfaces/email-service.interface';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { UserModerationRepository } from '@/modules/admin/repositories/user-moderation.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import { Config } from '@/shared/config/config.service';
@@ -24,11 +25,13 @@ describe('UserModerationService (PO 26. 11.)', () => {
   let notifications: MockProxy<NotificationService>;
   let email: MockProxy<EmailService>;
   let service: UserModerationService;
+  let background: BackgroundWork;
 
   beforeEach(() => {
     repository = mock<UserModerationRepository>();
     notifications = mock<NotificationService>();
     email = mock<EmailService>();
+    background = new BackgroundWork();
     repository.blockPreview.mockResolvedValue({
       name: 'Marek Dvořák',
       email: 'marek@example.com',
@@ -39,7 +42,7 @@ describe('UserModerationService (PO 26. 11.)', () => {
     });
     service = new UserModerationService(repository, notifications, email, {
       frontendUrl: 'https://hobbyhub.test',
-    } as Config);
+    } as Config, background);
   });
 
   const request = (
@@ -85,6 +88,7 @@ describe('UserModerationService (PO 26. 11.)', () => {
       type: 'event-cancelled',
       eventId: 'e1',
     });
+    await background.drain();
     expect(email.sendEmail).toHaveBeenCalledWith(
       'marek@example.com',
       'Tvůj účet na HobbyHubu je zablokovaný',
@@ -123,6 +127,7 @@ describe('UserModerationService (PO 26. 11.)', () => {
       service.blockUser('u2', 'admin', request('spam'), now),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(notifications.notify).not.toHaveBeenCalled();
+    await background.drain();
     expect(email.sendEmail).not.toHaveBeenCalled();
   });
 

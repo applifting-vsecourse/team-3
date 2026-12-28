@@ -1,4 +1,5 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import {
   EmailClaim,
   PromotionNotificationRepository,
@@ -62,7 +63,7 @@ const setup = ({
     frontendUrl: 'https://hobbyhub.test',
     backendUrl: 'https://hobbyhub.test',
     betterAuthSecret: 'test-secret',
-  } as Config);
+  } as Config, new BackgroundWork());
   return { repository, email, service };
 };
 

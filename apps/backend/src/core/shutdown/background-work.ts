@@ -7,8 +7,8 @@ import { Injectable, Logger } from '@nestjs/common';
 export const DRAIN_TIMEOUT_MS = 8_000;
 
 /**
- * Work started after a request has answered (the immediate notifications) and
- * still writing to the database. Prisma waits for it before disconnecting, so a
+ * Work a request starts and doesn't wait for (the immediate notifications, the
+ * e-mails of a block or a payment), still using the database. Prisma waits for it before disconnecting, so a
  * deploy doesn't drop it: docs/adr/0003-dorucovani-upozorneni.md. Prisma owns
  * the wait because Nest's order of shutdown hooks follows the depth of the
  * module graph, which no module controls.
@@ -18,10 +18,19 @@ export class BackgroundWork {
   private readonly logger = new Logger(BackgroundWork.name);
   private readonly running = new Set<Promise<void>>();
 
-  /** Starts `work` on the next turn of the event loop; it must not reject. */
+  /**
+   * Starts `work` on the next turn of the event loop. A failure is only logged,
+   * by its kind (the message could carry an address): nobody waits for it, and
+   * an unhandled rejection would end the process.
+   */
   run(work: () => Promise<void>): void {
     const task = new Promise<void>((resolve) => setImmediate(resolve))
       .then(work)
+      .catch((error: unknown) => {
+        this.logger.error(
+          `Background task failed: ${error instanceof Error ? error.name : 'unknown error'}`,
+        );
+      })
       .finally(() => this.running.delete(task));
     this.running.add(task);
   }

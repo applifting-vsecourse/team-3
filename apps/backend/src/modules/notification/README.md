@@ -8,7 +8,7 @@ E-maily o tom, co se stalo s akcí nebo s něčí účastí (B-040, B-041), zpr�
 this.notifications.notify({ type: 'event-cancelled', eventId });
 ```
 
-`notify` se vrátí hned a nikdy nevyhodí chybu. Odesílání se naplánuje přes `setImmediate` a nečeká na něj doménová operace. Tím se nezaručuje pořadí vůči dokončení HTTP odpovědi. E-mail, který se nepodaří poslat, se zapíše do logu (id uživatele a druh chyby, nikdy adresa) a ostatní příjemci ho dostanou normálně. Chyba odeslání tedy nerozbije akci uživatele.
+`notify` se vrátí hned a nikdy nevyhodí chybu. Odesílání se naplánuje přes `BackgroundWork` a nečeká na něj doménová operace. Tím se nezaručuje pořadí vůči dokončení HTTP odpovědi. E-mail, který se nepodaří poslat, se zapíše do logu (id uživatele a druh chyby, nikdy adresa) a ostatní příjemci ho dostanou normálně. Chyba odeslání tedy nerozbije akci uživatele.
 
 ## Kdo co dostane
 
@@ -166,7 +166,7 @@ V Moje › Akce se čekající žádost po začátku akce už neukazuje (`buildM
 
 ## Promování akce (#104)
 
-`PromotionNotificationService` řekne lidem, kterým promovaná akce sedí (zájem o její aktivitu, domov do 25 km, nejvýš 200 nejbližších, ne organizátor ani kdo už na akci je; pravidla v `premium/domain/promotion.ts`). Nikdy v požadavku organizátora: `PremiumService.promoteEvent` jen zavolá `schedule()` (`setImmediate`), dál běží stejný plánovač jako připomínky (každých 15 minut a po startu). Jen s `PREMIUM_ENABLED`.
+`PromotionNotificationService` řekne lidem, kterým promovaná akce sedí (zájem o její aktivitu, domov do 25 km, nejvýš 200 nejbližších, ne organizátor ani kdo už na akci je; pravidla v `premium/domain/promotion.ts`). Nikdy v požadavku organizátora: `PremiumService.promoteEvent` jen zavolá `schedule()` (`BackgroundWork`), dál běží stejný plánovač jako připomínky (každých 15 minut a po startu). Jen s `PREMIUM_ENABLED`.
 
 1. Upozornění `event_promoted` („Promovaná akce podle tvých zájmů kousek od tebe: „{akce}“, so 5. 12. v 17:00“, proklik na detail akce) se zapíše jednou: v jedné transakci se zámkem řádku promování, jen když `notifiedAt` je prázdné, a nastaví ho. Všechna mají stejné `createdAt`, podle něj e-maily najdou stejné lidi.
 2. E-mail jen se zapnutým „Promované akce v okolí“, ověřenou adresou, nezablokovaným a nesmazaným účtem. Nejvýš jeden e-mail o promování za 7 dní: pod zámkem uživatele (`pg_advisory_xact_lock`) se podívá na poslední odeslaný nebo právě odesílaný řádek `notification_log` typu `event-promoted` a jen při „send“ (`promotionEmailDecision`) si e-mail rezervuje. Klíč `event-promoted:<promotionId>:<userId>`, stejné rezervace a nejvýš tři pokusy jako u připomínek. Když už nic nečeká na další pokus, nastaví se `emailedAt`.

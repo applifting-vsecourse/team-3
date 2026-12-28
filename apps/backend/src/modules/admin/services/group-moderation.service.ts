@@ -1,6 +1,7 @@
 import type { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import {
   moderationReason,
   ReasonRefusal,
@@ -66,6 +67,7 @@ export class GroupModerationService {
     private readonly repository: GroupModerationRepository,
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
+    private readonly background: BackgroundWork,
   ) {}
 
   async hideGroup(
@@ -89,7 +91,10 @@ export class GroupModerationService {
       decideHideGroup,
     );
     answer(result?.decision ?? null);
-    if (result?.hidden) await this.tellAdmins(result.hidden, checked.reason);
+    const hidden = result?.hidden;
+    if (hidden) {
+      this.background.run(() => this.tellAdmins(hidden, checked.reason));
+    }
   }
 
   async unhideGroup(

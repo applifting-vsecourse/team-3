@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { BackgroundWork } from './background-work';
 
 describe('BackgroundWork', () => {
@@ -32,6 +33,17 @@ describe('BackgroundWork', () => {
     const started = Date.now();
     await work.drain(30);
     expect(Date.now() - started).toBeLessThan(1_000);
+  });
+
+  it('logs failed work by its kind, never the message, and goes on', async () => {
+    const error = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const work = new BackgroundWork();
+    work.run(() => Promise.reject(new TypeError('eva@example.com refused')));
+    await expect(work.drain()).resolves.toBeUndefined();
+    expect(error).toHaveBeenCalledWith('Background task failed: TypeError');
+    error.mockRestore();
   });
 
   it('resolves at once with nothing running', async () => {

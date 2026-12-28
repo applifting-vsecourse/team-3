@@ -1,6 +1,7 @@
 import type { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { blockedEmail } from '@/modules/admin/domain/blocked-email';
 import {
   moderationReason,
@@ -70,6 +71,7 @@ export class UserModerationService {
     private readonly notifications: NotificationService,
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
+    private readonly background: BackgroundWork,
   ) {}
 
   /** „Co se stane“ of the block dialog (#71, Figma S-02b). */
@@ -129,7 +131,9 @@ export class UserModerationService {
       this.notifications.notify({ type: 'event-hidden-participants', eventId });
     }
     if (preview) {
-      await this.tellBlocked(preview, { ...request, reason: checked.reason });
+      this.background.run(() =>
+        this.tellBlocked(preview, { ...request, reason: checked.reason }),
+      );
     }
   }
 
