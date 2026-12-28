@@ -15,7 +15,7 @@ import { NotificationService } from '@/modules/notification/services/notificatio
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { PremiumService } from '@/modules/premium/services/premium.service';
 import { Config } from '@/shared/config/config.service';
-import { sharp } from '@/shared/sharp';
+import sharp from 'sharp';
 import {
   BadRequestException,
   ConflictException,

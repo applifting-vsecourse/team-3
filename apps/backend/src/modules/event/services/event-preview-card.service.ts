@@ -8,7 +8,7 @@ import {
   type PreviewCardFaces,
   type PreviewCardFacts,
 } from '@/modules/event/domain/event-preview-card';
-import { sharp } from '@/shared/sharp';
+import sharp from 'sharp';
 import { loadFace } from '@/shared/text/text-path';
 import { Injectable, Logger } from '@nestjs/common';
 

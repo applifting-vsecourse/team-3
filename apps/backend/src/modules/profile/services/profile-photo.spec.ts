@@ -5,7 +5,7 @@ import {
   detectImageType,
   IMAGE_MAX_BYTES,
 } from '@/shared/image/uploaded-image';
-import { sharp } from '@/shared/sharp';
+import sharp from 'sharp';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { mock, mockReset } from 'jest-mock-extended';
 import { ProfileService } from './profile.service';

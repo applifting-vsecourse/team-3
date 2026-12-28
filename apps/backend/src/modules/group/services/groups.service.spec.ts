@@ -1,7 +1,7 @@
 import { GroupDetail, GroupInput } from '@/modules/group/domain/group';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
-import { sharp } from '@/shared/sharp';
+import sharp from 'sharp';
 import {
   BadRequestException,
   ConflictException,
