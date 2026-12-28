@@ -111,7 +111,8 @@ describe("DirectoryView (#353)", () => {
 
     const tablist = await screen.findByRole("tablist", { name: "Co hledáš" })
     expect(tablist).not.toHaveClass("group-data-[orientation=horizontal]/tabs:h-9")
-    expect(tablist).toHaveClass("group-data-[orientation=horizontal]/tabs:h-11")
+    expect(tablist).toHaveClass("group-data-[orientation=horizontal]/tabs:h-11.5")
+    expect(await screen.findByRole("tab", { name: /Akce 540/ })).toHaveClass("h-9.5")
   })
 
   it("lists an event with why it needs attention, opening its panel", async () => {
