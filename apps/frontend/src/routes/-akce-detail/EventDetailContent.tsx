@@ -1,6 +1,6 @@
 import { EventEditButton } from "@/features/events/components/detail/EventActions"
 import { EventDetailView } from "@/features/events/components/detail/EventDetailView"
-import { SimilarEvents } from "@/features/events/components/detail/SimilarEvents"
+import { SimilarEvents } from "@/features/events/components/detail/participation/SimilarEvents"
 import { GroupOrganizer } from "@/features/groups/components/profile/GroupOrganizer"
 import type { EventDetailSearch } from "@/features/premium/lib/premiumSearch"
 import type { ReportViewer } from "@/features/reports/lib/canReport"

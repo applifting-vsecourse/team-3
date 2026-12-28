@@ -8,7 +8,7 @@ import { notificationKeys } from "@/features/notifications/api/notificationsQuer
 import { partnersKeys } from "@/features/partners/api/partnersQueryOptions"
 import { useRecordPartnersVisit } from "@/features/partners/hooks/usePartnerActions"
 import { partnersSearchSchema, radiusFromSearch } from "@/features/partners/lib/partnersSearch"
-import { PlusDialog } from "@/features/premium/components/PlusDialog"
+import { PlusDialog } from "@/features/premium/components/plus/PlusDialog"
 import { profileKeys } from "@/features/profile/api/profileQueryOptions"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
 

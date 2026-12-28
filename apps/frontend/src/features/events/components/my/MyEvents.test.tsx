@@ -10,7 +10,9 @@ import { renderWithRouter } from "@/test/renderWithRouter"
 
 import { aMyEvent } from "@/features/events/test/anEvent"
 
-import { AttendingEvents, OrganizingEvents, PastEvents } from "./MyEvents"
+import { AttendingEvents } from "./AttendingEvents"
+import { OrganizingEvents } from "./OrganizingEvents"
+import { PastEvents } from "./PastEvents"
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),

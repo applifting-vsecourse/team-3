@@ -4,8 +4,10 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import { Map as LeafletMap } from "leaflet"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
+import { AreaSearchButton } from "./AreaSearchButton"
+import { clusterZoom, toArea, viewKey, type MapPinData } from "./mapGeometry"
 import { clusterHtml, PIN_BOX, pinHtml } from "./mapPin"
-import { AreaSearchButton, clusterZoom, MapView, toArea, viewKey, type MapPinData } from "./MapView"
+import { MapView } from "./MapView"
 
 const praha = { lat: 50.0755, lng: 14.4378 }
 

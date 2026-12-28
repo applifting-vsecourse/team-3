@@ -18,13 +18,13 @@ import {
   profileQueryOptions,
 } from "@/features/profile/api/profileQueryOptions"
 import type { SelfProfile } from "@/features/profile/api/profileSchemas"
+import { HighlightedTitle } from "@/features/profile/components/HighlightedTitle"
 import { ProfileAvatar } from "@/features/profile/components/ProfileAvatar"
+import { ProfileError, ProfileLoading } from "@/features/profile/components/ProfileState"
 import {
-  HighlightedTitle,
   RatingsSection,
   type RenderRatingReport,
-} from "@/features/profile/components/ProfileOverview"
-import { ProfileError, ProfileLoading } from "@/features/profile/components/ProfileState"
+} from "@/features/profile/components/RatingsSection"
 import type { ProfileTab } from "@/features/profile/lib/profileTabs"
 
 /**

@@ -7,7 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { renderWithRouter } from "@/test/renderWithRouter"
 import { stubResizableWindow } from "@/test/stubResizableWindow"
 
-import { GroupManagement, joinCountSentence } from "./GroupManagement"
+import { joinCountSentence } from "@/features/groups/lib/joinCountSentence"
+
+import { GroupManagement } from "./GroupManagement"
 
 const { api, toast } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn() },

@@ -29,8 +29,8 @@ import { EventOrganizerChoice } from "@/features/groups/components/form/EventOrg
 import { AdminOnlyNotice } from "@/features/groups/components/management/AdminOnlyNotice"
 import { InactiveGroupNotice } from "@/features/groups/components/profile/InactiveGroupNotice"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
-import { FormToppingOffer } from "@/features/premium/components/FormToppingOffer"
-import { PlusDialog } from "@/features/premium/components/PlusDialog"
+import { PlusDialog } from "@/features/premium/components/plus/PlusDialog"
+import { FormToppingOffer } from "@/features/premium/components/topping/FormToppingOffer"
 import { useIsMembersOnlyLocked } from "@/features/premium/hooks/useIsMembersOnlyLocked"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({

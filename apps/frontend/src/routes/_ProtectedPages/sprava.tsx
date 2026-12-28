@@ -5,11 +5,13 @@ import { ROUTES } from "@/app/routes"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { PAGE } from "@/lib/pageLayout"
+import { DismissSelectedDecision } from "@/routes/_ProtectedPages/-sprava/DismissSelectedDecision"
+import { ReportDecisions } from "@/routes/_ProtectedPages/-sprava/ReportDecisions"
 
 import { isSuperadmin } from "@/features/admin/api/adminApi"
 import { adminOpenReportsQueryOptions } from "@/features/admin/api/directoryApi"
 import { reportQueueQueryOptions } from "@/features/admin/api/reportQueueApi"
-import { ReportQueue } from "@/features/admin/components/ReportQueue"
+import { ReportQueue } from "@/features/admin/components/reports/ReportQueue"
 import {
   bandLine,
   queueParams,
@@ -19,7 +21,6 @@ import {
 import { useSession } from "@/features/auth/hooks/useSession"
 
 import { AdminPage } from "./-sprava/AdminPage"
-import { DismissSelectedDecision, ReportDecisions } from "./-sprava/ReportDecisions"
 
 export const Route = createFileRoute("/_ProtectedPages/sprava")({
   component: AdminRoute,

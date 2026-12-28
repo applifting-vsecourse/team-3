@@ -30,15 +30,13 @@ import { pickSearch, type Okoli } from "@/features/events/lib/eventsSearch"
 import { areaPhrase, weekendLabel } from "@/features/events/lib/homeCopy"
 import { widenedOkoli } from "@/features/events/lib/widenedOkoli"
 
+import { EmptyMissingOnePanel } from "./EmptyMissingOnePanel"
 import { HomeEventGrid } from "./HomeEventGrid"
 import { HowItWorks } from "./HowItWorks"
 import { LandingLocality } from "./LandingLocality"
-import {
-  EmptyMissingOnePanel,
-  MissingOnePanel,
-  MissingOnePanelError,
-  MissingOnePanelSkeleton,
-} from "./MissingOnePanel"
+import { MissingOnePanel } from "./MissingOnePanel"
+import { MissingOnePanelError } from "./MissingOnePanelError"
+import { MissingOnePanelSkeleton } from "./MissingOnePanelSkeleton"
 import { NothingForYou } from "./NothingForYou"
 import { PickedForYou, type QuickPick } from "./PickedForYou"
 
