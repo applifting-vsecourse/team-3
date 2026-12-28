@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { BackgroundWork } from './background-work';
+import { BackgroundWork, DRAIN_TIMEOUT_MS } from './background-work';
 
 describe('BackgroundWork', () => {
   it('runs the work after the caller has returned', async () => {
@@ -44,6 +44,19 @@ describe('BackgroundWork', () => {
     await expect(work.drain()).resolves.toBeUndefined();
     expect(error).toHaveBeenCalledWith('Background task failed: TypeError');
     error.mockRestore();
+  });
+
+  it('counts the time since the shutdown began, not since the drain', async () => {
+    const work = new BackgroundWork();
+    work.run(() => new Promise<void>(() => undefined));
+    const start = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start);
+    work.onModuleDestroy();
+    // closing the server took nearly all of it
+    clock.mockReturnValue(start + DRAIN_TIMEOUT_MS - 20);
+    await work.drain();
+    clock.mockRestore();
+    expect(Date.now() - start).toBeLessThan(1_000);
   });
 
   it('resolves at once with nothing running', async () => {

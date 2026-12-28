@@ -482,7 +482,17 @@ const main = async (): Promise<void> => {
     // guards over HTTP. A race is caught only when the two requests really meet, so each one
     // runs a few times: without the lock a round may still pass by luck, with it a round never
     // fails.
+    // the organizer creates 17 events and groups in a run, the limit is 20 an hour: a fourth
+    // round would need another user
     const RACE_ROUNDS = 3;
+    /** How many transactions wait for a row lock on a group right now. */
+    const waitingForGroup = async (): Promise<number> => {
+      const [row] = await prisma.$queryRaw<{ count: number }[]>`
+        SELECT count(*)::int AS count FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'
+          AND query LIKE '%FROM "group" WHERE%FOR UPDATE%'`;
+      return row?.count ?? 0;
+    };
     const statusesOf = (results: { status: number }[]): string =>
       results
         .map(({ status }) => status)
@@ -659,10 +669,30 @@ const main = async (): Promise<void> => {
             where: { groupId, user: { email: leaver.email } },
             data: { role: 'admin' },
           });
-          const [deleted, left] = await Promise.all([
-            leaver.request('DELETE', '/api/me', { password: PASSWORD }),
-            organizer.request('POST', `/api/groups/${groupId}/leave`),
-          ]);
+          // deleting checks the password first, so left alone the two never meet: the group is
+          // held until both wait for its lock
+          const { waiting, requests } = await prisma.$transaction(
+            async (tx) => {
+              await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
+              const requests = [
+                leaver.request('DELETE', '/api/me', { password: PASSWORD }),
+                organizer.request('POST', `/api/groups/${groupId}/leave`),
+              ];
+              let waiting = 0;
+              for (let attempt = 0; attempt < 60 && waiting < 2; attempt++) {
+                await new Promise((resolve) => setTimeout(resolve, 50));
+                waiting = await waitingForGroup();
+              }
+              return { waiting, requests };
+            },
+            { timeout: 10_000 },
+          );
+          const [deleted, left] = await Promise.all(requests);
+          if (waiting !== 2) {
+            throw new StepFailed(
+              `round ${round}: both must wait for the group's lock, ${waiting} did`,
+            );
+          }
           expectStatus(`round ${round}: delete account`, deleted, 204);
           if (left.status !== 204 && left.status !== 409) {
             throw new StepFailed(

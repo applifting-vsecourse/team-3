@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 
 /**
  * Docker sends SIGKILL 10 s after SIGTERM; what hasn't finished by then is
@@ -14,9 +14,15 @@ export const DRAIN_TIMEOUT_MS = 8_000;
  * module graph, which no module controls.
  */
 @Injectable()
-export class BackgroundWork {
+export class BackgroundWork implements OnModuleDestroy {
   private readonly logger = new Logger(BackgroundWork.name);
   private readonly running = new Set<Promise<void>>();
+  private deadline: number | null = null;
+
+  /** Before the HTTP server closes: the time that takes counts into the limit too. */
+  onModuleDestroy(): void {
+    this.deadline = Date.now() + DRAIN_TIMEOUT_MS;
+  }
 
   /**
    * Starts `work` on the next turn of the event loop. A failure is only logged,
@@ -35,8 +41,8 @@ export class BackgroundWork {
     this.running.add(task);
   }
 
-  /** Resolves once nothing runs, or after `timeoutMs`, whichever comes first. */
-  async drain(timeoutMs = DRAIN_TIMEOUT_MS): Promise<void> {
+  /** Resolves once nothing runs, or when the time is up, whichever comes first. */
+  async drain(timeoutMs = this.timeLeft()): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
     const timedOut = new Promise<'timeout'>((resolve) => {
       timer = setTimeout(() => resolve('timeout'), timeoutMs);
@@ -58,5 +64,11 @@ export class BackgroundWork {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  private timeLeft(): number {
+    return this.deadline === null
+      ? DRAIN_TIMEOUT_MS
+      : Math.max(0, this.deadline - Date.now());
   }
 }

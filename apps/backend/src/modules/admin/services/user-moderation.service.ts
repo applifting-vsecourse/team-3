@@ -166,7 +166,7 @@ export class UserModerationService {
       await this.email.sendEmail(preview.email, message.subject, html);
     } catch (error) {
       this.logger.warn(
-        `E-mail o blokaci se nepodařilo odeslat: ${error instanceof Error ? error.message : String(error)}`,
+        `E-mail o blokaci se nepodařilo odeslat: ${error instanceof Error ? error.name : 'unknown error'}`,
       );
     }
   }

@@ -53,7 +53,7 @@ describe('UnknownErrorFilter (#51, review #614)', () => {
     expect(JSON.stringify(log.mock.calls)).not.toContain('person@');
     expect(response.status).toHaveBeenCalledWith(500);
     expect(json).toHaveBeenCalledWith({
-      statusCode: 500,
+      code: 'INTERNAL_ERROR',
       message: 'Internal server error',
     });
   });

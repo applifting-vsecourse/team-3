@@ -14,7 +14,7 @@ const logger = new ConsoleLogger('HTTP', { json: true });
  * An error no handler turned into an HTTP answer: Nest's own handler prints it
  * as text without the request (#51, review #614). Here it is one JSON line with
  * the `X-Request-ID` the user got, so the ID from an error leads to its cause.
- * The answer stays Nest's 500. HTTP exceptions (4xx, deliberate 5xx) go on to
+ * The answer is a 500 with a `code`, as every other error. HTTP exceptions (4xx, deliberate 5xx) go on to
  * Nest unchanged; `http_request` already logs their status.
  */
 @Catch()
@@ -38,7 +38,7 @@ export class UnknownErrorFilter extends BaseExceptionFilter {
     if (!response.headersSent) {
       response
         .status(500)
-        .json({ statusCode: 500, message: 'Internal server error' });
+        .json({ code: 'INTERNAL_ERROR', message: 'Internal server error' });
     }
   }
 }

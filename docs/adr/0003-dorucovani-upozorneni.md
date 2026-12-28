@@ -13,8 +13,8 @@ Aplikace posílá dvojí e-mail a upozornění v centru. První druh je odpově�
 
 ## Důsledky
 
-- Okamžité upozornění se při pádu, který přijde mezi zápisem a odesláním, ztratí a nezkouší se znovu. Je to vědomé omezení (README modulu notification). Nasazení ho neztratí: na SIGTERM backend přestane přijímat požadavky a před odpojením databáze počká na rozeslání, nejdéle 8 s (`BackgroundWork`, viz níže).
-- Plánované upozornění přečká restart i víc instancí, ale není přesně jednou: transport a zápis `sentAt` nemají společnou transakci, takže pád po přijetí zprávy poskytovatelem může po vypršení rezervace dát duplicitu.
+- Okamžité upozornění se při pádu, který přijde mezi zápisem a odesláním, ztratí a nezkouší se znovu. Je to vědomé omezení (README modulu notification). Při nasazení na něj backend počká: na SIGTERM přestane přijímat požadavky a odpojí databázi až po rozeslání, nejdéle ale 8 s od SIGTERM (`BackgroundWork`, viz níže). E-maily jdou po jednom, takže u akce s mnoha účastníky se část za tu dobu poslat nestihne. Upozornění v centru mají i tak všichni, zapisují se před e-maily.
+- Plánované upozornění přečká restart i víc instancí, ale není přesně jednou: transport a zápis `sentAt` nemají společnou transakci, takže pád nebo nasazení (na běžící dávku se nečeká) po přijetí zprávy poskytovatelem může po vypršení rezervace dát duplicitu.
 - Nové upozornění, které vzniká časem, patří do plánovače s `NotificationLog` a klíčem; nové upozornění jako odpověď na akci uživatele do `notify`. Neposílat e-mail přímo z doménové služby, výjimky jsou níže.
 
 ## Rozhodnutí týmu: upozornění o zrušení (13. 12., #594)
@@ -23,7 +23,7 @@ Zrušení akce nebo skupiny se po restartu ztratí, přitom je pro účastníky 
 
 ## Doplněno po code review #2 (15. 12., #763)
 
-Restart není výjimka: backend se restartuje při každém sloučení do `main` (od 1. 12. 75krát), takže okno ztráty bylo každé nasazení, ne jen pád. Proto `main.ts` zapíná shutdown hooks Nestu a `notify` spouští doručení přes `BackgroundWork`. Na SIGTERM se zavře HTTP server (otevřené požadavky doběhnou), pak `PrismaService` počká, až doručení doběhnou, nejdéle 8 s (Docker posílá SIGKILL po 10 s), a teprve potom se odpojí od databáze. Na pořadí čeká Prisma, ne `NotificationService`, protože Nest volá shutdown hooky podle hloubky modulu v grafu importů a to žádný modul neřídí. Ztráta zůstává jen při pádu procesu, evidence v `NotificationLog` pro okamžitá upozornění se tím nemění.
+Restart není výjimka: backend se restartuje při každém sloučení do `main` (od 1. 12. 75krát), takže okno ztráty bylo každé nasazení, ne jen pád. Proto `main.ts` zapíná shutdown hooks Nestu a `notify` spouští doručení přes `BackgroundWork`. Na SIGTERM se zavře HTTP server (otevřené požadavky doběhnou), pak `PrismaService` počká, až doručení doběhnou, nejdéle 8 s od SIGTERM (Docker posílá SIGKILL po 10 s), a teprve potom se odpojí od databáze. Na pořadí čeká Prisma, ne `NotificationService`, protože Nest volá shutdown hooky podle hloubky modulu v grafu importů a to žádný modul neřídí. Ztráta zůstává při pádu procesu a u e-mailů, které se do 8 s nestihnou, evidence v `NotificationLog` pro okamžitá upozornění se tím nemění.
 
 ## Transakční e-maily mimo `notify` (28. 12., #763)
 

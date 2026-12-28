@@ -22,9 +22,7 @@ const ALLOWED = [
 ];
 
 const usesPrisma = (source: string): boolean =>
-  /from '@\/(core\/prisma\/prisma\.service|generated\/prisma\/[^']+)'/.test(
-    source,
-  );
+  /from '[^']*(\/prisma\.service|\/generated\/prisma\/[^']+)'/.test(source);
 
 describe('Prisma only in repositories', () => {
   it('no service, controller or guard imports the Prisma client or its types', () => {

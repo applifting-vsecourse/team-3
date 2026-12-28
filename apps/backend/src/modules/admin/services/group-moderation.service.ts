@@ -126,7 +126,7 @@ export class GroupModerationService {
         await this.email.sendEmail(address, message.subject, html);
       } catch (error) {
         this.logger.warn(
-          `E-mail o deaktivaci skupiny se nepodařilo odeslat: ${error instanceof Error ? error.message : String(error)}`,
+          `E-mail o deaktivaci skupiny se nepodařilo odeslat: ${error instanceof Error ? error.name : 'unknown error'}`,
         );
       }
     }
