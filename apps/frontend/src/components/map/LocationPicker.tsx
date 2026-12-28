@@ -42,7 +42,7 @@ const ZOOM = 14
 const PLACE_ZOOM = 16
 
 const isSamePoint = (a: LatLng | null, b: LatLng | null) =>
-  a !== null && b !== null && a.lat === b.lat && a.lng === b.lng
+  b !== null && a?.lat === b.lat && a.lng === b.lng
 
 /**
  * Leaflet + OpenStreetMap, the picking mode (B-004): a tap on the map puts the

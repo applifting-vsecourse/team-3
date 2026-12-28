@@ -22,6 +22,10 @@ updates:
       # at once (#231), not a bump. Majors still came one package at a time and failed on their own.
       - dependency-name: '@nestjs/*'
         update-types: [version-update:semver-major]
+      # jsdom 31.3 breaks Vitest 5.1 (it can't read jsdom's Blob, so no upload test passes) and brings its own
+      # matchMedia, which turns phone tests into desktop ones. Drop this once a stable Vitest supports it.
+      - dependency-name: jsdom
+        versions: ['>=31.1.0']
     open-pull-requests-limit: 5
 
   - package-ecosystem: docker

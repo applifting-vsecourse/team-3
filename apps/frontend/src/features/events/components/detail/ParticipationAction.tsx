@@ -115,7 +115,7 @@ export function ParticipationAction({
   organizerAction,
   now = new Date(),
 }: ParticipationActionProps) {
-  const isOrganizer = viewer !== null && event.organizer.id === viewer.id
+  const isOrganizer = viewer?.id === event.organizer.id
   // the group's admins manage its events too (B-055); a cancelled or started event has no next
   // step (#183), who was coming is in the detail's „Správa akce“ (#557)
   const manage = event.canManage && organizerAction ? organizerAction : null
