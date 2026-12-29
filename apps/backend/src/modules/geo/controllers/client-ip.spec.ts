@@ -1,5 +1,5 @@
 import type { AddressInfo } from 'node:net';
-import * as express from 'express';
+import express from 'express';
 import { clientIp } from './client-ip';
 
 /** What clientIp reports for one request to a real Express app with `trust proxy` set as in main.ts. */
