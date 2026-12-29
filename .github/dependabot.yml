@@ -22,6 +22,9 @@ updates:
       # at once (#231), not a bump. Majors still came one package at a time and failed on their own.
       - dependency-name: '@nestjs/*'
         update-types: [version-update:semver-major]
+      # typescript-eslint supports TypeScript only below 6.1; drop this once it takes 7.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     open-pull-requests-limit: 5
 
   - package-ecosystem: docker

@@ -66,7 +66,7 @@ Od #196 a #283 jsou přes `pnpm.overrides` vynucené `next`, `multer` a `js-yaml
 
 Do 8. 12. přibyly nálezy v balíčcích, které override zatím nedržel (#738):
 
-- **`sharp`** 0.34.5: tři high nálezy v knihovnách libvips, libheif a librsvg. Jde přes něj každá nahraná fotka akce, skupiny i profilu, proto je to nejdůležitější oprava. Aktualizace na 0.35.6. Od 0.35 se `sharp` v backendu importuje jen přes `src/shared/sharp.ts`, protože jeho typy jsou ESM a backend je zatím CommonJS.
+- **`sharp`** 0.34.5: tři high nálezy v knihovnách libvips, libheif a librsvg. Jde přes něj každá nahraná fotka akce, skupiny i profilu, proto je to nejdůležitější oprava. Aktualizace na 0.35.6. Od 0.35 má `sharp` typy jako ESM. Do TypeScriptu 5.9 kvůli tomu backend potřeboval obchůzku přes `require`, od TypeScriptu 6 (#396) se importuje běžně: `import sharp from 'sharp'`.
 - **`cross-spawn`** (critical a high): přes `prisma` CLI a `npm-run-all`. Override na 7.1.1 a 6.0.8 nebo vyšší.
 - **`effect`** (high): přes `prisma` CLI. Override na 3.22.1 nebo vyšší.
 - **`terser`** (moderate): přes `vitest`, který tahá `better-auth`. Override na 5.51.3 nebo vyšší.

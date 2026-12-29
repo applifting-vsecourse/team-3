@@ -1,11 +1,14 @@
 {
   "compilerOptions": {
     "module": "commonjs",
+    // TypeScript 6 deprecates `node10`, the old default for CommonJS. `bundler` is
+    // looser than Node: an import can type-check and still fail when the app runs,
+    // so try a new package in the built app, not only in the type check.
+    "moduleResolution": "bundler",
     "declaration": true,
     "removeComments": true,
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
-    "allowSyntheticDefaultImports": true,
     "target": "es2017",
     "jsx": "react-jsx",
     "sourceMap": true,

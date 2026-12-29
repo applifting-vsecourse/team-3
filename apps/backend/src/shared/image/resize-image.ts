@@ -1,4 +1,4 @@
-import { sharp, type ResizeOptions } from '@/shared/sharp';
+import sharp, { type ResizeOptions } from 'sharp';
 
 /**
  * The stored image's width: enough for the detail on a wide screen (760 px at
