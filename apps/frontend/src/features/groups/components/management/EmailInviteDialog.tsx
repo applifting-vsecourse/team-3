@@ -1,6 +1,9 @@
-import { useId, useState } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { useForm } from "react-hook-form"
 import { toast } from "sonner"
+import { z } from "zod"
 
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -9,13 +12,26 @@ import {
   DialogFooter,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 
 import { useSendGroupInviteEmail } from "@/features/groups/hooks/useGroupInvite"
 
+const schema = z.object({
+  email: z.string().trim().min(1, "Vyplň e-mail").email("Tohle není platný e-mail"),
+})
+
+type FormValues = z.infer<typeof schema>
+
 /**
- * Figma D-07id (#742): the address and „Poslat“. The e-mail carries a one-time link like the one
+ * The address and „Poslat“. The e-mail carries a one-time link like the one
  * to copy, valid 7 days, for whoever opens it; the address isn't kept, so no list waits here
  * (PO 6.–7. 12.).
  */
@@ -29,12 +45,13 @@ export function EmailInviteDialog({
   onClose: () => void
 }) {
   const send = useSendGroupInviteEmail(groupId)
-  const [email, setEmail] = useState("")
-  const emailId = useId()
-  const errorId = useId()
+  const form = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { email: "" },
+  })
   const close = () => {
     send.reset()
-    setEmail("")
+    form.reset()
     onClose()
   }
 
@@ -51,52 +68,55 @@ export function EmailInviteDialog({
           Pošleme odkaz s pozvánkou. Kdo ho otevře, je rovnou členem bez schvalování, i když ještě
           nemá účet. Odkaz platí 7 dní a jde použít jednou.
         </DialogDescription>
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault()
-            send.mutate(email.trim(), {
-              onSuccess: () => {
-                toast.success("Pozvánka je odeslaná.")
-                setEmail("")
-              },
-            })
-          }}
-        >
-          <Label htmlFor={emailId}>E-mail</Label>
-          <div className="flex items-start gap-2">
-            <Input
-              id={emailId}
-              type="email"
-              inputMode="email"
-              autoComplete="email"
-              required
-              maxLength={254}
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              aria-invalid={send.isError || undefined}
-              aria-describedby={send.isError ? errorId : undefined}
-              className="h-11 min-w-0 flex-1"
+        <Form {...form}>
+          <form
+            noValidate
+            className="flex flex-col gap-3"
+            onSubmit={form.handleSubmit(({ email }) =>
+              send.mutate(email, {
+                onSuccess: () => {
+                  toast.success("Pozvánka je odeslaná.")
+                  form.reset()
+                },
+              }),
+            )}
+          >
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>E-mail</FormLabel>
+                  <div className="flex items-start gap-2">
+                    <FormControl>
+                      <Input
+                        type="email"
+                        autoComplete="email"
+                        maxLength={254}
+                        className="h-11 min-w-0 flex-1"
+                        {...field}
+                      />
+                    </FormControl>
+                    <Button
+                      type="submit"
+                      size="lg"
+                      className="h-11"
+                      disabled={send.isPending}
+                    >
+                      {send.isPending ? "Posílám…" : "Poslat"}
+                    </Button>
+                  </div>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-            <Button
-              type="submit"
-              size="lg"
-              className="h-11"
-              disabled={send.isPending}
-            >
-              {send.isPending ? "Posílám…" : "Poslat"}
-            </Button>
-          </div>
-          {send.isError ? (
-            <p
-              id={errorId}
-              role="alert"
-              className="text-sm text-destructive"
-            >
-              {send.error.message}
-            </p>
-          ) : null}
-        </form>
+            {send.isError ? (
+              <Alert variant="destructive">
+                <AlertDescription>{send.error.message}</AlertDescription>
+              </Alert>
+            ) : null}
+          </form>
+        </Form>
         <DialogFooter>
           <Button
             variant="outline"

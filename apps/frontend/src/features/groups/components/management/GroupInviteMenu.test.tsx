@@ -215,6 +215,25 @@ describe("„Pozvat do skupiny“ in the group's management (#352, #742)", () =>
       expect(within(dialog).queryByText(/Čekající/)).not.toBeInTheDocument()
     })
 
+    it.each([
+      ["", "Vyplň e-mail"],
+      ["eva@example", "Tohle není platný e-mail"],
+    ])("says under the field what is wrong with „%s“ and sends nothing", async (typed, message) => {
+      const user = userEvent.setup()
+      show()
+
+      await user.click(screen.getByRole("button", { name: /Pozvánka e-mailem/ }))
+      const dialog = screen.getByRole("dialog", { name: "Pozvánka e-mailem" })
+      const field = within(dialog).getByLabelText("E-mail")
+      if (typed) await user.type(field, typed)
+      await user.click(within(dialog).getByRole("button", { name: "Poslat" }))
+
+      expect(await within(dialog).findByText(message)).toBeInTheDocument()
+      expect(field).toBeInvalid()
+      expect(field).toHaveFocus()
+      expect(api.post).not.toHaveBeenCalled()
+    })
+
     it("keeps the API's reason when sending fails", async () => {
       const user = userEvent.setup()
       show()
