@@ -1,9 +1,9 @@
 import { type ReactNode } from "react"
 
 /** The page's empty friends (#474): the way on is under it, Najdi parťáka and the invite. */
-export const NO_FRIENDS_YET = "Zatím tu nikoho nemáš. Najdi parťáky z okolí, nebo pozvi kamaráda."
+const NO_FRIENDS_YET = "Zatím tu nikoho nemáš. Najdi parťáky z okolí, nebo pozvi kamaráda."
 
-export const INVITE_WARNING =
+const INVITE_WARNING =
   "Kdo se přes odkaz zaregistruje, pošle ti žádost o přátelství. Přijmi jen ty, které znáš – přátelé vidí, na které akce jdeš."
 
 /**

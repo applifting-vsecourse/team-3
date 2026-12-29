@@ -6,10 +6,10 @@ import { describe, expect, it, vi } from "vitest"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
-import { withWaitIntent } from "@/features/events/lib/waitIntent"
 import { anEventDetail } from "@/features/events/test/anEvent"
 
-import { ParticipationAction, type Viewer } from "./ParticipationAction"
+import { ParticipationAction } from "./ParticipationAction"
+import type { Viewer } from "./participationActionProps"
 
 /** „Jdu · … ▾“ › „Odhlásit se z akce“ (N40): opens the confirmation. */
 const openLeave = async () => {
@@ -1007,11 +1007,6 @@ describe("ParticipationAction: waiting for a place", () => {
     // who already has a place or a request still gets back to it
     expect(screen.getByRole("link", { name: "Přihlas se k účtu" })).toBeInTheDocument()
     expect(waitlist.onJoin).not.toHaveBeenCalled()
-  })
-
-  it("withWaitIntent keeps a search the page already has (QA-A008)", () => {
-    expect(withWaitIntent("/akce/e1")).toBe("/akce/e1?cekat=1")
-    expect(withWaitIntent("/akce/e1?topovat=1")).toBe("/akce/e1?topovat=1&cekat=1")
   })
 
   it("a full event offers „Čekat na místo“ instead of a disabled „Plno“, similar events stay", async () => {

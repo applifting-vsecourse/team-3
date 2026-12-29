@@ -13,6 +13,8 @@ export type MapPinData = {
   isPromoted?: boolean
 }
 
+export type LatLng = { lat: number; lng: number }
+
 export type MapCenter = { lat: number; lng: number; zoom?: number }
 
 /** A rectangle of the map in degrees: what is in view („Hledat v této oblasti“, #56). */
@@ -55,6 +57,8 @@ export function isCoarsePointer(): boolean {
     : false
 }
 
+/** Picking a place starts closer than looking at events. */
+export const PICKER_ZOOM = 14
 export const DEFAULT_ZOOM = 12
 
 // One or two nearby events would otherwise zoom in to single streets and

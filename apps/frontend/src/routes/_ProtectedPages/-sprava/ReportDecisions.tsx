@@ -1,9 +1,9 @@
 import type { QueueTarget } from "@/features/admin/api/reportQueueApi"
+import { isResolvedByBlock } from "@/features/admin/lib/isResolvedByBlock"
 
 import { BlockDecision } from "./BlockDecision"
 import { DismissDecision } from "./DismissDecision"
 import { MainDecision } from "./MainDecision"
-import { isResolvedByBlock } from "./reportDecision"
 
 /**
  * The decision of an open target (#71, Figma S-01d), set apart by weight: the main

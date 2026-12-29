@@ -10,8 +10,14 @@ import { AreaSearchButton } from "./AreaSearchButton"
 import { FitToArea } from "./FitToArea"
 import { FitToPins } from "./FitToPins"
 import { MapEvents } from "./MapEvents"
-import type { MapArea, MapCenter, MapPinData } from "./mapGeometry"
-import { DEFAULT_ZOOM, isCoarsePointer, viewKey } from "./mapGeometry"
+import {
+  DEFAULT_ZOOM,
+  isCoarsePointer,
+  viewKey,
+  type MapArea,
+  type MapCenter,
+  type MapPinData,
+} from "./mapGeometry"
 import { MapPins } from "./MapPins"
 import { OSM_ATTRIBUTION } from "./osmAttribution"
 import { StopZoomOnUnmount } from "./StopZoomOnUnmount"

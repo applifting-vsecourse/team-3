@@ -8,10 +8,10 @@ import { useAttendingEvents, useGroupsEvents } from "@/features/events/hooks/use
 import { waitlistNote } from "@/features/events/lib/myEvents"
 
 import { AttendingSection } from "./AttendingSection"
-import { EventsSection } from "./EventsSection"
 import { MyEventsEmpty } from "./MyEventsEmpty"
 import { MyEventsError } from "./MyEventsError"
 import { MyEventsLoading } from "./MyEventsLoading"
+import { MyEventsSection } from "./MyEventsSection"
 
 /**
  * Přihlášen (Figma C-01): sections, each soonest first — requests
@@ -81,7 +81,7 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
           onRetry={groupsEvents.retry}
         />
       ) : fromGroups.length > 0 ? (
-        <EventsSection
+        <MyEventsSection
           title={`Z mých skupin (${fromGroups.length})`}
           // Figma C-01: they aren't mine yet, and the badge is the occupancy, not „Jdu“
           note="Na tyhle akce zatím nejdeš. Jsou ze skupin, kde jsi členem – přihlásíš se na detailu akce."
@@ -96,7 +96,7 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
               />
             </li>
           ))}
-        </EventsSection>
+        </MyEventsSection>
       ) : null}
       {cancelled.length > 0 ? (
         <AttendingSection

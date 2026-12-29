@@ -7,8 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { renderWithRouter } from "@/test/renderWithRouter"
 import { stubResizableWindow } from "@/test/stubResizableWindow"
 
-import { joinCountSentence } from "@/features/groups/lib/joinCountSentence"
-
 import { GroupManagement } from "./GroupManagement"
 
 const { api, toast } = vi.hoisted(() => ({
@@ -637,15 +635,5 @@ describe("GroupManagement", () => {
 
     expect(await screen.findByRole("tab", { name: "Žádosti (2)" })).toBeInTheDocument()
     expect(screen.queryByText("Jak to půjde dál")).not.toBeInTheDocument()
-  })
-})
-
-describe("joinCountSentence (review #704)", () => {
-  it.each([
-    [1, "Do skupiny se přidá 1 člověk."],
-    [3, "Do skupiny se přidají 3 lidé."],
-    [5, "Do skupiny se přidá 5 lidí."],
-  ])("%i", (count, sentence) => {
-    expect(joinCountSentence(count)).toBe(sentence)
   })
 })

@@ -7,11 +7,10 @@ import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 import { peopleLabel } from "@/lib/occupancy"
 
 import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
-import { PURCHASE_DIALOG_CLASS } from "@/features/premium/components/plus/PlusDialog"
+import { PURCHASE_DIALOG_CLASS } from "@/features/premium/components/payment/purchaseDialogClass"
 import { promotionWhoSentence } from "@/features/premium/lib/premiumCopy"
 
-import type { VisibilityTab } from "./VisibilityTabs"
-import { VisibilityTabs } from "./VisibilityTabs"
+import { VisibilityTabs, type VisibilityTab } from "./VisibilityTabs"
 
 type TopEventDialogProps = {
   eventId: string

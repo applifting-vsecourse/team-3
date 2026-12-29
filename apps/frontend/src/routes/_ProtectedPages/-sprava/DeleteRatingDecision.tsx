@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { useDeleteRating } from "@/features/admin/hooks/useReportDecisions"
 import { ReasonDialog } from "@/features/events/components/detail/ReasonDialog"
 
-import { showDecisionError } from "./reportDecision"
+import { showDecisionError } from "./showDecisionError"
 
 export function DeleteRatingDecision({
   kind,

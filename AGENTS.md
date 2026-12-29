@@ -34,14 +34,14 @@ Its focus rings are translucent (`ring-ring/50`, `ring-destructive/20`, `outline
 
 ### Frontend code
 
-ESLint warns, not fails, on two things the code review of 30. 11. counted (#569, #593):
+ESLint warns on two things the code review of 30. 11. counted (#569, #593):
 
 - A function or component over 100 lines (`max-lines-per-function`; tests are exempt). Split it by what it shows or what it decides, into a named component or a pure function in `lib/`, and test the pure part. New code adds no such warning; an old one is split when you change that file anyway, not as a drive-by in files you don't touch, which only makes merge conflicts for open PRs.
 - More than one component in a file (`react/no-multi-comp`). One component per file; a second one gets its own file as soon as it grows or something else uses it.
 
-Their number may only go down: `--max-warnings` in the frontend's `lint:check` is today's count, so CI fails on one more. After splitting something, lower the number to what ESLint prints; don't raise it to get a PR through.
+The number of warnings may only go down: `--max-warnings` in the frontend's `lint:check` is today's count of all of them, so CI fails on one more. After splitting something, lower the number to what ESLint prints; don't raise it to get a PR through.
 
-A screen belongs to its route. The route file in `src/routes/` holds the page and builds it from a feature's components, hooks and `lib/`, as `routes/skupiny.index.tsx` does; no `*Page.tsx` goes into `src/features/`. A page with its own test, or a frame several routes share, lives next to its route in a folder whose name starts with `-` (`routes/_ProtectedPages/-profil/ProfilePage.tsx`, `-sprava/AdminPage.tsx`): the router skips such folders, and a route file exports only `Route`, so a test would have nothing to import.
+A screen belongs to its route. The route file in `src/routes/` holds the page and builds it from a feature's components, hooks and `lib/`, as `routes/skupiny.index.tsx` does; no `*Page.tsx` goes into `src/features/`. A page with its own test, or a frame several routes share, lives next to its route in a folder whose name starts with `-` (`routes/_ProtectedPages/-profil/ProfilePage.tsx`, `-sprava/AdminPage.tsx`): the router skips such folders, and a route file exports only `Route`, so a test would have nothing to import. The route imports from its own folder as `./-profil/ProfilePage`, not through `@/routes/`.
 
 A feature's `components/` is split into folders by screen, as in `events` (`card`, `list`, `detail`, `management`, `form`, `rating`, `home`, `my`), `groups`, `auth`, `admin` and `premium`. A new component goes into the folder of the screen that shows it; one that several screens use goes where its closest relatives are (a card into `card`). Split a flat folder the same way once it gets hard to find things in, in a PR of its own, because moves conflict with every open PR. Only siblings import each other as `./X`; everything else goes through `@/`.
 

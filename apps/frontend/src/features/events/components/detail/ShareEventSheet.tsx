@@ -9,8 +9,7 @@ import {
 
 import { CopyLinkField } from "./CopyLinkField"
 import { ShareCarousel } from "./ShareCarousel"
-import type { ShareContent } from "./ShareTargets"
-import { ShareTargets } from "./ShareTargets"
+import { ShareTargets, type ShareContent } from "./ShareTargets"
 
 type ShareEventSheetProps = ShareContent & {
   /** A phone's targets (the apps) or a computer's (the web pages); see `shareTargetIds`. */

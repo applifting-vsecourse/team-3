@@ -7,7 +7,6 @@ import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
 import { PAGE } from "@/lib/pageLayout"
-import { DismissDecision } from "@/routes/_ProtectedPages/-sprava/DismissDecision"
 
 import { adminKeys, isSuperadmin } from "@/features/admin/api/adminApi"
 import {
@@ -24,6 +23,7 @@ import { HideEventDialog } from "@/features/events/components/detail/HideEventDi
 import { useHideEvent, useUnhideEvent } from "@/features/events/hooks/useModerateEvent"
 
 import { AdminPage } from "./-sprava/AdminPage"
+import { DismissDecision } from "./-sprava/DismissDecision"
 
 export const Route = createFileRoute("/_ProtectedPages/sprava_/akce-a-lide")({
   component: AdminDirectoryRoute,

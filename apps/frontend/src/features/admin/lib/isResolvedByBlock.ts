@@ -1,12 +1,4 @@
-import { toast } from "sonner"
-
 import type { QueueTarget } from "@/features/admin/api/reportQueueApi"
-
-/** A failed decision says why and keeps its dialog open with what was written. */
-export const showDecisionError = (error: Error) => {
-  toast.error(error.message)
-  throw error
-}
 
 /**
  * Whether blocking the person behind the target resolves its reports (review #698): only what

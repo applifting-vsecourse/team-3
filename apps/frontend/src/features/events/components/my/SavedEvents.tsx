@@ -14,10 +14,10 @@ import {
   savedStatus,
 } from "@/features/events/lib/myEvents"
 
-import { EventsSection } from "./EventsSection"
 import { MyEventsEmpty } from "./MyEventsEmpty"
 import { MyEventsError } from "./MyEventsError"
 import { MyEventsLoading } from "./MyEventsLoading"
+import { MyEventsSection } from "./MyEventsSection"
 
 /**
  * Uložené (PO-07, #546): the events I saved for later, soonest first — a bookmark, not a place.
@@ -49,7 +49,7 @@ export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; 
   return (
     <div className="flex flex-col gap-6">
       {ahead.length > 0 ? (
-        <EventsSection title={`Uložené (${ahead.length})`}>
+        <MyEventsSection title={`Uložené (${ahead.length})`}>
           {ahead.map((event) => {
             const status = savedStatus(event, now)
             return (
@@ -72,12 +72,12 @@ export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; 
               </li>
             )
           })}
-        </EventsSection>
+        </MyEventsSection>
       ) : null}
       {/* Figma C-08: the Proběhlá řádek card as in Proběhlé, without a rating – a bookmark
           isn't a visit, there is nothing to rate */}
       {gone.length > 0 ? (
-        <EventsSection title={`Proběhlé a zrušené (${gone.length})`}>
+        <MyEventsSection title={`Proběhlé a zrušené (${gone.length})`}>
           {gone.map((event) => (
             <li key={event.id}>
               <CardSave event={event}>
@@ -91,7 +91,7 @@ export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; 
               </CardSave>
             </li>
           ))}
-        </EventsSection>
+        </MyEventsSection>
       ) : null}
     </div>
   )

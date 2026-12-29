@@ -5,8 +5,7 @@ import { useMap, useMapEvents } from "react-leaflet"
 import { REDUCED_MOTION_QUERY } from "@/hooks/useMediaQuery"
 
 import { MapCluster } from "./MapCluster"
-import type { MapPinData } from "./mapGeometry"
-import { clusterZoom } from "./mapGeometry"
+import { clusterZoom, type MapPinData } from "./mapGeometry"
 import { MapMarker } from "./MapMarker"
 import { PinClusters, spreadSamePlace } from "./pinClusters"
 

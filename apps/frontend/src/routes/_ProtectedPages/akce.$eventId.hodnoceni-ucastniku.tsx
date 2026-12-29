@@ -1,10 +1,10 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 
-import { RateParticipantsPage } from "@/routes/_ProtectedPages/-hodnoceni/RateParticipantsPage"
-
 import { useSession } from "@/features/auth/hooks/useSession"
 import { publicUserKeys } from "@/features/users/api/publicProfile"
+
+import { RateParticipantsPage } from "./-hodnoceni/RateParticipantsPage"
 
 export const Route = createFileRoute("/_ProtectedPages/akce/$eventId/hodnoceni-ucastniku")({
   component: RateParticipantsRoute,

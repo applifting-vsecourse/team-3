@@ -3,7 +3,7 @@ import { useId, type ReactNode } from "react"
 import { MY_EVENTS_GRID } from "./myEventsGrid"
 
 /** A section of cards under its heading, Figma Display/Feature („Potvrzené (5)“, C-01, C-01d). */
-export function EventsSection({
+export function MyEventsSection({
   title,
   note,
   children,

@@ -6,10 +6,10 @@ import { PastEventCard } from "@/features/events/components/card/PastEventCard"
 import { usePastEvents } from "@/features/events/hooks/useMyEvents"
 import { canRateEvent, canRateParticipants } from "@/features/events/lib/rating"
 
-import { EventsSection } from "./EventsSection"
 import { MyEventsEmpty } from "./MyEventsEmpty"
 import { MyEventsError } from "./MyEventsError"
 import { MyEventsLoading } from "./MyEventsLoading"
+import { MyEventsSection } from "./MyEventsSection"
 
 /**
  * Proběhlé (Figma C-06, #367): the events that are over where I had an approved place or that I ran (#436), the
@@ -31,7 +31,7 @@ export function PastEvents({ viewerId, now = new Date() }: { viewerId: string; n
     )
   }
   return (
-    <EventsSection title={`Proběhlé (${events.length})`}>
+    <MyEventsSection title={`Proběhlé (${events.length})`}>
       {events.map((event) => (
         <li key={event.id}>
           <PastEventCard
@@ -70,6 +70,6 @@ export function PastEvents({ viewerId, now = new Date() }: { viewerId: string; n
           />
         </li>
       ))}
-    </EventsSection>
+    </MyEventsSection>
   )
 }

@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query"
 import { Navigate } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
-import type { Crumb } from "@/components/Breadcrumbs/Breadcrumbs"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
 import { apiErrorCode } from "@/lib/api-client"
@@ -16,6 +15,7 @@ import { useRateEvent } from "@/features/events/hooks/useRateEvent"
 import { isEventOver } from "@/features/events/lib/formatEvent"
 import { ratingBandLine } from "@/features/events/lib/rating"
 
+import { RATE_CRUMBS } from "./rateCrumbs"
 import { RateEventError } from "./RateEventError"
 import { RateEventLoading } from "./RateEventLoading"
 import { RateEventNotRatable } from "./RateEventNotRatable"
@@ -128,12 +128,3 @@ export function RateEventPage({ eventId, viewerId, onSaved }: RateEventPageProps
     </>
   )
 }
-
-/**
- * Where rating sits (N27, Figma C-03ed, D-05d): Moje › Proběhlé — the page itself is the title
- * under them. Not the event: a former member of its group gets a 403 on its detail (#315).
- */
-export const RATE_CRUMBS: Crumb[] = [
-  { label: "Moje", to: ROUTES.myEvents },
-  { label: "Proběhlé", to: ROUTES.myEvents, search: { tab: "probehle" } },
-]

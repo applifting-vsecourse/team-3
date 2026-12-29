@@ -2,7 +2,7 @@ import type { MyEvent } from "@/features/events/api/eventSchemas"
 import { EventCard } from "@/features/events/components/card/EventCard"
 import { attendingNumbers, attendingRowLead, attendingStatus } from "@/features/events/lib/myEvents"
 
-import { EventsSection } from "./EventsSection"
+import { MyEventsSection } from "./MyEventsSection"
 
 export function AttendingSection({
   title,
@@ -14,7 +14,7 @@ export function AttendingSection({
   events: MyEvent[]
 }) {
   return (
-    <EventsSection
+    <MyEventsSection
       title={title}
       note={note}
     >
@@ -31,6 +31,6 @@ export function AttendingSection({
           />
         </li>
       ))}
-    </EventsSection>
+    </MyEventsSection>
   )
 }

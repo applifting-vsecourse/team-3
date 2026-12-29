@@ -7,7 +7,7 @@ import {
   type PurchaseStep,
 } from "@/features/premium/components/payment/PurchaseSteps"
 
-import { PromoteEventBody } from "./PromoteEvent"
+import { PromoteEventBody } from "./PromoteEventBody"
 import { TopEventBody } from "./TopEventBody"
 
 /** The dialog's two services (#69, #104): on top of the list, or shown to the people it fits. */

@@ -4,10 +4,11 @@ import { Info } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import type { AttentionRow } from "@/routes/_ProtectedPages/-moje/attentionRows"
-import { ShareOffer } from "@/routes/_ProtectedPages/-moje/ShareOffer"
 
 import type { MyEvent } from "@/features/events/api/eventSchemas"
+
+import type { AttentionRow } from "./attentionRows"
+import { ShareOffer } from "./ShareOffer"
 
 const rowClass = "flex min-h-10 items-center rounded-lg"
 

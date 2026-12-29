@@ -12,11 +12,11 @@ import { shareNudge } from "@/features/events/lib/shareNudge"
 
 import { FullEventButton } from "./FullEventButton"
 import { GoingMenu } from "./GoingMenu"
-import { JoinConfirmButton } from "./JoinConfirmButton"
-import type { ParticipationActionProps } from "./ParticipationAction"
+import type { ParticipationActionProps } from "./participationActionProps"
 import { ParticipationNote } from "./ParticipationNote"
 import { SimilarEventsLink } from "./SimilarEventsLink"
 import { WaitlistControl } from "./WaitlistControl"
+import { WithdrawRequestButton } from "./WithdrawRequestButton"
 
 /** Where a joined user sees what the organizer changes. */
 const changesLine = "Změny akce uvidíš tady a v Mých akcích."
@@ -145,13 +145,9 @@ export function JoinControl({
               <AlertDescription>Rozhodnutí uvidíš tady a v Mých akcích.</AlertDescription>
             </Alert>
           </div>
-          <JoinConfirmButton
-            variant="outline"
-            label="Stáhnout žádost"
-            title="Stáhnout žádost o účast?"
-            description="Organizátor ji pak už nebude moct schválit."
+          <WithdrawRequestButton
             isPending={isPending}
-            onConfirm={change(onLeave)}
+            onWithdraw={change(onLeave)}
           />
         </>
       )

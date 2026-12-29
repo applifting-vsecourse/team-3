@@ -1,7 +1,7 @@
 import { keepPreviousData, queryOptions, skipToken } from "@tanstack/react-query"
 import { z } from "zod"
 
-import type { LatLng } from "@/components/map/LocationPicker"
+import type { LatLng } from "@/components/map/mapGeometry"
 import type { Locality } from "@/lib/catalog/catalogSchemas"
 import { distanceKm } from "@/lib/distance"
 import { CZECHIA_BBOX, PHOTON_URL, searchPhoton } from "@/lib/photon"

@@ -25,8 +25,7 @@ import {
   type ShareTargetId,
 } from "@/features/events/lib/shareActions"
 
-import type { ShareTarget } from "./ShareRoundAction"
-import { ShareRoundAction } from "./ShareRoundAction"
+import { ShareRoundAction, type ShareTarget } from "./ShareRoundAction"
 
 export type ShareContent = {
   title: string

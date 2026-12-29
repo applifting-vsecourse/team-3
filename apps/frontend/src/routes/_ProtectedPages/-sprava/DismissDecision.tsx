@@ -4,7 +4,7 @@ import { useDismissReports, type ReportRef } from "@/features/admin/hooks/useRep
 import { DISMISS_DIALOG, dismissedToast } from "@/features/admin/lib/dismissal"
 import { ReasonDialog } from "@/features/events/components/detail/ReasonDialog"
 
-import { showDecisionError } from "./reportDecision"
+import { showDecisionError } from "./showDecisionError"
 
 /**
  * „Zamítnout nahlášení“ in Nahlášení, „Zamítnout“ in a panel of Akce a lidé (Figma S-02d): all

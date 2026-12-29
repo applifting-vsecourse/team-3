@@ -5,7 +5,7 @@ import { countLabel } from "@/features/admin/lib/directory"
 import { DISMISS_DIALOG, dismissedToast } from "@/features/admin/lib/dismissal"
 import { ReasonDialog } from "@/features/events/components/detail/ReasonDialog"
 
-import { showDecisionError } from "./reportDecision"
+import { showDecisionError } from "./showDecisionError"
 
 /** „Zamítnout vybrané“ (#71, Figma S-01d): the picked targets' open reports, with why (#596). */
 export function DismissSelectedDecision({

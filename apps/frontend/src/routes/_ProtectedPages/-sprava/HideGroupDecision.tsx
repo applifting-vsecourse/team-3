@@ -4,7 +4,7 @@ import { toast } from "sonner"
 import { useHideGroup } from "@/features/admin/hooks/useReportDecisions"
 import { ReasonDialog } from "@/features/events/components/detail/ReasonDialog"
 
-import { showDecisionError } from "./reportDecision"
+import { showDecisionError } from "./showDecisionError"
 
 /**
  * „Deaktivovat skupinu“ (#71): out of every list, its page only the superadmin's; its upcoming

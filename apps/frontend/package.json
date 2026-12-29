@@ -12,7 +12,7 @@
     "test:ci": "vitest run",
     "format:check": "prettier --check \"./src/**/*.{ts,tsx,css,js,cjs,mjs,json}\"",
     "format:write": "prettier --write \"./src/**/*.{ts,tsx,css,js,cjs,mjs,json}\"",
-    "lint:check": "eslint --max-warnings 177 \"./src/**/*.{ts,tsx,js,cjs,mjs}\"",
+    "lint:check": "eslint --max-warnings 169 \"./src/**/*.{ts,tsx,js,cjs,mjs}\"",
     "lint:fix": "eslint --fix \"./src/**/*.{ts,tsx,js,cjs,mjs}\""
   },
   "dependencies": {

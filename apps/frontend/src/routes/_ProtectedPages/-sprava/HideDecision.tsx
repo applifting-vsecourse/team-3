@@ -5,7 +5,7 @@ import { adminKeys } from "@/features/admin/api/adminApi"
 import { HideEventDialog } from "@/features/events/components/detail/HideEventDialog"
 import { useHideEvent } from "@/features/events/hooks/useModerateEvent"
 
-import { showDecisionError } from "./reportDecision"
+import { showDecisionError } from "./showDecisionError"
 
 export function HideDecision({ eventId, viewerId }: { eventId: string; viewerId: string }) {
   const queryClient = useQueryClient()

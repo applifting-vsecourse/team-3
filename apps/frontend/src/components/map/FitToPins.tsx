@@ -2,8 +2,7 @@ import { useEffect, useEffectEvent } from "react"
 import { latLngBounds } from "leaflet"
 import { useMap } from "react-leaflet"
 
-import type { MapCenter, MapPinData } from "./mapGeometry"
-import { DEFAULT_ZOOM, FIT_MAX_ZOOM, pinsKey } from "./mapGeometry"
+import { DEFAULT_ZOOM, FIT_MAX_ZOOM, pinsKey, type MapCenter, type MapPinData } from "./mapGeometry"
 
 /**
  * Fits the view to the pins when the set of pins changes (another filter),

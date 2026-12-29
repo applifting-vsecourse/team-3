@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react"
 import { useMapEvents } from "react-leaflet"
 
-import type { MapArea } from "./mapGeometry"
-import { areaOf } from "./mapGeometry"
+import { areaOf, type MapArea } from "./mapGeometry"
 import { createUserMoveTracker } from "./userMoveTracker"
 
 /**

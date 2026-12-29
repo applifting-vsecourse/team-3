@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react"
 
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 
+import { PURCHASE_DIALOG_CLASS } from "@/features/premium/components/payment/purchaseDialogClass"
 import {
   PurchaseSteps,
   type PurchaseStep,
@@ -9,10 +10,6 @@ import {
 import type { PlusDialogContext } from "@/features/premium/lib/premiumCopy"
 
 const FIRST_STEP: PurchaseStep = { kind: "offer", product: "plus" }
-
-/** The dialog's own size: the offer is long, a phone scrolls inside it, never the page. */
-export const PURCHASE_DIALOG_CLASS =
-  "max-h-[calc(100dvh-2rem)] overflow-y-auto border-card-border bg-card"
 
 type PlusDialogProps = {
   viewerId: string

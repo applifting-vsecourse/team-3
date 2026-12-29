@@ -4,8 +4,7 @@ import type { ProfileRating } from "@/features/profile/api/profileSchemas"
 
 import { HighlightedTitle } from "./HighlightedTitle"
 import { ProfileSection } from "./ProfileSection"
-import type { RatingGroup } from "./RatingList"
-import { RatingList } from "./RatingList"
+import { RatingList, type RatingGroup } from "./RatingList"
 
 /**
  * „Nahlásit“ under a rating's comment about me (#67): `participant` is an organizer's rating of

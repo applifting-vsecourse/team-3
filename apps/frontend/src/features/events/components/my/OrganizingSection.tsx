@@ -6,13 +6,13 @@ import {
   organizingStatus,
 } from "@/features/events/lib/myEvents"
 
-import { EventsSection } from "./EventsSection"
+import { MyEventsSection } from "./MyEventsSection"
 
 /** A section of Pořádám, left out while empty (C-02); a card opens the event's detail, where its management is (#557). */
 export function OrganizingSection({ title, events }: { title: string; events: MyEvent[] }) {
   if (events.length === 0) return null
   return (
-    <EventsSection title={`${title} (${events.length})`}>
+    <MyEventsSection title={`${title} (${events.length})`}>
       {events.map((event) => (
         <li key={event.id}>
           <EventCard
@@ -26,6 +26,6 @@ export function OrganizingSection({ title, events }: { title: string; events: My
           />
         </li>
       ))}
-    </EventsSection>
+    </MyEventsSection>
   )
 }

@@ -14,7 +14,7 @@ import { useEventDetail } from "@/features/events/hooks/useEventDetail"
 import { MANAGEMENT_ANCHORS } from "@/features/events/lib/manageEvent"
 import { ratingBandLine } from "@/features/events/lib/rating"
 
-import { RATE_CRUMBS } from "./RateEventPage"
+import { RATE_CRUMBS } from "./rateCrumbs"
 import { RateParticipantsError } from "./RateParticipantsError"
 import { RateParticipantsForm } from "./RateParticipantsForm"
 import { RateParticipantsLoading } from "./RateParticipantsLoading"
