@@ -132,7 +132,7 @@ export function DirectoryView({ viewerId, search, eventActions, userActions }: D
         aria-label="Co hledáš"
         className={cn(
           // the kit's h-9 is behind a variant: replaced with the same one (see TabBar)
-          "w-full gap-1 bg-muted p-1 group-data-[orientation=horizontal]/tabs:h-11.5 sm:w-fit",
+          "w-full gap-1 bg-muted p-1 group-data-[orientation=horizontal]/tabs:h-12 sm:w-fit sm:group-data-[orientation=horizontal]/tabs:h-11.5",
           // a phone shows the open row's panel alone
           panelId && "max-lg:hidden",
         )}
@@ -194,7 +194,8 @@ function SwitchItem({
     <TabsTrigger
       value={value}
       // the active one on a card with its edge, not the kit's shadow (DESIGN.md › Surfaces)
-      className="h-9.5 gap-1.5 px-3 text-foreground data-[state=active]:border-control-border data-[state=active]:bg-card data-[state=active]:font-semibold group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none"
+      // a phone needs a 40 px touch target (DESIGN.md › Accessibility)
+      className="h-10 gap-1.5 px-3 text-foreground data-[state=active]:border-control-border data-[state=active]:bg-card data-[state=active]:font-semibold group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none sm:h-9.5"
     >
       {/* a phone's switch is the words alone (Figma S-02), they fill its width */}
       <span className="contents max-sm:hidden">{icon}</span>
