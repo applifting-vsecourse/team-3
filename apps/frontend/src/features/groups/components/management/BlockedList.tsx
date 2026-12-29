@@ -1,4 +1,5 @@
 import { useRef, useState } from "react"
+import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { PersonRow } from "@/components/PersonRow/PersonRow"
@@ -84,6 +85,7 @@ export function BlockedList({
                       aria-label={`Odblokovat: ${personLabel(entry)}`}
                       onClick={() => handle(entry)}
                     >
+                      {unblocking.has(entry.userId) ? <Loader2 className="animate-spin" /> : null}
                       Odblokovat
                     </Button>
                   }

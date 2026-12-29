@@ -1,6 +1,8 @@
+import { HOUR_MS } from "@/lib/time"
+
 const KEY = "hobbyhub:reset-from"
 // as long as the link in the e-mail is valid
-const VALID_MS = 60 * 60 * 1000
+const VALID_MS = HOUR_MS
 
 /**
  * The page signing in was to return to, kept while the password is reset (QA-A143): the link

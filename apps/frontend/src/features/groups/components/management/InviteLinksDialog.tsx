@@ -2,6 +2,7 @@ import { useId, useState } from "react"
 import { Copy, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -75,12 +76,9 @@ export function InviteLinksDialog({
               něj jeden člověk. Pro dalšího vytvoř nový.
             </DialogDescription>
             {create.isError ? (
-              <p
-                role="alert"
-                className="text-sm text-destructive"
-              >
-                {create.error.message}
-              </p>
+              <Alert variant="destructive">
+                <AlertDescription>{create.error.message}</AlertDescription>
+              </Alert>
             ) : null}
             <DialogFooter>
               <Button
@@ -149,12 +147,9 @@ function ReadyLink({
         </Button>
       </div>
       {error ? (
-        <p
-          role="alert"
-          className="text-sm text-destructive"
-        >
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
       <DialogFooter>
         <Button

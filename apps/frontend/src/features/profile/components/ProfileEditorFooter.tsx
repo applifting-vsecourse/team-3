@@ -1,5 +1,6 @@
 import { Loader2 } from "lucide-react"
 
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -24,12 +25,9 @@ export function ProfileEditorFooter({
   return (
     <div className="space-y-6">
       {errorMessage ? (
-        <p
-          role="alert"
-          className="text-sm text-destructive"
-        >
-          {errorMessage}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
       ) : null}
       {isSaved ? (
         <p

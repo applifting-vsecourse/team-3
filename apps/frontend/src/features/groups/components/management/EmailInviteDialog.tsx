@@ -22,7 +22,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-import { emailField } from "@/lib/emailField"
+import { emailField } from "@/lib/validation/emailField"
 
 import { useSendGroupInviteEmail } from "@/features/groups/hooks/useGroupInvite"
 
@@ -74,13 +74,16 @@ export function EmailInviteDialog({
           <form
             noValidate
             className="flex flex-col gap-3"
-            onSubmit={form.handleSubmit(({ email }) =>
-              send.mutate(email, {
-                onSuccess: () => {
-                  toast.success("Pozvánka je odeslaná.")
-                  form.reset()
-                },
-              }),
+            onSubmit={form.handleSubmit(
+              ({ email }) =>
+                send.mutate(email, {
+                  onSuccess: () => {
+                    toast.success("Pozvánka je odeslaná.")
+                    form.reset()
+                  },
+                }),
+              // the refusal of the last address says nothing about this one
+              () => send.reset(),
             )}
           >
             <FormField

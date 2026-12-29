@@ -16,7 +16,8 @@ export function useBackToLastPage(
   const total = page?.total
   const current = page?.page
   useEffect(() => {
-    // the first page has no number in the URL
+    // the first page has no number in the URL; `total` and `current` are dependencies so that
+    // another answer past the end leaves again, also for the same target
     if (target !== undefined) goBack(target === 1 ? undefined : target)
   }, [target, total, current])
   return target !== undefined

@@ -47,8 +47,8 @@ export function onboardingSchema(initialNickname: string, minimumInterests: numb
         path: ["interestIds"],
         message:
           minimumInterests === 1
-            ? "Vyber alespoň jeden zájem."
-            : `Vyber alespoň ${minimumInterests} zájmy.`,
+            ? "Vyber alespoň jeden zájem"
+            : `Vyber alespoň ${minimumInterests} zájmy`,
       })
     }
   })

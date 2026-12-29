@@ -15,7 +15,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-import { emailField } from "@/lib/emailField"
+import { emailField } from "@/lib/validation/emailField"
 
 import { useResendVerificationEmail } from "@/features/auth/hooks/useResendVerificationEmail"
 

@@ -237,7 +237,7 @@ describe("the common profile editor", () => {
     const save = screen.getByRole("button", { name: "Uložit a ukázat akce" })
     await user.click(save)
     expect(await screen.findByText("Vyber domovskou lokalitu ze seznamu")).toBeVisible()
-    expect(await screen.findByText("Vyber alespoň 3 zájmy.")).toBeVisible()
+    expect(await screen.findByText("Vyber alespoň 3 zájmy")).toBeVisible()
     expect(props.onSave).not.toHaveBeenCalled()
 
     await user.selectOptions(place, plzen.id)
@@ -373,8 +373,10 @@ describe("the common profile editor", () => {
     expect(screen.getByRole("button", { name: "Uložit a ukázat akce" })).toBeEnabled()
     // nothing saved: said at the button too, where the user is (QA-A195)
     expect(
-      screen.getByText("Profil se neuložil, fotku nejde použít. Zkus jiný soubor."),
-    ).toHaveAttribute("role", "alert")
+      screen
+        .getByText("Profil se neuložil, fotku nejde použít. Zkus jiný soubor.")
+        .closest('[role="alert"]'),
+    ).not.toBeNull()
   })
 
   it("reuses the same fields in normal editing with nullable choices and dirty-only bio", async () => {

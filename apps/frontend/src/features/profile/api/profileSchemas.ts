@@ -46,7 +46,7 @@ export const profileInputSchema = z.object({
   nickname: nicknameSchema,
   bio: z
     .string()
-    .max(BIO_MAX_LENGTH, `Napiš o sobě nejvýš ${BIO_MAX_LENGTH} znaků.`)
+    .max(BIO_MAX_LENGTH, `Napiš o sobě nejvýš ${BIO_MAX_LENGTH} znaků`)
     .nullable()
     .optional(),
   photoVisibility: profileVisibilitySchema.optional(),

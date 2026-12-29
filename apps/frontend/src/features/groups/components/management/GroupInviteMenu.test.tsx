@@ -154,7 +154,9 @@ describe("„Pozvat do skupiny“ in the group's management (#352, #742)", () =>
       const ready = await screen.findByRole("dialog", { name: "Odkaz je připravený" })
       await user.click(within(ready).getByRole("button", { name: "Vytvořit další" }))
 
-      expect(within(ready).getByRole("button", { name: "Vytvořit další" })).toBeDisabled()
+      const creating = within(ready).getByRole("button", { name: "Vytvořit další" })
+      expect(creating).toBeDisabled()
+      expect(creating.querySelector(".animate-spin")).toBeInTheDocument()
       expect(within(ready).getByLabelText("Odkaz s pozvánkou")).toHaveValue(URL_1)
       fail(new Error("Skupina má 50 nepoužitých odkazů."))
       expect(await within(ready).findByRole("alert")).toHaveTextContent(
@@ -250,6 +252,14 @@ describe("„Pozvat do skupiny“ in the group's management (#352, #742)", () =>
       expect(await within(dialog).findByRole("alert")).toHaveTextContent(
         "Dnes už pozvánek e-mailem odešlo hodně. Zkus to zítra.",
       )
+      // the address is fine, the limit is not about it
+      const field = within(dialog).getByLabelText("E-mail")
+      expect(field).toBeValid()
+
+      await user.clear(field)
+      await user.click(within(dialog).getByRole("button", { name: "Poslat" }))
+      expect(await within(dialog).findByText("Vyplň e-mail")).toBeInTheDocument()
+      expect(within(dialog).queryByText(/Zkus to zítra/)).not.toBeInTheDocument()
     })
   })
 })

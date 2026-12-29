@@ -68,6 +68,7 @@ export function WaitlistControl({ event, isPending, onJoin, onLeave }: WaitlistC
           disabled={isPending}
           onClick={change(onLeave)}
         >
+          {isPending ? <Loader2 className="animate-spin" /> : null}
           Nečekat na místo
         </Button>
       </>
@@ -115,6 +116,7 @@ export function LeaveWaitlistButton({
       disabled={isPending}
       onClick={() => onLeave().catch(() => undefined)}
     >
+      {isPending ? <Loader2 className="animate-spin" /> : null}
       Nečekat na místo
     </Button>
   )

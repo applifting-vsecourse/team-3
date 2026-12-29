@@ -6,6 +6,7 @@ import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
 import { ROUTES } from "@/app/routes"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Form,
@@ -16,7 +17,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
-import { emailField } from "@/lib/emailField"
+import { emailField } from "@/lib/validation/emailField"
 
 import { PasswordStrength } from "@/features/auth/components/sign-in/PasswordStrength"
 import { useChangeEmail, useChangePassword } from "@/features/auth/hooks/useAccountMutations"
@@ -186,12 +187,9 @@ export function ChangePasswordForm({ profile }: { profile: AccountProfile }) {
           )}
         />
         {mutation.error && !passwordFieldOfError(mutation.error) ? (
-          <p
-            role="alert"
-            className="text-sm text-destructive"
-          >
-            {mutation.error.message}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{mutation.error.message}</AlertDescription>
+          </Alert>
         ) : null}
         {mutation.isSuccess ? (
           <p
@@ -257,12 +255,9 @@ export function ChangeEmailForm() {
           Nová adresa začne platit až po ověření odkazem v e-mailu.
         </p>
         {mutation.error ? (
-          <p
-            role="alert"
-            className="text-sm text-destructive"
-          >
-            {mutation.error.message}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{mutation.error.message}</AlertDescription>
+          </Alert>
         ) : null}
         {mutation.isSuccess ? (
           <p

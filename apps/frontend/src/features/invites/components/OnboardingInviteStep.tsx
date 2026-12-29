@@ -2,6 +2,7 @@ import { useRef } from "react"
 import { Loader2, UserPlus } from "lucide-react"
 
 import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 
@@ -72,12 +73,9 @@ export function OnboardingInviteStep({
         </div>
         <div className="space-y-4 bg-card p-5 sm:p-6">
           {error ? (
-            <p
-              role="alert"
-              className="text-sm text-destructive"
-            >
-              {error}
-            </p>
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           ) : null}
           {/* the two answers side by side with a gap, stacked on a narrow phone */}
           <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-6">

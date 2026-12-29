@@ -116,9 +116,7 @@ describe("Smazat účet (#64, B-080)", () => {
     const field = within(dialog).getByLabelText("Pro potvrzení napiš „smazat účet“")
     await userEvent.type(field, "smazat")
     await userEvent.click(within(dialog).getByRole("button", { name: "Smazat účet" }))
-    expect(
-      await within(dialog).findByText("Pro potvrzení napiš „smazat účet“."),
-    ).toBeInTheDocument()
+    expect(await within(dialog).findByText("Napiš přesně „smazat účet“")).toBeInTheDocument()
     expect(deleteAccount).not.toHaveBeenCalled()
 
     await userEvent.clear(field)
