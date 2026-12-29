@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { Map as LeafletMap } from "leaflet"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -189,7 +189,7 @@ describe("MapView zoomed out (#306)", () => {
     expect(onPinClick).toHaveBeenCalledWith("brno")
   })
 
-  it("a tap on a cluster zooms to all its events, not just a step", () => {
+  it("a tap on a cluster zooms to all its events, not just a step", async () => {
     // Praha and a town beside it: one cluster for the whole country, which a step closer only
     // loses the town (the seed's Praha: 61 events, splitting at 8, all of them in view at 10)
     const region = [...praguePins, pin("hostivice", 50.081, 14.258)]
@@ -207,8 +207,11 @@ describe("MapView zoomed out (#306)", () => {
 
     fireEvent.click(screen.getByTitle("6 akcí – přiblížit"))
 
-    expect(map.getZoom()).toBeGreaterThanOrEqual(before + 2)
-    for (const { lat, lng } of region) expect(map.getBounds().contains([lat, lng])).toBe(true)
+    // where jsdom has WebKitCSSMatrix (31.1), Leaflet flies there instead of jumping
+    await waitFor(() => {
+      expect(map.getZoom()).toBeGreaterThanOrEqual(before + 2)
+      for (const { lat, lng } of region) expect(map.getBounds().contains([lat, lng])).toBe(true)
+    })
   })
 
   it("with „Omezit pohyb“ it goes straight there, no flight (QA-A176)", () => {
