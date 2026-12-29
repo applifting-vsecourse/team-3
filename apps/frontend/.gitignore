@@ -14,7 +14,6 @@
 # browser tests (pnpm test:e2e)
 /e2e-build
 /test-results
-/playwright-report
 
 
 # misc

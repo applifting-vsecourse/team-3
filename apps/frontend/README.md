@@ -41,6 +41,8 @@ E2E_DATABASE_URL=postgresql://postgres:e2e@localhost:55432/postgres pnpm fronten
 docker stop hobbyhub-e2e
 ```
 
+In PowerShell set the variable first: `$env:E2E_DATABASE_URL = "postgresql://postgres:e2e@localhost:55432/postgres"`, then `pnpm frontend test:e2e`.
+
 When it fails, `playwright show-trace` on the `trace.zip` from `test-results/` replays it step by step; in CI it is the run's artifact `playwright-trace`.
 
 ### `pnpm build`

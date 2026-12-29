@@ -8,7 +8,9 @@ const APP = "http://localhost:3150"
 // each run adds users and events, so it never falls back to the dev database in apps/backend/.env
 const databaseUrl = process.env.E2E_DATABASE_URL
 if (!databaseUrl) {
-  throw new Error("Set E2E_DATABASE_URL to a throwaway database (apps/frontend/README.md › E2E).")
+  throw new Error(
+    "Set E2E_DATABASE_URL to a throwaway database (apps/frontend/README.md › pnpm test:e2e).",
+  )
 }
 
 export default defineConfig({
@@ -20,7 +22,7 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   // no retries: a test that passes only sometimes should be seen, not hidden
   retries: 0,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  reporter: "list",
   use: {
     baseURL: APP,
     locale: "cs-CZ",
@@ -48,6 +50,8 @@ export default defineConfig({
         // verification e-mails open in the app, nothing is ever sent
         SIMULATED_INBOX: "true",
         SEED_DEMO_DATA: "false",
+        // the paid plan on in both apps, as on staging; the two must match
+        PREMIUM_ENABLED: "true",
         RESEND_API_KEY: "",
         SMTP_HOST: "",
       },
@@ -61,6 +65,9 @@ export default defineConfig({
         VITE_API_URL: `${API}/api`,
         VITE_BETTER_AUTH_URL: API,
         VITE_PUBLIC_URL: APP,
+        VITE_PREMIUM_ENABLED: "true",
+        // CI has linted and type-checked by now; again it would take most of this build
+        SKIP_BUILD_CHECKS: "true",
       },
     },
   ],

@@ -54,7 +54,7 @@ async function createEvent(page: Page, title: string) {
 }
 
 test("registrace → akce → Přijdu: organizátor vidí, kdo přijde", async ({ browser }) => {
-  // a retry on the same database must not meet the accounts of the last run
+  // another run on the same database must not meet the accounts of the last run
   const run = `${Date.now().toString(36)}-${test.info().project.name}`
   const organizer = await newVisitor(browser)
   const participant = await newVisitor(browser)
