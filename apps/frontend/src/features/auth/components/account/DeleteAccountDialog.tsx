@@ -58,7 +58,7 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
       (remove.error !== null && apiErrorCode(remove.error) === "REAUTHENTICATION_REQUIRED"))
   const schema = z.object({
     secret: hasPassword
-      ? z.string().min(1, "Napiš svoje heslo.")
+      ? z.string().min(1, "Napiš svoje heslo")
       : z
           .string()
           .refine(

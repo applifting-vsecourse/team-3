@@ -236,7 +236,7 @@ describe("the common profile editor", () => {
     await user.click(screen.getByRole("button", { name: "Odebrat zájem Turistika" }))
     const save = screen.getByRole("button", { name: "Uložit a ukázat akce" })
     await user.click(save)
-    expect(await screen.findByText("Vyber domovskou lokalitu ze seznamu.")).toBeVisible()
+    expect(await screen.findByText("Vyber domovskou lokalitu ze seznamu")).toBeVisible()
     expect(await screen.findByText("Vyber alespoň 3 zájmy.")).toBeVisible()
     expect(props.onSave).not.toHaveBeenCalled()
 

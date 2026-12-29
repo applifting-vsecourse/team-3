@@ -15,6 +15,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { emailField } from "@/lib/emailField"
 
 import { PasswordStrength } from "@/features/auth/components/sign-in/PasswordStrength"
 import { useChangeEmail, useChangePassword } from "@/features/auth/hooks/useAccountMutations"
@@ -26,15 +27,15 @@ export type AccountProfile = { name: string; email: string; hasPassword: boolean
 
 const passwordFormSchema = z
   .object({
-    currentPassword: z.string().min(1, "Vyplň současné heslo."),
+    currentPassword: z.string().min(1, "Vyplň současné heslo"),
     newPassword: passwordSchema,
-    confirmation: z.string().min(1, "Zopakuj nové heslo."),
+    confirmation: z.string().min(1, "Zopakuj nové heslo"),
   })
   .refine((value) => value.newPassword === value.confirmation, {
     path: ["confirmation"],
-    message: "Hesla se neshodují.",
+    message: "Hesla se neshodují",
   })
-const emailFormSchema = z.object({ newEmail: z.string().trim().email("Zadej platný e-mail.") })
+const emailFormSchema = z.object({ newEmail: emailField })
 
 // BetterAuth's refusals that are about one field of the password form: shown
 // at it (DESIGN.md › Forms), everything else under the form.

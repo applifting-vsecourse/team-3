@@ -53,7 +53,7 @@ export const profileInputSchema = z.object({
   bioVisibility: profileVisibilitySchema.optional(),
   pastEventsVisibility: profileVisibilitySchema.optional(),
   homeLocalityId: z.string().nullable(),
-  interestIds: z.array(z.string()).max(50, "Vyber nejvýš 50 zájmů."),
+  interestIds: z.array(z.string()).max(50, "Vyber nejvýš 50 zájmů"),
 })
 export type ProfileInput = z.infer<typeof profileInputSchema>
 const ratingSchema = z.object({

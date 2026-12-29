@@ -15,11 +15,12 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { emailField } from "@/lib/emailField"
 
 import { useResendVerificationEmail } from "@/features/auth/hooks/useResendVerificationEmail"
 
 const schema = z.object({
-  email: z.string().trim().min(1, "Vyplň e-mail").email("Tohle není platný e-mail"),
+  email: emailField,
 })
 
 /** No address is inferred from a failed/untrusted token. The visitor supplies it. */

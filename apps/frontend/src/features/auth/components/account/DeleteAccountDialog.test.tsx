@@ -74,7 +74,7 @@ describe("Smazat účet (#64, B-080)", () => {
     const dialog = await open(withPassword)
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Smazat účet" }))
-    expect(await within(dialog).findByText("Napiš svoje heslo.")).toBeInTheDocument()
+    expect(await within(dialog).findByText("Napiš svoje heslo")).toBeInTheDocument()
     expect(deleteAccount).not.toHaveBeenCalled()
 
     await userEvent.type(within(dialog).getByLabelText("Heslo"), "Tajne 123")

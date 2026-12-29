@@ -38,7 +38,7 @@ export function onboardingSchema(initialNickname: string, minimumInterests: numb
       context.addIssue({
         code: "custom",
         path: ["homeLocalityId"],
-        message: "Vyber domovskou lokalitu ze seznamu.",
+        message: "Vyber domovskou lokalitu ze seznamu",
       })
     }
     if (values.interestIds.length < minimumInterests) {

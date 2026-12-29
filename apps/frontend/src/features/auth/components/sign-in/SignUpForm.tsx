@@ -20,6 +20,7 @@ import {
   useRevealFormErrors,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { emailField } from "@/lib/emailField"
 
 import { preloadPasswordChecker } from "@/features/auth/lib/load-password-checker"
 import {
@@ -39,7 +40,7 @@ const schema = z
     firstName: nameSchema,
     lastName: lastNameSchema,
     nickname: nicknameSchema,
-    email: z.string().trim().min(1, "Vyplň e-mail").email("Tohle není platný e-mail"),
+    email: emailField,
     password: passwordSchema,
     passwordConfirmation: z.string().min(1, "Zopakuj heslo"),
     termsAccepted: z
