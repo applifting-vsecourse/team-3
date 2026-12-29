@@ -6,6 +6,7 @@ import type {
 } from '@/modules/admin/domain/group-moderation';
 import {
   blockHolds,
+  lockEvents,
   lockUsers,
   restoreUnlessHeld,
 } from '@/modules/admin/repositories/event-holds';
@@ -64,15 +65,19 @@ export class GroupModerationRepository {
         where: { id: groupId },
         data: { status: 'hidden', deactivatedAt: now },
       });
-      const events = await tx.event.findMany({
+      const upcoming = await tx.event.findMany({
         where: { groupId, status: 'published', startsAt: { gt: now } },
         select: { id: true },
       });
-      const eventIds = events.map(({ id }) => id);
-      await tx.event.updateMany({
-        where: { id: { in: eventIds }, status: 'published' },
+      const upcomingIds = upcoming.map(({ id }) => id);
+      await lockEvents(tx, upcomingIds);
+      // one its organizer cancelled before the lock isn't hidden, nor written as such
+      const events = await tx.event.updateManyAndReturn({
+        where: { id: { in: upcomingIds }, status: 'published' },
         data: { status: 'hidden' },
+        select: { id: true },
       });
+      const eventIds = events.map(({ id }) => id);
       const reportCount = await closeOpenReports(
         tx,
         [

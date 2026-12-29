@@ -39,6 +39,16 @@ export const lockUsers = async (
   }
 };
 
+/** The events' own locks, in id order; after the group and the user (docs/adr/0001-zamek-akce.md). */
+export const lockEvents = async (
+  tx: Prisma.TransactionClient,
+  eventIds: string[],
+): Promise<void> => {
+  for (const id of uniqueSorted(eventIds)) {
+    await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${id} FOR UPDATE`;
+  }
+};
+
 /** The deactivation of each event's group that still holds, by event. */
 export const groupHolds = async (
   tx: Prisma.TransactionClient,
@@ -100,6 +110,10 @@ export const restoreUnlessHeld = async (
 ): Promise<void> => {
   const free = hidden.filter(({ targetId }) => !holds.has(targetId));
   if (free.length > 0) {
+    await lockEvents(
+      tx,
+      free.map(({ targetId }) => targetId),
+    );
     await tx.event.updateMany({
       where: {
         id: { in: free.map(({ targetId }) => targetId) },
