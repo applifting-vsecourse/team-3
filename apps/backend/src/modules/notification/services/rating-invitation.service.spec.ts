@@ -14,6 +14,12 @@ jest.mock('@/core/email/render', () => ({
 }));
 const now = new Date('2026-11-17T20:00:00Z');
 
+const config = {
+  frontendUrl: 'https://hobbyhub.test',
+  backendUrl: 'https://hobbyhub.test',
+  betterAuthSecret: 'test-secret',
+} as Config;
+
 const setup = (): {
   repository: ReturnType<typeof mockDeep<RatingInvitationRepository>>;
   email: ReturnType<typeof mockDeep<EmailService>>;
@@ -24,11 +30,7 @@ const setup = (): {
   const service = new RatingInvitationService(
     repository,
     email,
-    {
-      frontendUrl: 'https://hobbyhub.test',
-      backendUrl: 'https://hobbyhub.test',
-      betterAuthSecret: 'test-secret',
-    } as Config,
+    config,
     new BackgroundWork(),
   );
   repository.getActivationTime.mockResolvedValue(
@@ -60,6 +62,29 @@ describe('scheduled rating invitation delivery', () => {
   afterEach(() => {
     jest.useRealTimers();
     jest.restoreAllMocks();
+  });
+
+  it('a deploy during the batch ends it: the next event is not even read', async () => {
+    const { repository, email } = setup();
+    const background = new BackgroundWork();
+    repository.findEventIds.mockImplementation((_now, after) =>
+      Promise.resolve(after ? [] : [{ id: 'event-1' }, { id: 'event-2' }]),
+    );
+    email.sendEmail.mockImplementationOnce(async () => {
+      background.onModuleDestroy();
+    });
+
+    await new RatingInvitationService(
+      repository,
+      email,
+      config,
+      background,
+    ).run();
+
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+    const read = repository.findEvent.mock.calls.map(([id]) => id);
+    expect(read).toContain('event-1');
+    expect(read).not.toContain('event-2');
   });
 
   it('skips events over before activation, even when still ratable at startup', async () => {

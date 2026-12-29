@@ -102,6 +102,26 @@ describe('ExpiredRequestService.run', () => {
     expect(log.get('request-expired:e1:u2')).toMatchObject({ sent: true });
   });
 
+  it('a deploy during the batch: the delivery on its way is logged, the rest goes after the next start', async () => {
+    const { repository, notifications, service, log } = setup();
+    const background = new BackgroundWork();
+    notifications.deliverOrThrow.mockImplementationOnce(async () => {
+      background.onModuleDestroy();
+      return true;
+    });
+
+    await new ExpiredRequestService(
+      repository,
+      notifications,
+      background,
+    ).run();
+    expect(log.get('request-expired:e1:u1')).toMatchObject({ sent: true });
+    expect(log.has('request-expired:e1:u2')).toBe(false);
+
+    await service.run();
+    expect(log.get('request-expired:e1:u2')).toMatchObject({ sent: true });
+  });
+
   it('never twice: not on the next tick, nor from a second instance', async () => {
     const { repository, notifications, log } = setup();
     const first = new ExpiredRequestService(

@@ -46,7 +46,11 @@ export class ExpiredRequestService implements OnApplicationBootstrap {
         new Date(),
       )) {
         for (const userId of userIds) {
-          await this.background.step(() => this.deliver(eventId, userId));
+          const outcome = await this.background.step(() =>
+            this.deliver(eventId, userId),
+          );
+          // the server is stopping: the rest goes after the next start
+          if (outcome === null) return;
         }
       }
     } catch {

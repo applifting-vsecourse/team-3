@@ -79,9 +79,11 @@ export class RatingInvitationService implements OnApplicationBootstrap {
             );
             for (const invitation of invitations) {
               if (!unavailable.has(ratingInvitationKey(id, invitation))) {
-                await this.background.step(() =>
+                const outcome = await this.background.step(() =>
                   this.deliver(id, invitation, activatedAt),
                 );
+                // the server is stopping: the rest goes after the next start
+                if (outcome === null) return;
               }
             }
           } catch {

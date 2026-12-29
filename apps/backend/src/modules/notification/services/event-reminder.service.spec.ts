@@ -103,6 +103,24 @@ describe('scheduled reminders before an event', () => {
     expect(repository.release).not.toHaveBeenCalled();
   });
 
+  it('a deploy during the batch ends it: the next event is not even read', async () => {
+    const { repository, email } = setup();
+    const background = new BackgroundWork();
+    repository.findEventIds.mockImplementation((_now, after) =>
+      Promise.resolve(after ? [] : [{ id: 'event-1' }, { id: 'event-2' }]),
+    );
+    email.sendEmail.mockImplementationOnce(async () => {
+      background.onModuleDestroy();
+    });
+
+    await new EventReminderService(repository, email, config, background).run();
+
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+    const read = repository.findEvent.mock.calls.map(([id]) => id);
+    expect(read).toContain('event-1');
+    expect(read).not.toContain('event-2');
+  });
+
   it('sends the participants and the organizer their e-mail and records each', async () => {
     const { service, repository, email } = setup();
     await service.run();

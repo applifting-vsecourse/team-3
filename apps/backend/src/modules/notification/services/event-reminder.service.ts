@@ -79,7 +79,11 @@ export class EventReminderService implements OnApplicationBootstrap {
             const reminders = eventReminders(event, now, unavailable);
             for (const reminder of reminders) {
               if (!unavailable.has(eventReminderKey(event, reminder))) {
-                await this.background.step(() => this.deliver(event, reminder));
+                const outcome = await this.background.step(() =>
+                  this.deliver(event, reminder),
+                );
+                // the server is stopping: the rest goes after the next start
+                if (outcome === null) return;
               }
             }
           } catch {
