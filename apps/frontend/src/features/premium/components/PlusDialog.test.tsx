@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -147,6 +148,40 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
       screen.getByText("Plus máš do 7. 1. 2027. Zbývají 3 topování. Zbývá 1 promování."),
     ).toBeVisible()
 
+    await userEvent.click(screen.getByRole("button", { name: "Hledat dál" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(onPaid).toHaveBeenCalledTimes(1)
+  })
+
+  it("opened by the page, not its trigger: pays the same way and tells the page it closed (#354)", async () => {
+    const onPaid = vi.fn()
+    const Page = () => {
+      const [isOpen, setIsOpen] = useState(false)
+      return (
+        <>
+          <button onClick={() => setIsOpen(true)}>Přidat</button>
+          <PlusDialog
+            viewerId="u1"
+            context="partners"
+            trigger={<Button type="button">Zobrazit tarify</Button>}
+            isOpen={isOpen}
+            onOpenChange={setIsOpen}
+            onPaid={onPaid}
+            continueLabel="Hledat dál"
+          />
+        </>
+      )
+    }
+    await renderWithRouter(
+      <QueryClientProvider client={new QueryClient()}>
+        <Page />
+      </QueryClientProvider>,
+    )
+    await userEvent.click(screen.getByRole("button", { name: "Přidat" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
+    await payWithTestCard()
+
+    expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toBeVisible()
     await userEvent.click(screen.getByRole("button", { name: "Hledat dál" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(onPaid).toHaveBeenCalledTimes(1)

@@ -27,6 +27,8 @@ type PartnerDeckProps = {
   onMatch?: (partner: Partner) => void
   /** At today's limit on Free: the HobbyHub Plus dialog's trigger, from the route. */
   plusUpsell?: ReactNode
+  /** „Přidat“ over that limit: the route opens the same dialog. */
+  onPlusOffer?: () => void
 }
 
 /**
@@ -112,6 +114,7 @@ export function PartnerDeck(props: PartnerDeckProps) {
         <DeckControls
           hasCard={Boolean(current)}
           canRequest={deck.canRequest}
+          canOfferPlus={deck.canOfferPlus}
           canUndo={Boolean(deck.state.undoable)}
           left={deck.request.left}
           limit={firstPage?.limit}

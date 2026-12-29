@@ -1,0 +1,124 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { fireEvent, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { renderWithRouter } from "@/test/renderWithRouter"
+
+import type { PartnerPage } from "@/features/partners/api/partnersSchemas"
+import { PartnerDeck } from "@/features/partners/components/PartnerDeck/PartnerDeck"
+
+const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn() } }))
+vi.mock("@/lib/api-client", () => ({ api }))
+vi.mock("@/config/env", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isPremiumEnabled: true,
+}))
+
+const show = async (limit: Partial<PartnerPage["limit"]>, hasRequestedMe = false) => {
+  const page: PartnerPage = {
+    items: [
+      {
+        id: "tomas",
+        nickname: "Tomáš Novák",
+        distanceBandKm: 5,
+        sharedInterests: [{ id: "volejbal", name: "Volejbal", slug: "volejbal" }],
+        otherInterests: [],
+        hasRequestedMe,
+        mutualFriendsCount: null,
+        sharedEventsCount: 0,
+      },
+    ],
+    nextCursor: null,
+    radiusKm: 10,
+    missing: [],
+    hidden: false,
+    limit: { left: 0, perDay: 3, resetsAt: "2026-11-28T23:00:00.000Z", plan: "free", ...limit },
+  }
+  api.get.mockReturnValue({ json: () => Promise.resolve(page) })
+  api.post.mockReturnValue({
+    json: () => Promise.resolve({ state: "friends", limit: page.limit }),
+  })
+  const onPlusOffer = vi.fn()
+  await renderWithRouter(
+    <QueryClientProvider client={new QueryClient()}>
+      <PartnerDeck
+        viewerId="jana"
+        viewerName="Jana Nová"
+        radiusKm={10}
+        onWiden={vi.fn()}
+        onPlusOffer={onPlusOffer}
+      />
+    </QueryClientProvider>,
+  )
+  await screen.findByRole("article")
+  return onPlusOffer
+}
+
+const swipe = (toX: number) => {
+  const card = screen.getByRole("article").parentElement!
+  fireEvent.pointerDown(card, { pointerId: 1, button: 0, clientX: 0, clientY: 0 })
+  fireEvent.pointerMove(card, { pointerId: 1, clientX: toX / 2, clientY: 5 })
+  fireEvent.pointerMove(card, { pointerId: 1, clientX: toX, clientY: 8 })
+  fireEvent.pointerUp(card, { pointerId: 1, clientX: toX, clientY: 8 })
+}
+
+describe("Najdi parťáka: Přidat over the free limit offers Plus (#354)", () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it("the button opens the offer, sends nothing and isn't announced as disabled", async () => {
+    const onPlusOffer = await show({})
+    const add = screen.getByRole("button", { name: "Přidat" })
+
+    expect(add).toHaveAttribute("aria-disabled", "false")
+    expect(add).toHaveAttribute("aria-haspopup", "dialog")
+    expect(add).toHaveAccessibleDescription(/^Dnešní 3 přidání zdarma máš za sebou\./)
+    await userEvent.click(add)
+
+    expect(onPlusOffer).toHaveBeenCalledTimes(1)
+    expect(api.post).not.toHaveBeenCalled()
+    expect(screen.getByRole("article")).toHaveTextContent("Tomáš Novák")
+  })
+
+  it("so do a swipe right and the → key, and the card stays", async () => {
+    const onPlusOffer = await show({})
+
+    swipe(160)
+    expect(onPlusOffer).toHaveBeenCalledTimes(1)
+
+    screen.getByRole("button", { name: "Přidat" }).focus()
+    await userEvent.keyboard("{ArrowRight}")
+    expect(onPlusOffer).toHaveBeenCalledTimes(2)
+    expect(api.post).not.toHaveBeenCalled()
+    expect(screen.getByRole("article")).toHaveTextContent("Tomáš Novák")
+  })
+
+  it("a swipe left is still Teď ne, without an offer", async () => {
+    const onPlusOffer = await show({})
+
+    swipe(-160)
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("partners/tomas/skip"))
+    expect(onPlusOffer).not.toHaveBeenCalled()
+  })
+
+  it("Plus over its own limit: nothing to offer, Přidat stays disabled", async () => {
+    const onPlusOffer = await show({ plan: "plus", perDay: 50 })
+    const add = screen.getByRole("button", { name: "Přidat" })
+
+    expect(add).toHaveAttribute("aria-disabled", "true")
+    expect(add).not.toHaveAttribute("aria-haspopup")
+    await userEvent.click(add)
+
+    expect(onPlusOffer).not.toHaveBeenCalled()
+  })
+
+  it("additions left, or their request waiting for me: no offer", async () => {
+    const onPlusOffer = await show({}, true)
+
+    await userEvent.click(screen.getByRole("button", { name: "Přidat" }))
+
+    expect(api.post).toHaveBeenCalledWith("partners/tomas/request")
+    expect(onPlusOffer).not.toHaveBeenCalled()
+  })
+})

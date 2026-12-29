@@ -1,11 +1,13 @@
 import { useEffect, useReducer, type RefObject } from "react"
 
+import { isPremiumEnabled } from "@/config/env"
+
 import type { Partner, PartnerRadius } from "@/features/partners/api/partnersSchemas"
 import { useDeckActions } from "@/features/partners/hooks/useDeckActions"
 import { useDeckDrag } from "@/features/partners/hooks/useDeckDrag"
 import { usePartnerDeckQueue } from "@/features/partners/hooks/usePartnerDeckQueue"
 import type { Stamps } from "@/features/partners/lib/deckMotion"
-import { emptyDeck, moveDeck } from "@/features/partners/lib/partnerDeck"
+import { emptyDeck, isPlusOffered, moveDeck } from "@/features/partners/lib/partnerDeck"
 import { deckStatus } from "@/features/partners/lib/partnerDeckStatus"
 
 /** The deck's elements, made by the component that renders them. */
@@ -23,15 +25,19 @@ type Options = {
   radiusKm: PartnerRadius
   onFriendsChanged?: () => Promise<unknown>
   onMatch?: (partner: Partner) => void
+  /** „Přidat“ — the button, the key or the swipe — with the day's limit used up on Free. */
+  onPlusOffer?: () => void
 }
 
 /** Everything the deck decides: the people left, the actions on them and the swipe. */
 export function usePartnerDeck(
-  { viewerId, radiusKm, onFriendsChanged, onMatch }: Options,
+  { viewerId, radiusKm, onFriendsChanged, onMatch, onPlusOffer }: Options,
   { emptyHeadingRef, topRef, nextRef, stampsRef, skipButtonRef, requestButtonRef }: DeckRefs,
 ) {
   const [state, dispatch] = useReducer(moveDeck, undefined, emptyDeck)
   const { query, firstPage, queue, current } = usePartnerDeckQueue(viewerId, radiusKm, state)
+  const canOfferPlus =
+    Boolean(onPlusOffer) && isPlusOffered(firstPage?.limit.plan ?? "free", isPremiumEnabled)
   const actions = useDeckActions({
     state,
     dispatch,
@@ -42,6 +48,9 @@ export function usePartnerDeck(
     requestButtonRef,
     onFriendsChanged,
     onMatch,
+    onRequestBlocked: () => {
+      if (canOfferPlus) onPlusOffer?.()
+    },
   })
   const { isLockedRef, canRequest, commit, hasActedRef } = actions
   const drag = useDeckDrag({ topRef, nextRef, stampsRef, isLockedRef, canRequest, commit })
@@ -66,6 +75,7 @@ export function usePartnerDeck(
   return {
     message: actions.message,
     canRequest,
+    canOfferPlus,
     request: actions.request,
     leaving: actions.leaving,
     clearLeaving: actions.clearLeaving,

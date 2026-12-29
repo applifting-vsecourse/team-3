@@ -13,6 +13,8 @@ type Options = {
   /** The top card first, then the next one. */
   queue: Partner[]
   canRequest: boolean
+  /** „Přidat“ pressed with the day's limit used up: nothing is sent, the deck may offer Plus. */
+  onRequestBlocked: () => void
   topRef: RefObject<HTMLDivElement | null>
   skipButtonRef: RefObject<HTMLButtonElement | null>
   requestButtonRef: RefObject<HTMLButtonElement | null>
@@ -24,7 +26,15 @@ type Options = {
  * The action itself: sent at once, the card flies off without waiting for the answer. `leaving`:
  * the cards still flying; `hasActedRef`: whether the user did anything yet.
  */
-export function useDeckCommit({ queue, canRequest, topRef, dispatch, send, ...buttons }: Options) {
+export function useDeckCommit({
+  queue,
+  canRequest,
+  onRequestBlocked,
+  topRef,
+  dispatch,
+  send,
+  ...buttons
+}: Options) {
   const [leaving, setLeaving] = useState<Leaving[]>([])
   const isLockedRef = useRef(false)
   const hasActedRef = useRef(false)
@@ -37,7 +47,7 @@ export function useDeckCommit({ queue, canRequest, topRef, dispatch, send, ...bu
     const partner = queue[0]
     const element = topRef.current
     if (!partner || isLockedRef.current) return
-    if (direction === "request" && !canRequest) return
+    if (direction === "request" && !canRequest) return onRequestBlocked()
     // the name link inside the card would go with it: the focus moves to the matching button
     if (element?.contains(document.activeElement)) {
       const button = direction === "skip" ? buttons.skipButtonRef : buttons.requestButtonRef

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 
@@ -18,6 +18,9 @@ type PlusDialogProps = {
   context: PlusDialogContext
   /** The control that opens it (a link-looking button where „Zobrazit tarify“ was). */
   trigger: ReactNode
+  /** Opened by the page too, not only by its trigger (Najdi parťáka: „Přidat“ over the limit). */
+  isOpen?: boolean
+  onOpenChange?: (isOpen: boolean) => void
   /**
    * The feature is unlocked (Plus just bought): the trigger goes, the dialog stays mounted, so an
    * open „Zaplaceno“ isn't torn away by the page changing under it.
@@ -44,20 +47,25 @@ export function PlusDialog({
   viewerId,
   context,
   trigger,
+  isOpen: isOpenFromPage,
+  onOpenChange,
   isTriggerHidden = false,
   onPaid,
   continueLabel,
 }: PlusDialogProps) {
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOpenHere, setIsOpenHere] = useState(false)
+  const isOpen = isOpenFromPage ?? isOpenHere
   const [step, setStep] = useState<PurchaseStep>(FIRST_STEP)
   // read by a payment finishing later, whose callback holds the render it started in
   const isOpenNow = useRef(false)
-  const open = () => {
-    isOpenNow.current = true
-    setIsOpen(true)
+  useLayoutEffect(() => {
+    isOpenNow.current = isOpen
+  }, [isOpen])
+  const setIsOpen = (isNowOpen: boolean) => {
+    setIsOpenHere(isNowOpen)
+    onOpenChange?.(isNowOpen)
   }
   const close = () => {
-    isOpenNow.current = false
     setIsOpen(false)
     if (step.kind === "paid") onPaid?.()
     setStep(FIRST_STEP)
@@ -72,7 +80,7 @@ export function PlusDialog({
   return (
     <Dialog
       open={isOpen}
-      onOpenChange={(isNowOpen) => (isNowOpen ? open() : close())}
+      onOpenChange={(isNowOpen) => (isNowOpen ? setIsOpen(true) : close())}
     >
       {isTriggerHidden ? null : <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent className={PURCHASE_DIALOG_CLASS}>

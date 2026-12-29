@@ -32,6 +32,7 @@ export function PartnersPage({
   onFriendsChanged,
   onVisibilityChanged,
   plusUpsell,
+  onPlusOffer,
 }: {
   viewerId: string
   viewerName: string
@@ -41,6 +42,8 @@ export function PartnersPage({
   onVisibilityChanged?: () => Promise<unknown>
   /** At today's limit on Free: the HobbyHub Plus dialog's trigger, from the route (PO 7. 12.). */
   plusUpsell?: ReactNode
+  /** „Přidat“ over that limit opens the same dialog. */
+  onPlusOffer?: () => void
 }) {
   const [matches, setMatches] = useState<Partner[]>([])
   const radiusLabelId = useId()
@@ -153,6 +156,7 @@ export function PartnersPage({
               onVisibilityChanged={onVisibilityChanged}
               onMatch={(partner) => setMatches((previous) => [partner, ...previous])}
               plusUpsell={plusUpsell}
+              onPlusOffer={onPlusOffer}
             />
           </div>
         </div>

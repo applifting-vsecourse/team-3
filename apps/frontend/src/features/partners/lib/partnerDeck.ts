@@ -119,6 +119,9 @@ export const DAILY_LIMIT_REACHED =
  */
 export const freeLimitReached = (perDay: number) =>
   `Dnešní ${perDay} přidání zdarma máš za sebou. Tady můžeš zase přidávat zítra od 0:00.`
+/** Whether Plus helps at the limit: only Free hears about it, and only with the paid plans on. */
+export const isPlusOffered = (plan: "free" | "plus", isPremiumEnabled: boolean) =>
+  isPremiumEnabled && plan === "free"
 /** Only with the paid plan on (#473, B-071). */
 export const PLUS_LIMIT_HINT = "S tarifem Plus jich přidáš až 50 denně."
 
