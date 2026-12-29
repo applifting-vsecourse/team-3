@@ -175,7 +175,7 @@ export function PaymentForm({ amount, isPending, onPay, now }: PaymentFormProps)
           className="self-start"
         >
           {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
-          {isPending ? "Platím…" : `Zaplatit ${formatPrice(amount)}`}
+          {`Zaplatit ${formatPrice(amount)}`}
         </Button>
       </form>
     </Form>

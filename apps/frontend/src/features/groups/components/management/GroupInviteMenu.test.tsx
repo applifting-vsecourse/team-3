@@ -154,7 +154,7 @@ describe("„Pozvat do skupiny“ in the group's management (#352, #742)", () =>
       const ready = await screen.findByRole("dialog", { name: "Odkaz je připravený" })
       await user.click(within(ready).getByRole("button", { name: "Vytvořit další" }))
 
-      expect(within(ready).getByRole("button", { name: "Vytvářím…" })).toBeDisabled()
+      expect(within(ready).getByRole("button", { name: "Vytvořit další" })).toBeDisabled()
       expect(within(ready).getByLabelText("Odkaz s pozvánkou")).toHaveValue(URL_1)
       fail(new Error("Skupina má 50 nepoužitých odkazů."))
       expect(await within(ready).findByRole("alert")).toHaveTextContent(

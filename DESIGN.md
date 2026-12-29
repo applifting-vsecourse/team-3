@@ -102,7 +102,7 @@ Use the scale only: `1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 24` (Tailwind units —
 - A password field keeps the browser's own „show password“ eye (Edge) clear of the text — `global.css` gives `::-ms-reveal` a gap (#298). The app adds no eye of its own.
 - Validation runs client-side _and_ server-side. The client message appears under the field.
 - After a failed submit the form scrolls to the first invalid field (in reading order on screen) and focuses it; a server error scrolls to the form's `Alert` (`role="alert"`). Use `useRevealFormErrors(form, errorMessage)` from `@/hooks/useRevealFormErrors` in every form whose top can be off screen (#291).
-- The submit button shows a pending state and is disabled while submitting.
+- While submitting, the button is disabled and shows a spinner (`Loader2`) before its label, or in place of its icon. The label stays the same: „Uložit změny“ never turns into „Ukládám…“, so the button keeps its name.
 - Never disable a submit button just because the form is untouched — let the user try and show them what's wrong.
 - **Leaving a form with unsaved changes asks** (#332: D-05 Ohodnotit účastníky, C-03 Ohodnotit akci; QA-A038: the event's new and edit form, the group's new and edit form, Upravit profil) — `useConfirmLeave` + `ConfirmLeaveDialog`: „Odejít bez uložení?“, what is lost in one sentence, „Zůstat“ (the focus) and „Odejít“; without changes and while saving it doesn't ask, after a failed save it still does. Once saved, the page goes on with `ignoreBlocker`. „Pořádá“ (switching between a new event's forms) carries the draft along, so it doesn't ask either. Dialogs with a message don't ask yet, that is decided separately.
 

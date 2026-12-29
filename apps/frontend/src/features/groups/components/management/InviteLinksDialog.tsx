@@ -1,5 +1,5 @@
 import { useId, useState } from "react"
-import { Copy } from "lucide-react"
+import { Copy, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -94,7 +94,8 @@ export function InviteLinksDialog({
                 disabled={create.isPending}
                 onClick={createLink}
               >
-                {create.isPending ? "Vytvářím…" : "Vytvořit odkaz"}
+                {create.isPending ? <Loader2 className="animate-spin" /> : null}
+                Vytvořit odkaz
               </Button>
             </DialogFooter>
           </>
@@ -161,7 +162,8 @@ function ReadyLink({
           disabled={isCreating}
           onClick={onCreateAnother}
         >
-          {isCreating ? "Vytvářím…" : "Vytvořit další"}
+          {isCreating ? <Loader2 className="animate-spin" /> : null}
+          Vytvořit další
         </Button>
         <Button onClick={onDone}>Hotovo</Button>
       </DialogFooter>

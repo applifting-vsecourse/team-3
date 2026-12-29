@@ -1,6 +1,6 @@
 import { useId, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Copy, Send } from "lucide-react"
+import { Copy, Loader2, Send } from "lucide-react"
 import { toast } from "sonner"
 
 import { ShareLinkButton } from "@/components/ShareLinkButton/ShareLinkButton"
@@ -193,7 +193,8 @@ function RegenerateDialog({
               })
             }
           >
-            {regenerate.isPending ? "Vytvářím…" : "Vytvořit nový odkaz"}
+            {regenerate.isPending ? <Loader2 className="animate-spin" /> : null}
+            Vytvořit nový odkaz
           </Button>
         </DialogFooter>
       </DialogContent>

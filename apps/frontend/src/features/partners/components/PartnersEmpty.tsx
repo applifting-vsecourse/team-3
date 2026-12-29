@@ -1,5 +1,6 @@
 import type { Ref } from "react"
 import { Link } from "@tanstack/react-router"
+import { Loader2 } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { Button } from "@/components/ui/button"
@@ -148,7 +149,8 @@ export function PartnersHidden({
         disabled={isPending}
         onClick={onShow}
       >
-        {isPending ? "Ukládám…" : "Ukázat mě"}
+        {isPending ? <Loader2 className="animate-spin" /> : null}
+        Ukázat mě
       </Button>
     </div>
   )

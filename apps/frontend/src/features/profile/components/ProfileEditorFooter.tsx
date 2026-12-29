@@ -1,3 +1,5 @@
+import { Loader2 } from "lucide-react"
+
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -73,7 +75,8 @@ export function ProfileEditorFooter({
           className="min-h-11"
           disabled={isBusy || isPreparingPhoto}
         >
-          {isBusy ? "Ukládám…" : onboarding ? "Uložit a ukázat akce" : "Uložit změny"}
+          {isBusy ? <Loader2 className="animate-spin" /> : null}
+          {onboarding ? "Uložit a ukázat akce" : "Uložit změny"}
         </Button>
       </div>
     </div>

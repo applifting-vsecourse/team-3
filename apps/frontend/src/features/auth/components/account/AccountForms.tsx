@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link } from "@tanstack/react-router"
+import { Loader2 } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
@@ -206,7 +207,8 @@ export function ChangePasswordForm({ profile }: { profile: AccountProfile }) {
           variant="outline"
           disabled={mutation.isPending || form.formState.isSubmitting}
         >
-          {mutation.isPending ? "Měním heslo…" : "Změnit heslo"}
+          {mutation.isPending ? <Loader2 className="animate-spin" /> : null}
+          Změnit heslo
         </Button>
       </form>
     </Form>
@@ -278,7 +280,8 @@ export function ChangeEmailForm() {
           variant="outline"
           disabled={mutation.isPending || form.formState.isSubmitting}
         >
-          {mutation.isPending ? "Odesílám…" : "Změnit e-mail"}
+          {mutation.isPending ? <Loader2 className="animate-spin" /> : null}
+          Změnit e-mail
         </Button>
       </form>
     </Form>

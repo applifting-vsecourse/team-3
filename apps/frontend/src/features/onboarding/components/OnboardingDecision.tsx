@@ -1,5 +1,5 @@
 import { useId, useRef, type CSSProperties } from "react"
-import { ArrowRight, Check, Heart, Pencil } from "lucide-react"
+import { ArrowRight, Check, Heart, Loader2, Pencil } from "lucide-react"
 
 import { activityPhoto } from "@/assets/activity-photos"
 import { Button } from "@/components/ui/button"
@@ -178,7 +178,8 @@ export function OnboardingDecision({
               disabled={isSaving}
               onClick={onSave}
             >
-              {isSaving ? "Ukládám…" : "Uložit a ukázat akce"} <ArrowRight aria-hidden />
+              Uložit a ukázat akce
+              {isSaving ? <Loader2 className="animate-spin" /> : <ArrowRight aria-hidden />}
             </Button>
           </div>
           <div>
@@ -278,7 +279,8 @@ export function OnboardingExit({
             disabled={isSaving}
             onClick={onLeave}
           >
-            {isSaving ? "Odcházím…" : "Odejít bez uložení"}
+            {isSaving ? <Loader2 className="animate-spin" /> : null}
+            Odejít bez uložení
           </Button>
         </div>
       </DialogContent>

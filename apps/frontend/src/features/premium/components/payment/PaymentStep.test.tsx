@@ -33,7 +33,7 @@ beforeEach(() => {
   api.get
     .mockReset()
     .mockImplementation((url: string) => (url === "plans" ? answer(plans) : answer(free)))
-  // the payment never answers: the step stays in „Platím…“
+  // the payment never answers: the step stays pending
   api.post.mockReset().mockReturnValue({ json: () => new Promise(() => undefined) })
 })
 

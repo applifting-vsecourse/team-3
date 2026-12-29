@@ -1,5 +1,5 @@
 import { useRef } from "react"
-import { UserPlus } from "lucide-react"
+import { Loader2, UserPlus } from "lucide-react"
 
 import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
 import { Button } from "@/components/ui/button"
@@ -87,7 +87,8 @@ export function OnboardingInviteStep({
               disabled={isSaving}
               onClick={onAccept}
             >
-              <UserPlus aria-hidden /> {isSaving ? "Posílám…" : "Poslat žádost o přátelství"}
+              {isSaving ? <Loader2 className="animate-spin" /> : <UserPlus aria-hidden />}
+              Poslat žádost o přátelství
             </Button>
             <Button
               type="button"

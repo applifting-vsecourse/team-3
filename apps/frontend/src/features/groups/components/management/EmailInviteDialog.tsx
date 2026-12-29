@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
@@ -104,7 +105,8 @@ export function EmailInviteDialog({
                       className="h-11"
                       disabled={send.isPending}
                     >
-                      {send.isPending ? "Posílám…" : "Poslat"}
+                      {send.isPending ? <Loader2 className="animate-spin" /> : null}
+                      Poslat
                     </Button>
                   </div>
                   <FormMessage />
