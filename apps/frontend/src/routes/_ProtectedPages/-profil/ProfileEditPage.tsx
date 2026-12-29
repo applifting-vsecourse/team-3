@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from "react"
+import { useId, useRef, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 
@@ -15,6 +15,7 @@ import type { InterestChoice } from "@/features/profile/components/InterestsFiel
 import { PartnerVisibilitySwitch } from "@/features/profile/components/PartnerVisibilitySwitch"
 import { ProfileForm } from "@/features/profile/components/ProfileForm"
 import { ProfileError, ProfileLoading } from "@/features/profile/components/ProfileState"
+import type { SaveProfile } from "@/features/profile/hooks/useProfileEditor"
 
 type ProfileEditPageProps = {
   viewerId: string
@@ -33,12 +34,14 @@ export function ProfileEditPage({ viewerId, interestChoice, onSaved }: ProfileEd
   // changed and not saved: leaving asks first (QA-A038); a save resets the form
   const [isDirty, setIsDirty] = useState(false)
   const leaveGuard = useConfirmLeave(isDirty)
+  const saveRef = useRef<SaveProfile>(null)
   return (
     <>
       <Seo title="Upravit profil" />
       <ConfirmLeaveDialog
         guard={leaveGuard}
-        description="Neuložené změny profilu se ztratí."
+        description="Chceš si změny profilu před odchodem uložit?"
+        onSave={async () => (await saveRef.current?.()) ?? false}
       />
       <PageBand
         title="Upravit profil"
@@ -68,6 +71,7 @@ export function ProfileEditPage({ viewerId, interestChoice, onSaved }: ProfileEd
             <ProfileForm
               profile={query.data}
               onDirtyChange={setIsDirty}
+              saveRef={saveRef}
               onSaved={onSaved}
               interestChoice={interestChoice}
             />

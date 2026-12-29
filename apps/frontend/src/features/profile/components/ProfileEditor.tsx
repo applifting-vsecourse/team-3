@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useState, type ReactNode, type Ref } from "react"
 
 import { Form } from "@/components/ui/form"
 import type { ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 
 import { type ProfileInput } from "@/features/profile/api/profileSchemas"
 import type { PhotoChange } from "@/features/profile/api/profileUpload"
-import { useProfileEditor } from "@/features/profile/hooks/useProfileEditor"
+import { useProfileEditor, type SaveProfile } from "@/features/profile/hooks/useProfileEditor"
 import { collectDraft, type ProfileDraft } from "@/features/profile/lib/profileDraft"
 import { DEFAULT_VISIBILITY } from "@/features/profile/lib/profileSave"
 
@@ -46,6 +46,8 @@ export type ProfileEditorProps = {
   hasColumns?: boolean
   /** Whether something isn't saved yet (a field or a picked photo), for useConfirmLeave (QA-A038). */
   onDirtyChange?: (isDirty: boolean) => void
+  /** For „Uložit a odejít“ in the page's ConfirmLeaveDialog. */
+  saveRef?: Ref<SaveProfile>
   onboarding?: {
     minimumInterests: number
     onBack: (draft: ProfileDraft) => void
@@ -65,17 +67,19 @@ export function ProfileEditor({
   onSave,
   hasColumns = false,
   onDirtyChange,
+  saveRef,
   onboarding,
 }: ProfileEditorProps) {
   // a picked photo still being made ready: saving now would leave it out (review #704)
   const [isPreparingPhoto, setPreparingPhoto] = useState(false)
-  const { form, values, saving, isBusy } = useProfileEditor({
+  const { form, values, saving, isBusy, isDirty } = useProfileEditor({
     initial,
     draft,
     photoKey,
     onboarding,
     onSave,
     onDirtyChange,
+    saveRef,
   })
   const allActivities = categories.flatMap(({ activities }) => activities)
   const interestName = (id: string) =>
@@ -149,6 +153,7 @@ export function ProfileEditor({
           errorMessage={saving.errorMessage}
           isSaved={saving.isSaved && !form.formState.isDirty}
           isBusy={isBusy}
+          isDirty={isDirty}
           isPreparingPhoto={isPreparingPhoto}
           onboarding={
             onboarding && {

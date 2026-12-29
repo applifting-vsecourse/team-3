@@ -5,6 +5,8 @@ type ProfileEditorFooterProps = {
   errorMessage?: string
   isSaved: boolean
   isBusy: boolean
+  /** Something to save: outside the onboarding the button then stays in view. */
+  isDirty: boolean
   /** Saving now would leave the picked photo out. */
   isPreparingPhoto: boolean
   /** In the onboarding's dialog: the way back and „Teď ne“. */
@@ -16,11 +18,21 @@ export function ProfileEditorFooter({
   errorMessage,
   isSaved,
   isBusy,
+  isDirty,
   isPreparingPhoto,
   onboarding,
 }: ProfileEditorFooterProps) {
+  const isFloating = isDirty && !onboarding
   return (
-    <div className="space-y-6">
+    <div
+      data-toast-clear={isFloating ? "" : undefined}
+      className={cn(
+        "space-y-6",
+        // the whole footer, so a refused save is said next to the button wherever one is
+        isFloating &&
+          "sticky bottom-16 z-10 -mx-4 border-t border-border bg-background px-4 py-3 md:bottom-0 md:mx-0 md:px-0",
+      )}
+    >
       {errorMessage ? (
         <p
           role="alert"
@@ -70,7 +82,7 @@ export function ProfileEditorFooter({
         ) : null}
         <Button
           type="submit"
-          className="min-h-11"
+          className={cn("min-h-11", isFloating && "w-full md:w-auto")}
           disabled={isBusy || isPreparingPhoto}
         >
           {isBusy ? "Ukládám…" : onboarding ? "Uložit a ukázat akce" : "Uložit změny"}

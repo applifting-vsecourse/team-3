@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useImperativeHandle, type Ref } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm, useWatch } from "react-hook-form"
 
@@ -21,7 +21,11 @@ type Options = {
     photo?: PhotoChange,
   ) => Promise<{ settings: ProfileInput; photoKey?: string | null } | void>
   onDirtyChange?: (isDirty: boolean) => void
+  saveRef?: Ref<SaveProfile>
 }
+
+/** Saves the form from outside it; false when a field or the API refused. */
+export type SaveProfile = () => Promise<boolean>
 
 /** The editor's form with its rules, its saving and whether something isn't saved yet. */
 export function useProfileEditor({
@@ -31,6 +35,7 @@ export function useProfileEditor({
   onboarding,
   onSave,
   onDirtyChange,
+  saveRef,
 }: Options) {
   const schema = onboarding
     ? onboardingSchema(initial.nickname, onboarding.minimumInterests)
@@ -52,6 +57,13 @@ export function useProfileEditor({
   useEffect(() => {
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
+  useImperativeHandle(saveRef, () => async () => {
+    let hasSaved = false
+    await form.handleSubmit(async (settings) => {
+      hasSaved = await saving.save(settings)
+    })()
+    return hasSaved
+  })
   const isBusy = form.formState.isSubmitting || saving.isSaving
-  return { form, values, saving, isBusy }
+  return { form, values, saving, isBusy, isDirty }
 }
