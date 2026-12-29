@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import type { UseQueryResult } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { Flag, RefreshCw } from "lucide-react"
@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { cn } from "@/lib/utils"
 
+import { useBackToLastPage } from "@/features/admin/hooks/useBackToLastPage"
 import type { DirectorySearch } from "@/features/admin/lib/directory"
 import { isRefused } from "@/features/admin/lib/isRefused"
 
@@ -67,19 +68,11 @@ export function DirectoryList<Item>({
 }: DirectoryListProps<Item>) {
   const data = query.data
   const navigate = useNavigate()
-  // a page past the end — the last row of the last page acted on, an old link `?strana=9` —
-  // would be an empty list without „Předchozí“: back to the last page that has rows
-  const isPastEnd =
-    data !== undefined && !query.isPlaceholderData && data.items.length === 0 && data.page > 1
-  const lastPage = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
-  useEffect(() => {
-    if (!isPastEnd) return
-    void navigate({
-      to: ROUTES.adminDirectory,
-      search: { ...search, strana: lastPage === 1 ? undefined : lastPage },
-      replace: true,
-    })
-  }, [isPastEnd, lastPage, navigate, search])
+  const isPastEnd = useBackToLastPage(
+    data && !query.isPlaceholderData ? { ...data, rowCount: data.items.length } : undefined,
+    (strana) =>
+      void navigate({ to: ROUTES.adminDirectory, search: { ...search, strana }, replace: true }),
+  )
   return (
     <Tabs
       value={chip.value}

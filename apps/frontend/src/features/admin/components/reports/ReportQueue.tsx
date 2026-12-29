@@ -27,6 +27,7 @@ import {
 } from "@/features/admin/api/reportQueueApi"
 import { ModerationHistory } from "@/features/admin/components/history/ModerationHistory"
 import { Pages } from "@/features/admin/components/Pages"
+import { useBackToLastPage } from "@/features/admin/hooks/useBackToLastPage"
 import { countLabel } from "@/features/admin/lib/directory"
 import { isRefused } from "@/features/admin/lib/isRefused"
 import {
@@ -73,23 +74,12 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
     void navigate({ to: ROUTES.admin, search: { ...search, ...next }, replace: true })
   const statusChip = STATUS_CHIPS.find((item) => item.status === params.status)!
   const tab = isHistory ? "historie" : statusChip.value
-  // a page past the end — all of page 2 dismissed, an old link `?strana=9` — would say „Nic
-  // nečeká“ while page 1 has rows (review #698): back to the last page that has them
-  const isPastEnd =
-    !isHistory &&
-    data !== undefined &&
-    !query.isPlaceholderData &&
-    data.targets.length === 0 &&
-    data.page > 1
-  const lastPage = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
-  useEffect(() => {
-    if (!isPastEnd) return
-    void navigate({
-      to: ROUTES.admin,
-      search: { ...search, strana: lastPage === 1 ? undefined : lastPage },
-      replace: true,
-    })
-  }, [isPastEnd, lastPage, navigate, search])
+  const isPastEnd = useBackToLastPage(
+    data && !isHistory && !query.isPlaceholderData
+      ? { ...data, rowCount: data.targets.length }
+      : undefined,
+    (strana) => go({ strana }),
+  )
 
   return (
     <Tabs
