@@ -167,11 +167,11 @@ describe("„Čeká na tebe“ buttons (N13, #596, Figma C-07)", () => {
     )
   })
 
-  it("a friendship names the nickname only (#346); Zamítnout refuses quietly, without a dialog", async () => {
+  it("a friendship names the nickname only (#346); Odmítnout refuses quietly, without a dialog", async () => {
     serve([friendAsk])
     await show()
 
-    await userEvent.click(await screen.findByRole("button", { name: "Zamítnout: Petr M." }))
+    await userEvent.click(await screen.findByRole("button", { name: "Odmítnout: Petr M." }))
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     await waitFor(() =>
