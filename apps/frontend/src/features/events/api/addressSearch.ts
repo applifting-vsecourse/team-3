@@ -4,23 +4,13 @@ import { z } from "zod"
 import type { LatLng } from "@/components/map/LocationPicker"
 import type { Locality } from "@/lib/catalog/catalogSchemas"
 import { distanceKm } from "@/lib/distance"
-
-/**
- * Photon: an address search over OpenStreetMap data, public, no key, CORS `*`
- * (https://photon.komoot.io). It only makes the address field quicker to fill
- * in: when it is slow or down, the field works as a plain text field.
- */
-export const PHOTON_URL = "https://photon.komoot.io/api/"
-
-/** Czechia and a little around it, `minLon,minLat,maxLon,maxLat`. */
-const CZECHIA_BBOX = "12.09,48.55,18.86,51.06"
+import { CZECHIA_BBOX, PHOTON_URL, searchPhoton } from "@/lib/photon"
 
 /** Suggestions start from this many characters. */
 export const ADDRESS_SEARCH_MIN_LENGTH = 3
 const MAX_SUGGESTIONS = 5
 // a street comes back once per segment, so ask for more and drop the repeats
 const FETCHED = 10
-const TIMEOUT_MS = 5000
 
 const photonResponseSchema = z.object({
   features: z.array(
@@ -229,21 +219,8 @@ const searchAddresses = async (
   text: string,
   near: LatLng,
   signal: AbortSignal,
-): Promise<AddressSuggestion[]> => {
-  // gives up on a slow answer, and on one nobody waits for any more
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS)
-  const abort = () => controller.abort()
-  signal.addEventListener("abort", abort)
-  try {
-    const response = await fetch(addressSearchUrl(text, near), { signal: controller.signal })
-    if (!response.ok) throw new Error(`Photon ${response.status}`)
-    return toAddressSuggestions(await response.json())
-  } finally {
-    clearTimeout(timeout)
-    signal.removeEventListener("abort", abort)
-  }
-}
+): Promise<AddressSuggestion[]> =>
+  toAddressSuggestions(await searchPhoton(addressSearchUrl(text, near), signal))
 
 export type AddressSearch = { text: string; near: LatLng }
 
