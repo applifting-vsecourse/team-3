@@ -63,10 +63,10 @@ Aby šlo spočítat i akce zrušené kvůli lidem, přibude při zrušení akce 
 Issues, které byly v Product Backlogu bez sprintu. Hotové jsme 16. 12. zavřeli (na boardu jsou ve sprintu 5):
 
 - #62 další správci a obrázek skupiny
-- #364 upozornění na obdržené hodnocení
-- #102 obrázek akce ke sdílení
+- #364 upozornění na obdržené hodnocení (řeší #432)
+- #102 obrázek akce ke sdílení (řeší #511)
 
-Zrušili jsme jako zastaralé: #75 (jeden účet pro účast i pořádání, aplikace tak funguje od začátku) a #270 (licence fotek aktivit, fotky jsou vygenerované AI).
+Jako zastaralé jsme 17. 12. zrušili: #75 (jeden účet pro účast i pořádání, aplikace tak funguje od začátku) a #270 (licence fotek aktivit, fotky jsou vygenerované AI).
 
 Tady zůstává, co ještě není dořešené. Issues v tabulce jsou na boardu ve sprintu 6 a v každém je komentář, co už je hotové a co zbývá, aby se na ně nezapomnělo.
 
