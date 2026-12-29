@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useEffectEvent } from "react"
 import { latLngBounds } from "leaflet"
 import { useMap } from "react-leaflet"
 
@@ -21,15 +21,15 @@ export function FitToPins({
   const map = useMap()
   const key = fitKey ?? pinsKey(pins)
 
-  useEffect(() => {
+  const fit = useEffectEvent(() => {
     if (pins.length === 0) {
       map.setView([center.lat, center.lng], center.zoom ?? DEFAULT_ZOOM)
       return
     }
     const bounds = latLngBounds(pins.map((pin) => [pin.lat, pin.lng]))
     map.fitBounds(bounds, { padding: [48, 48], maxZoom: FIT_MAX_ZOOM })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `pins`: refit only when the set of events changes
-  }, [key, map, center.lat, center.lng, center.zoom])
+  })
+  useEffect(() => fit(), [key, map, center.lat, center.lng, center.zoom])
 
   return null
 }

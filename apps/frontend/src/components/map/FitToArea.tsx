@@ -6,15 +6,15 @@ import type { MapArea } from "./mapGeometry"
 /** Shows the searched area as it was when the user asked for it. */
 export function FitToArea({ area }: { area: MapArea }) {
   const map = useMap()
-  const key = Object.values(area).join(",")
+  // the numbers, not the object: an equal area in a new object must not move the map
+  const { south, west, north, east } = area
 
   useEffect(() => {
     map.fitBounds([
-      [area.south, area.west],
-      [area.north, area.east],
+      [south, west],
+      [north, east],
     ])
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `area`
-  }, [key, map])
+  }, [south, west, north, east, map])
 
   return null
 }

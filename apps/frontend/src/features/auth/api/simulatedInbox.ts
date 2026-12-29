@@ -33,8 +33,7 @@ export const simulatedInboxKeys = {
 export type InboxCredentials = { email: string; password: string }
 
 export const simulatedInboxQueryOptions = ({ email, password }: InboxCredentials) =>
-  // never the password in the key: the cache and the devtools show keys; one account per e-mail
-  // eslint-disable-next-line @tanstack/query/exhaustive-deps
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- never the password in the key: the cache and the devtools show keys; one account per e-mail
   queryOptions({
     queryKey: simulatedInboxKeys.of(email),
     queryFn: async () =>

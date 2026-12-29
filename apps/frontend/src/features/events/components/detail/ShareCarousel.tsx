@@ -76,8 +76,7 @@ export function ShareCarousel({ images, current, onCurrentChange }: ShareCarouse
       <div
         ref={stripRef}
         role="group"
-        // a scrolling region is reachable by the keyboard (WCAG 2.1.1), and ←/→ move it
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region is reachable by the keyboard (WCAG 2.1.1)
         tabIndex={0}
         aria-label="Obrázky ke sdílení, šipkami vlevo a vpravo"
         onKeyDown={onKeyDown}

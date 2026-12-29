@@ -38,8 +38,10 @@ export function MapPins({
 
   const isRaised = (pin: MapPinData) => pin.id === highlightedId || pin.id === selectedId
   const clusters = useMemo(
-    () => (isClustered ? new PinClusters(pins.filter((pin) => !isRaised(pin))) : undefined),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- isRaised reads these two
+    () =>
+      isClustered
+        ? new PinClusters(pins.filter((pin) => pin.id !== highlightedId && pin.id !== selectedId))
+        : undefined,
     [pins, isClustered, highlightedId, selectedId],
   )
   const items = clusters

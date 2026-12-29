@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type RefObject } from "react"
+import { useEffect, useEffectEvent, useMemo, useRef, type RefObject } from "react"
 import { divIcon, type Map as LeafletMap } from "leaflet"
 import { Plus } from "lucide-react"
 import {
@@ -181,10 +181,11 @@ function MarkFocusTarget() {
 /** Moves to a newly chosen locality, but never away from a picked place. */
 function FollowCenter({ center, hasPoint }: { center: LatLng; hasPoint: boolean }) {
   const map = useMap()
-  useEffect(() => {
-    if (!hasPoint) map.setView([center.lat, center.lng], ZOOM)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new locality moves the map; picking a place doesn't
-  }, [center.lat, center.lng, map])
+  const follow = useEffectEvent((lat: number, lng: number) => {
+    if (!hasPoint) map.setView([lat, lng], ZOOM)
+  })
+  // only a new locality moves the map; picking a place, or removing it, doesn't
+  useEffect(() => follow(center.lat, center.lng), [center.lat, center.lng, map])
   return null
 }
 
@@ -200,11 +201,12 @@ function ShowPlace({
   shownRef: RefObject<LatLng | null>
 }) {
   const map = useMap()
-  useEffect(() => {
+  const show = useEffectEvent(() => {
     if (!value || isSamePoint(value, shownRef.current)) return
     shownRef.current = value
     map.setView([value.lat, value.lng], Math.max(map.getZoom(), PLACE_ZOOM))
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new place moves the map
-  }, [value?.lat, value?.lng, map])
+  })
+  // only a new place moves the map, not the same one in a new object
+  useEffect(() => show(), [value?.lat, value?.lng, map])
   return null
 }
