@@ -69,7 +69,9 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
     this.running = true;
     try {
       for (const promotion of await this.repository.findDue(now())) {
-        await this.handle(promotion, now);
+        const outcome = await this.handle(promotion, now);
+        // the server is stopping: the other promotions go after the next start
+        if (outcome === 'stopping') return;
       }
     } catch {
       this.logger.warn('Event promotions batch failed; retry on the next tick');
@@ -81,7 +83,7 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
   private async handle(
     promotion: DuePromotion,
     now: () => Date,
-  ): Promise<void> {
+  ): Promise<'stopping' | undefined> {
     try {
       let notifiedAt = promotion.notifiedAt;
       if (notifiedAt === null) {
@@ -91,7 +93,7 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
         if (told === null) return;
         notifiedAt = at;
       }
-      await this.sendEmails(promotion, notifiedAt, now);
+      return await this.sendEmails(promotion, notifiedAt, now);
     } catch {
       // ids only: provider and database messages can carry addresses
       this.logger.warn(`Event promotion ${promotion.id} failed; retry later`);
@@ -102,7 +104,7 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
     promotion: DuePromotion,
     notifiedAt: Date,
     now: () => Date,
-  ): Promise<void> {
+  ): Promise<'stopping' | undefined> {
     const [event, recipients] = await Promise.all([
       this.repository.findEvent(promotion.eventId),
       this.repository.findEmailRecipients(promotion.eventId, notifiedAt),
@@ -129,8 +131,7 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
       const outcome = await this.background.step(() =>
         this.sendTo(promotion, recipient, { ...message, html }, now),
       );
-      // the server is stopping: the rest goes after the next start
-      if (outcome === null) return;
+      if (outcome === null) return 'stopping';
       if (outcome === 'retry') isUnfinished = true;
     }
     if (!isUnfinished) await this.repository.markEmailed(promotion.id, now());

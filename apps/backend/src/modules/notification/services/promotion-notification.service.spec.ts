@@ -139,6 +139,23 @@ describe('PromotionNotificationService (#104)', () => {
     expect(repository.markEmailed).not.toHaveBeenCalled();
   });
 
+  it('a deploy during one promotion: the next one is not even started', async () => {
+    const { repository, email, service, background } = setup();
+    repository.findDue.mockResolvedValue([
+      { id: 'pr1', eventId: 'e1', notifiedAt: null },
+      { id: 'pr2', eventId: 'e2', notifiedAt: null },
+    ]);
+    email.sendEmail.mockImplementationOnce(async () => {
+      background.onModuleDestroy();
+    });
+
+    await service.run(() => now);
+
+    expect(repository.notifyAudience.mock.calls.map(([id]) => id)).toEqual([
+      'pr1',
+    ]);
+  });
+
   it('a failed e-mail is released for the next tick and the promotion stays unfinished', async () => {
     const { repository, email, service } = setup();
     email.sendEmail.mockRejectedValueOnce(new Error('smtp down'));
