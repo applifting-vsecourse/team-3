@@ -7,7 +7,7 @@ import type { LatLng } from "./mapGeometry"
 const PLACE_ZOOM = 16
 
 const isSamePoint = (a: LatLng | null, b: LatLng | null) =>
-  a !== null && b !== null && a.lat === b.lat && a.lng === b.lng
+  b !== null && a?.lat === b.lat && a.lng === b.lng
 
 /**
  * A place set from outside the map, e.g. a picked address, is brought into

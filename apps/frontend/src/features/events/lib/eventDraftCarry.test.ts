@@ -113,7 +113,7 @@ describe("carrying a draft over „Pořádá“ (QA-11)", () => {
   // review #521: group A → group B without a place kept group A's locality
   it("to a group with no place set: the group's locality, not the previous group's", () => {
     const fromGroupA = { ...typed, address: "", place: null, localityId: "l-praha-7" }
-    expect(fitCarriedDraft(fromGroupA as EventFormValues, group).draft.localityId).toBe("l-brno")
+    expect(fitCarriedDraft(fromGroupA, group).draft.localityId).toBe("l-brno")
   })
 
   it("to another group: who sees it is picked anew", () => {
