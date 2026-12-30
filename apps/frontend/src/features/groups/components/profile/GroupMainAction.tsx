@@ -116,7 +116,9 @@ export function GroupMainAction({
       return (
         <ActionButton
           disabled={join.isPending}
-          onClick={() => join.mutate(undefined, { onError: showGroupError })}
+          // the promise, not `mutate`'s callback: a group that stopped recruiting meanwhile takes
+          // this button off the page, and the callback with it
+          onClick={() => void join.mutateAsync(undefined).catch(showGroupError)}
         >
           {join.isPending ? <Loader2 className="animate-spin" /> : null}
           {joinLabel}

@@ -42,7 +42,8 @@ export function GroupSecondaryAction({
     <LeaveGroupButton
       isRecruitingPaused={group.recruitingPaused === true}
       isPending={leave.isPending}
-      onConfirm={() => leave.mutate(undefined, { onError: showGroupError })}
+      // the promise, not `mutate`'s callback: whoever was removed meanwhile loses this button too
+      onConfirm={() => void leave.mutateAsync().catch(showGroupError)}
     />
   )
 }

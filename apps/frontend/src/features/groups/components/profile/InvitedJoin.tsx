@@ -40,11 +40,9 @@ export function InvitedJoin({
   return (
     <ActionButton
       disabled={accept.isPending}
+      // the promise, not `mutate`'s callbacks: a new member has no such button any more
       onClick={() =>
-        accept.mutate(undefined, {
-          onSuccess: () => toast.success("Jsi členem skupiny."),
-          onError: showGroupError,
-        })
+        void accept.mutateAsync().then(() => toast.success("Jsi členem skupiny."), showGroupError)
       }
     >
       {accept.isPending ? <Loader2 className="animate-spin" /> : null}

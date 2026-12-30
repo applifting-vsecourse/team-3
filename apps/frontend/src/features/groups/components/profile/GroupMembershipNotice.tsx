@@ -57,11 +57,10 @@ export function GroupMembershipNotice({
       <WithdrawRequestButton
         isRecruitingPaused={group.recruitingPaused === true}
         isPending={leave.isPending}
+        // the promise, not `mutate`'s callbacks: those are dropped once the refetched group takes
+        // this notice off the page
         onConfirm={() =>
-          leave.mutate(undefined, {
-            onSuccess: () => toast.success("Žádost je stažená"),
-            onError: showGroupError,
-          })
+          void leave.mutateAsync().then(() => toast.success("Žádost je stažená"), showGroupError)
         }
       />
     </div>
