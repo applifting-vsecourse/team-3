@@ -47,10 +47,11 @@ describe("EventTopping: who sees „Zviditelnit akci“ (#69, #104)", () => {
     },
   )
 
-  it("promoted while people are still missing: no button, the detail's row says until when", () => {
+  it("promoted while people are still missing: no other promotion offered, the quiet button stays", () => {
     const recommendedUntil = new Date("2026-10-22T10:00:00Z")
     renderTopping({ event: { ...event, missingToMin: 1, recommendedUntil } })
-    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Promovat akci" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Zviditelnit akci" })).toBeInTheDocument()
   })
 
   it("promoted with its people in: the quiet button stays", () => {

@@ -44,7 +44,8 @@ export function EventVisibility({ event, viewerId, search }: EventVisibilityProp
           to: ".",
           search: (): EventDetailSearch =>
             isOpen
-              ? dialogSearchOnOpen(event.missingToMin)
+              ? // promoted already: what is left to turn on is the topping
+                dialogSearchOnOpen(event.recommendedUntil ? 0 : event.missingToMin)
               : { topovat: undefined, propagovat: undefined },
           replace: true,
         })

@@ -11,7 +11,7 @@ type TopEventDialogProps = {
   viewerId: string
   /** The offer says whom promoting reaches: „lidem …, které baví běh“. */
   activityName: string
-  /** A promotion runs: the detail's row says until when, so nothing offers another one. */
+  /** A promotion runs: the detail's row says until when, only the quiet button is left. */
   isRecommended?: boolean
   /** Open: by the button, or by the link `?topovat=1` (the organizer's e-mail, #405). */
   isOpen: boolean
@@ -30,7 +30,7 @@ type TopEventDialogProps = {
 /**
  * Topping and promoting (#69, #104, PO 29. 11.): only on the event's detail, only for its
  * organizer (the page decides). One button: „Promovat akci“ in an offer card while people are
- * missing, else the quiet „Zviditelnit akci“. One dialog with two tabs: „Promovat“ (shown to the
+ * missing and none runs, else the quiet „Zviditelnit akci“. One dialog with two tabs: „Promovat“ (shown to the
  * people with the same interest near) and „Topovat“ (on top of the list). An event missing people
  * opens on „Promovat“. Topping: with a topping left „Použít 1 ze 3 topování? Akce bude nahoře do
  * …“ and Potvrdit / Zrušit; without one the way to Plus or to one topping, paid
@@ -82,7 +82,7 @@ export function TopEventDialog({
             </DialogTrigger>
           }
         />
-      ) : isMissingPeople ? null : (
+      ) : (
         <DialogTrigger asChild>
           <Button
             variant="outline"

@@ -3,17 +3,16 @@ import { EventDetailView } from "@/features/events/components/detail/EventDetail
 import { SimilarEvents } from "@/features/events/components/detail/SimilarEvents"
 import { GroupOrganizer } from "@/features/groups/components/profile/GroupOrganizer"
 import type { EventDetailSearch } from "@/features/premium/lib/premiumSearch"
-import { isPromotionOffered } from "@/features/premium/lib/promotionOffer"
 import type { ReportViewer } from "@/features/reports/lib/canReport"
 
 import { CancelSection } from "./CancelSection"
 import { EventReport } from "./EventReport"
-import { EventVisibility } from "./EventVisibility"
 import { ManagementSection } from "./ManagementSection"
 import { MessagesSection } from "./MessagesSection"
 import { OrganizerActions } from "./OrganizerActions"
 import { ParticipationSection } from "./ParticipationSection"
 import type { useEventDetailData } from "./useEventDetailData"
+import { useEventVisibility } from "./useEventVisibility"
 import type { useParticipationCallbacks } from "./useParticipationCallbacks"
 import { useSaveToggle } from "./useSaveToggle"
 
@@ -28,29 +27,12 @@ type EventDetailContentProps = {
 }
 
 /** Which parts of the detail this viewer gets; the parts of other features are put in here. */
-export function EventDetailContent({
-  eventId,
-  data,
-  viewerId,
-  user,
-  signInFrom,
-  participation,
-  search,
-}: EventDetailContentProps) {
+export function EventDetailContent(props: EventDetailContentProps) {
+  const { eventId, data, viewerId, user, signInFrom, participation, search } = props
   const { detail, management, organizerGroup, isOutsideGroup, myEventStars } = data
   const { event, isPending, isNotFound, error, retry } = detail
-  const save = useSaveToggle(eventId, event, {
-    viewerId: user?.id ?? null,
-    isOutsideGroup,
-  })
-  const hasPromotionOffer = event !== undefined && isPromotionOffered(event, viewerId)
-  const visibility = event ? (
-    <EventVisibility
-      event={event}
-      viewerId={viewerId}
-      search={search}
-    />
-  ) : null
+  const save = useSaveToggle(eventId, event, { viewerId: user?.id ?? null, isOutsideGroup })
+  const { hasPromotionOffer, ...visibility } = useEventVisibility(event, viewerId, search)
   return (
     <EventDetailView
       event={event}
@@ -127,7 +109,7 @@ export function EventDetailContent({
           />
         ) : null
       }
-      promotionOffer={hasPromotionOffer ? visibility : null}
+      promotionOffer={visibility.promotionOffer}
       cancelSection={
         event ? (
           <CancelSection
@@ -142,7 +124,7 @@ export function EventDetailContent({
             event={event}
             viewerId={viewerId}
             search={search}
-            visibility={hasPromotionOffer ? null : visibility}
+            visibility={visibility.quietVisibility}
           />
         ) : null
       }

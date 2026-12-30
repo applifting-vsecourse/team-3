@@ -13,7 +13,7 @@ const ENDED_PREVIEW_COUNT = 2
 
 /**
  * „Topované a promované akce“ in Můj profil › O mně: what I pay for and until when, then what is
- * over, the newest first. Only for who organizes an event; nothing while it loads, as only the
+ * over, the newest first. Only for who organizes or paid for an event; nothing while it loads, as only the
  * answer says whether the section is there at all.
  */
 export function PlacementsSection({
@@ -26,8 +26,10 @@ export function PlacementsSection({
 }) {
   const headingId = useId()
   const overview = useQuery(placementsQueryOptions(viewerId))
-  if (overview.isPending || overview.data?.hasOwnEvent === false) return null
   const placements = overview.data?.placements ?? []
+  // what I paid for stays here also after I handed the group with the event over
+  const hasNothing = overview.data?.hasOwnEvent === false && placements.length === 0
+  if (overview.isPending || hasNothing) return null
   return (
     <section
       aria-labelledby={headingId}
