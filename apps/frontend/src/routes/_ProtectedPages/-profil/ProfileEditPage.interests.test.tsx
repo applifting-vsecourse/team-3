@@ -43,8 +43,9 @@ const open = async (picked = 0) => {
   api.get.mockImplementation((path: string) => {
     if (path === "me/profile") return asJson(saved)
     if (path === "localities") return asJson([])
-    if (path === "activities")
+    if (path === "activities") {
       return asJson([{ id: "sport", slug: "sport", name: "Sport", icon: "ball", activities }])
+    }
     throw new Error(`unexpected ${path}`)
   })
   api.patch.mockImplementation((_path: string, { json }: { json: { interestIds: string[] } }) =>
