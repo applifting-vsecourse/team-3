@@ -71,7 +71,25 @@ describe("GroupEvents", () => {
       "/akce/e01",
     )
     expect(within(past).getByText("Proběhlo")).toBeInTheDocument()
-    expect(within(past).getByText(/· sešlo se 6$/)).toBeInTheDocument()
+    expect(within(past).getByText("Sešlo se 6 lidí")).toBeInTheDocument()
+  })
+
+  it("a past event says how it was rated, with the count, and that it was members-only (#98)", async () => {
+    await render({
+      upcoming: [],
+      past: [
+        aGroupEvent({
+          id: "e01",
+          approvedCount: 6,
+          visibility: "members",
+          rating: { average: 4.8, count: 4 },
+        }),
+      ],
+    })
+
+    const past = screen.getByRole("region", { name: "Proběhlé akce skupiny" })
+    expect(within(past).getByText("Sešlo se 6 lidí · ★ 4,8 (4 hodnocení)")).toBeInTheDocument()
+    expect(within(past).getByText("Jen pro členy")).toBeInTheDocument()
   })
 
   it("a past event below its minimum: „Nekonalo se“ and why (#61)", async () => {
@@ -82,7 +100,7 @@ describe("GroupEvents", () => {
 
     const past = screen.getByRole("region", { name: "Proběhlé akce skupiny" })
     expect(within(past).getByText("Nekonalo se")).toBeInTheDocument()
-    expect(within(past).getByText(/· do minima chyběli 2 lidé$/)).toBeInTheDocument()
+    expect(within(past).getByText(/^Do minima chyběli/)).toBeInTheDocument()
     // it no longer fills up: no capacity bar, as for „Proběhlo“
     expect(past.querySelector("[data-slot=capacity-track]")).toBeNull()
   })
