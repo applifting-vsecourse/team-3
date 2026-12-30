@@ -73,13 +73,14 @@ export function EventActions({ event, isModerating, onHide, onUnhide }: EventAct
 
 /**
  * „Upravit akci“ beside the title in the band (N39, Figma A-05od): for whoever may edit it now
- * (#41, the superadmin too, #308) — a lime button on desktop, its pencil alone on a phone.
+ * (#41, the superadmin too, #308) — an outline button on desktop, its pencil alone on a phone.
  */
 export function EventEditButton({ event, now = new Date() }: { event: EventDetail; now?: Date }) {
   if (editRefusal(event, now) !== null) return null
   return (
     <BandButton
       asChild
+      variant="outline"
       className="max-md:size-11 max-md:px-0"
     >
       <Link

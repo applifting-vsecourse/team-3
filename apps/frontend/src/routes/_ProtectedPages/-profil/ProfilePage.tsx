@@ -253,8 +253,9 @@ function ProfileActions() {
       <Button
         asChild
         size="lg"
+        variant="outline"
         // a phone has only the pencil beside the name; the label stays the link's name
-        className="size-11 px-0 md:w-auto md:px-4"
+        className="size-11 border-on-hero px-0 md:w-auto md:px-4"
       >
         <Link to={ROUTES.editProfile}>
           <Pencil />

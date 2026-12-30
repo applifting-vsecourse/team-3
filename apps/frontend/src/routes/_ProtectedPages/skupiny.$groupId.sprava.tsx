@@ -85,10 +85,11 @@ function ManageGroupPage() {
     params: { groupId },
     fallbackLabel: "Stránka skupiny",
   } as const
-  // the band's one action (N39): a lime button on desktop, its pencil alone on a phone
+  // the band's one action (N39): an outline button on desktop, its pencil alone on a phone
   const edit = (
     <BandButton
       asChild
+      variant="outline"
       className="max-md:size-11 max-md:px-0"
     >
       <Link
