@@ -10,6 +10,8 @@ import type { SelfProfile } from "@/features/profile/api/profileSchemas"
 
 import { ProfileEditPage } from "./ProfileEditPage"
 
+type PatchCall = [string, { json: { interestIds: string[] } }]
+
 const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), patch: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api, apiErrorCode: () => undefined }))
 
@@ -127,9 +129,7 @@ describe("/profil/upravit: interests picked in the dialog and not saved", () => 
     await saveAndLeave(await leave())
     await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
     expect(
-      api.patch.mock.calls.map(
-        ([, { json }]: [string, { json: { interestIds: string[] } }]) => json.interestIds,
-      ),
+      (api.patch.mock.calls as PatchCall[]).map(([, { json }]) => json.interestIds),
     ).toEqual([["a3"], ["a3"]])
   })
 
@@ -157,7 +157,7 @@ describe("/profil/upravit: interests picked in the dialog and not saved", () => 
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
     expect(api.patch).toHaveBeenCalledTimes(1)
-    const [, { json }] = api.patch.mock.calls[0] as [string, { json: { interestIds: string[] } }]
+    const [, { json }] = api.patch.mock.calls[0] as PatchCall
     expect(json.interestIds).toHaveLength(50)
     expect(json.interestIds).toContain("a50")
     expect(json.interestIds).not.toContain("a0")
