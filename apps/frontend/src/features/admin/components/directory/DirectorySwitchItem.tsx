@@ -19,7 +19,8 @@ export function DirectorySwitchItem({
     <TabsTrigger
       value={value}
       // the active one on a card with its edge, not the kit's shadow (DESIGN.md › Surfaces)
-      className="h-9 gap-1.5 px-3 data-[state=active]:border-control-border data-[state=active]:bg-card data-[state=active]:font-semibold data-[state=active]:text-foreground group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none"
+      // a phone needs a 40 px touch target (DESIGN.md › Accessibility)
+      className="h-10 gap-1.5 px-3 text-foreground data-[state=active]:border-control-border data-[state=active]:bg-card data-[state=active]:font-semibold group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none sm:h-9.5"
     >
       {/* a phone's switch is the words alone (Figma S-02), they fill its width */}
       <span className="contents max-sm:hidden">{icon}</span>
