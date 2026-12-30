@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
+import { anEventDetail } from "@/features/events/test/anEvent"
 import type { Recap } from "@/features/recap/api/recapSchemas"
 import { aCouchRecap, aRecap } from "@/features/recap/lib/aRecap"
 
@@ -40,6 +41,8 @@ const open = async (onClose = vi.fn(), startCard?: string) => {
   return { onClose, user: userEvent.setup() }
 }
 
+// by its sentence: its title is the window's name too, there also while it loads
+const intro = () => screen.findByText(/^Pár karet/)
 const card = (name: string) => screen.findByRole("heading", { level: 2, name })
 
 beforeEach(() => {
@@ -52,7 +55,7 @@ describe("OpenRecap", () => {
     answerWith(aRecap())
     const { user } = await open()
 
-    expect(await card("Tvůj listopad v kostce")).toBeVisible()
+    await intro()
     await user.click(screen.getByRole("button", { name: "Další karta" }))
     expect(await card("Týmový hráč")).toBeVisible()
     await user.keyboard("{ArrowRight}")
@@ -65,7 +68,7 @@ describe("OpenRecap", () => {
     answerWith(aRecap())
     const { user } = await open()
 
-    await card("Tvůj listopad v kostce")
+    await intro()
     await user.click(screen.getByRole("button", { name: "Další karta" }))
     await user.click(screen.getByRole("button", { name: "Sdílet" }))
     expect(await card("Pochlub se")).toBeVisible()
@@ -76,7 +79,7 @@ describe("OpenRecap", () => {
     answerWith(aCouchRecap())
     const { user } = await open()
 
-    await card("Tvůj listopad v kostce")
+    await intro()
     await user.click(screen.getByRole("button", { name: "Další karta" }))
     expect(await card("Listopad? Gauč vyhrál 1 : 0.")).toBeVisible()
     await user.click(screen.getByRole("button", { name: "Další karta" }))
@@ -97,7 +100,7 @@ describe("OpenRecap", () => {
 
   it("remembers „Jdu“ when one comes back to the card", async () => {
     answerWith(aRecap())
-    api.post.mockReturnValue({ json: () => Promise.resolve({ status: "approved" }) })
+    api.post.mockReturnValue({ json: () => Promise.resolve(anEventDetail({ id: "e1" })) })
     const { user } = await open(vi.fn(), "next")
 
     await user.click(await screen.findByRole("button", { name: "Jdu na akci Florbal v Karlíně" }))
@@ -122,7 +125,7 @@ describe("OpenRecap", () => {
     answerWith(aRecap())
     const { onClose, user } = await open()
 
-    await card("Tvůj listopad v kostce")
+    await intro()
     await user.click(screen.getByRole("button", { name: "Zavřít" }))
     expect(onClose).toHaveBeenCalledOnce()
   })

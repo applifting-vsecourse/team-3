@@ -53,12 +53,12 @@ export function recapCards(
   { isPlusSold }: { isPlusSold: boolean },
 ): readonly RecapCardId[] {
   if (recap.isNewcomer) return ["welcome", "next"]
-  const wasThere = recap.numbers.events > 0
+  const didGo = recap.numbers.events > 0
   const cards: (RecapCardId | false)[] = [
     "intro",
     "persona",
-    wasThere && "numbers",
-    wasThere && recap.byMonth !== null && "year",
+    didGo && "numbers",
+    didGo && recap.byMonth !== null && "year",
     recap.topActivity !== null && "activity",
     metCount(recap) > 0 && "crew",
     recap.topPlace !== null && "place",

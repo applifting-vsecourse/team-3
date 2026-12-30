@@ -9,6 +9,14 @@ import { mock } from 'jest-mock-extended';
 import { RecapDeliveryService } from './recap-delivery.service';
 import type { Recap, RecapService } from './recap.service';
 
+// react-email's render needs react-dom loaded dynamically, which jest can't;
+// the „html“ here is the props as JSON, as in the notification tests
+jest.mock('@/core/email/render', () => ({
+  renderEmail: jest.fn(async (_component: unknown, props: unknown) =>
+    JSON.stringify(props),
+  ),
+}));
+
 const first = () => new Date('2026-12-01T08:00:00Z');
 const recap = {
   period: '2026-11',

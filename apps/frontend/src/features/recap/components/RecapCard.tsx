@@ -41,7 +41,7 @@ export function RecapCard({ title, line, visual, children, actions, photoSlug }:
           <div className="absolute inset-0 bg-linear-to-t from-hero from-35% to-hero/40" />
         </div>
       ) : null}
-      <div className="pointer-events-none relative z-10 flex flex-1 animate-in flex-col justify-end gap-6 px-5 pt-4 pb-6 duration-300 fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
+      <div className="pointer-events-none relative z-10 flex flex-1 flex-col justify-end gap-6 px-5 pt-4 pb-6 duration-300 animate-in fade-in-0 slide-in-from-bottom-4 motion-reduce:animate-none [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
         {visual ? <div className="flex flex-1 items-center justify-center">{visual}</div> : null}
         <div className="flex flex-col gap-3">
           <h2 className="type-title text-balance">{title}</h2>

@@ -8,8 +8,7 @@ import { recapPeriodsSchema, recapSchema } from "./recapSchemas"
 export const recapKeys = {
   all: () => ["recaps"] as const,
   periods: (viewerId: string) => [...recapKeys.all(), "periods", viewerId] as const,
-  one: (viewerId: string, period: string) =>
-    [...recapKeys.all(), "one", viewerId, period] as const,
+  one: (viewerId: string, period: string) => [...recapKeys.all(), "one", viewerId, period] as const,
 }
 
 export const recapPeriodsQueryOptions = (viewerId: string) =>

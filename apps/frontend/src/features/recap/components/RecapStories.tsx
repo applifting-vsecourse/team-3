@@ -33,7 +33,12 @@ export function RecapStories<Id extends string>({
   onCardChange,
   onClose,
 }: RecapStoriesProps<Id>) {
-  const [step, setStep] = useState(() => Math.max(0, cards.findIndex((card) => card === startCard)))
+  const [step, setStep] = useState(() =>
+    Math.max(
+      0,
+      cards.findIndex((card) => card === startCard),
+    ),
+  )
   const current = cards[step]
   // the ends hold: a tap beside „Sdílet“ on the last card mustn't throw one out
   const moveTo = (index: number) => {
