@@ -7,6 +7,7 @@ import { photoOf } from "@/lib/image"
 import { cn } from "@/lib/utils"
 
 import type { Partner } from "@/features/partners/api/partnersSchemas"
+import { DECK_PHOTO } from "@/features/partners/lib/deckLayout"
 import { cardPhotoSlug, distanceLabel } from "@/features/partners/lib/partnerDeck"
 
 /** A deck card's photo (its left side on a wide screen), over it the name and how far they are. */
@@ -23,7 +24,12 @@ export function PartnerCardPhoto({
   const portraitKey = partner.photoKey !== failedKey ? partner.photoKey : null
   const photo = photoOf({ activity: { slug: cardPhotoSlug(partner) }, imageKey: portraitKey })
   return (
-    <div className="relative isolate flex h-75 flex-col justify-end gap-1 bg-hero p-5 text-on-hero lg:col-start-1 lg:row-span-full lg:h-auto lg:p-6">
+    <div
+      className={cn(
+        "relative isolate flex flex-col justify-end gap-1 bg-hero p-5 text-on-hero lg:col-start-1 lg:row-span-full lg:p-6",
+        DECK_PHOTO,
+      )}
+    >
       {photo ? (
         <img
           src={photo.src}

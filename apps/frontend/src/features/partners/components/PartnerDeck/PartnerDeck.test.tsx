@@ -165,6 +165,16 @@ describe("Najdi parťáka: the deck (#84)", () => {
   })
 
   // review #472: a failed request's toast would cover „Přidat“, the button to try again
+  // jsdom has no layout: the upright card (below lg) is taller than a low window
+  it("the action bar sticks to the bottom below lg, over the navigation only where there is one", async () => {
+    await show()
+
+    const bar = (await screen.findByRole("button", { name: /Přidat/ })).closest(
+      "[data-toast-clear]",
+    )
+    expect(bar).toHaveClass("max-lg:sticky", "max-md:bottom-16", "md:max-lg:bottom-0")
+  })
+
   it("the action bar keeps toasts above it (data-toast-clear)", async () => {
     await show()
 

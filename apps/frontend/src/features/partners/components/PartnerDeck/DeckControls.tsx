@@ -35,9 +35,10 @@ type DeckControlsProps = {
 /**
  * „Teď ne“ · „Přidat“, the main controls, and under them what is left today and „Vrátit
  * předchozí“; the swipe and the keys are shortcuts. On a wide screen they lie over the card's
- * right side and stay there while the cards change. On a phone a toast sits above this bar
- * (`data-toast-clear`), never over „Přidat“, the button to try again after „Žádost se nepodařilo
- * odeslat“ (DESIGN.md › Toast).
+ * right side and stay there while the cards change. Below that the upright card is
+ * taller than a low window, so the bar sticks to its bottom edge, on a phone over the navigation,
+ * and a toast sits above it (`data-toast-clear`), never over „Přidat“, the button to try again
+ * after „Žádost se nepodařilo odeslat“ (DESIGN.md › Toast).
  */
 export function DeckControls({ skipButtonRef, requestButtonRef, ...props }: DeckControlsProps) {
   const isAtLimit = props.hasCard && !props.canRequest
@@ -46,7 +47,7 @@ export function DeckControls({ skipButtonRef, requestButtonRef, ...props }: Deck
   return (
     <div
       data-toast-clear
-      className="flex flex-col gap-2 bg-background max-md:sticky max-md:bottom-16 max-md:py-3 lg:z-30 lg:col-start-2 lg:row-start-2 lg:bg-transparent lg:in-data-[grid]:px-8 lg:in-data-[grid]:pb-8"
+      className="flex flex-col gap-2 bg-background max-lg:sticky max-lg:py-3 max-md:bottom-16 md:max-lg:bottom-0 lg:z-30 lg:col-start-2 lg:row-start-2 lg:bg-transparent lg:in-data-[grid]:px-8 lg:in-data-[grid]:pb-8"
     >
       <div className="grid grid-cols-2 gap-3">
         <Button

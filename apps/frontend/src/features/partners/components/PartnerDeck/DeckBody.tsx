@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 
 import type { PartnerRadius } from "@/features/partners/api/partnersSchemas"
 import { PartnersEmpty, PartnersError } from "@/features/partners/components/PartnersEmpty"
-import { DECK_LAYER } from "@/features/partners/lib/deckLayout"
+import { DECK_LAYER, DECK_PHOTO } from "@/features/partners/lib/deckLayout"
 import type { DeckStatus } from "@/features/partners/lib/partnerDeckStatus"
 
 type DeckBodyProps = {
@@ -32,7 +32,9 @@ export function DeckBody({ status, onRetry, emptyHeadingRef, ...props }: DeckBod
           DECK_LAYER,
         )}
       >
-        <Skeleton className="h-75 w-full rounded-2xl lg:row-span-full lg:h-auto lg:rounded-none" />
+        <Skeleton
+          className={cn("w-full rounded-2xl lg:row-span-full lg:rounded-none", DECK_PHOTO)}
+        />
         <Skeleton className="h-20 rounded-2xl lg:m-8" />
       </div>
     )
