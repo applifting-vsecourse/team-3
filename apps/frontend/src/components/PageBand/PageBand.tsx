@@ -98,6 +98,26 @@ export function PageBand({
   const actionRef = useRef<HTMLDivElement>(null)
   const actionWidth = useWidth(actionRef, isSection && action != null)
 
+  const heading = (
+    <h1
+      className={cn(
+        "min-w-0 text-balance text-on-hero",
+        isHero
+          ? // stays left of the motif's ring (xl)
+            "max-w-3xl type-hero"
+          : isCompactOnMobile
+            ? // the phone's bar title is Figma Header/Sub's Label/Strong
+              "truncate text-sm font-semibold md:overflow-visible md:type-title md:whitespace-normal"
+            : // the detail's title stays left of the motif's ring (xl)
+              cn("type-title", isDetail && "xl:max-w-3xl"),
+        isPlainOnMobile && "max-md:text-foreground",
+        titleAside != null && "inline",
+      )}
+    >
+      {title}
+    </h1>
+  )
+
   const content = (
     <>
       {breadcrumbs ? (
@@ -128,23 +148,17 @@ export function PageBand({
       >
         <div className="flex min-w-0 items-center gap-3">
           {leading}
-          <h1
-            className={cn(
-              "min-w-0 text-balance text-on-hero",
-              isHero
-                ? // stays left of the motif's ring (xl)
-                  "max-w-3xl type-hero"
-                : isCompactOnMobile
-                  ? // the phone's bar title is Figma Header/Sub's Label/Strong
-                    "truncate text-sm font-semibold md:overflow-visible md:type-title md:whitespace-normal"
-                  : // the detail's title stays left of the motif's ring (xl)
-                    cn("type-title", isDetail && "xl:max-w-3xl"),
-              isPlainOnMobile && "max-md:text-foreground",
-            )}
-          >
-            {title}
-          </h1>
-          {titleAside}
+          {titleAside ? (
+            // one line of text, so a wrapped title keeps the control right after its last word;
+            // the no-break space keeps it from standing on a line alone
+            <div className={cn("min-w-0 type-title text-balance", isDetail && "xl:max-w-3xl")}>
+              {heading}
+              {"\u00a0"}
+              <span className="inline-flex align-middle">{titleAside}</span>
+            </div>
+          ) : (
+            heading
+          )}
         </div>
         {/* beside the title; on a phone most pages float their button above the bottom
               navigation instead and pass none here, /akce keeps it in the band (DESIGN.md ›
