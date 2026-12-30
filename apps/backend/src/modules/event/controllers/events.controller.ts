@@ -302,8 +302,9 @@ export class EventsController {
 
   @Get(':id/preview-image')
   @UseGuards(PublicReadThrottlerGuard)
-  // the address changes with what is on the card (`?v=`), so a cached copy is never wrong for long
-  @Header('Cache-Control', 'public, max-age=600')
+  // For the errors: without it a cache may keep a 404 and serve it after the event is published.
+  // The picture itself overrides it below.
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary: 'The picture of an event’s link preview (JPEG 1200 × 630, N44)',
     description:
@@ -313,12 +314,18 @@ export class EventsController {
   @ApiResponse({ status: 200, description: 'The picture' })
   @ApiResponse({ status: 404, description: 'No such event, or not public' })
   @ApiResponse({ status: 429, description: 'Too many requests from one IP' })
-  async previewImage(@Param('id') id: string): Promise<StreamableFile> {
-    const image = await this.eventsService.getLinkPreviewImage(
+  async previewImage(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<StreamableFile> {
+    const { bytes, keep } = await this.eventsService.getLinkPreviewImage(
       id,
       this.config.frontendUrl,
     );
-    return new StreamableFile(image, { type: 'image/jpeg' });
+    // Ten minutes, as the preview page: `?v=` follows what is on the card, but nothing changes the
+    // address when the event stops being public, and a shared cache can't be told.
+    if (keep) response.setHeader('Cache-Control', 'public, max-age=600');
+    return new StreamableFile(bytes, { type: 'image/jpeg' });
   }
 
   // Keep below any fixed path like /events/facets, or `:id` would catch it.

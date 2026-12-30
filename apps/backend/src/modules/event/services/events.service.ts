@@ -88,6 +88,7 @@ import { EventPreviewCardService } from '@/modules/event/services/event-preview-
 import { summarizeChange } from '@/modules/notification/domain/event-change';
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import { PremiumService } from '@/modules/premium/services/premium.service';
+import type { Made } from '@/shared/cache/bytes-cache';
 import { distanceKm, LatLng } from '@/shared/geo/distance';
 import { NewImage, prepareImage } from '@/shared/image/uploaded-image';
 import {
@@ -698,13 +699,27 @@ export class EventsService {
 
   /**
    * The picture of that preview (N44): the card drawn over the event's photo, JPEG 1200 × 630.
-   * Only for an event the preview names (public, published or cancelled); 404 otherwise.
+   * Only for an event the preview names (public, published or cancelled); 404 otherwise. The
+   * event is read on every request, so a kept picture is never given out once it isn't public.
    */
   async getLinkPreviewImage(
     id: string,
     frontendUrl: string,
     now: Date = new Date(),
-  ): Promise<Buffer> {
+  ): Promise<Made> {
+    const event = await this.findPreviewable(id, now);
+    const { waited, ...image } = await this.previewCards.card(
+      id,
+      previewCardFacts(event, now),
+      { imageKey: event.imageKey, activitySlug: event.activity.slug },
+      frontendUrl,
+    );
+    // drawing can take seconds, and the event may have stopped being public meanwhile
+    if (waited) await this.findPreviewable(id, now);
+    return image;
+  }
+
+  private async findPreviewable(id: string, now: Date): Promise<EventDetail> {
     const event = EVENT_ID_PATTERN.test(id)
       ? await this.eventRepository.findEventDetail(id, now)
       : null;
@@ -714,11 +729,7 @@ export class EventsService {
         message: 'Akce neexistuje.',
       });
     }
-    return this.previewCards.render(
-      previewCardFacts(event, now),
-      { imageKey: event.imageKey, activitySlug: event.activity.slug },
-      frontendUrl,
-    );
+    return event;
   }
 
   /**
