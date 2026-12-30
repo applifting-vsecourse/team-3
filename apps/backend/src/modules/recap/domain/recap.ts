@@ -78,7 +78,9 @@ export const wasHeld = (
   >,
 ): boolean => missingToMinimum(event.minParticipants, event) === 0;
 
-export function recapNumbers(events: readonly RecapEventRecord[]): RecapNumbers {
+export function recapNumbers(
+  events: readonly RecapEventRecord[],
+): RecapNumbers {
   const lengths = events.flatMap(({ startsAt, endsAt }) =>
     endsAt ? [endsAt.getTime() - startsAt.getTime()] : [],
   );
