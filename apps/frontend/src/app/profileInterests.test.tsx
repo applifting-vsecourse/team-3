@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { catalogKeys } from "@/lib/catalog/catalogQueryOptions"
 
@@ -38,7 +38,17 @@ const profile = {
 } as unknown as SelfProfile
 
 describe("/profil/upravit › Zájmy (#418)", () => {
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    // a wide window: the choice is the dialog, not the phone's panel
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: !query.includes("reduce"),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+  })
+  afterEach(() => vi.unstubAllGlobals())
 
   const show = () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

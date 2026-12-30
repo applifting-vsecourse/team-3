@@ -94,7 +94,7 @@ export function InterestsDialog(props: Omit<InterestsBrowserProps, "searchRef" |
         aria-describedby={undefined}
         onOpenAutoFocus={focusOnOpen}
         // almost the whole screen: the choice is long, and its height doesn't jump between steps
-        className="h-[calc(100dvh-3.75rem)] gap-4 px-4 pb-4 data-[vaul-drawer-direction=bottom]:mt-15 data-[vaul-drawer-direction=bottom]:max-h-none data-[vaul-drawer-direction=bottom]:rounded-t-2xl"
+        className="h-[calc(100dvh-4rem)] gap-4 px-4 pb-4 data-[vaul-drawer-direction=bottom]:mt-16 data-[vaul-drawer-direction=bottom]:max-h-none data-[vaul-drawer-direction=bottom]:rounded-t-2xl"
       >
         <DrawerHeader className="-mr-3 -mb-4 flex-row items-center p-0">
           <DrawerTitle

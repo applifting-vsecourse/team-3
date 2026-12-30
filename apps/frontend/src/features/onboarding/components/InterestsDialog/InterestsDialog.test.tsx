@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { render, screen, within } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { ActivityCategory } from "@/lib/catalog/catalogSchemas"
 
@@ -31,6 +31,22 @@ const FLOORBALL = { id: "floorball", name: "Florbal" }
 const many = (count: number): Picked[] =>
   Array.from({ length: count }, (_, index) => ({ id: `a${index}`, name: `Zájem ${index}` }))
 
+/** A wide window with a mouse, or a phone; jsdom has neither, nor what vaul's panel captures. */
+const stubDevice = (isDesktop: boolean) => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: isDesktop && !query.includes("reduce"),
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+  }))
+  Object.defineProperty(Element.prototype, "setPointerCapture", {
+    value: vi.fn(),
+    configurable: true,
+  })
+}
+
 const open = async (initial: Picked[] = [], limit = 50) => {
   function Harness() {
     const [picked, setPicked] = useState(initial)
@@ -57,6 +73,19 @@ const open = async (initial: Picked[] = [], limit = 50) => {
 }
 
 describe("InterestsDialog", () => {
+  beforeEach(() => stubDevice(true))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("on a phone a panel with the title focused, not the search with its keyboard", async () => {
+    stubDevice(false)
+    const { dialog } = await open()
+
+    expect(within(dialog).getByRole("button", { name: "Zavřít" })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(within(dialog).getByRole("heading", { name: "Zájmy" })).toHaveFocus(),
+    )
+  })
+
   it("a category first, with how many of its activities are picked, then its activities", async () => {
     const { user, dialog } = await open([FLOORBALL])
 
