@@ -151,6 +151,23 @@ describe("useRevealFormErrors", () => {
     expect(screen.getByLabelText("second")).toHaveFocus()
   })
 
+  it("a control outside the form reached while the page scrolls keeps the focus", async () => {
+    render(
+      <>
+        <TestForm />
+        <button>Upozornění</button>
+      </>,
+    )
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
+
+    await submit()
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledOnce())
+    act(() => screen.getByRole("button", { name: "Upozornění" }).focus())
+    window.dispatchEvent(new Event("scrollend"))
+
+    expect(screen.getByRole("button", { name: "Upozornění" })).toHaveFocus()
+  })
+
   it("a form unmounted before the scroll ends drops the scrollend listener and the timer", async () => {
     const { unmount } = render(<TestForm />)
     const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")

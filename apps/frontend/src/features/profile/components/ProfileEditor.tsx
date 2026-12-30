@@ -71,7 +71,7 @@ export function ProfileEditor({
   saveRef,
   onboarding,
 }: ProfileEditorProps) {
-  const { form, values, saving, isBusy, isDirty, ...photo } = useProfileEditor({
+  const { form, formRef, values, saving, isBusy, isDirty, ...photo } = useProfileEditor({
     initial,
     draft,
     photoKey,
@@ -87,6 +87,7 @@ export function ProfileEditor({
   return (
     <Form {...form}>
       <form
+        ref={formRef}
         noValidate
         onSubmit={(event) => void form.handleSubmit(saving.save)(event)}
         className="space-y-6"
@@ -108,6 +109,7 @@ export function ProfileEditor({
               error={saving.photoError}
               onChange={saving.changePhoto}
               onPreparingChange={photo.setPreparingPhoto}
+              onProblemChange={photo.setPhotoProblem}
             />
             <ProfileIdentityFields
               control={form.control}
