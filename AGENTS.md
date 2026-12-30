@@ -32,6 +32,16 @@ It also adds its own `dark:` shades (`dark:bg-input/30`, `dark:aria-invalid:ring
 
 Its focus rings are translucent (`ring-ring/50`, `ring-destructive/20`, `outline-ring/50`): 2.45 : 1 and less, under the 3 : 1 a focus indicator needs. Make them full colour (`ring-ring`, `ring-destructive`, `outline-ring`); `tokens.test.ts` fails on the translucent ones anywhere in `src`.
 
+### Figma: components, not copies
+
+Applies to everyone who draws in the [HobbyHub file](https://www.figma.com/design/dGYGqD8BjC1rYlbfjCpxWD/HobbyHub-design), person or agent. An _instance_ is a component dragged in from the Assets panel: it follows every later change of the component. _Detach_ cuts that link, so don't.
+
+- **Look before you draw.** The page „Design system“ holds the components; what repeats across whole screens (band motif, breadcrumbs, date tile, „Uložit akci“, small rating stars, FAQ item, danger zone) is in its section „Prvky stránek“. Place an instance; don't copy layers from another screen.
+- **Missing something?** Add a variant or a property to the component that is closest. Make a new component once a second screen needs the element, and write in its description when to use it and what it is called in the code.
+- **Colour, spacing, radius and text come from variables and text styles**, never typed in as a number.
+- **A design that isn't in the app yet belongs on the page „Návrhy – ještě nejsou v aplikaci“**, in a section named after its issue and its state („čeká na schválení“, „schválil PO, čeká na kód“); a redesign goes next to a copy of the current screen. It moves to its screen's page once the code has it, so the screen pages show what the app does. An approved change drawn right on a screen's page says „ČEKÁ NA KÓD“ in its name until then.
+- **Building a screen:** find the component in [`DESIGN.md`](DESIGN.md) › HobbyHub components and in `src/components/` first and reuse the one it names; don't build a second one.
+
 ### Frontend code
 
 ESLint warns on two things the code review of 30. 11. counted (#569, #593):
