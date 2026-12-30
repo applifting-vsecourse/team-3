@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { History, RefreshCw } from "lucide-react"
@@ -60,13 +60,6 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
   const query = useQuery(reportQueueQueryOptions(viewerId, params))
   const data = query.data
   const isHistory = search.stav === "historie"
-  // a phone scrolls the chips: the picked „Historie zásahů“ at the end must be in view, also
-  // once the counts have come and made the chips before it wider
-  const historyChip = useRef<HTMLButtonElement>(null)
-  const hasCounts = data !== undefined
-  useEffect(() => {
-    if (isHistory) historyChip.current?.scrollIntoView?.({ block: "nearest", inline: "end" })
-  }, [isHistory, hasCounts])
   const isOpenStatus = !isHistory && params.status === "open"
   const go = (next: Partial<ReportQueueSearch>) =>
     void navigate({ to: ROUTES.admin, search: { ...search, ...next }, replace: true })
@@ -120,10 +113,7 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
               {item.label}
             </ChipTabsItem>
           ))}
-          <ChipTabsItem
-            ref={historyChip}
-            value="historie"
-          >
+          <ChipTabsItem value="historie">
             <History />
             Historie zásahů
           </ChipTabsItem>
