@@ -16,8 +16,8 @@ export function usePromotionPlace(
 ): boolean {
   const isDialogOpen = topovat === 1 || propagovat === 1
   const isOffered = event && viewerId ? isPromotionOffered(event, viewerId) : undefined
-  const [held, setHeld] = useState(isOffered)
-  const isHeld = isDialogOpen && held !== undefined
-  if (!isHeld && held !== isOffered) setHeld(isOffered)
-  return (isHeld ? held : isOffered) ?? false
+  const [didOffer, setDidOffer] = useState(isOffered)
+  const isHeld = isDialogOpen && didOffer !== undefined
+  if (!isHeld && didOffer !== isOffered) setDidOffer(isOffered)
+  return (isHeld ? didOffer : isOffered) ?? false
 }
