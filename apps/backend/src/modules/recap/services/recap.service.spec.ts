@@ -163,7 +163,7 @@ describe('RecapService', () => {
   it('tips skip what I already go to and start where a friend goes', async () => {
     const { repository, events, service } = setup();
     events.getPublicEvents.mockResolvedValue([
-      upcoming('mine', { viewerRole: 'participant' }),
+      upcoming('mine', { viewerRole: 'approved' }),
       upcoming('soon'),
       upcoming('with-petr'),
     ]);
