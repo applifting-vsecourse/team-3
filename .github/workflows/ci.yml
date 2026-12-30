@@ -75,6 +75,9 @@ jobs:
       - name: Format check
         run: pnpm format:check
 
+      - name: No new issue numbers in comments
+        run: pnpm comments:check
+
       - name: Lint backend
         run: pnpm backend lint:check
 

@@ -264,7 +264,7 @@ describe("EventList", () => {
           isLoadingMore
         />,
       )
-      expect(screen.getByRole("button", { name: "Načítám…" })).toBeDisabled()
+      expect(screen.getByRole("button", { name: "Načíst další" })).toBeDisabled()
       unmount()
 
       await renderWithRouter(

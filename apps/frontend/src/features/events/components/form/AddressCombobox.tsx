@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps } from "r
 import { useQuery } from "@tanstack/react-query"
 import { useCommandState } from "cmdk"
 
-import type { LatLng } from "@/components/map/LocationPicker"
+import type { LatLng } from "@/components/map/mapGeometry"
 import { Command, CommandItem, CommandList } from "@/components/ui/command"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"

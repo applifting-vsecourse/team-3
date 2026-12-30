@@ -1,7 +1,4 @@
-import { PRAGUE_TZ } from "@/lib/time"
-
-const MINUTE_MS = 60_000
-const HOUR_MS = 60 * MINUTE_MS
+import { DAY_MS, HOUR_MS, MINUTE_MS, PRAGUE_TZ } from "@/lib/time"
 
 const pragueDayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: PRAGUE_TZ })
 const pragueDay = (date: Date): number => Date.parse(pragueDayFormat.format(date))
@@ -21,7 +18,7 @@ export function notificationTime(createdAt: Date, now: Date): string {
   const ago = now.getTime() - createdAt.getTime()
   if (ago < MINUTE_MS) return "teď"
   if (ago < HOUR_MS) return `před ${Math.floor(ago / MINUTE_MS)} min`
-  const days = Math.round((pragueDay(now) - pragueDay(createdAt)) / (24 * HOUR_MS))
+  const days = Math.round((pragueDay(now) - pragueDay(createdAt)) / DAY_MS)
   if (days <= 0) return `před ${Math.floor(ago / HOUR_MS)} h`
   if (days === 1) return "včera"
   const parts = dateFormat.formatToParts(createdAt)

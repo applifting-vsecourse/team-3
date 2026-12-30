@@ -1,15 +1,11 @@
-import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
-import { RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { ActivityTile } from "@/components/ActivityTile/ActivityTile"
 import { CapacityBar } from "@/components/CapacityBar/CapacityBar"
 import { CardTag } from "@/components/CardTag/CardTag"
 import { DateTile } from "@/components/DateTile/DateTile"
-import { LogoMark } from "@/components/Logo/Logo"
 import { Button } from "@/components/ui/button"
-import { Skeleton } from "@/components/ui/skeleton"
 import { photoOf } from "@/lib/image"
 import { cn } from "@/lib/utils"
 
@@ -22,19 +18,8 @@ import {
   startsIn,
 } from "@/features/events/lib/homeCopy"
 
-/** The panel's surface in the band (Figma Panel/Teď chybí jeden): a card with the `on-hero-muted` edge. */
-const PANEL =
-  "relative flex flex-col overflow-hidden rounded-2xl border border-on-hero-muted bg-card text-card-foreground"
-
-/** The label with the small logo: „Teď chybí jeden · za 2 dny“. */
-function PanelLabel({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex items-center gap-2 text-caption font-semibold text-secondary-foreground">
-      <LogoMark className="size-4.5" />
-      {children}
-    </p>
-  )
-}
+import { MISSING_ONE_PANEL } from "./missingOnePanelClass"
+import { MissingOnePanelLabel } from "./MissingOnePanelLabel"
 
 /**
  * The panel „Teď chybí jeden“ in the landing page's band (Figma Panel/Teď chybí jeden, A-01,
@@ -49,7 +34,7 @@ export function MissingOnePanel({ event, now }: { event: PublicEvent; now: Date 
   return (
     <article
       className={cn(
-        PANEL,
+        MISSING_ONE_PANEL,
         "transition-colors hover:border-on-hero has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring",
       )}
     >
@@ -83,9 +68,9 @@ export function MissingOnePanel({ event, now }: { event: PublicEvent; now: Date 
         />
       </div>
       <div className="flex flex-col gap-2 px-6 pt-4.5 pb-5.5">
-        <PanelLabel>
+        <MissingOnePanelLabel>
           {missingNowLabel(event.missingToMin)} · {startsIn(event.startsAt, now)}
-        </PanelLabel>
+        </MissingOnePanelLabel>
         <h2 className="type-feature">
           <Link
             to={ROUTES.eventDetail}
@@ -141,136 +126,5 @@ export function MissingOnePanel({ event, now }: { event: PublicEvent; now: Date 
         </Button>
       </div>
     </article>
-  )
-}
-
-type EmptyPanelProps = {
-  /** Events elsewhere on the page, just none missing people; else nothing upcoming at all. */
-  hasOtherEvents: boolean
-  /**
-   * Nothing near can be joined, which is not the same as nothing near (full events, one's own;
-   * review #321): the panel then says the former.
-   */
-  isNothingToJoin?: boolean
-  /** All of Czechia, no locality: „V Česku“, there is no okolí to speak of (QA-A224). */
-  isWholeCountry?: boolean
-  isSignedIn: boolean
-  /** /akce of the page's locality. */
-  eventsSearch: Record<string, string | undefined>
-}
-
-/**
- * The panel without an event (Figma A-01 · Panel „Teď chybí jeden“ – bez akce): it never
- * disappears, or the band's top would fall apart. Nobody missing anywhere → the events with
- * free places; nothing upcoming → be the first (visitor: sign up, signed in: create one).
- */
-export function EmptyMissingOnePanel({
-  hasOtherEvents,
-  isNothingToJoin = false,
-  isWholeCountry = false,
-  isSignedIn,
-  eventsSearch,
-}: EmptyPanelProps) {
-  const where = isWholeCountry ? "V Česku" : "V okolí"
-  return (
-    <div className={cn(PANEL, "gap-2 px-6 pt-5.5 pb-6")}>
-      {hasOtherEvents ? (
-        <>
-          <PanelLabel>Teď nikde nikdo nechybí</PanelLabel>
-          <h2 className="type-feature">Všechny party jsou kompletní</h2>
-          <p className="text-body">
-            {/* signed in, the page leaves out events one already goes to: those may still miss
-                people (review #263) */}
-            {isSignedIn
-              ? "Akce v okolí, kam se můžeš přidat, mají svoje minimum."
-              : "Všechny akce v okolí mají svoje minimum."}{" "}
-            Mrkni, kde jsou ještě volná místa.
-          </p>
-          <PanelButton>
-            <Link
-              to={ROUTES.events}
-              search={{ ...eventsSearch, obsazenost: "volna" }}
-            >
-              Akce s volnými místy
-            </Link>
-          </PanelButton>
-        </>
-      ) : (
-        <>
-          <PanelLabel>
-            {isNothingToJoin ? `${where} teď není kam se přidat` : `${where} teď nic není`}
-          </PanelLabel>
-          <h2 className="type-feature">Buď první</h2>
-          <p className="text-body">
-            {isNothingToJoin
-              ? `${where} teď není akce, kam se dá přidat. Založ vlastní a dej o ní vědět – lidi se přidají.`
-              : `${where} teď žádná akce není. Založ ji a dej o ní vědět – lidi se přidají.`}
-          </p>
-          <PanelButton>
-            {isSignedIn ? (
-              <Link to={ROUTES.newEvent}>Založit akci</Link>
-            ) : (
-              <Link to={ROUTES.signup}>Zaregistrovat se</Link>
-            )}
-          </PanelButton>
-        </>
-      )}
-    </div>
-  )
-}
-
-function PanelButton({ children }: { children: ReactNode }) {
-  return (
-    <Button
-      asChild
-      variant="outline"
-      className="mt-4 h-11 self-start"
-    >
-      {children}
-    </Button>
-  )
-}
-
-/** While the sections load: the panel's shape, so the band doesn't jump. */
-export function MissingOnePanelSkeleton() {
-  return (
-    <div
-      className={PANEL}
-      aria-busy
-      aria-label="Načítám akce"
-    >
-      <Skeleton className="h-45 rounded-none md:h-60" />
-      <div className="flex flex-col gap-3 px-6 pt-4.5 pb-5.5">
-        <Skeleton className="h-4 w-1/3" />
-        <Skeleton className="h-7 w-3/4" />
-        <Skeleton className="h-4 w-1/2" />
-        <Skeleton className="h-2 w-full" />
-        <Skeleton className="mt-2 h-11 w-32" />
-      </div>
-    </div>
-  )
-}
-
-/**
- * The sections failed to load (DESIGN.md › Every list has three states): in the panel's
- * place, so the band keeps its shape, with a way to retry.
- */
-export function MissingOnePanelError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <div
-      role="alert"
-      className={cn(PANEL, "gap-2 px-6 pt-5.5 pb-6")}
-    >
-      <h2 className="type-feature">Akce se nepodařilo načíst</h2>
-      <p className="text-body">Zkontroluj připojení a zkus to znovu.</p>
-      <Button
-        variant="outline"
-        className="mt-4 h-11 self-start"
-        onClick={onRetry}
-      >
-        <RefreshCw className="size-4" />
-        Zkusit znovu
-      </Button>
-    </div>
   )
 }

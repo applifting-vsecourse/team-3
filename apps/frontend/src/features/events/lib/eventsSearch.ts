@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import type { MapArea } from "@/components/map/MapView"
+import type { MapArea } from "@/components/map/mapGeometry"
 import {
   catalogSearchShape,
   hasCatalogFilters,

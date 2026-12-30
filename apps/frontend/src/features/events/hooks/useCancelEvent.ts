@@ -20,7 +20,7 @@ export function useCancelEvent(eventId: string, viewerId: string) {
       await queryClient.cancelQueries({ queryKey: eventKeys.detail(eventId, viewerId) })
       queryClient.setQueryData(eventKeys.detail(eventId, viewerId), event)
       void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
-      // its waiting requests no longer wait on the bell (#596, review #703)
+      // its waiting requests no longer wait on the bell
       void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT })
     },
     // a refusal (already cancelled elsewhere, already started) means the
