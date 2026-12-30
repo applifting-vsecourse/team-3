@@ -244,7 +244,8 @@ const leftForYou = (total: number): string =>
 
 /**
  * What „Promovat akci“ on the detail does and costs: „Promování za 99 Kč ji ukáže lidem do 25 km,
- * které baví běh. Sdílet odkaz je zdarma.“ With a promotion left its count stands for the price.
+ * které baví běh. Sdílet odkaz je zdarma.“ With a promotion left its count stands for the price; when
+ * it isn't known (its load failed) neither is said, since the price may not be what they'd pay.
  */
 export const promotionOfferSentence = ({
   price,
@@ -255,9 +256,10 @@ export const promotionOfferSentence = ({
   price: number
   radiusKm: number
   activityName: string
-  left: number
+  left: number | undefined
 }): string => {
   const who = `ji ukáže lidem do ${radiusKm} km, které baví ${inSentence(activityName)}.`
+  if (left === undefined) return `Promování ${who}`
   return left > 0
     ? `Promování ${who} ${leftForYou(left)}`
     : `Promování za ${formatPrice(price)} ${who} Sdílet odkaz je zdarma.`

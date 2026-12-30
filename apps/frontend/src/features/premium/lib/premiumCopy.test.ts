@@ -149,4 +149,10 @@ describe("promotionOfferSentence", () => {
     expect(promotionOfferSentence({ ...offer, left: 2 })).toBe(`${who} Zbývají ti 2.`)
     expect(promotionOfferSentence({ ...offer, left: 5 })).toBe(`${who} Zbývá ti 5.`)
   })
+
+  it("not knowing how many are left, neither the price nor the balance", () => {
+    expect(promotionOfferSentence({ ...offer, left: undefined })).toBe(
+      "Promování ji ukáže lidem do 25 km, které baví běh.",
+    )
+  })
 })

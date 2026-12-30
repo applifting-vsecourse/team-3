@@ -21,7 +21,8 @@ type PromotionOfferProps = {
 
 /**
  * The offer to promote an event short of people, on its detail: how many are missing, what
- * promoting does and what it costs, or how many promotions are left.
+ * promoting does and what it costs, or how many promotions are left. „Promovat akci“ is there
+ * whatever loads: the dialog asks for the state itself.
  */
 export function PromotionOffer({
   viewerId,
@@ -44,7 +45,7 @@ export function PromotionOffer({
             price: plans.data.prices.promotion,
             radiusKm: plans.data.promotionRadiusKm,
             activityName,
-            left: status.data?.promotions.total ?? 0,
+            left: status.data?.promotions.total,
           })
         : null}
     </PlusOffer>

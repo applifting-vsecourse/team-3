@@ -1,0 +1,81 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { PromotionOffer } from "./PromotionOffer"
+
+const { api } = vi.hoisted(() => ({ api: { get: vi.fn() } }))
+vi.mock("@/lib/api-client", () => ({ api }))
+
+const plans = {
+  prices: { plus: 99, plus_year: 990, topping: 49, promotion: 99 },
+  plusToppingsPerMonth: 3,
+  toppingDays: 7,
+  plusPromotionsPerMonth: 1,
+  promotionDays: 3,
+  promotionRadiusKm: 25,
+  promotionAudienceCap: 200,
+  friendRequestsPerDay: { free: 3, plus: 20 },
+}
+const statusWith = (total: number) => {
+  const balance = { fromPlan: 0, purchased: total, total, refillsAt: null }
+  return { plan: "free", plusValidUntil: null, toppings: balance, promotions: balance }
+}
+
+/** The offer with GET premium/me answering `status`. */
+const renderOffer = (status: () => Promise<unknown>) => {
+  api.get.mockImplementation((path: string) => ({
+    json: path === "plans" ? () => Promise.resolve(plans) : status,
+  }))
+  const onPromote = vi.fn()
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <PromotionOffer
+        viewerId="org"
+        missingToMin={2}
+        activityName="Běh"
+        action={<button onClick={onPromote}>Promovat akci</button>}
+      />
+    </QueryClientProvider>,
+  )
+  return onPromote
+}
+
+const who = "Promování ji ukáže lidem do 25 km, které baví běh."
+
+describe("PromotionOffer: what promoting costs me", () => {
+  beforeEach(() => api.get.mockReset())
+
+  it("the balance failed to load: no price, no balance, and the dialog still opens", async () => {
+    const onPromote = renderOffer(() => Promise.reject(new Error("Server neodpovídá.")))
+
+    expect(await screen.findByText(who)).toBeInTheDocument()
+    expect(screen.queryByText(/Kč|zdarma|Zbýv/)).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Promovat akci" }))
+    expect(onPromote).toHaveBeenCalledOnce()
+  })
+
+  it("still loading: the text waits, the button doesn't", async () => {
+    renderOffer(() => new Promise(() => undefined))
+
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
+    expect(screen.queryByText(/Promování/)).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Promovat akci" })).toBeEnabled()
+  })
+
+  it("none left: the price", async () => {
+    renderOffer(() => Promise.resolve(statusWith(0)))
+
+    expect(await screen.findByText(/^Promování za 99\sKč ji ukáže/)).toBeInTheDocument()
+  })
+
+  it("some left: how many, not the price", async () => {
+    renderOffer(() => Promise.resolve(statusWith(2)))
+
+    expect(await screen.findByText(`${who} Zbývají ti 2.`)).toBeInTheDocument()
+    expect(screen.queryByText(/Kč/)).not.toBeInTheDocument()
+  })
+})
