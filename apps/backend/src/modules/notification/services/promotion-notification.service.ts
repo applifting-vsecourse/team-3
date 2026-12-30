@@ -1,6 +1,7 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { emailSettingsUrl } from '@/modules/notification/domain/email-preferences';
 import { composePromotionMessage } from '@/modules/notification/domain/messages';
 import {
@@ -46,17 +47,16 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
     private readonly repository: PromotionNotificationRepository,
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
+    private readonly background: BackgroundWork,
   ) {}
 
   onApplicationBootstrap(): void {
     void this.run();
   }
 
-  /** Right after a promotion: the request has answered already when this runs. */
+  /** Right after a promotion, without the request waiting for it; a deploy does. */
   schedule(): void {
-    setImmediate(() => {
-      void this.run();
-    });
+    this.background.run(() => this.run());
   }
 
   @Cron('0 */15 * * * *', {
@@ -69,7 +69,9 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
     this.running = true;
     try {
       for (const promotion of await this.repository.findDue(now())) {
-        await this.handle(promotion, now);
+        const outcome = await this.handle(promotion, now);
+        // the server is stopping: the other promotions go after the next start
+        if (outcome === 'stopping') return;
       }
     } catch {
       this.logger.warn('Event promotions batch failed; retry on the next tick');
@@ -81,7 +83,7 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
   private async handle(
     promotion: DuePromotion,
     now: () => Date,
-  ): Promise<void> {
+  ): Promise<'stopping' | undefined> {
     try {
       let notifiedAt = promotion.notifiedAt;
       if (notifiedAt === null) {
@@ -91,7 +93,7 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
         if (told === null) return;
         notifiedAt = at;
       }
-      await this.sendEmails(promotion, notifiedAt, now);
+      return await this.sendEmails(promotion, notifiedAt, now);
     } catch {
       // ids only: provider and database messages can carry addresses
       this.logger.warn(`Event promotion ${promotion.id} failed; retry later`);
@@ -102,7 +104,7 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
     promotion: DuePromotion,
     notifiedAt: Date,
     now: () => Date,
-  ): Promise<void> {
+  ): Promise<'stopping' | undefined> {
     const [event, recipients] = await Promise.all([
       this.repository.findEvent(promotion.eventId),
       this.repository.findEmailRecipients(promotion.eventId, notifiedAt),
@@ -126,42 +128,55 @@ export class PromotionNotificationService implements OnApplicationBootstrap {
       if (await this.repository.isEmailSettled(key)) continue;
       // cancelled or over during the batch: the rest doesn't go
       if (!(await this.repository.isDue(promotion.id, now()))) return;
-      const at = now();
-      const claim = await this.repository.claimEmail(
-        {
-          promotionId: promotion.id,
-          eventId: promotion.eventId,
-          userId: recipient.id,
-        },
-        at,
-        (last) => promotionEmailDecision(last, true, at) === 'send',
+      const outcome = await this.background.step(() =>
+        this.sendTo(promotion, recipient, { ...message, html }, now),
       );
-      if (claim.kind === 'limited') continue;
-      if (claim.kind === 'busy') {
-        isUnfinished = true;
-        continue;
-      }
-      let accepted = false;
-      try {
-        await sendPersonal(
-          this.email,
-          { to: recipient.email, subject: message.subject, html: html },
-          { type: 'event-promoted', userId: recipient.id },
-          this.config,
-        );
-        accepted = true;
-        await this.repository.markSent(key, claim.claimToken, now());
-      } catch {
-        this.logger.warn(
-          `Promotion e-mail failed: promotion ${promotion.id}, user ${recipient.id}`,
-        );
-        // accepted but not recorded: keep the claim, a retry could send it twice
-        if (!accepted) {
-          isUnfinished = true;
-          await this.repository.release(key, claim.claimToken);
-        }
-      }
+      if (outcome === null) return 'stopping';
+      if (outcome === 'retry') isUnfinished = true;
     }
     if (!isUnfinished) await this.repository.markEmailed(promotion.id, now());
+  }
+
+  /** Claim, send and note it: one step, never cut in half by a deploy. */
+  private async sendTo(
+    promotion: DuePromotion,
+    recipient: { id: string; email: string },
+    message: { subject: string; html: string },
+    now: () => Date,
+  ): Promise<'settled' | 'retry'> {
+    const key = promotionEmailKey(promotion.id, recipient.id);
+    const at = now();
+    const claim = await this.repository.claimEmail(
+      {
+        promotionId: promotion.id,
+        eventId: promotion.eventId,
+        userId: recipient.id,
+      },
+      at,
+      (last) => promotionEmailDecision(last, true, at) === 'send',
+    );
+    if (claim.kind === 'limited') return 'settled';
+    if (claim.kind === 'busy') return 'retry';
+    let accepted = false;
+    try {
+      await sendPersonal(
+        this.email,
+        { to: recipient.email, subject: message.subject, html: message.html },
+        { type: 'event-promoted', userId: recipient.id },
+        this.config,
+      );
+      accepted = true;
+      await this.repository.markSent(key, claim.claimToken, now());
+    } catch {
+      this.logger.warn(
+        `Promotion e-mail failed: promotion ${promotion.id}, user ${recipient.id}`,
+      );
+      // accepted but not recorded: keep the claim, a retry could send it twice
+      if (!accepted) {
+        await this.repository.release(key, claim.claimToken);
+        return 'retry';
+      }
+    }
+    return 'settled';
   }
 }

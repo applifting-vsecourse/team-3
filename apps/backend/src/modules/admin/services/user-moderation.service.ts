@@ -1,6 +1,7 @@
 import type { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { blockedEmail } from '@/modules/admin/domain/blocked-email';
 import {
   moderationReason,
@@ -42,7 +43,11 @@ const REASON_MESSAGES: Record<ReasonRefusal, string> = {
 };
 
 const answer = (decision: UserModerationDecision | null): void => {
-  if (!decision) throw new NotFoundException('Uživatel neexistuje.');
+  if (!decision)
+    throw new NotFoundException({
+      code: 'USER_NOT_FOUND',
+      message: 'Uživatel neexistuje.',
+    });
   if (!decision.ok) {
     throw new ConflictException({
       code: decision.refusal,
@@ -66,6 +71,7 @@ export class UserModerationService {
     private readonly notifications: NotificationService,
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
+    private readonly background: BackgroundWork,
   ) {}
 
   /** „Co se stane“ of the block dialog (#71, Figma S-02b). */
@@ -74,7 +80,11 @@ export class UserModerationService {
     now: Date = new Date(),
   ): Promise<Omit<BlockPreview, 'email'>> {
     const preview = await this.repository.blockPreview(userId, now);
-    if (!preview) throw new NotFoundException('Uživatel neexistuje.');
+    if (!preview)
+      throw new NotFoundException({
+        code: 'USER_NOT_FOUND',
+        message: 'Uživatel neexistuje.',
+      });
     // the address is only for the blocked user's e-mail, not for the answer
     return {
       name: preview.name,
@@ -121,7 +131,9 @@ export class UserModerationService {
       this.notifications.notify({ type: 'event-hidden-participants', eventId });
     }
     if (preview) {
-      await this.tellBlocked(preview, { ...request, reason: checked.reason });
+      this.background.run(() =>
+        this.tellBlocked(preview, { ...request, reason: checked.reason }),
+      );
     }
   }
 
@@ -154,7 +166,7 @@ export class UserModerationService {
       await this.email.sendEmail(preview.email, message.subject, html);
     } catch (error) {
       this.logger.warn(
-        `E-mail o blokaci se nepodařilo odeslat: ${error instanceof Error ? error.message : String(error)}`,
+        `E-mail o blokaci se nepodařilo odeslat: ${error instanceof Error ? error.name : 'unknown error'}`,
       );
     }
   }

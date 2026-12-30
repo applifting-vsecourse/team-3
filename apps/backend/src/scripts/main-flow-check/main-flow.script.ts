@@ -3,8 +3,10 @@
  * would go through it: sign-up → e-mail verification → an event with
  * approval → a request → approval → a full event → cancellation. On the way
  * it checks what tests over a mocked Prisma cannot (BE-4, #594): two people
- * racing for the last place, two admins leaving a group at once, and a
- * stranger refused with 403. It boots the whole app the way main.ts does
+ * racing for the last place, two admins leaving a group at once, a stranger
+ * refused with 403, an admin deleting the account while the other leaves,
+ * a group restored while its organizer is unblocked, and two toppings at once with one left
+ * (#763). It boots the whole app the way main.ts does
  * (`configureApp`), on a random port, and talks to it over HTTP with each
  * user's own cookies.
  *
@@ -17,8 +19,8 @@
  *   DATABASE_URL=<throwaway db> pnpm backend migrate
  *   DATABASE_URL=<throwaway db> pnpm backend check:main-flow
  *
- * Don't point it at a database you care about: each run adds three users, a
- * cancelled event, a few full events and groups from the races, and it adds
+ * Don't point it at a database you care about: each run adds users (one of
+ * them a superadmin), a cancelled event, a few full events and groups from the races, and it adds
  * a one-activity catalog („Test toku“, slug `flow-check`). It exits with 1
  * when any step fails.
  */
@@ -26,6 +28,7 @@ import { AddressInfo } from 'node:net';
 import { AppModule } from '@/app.module';
 import { configureApp } from '@/core/configure-app';
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { PRICES } from '@/modules/premium/domain/plan';
 import { SIGN_UP_CONSENT } from '@/shared/auth/domain/consent';
 import { signUpNames } from '@/shared/auth/domain/name-policy';
 import { Config } from '@/shared/config/config.service';
@@ -479,7 +482,17 @@ const main = async (): Promise<void> => {
     // guards over HTTP. A race is caught only when the two requests really meet, so each one
     // runs a few times: without the lock a round may still pass by luck, with it a round never
     // fails.
+    // the organizer creates 17 events and groups in a run, the limit is 20 an hour: a fourth
+    // round would need another user
     const RACE_ROUNDS = 3;
+    /** How many transactions wait for a row lock on a group right now. */
+    const waitingForGroup = async (): Promise<number> => {
+      const [row] = await prisma.$queryRaw<{ count: number }[]>`
+        SELECT count(*)::int AS count FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'
+          AND query LIKE '%FROM "group" WHERE%FOR UPDATE%'`;
+      return row?.count ?? 0;
+    };
     const statusesOf = (results: { status: number }[]): string =>
       results
         .map(({ status }) => status)
@@ -624,6 +637,245 @@ const main = async (): Promise<void> => {
           throw new StepFailed(
             `a refused stranger changed the event: ${JSON.stringify(field(detail.json, 'status'))}`,
           );
+        }
+      },
+    );
+
+    await step(
+      'an admin deletes the account while the other admin leaves: the group is never left without one',
+      async () => {
+        for (let round = 1; round <= RACE_ROUNDS; round++) {
+          const leaver = user(`leaver${round}`);
+          await signUpAndVerify(
+            leaver,
+            'Lenka Odcházející',
+            config.frontendUrl,
+          );
+          const created = await organizer.request('POST', '/api/groups', {
+            name: `Souběh smazání ${round} ${run}`,
+            activityId: activity.id,
+            localityId: locality.id,
+            type: 'public',
+          });
+          expectStatus('create group', created, 201);
+          const groupId = String(field(created.json, 'id') ?? '');
+          expectStatus(
+            'join group',
+            await leaver.request('POST', `/api/groups/${groupId}/join`, {}),
+            200,
+          );
+          // a second admin as in the race above: the API itself never makes one
+          await prisma.groupMember.updateMany({
+            where: { groupId, user: { email: leaver.email } },
+            data: { role: 'admin' },
+          });
+          // deleting checks the password first, so left alone the two never meet: the group is
+          // held until both wait for its lock
+          const { waiting, requests } = await prisma.$transaction(
+            async (tx) => {
+              await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${groupId} FOR UPDATE`;
+              const requests = [
+                leaver.request('DELETE', '/api/me', { password: PASSWORD }),
+                organizer.request('POST', `/api/groups/${groupId}/leave`),
+              ];
+              let waiting = 0;
+              for (let attempt = 0; attempt < 60 && waiting < 2; attempt++) {
+                await new Promise((resolve) => setTimeout(resolve, 50));
+                waiting = await waitingForGroup();
+              }
+              return { waiting, requests };
+            },
+            { timeout: 10_000 },
+          );
+          const [deleted, left] = await Promise.all(requests);
+          if (waiting !== 2) {
+            throw new StepFailed(
+              `round ${round}: both must wait for the group's lock, ${waiting} did`,
+            );
+          }
+          expectStatus(`round ${round}: delete account`, deleted, 204);
+          if (left.status !== 204 && left.status !== 409) {
+            throw new StepFailed(
+              `round ${round}: leaving answered ${left.status} ${JSON.stringify(left.json)}`,
+            );
+          }
+          const group = await prisma.group.findUniqueOrThrow({
+            where: { id: groupId },
+            select: {
+              status: true,
+              _count: {
+                select: {
+                  members: { where: { role: 'admin', status: 'active' } },
+                },
+              },
+            },
+          });
+          if (group.status === 'active' && group._count.members === 0) {
+            throw new StepFailed(
+              `round ${round}: the group is active without an admin (leave ${left.status})`,
+            );
+          }
+        }
+      },
+    );
+
+    await step(
+      'a group is restored while the organizer of its event is unblocked: the event is public again',
+      async () => {
+        const superadmin = user('superadmin');
+        const restored = user('restored');
+        await signUpAndVerify(superadmin, 'Sára Správní', config.frontendUrl);
+        await signUpAndVerify(restored, 'Radek Vrácený', config.frontendUrl);
+        await prisma.user.update({
+          where: { email: superadmin.email },
+          data: { role: 'admin' },
+        });
+        const restoredId = await idOf(restored);
+        // all created first: a block signs the organizer out
+        const rounds: { groupId: string; eventId: string }[] = [];
+        for (let round = 1; round <= RACE_ROUNDS; round++) {
+          const group = await restored.request('POST', '/api/groups', {
+            name: `Souběh obnovení ${round} ${run}`,
+            activityId: activity.id,
+            localityId: locality.id,
+            type: 'public',
+          });
+          expectStatus('create group', group, 201);
+          const groupId = String(field(group.json, 'id') ?? '');
+          const event = await restored.request('POST', '/api/events', {
+            title: `Souběh obnovení ${round}`,
+            groupId,
+            activityId: activity.id,
+            localityId: locality.id,
+            lat: locality.lat,
+            lng: locality.lng,
+            address: 'Testovací 1',
+            startsAt: new Date(Date.now() + 5 * DAY_MS).toISOString(),
+            minParticipants: 1,
+            maxParticipants: 5,
+            approvalMode: 'open',
+          });
+          expectStatus('create event', event, 201);
+          rounds.push({
+            groupId,
+            eventId: String(field(event.json, 'id') ?? ''),
+          });
+        }
+        for (const [
+          index,
+          { groupId, eventId: hiddenId },
+        ] of rounds.entries()) {
+          const round = index + 1;
+          expectStatus(
+            'hide group',
+            await superadmin.request(
+              'POST',
+              `/api/admin/groups/${groupId}/hide`,
+              { reason: 'Test souběhu' },
+            ),
+            204,
+          );
+          expectStatus(
+            'block organizer',
+            await superadmin.request(
+              'POST',
+              `/api/admin/users/${restoredId}/block`,
+              {
+                reason: 'Test souběhu',
+                reasonKind: 'spam',
+                upcoming: 'deactivate',
+              },
+            ),
+            204,
+          );
+          const [unhidden, unblocked] = await Promise.all([
+            superadmin.request('POST', `/api/admin/groups/${groupId}/unhide`),
+            superadmin.request(
+              'POST',
+              `/api/admin/users/${restoredId}/unblock`,
+            ),
+          ]);
+          expectStatus(`round ${round}: restore group`, unhidden, 204);
+          expectStatus(`round ${round}: unblock`, unblocked, 204);
+          const event = await prisma.event.findUniqueOrThrow({
+            where: { id: hiddenId },
+            select: { status: true },
+          });
+          if (event.status !== 'published') {
+            throw new StepFailed(
+              `round ${round}: nothing holds the event any more, yet it is ${event.status}`,
+            );
+          }
+        }
+      },
+    );
+
+    await step(
+      'two toppings at once with one left: exactly one is used',
+      async () => {
+        if (!config.premiumEnabled) {
+          // CI runs it with PREMIUM_ENABLED=true; the dev .env may have it off
+          if (process.env.CI) {
+            throw new StepFailed('PREMIUM_ENABLED is off');
+          }
+          console.log('skip toppings: PREMIUM_ENABLED is off');
+          return;
+        }
+        const organizerId = await idOf(organizer);
+        for (let round = 1; round <= RACE_ROUNDS; round++) {
+          const events: string[] = [];
+          for (const n of [1, 2]) {
+            const created = await organizer.request('POST', '/api/events', {
+              title: `Souběh o topování ${round}.${n}`,
+              activityId: activity.id,
+              localityId: locality.id,
+              lat: locality.lat,
+              lng: locality.lng,
+              address: 'Testovací 1',
+              startsAt: new Date(Date.now() + 5 * DAY_MS).toISOString(),
+              minParticipants: 1,
+              maxParticipants: 5,
+              approvalMode: 'open',
+            });
+            expectStatus('create event', created, 201);
+            events.push(String(field(created.json, 'id') ?? ''));
+          }
+          // one bought topping: a confirmed payment, as the test card leaves it
+          await prisma.payment.create({
+            data: {
+              userId: organizerId,
+              type: 'promotion',
+              amount: PRICES.topping,
+              status: 'confirmed',
+              confirmedAt: new Date(),
+            },
+          });
+          const tops = await Promise.all(
+            events.map((id) =>
+              organizer.request('POST', `/api/events/${id}/topping`),
+            ),
+          );
+          const refused = tops.find(({ status }) => status === 402);
+          if (
+            statusesOf(tops) !== '200,402' ||
+            !JSON.stringify(refused?.json).includes('NO_TOPPINGS')
+          ) {
+            throw new StepFailed(
+              `round ${round}: expected one 200 and one 402 NO_TOPPINGS, got ${JSON.stringify(tops.map(({ status, json }) => ({ status, json })))}`,
+            );
+          }
+          const used = await prisma.topping.count({
+            where: {
+              userId: organizerId,
+              source: 'purchased',
+              refundedAt: null,
+            },
+          });
+          if (used !== round) {
+            throw new StepFailed(
+              `round ${round}: expected ${round} bought toppings used, the database has ${used}`,
+            );
+          }
         }
       },
     );

@@ -12,10 +12,6 @@ export const REPEAT_WINDOW_MS = 24 * 60 * 60 * 1000;
 export type RepeatKey = { type: InAppType; targetId: string; actorId: string };
 
 /**
- * A request asked again after a decision on the earlier one (approved, then left, then asked
- * again) is a new request to decide, not a repeat (QA-A207): the decisions the applicant got.
- */
-/**
  * Joining after leaving (or leaving after joining) is news, not a repeat (review #694): the
  * organizer's last upozornění would otherwise say „X už na akci nejde“ while X goes.
  */
@@ -24,6 +20,10 @@ export const BROKEN_BY: Partial<Record<InAppType, InAppType[]>> = {
   participant_left: ['participant_joined'],
 };
 
+/**
+ * A request asked again after a decision on the earlier one (approved, then left, then asked
+ * again) is a new request to decide, not a repeat (QA-A207): the decisions the applicant got.
+ */
 export const DECISIONS_ON: Partial<Record<InAppType, InAppType[]>> = {
   request_received: ['request_approved', 'request_rejected'],
   group_join_request: ['group_request_approved', 'group_request_rejected'],

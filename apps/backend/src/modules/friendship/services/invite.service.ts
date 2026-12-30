@@ -89,7 +89,10 @@ export class InviteService {
         };
       }
     }
-    throw new InternalServerErrorException('Odkaz se nepodařilo vytvořit.');
+    throw new InternalServerErrorException({
+      code: 'INVITE_NOT_CREATED',
+      message: 'Odkaz se nepodařilo vytvořit.',
+    });
   }
 
   /**
@@ -304,6 +307,9 @@ export class InviteService {
       const assigned = await this.invites.findCode(userId);
       if (assigned) return assigned;
     }
-    throw new InternalServerErrorException('Odkaz se nepodařilo vytvořit.');
+    throw new InternalServerErrorException({
+      code: 'INVITE_NOT_CREATED',
+      message: 'Odkaz se nepodařilo vytvořit.',
+    });
   }
 }

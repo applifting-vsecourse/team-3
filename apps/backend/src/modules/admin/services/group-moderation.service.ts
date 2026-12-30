@@ -1,6 +1,7 @@
 import type { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import {
   moderationReason,
   ReasonRefusal,
@@ -39,7 +40,11 @@ const REASON_MESSAGES: Record<ReasonRefusal, string> = {
 };
 
 const answer = (decision: GroupModerationDecision | null): void => {
-  if (!decision) throw new NotFoundException('Skupina neexistuje.');
+  if (!decision)
+    throw new NotFoundException({
+      code: 'GROUP_NOT_FOUND',
+      message: 'Skupina neexistuje.',
+    });
   if (!decision.ok) {
     throw new ConflictException({
       code: decision.refusal,
@@ -62,6 +67,7 @@ export class GroupModerationService {
     private readonly repository: GroupModerationRepository,
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
+    private readonly background: BackgroundWork,
   ) {}
 
   async hideGroup(
@@ -85,7 +91,10 @@ export class GroupModerationService {
       decideHideGroup,
     );
     answer(result?.decision ?? null);
-    if (result?.hidden) await this.tellAdmins(result.hidden, checked.reason);
+    const hidden = result?.hidden;
+    if (hidden) {
+      this.background.run(() => this.tellAdmins(hidden, checked.reason));
+    }
   }
 
   async unhideGroup(
@@ -117,7 +126,7 @@ export class GroupModerationService {
         await this.email.sendEmail(address, message.subject, html);
       } catch (error) {
         this.logger.warn(
-          `E-mail o deaktivaci skupiny se nepodařilo odeslat: ${error instanceof Error ? error.message : String(error)}`,
+          `E-mail o deaktivaci skupiny se nepodařilo odeslat: ${error instanceof Error ? error.name : 'unknown error'}`,
         );
       }
     }
