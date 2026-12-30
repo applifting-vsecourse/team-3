@@ -154,16 +154,19 @@ export class PartnerService {
   }
 
   /**
-   * „Přidat“: a friendship request, or accepting theirs — the match. The friendship module
-   * decides, notifies and keeps the daily limit (429 FRIEND_REQUEST_DAILY_LIMIT).
+   * „Přidat“: a friendship request, or accepting theirs — the match. „Přijmout“ (`intent`) only
+   * accepts: 409 NO_REQUEST when theirs is gone meanwhile. The friendship module decides,
+   * notifies and keeps the daily limit (429 FRIEND_REQUEST_DAILY_LIMIT).
    */
   async request(
     viewerId: string,
     otherId: string,
     now: Date = new Date(),
+    intent?: 'accept',
   ): Promise<PartnerRequestResult> {
     const state = await this.friendships.request(viewerId, otherId, now, {
       source: 'deck',
+      intent,
     });
     return {
       state,

@@ -9,7 +9,10 @@ import { partnerPageSchema, type PartnerPage } from "@/features/partners/api/par
 import { PartnerDeck } from "@/features/partners/components/PartnerDeck/PartnerDeck"
 
 const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn() } }))
-vi.mock("@/lib/api-client", () => ({ api }))
+vi.mock("@/lib/api-client", () => ({
+  api,
+  apiErrorCode: (error: unknown) => (error as { code?: string }).code,
+}))
 vi.mock("@/config/env", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   isPremiumEnabled: true,
@@ -117,9 +120,11 @@ describe("Najdi parťáka: Přidat over the free limit offers Plus (#354)", () =
   it("additions left, or their request waiting for me: no offer", async () => {
     const onPlusOffer = await show({}, true)
 
-    await userEvent.click(screen.getByRole("button", { name: "Přidat" }))
+    await userEvent.click(screen.getByRole("button", { name: "Přijmout" }))
 
-    expect(api.post).toHaveBeenCalledWith("partners/tomas/request")
+    expect(api.post).toHaveBeenCalledWith("partners/tomas/request", {
+      searchParams: { intent: "accept" },
+    })
     expect(onPlusOffer).not.toHaveBeenCalled()
   })
 })

@@ -19,7 +19,7 @@ type Options = {
 }
 
 /**
- * „Přidat“: sent at once, a failure brings the card back with a toast. A request to someone who
+ * „Přidat“: sent at once, a failure brings the card back with a toast. Accepting someone who
  * asked first is a match. `left`: the requests left today, as the last answer said it.
  */
 export function useDeckRequest({ dispatch, say, firstPage, pageLeft, ...options }: Options) {
@@ -30,7 +30,7 @@ export function useDeckRequest({ dispatch, say, firstPage, pageLeft, ...options 
   const left = answered && answered.after === firstPage ? answered.left : pageLeft
 
   const send = (partner: Partner, after: Partner | undefined) =>
-    request.mutate(partner.id, {
+    request.mutate(partner, {
       onSuccess: (result) => {
         setAnswered({ left: result.limit.left, after: firstPage })
         if (result.state !== "friends") {
@@ -49,7 +49,13 @@ export function useDeckRequest({ dispatch, say, firstPage, pageLeft, ...options 
           return
         }
         if (refusal === "done") {
-          say(announce("request", partner, after))
+          say(announce(partner.hasRequestedMe ? "match" : "request", partner, after))
+          return
+        }
+        if (refusal === "withdrawn") {
+          // the card comes back as anyone else's: adding them now would be my own request
+          dispatch({ type: "failed", partner: { ...partner, hasRequestedMe: false } })
+          toast.error(error.message)
           return
         }
         dispatch({ type: "failed", partner })

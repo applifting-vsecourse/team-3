@@ -110,6 +110,9 @@ export function requestsLeftLabel(left: number): string | undefined {
   return left > 0 && left <= REQUESTS_LEFT_SHOWN ? `Dnes ještě ${left} přidání.` : undefined
 }
 
+/** Under „Přijmout“: only new requests count into the day's limit. */
+export const ACCEPTING_IS_FREE = "Přijetí žádosti se do přidání nepočítá."
+
 /** Under the buttons at zero (#473): true about when, no countdown, no false urgency. */
 export const DAILY_LIMIT_REACHED =
   "Na dnešek máš přidáno dost. Další lidi můžeš přidat zítra od 0:00."

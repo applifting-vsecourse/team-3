@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { requestRefusal, skipRefusal, statusOf } from "@/features/partners/lib/partnerRefusal"
+
+vi.mock("@/lib/api-client", () => ({
+  apiErrorCode: (error: unknown) => (error as { code?: string }).code,
+}))
 
 const refused = (status: number) => ({ response: { status } })
 
@@ -20,6 +24,10 @@ describe("requestRefusal", () => {
     [500, "retry"],
   ] as const)("%i: %s", (status, refusal) => {
     expect(requestRefusal(refused(status))).toBe(refusal)
+  })
+
+  it("409 NO_REQUEST: the request to accept was withdrawn, not done", () => {
+    expect(requestRefusal({ ...refused(409), code: "NO_REQUEST" })).toBe("withdrawn")
   })
 
   it("a network failure is tried again", () => {

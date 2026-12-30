@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 import type { Partner } from "@/features/partners/api/partnersSchemas"
 import { cardPhotoSlug, distanceLabel } from "@/features/partners/lib/partnerDeck"
 
-/** The top of a deck's card: the photo, and over it the name and how far they are. */
+/** A deck card's photo (its left side on a wide screen), over it the name and how far they are. */
 export function PartnerCardPhoto({
   partner,
   nameId,
@@ -23,7 +23,7 @@ export function PartnerCardPhoto({
   const portraitKey = partner.photoKey !== failedKey ? partner.photoKey : null
   const photo = photoOf({ activity: { slug: cardPhotoSlug(partner) }, imageKey: portraitKey })
   return (
-    <div className="relative isolate flex aspect-[4/3] flex-col justify-end gap-1 bg-hero p-5 text-on-hero">
+    <div className="relative isolate flex h-75 flex-col justify-end gap-1 bg-hero p-5 text-on-hero lg:col-start-1 lg:row-span-full lg:h-auto lg:p-6">
       {photo ? (
         <img
           src={photo.src}
@@ -52,7 +52,7 @@ export function PartnerCardPhoto({
         <PersonAvatar
           name={partner.nickname}
           // PersonAvatar is size="lg": only a data-[size=lg] size wins over its 40 px
-          className="absolute right-5 bottom-5 data-[size=lg]:size-12"
+          className="absolute right-5 bottom-5 data-[size=lg]:size-12 lg:right-6 lg:bottom-6"
         />
       )}
       {partner.hasRequestedMe ? (

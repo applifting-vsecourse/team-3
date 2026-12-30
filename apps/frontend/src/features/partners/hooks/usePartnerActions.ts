@@ -4,20 +4,26 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { api } from "@/lib/api-client"
 
 import { partnersKeys } from "@/features/partners/api/partnersQueryOptions"
-import { partnerRequestSchema } from "@/features/partners/api/partnersSchemas"
+import { partnerRequestSchema, type Partner } from "@/features/partners/api/partnersSchemas"
 
 const partnerPath = (userId: string, action: "request" | "skip") =>
   `partners/${encodeURIComponent(userId)}/${action}`
 
 /**
- * „Přidat“: a friendship request, or accepting theirs — the match (#84). The deck doesn't wait
+ * „Přidat“: a friendship request; „Přijmout“ only accepts theirs — the match — and
+ * never sends one when theirs is gone meanwhile. The deck doesn't wait
  * for the answer; a failure brings the card back. `onSettled` lets the route refresh what the
  * friends feature shows: a feature doesn't reach into another one.
  */
 export function usePartnerRequest(onSettled?: () => Promise<unknown>) {
   return useMutation({
-    mutationFn: async (userId: string) =>
-      partnerRequestSchema.parse(await api.post(partnerPath(userId, "request")).json()),
+    mutationFn: async ({ id, hasRequestedMe }: Pick<Partner, "id" | "hasRequestedMe">) => {
+      const path = partnerPath(id, "request")
+      const response = hasRequestedMe
+        ? api.post(path, { searchParams: { intent: "accept" } })
+        : api.post(path)
+      return partnerRequestSchema.parse(await response.json())
+    },
     onSettled: () => onSettled?.(),
   })
 }

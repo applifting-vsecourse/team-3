@@ -1,3 +1,4 @@
+import { RequestFriendshipQueryDto } from '@/modules/friendship/controllers/dto/friendship.dto';
 import { DEFAULT_PARTNER_RADIUS_KM } from '@/modules/partner/domain/partner-suggestions';
 import { PartnerService } from '@/modules/partner/services/partner.service';
 import { User } from '@/shared/auth/decorators/user.decorator';
@@ -141,7 +142,8 @@ export class PartnersController {
   })
   @ApiResponse({
     status: 409,
-    description: 'ALREADY_FRIENDS, ALREADY_REQUESTED',
+    description:
+      'ALREADY_FRIENDS, ALREADY_REQUESTED; NO_REQUEST with intent=accept when no request waits for me',
   })
   @ApiResponse({
     status: 429,
@@ -150,9 +152,10 @@ export class PartnersController {
   })
   request(
     @Param('userId') userId: string,
+    @Query() { intent }: RequestFriendshipQueryDto,
     @User() user: Identity,
   ): Promise<PartnerRequestResponseDto> {
-    return this.partners.request(user.id, userId);
+    return this.partners.request(user.id, userId, new Date(), intent);
   }
 
   @Post(':userId/skip')

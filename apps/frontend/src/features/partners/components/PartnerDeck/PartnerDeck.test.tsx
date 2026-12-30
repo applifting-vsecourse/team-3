@@ -12,7 +12,10 @@ const { api, toast } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn(), delete: vi.fn(), patch: vi.fn() },
   toast: { error: vi.fn(), success: vi.fn() },
 }))
-vi.mock("@/lib/api-client", () => ({ api }))
+vi.mock("@/lib/api-client", () => ({
+  api,
+  apiErrorCode: (error: unknown) => (error as { code?: string }).code,
+}))
 vi.mock("sonner", () => ({ toast }))
 
 const partner = (id: string, name: string, changes: Partial<Partner> = {}): Partner => ({
@@ -47,8 +50,8 @@ const page = (changes: Partial<PartnerPage> = {}): PartnerPage => ({
 const asJson = (body: unknown) => ({ json: () => Promise.resolve(body) })
 const refusal = (message: string) => ({ json: () => Promise.reject(new Error(message)) })
 // as ky's HTTPError: the request itself rejects, and so does reading its body
-const refused = (status: number, message: string) => {
-  const error = Object.assign(new Error(message), { response: { status } })
+const refused = (status: number, message: string, code?: string) => {
+  const error = Object.assign(new Error(message), { response: { status }, code })
   const answer = Promise.reject(error)
   answer.catch(() => undefined)
   return Object.assign(answer, { json: () => answer })
@@ -133,18 +136,18 @@ describe("Najdi parťáka: the deck (#84)", () => {
   it("Vrátit brings back the last skip and forgets it on the server", async () => {
     const user = userEvent.setup()
     await show()
-    const undo = screen.getByRole("button", { name: "Vrátit poslední přeskočení" })
-    expect(undo).toHaveAttribute("aria-disabled", "true")
+    // nothing to bring back yet, so no button
+    expect(screen.queryByRole("button", { name: "Vrátit předchozí" })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Teď ne" }))
     await waitFor(() => expect(topName()).toHaveTextContent("Petra Malá"))
-    await user.click(undo)
+    await user.click(screen.getByRole("button", { name: "Vrátit předchozí" }))
 
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith("partners/tomas/skip"))
     expect(topName()).toHaveTextContent("Tomáš Novák")
-    expect(undo).toHaveAttribute("aria-disabled", "true")
-    // the focus stays on the button, so the arrow keys keep working
-    expect(undo).toHaveFocus()
+    expect(screen.queryByRole("button", { name: "Vrátit předchozí" })).not.toBeInTheDocument()
+    // the button is gone, the focus isn't: the arrow keys keep working
+    expect(screen.getByRole("button", { name: "Teď ne" })).toHaveFocus()
     expect(status()).toHaveTextContent("Vráceno: Tomáš Novák.")
   })
 
@@ -203,7 +206,7 @@ describe("Najdi parťáka: the deck (#84)", () => {
     )
 
     await user.click(screen.getByRole("button", { name: "Teď ne" }))
-    await user.click(screen.getByRole("button", { name: "Vrátit poslední přeskočení" }))
+    await user.click(screen.getByRole("button", { name: "Vrátit předchozí" }))
     expect(api.delete).not.toHaveBeenCalled()
 
     answerSkip()
@@ -261,13 +264,18 @@ describe("Najdi parťáka: the deck (#84)", () => {
     expect(api.post).toHaveBeenCalledTimes(1)
   })
 
-  it("their request waiting for me: Přidat is the match, with the way to a common event", async () => {
+  it("their request waiting for me: Přijmout is the match, with the way to a common event", async () => {
     const user = userEvent.setup()
     await show(page({ items: [partner("eva", "Eva Horáková", { hasRequestedMe: true })] }))
     api.post.mockReturnValue(asJson({ state: "friends", limit: limit(20) }))
 
     expect(screen.getByText("Posílá ti žádost")).toBeInTheDocument()
-    await user.click(screen.getByRole("button", { name: "Přidat" }))
+    expect(screen.getByText("Přijetí žádosti se do přidání nepočítá.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Přidat" })).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Přijmout" }))
+    expect(api.post).toHaveBeenCalledWith("partners/eva/request", {
+      searchParams: { intent: "accept" },
+    })
 
     const dialog = await screen.findByRole("dialog", { name: "Je to shoda!" })
     expect(dialog).toHaveTextContent(
@@ -289,6 +297,22 @@ describe("Najdi parťáka: the deck (#84)", () => {
         screen.getByRole("heading", { name: "V okolí 10 km teď nikdo další není." }),
       ).toHaveFocus(),
     )
+  })
+
+  it("Přijmout on a request withdrawn meanwhile sends none of mine: the card stays, now with Přidat", async () => {
+    const user = userEvent.setup()
+    await show(page({ items: [partner("eva", "Eva Horáková", { hasRequestedMe: true }), PETRA] }))
+    api.post.mockReturnValue(refused(409, "Žádná žádost o přátelství tu nečeká.", "NO_REQUEST"))
+
+    await user.click(screen.getByRole("button", { name: "Přijmout" }))
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith("Žádná žádost o přátelství tu nečeká."),
+    )
+    expect(api.post).toHaveBeenCalledTimes(1)
+    expect(topName()).toHaveTextContent("Eva Horáková")
+    expect(screen.queryByText("Posílá ti žádost")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Přidat" })).toBeInTheDocument()
   })
 
   it("a failure brings the card back with the API's message", async () => {
@@ -375,12 +399,16 @@ describe("Najdi parťáka: the deck (#84)", () => {
     )
     api.post.mockReturnValue(asJson({ state: "friends", limit: limit(0) }))
 
-    const add = screen.getByRole("button", { name: "Přidat" })
+    const add = screen.getByRole("button", { name: "Přijmout" })
     expect(add).toHaveAttribute("aria-disabled", "false")
     expect(add).not.toHaveAccessibleDescription()
     await user.click(add)
 
-    await waitFor(() => expect(api.post).toHaveBeenCalledWith("partners/eva/request"))
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith("partners/eva/request", {
+        searchParams: { intent: "accept" },
+      }),
+    )
   })
 
   it("loads the next page before the cards run out", async () => {
@@ -489,10 +517,8 @@ describe("Najdi parťáka: the deck (#84)", () => {
     await screen.findByRole("heading", { name: "V okolí 10 km teď nikdo další není." })
     expect(screen.getByRole("button", { name: "Teď ne" })).toHaveAttribute("aria-disabled", "true")
     expect(screen.getByRole("button", { name: "Přidat" })).toHaveAttribute("aria-disabled", "true")
-    const undo = screen.getByRole("button", { name: "Vrátit poslední přeskočení" })
-    expect(undo).toHaveAttribute("aria-disabled", "false")
 
-    await user.click(undo)
+    await user.click(screen.getByRole("button", { name: "Vrátit předchozí" }))
 
     expect(await screen.findByRole("article", { name: "Tomáš Novák" })).toBeInTheDocument()
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith("partners/tomas/skip"))
@@ -507,10 +533,7 @@ describe("Najdi parťáka: the deck (#84)", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Přeskočení se nepovedlo."))
     expect(topName()).toHaveTextContent("Tomáš Novák")
-    expect(screen.getByRole("button", { name: "Vrátit poslední přeskočení" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    )
+    expect(screen.queryByRole("button", { name: "Vrátit předchozí" })).not.toBeInTheDocument()
     expect(api.delete).not.toHaveBeenCalled()
   })
 

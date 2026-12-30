@@ -24,6 +24,12 @@ describe("the swipe's numbers (#84)", () => {
     expect(dragProgress(500, WIDTH)).toBe(1)
   })
 
+  it("a card on its side is wider, the way to a commit isn't longer", () => {
+    expect(dragProgress(120, 880)).toBe(1)
+    expect(releaseDirection(130, 0, 880)).toBe("request")
+    expect(releaseDirection(110, 0, 880)).toBeUndefined()
+  })
+
   it("starts a drag only past 8 px, and leaves a vertical move to the page's scroll", () => {
     expect(dragIntent(5, 3)).toBeUndefined()
     expect(dragIntent(12, 4)).toBe("drag")

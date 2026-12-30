@@ -52,10 +52,11 @@ export function PartnersPage({
     <>
       <Seo title="Najdi parťáka" />
       <PageBand
+        // in the navigation, so a top-level page without a way back
+        variant="section"
         // no highlighted keyword: its dark text is for light sections, on the band it vanishes
         title="Najdi parťáka"
         description="Lidi z okolí, které baví to co tebe."
-        back={{ to: ROUTES.profile, fallbackLabel: "Můj profil", label: "Můj profil" }}
       />
       <div className={cn(PAGE_WITH_NAV, "gap-6")}>
         <div className="flex flex-wrap items-center gap-3">

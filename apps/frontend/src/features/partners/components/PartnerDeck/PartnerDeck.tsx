@@ -1,5 +1,7 @@
 import { useId, useRef, type ReactNode } from "react"
 
+import { cn } from "@/lib/utils"
+
 import type { Partner, PartnerRadius } from "@/features/partners/api/partnersSchemas"
 import { DeckBody } from "@/features/partners/components/PartnerDeck/DeckBody"
 import { DeckCards } from "@/features/partners/components/PartnerDeck/DeckCards"
@@ -9,6 +11,7 @@ import { PartnersHidden, PartnersSetup } from "@/features/partners/components/Pa
 import { useDeckKeys } from "@/features/partners/hooks/useDeckKeys"
 import { useShowMe } from "@/features/partners/hooks/usePartnerActions"
 import { usePartnerDeck } from "@/features/partners/hooks/usePartnerDeck"
+import { DECK_GRID } from "@/features/partners/lib/deckLayout"
 import type { Stamps } from "@/features/partners/lib/deckMotion"
 
 import "@/features/partners/components/partners-motion.css"
@@ -32,7 +35,7 @@ type PartnerDeckProps = {
 }
 
 /**
- * The deck of Najdi parťáka. The buttons „Teď ne“ · „Vrátit“ · „Přidat“ are the main controls;
+ * The deck of Najdi parťáka. The buttons „Teď ne“ and „Přidat“ are the main controls;
  * the swipe and the arrow keys are shortcuts doing the same (WCAG 2.5.1, 2.5.7, 2.1.1). Each
  * action is sent at once and the card flies off without waiting; a failure brings it back with a
  * toast. Focus stays on the button pressed and a live region says what happened and who is next
@@ -77,7 +80,11 @@ export function PartnerDeck(props: PartnerDeckProps) {
       aria-labelledby={headingId}
       ref={attachKeys}
       aria-roledescription="balíček karet"
-      className="flex w-full max-w-100 flex-col gap-4"
+      className={cn(
+        "flex w-full max-w-100 flex-col gap-4",
+        // the empty deck and the error are a sentence, not a card on its side
+        (deck.status === "cards" || deck.status === "loading") && DECK_GRID,
+      )}
     >
       <h2
         id={headingId}
@@ -109,10 +116,11 @@ export function PartnerDeck(props: PartnerDeckProps) {
           onLeft={deck.clearLeaving}
         />
       </DeckBody>
-      {/* the row stays while loading and after the last card: „Vrátit“ can still bring one back */}
+      {/* the row stays while loading and after the last card: „Vrátit předchozí“ can still bring one back */}
       {deck.status === "failed" ? null : (
         <DeckControls
           hasCard={Boolean(current)}
+          isAccepting={current?.hasRequestedMe === true}
           canRequest={deck.canRequest}
           canOfferPlus={deck.canOfferPlus}
           canUndo={Boolean(deck.state.undoable)}
