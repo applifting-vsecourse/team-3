@@ -131,6 +131,21 @@ describe("PartnerCard: the reasons", () => {
       "a další 2",
     )
   })
+
+  it("more than five in common: the number stands with them, not among the others", async () => {
+    const article = await card({
+      sharedInterests: Array.from({ length: 7 }, (_, index) => ({
+        id: `s${index}`,
+        name: `Společný ${index}`,
+        slug: "volejbal",
+      })),
+    })
+
+    expect(within(article).getByRole("list", { name: "Oba vás baví" })).toHaveTextContent(
+      "a další 2",
+    )
+    expect(within(article).queryByText("Další zájmy")).not.toBeInTheDocument()
+  })
 })
 
 describe("PartnerCard: profile photo", () => {

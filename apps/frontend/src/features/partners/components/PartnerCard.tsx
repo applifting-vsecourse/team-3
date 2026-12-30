@@ -25,11 +25,10 @@ export function PartnerCard({
   /** The cards under the top one are only a picture of the deck: no link to reach. */
   isInteractive?: boolean
 }) {
-  // „Oba vás baví“ first, all of them up to five; the quiet rest after, then „+2“
+  // „Oba vás baví“ first, up to five; the quiet rest after. Each group counts its own „+2“.
   const shared = partner.sharedInterests.slice(0, CHIPS_SHOWN)
   const others = partner.otherInterests.slice(0, Math.max(0, CHIPS_SHOWN - shared.length))
-  const hidden =
-    partner.sharedInterests.length + partner.otherInterests.length - shared.length - others.length
+  const hiddenOthers = partner.otherInterests.length - others.length
   return (
     <article
       aria-labelledby={nameId}
@@ -49,6 +48,7 @@ export function PartnerCard({
           title="Oba vás baví"
           interests={shared}
           isShared
+          hiddenCount={partner.sharedInterests.length - shared.length}
         />
         {/* only how many, never which events */}
         {partner.sharedEventsCount > 0 ? (
@@ -70,11 +70,11 @@ export function PartnerCard({
             {mutualFriendsLabel(partner.mutualFriendsCount)}
           </p>
         ) : null}
-        {others.length > 0 || hidden > 0 ? (
+        {partner.otherInterests.length > 0 ? (
           <PartnerCardInterests
             title="Další zájmy"
             interests={others}
-            hiddenCount={hidden}
+            hiddenCount={hiddenOthers}
           />
         ) : null}
       </div>

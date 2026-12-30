@@ -5,7 +5,7 @@ import type { Partner } from "@/features/partners/api/partnersSchemas"
 import { usePartnerRequest } from "@/features/partners/hooks/usePartnerActions"
 import { buzz } from "@/features/partners/lib/deckMotion"
 import { announce, type DeckAction } from "@/features/partners/lib/partnerDeck"
-import { GONE_MESSAGE, requestRefusal } from "@/features/partners/lib/partnerRefusal"
+import { GONE_MESSAGE, requestRefusal, WITHDRAWN_MESSAGE } from "@/features/partners/lib/partnerRefusal"
 
 type Options = {
   dispatch: Dispatch<DeckAction>
@@ -55,7 +55,7 @@ export function useDeckRequest({ dispatch, say, firstPage, pageLeft, ...options 
         if (refusal === "withdrawn") {
           // the card comes back as anyone else's: adding them now would be my own request
           dispatch({ type: "failed", partner: { ...partner, hasRequestedMe: false } })
-          toast.error(error.message)
+          toast.error(WITHDRAWN_MESSAGE)
           return
         }
         dispatch({ type: "failed", partner })

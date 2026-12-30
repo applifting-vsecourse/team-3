@@ -61,6 +61,8 @@ export function PartnerDeck(props: PartnerDeckProps) {
   })
   const attachKeys = useDeckKeys(deck.onKeyDown)
   const { firstPage, current } = deck
+  // the empty deck and the error are a sentence, not a card on its side
+  const isOnGrid = deck.status === "cards" || deck.status === "loading"
 
   if (firstPage && firstPage.missing.length > 0) {
     return <PartnersSetup missing={firstPage.missing} />
@@ -80,10 +82,10 @@ export function PartnerDeck(props: PartnerDeckProps) {
       aria-labelledby={headingId}
       ref={attachKeys}
       aria-roledescription="balíček karet"
+      data-grid={isOnGrid || undefined}
       className={cn(
         "flex w-full max-w-100 flex-col gap-4",
-        // the empty deck and the error are a sentence, not a card on its side
-        (deck.status === "cards" || deck.status === "loading") && DECK_GRID,
+        isOnGrid && DECK_GRID,
       )}
     >
       <h2

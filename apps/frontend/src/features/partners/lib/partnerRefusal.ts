@@ -1,6 +1,8 @@
 import { apiErrorCode } from "@/lib/api-client"
 
 export const GONE_MESSAGE = "Profil už není dostupný."
+/** The request was taken back meanwhile; the card is back with „Přidat“. */
+export const WITHDRAWN_MESSAGE = "Žádost už mezitím neplatí. Můžeš poslat svoji."
 
 /** The HTTP status of the API's refusal (ky's HTTPError); undefined for a network failure. */
 export const statusOf = (error: unknown): number | undefined =>

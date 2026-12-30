@@ -29,7 +29,7 @@ export function UndoButton({
       type="button"
       ref={attach}
       variant="ghost"
-      className="ml-auto min-h-11"
+      className="ml-auto min-h-11 shrink-0"
       onClick={onUndo}
     >
       <Undo2 aria-hidden /> Vrátit předchozí

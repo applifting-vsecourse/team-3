@@ -46,7 +46,7 @@ export function DeckControls({ skipButtonRef, requestButtonRef, ...props }: Deck
   return (
     <div
       data-toast-clear
-      className="flex flex-col gap-2 bg-background max-md:sticky max-md:bottom-16 max-md:py-3 lg:z-30 lg:col-start-2 lg:row-start-2 lg:bg-transparent lg:px-8 lg:pb-8"
+      className="flex flex-col gap-2 bg-background max-md:sticky max-md:bottom-16 max-md:py-3 lg:z-30 lg:col-start-2 lg:row-start-2 lg:bg-transparent lg:in-data-[grid]:px-8 lg:in-data-[grid]:pb-8"
     >
       <div className="grid grid-cols-2 gap-3">
         <Button
@@ -71,18 +71,19 @@ export function DeckControls({ skipButtonRef, requestButtonRef, ...props }: Deck
           <UserPlus aria-hidden /> {props.isAccepting ? "Přijmout" : "Přidat"}
         </Button>
       </div>
-      {/* the row keeps its height without „Vrátit předchozí“: the buttons must not move under the
-          pointer after the first „Teď ne“ */}
-      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
-        {isAtLimit ? (
-          <DailyLimitReached
-            id={props.limitId}
-            plan={props.limit?.plan ?? "free"}
-            perDay={props.limit?.perDay}
-            upsell={props.plusUpsell}
-          />
-        ) : note ? (
-          <p className="text-caption text-muted-foreground">{note}</p>
+      {isAtLimit ? (
+        <DailyLimitReached
+          id={props.limitId}
+          plan={props.limit?.plan ?? "free"}
+          perDay={props.limit?.perDay}
+          upsell={props.plusUpsell}
+        />
+      ) : null}
+      {/* one row of a fixed height, with „Vrátit předchozí“ or without: the buttons must not move
+          under the pointer after the first „Teď ne“ */}
+      <div className="flex min-h-11 items-center gap-3">
+        {note && !isAtLimit ? (
+          <p className="min-w-0 flex-1 text-caption text-muted-foreground">{note}</p>
         ) : null}
         {props.canUndo ? (
           <UndoButton

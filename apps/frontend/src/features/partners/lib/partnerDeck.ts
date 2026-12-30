@@ -128,11 +128,13 @@ export const isPlusOffered = (plan: "free" | "plus", isPremiumEnabled: boolean) 
 /** Only with the paid plan on (#473, B-071). */
 export const PLUS_LIMIT_HINT = "S tarifem Plus jich přidáš až 50 denně."
 
-/** Who comes next, for the live region: name, distance, events together, what we share, mutual friends. */
+/** Who comes next, for the live region: name, whether they asked first, distance, common ground. */
 const nextOne = (next: Partner | undefined) =>
   next
     ? ` Další: ${[
         next.nickname,
+        // the button already says „Přijmout“, so its reason has to be heard too
+        ...(next.hasRequestedMe ? ["posílá ti žádost"] : []),
         distanceLabel(next.distanceBandKm),
         ...(next.sharedEventsCount > 0 ? [sharedEventsLabel(next.sharedEventsCount)] : []),
         sharedInterestsLabel(next.sharedInterests.length),

@@ -307,7 +307,7 @@ describe("Najdi parťáka: the deck (#84)", () => {
     await user.click(screen.getByRole("button", { name: "Přijmout" }))
 
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith("Žádná žádost o přátelství tu nečeká."),
+      expect(toast.error).toHaveBeenCalledWith("Žádost už mezitím neplatí. Můžeš poslat svoji."),
     )
     expect(api.post).toHaveBeenCalledTimes(1)
     expect(topName()).toHaveTextContent("Eva Horáková")
@@ -387,6 +387,17 @@ describe("Najdi parťáka: the deck (#84)", () => {
     expect(screen.getByRole("button", { name: "Teď ne" })).toBeEnabled()
     await user.click(screen.getByRole("button", { name: "Teď ne" }))
     expect(topName()).toHaveTextContent("Petra Malá")
+  })
+
+  it("at the limit Vrátit still brings the last skip back", async () => {
+    const user = userEvent.setup()
+    await show(page({ limit: limit(0) }))
+
+    await user.click(screen.getByRole("button", { name: "Teď ne" }))
+    await user.click(await screen.findByRole("button", { name: "Vrátit předchozí" }))
+
+    expect(topName()).toHaveTextContent("Tomáš Novák")
+    expect(screen.getByRole("button", { name: "Přidat" })).toHaveAttribute("aria-disabled", "true")
   })
 
   it("at zero their waiting request can still be accepted: incoming requests aren't behind the limit (#473)", async () => {
