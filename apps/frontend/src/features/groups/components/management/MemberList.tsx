@@ -72,9 +72,10 @@ export function MemberList({
       </ul>
       {candidates.length > 0 ? (
         <Button
-          variant="outline"
+          variant="ghost"
           size="lg"
-          className="mt-6"
+          // the icon stands under the avatars, not indented by the button's padding
+          className="mt-6 -ml-4"
           onClick={() => setIsHandingOver(true)}
         >
           <Crown aria-hidden />
