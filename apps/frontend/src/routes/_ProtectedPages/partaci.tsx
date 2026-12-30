@@ -26,7 +26,7 @@ function PartnersRoute() {
   const navigate = Route.useNavigate()
   const { queryClient } = Route.useRouteContext()
   const { user } = useSession()
-  const [isPlusOpen, setIsPlusOpen] = useState(false)
+  const [plusOpener, setPlusOpener] = useState<HTMLElement | null>(null)
   // the visit is kept on the server: „Parťáci v okolí“ stay off the landing page for 7 days (#474)
   useRecordPartnersVisit(user?.id)
   // the protected layout lets only a signed-in user in; the session is cached by then
@@ -50,14 +50,14 @@ function PartnersRoute() {
       onVisibilityChanged={() =>
         queryClient.invalidateQueries({ queryKey: profileKeys.self(user.id) })
       }
-      onPlusOffer={() => setIsPlusOpen(true)}
+      onPlusOffer={setPlusOpener}
       // today's limit on Free: Plus in a dialog, the deck stays (PO 7. 12.)
       plusUpsell={
         <PlusDialog
           viewerId={user.id}
           context="partners"
-          isOpen={isPlusOpen}
-          onOpenChange={setIsPlusOpen}
+          opener={plusOpener}
+          onClose={() => setPlusOpener(null)}
           trigger={
             <Button
               variant="link"
