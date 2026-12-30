@@ -5,6 +5,7 @@ import {
   cancelPublishedEvents,
 } from '@/modules/event/repositories/cancel-events';
 import { withdrawFromMembersOnlyEvents } from '@/modules/event/repositories/former-member-participations';
+import { lockEvents } from '@/modules/event/repositories/lock-events';
 import {
   AnnouncementInput,
   AnnouncementRefusal,
@@ -467,13 +468,22 @@ export class GroupRepository {
         }
         // the group's upcoming events the giver runs go with the group (review #509): the
         // new admin manages them and hears of their requests; the giver may then leave
+        const handedOver: Prisma.EventWhereInput = {
+          groupId,
+          organizerUserId: fromUserId,
+          status: { in: ['published', 'hidden'] },
+          startsAt: { gt: at },
+        };
+        const events = await tx.event.findMany({
+          where: handedOver,
+          select: { id: true },
+        });
+        await lockEvents(
+          tx,
+          events.map(({ id }) => id),
+        );
         await tx.event.updateMany({
-          where: {
-            groupId,
-            organizerUserId: fromUserId,
-            status: { in: ['published', 'hidden'] },
-            startsAt: { gt: at },
-          },
+          where: handedOver,
           data: { organizerUserId: toUserId },
         });
         return true;
@@ -634,6 +644,19 @@ export class GroupRepository {
       await tx.groupMember.deleteMany({
         where: { groupId: id, status: 'pending' },
       });
+      // no event joins them meanwhile: creating one takes the group's lock
+      const upcoming = await tx.event.findMany({
+        where: {
+          groupId: id,
+          status: { in: ['published', 'hidden'] },
+          startsAt: { gt: at },
+        },
+        select: { id: true },
+      });
+      await lockEvents(
+        tx,
+        upcoming.map((event) => event.id),
+      );
       const cancelled = await cancelPublishedEvents(
         tx,
         { groupId: id },

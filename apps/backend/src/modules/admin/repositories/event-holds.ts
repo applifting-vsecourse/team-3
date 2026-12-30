@@ -1,4 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
+import { lockEvents } from '@/modules/event/repositories/lock-events';
 
 /** The reason a blocked organizer's event carries in the history and in „Správa“. */
 export const BLOCKED_ORGANIZER_REASON = 'Organizátor je zablokovaný:';
@@ -36,16 +37,6 @@ export const lockUsers = async (
 ): Promise<void> => {
   for (const id of uniqueSorted(userIds)) {
     await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${id} FOR SHARE`;
-  }
-};
-
-/** The events' own locks, in id order; after the group and the user (docs/adr/0001-zamek-akce.md). */
-export const lockEvents = async (
-  tx: Prisma.TransactionClient,
-  eventIds: string[],
-): Promise<void> => {
-  for (const id of uniqueSorted(eventIds)) {
-    await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${id} FOR UPDATE`;
   }
 };
 

@@ -6,11 +6,11 @@ import type {
 } from '@/modules/admin/domain/group-moderation';
 import {
   blockHolds,
-  lockEvents,
   lockUsers,
   restoreUnlessHeld,
 } from '@/modules/admin/repositories/event-holds';
 import { closeOpenReports } from '@/modules/admin/repositories/report-resolution';
+import { lockEvents } from '@/modules/event/repositories/lock-events';
 import { Injectable } from '@nestjs/common';
 
 type Decide = (status: ModeratedGroupStatus) => GroupModerationDecision;

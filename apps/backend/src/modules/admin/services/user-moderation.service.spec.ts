@@ -137,6 +137,16 @@ describe('UserModerationService (PO 26. 11.)', () => {
     expect(email.sendEmail).not.toHaveBeenCalled();
   });
 
+  it("doesn't wait for the e-mail: the mail server may hang", async () => {
+    repository.blockUser.mockResolvedValue({ ok: true });
+    email.sendEmail.mockReturnValue(new Promise(() => undefined));
+
+    await service.blockUser('u2', 'admin', request('spam'), now);
+
+    await background.drain(50);
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+  });
+
   it('the block holds when the e-mail fails', async () => {
     repository.blockUser.mockResolvedValue({ ok: true });
     email.sendEmail.mockRejectedValue(new Error('SMTP down'));

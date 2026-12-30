@@ -17,6 +17,7 @@ import {
   cancelHiddenEvents,
   cancelPublishedEvents,
 } from '@/modules/event/repositories/cancel-events';
+import { lockEvents } from '@/modules/event/repositories/lock-events';
 import { Injectable } from '@nestjs/common';
 
 type Decide = (state: BlockState) => UserModerationDecision;
@@ -159,9 +160,7 @@ export class UserModerationRepository {
       now,
     );
     const ids = upcoming.map(({ id }) => id);
-    for (const id of ids) {
-      await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${id} FOR UPDATE`;
-    }
+    await lockEvents(tx, ids);
     // each writes only what is still in its status under the lock
     const which = { id: { in: ids } };
     const published = await cancelPublishedEvents(

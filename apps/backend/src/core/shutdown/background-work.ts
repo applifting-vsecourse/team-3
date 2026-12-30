@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  BeforeApplicationShutdown,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+} from '@nestjs/common';
 
 /**
  * Docker sends SIGKILL 10 s after SIGTERM; what hasn't finished by then is
@@ -8,13 +13,16 @@ export const DRAIN_TIMEOUT_MS = 8_000;
 
 /**
  * Work a request starts and doesn't wait for (the immediate notifications, the
- * e-mails of a block or a payment), still using the database. Prisma waits for it before disconnecting, so a
- * deploy doesn't drop it: docs/adr/0003-dorucovani-upozorneni.md. Prisma owns
- * the wait because Nest's order of shutdown hooks follows the depth of the
- * module graph, which no module controls.
+ * e-mails of a block or a payment), still using the database. A deploy waits for it twice, within
+ * one limit: here before the HTTP server closes, and in Prisma before disconnecting, for what the
+ * last requests started (docs/adr/0003-dorucovani-upozorneni.md). Prisma owns the second wait
+ * because Nest's order of shutdown hooks follows the depth of the module graph, which no module
+ * controls.
  */
 @Injectable()
-export class BackgroundWork implements OnModuleDestroy {
+export class BackgroundWork
+  implements OnModuleDestroy, BeforeApplicationShutdown
+{
   private readonly logger = new Logger(BackgroundWork.name);
   private readonly running = new Set<Promise<void>>();
   private deadline: number | null = null;
@@ -22,6 +30,14 @@ export class BackgroundWork implements OnModuleDestroy {
   /** Before the HTTP server closes: the time that takes counts into the limit too. */
   onModuleDestroy(): void {
     this.deadline = Date.now() + DRAIN_TIMEOUT_MS;
+  }
+
+  /**
+   * The server still answers while this waits: the proxy may send requests here until the
+   * container ends, and to a closed port each would fail.
+   */
+  async beforeApplicationShutdown(): Promise<void> {
+    await this.drain();
   }
 
   /**

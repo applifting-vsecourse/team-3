@@ -36,6 +36,15 @@ describe('GroupRepository', () => {
             : [{ id: 'e3' }],
         );
       }) as never);
+      prisma.event.findMany.mockResolvedValue([
+        { id: 'e3' },
+        { id: 'e1' },
+        { id: 'e2' },
+      ] as never);
+      prisma.$executeRaw.mockImplementation(((_: unknown, eventId: string) => {
+        if (inTransaction) written.push(`lock ${eventId}`);
+        return Promise.resolve(1);
+      }) as never);
 
       prisma.groupMember.findMany.mockResolvedValue([
         { userId: 'u-eva' },
@@ -78,7 +87,16 @@ describe('GroupRepository', () => {
         where: { id: 'g1', status: 'active' },
         data: { status: 'inactive', deactivatedAt: at },
       });
-      expect(written).toEqual(['group', 'published', 'hidden']);
+      // the events in id order before the bulk update, so a block of their organizer waits
+      // instead of deadlocking (ADR 0001)
+      expect(written).toEqual([
+        'group',
+        'lock e1',
+        'lock e2',
+        'lock e3',
+        'published',
+        'hidden',
+      ]);
       // the published events give their running topping and promotion back, in the same
       // transaction; the hidden ones don't, as when an organizer is blocked
       expect(prisma.topping.updateMany).toHaveBeenCalledWith({
@@ -134,12 +152,21 @@ describe('GroupRepository', () => {
       const prisma = mockDeep<PrismaService>();
       inTransaction(prisma);
       prisma.groupMember.updateMany.mockResolvedValue({ count: 1 });
+      prisma.event.findMany.mockResolvedValue([
+        { id: 'e2' },
+        { id: 'e1' },
+      ] as never);
 
       await expect(
         new GroupRepository(prisma).transferAdmin('g1', 'u-petra', 'u-jakub'),
       ).resolves.toBe(true);
 
-      expect(prisma.$executeRaw).toHaveBeenCalled();
+      // the group, then its events in id order (ADR 0001)
+      expect(prisma.$executeRaw.mock.calls.map(([, id]) => id)).toEqual([
+        'g1',
+        'e1',
+        'e2',
+      ]);
       expect(prisma.groupMember.updateMany).toHaveBeenCalledWith({
         where: {
           groupId: 'g1',

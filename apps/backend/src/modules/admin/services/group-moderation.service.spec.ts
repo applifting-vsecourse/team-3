@@ -67,6 +67,19 @@ describe('GroupModerationService (#71)', () => {
     );
   });
 
+  it("doesn't wait for the e-mails: the mail server may hang", async () => {
+    repository.hideGroup.mockResolvedValue({
+      decision: { ok: true },
+      hidden: { name: 'X', adminEmails: ['a@example.com'], upcomingCount: 0 },
+    });
+    email.sendEmail.mockReturnValue(new Promise(() => undefined));
+
+    await service.hideGroup('g1', 'admin', 'Spam', now);
+
+    await background.drain(50);
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the deactivation when an e-mail fails', async () => {
     repository.hideGroup.mockResolvedValue({
       decision: { ok: true },

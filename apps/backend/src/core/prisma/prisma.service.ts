@@ -25,7 +25,7 @@ export class PrismaService
     await this.$connect();
   }
 
-  // After the HTTP server has closed, so no request is left to start more work.
+  // After the HTTP server has closed: what the last requests started is the last work there is.
   async onApplicationShutdown(): Promise<void> {
     await this.background.drain();
     await this.$disconnect();

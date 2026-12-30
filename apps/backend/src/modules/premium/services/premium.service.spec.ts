@@ -250,6 +250,26 @@ describe('PremiumService payments (#354)', () => {
     expect(html).toContain('29. 11. 2027');
   });
 
+  it("the payment doesn't wait for the e-mail: the mail server may hang", async () => {
+    const { repository, service, email, background } = setup();
+    repository.findPayment
+      .mockResolvedValueOnce(pending)
+      .mockResolvedValueOnce({
+        ...pending,
+        status: 'confirmed',
+        confirmedAt: now,
+      });
+    repository.confirmPayment.mockResolvedValue('confirmed');
+    email.sendEmail.mockReturnValue(new Promise(() => undefined));
+
+    await expect(
+      service.confirmPayment(org, 'p1', card, now),
+    ).resolves.toMatchObject({ payment: { status: 'confirmed' } });
+
+    await background.drain(50);
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+  });
+
   it('a failed e-mail never fails the payment', async () => {
     const { repository, service, email, background } = setup();
     repository.findPayment
