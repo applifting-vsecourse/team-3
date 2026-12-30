@@ -57,9 +57,9 @@ export function MemberList({
       tabIndex={-1}
       role="region"
       aria-label="Členové skupiny"
-      className="outline-none"
+      className="@container outline-none"
     >
-      <ul className="grid grid-cols-1 gap-x-12 gap-y-4 pt-3 lg:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-x-12 gap-y-4 pt-3 @2xl:grid-cols-2">
         {members.map((member) => (
           <MemberRow
             key={member.userId}

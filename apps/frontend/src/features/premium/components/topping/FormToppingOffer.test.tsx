@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { screen } from "@testing-library/react"
+import { act, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
@@ -57,6 +57,26 @@ describe("FormToppingOffer (N15b)", () => {
       "target",
       "_blank",
     )
+  })
+
+  it("Plus arriving under the open dialog doesn't tear it away", async () => {
+    serve(status("free", 0))
+    const client = new QueryClient()
+    await renderWithRouter(
+      <QueryClientProvider client={client}>
+        <FormToppingOffer
+          viewerId="jakub"
+          isEnabled
+        />
+      </QueryClientProvider>,
+    )
+    await userEvent.click(await screen.findByRole("button", { name: "Co umí Plus" }))
+
+    serve(status("plus", 3))
+    await act(() => client.invalidateQueries())
+
+    expect(await screen.findByText(/Zbývají 3 topování/)).toBeInTheDocument()
+    expect(screen.getByRole("dialog", { name: "HobbyHub Plus" })).toBeInTheDocument()
   })
 
   it("with Plus: how many toppings are left, no price and no way to Plus (review #599)", async () => {

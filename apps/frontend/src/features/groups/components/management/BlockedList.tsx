@@ -60,12 +60,12 @@ export function BlockedList({
         tabIndex={-1}
         role="region"
         aria-label="Zablokovaní uživatelé"
-        className="outline-none"
+        className="@container outline-none"
       >
         {blocked.length === 0 ? (
           <p className="py-6 text-sm text-muted-foreground">Nikdo teď není zablokovaný.</p>
         ) : (
-          <ul className="grid gap-x-12 gap-y-4 pt-3 lg:grid-cols-2">
+          <ul className="grid gap-x-12 gap-y-4 pt-3 @2xl:grid-cols-2">
             {blocked.map((entry) => (
               <li
                 key={entry.userId}

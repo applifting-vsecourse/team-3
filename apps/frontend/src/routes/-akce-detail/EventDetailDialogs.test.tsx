@@ -80,7 +80,7 @@ describe("EventDetailDialogs", () => {
   })
 
   it("opening and closing the dialog leaves the page where it was scrolled", async () => {
-    const { router } = await show("/")
+    const { router } = await show("/#ucastnici")
     const navigate = vi.spyOn(router, "navigate")
 
     await userEvent.click(screen.getByRole("button", { name: "Zviditelnit akci" }))
@@ -89,8 +89,9 @@ describe("EventDetailDialogs", () => {
 
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(2))
     for (const [options] of navigate.mock.calls) {
-      expect(options).toMatchObject({ resetScroll: false })
+      expect(options).toMatchObject({ resetScroll: false, hashScrollIntoView: false })
     }
+    expect(router.state.location.hash).toBe("ucastnici")
   })
 
   it("„Topovat“ in it goes on to the topping dialog", async () => {

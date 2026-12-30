@@ -233,6 +233,8 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     await userEvent.click(screen.getByRole("button", { name: "Zpět k akci" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(screen.queryByRole("button", { name: "Co obsahuje Plus" })).not.toBeInTheDocument()
+    // the trigger is gone: the focus stays where it was, not at the top of the page
+    expect(screen.getByText("Máš Plus")).toHaveFocus()
   })
 
   it("closed while the payment runs: the page refreshes once it is paid, the next opening is the offer", async () => {

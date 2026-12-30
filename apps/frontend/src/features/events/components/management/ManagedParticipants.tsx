@@ -61,7 +61,8 @@ export function ManagedParticipants({
       ref={sectionRef}
       tabIndex={-1}
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 outline-none"
+      // @container: two columns by the list's own width, beside the panel it is narrower than the screen
+      className="@container flex flex-col gap-3 outline-none"
     >
       <h2
         id={headingId}
@@ -114,7 +115,7 @@ export function ManagedParticipants({
             : "Až se někdo přihlásí, uvidíš ho tady."}
         </p>
       ) : (
-        <ul className="grid gap-x-12 gap-y-4 lg:grid-cols-2">
+        <ul className="grid gap-x-12 gap-y-4 @2xl:grid-cols-2">
           {participants.map((participant) => (
             <ParticipantRow
               key={participant.id}
