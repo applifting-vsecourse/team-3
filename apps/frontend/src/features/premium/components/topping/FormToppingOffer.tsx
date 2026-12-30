@@ -11,11 +11,7 @@ import {
   plansQueryOptions,
   premiumStatusQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
-import {
-  formatPrice,
-  TOPPING_WHERE,
-  toppingDaysLabel,
-} from "@/features/premium/lib/premiumCopy"
+import { formatPrice, TOPPING_WHERE, toppingDaysLabel } from "@/features/premium/lib/premiumCopy"
 import { toppingsAvailableSentence } from "@/features/premium/lib/starterCopy"
 
 /**

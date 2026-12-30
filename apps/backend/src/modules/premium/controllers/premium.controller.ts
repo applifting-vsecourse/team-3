@@ -23,7 +23,8 @@ export class PlansController {
   @Get()
   @UseGuards(PublicReadThrottlerGuard)
   @ApiOperation({
-    summary: 'Tarify: the prices, what Plus holds and what everybody gets for free at the start (#354)',
+    summary:
+      'Tarify: the prices, what Plus holds and what everybody gets for free at the start (#354)',
   })
   @ApiResponse({ status: 200, type: PlansResponseDto })
   @ApiResponse({ status: 404, description: 'PREMIUM_ENABLED is off' })
