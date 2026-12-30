@@ -23,6 +23,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const partner = (id: string, name: string, changes: Partial<Partner> = {}): Partner => ({
   id,
   nickname: name,
+  photoKey: null,
   distanceBandKm: 5,
   sharedInterests: [{ id: "a1", name: "Volejbal", slug: "volejbal" }],
   otherInterests: [{ id: "a2", name: "Šachy", slug: "sachy" }],
