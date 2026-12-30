@@ -50,7 +50,7 @@ export function ParticipantCountFields({
         id={labelId}
         className="text-sm leading-none font-medium"
       >
-        Počet účastníků *
+        Počet účastníků
       </p>
       <div className="grid grid-cols-2 items-start gap-3">
         <FormField
@@ -58,7 +58,7 @@ export function ParticipantCountFields({
           name="minParticipants"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Minimum</FormLabel>
+              <FormLabel>Minimum *</FormLabel>
               <FormControl>
                 <Input
                   {...COUNT_INPUT}
