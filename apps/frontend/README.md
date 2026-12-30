@@ -35,7 +35,7 @@ The main flow in a real browser ([Playwright](https://playwright.dev/)), on a de
 It builds both apps and runs them on ports 3150 and 4150, so it doesn't touch running dev servers. It needs a throwaway database and refuses to start without one:
 
 ```bash
-pnpm frontend exec playwright install chromium-headless-shell   # once
+pnpm frontend exec playwright install chromium-headless-shell   # once, and again after a Playwright update
 docker run -d --rm --name hobbyhub-e2e -p 55432:5432 -e POSTGRES_PASSWORD=e2e postgres:17-alpine
 E2E_DATABASE_URL=postgresql://postgres:e2e@localhost:55432/postgres pnpm frontend test:e2e
 docker stop hobbyhub-e2e

@@ -1,0 +1,34 @@
+import { useEffect, useEffectEvent } from "react"
+import { latLngBounds } from "leaflet"
+import { useMap } from "react-leaflet"
+
+import { DEFAULT_ZOOM, FIT_MAX_ZOOM, pinsKey, type MapCenter, type MapPinData } from "./mapGeometry"
+
+/**
+ * Fits the view to the pins when the set of pins changes (another filter),
+ * not on every render — so opening the list panel keeps the map where it is.
+ */
+export function FitToPins({
+  pins,
+  center,
+  fitKey,
+}: {
+  pins: MapPinData[]
+  center: MapCenter
+  fitKey?: string
+}) {
+  const map = useMap()
+  const key = fitKey ?? pinsKey(pins)
+
+  const fit = useEffectEvent(() => {
+    if (pins.length === 0) {
+      map.setView([center.lat, center.lng], center.zoom ?? DEFAULT_ZOOM)
+      return
+    }
+    const bounds = latLngBounds(pins.map((pin) => [pin.lat, pin.lng]))
+    map.fitBounds(bounds, { padding: [48, 48], maxZoom: FIT_MAX_ZOOM })
+  })
+  useEffect(() => fit(), [key, map, center.lat, center.lng, center.zoom])
+
+  return null
+}

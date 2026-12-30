@@ -21,7 +21,7 @@ export class SendGroupInviteEmailDto {
   )
   @IsString()
   @MaxLength(254)
-  @IsEmail({}, { message: 'Zadej platný e-mail.' })
+  @IsEmail({}, { message: 'Tohle není platný e-mail.' })
   email!: string;
 }
 

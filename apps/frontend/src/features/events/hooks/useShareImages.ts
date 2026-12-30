@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useEffectEvent, useMemo, useState } from "react"
 
 import { categoryIconDataUrl } from "@/components/ActivityTile/categoryIconSvg"
 import { photoOf, type PhotoSource } from "@/lib/image"
@@ -72,30 +72,38 @@ export function useShareImages(
   const key = JSON.stringify([text, photoSrc, place])
   const [result, setResult] = useState<{ key: string; images: ShareImage[] }>()
 
+  const readContent = useEffectEvent(() => ({ text, photoSrc, place }))
+
   useEffect(() => {
     if (!isEnabled) return
+    // read once at the start, so all the images show the same content as `key`
+    const content = readContent()
     let isCancelled = false
     const urls: string[] = []
     void (async () => {
       const iconColor = readTheme().palette.onHero
       const [photo, map, icon] = await Promise.all([
-        loadImage(photoSrc),
-        place ? loadMapSnippet(place.lat, place.lng) : undefined,
-        loadImage(categoryIconDataUrl(text.activityIcon, iconColor, 256)),
+        loadImage(content.photoSrc),
+        content.place ? loadMapSnippet(content.place.lat, content.place.lng) : undefined,
+        loadImage(categoryIconDataUrl(content.text.activityIcon, iconColor, 256)),
       ])
       const images: ShareImage[] = []
       for (const kind of SHARE_IMAGE_KINDS) {
         if (isCancelled) return
-        const blob = await renderShareImage(kind, text, { photo, map, icon }).catch(() => null)
+        const blob = await renderShareImage(kind, content.text, { photo, map, icon }).catch(
+          () => null,
+        )
         if (!blob || isCancelled) continue
         const label = SHARE_IMAGE_LABEL[kind]
-        const file = new File([blob], shareImageFileName(text.title, label), { type: "image/png" })
+        const file = new File([blob], shareImageFileName(content.text.title, label), {
+          type: "image/png",
+        })
         const url = URL.createObjectURL(file)
         urls.push(url)
         images.push({
           kind,
           label,
-          alt: shareImageAlt(label, text),
+          alt: shareImageAlt(label, content.text),
           file,
           url,
           ...SHARE_IMAGE_SIZE[kind],
@@ -107,7 +115,6 @@ export function useShareImages(
       isCancelled = true
       for (const url of urls) URL.revokeObjectURL(url)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for `text`, `photoSrc` and `place`
   }, [isEnabled, key])
 
   return result?.key === key ? result.images : undefined

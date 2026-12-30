@@ -101,8 +101,8 @@ describe("the onboarding's invite step (#406, #554)", () => {
     await user.click(screen.getByRole("button", { name: "Uložit" }))
     await user.click(await screen.findByRole("button", { name: "Poslat žádost o přátelství" }))
 
-    const sending = await screen.findByRole("button", { name: "Posílám…" })
-    expect(sending).toBeDisabled()
+    const sending = screen.getByRole("button", { name: "Poslat žádost o přátelství" })
+    await waitFor(() => expect(sending).toBeDisabled())
     expect(screen.getByRole("button", { name: "Teď ne" })).toBeDisabled()
     await user.click(sending)
     expect(api.post).toHaveBeenCalledTimes(1)

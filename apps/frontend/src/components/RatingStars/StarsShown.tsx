@@ -2,7 +2,7 @@ import { Star } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-const STARS = [1, 2, 3, 4, 5] as const
+import { STARS } from "./stars"
 
 /**
  * One given rating shown, not picked (PO 26. 11.: „4 plné hvězdičky a pátou prázdnou“, not

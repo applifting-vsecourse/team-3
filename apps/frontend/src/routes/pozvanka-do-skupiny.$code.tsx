@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useEffectEvent, useRef } from "react"
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
@@ -91,12 +91,14 @@ function AcceptGroupInvite({ code }: { code: string }) {
       },
     })
 
+  const joinOnArrival = useEffectEvent(join)
+  // An effect, not the route's loader: links preload their route on hover, so a loader would
+  // join someone who only moved the mouse over the invitation.
   useEffect(() => {
     // once: StrictMode runs effects twice in development
     if (hasStarted.current) return
     hasStarted.current = true
-    join()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- on arrival only
+    joinOnArrival()
   }, [])
 
   const errorCode = apiErrorCode(accept.error)

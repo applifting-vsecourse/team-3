@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
-import { ParticipationAction } from "@/features/events/components/detail/ParticipationAction"
+import { ParticipationAction } from "@/features/events/components/detail/participation/ParticipationAction"
 import {
   OrganizerAction,
   type EventManagementState,

@@ -32,18 +32,30 @@ It also adds its own `dark:` shades (`dark:bg-input/30`, `dark:aria-invalid:ring
 
 Its focus rings are translucent (`ring-ring/50`, `ring-destructive/20`, `outline-ring/50`): 2.45 : 1 and less, under the 3 : 1 a focus indicator needs. Make them full colour (`ring-ring`, `ring-destructive`, `outline-ring`); `tokens.test.ts` fails on the translucent ones anywhere in `src`.
 
+### Figma: components, not copies
+
+Applies to everyone who draws in the [HobbyHub file](https://www.figma.com/design/dGYGqD8BjC1rYlbfjCpxWD/HobbyHub-design), person or agent. An _instance_ is a component dragged in from the Assets panel: it follows every later change of the component. _Detach_ cuts that link, so don't.
+
+- **Look before you draw.** The page „Design system“ holds the components; what repeats across whole screens (band motif, breadcrumbs, date tile, „Uložit akci“, small rating stars, FAQ item, danger zone) is in its section „Prvky stránek“. Place an instance; don't copy layers from another screen.
+- **Missing something?** Add a variant or a property to the component that is closest. Make a new component once a second screen needs the element, and write in its description when to use it and what it is called in the code.
+- **Colour, spacing, radius and text come from variables and text styles**, never typed in as a number.
+- **A design that isn't in the app yet belongs on the page „Návrhy – ještě nejsou v aplikaci“**, in a section named after its issue and its state („čeká na schválení“, „schválil PO, čeká na kód“); a redesign goes next to a copy of the current screen. It moves to its screen's page once the code has it, so the screen pages show what the app does. An approved change drawn right on a screen's page says „ČEKÁ NA KÓD“ in its name until then.
+- **Building a screen:** find the component in [`DESIGN.md`](DESIGN.md) › HobbyHub components and in `src/components/` first and reuse the one it names; don't build a second one.
+
 ### Frontend code
 
-ESLint warns, not fails, on two things the code review of 30. 11. counted (#569, #593):
+ESLint warns on two things the code review of 30. 11. counted (#569, #593):
 
 - A function or component over 100 lines (`max-lines-per-function`; tests are exempt). Split it by what it shows or what it decides, into a named component or a pure function in `lib/`, and test the pure part. New code adds no such warning; an old one is split when you change that file anyway, not as a drive-by in files you don't touch, which only makes merge conflicts for open PRs.
 - More than one component in a file (`react/no-multi-comp`). One component per file; a second one gets its own file as soon as it grows or something else uses it.
 
-A screen belongs to its route. The route file in `src/routes/` holds the page and builds it from a feature's components, hooks and `lib/`, as `routes/skupiny.index.tsx` does; no `*Page.tsx` goes into `src/features/`. A page with its own test, or a frame several routes share, lives next to its route in a folder whose name starts with `-` (`routes/_ProtectedPages/-profil/ProfilePage.tsx`, `-sprava/AdminPage.tsx`): the router skips such folders, and a route file exports only `Route`, so a test would have nothing to import.
+The number of warnings may only go down: `--max-warnings` in the frontend's `lint:check` is today's count of all of them, so CI fails on one more. After splitting something, lower the number to what ESLint prints; don't raise it to get a PR through.
 
-A feature's `components/` is split into folders by screen, as in `events` (`card`, `list`, `detail`, `management`, `form`, `rating`, `home`, `my`), `groups` and `auth`. A new component goes into the folder of the screen that shows it; one that several screens use goes where its closest relatives are (a card into `card`). Split a flat folder the same way once it gets hard to find things in, in a PR of its own, because moves conflict with every open PR. Only siblings import each other as `./X`; everything else goes through `@/`.
+A screen belongs to its route. The route file in `src/routes/` holds the page and builds it from a feature's components, hooks and `lib/`, as `routes/skupiny.index.tsx` does; no `*Page.tsx` goes into `src/features/`. A page with its own test, or a frame several routes share, lives next to its route in a folder whose name starts with `-` (`routes/_ProtectedPages/-profil/ProfilePage.tsx`, `-sprava/AdminPage.tsx`): the router skips such folders, and a route file exports only `Route`, so a test would have nothing to import. The route imports from its own folder as `./-profil/ProfilePage`, not through `@/routes/`.
 
-A comment says **why**, never what the spec says. Don't copy a Figma frame, an issue or a review number into a comment to explain the code: the PR and `git blame` already hold them, and the comment is wrong the day the spec changes. Keep a comment when the code can't show its reason: a constraint from outside (a browser quirk, an API limit), a bug the obvious version has, a rule whose source is [`DESIGN.md`](DESIGN.md) or an architecture decision record. An existing comment that only points to a frame or an issue goes when you change the line next to it.
+A feature's `components/` is split into folders by screen, as in `events` (`card`, `list`, `detail`, `management`, `form`, `rating`, `home`, `my`), `groups`, `auth`, `admin` and `premium`. A new component goes into the folder of the screen that shows it; one that several screens use goes where its closest relatives are (a card into `card`). Split a flat folder the same way once it gets hard to find things in, in a PR of its own, because moves conflict with every open PR. Only siblings import each other as `./X`; everything else goes through `@/`.
+
+A comment says **why**, never what the spec says. Don't copy a Figma frame, an issue or a review number into a comment to explain the code: the PR and `git blame` already hold them, and the comment is wrong the day the spec changes. Keep a comment when the code can't show its reason: a constraint from outside (a browser quirk, an API limit), a bug the obvious version has, a rule whose source is [`DESIGN.md`](DESIGN.md) or an architecture decision record. An existing comment that only points to a frame or an issue goes when you change the line next to it. This holds for the backend too. The numbers already in comments may only go down: `pnpm comments:check` fails in CI on one more. After removing some, lower the limit in `scripts/check-comment-references.mjs`; don't raise it to get a PR through.
 
 ### The app is already running
 

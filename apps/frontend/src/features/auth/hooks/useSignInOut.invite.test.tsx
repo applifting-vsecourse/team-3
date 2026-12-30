@@ -30,8 +30,7 @@ const signInAs = (onboardingCompletedAt: string | null) => {
   queryClient.setQueryData(["auth", "session"], null)
   return renderHook(
     () => {
-      // the session's own key: the answer is the test's, not part of it
-      // eslint-disable-next-line @tanstack/query/exhaustive-deps
+      // eslint-disable-next-line @tanstack/query/exhaustive-deps -- the session's own key: the answer is the test's, not part of it
       useQuery({
         queryKey: ["auth", "session"],
         queryFn: () => ({ user: { id: "u1", onboardingCompletedAt } }),
