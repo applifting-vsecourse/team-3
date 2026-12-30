@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { ChipTabs, ChipTabsItem } from "@/components/FilterChip/ChipTabs"
 import { FilterChip } from "@/components/FilterChip/FilterChip"
@@ -104,6 +104,100 @@ describe("ChipTabs (#304)", () => {
       renderChips()
 
       expect(screen.getByRole("tablist", { name: "Moje akce" })).not.toHaveAttribute("data-fade")
+    })
+  })
+
+  describe("the active chip of a strip wider than the screen", () => {
+    const STRIP = 358
+    const WIDTH = 120
+    let resized: () => void
+    /** Where the strip's content starts: Uložené, the fourth of 120 px chips, is at 360–480. */
+    let chipsBefore = 0
+
+    beforeEach(() => {
+      chipsBefore = 0
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          constructor(callback: () => void) {
+            const before = resized
+            resized = () => {
+              before()
+              callback()
+            }
+          }
+          observe = vi.fn()
+          unobserve = vi.fn()
+          disconnect = vi.fn()
+        },
+      )
+      resized = () => undefined
+      vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(STRIP)
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(4 * WIDTH)
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        const strip = this.closest("[role=tablist]")
+        if (!strip || strip === this) return new DOMRect(0, 0, STRIP, 40)
+        const index = [...strip.children].indexOf(this)
+        return new DOMRect(chipsBefore + index * WIDTH - strip.scrollLeft, 0, WIDTH, 40)
+      })
+    })
+    afterEach(() => {
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
+    })
+
+    const strip = (value: string) => (
+      <Tabs value={value}>
+        <ChipTabs aria-label="Moje akce">
+          {["prihlasen", "poradam", "probehle", "ulozene"].map((name) => (
+            <ChipTabsItem
+              key={name}
+              value={name}
+            >
+              {name}
+            </ChipTabsItem>
+          ))}
+        </ChipTabs>
+      </Tabs>
+    )
+    /** The left and right edge of the chip on the screen. */
+    const edges = (name: string) => {
+      const { left, right } = screen.getByRole("tab", { name }).getBoundingClientRect()
+      return [left, right]
+    }
+
+    it("is in view, clear of the fade, when the page opens at it", () => {
+      const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
+      render(strip("ulozene"))
+
+      expect(edges("ulozene")).toEqual([STRIP - 32 - WIDTH, STRIP - 32])
+      // sideways only, and the focus stays where it was
+      expect(screen.getByRole("tablist").scrollTop).toBe(0)
+      expect(scrollIntoView).not.toHaveBeenCalled()
+      expect(document.body).toHaveFocus()
+    })
+
+    it("stays in view once the counts widen the chips before it", () => {
+      render(strip("ulozene"))
+      chipsBefore = 40
+      resized()
+
+      expect(edges("ulozene")).toEqual([STRIP - 32 - WIDTH, STRIP - 32])
+    })
+
+    it("comes into view when the page picks another one", async () => {
+      const { rerender } = render(strip("ulozene"))
+      rerender(strip("prihlasen"))
+
+      await waitFor(() => expect(edges("prihlasen")[0]).toBeGreaterThanOrEqual(0))
+    })
+
+    it("already in view: the strip doesn't move", () => {
+      render(strip("poradam"))
+
+      expect(screen.getByRole("tablist").scrollLeft).toBe(0)
     })
   })
 

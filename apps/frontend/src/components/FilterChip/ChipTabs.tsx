@@ -1,7 +1,8 @@
-import type { ComponentProps } from "react"
+import { useCallback, type ComponentProps } from "react"
 
 import { chip, chipDefault } from "@/components/FilterChip/FilterChip"
 import { TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useActiveTabInView } from "@/lib/useActiveTabInView"
 import { edgeFadeClass, useEdgeFade } from "@/lib/useEdgeFade"
 import { cn } from "@/lib/utils"
 
@@ -15,10 +16,22 @@ const chipActive =
  * „Pořádám · 5“ under the band's Akce / Skupiny, #304). Built on the kit's Tabs, so the page
  * wraps the chips and their content in one `<Tabs>`; a phone scrolls them sideways, and the
  * edge with more behind it fades out (QA-18) – with Uložené (#546) the fourth chip on Moje is
- * off a 390 px screen and nothing else said it was there.
+ * off a 390 px screen and nothing else said it was there. The page opened at such a chip shows it.
  */
 export function ChipTabs({ className, ...props }: ComponentProps<typeof TabsList>) {
-  const [stripRef, fade] = useEdgeFade<HTMLDivElement>()
+  const [fadeRef, fade] = useEdgeFade<HTMLDivElement>()
+  const inViewRef = useActiveTabInView<HTMLDivElement>()
+  const stripRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      const stopFade = fadeRef(node)
+      const stopInView = inViewRef(node)
+      return () => {
+        stopFade?.()
+        stopInView?.()
+      }
+    },
+    [fadeRef, inViewRef],
+  )
   return (
     <TabsList
       ref={stripRef}
