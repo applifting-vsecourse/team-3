@@ -6,13 +6,11 @@ import { Tabs, TabsContent } from "@/components/ui/tabs"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { RATING_WINDOW_DAYS } from "@/features/events/api/ratingSchemas"
-import {
-  AttendingEvents,
-  MyEventsLoading,
-  OrganizingEvents,
-  PastEvents,
-  SavedEvents,
-} from "@/features/events/components/my/MyEvents"
+import { AttendingEvents } from "@/features/events/components/my/AttendingEvents"
+import { MyEventsLoading } from "@/features/events/components/my/MyEventsLoading"
+import { OrganizingEvents } from "@/features/events/components/my/OrganizingEvents"
+import { PastEvents } from "@/features/events/components/my/PastEvents"
+import { SavedEvents } from "@/features/events/components/my/SavedEvents"
 import {
   useAttendingEvents,
   useMyEventsTab,

@@ -42,7 +42,7 @@ function useManagementMutation<TVariables>(
   // last place went. The lists (Moje akce, /akce) needn't hold the buttons.
   const refreshEvent = () => {
     void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
-    // a decided request no longer waits on the bell (#596)
+    // a decided request no longer waits on the bell
     void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT })
     return queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId, viewerId) })
   }

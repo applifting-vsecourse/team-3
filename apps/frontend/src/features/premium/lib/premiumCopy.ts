@@ -235,3 +235,7 @@ export const plusDialogPoints = (plans: Plans): PlusPoint[] => [
     text: `Další topování za ${formatPrice(plans.prices.topping)}, promování za ${formatPrice(plans.prices.promotion)}`,
   },
 ]
+
+/** „Akci chybí 2 lidé.“ — why promoting is the way for this event (US-15). */
+export const missingSentence = (missing: number): string =>
+  `Akci chybí ${missing} ${missing === 1 ? "člověk" : missing <= 4 ? "lidé" : "lidí"}.`

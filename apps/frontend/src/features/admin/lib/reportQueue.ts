@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { REPORT_REASON_LABELS } from "@/lib/reportReasons"
-import { PRAGUE_TZ } from "@/lib/time"
+import { HOUR_MS, PRAGUE_TZ } from "@/lib/time"
 
 import type {
   QueueParams,
@@ -121,7 +121,7 @@ export const reportersLabel = (reports: QueueTarget["reports"]): string => {
 
 /** How long it waits: „5 h“ under a day, then „1 den“, „2 dny“, „5 dní“. */
 export const waitLabel = (since: Date, now: Date): string => {
-  const hours = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 3_600_000))
+  const hours = Math.max(0, Math.floor((now.getTime() - since.getTime()) / HOUR_MS))
   if (hours < 24) return `${Math.max(1, hours)} h`
   return countLabel(Math.floor(hours / 24), ["den", "dny", "dní"])
 }

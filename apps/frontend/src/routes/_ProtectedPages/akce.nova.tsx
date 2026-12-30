@@ -24,7 +24,7 @@ import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
 import { CatalogState } from "@/features/groups/components/form/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/form/EventOrganizerChoice"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
-import { FormToppingOffer } from "@/features/premium/components/FormToppingOffer"
+import { FormToppingOffer } from "@/features/premium/components/topping/FormToppingOffer"
 
 export const Route = createFileRoute("/_ProtectedPages/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)

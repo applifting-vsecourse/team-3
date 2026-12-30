@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -140,6 +141,8 @@ export function ListPanel({
     onSnapChange(closest)
   }
 
+  const settlePull = useEffectEvent((dy: number, ms: number) => settle(0, dy, ms))
+
   // Pulled up, the list scrolls natively; pulling down from its top lowers the
   // sheet. A non-passive touchmove stops the browser scrolling meanwhile.
   useEffect(() => {
@@ -169,7 +172,7 @@ export function ListPanel({
       if (start && isPulling) {
         const dy = (e.changedTouches[0]?.clientY ?? start.y) - start.y
         setDragOffset(null)
-        settle(0, dy, performance.now() - start.time)
+        settlePull(dy, performance.now() - start.time)
       }
       start = null
       isPulling = false
@@ -184,8 +187,7 @@ export function ListPanel({
       scroller.removeEventListener("touchend", onEnd)
       scroller.removeEventListener("touchcancel", onEnd)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- settle only reads snap and offsets, which are deps already
-  }, [isDesktop, snap, offsets])
+  }, [isDesktop, snap])
 
   const restingOffset = offsets[snap]
   const offset = dragOffset ?? restingOffset

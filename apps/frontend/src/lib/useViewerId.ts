@@ -14,7 +14,11 @@ import { viewerIdOf } from "@/lib/viewerChange"
 export function useViewerId(): string | null {
   const queryClient = useQueryClient()
   return useSyncExternalStore(
-    (onChange) => queryClient.getQueryCache().subscribe(onChange),
+    (onChange) =>
+      queryClient.getQueryCache().subscribe(({ type }) => {
+        // the rest is about observers coming and going, which never changes the session
+        if (type === "added" || type === "removed" || type === "updated") onChange()
+      }),
     () => viewerIdOf(queryClient.getQueryData(authKeys.session())),
   )
 }

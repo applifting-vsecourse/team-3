@@ -19,7 +19,7 @@ Vývojář projde checklist dřív, než otevře PR. Do PR jde jen to, co je ote
 
 - [ ] Prošel/a jsem v issue všechna akceptační kritéria a ověřil/a je v běžící aplikaci.
 - [ ] Splněné jsou i body „Hotovo, když“ u příslušných B-xxx v BACKLOG.md, včetně požadovaných testů.
-- [ ] Nic jsem nepřidal/a nad rámec issue a zápisu › Scope sprintu 2.
+- [ ] Nic jsem nepřidal/a nad rámec issue a scope aktuálního sprintu.
 - [ ] `pnpm check-all` prošel lokálně bez chyb.
 - [ ] Ručně jsem prošel/a hlavní scénář (u UI na desktopu i mobilu) a odpovídá Figmě a DESIGN.md.
 - [ ] Kód zkontroloval nezávislý AI agent proti akceptačním kritériím a jeho připomínky jsou opravené.
