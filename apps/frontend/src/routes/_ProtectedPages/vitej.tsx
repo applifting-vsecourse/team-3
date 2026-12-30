@@ -20,15 +20,16 @@ import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { OnboardingEventPreview } from "@/features/events/components/home/OnboardingEventPreview"
 import { useOnboardingInvite } from "@/features/invites/hooks/useOnboardingInvite"
 import { OnboardingBioSuggestion } from "@/features/onboarding/components/OnboardingBioSuggestion"
-import {
-  OnboardingWizard,
-  type OnboardingNext,
-  type OnboardingResult,
-} from "@/features/onboarding/components/OnboardingWizard"
+import { OnboardingWizard } from "@/features/onboarding/components/OnboardingWizard"
+import type {
+  OnboardingNext,
+  OnboardingResult,
+} from "@/features/onboarding/hooks/useFinishOnboarding"
 import { withPartnerChoice } from "@/features/onboarding/lib/onboardingFlow"
 import { profileKeys, profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 import { profileUpload } from "@/features/profile/api/profileUpload"
-import { ProfileEditor, type ProfileDraft } from "@/features/profile/components/ProfileEditor"
+import { ProfileEditor } from "@/features/profile/components/ProfileEditor"
+import type { ProfileDraft } from "@/features/profile/lib/profileDraft"
 
 export const Route = createFileRoute("/_ProtectedPages/vitej")({
   validateSearch: z.object({ from: z.string().optional().catch(undefined) }),

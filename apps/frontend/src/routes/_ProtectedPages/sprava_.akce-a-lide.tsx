@@ -106,12 +106,15 @@ function EventActions({ event, viewerId }: { event: AdminEventDetail; viewerId: 
           variant="outline"
           className="w-fit"
           disabled={unhide.isPending}
+          // a promise, not callbacks of `mutate`: those are dropped when the panel closes meanwhile
           onClick={() =>
-            unhide.mutate(undefined, {
-              onSuccess: () => toast.success("Akce je zase zveřejněná."),
-              onError: (error) => toast.error(error.message),
-              onSettled: () => void refresh(),
-            })
+            void unhide
+              .mutateAsync()
+              .then(
+                () => toast.success("Akce je zase zveřejněná."),
+                (error: Error) => toast.error(error.message),
+              )
+              .finally(() => void refresh())
           }
         >
           {unhide.isPending ? <Loader2 className="animate-spin" /> : <Eye />}

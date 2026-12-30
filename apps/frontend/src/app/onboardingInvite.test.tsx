@@ -9,7 +9,7 @@ import { authKeys } from "@/lib/auth-keys"
 
 import { authClient } from "@/features/auth/lib/auth-client"
 import { pendingInvite, rememberInvite } from "@/features/invites/lib/invite"
-import type { OnboardingResult } from "@/features/onboarding/components/OnboardingWizard"
+import type { OnboardingResult } from "@/features/onboarding/hooks/useFinishOnboarding"
 
 vi.mock("@/features/auth/lib/auth-client", () => ({
   authClient: { getSession: vi.fn() },

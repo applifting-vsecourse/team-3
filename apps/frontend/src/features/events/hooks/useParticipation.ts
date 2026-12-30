@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { NOTIFICATIONS_ROOT } from "@/lib/query-roots"
 
 import { eventDetailSchema, type EventDetail } from "@/features/events/api/eventSchemas"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
@@ -33,10 +34,9 @@ function useParticipationMutation<Variables = void>(
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId, viewerId) })
     },
-    // a freed place taken (or gone) no longer waits on the bell (#596); the notifications
-    // feature's `notificationKeys.all()`, which a feature can't import from another
+    // a freed place taken (or gone) no longer waits on the bell (#596)
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] })
+      void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT })
     },
   })
 }
