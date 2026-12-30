@@ -39,7 +39,7 @@ Applies to everyone who draws in the [HobbyHub file](https://www.figma.com/desig
 - **Look before you draw.** The page „Design system“ holds the components; what repeats across whole screens (band motif, breadcrumbs, date tile, „Uložit akci“, small rating stars, FAQ item, danger zone) is in its section „Prvky stránek“. Place an instance; don't copy layers from another screen.
 - **Missing something?** Add a variant or a property to the component that is closest. Make a new component once a second screen needs the element, and write in its description when to use it and what it is called in the code.
 - **Colour, spacing, radius and text come from variables and text styles**, never typed in as a number.
-- **A design nobody approved yet belongs on the page „Návrhy – ještě nejsou v aplikaci“**, in a section named after its issue; a redesign goes next to a copy of the current screen. Once it is approved it moves to its screen's page, and a new or redesigned screen says „ČEKÁ NA KÓD“ in its name until the code has it. The screen pages then never show something nobody agreed on.
+- **A design that isn't in the app yet belongs on the page „Návrhy – ještě nejsou v aplikaci“**, in a section named after its issue and its state („čeká na schválení“, „schválil PO, čeká na kód“); a redesign goes next to a copy of the current screen. It moves to its screen's page once the code has it, so the screen pages show what the app does. An approved change drawn right on a screen's page says „ČEKÁ NA KÓD“ in its name until then.
 - **Building a screen:** find the component in [`DESIGN.md`](DESIGN.md) › HobbyHub components and in `src/components/` first and reuse the one it names; don't build a second one.
 
 ### Frontend code
