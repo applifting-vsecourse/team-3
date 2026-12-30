@@ -31,7 +31,8 @@ export function EventDetailDialogs({ event, viewerId, search }: EventDetailDialo
   const queryClient = useQueryClient()
   const { topovat, propagovat, zverejneno } = search
   const replaceSearch = (next: (prev: EventDetailSearch) => EventDetailSearch) =>
-    void navigate({ to: ".", search: next, replace: true })
+    // the page under the dialog stays where it was: the router would scroll it to the top
+    void navigate({ to: ".", search: next, replace: true, resetScroll: false })
 
   return (
     <>

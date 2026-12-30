@@ -59,6 +59,8 @@ export function VisibilityTabs({
       onValueChange={(value) => setTab(value as VisibilityTab)}
       className="gap-4"
     >
+      {/* the dialog's „×“ sits at the end of this row, not over the tabs */}
+      <p className="pr-8 text-sm text-muted-foreground">Zviditelnit akci</p>
       <TabsList className="w-full">
         {tabs.map(({ value, label }) => (
           <TabsTrigger

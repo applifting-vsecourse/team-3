@@ -61,6 +61,7 @@ export function useDetailUrlIntents({
       to: ".",
       search: (prev: EventDetailSearch) => ({ ...prev, cekat: undefined }),
       replace: true,
+      resetScroll: false,
     })
     if (event.isFull && !event.isOnWaitlist && event.myParticipation === null) {
       joinWaitlist().then(
