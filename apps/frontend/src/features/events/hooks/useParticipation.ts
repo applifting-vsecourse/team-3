@@ -34,7 +34,7 @@ function useParticipationMutation<Variables = void>(
     onError: () => {
       void queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId, viewerId) })
     },
-    // a freed place taken (or gone) no longer waits on the bell (#596)
+    // a freed place taken (or gone) no longer waits on the bell
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT })
     },

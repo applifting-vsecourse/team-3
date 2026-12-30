@@ -56,7 +56,7 @@ const withQueryClient = (ui: ReactElement) => (
   </QueryClientProvider>
 )
 
-// the page loads the groups once and hands them to the chips (review #318)
+// the page loads the groups once and hands them to the chips
 function Running() {
   return <RunningGroups groups={useMyGroups("u-petra")} />
 }
