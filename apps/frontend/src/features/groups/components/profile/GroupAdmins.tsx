@@ -19,8 +19,7 @@ export function GroupAdmins({ admins }: { admins: GroupDetail["admins"] }) {
         {admins.map((admin) => (
           <li
             key={admin.id}
-            // Figma: Person row ends with a hairline
-            className="border-b border-border py-3"
+            className="py-3"
           >
             <PersonRow
               name={admin.nickname}

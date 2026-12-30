@@ -31,6 +31,10 @@ export function membershipState(
   return group.type === "closed" ? "request" : "join"
 }
 
+/** In the group without running it; unlike the state `member`, also in a deactivated group. */
+export const isPlainMember = ({ viewerMembership }: Pick<GroupDetail, "viewerMembership">) =>
+  viewerMembership?.status === "active" && viewerMembership.role === "member"
+
 /** What follows the click, under the main button where there is room for it; null = nothing to add. */
 export function membershipHint(state: MembershipState, type: GroupDetail["type"]): string | null {
   switch (state) {

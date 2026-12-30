@@ -62,7 +62,7 @@ export const groupFacts = (group: {
 }): string =>
   `${group.activity.name} · ${group.locality.name} · ${memberCountLabel(group.memberCount)}`
 
-/** What the type's icon in the band says (Figma A-08fn, D-07n): its name and how one gets in. */
+/** What the type's icon in the band says: its name and how one gets in. */
 export function groupTypeHint(
   group: { type: GroupType; recruitingPaused?: boolean },
   isAdmin: boolean,

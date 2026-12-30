@@ -10,6 +10,7 @@ import { PAGE } from "@/lib/pageLayout"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { useMembershipState } from "@/features/groups/hooks/useMembershipState"
+import { isPlainMember } from "@/features/groups/lib/membershipState"
 
 import { BlockedGroupNotice } from "./BlockedGroupNotice"
 import { GroupAbout } from "./GroupAbout"
@@ -94,7 +95,7 @@ export function GroupProfile({
     >
       <GroupBandFacts group={group} />
       {/* N1: the member's state is a tag in the band, the action says only what to do */}
-      {state === "member" ? <GroupMemberTag /> : null}
+      {isPlainMember(group) ? <GroupMemberTag /> : null}
     </GroupBand>
   )
 

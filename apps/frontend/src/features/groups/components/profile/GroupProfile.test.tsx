@@ -112,6 +112,14 @@ describe("GroupProfile", () => {
     expect(screen.getByText("Uzavřená parta na euro hry.")).toBeInTheDocument()
   })
 
+  it("a member of a deactivated group still sees they were in it", async () => {
+    await renderWithRouter(
+      profile({ status: "inactive", viewerMembership: { role: "member", status: "active" } }),
+    )
+
+    expect(band().getByText("Jsi členem")).toBeInTheDocument()
+  })
+
   it("without ratings it says so, never a 0", async () => {
     await renderWithRouter(profile({ rating: { average: null, count: 0 } }))
 
