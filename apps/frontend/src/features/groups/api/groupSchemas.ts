@@ -50,7 +50,7 @@ export const groupDetailSchema = groupSchema.extend({
   admins: z.array(personSchema),
   /** The signed-in viewer's own membership; null for a visitor or a non-member. */
   viewerMembership: membershipSchema.nullable(),
-  /** Participants' ratings of the group as an organizer (#98); an API from before it sends none. */
+  /** Participants' ratings of the group as an organizer; an API from before it sends none. */
   rating: z.object({ average: z.number().nullable(), count: z.number() }).optional(),
   /** When it was last saved; the edit form sends it back (QA-A434). */
   updatedAt: z.coerce.date().optional(),

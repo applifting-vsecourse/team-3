@@ -213,7 +213,7 @@ export class GroupsService {
     return group;
   }
 
-  /** What participants think of the group as an organizer (#98); anyone sees it, as the page. */
+  /** What participants think of the group as an organizer; anyone sees it, as the page. */
   getRating(groupId: string): Promise<RatingSummary> {
     return this.groupRepository.findRating(groupId);
   }

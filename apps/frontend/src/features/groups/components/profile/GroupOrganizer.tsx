@@ -6,7 +6,7 @@ import { GroupCard } from "@/features/groups/components/list/GroupCard"
 
 /**
  * Figma A-05g, „Pořádá“ on the detail of a group's event (#70): the group's
- * card, linking to its page, and under it the group's rating (#98) and who runs it.
+ * card, linking to its page, and under it the group's rating and who runs it.
  */
 export function GroupOrganizer({ group }: { group: GroupDetail }) {
   return (

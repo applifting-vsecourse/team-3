@@ -46,7 +46,7 @@ export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/sprava")
  *
  * Laid out as the group page (N39): the band with the activity, the name, the facts ending
  * „Spravuješ ty“ and „Upravit skupinu“ beside the title — on a phone in the activity's row, under
- * the bar „Správa skupiny“ and the photo. Then one next step (#371) — decide the waiting requests,
+ * the bar „Správa skupiny“ and the photo. Then one next step — decide the waiting requests,
  * invite people while the admin is alone, or write to the members — and the lists; the group's
  * other actions as rows in a panel on the right (under the lists on a phone), and
  * „Deaktivovat skupinu“ alone at the bottom. One tree for a phone and desktop, only CSS

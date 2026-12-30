@@ -132,7 +132,7 @@ function EventsSection({
                       event={event}
                       titleAs="h3"
                       save={save}
-                      // still upcoming until it's over (#272): one going on now says so
+                      // still upcoming until it's over: one going on now says so
                       status={isEventInProgress(event, now) ? { kind: "in-progress" } : undefined}
                     />
                   )

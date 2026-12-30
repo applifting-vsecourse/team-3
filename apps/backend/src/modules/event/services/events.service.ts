@@ -328,7 +328,7 @@ export class EventsService {
     return filters.past ? this.withEventRatings(events) : events;
   }
 
-  /** Each past event with its average rating (#61, #98); without ratings the count is 0. */
+  /** Each past event with its average rating; without ratings the count is 0. */
   private async withEventRatings<T extends PublicEvent>(
     events: T[],
   ): Promise<T[]> {

@@ -13,7 +13,7 @@ type GroupMembershipActionProps = {
   signInFrom: string
   /** The public group's join button; „Přidat se ke skupině“ away from its page (A-05i). */
   joinLabel?: string
-  /** An admin's invite code from the link (#352): joining needs no request, no approval. */
+  /** An admin's invite code from the link: joining needs no request, no approval. */
   inviteCode?: string
 }
 
@@ -58,7 +58,7 @@ export function GroupMembershipAction({
   )
   if (state === "member") {
     // one row: under 410 px „Odejít“ is its icon alone, the primary takes the rest and wraps
-    // below where it still doesn't fit (review #578, #626)
+    // below where it still doesn't fit
     return (
       <div className="flex flex-wrap items-center gap-2">
         {secondary}
@@ -78,7 +78,7 @@ export function GroupMembershipAction({
 
 /**
  * Whether the action bar has anything to show, so it isn't drawn empty: a
- * deactivated group shows its notice; a block (#63) leaves nothing.
+ * deactivated group shows its notice; a block leaves nothing.
  */
 export const hasMembershipAction = (group: GroupDetail): boolean =>
   group.status !== "active" || group.viewerMembership?.status !== "blocked"

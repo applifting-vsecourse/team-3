@@ -78,7 +78,7 @@ export class GroupsController {
     private readonly personNames: PersonNameService,
   ) {}
 
-  /** #346: the group page with its admins named as the viewer may see them, and its rating (#98). */
+  /** The group page with its admins named as the viewer may see them, and its rating. */
   private async detailResponse(
     group: GroupDetail,
     viewerId: string | null,

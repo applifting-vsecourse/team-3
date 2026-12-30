@@ -2,7 +2,7 @@ import { Prisma } from '@/generated/prisma/client';
 
 /**
  * Prisma `where` for the organizer ratings behind „Od dobře hodnocených
- * organizátorů“ (#182) and a group's rating on its page (#98), so both count
+ * organizátorů“ and a group's rating on its page, so both count
  * the same: what participants gave the organizers in `userIds`
  * at their own events and the groups in `groupIds` at the group's events
  * (a group's event counts to the group, #180). Ratings a superadmin deleted

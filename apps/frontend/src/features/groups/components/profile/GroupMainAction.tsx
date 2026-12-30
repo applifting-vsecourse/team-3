@@ -22,7 +22,7 @@ type GroupMainActionProps = {
   signInFrom: string
   /** The public group's join button; „Přidat se ke skupině“ away from its page (A-05i). */
   joinLabel?: string
-  /** An admin's invite code from the link (#352): joining needs no request, no approval. */
+  /** An admin's invite code from the link: joining needs no request, no approval. */
   inviteCode?: string
   /** Beside the title on desktop: the band's lime button, not one as wide as its bar. */
   isInBand?: boolean

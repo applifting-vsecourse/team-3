@@ -11,8 +11,8 @@ import { groupInvitePath } from "@/features/groups/lib/groupInvite"
 import { showGroupError } from "@/features/groups/lib/showGroupError"
 
 /**
- * „Přidat se do skupiny“ with an admin's invite (#352): no request, no approval. A visitor goes
- * through signing in or up and back to the invite link, which then adds them (#37).
+ * „Přidat se do skupiny“ with an admin's invite: no request, no approval. A visitor goes
+ * through signing in or up and back to the invite link, which then adds them.
  */
 export function InvitedJoin({
   code,
