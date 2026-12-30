@@ -120,12 +120,13 @@ const purchasedLabel = (count: number): string =>
   `${count} ${count === 1 ? "dokoupené" : count <= 4 ? "dokoupená" : "dokoupených"}`
 
 /**
- * Where the toppings come from, after the count: „2 z tarifu Plus, 1 dokoupené“. Empty for
- * none.
+ * Where the toppings (or promotions) come from, after the count, in the order they go:
+ * „2 z tarifu Plus, 3 zdarma, 1 dokoupené“. Empty for none.
  */
 export const toppingsDetail = (balance: ToppingBalance): string => {
   const parts = [
     balance.fromPlan > 0 ? `${balance.fromPlan} z tarifu Plus` : null,
+    balance.starter > 0 ? `${balance.starter} zdarma` : null,
     balance.purchased > 0 ? purchasedLabel(balance.purchased) : null,
   ].filter(Boolean)
   return parts.join(", ")
@@ -164,9 +165,11 @@ export const promotionWhoSentence = (radiusKm: number): string =>
 export const promotionUntilSentence = (endsAt: Date): string =>
   `Akce bude promovaná do ${formatToppingEnd(endsAt)}.`
 
-/** The dialog's question: „Použít promování z Plus?“ or the bought ones. */
-export const promotionQuestion = (total: number): string =>
-  total === 1 ? "Použít tvoje poslední promování?" : `Použít 1 ${zOrZe(total)} ${total} promování?`
+/** The dialog's question: „Použít 1 ze 2 promování?“, the last one by its name or as free. */
+export const promotionQuestion = ({ total, starter }: ToppingBalance): string => {
+  if (total > 1) return `Použít 1 ${zOrZe(total)} ${total} promování?`
+  return starter === 1 ? "Použít promování zdarma?" : "Použít tvoje poslední promování?"
+}
 
 /** „Zbývá 1 promování“, „Zbývají 2 promování“, „Zbývá 5 promování“, „Žádné promování ti nezbývá“. */
 export const promotionsLeftLabel = (total: number): string => {
@@ -203,7 +206,7 @@ export const plusIntroSentence = (context: PlusDialogContext, plans: Plans): str
     case "promotion":
       return `S Plus máš ${promotionsCount(plans.plusPromotionsPerMonth)} každý měsíc v ceně.`
     case "membersOnly":
-      return "S Plus můžeš pořádat akce jen pro členy skupiny."
+      return "S Plus můžeš pořádat akce jen pro členy skupiny bez omezení."
     case "partners":
       return `S Plus přidáš až ${plans.friendRequestsPerDay.plus} lidí denně místo ${plans.friendRequestsPerDay.free}.`
   }
@@ -222,7 +225,7 @@ export const plusDialogPoints = (plans: Plans): PlusPoint[] => [
     id: "promotions",
     text: `${promotionsCount(plans.plusPromotionsPerMonth)} každý měsíc v ceně`,
   },
-  { id: "membersOnly", text: "Akce skupiny jen pro členy" },
+  { id: "membersOnly", text: "Akce skupiny jen pro členy bez omezení" },
   {
     id: "partners",
     text: `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka`,

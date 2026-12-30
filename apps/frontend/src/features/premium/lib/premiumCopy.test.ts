@@ -7,6 +7,7 @@ import {
   plusPriceLabel,
   plusYearSavingLabel,
   productFromSearch,
+  promotionQuestion,
   promotionsLeftLabel,
   toppingDaysLabel,
   toppingFirstSentence,
@@ -15,6 +16,14 @@ import {
   toppingsLeftLabel,
   zOrZe,
 } from "./premiumCopy"
+
+const balance = (fromPlan: number, starter: number, purchased: number) => ({
+  fromPlan,
+  starter,
+  purchased,
+  total: fromPlan + starter + purchased,
+  refillsAt: null,
+})
 
 describe("premium copy (#354, #69)", () => {
   it("the dialog's question as the PO wrote it: „Použít 1 ze 3 topování?“", () => {
@@ -55,16 +64,11 @@ describe("premium copy (#354, #69)", () => {
   })
 
   it("where they come from", () => {
-    expect(toppingsDetail({ fromPlan: 2, purchased: 1, total: 3, refillsAt: null })).toBe(
-      "2 z tarifu Plus, 1 dokoupené",
-    )
-    expect(toppingsDetail({ fromPlan: 0, purchased: 2, total: 2, refillsAt: null })).toBe(
-      "2 dokoupená",
-    )
-    expect(toppingsDetail({ fromPlan: 0, purchased: 5, total: 5, refillsAt: null })).toBe(
-      "5 dokoupených",
-    )
-    expect(toppingsDetail({ fromPlan: 0, purchased: 0, total: 0, refillsAt: null })).toBe("")
+    expect(toppingsDetail(balance(2, 0, 1))).toBe("2 z tarifu Plus, 1 dokoupené")
+    expect(toppingsDetail(balance(2, 3, 1))).toBe("2 z tarifu Plus, 3 zdarma, 1 dokoupené")
+    expect(toppingsDetail(balance(0, 0, 2))).toBe("2 dokoupená")
+    expect(toppingsDetail(balance(0, 0, 5))).toBe("5 dokoupených")
+    expect(toppingsDetail(balance(0, 0, 0))).toBe("")
   })
 
   it("prices and the end of a topping in Prague time", () => {
@@ -130,5 +134,11 @@ describe("promotion copy (#104)", () => {
     [5, "Zbývá 5 promování"],
   ])("%i: „%s“", (total, label) => {
     expect(promotionsLeftLabel(total)).toBe(label)
+  })
+
+  it("the question: the last one by its name, the free one as free", () => {
+    expect(promotionQuestion(balance(0, 1, 0))).toBe("Použít promování zdarma?")
+    expect(promotionQuestion(balance(1, 0, 0))).toBe("Použít tvoje poslední promování?")
+    expect(promotionQuestion(balance(1, 1, 0))).toBe("Použít 1 ze 2 promování?")
   })
 })

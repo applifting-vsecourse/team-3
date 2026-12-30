@@ -14,8 +14,15 @@ import {
   PROMOTION_REFUSALS,
 } from '@/modules/premium/domain/promotion';
 import {
+  STARTER_MEMBERS_ONLY_EVENTS,
+  STARTER_PROMOTIONS,
+  STARTER_TOPPINGS,
+} from '@/modules/premium/domain/starter';
+import {
   TOPPING_DAYS,
   TOPPING_REFUSALS,
+  TOPPING_SOURCES,
+  type ToppingSource,
 } from '@/modules/premium/domain/topping';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -84,6 +91,25 @@ export class PlansResponseDto {
   })
   promotionAudienceCap!: number;
 
+  @ApiProperty({
+    example: STARTER_TOPPINGS,
+    description: 'Toppings every account gets once, for free',
+  })
+  starterToppings!: number;
+
+  @ApiProperty({
+    example: STARTER_PROMOTIONS,
+    description: 'Promotions every account gets once, for free',
+  })
+  starterPromotions!: number;
+
+  @ApiProperty({
+    example: STARTER_MEMBERS_ONLY_EVENTS,
+    description:
+      "A group's members-only events an account may found without Plus, in total",
+  })
+  starterMembersOnlyEvents!: number;
+
   @ApiProperty({ example: { free: 20, plus: 50 } })
   friendRequestsPerDay!: Record<Plan, number>;
 }
@@ -91,6 +117,11 @@ export class PlansResponseDto {
 class ToppingBalanceDto {
   @ApiProperty({ description: "Left of this month's toppings in Plus" })
   fromPlan!: number;
+
+  @ApiProperty({
+    description: 'Left of the free ones every account gets once; never expire',
+  })
+  starter!: number;
 
   @ApiProperty({ description: 'Bought one at a time, not used; never expire' })
   purchased!: number;
@@ -121,9 +152,15 @@ export class PremiumStatusResponseDto {
   @ApiProperty({
     type: ToppingBalanceDto,
     description:
-      'Promotions (#104): 1 a month in Plus, bought ones never expire',
+      'Promotions (#104): 1 a month in Plus, starter and bought ones never expire',
   })
   promotions!: ToppingBalanceDto;
+
+  @ApiProperty({
+    description:
+      'Members-only events left to found without Plus; unchanged while Plus runs',
+  })
+  starterMembersOnlyLeft!: number;
 }
 
 /** POST /api/payments */
@@ -234,8 +271,8 @@ export class ToppingStateResponseDto {
 export class ToppedResponseDto {
   @ApiProperty() promotedUntil!: Date;
 
-  @ApiProperty({ enum: ['plan', 'purchased'] })
-  source!: 'plan' | 'purchased';
+  @ApiProperty({ enum: TOPPING_SOURCES })
+  source!: ToppingSource;
 
   @ApiProperty({ type: ToppingBalanceDto })
   toppings!: ToppingBalanceDto;
@@ -276,8 +313,8 @@ export class PromotionStateResponseDto {
 export class PromotedResponseDto {
   @ApiProperty() recommendedUntil!: Date;
 
-  @ApiProperty({ enum: ['plan', 'purchased'] })
-  source!: 'plan' | 'purchased';
+  @ApiProperty({ enum: TOPPING_SOURCES })
+  source!: ToppingSource;
 
   @ApiProperty({ type: ToppingBalanceDto })
   promotions!: ToppingBalanceDto;

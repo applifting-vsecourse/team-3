@@ -81,6 +81,7 @@ export const exportProfileSelect = {
   },
   accounts: { select: { providerId: true, createdAt: true } },
   subscription: { select: { validUntil: true, createdAt: true } },
+  starterMembersOnlyUsed: true,
 } satisfies Prisma.UserSelect;
 
 export const exportParticipationSelect = {
@@ -391,6 +392,8 @@ export function toAccountExport(
         since: account.createdAt,
       })),
       subscription: profile.subscription,
+      // members-only events founded without Plus: what the limit on the account counts
+      starterMembersOnlyUsed: profile.starterMembersOnlyUsed,
     },
     participations: rows.participations.map((row) => ({
       event: row.event,

@@ -20,6 +20,9 @@ const plans = {
   promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 20, plus: 50 },
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
 }
 let status: () => unknown
 beforeEach(() => {
@@ -43,8 +46,15 @@ describe("PlanSection in Můj profil (#354)", () => {
       answer({
         plan: "plus",
         plusValidUntil: "2026-12-29T10:00:00.000Z",
-        toppings: { fromPlan: 2, purchased: 1, total: 3, refillsAt: "2026-11-30T23:00:00.000Z" },
-        promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+        toppings: {
+          fromPlan: 2,
+          starter: 0,
+          purchased: 1,
+          total: 3,
+          refillsAt: "2026-11-30T23:00:00.000Z",
+        },
+        promotions: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
+        starterMembersOnlyLeft: 0,
       })
     await renderSection()
 
@@ -65,8 +75,21 @@ describe("PlanSection in Můj profil (#354)", () => {
       answer({
         plan: "plus",
         plusValidUntil: "2026-12-29T10:00:00.000Z",
-        toppings: { fromPlan: 3, purchased: 0, total: 3, refillsAt: "2026-11-30T23:00:00.000Z" },
-        promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: "2026-11-30T23:00:00.000Z" },
+        toppings: {
+          fromPlan: 3,
+          starter: 0,
+          purchased: 0,
+          total: 3,
+          refillsAt: "2026-11-30T23:00:00.000Z",
+        },
+        promotions: {
+          fromPlan: 0,
+          starter: 0,
+          purchased: 0,
+          total: 0,
+          refillsAt: "2026-11-30T23:00:00.000Z",
+        },
+        starterMembersOnlyLeft: 0,
       })
     await renderSection()
 
@@ -75,18 +98,36 @@ describe("PlanSection in Můj profil (#354)", () => {
     ).toBeVisible()
   })
 
+  it("Free at the start: the free toppings, promotion and members-only events left", async () => {
+    status = () =>
+      answer({
+        plan: "free",
+        plusValidUntil: null,
+        toppings: { fromPlan: 0, starter: 3, purchased: 0, total: 3, refillsAt: null },
+        promotions: { fromPlan: 0, starter: 1, purchased: 0, total: 1, refillsAt: null },
+        starterMembersOnlyLeft: 2,
+      })
+    await renderSection()
+
+    expect(await screen.findByText("Zbývají 3 topování (3 zdarma).")).toBeVisible()
+    expect(screen.getByText("Zbývá 1 promování (1 zdarma).")).toBeVisible()
+    expect(screen.getByText("Zbývají 2 akce jen pro členy zdarma.")).toBeVisible()
+  })
+
   it("Free without toppings: what Plus adds and the way to the plans", async () => {
     status = () =>
       answer({
         plan: "free",
         plusValidUntil: null,
-        toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
-        promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+        toppings: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
+        promotions: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
+        starterMembersOnlyLeft: 0,
       })
     await renderSection()
 
     expect(await screen.findByText("Free")).toBeVisible()
     expect(screen.getByText("Žádné topování ti nezbývá.")).toBeVisible()
+    expect(screen.getByText("Akce skupiny jen pro členy zdarma už máš založené.")).toBeVisible()
     expect(screen.getByRole("link", { name: "Zobrazit tarify" })).toHaveAttribute("href", "/tarify")
   })
 
@@ -100,8 +141,9 @@ describe("PlanSection in Můj profil (#354)", () => {
       answer({
         plan: "free",
         plusValidUntil: null,
-        toppings: { fromPlan: 0, purchased: 1, total: 1, refillsAt: null },
-        promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+        toppings: { fromPlan: 0, starter: 0, purchased: 1, total: 1, refillsAt: null },
+        promotions: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
+        starterMembersOnlyLeft: 0,
       })
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
     expect(await screen.findByText("Zbývá 1 topování (1 dokoupené).")).toBeVisible()

@@ -288,6 +288,7 @@ describe('EventRepository.createEvent (review #264)', () => {
     prisma.event.create.mockResolvedValue({ id: 'e-new' } as never);
     return { prisma };
   };
+  const now = new Date('2026-11-15T10:00:00.000Z');
   const event = {
     title: 'Florbal',
     description: null,
@@ -317,8 +318,9 @@ describe('EventRepository.createEvent (review #264)', () => {
       new EventRepository(prisma, premiumOn).createEvent(
         { ...event, groupId: 'g1' },
         'u1',
+        now,
       ),
-    ).resolves.toBe('e-new');
+    ).resolves.toEqual({ ok: true, id: 'e-new' });
 
     const lockAt = prisma.$executeRaw.mock.invocationCallOrder[0]!;
     const readAt = prisma.group.findUnique.mock.invocationCallOrder[0]!;
@@ -330,7 +332,7 @@ describe('EventRepository.createEvent (review #264)', () => {
     );
   });
 
-  it('a group deactivated meanwhile: nothing is written, null', async () => {
+  it('a group deactivated meanwhile: nothing is written', async () => {
     const { prisma } = setup();
     prisma.group.findUnique.mockResolvedValue({ status: 'inactive' } as never);
 
@@ -338,8 +340,9 @@ describe('EventRepository.createEvent (review #264)', () => {
       new EventRepository(prisma, premiumOn).createEvent(
         { ...event, groupId: 'g1' },
         'u1',
+        now,
       ),
-    ).resolves.toBeNull();
+    ).resolves.toEqual({ ok: false, refusal: 'GROUP_INACTIVE' });
     expect(prisma.event.create).not.toHaveBeenCalled();
   });
 
@@ -355,6 +358,7 @@ describe('EventRepository.createEvent (review #264)', () => {
         whatToBring: 'Sálová obuv',
       },
       'u1',
+      now,
     );
     await new EventRepository(prisma, premiumOn).createEvent(
       {
@@ -365,6 +369,7 @@ describe('EventRepository.createEvent (review #264)', () => {
         whatToBring: null,
       },
       'u1',
+      now,
     );
 
     expect(prisma.event.create.mock.calls.map(([arg]) => arg.data)).toEqual([
@@ -388,9 +393,97 @@ describe('EventRepository.createEvent (review #264)', () => {
       new EventRepository(prisma, premiumOn).createEvent(
         { ...event, groupId: null },
         'u1',
+        now,
       ),
-    ).resolves.toBe('e-new');
+    ).resolves.toEqual({ ok: true, id: 'e-new' });
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  describe('members-only (Plus, or one of the free ones)', () => {
+    const membersOnly = {
+      ...event,
+      groupId: 'g1',
+      visibility: 'members' as const,
+    };
+    const active = (claimed: number): ReturnType<typeof setup> => {
+      const context = setup();
+      context.prisma.group.findUnique.mockResolvedValue({
+        status: 'active',
+      } as never);
+      context.prisma.subscription.findUnique.mockResolvedValue(null);
+      context.prisma.user.updateMany.mockResolvedValue({ count: claimed });
+      return context;
+    };
+
+    it('without Plus counts it on the account in the same transaction, before the write', async () => {
+      const { prisma } = active(1);
+
+      await expect(
+        new EventRepository(prisma, premiumOn).createEvent(
+          membersOnly,
+          'u1',
+          now,
+        ),
+      ).resolves.toEqual({ ok: true, id: 'e-new' });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(prisma.user.updateMany).toHaveBeenCalledTimes(1);
+      const countedAt = prisma.user.updateMany.mock.invocationCallOrder[0]!;
+      const writtenAt = prisma.event.create.mock.invocationCallOrder[0]!;
+      expect(countedAt).toBeLessThan(writtenAt);
+    });
+
+    it('the free ones used up: PLUS_REQUIRED, nothing written', async () => {
+      const { prisma } = active(0);
+
+      await expect(
+        new EventRepository(prisma, premiumOn).createEvent(
+          membersOnly,
+          'u1',
+          now,
+        ),
+      ).resolves.toEqual({ ok: false, refusal: 'PLUS_REQUIRED' });
+      expect(prisma.event.create).not.toHaveBeenCalled();
+    });
+
+    it('a deactivated group uses up nothing', async () => {
+      const { prisma } = active(1);
+      prisma.group.findUnique.mockResolvedValue({
+        status: 'inactive',
+      } as never);
+
+      await new EventRepository(prisma, premiumOn).createEvent(
+        membersOnly,
+        'u1',
+        now,
+      );
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('a public event of the group counts nothing', async () => {
+      const { prisma } = active(0);
+
+      await expect(
+        new EventRepository(prisma, premiumOn).createEvent(
+          { ...membersOnly, visibility: 'public' },
+          'u1',
+          now,
+        ),
+      ).resolves.toEqual({ ok: true, id: 'e-new' });
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('with the paid plan off there is no limit and nothing is counted', async () => {
+      const { prisma } = active(0);
+
+      await expect(
+        new EventRepository(prisma, premiumOff).createEvent(
+          membersOnly,
+          'u1',
+          now,
+        ),
+      ).resolves.toEqual({ ok: true, id: 'e-new' });
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    });
   });
 });
 

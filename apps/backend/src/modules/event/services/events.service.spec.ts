@@ -14,7 +14,6 @@ import { EventRepository } from '@/modules/event/repositories/event.repository';
 import { NotificationRepository } from '@/modules/notification/repositories/notification.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
 import { PersonNameService } from '@/modules/person/services/person-name.service';
-import { PremiumService } from '@/modules/premium/services/premium.service';
 import { Config } from '@/shared/config/config.service';
 import {
   BadRequestException,
@@ -929,7 +928,7 @@ describe('EventsService.createEvent', () => {
   } => {
     const repository = mock<EventRepository>();
     repository.catalogRefsExist.mockResolvedValue(refs);
-    repository.createEvent.mockResolvedValue('e-new');
+    repository.createEvent.mockResolvedValue({ ok: true, id: 'e-new' });
     repository.findEventDetail.mockResolvedValue(
       aDetail({
         id: 'e-new',
@@ -965,7 +964,7 @@ describe('EventsService.createEvent', () => {
 
     const result = await service.createEvent(event, 'u1', now);
 
-    expect(repository.createEvent).toHaveBeenCalledWith(event, 'u1');
+    expect(repository.createEvent).toHaveBeenCalledWith(event, 'u1', now);
     expect(result).toMatchObject({
       priceCzk: 0,
       level: 'beginner',
@@ -1109,7 +1108,7 @@ describe('EventsService.createEvent', () => {
 
     const result = await service.createEvent(event, 'u1', now);
 
-    expect(repository.createEvent).toHaveBeenCalledWith(event, 'u1');
+    expect(repository.createEvent).toHaveBeenCalledWith(event, 'u1', now);
     expect(result).toMatchObject({ id: 'e-new', organizer: { id: 'u1' } });
     // the organizer sees the new event as a signed-in user: names, not just a count
     expect(result.participants).toEqual([]);
@@ -1186,58 +1185,24 @@ describe('EventsService.createEvent', () => {
       await service.createEvent(event, 'u1', now);
 
       expect(repository.findGroupForEvent).toHaveBeenCalledWith('g1', 'u1');
-      expect(repository.createEvent).toHaveBeenCalledWith(event, 'u1');
+      expect(repository.createEvent).toHaveBeenCalledWith(event, 'u1', now);
     });
 
-    describe('with the paid plan on (#354)', () => {
-      const withPlan = (
-        plan: 'free' | 'plus',
-      ): { repository: MockProxy<EventRepository>; service: EventsService } => {
-        const repository = mock<EventRepository>();
-        repository.catalogRefsExist.mockResolvedValue({
-          activity: true,
-          locality: true,
-        });
-        repository.findGroupForEvent.mockResolvedValue(group);
-        repository.createEvent.mockResolvedValue(null);
-        const premium = mock<PremiumService>({ isEnabled: true });
-        premium.planOf.mockResolvedValue(plan);
-        return {
-          repository,
-          service: new EventsService(
-            repository,
-            mock<NotificationService>(),
-            mock<EventPreviewCardService>(),
-            premium,
-          ),
-        };
-      };
-
-      it('a members-only event without Plus is 402 PLUS_REQUIRED, nothing written', async () => {
-        const { repository, service } = withPlan('free');
-
-        const error = (await service
-          .createEvent(groupEvent(), 'u1', now)
-          .catch((e: unknown) => e)) as HttpException;
-
-        expect(error.getStatus()).toBe(402);
-        expect(error.getResponse()).toMatchObject({ code: 'PLUS_REQUIRED' });
-        expect(repository.createEvent).not.toHaveBeenCalled();
+    it('members-only with the free ones used up and no Plus is 402 PLUS_REQUIRED', async () => {
+      const { repository, service } = setup();
+      repository.findGroupForEvent.mockResolvedValue(group);
+      repository.createEvent.mockResolvedValue({
+        ok: false,
+        refusal: 'PLUS_REQUIRED',
       });
 
-      it('a public event of the group stays free; with Plus members-only goes', async () => {
-        const free = withPlan('free');
-        await free.service
-          .createEvent(groupEvent({ visibility: 'public' }), 'u1', now)
-          .catch(() => undefined);
-        expect(free.repository.createEvent).toHaveBeenCalled();
+      const error = (await service
+        .createEvent(groupEvent(), 'u1', now)
+        .catch((e: unknown) => e)) as HttpException;
 
-        const plus = withPlan('plus');
-        await plus.service
-          .createEvent(groupEvent(), 'u1', now)
-          .catch(() => undefined);
-        expect(plus.repository.createEvent).toHaveBeenCalled();
-      });
+      expect(error.getStatus()).toBe(402);
+      expect(error.getResponse()).toMatchObject({ code: 'PLUS_REQUIRED' });
+      expect(repository.findEventDetail).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -1272,7 +1237,10 @@ describe('EventsService.createEvent', () => {
     it('a group deactivated between the check and the write is 409, not a published event (review #264)', async () => {
       const { repository, service } = setup();
       repository.findGroupForEvent.mockResolvedValue(group);
-      repository.createEvent.mockResolvedValue(null);
+      repository.createEvent.mockResolvedValue({
+        ok: false,
+        refusal: 'GROUP_INACTIVE',
+      });
 
       const error = (await service
         .createEvent(groupEvent(), 'u1', now)

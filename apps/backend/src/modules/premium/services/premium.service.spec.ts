@@ -36,15 +36,18 @@ const setup = (
   repository.toppingCounts.mockResolvedValue({
     usedFromPlanThisMonth: 0,
     creditedFromPlanThisMonth: 0,
+    starterUsed: 0,
     purchasedPaid: 0,
     purchasedUsed: 0,
   });
   repository.promotionCounts.mockResolvedValue({
     usedFromPlanThisMonth: 0,
     creditedFromPlanThisMonth: 0,
+    starterUsed: 0,
     purchasedPaid: 0,
     purchasedUsed: 0,
   });
+  repository.starterMembersOnlyUsed.mockResolvedValue(0);
   repository.findToppingEvent.mockResolvedValue({
     organizerUserId: 'org',
     visibility: 'public',
@@ -102,6 +105,7 @@ describe('PremiumService.status (Můj profil, #354)', () => {
     repository.toppingCounts.mockResolvedValue({
       usedFromPlanThisMonth: 1,
       creditedFromPlanThisMonth: 0,
+      starterUsed: 0,
       purchasedPaid: 1,
       purchasedUsed: 0,
     });
@@ -111,17 +115,20 @@ describe('PremiumService.status (Můj profil, #354)', () => {
       plusValidUntil: inDays(20),
       toppings: {
         fromPlan: 2,
+        starter: 3,
         purchased: 1,
-        total: 3,
+        total: 6,
         refillsAt: new Date('2026-11-30T23:00:00.000Z'),
       },
       // 1 promotion a month in Plus (#104), unused yet
       promotions: {
         fromPlan: 1,
+        starter: 1,
         purchased: 0,
-        total: 1,
+        total: 2,
         refillsAt: new Date('2026-11-30T23:00:00.000Z'),
       },
+      starterMembersOnlyLeft: 3,
     });
   });
 
@@ -133,6 +140,34 @@ describe('PremiumService.status (Můj profil, #354)', () => {
       plan: 'free',
       plusValidUntil: null,
       toppings: { fromPlan: 0, refillsAt: null },
+    });
+  });
+
+  it('Free: what is left of the free start, and Plus does not change it', async () => {
+    const { repository, service } = setup();
+    repository.starterMembersOnlyUsed.mockResolvedValue(2);
+    const left = {
+      toppings: { starter: 3 },
+      promotions: { starter: 1 },
+      starterMembersOnlyLeft: 1,
+    };
+
+    await expect(service.status('org', now)).resolves.toMatchObject({
+      plan: 'free',
+      ...left,
+    });
+    repository.plusValidUntil.mockResolvedValue(inDays(20));
+    await expect(service.status('org', now)).resolves.toMatchObject({
+      plan: 'plus',
+      ...left,
+    });
+  });
+
+  it('plans: the free numbers come from the API, for the texts', () => {
+    expect(setup().service.plans()).toMatchObject({
+      starterToppings: 3,
+      starterPromotions: 1,
+      starterMembersOnlyEvents: 3,
     });
   });
 
@@ -375,7 +410,7 @@ describe('PremiumService topping (#69)', () => {
       promotedUntil: null,
       endsAtIfToppedNow: inDays(3),
       plan: 'plus',
-      toppings: expect.objectContaining({ fromPlan: 3, total: 3 }),
+      toppings: expect.objectContaining({ fromPlan: 3, starter: 3, total: 6 }),
     });
   });
 
@@ -384,6 +419,7 @@ describe('PremiumService topping (#69)', () => {
     repository.promotionCounts.mockResolvedValue({
       usedFromPlanThisMonth: 0,
       creditedFromPlanThisMonth: 0,
+      starterUsed: 0,
       purchasedPaid: 0,
       purchasedUsed: 0,
     });
@@ -473,7 +509,7 @@ describe('PremiumService promotion (#104)', () => {
       refusal: null,
       recommendedUntil: null,
       endsAtIfPromotedNow: inDays(3),
-      promotions: { fromPlan: 1, total: 1 },
+      promotions: { fromPlan: 1, starter: 1, total: 2 },
       plan: 'plus',
     });
   });

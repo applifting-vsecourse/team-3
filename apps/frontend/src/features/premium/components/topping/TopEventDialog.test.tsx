@@ -27,11 +27,15 @@ const plans = {
   promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 20, plus: 50 },
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
 }
-const balance = (fromPlan: number, purchased = 0) => ({
+const balance = (fromPlan: number, purchased = 0, starter = 0) => ({
   fromPlan,
+  starter,
   purchased,
-  total: fromPlan + purchased,
+  total: fromPlan + starter + purchased,
   refillsAt: fromPlan || purchased ? "2026-11-30T23:00:00.000Z" : null,
 })
 const state = (overrides: Record<string, unknown> = {}) => ({
@@ -48,6 +52,7 @@ const freeStatus = {
   plusValidUntil: null,
   toppings: balance(0),
   promotions: balance(0),
+  starterMembersOnlyLeft: 0,
 }
 const payment = (product: string, status: "pending" | "confirmed") => ({
   id: "p1",
@@ -210,12 +215,44 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
     ).toBeVisible()
   })
 
+  it("free ones left: how many, what comes after them, and what Plus holds in the dialog", async () => {
+    toppingAnswer = () => answer(state({ toppings: balance(0, 0, 3), plan: "free" }))
+    await renderDialog({ isInitiallyOpen: true })
+
+    const dialog = await screen.findByRole("dialog", { name: "Použít 1 ze 3 topování?" })
+    expect(
+      await within(dialog).findByText(
+        "Na začátek máš 3 topování zdarma. Až dojdou, další dokoupíš po 49 Kč, nebo si pořídíš Plus.",
+      ),
+    ).toBeVisible()
+    expect(within(dialog).getByRole("button", { name: "Potvrdit" })).toBeInTheDocument()
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Co obsahuje Plus" }))
+    expect(await screen.findByRole("dialog", { name: "HobbyHub Plus" })).toBeInTheDocument()
+  })
+
+  it("Plus with free ones beside: which one goes, no way to Plus", async () => {
+    toppingAnswer = () => answer(state({ toppings: balance(2, 0, 3) }))
+    await renderDialog({ isInitiallyOpen: true })
+
+    expect(
+      await screen.findByText("Použije se topování z tarifu Plus. Máš 2 z tarifu Plus, 3 zdarma."),
+    ).toBeVisible()
+    expect(screen.queryByRole("button", { name: "Co obsahuje Plus" })).not.toBeInTheDocument()
+  })
+
   it("the month's 3 used on Plus: only one topping to buy, and when the 3 come back", async () => {
     toppingAnswer = () =>
       answer(
         state({
-          toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: "2026-11-30T23:00:00.000Z" },
-          promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+          toppings: {
+            fromPlan: 0,
+            starter: 0,
+            purchased: 0,
+            total: 0,
+            refillsAt: "2026-11-30T23:00:00.000Z",
+          },
+          promotions: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
         }),
       )
     await renderDialog({ isInitiallyOpen: true })
@@ -358,6 +395,20 @@ describe("TopEventDialog: promování (#104, US-15)", () => {
     )
     // one button opened it: topping is the other tab, not a second call to action
     expect(within(dialog).getByRole("tab", { name: "Topovat" })).toBeInTheDocument()
+  })
+
+  it("the free promotion: asked as free, with what comes after it", async () => {
+    promotionAnswer = () => answer(promotionState({ promotions: balance(0, 0, 1), plan: "free" }))
+    await renderDialog({ isInitiallyOpen: true, initialTab: "promotion" })
+
+    expect(
+      await screen.findByRole("dialog", { name: "Použít promování zdarma?" }),
+    ).toBeInTheDocument()
+    expect(
+      await screen.findByText(
+        "Na začátek máš 1 promování zdarma. Další dokoupíš za 99 Kč, nebo si pořídíš Plus.",
+      ),
+    ).toBeVisible()
   })
 
   it("asked for topping by a link, an event missing people still opens on „Topovat“ (review #579)", async () => {

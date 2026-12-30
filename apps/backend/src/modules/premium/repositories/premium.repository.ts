@@ -33,6 +33,8 @@ export type ToppingCounts = {
   usedFromPlanThisMonth: number;
   /** Plan toppings of an earlier month given back this month (`toppingBalance`). */
   creditedFromPlanThisMonth: number;
+  /** Starter ones used and not given back. */
+  starterUsed: number;
   purchasedPaid: number;
   purchasedUsed: number;
 };
@@ -109,6 +111,7 @@ export class PremiumRepository {
       purchasedPaid,
       purchasedUsed,
       creditedFromPlanThisMonth,
+      starterUsed,
     ] = await Promise.all([
       db.topping.count({
         where: {
@@ -132,13 +135,26 @@ export class PremiumRepository {
           refundedAt: { gte: startOfPragueMonth(now) },
         },
       }),
+      db.topping.count({
+        where: { userId, source: 'starter', refundedAt: null },
+      }),
     ]);
     return {
       usedFromPlanThisMonth,
       creditedFromPlanThisMonth,
+      starterUsed,
       purchasedPaid,
       purchasedUsed,
     };
+  }
+
+  /** How many members-only events the account founded without Plus (`claimMembersOnlyEvent`). */
+  async starterMembersOnlyUsed(userId: string): Promise<number> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { starterMembersOnlyUsed: true },
+    });
+    return user?.starterMembersOnlyUsed ?? 0;
   }
 
   /** The event as the topping's rules need it; null when it doesn't exist. */
@@ -167,6 +183,7 @@ export class PremiumRepository {
       purchasedPaid,
       purchasedUsed,
       creditedFromPlanThisMonth,
+      starterUsed,
     ] = await Promise.all([
       db.eventPromotion.count({
         where: { userId, source: 'plan', period: month, refundedAt: null },
@@ -185,10 +202,14 @@ export class PremiumRepository {
           refundedAt: { gte: startOfPragueMonth(now) },
         },
       }),
+      db.eventPromotion.count({
+        where: { userId, source: 'starter', refundedAt: null },
+      }),
     ]);
     return {
       usedFromPlanThisMonth,
       creditedFromPlanThisMonth,
+      starterUsed,
       purchasedPaid,
       purchasedUsed,
     };
@@ -295,7 +316,7 @@ export class PremiumRepository {
 
   /**
    * Tops the event with one of the user's toppings: the event's row and the user's balance are
-   * locked, checked and written in one transaction. The plan's toppings go first.
+   * locked, checked and written in one transaction (which topping goes: `pickToppingSource`).
    */
   topEvent(
     eventId: string,

@@ -28,6 +28,7 @@ import {
   toppingFirstSentence,
   type PlusProduct,
 } from "@/features/premium/lib/premiumCopy"
+import { membersOnlyEventsCount } from "@/features/premium/lib/starterCopy"
 
 type Row = { label: string; free: ReactNode; plus: ReactNode }
 
@@ -46,16 +47,20 @@ const rowsOf = (plans: Plans): Row[] => [
   { label: "Pořádat akce a zakládat skupiny", free: yes, plus: yes },
   {
     label: `Topování akce (${toppingDaysLabel(plans.toppingDays)} první ve své lokalitě)`,
-    free: `Dokoupíš po 1 za ${formatPrice(plans.prices.topping)}`,
+    free: `Na začátek ${plans.starterToppings} zdarma, další za ${formatPrice(plans.prices.topping)}`,
     plus: `${plans.plusToppingsPerMonth} každý měsíc v ceně, další za ${formatPrice(plans.prices.topping)}`,
   },
   {
     label: `Promování akce (${toppingDaysLabel(plans.promotionDays)} ukázaná lidem se stejným zájmem v okolí se štítkem „Promováno“)`,
-    free: `Dokoupíš po 1 za ${formatPrice(plans.prices.promotion)}`,
+    free: `Na začátek ${plans.starterPromotions} zdarma, další za ${formatPrice(plans.prices.promotion)}`,
     plus: `${plans.plusPromotionsPerMonth} každý měsíc v ceně, další za ${formatPrice(plans.prices.promotion)}`,
   },
-  // #354, sprint 5: a new members-only event of a group is Plus; public events stay free
-  { label: "Akce skupiny jen pro členy", free: "Jen dříve založené", plus: yes },
+  // public events of a group stay free without a limit
+  {
+    label: "Akce skupiny jen pro členy",
+    free: `Na začátek ${plans.starterMembersOnlyEvents} zdarma, další s Plus`,
+    plus: "Bez omezení",
+  },
   {
     label: "Noví lidé denně v Najdi parťáka",
     free: `${plans.friendRequestsPerDay.free}`,
@@ -79,6 +84,10 @@ const questionsOf = (plans: Plans): { question: string; answer: string }[] => [
     answer: `Topování dá akci nahoru v seznamu. Promování ji ukáže lidem, kterým sedí: mají její aktivitu v zájmech a bydlí do ${plans.promotionRadiusKm} km. Uvidí ji na úvodní stránce se štítkem „Promováno“ a jednou jim o ní dáme vědět (nejvýš ${plans.promotionAudienceCap} nejbližším). Hodí se hlavně akci, které chybí lidé.`,
   },
   {
+    question: "Co dostanu zdarma na začátek?",
+    answer: `Každý účet jednou: ${plans.starterToppings} topování, ${plans.starterPromotions} promování a ${membersOnlyEventsCount(plans.starterMembersOnlyEvents)}. Nepropadají a nedoplňují se. Když zrušíš akci, topování nebo promování, které ještě běží, se ti vrátí. Založená akce jen pro členy se počítá, i když ji zrušíš.`,
+  },
+  {
     question: "Kdy se topování a promování z Plus doplní?",
     answer: `Prvního dne každého měsíce, dokud máš Plus: topování na ${plans.plusToppingsPerMonth}, promování na ${plans.plusPromotionsPerMonth}. Nevyužité se do dalšího měsíce nepřevádějí, dokoupené nepropadají.`,
   },
@@ -88,7 +97,7 @@ const questionsOf = (plans: Plans): { question: string; answer: string }[] => [
   },
   {
     question: "Co když nemám Plus a skupina už akce jen pro členy má?",
-    answer: "Zůstanou, jak jsou. S Plus jde zakládat nové, veřejné akce skupiny založíš i bez něj.",
+    answer: `Zůstanou, jak jsou. Nové můžeš zakládat, dokud ti zbývají akce jen pro členy zdarma (na začátek ${plans.starterMembersOnlyEvents}), pak s Plus. Veřejné akce skupiny založíš vždycky i bez něj.`,
   },
   {
     question: "Obnoví se Plus sám?",

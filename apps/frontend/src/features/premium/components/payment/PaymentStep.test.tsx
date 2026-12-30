@@ -24,9 +24,18 @@ const plans = {
   promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 3, plus: 50 },
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
 }
-const balance = { fromPlan: 0, purchased: 0, total: 0, refillsAt: null }
-const free = { plan: "free", plusValidUntil: null, toppings: balance, promotions: balance }
+const balance = { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null }
+const free = {
+  plan: "free",
+  plusValidUntil: null,
+  toppings: balance,
+  promotions: balance,
+  starterMembersOnlyLeft: 0,
+}
 const answer = (body: unknown) => ({ json: () => Promise.resolve(body) })
 
 beforeEach(() => {

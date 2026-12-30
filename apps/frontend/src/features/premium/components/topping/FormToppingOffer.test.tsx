@@ -18,13 +18,23 @@ const plans = {
   promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 20, plus: 50 },
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
 }
 
-const status = (plan: "free" | "plus", total: number) => ({
+const status = (plan: "free" | "plus", total: number, starter = 0) => ({
   plan,
   plusValidUntil: null,
-  toppings: { fromPlan: plan === "plus" ? total : 0, purchased: 0, total, refillsAt: null },
-  promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+  toppings: {
+    fromPlan: plan === "plus" ? total : 0,
+    starter,
+    purchased: 0,
+    total: total + starter,
+    refillsAt: null,
+  },
+  promotions: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
+  starterMembersOnlyLeft: 0,
 })
 /** GET /api/premium/plans and /api/premium/me, as the URL asks. */
 const serve = (me: unknown) =>
@@ -69,6 +79,23 @@ describe("FormToppingOffer (N15b)", () => {
     )
     expect(offer).not.toHaveTextContent(/Kč/)
     expect(screen.queryByRole("link", { name: "Co umí Plus" })).not.toBeInTheDocument()
+  })
+
+  it("with free toppings: how many and no price, the way to Plus stays", async () => {
+    serve(status("free", 0, 3))
+    await renderWithRouter(
+      <QueryClientProvider client={new QueryClient()}>
+        <FormToppingOffer
+          viewerId="jakub"
+          isEnabled
+        />
+      </QueryClientProvider>,
+    )
+
+    const offer = await screen.findByRole("region", { name: "Chceš, aby ji vidělo víc lidí?" })
+    expect(offer).toHaveTextContent("na úvodní stránce. Máš 3 topování zdarma.")
+    expect(offer).not.toHaveTextContent(/Kč/)
+    expect(screen.getByRole("link", { name: "Co umí Plus" })).toBeInTheDocument()
   })
 
   it("nothing while the paid plan is off", async () => {

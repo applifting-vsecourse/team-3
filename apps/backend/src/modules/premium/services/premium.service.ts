@@ -34,6 +34,12 @@ import {
   type PromotionRefusal,
 } from '@/modules/premium/domain/promotion';
 import {
+  STARTER_MEMBERS_ONLY_EVENTS,
+  STARTER_PROMOTIONS,
+  STARTER_TOPPINGS,
+  starterMembersOnlyLeft,
+} from '@/modules/premium/domain/starter';
+import {
   TOPPING_DAYS,
   toppingBalance,
   toppingEndsAt,
@@ -62,8 +68,10 @@ export type PremiumStatus = {
   plan: Plan;
   plusValidUntil: Date | null;
   toppings: ToppingBalance & { refillsAt: Date | null };
-  /** Promotions (#104): 1 a month in Plus, bought ones never expire. */
+  /** Promotions (#104): 1 a month in Plus, starter and bought ones never expire. */
   promotions: ToppingBalance & { refillsAt: Date | null };
+  /** Members-only events left without Plus; the same number while Plus runs and after it. */
+  starterMembersOnlyLeft: number;
 };
 
 export type PaymentView = {
@@ -267,6 +275,9 @@ export class PremiumService {
     promotionDays: number;
     promotionRadiusKm: number;
     promotionAudienceCap: number;
+    starterToppings: number;
+    starterPromotions: number;
+    starterMembersOnlyEvents: number;
     friendRequestsPerDay: Record<Plan, number>;
   } {
     return {
@@ -277,6 +288,9 @@ export class PremiumService {
       promotionDays: PROMOTION_DAYS,
       promotionRadiusKm: PROMOTION_RADIUS_KM,
       promotionAudienceCap: PROMOTION_AUDIENCE_CAP,
+      starterToppings: STARTER_TOPPINGS,
+      starterPromotions: STARTER_PROMOTIONS,
+      starterMembersOnlyEvents: STARTER_MEMBERS_ONLY_EVENTS,
       friendRequestsPerDay: {
         // /api/plans exists only with the paid plans on: Free's deck quota, Plus's spam limit
         free: deckRequestQuota('free', true) ?? dailyRequestLimit('free'),
@@ -297,11 +311,13 @@ export class PremiumService {
 
   /** Můj profil: the plan, the toppings left and when they refill. */
   async status(userId: string, now: Date = new Date()): Promise<PremiumStatus> {
-    const [plusValidUntil, counts, promotionCounts] = await Promise.all([
-      this.repository.plusValidUntil(userId),
-      this.repository.toppingCounts(userId, now),
-      this.repository.promotionCounts(userId, now),
-    ]);
+    const [plusValidUntil, counts, promotionCounts, membersOnlyUsed] =
+      await Promise.all([
+        this.repository.plusValidUntil(userId),
+        this.repository.toppingCounts(userId, now),
+        this.repository.promotionCounts(userId, now),
+        this.repository.starterMembersOnlyUsed(userId),
+      ]);
     const plan = planOf(plusValidUntil, now, this.isEnabled);
     const refillsAt = nextRefillAt(plan, plusValidUntil, now);
     return {
@@ -313,6 +329,7 @@ export class PremiumService {
         ...promotionBalance({ plan, ...promotionCounts }),
         refillsAt,
       },
+      starterMembersOnlyLeft: starterMembersOnlyLeft(membersOnlyUsed),
     };
   }
 

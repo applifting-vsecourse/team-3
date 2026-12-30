@@ -133,12 +133,13 @@ afterEach(() => {
   premium.isEnabled = false
 })
 
-/** GET /api/premium/me of a user on `plan`. */
-const planOf = (plan: "free" | "plus") => ({
+/** GET /api/premium/me of a user on `plan`, with `left` free members-only events. */
+const planOf = (plan: "free" | "plus", left = 0) => ({
   plan,
   plusValidUntil: null,
-  toppings: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
-  promotions: { fromPlan: 0, purchased: 0, total: 0, refillsAt: null },
+  toppings: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
+  promotions: { fromPlan: 0, starter: 0, purchased: 0, total: 0, refillsAt: null },
+  starterMembersOnlyLeft: left,
 })
 
 // QA-16: the form started with no locality and its map in Praha, also for someone in Brno
@@ -277,11 +278,31 @@ describe("/akce/nova?z= (Zopakovat akci)", () => {
 
     expect(
       await screen.findByText(
-        "Kopie akce „Language exchange: CZ/EN/ES“. Vyber nový termín. Akce jen pro členy jde založit s tarifem Plus, kopie bude veřejná.",
+        "Kopie akce „Language exchange: CZ/EN/ES“. Vyber nový termín. Akce jen pro členy zdarma už máš založené, další jde s tarifem Plus. Kopie bude veřejná.",
       ),
     ).toBeInTheDocument()
     expect(await screen.findByRole("radio", { name: /Veřejná/ })).toBeChecked()
     expect(screen.getByRole("radio", { name: /Jen pro členy skupiny · Plus/ })).not.toBeChecked()
+  })
+
+  it("with free ones left the copy stays members-only and nothing says it will be public", async () => {
+    premium.isEnabled = true
+    await renderNewEvent(undefined, {
+      url: "/skupiny/g1/akce/nova?z=e1",
+      api: {
+        "/events/e1": groupEvent,
+        "/groups/g1": groupOf({}),
+        "/premium/me": planOf("free", 1),
+      },
+    })
+
+    expect(await screen.findByRole("radio", { name: /Jen pro členy skupiny/ })).toBeChecked()
+    expect(
+      screen.getByText(
+        "Zbývá ti poslední akce jen pro členy zdarma. Další pak založíš s tarifem Plus.",
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Kopie bude veřejná/)).not.toBeInTheDocument()
   })
 
   it("an event the API refuses (404) is a refusal, not a failure", async () => {
@@ -499,5 +520,19 @@ describe("members-only without Plus", () => {
 
     expect(await screen.findByRole("radio", { name: /Veřejná/ })).toBeChecked()
     expect(screen.getByRole("radio", { name: /Jen pro členy skupiny · Plus/ })).not.toBeChecked()
+  })
+
+  it("free ones left: a paused group's event still starts public, and says how many", async () => {
+    await renderNewEvent(undefined, {
+      url: "/skupiny/g1/akce/nova",
+      api: {
+        "/groups/g1": { ...adminGroup("g1", "Florbal Letná"), recruitingPaused: true },
+        "/premium/me": planOf("free", 3),
+      },
+    })
+
+    expect(await screen.findByRole("radio", { name: /Veřejná/ })).toBeChecked()
+    expect(screen.getByText(/^Zbývají ti 3 akce jen pro členy zdarma\./)).toBeInTheDocument()
+    expect(screen.queryByRole("radio", { name: /· Plus/ })).not.toBeInTheDocument()
   })
 })

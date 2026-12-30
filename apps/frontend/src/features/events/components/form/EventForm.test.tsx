@@ -1540,9 +1540,31 @@ describe("EventForm", () => {
       await submit()
 
       expect(
-        await screen.findByText("Akce jen pro členy jde založit s tarifem Plus"),
+        await screen.findByText(
+          "Všechny akce jen pro členy zdarma už máš založené. Další jde založit s tarifem Plus.",
+        ),
       ).toBeInTheDocument()
       expect(onSubmit).not.toHaveBeenCalled()
+    })
+
+    it("free members-only events left: how many also with „Veřejná“ picked, nothing locked", async () => {
+      await renderWithRouter(
+        <QueryClientProvider client={new QueryClient()}>
+          <EventForm
+            catalog={catalog}
+            isSubmitting={false}
+            onSubmit={vi.fn()}
+            group={group}
+            membersOnlyNote="Zbývají ti 3 akce."
+            initialValues={{ visibility: "public" }}
+          />
+        </QueryClientProvider>,
+      )
+
+      expect(screen.getByRole("radio", { name: /Veřejná/ })).toBeChecked()
+      expect(screen.getByText("Zbývají ti 3 akce.")).toBeVisible()
+      expect(screen.queryByRole("radio", { name: /· Plus/ })).not.toBeInTheDocument()
+      expect(screen.getByRole("link", { name: "Co obsahuje Plus" })).toBeInTheDocument()
     })
 
     it("the route's Plus dialog takes the link's place, also once unlocked (PO 7. 12.)", async () => {

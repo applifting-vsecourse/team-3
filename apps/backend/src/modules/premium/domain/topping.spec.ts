@@ -1,3 +1,4 @@
+import { STARTER_TOPPINGS } from './starter';
 import {
   pickToppingSource,
   toppingBalance,
@@ -27,10 +28,11 @@ describe('toppingBalance', () => {
         plan: 'plus',
         usedFromPlanThisMonth: 1,
         creditedFromPlanThisMonth: 0,
+        starterUsed: STARTER_TOPPINGS,
         purchasedPaid: 2,
         purchasedUsed: 1,
       }),
-    ).toEqual({ fromPlan: 2, purchased: 1, total: 3 });
+    ).toEqual({ fromPlan: 2, starter: 0, purchased: 1, total: 3 });
   });
 
   it('Plus: a topping of November given back in December counts to December (4 there)', () => {
@@ -39,10 +41,11 @@ describe('toppingBalance', () => {
         plan: 'plus',
         usedFromPlanThisMonth: 3,
         creditedFromPlanThisMonth: 1,
+        starterUsed: STARTER_TOPPINGS,
         purchasedPaid: 0,
         purchasedUsed: 0,
       }),
-    ).toEqual({ fromPlan: 1, purchased: 0, total: 1 });
+    ).toEqual({ fromPlan: 1, starter: 0, purchased: 0, total: 1 });
   });
 
   it('Free: only the bought ones', () => {
@@ -51,10 +54,46 @@ describe('toppingBalance', () => {
         plan: 'free',
         usedFromPlanThisMonth: 0,
         creditedFromPlanThisMonth: 0,
+        starterUsed: STARTER_TOPPINGS,
         purchasedPaid: 1,
         purchasedUsed: 0,
       }),
-    ).toEqual({ fromPlan: 0, purchased: 1, total: 1 });
+    ).toEqual({ fromPlan: 0, starter: 0, purchased: 1, total: 1 });
+  });
+
+  it('every account starts with the free ones, on Free and beside Plus', () => {
+    const untouched = {
+      usedFromPlanThisMonth: 0,
+      creditedFromPlanThisMonth: 0,
+      starterUsed: 0,
+      purchasedPaid: 1,
+      purchasedUsed: 0,
+    };
+    expect(toppingBalance({ ...untouched, plan: 'free' })).toEqual({
+      fromPlan: 0,
+      starter: STARTER_TOPPINGS,
+      purchased: 1,
+      total: STARTER_TOPPINGS + 1,
+    });
+    expect(toppingBalance({ ...untouched, plan: 'plus' })).toEqual({
+      fromPlan: 3,
+      starter: STARTER_TOPPINGS,
+      purchased: 1,
+      total: STARTER_TOPPINGS + 4,
+    });
+  });
+
+  it('a used free one is gone for good, the month never refills it', () => {
+    expect(
+      toppingBalance({
+        plan: 'free',
+        usedFromPlanThisMonth: 0,
+        creditedFromPlanThisMonth: 0,
+        starterUsed: 1,
+        purchasedPaid: 0,
+        purchasedUsed: 0,
+      }).starter,
+    ).toBe(STARTER_TOPPINGS - 1);
   });
 
   it('never below zero (a Plus month used up, then Free again)', () => {
@@ -63,25 +102,26 @@ describe('toppingBalance', () => {
         plan: 'plus',
         usedFromPlanThisMonth: 5,
         creditedFromPlanThisMonth: 0,
+        starterUsed: STARTER_TOPPINGS,
         purchasedPaid: 0,
         purchasedUsed: 0,
       }),
-    ).toEqual({ fromPlan: 0, purchased: 0, total: 0 });
+    ).toEqual({ fromPlan: 0, starter: 0, purchased: 0, total: 0 });
   });
 });
 
 describe('pickToppingSource', () => {
-  it('the plan’s first (they expire with the month), then the bought ones', () => {
-    expect(pickToppingSource({ fromPlan: 1, purchased: 2, total: 3 })).toBe(
-      'plan',
-    );
-    expect(pickToppingSource({ fromPlan: 0, purchased: 2, total: 2 })).toBe(
-      'purchased',
-    );
-    expect(pickToppingSource({ fromPlan: 0, purchased: 0, total: 0 })).toBe(
-      null,
-    );
-  });
+  it.each([
+    [{ fromPlan: 1, starter: 3, purchased: 2, total: 6 }, 'plan'],
+    [{ fromPlan: 0, starter: 3, purchased: 2, total: 5 }, 'starter'],
+    [{ fromPlan: 0, starter: 0, purchased: 2, total: 2 }, 'purchased'],
+    [{ fromPlan: 0, starter: 0, purchased: 0, total: 0 }, null],
+  ])(
+    'the plan’s first (they expire), then the free ones, the bought ones last: %o → %s',
+    (balance, source) => {
+      expect(pickToppingSource(balance)).toBe(source);
+    },
+  );
 });
 
 describe('toppingRefusal', () => {

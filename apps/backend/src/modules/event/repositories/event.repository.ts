@@ -52,6 +52,7 @@ import {
   WaitlistDecision,
   waitlistToldBefore,
 } from '@/modules/event/domain/waitlist';
+import { claimMembersOnlyEvent } from '@/modules/premium/repositories/members-only-claim';
 import {
   RatingSummary,
   summarizeTotals,
@@ -71,6 +72,11 @@ import { buildGroupEventsWhere } from './group-events-where';
 import { buildMyEventsWhere } from './my-events-where';
 import { buildNextEventsWhere } from './next-events-where';
 import { buildPublicEventsWhere } from './public-events-where';
+
+/** The new event's id, or why nothing was written. */
+export type CreateEventResult =
+  | { ok: true; id: string }
+  | { ok: false; refusal: 'GROUP_INACTIVE' | 'PLUS_REQUIRED' };
 
 /**
  * Clears the waitlist's `notifiedAt` once the event is full again (PO-08,
@@ -615,12 +621,17 @@ export class EventRepository {
    * A group's event is written under a row lock on the group (review #264):
    * deactivating updates that row, so the two can't overlap. Created first,
    * the event is there when the deactivation cancels the group's events;
-   * deactivated first, nothing is written and the answer is null.
+   * deactivated first, nothing is written.
+   *
+   * With the paid plan on, a members-only event needs Plus or one of the starter ones, counted
+   * in this transaction (`claimMembersOnlyEvent`), so two tabs can't go over the limit. After
+   * the group's check: a refused event uses up nothing.
    */
   async createEvent(
     event: NewEvent,
     organizerUserId: string,
-  ): Promise<string | null> {
+    now: Date,
+  ): Promise<CreateEventResult> {
     return this.prisma.$transaction(async (tx) => {
       if (event.groupId) {
         await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${event.groupId} FOR UPDATE`;
@@ -628,13 +639,22 @@ export class EventRepository {
           where: { id: event.groupId },
           select: { status: true },
         });
-        if (group?.status !== 'active') return null;
+        if (group?.status !== 'active') {
+          return { ok: false, refusal: 'GROUP_INACTIVE' };
+        }
+      }
+      if (
+        event.visibility === 'members' &&
+        this.config.premiumEnabled &&
+        !(await claimMembersOnlyEvent(tx, organizerUserId, now))
+      ) {
+        return { ok: false, refusal: 'PLUS_REQUIRED' };
       }
       const created = await tx.event.create({
         data: { ...event, organizerUserId },
         select: { id: true },
       });
-      return created.id;
+      return { ok: true, id: created.id };
     });
   }
 

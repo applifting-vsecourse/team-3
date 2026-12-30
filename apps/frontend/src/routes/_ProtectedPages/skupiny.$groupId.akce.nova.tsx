@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
@@ -23,15 +23,18 @@ import { useCreateEvent } from "@/features/events/hooks/useCreateEvent"
 import { useCarriedCopyPhoto, useEventCopy } from "@/features/events/hooks/useEventCopy"
 import { eventCopySearchSchema } from "@/features/events/lib/eventCopy"
 import { fitCarriedDraft } from "@/features/events/lib/eventDraftCarry"
+import { startVisibility } from "@/features/events/lib/startVisibility"
 import { groupQueryOptions } from "@/features/groups/api/groupsQueryOptions"
 import { CatalogState } from "@/features/groups/components/form/CatalogState"
 import { EventOrganizerChoice } from "@/features/groups/components/form/EventOrganizerChoice"
 import { AdminOnlyNotice } from "@/features/groups/components/management/AdminOnlyNotice"
 import { InactiveGroupNotice } from "@/features/groups/components/profile/InactiveGroupNotice"
 import { useHasRequestEmailsOff } from "@/features/notifications/hooks/useHasRequestEmailsOff"
+import { premiumKeys } from "@/features/premium/api/premiumQueryOptions"
 import { PlusDialog } from "@/features/premium/components/plus/PlusDialog"
 import { FormToppingOffer } from "@/features/premium/components/topping/FormToppingOffer"
 import { useIsMembersOnlyLocked } from "@/features/premium/hooks/useIsMembersOnlyLocked"
+import { membersOnlyLeftNote } from "@/features/premium/lib/starterCopy"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nova")({
   // `z`: the event „Zopakovat akci“ copies (PO-11, #534)
@@ -39,8 +42,9 @@ export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/akce/nov
   component: NewGroupEventPage,
 })
 
-/** After the copy's note, when a members-only event is copied without Plus (#354). */
-const COPY_MADE_PUBLIC = "Akce jen pro členy jde založit s tarifem Plus, kopie bude veřejná."
+/** After the copy's note, when a members-only event is copied and the free ones are used up. */
+const COPY_MADE_PUBLIC =
+  "Akce jen pro členy zdarma už máš založené, další jde s tarifem Plus. Kopie bude veřejná."
 
 /**
  * Figma D-01g, D-01gd (B-055): the event form for a group, opened from the
@@ -60,6 +64,7 @@ function NewGroupEventPage() {
 
 function NewGroupEventForm({ groupId }: { groupId: string }) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const session = useSession()
   const hasRequestEmailsOff = useHasRequestEmailsOff(session.user?.id)
   const user = session.user
@@ -95,8 +100,10 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
   const pastOf = copyId ?? carriedCopyId
   const pastPeople = copyId ? copy.pastPeople : carriedPhoto.pastPeople
   const notifyPastOf = pastOf && pastPeople > 0 && shouldNotifyPast ? pastOf : undefined
-  // without Plus a members-only event's copy starts public (#354), and its note says so
-  const isCopyMadePublic = membersOnly.isLocked && copy.values?.visibility === "members"
+  // with the free ones used up a members-only event's copy starts public, and its note says so;
+  // not when another tab took the last one: this form started members-only, its error says why
+  const isCopyMadePublic =
+    membersOnly.isLocked && !createEvent.isError && copy.values?.visibility === "members"
 
   return (
     <>
@@ -146,13 +153,18 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               onDirtyChange={setIsDirty}
               hasRequestEmailsOff={hasRequestEmailsOff}
               isMembersOnlyLocked={membersOnly.isLocked}
+              membersOnlyNote={
+                membersOnly.starterLeft === null
+                  ? undefined
+                  : membersOnlyLeftNote(membersOnly.starterLeft)
+              }
               // Plus in a dialog: the form stays filled in, the option unlocks once paid (PO 7. 12.)
               membersOnlyPlus={
                 user && isPremiumEnabled ? (
                   <PlusDialog
                     viewerId={user.id}
                     context="membersOnly"
-                    isTriggerHidden={!membersOnly.isLocked}
+                    isTriggerHidden={!membersOnly.isLocked && membersOnly.starterLeft === null}
                     trigger={
                       <Button
                         type="button"
@@ -179,13 +191,12 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
               initialValues={{
                 localityId: group.locality.id,
                 ...copy.values,
-                // while recruiting is paused even a copy starts members-only (#606); without
-                // Plus members-only is locked, so it starts public, a copy too (#354)
-                ...(membersOnly.isLocked
-                  ? { visibility: "public" as const }
-                  : group.recruitingPaused
-                    ? { visibility: "members" as const }
-                    : {}),
+                visibility: startVisibility({
+                  isLocked: membersOnly.isLocked,
+                  starterLeft: membersOnly.starterLeft,
+                  isRecruitingPaused: Boolean(group.recruitingPaused),
+                  copied: copy.values?.visibility,
+                }),
                 activityId: group.activity.id,
               }}
               draft={fitted?.draft}
@@ -210,6 +221,11 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
                 const created = await createEvent
                   .mutateAsync({ input, image: photo.file, notifyPastOf })
                   .catch(() => null)
+                // one free members-only event less, or refused as another tab took the last one:
+                // the option then says it needs Plus
+                if (input.visibility === "members") {
+                  void queryClient.invalidateQueries({ queryKey: premiumKeys.all() })
+                }
                 if (!created) return
                 // the detail with „Akce je venku“ (N26); a toast only when the image failed
                 announcePublished(created.imageError ?? photo.error)

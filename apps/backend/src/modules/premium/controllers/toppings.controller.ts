@@ -51,7 +51,7 @@ export class ToppingsController {
   @HttpCode(200)
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiOperation({
-    summary: `Top the event with one topping (the plan’s first): on top for ${TOPPING_DAYS} days, at most until it starts, in the lists with a place and on the home page of a locality`,
+    summary: `Top the event with one topping (the plan’s first, then the free ones): on top for ${TOPPING_DAYS} days, at most until it starts, in the lists with a place and on the home page of a locality`,
   })
   @ApiResponse({ status: 200, type: ToppedResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })
