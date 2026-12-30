@@ -196,6 +196,7 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
         <PlusDialog
           viewerId="u1"
           context="membersOnly"
+          isOverForm
           isTriggerHidden={plan === "plus"}
           trigger={<Button type="button">Co obsahuje Plus</Button>}
           continueLabel="Zpět k akci"

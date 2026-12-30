@@ -152,6 +152,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
                   <PlusDialog
                     viewerId={user.id}
                     context="membersOnly"
+                    isOverForm
                     isTriggerHidden={!membersOnly.isLocked}
                     trigger={
                       <Button

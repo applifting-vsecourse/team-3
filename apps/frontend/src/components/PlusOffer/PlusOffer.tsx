@@ -41,7 +41,9 @@ export function PlusOffer({
           {title}
         </h2>
         <p className="text-sm text-on-hero-muted">{children}</p>
-        {actions ? <div className="flex flex-wrap items-center gap-2 pt-3">{actions}</div> : null}
+        {actions ? (
+          <div className="flex flex-wrap items-center gap-2 pt-3 empty:hidden">{actions}</div>
+        ) : null}
       </div>
     </section>
   )

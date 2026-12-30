@@ -30,6 +30,8 @@ type PlusDialogProps = {
   onPaid?: () => void
   /** After paying, the way back to what was being done („Hledat dál“); it closes the dialog. */
   continueLabel?: string
+  /** Opened over a form: „Všechny tarify“ then opens beside it, so what is typed stays. */
+  isOverForm?: boolean
 }
 
 /**
@@ -46,6 +48,7 @@ export function PlusDialog({
   isTriggerHidden = false,
   onPaid,
   continueLabel,
+  isOverForm = false,
 }: PlusDialogProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [step, setStep] = useState<PurchaseStep>(FIRST_STEP)
@@ -82,6 +85,7 @@ export function PlusDialog({
           context={context}
           continueLabel={continueLabel}
           onContinue={close}
+          isPlansInNewTab={isOverForm}
         />
       </DialogContent>
     </Dialog>
