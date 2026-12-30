@@ -34,13 +34,13 @@ Its focus rings are translucent (`ring-ring/50`, `ring-destructive/20`, `outline
 
 ### Figma: components, not copies
 
-Applies to everyone who draws in the HobbyHub file, person or agent.
+Applies to everyone who draws in the [HobbyHub file](https://www.figma.com/design/dGYGqD8BjC1rYlbfjCpxWD/HobbyHub-design), person or agent. An _instance_ is a component dragged in from the Assets panel: it follows every later change of the component. _Detach_ cuts that link, so don't.
 
-- **Look before you draw.** The page „Design system“ holds the components; what repeats across whole screens (band motif, breadcrumbs, date tile, „Uložit akci“, small rating stars, FAQ item, danger zone) is in its section „Prvky stránek“. Place an instance, don't copy layers from another screen and don't detach: a copy misses every later change of the component.
+- **Look before you draw.** The page „Design system“ holds the components; what repeats across whole screens (band motif, breadcrumbs, date tile, „Uložit akci“, small rating stars, FAQ item, danger zone) is in its section „Prvky stránek“. Place an instance; don't copy layers from another screen.
 - **Missing something?** Add a variant or a property to the component that is closest. Make a new component once a second screen needs the element, and write in its description when to use it and what it is called in the code.
 - **Colour, spacing, radius and text come from variables and text styles**, never typed in as a number.
-- **A design nobody approved yet belongs on the page „Návrhy“**, the old frame next to the new one, in a section named after its issue. Once it is approved it moves to its screen's page; until the code has it, its name says „ČEKÁ NA KÓD“. The screen pages then never show something nobody agreed on.
-- **Building a screen:** find the component in [`DESIGN.md`](DESIGN.md) › HobbyHub components and in `src/components/` first; an element that is one component in Figma is one component in the code.
+- **A design nobody approved yet belongs on the page „Návrhy – ještě nejsou v aplikaci“**, in a section named after its issue; a redesign goes next to a copy of the current screen. Once it is approved it moves to its screen's page, and a new or redesigned screen says „ČEKÁ NA KÓD“ in its name until the code has it. The screen pages then never show something nobody agreed on.
+- **Building a screen:** find the component in [`DESIGN.md`](DESIGN.md) › HobbyHub components and in `src/components/` first and reuse the one it names; don't build a second one.
 
 ### Frontend code
 
