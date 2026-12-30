@@ -128,9 +128,10 @@ describe("/profil/upravit: interests picked in the dialog and not saved", () => 
 
     await saveAndLeave(await leave())
     await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
-    expect(
-      (api.patch.mock.calls as PatchCall[]).map(([, { json }]) => json.interestIds),
-    ).toEqual([["a3"], ["a3"]])
+    expect((api.patch.mock.calls as PatchCall[]).map(([, { json }]) => json.interestIds)).toEqual([
+      ["a3"],
+      ["a3"],
+    ])
   })
 
   it("„Odejít bez uložení“ sends nothing", async () => {
