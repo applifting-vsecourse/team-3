@@ -63,12 +63,12 @@ export function VisibilityTabs({
           the dialog's padding, so the row moves up to its line */}
       <p className="-mt-2.5 pr-8 text-sm text-muted-foreground">Zviditelnit akci</p>
       {/* the picked one dark, as „Měsíčně / Ročně“: the kit's grey on grey is 1.1:1 */}
-      <TabsList className="w-full rounded-full border border-control-border bg-card p-1 group-data-[orientation=horizontal]/tabs:h-11">
+      <TabsList className="w-full rounded-full border border-control-border bg-card p-1 group-data-[orientation=horizontal]/tabs:h-auto">
         {tabs.map(({ value, label }) => (
           <TabsTrigger
             key={value}
             value={value}
-            className="rounded-full data-[state=active]:bg-foreground data-[state=active]:text-background group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none"
+            className="h-10 rounded-full data-[state=active]:bg-foreground data-[state=active]:font-semibold data-[state=active]:text-background group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none"
           >
             {label}
           </TabsTrigger>

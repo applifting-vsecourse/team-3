@@ -109,7 +109,7 @@ export function DirectoryView({ viewerId, search, eventActions, userActions }: D
       <TabsList
         aria-label="Co hledáš"
         className={cn(
-          "h-11 w-full border border-control-border bg-muted sm:w-fit",
+          "w-full border border-control-border bg-muted group-data-[orientation=horizontal]/tabs:h-11 sm:w-fit",
           // a phone shows the open row's panel alone
           panelId && "max-lg:hidden",
         )}

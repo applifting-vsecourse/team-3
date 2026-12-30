@@ -2,7 +2,6 @@ import { useRef, useState, type ReactNode } from "react"
 
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 
-import { PURCHASE_DIALOG_CLASS } from "@/features/premium/components/payment/purchaseDialogClass"
 import {
   PurchaseSteps,
   type PurchaseStep,
@@ -90,7 +89,7 @@ export function PlusDialog({
         </span>
       ) : null}
       <DialogContent
-        className={PURCHASE_DIALOG_CLASS}
+        className="border-card-border"
         onCloseAutoFocus={(event) => {
           // paid, the trigger is gone: the focus stays at its place, not on <body>
           if (!paidNote.current) return

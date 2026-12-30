@@ -52,7 +52,7 @@ export function PublishedDialog({
       }}
     >
       <DialogContent className="border-hero on-hero bg-hero text-on-hero sm:max-w-md">
-        <DialogHeader className="flex-row items-start gap-3 text-left">
+        <DialogHeader className="flex-row items-start gap-3">
           <Send
             aria-hidden
             className="mt-0.5 size-5 shrink-0"

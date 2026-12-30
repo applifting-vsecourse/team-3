@@ -61,7 +61,7 @@ export function BuyTopping({
           className="h-10 self-start p-0 underline"
           onClick={onShowPlus}
         >
-          Co všechno obsahuje Plus
+          Co obsahuje Plus
         </Button>
       </div>
     </>
