@@ -51,8 +51,8 @@ FROM node:24.22.3-alpine
 
 # No Corepack here: the container starts with npm (see CMD). tini as PID 1
 # (ENTRYPOINT) passes SIGTERM on, so a stop or redeploy ends at once instead of
-# being killed after the timeout (QA-A489). Not a graceful shutdown: Nest has
-# no shutdown hooks yet (QA-A448).
+# being killed after the timeout (QA-A489). Nest's shutdown hooks (main.ts)
+# then finish the open requests and notifications before it exits.
 RUN apk add --no-cache openssl tini
 
 WORKDIR /app

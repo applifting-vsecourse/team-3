@@ -1,3 +1,6 @@
+import { Loader2 } from "lucide-react"
+
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
@@ -34,12 +37,9 @@ export function ProfileEditorFooter({
       )}
     >
       {errorMessage ? (
-        <p
-          role="alert"
-          className="text-sm text-destructive"
-        >
-          {errorMessage}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{errorMessage}</AlertDescription>
+        </Alert>
       ) : null}
       {isSaved ? (
         <p
@@ -85,7 +85,8 @@ export function ProfileEditorFooter({
           className={cn("min-h-11", isFloating && "w-full md:w-auto")}
           disabled={isBusy || isPreparingPhoto}
         >
-          {isBusy ? "Ukládám…" : onboarding ? "Uložit a ukázat akce" : "Uložit změny"}
+          {isBusy ? <Loader2 className="animate-spin" /> : null}
+          {onboarding ? "Uložit a ukázat akce" : "Uložit změny"}
         </Button>
       </div>
     </div>

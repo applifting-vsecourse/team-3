@@ -1,6 +1,7 @@
 import type { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import {
   dailyRequestLimit,
   deckRequestQuota,
@@ -250,6 +251,7 @@ export class PremiumService {
     private readonly config: Config,
     private readonly promotionNotifications: PromotionNotificationService,
     @Inject('EmailService') private readonly email: EmailService,
+    private readonly background: BackgroundWork,
   ) {}
 
   get isEnabled(): boolean {
@@ -373,7 +375,9 @@ export class PremiumService {
       this.status(payer.id, now),
     ]);
     // after the transaction committed; the payment stands whatever the e-mail does
-    if (isConfirmedNow) await this.sendPaymentEmail(payer, payment, premium);
+    if (isConfirmedNow) {
+      this.background.run(() => this.sendPaymentEmail(payer, payment, premium));
+    }
     return { payment, premium };
   }
 

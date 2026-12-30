@@ -18,6 +18,10 @@ async function main(): Promise<void> {
 
   configureApp(app, config);
 
+  // A deploy sends SIGTERM: the notifications on their way are finished, then the open
+  // requests and what they started, and only then the database closes
+  app.enableShutdownHooks();
+
   // Swagger at /api/docs, off in production unless API_DOCS=true (N-9)
   if (apiDocsEnabled(config)) {
     setupApiDocs(app, config);

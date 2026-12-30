@@ -6,9 +6,8 @@ import { PersonRow } from "@/components/PersonRow/PersonRow"
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 
 /**
- * Figma: „Pořádá“ and a Person row ending with a hairline, as „Spravuje“ on
- * a group. A group's event (A-05g, B-055) has the group's card, linking to
- * its page, and under it who runs the group.
+ * „Pořádá“ and who it is, as „Spravuje“ on a group. A group's event has the group's card
+ * instead, linking to its page.
  */
 export function EventOrganizer({ event, group }: { event: EventDetail; group?: ReactNode }) {
   if (event.group) {

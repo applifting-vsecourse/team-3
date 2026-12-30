@@ -4,19 +4,15 @@ import { z } from "zod"
 import { api } from "@/lib/api-client"
 import { localitySchema, type Locality } from "@/lib/catalog/catalogSchemas"
 import { foldText } from "@/lib/catalog/textSearch"
+import { CZECHIA_BBOX, PHOTON_URL, searchPhoton } from "@/lib/photon"
 
 /**
- * Places (towns, villages, parts of towns) from Photon over OpenStreetMap,
- * public, no key, CORS `*` (https://photon.komoot.io) – the same service as
- * the address field. Lokalita offers them under the catalog, so any village
- * works: picking one saves it as a locality (POST /localities).
+ * Places (towns, villages, parts of towns) from Photon, as the address field has them. Lokalita
+ * offers them under the catalog, so any village works: picking one saves it as a locality
+ * (POST /localities).
  */
-const PHOTON_URL = "https://photon.komoot.io/api/"
-/** Czechia and a little around it, `minLon,minLat,maxLon,maxLat`; places outside Czechia are dropped. */
-const CZECHIA_BBOX = "12.09,48.55,18.86,51.06"
 export const PLACE_SEARCH_MIN_LENGTH = 2
 const MAX_PLACES = 6
-const TIMEOUT_MS = 5000
 // a municipality also comes as its cadastral area; the rest are no places to meet in. Not a
 // part of a town (suburb, quarter, neighbourhood: Karlín, Vinohrady): saved as a municipality of
 // its own it would fall out of „Praha“ and „Praha 8“ (QA-A386); the address puts it there.
@@ -74,18 +70,7 @@ const searchPlaces = async (text: string, signal: AbortSignal): Promise<OnlinePl
   url.searchParams.set("osm_tag", "place")
   // foreign hits would take the slots before toOnlinePlaces drops them
   url.searchParams.set("countrycode", "CZ")
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS)
-  const abort = () => controller.abort()
-  signal.addEventListener("abort", abort)
-  try {
-    const response = await fetch(url, { signal: controller.signal })
-    if (!response.ok) throw new Error(`Photon ${response.status}`)
-    return toOnlinePlaces(await response.json())
-  } finally {
-    clearTimeout(timeout)
-    signal.removeEventListener("abort", abort)
-  }
+  return toOnlinePlaces(await searchPhoton(url, signal))
 }
 
 export const placeSuggestionsQueryOptions = (text: string) =>

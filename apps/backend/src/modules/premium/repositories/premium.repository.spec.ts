@@ -281,10 +281,14 @@ describe('PremiumRepository.toppingCounts – a topping given back next month', 
     const cancelled = new Date('2026-12-01T09:00:00.000Z');
     prisma.topping.updateMany.mockResolvedValue({ count: 1 });
 
-    await refundEventToppings(prisma, 'e1', cancelled);
+    await refundEventToppings(prisma, ['e1'], cancelled);
     // topped 30. 11. 19:00 (period 2026-11, until 3. 12.): still running, so it is given back
     expect(prisma.topping.updateMany).toHaveBeenCalledWith({
-      where: { eventId: 'e1', refundedAt: null, endsAt: { gt: cancelled } },
+      where: {
+        eventId: { in: ['e1'] },
+        refundedAt: null,
+        endsAt: { gt: cancelled },
+      },
       data: { refundedAt: cancelled },
     });
 
@@ -316,9 +320,9 @@ describe('refundEventToppings', () => {
     const { prisma } = setup();
     prisma.topping.updateMany.mockResolvedValue({ count: 1 });
 
-    await refundEventToppings(prisma, 'e1', now);
+    await refundEventToppings(prisma, ['e1'], now);
     expect(prisma.topping.updateMany).toHaveBeenCalledWith({
-      where: { eventId: 'e1', refundedAt: null, endsAt: { gt: now } },
+      where: { eventId: { in: ['e1'] }, refundedAt: null, endsAt: { gt: now } },
       data: { refundedAt: now },
     });
   });
@@ -428,9 +432,9 @@ describe('PremiumRepository.promoteEvent (#104)', () => {
 describe('refundEventPromotions (#104)', () => {
   it('gives back only the running promotion of the event, like a topping', async () => {
     const { prisma } = setup();
-    await refundEventPromotions(prisma, 'e1', now);
+    await refundEventPromotions(prisma, ['e1'], now);
     expect(prisma.eventPromotion.updateMany).toHaveBeenCalledWith({
-      where: { eventId: 'e1', refundedAt: null, endsAt: { gt: now } },
+      where: { eventId: { in: ['e1'] }, refundedAt: null, endsAt: { gt: now } },
       data: { refundedAt: now },
     });
   });

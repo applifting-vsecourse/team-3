@@ -1,0 +1,99 @@
+import { useState } from "react"
+
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+
+import {
+  PurchaseSteps,
+  type PurchaseStep,
+} from "@/features/premium/components/payment/PurchaseSteps"
+
+import { PromoteEventBody } from "./PromoteEventBody"
+import { TopEventBody } from "./TopEventBody"
+
+/** The dialog's two services (#69, #104): on top of the list, or shown to the people it fits. */
+export type VisibilityTab = "topping" | "promotion"
+
+/**
+ * The dialog's inside, mounted while it is open (each opening starts on `defaultTab`): the two
+ * tabs, or a purchase started in one of them in their place.
+ */
+export function VisibilityTabs({
+  eventId,
+  viewerId,
+  defaultTab,
+  tabs,
+  missingToMin,
+  onTopped,
+  onDone,
+}: {
+  eventId: string
+  viewerId: string
+  defaultTab: VisibilityTab
+  tabs: { value: VisibilityTab; label: string }[]
+  missingToMin: number
+  onTopped?: () => void
+  onDone: () => void
+}) {
+  const [tab, setTab] = useState<VisibilityTab>(defaultTab)
+  // buying inside the dialog (PO 7. 12.); after paying the tab behind says what is true now
+  const [purchase, setPurchase] = useState<PurchaseStep | null>(null)
+  const buy = (step: PurchaseStep) => setPurchase(step)
+
+  if (purchase) {
+    return (
+      <PurchaseSteps
+        viewerId={viewerId}
+        step={purchase}
+        onStepChange={setPurchase}
+        context={tab}
+        eventId={eventId}
+        continueLabel={tab === "promotion" ? "Promovat akci" : "Topovat akci"}
+        onContinue={() => setPurchase(null)}
+      />
+    )
+  }
+
+  return (
+    <Tabs
+      value={tab}
+      onValueChange={(value) => setTab(value as VisibilityTab)}
+      className="gap-4"
+    >
+      <TabsList className="w-full">
+        {tabs.map(({ value, label }) => (
+          <TabsTrigger
+            key={value}
+            value={value}
+          >
+            {label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      <TabsContent
+        value="topping"
+        className="flex flex-col gap-4"
+      >
+        <TopEventBody
+          eventId={eventId}
+          viewerId={viewerId}
+          onTopped={onTopped}
+          onDone={onDone}
+          onBuy={buy}
+        />
+      </TabsContent>
+      <TabsContent
+        value="promotion"
+        className="flex flex-col gap-4"
+      >
+        <PromoteEventBody
+          eventId={eventId}
+          viewerId={viewerId}
+          missingToMin={missingToMin}
+          onPromoted={onTopped}
+          onDone={onDone}
+          onBuy={buy}
+        />
+      </TabsContent>
+    </Tabs>
+  )
+}

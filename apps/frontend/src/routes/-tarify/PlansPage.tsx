@@ -17,7 +17,7 @@ import {
   premiumStatusQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
 import type { Plans } from "@/features/premium/api/premiumSchemas"
-import { PlusPeriodToggle } from "@/features/premium/components/PlusPeriodToggle"
+import { PlusPeriodToggle } from "@/features/premium/components/plus/PlusPeriodToggle"
 import {
   formatPlanDay,
   formatPrice,

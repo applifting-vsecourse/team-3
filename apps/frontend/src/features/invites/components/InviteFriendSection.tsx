@@ -1,9 +1,10 @@
 import { useId, useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Copy, Send } from "lucide-react"
+import { Copy, Loader2, Send } from "lucide-react"
 import { toast } from "sonner"
 
 import { ShareLinkButton } from "@/components/ShareLinkButton/ShareLinkButton"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -164,12 +165,9 @@ function RegenerateDialog({
           Starý odkaz hned přestane platit. Kdo ho ještě nepoužil, potřebuje od tebe ten nový.
         </DialogDescription>
         {regenerate.isError ? (
-          <p
-            role="alert"
-            className="text-sm text-destructive"
-          >
-            {regenerate.error.message}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{regenerate.error.message}</AlertDescription>
+          </Alert>
         ) : null}
         <DialogFooter>
           <Button
@@ -193,7 +191,8 @@ function RegenerateDialog({
               })
             }
           >
-            {regenerate.isPending ? "Vytvářím…" : "Vytvořit nový odkaz"}
+            {regenerate.isPending ? <Loader2 className="animate-spin" /> : null}
+            Vytvořit nový odkaz
           </Button>
         </DialogFooter>
       </DialogContent>

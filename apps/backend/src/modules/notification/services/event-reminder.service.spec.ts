@@ -1,5 +1,6 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import {
   eventReminderKey,
   ReminderEvent,
@@ -45,7 +46,12 @@ const setup = (): {
 } => {
   const repository = mockDeep<EventReminderRepository>();
   const email = mockDeep<EmailService>();
-  const service = new EventReminderService(repository, email, config);
+  const service = new EventReminderService(
+    repository,
+    email,
+    config,
+    new BackgroundWork(),
+  );
   repository.findUnavailableKeys.mockResolvedValue(new Set());
   repository.findEventIds.mockImplementation((_now, after) =>
     Promise.resolve(after ? [] : [{ id: 'event-1' }]),
@@ -77,6 +83,42 @@ describe('scheduled reminders before an event', () => {
   afterEach(() => {
     jest.useRealTimers();
     jest.restoreAllMocks();
+  });
+
+  it('a deploy during the batch: the e-mail on its way is recorded, the rest waits for the next start', async () => {
+    const { repository, email } = setup();
+    const background = new BackgroundWork();
+    email.sendEmail.mockImplementationOnce(async () => {
+      background.onModuleDestroy();
+    });
+
+    await new EventReminderService(repository, email, config, background).run();
+
+    expect(recipients(email)).toEqual(['alice@example.test']);
+    const claimed = repository.claim.mock.calls.map(([event, target]) =>
+      eventReminderKey(event, target),
+    );
+    expect(claimed[claimed.length - 1]).toBe(aliceKey);
+    expect(repository.markSent.mock.calls.map(([key]) => key)).toEqual(claimed);
+    expect(repository.release).not.toHaveBeenCalled();
+  });
+
+  it('a deploy during the batch ends it: the next event is not even read', async () => {
+    const { repository, email } = setup();
+    const background = new BackgroundWork();
+    repository.findEventIds.mockImplementation((_now, after) =>
+      Promise.resolve(after ? [] : [{ id: 'event-1' }, { id: 'event-2' }]),
+    );
+    email.sendEmail.mockImplementationOnce(async () => {
+      background.onModuleDestroy();
+    });
+
+    await new EventReminderService(repository, email, config, background).run();
+
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
+    const read = repository.findEvent.mock.calls.map(([id]) => id);
+    expect(read).toContain('event-1');
+    expect(read).not.toContain('event-2');
   });
 
   it('sends the participants and the organizer their e-mail and records each', async () => {
@@ -187,7 +229,12 @@ describe('scheduled reminders before an event', () => {
       sent.add(key);
       return Promise.resolve();
     });
-    const restarted = new EventReminderService(repository, email, config);
+    const restarted = new EventReminderService(
+      repository,
+      email,
+      config,
+      new BackgroundWork(),
+    );
     await service.run();
     jest.setSystemTime(new Date(now.getTime() + 15 * 60_000));
     await service.run();
@@ -387,7 +434,12 @@ describe('scheduled reminders before an event', () => {
       await service.run();
       jest.setSystemTime(new Date(now.getTime() + 15 * 60_000));
       await service.run();
-      await new EventReminderService(repository, email, config).run();
+      await new EventReminderService(
+        repository,
+        email,
+        config,
+        new BackgroundWork(),
+      ).run();
       expect(organizerTexts(repository)).toHaveLength(1);
       expect(repository.release).toHaveBeenCalledWith(
         organizerKey('organizer-24h'),
@@ -498,7 +550,12 @@ describe('scheduled reminders before an event', () => {
       await service.run();
       jest.setSystemTime(new Date(now.getTime() + 15 * 60_000));
       await service.run();
-      await new EventReminderService(repository, email, config).run();
+      await new EventReminderService(
+        repository,
+        email,
+        config,
+        new BackgroundWork(),
+      ).run();
       expect(
         recipients(email).filter((to) => to === 'organizer@example.test'),
       ).toHaveLength(1);

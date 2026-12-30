@@ -4,12 +4,13 @@ import { renderHook, waitFor } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 import { api } from "@/lib/api-client"
+import type * as ApiClient from "@/lib/api-client"
 import { authKeys } from "@/lib/auth-keys"
 
 import { useSaveProfile } from "./useProfileMutations"
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/api-client")>()),
+  ...(await importOriginal<typeof ApiClient>()),
   api: { patch: vi.fn() },
 }))
 

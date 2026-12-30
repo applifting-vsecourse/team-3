@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
+import { Loader2 } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -116,7 +117,8 @@ export function NotificationHistory({ viewerId }: { viewerId: string }) {
           disabled={history.isFetchingNextPage}
           onClick={() => void history.fetchNextPage()}
         >
-          {history.isFetchingNextPage ? "Načítám…" : "Ukázat další"}
+          {history.isFetchingNextPage ? <Loader2 className="animate-spin" /> : null}
+          Ukázat další
         </Button>
       ) : null}
     </section>

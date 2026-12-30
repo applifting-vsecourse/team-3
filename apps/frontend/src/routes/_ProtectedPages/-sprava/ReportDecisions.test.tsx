@@ -7,7 +7,8 @@ import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { QueueTarget } from "@/features/admin/api/reportQueueApi"
 
-import { DismissSelectedDecision, ReportDecisions } from "./ReportDecisions"
+import { DismissSelectedDecision } from "./DismissSelectedDecision"
+import { ReportDecisions } from "./ReportDecisions"
 
 const { api, toast } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn() },
