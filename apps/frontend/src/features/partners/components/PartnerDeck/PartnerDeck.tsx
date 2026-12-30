@@ -83,10 +83,7 @@ export function PartnerDeck(props: PartnerDeckProps) {
       ref={attachKeys}
       aria-roledescription="balíček karet"
       data-grid={isOnGrid || undefined}
-      className={cn(
-        "flex w-full max-w-100 flex-col gap-4",
-        isOnGrid && DECK_GRID,
-      )}
+      className={cn("flex w-full max-w-100 flex-col gap-4", isOnGrid && DECK_GRID)}
     >
       <h2
         id={headingId}
