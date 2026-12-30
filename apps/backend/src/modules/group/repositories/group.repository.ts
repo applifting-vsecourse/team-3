@@ -335,7 +335,7 @@ export class GroupRepository {
 
   /**
    * The group's rating as an organizer: the average of all its events,
-   * members-only ones too (PO 29. 12.: only the number shows), counted by the
+   * members-only ones too, as only the number shows, counted by the
    * database. Never who gave it or at which event.
    */
   async findRating(groupId: string): Promise<RatingSummary> {
