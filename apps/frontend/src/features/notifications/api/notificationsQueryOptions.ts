@@ -1,6 +1,7 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { NOTIFICATIONS_ROOT } from "@/lib/query-roots"
 
 import {
   emailPreferencesSchema,
@@ -11,7 +12,7 @@ import {
 
 // private data: keyed by its owner, so nobody else gets it from the cache
 export const notificationKeys = {
-  all: () => ["notifications"] as const,
+  all: () => NOTIFICATIONS_ROOT,
   list: (viewerId: string) => [...notificationKeys.all(), "list", viewerId] as const,
   history: (viewerId: string) => [...notificationKeys.all(), "history", viewerId] as const,
   unreadCount: (viewerId: string) => [...notificationKeys.all(), "unread", viewerId] as const,

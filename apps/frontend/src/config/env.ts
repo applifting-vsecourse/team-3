@@ -28,6 +28,6 @@ export const env = ((): EnvSchema => {
 export const isPremiumEnabled = env.VITE_PREMIUM_ENABLED === "true"
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions, @typescript-eslint/no-empty-object-type
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions, @typescript-eslint/no-empty-object-type -- only an interface merges with the declared one
   interface ImportMetaEnv extends EnvSchema {}
 }

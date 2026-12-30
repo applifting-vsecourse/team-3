@@ -1,6 +1,6 @@
 import { inSentence } from "@/lib/inSentence"
 import { gatheredLabel, takenCount, wasHeld } from "@/lib/occupancy"
-import { DAY_MS, PRAGUE_TZ } from "@/lib/time"
+import { DAY_MS, HOUR_MS, PRAGUE_TZ } from "@/lib/time"
 
 import { RATING_WINDOW_DAYS } from "@/features/events/api/ratingSchemas"
 import {
@@ -11,7 +11,6 @@ import {
   placeName,
 } from "@/features/events/lib/formatEvent"
 
-const HOUR_MS = 60 * 60 * 1000
 const pragueDateFormat = new Intl.DateTimeFormat("en-CA", { timeZone: PRAGUE_TZ })
 
 /**

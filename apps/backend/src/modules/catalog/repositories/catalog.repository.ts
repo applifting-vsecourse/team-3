@@ -1,4 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
+import { isUniqueViolation } from '@/core/prisma/unique-violation';
 import { ActivityCategory } from '@/modules/catalog/domain/activity';
 import { Locality } from '@/modules/catalog/domain/locality';
 import { Injectable } from '@nestjs/common';
@@ -71,8 +72,16 @@ export class CatalogRepository {
     return (await this.prisma.locality.count({ where: { slug } })) > 0;
   }
 
-  async createLocality(locality: Omit<Locality, 'id'>): Promise<Locality> {
-    return toLocality(await this.prisma.locality.create({ data: locality }));
+  /** Null when another request took the slug meanwhile. */
+  async createLocality(
+    locality: Omit<Locality, 'id'>,
+  ): Promise<Locality | null> {
+    try {
+      return toLocality(await this.prisma.locality.create({ data: locality }));
+    } catch (error) {
+      if (isUniqueViolation(error)) return null;
+      throw error;
+    }
   }
 }
 

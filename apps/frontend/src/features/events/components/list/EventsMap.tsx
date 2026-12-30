@@ -1,4 +1,5 @@
-import { MapView, type MapArea, type MapCenter, type MapPinData } from "@/components/map/MapView"
+import { type MapArea, type MapCenter, type MapPinData } from "@/components/map/mapGeometry"
+import { MapView } from "@/components/map/MapView"
 import { gatheredLabel, missingLabel, takenCount, wasHeld } from "@/lib/occupancy"
 
 import type { PublicEvent } from "@/features/events/api/eventSchemas"

@@ -29,7 +29,11 @@ const REASON_MESSAGES: Record<ReasonRefusal, string> = {
 };
 
 const answer = (decision: ModerationDecision | null): void => {
-  if (!decision) throw new NotFoundException('Akce neexistuje.');
+  if (!decision)
+    throw new NotFoundException({
+      code: 'EVENT_NOT_FOUND',
+      message: 'Akce neexistuje.',
+    });
   if (!decision.ok) {
     throw new ConflictException({
       code: decision.refusal,

@@ -1,4 +1,4 @@
-import { Check } from "lucide-react"
+import { Check, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
@@ -29,7 +29,9 @@ export function MarkAllReadButton({
         })
       }
     >
-      {hasIcon ? (
+      {markAll.isPending ? (
+        <Loader2 className="animate-spin" />
+      ) : hasIcon ? (
         <Check
           className="size-4"
           aria-hidden

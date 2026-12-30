@@ -1,4 +1,5 @@
 import type { Prisma } from '@/generated/prisma/client';
+import { lockEvents } from '@/modules/event/repositories/lock-events';
 
 /** The reason a blocked organizer's event carries in the history and in „Správa“. */
 export const BLOCKED_ORGANIZER_REASON = 'Organizátor je zablokovaný:';
@@ -100,6 +101,10 @@ export const restoreUnlessHeld = async (
 ): Promise<void> => {
   const free = hidden.filter(({ targetId }) => !holds.has(targetId));
   if (free.length > 0) {
+    await lockEvents(
+      tx,
+      free.map(({ targetId }) => targetId),
+    );
     await tx.event.updateMany({
       where: {
         id: { in: free.map(({ targetId }) => targetId) },

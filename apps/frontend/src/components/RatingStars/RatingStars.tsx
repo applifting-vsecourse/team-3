@@ -5,7 +5,7 @@ import { RadioGroup as RadioGroupPrimitive } from "radix-ui"
 import { RadioGroup } from "@/components/ui/radio-group"
 import { cn } from "@/lib/utils"
 
-const STARS = [1, 2, 3, 4, 5] as const
+import { STARS } from "./stars"
 
 type RatingStarsProps = {
   /** 1–5, or null while nothing is picked (Figma Hodnota=0). */

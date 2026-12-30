@@ -16,8 +16,7 @@ import type { Response } from 'express';
 export class ImageUploadFilter implements ExceptionFilter {
   catch(_exception: PayloadTooLargeException, host: ArgumentsHost): void {
     host.switchToHttp().getResponse<Response>().status(413).json({
-      statusCode: 413,
-      error: 'Payload Too Large',
+      code: 'IMAGE_TOO_LARGE',
       message: IMAGE_MESSAGES.tooBig,
     });
   }

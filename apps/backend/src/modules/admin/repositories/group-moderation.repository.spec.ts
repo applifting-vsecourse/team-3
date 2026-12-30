@@ -27,6 +27,10 @@ const setup = (
     { id: 'e1' },
     { id: 'e2' },
   ] as never);
+  prisma.event.updateManyAndReturn.mockResolvedValue([
+    { id: 'e1' },
+    { id: 'e2' },
+  ] as never);
   prisma.moderationAction.create.mockResolvedValue({ id: 'm1' } as never);
   prisma.groupMember.count.mockResolvedValue(1);
   prisma.groupMember.findMany.mockResolvedValue([
@@ -77,9 +81,10 @@ describe('GroupModerationRepository.hideGroup (#71)', () => {
       where: { groupId: 'g1', status: 'published', startsAt: { gt: now } },
       select: { id: true },
     });
-    expect(prisma.event.updateMany).toHaveBeenCalledWith({
+    expect(prisma.event.updateManyAndReturn).toHaveBeenCalledWith({
       where: { id: { in: ['e1', 'e2'] }, status: 'published' },
       data: { status: 'hidden' },
+      select: { id: true },
     });
     expect(prisma.moderationAction.createMany).toHaveBeenCalledWith({
       data: ['e1', 'e2'].map((id) => ({
@@ -106,6 +111,35 @@ describe('GroupModerationRepository.hideGroup (#71)', () => {
         resolvedById: 'admin1',
         resolutionNote: 'Spam',
       },
+    });
+  });
+
+  it('locks the events after the group; one cancelled meanwhile is not written as hidden', async () => {
+    const { prisma, repository } = setup('active');
+    // the organizer cancelled e1 between the read and the lock
+    prisma.event.updateManyAndReturn.mockResolvedValue([{ id: 'e2' }] as never);
+
+    const result = await repository.hideGroup(
+      'g1',
+      'admin1',
+      'Spam',
+      now,
+      decideHideGroup,
+    );
+
+    expect(
+      prisma.$executeRaw.mock.calls.map(([sql, id]) => [
+        (sql as unknown as TemplateStringsArray).join('?'),
+        id,
+      ]),
+    ).toEqual([
+      ['SELECT 1 FROM "group" WHERE "id" = ? FOR UPDATE', 'g1'],
+      ['SELECT 1 FROM "event" WHERE "id" = ? FOR UPDATE', 'e1'],
+      ['SELECT 1 FROM "event" WHERE "id" = ? FOR UPDATE', 'e2'],
+    ]);
+    expect(result?.hidden?.upcomingCount).toBe(1);
+    expect(prisma.moderationAction.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ targetId: 'e2' })],
     });
   });
 
@@ -192,8 +226,16 @@ describe('GroupModerationRepository.unhideGroup (#71)', () => {
       repository.unhideGroup('g1', 'admin1', now, decideUnhideGroup),
     ).resolves.toEqual({ ok: true });
 
-    // the organizers' blocks read under their locks, after the group's
-    expect(prisma.$executeRaw).toHaveBeenCalledTimes(3);
+    // the organizers' blocks read under their locks, after the group's; the event last
+    const locks = prisma.$executeRaw.mock.calls.map(([sql]) =>
+      (sql as unknown as TemplateStringsArray).join('?'),
+    );
+    expect(locks).toEqual([
+      'SELECT 1 FROM "group" WHERE "id" = ? FOR UPDATE',
+      'SELECT 1 FROM "user" WHERE "id" = ? FOR SHARE',
+      'SELECT 1 FROM "user" WHERE "id" = ? FOR SHARE',
+      'SELECT 1 FROM "event" WHERE "id" = ? FOR UPDATE',
+    ]);
     expect(prisma.moderationAction.findMany).toHaveBeenLastCalledWith({
       where: {
         type: 'block_user',

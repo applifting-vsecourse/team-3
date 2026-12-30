@@ -10,7 +10,11 @@ export class PremiumEnabledGuard implements CanActivate {
   constructor(private readonly config: Config) {}
 
   canActivate(): boolean {
-    if (!this.config.premiumEnabled) throw new NotFoundException();
+    if (!this.config.premiumEnabled)
+      throw new NotFoundException({
+        code: 'NOT_FOUND',
+        message: 'Nenalezeno.',
+      });
     return true;
   }
 }

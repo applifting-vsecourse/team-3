@@ -4,6 +4,7 @@ import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import {
   PROFILE_OVERVIEW_TAKE,
   profileSelect,
+  type ProfileChanges,
   type ProfileOverviewRecord,
   type ProfileRow,
 } from '@/modules/profile/domain/profile';
@@ -15,6 +16,32 @@ import {
 } from '@/shared/image/image-records';
 import type { NewImage } from '@/shared/image/uploaded-image';
 import { Injectable } from '@nestjs/common';
+
+/** The checked changes as Prisma's update of the user. */
+export const toUserUpdate = ({
+  homeLocalityId,
+  interestIds,
+  ...fields
+}: ProfileChanges): Prisma.UserUpdateInput => ({
+  ...fields,
+  ...(homeLocalityId === undefined
+    ? {}
+    : {
+        homeLocality:
+          homeLocalityId === null
+            ? { disconnect: true }
+            : { connect: { id: homeLocalityId } },
+      }),
+  // one nested update replaces the owner's interests atomically
+  ...(interestIds === undefined
+    ? {}
+    : {
+        interests: {
+          deleteMany: {},
+          create: interestIds.map((id) => ({ activity: { connect: { id } } })),
+        },
+      }),
+});
 
 const onboardingSelect = {
   onboardingCompletedAt: true,
@@ -64,7 +91,7 @@ export class ProfileRepository {
    */
   async save(
     userId: string,
-    data: Prisma.UserUpdateInput,
+    changes: ProfileChanges,
     options: {
       photo?: NewImage | null;
       rekeyPhoto?: boolean;
@@ -75,6 +102,7 @@ export class ProfileRepository {
     } = {},
   ): Promise<ProfileRow | null> {
     const { photo, rekeyPhoto, expected } = options;
+    const data = toUserUpdate(changes);
     const where = { id: userId, deletedAt: null, blockedAt: null, ...expected };
     try {
       if (photo === undefined && rekeyPhoto) {
@@ -125,7 +153,7 @@ export class ProfileRepository {
 
   async finishOnboarding(
     userId: string,
-    preferences: Prisma.UserUpdateInput,
+    changes: ProfileChanges,
     photo?: NewImage,
   ): Promise<OnboardingRow | null> {
     const owner = { id: userId, deletedAt: null, blockedAt: null };
@@ -140,7 +168,7 @@ export class ProfileRepository {
         const saved = await tx.user.update({
           where: { ...owner, onboardingCompletedAt: null },
           data: {
-            ...preferences,
+            ...toUserUpdate(changes),
             ...(key ? { photo: { connect: { key } } } : {}),
             onboardingCompletedAt: completedAt,
             updatedAt: completedAt,

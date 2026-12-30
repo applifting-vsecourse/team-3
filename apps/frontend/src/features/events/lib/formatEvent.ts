@@ -1,7 +1,7 @@
 import type { CapacityStatus } from "@/components/StatusBadge/StatusBadge"
 import { inSentence } from "@/lib/inSentence"
 import { missedMinimumLabel, takenCount, wasHeld } from "@/lib/occupancy"
-import { DAY_MS, PRAGUE_TZ } from "@/lib/time"
+import { DAY_MS, MINUTE_MS, PRAGUE_TZ } from "@/lib/time"
 
 import {
   PUBLIC_EVENTS_LIMIT,
@@ -150,7 +150,7 @@ function pragueOffsetMinutes(date: Date): number {
 /** Midnight at the end of the Prague day the moment falls on. */
 export function endOfPragueDay(date: Date): Date {
   const nextDayUtc = pragueDay(date) + DAY_MS
-  return new Date(nextDayUtc - pragueOffsetMinutes(new Date(nextDayUtc)) * 60 * 1000)
+  return new Date(nextDayUtc - pragueOffsetMinutes(new Date(nextDayUtc)) * MINUTE_MS)
 }
 
 /**

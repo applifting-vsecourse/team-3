@@ -2,10 +2,8 @@ import { z } from "zod"
 
 import { localitySchema } from "@/lib/catalog/catalogSchemas"
 import { personSchema } from "@/lib/person"
+import { BIO_MAX_LENGTH } from "@/lib/validation/limits"
 import { lastNameSchema, nameSchema, nicknameSchema } from "@/lib/validation/name"
-
-/** As the database's VarChar(500) (B-013, #64). */
-export const BIO_MAX_LENGTH = 500
 
 /**
  * Who sees the photo, the bio and the visited events (B-014, #64). Nested:
@@ -48,14 +46,14 @@ export const profileInputSchema = z.object({
   nickname: nicknameSchema,
   bio: z
     .string()
-    .max(BIO_MAX_LENGTH, `Napiš o sobě nejvýš ${BIO_MAX_LENGTH} znaků.`)
+    .max(BIO_MAX_LENGTH, `Napiš o sobě nejvýš ${BIO_MAX_LENGTH} znaků`)
     .nullable()
     .optional(),
   photoVisibility: profileVisibilitySchema.optional(),
   bioVisibility: profileVisibilitySchema.optional(),
   pastEventsVisibility: profileVisibilitySchema.optional(),
   homeLocalityId: z.string().nullable(),
-  interestIds: z.array(z.string()).max(50, "Vyber nejvýš 50 zájmů."),
+  interestIds: z.array(z.string()).max(50, "Vyber nejvýš 50 zájmů"),
 })
 export type ProfileInput = z.infer<typeof profileInputSchema>
 const ratingSchema = z.object({

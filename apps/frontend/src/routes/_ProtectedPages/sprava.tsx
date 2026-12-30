@@ -9,7 +9,7 @@ import { PAGE } from "@/lib/pageLayout"
 import { isSuperadmin } from "@/features/admin/api/adminApi"
 import { adminOpenReportsQueryOptions } from "@/features/admin/api/directoryApi"
 import { reportQueueQueryOptions } from "@/features/admin/api/reportQueueApi"
-import { ReportQueue } from "@/features/admin/components/ReportQueue"
+import { ReportQueue } from "@/features/admin/components/reports/ReportQueue"
 import {
   bandLine,
   queueParams,
@@ -19,7 +19,8 @@ import {
 import { useSession } from "@/features/auth/hooks/useSession"
 
 import { AdminPage } from "./-sprava/AdminPage"
-import { DismissSelectedDecision, ReportDecisions } from "./-sprava/ReportDecisions"
+import { DismissSelectedDecision } from "./-sprava/DismissSelectedDecision"
+import { ReportDecisions } from "./-sprava/ReportDecisions"
 
 export const Route = createFileRoute("/_ProtectedPages/sprava")({
   component: AdminRoute,

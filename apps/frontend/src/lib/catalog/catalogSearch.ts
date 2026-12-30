@@ -3,8 +3,8 @@ import { z } from "zod"
 import type { ActivitySelection } from "@/lib/catalog/activitySelection"
 import type { ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
 import { ALL_LOCALITIES_SLUG } from "@/lib/catalog/localityOptions"
+import { SLUG } from "@/lib/catalog/slug"
 
-const SLUG = /^[a-z0-9-]+$/
 const SLUG_LIST = /^[a-z0-9-]+(,[a-z0-9-]+)*$/
 
 /**
