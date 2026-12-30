@@ -34,6 +34,8 @@ import { Route as SkupinyIndexRouteImport } from './routes/skupiny.index'
 import { Route as SkupinyGroupIdRouteImport } from './routes/skupiny.$groupId'
 import { Route as UzivateleUserIdRouteImport } from './routes/uzivatele.$userId'
 import { Route as ProtectedPagesAkceNovaRouteImport } from './routes/_ProtectedPages/akce.nova'
+import { Route as ProtectedPagesMesicVKostceIndexRouteImport } from './routes/_ProtectedPages/mesic-v-kostce.index'
+import { Route as ProtectedPagesMesicVKostcePeriodRouteImport } from './routes/_ProtectedPages/mesic-v-kostce.$period'
 import { Route as ProtectedPagesMojeIndexRouteImport } from './routes/_ProtectedPages/moje.index'
 import { Route as ProtectedPagesMojeAkceRouteImport } from './routes/_ProtectedPages/moje.akce'
 import { Route as ProtectedPagesMojeSkupinyRouteImport } from './routes/_ProtectedPages/moje.skupiny'
@@ -177,6 +179,18 @@ const ProtectedPagesAkceNovaRoute = ProtectedPagesAkceNovaRouteImport.update({
   path: '/akce/nova',
   getParentRoute: () => ProtectedPagesRoute,
 } as any)
+const ProtectedPagesMesicVKostceIndexRoute =
+  ProtectedPagesMesicVKostceIndexRouteImport.update({
+    id: '/mesic-v-kostce/',
+    path: '/mesic-v-kostce/',
+    getParentRoute: () => ProtectedPagesRoute,
+  } as any)
+const ProtectedPagesMesicVKostcePeriodRoute =
+  ProtectedPagesMesicVKostcePeriodRouteImport.update({
+    id: '/mesic-v-kostce/$period',
+    path: '/mesic-v-kostce/$period',
+    getParentRoute: () => ProtectedPagesRoute,
+  } as any)
 const ProtectedPagesMojeIndexRoute = ProtectedPagesMojeIndexRouteImport.update({
   id: '/moje/',
   path: '/moje/',
@@ -303,6 +317,7 @@ export interface FileRoutesByFullPath {
   '/uzivatele/$userId': typeof UzivateleUserIdRoute
   '/skupiny/': typeof SkupinyIndexRoute
   '/akce/nova': typeof ProtectedPagesAkceNovaRoute
+  '/mesic-v-kostce/$period': typeof ProtectedPagesMesicVKostcePeriodRoute
   '/moje/akce': typeof ProtectedPagesMojeAkceRoute
   '/moje/skupiny': typeof ProtectedPagesMojeSkupinyRoute
   '/profil/nastaveni': typeof ProtectedPagesProfilNastaveniRoute
@@ -311,6 +326,7 @@ export interface FileRoutesByFullPath {
   '/skupiny/nova': typeof ProtectedPagesSkupinyNovaRoute
   '/sprava/akce-a-lide': typeof ProtectedPagesSpravaAkceALideRoute
   '/sprava/statistiky': typeof ProtectedPagesSpravaStatistikyRoute
+  '/mesic-v-kostce/': typeof ProtectedPagesMesicVKostceIndexRoute
   '/moje/': typeof ProtectedPagesMojeIndexRoute
   '/profil/': typeof ProtectedPagesProfilIndexRoute
   '/akce/$eventId/hodnoceni': typeof ProtectedPagesAkceEventIdHodnoceniRoute
@@ -346,6 +362,7 @@ export interface FileRoutesByTo {
   '/uzivatele/$userId': typeof UzivateleUserIdRoute
   '/skupiny': typeof SkupinyIndexRoute
   '/akce/nova': typeof ProtectedPagesAkceNovaRoute
+  '/mesic-v-kostce/$period': typeof ProtectedPagesMesicVKostcePeriodRoute
   '/moje/akce': typeof ProtectedPagesMojeAkceRoute
   '/moje/skupiny': typeof ProtectedPagesMojeSkupinyRoute
   '/profil/nastaveni': typeof ProtectedPagesProfilNastaveniRoute
@@ -354,6 +371,7 @@ export interface FileRoutesByTo {
   '/skupiny/nova': typeof ProtectedPagesSkupinyNovaRoute
   '/sprava/akce-a-lide': typeof ProtectedPagesSpravaAkceALideRoute
   '/sprava/statistiky': typeof ProtectedPagesSpravaStatistikyRoute
+  '/mesic-v-kostce': typeof ProtectedPagesMesicVKostceIndexRoute
   '/moje': typeof ProtectedPagesMojeIndexRoute
   '/profil': typeof ProtectedPagesProfilIndexRoute
   '/akce/$eventId/hodnoceni': typeof ProtectedPagesAkceEventIdHodnoceniRoute
@@ -391,6 +409,7 @@ export interface FileRoutesById {
   '/uzivatele/$userId': typeof UzivateleUserIdRoute
   '/skupiny/': typeof SkupinyIndexRoute
   '/_ProtectedPages/akce/nova': typeof ProtectedPagesAkceNovaRoute
+  '/_ProtectedPages/mesic-v-kostce/$period': typeof ProtectedPagesMesicVKostcePeriodRoute
   '/_ProtectedPages/moje/akce': typeof ProtectedPagesMojeAkceRoute
   '/_ProtectedPages/moje/skupiny': typeof ProtectedPagesMojeSkupinyRoute
   '/_ProtectedPages/profil/nastaveni': typeof ProtectedPagesProfilNastaveniRoute
@@ -399,6 +418,7 @@ export interface FileRoutesById {
   '/_ProtectedPages/skupiny/nova': typeof ProtectedPagesSkupinyNovaRoute
   '/_ProtectedPages/sprava_/akce-a-lide': typeof ProtectedPagesSpravaAkceALideRoute
   '/_ProtectedPages/sprava_/statistiky': typeof ProtectedPagesSpravaStatistikyRoute
+  '/_ProtectedPages/mesic-v-kostce/': typeof ProtectedPagesMesicVKostceIndexRoute
   '/_ProtectedPages/moje/': typeof ProtectedPagesMojeIndexRoute
   '/_ProtectedPages/profil/': typeof ProtectedPagesProfilIndexRoute
   '/_ProtectedPages/akce/$eventId/hodnoceni': typeof ProtectedPagesAkceEventIdHodnoceniRoute
@@ -436,6 +456,7 @@ export interface FileRouteTypes {
     | '/uzivatele/$userId'
     | '/skupiny/'
     | '/akce/nova'
+    | '/mesic-v-kostce/$period'
     | '/moje/akce'
     | '/moje/skupiny'
     | '/profil/nastaveni'
@@ -444,6 +465,7 @@ export interface FileRouteTypes {
     | '/skupiny/nova'
     | '/sprava/akce-a-lide'
     | '/sprava/statistiky'
+    | '/mesic-v-kostce/'
     | '/moje/'
     | '/profil/'
     | '/akce/$eventId/hodnoceni'
@@ -479,6 +501,7 @@ export interface FileRouteTypes {
     | '/uzivatele/$userId'
     | '/skupiny'
     | '/akce/nova'
+    | '/mesic-v-kostce/$period'
     | '/moje/akce'
     | '/moje/skupiny'
     | '/profil/nastaveni'
@@ -487,6 +510,7 @@ export interface FileRouteTypes {
     | '/skupiny/nova'
     | '/sprava/akce-a-lide'
     | '/sprava/statistiky'
+    | '/mesic-v-kostce'
     | '/moje'
     | '/profil'
     | '/akce/$eventId/hodnoceni'
@@ -523,6 +547,7 @@ export interface FileRouteTypes {
     | '/uzivatele/$userId'
     | '/skupiny/'
     | '/_ProtectedPages/akce/nova'
+    | '/_ProtectedPages/mesic-v-kostce/$period'
     | '/_ProtectedPages/moje/akce'
     | '/_ProtectedPages/moje/skupiny'
     | '/_ProtectedPages/profil/nastaveni'
@@ -531,6 +556,7 @@ export interface FileRouteTypes {
     | '/_ProtectedPages/skupiny/nova'
     | '/_ProtectedPages/sprava_/akce-a-lide'
     | '/_ProtectedPages/sprava_/statistiky'
+    | '/_ProtectedPages/mesic-v-kostce/'
     | '/_ProtectedPages/moje/'
     | '/_ProtectedPages/profil/'
     | '/_ProtectedPages/akce/$eventId/hodnoceni'
@@ -741,6 +767,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProtectedPagesAkceNovaRouteImport
       parentRoute: typeof ProtectedPagesRoute
     }
+    '/_ProtectedPages/mesic-v-kostce/': {
+      id: '/_ProtectedPages/mesic-v-kostce/'
+      path: '/mesic-v-kostce'
+      fullPath: '/mesic-v-kostce/'
+      preLoaderRoute: typeof ProtectedPagesMesicVKostceIndexRouteImport
+      parentRoute: typeof ProtectedPagesRoute
+    }
+    '/_ProtectedPages/mesic-v-kostce/$period': {
+      id: '/_ProtectedPages/mesic-v-kostce/$period'
+      path: '/mesic-v-kostce/$period'
+      fullPath: '/mesic-v-kostce/$period'
+      preLoaderRoute: typeof ProtectedPagesMesicVKostcePeriodRouteImport
+      parentRoute: typeof ProtectedPagesRoute
+    }
     '/_ProtectedPages/moje/': {
       id: '/_ProtectedPages/moje/'
       path: '/moje'
@@ -870,6 +910,7 @@ interface ProtectedPagesRouteChildren {
   ProtectedPagesUpozorneniRoute: typeof ProtectedPagesUpozorneniRoute
   ProtectedPagesVitejRoute: typeof ProtectedPagesVitejRoute
   ProtectedPagesAkceNovaRoute: typeof ProtectedPagesAkceNovaRoute
+  ProtectedPagesMesicVKostcePeriodRoute: typeof ProtectedPagesMesicVKostcePeriodRoute
   ProtectedPagesMojeAkceRoute: typeof ProtectedPagesMojeAkceRoute
   ProtectedPagesMojeSkupinyRoute: typeof ProtectedPagesMojeSkupinyRoute
   ProtectedPagesProfilNastaveniRoute: typeof ProtectedPagesProfilNastaveniRoute
@@ -878,6 +919,7 @@ interface ProtectedPagesRouteChildren {
   ProtectedPagesSkupinyNovaRoute: typeof ProtectedPagesSkupinyNovaRoute
   ProtectedPagesSpravaAkceALideRoute: typeof ProtectedPagesSpravaAkceALideRoute
   ProtectedPagesSpravaStatistikyRoute: typeof ProtectedPagesSpravaStatistikyRoute
+  ProtectedPagesMesicVKostceIndexRoute: typeof ProtectedPagesMesicVKostceIndexRoute
   ProtectedPagesMojeIndexRoute: typeof ProtectedPagesMojeIndexRoute
   ProtectedPagesProfilIndexRoute: typeof ProtectedPagesProfilIndexRoute
   ProtectedPagesAkceEventIdHodnoceniRoute: typeof ProtectedPagesAkceEventIdHodnoceniRoute
@@ -896,6 +938,7 @@ const ProtectedPagesRouteChildren: ProtectedPagesRouteChildren = {
   ProtectedPagesUpozorneniRoute: ProtectedPagesUpozorneniRoute,
   ProtectedPagesVitejRoute: ProtectedPagesVitejRoute,
   ProtectedPagesAkceNovaRoute: ProtectedPagesAkceNovaRoute,
+  ProtectedPagesMesicVKostcePeriodRoute: ProtectedPagesMesicVKostcePeriodRoute,
   ProtectedPagesMojeAkceRoute: ProtectedPagesMojeAkceRoute,
   ProtectedPagesMojeSkupinyRoute: ProtectedPagesMojeSkupinyRoute,
   ProtectedPagesProfilNastaveniRoute: ProtectedPagesProfilNastaveniRoute,
@@ -904,6 +947,7 @@ const ProtectedPagesRouteChildren: ProtectedPagesRouteChildren = {
   ProtectedPagesSkupinyNovaRoute: ProtectedPagesSkupinyNovaRoute,
   ProtectedPagesSpravaAkceALideRoute: ProtectedPagesSpravaAkceALideRoute,
   ProtectedPagesSpravaStatistikyRoute: ProtectedPagesSpravaStatistikyRoute,
+  ProtectedPagesMesicVKostceIndexRoute: ProtectedPagesMesicVKostceIndexRoute,
   ProtectedPagesMojeIndexRoute: ProtectedPagesMojeIndexRoute,
   ProtectedPagesProfilIndexRoute: ProtectedPagesProfilIndexRoute,
   ProtectedPagesAkceEventIdHodnoceniRoute:
