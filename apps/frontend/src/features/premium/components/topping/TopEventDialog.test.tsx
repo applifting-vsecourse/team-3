@@ -375,11 +375,17 @@ describe("TopEventDialog: the offer for an event missing people", () => {
     ).toBeInTheDocument()
   })
 
-  it("the balance can't be read: the price, never an empty card", async () => {
+  it("the balance can't be read: what promoting does, neither a price nor a balance, and the way in", async () => {
     statusAnswer = () => ({ json: () => Promise.reject(new Error("offline")) })
     await renderDialog({ missingToMin: 2 })
 
-    expect(await screen.findByText(/^Promování za 99\sKč/)).toBeInTheDocument()
+    expect(
+      await screen.findByText("Promování ji ukáže lidem do 25 km, které baví běh."),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/Kč|Zbýv/)).not.toBeInTheDocument()
+    // the dialog asks for its own state, so it says what the card couldn't
+    await userEvent.click(screen.getByRole("button", { name: "Promovat akci" }))
+    expect(await screen.findByRole("tab", { name: "Promovat", selected: true })).toBeInTheDocument()
   })
 })
 
