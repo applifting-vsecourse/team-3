@@ -62,8 +62,6 @@ export function PartnersNearby({ viewerId }: { viewerId: string }) {
       <ul
         aria-label="Parťáci v okolí"
         // N8: from md three side by side — the same rows, no empty right half on desktop
-        // `grid-cols-1` lets a long line be cut off; an implicit column would grow with it and
-        // make the whole page scroll sideways on a phone
         className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6"
       >
         {query.data.items.map((partner) => (
