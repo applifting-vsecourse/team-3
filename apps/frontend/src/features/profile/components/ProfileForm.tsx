@@ -5,8 +5,8 @@ import { activityTreeQueryOptions, localitiesQueryOptions } from "@/lib/catalog/
 import { forgetLocality } from "@/lib/catalog/rememberedLocality"
 
 import type { ProfileInput, SelfProfile } from "@/features/profile/api/profileSchemas"
-import type { SaveProfile } from "@/features/profile/hooks/useProfileEditor"
 import { useSaveProfile } from "@/features/profile/hooks/useProfileMutations"
+import type { SaveProfile } from "@/features/profile/hooks/useSaveOnceReady"
 
 import type { InterestChoice } from "./InterestsField"
 import { ProfileEditor } from "./ProfileEditor"

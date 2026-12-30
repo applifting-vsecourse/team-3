@@ -15,7 +15,7 @@ import type { InterestChoice } from "@/features/profile/components/InterestsFiel
 import { PartnerVisibilitySwitch } from "@/features/profile/components/PartnerVisibilitySwitch"
 import { ProfileForm } from "@/features/profile/components/ProfileForm"
 import { ProfileError, ProfileLoading } from "@/features/profile/components/ProfileState"
-import type { SaveProfile } from "@/features/profile/hooks/useProfileEditor"
+import type { SaveProfile } from "@/features/profile/hooks/useSaveOnceReady"
 
 type ProfileEditPageProps = {
   viewerId: string

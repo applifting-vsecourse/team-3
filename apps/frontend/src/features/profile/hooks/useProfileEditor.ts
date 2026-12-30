@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, type Ref } from "react"
+import { useEffect, useImperativeHandle, useState, type Ref } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm, useWatch } from "react-hook-form"
 
@@ -9,6 +9,7 @@ import { editSchema, onboardingSchema } from "@/features/profile/lib/profileEdit
 import { DEFAULT_VISIBILITY } from "@/features/profile/lib/profileSave"
 
 import { useProfileSave } from "./useProfileSave"
+import { useSaveOnceReady, type SaveProfile } from "./useSaveOnceReady"
 
 type Options = {
   initial: ProfileInput
@@ -23,9 +24,6 @@ type Options = {
   onDirtyChange?: (isDirty: boolean) => void
   saveRef?: Ref<SaveProfile>
 }
-
-/** Saves the form from outside it; false when a field or the API refused. */
-export type SaveProfile = () => Promise<boolean>
 
 /** The editor's form with its rules, its saving and whether something isn't saved yet. */
 export function useProfileEditor({
@@ -51,19 +49,23 @@ export function useProfileEditor({
     initialPhoto: draft?.photo,
     photoKey,
   })
+  // a picked photo still being made ready: saving now would leave it out (review #704)
+  const [isPreparingPhoto, setPreparingPhoto] = useState(false)
   const values = useWatch({ control: form.control })
-  // a changed field or a newly picked photo, not saved yet (QA-A038)
-  const isDirty = form.formState.isDirty || saving.photo !== undefined
+  // a changed field or a newly picked photo, also one not ready yet, not saved (QA-A038)
+  const isDirty = form.formState.isDirty || saving.photo !== undefined || isPreparingPhoto
   useEffect(() => {
     onDirtyChange?.(isDirty)
   }, [isDirty, onDirtyChange])
-  useImperativeHandle(saveRef, () => async () => {
+  const save = async () => {
     let hasSaved = false
     await form.handleSubmit(async (settings) => {
       hasSaved = await saving.save(settings)
     })()
     return hasSaved
-  })
+  }
+  const saveOnceReady = useSaveOnceReady({ save, photo: saving.photo, isPreparingPhoto })
+  useImperativeHandle(saveRef, () => saveOnceReady)
   const isBusy = form.formState.isSubmitting || saving.isSaving
-  return { form, values, saving, isBusy, isDirty }
+  return { form, values, saving, isBusy, isDirty, isPreparingPhoto, setPreparingPhoto }
 }
