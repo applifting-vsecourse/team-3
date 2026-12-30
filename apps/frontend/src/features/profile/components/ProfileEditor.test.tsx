@@ -6,13 +6,10 @@ import { HTTPError } from "@/lib/api-client"
 import type { ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
 
 import type { ProfileInput } from "@/features/profile/api/profileSchemas"
+import type { ProfileDraft } from "@/features/profile/lib/profileDraft"
+import { DEFAULT_VISIBILITY } from "@/features/profile/lib/profileSave"
 
-import {
-  DEFAULT_VISIBILITY,
-  ProfileEditor,
-  type ProfileDraft,
-  type ProfileEditorProps,
-} from "./ProfileEditor"
+import { ProfileEditor, type ProfileEditorProps } from "./ProfileEditor"
 
 vi.mock("@/components/CatalogCombobox/LocalityCombobox", () => ({
   LocalityCombobox: ({
@@ -239,8 +236,8 @@ describe("the common profile editor", () => {
     await user.click(screen.getByRole("button", { name: "Odebrat zájem Turistika" }))
     const save = screen.getByRole("button", { name: "Uložit a ukázat akce" })
     await user.click(save)
-    expect(await screen.findByText("Vyber domovskou lokalitu ze seznamu.")).toBeVisible()
-    expect(await screen.findByText("Vyber alespoň 3 zájmy.")).toBeVisible()
+    expect(await screen.findByText("Vyber domovskou lokalitu ze seznamu")).toBeVisible()
+    expect(await screen.findByText("Vyber alespoň 3 zájmy")).toBeVisible()
     expect(props.onSave).not.toHaveBeenCalled()
 
     await user.selectOptions(place, plzen.id)
@@ -376,8 +373,10 @@ describe("the common profile editor", () => {
     expect(screen.getByRole("button", { name: "Uložit a ukázat akce" })).toBeEnabled()
     // nothing saved: said at the button too, where the user is (QA-A195)
     expect(
-      screen.getByText("Profil se neuložil, fotku nejde použít. Zkus jiný soubor."),
-    ).toHaveAttribute("role", "alert")
+      screen
+        .getByText("Profil se neuložil, fotku nejde použít. Zkus jiný soubor.")
+        .closest('[role="alert"]'),
+    ).not.toBeNull()
   })
 
   it("reuses the same fields in normal editing with nullable choices and dirty-only bio", async () => {

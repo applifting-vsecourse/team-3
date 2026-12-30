@@ -330,7 +330,10 @@ export class GroupInviteService {
     const group = await this.groupsService.getGroup(groupId);
     if (group.status !== 'active') throw groupInactive();
     if (!(await this.groups.isActiveAdmin(groupId, adminId))) {
-      throw new ForbiddenException('Pozvánky spravuje jen správce skupiny');
+      throw new ForbiddenException({
+        code: 'NOT_GROUP_ADMIN',
+        message: 'Pozvánky spravuje jen správce skupiny',
+      });
     }
     return group;
   }
@@ -355,7 +358,10 @@ export class GroupInviteService {
       );
       if (invite) return invite;
     }
-    throw new InternalServerErrorException('Pozvánku se nepodařilo vytvořit.');
+    throw new InternalServerErrorException({
+      code: 'GROUP_INVITE_NOT_CREATED',
+      message: 'Pozvánku se nepodařilo vytvořit.',
+    });
   }
 
   private draw(): string {

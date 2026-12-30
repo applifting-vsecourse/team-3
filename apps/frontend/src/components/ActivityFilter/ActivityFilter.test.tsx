@@ -2,8 +2,9 @@ import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { ActivityFilter } from "@/components/ActivityFilter/ActivityFilter"
 import type { ActivityCategory } from "@/lib/catalog/catalogSchemas"
+
+import { ActivityFilter } from "./ActivityFilter"
 
 const activity = (slug: string, name: string, keywords: string[] = []) => ({
   id: `a-${slug}`,

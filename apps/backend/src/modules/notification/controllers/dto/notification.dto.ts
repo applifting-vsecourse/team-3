@@ -96,7 +96,7 @@ class WaitingItemDto extends NotificationItemDto implements WaitingItem {
     type: WaitingDecisionDto,
     nullable: true,
     description:
-      "What the row's buttons decide (Schválit/Zamítnout, Přijmout/Zamítnout); null on a freed place, which is only a link",
+      "What the row's buttons decide (Schválit/Zamítnout, Přijmout/Odmítnout); null on a freed place, which is only a link",
   })
   decision!: WaitingItem['decision'];
 }

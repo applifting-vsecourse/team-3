@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Link } from "@tanstack/react-router"
+import { Loader2 } from "lucide-react"
 import { useForm, useWatch } from "react-hook-form"
 import { z } from "zod"
 
 import { ROUTES } from "@/app/routes"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Form,
@@ -15,6 +17,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { emailField } from "@/lib/validation/emailField"
 
 import { PasswordStrength } from "@/features/auth/components/sign-in/PasswordStrength"
 import { useChangeEmail, useChangePassword } from "@/features/auth/hooks/useAccountMutations"
@@ -26,15 +29,15 @@ export type AccountProfile = { name: string; email: string; hasPassword: boolean
 
 const passwordFormSchema = z
   .object({
-    currentPassword: z.string().min(1, "Vyplň současné heslo."),
+    currentPassword: z.string().min(1, "Vyplň současné heslo"),
     newPassword: passwordSchema,
-    confirmation: z.string().min(1, "Zopakuj nové heslo."),
+    confirmation: z.string().min(1, "Zopakuj nové heslo"),
   })
   .refine((value) => value.newPassword === value.confirmation, {
     path: ["confirmation"],
-    message: "Hesla se neshodují.",
+    message: "Hesla se neshodují",
   })
-const emailFormSchema = z.object({ newEmail: z.string().trim().email("Zadej platný e-mail.") })
+const emailFormSchema = z.object({ newEmail: emailField })
 
 // BetterAuth's refusals that are about one field of the password form: shown
 // at it (DESIGN.md › Forms), everything else under the form.
@@ -184,12 +187,9 @@ export function ChangePasswordForm({ profile }: { profile: AccountProfile }) {
           )}
         />
         {mutation.error && !passwordFieldOfError(mutation.error) ? (
-          <p
-            role="alert"
-            className="text-sm text-destructive"
-          >
-            {mutation.error.message}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{mutation.error.message}</AlertDescription>
+          </Alert>
         ) : null}
         {mutation.isSuccess ? (
           <p
@@ -205,7 +205,8 @@ export function ChangePasswordForm({ profile }: { profile: AccountProfile }) {
           variant="outline"
           disabled={mutation.isPending || form.formState.isSubmitting}
         >
-          {mutation.isPending ? "Měním heslo…" : "Změnit heslo"}
+          {mutation.isPending ? <Loader2 className="animate-spin" /> : null}
+          Změnit heslo
         </Button>
       </form>
     </Form>
@@ -254,12 +255,9 @@ export function ChangeEmailForm() {
           Nová adresa začne platit až po ověření odkazem v e-mailu.
         </p>
         {mutation.error ? (
-          <p
-            role="alert"
-            className="text-sm text-destructive"
-          >
-            {mutation.error.message}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{mutation.error.message}</AlertDescription>
+          </Alert>
         ) : null}
         {mutation.isSuccess ? (
           <p
@@ -277,7 +275,8 @@ export function ChangeEmailForm() {
           variant="outline"
           disabled={mutation.isPending || form.formState.isSubmitting}
         >
-          {mutation.isPending ? "Odesílám…" : "Změnit e-mail"}
+          {mutation.isPending ? <Loader2 className="animate-spin" /> : null}
+          Změnit e-mail
         </Button>
       </form>
     </Form>

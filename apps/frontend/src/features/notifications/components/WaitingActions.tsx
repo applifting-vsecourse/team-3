@@ -41,9 +41,9 @@ const doneToast = ({ kind, person }: WaitingDecision, answer: Answer): string =>
 }
 
 /**
- * „Zamítnout“ and „Schválit“ (a friendship: „Odmítnout“ and „Přijmout“, as in Parťáci) under a
- * „Čeká na tebe“ row (N13, #596, Figma C-07, C-07d). Approving is one click; rejecting a request to an event or a group asks
- * first, as on its management page (D-03a); a friendship is refused quietly.
+ * „Zamítnout“ and „Schválit“ (a friendship: „Odmítnout“ and „Přijmout“) under a „Čeká na tebe“ row (N13, #596,
+ * Figma C-07, C-07d). Approving is one click; rejecting a request to an event or a group asks
+ * first, as on its management page (D-03a); a friendship is refused quietly, as in Parťáci.
  */
 export function WaitingActions({ id, decision, fallbackFocusRef }: WaitingActionsProps) {
   const decide = useWaitingDecision()

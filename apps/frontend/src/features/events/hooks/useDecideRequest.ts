@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
 import { api } from "@/lib/api-client"
+import { NOTIFICATIONS_ROOT } from "@/lib/query-roots"
 
 import { eventParticipantsSchema } from "@/features/events/api/eventSchemas"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
@@ -41,9 +42,8 @@ function useManagementMutation<TVariables>(
   // last place went. The lists (Moje akce, /akce) needn't hold the buttons.
   const refreshEvent = () => {
     void queryClient.invalidateQueries({ queryKey: eventKeys.lists() })
-    // a decided request no longer waits on the bell (#596); the notifications feature's
-    // `notificationKeys.all()`, which a feature can't import from another
-    void queryClient.invalidateQueries({ queryKey: ["notifications"] })
+    // a decided request no longer waits on the bell
+    void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT })
     return queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId, viewerId) })
   }
   return useMutation({

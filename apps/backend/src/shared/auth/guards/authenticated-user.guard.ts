@@ -25,7 +25,10 @@ export class AuthenticatedUserGuard implements CanActivate {
 
     if (!session) {
       // 401: the caller is not signed in (403 would mean "signed in but not allowed")
-      throw new UnauthorizedException();
+      throw new UnauthorizedException({
+        code: 'UNAUTHENTICATED',
+        message: 'Přihlas se.',
+      });
     }
 
     if (this.requiresAge && !session.user.ageConfirmedAt) {

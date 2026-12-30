@@ -56,7 +56,11 @@ export class AgeConfirmationController {
     @Body() input: ConfirmAgeDto,
   ): Promise<{ confirmed: true }> {
     const session = await getSessionFromRequest(request, this.auth);
-    if (!session) throw new UnauthorizedException();
+    if (!session)
+      throw new UnauthorizedException({
+        code: 'UNAUTHENTICATED',
+        message: 'Přihlas se.',
+      });
     // Idempotent: the repository keeps the original time on repeated requests.
     await this.account.confirmAge(session.user.id);
     return { confirmed: input.ageConfirmed };

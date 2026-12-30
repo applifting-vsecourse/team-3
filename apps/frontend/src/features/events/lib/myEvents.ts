@@ -9,6 +9,7 @@ import {
   occupancySummary,
 } from "@/lib/occupancy"
 import { requestCountLabel, requestsWaitingLabel, waitVerb } from "@/lib/requestCount"
+import { DAY_MS } from "@/lib/time"
 
 import type { MyEvent } from "@/features/events/api/eventSchemas"
 import { capacityStatus, isEventInProgress, isEventOver } from "@/features/events/lib/formatEvent"
@@ -120,7 +121,7 @@ export const requestsToDecide = (event: MyEvent, now: Date = new Date()): number
   event.status === "cancelled" || isEventInProgress(event, now) ? 0 : (event.pendingRequests ?? 0)
 
 /** How soon an event below its minimum needs the organizer (PO-12, #536). */
-export const SOON_MS = 48 * 60 * 60 * 1000
+export const SOON_MS = 2 * DAY_MS
 
 /** Starts within 48 h, hasn't started yet and is still below its minimum (#536). */
 export const isShortSoon = (event: MyEvent, now: Date): boolean => {

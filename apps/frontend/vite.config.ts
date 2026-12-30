@@ -28,6 +28,8 @@ export default defineConfig(({ mode }) => {
       // the activity photos at a stable /og/aktivity/<slug>.webp for link previews (#511)
       ogActivityPhotos(fileURLToPath(new URL("./src/assets/activity-photos", import.meta.url))),
       checker({
+        // the end-to-end test builds what lint:check and type:check have already passed
+        enableBuild: process.env.SKIP_BUILD_CHECKS !== "true",
         typescript: true,
         eslint: {
           useFlatConfig: true,

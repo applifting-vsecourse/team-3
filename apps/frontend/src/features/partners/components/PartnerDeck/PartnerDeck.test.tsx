@@ -360,8 +360,11 @@ describe("Najdi parťáka: the deck (#84)", () => {
     expect(screen.queryByText(/tarif/i)).not.toBeInTheDocument()
     expect(screen.queryByRole("link", { name: "Zobrazit tarify" })).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Teď ne" })).toBeEnabled()
-    await user.click(screen.getByRole("button", { name: "Teď ne" }))
     expect(topName()).toHaveTextContent("Petra Malá")
+    // a click sooner than 200 ms after the last one is dropped as a double click
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    await user.click(screen.getByRole("button", { name: "Teď ne" }))
+    expect(api.post).toHaveBeenLastCalledWith("partners/petra/skip")
   })
 
   it("at zero their waiting request can still be accepted: incoming requests aren't behind the limit (#473)", async () => {

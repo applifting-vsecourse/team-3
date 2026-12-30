@@ -1,33 +1,25 @@
-import { useState, type ComponentProps } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Info, Loader2, LogOut, Plus, X } from "lucide-react"
+import { Info, Loader2, Plus } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
 import { RequestDialog } from "@/components/RequestDialog/RequestDialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog"
 import { personLabel } from "@/lib/person"
 
 import { groupInviteLookupQueryOptions } from "@/features/groups/api/groupInviteQueryOptions"
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
 import { ShareGroupInviteButton } from "@/features/groups/components/management/ShareGroupInviteButton"
-import { useAcceptGroupInvite } from "@/features/groups/hooks/useGroupInvite"
 import { useJoinGroup, useLeaveGroup } from "@/features/groups/hooks/useGroupMutations"
-import { groupInvitePath } from "@/features/groups/lib/groupInvite"
+import { showGroupError } from "@/features/groups/lib/showGroupError"
 
 import { InactiveGroupNotice } from "./InactiveGroupNotice"
+import { InvitedJoin } from "./InvitedJoin"
+import { LeaveGroupButton } from "./LeaveGroupButton"
+import { MainButton } from "./MainButton"
+import { WithdrawRequestButton } from "./WithdrawRequestButton"
 
 type GroupMembershipActionProps = {
   group: GroupDetail
@@ -39,8 +31,6 @@ type GroupMembershipActionProps = {
   /** An admin's invite code from the link (#352): joining needs no request, no approval. */
   inviteCode?: string
 }
-
-const showError = (error: Error) => toast.error(error.message)
 
 const NOT_RECRUITING = "Skupina teď nenabírá nové členy"
 
@@ -152,7 +142,7 @@ export function GroupMembershipAction({
         <LeaveGroupButton
           isRecruitingPaused={group.recruitingPaused === true}
           isPending={leave.isPending}
-          onConfirm={() => leave.mutate(undefined, { onError: showError })}
+          onConfirm={() => leave.mutate(undefined, { onError: showGroupError })}
         />
         {/* paused (#606): the invited couldn't join */}
         {group.recruitingPaused ? null : (
@@ -186,7 +176,7 @@ export function GroupMembershipAction({
           onConfirm={() =>
             leave.mutate(undefined, {
               onSuccess: () => toast.success("Žádost je stažená"),
-              onError: showError,
+              onError: showGroupError,
             })
           }
         />
@@ -205,7 +195,7 @@ export function GroupMembershipAction({
           isPending={join.isPending}
           onSend={(message) =>
             join.mutateAsync(message).catch((error: Error) => {
-              showError(error)
+              showGroupError(error)
               throw error
             })
           }
@@ -221,7 +211,7 @@ export function GroupMembershipAction({
     <div className="flex flex-col gap-2">
       <MainButton
         disabled={join.isPending}
-        onClick={() => join.mutate(undefined, { onError: showError })}
+        onClick={() => join.mutate(undefined, { onError: showGroupError })}
       >
         {join.isPending ? <Loader2 className="animate-spin" /> : null}
         {joinLabel}
@@ -247,179 +237,4 @@ function approverSentence(admins: GroupDetail["admins"]): string {
   return admins.length === 1 && only
     ? `Schválí nebo zamítne ji ${personLabel(only)}.`
     : "Schválí nebo zamítne ji správa skupiny."
-}
-
-/**
- * „Přidat se do skupiny“ with an admin's invite (#352): no request, no approval. A visitor goes
- * through signing in or up and back to the invite link, which then adds them (#37).
- */
-function InvitedJoin({ code, isSignedIn }: { code: string; isSignedIn: boolean }) {
-  const accept = useAcceptGroupInvite(code)
-  return (
-    <div className="flex flex-col gap-2">
-      {isSignedIn ? (
-        <MainButton
-          disabled={accept.isPending}
-          onClick={() =>
-            accept.mutate(undefined, {
-              onSuccess: () => toast.success("Jsi členem skupiny."),
-              onError: showError,
-            })
-          }
-        >
-          {accept.isPending ? <Loader2 className="animate-spin" /> : null}
-          Přidat se do skupiny
-        </MainButton>
-      ) : (
-        <MainButton asChild>
-          <Link
-            to={ROUTES.login}
-            search={{ from: groupInvitePath(code) }}
-          >
-            Přidat se do skupiny
-          </Link>
-        </MainButton>
-      )}
-      <p className="text-sm text-muted-foreground">
-        Máš pozvánku od správce, přidáš se bez schvalování.
-      </p>
-    </div>
-  )
-}
-
-function MainButton(props: ComponentProps<typeof Button>) {
-  return (
-    <Button
-      size="lg"
-      className="h-11 w-full"
-      {...props}
-    />
-  )
-}
-
-/**
- * „Stáhnout žádost“, worded like withdrawing a request to join an event
- * (Figma A-05b) and confirmed the same way, so a stray tap doesn't drop it.
- */
-function WithdrawRequestButton({
-  isRecruitingPaused,
-  isPending,
-  onConfirm,
-}: {
-  /** Paused (#606): a withdrawn request can't be sent again for now. */
-  isRecruitingPaused: boolean
-  isPending: boolean
-  onConfirm: () => void
-}) {
-  const [isOpen, setIsOpen] = useState(false)
-  return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={setIsOpen}
-    >
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="lg"
-          className="h-11 w-full"
-          // a second confirmation while the first is on its way would only fail
-          disabled={isPending}
-        >
-          {isPending ? <Loader2 className="animate-spin" /> : <X />}
-          Stáhnout žádost
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Stáhnout žádost o členství?</DialogTitle>
-          <DialogDescription>
-            Správce ji pak už nebude moct schválit.{" "}
-            {isRecruitingPaused
-              ? "Skupina teď nenabírá, takže o členství zatím nepůjde požádat znovu."
-              : "O členství půjde kdykoli požádat znovu."}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Zpět</Button>
-          </DialogClose>
-          <Button
-            disabled={isPending}
-            onClick={() => {
-              onConfirm()
-              setIsOpen(false)
-            }}
-          >
-            Stáhnout žádost
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-/**
- * „Odejít“ beside the member's status (#469): a quiet button, confirmed first, as withdrawing a
- * request is. The dialog says what leaving takes with it, the places on the group's members-only
- * events (#266) — the sentence the bar used to carry under the button.
- */
-function LeaveGroupButton({
-  isPending,
-  isRecruitingPaused,
-  onConfirm,
-}: {
-  isPending: boolean
-  /** Paused (#606): whoever leaves can't come back until it recruits again (QA-A099). */
-  isRecruitingPaused: boolean
-  onConfirm: () => void
-}) {
-  const [isOpen, setIsOpen] = useState(false)
-  return (
-    <Dialog
-      open={isOpen}
-      onOpenChange={setIsOpen}
-    >
-      <DialogTrigger asChild>
-        <Button
-          variant="ghost"
-          // DESIGN › Accessibility: a 40 px target on a phone
-          className="h-11 px-3 max-[409px]:w-11 md:order-last md:self-center"
-          aria-label="Odejít ze skupiny"
-          disabled={isPending}
-        >
-          {isPending ? <Loader2 className="animate-spin" /> : <LogOut />}
-          <span className="max-[409px]:sr-only">
-            Odejít<span className="max-md:hidden"> ze skupiny</span>
-          </span>
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Odejít ze skupiny?</DialogTitle>
-          <DialogDescription>
-            Odchodem se odhlásíš i z nadcházejících akcí skupiny jen pro členy a zruší se tvoje
-            čekající žádosti na ně.
-            {isRecruitingPaused
-              ? " Skupina teď nenabírá, takže se vrátíš jen na pozvánku od správce, nebo až nábor zase otevře."
-              : null}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Zpět</Button>
-          </DialogClose>
-          <Button
-            variant="destructive"
-            disabled={isPending}
-            onClick={() => {
-              onConfirm()
-              setIsOpen(false)
-            }}
-          >
-            Odejít ze skupiny
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
 }

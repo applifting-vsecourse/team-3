@@ -49,7 +49,10 @@ export class AdminGuard implements CanActivate {
 
     const session = await getSessionFromRequest(request, this.betterAuth);
     if (!session) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException({
+        code: 'UNAUTHENTICATED',
+        message: 'Přihlas se.',
+      });
     }
 
     const user = await this.prisma.user.findUnique({
@@ -57,11 +60,15 @@ export class AdminGuard implements CanActivate {
       select: SUPERADMIN_ACCOUNT_SELECT,
     });
     if (!user) {
-      throw new UnauthorizedException();
+      throw new UnauthorizedException({
+        code: 'UNAUTHENTICATED',
+        message: 'Přihlas se.',
+      });
     }
     const refusal = superadminRefusal(user);
     if (refusal) {
-      throw new ForbiddenException(REFUSALS[refusal]);
+      const { code, message } = REFUSALS[refusal];
+      throw new ForbiddenException({ code, message });
     }
 
     request.session = session;

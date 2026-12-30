@@ -60,7 +60,7 @@ describe("profile account forms (#178)", () => {
     await user.type(screen.getByLabelText("Nové heslo", { exact: true }), "new-password-456")
     await user.type(screen.getByLabelText("Nové heslo znovu"), "different-password-789")
     await user.click(screen.getByRole("button", { name: "Změnit heslo" }))
-    expect(await screen.findByText("Hesla se neshodují.")).toBeInTheDocument()
+    expect(await screen.findByText("Hesla se neshodují")).toBeInTheDocument()
     expect(mutations.password).not.toHaveBeenCalled()
   })
   it("submits old/new passwords and clears password inputs after success", async () => {

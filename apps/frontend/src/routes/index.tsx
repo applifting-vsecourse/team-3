@@ -4,6 +4,7 @@ import { z } from "zod"
 import { AppHeader } from "@/app/AppHeader"
 import { Seo } from "@/components/Seo"
 import { useLocality } from "@/hooks/useLocality"
+import { SLUG } from "@/lib/catalog/slug"
 
 import { useSession } from "@/features/auth/hooks/useSession"
 import { LandingView, pageLocalitySlug } from "@/features/events/components/home/LandingView"
@@ -17,11 +18,7 @@ import { PartnersNearby } from "@/features/partners/components/PartnersNearby"
  * guess from the IP, else all of Czechia. A malformed value is dropped (`.catch`).
  */
 const landingSearchSchema = z.object({
-  lokalita: z
-    .string()
-    .regex(/^[a-z0-9-]+$/)
-    .optional()
-    .catch(undefined),
+  lokalita: z.string().regex(SLUG).optional().catch(undefined),
 })
 
 export const Route = createFileRoute("/")({

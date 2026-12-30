@@ -13,6 +13,10 @@ export class SMTPAdapter extends EmailSender {
       host: config.host,
       port: config.port,
       secure: config.secure,
+      // nodemailer waits minutes by default; an admin sending an invite waits for the answer
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 30_000,
       auth: {
         user: config.user,
         pass: config.pass,
