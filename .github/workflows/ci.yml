@@ -96,6 +96,8 @@ jobs:
       - name: Test main flow through the API on a real database (#467)
         env:
           DATABASE_URL: postgresql://hobbyhub:hobbyhub@localhost:5432/hobbyhub_ci
+          # the topping race needs the paid features on
+          PREMIUM_ENABLED: 'true'
         run: |
           pnpm backend migrate
           pnpm backend check:main-flow

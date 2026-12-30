@@ -55,7 +55,11 @@ export class ModerationHistoryService {
     now: Date = new Date(),
   ): Promise<void> {
     const action = await this.repository.findAction(actionId);
-    if (!action) throw new NotFoundException('Zásah neexistuje.');
+    if (!action)
+      throw new NotFoundException({
+        code: 'INTERVENTION_NOT_FOUND',
+        message: 'Zásah neexistuje.',
+      });
     const decision = decideRevert(action);
     if (!decision.ok) {
       throw new ConflictException({
@@ -77,7 +81,11 @@ export class ModerationHistoryService {
           adminId,
           now,
         );
-        if (!outcome) throw new NotFoundException('Hodnocení neexistuje.');
+        if (!outcome)
+          throw new NotFoundException({
+            code: 'RATING_NOT_FOUND',
+            message: 'Hodnocení neexistuje.',
+          });
         if (outcome === 'not-deleted') {
           throw new ConflictException({
             code: 'ALREADY_REVERTED',

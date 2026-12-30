@@ -3,7 +3,7 @@ import {
   SimulatedEmail,
   SimulatedInbox,
 } from '@/core/email/simulated-inbox/simulated-inbox';
-import { PrismaService } from '@/core/prisma/prisma.service';
+import { SimulatedInboxRepository } from '@/modules/simulated-inbox/repositories/simulated-inbox.repository';
 import { USER_BLOCKED } from '@/shared/auth/guards/verified-user.guard';
 import {
   BetterAuth,
@@ -48,7 +48,7 @@ const invalidEmailOrPassword = (): UnauthorizedException =>
 export class SimulatedInboxService {
   constructor(
     @Inject(SIMULATED_INBOX) private readonly inbox: SimulatedInbox | null,
-    private readonly prisma: PrismaService,
+    private readonly repository: SimulatedInboxRepository,
     @InjectBetterAuth private readonly betterAuth: BetterAuth,
   ) {}
 
@@ -67,18 +67,7 @@ export class SimulatedInboxService {
     password,
   }: InboxCredentials): Promise<SimulatedEmail[]> {
     if (!this.inbox) throw simulatedInboxOff();
-    // BetterAuth keeps e-mails lower-cased, and the password on the
-    // credential account
-    const account = await this.prisma.account.findFirst({
-      where: {
-        providerId: 'credential',
-        user: { email: email.trim().toLowerCase() },
-      },
-      select: {
-        password: true,
-        user: { select: { email: true, emailVerified: true, blockedAt: true } },
-      },
-    });
+    const account = await this.repository.findCredentialAccount(email);
     // always one scrypt check, with the dummy hash when there is nothing to check
     const matches = await this.passwordMatches(
       account?.password ?? DUMMY_PASSWORD_HASH,

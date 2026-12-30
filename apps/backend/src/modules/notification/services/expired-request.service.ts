@@ -1,3 +1,4 @@
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import {
   expiredRequestKey,
   ExpiredRequestRepository,
@@ -23,6 +24,7 @@ export class ExpiredRequestService implements OnApplicationBootstrap {
   constructor(
     private readonly repository: ExpiredRequestRepository,
     private readonly notifications: NotificationService,
+    private readonly background: BackgroundWork,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -43,7 +45,13 @@ export class ExpiredRequestService implements OnApplicationBootstrap {
       for (const { eventId, userIds } of await this.repository.findDue(
         new Date(),
       )) {
-        for (const userId of userIds) await this.deliver(eventId, userId);
+        for (const userId of userIds) {
+          const outcome = await this.background.step(() =>
+            this.deliver(eventId, userId),
+          );
+          // the server is stopping: the rest goes after the next start
+          if (outcome === null) return;
+        }
       }
     } catch {
       this.logger.warn('Expired requests batch failed; retry on the next tick');

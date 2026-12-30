@@ -31,6 +31,7 @@ const setup = (
   prisma.moderationAction.create.mockResolvedValue({ id: 'block1' } as never);
   prisma.moderationAction.findMany.mockResolvedValue([]);
   prisma.event.findMany.mockResolvedValue([] as never);
+  prisma.event.updateManyAndReturn.mockResolvedValue([]);
   return { prisma, repository: new UserModerationRepository(prisma) };
 };
 
@@ -207,20 +208,10 @@ describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
       { id: 'e2', status: 'hidden' },
       { id: 'e3', status: 'published' },
     ] as never);
-    // read again under the lock: e3 was cancelled by its organizer meanwhile
-    prisma.event.findUnique
-      .mockResolvedValueOnce({
-        status: 'published',
-        startsAt: new Date('2026-12-01T10:00:00Z'),
-      } as never)
-      .mockResolvedValueOnce({
-        status: 'hidden',
-        startsAt: new Date('2026-12-02T10:00:00Z'),
-      } as never)
-      .mockResolvedValueOnce({
-        status: 'cancelled',
-        startsAt: new Date('2026-12-03T10:00:00Z'),
-      } as never);
+    // e3 was cancelled by its organizer meanwhile: neither statement finds it
+    prisma.event.updateManyAndReturn
+      .mockResolvedValueOnce([{ id: 'e1' }] as never)
+      .mockResolvedValueOnce([{ id: 'e2' }] as never);
 
     await expect(
       repository.blockUser('u1', 'admin1', spam, now, decideBlock),
@@ -243,24 +234,25 @@ describe('UserModerationRepository.blockUser (PO 26. 11., B-063)', () => {
     });
     // the user's lock, then one lock per event
     expect(prisma.$executeRaw).toHaveBeenCalledTimes(4);
-    expect(prisma.event.update).toHaveBeenCalledTimes(2);
-    expect(prisma.event.update).toHaveBeenNthCalledWith(1, {
-      where: { id: 'e1' },
-      data: {
-        status: 'cancelled',
-        cancelReason: 'Akci zrušil správce HobbyHubu.',
-        cancelledAt: now,
-        promotedUntil: null,
-      },
-    });
-    expect(prisma.event.update).toHaveBeenNthCalledWith(2, {
-      where: { id: 'e2' },
-      data: {
-        status: 'cancelled',
-        cancelReason: 'Akci zrušil správce HobbyHubu.',
-        cancelledAt: now,
-      },
-    });
+    for (const [n, status] of [
+      [1, 'published'],
+      [2, 'hidden'],
+    ] as const) {
+      expect(prisma.event.updateManyAndReturn).toHaveBeenNthCalledWith(n, {
+        where: {
+          id: { in: ['e1', 'e2', 'e3'] },
+          status,
+          startsAt: { gt: now },
+        },
+        data: {
+          status: 'cancelled',
+          cancelReason: 'Akci zrušil správce HobbyHubu.',
+          cancelledAt: now,
+          promotedUntil: null,
+        },
+        select: { id: true },
+      });
+    }
     // the published one gives its topping and promotion back, as a cancellation does (#69, #104)
     expect(prisma.topping.updateMany).toHaveBeenCalledTimes(1);
     expect(prisma.eventPromotion.updateMany).toHaveBeenCalledTimes(1);

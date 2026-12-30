@@ -35,12 +35,16 @@ export function EventModeration({ event, viewerId }: EventModerationProps) {
           )
           .finally(refreshAdmin)
       }
+      // a promise, not callbacks of `mutate`: those are dropped when this unmounts meanwhile (the
+      // phone's and the desktop's detail are two trees, turning a tablet swaps them)
       onUnhide={() =>
-        unhideEvent.mutate(undefined, {
-          onSuccess: () => toast.success("Akce je zase zveřejněná."),
-          onError: (unhideError) => toast.error(unhideError.message),
-          onSettled: refreshAdmin,
-        })
+        void unhideEvent
+          .mutateAsync()
+          .then(
+            () => toast.success("Akce je zase zveřejněná."),
+            (unhideError: Error) => toast.error(unhideError.message),
+          )
+          .finally(refreshAdmin)
       }
     />
   )
