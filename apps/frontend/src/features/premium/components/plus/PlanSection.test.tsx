@@ -61,7 +61,7 @@ describe("PlanSection in Můj profil (#354)", () => {
     expect(await screen.findByText("Plus do 29. 12. 2026")).toBeVisible()
     expect(
       screen.getByText(
-        "Zbývají 3 topování (2 z tarifu Plus, 1 dokoupené). Doplní se 1. 12. 2026 na 3.",
+        "Zbývají 3 topování (2 z tarifu Plus, 1 dokoupené). Topování z tarifu Plus se 1. 12. 2026 doplní na 3, ostatní ti zůstanou.",
       ),
     ).toBeVisible()
     expect(screen.getByRole("link", { name: "Prodloužit Plus" })).toHaveAttribute(

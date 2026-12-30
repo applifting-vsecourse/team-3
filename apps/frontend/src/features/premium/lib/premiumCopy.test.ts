@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  balanceRefillSentence,
   formatPrice,
   formatToppingEnd,
   plusMonthSentence,
@@ -69,6 +70,22 @@ describe("premium copy (#354, #69)", () => {
     expect(toppingsDetail(balance(0, 0, 2))).toBe("2 dokoupená")
     expect(toppingsDetail(balance(0, 0, 5))).toBe("5 dokoupených")
     expect(toppingsDetail(balance(0, 0, 0))).toBe("")
+  })
+
+  it("a refill says it is only the plan's part, and that the free and the bought ones stay", () => {
+    const refillsAt = new Date("2026-12-31T23:00:00Z")
+    const sentence = (word: "topování" | "promování", of: [number, number, number], to: number) =>
+      balanceRefillSentence(word, { ...balance(...of), refillsAt }, to)
+
+    expect(sentence("topování", [3, 0, 1], 3)).toBe(
+      "Topování z tarifu Plus se 1. 1. 2027 doplní na 3, ostatní ti zůstanou.",
+    )
+    expect(sentence("promování", [0, 1, 0], 1)).toBe(
+      "Promování z tarifu Plus se 1. 1. 2027 doplní na 1, ostatní ti zůstanou.",
+    )
+    // nothing else to lose: the short sentence
+    expect(sentence("topování", [2, 0, 0], 3)).toBe("Doplní se 1. 1. 2027 na 3.")
+    expect(balanceRefillSentence("topování", balance(0, 3, 0), 3)).toBe("")
   })
 
   it("prices and the end of a topping in Prague time", () => {

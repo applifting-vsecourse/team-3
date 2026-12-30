@@ -136,6 +136,21 @@ export const toppingsDetail = (balance: ToppingBalance): string => {
 export const refillSentence = (refillsAt: Date, perMonth: number): string =>
   `Doplní se ${formatPlanDay(refillsAt)} na ${perMonth}.`
 
+/**
+ * The refill after what is left: „Topování z tarifu Plus se 1. 1. 2027 doplní na 3, ostatní ti
+ * zůstanou.“ Beside free or bought ones „Doplní se na 3“ after „Zbývají 4“ reads as losing one.
+ */
+export const balanceRefillSentence = (
+  word: "topování" | "promování",
+  { starter, purchased, refillsAt }: ToppingBalance,
+  perMonth: number,
+): string => {
+  if (!refillsAt) return ""
+  if (starter + purchased === 0) return refillSentence(refillsAt, perMonth)
+  const subject = word === "topování" ? "Topování" : "Promování"
+  return `${subject} z tarifu Plus se ${formatPlanDay(refillsAt)} doplní na ${perMonth}, ostatní ti zůstanou.`
+}
+
 export const PRODUCT_NAMES: Record<Product, string> = {
   plus: "Tarif Plus na měsíc",
   plus_year: "Tarif Plus na rok",

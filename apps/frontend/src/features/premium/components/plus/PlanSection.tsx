@@ -12,10 +12,10 @@ import {
 } from "@/features/premium/api/premiumQueryOptions"
 import type { PremiumStatus } from "@/features/premium/api/premiumSchemas"
 import {
+  balanceRefillSentence,
   formatPlanDay,
   PRODUCT_SEARCH,
   promotionsLeftLabel,
-  refillSentence,
   toppingsDetail,
   toppingsLeftLabel,
 } from "@/features/premium/lib/premiumCopy"
@@ -83,13 +83,15 @@ export function PlanSummary({ status }: { status: PremiumStatus }) {
       <p className="text-body">
         {toppingsLeftLabel(toppings.total)}
         {detail ? ` (${detail})` : ""}.
-        {toppings.refillsAt ? ` ${refillSentence(toppings.refillsAt, perMonth)}` : ""}
+        {toppings.refillsAt ? ` ${balanceRefillSentence("topování", toppings, perMonth)}` : ""}
         {isPlus && !toppings.refillsAt ? " Plus skončí dřív, než se topování doplní." : ""}
       </p>
       <p className="text-body">
         {promotionsLeftLabel(promotions.total)}
         {promotionsDetail ? ` (${promotionsDetail})` : ""}.
-        {promotions.refillsAt ? ` ${refillSentence(promotions.refillsAt, promotionsPerMonth)}` : ""}
+        {promotions.refillsAt
+          ? ` ${balanceRefillSentence("promování", promotions, promotionsPerMonth)}`
+          : ""}
         {isPlus && !promotions.refillsAt ? " Plus skončí dřív, než se promování doplní." : ""}
       </p>
       {/* with Plus they have no limit, so there is nothing to count */}
