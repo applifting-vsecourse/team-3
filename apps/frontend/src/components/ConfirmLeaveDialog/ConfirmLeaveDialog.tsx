@@ -25,7 +25,8 @@ type ConfirmLeaveDialogProps = {
 /**
  * The question of `useConfirmLeave` (#332). The first button, which has the focus, never loses
  * anything: „Zůstat“, or „Uložit a odejít“ where the form can be saved from here. Esc, the cross
- * and the overlay stay too. Leaving throws the changes away, so it is the destructive button
+ * and the overlay stay too, so beside saving there is no „Zůstat“ and leaving is outlined: three
+ * buttons in three colours were too much. Without saving, leaving is the destructive button
  * (DESIGN.md › Colour), as in „Zrušit akci?“.
  */
 export function ConfirmLeaveDialog({ guard, description, onSave }: ConfirmLeaveDialogProps) {
@@ -61,16 +62,16 @@ export function ConfirmLeaveDialog({ guard, description, onSave }: ConfirmLeaveD
             >
               {isSaving ? "Ukládám…" : "Uložit a odejít"}
             </Button>
-          ) : null}
+          ) : (
+            <Button
+              variant="outline"
+              onClick={guard.stay}
+            >
+              Zůstat
+            </Button>
+          )}
           <Button
-            variant="outline"
-            disabled={isSaving}
-            onClick={guard.stay}
-          >
-            Zůstat
-          </Button>
-          <Button
-            variant="destructive"
+            variant={onSave ? "outline" : "destructive"}
             disabled={isSaving}
             onClick={guard.leave}
           >

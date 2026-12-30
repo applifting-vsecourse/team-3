@@ -1,4 +1,4 @@
-import { useState, type ReactNode, type Ref } from "react"
+import type { ReactNode, Ref } from "react"
 
 import { Form } from "@/components/ui/form"
 import type { ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils"
 
 import { type ProfileInput } from "@/features/profile/api/profileSchemas"
 import type { PhotoChange } from "@/features/profile/api/profileUpload"
-import { useProfileEditor, type SaveProfile } from "@/features/profile/hooks/useProfileEditor"
+import { useProfileEditor } from "@/features/profile/hooks/useProfileEditor"
+import type { SaveProfile } from "@/features/profile/hooks/useSaveOnceReady"
 import { collectDraft, type ProfileDraft } from "@/features/profile/lib/profileDraft"
 import { DEFAULT_VISIBILITY } from "@/features/profile/lib/profileSave"
 
@@ -70,9 +71,7 @@ export function ProfileEditor({
   saveRef,
   onboarding,
 }: ProfileEditorProps) {
-  // a picked photo still being made ready: saving now would leave it out (review #704)
-  const [isPreparingPhoto, setPreparingPhoto] = useState(false)
-  const { form, values, saving, isBusy, isDirty } = useProfileEditor({
+  const { form, values, saving, isBusy, isDirty, ...photo } = useProfileEditor({
     initial,
     draft,
     photoKey,
@@ -108,7 +107,7 @@ export function ProfileEditor({
               isDisabled={isBusy}
               error={saving.photoError}
               onChange={saving.changePhoto}
-              onPreparingChange={setPreparingPhoto}
+              onPreparingChange={photo.setPreparingPhoto}
             />
             <ProfileIdentityFields
               control={form.control}
@@ -150,7 +149,7 @@ export function ProfileEditor({
           isSaved={saving.isSaved && !form.formState.isDirty}
           isBusy={isBusy}
           isDirty={isDirty}
-          isPreparingPhoto={isPreparingPhoto}
+          isPreparingPhoto={photo.isPreparingPhoto}
           onboarding={
             onboarding && {
               onBack: () =>

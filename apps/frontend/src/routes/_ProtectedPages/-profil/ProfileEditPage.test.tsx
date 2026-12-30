@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { screen, waitFor, within } from "@testing-library/react"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
+import type * as Image from "@/lib/image"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { SelfProfile } from "@/features/profile/api/profileSchemas"
@@ -10,6 +11,11 @@ import type { SelfProfile } from "@/features/profile/api/profileSchemas"
 import { ProfileEditPage } from "./ProfileEditPage"
 
 const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), patch: vi.fn() } }))
+const { prepareImage } = vi.hoisted(() => ({ prepareImage: vi.fn() }))
+vi.mock("@/lib/image", async (importOriginal) => ({
+  ...(await importOriginal<typeof Image>()),
+  prepareImage,
+}))
 vi.mock("@/lib/api-client", () => ({ api, apiErrorCode: () => undefined }))
 
 const profile: SelfProfile = {
@@ -151,9 +157,14 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     expect(router.state.location.pathname).toBe("/profil/upravit")
   })
 
-  it("„Zůstat“ keeps the changes, „Odejít bez uložení“ drops them", async () => {
+  it("the cross keeps the changes, „Odejít bez uložení“ drops them", async () => {
     const { router, dialog } = await editAndLeave()
-    await click(dialog, "Zůstat")
+    expect(within(dialog).queryByRole("button", { name: "Zůstat" })).not.toBeInTheDocument()
+    expect(within(dialog).getByRole("button", { name: "Odejít bez uložení" })).toHaveAttribute(
+      "data-variant",
+      "outline",
+    )
+    await click(dialog, "Zavřít")
     await isClosed()
     expect(screen.getByLabelText("Přezdívka")).toHaveValue("Ja")
 
@@ -162,5 +173,65 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
     expect(api.patch).not.toHaveBeenCalled()
+  })
+
+  describe("with a picked photo still being made ready", () => {
+    const photo = new File(["synthetic image"], "portrait.png", { type: "image/png" })
+    let finish: (photo: File) => void
+    beforeEach(() => {
+      prepareImage.mockImplementation(() => new Promise<File>((resolve) => (finish = resolve)))
+      vi.stubGlobal(
+        "URL",
+        Object.assign(class extends URL {}, {
+          createObjectURL: () => "blob://portrait",
+          revokeObjectURL: vi.fn(),
+        }),
+      )
+    })
+    afterEach(() => vi.unstubAllGlobals())
+    const pickAndLeave = async () => {
+      const { router } = await open()
+      await userEvent.upload(await screen.findByLabelText("Soubor profilové fotky"), photo)
+      await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
+      const dialog = await screen.findByRole("dialog", { name: "Máš neuložené změny" })
+      await click(dialog, "Uložit a odejít")
+      return router
+    }
+
+    it("„Uložit a odejít“ waits and saves it too", async () => {
+      api.patch.mockReturnValue(asJson({ ...profile, photoKey: "new" }))
+      const router = await pickAndLeave()
+      expect(api.patch).not.toHaveBeenCalled()
+
+      act(() => finish(photo))
+
+      await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
+      expect(api.patch).toHaveBeenCalledExactlyOnceWith("me/profile/details", expect.anything())
+    })
+
+    it("a photo refused in the end stays and says why", async () => {
+      const router = await pickAndLeave()
+
+      act(() => finish(new File([], "portrait.png", { type: "image/png" })))
+
+      await isClosed()
+      expect(screen.getByRole("alert")).toHaveTextContent("Soubor s fotkou je prázdný.")
+      expect(api.patch).not.toHaveBeenCalled()
+      expect(router.state.location.pathname).toBe("/profil/upravit")
+    })
+
+    it("a photo the browser couldn't read and the server refused stays, still unsaved", async () => {
+      api.patch.mockReturnValue({
+        json: () => Promise.reject(new Error("Fotku se nepodařilo zpracovat.")),
+      })
+      const router = await pickAndLeave()
+
+      act(() => finish(photo))
+
+      await isClosed()
+      expect(await screen.findByText("Fotku se nepodařilo zpracovat.")).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe("/profil/upravit")
+      expect(screen.getByRole("button", { name: "Vrátit fotku" })).toBeInTheDocument()
+    })
   })
 })
