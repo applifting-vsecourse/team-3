@@ -89,6 +89,8 @@ describe("Najdi parťáka: Přidat over the free limit offers Plus (#354)", () =
 
     swipe(160)
     expect(onPlusOffer).toHaveBeenCalledTimes(1)
+    // closing the offer returns to „Přidat“, also after a swipe
+    expect(onPlusOffer).toHaveBeenCalledWith(screen.getByRole("button", { name: "Přidat" }))
 
     screen.getByRole("button", { name: "Přidat" }).focus()
     await userEvent.keyboard("{ArrowRight}")

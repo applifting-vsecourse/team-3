@@ -18,9 +18,12 @@ type PlusDialogProps = {
   context: PlusDialogContext
   /** The control that opens it (a link-looking button where „Zobrazit tarify“ was). */
   trigger: ReactNode
-  /** Opened by the page too, not only by its trigger (Najdi parťáka: „Přidat“ over the limit). */
-  isOpen?: boolean
-  onOpenChange?: (isOpen: boolean) => void
+  /**
+   * The page's own control that opened it, not the trigger (Najdi parťáka: „Přidat“ over the
+   * limit): the dialog is open while there is one, and closing it gives the focus back to it.
+   */
+  opener?: HTMLElement | null
+  onClose?: () => void
   /**
    * The feature is unlocked (Plus just bought): the trigger goes, the dialog stays mounted, so an
    * open „Zaplaceno“ isn't torn away by the page changing under it.
@@ -47,26 +50,30 @@ export function PlusDialog({
   viewerId,
   context,
   trigger,
-  isOpen: isOpenFromPage,
-  onOpenChange,
+  opener = null,
+  onClose,
   isTriggerHidden = false,
   onPaid,
   continueLabel,
 }: PlusDialogProps) {
   const [isOpenHere, setIsOpenHere] = useState(false)
-  const isOpen = isOpenFromPage ?? isOpenHere
+  const isOpen = isOpenHere || opener !== null
   const [step, setStep] = useState<PurchaseStep>(FIRST_STEP)
   // read by a payment finishing later, whose callback holds the render it started in
   const isOpenNow = useRef(false)
+  // outlives `opener`: the focus moves only after the closing animation
+  const returnFocusTo = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     isOpenNow.current = isOpen
-  }, [isOpen])
-  const setIsOpen = (isNowOpen: boolean) => {
-    setIsOpenHere(isNowOpen)
-    onOpenChange?.(isNowOpen)
+    if (opener) returnFocusTo.current = opener
+  }, [isOpen, opener])
+  const openFromTrigger = () => {
+    returnFocusTo.current = null
+    setIsOpenHere(true)
   }
   const close = () => {
-    setIsOpen(false)
+    setIsOpenHere(false)
+    onClose?.()
     if (step.kind === "paid") onPaid?.()
     setStep(FIRST_STEP)
   }
@@ -80,10 +87,18 @@ export function PlusDialog({
   return (
     <Dialog
       open={isOpen}
-      onOpenChange={(isNowOpen) => (isNowOpen ? setIsOpen(true) : close())}
+      onOpenChange={(isNowOpen) => (isNowOpen ? openFromTrigger() : close())}
     >
       {isTriggerHidden ? null : <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className={PURCHASE_DIALOG_CLASS}>
+      <DialogContent
+        className={PURCHASE_DIALOG_CLASS}
+        onCloseAutoFocus={(event) => {
+          // without it Radix goes to the trigger, wherever the dialog was opened from
+          if (!returnFocusTo.current?.isConnected) return
+          event.preventDefault()
+          returnFocusTo.current.focus({ preventScroll: true })
+        }}
+      >
         <PurchaseSteps
           viewerId={viewerId}
           step={step}

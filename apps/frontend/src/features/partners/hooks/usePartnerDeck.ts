@@ -26,7 +26,7 @@ type Options = {
   onFriendsChanged?: () => Promise<unknown>
   onMatch?: (partner: Partner) => void
   /** „Přidat“ — the button, the key or the swipe — with the day's limit used up on Free. */
-  onPlusOffer?: () => void
+  onPlusOffer?: (opener: HTMLElement) => void
 }
 
 /** Everything the deck decides: the people left, the actions on them and the swipe. */
@@ -49,7 +49,8 @@ export function usePartnerDeck(
     onFriendsChanged,
     onMatch,
     onRequestBlocked: () => {
-      if (canOfferPlus) onPlusOffer?.()
+      // „Přidat“ also after a swipe or the key: the focus comes back to the button for it
+      if (canOfferPlus && requestButtonRef.current) onPlusOffer?.(requestButtonRef.current)
     },
   })
   const { isLockedRef, canRequest, commit, hasActedRef } = actions

@@ -43,7 +43,7 @@ export function PartnersPage({
   /** At today's limit on Free: the HobbyHub Plus dialog's trigger, from the route (PO 7. 12.). */
   plusUpsell?: ReactNode
   /** „Přidat“ over that limit opens the same dialog. */
-  onPlusOffer?: () => void
+  onPlusOffer?: (opener: HTMLElement) => void
 }) {
   const [matches, setMatches] = useState<Partner[]>([])
   const radiusLabelId = useId()
