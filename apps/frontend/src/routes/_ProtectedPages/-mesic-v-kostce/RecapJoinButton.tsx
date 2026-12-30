@@ -33,6 +33,8 @@ export function RecapJoinButton({ event, viewerId, isJoined, onJoined }: RecapJo
         asChild
         size="lg"
         variant="outline"
+        // the grey edge is only 2.4:1 on the row
+        className="border-on-hero"
       >
         <Link
           to={ROUTES.eventDetail}

@@ -64,6 +64,17 @@ describe("OpenRecap", () => {
     expect(await card("Týmový hráč")).toBeVisible()
   })
 
+  it("is on the band's green, not on the dialog's light background", async () => {
+    answerWith(aRecap())
+    await open()
+
+    await intro()
+    // `on-hero` alone loses to the kit's `bg-background`: light text on a light window
+    const story = screen.getByRole("dialog")
+    expect(story).toHaveClass("bg-hero", "on-hero")
+    expect(story).not.toHaveClass("bg-background")
+  })
+
   it("leads from the persona to sharing", async () => {
     answerWith(aRecap())
     const { user } = await open()

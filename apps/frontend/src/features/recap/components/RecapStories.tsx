@@ -64,7 +64,7 @@ export function RecapStories<Id extends string>({
         aria-describedby={undefined}
         showCloseButton={false}
         onKeyDown={onKeyDown}
-        className="top-0 left-0 flex h-dvh max-h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-hero on-hero p-0 text-on-hero sm:max-w-none md:top-1/2 md:left-1/2 md:h-184 md:max-h-[calc(100dvh-3rem)] md:max-w-105 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl"
+        className="top-0 left-0 flex h-dvh max-h-dvh max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-hero on-hero bg-hero p-0 text-on-hero sm:max-w-none md:top-1/2 md:left-1/2 md:h-184 md:max-h-[calc(100dvh-3rem)] md:max-w-105 md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl"
       >
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <StoriesHeader
