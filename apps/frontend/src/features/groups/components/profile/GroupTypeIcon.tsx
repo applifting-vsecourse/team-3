@@ -1,0 +1,53 @@
+import { useState } from "react"
+import { Globe, Lock } from "lucide-react"
+
+import { Button } from "@/components/ui/button"
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+
+import type { GroupDetail } from "@/features/groups/api/groupSchemas"
+import { groupTypeHint } from "@/features/groups/lib/formatGroup"
+
+/**
+ * The group's type as an icon in the band, explained under the mouse, on focus and – where a
+ * phone has neither – on a tap.
+ */
+export function GroupTypeIcon({ group, className }: { group: GroupDetail; className?: string }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const membership = group.viewerMembership
+  const { name, description } = groupTypeHint(
+    group,
+    membership?.role === "admin" && membership.status === "active",
+  )
+  const Icon = group.type === "closed" ? Lock : Globe
+  return (
+    <TooltipProvider>
+      <Tooltip
+        open={isOpen}
+        onOpenChange={setIsOpen}
+      >
+        <TooltipTrigger
+          asChild
+          // Radix closes a tooltip on a press; a tap is a phone's only way to open it
+          onClick={(event) => {
+            event.preventDefault()
+            setIsOpen(true)
+          }}
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-lg"
+            aria-label={name}
+            className={className}
+          >
+            <Icon className="size-6" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          <p className="font-semibold">{name}</p>
+          <p className="text-muted-foreground">{description}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  )
+}

@@ -1,9 +1,8 @@
 import type { ReactElement } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
+import { screen, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { expectValidDescriptionList } from "@/test/expectValidDescriptionList"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { GroupDetail } from "@/features/groups/api/groupSchemas"
@@ -43,6 +42,20 @@ const profile = (overrides: Partial<GroupDetail> = {}, report?: ReactElement) =>
     />,
   )
 
+const stubDesktop = () =>
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+
+const band = () => within(document.querySelector<HTMLElement>("[data-page-band]")!)
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
 describe("GroupProfile", () => {
   it.each([true, false])(
     "puts what the page gives as „similar“ last under the content, on desktop and on a phone (#361, %s)",
@@ -73,25 +86,43 @@ describe("GroupProfile", () => {
     },
   )
 
-  it("shows activity, locality, type, approved members, admins and description (A-08)", async () => {
-    const { container } = await renderWithRouter(profile())
+  it("the band says everything about the group once; no block of facts under it (#98)", async () => {
+    const { container } = await renderWithRouter(
+      profile({ rating: { average: 4.6, count: 11 }, admins: group.admins }),
+    )
 
     expect(
-      screen.getByRole("heading", { level: 1, name: "Deskovky Vinohrady" }),
+      band().getByRole("heading", { level: 1, name: "Deskovky Vinohrady" }),
     ).toBeInTheDocument()
-    expect(screen.getByText("Deskové hry")).toBeInTheDocument()
-    expect(screen.getByText("Praha 2")).toBeInTheDocument()
-    expect(screen.getByText("Neveřejná – správce schvaluje žádosti")).toBeInTheDocument()
-    expect(screen.getByText("5 členů")).toBeInTheDocument()
+    expect(band().getByText("Deskové hry")).toBeInTheDocument()
+    expect(
+      band()
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(
+      expect.arrayContaining([
+        "5 členů",
+        "Lokalita: Praha 2",
+        "Průměrné hodnocení: 4,6 (11 hodnocení)",
+      ]),
+    )
+    expect(container.querySelector("dl")).toBeNull()
+    expect(screen.getAllByText("5 členů")).toHaveLength(1)
     expect(screen.getByText("Lucie Svobodová")).toBeInTheDocument()
     expect(screen.getByText("Uzavřená parta na euro hry.")).toBeInTheDocument()
-    expectValidDescriptionList(container.querySelector("dl")!)
   })
 
-  it("the band says the type, the locality and the members in one line (A-08, A-08d)", async () => {
+  it("without ratings it says so, never a 0", async () => {
+    await renderWithRouter(profile({ rating: { average: null, count: 0 } }))
+
+    expect(screen.getByText("Zatím bez hodnocení")).toBeInTheDocument()
+    expect(screen.queryByText(/\(0 hodnocení\)/)).not.toBeInTheDocument()
+  })
+
+  it("an API without the rating yet: no claim about it", async () => {
     await renderWithRouter(profile())
 
-    expect(screen.getByText("Neveřejná skupina · Praha 2 · 5 členů")).toBeInTheDocument()
+    expect(screen.queryByText(/hodnocení/)).not.toBeInTheDocument()
   })
 
   it("the main action follows the viewer's membership", async () => {
@@ -194,5 +225,64 @@ describe("GroupProfile — „Nahlásit skupinu“ (#67)", () => {
 
     expect(screen.getByRole("region", { name: "Akce skupiny" })).toBeInTheDocument()
     expect(screen.queryByText("Akce skupiny nevidíš")).not.toBeInTheDocument()
+  })
+})
+
+describe("GroupProfile on desktop (#98)", () => {
+  it.each([
+    ["a non-member", {}, "button", "Požádat o členství"],
+    [
+      "a member",
+      { viewerMembership: { role: "member", status: "active" } },
+      "button",
+      "Sdílet pozvánku",
+    ],
+    [
+      "an admin",
+      { viewerMembership: { role: "admin", status: "active" } },
+      "link",
+      "Spravovat skupinu",
+    ],
+  ] as const)("%s has the main action in the band", async (_, overrides, role, name) => {
+    stubDesktop()
+    await renderWithRouter(profile(overrides))
+
+    expect(band().getByRole(role, { name })).toBeInTheDocument()
+    expect(screen.getAllByRole(role, { name })).toHaveLength(1)
+  })
+
+  it.each([
+    [
+      "a waiting request",
+      { viewerMembership: { role: "member", status: "pending" } },
+      "Žádost čeká na schválení",
+    ],
+    ["paused recruiting", { recruitingPaused: true }, "Skupina teď nenabírá nové členy"],
+  ] as const)("%s: no action in the band, why before „O skupině“", async (_, overrides, title) => {
+    stubDesktop()
+    await renderWithRouter(profile(overrides))
+
+    expect(
+      band().queryByRole("button", { name: /Přidat|Požádat|Stáhnout/ }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen
+        .getByText(title)
+        .compareDocumentPosition(screen.getByRole("heading", { name: "O skupině" })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it("a member leaves, an admin founds an event, outside the band", async () => {
+    stubDesktop()
+    const { rerender } = await renderWithRouter(
+      profile({ viewerMembership: { role: "member", status: "active" } }),
+    )
+    expect(screen.getByRole("button", { name: "Odejít ze skupiny" })).toBeInTheDocument()
+    expect(band().queryByRole("button", { name: "Odejít ze skupiny" })).not.toBeInTheDocument()
+
+    rerender(profile({ viewerMembership: { role: "admin", status: "active" } }))
+    expect(screen.getByRole("link", { name: "Založit akci skupiny" })).toBeInTheDocument()
+    expect(band().queryByRole("link", { name: "Založit akci skupiny" })).not.toBeInTheDocument()
   })
 })

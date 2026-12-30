@@ -3,15 +3,12 @@ import { createFileRoute, Link } from "@tanstack/react-router"
 import { Pencil, Plus } from "lucide-react"
 import { toast } from "sonner"
 
-import { ROUTES } from "@/app/routes"
 import { ACTION_ROW_CLASS, ActionRowContent } from "@/components/ActionRow/ActionRow"
 import { ActivityPhoto } from "@/components/ActivityPhoto/ActivityPhoto"
 import { BackLink } from "@/components/BackLink/BackLink"
 import { DestructiveSection } from "@/components/DestructiveSection/DestructiveSection"
 import { ManagementSteps } from "@/components/ManagementSteps/ManagementSteps"
-import { BandActivity } from "@/components/PageBand/BandActivity"
 import { BandButton } from "@/components/PageBand/BandButton"
-import { PageBand } from "@/components/PageBand/PageBand"
 import { SubBar } from "@/components/PageBand/SubBar"
 import { Seo } from "@/components/Seo"
 import { Button } from "@/components/ui/button"
@@ -32,10 +29,10 @@ import { GroupInviteMenu } from "@/features/groups/components/management/GroupIn
 import { GroupManagement } from "@/features/groups/components/management/GroupManagement"
 import { RecruitingPauseSwitch } from "@/features/groups/components/management/RecruitingPauseSwitch"
 import { SendAnnouncementButton } from "@/features/groups/components/management/SendAnnouncementButton"
-import { GroupFacts } from "@/features/groups/components/profile/GroupSummary"
+import { GroupBand } from "@/features/groups/components/profile/GroupBand"
+import { GroupBandFacts } from "@/features/groups/components/profile/GroupBandFacts"
 import { InactiveGroupNotice } from "@/features/groups/components/profile/InactiveGroupNotice"
 import { useOpenSavedGroup } from "@/features/groups/hooks/useOpenSavedGroup"
-import { GROUP_TYPE_FOR_ADMIN, groupBandLine } from "@/features/groups/lib/formatGroup"
 import { groupEmptySteps, groupNextStep } from "@/features/groups/lib/manageGroup"
 
 export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/sprava")({
@@ -47,11 +44,11 @@ export const Route = createFileRoute("/_ProtectedPages/skupiny/$groupId/sprava")
  * page: requests and members (#46), editing and deactivation (#54). A
  * deactivated group is read-only, so its management is closed.
  *
- * Laid out as the group page (N39, A-08, A-08d): the band with the activity, the name, one line
- * ending „Spravuješ ty“ and „Upravit skupinu“ beside the title — on a phone under the bar
- * „Správa skupiny“ and the photo. Then one next step (#371) — decide the waiting requests,
+ * Laid out as the group page (N39): the band with the activity, the name, the facts ending
+ * „Spravuješ ty“ and „Upravit skupinu“ beside the title — on a phone in the activity's row, under
+ * the bar „Správa skupiny“ and the photo. Then one next step (#371) — decide the waiting requests,
  * invite people while the admin is alone, or write to the members — and the lists; the group's
- * facts and its other actions as rows in a panel on the right (under the lists on a phone), and
+ * other actions as rows in a panel on the right (under the lists on a phone), and
  * „Deaktivovat skupinu“ alone at the bottom. One tree for a phone and desktop, only CSS
  * rearranges it, so an open dialog survives crossing 768 px (#316).
  */
@@ -132,21 +129,17 @@ function ManageGroupPage() {
               />
             </>
           )}
-          <PageBand
-            variant="detail"
-            // the group's name is the title (N27, D-07d)
-            breadcrumbs={[{ label: "Skupiny", to: ROUTES.groups }]}
-            title={group.name}
-            eyebrow={<BandActivity activity={group.activity} />}
-            // Figma D-07d: „Neveřejná skupina · Praha 9 · 5 členů · Spravuješ ty“
-            description={isDesktop ? `${groupBandLine(group)} · Spravuješ ty` : undefined}
+          <GroupBand
+            group={group}
             action={edit}
+            mobileAction={edit}
           >
-            {/* a phone keeps the line in the band too, as the group page (A-08, D-07) */}
-            {isDesktop ? null : (
-              <p className="text-body text-on-hero-muted">{`${groupBandLine(group)} · Spravuješ ty`}</p>
-            )}
-          </PageBand>
+            <GroupBandFacts
+              group={group}
+              memberCount={memberCount}
+              isManagedByViewer
+            />
+          </GroupBand>
         </>
       ) : null}
       <div className={cn(PAGE, "gap-4")}>
@@ -160,7 +153,7 @@ function ManageGroupPage() {
           />
         ) : group ? (
           // D-07d (N39): the photo, the next step, the lists and „Deaktivovat“ on the left, the
-          // panel with the facts and the other actions on the right; a phone stacks them in
+          // panel with the other actions on the right; a phone stacks them in
           // this order, the panel after the lists
           <div className="grid grid-cols-1 items-start gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:grid-rows-[auto_auto_1fr] md:gap-x-8 md:gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:gap-x-12">
             <div className="hidden md:block">
@@ -200,18 +193,11 @@ function ManageGroupPage() {
                 }
               />
             </div>
-            {/* Figma D-07d: Panel skupiny — the facts and the actions as rows; on a phone no
-                frame, the band's line has the facts (D-07) */}
+            {/* the actions as rows; on a phone no frame. The facts are in the band alone */}
             <section
               aria-label="Skupina a její akce"
               className="flex flex-col gap-4 md:col-start-2 md:row-span-3 md:row-start-1 md:rounded-2xl md:border md:border-card-border md:bg-card md:p-6 md:text-card-foreground"
             >
-              <div className="hidden md:block">
-                <GroupFacts
-                  group={{ ...group, memberCount }}
-                  typeLabels={GROUP_TYPE_FOR_ADMIN}
-                />
-              </div>
               {/* until the members are here the rows are unknown: no row appears only to move
                   away (review #382) */}
               <div className="flex flex-col">

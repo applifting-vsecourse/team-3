@@ -42,18 +42,6 @@ export const GROUP_TYPE_NAME: Record<GroupType, string> = {
   closed: "Neveřejná",
 }
 
-/** On the group page and in the form (Figma A-08, D-06). */
-export const GROUP_TYPE_LONG: Record<GroupType, string> = {
-  public: "Veřejná – kdokoli se přidá jedním klepnutím",
-  closed: "Neveřejná – správce schvaluje žádosti",
-}
-
-/** In the management, addressed to the admin (Figma D-07d). */
-export const GROUP_TYPE_FOR_ADMIN: Record<GroupType, string> = {
-  public: "Veřejná – kdokoli se přidá jedním klepnutím",
-  closed: "Neveřejná – žádosti schvaluješ ty",
-}
-
 /**
  * „Moje“ (Figma A-07m): the type line, or that my request waits. Whether I
  * run the group or am a member is the section it is in (Spravuju / Jsem členem).
@@ -74,21 +62,24 @@ export const groupFacts = (group: {
 }): string =>
   `${group.activity.name} · ${group.locality.name} · ${memberCountLabel(group.memberCount)}`
 
-/** In the band of the group page and its management (Figma A-08d, D-07d). */
-export const GROUP_TYPE_IN_BAND: Record<GroupType, string> = {
-  public: "Veřejná skupina",
-  closed: "Neveřejná skupina",
+/** What the type's icon in the band says (Figma A-08fn, D-07n): its name and how one gets in. */
+export function groupTypeHint(
+  group: { type: GroupType; recruitingPaused?: boolean },
+  isAdmin: boolean,
+): { name: string; description: string } {
+  const isClosed = group.type === "closed"
+  return {
+    name: isClosed ? "Neveřejná skupina" : "Veřejná skupina",
+    // paused: no „přidá se jedním klepnutím“ next to „nenabírá“
+    description: group.recruitingPaused
+      ? "Teď nenabírá nové členy."
+      : !isClosed
+        ? "Kdokoli se přidá jedním klepnutím."
+        : isAdmin
+          ? "Žádosti schvaluješ ty."
+          : "Správce schvaluje žádosti o členství.",
+  }
 }
-
-/** The band's line: „Neveřejná skupina · Praha 2 · 5 členů“ (A-08d). */
-export const groupBandLine = (group: {
-  type: GroupType
-  locality: { name: string }
-  memberCount: number
-}): string =>
-  [GROUP_TYPE_IN_BAND[group.type], group.locality.name, memberCountLabel(group.memberCount)].join(
-    " · ",
-  )
 
 const announcementTimeFormat = new Intl.DateTimeFormat("cs-CZ", {
   // a group meets in Prague, so its announcements are in Prague time wherever the browser is

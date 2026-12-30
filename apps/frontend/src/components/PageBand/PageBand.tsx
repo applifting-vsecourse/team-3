@@ -44,6 +44,8 @@ type PageBandProps = {
   eyebrow?: ReactNode
   /** Before the title, e.g. the avatar on /profil (#178). */
   leading?: ReactNode
+  /** Right after the title, outside the H1: a small control about it (a group's type). */
+  titleAside?: ReactNode
   /**
    * The page's one main action, beside the title on desktop (Založit akci, Založit skupinu); a
    * page whose phone layout has no room for a floating button keeps it in the band there too
@@ -81,6 +83,7 @@ export function PageBand({
   isPlainOnMobile = false,
   eyebrow,
   leading,
+  titleAside,
   action,
   children,
   tabs,
@@ -141,6 +144,7 @@ export function PageBand({
           >
             {title}
           </h1>
+          {titleAside}
         </div>
         {/* beside the title; on a phone most pages float their button above the bottom
               navigation instead and pass none here, /akce keeps it in the band (DESIGN.md ›
