@@ -155,6 +155,8 @@ describe("PartnerCard: profile photo", () => {
     const article = await card({ photoKey: "tomas-photo" })
 
     expect(picture(article)?.getAttribute("src")).toMatch(/\/images\/tomas-photo$/)
+    expect(picture(article)?.getAttribute("srcset")).toMatch(/\/tomas-photo\/small 480w, /)
+    expect(picture(article)).toHaveAttribute("sizes")
     expect(within(article).queryByText("TN")).not.toBeInTheDocument()
   })
 

@@ -27,6 +27,9 @@ export function PartnerCardPhoto({
       {photo ? (
         <img
           src={photo.src}
+          srcSet={photo.srcSet}
+          // the deck is a phone's width, at most 400 px; beside the reasons a bit wider
+          sizes="(min-width: 64rem) 560px, (min-width: 27rem) 400px, 100vw"
           alt=""
           draggable={false}
           decoding="async"

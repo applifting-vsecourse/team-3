@@ -8,7 +8,7 @@ import { useSavePartnerVisibility } from "@/features/profile/hooks/useProfileMut
 
 /** What others see, in one sentence; the same words as the onboarding's switch. */
 export const PARTNER_VISIBILITY_HINT =
-  "Lidé z okolí se stejnými koníčky uvidí tvoje jméno, zájmy, přibližnou vzdálenost a počet společných akcí, nikdy přesné místo."
+  "Lidé z okolí se stejnými koníčky uvidí tvoje jméno, profilovou fotku (pokud ji ukazuješ všem), zájmy, přibližnou vzdálenost a počet společných akcí, nikdy přesné místo."
 
 /**
  * „Ukazovat mě v Najdi parťáka“ on /profil/upravit (PO 29. 11.): on by default, off here. Where
