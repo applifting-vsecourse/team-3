@@ -32,6 +32,16 @@ It also adds its own `dark:` shades (`dark:bg-input/30`, `dark:aria-invalid:ring
 
 Its focus rings are translucent (`ring-ring/50`, `ring-destructive/20`, `outline-ring/50`): 2.45 : 1 and less, under the 3 : 1 a focus indicator needs. Make them full colour (`ring-ring`, `ring-destructive`, `outline-ring`); `tokens.test.ts` fails on the translucent ones anywhere in `src`.
 
+### Figma: components, not copies
+
+Applies to everyone who draws in the HobbyHub file, person or agent.
+
+- **Look before you draw.** The page „Design system“ holds the components; what repeats across whole screens (band motif, breadcrumbs, date tile, „Uložit akci“, small rating stars, FAQ item, danger zone) is in its section „Prvky stránek“. Place an instance, don't copy layers from another screen and don't detach: a copy misses every later change of the component.
+- **Missing something?** Add a variant or a property to the component that is closest. Make a new component once a second screen needs the element, and write in its description when to use it and what it is called in the code.
+- **Colour, spacing, radius and text come from variables and text styles**, never typed in as a number.
+- **A design nobody approved yet belongs on the page „Návrhy“**, the old frame next to the new one, in a section named after its issue. Once it is approved it moves to its screen's page; until the code has it, its name says „ČEKÁ NA KÓD“. The screen pages then never show something nobody agreed on.
+- **Building a screen:** find the component in [`DESIGN.md`](DESIGN.md) › HobbyHub components and in `src/components/` first; an element that is one component in Figma is one component in the code.
+
 ### Frontend code
 
 ESLint warns, not fails, on two things the code review of 30. 11. counted (#569, #593):
