@@ -130,7 +130,7 @@ export function OnboardingDecision({
                   id={hintId}
                   className="text-sm text-muted-foreground"
                 >
-                  Lidé z okolí se stejnými koníčky uvidí tvoje jméno, zájmy, přibližnou vzdálenost a
+                  Lidé z okolí se stejnými zájmy uvidí tvoje jméno, zájmy, přibližnou vzdálenost a
                   počet společných akcí, nikdy přesné místo.
                 </p>
               </div>
@@ -200,7 +200,7 @@ export function OnboardingDecision({
               disabled={isSaving}
               onClick={onSaveForPartners}
             >
-              Nebo se podívej, kdo z okolí má stejné koníčky
+              Nebo se podívej, kdo z okolí má stejné zájmy
             </Button>
           ) : null}
         </div>

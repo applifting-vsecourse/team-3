@@ -50,7 +50,15 @@ export function FormToppingOffer({
           context="topping"
           isOverForm
           isTriggerHidden={hasPlus}
-          trigger={<BandButton type="button">Co umí Plus</BandButton>}
+          // quiet: the main step here is „Zveřejnit akci“
+          trigger={
+            <BandButton
+              type="button"
+              variant="outline"
+            >
+              Co umí Plus
+            </BandButton>
+          }
           continueLabel="Zpět k akci"
         />
       }

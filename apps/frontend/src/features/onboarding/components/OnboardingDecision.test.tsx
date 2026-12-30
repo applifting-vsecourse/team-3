@@ -79,7 +79,7 @@ describe("OnboardingDecision", () => {
     )
 
     await userEvent.click(
-      screen.getByRole("button", { name: "Nebo se podívej, kdo z okolí má stejné koníčky" }),
+      screen.getByRole("button", { name: "Nebo se podívej, kdo z okolí má stejné zájmy" }),
     )
 
     expect(onSaveForPartners).toHaveBeenCalledOnce()
@@ -113,7 +113,7 @@ describe("OnboardingDecision", () => {
     const control = screen.getByRole("switch", { name: "Ukazovat mě v Najdi parťáka" })
     expect(control).toBeChecked()
     expect(control).toHaveAccessibleDescription(
-      "Lidé z okolí se stejnými koníčky uvidí tvoje jméno, zájmy, přibližnou vzdálenost a počet společných akcí, nikdy přesné místo.",
+      "Lidé z okolí se stejnými zájmy uvidí tvoje jméno, zájmy, přibližnou vzdálenost a počet společných akcí, nikdy přesné místo.",
     )
     expect(screen.getByText(/i tohle můžeš kdykoli změnit v Můj profil/)).toBeInTheDocument()
 

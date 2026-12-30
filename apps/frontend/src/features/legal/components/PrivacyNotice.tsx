@@ -85,7 +85,7 @@ export function PrivacyNotice() {
             na kterou se přihlásíš, a správci skupiny, kde jsi členem nebo o členství žádáš.
           </li>
           <li>
-            V Najdi parťáka tě uvidí lidé z okolí se stejnými koníčky: přezdívku, zájmy, přibližnou
+            V Najdi parťáka tě uvidí lidé z okolí se stejnými zájmy: přezdívku, zájmy, přibližnou
             vzdálenost a počet společných proběhlých akcí, nikdy které. Je to zapnuté, vypnout to
             jde v úpravě profilu.
           </li>

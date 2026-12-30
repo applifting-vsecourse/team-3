@@ -166,7 +166,7 @@ function About({ profile }: { profile: SelfProfile }) {
           id="profile-interests"
           className="text-sm font-semibold"
         >
-          Koníčky
+          Zájmy
         </h3>
         {profile.interests.length ? (
           <ul
