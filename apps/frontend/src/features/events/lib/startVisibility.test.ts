@@ -5,6 +5,7 @@ import { startVisibility } from "./startVisibility"
 const unlimited = {
   isLocked: false,
   starterLeft: null,
+  isPlanUnknown: false,
   isRecruitingPaused: false,
   copied: undefined,
 }
@@ -24,11 +25,18 @@ describe("startVisibility", () => {
     expect(startVisibility({ ...starter, copied: "members" })).toBe("members")
   })
 
+  it("the plan couldn't be read: public, so no free one is used up unasked", () => {
+    const unknown = { ...unlimited, isPlanUnknown: true, isRecruitingPaused: true }
+    expect(startVisibility(unknown)).toBe("public")
+    expect(startVisibility({ ...unknown, copied: "members" })).toBe("members")
+  })
+
   it("none left: always public, a copy too", () => {
     expect(
       startVisibility({
         isLocked: true,
         starterLeft: null,
+        isPlanUnknown: false,
         isRecruitingPaused: true,
         copied: "members",
       }),

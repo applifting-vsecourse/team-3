@@ -194,6 +194,7 @@ function NewGroupEventForm({ groupId }: { groupId: string }) {
                 visibility: startVisibility({
                   isLocked: membersOnly.isLocked,
                   starterLeft: membersOnly.starterLeft,
+                  isPlanUnknown: membersOnly.isUnknown,
                   isRecruitingPaused: Boolean(group.recruitingPaused),
                   copied: copy.values?.visibility,
                 }),

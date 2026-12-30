@@ -5,6 +5,8 @@ type StartVisibilityOptions = {
   isLocked: boolean
   /** Free members-only events left without Plus; null when they aren't counted. */
   starterLeft: number | null
+  /** Whether they are counted isn't known: the plan couldn't be read. */
+  isPlanUnknown: boolean
   isRecruitingPaused: boolean
   /** Who sees the event this one copies. */
   copied: EventInput["visibility"]
@@ -18,10 +20,11 @@ type StartVisibilityOptions = {
 export function startVisibility({
   isLocked,
   starterLeft,
+  isPlanUnknown,
   isRecruitingPaused,
   copied,
 }: StartVisibilityOptions): EventInput["visibility"] {
   if (isLocked) return "public"
-  if (starterLeft !== null) return copied ?? "public"
+  if (starterLeft !== null || isPlanUnknown) return copied ?? "public"
   return isRecruitingPaused ? "members" : copied
 }

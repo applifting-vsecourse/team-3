@@ -8,6 +8,8 @@ type MembersOnlyLock = {
   isLocked: boolean
   /** Free ones left without Plus; null with Plus, with the paid plan off or not known. */
   starterLeft: number | null
+  /** The plan couldn't be read: the form then mustn't start on what may use a free one up. */
+  isUnknown: boolean
   isPending: boolean
 }
 
@@ -30,6 +32,7 @@ export function useIsMembersOnlyLocked(
   return {
     isLocked: left === 0,
     starterLeft: left === 0 ? null : left,
+    isUnknown: isAsked && status.isError && !status.data,
     isPending: isAsked && status.isPending,
   }
 }
