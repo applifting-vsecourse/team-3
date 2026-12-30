@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 
-import { PlusDialog } from "@/features/premium/components/PlusDialog"
+import { PlusDialog } from "@/features/premium/components/plus/PlusDialog"
 import type { PlusDialogContext } from "@/features/premium/lib/premiumCopy"
 import { recapKeys } from "@/features/recap/api/recapQueryOptions"
 
