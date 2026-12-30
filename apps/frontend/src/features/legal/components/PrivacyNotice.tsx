@@ -85,9 +85,9 @@ export function PrivacyNotice() {
             na kterou se přihlásíš, a správci skupiny, kde jsi členem nebo o členství žádáš.
           </li>
           <li>
-            V Najdi parťáka tě uvidí lidé z okolí se stejnými zájmy: přezdívku, zájmy, přibližnou
-            vzdálenost a počet společných proběhlých akcí, nikdy které. Je to zapnuté, vypnout to
-            jde v úpravě profilu.
+            V Najdi parťáka tě uvidí lidé z okolí, které baví to co tebe: přezdívku, zájmy,
+            přibližnou vzdálenost a počet společných proběhlých akcí, nikdy které. Je to zapnuté,
+            vypnout to jde v úpravě profilu.
           </li>
           <li>E-mail ostatním uživatelům neukazujeme.</li>
           <li>Ke všem údajům má přístup tým projektu, který aplikaci spravuje.</li>
