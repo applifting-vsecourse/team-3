@@ -109,8 +109,7 @@ export function PlusOfferStep({
           {plusValidUntil ? "Prodloužit Plus" : "Pořídit Plus"}
         </Button>
         <p className="text-sm text-on-hero-muted">
-          {plusMonthSentence(plusValidUntil, product)}. Zaplatíš tady v okně, platba je jen
-          simulovaná.
+          {plusMonthSentence(plusValidUntil, product)}. Zaplatíš tady v okně.
         </p>
       </section>
       <Link

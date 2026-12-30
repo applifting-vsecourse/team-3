@@ -1,13 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
-import {
-  DialogClose,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
 import type { Product, PromotionState } from "@/features/premium/api/premiumSchemas"
@@ -55,27 +49,14 @@ export function BuyPromotion({
         >
           Koupit 1 promování{prices ? ` · ${formatPrice(prices.promotion)}` : ""}
         </Button>
-        <p className="text-sm text-muted-foreground">
-          Platba je jen simulovaná, nic se neplatí.{" "}
-          <Button
-            variant="link"
-            className="h-auto p-0 font-medium text-foreground underline underline-offset-4"
-            onClick={onShowPlus}
-          >
-            Co obsahuje Plus
-          </Button>
-        </p>
+        <Button
+          variant="link"
+          className="h-10 self-start p-0 underline"
+          onClick={onShowPlus}
+        >
+          Co všechno obsahuje Plus
+        </Button>
       </div>
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button
-            variant="ghost"
-            size="lg"
-          >
-            Zrušit
-          </Button>
-        </DialogClose>
-      </DialogFooter>
     </>
   )
 }

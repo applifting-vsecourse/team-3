@@ -86,7 +86,7 @@ test("registrace → akce → Přijdu: organizátor vidí, kdo přijde", async (
 
   await test.step("organizátorka ho vidí mezi účastníky", async () => {
     await organizer.reload()
-    const participants = organizer.getByRole("region", { name: "Účastníci 1" })
+    const participants = organizer.getByRole("region", { name: "Účastníci (1)" })
     await expect(participants.getByText("Petr Účastník")).toBeVisible()
   })
 })

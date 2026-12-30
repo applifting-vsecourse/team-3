@@ -201,8 +201,13 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
       within(dialog).getByRole("button", { name: "Koupit 1 topování · 49 Kč" }),
     ).toBeInTheDocument()
     expect(within(dialog).queryByRole("link")).toBeNull()
-    expect(within(dialog).getByText(/^Platba je jen simulovaná, nic se neplatí\./)).toBeVisible()
-    expect(within(dialog).getByRole("button", { name: "Co obsahuje Plus" })).toBeInTheDocument()
+    // said once, where the card is typed in
+    expect(within(dialog).queryByText(/simulovan/)).toBeNull()
+    // the „×“ alone closes an offer; „Zrušit“ belongs to a confirmation
+    expect(within(dialog).queryByRole("button", { name: "Zrušit" })).toBeNull()
+    expect(
+      within(dialog).getByRole("button", { name: "Co všechno obsahuje Plus" }),
+    ).toBeInTheDocument()
     expect(
       within(dialog).getByText(
         /^Topovaná akce je 3 dny první v seznamu akcí ve své lokalitě a na úvodní stránce,/,
@@ -249,11 +254,11 @@ describe("TopEventDialog (#69, PO 29. 11.)", () => {
     expect(await screen.findByRole("button", { name: "Potvrdit" })).toBeInTheDocument()
   })
 
-  it("„Co obsahuje Plus“ opens HobbyHub Plus in the dialog; ← from the payment goes back to it", async () => {
+  it("„Co všechno obsahuje Plus“ opens HobbyHub Plus in the dialog; ← from the payment goes back to it", async () => {
     toppingAnswer = () => answer(state({ toppings: balance(0), plan: "free" }))
     await renderDialog({ isInitiallyOpen: true })
 
-    await userEvent.click(await screen.findByRole("button", { name: "Co obsahuje Plus" }))
+    await userEvent.click(await screen.findByRole("button", { name: "Co všechno obsahuje Plus" }))
     const offer = await screen.findByRole("dialog", { name: "HobbyHub Plus" })
     expect(offer).toHaveAccessibleDescription("S Plus máš 3 topování každý měsíc v ceně.")
     expect(within(offer).getByRole("link", { name: "Všechny tarify" })).toHaveAttribute(

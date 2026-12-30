@@ -44,7 +44,7 @@ export function ParticipantCountFields({
     <div
       role="group"
       aria-labelledby={labelId}
-      className="order-8 flex flex-col gap-2 md:order-none"
+      className="order-8 flex flex-col gap-4 md:order-none"
     >
       <p
         id={labelId}

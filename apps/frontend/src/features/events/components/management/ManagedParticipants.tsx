@@ -71,10 +71,7 @@ export function ManagedParticipants({
           isHeadingHiddenOnPhone && "max-md:sr-only",
         )}
       >
-        Účastníci{" "}
-        {participants ? (
-          <span className="font-normal text-muted-foreground">{participants.length}</span>
-        ) : null}
+        {participants ? `Účastníci (${participants.length})` : "Účastníci"}
       </h2>
       {error ? (
         <Alert variant="destructive">

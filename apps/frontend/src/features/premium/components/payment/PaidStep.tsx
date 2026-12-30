@@ -46,9 +46,7 @@ export function PaidStep({ product, premium, continueLabel, onContinue }: PaidSt
           {paidSentence(product, premium)}
         </DialogDescription>
       </div>
-      <p className="text-sm text-muted-foreground">
-        Platba byla jen simulovaná, nic se nezaplatilo. Potvrzení ti pošleme e-mailem.
-      </p>
+      <p className="text-sm text-muted-foreground">Potvrzení ti pošleme e-mailem.</p>
       <div className="flex flex-col gap-2">
         {continueLabel && onContinue ? (
           <Button

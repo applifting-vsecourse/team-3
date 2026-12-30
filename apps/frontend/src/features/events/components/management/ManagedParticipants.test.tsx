@@ -19,7 +19,7 @@ describe("ManagedParticipants", () => {
       />,
     )
 
-    expect(screen.getByRole("heading", { name: "Účastníci 2" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Účastníci (2)" })).toBeInTheDocument()
     // in the order they got their place, as the API sends them
     const [first, second] = screen.getAllByRole("listitem")
     expect(within(first!).getByText("Jana Malá")).toBeInTheDocument()
@@ -53,7 +53,7 @@ describe("ManagedParticipants", () => {
       />,
     )
 
-    expect(screen.getByRole("heading", { name: "Účastníci 0" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Účastníci (0)" })).toBeInTheDocument()
     expect(screen.getByText("Až se někdo přihlásí, uvidíš ho tady.")).toBeInTheDocument()
   })
 
