@@ -152,21 +152,24 @@ describe('rankPartners (#84)', () => {
     ['friends', null],
     ['organizers', null],
     ['nobody', null],
-  ] as const)('a photo shown to %s: the card gets %s', (visibility, photoKey) => {
-    const [card] = rankPartners(
-      viewer,
-      [
-        person('p1', {
-          photoImageKey: 'photo-1',
-          photoVisibility: visibility,
-        }),
-      ],
-      25,
-    );
-    expect(card.photoKey).toBe(photoKey);
-    // the setting itself is nobody's business
-    expect(card).not.toHaveProperty('photoVisibility');
-  });
+  ] as const)(
+    'a photo shown to %s: the card gets %s',
+    (visibility, photoKey) => {
+      const [card] = rankPartners(
+        viewer,
+        [
+          person('p1', {
+            photoImageKey: 'photo-1',
+            photoVisibility: visibility,
+          }),
+        ],
+        25,
+      );
+      expect(card.photoKey).toBe(photoKey);
+      // the setting itself is nobody's business
+      expect(card).not.toHaveProperty('photoVisibility');
+    },
+  );
 
   it('shows only public data: the name, the distance band and the interests split into shared and other', () => {
     const [card] = rankPartners(

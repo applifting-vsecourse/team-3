@@ -1,7 +1,7 @@
-import { PrismaService } from '@/core/prisma/prisma.service';
-import { DeepMockProxy, mockDeep } from 'jest-mock-extended';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { PrismaService } from '@/core/prisma/prisma.service';
+import { DeepMockProxy, mockDeep } from 'jest-mock-extended';
 import { seedAccounts } from './content-rows';
 import { SEED_PHOTOS_VERSION, seedPhotos } from './seed-photos';
 

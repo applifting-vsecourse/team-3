@@ -1,8 +1,8 @@
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { createImage, deleteImage } from '@/shared/image/image-records';
 import { resizeImage } from '@/shared/image/resize-image';
-import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 
 /** The row that says which set of photos this database already got. */
 export const SEED_PHOTOS_KEY = 'demo-profile-photos';
