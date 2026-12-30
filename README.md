@@ -92,10 +92,11 @@ Verification/reset emails are printed to the backend terminal (console mailer) u
 ## Everyday commands
 
 ```shell
-pnpm check-all                     # lint + type-check + tests + builds (CI runs this and check:main-flow)
+pnpm check-all                     # lint + type-check + tests + builds (CI runs this, check:main-flow and test:e2e)
 pnpm backend check:main-flow       # main flow through the API on a real database (#467); only with DATABASE_URL of a throwaway DB, after pnpm backend migrate
 pnpm backend test                  # backend unit tests (jest)
 pnpm frontend test:ci              # frontend component tests (vitest)
+pnpm frontend test:e2e             # main flow in a browser; only with E2E_DATABASE_URL of a throwaway DB (apps/frontend/README.md)
 pnpm backend prisma:migrations:run # create + apply a migration after schema changes
 pnpm backend prisma:studio         # browse/edit the database
 pnpm backend seed                  # add missing accounts, replace test data of an older version

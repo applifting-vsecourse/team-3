@@ -28,6 +28,23 @@ The page will reload if you make edits.\ You will also see any lint errors in th
 
 Launches the test runner in the interactive watch mode.
 
+### `pnpm test:e2e`
+
+The main flow in a real browser ([Playwright](https://playwright.dev/)), on a desktop and a phone: sign-up → the verification e-mail → a new event → someone else signs up from its detail and joins → the organizer sees them. CI runs it on every PR.
+
+It builds both apps and runs them on ports 3150 and 4150, so it doesn't touch running dev servers. It needs a throwaway database and refuses to start without one:
+
+```bash
+pnpm frontend exec playwright install chromium-headless-shell   # once
+docker run -d --rm --name hobbyhub-e2e -p 55432:5432 -e POSTGRES_PASSWORD=e2e postgres:17-alpine
+E2E_DATABASE_URL=postgresql://postgres:e2e@localhost:55432/postgres pnpm frontend test:e2e
+docker stop hobbyhub-e2e
+```
+
+In PowerShell set the variable first: `$env:E2E_DATABASE_URL = "postgresql://postgres:e2e@localhost:55432/postgres"`, then `pnpm frontend test:e2e`.
+
+When it fails, `playwright show-trace` on the `trace.zip` from `test-results/` replays it step by step; in CI it is the run's artifact `playwright-trace`.
+
 ### `pnpm build`
 
 Builds the app for production to the `build` folder.\ It correctly bundles React in production mode and optimizes the build for the best performance.

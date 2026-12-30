@@ -13,6 +13,8 @@ type PersonRowProps = {
    * close); shown after the nickname, quieter. Null or left out for anyone else and for a group.
    */
   fullName?: string | null
+  /** The person's profile photo, where the API sends it; the initials without one. */
+  photoKey?: string | null
   /** Provided only when the name represents a user, never a group. */
   userId?: string
   /** A second line, e.g. „Skupina“. */
@@ -34,6 +36,7 @@ type PersonRowProps = {
 export function PersonRow({
   name,
   fullName,
+  photoKey,
   userId,
   description,
   quote,
@@ -51,7 +54,10 @@ export function PersonRow({
       )}
     >
       {/* decoration: the name says who it is */}
-      <PersonAvatar name={name} />
+      <PersonAvatar
+        name={name}
+        photoKey={photoKey}
+      />
       <div className={cn("flex min-w-0 flex-col", hasMore && "gap-1")}>
         {userId ? (
           // one link per person (QA-08): the avatar leads to the profile too (#289), for a
