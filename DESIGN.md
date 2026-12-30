@@ -93,6 +93,7 @@ Use the scale only: `1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 24` (Tailwind units —
 
 - **Borders are hairlines**: one `border`, never two adjacent ones. Cards and panels `border-card-border`, inputs and chips `border-input` (the kit alias of `input-border`), outline buttons and neutral badges `border-control-border`, green surfaces `border-tile-border`.
 - **Radius:** buttons and inputs `rounded-lg` (8); tiles and photos inside cards `rounded-xl` (12); cards, panels, dialogs, the map and the „Nic pro tebe?“ call-out `rounded-2xl` (16). Pills (`rounded-full`) are for chips, badges, tags, quick-pick counts and avatars, never for a button. One radius per level: a nested element gets the smaller step (the event card is `rounded-2xl`, its photo and date tile `rounded-xl`), but elements on the same level never mix radii.
+- **Padding inside a card goes by its kind**, the same on a phone and on desktop: a row card with a photo `p-3` (12); a card with text and a notice `p-4` (16); the text under a full-width photo `p-5` (20); a panel, a dialog and a plan card `p-6` (24). The landing page's bands have their own.
 - **Shadows are rare.** Only for things that genuinely float — dropdowns and menus, dialogs, toasts, the selected map pin (Figma effect „Elevation/Float“). Cards and inputs do not get shadows. Floating things still need their edge: dialogs carry `card-border`.
 
 ## Forms

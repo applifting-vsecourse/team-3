@@ -66,7 +66,7 @@ export function OnboardingDecision({
         onPointerDownOutside={(event) => event.preventDefault()}
         className="max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-xl gap-0 overflow-y-auto rounded-2xl border-card-border p-0 motion-reduce:animate-none"
       >
-        <div className="space-y-4 bg-hero p-5 text-on-hero sm:p-6">
+        <div className="space-y-4 bg-hero p-6 text-on-hero">
           <div className="hh-wizard-picked grid size-10 place-items-center rounded-full bg-primary text-primary-foreground">
             <Check
               aria-hidden
@@ -116,7 +116,7 @@ export function OnboardingDecision({
             })}
           </ul>
         </div>
-        <div className="space-y-4 bg-card p-5 sm:p-6">
+        <div className="space-y-4 bg-card p-6">
           {partnerVisibility ? (
             <div className="flex items-start justify-between gap-4">
               <div className="flex flex-col gap-1">

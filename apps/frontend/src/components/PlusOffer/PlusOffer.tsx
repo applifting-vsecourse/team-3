@@ -27,7 +27,7 @@ export function PlusOffer({
     <section
       aria-labelledby={titleId}
       data-slot="plus-offer"
-      className={cn("flex gap-3 rounded-2xl on-hero bg-hero p-4 text-on-hero md:p-5", className)}
+      className={cn("flex gap-3 rounded-2xl on-hero bg-hero p-4 text-on-hero", className)}
     >
       <Icon
         aria-hidden
