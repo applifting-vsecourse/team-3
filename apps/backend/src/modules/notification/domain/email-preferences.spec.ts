@@ -52,6 +52,7 @@ describe('which switch decides an e-mail (PO-13)', () => {
     ['event-repeated', 'emailMessages'],
     // #104: its own switch, „Promované akce v okolí“ isn't news of an event I go to
     ['event-promoted', 'emailRecommendations'],
+    ['month-recap', 'emailRecap'],
   ])('%s → %s', (type, group) => {
     expect(emailGroupOf(type)).toBe(group);
   });

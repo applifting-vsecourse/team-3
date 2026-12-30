@@ -279,6 +279,7 @@ describe('e-mail settings (PO-13)', () => {
     emailRequests: true,
     emailMessages: true,
     emailRecommendations: true,
+    emailRecap: true,
   };
 
   it('reads the user’s switches; the defaults when the user is gone, paid promotions off', async () => {

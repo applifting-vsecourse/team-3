@@ -17,11 +17,12 @@ export const EMAIL_GROUP_LABELS: Record<EmailGroup, string> = {
   emailRequests: "Žádosti a přátelé",
   emailMessages: "Zprávy organizátorů a oznámení skupin",
   emailRecommendations: "Promované akce v okolí",
+  emailRecap: "Měsíc v kostce",
 }
 
 /** The switches in the order the API's groups are documented (PO-13). */
 const GROUPS: { group: EmailGroup; label: string }[] = (
-  ["emailReminders", "emailEventUpdates", "emailRequests", "emailMessages"] as const
+  ["emailReminders", "emailEventUpdates", "emailRequests", "emailMessages", "emailRecap"] as const
 ).map((group) => ({ group, label: EMAIL_GROUP_LABELS[group] }))
 
 /** Promoted events (#104) exist only with the paid plan on; so does their switch. */

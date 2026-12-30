@@ -14,6 +14,7 @@ const allOn = {
   emailEventUpdates: true,
   emailRequests: true,
   emailMessages: true,
+  emailRecap: true,
 }
 
 const show = (isRecommendationsShown = false) =>
@@ -47,7 +48,7 @@ describe("EmailPreferences (PO-13)", () => {
       name: "Promované akce v okolí (nejvýš jednou týdně)",
     })
     expect(recommendations).toBeChecked()
-    expect(screen.getAllByRole("switch")).toHaveLength(5)
+    expect(screen.getAllByRole("switch")).toHaveLength(6)
     await user.click(recommendations)
     expect(api.patch).toHaveBeenCalledWith("notifications/email-preferences", {
       json: { emailRecommendations: false },
@@ -64,7 +65,7 @@ describe("EmailPreferences (PO-13)", () => {
     expect(
       screen.getByRole("switch", { name: "Zprávy organizátorů a oznámení skupin" }),
     ).not.toBeChecked()
-    expect(screen.getAllByRole("switch")).toHaveLength(4)
+    expect(screen.getAllByRole("switch")).toHaveLength(5)
     expect(screen.getByRole("heading", { name: "E-maily" })).toBeInTheDocument()
     expect(screen.getByText(/Upozornění v aplikaci dostaneš vždy/)).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith("notifications/email-preferences")
@@ -125,6 +126,6 @@ describe("EmailPreferences (PO-13)", () => {
     )
     api.get.mockReturnValue(asJson(allOn))
     await user.click(screen.getByRole("button", { name: "Zkusit znovu" }))
-    expect(await screen.findAllByRole("switch")).toHaveLength(4)
+    expect(await screen.findAllByRole("switch")).toHaveLength(5)
   })
 })

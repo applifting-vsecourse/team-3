@@ -349,6 +349,8 @@ model User {
   emailMessages        Boolean @default(true)
   /// „Promované akce v okolí“ (#104): e-mail o cizí placené akci, nejvýš jeden za 7 dní; jen kdo si ho sám zapne (zákon 480/2004 Sb., § 7)
   emailRecommendations Boolean @default(false)
+  /// „Měsíc v kostce“: jednou za měsíc, 1. den
+  emailRecap           Boolean @default(true)
 
   organizedEvents        Event[]             @relation("EventOrganizer")
   participations         Participation[]
@@ -1083,6 +1085,8 @@ enum NotificationType {
   group_invite_joined
   /// QA-A062: lidem z minulé akce, že organizátor pořádá její další termín („Zopakovat akci“)
   event_repeated
+  /// Měsíc v kostce: přehled minulého měsíce je hotový; `targetId` je měsíc („2026-11“)
+  month_recap
 
   @@map("notification_type")
 }

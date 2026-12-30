@@ -20,6 +20,7 @@ const emailPreferencesSelect = {
   emailRequests: true,
   emailMessages: true,
   emailRecommendations: true,
+  emailRecap: true,
 } as const satisfies Record<keyof EmailPreferences, true>;
 
 /**

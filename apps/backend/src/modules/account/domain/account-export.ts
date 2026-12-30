@@ -70,6 +70,7 @@ export const exportProfileSelect = {
   emailRequests: true,
   emailMessages: true,
   emailRecommendations: true,
+  emailRecap: true,
   inviteCode: true,
   invitedAt: true,
   invitedBy: person,
@@ -374,6 +375,7 @@ export function toAccountExport(
         requests: profile.emailRequests,
         messages: profile.emailMessages,
         recommendations: profile.emailRecommendations,
+        recap: profile.emailRecap,
       },
       // Pozvánka od kamaráda (#406): my link's code, who invited me, how many I invited
       invite: {
