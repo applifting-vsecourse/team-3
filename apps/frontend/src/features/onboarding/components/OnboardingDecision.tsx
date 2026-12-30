@@ -129,8 +129,9 @@ export function OnboardingDecision({
                   id={hintId}
                   className="text-sm text-muted-foreground"
                 >
-                  Lidé z okolí se stejnými koníčky uvidí tvoje jméno, zájmy, přibližnou vzdálenost a
-                  počet společných akcí, nikdy přesné místo.
+                  Lidé z okolí se stejnými koníčky uvidí tvoje jméno, profilovou fotku (pokud ji
+                  ukazuješ všem), zájmy, přibližnou vzdálenost a počet společných akcí, nikdy přesné
+                  místo.
                 </p>
               </div>
               <Switch
