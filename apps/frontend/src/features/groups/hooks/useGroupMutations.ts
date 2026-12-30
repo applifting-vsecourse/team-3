@@ -145,7 +145,7 @@ function useMembershipMutation<Variables = void>(
         queryClient.invalidateQueries({ queryKey: groupKeys.lists() }),
         ...eventsKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
         // a request decided, an applicant blocked or the admin handed over no longer waits on the
-        // bell (#596) — also after a refusal, when another admin decided it meanwhile
+        // bell — also after a refusal, when another admin decided it meanwhile
         queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT }),
       ]),
   })

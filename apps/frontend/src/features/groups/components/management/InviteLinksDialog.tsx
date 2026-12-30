@@ -1,7 +1,8 @@
 import { useId, useState } from "react"
-import { Copy } from "lucide-react"
+import { Copy, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -75,12 +76,9 @@ export function InviteLinksDialog({
               něj jeden člověk. Pro dalšího vytvoř nový.
             </DialogDescription>
             {create.isError ? (
-              <p
-                role="alert"
-                className="text-sm text-destructive"
-              >
-                {create.error.message}
-              </p>
+              <Alert variant="destructive">
+                <AlertDescription>{create.error.message}</AlertDescription>
+              </Alert>
             ) : null}
             <DialogFooter>
               <Button
@@ -94,7 +92,8 @@ export function InviteLinksDialog({
                 disabled={create.isPending}
                 onClick={createLink}
               >
-                {create.isPending ? "Vytvářím…" : "Vytvořit odkaz"}
+                {create.isPending ? <Loader2 className="animate-spin" /> : null}
+                Vytvořit odkaz
               </Button>
             </DialogFooter>
           </>
@@ -148,12 +147,9 @@ function ReadyLink({
         </Button>
       </div>
       {error ? (
-        <p
-          role="alert"
-          className="text-sm text-destructive"
-        >
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
       <DialogFooter>
         <Button
@@ -161,7 +157,8 @@ function ReadyLink({
           disabled={isCreating}
           onClick={onCreateAnother}
         >
-          {isCreating ? "Vytvářím…" : "Vytvořit další"}
+          {isCreating ? <Loader2 className="animate-spin" /> : null}
+          Vytvořit další
         </Button>
         <Button onClick={onDone}>Hotovo</Button>
       </DialogFooter>

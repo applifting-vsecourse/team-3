@@ -7,8 +7,8 @@ import type { EventDetail } from "@/features/events/api/eventSchemas"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { homeKeys } from "@/features/events/api/homeQueryOptions"
 import { ShareEventButton } from "@/features/events/components/detail/ShareEventButton"
-import { EventTopping } from "@/features/premium/components/EventTopping"
-import { PublishedDialog } from "@/features/premium/components/PublishedDialog"
+import { EventTopping } from "@/features/premium/components/topping/EventTopping"
+import { PublishedDialog } from "@/features/premium/components/topping/PublishedDialog"
 import {
   dialogSearchOnOpen,
   dialogTabOf,

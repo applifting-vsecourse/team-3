@@ -232,7 +232,7 @@ export function LocalityPicker({
           >
             <LoaderCircle
               aria-hidden
-              className="size-4 motion-safe:animate-spin"
+              className="size-4 animate-spin"
             />
             {add.isPending ? "Ukládám vybrané místo…" : "Hledám místo…"}
           </p>

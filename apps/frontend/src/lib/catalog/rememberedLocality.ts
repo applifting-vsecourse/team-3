@@ -1,5 +1,6 @@
+import { SLUG } from "@/lib/catalog/slug"
+
 const KEY = "hobbyhub.lokalita"
-const SLUG = /^[a-z0-9-]+$/
 
 const listeners = new Set<() => void>()
 // Where a pick lives when the browser blocks storage (a private window): until

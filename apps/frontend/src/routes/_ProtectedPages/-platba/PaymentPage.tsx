@@ -16,8 +16,8 @@ import {
   premiumStatusQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
 import type { Plans, PremiumStatus, Product } from "@/features/premium/api/premiumSchemas"
-import { PaymentForm } from "@/features/premium/components/PaymentForm"
-import { PlusPeriodToggle } from "@/features/premium/components/PlusPeriodToggle"
+import { PaymentForm } from "@/features/premium/components/payment/PaymentForm"
+import { PlusPeriodToggle } from "@/features/premium/components/plus/PlusPeriodToggle"
 import { usePay } from "@/features/premium/hooks/usePremiumMutations"
 import {
   formatPrice,

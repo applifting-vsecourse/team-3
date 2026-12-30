@@ -24,6 +24,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
+          // sonner sets the system font; the toasts read in the app's own
+          fontFamily: "inherit",
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",

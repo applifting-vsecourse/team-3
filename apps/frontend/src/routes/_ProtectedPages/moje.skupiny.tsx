@@ -4,11 +4,9 @@ import { ChipTabs, ChipTabsItem } from "@/components/FilterChip/ChipTabs"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 
 import { useSession } from "@/features/auth/hooks/useSession"
-import {
-  MemberGroups,
-  MyGroupsLoading,
-  RunningGroups,
-} from "@/features/groups/components/list/MyGroups"
+import { MemberGroups } from "@/features/groups/components/list/MemberGroups"
+import { MyGroupsLoading } from "@/features/groups/components/list/MyGroupsLoading"
+import { RunningGroups } from "@/features/groups/components/list/RunningGroups"
 import { useMyGroups, useMyGroupsTab } from "@/features/groups/hooks/useMyGroups"
 import { memberLine, myGroupsSearchSchema, runningLine } from "@/features/groups/lib/myGroups"
 

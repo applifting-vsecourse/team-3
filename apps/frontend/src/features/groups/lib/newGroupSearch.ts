@@ -2,10 +2,9 @@ import { z } from "zod"
 
 import { splitSlugs, type Catalog } from "@/lib/catalog/catalogSearch"
 import { ALL_LOCALITIES_SLUG } from "@/lib/catalog/localityOptions"
+import { SLUG } from "@/lib/catalog/slug"
 
 import type { GroupInput } from "@/features/groups/api/groupSchemas"
-
-const SLUG = /^[a-z0-9-]+$/
 
 /**
  * /skupiny/nova?aktivita=komunitni-zahrada&lokalita=novy-bor: the form starts with what the

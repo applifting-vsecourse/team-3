@@ -1,7 +1,9 @@
 import type { Ref } from "react"
 import { Link } from "@tanstack/react-router"
+import { Loader2 } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
 import type { PartnerPage, PartnerRadius } from "@/features/partners/api/partnersSchemas"
@@ -135,12 +137,9 @@ export function PartnersHidden({
         profilu.
       </p>
       {error ? (
-        <p
-          role="alert"
-          className="text-sm text-destructive"
-        >
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
       <Button
         type="button"
@@ -148,7 +147,8 @@ export function PartnersHidden({
         disabled={isPending}
         onClick={onShow}
       >
-        {isPending ? "Ukládám…" : "Ukázat mě"}
+        {isPending ? <Loader2 className="animate-spin" /> : null}
+        Ukázat mě
       </Button>
     </div>
   )

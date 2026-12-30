@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import { initialMySection } from "@/routes/_ProtectedPages/-moje/initialMySection"
-
 import { aMyEvent } from "@/features/events/test/anEvent"
 import type { MyGroup } from "@/features/groups/api/groupSchemas"
+
+import { initialMySection } from "./initialMySection"
 
 const running = (pendingRequests: number): MyGroup => ({
   id: "g1",

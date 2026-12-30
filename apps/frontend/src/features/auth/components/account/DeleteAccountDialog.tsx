@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { ROUTES } from "@/app/routes"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -58,12 +59,12 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
       (remove.error !== null && apiErrorCode(remove.error) === "REAUTHENTICATION_REQUIRED"))
   const schema = z.object({
     secret: hasPassword
-      ? z.string().min(1, "Napiš svoje heslo.")
+      ? z.string().min(1, "Napiš svoje heslo")
       : z
           .string()
           .refine(
             (value) => normalize(value) === confirmationPhrase,
-            `Pro potvrzení napiš „${confirmationPhrase}“.`,
+            `Napiš přesně „${confirmationPhrase}“`,
           ),
   })
   const form = useForm<z.infer<typeof schema>>({
@@ -196,12 +197,9 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
               />
             )}
             {otherError ? (
-              <p
-                role="alert"
-                className="text-sm text-destructive"
-              >
-                {otherError.message}
-              </p>
+              <Alert variant="destructive">
+                <AlertDescription>{otherError.message}</AlertDescription>
+              </Alert>
             ) : null}
             <DialogFooter>
               <DialogClose asChild>

@@ -55,6 +55,17 @@ describe("ListPanel", () => {
     expect(onSnapChange).toHaveBeenLastCalledWith("peek")
   })
 
+  it("the pulled-up list is lowered by pulling it down from its top", () => {
+    const { onSnapChange, card } = renderPanel("list")
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000)
+    fireEvent.touchStart(card, { touches: [{ clientY: 100 }] })
+    fireEvent.touchMove(card, { touches: [{ clientY: 160 }] })
+    now.mockReturnValue(1100)
+    fireEvent.touchEnd(card, { changedTouches: [{ clientY: 220 }] })
+    now.mockRestore()
+    expect(onSnapChange).toHaveBeenLastCalledWith("peek")
+  })
+
   it("tapping the handle steps up: map → peek → list, and list → peek", async () => {
     for (const [from, to] of [
       ["map", "peek"],
