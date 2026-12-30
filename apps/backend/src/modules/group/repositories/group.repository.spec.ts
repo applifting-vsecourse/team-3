@@ -1,5 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
-import { mockDeep } from 'jest-mock-extended';
+import { DeepMockProxy, mockDeep } from 'jest-mock-extended';
 import { buildActiveGroupsWhere } from './active-groups-where';
 import { GroupRepository } from './group.repository';
 
@@ -1271,5 +1271,46 @@ describe('GroupRepository: findSimilarGroups (#361)', () => {
       new GroupRepository(prisma).findSimilarGroups('nope'),
     ).resolves.toBeNull();
     expect(prisma.group.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('GroupRepository: findRating (#98)', () => {
+  const setup = (
+    sum: number | null,
+    count: number,
+  ): { prisma: DeepMockProxy<PrismaService>; repository: GroupRepository } => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.rating.aggregate.mockResolvedValue({
+      _sum: { organizerStars: sum },
+      _count: { _all: count },
+    } as never);
+    return { prisma, repository: new GroupRepository(prisma) };
+  };
+
+  it("averages what participants gave the organizer at all the group's events, members-only ones too", async () => {
+    const { prisma, repository } = setup(51, 11);
+
+    await expect(repository.findRating('g1')).resolves.toEqual({
+      average: 4.6,
+      count: 11,
+    });
+    const [query] = prisma.rating.aggregate.mock.calls[0]!;
+    expect(query.where).toEqual({
+      deletedAt: null,
+      event: {
+        status: { notIn: ['hidden', 'deleted'] },
+        OR: [
+          { groupId: null, organizerUserId: { in: [] } },
+          { groupId: { in: ['g1'] } },
+        ],
+      },
+    });
+  });
+
+  it('no ratings: a null average, never 0', async () => {
+    await expect(setup(null, 0).repository.findRating('g1')).resolves.toEqual({
+      average: null,
+      count: 0,
+    });
   });
 });

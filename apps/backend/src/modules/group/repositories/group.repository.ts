@@ -34,6 +34,11 @@ import {
   SIMILAR_GROUPS_SHOWN,
 } from '@/modules/group/domain/similar-groups';
 import {
+  RatingSummary,
+  summarizeTotals,
+} from '@/modules/rating/domain/rating-summary';
+import { buildOrganizerRatingsWhere } from '@/modules/rating/repositories/organizer-ratings-where';
+import {
   isSuperadmin,
   SUPERADMIN_ACCOUNT_SELECT,
 } from '@/shared/auth/domain/superadmin';
@@ -326,6 +331,20 @@ export class GroupRepository {
       viewerMembership,
       updatedAt: group.updatedAt,
     };
+  }
+
+  /**
+   * The group's rating as an organizer (#98): the average of all its events,
+   * members-only ones too (PO 29. 12.: only the number shows), counted by the
+   * database. Never who gave it or at which event.
+   */
+  async findRating(groupId: string): Promise<RatingSummary> {
+    const totals = await this.prisma.rating.aggregate({
+      where: buildOrganizerRatingsWhere({ userIds: [], groupIds: [groupId] }),
+      _sum: { organizerStars: true },
+      _count: { _all: true },
+    });
+    return summarizeTotals(totals._sum.organizerStars ?? 0, totals._count._all);
   }
 
   /** Whether the user is the superadmin (#71): only they see a group they deactivated. */
