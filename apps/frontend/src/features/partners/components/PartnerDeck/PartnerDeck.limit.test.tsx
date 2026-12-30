@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
-import type { PartnerPage } from "@/features/partners/api/partnersSchemas"
+import { partnerPageSchema, type PartnerPage } from "@/features/partners/api/partnersSchemas"
 import { PartnerDeck } from "@/features/partners/components/PartnerDeck/PartnerDeck"
 
 const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn() } }))
@@ -16,11 +16,12 @@ vi.mock("@/config/env", async (importOriginal) => ({
 }))
 
 const show = async (limit: Partial<PartnerPage["limit"]>, hasRequestedMe = false) => {
-  const page: PartnerPage = {
+  const page = partnerPageSchema.parse({
     items: [
       {
         id: "tomas",
         nickname: "Tomáš Novák",
+        photoKey: null,
         distanceBandKm: 5,
         sharedInterests: [{ id: "volejbal", name: "Volejbal", slug: "volejbal" }],
         otherInterests: [],
@@ -34,7 +35,7 @@ const show = async (limit: Partial<PartnerPage["limit"]>, hasRequestedMe = false
     missing: [],
     hidden: false,
     limit: { left: 0, perDay: 3, resetsAt: "2026-11-28T23:00:00.000Z", plan: "free", ...limit },
-  }
+  })
   api.get.mockReturnValue({ json: () => Promise.resolve(page) })
   api.post.mockReturnValue({
     json: () => Promise.resolve({ state: "friends", limit: page.limit }),
