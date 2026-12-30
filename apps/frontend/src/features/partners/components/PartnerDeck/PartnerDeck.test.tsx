@@ -325,6 +325,17 @@ describe("Najdi parťáka: the deck (#84)", () => {
     expect(screen.getByRole("button", { name: "Přidat" })).toBeInTheDocument()
   })
 
+  it("a request withdrawn with no additions left today: the toast doesn't offer to send mine", async () => {
+    const eva = partner("eva", "Eva Horáková", { hasRequestedMe: true })
+    await show(page({ items: [eva, PETRA], limit: limit(0) }))
+    api.post.mockReturnValue(refused(409, "Žádná žádost o přátelství tu nečeká.", "NO_REQUEST"))
+
+    await userEvent.click(screen.getByRole("button", { name: "Přijmout" }))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Žádost už mezitím neplatí."))
+    expect(topName()).toHaveTextContent("Eva Horáková")
+  })
+
   it.each([
     ["with the photo they show to everyone", "eva-photo", /\/images\/eva-photo\/small$/],
     ["with their initials without one", null, undefined],
