@@ -116,12 +116,7 @@ export const topActivity = (
 
 export const topLocality = (
   events: readonly RecapEventRecord[],
-): {
-  id: string;
-  slug: string;
-  name: string;
-  count: number;
-} | null => {
+): { id: string; slug: string; name: string; count: number } | null => {
   const top = mostFrequent(events.map(({ locality }) => locality));
   return top && { ...top.item, count: top.count };
 };
