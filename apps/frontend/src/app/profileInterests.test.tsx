@@ -1,16 +1,16 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { catalogKeys } from "@/lib/catalog/catalogQueryOptions"
 
-import { InterestBrowser } from "@/features/onboarding/components/InterestPicker"
+import { InterestsDialog } from "@/features/onboarding/components/InterestsDialog/InterestsDialog"
 import type { SelfProfile } from "@/features/profile/api/profileSchemas"
 import { ProfileForm } from "@/features/profile/components/ProfileForm"
 
-// /profil/upravit puts the onboarding's picker into the profile's form (PO 26. 11., #418):
-// the real picker inside the real form, as the route composes them
+// /profil/upravit puts the interests' dialog into the profile's form: the real dialog inside the
+// real form, as the route composes them
 const save = vi.hoisted(() => vi.fn())
 vi.mock("@/features/profile/hooks/useProfileMutations", () => ({
   useSaveProfile: () => ({ mutateAsync: save, isPending: false, isSuccess: false, error: null }),
@@ -38,7 +38,9 @@ const profile = {
 } as unknown as SelfProfile
 
 describe("/profil/upravit › Zájmy (#418)", () => {
-  it("Enter in the activity search searches, it doesn't save the profile (review #419)", async () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  const show = () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     client.setQueryData(catalogKeys.activities(), [
       {
@@ -54,14 +56,36 @@ describe("/profil/upravit › Zájmy (#418)", () => {
       <QueryClientProvider client={client}>
         <ProfileForm
           profile={profile}
-          interestChoice={(choice) => <InterestBrowser {...choice} />}
+          interestChoice={(choice) => <InterestsDialog {...choice} />}
         />
       </QueryClientProvider>,
     )
+    return userEvent.setup()
+  }
 
-    await userEvent.type(screen.getByLabelText("Hledat aktivitu"), "volejbal{Enter}")
+  it("Enter in the activity search searches, it doesn't save the profile", async () => {
+    const user = show()
+    await user.click(screen.getByRole("button", { name: "Upravit zájmy" }))
+    await user.type(screen.getByRole("searchbox"), "volejbal{Enter}")
 
     expect(save).not.toHaveBeenCalled()
-    expect(screen.getByRole("heading", { level: 3, name: "Výsledky hledání" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Výsledky pro „volejbal“" })).toBeInTheDocument()
+  })
+
+  it("„Hotovo“ keeps the pick in the form, only „Uložit změny“ saves it", async () => {
+    save.mockImplementation(() => Promise.resolve(profile))
+    const user = show()
+    const edit = screen.getByRole("button", { name: "Upravit zájmy" })
+    await user.click(edit)
+    await user.click(screen.getByRole("button", { name: "Sport" }))
+    await user.click(screen.getByRole("button", { name: "Volejbal" }))
+    await user.click(screen.getByRole("button", { name: "Hotovo" }))
+
+    await waitFor(() => expect(edit).toHaveFocus())
+    expect(screen.getByRole("list", { name: "Vybrané zájmy" })).toHaveTextContent("Volejbal")
+    expect(save).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole("button", { name: "Uložit změny" }))
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ interestIds: ["volleyball"] }))
   })
 })

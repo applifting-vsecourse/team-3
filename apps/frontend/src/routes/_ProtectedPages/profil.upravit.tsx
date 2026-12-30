@@ -6,7 +6,7 @@ import { authKeys } from "@/lib/auth-keys"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { groupKeys } from "@/features/groups/api/groupsQueryOptions"
-import { InterestBrowser } from "@/features/onboarding/components/InterestPicker"
+import { InterestsDialog } from "@/features/onboarding/components/InterestsDialog/InterestsDialog"
 import { partnersKeys } from "@/features/partners/api/partnersQueryOptions"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
 
@@ -35,7 +35,7 @@ function EditProfileRoute() {
       key={user.id}
       viewerId={user.id}
       onSaved={refreshRelated}
-      interestChoice={(choice) => <InterestBrowser {...choice} />}
+      interestChoice={(choice) => <InterestsDialog {...choice} />}
     />
   ) : (
     <ProfileLoading />

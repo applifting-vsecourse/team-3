@@ -33,7 +33,7 @@ export type ProfileEditorProps = {
   categories: ActivityCategory[]
   localities: Locality[]
   knownInterests?: { id: string; name: string }[]
-  /** The onboarding's picker by category in place of the search (PO 26. 11.); /profil/upravit puts it in. */
+  /** „Upravit“ with the interests' dialog in place of the search; /profil/upravit puts it in. */
   interestChoice?: (choice: InterestChoice) => ReactNode
   onSave: (
     settings: ProfileInput,
@@ -136,10 +136,6 @@ export function ProfileEditor({
               isDisabled={isBusy}
               canClear={!onboarding}
             />
-          </div>
-          {/* the interests' picker by category is as tall as both columns: across the page,
-              so its tiles use the width and nothing stays empty beside it (DESIGN.md › Layout) */}
-          <div className={cn("min-w-0 space-y-5", hasColumns && "md:col-span-2")}>
             <InterestsField
               control={form.control}
               categories={categories}
