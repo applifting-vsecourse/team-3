@@ -3,18 +3,18 @@
  * verified e-mail and the age confirmed (VerifiedUserGuard, review #545) — never on what is one's
  * own, and not to the superadmin, who acts on it directly.
  */
-type Viewer =
+export type ReportViewer =
   | { id: string; role?: string; emailVerified: boolean; ageConfirmedAt?: string | null }
   | null
   | undefined
 
-const isRegularViewer = (viewer: Viewer): viewer is NonNullable<Viewer> =>
+const isRegularViewer = (viewer: ReportViewer): viewer is NonNullable<ReportViewer> =>
   Boolean(viewer?.emailVerified && viewer.ageConfirmedAt) && viewer?.role !== "admin"
 
 /** The event's detail: not for its organizer nor whoever manages it (a group's admins). */
 export const canReportEvent = (
   event: { organizer: { id: string }; canManage: boolean; status: string },
-  viewer: Viewer,
+  viewer: ReportViewer,
 ): boolean =>
   isRegularViewer(viewer) &&
   event.organizer.id !== viewer.id &&
@@ -22,7 +22,7 @@ export const canReportEvent = (
   event.status !== "hidden"
 
 /** A public profile: not one's own. */
-export const canReportUser = (userId: string, viewer: Viewer): boolean =>
+export const canReportUser = (userId: string, viewer: ReportViewer): boolean =>
   isRegularViewer(viewer) && viewer.id !== userId
 
 /**
@@ -34,7 +34,7 @@ export const canReportGroup = (
     status: "active" | "inactive" | "hidden"
     viewerMembership: { role: string; status: string } | null | undefined
   },
-  viewer: Viewer,
+  viewer: ReportViewer,
 ): boolean =>
   isRegularViewer(viewer) &&
   group.status === "active" &&
@@ -44,5 +44,7 @@ export const canReportGroup = (
  * A rating (#67): any, with or without a comment — a spiteful 1★ has no words — but never
  * one's own.
  */
-export const canReportRating = (rating: { authorId: string | null }, viewer: Viewer): boolean =>
-  isRegularViewer(viewer) && rating.authorId !== viewer.id
+export const canReportRating = (
+  rating: { authorId: string | null },
+  viewer: ReportViewer,
+): boolean => isRegularViewer(viewer) && rating.authorId !== viewer.id

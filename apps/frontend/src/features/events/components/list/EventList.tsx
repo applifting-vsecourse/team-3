@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { RefreshCw } from "lucide-react"
+import { Loader2, RefreshCw } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -247,7 +247,8 @@ export function EventList({
             disabled={isLoadingMore}
             className="h-10"
           >
-            {isLoadingMore ? "Načítám…" : hasLoadMoreFailed ? "Zkusit znovu" : "Načíst další"}
+            {isLoadingMore ? <Loader2 className="animate-spin" /> : null}
+            {hasLoadMoreFailed ? "Zkusit znovu" : "Načíst další"}
           </Button>
         </div>
       ) : null}

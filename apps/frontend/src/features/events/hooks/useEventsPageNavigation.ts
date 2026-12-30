@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router"
 
-import type { MapArea } from "@/components/map/MapView"
+import type { MapArea } from "@/components/map/mapGeometry"
 import type { LocalityState } from "@/hooks/useLocality"
 
 import {

@@ -44,7 +44,7 @@ router.subscribe("onResolved", ({ toLocation }) =>
 )
 
 declare module "@tanstack/react-router" {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions -- only an interface merges with the declared one
   interface Register {
     router: typeof router
   }

@@ -1,7 +1,8 @@
 import { useId, useRef, type CSSProperties } from "react"
-import { ArrowRight, Check, Heart, Pencil } from "lucide-react"
+import { ArrowRight, Check, Heart, Loader2, Pencil } from "lucide-react"
 
 import { activityPhoto } from "@/assets/activity-photos"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
@@ -156,12 +157,9 @@ export function OnboardingDecision({
             </p>
           </div>
           {error ? (
-            <p
-              role="alert"
-              className="text-sm text-destructive"
-            >
-              {error}
-            </p>
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           ) : null}
           <div className="grid gap-2 sm:grid-cols-2">
             <Button
@@ -179,7 +177,8 @@ export function OnboardingDecision({
               disabled={isSaving}
               onClick={onSave}
             >
-              {isSaving ? "Ukládám…" : "Uložit a ukázat akce"} <ArrowRight aria-hidden />
+              Uložit a ukázat akce
+              {isSaving ? <Loader2 className="animate-spin" /> : <ArrowRight aria-hidden />}
             </Button>
           </div>
           <div>
@@ -256,12 +255,9 @@ export function OnboardingExit({
           můžeš později nastavit v profilu.
         </DialogDescription>
         {error ? (
-          <p
-            role="alert"
-            className="text-sm text-destructive"
-          >
-            {error}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         ) : null}
         <div className="grid gap-2 sm:grid-cols-2">
           <Button
@@ -279,7 +275,8 @@ export function OnboardingExit({
             disabled={isSaving}
             onClick={onLeave}
           >
-            {isSaving ? "Odcházím…" : "Odejít bez uložení"}
+            {isSaving ? <Loader2 className="animate-spin" /> : null}
+            Odejít bez uložení
           </Button>
         </div>
       </DialogContent>

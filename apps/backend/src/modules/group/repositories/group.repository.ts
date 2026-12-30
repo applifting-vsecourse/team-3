@@ -1,6 +1,11 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import {
+  cancelHiddenEvents,
+  cancelPublishedEvents,
+} from '@/modules/event/repositories/cancel-events';
 import { withdrawFromMembersOnlyEvents } from '@/modules/event/repositories/former-member-participations';
+import { lockEvents } from '@/modules/event/repositories/lock-events';
 import {
   AnnouncementInput,
   AnnouncementRefusal,
@@ -28,10 +33,6 @@ import {
   rankSimilarGroups,
   SIMILAR_GROUPS_SHOWN,
 } from '@/modules/group/domain/similar-groups';
-import {
-  refundGroupEventPromotions,
-  refundGroupEventToppings,
-} from '@/modules/premium/repositories/topping-refund';
 import {
   isSuperadmin,
   SUPERADMIN_ACCOUNT_SELECT,
@@ -467,13 +468,22 @@ export class GroupRepository {
         }
         // the group's upcoming events the giver runs go with the group (review #509): the
         // new admin manages them and hears of their requests; the giver may then leave
+        const handedOver: Prisma.EventWhereInput = {
+          groupId,
+          organizerUserId: fromUserId,
+          status: { in: ['published', 'hidden'] },
+          startsAt: { gt: at },
+        };
+        const events = await tx.event.findMany({
+          where: handedOver,
+          select: { id: true },
+        });
+        await lockEvents(
+          tx,
+          events.map(({ id }) => id),
+        );
         await tx.event.updateMany({
-          where: {
-            groupId,
-            organizerUserId: fromUserId,
-            status: { in: ['published', 'hidden'] },
-            startsAt: { gt: at },
-          },
+          where: handedOver,
           data: { organizerUserId: toUserId },
         });
         return true;
@@ -619,14 +629,6 @@ export class GroupRepository {
     at: Date,
   ): Promise<{ cancelled: string[]; requesters: string[] } | null> {
     return this.prisma.$transaction(async (tx) => {
-      const upcoming = { groupId: id, startsAt: { gt: at } };
-      const cancel = {
-        status: 'cancelled',
-        cancelReason: GROUP_INACTIVE_CANCEL_REASON,
-        cancelledAt: at,
-        // a cancelled event is no longer topped (#69), as in `EventRepository.cancelEvent`
-        promotedUntil: null,
-      } as const;
       // only an active group: two admins at the same moment deactivate it once,
       // and its members hear of it once (#463)
       const { count } = await tx.group.updateMany({
@@ -642,23 +644,33 @@ export class GroupRepository {
       await tx.groupMember.deleteMany({
         where: { groupId: id, status: 'pending' },
       });
-      // one statement reads and writes, so an event the organizer cancelled
-      // meanwhile is neither written nor reported twice (review #505)
-      const cancelled = await tx.event.updateManyAndReturn({
-        where: { ...upcoming, status: 'published' },
-        data: cancel,
+      // no event joins them meanwhile: creating one takes the group's lock
+      const upcoming = await tx.event.findMany({
+        where: {
+          groupId: id,
+          status: { in: ['published', 'hidden'] },
+          startsAt: { gt: at },
+        },
         select: { id: true },
       });
-      // hidden by the superadmin: its page is the admin's only, nobody to tell
-      await tx.event.updateMany({
-        where: { ...upcoming, status: 'hidden' },
-        data: cancel,
-      });
-      // their running toppings and promotions go back to the organizers, as with any cancel (#69, #104)
-      await refundGroupEventToppings(tx, id, at);
-      await refundGroupEventPromotions(tx, id, at);
+      await lockEvents(
+        tx,
+        upcoming.map((event) => event.id),
+      );
+      const cancelled = await cancelPublishedEvents(
+        tx,
+        { groupId: id },
+        GROUP_INACTIVE_CANCEL_REASON,
+        at,
+      );
+      await cancelHiddenEvents(
+        tx,
+        { groupId: id },
+        GROUP_INACTIVE_CANCEL_REASON,
+        at,
+      );
       return {
-        cancelled: cancelled.map((event) => event.id),
+        cancelled,
         requesters: waiting.map((member) => member.userId),
       };
     });

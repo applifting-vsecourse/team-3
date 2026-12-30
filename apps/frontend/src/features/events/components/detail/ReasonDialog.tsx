@@ -25,9 +25,7 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Textarea } from "@/components/ui/textarea"
-
-// the same limit as the API's CancelEventDto and HideEventDto
-const REASON_MAX_LENGTH = 500
+import { REASON_MAX_LENGTH } from "@/lib/validation/limits"
 
 export type ReasonDialogProps = {
   /** The button that opens it. */

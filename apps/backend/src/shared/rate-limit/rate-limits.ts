@@ -3,6 +3,9 @@ import { ThrottlerModuleOptions } from '@nestjs/throttler';
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 
+/** The `code` of every 429 a rate limit answers; a limit of a feature has its own. */
+export const RATE_LIMITED = 'RATE_LIMITED';
+
 /**
  * The API's own rate limits (#230, N-5 and N-10 of the security audit). Each
  * guard in rate-limit.guards.ts picks the ones it applies. Set so a demo or a

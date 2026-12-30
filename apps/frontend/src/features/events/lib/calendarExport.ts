@@ -1,3 +1,5 @@
+import { HOUR_MS } from "@/lib/time"
+
 /**
  * „Přidat do kalendáře“ (PO-05): the event as one iCalendar VEVENT (RFC 5545), built in the
  * browser and downloaded, and the same event as a Google Calendar link. No account access:
@@ -20,7 +22,7 @@ export type CalendarEvent = {
 }
 
 /** Without an end the calendar still needs one: two hours, as a usual evening of a hobby. */
-export const DEFAULT_DURATION_MS = 2 * 60 * 60 * 1000
+export const DEFAULT_DURATION_MS = 2 * HOUR_MS
 
 export const eventEnd = (event: Pick<CalendarEvent, "startsAt" | "endsAt">): Date =>
   event.endsAt ?? new Date(event.startsAt.getTime() + DEFAULT_DURATION_MS)

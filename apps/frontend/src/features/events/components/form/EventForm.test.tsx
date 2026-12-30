@@ -1540,7 +1540,7 @@ describe("EventForm", () => {
       await submit()
 
       expect(
-        await screen.findByText("Akce jen pro členy jde založit s tarifem Plus."),
+        await screen.findByText("Akce jen pro členy jde založit s tarifem Plus"),
       ).toBeInTheDocument()
       expect(onSubmit).not.toHaveBeenCalled()
     })

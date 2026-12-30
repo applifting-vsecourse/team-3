@@ -1,6 +1,6 @@
 import Supercluster from "supercluster"
 
-import type { MapArea, MapPinData } from "./MapView"
+import type { MapArea, MapPinData } from "./mapGeometry"
 
 export type ClusterItem =
   | { kind: "pin"; pin: MapPinData }

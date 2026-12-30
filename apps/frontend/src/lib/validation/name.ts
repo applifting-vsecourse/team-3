@@ -40,9 +40,9 @@ export function nameProblem(name: string, part: NamePart = "firstName"): string 
       : `Znak „${stray}“ do ${of} nepatří. ${allowed}`
   }
   const length = [...name.trim()].length
-  if (length < NAME_MIN_LENGTH) return `Vyplň ${subject.toLowerCase()}.`
-  if (length > NAME_MAX_LENGTH) return `${subject} může mít nejvýš 60 znaků.`
-  if (!LETTER.test(name)) return `${subject} musí obsahovat aspoň jedno písmeno.`
+  if (length < NAME_MIN_LENGTH) return `Vyplň ${subject.toLowerCase()}`
+  if (length > NAME_MAX_LENGTH) return `${subject} může mít nejvýš 60 znaků`
+  if (!LETTER.test(name)) return `${subject} musí obsahovat aspoň jedno písmeno`
   return null
 }
 
@@ -83,9 +83,9 @@ export function nicknameProblem(nickname: string): string | null {
       : `Znak „${stray}“ do přezdívky nepatří. ${NICKNAME_RULE}`
   }
   const length = [...nickname.trim()].length
-  if (length < NICKNAME_MIN_LENGTH) return "Přezdívka musí mít aspoň 2 znaky."
-  if (length > NICKNAME_MAX_LENGTH) return "Přezdívka může mít nejvýš 30 znaků."
-  if (!LETTER.test(nickname)) return "Přezdívka musí obsahovat aspoň jedno písmeno."
+  if (length < NICKNAME_MIN_LENGTH) return "Přezdívka musí mít aspoň 2 znaky"
+  if (length > NICKNAME_MAX_LENGTH) return "Přezdívka může mít nejvýš 30 znaků"
+  if (!LETTER.test(nickname)) return "Přezdívka musí obsahovat aspoň jedno písmeno"
   return null
 }
 

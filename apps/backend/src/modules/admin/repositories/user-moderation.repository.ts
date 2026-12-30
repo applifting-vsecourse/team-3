@@ -14,9 +14,10 @@ import {
 } from '@/modules/admin/repositories/event-holds';
 import { closeOpenReports } from '@/modules/admin/repositories/report-resolution';
 import {
-  refundEventPromotions,
-  refundEventToppings,
-} from '@/modules/premium/repositories/topping-refund';
+  cancelHiddenEvents,
+  cancelPublishedEvents,
+} from '@/modules/event/repositories/cancel-events';
+import { lockEvents } from '@/modules/event/repositories/lock-events';
 import { Injectable } from '@nestjs/common';
 
 type Decide = (state: BlockState) => UserModerationDecision;
@@ -144,48 +145,41 @@ export class UserModerationRepository {
   }
 
   /**
-   * „Zrušit“: as `EventRepository.cancelEvent` and `cancelHiddenEvent` do it (#64), on the
-   * block's transaction: the published ones also give their topping and promotion back. Their
-   * people hear about it from the service, after the commit; a deactivated one had nobody to tell.
+   * „Zrušit“ (#64), on the block's transaction. The people of the published ones hear about it
+   * from the service, after the commit; a deactivated one had nobody to tell.
    */
   private async cancelUpcoming(
     tx: Prisma.TransactionClient,
     userId: string,
     now: Date,
   ): Promise<EndedEvents> {
-    const cancelledEventIds: string[] = [];
-    const announcedEventIds: string[] = [];
-    for (const { id } of await this.upcomingEventIds(
+    const upcoming = await this.upcomingEventIds(
       tx,
       userId,
       ['published', 'hidden'],
       now,
-    )) {
-      await tx.$executeRaw`SELECT 1 FROM "event" WHERE "id" = ${id} FOR UPDATE`;
-      // the status read again under the lock: another writer may have changed it meanwhile
-      const locked = await tx.event.findUnique({
-        where: { id },
-        select: { status: true, startsAt: true },
-      });
-      if (!locked || locked.startsAt <= now) continue;
-      if (locked.status !== 'published' && locked.status !== 'hidden') continue;
-      await tx.event.update({
-        where: { id },
-        data: {
-          status: 'cancelled',
-          cancelReason: BLOCK_CANCEL_REASON,
-          cancelledAt: now,
-          ...(locked.status === 'published' ? { promotedUntil: null } : {}),
-        },
-      });
-      if (locked.status === 'published') {
-        await refundEventToppings(tx, id, now);
-        await refundEventPromotions(tx, id, now);
-        announcedEventIds.push(id);
-      }
-      cancelledEventIds.push(id);
-    }
-    return { cancelledEventIds, announcedEventIds, hiddenEventIds: [] };
+    );
+    const ids = upcoming.map(({ id }) => id);
+    await lockEvents(tx, ids);
+    // each writes only what is still in its status under the lock
+    const which = { id: { in: ids } };
+    const published = await cancelPublishedEvents(
+      tx,
+      which,
+      BLOCK_CANCEL_REASON,
+      now,
+    );
+    const hidden = await cancelHiddenEvents(
+      tx,
+      which,
+      BLOCK_CANCEL_REASON,
+      now,
+    );
+    return {
+      cancelledEventIds: [...published, ...hidden],
+      announcedEventIds: published,
+      hiddenEventIds: [],
+    };
   }
 
   /** „Jen deaktivovat“: the upcoming published events hidden, each under the block. */

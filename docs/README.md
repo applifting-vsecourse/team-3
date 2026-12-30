@@ -19,6 +19,8 @@ Rozcestník podkladů k projektu. Agent i lidé začínají tady.
 | [ux-audit.md](ux-audit.md)                                   | UX audit a nový brand (#173): rozhodnutí, pravidla úvodní stránky a hodnocení, hlas aplikace, přehled obrazovek ve Figmě                     |
 | [datovy-model.md](datovy-model.md)                           | Datový model MVP: ER diagram, přehled tabulek a pravidla, která hlídá backend                                                                |
 | [prihlaseni-pres-google.md](prihlaseni-pres-google.md)       | Jak zapnout přihlášení přes Google: OAuth klient v Google Cloud Console a proměnné v Coolify                                                 |
+| [staging-auth-mail.md](staging-auth-mail.md)                 | Google přihlášení a skutečné e-maily na stagingu (#165): co kde nastavit a na co dát pozor                                                   |
+| [tarify-a-topovani.md](tarify-a-topovani.md)                 | Tarify, topování a promování: zapnutí, testovací karta a průchod pro demo (#354, #69, #104)                                                  |
 | [adr/](adr/README.md)                                        | Architektonická rozhodnutí: zámky akce a skupiny, doručování upozornění, smazání účtu (#594)                                                 |
 | [bezpecnostni-audit.md](bezpecnostni-audit.md)               | Bezpečnostní audit: Node.js a balíčky, nálezy v kódu, závažnost a stav                                                                       |
 | Feature breakdown v3.4                                       | `HobbyHub_Feature_Breakdown_FINAL_sablona.xlsx` ve sdílené složce „Agilni vyvoj“ (čísla F-xx)                                                |

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -55,6 +56,7 @@ export function PartnersNearby({ viewerId }: { viewerId: string }) {
             })
           }
         >
+          {hide.isPending ? <Loader2 className="animate-spin" /> : null}
           Skrýt parťáky
         </Button>
       }

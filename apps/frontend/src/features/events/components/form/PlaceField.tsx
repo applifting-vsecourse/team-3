@@ -1,7 +1,8 @@
 import { useId } from "react"
 import { useFormContext } from "react-hook-form"
 
-import { LocationPicker, type LatLng } from "@/components/map/LocationPicker"
+import { LocationPicker } from "@/components/map/LocationPicker"
+import type { LatLng } from "@/components/map/mapGeometry"
 import { Button } from "@/components/ui/button"
 import { FormField, FormItem, FormMessage } from "@/components/ui/form"
 import type { Catalog } from "@/lib/catalog/catalogSearch"

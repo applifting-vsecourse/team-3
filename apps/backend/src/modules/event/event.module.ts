@@ -1,4 +1,5 @@
 import { PrismaModule } from '@/core/prisma/prisma.module';
+import { ImageModule } from '@/modules/image/image.module';
 import { NotificationModule } from '@/modules/notification/notification.module';
 import { PersonModule } from '@/modules/person/person.module';
 import { PremiumModule } from '@/modules/premium/premium.module';
@@ -20,6 +21,8 @@ import { EventsService } from './services/events.service';
     AuthModule,
     NotificationModule,
     PersonModule,
+    // the uploaded poster on the link preview
+    ImageModule,
     // the paywall of members-only events (#354)
     PremiumModule,
   ],

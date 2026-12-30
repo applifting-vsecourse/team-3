@@ -7,7 +7,7 @@ import { PAGE } from "@/lib/pageLayout"
 
 import { isSuperadmin } from "@/features/admin/api/adminApi"
 import { adminOpenReportsQueryOptions } from "@/features/admin/api/directoryApi"
-import { StatsView } from "@/features/admin/components/StatsView"
+import { StatsView } from "@/features/admin/components/stats/StatsView"
 import { useSession } from "@/features/auth/hooks/useSession"
 
 import { AdminPage } from "./-sprava/AdminPage"

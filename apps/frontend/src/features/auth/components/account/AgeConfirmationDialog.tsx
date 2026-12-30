@@ -73,6 +73,7 @@ export function AgeConfirmationDialog() {
             onClick={() => signOut.mutate()}
             disabled={signOut.isPending || confirm.isPending}
           >
+            {signOut.isPending ? <Loader2 className="animate-spin" /> : null}
             Odhlásit se
           </Button>
           <Button
