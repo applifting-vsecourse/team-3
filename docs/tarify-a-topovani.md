@@ -17,7 +17,7 @@ Po změně jsou potřeba migrace `20261130140000_premium_toppings`, `20261204000
 
 ## Staging
 
-Na stagingu je vypnuté, dokud ho tým nezapne. Proměnné se do obrazů zapékají při buildu v `deploy.yml` (Coolify proměnné týmu měnit nejdou), takže stačí jedna proměnná repozitáře:
+Na stagingu je zapnuté od 30. 11. 2026. Proměnné se do obrazů zapékají při buildu v `deploy.yml` (Coolify proměnné týmu měnit nejdou), takže o všem rozhoduje jedna proměnná repozitáře. Zapnutí:
 
 1. GitHub › Settings › Secrets and variables › Actions › Variables › **New repository variable**: `PREMIUM_ENABLED` = `true`.
 2. Spustit workflow **Build & Deploy** (Actions › Build & Deploy › Run workflow), nebo počkat na další merge do `main`.
