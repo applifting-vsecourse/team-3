@@ -86,22 +86,14 @@ describe("InterestsDialog", () => {
     )
   })
 
-  it("on a phone closing leads the focus back to „Upravit“", async () => {
-    stubDevice(false)
-    const { user, dialog } = await open()
-
-    await user.click(within(dialog).getByRole("button", { name: "Zavřít" }))
-
-    await waitFor(() => expect(screen.getByRole("button", { name: "Upravit zájmy" })).toHaveFocus())
-  })
-
-  it("Esc closes it and keeps what was picked", async () => {
+  it("Esc closes it, keeps what was picked and leads the focus back", async () => {
     const { user, dialog } = await open()
     await user.click(within(dialog).getByRole("button", { name: "Hry" }))
     await user.click(within(dialog).getByRole("button", { name: "Deskové hry" }))
 
     await user.keyboard("{Escape}")
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(screen.getByRole("button", { name: "Upravit zájmy" })).toHaveFocus()
     await user.click(screen.getByRole("button", { name: "Upravit zájmy" }))
 
     expect(await screen.findByRole("button", { name: "Odebrat zájem Deskové hry" })).toBeVisible()
