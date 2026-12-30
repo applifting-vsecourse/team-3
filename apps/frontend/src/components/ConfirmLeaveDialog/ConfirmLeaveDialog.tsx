@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import type { ConfirmLeave } from "@/hooks/useConfirmLeave"
+import { focusInvalidField } from "@/hooks/useRevealFormErrors"
 
 type ConfirmLeaveDialogProps = {
   guard: ConfirmLeave
@@ -31,11 +32,15 @@ type ConfirmLeaveDialogProps = {
  */
 export function ConfirmLeaveDialog({ guard, description, onSave }: ConfirmLeaveDialogProps) {
   const [isSaving, setIsSaving] = useState(false)
+  const didRefuse = useRef(false)
   const saveAndLeave = async (save: () => Promise<boolean>) => {
     setIsSaving(true)
     try {
       if (await save()) guard.leave()
-      else guard.stay()
+      else {
+        didRefuse.current = true
+        guard.stay()
+      }
     } finally {
       setIsSaving(false)
     }
@@ -48,7 +53,15 @@ export function ConfirmLeaveDialog({ guard, description, onSave }: ConfirmLeaveD
         if (!isOpen && !isSaving) guard.stay()
       }}
     >
-      <DialogContent>
+      {/* the cross stands in for „Zůstat“: 44 px to tap around its unmoved 16 px icon */}
+      <DialogContent
+        className="[&_[data-slot=dialog-close]]:after:absolute [&_[data-slot=dialog-close]]:after:-inset-3.5"
+        onCloseAutoFocus={(event) => {
+          // after a refused save on the field to correct; otherwise the focus would be nowhere
+          if (didRefuse.current && focusInvalidField()) event.preventDefault()
+          didRefuse.current = false
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{onSave ? "Máš neuložené změny" : "Odejít bez uložení?"}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -58,6 +71,7 @@ export function ConfirmLeaveDialog({ guard, description, onSave }: ConfirmLeaveD
           {onSave ? (
             <Button
               disabled={isSaving}
+              className="min-h-11"
               onClick={() => void saveAndLeave(onSave)}
             >
               {isSaving ? "Ukládám…" : "Uložit a odejít"}
@@ -65,6 +79,7 @@ export function ConfirmLeaveDialog({ guard, description, onSave }: ConfirmLeaveD
           ) : (
             <Button
               variant="outline"
+              className="min-h-11"
               onClick={guard.stay}
             >
               Zůstat
@@ -72,6 +87,7 @@ export function ConfirmLeaveDialog({ guard, description, onSave }: ConfirmLeaveD
           )}
           <Button
             variant={onSave ? "outline" : "destructive"}
+            className="min-h-11"
             disabled={isSaving}
             onClick={guard.leave}
           >

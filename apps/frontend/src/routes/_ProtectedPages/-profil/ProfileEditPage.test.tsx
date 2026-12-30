@@ -146,13 +146,26 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     expect(router.state.location.pathname).toBe("/profil/upravit")
   })
 
-  it("a field that isn't right stays without asking the API", async () => {
+  it("a field that isn't right stays without asking the API, in view and with the focus", async () => {
     const { router, dialog } = await editAndLeave("")
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
 
     await click(dialog, "Uložit a odejít")
 
     await isClosed()
-    expect(screen.getByLabelText("Přezdívka")).toHaveAttribute("aria-invalid", "true")
+    const field = screen.getByLabelText("Přezdívka")
+    expect(field).toHaveAttribute("aria-invalid", "true")
+    // the middle of the screen: clear of the header and of the bar with „Uložit změny“
+    expect(scrollIntoView.mock.contexts).toEqual([field])
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "center" })
+    await waitFor(() => expect(field).toHaveFocus())
+    scrollIntoView.mockRestore()
+
+    // only after a refused save: the cross sends nobody to the field
+    await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
+    await click(await screen.findByRole("dialog"), "Zavřít")
+    await isClosed()
+    expect(field).not.toHaveFocus()
     expect(api.patch).not.toHaveBeenCalled()
     expect(router.state.location.pathname).toBe("/profil/upravit")
   })
@@ -177,6 +190,10 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
 
   describe("with a picked photo still being made ready", () => {
     const photo = new File(["synthetic image"], "portrait.png", { type: "image/png" })
+    // differs from the picked file in name, type and size, so a test can tell which one was sent
+    const prepared = new File(["the smaller image made of it"], "portrait.webp", {
+      type: "image/webp",
+    })
     let finish: (photo: File) => void
     beforeEach(() => {
       prepareImage.mockImplementation(() => new Promise<File>((resolve) => (finish = resolve)))
@@ -189,8 +206,13 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
       )
     })
     afterEach(() => vi.unstubAllGlobals())
-    const pickAndLeave = async () => {
+    const pickAndLeave = async (nickname?: string) => {
       const { router } = await open()
+      if (nickname) {
+        const field = await screen.findByLabelText("Přezdívka")
+        await userEvent.clear(field)
+        await userEvent.type(field, nickname)
+      }
       await userEvent.upload(await screen.findByLabelText("Soubor profilové fotky"), photo)
       await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
       const dialog = await screen.findByRole("dialog", { name: "Máš neuložené změny" })
@@ -198,24 +220,42 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
       return router
     }
 
-    it("„Uložit a odejít“ waits and saves it too", async () => {
-      api.patch.mockReturnValue(asJson({ ...profile, photoKey: "new" }))
-      const router = await pickAndLeave()
+    it.each([
+      { change: "the photo alone", nickname: undefined, saved: "Jana N." },
+      { change: "the photo and the nickname", nickname: "Ja", saved: "Ja" },
+    ])("„Uložit a odejít“ waits and saves it too: $change", async ({ nickname, saved }) => {
+      api.patch.mockReturnValue(asJson({ ...profile, nickname: saved, photoKey: "new" }))
+      const router = await pickAndLeave(nickname)
       expect(api.patch).not.toHaveBeenCalled()
 
-      act(() => finish(photo))
+      act(() => finish(prepared))
 
       await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
-      expect(api.patch).toHaveBeenCalledExactlyOnceWith("me/profile/details", expect.anything())
+      expect(api.patch).toHaveBeenCalledExactlyOnceWith("me/profile/details", {
+        body: expect.any(FormData) as FormData,
+        timeout: expect.any(Number) as number,
+      })
+      const [, { body }] = api.patch.mock.calls[0] as [string, { body: FormData }]
+      const image = body.get("image") as File
+      expect([image.name, image.type, image.size]).toEqual([
+        prepared.name,
+        prepared.type,
+        prepared.size,
+      ])
+      expect(JSON.parse(body.get("profile") as string)).toMatchObject({ nickname: saved })
     })
 
     it("a photo refused in the end stays and says why", async () => {
       const router = await pickAndLeave()
+      const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
 
       act(() => finish(new File([], "portrait.png", { type: "image/png" })))
 
       await isClosed()
-      expect(screen.getByRole("alert")).toHaveTextContent("Soubor s fotkou je prázdný.")
+      const alert = screen.getByRole("alert")
+      expect(alert).toHaveTextContent("Soubor s fotkou je prázdný.")
+      expect(scrollIntoView.mock.contexts).toEqual([alert])
+      scrollIntoView.mockRestore()
       expect(api.patch).not.toHaveBeenCalled()
       expect(router.state.location.pathname).toBe("/profil/upravit")
     })
