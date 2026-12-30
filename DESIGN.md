@@ -106,6 +106,16 @@ Use the scale only: `1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 24` (Tailwind units —
 - Never disable a submit button just because the form is untouched — let the user try and show them what's wrong.
 - **Leaving a form with unsaved changes asks** (#332: D-05 Ohodnotit účastníky, C-03 Ohodnotit akci; QA-A038: the event's new and edit form, the group's new and edit form, Upravit profil) — `useConfirmLeave` + `ConfirmLeaveDialog`: „Odejít bez uložení?“, what is lost in one sentence, „Zůstat“ (the focus) and „Odejít“; without changes and while saving it doesn't ask, after a failed save it still does. Once saved, the page goes on with `ignoreBlocker`. „Pořádá“ (switching between a new event's forms) carries the draft along, so it doesn't ask either. Dialogs with a message don't ask yet, that is decided separately.
 
+## Buttons: which one when
+
+Colour tells the user what to do, so it works only while it is rare (PO 30. 12. 2026; Figma: Design system › „Tlačítka: kdy které“).
+
+- **Primary (`default`): what the user came for.** At most one per view or dialog. The lime one on the band or on a dark `PlusOffer` card counts too: next to it „Sdílet odkaz“ and „Upravit akci“ are `outline`. Known exception: › Colour, the landing page.
+- **`outline`: the other choices beside it.** In a list of requests „Schválit“ is `outline` as well, otherwise every row would have a primary.
+- **`ghost`: the quietest one**, repeated in rows („Zamítnout“) or a way back.
+- **`destructive`: only in the dialog that confirms something that can't be taken back** (cancel an event, delete an account), never beside a primary. On the page the same action is a quiet red `ghost`. Leaving a form without saving, where saving is offered too, is `outline`.
+- **A button sits where its subject is.** One event's action belongs to its card or detail, never above a list of several. A decision about a person is in the content, not in the band.
+
 ## Every list has three states
 
 Loading, empty, and error — all three, always. An empty list renders an empty state with one sentence saying what would appear here, not a blank area. An error renders the message and a way to retry.
