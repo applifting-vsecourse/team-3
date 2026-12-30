@@ -5,10 +5,8 @@ import { Info } from "lucide-react"
 import { ROUTES } from "@/app/routes"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
-import type { MyEvent } from "@/features/events/api/eventSchemas"
-
 import type { AttentionRow } from "./attentionRows"
-import { ShareOffer } from "./ShareOffer"
+import { PromotionTip } from "./PromotionTip"
 
 const rowClass = "flex min-h-10 items-center rounded-lg"
 
@@ -26,40 +24,28 @@ function RowText({ row }: { row: AttentionRow }) {
  * „Vyžaduje pozornost“ on Pořádám (PO-12, #536): the strip that used to sum up the requests
  * (#529), now with every reason to act — requests, an event short of its minimum within 48 h,
  * requests to join a group I run. Each row is one link to where it is decided: the event's
- * detail at its requests or its management (#557), the group's management.
- * An event short of people soon comes first as its own offer card, with sharing and topping
- * (N26). Nothing to do: nothing rendered. One banner on the page, no card in it (DESIGN.md › Layout).
+ * detail, at its requests when some wait (#557), the group's management. Under it the tip that
+ * an event short of people can be promoted. Nothing to do and no tip: nothing rendered. One
+ * banner on the page, no card in it (DESIGN.md › Layout).
  */
 export function OrganizerAttention({
   rows,
-  toShare = [],
-  viewerId = "",
-  isPremiumEnabled,
+  hasPromotionTip = false,
 }: {
   rows: AttentionRow[]
-  toShare?: MyEvent[]
-  viewerId?: string
-  /** For tests; the app reads VITE_PREMIUM_ENABLED. */
-  isPremiumEnabled?: boolean
+  hasPromotionTip?: boolean
 }) {
   const titleId = useId()
-  if (rows.length === 0 && toShare.length === 0) return null
+  if (rows.length === 0 && !hasPromotionTip) return null
   return (
-    <div className="flex flex-col gap-3">
-      {toShare.map((event) => (
-        <ShareOffer
-          key={event.id}
-          event={event}
-          viewerId={viewerId}
-          isEnabled={isPremiumEnabled}
-        />
-      ))}
+    <div className="flex flex-col gap-5">
       {rows.length > 0 ? (
         <AttentionBanner
           rows={rows}
           titleId={titleId}
         />
       ) : null}
+      {hasPromotionTip ? <PromotionTip /> : null}
     </div>
   )
 }

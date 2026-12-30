@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { CirclePlus, Lock, Send, TrendingUp, UserPlus, type LucideIcon } from "lucide-react"
+import { CirclePlus, Lock, Sparkles, TrendingUp, UserPlus, type LucideIcon } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { Button } from "@/components/ui/button"
@@ -20,7 +20,7 @@ import { PlusPeriodToggle } from "./PlusPeriodToggle"
 // each line's icon by what it is about (Figma T-04)
 const POINT_ICONS: Record<PlusPoint["id"], LucideIcon> = {
   toppings: TrendingUp,
-  promotions: Send,
+  promotions: Sparkles,
   membersOnly: Lock,
   partners: UserPlus,
   extras: CirclePlus,

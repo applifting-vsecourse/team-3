@@ -14,6 +14,10 @@ import {
 } from '@/modules/premium/domain/card';
 import { composePaymentEmail } from '@/modules/premium/domain/payment-email';
 import {
+  placementsOf,
+  type Placement,
+} from '@/modules/premium/domain/placement';
+import {
   nextRefillAt,
   PAYMENT_TYPE_OF,
   planOf,
@@ -511,5 +515,15 @@ export class PremiumService {
       source: result.source,
       promotions: status.promotions,
     };
+  }
+
+  /** Můj profil › O mně: my topped and promoted events, running and over, the newest first. */
+  async placements(
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<{ hasOwnEvent: boolean; placements: Placement[] }> {
+    const { hasOwnEvent, ...rows } =
+      await this.repository.findPlacements(userId);
+    return { hasOwnEvent, placements: placementsOf(rows, now) };
   }
 }

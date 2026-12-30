@@ -37,7 +37,15 @@ const answer = (lists: Lists) =>
   }) as never)
 
 /** The detail page's wiring: the state once, the section and the action from it. */
-function OrganizerParts({ event, viewerId }: { event: EventDetail; viewerId: string | null }) {
+function OrganizerParts({
+  event,
+  viewerId,
+  hasPromotionOffer,
+}: {
+  event: EventDetail
+  viewerId: string | null
+  hasPromotionOffer?: boolean
+}) {
   const state = useEventManagement(event.id, event, viewerId, now)
   if (!state.isManaging || !viewerId) return <p>Bez správy</p>
   return (
@@ -46,23 +54,31 @@ function OrganizerParts({ event, viewerId }: { event: EventDetail; viewerId: str
         event={event}
         viewerId={viewerId}
         state={state}
+        isQuiet={hasPromotionOffer}
       />
       <EventManagement
         event={event}
         viewerId={viewerId}
         state={state}
+        isShareStepHidden={hasPromotionOffer}
         now={now}
       />
     </>
   )
 }
 
-const renderParts = (event: EventDetail, viewerId: string | null = organizer, url = "/akce/e1") =>
+const renderParts = (
+  event: EventDetail,
+  viewerId: string | null = organizer,
+  url = "/akce/e1",
+  hasPromotionOffer = false,
+) =>
   renderWithRouter(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: 0 } } })}>
       <OrganizerParts
         event={event}
         viewerId={viewerId}
+        hasPromotionOffer={hasPromotionOffer}
       />
     </QueryClientProvider>,
     { url },
@@ -144,6 +160,22 @@ describe("the organizer's part of the detail (#557)", () => {
 
     expect(screen.getByText("Do minima chybí 3. Pošli odkaz partě.")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toBeInTheDocument()
+  })
+
+  it("under the minimum beside „Promovat akci“: sharing is outlined, the sentence isn't repeated", async () => {
+    answer({ participants: [{ id: "u2", nickname: "Jana Svobodová", fullName: null }] })
+    await renderParts(
+      anEventDetail({ canManage: true, approvedCount: 1, missingToMin: 3 }),
+      organizer,
+      "/akce/e1",
+      true,
+    )
+
+    expect(screen.getByRole("button", { name: "Sdílet odkaz" })).toHaveAttribute(
+      "data-variant",
+      "outline",
+    )
+    expect(screen.queryByText(/Pošli odkaz partě/)).not.toBeInTheDocument()
   })
 
   it("nobody in yet: what comes next instead of an empty list", async () => {

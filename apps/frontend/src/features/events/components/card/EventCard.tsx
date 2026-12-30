@@ -21,6 +21,7 @@ import {
 } from "@/features/events/lib/formatEvent"
 
 import { EventPhoto } from "./EventPhoto"
+import { PlacementTags } from "./PlacementTags"
 import { SaveEventToggle, type SaveEventToggleProps } from "./SaveEventToggle"
 
 /**
@@ -34,6 +35,9 @@ type CardEvent = PublicEvent & {
   status?: "published" | "cancelled" | "hidden"
   /** A group's page and the detail carry it instead of `membersOnly`. */
   visibility?: "public" | "private" | "members"
+  /** Pořádám: until when my event is topped and promoted; only its organizer gets it. */
+  promotedUntil?: Date | null
+  recommendedUntil?: Date | null
 }
 
 type EventCardProps = {
@@ -263,6 +267,12 @@ export function EventCard({
           </p>
         )}
         {properties.length > 0 ? <EventProperties properties={properties} /> : null}
+        {hasPlacementEnd(event) ? (
+          <PlacementTags
+            promotedUntil={event.promotedUntil}
+            recommendedUntil={event.recommendedUntil}
+          />
+        ) : null}
         {role === "pending" || role === "organizer" ? (
           // the viewer's own place has a line of its own (N43): never squeezed beside the activity
           <p className="flex">
@@ -368,16 +378,21 @@ function viewerRoleShown(event: CardEvent, status?: BadgeStatus): PublicEvent["v
   return isShown ? event.viewerRole : undefined
 }
 
+/** My own event with a paid placement running: the tags with the dates say it. */
+const hasPlacementEnd = (event: CardEvent): boolean =>
+  event.status !== "cancelled" && Boolean(event.promotedUntil ?? event.recommendedUntil)
+
 type EventProperty = { label: string; icon: LucideIcon }
 
 /**
  * What the event is like, one quiet line under where and when (N43, DESIGN.md › Card tags):
  * paid placement — „Promováno“ to the viewer (#104), else „Topováno“ (#69), one is enough, and
  * never hidden (team 17. 11.) — and „Jen pro členy“ from the data (QA-13), never from the title.
+ * Its organizer gets the placement with its end instead (`PlacementTags`).
  */
 function eventProperties(event: CardEvent): EventProperty[] {
   const properties: EventProperty[] = []
-  if (event.status !== "cancelled") {
+  if (event.status !== "cancelled" && !hasPlacementEnd(event)) {
     if (event.isRecommended) properties.push({ label: "Promováno", icon: Sparkles })
     else if (event.isPromoted) properties.push({ label: "Topováno", icon: TrendingUp })
   }

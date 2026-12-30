@@ -55,6 +55,22 @@ export class MyEventResponseDto extends PublicEventResponseDto {
   })
   nextEvent!: NextEventResponseDto | null;
 
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      "Until when the topping runs; only for the event's organizer, null for anyone else or when none runs",
+  })
+  promotedUntil!: Date | null;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      "Until when the promotion runs; only for the event's organizer, null for anyone else or when none runs",
+  })
+  recommendedUntil!: Date | null;
+
   static fromDomain(
     event: MyEvent,
     close: ReadonlySet<string>,
@@ -68,6 +84,8 @@ export class MyEventResponseDto extends PublicEventResponseDto {
       myEventStars: event.myEventStars,
       myRatingDeleted: event.myRatingDeleted,
       nextEvent: NextEventResponseDto.fromDomain(event.nextEvent),
+      promotedUntil: event.promotedUntil ?? null,
+      recommendedUntil: event.recommendedUntil ?? null,
     };
   }
 }

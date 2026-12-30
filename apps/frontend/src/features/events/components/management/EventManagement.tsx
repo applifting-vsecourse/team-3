@@ -84,6 +84,7 @@ export function useEventManagement(
  * The organizer's primary action on the detail (#557), where anyone else has „Přijdu“: in the
  * desktop panel and the phone's bar above the navigation. Waiting requests lead down to them,
  * otherwise the management's next step — share the link, or write to who is coming (#371).
+ * `isQuiet`: outlined beside „Promovat akci“, the one prominent button then.
  */
 // flex-auto, not flex-1: beside „Přijdu“ it takes the row, in the phone bar's column (with
 // „Jdu“ and „Odhlásit se“) a zero basis would squash the button to a sliver
@@ -91,17 +92,21 @@ export function OrganizerAction({
   event,
   viewerId,
   state,
+  isQuiet = false,
 }: {
   event: EventDetail
   viewerId: string
   state: EventManagementState
+  isQuiet?: boolean
 }) {
   const { step } = state
+  const variant = isQuiet ? "outline" : "default"
   if (!step) return null
   if (step.action === "requests") {
     const count = state.participants.requests?.length ?? 0
     return (
       <Button
+        variant={variant}
         size="lg"
         className="flex-auto"
         onClick={() => openManagementTab("requests", MANAGEMENT_ANCHORS.requests)}
@@ -115,7 +120,7 @@ export function OrganizerAction({
       <ShareEventButton
         event={event}
         label="Sdílet odkaz"
-        variant="default"
+        variant={variant}
         className="flex-auto"
       />
     )
@@ -125,7 +130,7 @@ export function OrganizerAction({
       eventId={event.id}
       viewerId={viewerId}
       recipientCount={state.recipientCount}
-      variant="default"
+      variant={variant}
       className="flex-auto"
     />
   )
@@ -135,6 +140,8 @@ type EventManagementProps = {
   event: EventDetail
   viewerId: string
   state: EventManagementState
+  /** The offer to promote already says how many are missing and what helps: not said twice. */
+  isShareStepHidden?: boolean
   /** For tests. */
   now?: Date
   /** „Nahlásit“ beside a participant's comment in „Jak akci hodnotili“ (#67), from the page. */
@@ -154,6 +161,7 @@ export function EventManagement({
   event,
   viewerId,
   state,
+  isShareStepHidden = false,
   now = new Date(),
   renderRatingReport,
 }: EventManagementProps) {
@@ -240,7 +248,7 @@ export function EventManagement({
             : "Jen pro pořadatele: tuhle část vidíš jen ty, ostatní ne."}
         </p>
       </div>
-      {step ? <p>{step.text}</p> : null}
+      {step && !(isShareStepHidden && step.action === "share") ? <p>{step.text}</p> : null}
       {showsRequests(event) ? (
         <ManagementTabs
           // a link to a list opens its tab on a phone, also when the other tab is open

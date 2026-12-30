@@ -64,6 +64,7 @@ export function EventDetailDesktop({
               ) : null}
             </div>
             {parts.organizerActions}
+            {parts.promotionOffer}
           </section>
         </article>
       </div>

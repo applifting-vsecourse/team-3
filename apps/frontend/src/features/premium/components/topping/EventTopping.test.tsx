@@ -13,7 +13,7 @@ const event = {
   status: "published",
   visibility: "public",
   startsAt: new Date("2026-10-23T15:30:00Z"),
-  isPromoted: false,
+  activity: { name: "Běh" },
 }
 
 const renderTopping = (props: Partial<Parameters<typeof EventTopping>[0]> = {}) =>
@@ -42,14 +42,24 @@ describe("EventTopping: who sees „Zviditelnit akci“ (#69, #104)", () => {
     (visibility) => {
       renderTopping({ event: { ...event, visibility } })
       expect(
-        screen.queryByRole("button", { name: /Zviditelnit akci|Topováno/ }),
+        screen.queryByRole("button", { name: /Zviditelnit akci|Promovat akci/ }),
       ).not.toBeInTheDocument()
     },
   )
 
-  it("a topped event says so on the button", () => {
-    renderTopping({ event: { ...event, isPromoted: true } })
-    expect(screen.getByRole("button", { name: "Zviditelnit akci · Topováno" })).toBeInTheDocument()
+  it("promoted while people are still missing: no button, the detail's row says until when", () => {
+    const recommendedUntil = new Date("2026-10-22T10:00:00Z")
+    renderTopping({ event: { ...event, missingToMin: 1, recommendedUntil } })
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  it("promoted with its people in: the quiet button stays", () => {
+    const recommendedUntil = new Date("2026-10-22T10:00:00Z")
+    renderTopping({ event: { ...event, missingToMin: 0, recommendedUntil } })
+    expect(screen.getByRole("button", { name: "Zviditelnit akci" })).toHaveAttribute(
+      "data-variant",
+      "outline",
+    )
   })
 
   it.each([
@@ -60,7 +70,7 @@ describe("EventTopping: who sees „Zviditelnit akci“ (#69, #104)", () => {
     ["the paid plan switched off", { isEnabled: false }],
   ])("nobody else: %s", (_, props) => {
     renderTopping({ ...props, isOpen: true })
-    expect(screen.queryByRole("button", { name: /Topov|Zviditelnit/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Promovat|Zviditelnit/ })).not.toBeInTheDocument()
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 })

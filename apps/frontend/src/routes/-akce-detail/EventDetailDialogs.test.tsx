@@ -11,6 +11,7 @@ import { anEventDetail } from "@/features/events/test/anEvent"
 import type { EventDetailSearch } from "@/features/premium/lib/premiumSearch"
 
 import { EventDetailDialogs } from "./EventDetailDialogs"
+import { EventVisibility } from "./EventVisibility"
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock("@/config/env", async (importOriginal) => ({
@@ -45,18 +46,25 @@ const event = anEventDetail({
 function Dialogs({ viewerId }: { viewerId: string }) {
   const search: EventDetailSearch = useSearch({ strict: false })
   return (
-    <EventDetailDialogs
-      event={event}
-      viewerId={viewerId}
-      search={search}
-    />
+    <>
+      <EventDetailDialogs
+        event={event}
+        viewerId={viewerId}
+        search={search}
+      />
+      <EventVisibility
+        event={event}
+        viewerId={viewerId}
+        search={search}
+      />
+    </>
   )
 }
 
 const show = (url: string, viewerId = event.organizer.id) =>
   renderWithRouter(<Dialogs viewerId={viewerId} />, { url })
 
-describe("EventDetailDialogs", () => {
+describe("EventDetailDialogs and EventVisibility", () => {
   beforeEach(() => {
     get.mockImplementation((url: string) => ({
       // the topping's own state stays loading: here only which dialog the address opens matters

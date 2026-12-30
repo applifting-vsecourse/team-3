@@ -10,6 +10,7 @@ import { FriendsPreview } from "@/features/friends/components/FriendsPreview"
 import { InviteFriendButton } from "@/features/invites/components/InviteFriendButton"
 import { InviteFriendSection } from "@/features/invites/components/InviteFriendSection"
 import { PartnerFindButton } from "@/features/partners/components/PartnerFindButton"
+import { PlacementsSection } from "@/features/premium/components/placements/PlacementsSection"
 import { PlanSection } from "@/features/premium/components/plus/PlanSection"
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
@@ -42,8 +43,15 @@ function ProfileRoute() {
       }
       friendsCount={friends.data?.friends.length}
       peopleContent={<People viewerId={user.id} />}
-      // the plan and the toppings left (#354), only with the paid plan on
-      aboutContent={isPremiumEnabled ? <PlanSection viewerId={user.id} /> : null}
+      // the plan, what is left of it (#354) and what it runs, only with the paid plan on
+      aboutContent={
+        isPremiumEnabled ? (
+          <div className="grid gap-8 md:grid-cols-2 md:gap-12">
+            <PlanSection viewerId={user.id} />
+            <PlacementsSection viewerId={user.id} />
+          </div>
+        ) : null
+      }
       // #67: a rating of me or my event that crosses the line goes to the superadmin
       renderRatingReport={(rating, role) =>
         // a deleted or blocked author is null (QA-A135): the comment is still shown, so it can

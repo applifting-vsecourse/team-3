@@ -35,6 +35,11 @@ type EventDetailViewProps = {
   participation?: ReactNode
   /** The organizer's and the superadmin's actions in the panel, „Zopakovat akci“ (#534), „Deaktivovat“ (#308); the page builds them. */
   organizerActions?: ReactNode
+  /**
+   * „Promovat akci“ for the organizer of an event short of people: the detail's one prominent
+   * button, so what the page puts around it is outlined then; the page builds it.
+   */
+  promotionOffer?: ReactNode
   /** „Upravit akci“ beside the title in the band (N39); the page builds it. */
   editAction?: ReactNode
   /** „Zrušit akci“ alone at the bottom of the content (N39, #52); the page builds it. */
@@ -120,7 +125,7 @@ export function EventDetailView({
     !isCancelled && !isHidden && event.startsAt > now ? (
       <AddToCalendar
         event={event}
-        isProminent={event.myParticipation === "approved"}
+        isProminent={event.myParticipation === "approved" && !slots.promotionOffer}
       />
     ) : null
   // the organizer's own lists stand in for it (#557)
@@ -178,6 +183,7 @@ export function EventDetailView({
         report: slots.report,
         participation: slots.participation,
         organizerActions: slots.organizerActions,
+        promotionOffer: slots.promotionOffer,
       }}
     />
   )

@@ -439,3 +439,52 @@ describe('refundEventPromotions (#104)', () => {
     });
   });
 });
+
+describe('PremiumRepository.findPlacements', () => {
+  it('only mine, the newest first, without the events a superadmin deactivated', async () => {
+    const { prisma, repository } = setup();
+    const row = {
+      id: 't1',
+      startsAt: inDays(-1),
+      endsAt: inDays(2),
+      refundedAt: null,
+      event: {
+        id: 'e1',
+        title: 'Deskovky',
+        status: 'published',
+        startsAt: inDays(5),
+      },
+    };
+    prisma.event.findFirst.mockResolvedValue({ id: 'e1' } as never);
+    prisma.topping.findMany.mockResolvedValue([row] as never);
+    prisma.eventPromotion.findMany.mockResolvedValue([]);
+
+    await expect(repository.findPlacements('org')).resolves.toEqual({
+      hasOwnEvent: true,
+      toppings: [row],
+      promotions: [],
+    });
+    const mine = expect.objectContaining({
+      where: {
+        userId: 'org',
+        event: { status: { in: ['published', 'cancelled'] } },
+      },
+      orderBy: { startsAt: 'desc' },
+    });
+    expect(prisma.topping.findMany).toHaveBeenCalledWith(mine);
+    expect(prisma.eventPromotion.findMany).toHaveBeenCalledWith(mine);
+  });
+
+  it('says when I organize nothing', async () => {
+    const { prisma, repository } = setup();
+    prisma.event.findFirst.mockResolvedValue(null);
+    prisma.topping.findMany.mockResolvedValue([]);
+    prisma.eventPromotion.findMany.mockResolvedValue([]);
+
+    await expect(repository.findPlacements('org')).resolves.toEqual({
+      hasOwnEvent: false,
+      toppings: [],
+      promotions: [],
+    });
+  });
+});

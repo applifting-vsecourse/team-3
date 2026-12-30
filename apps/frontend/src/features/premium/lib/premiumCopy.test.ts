@@ -7,6 +7,7 @@ import {
   plusPriceLabel,
   plusYearSavingLabel,
   productFromSearch,
+  promotionOfferSentence,
   promotionsLeftLabel,
   toppingDaysLabel,
   toppingFirstSentence,
@@ -130,5 +131,22 @@ describe("promotion copy (#104)", () => {
     [5, "Zbývá 5 promování"],
   ])("%i: „%s“", (total, label) => {
     expect(promotionsLeftLabel(total)).toBe(label)
+  })
+})
+
+describe("promotionOfferSentence", () => {
+  const offer = { price: 99, radiusKm: 25, activityName: "Běh", left: 0 }
+
+  it("the price, who sees it, and that sharing is free", () => {
+    expect(promotionOfferSentence(offer)).toBe(
+      "Promování za 99\u00a0Kč ji ukáže lidem do 25 km, které baví běh. Sdílet odkaz je zdarma.",
+    )
+  })
+
+  it("with promotions left how many instead of the price", () => {
+    const who = "Promování ji ukáže lidem do 25 km, které baví běh."
+    expect(promotionOfferSentence({ ...offer, left: 1 })).toBe(`${who} Zbývá ti 1.`)
+    expect(promotionOfferSentence({ ...offer, left: 2 })).toBe(`${who} Zbývají ti 2.`)
+    expect(promotionOfferSentence({ ...offer, left: 5 })).toBe(`${who} Zbývá ti 5.`)
   })
 })

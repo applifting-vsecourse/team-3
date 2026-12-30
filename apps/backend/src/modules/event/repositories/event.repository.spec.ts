@@ -1,5 +1,5 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
-import { MY_EVENTS_TABS } from '@/modules/event/domain/event';
+import { MY_EVENTS_TABS, type MyEvent } from '@/modules/event/domain/event';
 import {
   eventNotOverWhere,
   eventOverWhere,
@@ -11,7 +11,7 @@ import {
 } from '@/modules/event/domain/participation';
 import { decideWaitlist } from '@/modules/event/domain/waitlist';
 import { Config } from '@/shared/config/config.service';
-import { mockDeep } from 'jest-mock-extended';
+import { mockDeep, type DeepMockProxy } from 'jest-mock-extended';
 import { EventRepository } from './event.repository';
 import { buildNextEventsWhere } from './next-events-where';
 import { buildPublicEventsWhere } from './public-events-where';
@@ -1238,6 +1238,34 @@ describe('EventRepository.updateEvent', () => {
   });
 });
 
+describe('EventRepository.findPlacement', () => {
+  const now = new Date('2026-10-23T08:00:00.000Z');
+  const until = new Date('2026-10-24T10:00:00.000Z');
+
+  it('until when the event is topped and promoted', async () => {
+    const prisma = mockDeep<PrismaService>();
+    prisma.event.findUnique.mockResolvedValue({
+      status: 'published',
+      startsAt: new Date('2026-10-25T10:00:00.000Z'),
+      promotedUntil: null,
+      promotions: [{ endsAt: until }],
+    } as never);
+
+    await expect(
+      new EventRepository(prisma, premiumOn).findPlacement('e1', now),
+    ).resolves.toEqual({ promotedUntil: null, recommendedUntil: until });
+  });
+
+  it('nothing with the paid plan off, without asking', async () => {
+    const prisma = mockDeep<PrismaService>();
+
+    await expect(
+      new EventRepository(prisma, premiumOff).findPlacement('e1', now),
+    ).resolves.toBeNull();
+    expect(prisma.event.findUnique).not.toHaveBeenCalled();
+  });
+});
+
 describe('EventRepository.findMyEvents', () => {
   const now = new Date('2026-10-23T08:00:00.000Z');
 
@@ -1414,6 +1442,66 @@ describe('EventRepository.findMyEvents', () => {
     });
 
     expect(events.map((event) => event.membersOnly)).toEqual([true, false]);
+  });
+
+  describe('until when the events I organize are topped and promoted', () => {
+    const until = new Date('2026-10-24T10:00:00.000Z');
+    const organizing = async (
+      userId: string,
+      config: Config,
+    ): Promise<{ prisma: DeepMockProxy<PrismaService>; event: MyEvent }> => {
+      const prisma = mockDeep<PrismaService>();
+      prisma.event.findMany.mockResolvedValue([
+        { ...aRow([]), promotedUntil: until, promotions: [{ endsAt: until }] },
+      ] as never);
+      const [event] = await new EventRepository(prisma, config).findMyEvents({
+        tab: 'organizing',
+        userId,
+        now,
+        limit: 200,
+      });
+      return { prisma, event: event! };
+    };
+
+    it('its organizer gets both ends, of what runs now', async () => {
+      const { prisma, event } = await organizing('u-org', premiumOn);
+
+      expect(event).toMatchObject({
+        promotedUntil: until,
+        recommendedUntil: until,
+      });
+      expect(prisma.event.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            promotions: expect.objectContaining({
+              where: {
+                refundedAt: null,
+                startsAt: { lte: now },
+                endsAt: { gt: now },
+              },
+            }),
+          }),
+        }),
+      );
+    });
+
+    it('a fellow admin of the group gets only the tag', async () => {
+      const { event } = await organizing('u-admin', premiumOn);
+
+      expect(event.isPromoted).toBe(true);
+      expect(event.promotedUntil).toBeUndefined();
+      expect(event.recommendedUntil).toBeUndefined();
+    });
+
+    it('with the paid plan off the promotions aren’t loaded', async () => {
+      const { prisma } = await organizing('u-org', premiumOff);
+
+      expect(prisma.event.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({ promotions: false }),
+        }),
+      );
+    });
   });
 
   it('organizing: counts the waiting requests, the organizer’s own place apart', async () => {

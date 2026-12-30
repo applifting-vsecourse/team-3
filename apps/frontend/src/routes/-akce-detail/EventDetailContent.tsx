@@ -3,10 +3,12 @@ import { EventDetailView } from "@/features/events/components/detail/EventDetail
 import { SimilarEvents } from "@/features/events/components/detail/SimilarEvents"
 import { GroupOrganizer } from "@/features/groups/components/profile/GroupOrganizer"
 import type { EventDetailSearch } from "@/features/premium/lib/premiumSearch"
+import { isPromotionOffered } from "@/features/premium/lib/promotionOffer"
 import type { ReportViewer } from "@/features/reports/lib/canReport"
 
 import { CancelSection } from "./CancelSection"
 import { EventReport } from "./EventReport"
+import { EventVisibility } from "./EventVisibility"
 import { ManagementSection } from "./ManagementSection"
 import { MessagesSection } from "./MessagesSection"
 import { OrganizerActions } from "./OrganizerActions"
@@ -41,6 +43,14 @@ export function EventDetailContent({
     viewerId: user?.id ?? null,
     isOutsideGroup,
   })
+  const hasPromotionOffer = event !== undefined && isPromotionOffered(event, viewerId)
+  const visibility = event ? (
+    <EventVisibility
+      event={event}
+      viewerId={viewerId}
+      search={search}
+    />
+  ) : null
   return (
     <EventDetailView
       event={event}
@@ -85,6 +95,7 @@ export function EventDetailContent({
             viewerId={viewerId}
             user={user}
             state={management}
+            hasPromotionOffer={hasPromotionOffer}
           />
         ) : undefined
       }
@@ -103,11 +114,20 @@ export function EventDetailContent({
             management={management}
             myEventStars={myEventStars}
             isOutsideGroup={isOutsideGroup}
+            hasPromotionOffer={hasPromotionOffer}
             group={organizerGroup}
           />
         ) : null
       }
-      editAction={event ? <EventEditButton event={event} /> : null}
+      editAction={
+        event ? (
+          <EventEditButton
+            event={event}
+            isQuiet={hasPromotionOffer}
+          />
+        ) : null
+      }
+      promotionOffer={hasPromotionOffer ? visibility : null}
       cancelSection={
         event ? (
           <CancelSection
@@ -122,6 +142,7 @@ export function EventDetailContent({
             event={event}
             viewerId={viewerId}
             search={search}
+            visibility={hasPromotionOffer ? null : visibility}
           />
         ) : null
       }

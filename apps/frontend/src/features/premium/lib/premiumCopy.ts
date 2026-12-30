@@ -1,3 +1,4 @@
+import { inSentence } from "@/lib/inSentence"
 import { PRAGUE_TZ } from "@/lib/time"
 
 import type {
@@ -236,3 +237,28 @@ export const plusDialogPoints = (plans: Plans): PlusPoint[] => [
 /** „Akci chybí 2 lidé.“ — why promoting is the way for this event (US-15). */
 export const missingSentence = (missing: number): string =>
   `Akci chybí ${missing} ${missing === 1 ? "člověk" : missing <= 4 ? "lidé" : "lidí"}.`
+
+/** „Zbývá ti 1.“, „Zbývají ti 2.“, „Zbývá ti 5.“ */
+const leftForYou = (total: number): string =>
+  `${total >= 2 && total <= 4 ? "Zbývají" : "Zbývá"} ti ${total}.`
+
+/**
+ * What „Promovat akci“ on the detail does and costs: „Promování za 99 Kč ji ukáže lidem do 25 km,
+ * které baví běh. Sdílet odkaz je zdarma.“ With a promotion left its count stands for the price.
+ */
+export const promotionOfferSentence = ({
+  price,
+  radiusKm,
+  activityName,
+  left,
+}: {
+  price: number
+  radiusKm: number
+  activityName: string
+  left: number
+}): string => {
+  const who = `ji ukáže lidem do ${radiusKm} km, které baví ${inSentence(activityName)}.`
+  return left > 0
+    ? `Promování ${who} ${leftForYou(left)}`
+    : `Promování za ${formatPrice(price)} ${who} Sdílet odkaz je zdarma.`
+}

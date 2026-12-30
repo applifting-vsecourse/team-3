@@ -571,3 +571,59 @@ describe('PremiumService promotion (#104)', () => {
     });
   });
 });
+
+describe('PremiumService.placements', () => {
+  it('my toppings and promotions in one overview, what runs and what is over', async () => {
+    const { repository, service } = setup();
+    const event = {
+      id: 'e1',
+      title: 'Deskovky',
+      status: 'published',
+      startsAt: inDays(5),
+    };
+    repository.findPlacements.mockResolvedValue({
+      hasOwnEvent: true,
+      toppings: [
+        {
+          id: 't1',
+          startsAt: inDays(-9),
+          endsAt: inDays(-6),
+          refundedAt: null,
+          event,
+        },
+      ],
+      promotions: [
+        {
+          id: 'p1',
+          startsAt: inDays(-1),
+          endsAt: inDays(2),
+          refundedAt: null,
+          event,
+        },
+      ],
+    });
+
+    await expect(service.placements('org', now)).resolves.toEqual({
+      hasOwnEvent: true,
+      placements: [
+        {
+          id: 'p1',
+          kind: 'promotion',
+          event: { id: 'e1', title: 'Deskovky' },
+          startsAt: inDays(-1),
+          endsAt: inDays(2),
+          isRunning: true,
+        },
+        {
+          id: 't1',
+          kind: 'topping',
+          event: { id: 'e1', title: 'Deskovky' },
+          startsAt: inDays(-9),
+          endsAt: inDays(-6),
+          isRunning: false,
+        },
+      ],
+    });
+    expect(repository.findPlacements).toHaveBeenCalledWith('org');
+  });
+});

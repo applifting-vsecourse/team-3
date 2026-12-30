@@ -41,6 +41,24 @@ const toppingBalanceSchema = z.object({
 })
 export type ToppingBalance = z.infer<typeof toppingBalanceSchema>
 
+/** GET /api/premium/me/placements — my topped and promoted events, the newest first. */
+export const placementsSchema = z.object({
+  /** Whether I organize any event: without one there is nothing to top or promote. */
+  hasOwnEvent: z.boolean(),
+  placements: z.array(
+    z.object({
+      id: z.string(),
+      kind: z.enum(["topping", "promotion"]),
+      event: z.object({ id: z.string(), title: z.string() }),
+      startsAt: z.coerce.date(),
+      endsAt: z.coerce.date(),
+      isRunning: z.boolean(),
+    }),
+  ),
+})
+export type Placements = z.infer<typeof placementsSchema>
+export type Placement = Placements["placements"][number]
+
 /** GET /api/premium/me — Můj profil. */
 export const premiumStatusSchema = z.object({
   plan: z.enum(PLANS),

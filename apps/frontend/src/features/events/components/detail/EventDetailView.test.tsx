@@ -789,6 +789,49 @@ describe("EventDetailView", () => {
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
     expect(onRetry).toHaveBeenCalledOnce()
   })
+
+  describe("„Promovat akci“ for an event short of people", () => {
+    const renderOffer = async (isDesktop: boolean) => {
+      stubDesktop(isDesktop)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail({
+            canManage: true,
+            myParticipation: "approved",
+            startsAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+          })}
+          promotionOffer={<button type="button">Promovat akci</button>}
+          organizerActions={<button type="button">Zopakovat akci</button>}
+        />,
+      )
+      return screen.getByRole("button", { name: "Promovat akci" })
+    }
+
+    it("phone: right under the occupancy, before the facts", async () => {
+      const offer = await renderOffer(false)
+
+      expect(offer.compareDocumentPosition(screen.getByText("Kdy"))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    })
+
+    it("desktop: at the bottom of the panel", async () => {
+      const offer = await renderOffer(true)
+
+      const repeat = screen.getByRole("button", { name: "Zopakovat akci" })
+      expect(repeat.compareDocumentPosition(offer)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it("the calendar isn't a second prominent button", async () => {
+      await renderOffer(true)
+
+      expect(screen.getByRole("button", { name: "Přidat do kalendáře" })).toHaveAttribute(
+        "data-variant",
+        "outline",
+      )
+    })
+  })
+
   describe("the organizer's „Správa akce“ (#557)", () => {
     const management = (
       <section aria-label="Správa akce">

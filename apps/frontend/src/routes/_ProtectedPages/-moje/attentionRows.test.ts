@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest"
 import { aMyEvent } from "@/features/events/test/anEvent"
 import type { MyGroup } from "@/features/groups/api/groupSchemas"
 
-import { attentionRows, eventsToShare } from "./attentionRows"
+import { attentionRows, canUsePromotionTip } from "./attentionRows"
 
 // anEvent starts Fri 23. 10. 2026 at 17:30 Prague time; this is Thu 22. 10. at 10:00
 const now = new Date("2026-10-22T08:00:00.000Z")
@@ -55,10 +55,16 @@ describe("attentionRows (PO-12, #536)", () => {
     ])
   })
 
-  it("an event within 48 h below its minimum gets the offer card, not a row (N26)", () => {
-    const event = organized({ id: "e2", title: "Běh", ...short })
-    expect(attentionRows([event], [], now)).toEqual([])
-    expect(eventsToShare([event], now)).toEqual([event])
+  it("an event within 48 h below its minimum → its detail", () => {
+    expect(attentionRows([organized({ id: "e2", title: "Běh", ...short })], [], now)).toEqual([
+      {
+        kind: "event",
+        id: "e2",
+        title: "Běh",
+        reason: "zítra v 17:30, do minima chybí 2",
+        anchor: undefined,
+      },
+    ])
   })
 
   // #556: the API's missingToMin (missingToMinimum) counts the people outside the app too
@@ -67,11 +73,13 @@ describe("attentionRows (PO-12, #536)", () => {
     expect(attentionRows([filled], [], now)).toEqual([])
 
     const still = organized({ title: "Běh", approvedCount: 2, offAppCount: 1, missingToMin: 1 })
-    expect(eventsToShare([still], now)).toEqual([still])
+    expect(attentionRows([still], [], now)).toMatchObject([
+      { reason: "zítra v 17:30, do minima chybí 1" },
+    ])
   })
 
   it("48 h is the edge: later, or already started, it isn't urgent for the minimum", () => {
-    const at = (startsAt: Date) => eventsToShare([organized({ startsAt, ...short })], now)
+    const at = (startsAt: Date) => attentionRows([organized({ startsAt, ...short })], [], now)
     expect(at(hours(48))).toHaveLength(1)
     expect(at(new Date(hours(48).getTime() + 60 * 1000))).toEqual([])
     expect(at(hours(49))).toEqual([])
@@ -79,24 +87,18 @@ describe("attentionRows (PO-12, #536)", () => {
     expect(at(hours(-1))).toEqual([])
   })
 
-  it("one row per event with both reasons when the requests can fill it; else the card (N26)", () => {
-    const [enough] = attentionRows(
+  it("one row per event with both reasons", () => {
+    const rows = attentionRows(
       [organized({ title: "Deskovky", pendingRequests: 2, ...short })],
       [],
       now,
     )
-    expect(enough).toMatchObject({
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
       reason: "2 žádosti čekají · zítra v 17:30, do minima chybí 2",
       // the requests come first: they are what the organizer decides
       anchor: "zadosti",
     })
-
-    // its requests can't fill it: the row has the requests, the card the rest
-    const notEnough = organized({ pendingRequests: 1, ...short })
-    expect(attentionRows([notEnough], [], now)).toMatchObject([
-      { reason: "1 žádost čeká", anchor: "zadosti" },
-    ])
-    expect(eventsToShare([notEnough], now)).toEqual([notEnough])
   })
 
   it("leaves out cancelled events, full ones and those with the minimum reached", () => {
@@ -141,5 +143,32 @@ describe("attentionRows (PO-12, #536)", () => {
       { kind: "group", id: "g1", title: "Skupina g1", reason: "1 žádost o členství čeká" },
       { kind: "group", id: "g2", title: "Skupina g2", reason: "3 žádosti o členství čekají" },
     ])
+  })
+})
+
+describe("canUsePromotionTip", () => {
+  const hasTip = (overrides: Parameters<typeof aMyEvent>[0], viewerId = "u1") =>
+    canUsePromotionTip([organized({ ...short, ...overrides })], viewerId, { now, isEnabled: true })
+
+  it("for the organizer of an event ahead that is short of people", () => {
+    expect(hasTip({})).toBe(true)
+    // however far away it is: promoting takes days to help
+    expect(hasTip({ startsAt: hours(240) })).toBe(true)
+  })
+
+  it.each([
+    ["has its people", { approvedCount: 4, missingToMin: 0 }],
+    ["has begun", { startsAt: hours(-1) }],
+    ["is cancelled", { status: "cancelled" as const }],
+    ["is members only", { membersOnly: true }],
+    ["is only through its link", { isPrivate: true }],
+    ["is promoted already", { recommendedUntil: hours(12) }],
+  ])("not when the event %s", (_, overrides) => {
+    expect(hasTip(overrides)).toBe(false)
+  })
+
+  it("not for a group's other admin, nor with the paid plan off", () => {
+    expect(hasTip({}, "another-admin")).toBe(false)
+    expect(canUsePromotionTip([organized(short)], "u1", { now, isEnabled: false })).toBe(false)
   })
 })
