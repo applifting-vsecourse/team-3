@@ -130,7 +130,7 @@ export class PartnersController {
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiOperation({
     summary:
-      'Přidat: a friendship request with its notification (#307, #86), or accepting theirs = a match (`intent=accept` only accepts, 409 NO_REQUEST once it was taken back); a daily limit of new requests by plan, free 20 (#84, #473)',
+      'Přidat: a friendship request with its notification (#307, #86), or accepting theirs = a match (`intent=accept` only accepts, 409 NO_REQUEST once it was taken back); a daily limit of new requests by plan, free 20, plus 50 (#84, #473); with the paid plans on, Free adds 3 of those a day from this deck, accepting is never counted',
   })
   @ApiResponse({ status: 200, type: PartnerRequestResponseDto })
   @ApiResponse({ status: 400, description: 'SELF' })
