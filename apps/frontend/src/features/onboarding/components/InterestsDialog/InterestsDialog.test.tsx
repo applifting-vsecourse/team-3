@@ -86,11 +86,33 @@ describe("InterestsDialog", () => {
     )
   })
 
+  it("on a phone closing leads the focus back to „Upravit“", async () => {
+    stubDevice(false)
+    const { user, dialog } = await open()
+
+    await user.click(within(dialog).getByRole("button", { name: "Zavřít" }))
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Upravit zájmy" })).toHaveFocus())
+  })
+
+  it("Esc closes it and keeps what was picked", async () => {
+    const { user, dialog } = await open()
+    await user.click(within(dialog).getByRole("button", { name: "Hry" }))
+    await user.click(within(dialog).getByRole("button", { name: "Deskové hry" }))
+
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    await user.click(screen.getByRole("button", { name: "Upravit zájmy" }))
+
+    expect(await screen.findByRole("button", { name: "Odebrat zájem Deskové hry" })).toBeVisible()
+  })
+
   it("a category first, with how many of its activities are picked, then its activities", async () => {
     const { user, dialog } = await open([FLOORBALL])
 
     expect(within(dialog).getByRole("heading", { name: "Vyber okruh" })).toBeInTheDocument()
-    expect(within(dialog).getByRole("button", { name: "Hry" })).toBeInTheDocument()
+    // a category opens, it isn't picked
+    expect(within(dialog).getByRole("button", { name: "Hry" })).not.toHaveAttribute("aria-pressed")
     await user.click(within(dialog).getByRole("button", { name: "Týmové sporty · 1" }))
 
     // the card is gone: the focus is at the new step's start
@@ -125,6 +147,7 @@ describe("InterestsDialog", () => {
     expect(within(dialog).getByRole("button", { name: "Volejbal" })).toBeInTheDocument()
     expect(within(dialog).getByRole("button", { name: "Florbal" })).toBeInTheDocument()
     expect(within(dialog).queryByRole("button", { name: "Deskové hry" })).not.toBeInTheDocument()
+    expect(within(dialog).getByText("Nalezené aktivity: 2")).toHaveAttribute("aria-live", "polite")
 
     // cleared, the category open before is back
     await user.clear(within(dialog).getByRole("searchbox"))
@@ -154,6 +177,15 @@ describe("InterestsDialog", () => {
     expect(within(dialog).getByRole("button", { name: "Volejbal" })).toBeDisabled()
     await user.click(within(dialog).getByRole("button", { name: "Florbal" }))
     expect(within(dialog).getByRole("button", { name: "Volejbal" })).toBeEnabled()
+  })
+
+  it.each([
+    [8, 8],
+    [9, 4],
+  ])("of %i picked shows %i before „Zobrazit všech“", async (count, shown) => {
+    const { dialog } = await open(many(count))
+
+    expect(within(dialog).getAllByRole("button", { name: /^Odebrat/ })).toHaveLength(shown)
   })
 
   it("a long list is cut and „Zobrazit všech 50“ shows the rest", async () => {

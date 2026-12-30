@@ -11,6 +11,8 @@ type OnboardingCardProps = {
   icon: string
   kind: "activity" | "category"
   isSelected: boolean
+  /** Leads somewhere instead of being picked, so it isn't announced as pressed or not. */
+  isLink?: boolean
   isDisabled?: boolean
   order: number
   onSelect: (event: MouseEvent<HTMLButtonElement>) => void
@@ -23,6 +25,7 @@ export function OnboardingCard({
   icon,
   kind,
   isSelected,
+  isLink = false,
   isDisabled,
   order,
   onSelect,
@@ -36,7 +39,7 @@ export function OnboardingCard({
     <button
       type="button"
       data-interest-id={interestId}
-      aria-pressed={isSelected}
+      aria-pressed={isLink ? undefined : isSelected}
       disabled={isDisabled}
       onClick={onSelect}
       style={style}

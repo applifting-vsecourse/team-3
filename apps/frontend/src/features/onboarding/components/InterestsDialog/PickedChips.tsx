@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button"
 /** Up to this many are all shown; a longer list is cut, so the cards aren't pushed off screen. */
 const SHOWN_WHOLE = 8
 const SHOWN_WHEN_CUT = 4
-const CHIP = "h-auto min-h-7.5 gap-1 rounded-full border-tile-border py-1.5 text-caption leading-4"
+/** Small to the eye, 42 px to the finger: `after` reaches into the gap between the rows. */
+const CHIP =
+  "relative h-auto min-h-7.5 gap-1 rounded-full border-tile-border py-1.5 text-caption leading-4 after:absolute after:inset-x-0 after:-inset-y-1.5"
 
 /** What is picked: how many, why no more at the limit, and each with a cross to take it back. */
 export function PickedChips({
@@ -45,7 +47,7 @@ export function PickedChips({
       {picked.length > 0 ? (
         <ul
           aria-label="Vybrané zájmy"
-          className="flex flex-wrap gap-2"
+          className="flex flex-wrap gap-x-2 gap-y-3"
         >
           {shown.map(({ id, name }) => (
             <li key={id}>

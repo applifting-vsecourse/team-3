@@ -28,6 +28,7 @@ export function CategoryCards({
               icon={category.icon}
               kind="category"
               isSelected={false}
+              isLink
               order={index}
               onSelect={() => onOpen(category.id)}
             />

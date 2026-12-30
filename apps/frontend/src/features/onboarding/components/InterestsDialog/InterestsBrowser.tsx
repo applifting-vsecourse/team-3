@@ -1,14 +1,13 @@
-import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react"
-import { ArrowLeft, Search } from "lucide-react"
+import { useLayoutEffect, useRef, useState, type RefObject } from "react"
+import { ArrowLeft } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { searchActivities } from "@/lib/catalog/activitySelection"
 import type { Activity, ActivityCategory } from "@/lib/catalog/catalogSchemas"
 
 import { ActivityCards } from "./ActivityCards"
 import { CategoryCards } from "./CategoryCards"
+import { InterestsSearch } from "./InterestsSearch"
 import { PickedChips } from "./PickedChips"
 
 export type InterestsBrowserProps = {
@@ -28,17 +27,8 @@ export type InterestsBrowserProps = {
  * activities. A search goes through all the categories and, once cleared, leaves the category
  * open under it. The search stays in place, the rest scrolls.
  */
-export function InterestsBrowser({
-  categories,
-  picked,
-  limit,
-  isDisabled,
-  onToggle,
-  onRemove,
-  searchRef,
-  searchLabel,
-}: InterestsBrowserProps) {
-  const searchId = useId()
+export function InterestsBrowser(props: InterestsBrowserProps) {
+  const { categories, picked, limit, isDisabled } = props
   const [query, setQuery] = useState("")
   const [categoryId, setCategoryId] = useState<string>()
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -56,6 +46,11 @@ export function InterestsBrowser({
     headingRef.current?.focus()
   })
 
+  // typed while scrolled down: the results start above, so they come to the eye, not the focus
+  useLayoutEffect(() => {
+    if (search) headingRef.current?.scrollIntoView({ block: "start" })
+  }, [search])
+
   const show = (id: string | undefined) => {
     isStepChanged.current = true
     setQuery("")
@@ -67,6 +62,7 @@ export function InterestsBrowser({
     : search
       ? `Výsledky pro „${search}“`
       : (category?.name ?? "Vyber okruh")
+  const choices = search ? found : category?.activities.map((activity) => ({ activity, category }))
   const allCategories = (
     <Button
       type="button"
@@ -77,52 +73,35 @@ export function InterestsBrowser({
       <ArrowLeft aria-hidden /> Všechny okruhy
     </Button>
   )
-  const cards = {
-    pickedIds,
-    isDisabled,
-    isFull: picked.length >= limit,
-    onToggle,
-  }
 
   return (
     <>
-      <div className="flex shrink-0 flex-col gap-1.5">
-        <Label
-          htmlFor={searchId}
-          className="text-caption font-medium"
-        >
-          {searchLabel}
-        </Label>
-        <div className="relative">
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3 size-4.5 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            id={searchId}
-            ref={searchRef}
-            type="search"
-            placeholder="např. volejbal"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className="h-11 bg-card pl-10"
-          />
-        </div>
-      </div>
+      <InterestsSearch
+        label={props.searchLabel}
+        value={query}
+        onChange={setQuery}
+        inputRef={props.searchRef}
+      />
+      {/* always here, so a screen reader hears it change; the heading alone would stay silent */}
+      <p
+        aria-live="polite"
+        className="sr-only"
+      >
+        {search ? `Nalezené aktivity: ${found.length}` : null}
+      </p>
       {/* room for the focus rings, which the scrolling would cut off */}
       <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-1">
         <PickedChips
           picked={picked}
           limit={limit}
           isDisabled={isDisabled}
-          onRemove={onRemove}
+          onRemove={props.onRemove}
         />
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-x-3">
             <h3
               ref={headingRef}
               tabIndex={-1}
-              aria-live={search ? "polite" : undefined}
               className="min-w-0 text-sm font-semibold wrap-break-word outline-none"
             >
               {heading}
@@ -136,15 +115,13 @@ export function InterestsBrowser({
               </p>
               <div className="-ml-4">{allCategories}</div>
             </div>
-          ) : search ? (
+          ) : choices ? (
             <ActivityCards
-              {...cards}
-              choices={found}
-            />
-          ) : category ? (
-            <ActivityCards
-              {...cards}
-              choices={category.activities.map((activity) => ({ activity, category }))}
+              choices={choices}
+              pickedIds={pickedIds}
+              isDisabled={isDisabled}
+              isFull={picked.length >= limit}
+              onToggle={props.onToggle}
             />
           ) : (
             <CategoryCards
