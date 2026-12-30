@@ -21,7 +21,7 @@ export function RecapTipRow({
 }) {
   const photo = activityPhoto(tip.activity.slug)
   return (
-    <li className="flex items-center gap-3 rounded-xl bg-hero-pattern p-3">
+    <li className="pointer-events-auto flex items-center gap-3 rounded-xl bg-hero-pattern p-3">
       {photo ? (
         <img
           src={photo.src}

@@ -3,14 +3,14 @@ import { RecapCard } from "@/features/recap/components/RecapCard"
 import { RecapCircles } from "@/features/recap/components/RecapCircles"
 import { recapTitle } from "@/features/recap/lib/recapCopy"
 
-/** The cover: whose month it is and how to go on. */
-export function IntroCard({ recap, viewerName }: { recap: Recap; viewerName: string }) {
+/** The cover: which month it is, over the photo of what I did most. */
+export function IntroCard({ recap }: { recap: Recap }) {
   return (
     <RecapCard
       photoSlug={recap.topActivity?.activity.slug}
       visual={recap.topActivity ? undefined : <RecapCircles dots={[]} />}
       title={recapTitle(recap.period)}
-      line={`${viewerName} · ťukni a jedeme.`}
+      line="Pár karet o tom, jaký byl, a pak zase ven."
     />
   )
 }

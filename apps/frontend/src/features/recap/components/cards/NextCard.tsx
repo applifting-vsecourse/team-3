@@ -18,13 +18,16 @@ export function NextCard({
   renderJoin: (event: RecapNext) => ReactNode
 }) {
   const isEmpty = events.length === 0
+  const hasFriends = events.some(({ friends }) => friends.length > 0)
   return (
     <RecapCard
       title={isEmpty ? "Teď je řada na tobě" : "Kam teď?"}
       line={
         isEmpty
-          ? "V okolí zatím nic pro tebe není. Založ akci a dej o ní vědět."
-          : "Vybráno podle toho, co tě baví a kde jsi doma."
+          ? "Žádná další akce pro tebe zatím není. Založ ji a dej o ní vědět."
+          : hasFriends
+            ? "Nahoře je to, kam jde někdo z tvých přátel."
+            : "Nejbližší akce, kde je ještě místo."
       }
       actions={
         <Button

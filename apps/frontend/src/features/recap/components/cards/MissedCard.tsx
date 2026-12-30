@@ -15,7 +15,7 @@ export function MissedCard({ events }: { events: Recap["missed"]["events"] }) {
   return (
     <RecapCard
       title="Tohle ti uteklo"
-      line="Konalo se to v okolí a sedí to k tomu, co tě baví."
+      line="Konalo se to v okolí, jen bez tebe."
       actions={
         activity ? (
           <Button

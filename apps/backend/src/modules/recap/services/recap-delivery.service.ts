@@ -12,6 +12,7 @@ import {
   isRecapDelivery,
   lastRecapMonth,
   parseRecapPeriod,
+  type RecapPeriod,
 } from '@/modules/recap/domain/recap-period';
 import {
   RecapDeliveryRepository,
@@ -62,15 +63,15 @@ export class RecapDeliveryService implements OnApplicationBootstrap {
     this.running = true;
     try {
       const period = parseRecapPeriod(lastRecapMonth(now()))!;
-      let after: string | undefined;
-      for (;;) {
-        const recipients = await this.repository.findRecipients(period, after);
-        if (recipients.length === 0) break;
+      // two rounds: nobody's upozornění waits for the e-mails of those before them
+      for await (const recipients of this.recipients(period)) {
         await this.repository.notify(
           period.key,
           recipients.map(({ id }) => id),
           now(),
         );
+      }
+      for await (const recipients of this.recipients(period)) {
         for (const recipient of recipients) {
           if (!recipient.emailRecap) continue;
           const outcome = await this.background.step(() =>
@@ -79,12 +80,23 @@ export class RecapDeliveryService implements OnApplicationBootstrap {
           // the server is stopping: the rest goes after the next start
           if (outcome === null) return;
         }
-        after = recipients[recipients.length - 1].id;
       }
     } catch {
       this.logger.warn('Month recaps batch failed; retry on the next tick');
     } finally {
       this.running = false;
+    }
+  }
+
+  private async *recipients(
+    period: RecapPeriod,
+  ): AsyncGenerator<RecapRecipient[]> {
+    let after: string | undefined;
+    for (;;) {
+      const page = await this.repository.findRecipients(period, after);
+      if (page.length === 0) return;
+      yield page;
+      after = page[page.length - 1].id;
     }
   }
 

@@ -55,6 +55,8 @@ const setup = ({
     interestIds: ['a1'],
   });
   repository.findEvents.mockResolvedValue([]);
+  repository.findLatestEvents.mockResolvedValue([]);
+  repository.findActivityIds.mockResolvedValue(new Set());
   repository.findAlreadyMet.mockResolvedValue(new Set());
   repository.findFriendIds.mockResolvedValue(new Set());
   repository.findFriendsGoing.mockResolvedValue(new Map());
@@ -137,18 +139,12 @@ describe('RecapService', () => {
 
   it('what I missed: near and with enough people, the biggest first', async () => {
     const { repository, service } = setup();
-    repository.findEvents.mockImplementation((_viewer, where) =>
-      Promise.resolve(
-        where.visibility === 'public'
-          ? [
-              event({ id: 'small', approvedCount: 3 }),
-              event({ id: 'big', approvedCount: 12 }),
-              event({ id: 'far', lng: 14.6 }),
-              event({ id: 'unfilled', approvedCount: 1 }),
-            ]
-          : [],
-      ),
-    );
+    repository.findLatestEvents.mockResolvedValue([
+      event({ id: 'small', approvedCount: 3 }),
+      event({ id: 'big', approvedCount: 12 }),
+      event({ id: 'far', lng: 14.6 }),
+      event({ id: 'unfilled', approvedCount: 1 }),
+    ]);
 
     const { missed, persona } = await service.recap('me', '2026-11', now);
 

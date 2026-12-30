@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
@@ -17,8 +18,10 @@ import { RecapShareCard } from "./RecapShareCard"
 
 type OpenRecapProps = {
   viewerId: string
-  viewerName: string
   period: string
+  /** The card in the address, so coming back from an event opens on it. */
+  startCard?: string
+  onCardChange?: (card: string) => void
   /** For tests; the app reads VITE_PREMIUM_ENABLED. */
   isPlusSold?: boolean
   onClose: () => void
@@ -30,22 +33,27 @@ type OpenRecapProps = {
  */
 export function OpenRecap({
   viewerId,
-  viewerName,
   period,
+  startCard,
+  onCardChange,
   isPlusSold = isPremiumEnabled,
   onClose,
 }: OpenRecapProps) {
+  const [joinedIds, setJoinedIds] = useState<readonly string[]>([])
   const recap = useQuery(recapQueryOptions(viewerId, period))
   if (recap.data) {
     return (
       <RecapStory
         recap={recap.data}
-        viewerName={viewerName}
+        startCard={startCard}
+        onCardChange={onCardChange}
         isPlusSold={isPlusSold}
         renderJoin={(event) => (
           <RecapJoinButton
             event={event}
             viewerId={viewerId}
+            isJoined={joinedIds.includes(event.id)}
+            onJoined={() => setJoinedIds((ids) => [...ids, event.id])}
           />
         )}
         renderPlus={({ context }) => (

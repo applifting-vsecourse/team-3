@@ -19,8 +19,8 @@ type RecapCardProps = {
 
 /**
  * One card of the recap: the picture on top, then the title, one sentence and the next step at
- * the bottom, where the thumb is. The text lets taps through to the story's halves, the links
- * and the buttons keep theirs.
+ * the bottom, where the thumb is. The text lets taps through to the story's halves; the row of
+ * buttons and the events don't, so a tap just beside one doesn't turn the card.
  */
 export function RecapCard({ title, line, visual, children, actions, photoSlug }: RecapCardProps) {
   const photo = photoSlug ? activityPhoto(photoSlug) : undefined
@@ -48,7 +48,9 @@ export function RecapCard({ title, line, visual, children, actions, photoSlug }:
           {line ? <p className="type-intro text-on-hero-muted">{line}</p> : null}
         </div>
         {children}
-        {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+        {actions ? (
+          <div className="pointer-events-auto flex flex-wrap items-center gap-2">{actions}</div>
+        ) : null}
       </div>
     </>
   )

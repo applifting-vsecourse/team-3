@@ -67,6 +67,7 @@ describe('what I did most', () => {
     });
     expect(topLocality(events)).toEqual({
       id: 'praha',
+      slug: 'praha',
       name: 'Praha',
       count: 2,
     });
@@ -123,7 +124,13 @@ describe('personaOf', () => {
     expect(personaOf([], organizingOf([event(), event()]))).toBe('organizer');
     expect(
       personaOf([], organizingOf([event(), event({ approvedCount: 0 })])),
-    ).toBe('couch');
+    ).toBe('starter');
+  });
+
+  it('whoever organized is never the couch, even when nobody came', () => {
+    expect(personaOf([], organizingOf([event({ approvedCount: 0 })]))).toBe(
+      'starter',
+    );
   });
 
   it('the same person at three events and half of them', () => {

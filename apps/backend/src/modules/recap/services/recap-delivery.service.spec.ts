@@ -1,6 +1,9 @@
 import type { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { BackgroundWork } from '@/core/shutdown/background-work';
-import type { RecapDeliveryRepository } from '@/modules/recap/repositories/recap-delivery.repository';
+import type {
+  RecapDeliveryRepository,
+  RecapRecipient,
+} from '@/modules/recap/repositories/recap-delivery.repository';
 import type { Config } from '@/shared/config/config.service';
 import { mock } from 'jest-mock-extended';
 import { RecapDeliveryService } from './recap-delivery.service';
@@ -13,16 +16,21 @@ const recap = {
   crew: { friends: [], others: 3, newPeople: 1 },
   missed: { count: 0, events: [] },
   organizing: null,
+  next: [],
 } as unknown as Recap;
 
 const setup = () => {
   const repository = mock<RecapDeliveryRepository>();
-  repository.findRecipients
-    .mockResolvedValueOnce([
+  const pages: Record<string, RecapRecipient[]> = {
+    '': [
       { id: 'u1', email: 'u1@example.com', emailRecap: true },
       { id: 'u2', email: 'u2@example.com', emailRecap: false },
-    ])
-    .mockResolvedValue([]);
+    ],
+    u2: [{ id: 'u3', email: 'u3@example.com', emailRecap: false }],
+  };
+  repository.findRecipients.mockImplementation((_period, after) =>
+    Promise.resolve(pages[after ?? ''] ?? []),
+  );
   repository.claimEmail.mockResolvedValue('claim');
   repository.markSent.mockResolvedValue();
   repository.release.mockResolvedValue();
@@ -64,6 +72,11 @@ describe('RecapDeliveryService', () => {
       'Tvůj listopad v kostce',
       expect.stringContaining('/mesic-v-kostce/2026-11'),
       expect.anything(),
+    );
+    // the second page's upozornění went before the first page's e-mail
+    expect(repository.notify).toHaveBeenCalledTimes(2);
+    expect(repository.notify.mock.invocationCallOrder[1]).toBeLessThan(
+      email.sendEmail.mock.invocationCallOrder[0],
     );
     expect(repository.markSent).toHaveBeenCalled();
   });

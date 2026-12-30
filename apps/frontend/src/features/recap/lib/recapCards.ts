@@ -34,7 +34,7 @@ export function recapPlusOffer(recap: Recap): RecapPlusOffer | null {
     return {
       context: "topping",
       title: unfilledSentence(unfilled),
-      line: "S topováním bude ta další první na očích lidem ve své lokalitě.",
+      line: "S topováním bude tvoje další akce první, když někdo hledá v její lokalitě.",
     }
   }
   if (recap.numbers.events === 0) return null

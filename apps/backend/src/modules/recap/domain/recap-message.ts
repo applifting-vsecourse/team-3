@@ -22,18 +22,49 @@ export const composeRecapInApp = (period: string): InAppMessage => ({
 const plural = (count: number, forms: [string, string, string]): string =>
   `${count} ${count === 1 ? forms[0] : count >= 2 && count <= 4 ? forms[1] : forms[2]}`;
 
+type EmailRecap = Pick<
+  Recap,
+  | 'period'
+  | 'isNewcomer'
+  | 'numbers'
+  | 'crew'
+  | 'missed'
+  | 'organizing'
+  | 'next'
+>;
+
+/** Null when there is nothing to say; the tips are promised only when there are some. */
+function paragraphOf(recap: EmailRecap): string | null {
+  const { numbers, missed, organizing, next, isNewcomer } = recap;
+  if (numbers.events > 0 || organizing) {
+    return 'Kde to žilo, s kým a kam vyrazit dál. Všechno na pár kartách.';
+  }
+  const tips = next.length > 0 ? ' Vybrali jsme ti, kam vyrazit teď.' : '';
+  if (isNewcomer) {
+    return (
+      tips &&
+      `Tvůj první měsíc teprve vzniká. Stačí jedna akce a příště tu bude tvůj příběh.${tips}`
+    );
+  }
+  if (missed.count === 0) return null;
+  const happened =
+    missed.count === 1 ? 'konala' : missed.count <= 4 ? 'konaly' : 'konalo';
+  return `Gauč tentokrát vyhrál. V okolí se přitom ${happened} ${plural(missed.count, ['akce', 'akce', 'akcí'])} podle tvého gusta.${tips}`;
+}
+
 /**
  * The e-mail, or null when there is nothing to say: whoever went nowhere hears only of what
- * they could have been at, and with nothing near the upozornění in the app is enough.
+ * they could have been at, a newcomer of where to start, and with nothing near the upozornění
+ * in the app is enough.
  */
 export function composeRecapEmail(
-  recap: Pick<Recap, 'period' | 'numbers' | 'crew' | 'missed' | 'organizing'>,
+  recap: EmailRecap,
   frontendUrl: string,
 ): { subject: string; email: EventNotificationEmailProps } | null {
   const month = recapMonthName(recap.period);
-  const { numbers, crew, missed, organizing } = recap;
-  const wasActive = numbers.events > 0 || (organizing?.held ?? 0) > 0;
-  if (!wasActive && missed.count === 0) return null;
+  const { numbers, crew, organizing } = recap;
+  const paragraph = paragraphOf(recap);
+  if (!paragraph) return null;
   const met = crew.friends.length + crew.others;
   const details = [
     ...(numbers.events > 0
@@ -61,9 +92,6 @@ export function composeRecapEmail(
         ]
       : []),
   ];
-  const paragraph = wasActive
-    ? 'Podívej se, co o tobě měsíc prozradil a kam můžeš vyrazit dál.'
-    : `Gauč tentokrát vyhrál. Akcí podle tvého gusta se přitom v okolí konalo ${missed.count}. Vybrali jsme ti, kam vyrazit teď.`;
   return {
     subject: `Tvůj ${month} v kostce`,
     email: {

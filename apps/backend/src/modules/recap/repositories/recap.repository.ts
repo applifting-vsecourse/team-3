@@ -6,7 +6,7 @@ import {
   personNameSelect,
   type PersonNameRow,
 } from '@/modules/person/domain/person-name';
-import type { RecapEventRecord } from '@/modules/recap/domain/recap';
+import { wasHeld, type RecapEventRecord } from '@/modules/recap/domain/recap';
 import type { LatLng } from '@/shared/geo/distance';
 import { Injectable } from '@nestjs/common';
 
@@ -48,6 +48,19 @@ const recapEventSelect = {
     },
   },
 } satisfies Prisma.EventSelect;
+
+/** Whether an event took place, without loading who came. */
+const heldSelect = {
+  minParticipants: true,
+  offAppCount: true,
+  _count: { select: { participations: { where: { status: 'approved' } } } },
+} satisfies Prisma.EventSelect;
+
+const wasCountedHeld = ({
+  _count,
+  ...event
+}: Prisma.EventGetPayload<{ select: typeof heldSelect }>): boolean =>
+  wasHeld({ ...event, approvedCount: _count.participations });
 
 const toRecord = (
   {
@@ -93,18 +106,42 @@ export class RecapRepository {
   async findEvents(
     viewerId: string,
     where: Prisma.EventWhereInput,
-    take?: number,
   ): Promise<RecapEventRecord[]> {
     const events = await this.prisma.event.findMany({
       where,
       select: recapEventSelect,
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+    });
+    return events.map((event) => toRecord(event, viewerId));
+  }
+
+  /** The last `take` of them, the newest first. */
+  async findLatestEvents(
+    viewerId: string,
+    where: Prisma.EventWhereInput,
+    take: number,
+  ): Promise<RecapEventRecord[]> {
+    const events = await this.prisma.event.findMany({
+      where,
+      select: recapEventSelect,
+      orderBy: [{ startsAt: 'desc' }, { id: 'desc' }],
       take,
     });
     return events.map((event) => toRecord(event, viewerId));
   }
 
-  /** Which of `otherIds` I had already been with at an event over by `before`. */
+  /** The activities of those of the events that took place. */
+  async findActivityIds(where: Prisma.EventWhereInput): Promise<Set<string>> {
+    const events = await this.prisma.event.findMany({
+      where,
+      select: { activityId: true, ...heldSelect },
+    });
+    return new Set(
+      events.filter(wasCountedHeld).map(({ activityId }) => activityId),
+    );
+  }
+
+  /** Which of `otherIds` I had already been with at an event that took place before `before`. */
   async findAlreadyMet(
     viewerId: string,
     otherIds: string[],
@@ -113,10 +150,13 @@ export class RecapRepository {
     if (otherIds.length === 0) return new Set();
     const rows = await this.prisma.participation.findMany({
       where: sharedEventsWhere(viewerId, otherIds, before),
-      select: { userId: true },
-      distinct: ['userId'],
+      select: { userId: true, event: { select: heldSelect } },
     });
-    return new Set(rows.map(({ userId }) => userId));
+    return new Set(
+      rows
+        .filter(({ event }) => wasCountedHeld(event))
+        .map(({ userId }) => userId),
+    );
   }
 
   async findFriendIds(

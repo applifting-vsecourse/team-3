@@ -8,12 +8,25 @@ import { Button } from "@/components/ui/button"
 import { useJoinEvent } from "@/features/events/hooks/useParticipation"
 import type { RecapNext } from "@/features/recap/api/recapSchemas"
 
+type RecapJoinButtonProps = {
+  event: RecapNext
+  viewerId: string
+  /** Kept outside: the card goes away with every step and would offer „Jdu“ again. */
+  isJoined: boolean
+  onJoined: () => void
+}
+
 /**
  * „Jdu“ right on the card. An event with approval may ask for a message to the organizer, so it
  * leads to its detail instead.
  */
-export function RecapJoinButton({ event, viewerId }: { event: RecapNext; viewerId: string }) {
+export function RecapJoinButton({ event, viewerId, isJoined, onJoined }: RecapJoinButtonProps) {
   const join = useJoinEvent(event.id, viewerId)
+  const send = () => {
+    if (join.isPending) return
+    // a promise, not `mutate`'s callbacks: those are dropped once one moves on to another card
+    void join.mutateAsync(null).then(onJoined, (error: Error) => toast.error(error.message))
+  }
   if (event.approvalMode === "approval") {
     return (
       <Button
@@ -31,7 +44,7 @@ export function RecapJoinButton({ event, viewerId }: { event: RecapNext; viewerI
       </Button>
     )
   }
-  if (join.isSuccess) {
+  if (isJoined) {
     return (
       <p
         role="status"
@@ -49,8 +62,10 @@ export function RecapJoinButton({ event, viewerId }: { event: RecapNext; viewerI
     <Button
       size="lg"
       aria-label={`Jdu na akci ${event.title}`}
-      disabled={join.isPending}
-      onClick={() => join.mutate(null, { onError: (error) => toast.error(error.message) })}
+      // not `disabled`: a second tap would fall through it and turn the card
+      aria-disabled={join.isPending}
+      className="aria-disabled:opacity-50"
+      onClick={send}
     >
       {join.isPending ? <Loader2 className="animate-spin" /> : null}
       Jdu

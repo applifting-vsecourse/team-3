@@ -24,14 +24,14 @@ const answerWith = (recap: Recap) =>
     json: () => Promise.resolve(url.startsWith("recaps/") ? recap : invite),
   }))
 
-const open = async (onClose = vi.fn()) => {
+const open = async (onClose = vi.fn(), startCard?: string) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await renderWithRouter(
     <QueryClientProvider client={client}>
       <OpenRecap
         viewerId="u1"
-        viewerName="Jana"
         period="2026-11"
+        startCard={startCard}
         isPlusSold={false}
         onClose={onClose}
       />
@@ -82,6 +82,30 @@ describe("OpenRecap", () => {
     await user.click(screen.getByRole("button", { name: "Další karta" }))
     expect(await card("Kam teď?")).toBeVisible()
     expect(screen.getByRole("button", { name: "Jdu na akci Florbal v Karlíně" })).toBeVisible()
+  })
+
+  it("opens on the card from the address and stays open past the last one", async () => {
+    answerWith(aRecap())
+    const { onClose, user } = await open(vi.fn(), "share")
+
+    expect(await card("Pochlub se")).toBeVisible()
+    await user.keyboard("{ArrowRight}")
+    await user.click(screen.getByRole("button", { name: "Další karta" }))
+    expect(await card("Pochlub se")).toBeVisible()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it("remembers „Jdu“ when one comes back to the card", async () => {
+    answerWith(aRecap())
+    api.post.mockReturnValue({ json: () => Promise.resolve({ status: "approved" }) })
+    const { user } = await open(vi.fn(), "next")
+
+    await user.click(await screen.findByRole("button", { name: "Jdu na akci Florbal v Karlíně" }))
+    expect(await screen.findByText("Máš místo")).toBeVisible()
+    await user.click(screen.getByRole("button", { name: "Předchozí karta" }))
+    await user.click(screen.getByRole("button", { name: "Další karta" }))
+    expect(await screen.findByText("Máš místo")).toBeVisible()
+    expect(api.post).toHaveBeenCalledOnce()
   })
 
   it("offers Plus for a year without it", async () => {

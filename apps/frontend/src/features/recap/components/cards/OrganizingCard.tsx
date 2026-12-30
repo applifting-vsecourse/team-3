@@ -35,7 +35,7 @@ export function OrganizingCard({ organizing }: { organizing: NonNullable<Recap["
           ]}
         />
       }
-      title="Tohle vzniklo díky tobě"
+      title={held > 0 ? "Tohle vzniklo díky tobě" : "Tentokrát se to nesešlo"}
       line={
         unfilled > 0
           ? `${unfilledSentence(unfilled)} Zkus dát vědět dřív a poslat odkaz partě.`

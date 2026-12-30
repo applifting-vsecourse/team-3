@@ -50,7 +50,7 @@ import {
 
 /** „až 3 lidi“, „2–3 akce“: a card holds this many. */
 const SHOWN = 3;
-/** Enough for one's surroundings in a year; past it the count says „200“. */
+/** The latest this many near me; a busy city has more in a year, then it counts these. */
 const MISSED_SCAN = 200;
 /** The tips are picked from this many nearest in time, friends first. */
 const NEXT_SCAN = 50;
@@ -164,19 +164,15 @@ export class RecapService {
     plan: 'free' | 'plus',
     now: Date,
   ): Promise<Recap> {
-    const [booked, organized, before] = await Promise.all([
+    const [booked, organized, known] = await Promise.all([
       this.repository.findEvents(userId, attendedWhere(userId, period, now)),
       this.repository.findEvents(userId, organizedWhere(userId, period, now)),
-      this.repository.findEvents(
-        userId,
+      this.repository.findActivityIds(
         attendedWhere(userId, { from: new Date(0), to: period.from }, now),
       ),
     ]);
     // below the minimum it didn't take place, so nobody was there
     const attended = booked.filter(wasHeld);
-    const known = new Set(
-      before.filter(wasHeld).map(({ activity }) => activity.id),
-    );
     const liked = [
       ...new Set([
         ...user.interestIds,
@@ -261,7 +257,7 @@ export class RecapService {
     const { home } = user;
     if (!home) return { count: 0, events: [] };
     const events = (
-      await this.repository.findEvents(
+      await this.repository.findLatestEvents(
         userId,
         missedWhere(userId, liked, home, period, now),
         MISSED_SCAN,

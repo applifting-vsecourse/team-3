@@ -15,11 +15,11 @@ const circle = "flex aspect-square flex-col items-center justify-center rounded-
 /**
  * The logo as the recap's picture: three dots and the lime ring of the one still missing. The
  * numbers, the people and the persona all sit in the same four circles, so the cards and the
- * shared image are one drawing.
+ * shared image are one drawing. Smaller on a low screen, so the next step stays in sight.
  */
 export function RecapCircles({ dots, ring, className }: RecapCirclesProps) {
   return (
-    <div className={cn("grid w-full max-w-72 grid-cols-2 gap-2", className)}>
+    <div className={cn("grid w-full max-w-[min(18rem,36dvh)] grid-cols-2 gap-2", className)}>
       {[0, 1, 2].map((index) => (
         <div
           key={index}

@@ -35,7 +35,7 @@ export function RecapBanner({ viewerId }: { viewerId: string }) {
           {recapTitle(latest)}
         </h2>
         <p className="text-sm text-on-hero-muted">
-          Co o tobě měsíc prozradil, s kým a kam vyrazit dál.
+          Kde to žilo, s kým a kam vyrazit dál.
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

@@ -89,8 +89,29 @@ export const personaCopy = ({ persona, kind }: Pick<Recap, "persona" | "kind">):
 
 /** What a month without an event says instead: „Přitom se v okolí konalo 12 akcí podle tvého gusta.“ */
 export const missedSentence = (count: number): string => {
-  if (count === 0) return "V okolí se toho moc nedělo. Teď už je z čeho vybírat."
+  if (count === 0) return "Nevadí, stačí jedna akce a příště vyhraješ ty."
   return `Přitom se v okolí ${formOf(count, ["konala", "konaly", "konalo"])} ${counted(count, EVENTS)} podle tvého gusta.`
+}
+
+/** How many names one sentence holds. */
+const NAMES_SHOWN = 3
+
+/** „Poprvé: lezení, padel, šachy a další.“ */
+export const firstTimesSentence = (names: readonly string[]): string =>
+  `Poprvé: ${names.slice(0, NAMES_SHOWN).join(", ")}${names.length > NAMES_SHOWN ? " a další" : ""}.`
+
+/** Under „Florbal ×3“: „3 z 5 akcí.“ */
+export const topActivitySentence = (count: number, total: number): string =>
+  count === total ? "Nic jiného to tentokrát nebylo." : `${count} z ${total} akcí.`
+
+/** „Nejvíc akcí má březen.“, with a tie all of them; with too many of them none stands out. */
+export function busiestMonths(byMonth: readonly number[]): string {
+  const most = Math.max(...byMonth)
+  const names = MONTH_NAMES.filter((_, month) => byMonth[month] === most)
+  if (names.length > NAMES_SHOWN) return `Nejvíc za měsíc: ${counted(most, EVENTS)}.`
+  const last = names.at(-1)
+  const list = names.length > 1 ? `${names.slice(0, -1).join(", ")} a ${last}` : last
+  return `Nejvíc akcí ${names.length > 1 ? "mají" : "má"} ${list}.`
 }
 
 /** Plus: „O 2 akce víc než měsíc předtím.“ */

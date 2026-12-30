@@ -25,7 +25,9 @@ import { RecapStories } from "./RecapStories"
 
 export type RecapStoryProps = {
   recap: Recap
-  viewerName: string
+  /** The card to open on, and the one now open: the address keeps it. */
+  startCard?: string
+  onCardChange?: (card: RecapCardId) => void
   isPlusSold: boolean
   /** „Jdu“, from the events feature: the route puts it in, as the next two. */
   renderJoin: (event: RecapNext) => ReactNode
@@ -37,7 +39,8 @@ export type RecapStoryProps = {
 /** Měsíc v kostce: the cards of one recap put together. */
 export function RecapStory({
   recap,
-  viewerName,
+  startCard,
+  onCardChange,
   isPlusSold,
   renderJoin,
   renderPlus,
@@ -50,12 +53,7 @@ export function RecapStory({
       case "welcome":
         return <WelcomeCard />
       case "intro":
-        return (
-          <IntroCard
-            recap={recap}
-            viewerName={viewerName}
-          />
-        )
+        return <IntroCard recap={recap} />
       case "persona":
         return (
           <PersonaCard
@@ -71,6 +69,7 @@ export function RecapStory({
         return recap.topActivity ? (
           <ActivityCard
             top={recap.topActivity}
+            total={recap.numbers.events}
             firstTimes={recap.firstTimes}
           />
         ) : null
@@ -111,6 +110,8 @@ export function RecapStory({
       label={periodLabel(recap.period)}
       cards={recapCards(recap, { isPlusSold })}
       renderCard={renderCard}
+      startCard={startCard}
+      onCardChange={onCardChange}
       onClose={onClose}
     />
   )

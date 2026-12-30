@@ -38,7 +38,7 @@ export function CrewCard({ recap }: { recap: Recap }) {
       title="Tvoje parta"
       line={
         newPeople > 0
-          ? `Z toho ${counted(newPeople, PEOPLE)} úplně poprvé.`
+          ? `Poprvé s tebou: ${counted(newPeople, PEOPLE)}.`
           : "Samé známé tváře. Ty se počítají nejvíc."
       }
       actions={

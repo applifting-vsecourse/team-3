@@ -30,10 +30,10 @@ export function RecapShareCard({ recap, viewerId }: { recap: Recap; viewerId: st
             alt={recapImageAlt(recapImageText(recap))}
             width={1080}
             height={1920}
-            className="h-80 w-auto rounded-xl border border-hero-pattern"
+            className="h-[min(20rem,40dvh)] w-auto rounded-xl border border-hero-pattern"
           />
         ) : image === undefined ? (
-          <Skeleton className="aspect-9/16 h-80 rounded-xl bg-hero-pattern" />
+          <Skeleton className="aspect-9/16 h-[min(20rem,40dvh)] rounded-xl bg-hero-pattern" />
         ) : null
       }
       title="Pochlub se"

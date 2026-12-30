@@ -1,3 +1,4 @@
+import type { RecapNext } from '@/modules/recap/services/recap.service';
 import {
   composeRecapEmail,
   composeRecapInApp,
@@ -6,11 +7,14 @@ import {
 
 const recap = {
   period: '2026-11',
+  isNewcomer: false,
   numbers: { events: 5, hours: 9, activities: 2 },
   crew: { friends: [], others: 3, newPeople: 1 },
   missed: { count: 0, events: [] },
   organizing: null,
+  next: [],
 };
+const tip = {} as RecapNext;
 const nowhere = {
   ...recap,
   numbers: { events: 0, hours: null, activities: 0 },
@@ -45,8 +49,36 @@ describe('recap messages', () => {
       { ...nowhere, missed: { count: 12, events: [] } },
       'https://hobbyhub.test',
     );
-    expect(message?.email.paragraphs[0]).toContain('v okolí konalo 12.');
+    expect(message?.email.paragraphs[0]).toBe(
+      'Gauč tentokrát vyhrál. V okolí se přitom konalo 12 akcí podle tvého gusta.',
+    );
     expect(message?.email.details).toEqual([]);
     expect(composeRecapEmail(nowhere, 'https://hobbyhub.test')).toBeNull();
+  });
+
+  it('promises tips only when there are some', () => {
+    const message = composeRecapEmail(
+      { ...nowhere, missed: { count: 1, events: [] }, next: [tip] },
+      'https://hobbyhub.test',
+    );
+    expect(message?.email.paragraphs[0]).toBe(
+      'Gauč tentokrát vyhrál. V okolí se přitom konala 1 akce podle tvého gusta. Vybrali jsme ti, kam vyrazit teď.',
+    );
+  });
+
+  it('welcomes a newcomer, never with the couch, and only with somewhere to go', () => {
+    const newcomer = {
+      ...nowhere,
+      isNewcomer: true,
+      missed: { count: 12, events: [] },
+    };
+    const message = composeRecapEmail(
+      { ...newcomer, next: [tip] },
+      'https://hobbyhub.test',
+    );
+    expect(message?.email.paragraphs[0]).toContain(
+      'Tvůj první měsíc teprve vzniká.',
+    );
+    expect(composeRecapEmail(newcomer, 'https://hobbyhub.test')).toBeNull();
   });
 });

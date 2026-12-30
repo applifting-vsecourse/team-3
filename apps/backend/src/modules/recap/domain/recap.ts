@@ -1,7 +1,4 @@
-import {
-  missingToMinimum,
-  takenPlaces,
-} from '@/modules/event/domain/capacity';
+import { missingToMinimum, takenPlaces } from '@/modules/event/domain/capacity';
 import type { PersonNameRow } from '@/modules/person/domain/person-name';
 import { compareCzech } from '@/shared/text/czech-order';
 
@@ -188,14 +185,15 @@ function startOf({ startsAt }: RecapEventRecord): {
 /**
  * The persona of the period, the first of `RECAP_PERSONAS` that fits. „Most“ is over a half, so
  * one event out of two names nobody. A regular is whoever went more than once with no pattern.
+ * The couch is only for a month of nothing: whoever organized, even in vain, didn't lie on it.
  */
 export function personaOf(
   events: readonly RecapEventRecord[],
   organizing: RecapOrganizing,
 ): RecapPersona {
   if (organizing.held >= 2) return 'organizer';
-  if (events.length === 0) return 'couch';
-  if (events.length === 1) return 'starter';
+  if (events.length === 0 && organizing.organized === 0) return 'couch';
+  if (events.length <= 1) return 'starter';
   const isMost = (fits: (event: RecapEventRecord) => boolean): boolean =>
     events.filter(fits).length > events.length / 2;
   const closest = crewOf(events)[0];

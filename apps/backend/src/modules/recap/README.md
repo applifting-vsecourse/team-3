@@ -27,7 +27,7 @@ Období, které ještě běží nebo skončilo před registrací, je `404 RECAP_
 
 ## Doručení
 
-1. den v měsíci v 9:00 dostane každý upozornění a e-mail (`RecapDeliveryService`). Do 3. dne se jen dohání, co nevyšlo. Každému jednou, hlídá to odesílací log. E-mail má vlastní vypínač „Měsíc v kostce“ a nechodí tomu, kdo nikde nebyl a nic v okolí nepropásl.
+1. den v měsíci v 9:00 dostane každý upozornění a e-mail (`RecapDeliveryService`). Do 3. dne se jen dohání, co nevyšlo. Každému jednou, hlídá to odesílací log. E-mail má vlastní vypínač „Měsíc v kostce“ a nechodí tomu, kdo nikde nebyl a nic v okolí nepropásl. Nováček místo gauče dostane uvítání, a jen když je kam ho poslat.
 
 ## Zdarma a Plus
 
