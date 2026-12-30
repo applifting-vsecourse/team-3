@@ -1,9 +1,8 @@
 import { useRef, useState } from "react"
 import { useNavigate } from "@tanstack/react-router"
-import { Ban, Crown, UserMinus } from "lucide-react"
+import { Crown } from "lucide-react"
 import { toast } from "sonner"
 
-import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { Button } from "@/components/ui/button"
 import { personLabel } from "@/lib/person"
 
@@ -11,7 +10,7 @@ import type { GroupMemberEntry } from "@/features/groups/api/groupSchemas"
 import { useTransferAdmin } from "@/features/groups/hooks/useGroupMutations"
 import type { AskRemoval } from "@/features/groups/hooks/useMemberRemoval"
 
-import { MemberActionsMenu } from "./MemberActionsMenu"
+import { MemberRow } from "./MemberRow"
 import { TransferAdminDialog } from "./TransferAdminDialog"
 
 /**
@@ -19,17 +18,6 @@ import { TransferAdminDialog } from "./TransferAdminDialog"
  * group kept passes it on and may then leave — the last admin can't. Afterwards the viewer is
  * a member, so the management is no longer theirs: back to the group's page.
  */
-/**
- * „Člen skupiny · přes odkaz“ (#352): whoever came through an invite nobody approved, so the
- * admins can tell — and remove someone they didn't mean to invite.
- */
-const memberDescription = (member: GroupMemberEntry): string => {
-  const role = member.role === "admin" ? "Správce skupiny" : "Člen skupiny"
-  if (member.joinedVia === "link") return `${role} · přes odkaz s pozvánkou`
-  if (member.joinedVia === "email") return `${role} · přes pozvánku e-mailem`
-  return role
-}
-
 export function MemberList({
   groupId,
   members,
@@ -71,63 +59,25 @@ export function MemberList({
       aria-label="Členové skupiny"
       className="outline-none"
     >
-      {/* N39: no lines between the rows; desktop three equal columns (Figma D-07d) */}
-      <ul className="grid grid-cols-1 gap-x-6 lg:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-x-12 gap-y-4 pt-3 lg:grid-cols-2">
         {members.map((member) => (
-          <li
+          <MemberRow
             key={member.userId}
-            className="min-w-0 py-3"
-          >
-            <PersonRow
-              name={member.nickname}
-              fullName={member.fullName}
-              userId={member.userId}
-              description={memberDescription(member)}
-              actions={
-                member.role === "member" ? (
-                  <>
-                    <MemberActionsMenu
-                      userId={member.userId}
-                      name={personLabel(member)}
-                      actions={[
-                        {
-                          label: "Odebrat ze skupiny",
-                          icon: <UserMinus aria-hidden />,
-                          onSelect: () =>
-                            onRemove(
-                              { userId: member.userId, name: personLabel(member), kind: "remove" },
-                              listRef.current,
-                            ),
-                        },
-                        {
-                          label: "Zablokovat",
-                          icon: <Ban aria-hidden />,
-                          onSelect: () =>
-                            onRemove(
-                              {
-                                userId: member.userId,
-                                name: personLabel(member),
-                                kind: "block-member",
-                              },
-                              listRef.current,
-                            ),
-                        },
-                      ]}
-                    />
-                  </>
-                ) : undefined
-              }
-            />
-          </li>
+            member={member}
+            onRemove={(kind) =>
+              onRemove({ userId: member.userId, name: personLabel(member), kind }, listRef.current)
+            }
+          />
         ))}
       </ul>
       {candidates.length > 0 ? (
         <Button
-          variant="ghost"
-          className="h-10 self-start px-2"
+          variant="outline"
+          size="lg"
+          className="mt-6"
           onClick={() => setIsHandingOver(true)}
         >
-          <Crown />
+          <Crown aria-hidden />
           Předat správcovství…
         </Button>
       ) : null}

@@ -26,6 +26,24 @@ describe("ManagedParticipants", () => {
     expect(within(second!).getByText("Tomáš Novák")).toBeInTheDocument()
   })
 
+  it("says who of them organizes the event", async () => {
+    await renderWithRouter(
+      <ManagedParticipants
+        participants={[
+          { id: "u2", nickname: "Jana Malá", fullName: null },
+          { id: "u3", nickname: "Tomáš Novák", fullName: null },
+        ]}
+        error={undefined}
+        onRetry={vi.fn()}
+        organizerId="u2"
+      />,
+    )
+
+    const [organizer, other] = screen.getAllByRole("listitem")
+    expect(organizer).toHaveTextContent("Pořádá akci")
+    expect(other).not.toHaveTextContent("Pořádá akci")
+  })
+
   it("says in one sentence that nobody is in yet", async () => {
     await renderWithRouter(
       <ManagedParticipants

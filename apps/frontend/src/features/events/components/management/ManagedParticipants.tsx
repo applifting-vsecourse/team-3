@@ -1,7 +1,6 @@
 import { useId, useRef, useState } from "react"
 import { RefreshCw } from "lucide-react"
 
-import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -10,6 +9,7 @@ import { cn } from "@/lib/utils"
 
 import type { EventParticipant } from "@/features/events/api/eventSchemas"
 
+import { ParticipantRow } from "./ParticipantRow"
 import { RemoveParticipantDialog } from "./RemoveParticipantDialog"
 
 type ManagedParticipantsProps = {
@@ -23,6 +23,8 @@ type ManagedParticipantsProps = {
   isCancelled?: boolean
   /** Those who can't be removed: the organizer and the viewer themselves. */
   keptIds?: string[]
+  /** Whoever organizes the event and has a place too: their row says so. */
+  organizerId?: string
   /** A removal is on its way. */
   isRemoving?: boolean
   /**
@@ -44,6 +46,7 @@ export function ManagedParticipants({
   isHeadingHiddenOnPhone = false,
   isCancelled = false,
   keptIds = [],
+  organizerId,
   isRemoving = false,
   onRemove,
 }: ManagedParticipantsProps) {
@@ -111,32 +114,22 @@ export function ManagedParticipants({
             : "Až se někdo přihlásí, uvidíš ho tady."}
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="grid gap-x-12 gap-y-4 lg:grid-cols-2">
           {participants.map((participant) => (
-            <li key={participant.id}>
-              <PersonRow
-                name={participant.nickname}
-                fullName={participant.fullName}
-                userId={participant.id}
-                actions={
-                  onRemove && !keptIds.includes(participant.id) ? (
-                    <Button
-                      variant="outline"
-                      size="lg"
-                      className="h-11"
-                      disabled={isRemoving}
-                      aria-label={`Odebrat z akce: ${personLabel(participant)}`}
-                      onClick={() => {
-                        setRemoving(participant)
-                        setIsRemoveOpen(true)
-                      }}
-                    >
-                      Odebrat
-                    </Button>
-                  ) : undefined
-                }
-              />
-            </li>
+            <ParticipantRow
+              key={participant.id}
+              participant={participant}
+              isOrganizer={participant.id === organizerId}
+              isRemoving={isRemoving}
+              onRemove={
+                onRemove && !keptIds.includes(participant.id)
+                  ? () => {
+                      setRemoving(participant)
+                      setIsRemoveOpen(true)
+                    }
+                  : undefined
+              }
+            />
           ))}
         </ul>
       )}
