@@ -257,7 +257,7 @@ function LastAction({ item }: { item: AdminStats["lastAction"] }) {
     <Link
       to={ROUTES.admin}
       search={{ stav: "historie" }}
-      className="underline underline-offset-4 hover:text-primary"
+      className="underline underline-offset-4 hover:text-foreground"
     >
       Celá historie zásahů
     </Link>
@@ -272,7 +272,7 @@ function LastAction({ item }: { item: AdminStats["lastAction"] }) {
       {link ? (
         <Link
           {...link}
-          className="underline underline-offset-4 hover:text-primary"
+          className="underline underline-offset-4"
         >
           {item.target.label}
         </Link>
