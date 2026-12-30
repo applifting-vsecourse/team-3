@@ -29,7 +29,7 @@ const event = (given: Partial<RecapEventRecord> = {}): RecapEventRecord => ({
   offAppCount: 0,
   approvedCount: 4,
   activity: activity('deskovky'),
-  locality: { id: 'praha', name: 'Praha' },
+  locality: { id: 'praha', slug: 'praha', name: 'Praha' },
   lat: 50,
   lng: 14,
   people: [],
@@ -59,7 +59,7 @@ describe('what I did most', () => {
     const events = [
       event({ activity: activity('šachy') }),
       event({ activity: activity('čtení') }),
-      event({ locality: { id: 'brno', name: 'Brno' } }),
+      event({ locality: { id: 'brno', slug: 'brno', name: 'Brno' } }),
     ];
     expect(topActivity(events)).toMatchObject({
       activity: { id: 'čtení' },

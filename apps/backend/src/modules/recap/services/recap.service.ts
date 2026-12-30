@@ -89,7 +89,12 @@ export type Recap = {
     others: number;
     newPeople: number;
   };
-  topPlace: { id: string; name: string; count: number } | null;
+  topPlace: {
+    id: string;
+    slug: string;
+    name: string;
+    count: number;
+  } | null;
   /** One way as the crow flies, from my home locality; null without one. */
   travelledKm: number | null;
   missed: { count: number; events: RecapMissed[] };

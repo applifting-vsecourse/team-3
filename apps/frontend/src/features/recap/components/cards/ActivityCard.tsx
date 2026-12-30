@@ -1,0 +1,45 @@
+import { Link } from "@tanstack/react-router"
+
+import { ROUTES } from "@/app/routes"
+import { Button } from "@/components/ui/button"
+import { inSentence } from "@/lib/inSentence"
+
+import type { Recap } from "@/features/recap/api/recapSchemas"
+import { RecapCard } from "@/features/recap/components/RecapCard"
+
+/** What I did most, over its photo, and what I tried for the first time. */
+export function ActivityCard({
+  top,
+  firstTimes,
+}: {
+  top: NonNullable<Recap["topActivity"]>
+  firstTimes: Recap["firstTimes"]
+}) {
+  // more of what was new: that is where one doesn't know where to go yet
+  const more = firstTimes[0] ?? top.activity
+  return (
+    <RecapCard
+      photoSlug={top.activity.slug}
+      title={`${top.activity.name} ×${top.count}`}
+      line={
+        firstTimes.length > 0
+          ? `Poprvé: ${firstTimes.map(({ name }) => inSentence(name)).join(", ")}.`
+          : "Tohle tě tenhle čas bavilo nejvíc."
+      }
+      actions={
+        <Button
+          asChild
+          size="lg"
+          className="h-11"
+        >
+          <Link
+            to={ROUTES.events}
+            search={{ aktivita: more.slug }}
+          >
+            {`Další ${inSentence(more.name)} v okolí`}
+          </Link>
+        </Button>
+      }
+    />
+  )
+}

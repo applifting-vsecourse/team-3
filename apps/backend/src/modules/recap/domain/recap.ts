@@ -27,7 +27,7 @@ export type RecapEventRecord = {
   offAppCount: number;
   approvedCount: number;
   activity: RecapActivity;
-  locality: { id: string; name: string };
+  locality: { id: string; slug: string; name: string };
   lat: number;
   lng: number;
   /** The others with an approved place whose account still exists; never me. */
@@ -116,7 +116,12 @@ export const topActivity = (
 
 export const topLocality = (
   events: readonly RecapEventRecord[],
-): { id: string; name: string; count: number } | null => {
+): {
+  id: string;
+  slug: string;
+  name: string;
+  count: number;
+} | null => {
   const top = mostFrequent(events.map(({ locality }) => locality));
   return top && { ...top.item, count: top.count };
 };

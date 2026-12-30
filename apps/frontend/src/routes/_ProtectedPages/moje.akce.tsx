@@ -26,6 +26,7 @@ import {
   type MyEventsTabName,
 } from "@/features/events/lib/myEvents"
 import { useMyGroups } from "@/features/groups/hooks/useMyGroups"
+import { RecapBanner } from "@/features/recap/components/RecapBanner"
 
 import { attentionRows, eventsToShare } from "./-moje/attentionRows"
 import { MyPage } from "./-moje/MyPage"
@@ -108,6 +109,7 @@ function MyEventsPage() {
       }
       create={{ label: "Založit akci", to: ROUTES.newEvent }}
     >
+      {user ? <RecapBanner viewerId={user.id} /> : null}
       <Tabs
         // none selected while the chip is being picked
         value={tab ?? ""}

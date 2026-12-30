@@ -25,7 +25,7 @@ const recapEventSelect = {
   offAppCount: true,
   lat: true,
   lng: true,
-  locality: { select: { id: true, name: true } },
+  locality: { select: { id: true, slug: true, name: true } },
   activity: {
     select: {
       id: true,

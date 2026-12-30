@@ -78,6 +78,7 @@ class RecapCrewDto {
 
 class RecapPlaceDto {
   @ApiProperty() id!: string;
+  @ApiProperty({ example: 'praha-8' }) slug!: string;
   @ApiProperty({ example: 'Praha 8', description: 'Never an address' })
   name!: string;
   @ApiProperty() count!: number;

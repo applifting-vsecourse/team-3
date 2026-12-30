@@ -28,6 +28,9 @@ export const ROUTES = {
   groupInvite: "/pozvanka-do-skupiny/$code",
   // Najdi parťáka (#84): a deck of people nearby who like the same, linked from Můj profil
   partners: "/partaci",
+  // Měsíc v kostce: the months that ended; one opens over them as a story
+  recaps: "/mesic-v-kostce",
+  recap: "/mesic-v-kostce/$period",
   // the centre of upozornění on a phone (#86, Figma C-07); on desktop the bell opens a panel
   notifications: "/upozorneni",
   // the superadmin's „Správa HobbyHubu“ (PO 26. 11.): its tabs Nahlášení, Akce a lidé and Statistiky (#353)

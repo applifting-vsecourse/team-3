@@ -190,7 +190,7 @@ export const paidSentence = (product: Product, premium: PremiumStatus): string =
 const promotionsCount = (count: number): string => `${count} promování`
 
 /** Where the HobbyHub Plus dialog was opened from (Figma T-04): its first sentence follows it. */
-export type PlusDialogContext = "topping" | "promotion" | "membersOnly" | "partners"
+export type PlusDialogContext = "topping" | "promotion" | "membersOnly" | "partners" | "recap"
 
 /**
  * The dialog's first sentence by where it was opened (Figma T-04, Popis; [návrh] there): what
@@ -206,12 +206,14 @@ export const plusIntroSentence = (context: PlusDialogContext, plans: Plans): str
       return "S Plus můžeš pořádat akce jen pro členy skupiny."
     case "partners":
       return `S Plus přidáš až ${plans.friendRequestsPerDay.plus} lidí denně místo ${plans.friendRequestsPerDay.free}.`
+    case "recap":
+      return "S Plus uvidíš, jak se ti daří měsíc po měsíci, a odemkneš si Rok v kostce."
   }
 }
 
 /** One line of Plus in the dialog's card; `id` says what it is about, so its icon follows it. */
 export type PlusPoint = {
-  id: "toppings" | "promotions" | "membersOnly" | "partners" | "extras"
+  id: "toppings" | "promotions" | "membersOnly" | "partners" | "recap" | "extras"
   text: string
 }
 
@@ -227,6 +229,7 @@ export const plusDialogPoints = (plans: Plans): PlusPoint[] => [
     id: "partners",
     text: `Až ${plans.friendRequestsPerDay.plus} nových lidí denně v Najdi parťáka`,
   },
+  { id: "recap", text: "Srovnání s minulým měsícem a Rok v kostce" },
   {
     id: "extras",
     text: `Další topování za ${formatPrice(plans.prices.topping)}, promování za ${formatPrice(plans.prices.promotion)}`,
