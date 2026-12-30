@@ -90,7 +90,8 @@ function ManageGroupPage() {
     <BandButton
       asChild
       variant="outline"
-      className="max-md:size-11 max-md:px-0"
+      // a fill, so the motif's lime ring doesn't run through the label
+      className="bg-hero max-md:size-11 max-md:px-0"
     >
       <Link
         to="/skupiny/$groupId/upravit"
