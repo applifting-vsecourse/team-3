@@ -152,7 +152,7 @@ export function FilterPanel({
             {title}
           </DialogTitle>
         </div>
-        {children}
+        <div className="min-w-0">{children}</div>
         <DialogFooter>
           <Button
             variant="outline"

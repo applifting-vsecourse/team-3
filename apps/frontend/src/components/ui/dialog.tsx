@@ -143,6 +143,8 @@ function DialogContent({
         className={cn(
           "group/dialog fixed z-50 grid w-full gap-4 overflow-y-auto overscroll-contain border border-card-border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
           SHAPE_CLASS[shape],
+          // the buttons' strip carries the bottom edge itself: a sticky one stops at the padding
+          "has-data-[slot=dialog-footer]:pb-0",
           phoneClass(shape, keyboard > 0),
           className,
         )}
@@ -202,7 +204,7 @@ function DialogFooter({
       data-slot="dialog-footer"
       className={cn(
         // the main button stays in view while longer content scrolls under it
-        "sticky bottom-0 z-10 -mb-6 flex flex-wrap justify-end gap-2 bg-background pt-2 pb-6 md:group-data-[shape=panel]/dialog:-mb-10 md:group-data-[shape=panel]/dialog:justify-start md:group-data-[shape=panel]/dialog:pb-10 max-md:[&>*]:flex-[1_1_calc(50%-0.25rem)]",
+        "sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 bg-background pt-2 pb-6 md:group-data-[shape=panel]/dialog:justify-start md:group-data-[shape=panel]/dialog:pb-10 max-md:[&>*]:min-h-11 max-md:[&>*]:flex-[1_1_calc(50%-0.25rem)]",
         className,
       )}
       {...props}
