@@ -26,7 +26,7 @@ export function RecapMembers({ recap }: { recap: Recap }) {
         )}
       </div>
       <div className="absolute bottom-0 flex items-center gap-2 rounded-full bg-hero px-5 py-3 font-bold whitespace-nowrap text-on-hero motion-safe:duration-500 motion-safe:animate-in motion-safe:slide-in-from-bottom-4">
-        <Lock className="size-5 text-primary" />
+        <Lock className="size-5" />
         Jen pro členy
       </div>
     </div>
