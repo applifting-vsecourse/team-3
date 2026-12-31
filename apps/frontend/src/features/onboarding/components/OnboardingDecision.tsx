@@ -50,6 +50,7 @@ export function OnboardingDecision({
       }}
     >
       <DialogContent
+        shape="free"
         showCloseButton={false}
         overlayClassName="hh-wizard-overlay hh-wizard-overlay-raised"
         onOpenAutoFocus={(event) => {
@@ -230,6 +231,7 @@ export function OnboardingExit({
       }}
     >
       <DialogContent
+        shape="free"
         showCloseButton={false}
         overlayClassName="hh-wizard-overlay hh-wizard-overlay-raised"
         onEscapeKeyDown={(event) => {

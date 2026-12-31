@@ -50,6 +50,7 @@ export function OnboardingWizard({
     <>
       <Dialog open>
         <DialogContent
+          shape="free"
           ref={dialogContent}
           showCloseButton={false}
           overlayClassName="hh-wizard-overlay"

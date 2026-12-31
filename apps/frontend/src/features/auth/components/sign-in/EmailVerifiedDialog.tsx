@@ -93,7 +93,7 @@ export function EmailVerifiedDialog() {
         if (!isOpen) close()
       }}
     >
-      <DialogContent>
+      <DialogContent showCloseButton>
         {shownResult ? (
           <VerificationOutcome
             result={shownResult}

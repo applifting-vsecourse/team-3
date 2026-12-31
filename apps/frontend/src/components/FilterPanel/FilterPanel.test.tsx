@@ -76,8 +76,9 @@ describe("FilterPanel", () => {
     showAs(false)
     const panel = await open()
 
-    expect(panel).toHaveClass("flex", "flex-col")
-    expectButtonsUnderScrollingContent(panel)
+    expect(panel).toHaveClass("overflow-y-auto")
+    const buttons = within(panel).getByRole("button", { name: "Zobrazit 12 akcí" }).parentElement
+    expect(buttons).toHaveClass("sticky", "bottom-0")
   })
 })
 

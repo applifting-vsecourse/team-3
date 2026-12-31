@@ -59,7 +59,7 @@ export function InviteLinksDialog({
         if (!isNowOpen && !create.isPending) close()
       }}
     >
-      <DialogContent className="border-card-border">
+      <DialogContent shape="panel">
         {link ? (
           <ReadyLink
             link={link}

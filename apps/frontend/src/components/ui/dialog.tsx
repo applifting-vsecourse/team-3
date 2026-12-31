@@ -1,8 +1,11 @@
 import * as React from "react"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
+import { useComposedRefs } from "radix-ui/internal"
 
 import { Button } from "@/components/ui/button"
+import { useKeyboardInset } from "@/hooks/useKeyboardInset"
+import { usePullDown } from "@/hooks/usePullDown"
 import { cn } from "@/lib/utils"
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -57,34 +60,115 @@ function DialogOverlay({
   )
 }
 
+/**
+ * How a window looks (DESIGN.md › Windows). It is one component at every width and only its classes
+ * change, so turning a tablet neither closes it nor loses what was typed.
+ * - `panel`: content or a field. From the bottom on a phone, from the right on desktop.
+ * - `question`: a short question or a result. From the bottom on a phone, a small one in the
+ *   middle on desktop.
+ * - `required`: a question that must be answered; it covers the bottom navigation too.
+ * - `free`: not a window of this kind (the guide, a photo opened full size); in the middle.
+ */
+type DialogShape = "panel" | "question" | "required" | "free"
+
+const FROM_BOTTOM =
+  "max-md:inset-x-0 max-md:scroll-pb-24 max-md:rounded-t-2xl max-md:border-x-0 max-md:border-b-0 max-md:pt-7 max-md:data-[state=closed]:slide-out-to-bottom-8 max-md:data-[state=open]:slide-in-from-bottom-8"
+const IN_THE_MIDDLE =
+  "md:top-[50%] md:left-[50%] md:max-h-[calc(100dvh-2rem)] md:max-w-lg md:translate-x-[-50%] md:translate-y-[-50%] md:rounded-2xl md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95"
+
+const SHAPE_CLASS: Record<DialogShape, string> = {
+  panel: cn(
+    FROM_BOTTOM,
+    "md:inset-y-0 md:right-0 md:max-w-[520px] md:content-start md:gap-6 md:border-y-0 md:border-r-0 md:p-10 md:data-[state=closed]:slide-out-to-right-16 md:data-[state=open]:slide-in-from-right-16",
+  ),
+  question: cn(FROM_BOTTOM, IN_THE_MIDDLE),
+  required: cn(FROM_BOTTOM, IN_THE_MIDDLE),
+  free: "top-[50%] left-[50%] max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] rounded-2xl data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:max-w-lg",
+}
+
+/** On a phone a window ends above the bottom navigation, or above the keyboard while typing. */
+function phoneClass(shape: DialogShape, isKeyboardOpen: boolean) {
+  if (shape === "free") return undefined
+  if (isKeyboardOpen) {
+    return "max-md:bottom-(--keyboard) max-md:max-h-[calc(100dvh-var(--keyboard)-1rem)]"
+  }
+  return shape === "required"
+    ? "max-md:bottom-0 max-md:max-h-[calc(100dvh-4rem)]"
+    : "max-md:bottom-16 max-md:max-h-[calc(100dvh-8rem)]"
+}
+
 function DialogContent({
   className,
   children,
-  showCloseButton = true,
+  shape = "question",
+  // a short question has a button that means staying („Zpět“), so it needs no cross
+  showCloseButton = shape === "panel" || shape === "free",
   overlayClassName,
+  style,
+  ref,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  shape?: DialogShape
   showCloseButton?: boolean
   overlayClassName?: string
 }) {
+  const content = React.useRef<HTMLDivElement>(null)
+  const closer = React.useRef<HTMLButtonElement>(null)
+  const contentRef = useComposedRefs(ref, content)
+  const pullDown = usePullDown(
+    (distance) => {
+      if (content.current) content.current.style.translate = distance ? `0 ${distance}px` : ""
+    },
+    () => closer.current?.click(),
+  )
+  const keyboard = useKeyboardInset()
+  const hasHandle = shape === "panel" || shape === "question"
+
+  React.useEffect(() => {
+    const field = document.activeElement
+    if (keyboard && content.current?.contains(field)) field?.scrollIntoView({ block: "nearest" })
+  }, [keyboard])
+
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay className={overlayClassName} />
+      <DialogOverlay className={cn(hasHandle && "max-md:bottom-16", overlayClassName)} />
       {/* never taller than the screen: on a small phone or turned sideways the title and the
           dialog's button scroll into view instead of being out of reach (QA-A457) */}
       <DialogPrimitive.Content
+        ref={contentRef}
         data-slot="dialog-content"
+        data-shape={shape}
+        data-closable={showCloseButton}
+        style={{ ...style, "--keyboard": `${keyboard}px` } as React.CSSProperties}
         className={cn(
-          "fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto rounded-2xl border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg",
+          "group/dialog fixed z-50 grid w-full gap-4 overflow-y-auto overscroll-contain border border-card-border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+          SHAPE_CLASS[shape],
+          phoneClass(shape, keyboard > 0),
           className,
         )}
         {...props}
       >
+        {hasHandle && (
+          <>
+            <div
+              aria-hidden
+              data-slot="dialog-handle"
+              className="absolute inset-x-0 top-0 mx-auto flex h-7 w-32 touch-none justify-center pt-2.5 md:hidden"
+              {...pullDown}
+            >
+              <div className="h-1 w-10 rounded-full bg-control-border" />
+            </div>
+            <DialogPrimitive.Close
+              ref={closer}
+              hidden
+            />
+          </>
+        )}
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity before:absolute before:-inset-3 before:content-[''] hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity group-data-[shape=panel]/dialog:top-7 group-data-[shape=panel]/dialog:right-6 before:absolute before:-inset-3.5 before:content-[''] hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground md:group-data-[shape=panel]/dialog:top-11 md:group-data-[shape=panel]/dialog:right-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
             <span className="sr-only">Zavřít</span>
@@ -116,7 +200,11 @@ function DialogFooter({
   return (
     <div
       data-slot="dialog-footer"
-      className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
+      className={cn(
+        // the main button stays in view while longer content scrolls under it
+        "sticky bottom-0 z-10 -mb-6 flex flex-wrap justify-end gap-2 bg-background pt-2 pb-6 md:group-data-[shape=panel]/dialog:-mb-10 md:group-data-[shape=panel]/dialog:justify-start md:group-data-[shape=panel]/dialog:pb-10 max-md:[&>*]:flex-[1_1_calc(50%-0.25rem)]",
+        className,
+      )}
       {...props}
     >
       {children}
@@ -133,7 +221,10 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-lg leading-none font-semibold", className)}
+      className={cn(
+        "text-lg leading-tight font-semibold group-data-[closable=true]/dialog:pr-8 md:group-data-[shape=panel]/dialog:type-card-title",
+        className,
+      )}
       {...props}
     />
   )

@@ -54,7 +54,7 @@ export function TransferAdminDialog({
         onOpenChange(isNowOpen)
       }}
     >
-      <DialogContent>
+      <DialogContent shape="panel">
         <DialogHeader>
           <DialogTitle>Předat správcovství?</DialogTitle>
           <DialogDescription>

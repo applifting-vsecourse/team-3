@@ -6,9 +6,9 @@ import { useForm } from "react-hook-form"
 import { z } from "zod"
 
 import { chip, chipDefault } from "@/components/FilterChip/FilterChip"
+import { FormDialog } from "@/components/FormDialog/FormDialog"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -93,8 +93,10 @@ export function BlockUserDialog({
   })
 
   return (
-    <Dialog
-      open={isOpen}
+    <FormDialog
+      isOpen={isOpen}
+      hasUnsavedText={form.formState.isDirty}
+      isSending={block.isPending}
       onOpenChange={(isNowOpen) => {
         setIsOpen(isNowOpen)
         if (!isNowOpen) form.reset()
@@ -109,7 +111,7 @@ export function BlockUserDialog({
           {trigger.label}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
+      <DialogContent shape="panel">
         <Form {...form}>
           <form
             noValidate
@@ -245,7 +247,7 @@ export function BlockUserDialog({
           </form>
         </Form>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   )
 }
 

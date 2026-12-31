@@ -4,15 +4,10 @@ import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
+import { FormDialog } from "@/components/FormDialog/FormDialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
 import {
   Form,
   FormControl,
@@ -58,13 +53,15 @@ export function EmailInviteDialog({
   }
 
   return (
-    <Dialog
-      open={isOpen}
+    <FormDialog
+      isOpen={isOpen}
+      hasUnsavedText={form.formState.isDirty}
+      isSending={send.isPending}
       onOpenChange={(isNowOpen) => {
         if (!isNowOpen && !send.isPending) close()
       }}
     >
-      <DialogContent className="border-card-border">
+      <DialogContent shape="panel">
         <DialogTitle>Pozvánka e-mailem</DialogTitle>
         <DialogDescription>
           Pošleme odkaz s pozvánkou. Kdo ho otevře, je rovnou členem bez schvalování, i když ještě
@@ -132,6 +129,6 @@ export function EmailInviteDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   )
 }

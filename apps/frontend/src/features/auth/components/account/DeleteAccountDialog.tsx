@@ -7,10 +7,10 @@ import { z } from "zod"
 
 import { ROUTES } from "@/app/routes"
 import { DESTRUCTIVE_TRIGGER_CLASS } from "@/components/DestructiveSection/DestructiveSection"
+import { FormDialog } from "@/components/FormDialog/FormDialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -89,8 +89,10 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
   })
 
   return (
-    <Dialog
-      open={isOpen}
+    <FormDialog
+      isOpen={isOpen}
+      hasUnsavedText={false}
+      isSending={remove.isPending}
       onOpenChange={(isNowOpen) => {
         setIsOpen(isNowOpen)
         if (!isNowOpen) {
@@ -109,7 +111,7 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
           Smazat účet
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent shape="panel">
         <Form {...form}>
           <form
             noValidate
@@ -234,6 +236,6 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
           </form>
         </Form>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   )
 }

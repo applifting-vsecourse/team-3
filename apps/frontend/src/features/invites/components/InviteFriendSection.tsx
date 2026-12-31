@@ -159,7 +159,7 @@ function RegenerateDialog({
         }
       }}
     >
-      <DialogContent className="border-card-border">
+      <DialogContent>
         <DialogTitle>Vytvořit nový odkaz?</DialogTitle>
         <DialogDescription>
           Starý odkaz hned přestane platit. Kdo ho ještě nepoužil, potřebuje od tebe ten nový.

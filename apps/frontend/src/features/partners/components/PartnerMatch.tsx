@@ -40,6 +40,7 @@ export function PartnerMatch({
       }}
     >
       <DialogContent
+        shape="free"
         showCloseButton={false}
         overlayClassName="hh-deck-overlay"
         onCloseAutoFocus={(event) => {

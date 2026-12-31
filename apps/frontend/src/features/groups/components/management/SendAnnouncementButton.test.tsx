@@ -13,6 +13,10 @@ const { api, toast } = vi.hoisted(() => ({
   api: { get: vi.fn(), post: vi.fn() },
   toast: { success: vi.fn(), error: vi.fn() },
 }))
+// leaving the page with unsaved text is FormDialog's own test; here there is no router
+vi.mock("@/hooks/useConfirmLeave", () => ({
+  useConfirmLeave: () => ({ isAsking: false, stay: vi.fn(), leave: vi.fn() }),
+}))
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),
   api,

@@ -47,7 +47,7 @@ export function AgeConfirmationDialog() {
   return (
     <Dialog open={isAsking}>
       <DialogContent
-        showCloseButton={false}
+        shape="required"
         onEscapeKeyDown={(event) => event.preventDefault()}
         onPointerDownOutside={(event) => event.preventDefault()}
       >
