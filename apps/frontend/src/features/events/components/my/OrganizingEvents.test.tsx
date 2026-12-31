@@ -120,10 +120,6 @@ describe("OrganizingEvents", () => {
 
     await renderWithQuery(<OrganizingEvents viewerId="u1" />)
 
-    expect(
-      await screen.findByText(
-        "Zatím nepořádáš žádnou akci. Stačí název, místo a čas – parta se sejde.",
-      ),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Zatím nepořádáš žádnou akci")).toBeInTheDocument()
   })
 })

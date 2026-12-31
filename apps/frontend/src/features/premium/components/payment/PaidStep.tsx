@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { DialogClose, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 import type { PremiumStatus, Product } from "@/features/premium/api/premiumSchemas"
-import { paidSentence } from "@/features/premium/lib/premiumCopy"
+import { paidSentence, TEST_PAYMENT_DONE } from "@/features/premium/lib/premiumCopy"
 
 type PaidStepProps = {
   product: Product
@@ -46,7 +46,9 @@ export function PaidStep({ product, premium, continueLabel, onContinue }: PaidSt
           {paidSentence(product, premium)}
         </DialogDescription>
       </div>
-      <p className="text-sm text-muted-foreground">Potvrzení ti pošleme e-mailem.</p>
+      <p className="text-sm text-muted-foreground">
+        {TEST_PAYMENT_DONE} Potvrzení ti pošleme e-mailem.
+      </p>
       <div className="flex flex-col gap-2">
         {continueLabel && onContinue ? (
           <Button

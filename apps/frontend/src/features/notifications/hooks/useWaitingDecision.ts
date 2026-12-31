@@ -46,7 +46,7 @@ const send = async (decision: WaitingDecision, answer: Answer): Promise<void> =>
 }
 
 /**
- * „Schválit“ / „Přijmout“ and „Zamítnout“ / „Odmítnout“ right in a „Čeká na tebe“ row (N13, #596, Figma C-07):
+ * „Schválit“ / „Přijmout“ and „Zamítnout“ right in a „Čeká na tebe“ row (N13, #596, Figma C-07):
  * the same requests as on the event's or group's management and in Parťáci. The upozornění is
  * then read; the row leaves „Čeká na tebe“ and the bell's number goes down. Also after a refusal
  * (decided meanwhile elsewhere) everything is asked again, so the row shows what is true now.

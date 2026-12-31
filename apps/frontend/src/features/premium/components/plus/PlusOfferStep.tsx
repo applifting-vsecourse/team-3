@@ -11,6 +11,7 @@ import {
   plusDialogPoints,
   plusMonthSentence,
   plusYearSavingLabel,
+  TEST_PAYMENT,
   type PlusPoint,
   type PlusProduct,
 } from "@/features/premium/lib/premiumCopy"
@@ -109,7 +110,7 @@ export function PlusOfferStep({
           {plusValidUntil ? "Prodloužit Plus" : "Pořídit Plus"}
         </Button>
         <p className="text-sm text-on-hero-muted">
-          {plusMonthSentence(plusValidUntil, product)}. Zaplatíš tady v okně.
+          {plusMonthSentence(plusValidUntil, product)}. {TEST_PAYMENT}
         </p>
       </section>
       <Link

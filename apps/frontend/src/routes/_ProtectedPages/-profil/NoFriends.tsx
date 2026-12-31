@@ -1,7 +1,6 @@
 import { type ReactNode } from "react"
 
-/** The page's empty friends (#474): the way on is under it, Najdi parťáka and the invite. */
-const NO_FRIENDS_YET = "Zatím tu nikoho nemáš. Najdi parťáky z okolí, nebo pozvi kamaráda."
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 
 const INVITE_WARNING =
   "Kdo se přes odkaz zaregistruje, pošle ti žádost o přátelství. Přijmi jen ty, které znáš – přátelé vidí, na které akce jdeš."
@@ -13,14 +12,18 @@ const INVITE_WARNING =
  */
 export function NoFriends({ actions }: { actions?: ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-3">
-      <p className="text-body">{NO_FRIENDS_YET}</p>
-      {actions ? (
-        <>
-          <div className="flex flex-wrap gap-3">{actions}</div>
-          <p className="text-caption text-muted-foreground">{INVITE_WARNING}</p>
-        </>
-      ) : null}
-    </div>
+    <EmptyState
+      title="Zatím tu nikoho nemáš"
+      action={
+        actions ? (
+          <>
+            <div className="flex flex-wrap justify-center gap-3">{actions}</div>
+            <p className="max-w-120 text-caption text-muted-foreground">{INVITE_WARNING}</p>
+          </>
+        ) : null
+      }
+    >
+      Najdi parťáky z okolí, nebo pozvi kamaráda.
+    </EmptyState>
   )
 }

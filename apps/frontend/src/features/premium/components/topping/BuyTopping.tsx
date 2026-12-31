@@ -8,6 +8,7 @@ import type { Product, ToppingState } from "@/features/premium/api/premiumSchema
 import {
   formatPrice,
   refillSentence,
+  TEST_PAYMENT,
   TOPPING_WHERE,
   toppingDaysLabel,
 } from "@/features/premium/lib/premiumCopy"
@@ -56,6 +57,7 @@ export function BuyTopping({
         >
           Koupit 1 topování{prices ? ` · ${formatPrice(prices.topping)}` : ""}
         </Button>
+        <p className="text-sm text-muted-foreground">{TEST_PAYMENT}</p>
         <Button
           variant="link"
           className="h-10 self-start p-0 underline"

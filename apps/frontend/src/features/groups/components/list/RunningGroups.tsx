@@ -1,11 +1,11 @@
 import { Info } from "lucide-react"
 
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
 import type { MyGroupsQuery } from "@/features/groups/hooks/useMyGroups"
 import { membershipRequestsSummary } from "@/features/groups/lib/myGroups"
 
-import { MyGroupsEmpty } from "./MyGroupsEmpty"
 import { MyGroupsError } from "./MyGroupsError"
 import { MyGroupsLoading } from "./MyGroupsLoading"
 import { MyGroupsSection } from "./MyGroupsSection"
@@ -24,9 +24,9 @@ export function RunningGroups({ groups: { sections, error, retry } }: { groups: 
     <div className="flex flex-col gap-6">
       {sections.running.length === 0 ? (
         // Hlas aplikace; „Založit skupinu“ is right there, in the band or floating
-        <MyGroupsEmpty>
-          <p>Zatím nespravuješ žádnou skupinu. Založ ji a parta se bude potkávat pravidelně.</p>
-        </MyGroupsEmpty>
+        <EmptyState title="Zatím nespravuješ žádnou skupinu">
+          Založ ji a parta se bude potkávat pravidelně.
+        </EmptyState>
       ) : null}
       {summary ? (
         <Alert

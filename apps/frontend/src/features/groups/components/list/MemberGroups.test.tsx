@@ -97,11 +97,7 @@ describe("MemberGroups – Moje › Skupiny › Jsem členem (Figma C-04, #304)"
     respond([])
     await renderMember()
 
-    expect(
-      await screen.findByText(
-        "Zatím nejsi v žádné skupině. Najdi partu, se kterou se budete potkávat pravidelně.",
-      ),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Zatím nejsi v žádné skupině")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Projít všechny skupiny" })).toHaveAttribute(
       "href",
       "/skupiny",
@@ -113,9 +109,7 @@ describe("MemberGroups – Moje › Skupiny › Jsem členem (Figma C-04, #304)"
     await renderMember()
 
     expect(
-      await screen.findByText(
-        "Jako člen tu nemáš žádnou skupinu. Ty, které spravuješ (1), najdeš ve Spravuju.",
-      ),
+      await screen.findByText("Ty, které spravuješ (1), najdeš ve Spravuju."),
     ).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Spravuju" })).toHaveAttribute(
       "href",

@@ -5,7 +5,7 @@ import { Download, Loader2, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
-import { chip, chipDefault, FilterChip } from "@/components/FilterChip/FilterChip"
+import { chip, chipDefault, chipOn, FilterChip } from "@/components/FilterChip/FilterChip"
 import { SearchField } from "@/components/SearchField/SearchField"
 import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -115,11 +115,7 @@ export function ModerationHistory({ viewerId, search }: ModerationHistoryProps) 
               key={item.value}
               value={item.value}
               variant="outline"
-              className={cn(
-                chip,
-                chipDefault,
-                "data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background",
-              )}
+              className={cn(chip, chipDefault, chipOn)}
             >
               {item.label}
             </ToggleGroupItem>
