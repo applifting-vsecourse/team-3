@@ -31,9 +31,9 @@ export function ParticipantRow({
         endAction={
           onRemove ? (
             <Button
-              variant="outline"
+              variant="ghost"
               size="lg"
-              className="px-4"
+              className="px-3 text-destructive hover:text-destructive"
               disabled={isRemoving}
               aria-label={`Odebrat z akce: ${personLabel(participant)}`}
               onClick={onRemove}

@@ -112,9 +112,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
   it("says clearly that nothing is paid, with the test cards; the card fields keep no autocomplete", async () => {
     await renderPage()
 
-    expect(
-      await screen.findByText("Toto je simulovaná platba, nic se neplatí."),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Testovací platba, peníze se nestrhnou.")).toBeInTheDocument()
     expect(screen.getByText(/Karta 4000 0000 0000 0002 ukáže zamítnutou platbu/)).toBeVisible()
     for (const label of ["Číslo karty *", "Platnost *", "CVC *"]) {
       expect(screen.getByLabelText(label)).toHaveAttribute("autocomplete", "off")

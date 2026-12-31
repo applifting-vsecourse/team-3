@@ -24,13 +24,13 @@ export type ParticipationBadge = { kind: "going"; missing?: number } | { kind: "
 export type WaitlistBadge = { kind: "waitlisted" }
 
 /**
- * A state in Správa HobbyHubu (#353, Figma Badge/Stav › Obrys, Tmavý, Tichý): „Zveřejněná“,
+ * A state in Správa HobbyHubu (#353, Figma Badge/Stav): „Zveřejněná“,
  * „Deaktivovaná“, „Zablokováno“, „Správce HobbyHubu“ — the same pill, its words from the caller.
  */
 export type ModerationBadge = {
   kind: "moderation"
   label: string
-  tone: "outline" | "dark" | "quiet"
+  tone: "light" | "dark" | "quiet"
 }
 
 export type BadgeStatus = CapacityStatus | ParticipationBadge | WaitlistBadge | ModerationBadge
@@ -54,7 +54,7 @@ const STYLES: Record<Exclude<BadgeStatus["kind"], "moderation">, string> = {
 }
 
 const MODERATION_TONES: Record<ModerationBadge["tone"], string> = {
-  outline: "border-tile-border bg-secondary text-secondary-foreground",
+  light: "border-tile-border bg-secondary text-secondary-foreground",
   dark: "border-hero bg-hero text-on-hero",
   quiet: "border-control-border bg-badge-neutral text-badge-neutral-foreground",
 }

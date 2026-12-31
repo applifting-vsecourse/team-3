@@ -26,7 +26,7 @@ import {
   TEST_CARD_DECLINED,
   type CardFormValues,
 } from "@/features/premium/lib/card"
-import { formatPrice } from "@/features/premium/lib/premiumCopy"
+import { formatPrice, TEST_PAYMENT } from "@/features/premium/lib/premiumCopy"
 
 /** Where a refusal of the API belongs: at its field, or above the form (a declined card). */
 const FIELD_OF: Record<string, keyof CardFormValues> = {
@@ -89,7 +89,7 @@ export function PaymentForm({ amount, isPending, onPay, now }: PaymentFormProps)
       >
         <Alert variant="info">
           <Info aria-hidden />
-          <AlertTitle>Toto je simulovaná platba, nic se neplatí.</AlertTitle>
+          <AlertTitle>{TEST_PAYMENT}</AlertTitle>
           <AlertDescription>
             <p>
               Zadej testovací kartu <span className="font-semibold">{TEST_CARD}</span>, platnost

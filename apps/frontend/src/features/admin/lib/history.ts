@@ -66,7 +66,7 @@ export const historyStatus = (
 ): { label: string; tone: BadgeTone } =>
   item.revertedAt
     ? { label: `Vráceno ${historyTimeLabel(item.revertedAt)}`, tone: "quiet" }
-    : { label: "Platí", tone: "outline" }
+    : { label: "Platí", tone: "light" }
 
 /** „2 nahlášení“, „–“ without any (the desktop column). */
 export const reportCountCell = (count: number): string => (count > 0 ? String(count) : "–")
