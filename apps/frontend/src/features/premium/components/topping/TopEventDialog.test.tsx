@@ -351,7 +351,7 @@ describe("TopEventDialog: the offer for an event missing people", () => {
   it("how many are missing, what promoting costs and does; its button opens „Promovat“", async () => {
     await renderDialog({ missingToMin: 1 })
 
-    const offer = screen.getByRole("region", { name: "Chybí 1 člověk do minima" })
+    const offer = screen.getByRole("region", { name: "Chybí ti 1 člověk do minima" })
     expect(
       await within(offer).findByText(
         "Promování za 99 Kč ji ukáže lidem do 25 km, které baví běh. Sdílet odkaz je zdarma.",

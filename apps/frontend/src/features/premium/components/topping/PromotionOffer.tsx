@@ -40,19 +40,41 @@ export function PromotionOffer({
       data-slot="promotion-offer"
       className="flex flex-col gap-4 rounded-2xl border border-plus-line on-plus p-4"
     >
-      <p className="flex items-center gap-2 text-caption font-semibold">
-        <Sparkles
-          aria-hidden
-          className="size-4.5 shrink-0"
-        />
-        Promování
-      </p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="flex items-center gap-2 text-caption font-semibold">
+          <Sparkles
+            aria-hidden
+            className="size-4.5 shrink-0"
+          />
+          Promování
+        </p>
+        {/* two of the logo's circles beside the label: a faint dot and the lime ring */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 44 20"
+          className="pointer-events-none h-5 w-11 shrink-0"
+        >
+          <circle
+            cx="10"
+            cy="10"
+            r="10"
+            className="fill-on-hero opacity-12"
+          />
+          <circle
+            cx="34"
+            cy="10"
+            r="8.5"
+            strokeWidth="3"
+            className="fill-none stroke-primary"
+          />
+        </svg>
+      </div>
       <div className="flex flex-col gap-1.5">
         <h2
           id={titleId}
           className="type-feature"
         >
-          {`Chybí ${peopleLabel(missingToMin)} do minima`}
+          {`Chybí ti ${peopleLabel(missingToMin)} do minima`}
         </h2>
         <p className="text-sm text-on-hero-muted">
           {isReady

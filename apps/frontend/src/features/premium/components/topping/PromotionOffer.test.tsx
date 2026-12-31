@@ -69,7 +69,7 @@ describe("PromotionOffer: what promoting costs me", () => {
   it("is a card on the paid surface, named by how many are missing", async () => {
     renderOffer(() => Promise.resolve(statusWith(0)))
 
-    const offer = screen.getByRole("region", { name: "Chybí 2 lidi do minima" })
+    const offer = screen.getByRole("region", { name: "Chybí ti 2 lidi do minima" })
     expect(offer).toHaveClass("on-plus")
     expect(within(offer).getByText("Promování")).toBeInTheDocument()
     expect(within(offer).getByRole("button", { name: "Promovat akci" })).toBeInTheDocument()

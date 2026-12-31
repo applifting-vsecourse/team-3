@@ -13,7 +13,7 @@ import { PlacementRow } from "./PlacementRow"
  * „Topované a promované akce“, the organizer's own overview: first what is over on an event
  * still short of people, with „Zviditelnit akci“, then what runs and until when with how many
  * people joined meanwhile, then what is over, folded. It stands on its own — it asks for its
- * data itself and needs only who looks — so the profile's tab places it as it is. Only for who
+ * data itself and needs only who looks — so the page of Plus places it as it is. Only for who
  * organizes an event; nothing while it loads, as only the answer says whether the
  * section is there at all.
  */
