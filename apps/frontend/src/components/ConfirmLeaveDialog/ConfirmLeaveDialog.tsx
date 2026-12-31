@@ -1,3 +1,5 @@
+import type { RefObject } from "react"
+
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -13,6 +15,8 @@ type ConfirmLeaveDialogProps = {
   guard: ConfirmLeave
   /** What is lost, e.g. „Neuložená hodnocení se ztratí.“ */
   description: string
+  /** Gets the focus after „Zůstat“, where the browser would have lost it. */
+  returnFocusRef?: RefObject<HTMLElement | null>
 }
 
 /**
@@ -20,7 +24,11 @@ type ConfirmLeaveDialogProps = {
  * a stray tap keeps the changes; Esc, the cross and the overlay stay too. „Odejít“ throws the
  * changes away, so it is the destructive button (DESIGN.md › Colour), as in „Zrušit akci?“.
  */
-export function ConfirmLeaveDialog({ guard, description }: ConfirmLeaveDialogProps) {
+export function ConfirmLeaveDialog({
+  guard,
+  description,
+  returnFocusRef,
+}: ConfirmLeaveDialogProps) {
   return (
     <Dialog
       open={guard.isAsking}
@@ -28,7 +36,14 @@ export function ConfirmLeaveDialog({ guard, description }: ConfirmLeaveDialogPro
         if (!isOpen) guard.stay()
       }}
     >
-      <DialogContent>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          const field = returnFocusRef?.current
+          if (!field?.isConnected) return
+          event.preventDefault()
+          field.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>Odejít bez uložení?</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

@@ -6,6 +6,7 @@ import { useComposedRefs } from "radix-ui/internal"
 import { Button } from "@/components/ui/button"
 import { useKeyboardInset } from "@/hooks/useKeyboardInset"
 import { usePullDown } from "@/hooks/usePullDown"
+import { markWindowOpen } from "@/lib/openWindows"
 import { cn } from "@/lib/utils"
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
@@ -86,6 +87,12 @@ const SHAPE_CLASS: Record<DialogShape, string> = {
   free: "top-[50%] left-[50%] max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] rounded-2xl data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:max-w-lg",
 }
 
+/** In the page only while the window is open, unlike `DialogContent` itself. */
+function OpenWindowMark() {
+  React.useEffect(() => markWindowOpen(), [])
+  return null
+}
+
 /** On a phone a window ends above the bottom navigation, or above the keyboard while typing. */
 function phoneClass(shape: DialogShape, isKeyboardOpen: boolean) {
   if (shape === "free") return undefined
@@ -150,6 +157,7 @@ function DialogContent({
         )}
         {...props}
       >
+        <OpenWindowMark />
         {hasHandle && (
           <>
             <div

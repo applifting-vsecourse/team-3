@@ -8,7 +8,7 @@ import { BandActivity } from "@/components/PageBand/BandActivity"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { SubBar } from "@/components/PageBand/SubBar"
 import { PersonRow } from "@/components/PersonRow/PersonRow"
-import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
+import { useIsDesktopLayout } from "@/hooks/useIsDesktopLayout"
 import { photoOf } from "@/lib/image"
 import { PAGE } from "@/lib/pageLayout"
 
@@ -66,7 +66,7 @@ export function GroupProfile({
   announcements,
   report,
 }: GroupProfileProps) {
-  const isDesktop = useMediaQuery(DESKTOP_QUERY)
+  const isDesktop = useIsDesktopLayout()
   // blocked (#63): no events for them, and the page says why in their place
   const isBlocked = group.status === "active" && group.viewerMembership?.status === "blocked"
   const eventsOrNotice = isBlocked ? <BlockedGroupNotice /> : events

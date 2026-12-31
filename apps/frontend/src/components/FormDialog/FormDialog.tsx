@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react"
 import { ConfirmLeaveDialog } from "@/components/ConfirmLeaveDialog/ConfirmLeaveDialog"
 import { Dialog } from "@/components/ui/dialog"
 import { useConfirmLeave } from "@/hooks/useConfirmLeave"
+import { useLastField } from "@/hooks/useLastField"
 
 type FormDialogProps = {
   isOpen: boolean
@@ -31,6 +32,8 @@ export function FormDialog({
   const isGuarded = isOpen && hasUnsavedText && !isSending
   // a tap on the bottom navigation both closes the window and leaves the page: one question for both
   const page = useConfirmLeave(isGuarded)
+  const isAsking = isGuarded && (isClosing || page.isAsking)
+  const lastFieldRef = useLastField(isOpen && !isAsking)
 
   return (
     <>
@@ -47,18 +50,21 @@ export function FormDialog({
       </Dialog>
       <ConfirmLeaveDialog
         guard={{
-          isAsking: isGuarded && (isClosing || page.isAsking),
+          isAsking,
           stay: () => {
             setIsClosing(false)
             page.stay()
           },
           leave: () => {
             setIsClosing(false)
+            // the window goes too, and gives the focus back to what opened it
+            lastFieldRef.current = null
             onOpenChange(false)
             page.leave()
           },
         }}
         description="Co máš rozepsané, se ztratí."
+        returnFocusRef={lastFieldRef}
       />
     </>
   )

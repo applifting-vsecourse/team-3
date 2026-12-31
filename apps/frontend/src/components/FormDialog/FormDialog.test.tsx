@@ -21,6 +21,7 @@ const renderForm = async ({ hasUnsavedText = false, isSending = false } = {}) =>
         aria-describedby={undefined}
       >
         <DialogTitle>Napsat účastníkům</DialogTitle>
+        <input aria-label="Předmět" />
       </DialogContent>
     </FormDialog>,
   )
@@ -47,6 +48,18 @@ describe("FormDialog", () => {
 
     expect(question()).toBeNull()
     expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it("„Zůstat“ puts the focus back into the field, though a tap beside the window took it away", async () => {
+    await renderForm({ hasUnsavedText: true })
+    const field = screen.getByLabelText("Předmět")
+    act(() => field.focus())
+    act(() => field.blur())
+
+    await userEvent.keyboard("{Escape}")
+    await userEvent.click(screen.getByRole("button", { name: "Zůstat" }))
+
+    await waitFor(() => expect(field).toHaveFocus())
   })
 
   it("closes after „Odejít“", async () => {
