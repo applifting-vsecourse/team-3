@@ -15,6 +15,7 @@ export function RecapBackdrop({ activity }: { activity: RecapActivity }) {
       <RecapPhoto
         activity={activity}
         sizes="(min-width: 48rem) 720px, 110vh"
+        className="motion-safe:duration-500 motion-safe:animate-in motion-safe:fade-in"
         isOnHero
       />
       <div className="absolute inset-x-0 top-0 h-40 bg-linear-to-b from-hero/90 via-hero/80 via-50% to-transparent" />

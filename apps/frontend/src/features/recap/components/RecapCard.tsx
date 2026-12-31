@@ -9,6 +9,7 @@ type RecapCardProps = {
   title: ReactNode
   /** The cover's title is bigger than the others. */
   isCover?: boolean
+  isCompactOnShortScreens?: boolean
   /** One sentence under it. */
   line?: ReactNode
   /** The card's picture: it takes all the room the text leaves. */
@@ -31,6 +32,7 @@ export function RecapCard({
   kicker,
   title,
   isCover = false,
+  isCompactOnShortScreens = false,
   line,
   visual,
   children,
@@ -39,7 +41,13 @@ export function RecapCard({
 }: RecapCardProps) {
   return (
     <div className="pointer-events-none relative z-10 flex flex-1 flex-col motion-safe:duration-300 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-4 low-wide:flex-row [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
-      <div className="flex flex-1 flex-col items-center justify-center px-5 pt-4 pb-6 low-wide:w-1/2 low-wide:flex-none">
+      <div
+        className={cn(
+          "flex flex-1 flex-col items-center justify-center px-5 pt-4 pb-6 low-wide:w-1/2 low-wide:flex-none",
+          isCompactOnShortScreens &&
+            "[@media(orientation:portrait)_and_(max-height:42rem)]:pt-1 [@media(orientation:portrait)_and_(max-height:42rem)]:pb-3",
+        )}
+      >
         {visual}
       </div>
       {isOnPhoto ? (
@@ -52,9 +60,17 @@ export function RecapCard({
         className={cn(
           "flex flex-col gap-5 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] low-wide:w-1/2 low-wide:justify-center low-wide:pt-4",
           isOnPhoto && "bg-hero",
+          isCompactOnShortScreens &&
+            "[@media(orientation:portrait)_and_(max-height:42rem)]:gap-2 [@media(orientation:portrait)_and_(max-height:42rem)]:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
         )}
       >
-        <div className="flex flex-col gap-3">
+        <div
+          className={cn(
+            "flex flex-col gap-3",
+            isCompactOnShortScreens &&
+              "[@media(orientation:portrait)_and_(max-height:42rem)]:gap-1",
+          )}
+        >
           {kicker ? <p className="type-card-heading">{kicker}</p> : null}
           <h2 className={cn("text-balance", isCover ? "type-story-cover" : "type-story-title")}>
             {title}

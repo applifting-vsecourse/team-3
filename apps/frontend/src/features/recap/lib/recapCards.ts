@@ -16,13 +16,16 @@ export type RecapCardId =
   | "next"
   | "share"
   | "buddy"
+  | "topping"
+  | "promotion"
+  | "membersOnly"
   | "plus"
 
-/** Which of Plus's sides the last card and its dialog lead with. */
+/** Which benefit the Plus dialog leads with. */
 export type RecapPlusOffer = { context: "topping" | "partners" }
 
 /**
- * Plus is offered on the last card, on Free only, and locks nothing: the whole recap is free.
+ * Plus is offered before sharing, on Free only, and locks nothing: the whole recap is free.
  * An organizer hears about topping first, everyone else about Najdi parťáka.
  */
 export function recapPlusOffer(recap: Recap): RecapPlusOffer | null {
@@ -45,6 +48,7 @@ export function recapCards(
   { isPlusSold }: { isPlusSold: boolean },
 ): readonly RecapCardId[] {
   if (recap.isNewcomer) return ["welcome", "next"]
+  const shouldShowBenefits = isPlusSold && recapPlusOffer(recap) !== null
   const didGo = recap.numbers.events > 0
   const cards: (RecapCardId | false)[] = [
     "intro",
@@ -57,10 +61,12 @@ export function recapCards(
     recap.missed.events.length > 0 && "missed",
     recap.organizing !== null && "organizing",
     "next",
-    "share",
-    // after the story: who to go with next, for everyone; then, on Free, what Plus adds
     "buddy",
-    isPlusSold && recapPlusOffer(recap) !== null && "plus",
+    shouldShowBenefits && "topping",
+    shouldShowBenefits && "promotion",
+    shouldShowBenefits && "membersOnly",
+    shouldShowBenefits && "plus",
+    "share",
   ]
   return cards.filter((card): card is RecapCardId => card !== false)
 }

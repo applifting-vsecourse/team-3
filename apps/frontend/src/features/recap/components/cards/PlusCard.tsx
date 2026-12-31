@@ -1,21 +1,22 @@
 import type { ReactNode } from "react"
 import { UserPlus } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 import type { Recap } from "@/features/recap/api/recapSchemas"
 import { RecapCard } from "@/features/recap/components/RecapCard"
 import { RecapCluster } from "@/features/recap/components/RecapCluster"
 import { RecapPhoto } from "@/features/recap/components/RecapPhoto"
-import { plusCardLine, type RecapPlusLimits } from "@/features/recap/lib/recapCopy"
+import { peopleMetLine, plusCardLine, type RecapPlusLimits } from "@/features/recap/lib/recapCopy"
 
-// on a low phone the ring is too small for three lines: only the number is drawn there, the
+// on short screens the ring is too small for three lines: only the number is drawn there, the
 // words stay for a screen reader (and in the sentence under the title)
 const PLUS_RING_LABEL =
-  "text-[length:max(0.625rem,12cqmin)] leading-tight font-semibold [@media(orientation:portrait)_and_(max-height:42rem)]:sr-only"
+  "text-[length:max(0.625rem,12cqmin)] leading-tight font-semibold [@container_(max-width:5rem)]:sr-only [@media(orientation:portrait)_and_(max-height:42rem)]:sr-only"
 
 /**
- * The last card, on Free only: what Plus adds. The circles hold the photos of what I did
+ * The offer before sharing, on Free only: what Plus adds. The circles hold the photos of what I did
  * myself and the lime ring Plus's daily limit in Najdi parťáka, the plans' own number — never
  * a count of people, the app has no true one („až 50 denně“, on a low phone the number alone;
  * whose and where, the sentence says). Until the plans are read the ring has an icon.
@@ -25,15 +26,17 @@ export function PlusCard({
   recap,
   limits,
   action,
+  onNext,
 }: {
   recap: Recap
   /** From the plans; undefined until they are read. */
   limits: RecapPlusLimits | undefined
   action: ReactNode
+  onNext: () => void
 }) {
-  const { organizing } = recap
   return (
     <RecapCard
+      isCompactOnShortScreens
       visual={
         <RecapCluster
           dots={recap.activities.map(({ activity }) => (
@@ -72,16 +75,25 @@ export function PlusCard({
           ringClassName="border-8 border-hero bg-primary text-primary-foreground"
           // this card has the most under the picture: on a low phone the button, the price and
           // its note stay in sight
-          className="[@media(orientation:portrait)_and_(max-height:42rem)]:max-w-[32dvh]"
+          className="max-w-[clamp(7rem,calc(100dvh-30.5rem),22rem)] md:max-w-[clamp(7rem,calc(100dvh-36rem),14rem)] [@media(orientation:portrait)_and_(max-height:42rem)]:max-w-[20dvh]"
         />
       }
-      title="Co navíc s Plus"
-      line={plusCardLine(
-        limits,
-        // only the events topping could have helped: the public ones
-        organizing ? { unfilled: organizing.toppable } : null,
-      )}
-      actions={action}
+      kicker="Co navíc s Plus · 4 ze 4"
+      title="Koho oslovíš příště?"
+      line={[peopleMetLine(recap), plusCardLine(limits)].filter(Boolean).join(" ")}
+      actions={
+        <div className="flex flex-col items-start gap-1">
+          {action}
+          <Button
+            variant="ghost"
+            size="lg"
+            className="min-h-11"
+            onClick={onNext}
+          >
+            Pokračovat ke sdílení
+          </Button>
+        </div>
+      }
     />
   )
 }

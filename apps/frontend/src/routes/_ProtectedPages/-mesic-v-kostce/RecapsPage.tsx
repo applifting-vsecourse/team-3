@@ -17,17 +17,17 @@ export function RecapsPage({ viewerId, story }: { viewerId: string; story?: Reac
   const periods = useQuery(recapPeriodsQueryOptions(viewerId))
   return (
     <>
-      <Seo title="Měsíc v kostce" />
+      <Seo title="Měsíc a rok v kostce" />
       <PageBand
-        title="Měsíc v kostce"
-        description="Každý měsíc jeden příběh. Vidíš ho jen ty."
+        title="Měsíc a rok v kostce"
+        description="Tvoje příběhy za uplynulé měsíce a roky. Vidíš je jen ty."
         back={{ to: ROUTES.myEvents, fallbackLabel: "Moje akce" }}
       />
       <div className={cn(PAGE_WITH_NAV, "gap-8")}>
         {periods.isPending ? (
           <div
             aria-busy
-            aria-label="Načítám měsíce"
+            aria-label="Načítám přehledy"
             className="flex max-w-2xl flex-col gap-3"
           >
             <Skeleton className="h-12" />
@@ -38,7 +38,7 @@ export function RecapsPage({ viewerId, story }: { viewerId: string; story?: Reac
             role="alert"
             className="flex flex-col items-start gap-3"
           >
-            <p>Měsíce se nepodařilo načíst.</p>
+            <p>Přehledy se nepodařilo načíst.</p>
             <Button
               variant="outline"
               size="lg"

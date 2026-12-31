@@ -21,7 +21,8 @@ import { recapImageAlt, recapImageText } from "@/features/recap/lib/recapImageTe
 
 import { useRecapImage } from "./useRecapImage"
 
-const PICTURE = "h-[min(27rem,50dvh)] rounded-2xl low-wide:h-[70dvh]"
+const PICTURE =
+  "h-[min(27rem,50dvh)] md:h-[clamp(8rem,calc(100dvh-25rem),24rem)] [@media(orientation:portrait)_and_(max-height:42rem)]:h-[36dvh] rounded-2xl low-wide:h-[70dvh]"
 
 /**
  * The picture for a story, always free: it is how people hear of HobbyHub. My invite goes with
@@ -41,6 +42,7 @@ export function RecapShareCard({ recap, viewerId }: { recap: Recap; viewerId: st
   const canShare = image ? canShareFiles(image.file) : false
   return (
     <RecapCard
+      isCompactOnShortScreens
       visual={
         image ? (
           <img

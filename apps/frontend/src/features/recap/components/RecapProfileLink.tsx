@@ -27,7 +27,7 @@ export function RecapProfileLink({ viewerId }: { viewerId: string }) {
         variant="outline"
         size="lg"
       >
-        <Link to={ROUTES.recaps}>Zobrazit měsíce</Link>
+        <Link to={ROUTES.recaps}>Měsíce a roky</Link>
       </Button>
     </section>
   )

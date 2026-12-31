@@ -34,6 +34,9 @@ const plans = {
   promotionAudienceCap: 200,
   toppingDays: 3,
   friendRequestsPerDay: { free: 3, plus: 50 },
+  starterToppings: 3,
+  starterPromotions: 1,
+  starterMembersOnlyEvents: 3,
 }
 const answerWithPlans = (recap: Recap) =>
   api.get.mockImplementation((url: string) => ({
@@ -92,15 +95,15 @@ describe("OpenRecap", () => {
     expect(story).not.toHaveClass("bg-background")
   })
 
-  it("leads from the persona to sharing", async () => {
+  it("continues the story without offering to share early", async () => {
     answerWith(aRecap())
     const { user } = await open()
 
     await intro()
     await user.click(screen.getByRole("button", { name: "Další karta" }))
-    await user.click(screen.getByRole("button", { name: "Sdílet" }))
-    expect(await card("Pochlub se")).toBeVisible()
-    expect(await screen.findByRole("button", { name: "Zkopírovat pozvánku" })).toBeVisible()
+    expect(screen.queryByRole("button", { name: "Sdílet" })).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Pokračovat" }))
+    expect(await card("Listopad v číslech")).toBeVisible()
   })
 
   it("jokes about a month at home and shows where to go", async () => {
@@ -120,12 +123,14 @@ describe("OpenRecap", () => {
     const { onClose, user } = await open(vi.fn(), "share")
 
     expect(await card("Pochlub se")).toBeVisible()
-    // after the story: who to go with next, which leads to Najdi parťáka
     await user.keyboard("{ArrowRight}")
+    expect(await card("Pochlub se")).toBeVisible()
+    expect(await screen.findByRole("button", { name: "Zkopírovat pozvánku" })).toBeVisible()
+    await user.keyboard("{ArrowLeft}")
     expect(await card(BUDDY)).toBeVisible()
     expect(screen.getByRole("link", { name: "Najít parťáka" })).toHaveAttribute("href", "/partaci")
     await user.click(screen.getByRole("button", { name: "Další karta" }))
-    expect(await card(BUDDY)).toBeVisible()
+    expect(await card("Pochlub se")).toBeVisible()
     expect(onClose).not.toHaveBeenCalled()
   })
 
@@ -179,22 +184,22 @@ describe("OpenRecap", () => {
     expect(screen.queryByRole("button", { name: /Sdílet|Stáhnout|pozvánku/ })).toBeNull()
   })
 
-  it("stays on a card when the last one goes away", async () => {
+  it("stays on a card when the benefits go away", async () => {
     answerWith(aRecap())
     const { client } = await open(vi.fn(), "plus", true)
 
-    expect(await card("Co navíc s Plus")).toBeVisible()
+    expect(await card("Koho oslovíš příště?")).toBeVisible()
     act(() => {
       client.setQueryData(recapKeys.one("u1", "2026-11"), aRecap({ plan: "plus" }))
     })
-    expect(await card(BUDDY)).toBeVisible()
+    expect(await card("Pochlub se")).toBeVisible()
   })
 
-  it("the last card on Free: Plus's daily limit in the ring and Free against Plus in a sentence", async () => {
+  it("the last benefit on Free: Plus's daily limit in the ring and Free against Plus in a sentence", async () => {
     answerWithPlans(aRecap())
     await open(vi.fn(), "plus", true)
 
-    expect(await card("Co navíc s Plus")).toBeVisible()
+    expect(await card("Koho oslovíš příště?")).toBeVisible()
     expect(screen.queryByText(/1\s?240/)).toBeNull()
     expect(screen.queryByText(/měsíc zdarma|vyzkoušet/i)).toBeNull()
     expect(screen.getByText("Cena za měsíc. Plus se samo neobnoví.")).toBeVisible()
@@ -210,7 +215,7 @@ describe("OpenRecap", () => {
     )
     expect(
       screen.getByText(
-        "V Najdi parťáka můžeš denně přidat 3 lidi zdarma, s Plus až 50. K tomu každý měsíc 3 topování a 1 promování v ceně.",
+        "Na akcích se s tebou potkalo 5 lidí. V Najdi parťáka můžeš denně oslovit 3 lidi zdarma, s Plus až 50.",
       ),
     ).toBeVisible()
     expect(screen.queryByRole("table")).toBeNull()
@@ -221,33 +226,42 @@ describe("OpenRecap", () => {
     answerWithPlans(aRecap())
     const { user } = await open(vi.fn(), "plus", true)
 
-    expect(await card("Co navíc s Plus")).toBeVisible()
+    expect(await card("Koho oslovíš příště?")).toBeVisible()
     await user.keyboard("{ArrowLeft}")
-    expect(await card(BUDDY)).toBeVisible()
-    expect(screen.getByText(/^Florbal · 3×\sza\slistopad$/)).toBeVisible()
-    await user.keyboard("{ArrowLeft}")
-    expect(await card("Pochlub se")).toBeVisible()
-    await user.keyboard("{ArrowRight}{ArrowRight}")
-    expect(await card("Co navíc s Plus")).toBeVisible()
-
+    expect(await card("Příště jen s vaší partou?")).toBeVisible()
+    await user.keyboard("{ArrowRight}")
+    expect(await card("Koho oslovíš příště?")).toBeVisible()
     await user.click(await screen.findByRole("button", { name: /^Pořídit Plus za 149\sKč$/ }))
     expect(await screen.findAllByRole("dialog")).toHaveLength(2)
     await user.keyboard("{Escape}")
-    expect(await card("Co navíc s Plus")).toBeVisible()
+    expect(await card("Koho oslovíš příště?")).toBeVisible()
     expect(screen.getAllByRole("dialog")).toHaveLength(1)
-    await user.keyboard("{ArrowLeft}")
-    expect(await card(BUDDY)).toBeVisible()
+    await user.click(screen.getByRole("button", { name: "Pokračovat ke sdílení" }))
+    expect(await card("Pochlub se")).toBeVisible()
   })
 
-  it("an organizer's card of Plus starts from the events that didn't fill", async () => {
+  it("separates the personal examples from the offer and can skip to free sharing", async () => {
     const organizing = { organized: 3, held: 1, people: 6, unfilled: 2, toppable: 2 }
     answerWithPlans(aRecap({ organizing }))
-    await open(vi.fn(), "plus", true)
-
-    expect(await card("Co navíc s Plus")).toBeVisible()
-    expect(
-      await screen.findByText(/^2 tvoje akce se nenaplnily\. S Plus máš každý měsíc 3 topování/),
-    ).toBeVisible()
+    const { user } = await open(vi.fn(), "buddy", true)
+    expect(await card(BUDDY)).toBeVisible()
+    expect(screen.getByText(/^Florbal · 3×\sza\slistopad$/)).toBeVisible()
+    await user.keyboard("{ArrowRight}")
+    expect(await screen.findByText(/^2 tvoje akce se nenaplnily.*3× měsíčně/)).toBeVisible()
+    expect(screen.queryByRole("button", { name: /Pořídit/ })).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Další výhoda" }))
+    expect(await screen.findByText(/1× měsíčně.*25 km/)).toBeVisible()
+    expect(screen.queryByRole("button", { name: /Pořídit/ })).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Další výhoda" }))
+    expect(await card("Příště jen s vaší partou?")).toBeVisible()
+    expect(screen.getByText(/jen pro členy.*ani na mapě/)).toBeVisible()
+    expect(screen.queryByRole("button", { name: /Pořídit/ })).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Další výhoda" }))
+    expect(await card("Koho oslovíš příště?")).toBeVisible()
+    await user.keyboard("{ArrowLeft}")
+    await user.click(screen.getByRole("button", { name: "Přeskočit" }))
+    expect(await card("Pochlub se")).toBeVisible()
+    expect(api.post).not.toHaveBeenCalled()
   })
 
   it("a month at home still ends with who to go with, without a number or a name", async () => {
@@ -261,28 +275,28 @@ describe("OpenRecap", () => {
     expect(screen.getByRole("link", { name: "Najít parťáka" })).toBeVisible()
   })
 
-  it("with Plus the story ends with who to go with: no card of Plus", async () => {
+  it("with Plus the story ends with sharing: no card of Plus", async () => {
     answerWith(aRecap({ plan: "plus" }))
     const { user } = await open(vi.fn(), "buddy", true)
 
     expect(await card(BUDDY)).toBeVisible()
     await user.keyboard("{ArrowRight}")
-    expect(await card(BUDDY)).toBeVisible()
-    expect(screen.queryByRole("heading", { name: "Co navíc s Plus" })).toBeNull()
+    expect(await card("Pochlub se")).toBeVisible()
+    expect(screen.queryByRole("heading", { name: "Koho oslovíš příště?" })).toBeNull()
   })
 
-  it("without the plans the card of Plus says no number", async () => {
+  it("without the plans no limits are claimed", async () => {
     api.get.mockImplementation((url: string) => ({
       json: () =>
         url.startsWith("recaps/") ? Promise.resolve(aRecap()) : Promise.reject(new Error("x")),
     }))
     await open(vi.fn(), "plus", true)
 
-    expect(await card("Co navíc s Plus")).toBeVisible()
+    expect(await card("Koho oslovíš příště?")).toBeVisible()
     expect(screen.queryByText("denně")).toBeNull()
     expect(
       screen.getByText(
-        "S Plus přidáš v Najdi parťáka víc lidí denně a každý měsíc máš topování a promování v ceně.",
+        "Na akcích se s tebou potkalo 5 lidí. S Plus můžeš v Najdi parťáka každý den oslovit víc lidí.",
       ),
     ).toBeVisible()
     expect(screen.getByRole("button", { name: "Pořídit Plus" })).toBeVisible()

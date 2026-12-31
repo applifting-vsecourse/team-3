@@ -14,7 +14,7 @@ export type RecapStoryProps = {
   startCard?: string
   onCardChange?: (card: RecapCardId) => void
   isPlusSold: boolean
-  /** Plus's limits and prices from the plans: the last card's table. */
+  /** Benefit counts come from the same plan as the price. */
   plusLimits?: RecapPlusLimits
   /** „Jdu“, from the events feature: the route puts it in, as the next two. */
   renderJoin: (event: RecapNext) => ReactNode
@@ -36,16 +36,18 @@ export function RecapStory({
   onClose,
 }: RecapStoryProps) {
   const cards = recapCards(recap, { isPlusSold })
-  const sceneOf = (card: RecapCardId, before: RecapCardId | undefined) =>
-    recapScene(card, recap, before)
-  const hasPhoto = (card: RecapCardId) =>
-    Boolean(sceneOf(card, cards[cards.indexOf(card) - 1]).photo)
+  const sceneOf = (card: RecapCardId) => recapScene(card, recap)
+  const hasPhoto = (card: RecapCardId) => Boolean(sceneOf(card).photo)
   const renderCard = (card: RecapCardId, goTo: (card: RecapCardId) => void): ReactNode => (
     <RecapStoryCard
       card={card}
       recap={recap}
       hasPhoto={hasPhoto(card)}
       goTo={goTo}
+      onNext={() => {
+        const next = cards[cards.indexOf(card) + 1]
+        if (next) goTo(next)
+      }}
       plusLimits={plusLimits}
       renderJoin={renderJoin}
       renderPlus={renderPlus}

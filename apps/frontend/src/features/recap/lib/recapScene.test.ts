@@ -37,9 +37,12 @@ describe("recapScene", () => {
     expect(recapScene("activity", recap).photo).toEqual(florbal)
   })
 
-  it("doesn't show the photo of what I just missed again", () => {
-    expect(recapScene("next", aRecap({ missed: missed() }), "missed").photo).toEqual(florbal)
-    expect(recapScene("next", aRecap({ missed: missed(florbal) }), "missed").photo).toBeNull()
+  it("avoids a repeated activity even with several intervening cards", () => {
+    expect(recapScene("next", aRecap({ missed: missed() })).photo).toBeNull()
+    const next = [{ ...tip!, activity: lezeni }]
+    expect(recapScene("next", aRecap({ next, missed: missed() })).photo).toBeNull()
+    expect(recapScene("next", aRecap({ next })).photo).toEqual(lezeni)
+    expect(recapScene("next", aCouchRecap({ isNewcomer: true })).photo).toEqual(florbal)
   })
 
   it("has no photo to invent where nothing happened", () => {

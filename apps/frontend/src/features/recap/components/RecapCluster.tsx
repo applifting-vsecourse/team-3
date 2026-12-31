@@ -51,7 +51,7 @@ const ALONE: readonly (readonly Place[])[] = [
 ]
 
 const circle =
-  "absolute flex aspect-square flex-col items-center justify-center overflow-hidden rounded-full text-center"
+  "absolute flex aspect-square flex-col items-center justify-center overflow-hidden rounded-full text-center motion-safe:animate-in motion-safe:zoom-in-75 motion-safe:duration-500"
 const at = ({ left, top, size }: Place) => ({
   left: `${left}%`,
   top: `${top}%`,

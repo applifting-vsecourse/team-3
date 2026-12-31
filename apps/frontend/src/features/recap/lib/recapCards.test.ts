@@ -13,20 +13,26 @@ describe("recapCards", () => {
       "crew",
       "place",
       "next",
-      "share",
       "buddy",
+      "topping",
+      "promotion",
+      "membersOnly",
       "plus",
+      "share",
     ])
   })
 
-  it("leaves out the numbers of a month at home; who to go with and Plus still close it on Free", () => {
+  it("leaves out the numbers of a month at home; keeps suggestions and sharing", () => {
     expect(recapCards(aCouchRecap(), { isPlusSold: true })).toEqual([
       "intro",
       "persona",
       "next",
-      "share",
       "buddy",
+      "topping",
+      "promotion",
+      "membersOnly",
       "plus",
+      "share",
     ])
   })
 
@@ -40,11 +46,11 @@ describe("recapCards", () => {
     expect(recapCards(recap, { isPlusSold: true })).toContain("year")
   })
 
-  it("says nothing about Plus while it isn't sold; „S kým příště“ is then the last card", () => {
-    expect(recapCards(aRecap(), { isPlusSold: false }).slice(-2)).toEqual(["share", "buddy"])
+  it("says nothing about Plus while it isn't sold; sharing comes after buddies", () => {
+    expect(recapCards(aRecap(), { isPlusSold: false }).slice(-2)).toEqual(["buddy", "share"])
   })
 
-  it("has exactly one card of Plus, the last one, and only on Free", () => {
+  it("shows four benefits and a single purchase step before sharing only on Free", () => {
     const organizing = { organized: 3, held: 1, people: 6, unfilled: 2, toppable: 2 }
     for (const recap of [
       aRecap(),
@@ -54,9 +60,20 @@ describe("recapCards", () => {
     ]) {
       const cards = recapCards(recap, { isPlusSold: true })
       expect(cards.filter((card) => card === "plus")).toHaveLength(1)
-      expect(cards.at(-1)).toBe("plus")
-      expect(cards.at(-2)).toBe("buddy")
-      expect(recapCards({ ...recap, plan: "plus" }, { isPlusSold: true })).not.toContain("plus")
+      expect(cards.slice(-6)).toEqual([
+        "buddy",
+        "topping",
+        "promotion",
+        "membersOnly",
+        "plus",
+        "share",
+      ])
+      for (const hidden of [
+        recapCards({ ...recap, plan: "plus" }, { isPlusSold: true }),
+        recapCards(recap, { isPlusSold: false }),
+      ]) {
+        expect(hidden).toEqual([...cards.slice(0, -5), "share"])
+      }
     }
   })
 
@@ -64,7 +81,14 @@ describe("recapCards", () => {
     const year = aRecap({ kind: "year", byMonth: Array<number>(12).fill(1) })
     const free = recapCards(year, { isPlusSold: true })
     const plus = recapCards({ ...year, plan: "plus" }, { isPlusSold: true })
-    expect(free).toEqual([...plus, "plus"])
+    expect(free).toEqual([
+      ...plus.slice(0, -1),
+      "topping",
+      "promotion",
+      "membersOnly",
+      "plus",
+      "share",
+    ])
     expect(free).toEqual(expect.arrayContaining(["year", "numbers", "share"]))
   })
 })

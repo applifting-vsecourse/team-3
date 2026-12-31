@@ -26,10 +26,10 @@ type RecapStoriesProps<Id extends string> = {
   /** „Listopad 2026“, small above the card. */
   label: string
   cards: readonly Id[]
-  /** `goTo` jumps to another card, e.g. from the persona to sharing. */
+  /** `goTo` jumps to another card, e.g. from the benefits to sharing. */
   renderCard: (card: Id, goTo: (card: Id) => void) => ReactNode
-  /** What the card stands on; `before` is the one shown before it. */
-  sceneOf: (card: Id, before: Id | undefined) => RecapScene
+  /** What the card stands on. */
+  sceneOf: (card: Id) => RecapScene
   /** The card to open on, e.g. after coming back from an event; else the first. */
   startCard?: string
   onCardChange?: (card: Id) => void
@@ -60,7 +60,7 @@ export function RecapStories<Id extends string>({
   // with Plus just paid for its card is gone from under the finger
   const step = Math.min(chosen, cards.length - 1)
   const current = cards[step]
-  const scene: RecapScene = current ? sceneOf(current, cards[step - 1]) : { ground: "dark" }
+  const scene: RecapScene = current ? sceneOf(current) : { ground: "dark" }
   // the ends hold: a tap beside „Sdílet“ on the last card mustn't throw one out
   const moveTo = (index: number) => {
     const card = cards[index]

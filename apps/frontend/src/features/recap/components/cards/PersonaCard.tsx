@@ -7,7 +7,6 @@ import {
   Moon,
   PartyPopper,
   Rocket,
-  Share2,
   Sunrise,
   UsersRound,
   type LucideIcon,
@@ -41,7 +40,7 @@ const ICONS: Record<RecapPersona, LucideIcon> = {
 }
 
 /** Who I was this month: the thing worth sharing. A month at home is a joke with a way out. */
-export function PersonaCard({ recap, onShare }: { recap: Recap; onShare: () => void }) {
+export function PersonaCard({ recap, onNext }: { recap: Recap; onNext: () => void }) {
   const { name, line } = personaCopy(recap)
   const Icon = ICONS[recap.persona]
   const isCouch = recap.persona === "couch"
@@ -86,10 +85,9 @@ export function PersonaCard({ recap, onShare }: { recap: Recap; onShare: () => v
         <Button
           size="lg"
           className="h-12 text-base"
-          onClick={onShare}
+          onClick={onNext}
         >
-          <Share2 aria-hidden />
-          Sdílet
+          Pokračovat
         </Button>
       }
     />

@@ -18,6 +18,7 @@ import { NumbersCard } from "./cards/NumbersCard"
 import { OrganizingCard } from "./cards/OrganizingCard"
 import { PersonaCard } from "./cards/PersonaCard"
 import { PlaceCard } from "./cards/PlaceCard"
+import { PlusBenefitCard } from "./cards/PlusBenefitCard"
 import { PlusCard } from "./cards/PlusCard"
 import { WelcomeCard } from "./cards/WelcomeCard"
 import { YearCard } from "./cards/YearCard"
@@ -28,6 +29,7 @@ type RecapStoryCardProps = {
   /** The card's scene has a photo behind it. */
   hasPhoto: boolean
   goTo: (card: RecapCardId) => void
+  onNext: () => void
   plusLimits: RecapPlusLimits | undefined
   renderJoin: (event: RecapNext) => ReactNode
   renderPlus: (offer: RecapPlusOffer) => ReactNode
@@ -40,6 +42,7 @@ export function RecapStoryCard({
   recap,
   hasPhoto,
   goTo,
+  onNext,
   plusLimits,
   renderJoin,
   renderPlus,
@@ -65,7 +68,7 @@ export function RecapStoryCard({
       return (
         <PersonaCard
           recap={recap}
-          onShare={() => goTo("share")}
+          onNext={onNext}
         />
       )
     case "numbers":
@@ -104,10 +107,17 @@ export function RecapStoryCard({
     case "share":
       return shareCard
     case "buddy":
+      return <BuddyCard recap={recap} />
+    case "topping":
+    case "promotion":
+    case "membersOnly":
       return (
-        <BuddyCard
+        <PlusBenefitCard
+          benefit={card}
           recap={recap}
-          hasPhoto={hasPhoto}
+          limits={plusLimits}
+          onNext={onNext}
+          onSkip={() => goTo("share")}
         />
       )
     case "plus":
@@ -116,6 +126,7 @@ export function RecapStoryCard({
           recap={recap}
           limits={plusLimits}
           action={renderPlus(plusOffer)}
+          onNext={onNext}
         />
       ) : null
   }

@@ -22,7 +22,10 @@ const GROUNDS: Record<RecapCardId, RecapGround> = {
   organizing: "calm",
   next: "dark",
   share: "soft",
-  buddy: "dark",
+  buddy: "light",
+  topping: "dark",
+  promotion: "light",
+  membersOnly: "soft",
   plus: "calm",
 }
 
@@ -49,31 +52,26 @@ export function otherActivities(
 }
 
 /** The photo tells the truth: what I did, else what went on near me, else where I can go. */
-function photoOf(
-  card: RecapCardId,
-  recap: Recap,
-  before: RecapCardId | undefined,
-): RecapActivity | null | undefined {
+function photoOf(card: RecapCardId, recap: Recap): RecapActivity | null | undefined {
   if (card === "intro") return introActivity(recap)
   if (card === "activity") return recap.activities[0]?.activity
-  // one large photo of what I went to most; the card of Plus after it has the cluster
-  if (card === "buddy") return recap.activities[0]?.activity ?? null
   if (card !== "next") return undefined
-  const justSeen =
-    before === "missed"
-      ? recap.missed.events.map(({ activity }) => activity.id)
-      : before === "activity"
-        ? [recap.activities[0]?.activity.id]
-        : []
+  if (recap.isNewcomer) return recap.next[0]?.activity ?? null
+  // The event may be several cards away from the same photo. Prefer its actual date
+  // to a repeat of the main activity, cover or any of the missed events.
+  const shown = new Set([
+    recap.activities[0]?.activity.slug,
+    introActivity(recap)?.slug,
+    ...recap.missed.events.map(({ activity }) => activity.slug),
+  ])
   const [first] = recap.next
   // with nothing to join, something of mine to start again
   const candidates = first ? [first.activity] : recap.activities.map(({ activity }) => activity)
   // the same photo twice in a row looks like a mistake: the card draws the day instead
-  return candidates.find(({ id }) => !justSeen.includes(id)) ?? null
+  return candidates.find(({ slug }) => !shown.has(slug)) ?? null
 }
 
-/** `before` is the card shown right before this one. */
-export const recapScene = (card: RecapCardId, recap: Recap, before?: RecapCardId): RecapScene => ({
+export const recapScene = (card: RecapCardId, recap: Recap): RecapScene => ({
   ground: GROUNDS[card],
-  photo: photoOf(card, recap, before),
+  photo: photoOf(card, recap),
 })

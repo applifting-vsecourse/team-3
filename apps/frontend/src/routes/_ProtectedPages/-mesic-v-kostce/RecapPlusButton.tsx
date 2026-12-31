@@ -7,7 +7,7 @@ import { formatPrice, type PlusDialogContext } from "@/features/premium/lib/prem
 import { recapKeys } from "@/features/recap/api/recapQueryOptions"
 
 /**
- * „Pořídit Plus za …“ on the recap's last card: Plus in a dialog over the recap. The price is
+ * „Pořídit Plus za …“ on the last benefit card: Plus in a dialog over the recap. The price is
  * the plans' own; until they are read the button names none. Once paid the card is gone.
  */
 export function RecapPlusButton({

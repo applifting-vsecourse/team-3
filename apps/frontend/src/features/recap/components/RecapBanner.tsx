@@ -55,7 +55,7 @@ export function RecapBanner({ viewerId }: { viewerId: string }) {
           variant="ghost"
           className="h-11"
         >
-          <Link to={ROUTES.recaps}>Minulé měsíce</Link>
+          <Link to={ROUTES.recaps}>Měsíce a roky</Link>
         </Button>
       </div>
     </section>

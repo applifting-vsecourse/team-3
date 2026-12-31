@@ -324,32 +324,33 @@ export type RecapPlusLimits = {
   partnersPerDay: { free: number; plus: number }
   toppingsPerMonth: number
   promotionsPerMonth: number
+  promotionRadiusKm?: number
 }
 
-/**
- * Under „Co navíc s Plus“: Free against Plus in a sentence, with the plans' own numbers. It
- * speaks only of what Plus has every month and of the daily limit, which Free has too, smaller
- * — not of what a Free account may have got once. An organizer hears first what concerns the events that didn't
- * fill, and nothing is promised about the next ones. Without the plans no number is said.
- */
-export function plusCardLine(
-  limits: RecapPlusLimits | undefined,
-  organizer: { unfilled: number } | null,
-): string {
-  if (!limits) {
-    return organizer
-      ? "S Plus máš každý měsíc topování a promování v ceně a v Najdi parťáka přidáš víc lidí denně."
-      : "S Plus přidáš v Najdi parťáka víc lidí denně a každý měsíc máš topování a promování v ceně."
-  }
+/** The daily limits are numbers of requests, never a promise of new friends. */
+export function plusCardLine(limits: RecapPlusLimits | undefined): string {
+  if (!limits) return "S Plus můžeš v Najdi parťáka každý den oslovit víc lidí."
   const { free, plus } = limits.partnersPerDay
-  const monthly = `${limits.toppingsPerMonth} topování a ${limits.promotionsPerMonth} promování v ceně`
-  if (organizer) {
-    const lead = organizer.unfilled > 0 ? `${unfilledSentence(organizer.unfilled)} ` : ""
-    return `${lead}S Plus máš každý měsíc ${monthly} a v Najdi parťáka přidáš až ${plus} lidí denně.`
-  }
-  const partners =
-    free > 0
-      ? `V Najdi parťáka můžeš denně přidat ${counted(free, PEOPLE_TO_ADD)} zdarma, s Plus až ${plus}.`
-      : `V Najdi parťáka můžeš s Plus denně přidat až ${plus} lidí.`
-  return `${partners} K tomu každý měsíc ${monthly}.`
+  return free > 0
+    ? `V Najdi parťáka můžeš denně oslovit ${counted(free, PEOPLE_TO_ADD)} zdarma, s Plus až ${plus}.`
+    : `V Najdi parťáka můžeš s Plus denně oslovit až ${counted(plus, PEOPLE_TO_ADD)}.`
+}
+
+export function peopleMetLine(recap: Pick<Recap, "crew">): string {
+  const count = metCount(recap)
+  if (count === 0) return ""
+  return `Na akcích se s tebou ${unitOf(count, ["potkal", "potkali", "potkalo"])} ${counted(count, PEOPLE)}.`
+}
+
+export function toppingLine(recap: Recap, limits?: RecapPlusLimits): string {
+  const unfilled = recap.organizing?.toppable ?? 0
+  const lead = unfilled > 0 ? unfilledSentence(unfilled) : "Pořádáš veřejnou akci?"
+  const times = limits ? ` až ${limits.toppingsPerMonth}×` : ""
+  return `${lead} S Plus můžeš${times} měsíčně posunout svou akci mezi první v okolí.`
+}
+
+export function promotionLine(limits?: RecapPlusLimits): string {
+  const where = limits?.promotionRadiusKm ? `do ${limits.promotionRadiusKm} km` : "v okolí"
+  const times = limits ? ` ${limits.promotionsPerMonth}×` : ""
+  return `S Plus můžeš${times} měsíčně upozornit na svou veřejnou akci lidi ${where}, kteří mají tuhle aktivitu v zájmech.`
 }

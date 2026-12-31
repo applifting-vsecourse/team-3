@@ -41,7 +41,7 @@ export function RecapState({ isPending, code, onRetry, onClose }: RecapStateProp
           className="h-12 text-base"
           onClick={onClose}
         >
-          Zobrazit měsíce
+          Měsíce a roky
         </Button>
       }
     />

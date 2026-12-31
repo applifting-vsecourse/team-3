@@ -18,8 +18,14 @@ export function RecapYearChart({ byMonth }: { byMonth: readonly number[] }) {
           <span aria-hidden>{count > 0 ? count : ""}</span>
           <span
             aria-hidden
-            className={cn("w-full rounded-md", count === most ? "bg-hero" : "bg-tile-border")}
-            style={{ height: `${Math.max(1, (count / most) * 82)}%` }}
+            className={cn(
+              "w-full origin-bottom rounded-md motion-safe:duration-500 motion-safe:animate-in motion-safe:fill-mode-both motion-safe:zoom-in-50",
+              count === most ? "bg-hero" : "bg-tile-border",
+            )}
+            style={{
+              animationDelay: `${month * 28}ms`,
+              height: `${Math.max(1, (count / most) * 82)}%`,
+            }}
           />
           <span aria-hidden>{INITIALS[month]}</span>
         </li>

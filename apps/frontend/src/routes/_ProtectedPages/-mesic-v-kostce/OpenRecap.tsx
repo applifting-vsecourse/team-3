@@ -27,7 +27,7 @@ type OpenRecapProps = {
 
 /**
  * One recap open as a story, with what it takes from the other features: joining an event, the
- * invite to share and, on Free, Plus on the last card. Nothing of the recap is locked.
+ * invite to share and, on Free, the benefits of Plus before sharing. Nothing of the recap is locked.
  */
 export function OpenRecap({
   viewerId,
@@ -56,6 +56,7 @@ export function OpenRecap({
                 partnersPerDay: plans.data.friendRequestsPerDay,
                 toppingsPerMonth: plans.data.plusToppingsPerMonth,
                 promotionsPerMonth: plans.data.plusPromotionsPerMonth,
+                promotionRadiusKm: plans.data.promotionRadiusKm,
               }
             : undefined
         }

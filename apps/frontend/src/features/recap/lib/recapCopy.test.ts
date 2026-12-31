@@ -19,10 +19,12 @@ import {
   periodLabel,
   personaReason,
   plusCardLine,
+  promotionLine,
   recapTitle,
   tipDayParts,
   tipLine,
   topActivitySentence,
+  toppingLine,
   UNFILLED,
   unfilledSentence,
 } from "./recapCopy"
@@ -199,45 +201,30 @@ describe("„Co navíc s Plus“", () => {
     expect(unfilledSentence(count)).toBe(sentence)
   })
 
-  it("puts Free against Plus in a sentence with the plans' own numbers", () => {
-    expect(plusCardLine(limits, null)).toBe(
-      "V Najdi parťáka můžeš denně přidat 3 lidi zdarma, s Plus až 50. K tomu každý měsíc 3 topování a 1 promování v ceně.",
-    )
-  })
-
   it.each([
-    [1, "přidat 1 člověka zdarma, s Plus až 50."],
-    [20, "přidat 20 lidí zdarma, s Plus až 50."],
-    [0, "V Najdi parťáka můžeš s Plus denně přidat až 50 lidí."],
-  ])("says Free's daily limit of %i in Czech", (free, part) => {
-    const line = plusCardLine({ ...limits, partnersPerDay: { free, plus: 50 } }, null)
-    expect(line).toContain(part)
+    [1, "oslovit 1 člověka zdarma, s Plus až 50."],
+    [20, "oslovit 20 lidí zdarma, s Plus až 50."],
+    [0, "V Najdi parťáka můžeš s Plus denně oslovit až 50 lidí."],
+  ])("says the daily limit of %i in Czech", (free, part) => {
+    expect(plusCardLine({ ...limits, partnersPerDay: { free, plus: 50 } })).toContain(part)
   })
 
-  it("starts from the organizer's own events that didn't fill, and promises no result", () => {
-    const line = plusCardLine(limits, { unfilled: 2 })
-    expect(line).toBe(
-      "2 tvoje akce se nenaplnily. S Plus máš každý měsíc 3 topování a 1 promování v ceně a v Najdi parťáka přidáš až 50 lidí denně.",
+  it("uses only the eligible public events and the current plan", () => {
+    const organizing = { organized: 5, held: 1, people: 6, unfilled: 4, toppable: 2 }
+    expect(toppingLine(aRecap({ organizing }), limits)).toMatch(
+      /^2 tvoje akce se nenaplnily.*3× měsíčně/,
     )
-    expect(line).not.toMatch(/naplní|zaručen|určitě|první míst|víc lidí/i)
-    expect(plusCardLine(limits, { unfilled: 0 })).toMatch(/^S Plus máš každý měsíc/)
+    expect(
+      toppingLine(aRecap({ organizing: { ...organizing, toppable: 0 } }), limits),
+    ).not.toContain("nenaplnil")
+    expect(promotionLine({ ...limits, promotionsPerMonth: 4, promotionRadiusKm: 36 })).toMatch(
+      /4× měsíčně.*36 km/,
+    )
   })
 
-  it("says nothing of what Free gets once, and promises no free month or trial", () => {
-    for (const line of [
-      plusCardLine(limits, null),
-      plusCardLine(limits, { unfilled: 2 }),
-      plusCardLine(undefined, null),
-      plusCardLine(undefined, { unfilled: 2 }),
-    ]) {
-      expect(line).not.toMatch(
-        /měsíc zdarma|zdarma na|topování zdarma|promování zdarma|na zkoušku|vyzkoušet|na Free (nemáš|žádn)|bez Plus/i,
-      )
+  it("does not invent limits, new attendees or trials", () => {
+    for (const line of [plusCardLine(undefined), toppingLine(aRecap()), promotionLine()]) {
+      expect(line).not.toMatch(/\d|zaručen|na zkoušku|měsíc zdarma|naplní/)
     }
-  })
-
-  it("says no number until the plans are read", () => {
-    expect(plusCardLine(undefined, null)).not.toMatch(/\d/)
-    expect(plusCardLine(undefined, { unfilled: 2 })).not.toMatch(/\d/)
   })
 })
