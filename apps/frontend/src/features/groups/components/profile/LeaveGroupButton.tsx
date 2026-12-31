@@ -38,7 +38,7 @@ export function LeaveGroupButton({
         <Button
           variant="ghost"
           // DESIGN › Accessibility: a 40 px target on a phone
-          className="h-11 px-3 max-[409px]:w-11 md:order-last md:self-center"
+          className="h-11 px-3 text-destructive hover:text-destructive max-[409px]:w-11 md:order-last md:self-center"
           aria-label="Odejít ze skupiny"
           disabled={isPending}
         >

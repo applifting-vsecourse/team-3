@@ -8,7 +8,7 @@ import type { GroupMemberEntry } from "@/features/groups/api/groupSchemas"
 import { MemberActionsMenu } from "./MemberActionsMenu"
 
 /**
- * „Člen skupiny · přes odkaz“ (#352): whoever came through an invite nobody approved, so the
+ * „Člen skupiny · přes odkaz“: whoever came through an invite nobody approved, so the
  * admins can tell — and remove someone they didn't mean to invite.
  */
 const memberDescription = (member: GroupMemberEntry): string => {

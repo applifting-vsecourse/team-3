@@ -11,7 +11,7 @@ describe("Alert (QA-A174)", () => {
           <AlertTitle>Akci se nepodařilo načíst</AlertTitle>
         </Alert>
         <Alert variant="info">
-          <AlertTitle>Toto je simulovaná platba, nic se neplatí.</AlertTitle>
+          <AlertTitle>Testovací platba, peníze se nestrhnou.</AlertTitle>
         </Alert>
       </>,
     )

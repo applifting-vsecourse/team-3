@@ -419,6 +419,8 @@ describe("TopEventDialog: promování (#104, US-15)", () => {
     expect(
       await screen.findByRole("button", { name: /Koupit 1 promování · 99\sKč/ }),
     ).toBeInTheDocument()
+    // nothing to cancel yet: the cross closes it
+    expect(screen.queryByRole("button", { name: "Zrušit" })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: /Pořídit Plus/ }))
     // straight from the choice: the period is picked in the payment
     expect(await screen.findByRole("radio", { name: "Měsíčně" })).toBeChecked()

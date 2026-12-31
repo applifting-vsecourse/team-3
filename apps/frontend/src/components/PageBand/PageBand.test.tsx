@@ -115,9 +115,7 @@ describe("PageBand", () => {
     expect(title.parentElement!.querySelector("svg")).toBeNull()
   })
 
-  // review #368: an isolated band shut in Moje's floating „Založit akci“, and the cards scrolling
-  // past covered it on a phone; jsdom has no layout, the overlap was checked in the browser
-  it("only the landing page's band is isolated: a section's floating action stays above the cards", async () => {
+  it("only the landing page's band is isolated: its motif sits behind the content", async () => {
     const band = (container: HTMLElement) => container.querySelector(".on-hero")!
     const section = await renderWithRouter(
       <PageBand

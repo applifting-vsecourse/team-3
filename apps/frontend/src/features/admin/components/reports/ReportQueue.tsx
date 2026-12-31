@@ -188,12 +188,17 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
             <Skeleton className="h-14 w-full" />
           </div>
         ) : isPastEnd ? null : data.targets.length === 0 ? (
-          isOpenStatus ? (
+          params.type !== "all" ? (
+            // a list emptied by the chip, not an empty one: something else may wait
+            <p className="text-muted-foreground">Nic takového tady není.</p>
+          ) : isOpenStatus ? (
             <EmptyState title="Nic nečeká">
               Co lidé nahlásí u akce, profilu, skupiny nebo hodnocení, objeví se tady.
             </EmptyState>
           ) : (
-            <p className="text-muted-foreground">Tady zatím nic není.</p>
+            <EmptyState title="Tady zatím nic není">
+              Nahlášení, o kterých rozhodneš, najdeš tady.
+            </EmptyState>
           )
         ) : (
           <Rows

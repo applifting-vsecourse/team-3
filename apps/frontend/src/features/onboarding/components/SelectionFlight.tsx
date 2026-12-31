@@ -19,7 +19,7 @@ export function SelectionFlight({ flight, onEnd }: { flight?: PhotoFlight; onEnd
       alt=""
       aria-hidden
       onAnimationEnd={onEnd}
-      className="hh-wizard-flight pointer-events-none fixed z-[70] size-16 rounded-lg border-2 border-primary object-cover shadow-lg motion-reduce:hidden"
+      className="hh-wizard-flight pointer-events-none fixed z-[70] size-16 rounded-lg border-2 border-on-hero object-cover shadow-lg motion-reduce:hidden"
       style={style}
     />,
     document.body,
