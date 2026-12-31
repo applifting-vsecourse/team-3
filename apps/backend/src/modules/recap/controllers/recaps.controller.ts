@@ -30,10 +30,9 @@ export class RecapsController {
   }
 
   @Get(':period')
-  @ApiOperation({ summary: 'Měsíc v kostce, or Rok v kostce with Plus' })
+  @ApiOperation({ summary: 'Měsíc v kostce or Rok v kostce' })
   @ApiParam({ name: 'period', example: '2026-11' })
   @ApiResponse({ status: 200, type: RecapResponseDto })
-  @ApiResponse({ status: 402, description: 'PLUS_REQUIRED: a year' })
   @ApiResponse({
     status: 404,
     description:

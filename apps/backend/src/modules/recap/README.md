@@ -1,14 +1,14 @@
 # Měsíc v kostce (`/api/recaps`)
 
-Osobní přehled skončeného měsíce, s Plus i celého roku. Vidí ho jen přihlášený uživatel sám, čí je, určuje relace.
+Osobní přehled skončeného měsíce i celého roku, pro každého přihlášeného. Vidí ho jen přihlášený uživatel sám, čí je, určuje relace.
 
 | Endpoint | Co vrací |
 | --- | --- |
 | `GET /api/recaps` | skončené měsíce (nejvýš 12) a roky, kdy už měl účet |
 | `GET /api/recaps/2026-11` | Měsíc v kostce |
-| `GET /api/recaps/2026` | Rok v kostce, jen s Plus (`402 PLUS_REQUIRED`) |
+| `GET /api/recaps/2026` | Rok v kostce |
 
-Období, které ještě běží nebo skončilo před registrací, je `404 RECAP_NOT_FOUND`. Při vypnutém `PREMIUM_ENABLED` roky nejsou.
+Období, které ještě běží nebo skončilo před registrací, je `404 RECAP_NOT_FOUND`.
 
 ## Co se počítá
 
@@ -23,12 +23,12 @@ Období, které ještě běží nebo skončilo před registrací, je `404 RECAP_
 
 - Jmenují se jen přátelé, ostatní jsou počet. Celé jméno podle modulu `person`.
 - Místo je jen lokalita, nikdy adresa.
-- „Tohle ti uteklo“ jsou jen veřejné akce, které jsou i v Akce › Proběhlé, bez skupin, které uživatele zablokovaly.
+- „Tohle ti uteklo“ začíná nejdřív registrací a jsou v něm jen veřejné akce, které jsou i v Akce › Proběhlé, bez skupin, které uživatele zablokovaly.
 
 ## Doručení
 
-1. den v měsíci v 9:00 dostane každý upozornění a e-mail (`RecapDeliveryService`). Do 3. dne se jen dohání, co nevyšlo. Každému jednou, hlídá to odesílací log. E-mail má vlastní vypínač „Měsíc v kostce“ a nechodí tomu, kdo nikde nebyl a nic v okolí nepropásl. Nováček místo gauče dostane uvítání, a jen když je kam ho poslat.
+1. den v měsíci v 9:00 dostane každý upozornění a e-mail (`RecapDeliveryService`). Do 3. dne se jen dohání, co nevyšlo. Hlídá to odesílací log: upozornění přijde každému jednou, e-mail taky, jen po pádu mezi přijetím zprávy a zápisem do logu může výjimečně přijít dvakrát ([ADR 0003](../../../../../docs/adr/0003-dorucovani-upozorneni.md)). Adresa, stav účtu a vypínač se čtou znovu těsně před odesláním. E-mail má vlastní vypínač „Měsíc v kostce“ a nechodí tomu, kdo nikde nebyl a nic v okolí nepropásl. Nováček místo gauče dostane uvítání, a jen když je kam ho poslat.
 
 ## Zdarma a Plus
 
-Zdarma je celý měsíc i sdílení. Plus přidává srovnání s minulým obdobím (`previous`) a Rok v kostce.
+Měsíc i Rok v kostce včetně srovnání s minulým obdobím (`previous`) a sdílení má každý přihlášený, tarif nic nezamyká. `plan` v odpovědi říká jen to, jestli poslední karta nabídne Plus (na Free ano, s Plus se nic neprodává). Jestli je s čím srovnávat, říká `hasPrevious`; poslední karta se u pořadatele opírá o veřejné nenaplněné akce (`organizing.toppable`). Před ní je pro všechny karta „S kým příště“ z nejčastější aktivity (`activities[0]`), čísla limitů bere frontend z `GET /api/plans`.

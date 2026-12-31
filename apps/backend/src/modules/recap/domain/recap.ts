@@ -27,6 +27,7 @@ export type RecapEventRecord = {
   locality: { id: string; slug: string; name: string };
   lat: number;
   lng: number;
+  visibility: 'public' | 'private' | 'members';
   /** The others with an approved place whose account still exists; never me. */
   people: PersonNameRow[];
 };
@@ -59,9 +60,11 @@ export type RecapOrganizing = {
   organized: number;
   /** How many of them reached their minimum, so they took place. */
   held: number;
-  /** Everyone who came to those, off the app too. */
+  /** The places taken at those, off the app too; whoever came twice counts twice. */
   people: number;
   unfilled: number;
+  /** Of the unfilled ones, those topping could have shown to more people: only public ones. */
+  toppable: number;
 };
 
 const TEAM_SPORTS = 'tymove-sporty';
@@ -90,34 +93,36 @@ export function recapNumbers(
 }
 
 /** The most frequent first; a tie in Czech order, so a reload doesn't change it. */
-function mostFrequent<T extends { id: string; name: string }>(
+function byFrequency<T extends { id: string; name: string }>(
   items: readonly T[],
-): { item: T; count: number } | null {
+): { item: T; count: number }[] {
   const counts = new Map<string, { item: T; count: number }>();
   for (const item of items) {
     const found = counts.get(item.id);
     if (found) found.count += 1;
     else counts.set(item.id, { item, count: 1 });
   }
-  return (
-    [...counts.values()].sort(
-      (a, b) => b.count - a.count || compareCzech(a.item.name, b.item.name),
-    )[0] ?? null
+  return [...counts.values()].sort(
+    (a, b) => b.count - a.count || compareCzech(a.item.name, b.item.name),
   );
 }
 
-export const topActivity = (
+export type RecapActivityCount = { activity: RecapActivity; count: number };
+
+/** What I did and how many times, the most frequent first. */
+export const activityCounts = (
   events: readonly RecapEventRecord[],
-): { activity: RecapActivity; count: number } | null => {
-  const top = mostFrequent(events.map(({ activity }) => activity));
-  return top && { activity: top.item, count: top.count };
-};
+): RecapActivityCount[] =>
+  byFrequency(events.map(({ activity }) => activity)).map(
+    ({ item, count }) => ({ activity: item, count }),
+  );
 
 export const topLocality = (
   events: readonly RecapEventRecord[],
 ): { id: string; slug: string; name: string; count: number } | null => {
-  const top = mostFrequent(events.map(({ locality }) => locality));
-  return top && { ...top.item, count: top.count };
+  const top = byFrequency(events.map(({ locality }) => locality))[0];
+  if (!top) return null;
+  return { ...top.item, count: top.count };
 };
 
 /** „Poprvé“: activities of the period I was never at before, each once, in the order I tried them. */
@@ -153,11 +158,14 @@ export function organizingOf(
   events: readonly RecapEventRecord[],
 ): RecapOrganizing {
   const held = events.filter(wasHeld);
+  const unfilled = events.filter((event) => !wasHeld(event));
   return {
     organized: events.length,
     held: held.length,
     people: held.reduce((sum, event) => sum + takenPlaces(event), 0),
-    unfilled: events.length - held.length,
+    unfilled: unfilled.length,
+    toppable: unfilled.filter(({ visibility }) => visibility === 'public')
+      .length,
   };
 }
 
@@ -222,3 +230,16 @@ export function eventsByMonth(events: readonly RecapEventRecord[]): number[] {
   }
   return months;
 }
+
+const pragueDay = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Europe/Prague',
+  day: 'numeric',
+});
+
+/** The days of the month I was somewhere, in order, each once: the month's calendar. */
+export const eventDays = (events: readonly RecapEventRecord[]): number[] =>
+  [
+    ...new Set(
+      events.map(({ startsAt }) => Number(pragueDay.format(startsAt))),
+    ),
+  ].sort((a, b) => a - b);

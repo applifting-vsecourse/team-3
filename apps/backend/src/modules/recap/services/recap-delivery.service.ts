@@ -34,7 +34,8 @@ const EMAIL_TYPE = 'month-recap';
 /**
  * Tells everyone their month is ready: on the 1st at 9:00 Prague time the upozornění, then the
  * e-mails. The later ticks of the first three days only catch up what a restart or a failed
- * send left; the send log keeps each to one.
+ * send left; the send log keeps each to one, except an e-mail accepted right before a crash
+ * (docs/adr/0003).
  */
 @Injectable()
 export class RecapDeliveryService implements OnApplicationBootstrap {
@@ -72,10 +73,14 @@ export class RecapDeliveryService implements OnApplicationBootstrap {
         );
       }
       for await (const recipients of this.recipients(period)) {
-        for (const recipient of recipients) {
-          if (!recipient.emailRecap) continue;
+        const waiting = await this.repository.findWaiting(
+          period.key,
+          recipients.filter(({ emailRecap }) => emailRecap).map(({ id }) => id),
+          now(),
+        );
+        for (const id of waiting) {
           const outcome = await this.background.step(() =>
-            this.sendTo(recipient, period.key, now),
+            this.sendTo(id, period, now),
           );
           // the server is stopping: the rest goes after the next start
           if (outcome === null) return;
@@ -101,19 +106,19 @@ export class RecapDeliveryService implements OnApplicationBootstrap {
   }
 
   private async sendTo(
-    { id, email }: RecapRecipient,
-    period: string,
+    id: string,
+    period: RecapPeriod,
     now: () => Date,
   ): Promise<void> {
-    const key = recapEmailKey(period, id);
+    const key = recapEmailKey(period.key, id);
     let claimToken: string | null = null;
     let accepted = false;
     try {
       // first the claim: whoever has the e-mail already costs one query, not a whole recap
-      claimToken = await this.repository.claimEmail(period, id, now());
+      claimToken = await this.repository.claimEmail(period.key, id, now());
       if (!claimToken) return;
       const message = composeRecapEmail(
-        await this.recaps.recap(id, period, now()),
+        await this.recaps.recap(id, period.key, now()),
         this.config.frontendUrl,
       );
       if (message) {
@@ -122,9 +127,15 @@ export class RecapDeliveryService implements OnApplicationBootstrap {
           settingsUrl: emailSettingsUrl(this.config.frontendUrl),
           unsubscribeUrl: unsubscribeSlotOf(EMAIL_TYPE),
         });
+        // the ones before took their time: the address, the account and the switch as they are now
+        const to = await this.repository.findAddress(period, id);
+        if (!to) {
+          await this.repository.release(key, claimToken);
+          return;
+        }
         await sendPersonal(
           this.email,
-          { to: email, subject: message.subject, html },
+          { to, subject: message.subject, html },
           { type: EMAIL_TYPE, userId: id },
           this.config,
         );

@@ -27,6 +27,7 @@ const event = (given: Partial<RecapEventRecord> = {}): RecapEventRecord => ({
   activity,
   locality: { id: 'praha', slug: 'praha', name: 'Praha' },
   ...home,
+  visibility: 'public',
   people: [],
   ...given,
 });
@@ -77,14 +78,14 @@ const setup = ({
 };
 
 describe('RecapService', () => {
-  it('lists the years only while Plus is sold', async () => {
+  it('lists the years for everybody, with the paid plan off too', async () => {
     const january = new Date('2027-01-05T12:00:00Z');
     await expect(setup().service.periods('me', january)).resolves.toMatchObject(
       { years: ['2026'] },
     );
     await expect(
       setup({ isEnabled: false }).service.periods('me', january),
-    ).resolves.toMatchObject({ years: [] });
+    ).resolves.toMatchObject({ years: ['2026'] });
   });
 
   it.each(['2026-12', '2026-08', 'nesmysl'])(
@@ -96,14 +97,11 @@ describe('RecapService', () => {
     },
   );
 
-  it('a year is Plus', async () => {
+  it('a year opens on Free as with Plus', async () => {
     const january = new Date('2027-01-05T12:00:00Z');
-    await expect(
-      setup().service.recap('me', '2026', january),
-    ).rejects.toMatchObject({
-      status: 402,
-      response: { code: 'PLUS_REQUIRED' },
-    });
+    const free = await setup().service.recap('me', '2026', january);
+    expect(free).toMatchObject({ kind: 'year', plan: 'free' });
+    expect(free.byMonth).toHaveLength(12);
     const recap = await setup({ plan: 'plus' }).service.recap(
       'me',
       '2026',
@@ -156,6 +154,29 @@ describe('RecapService', () => {
     ]);
   });
 
+  it('nothing slipped by before I signed up', async () => {
+    const registeredAt = new Date('2026-11-05T10:00:00Z');
+    const { repository, service } = setup({ registeredAt });
+
+    await service.recap('me', '2026-11', now);
+
+    expect(repository.findLatestEvents.mock.calls[0][1]).toMatchObject({
+      startsAt: { gte: registeredAt, lt: new Date('2026-11-30T23:00:00Z') },
+    });
+  });
+
+  it('tells the days of a month, never of a year', async () => {
+    const { repository, service } = setup({ plan: 'plus' });
+    repository.findEvents.mockResolvedValue([event()]);
+    const january = new Date('2027-01-05T12:00:00Z');
+
+    const month = await service.recap('me', '2026-11', january);
+    expect(month.days).toEqual([10]);
+    expect(month.activities).toEqual([{ activity, count: 1 }]);
+    const year = await service.recap('me', '2026', january);
+    expect(year.days).toBeNull();
+  });
+
   it('tips skip what I already go to and start where a friend goes', async () => {
     const { repository, events, service } = setup();
     events.getPublicEvents.mockResolvedValue([
@@ -174,20 +195,22 @@ describe('RecapService', () => {
     expect(JSON.stringify(next)).not.toContain('hokejka');
   });
 
-  it('compares with the month before only with Plus, and only when I was here', async () => {
+  it('compares with the month before on Free and with Plus, only when I was here', async () => {
     const free = await setup().service.recap('me', '2026-11', now);
-    expect(free.previous).toBeNull();
+    expect(free.previous).toEqual({ events: 0, hours: null, activities: 0 });
     const plus = await setup({ plan: 'plus' }).service.recap(
       'me',
       '2026-11',
       now,
     );
+    expect(free.hasPrevious).toBe(true);
     expect(plus.previous).toEqual({ events: 0, hours: null, activities: 0 });
     const fresh = await setup({
       plan: 'plus',
       registeredAt: new Date('2026-11-05T10:00:00Z'),
     }).service.recap('me', '2026-11', now);
     expect(fresh.previous).toBeNull();
+    expect(fresh.hasPrevious).toBe(false);
     expect(fresh.isNewcomer).toBe(true);
   });
 });

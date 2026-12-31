@@ -31,13 +31,19 @@ const setup = () => {
   const repository = mock<RecapDeliveryRepository>();
   const pages: Record<string, RecapRecipient[]> = {
     '': [
-      { id: 'u1', email: 'u1@example.com', emailRecap: true },
-      { id: 'u2', email: 'u2@example.com', emailRecap: false },
+      { id: 'u1', emailRecap: true },
+      { id: 'u2', emailRecap: false },
     ],
-    u2: [{ id: 'u3', email: 'u3@example.com', emailRecap: false }],
+    u2: [{ id: 'u3', emailRecap: false }],
   };
   repository.findRecipients.mockImplementation((_period, after) =>
     Promise.resolve(pages[after ?? ''] ?? []),
+  );
+  repository.findWaiting.mockImplementation((_period, ids) =>
+    Promise.resolve(ids),
+  );
+  repository.findAddress.mockImplementation((_period, id) =>
+    Promise.resolve(`${id}@example.com`),
   );
   repository.claimEmail.mockResolvedValue('claim');
   repository.markSent.mockResolvedValue();
@@ -51,6 +57,7 @@ const setup = () => {
     betterAuthSecret: 'secret',
   } as Config;
   return {
+    pages,
     repository,
     recaps,
     email,
@@ -112,5 +119,69 @@ describe('RecapDeliveryService', () => {
       'claim',
     );
     expect(repository.markSent).not.toHaveBeenCalled();
+  });
+
+  describe('changes made while the ones before are being sent', () => {
+    const slowly = async (
+      change: (addresses: Map<string, string | null>) => void,
+    ): Promise<ReturnType<typeof setup>> => {
+      const made = setup();
+      made.pages[''] = [
+        { id: 'u1', emailRecap: true },
+        { id: 'u2', emailRecap: true },
+      ];
+      const addresses = new Map<string, string | null>([
+        ['u1', 'u1@example.com'],
+        ['u2', 'old@example.com'],
+      ]);
+      made.repository.findAddress.mockImplementation((_period, id) =>
+        Promise.resolve(addresses.get(id) ?? null),
+      );
+      let accept: () => void = jest.fn();
+      let reached: () => void = jest.fn();
+      const isSending = new Promise<void>((resolve) => (reached = resolve));
+      made.email.sendEmail.mockImplementationOnce(() => {
+        reached();
+        return new Promise<void>((resolve) => (accept = resolve));
+      });
+      const running = made.service.run(first);
+      await isSending;
+      change(addresses);
+      accept();
+      await running;
+      return made;
+    };
+    const sentTo = ({ email }: ReturnType<typeof setup>): string[] =>
+      email.sendEmail.mock.calls.map(([to]) => to);
+
+    it('sends to the new address, never to the old one', async () => {
+      const made = await slowly((addresses) =>
+        addresses.set('u2', 'new@example.com'),
+      );
+      expect(sentTo(made)).toEqual(['u1@example.com', 'new@example.com']);
+    });
+
+    it('sends nothing to who turned it off, was blocked or left, and lets the claim go', async () => {
+      const made = await slowly((addresses) => addresses.set('u2', null));
+      expect(sentTo(made)).toEqual(['u1@example.com']);
+      expect(made.repository.release).toHaveBeenCalledWith(
+        'month-recap:2026-11:u2',
+        'claim',
+      );
+      expect(made.repository.markSent).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('a later tick claims only what is left, also past a page that is done', async () => {
+    const { pages, repository, email, service } = setup();
+    pages.u2 = [{ id: 'u3', emailRecap: true }];
+    repository.findWaiting.mockImplementation((_period, ids) =>
+      Promise.resolve(ids.filter((id) => id === 'u3')),
+    );
+    await service.run(first);
+    expect(repository.claimEmail.mock.calls.map(([, id]) => id)).toEqual([
+      'u3',
+    ]);
+    expect(email.sendEmail).toHaveBeenCalledTimes(1);
   });
 });

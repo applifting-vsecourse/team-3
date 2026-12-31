@@ -1,11 +1,12 @@
 import {
+  activityCounts,
   crewOf,
+  eventDays,
   eventsByMonth,
   firstTimeActivities,
   organizingOf,
   personaOf,
   recapNumbers,
-  topActivity,
   topLocality,
   type RecapEventRecord,
 } from './recap';
@@ -32,6 +33,7 @@ const event = (given: Partial<RecapEventRecord> = {}): RecapEventRecord => ({
   locality: { id: 'praha', slug: 'praha', name: 'Praha' },
   lat: 50,
   lng: 14,
+  visibility: 'public',
   people: [],
   ...given,
 });
@@ -61,17 +63,23 @@ describe('what I did most', () => {
       event({ activity: activity('čtení') }),
       event({ locality: { id: 'brno', slug: 'brno', name: 'Brno' } }),
     ];
-    expect(topActivity(events)).toMatchObject({
-      activity: { id: 'čtení' },
-      count: 1,
-    });
+    expect(
+      activityCounts([...events, event({ activity: activity('šachy') })]).map(
+        ({ activity: { id }, count }) => [id, count],
+      ),
+    ).toEqual([
+      ['šachy', 2],
+      ['čtení', 1],
+      ['deskovky', 1],
+    ]);
     expect(topLocality(events)).toEqual({
       id: 'praha',
       slug: 'praha',
       name: 'Praha',
       count: 2,
     });
-    expect(topActivity([])).toBeNull();
+    expect(activityCounts([])).toEqual([]);
+    expect(topLocality([])).toBeNull();
   });
 
   it('„Poprvé“ only for what I was never at before, each once', () => {
@@ -106,8 +114,9 @@ describe('organizingOf', () => {
       organizingOf([
         event({ approvedCount: 3, offAppCount: 2 }),
         event({ approvedCount: 1, minParticipants: 6 }),
+        event({ approvedCount: 1, visibility: 'members' }),
       ]),
-    ).toEqual({ organized: 2, held: 1, people: 5, unfilled: 1 });
+    ).toEqual({ organized: 3, held: 1, people: 5, unfilled: 2, toppable: 1 });
   });
 });
 
@@ -167,6 +176,19 @@ describe('personaOf', () => {
     expect(personaOf([evening, evening], none)).toBe('night');
     expect(personaOf([saturday, saturday], none)).toBe('weekend');
     expect(personaOf([event(), event()], none)).toBe('regular');
+  });
+});
+
+describe('eventDays', () => {
+  it('the Prague days in order, two events of one day once', () => {
+    expect(
+      eventDays([
+        // 0:30 on 21. 11. in Prague
+        event({ startsAt: new Date('2026-11-20T23:30:00Z') }),
+        event(),
+        event(),
+      ]),
+    ).toEqual([10, 21]);
   });
 });
 

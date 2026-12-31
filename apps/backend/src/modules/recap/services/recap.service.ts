@@ -8,16 +8,18 @@ import {
 import { PersonNameService } from '@/modules/person/services/person-name.service';
 import { PremiumService } from '@/modules/premium/services/premium.service';
 import {
+  activityCounts,
   crewOf,
+  eventDays,
   eventsByMonth,
   firstTimeActivities,
   organizingOf,
   personaOf,
   recapNumbers,
-  topActivity,
   topLocality,
   wasHeld,
   type RecapActivity,
+  type RecapActivityCount,
   type RecapEventRecord,
   type RecapNumbers,
   type RecapOrganizing,
@@ -41,15 +43,12 @@ import {
   type RecapUser,
 } from '@/modules/recap/repositories/recap.repository';
 import { distanceKm } from '@/shared/geo/distance';
-import {
-  HttpException,
-  HttpStatus,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 
 /** „až 3 lidi“, „2–3 akce“: a card holds this many. */
 const SHOWN = 3;
+/** The photos of a month: one for each corner of the logo. */
+const ACTIVITIES_SHOWN = 4;
 /** The latest this many near me; a busy city has more in a year, then it counts these. */
 const MISSED_SCAN = 200;
 /** The tips are picked from this many nearest in time, friends first. */
@@ -81,7 +80,8 @@ export type Recap = {
   /** Signed up in this very period and hasn't been anywhere: a welcome, not a joke. */
   isNewcomer: boolean;
   numbers: RecapNumbers;
-  topActivity: { activity: RecapActivity; count: number } | null;
+  /** The most frequent ones, the first is the month's main one; `numbers` say how many there were. */
+  activities: RecapActivityCount[];
   firstTimes: RecapActivity[];
   crew: {
     friends: { person: Person; together: number }[];
@@ -101,8 +101,12 @@ export type Recap = {
   next: RecapNext[];
   /** Null for whoever organized nothing. */
   organizing: RecapOrganizing | null;
-  /** Plus: the period before; null on Free and when the account wasn't there yet. */
+  /** The period before; null when the account wasn't there yet. */
   previous: RecapNumbers | null;
+  /** Whether there is a period before to compare with. */
+  hasPrevious: boolean;
+  /** A month: the days I was somewhere. */
+  days: number[] | null;
   /** Rok v kostce: events of each month, January first. */
   byMonth: number[] | null;
   plan: 'free' | 'plus';
@@ -117,14 +121,13 @@ export class RecapService {
     private readonly premium: PremiumService,
   ) {}
 
-  /** What one can open; the years only while Plus is sold, they belong to it. */
+  /** What one can open: the months and the years, for everybody signed in. */
   async periods(
     userId: string,
     now: Date = new Date(),
   ): Promise<{ months: string[]; years: string[] }> {
     const user = await this.requireUser(userId);
-    const { months, years } = recapPeriods(user.registeredAt, now);
-    return { months, years: this.premium.isEnabled ? years : [] };
+    return recapPeriods(user.registeredAt, now);
   }
 
   async recap(
@@ -134,26 +137,14 @@ export class RecapService {
   ): Promise<Recap> {
     const period = parseRecapPeriod(key);
     const user = await this.requireUser(userId);
-    if (
-      !period ||
-      !hasRecap(period, user.registeredAt, now) ||
-      (period.kind === 'year' && !this.premium.isEnabled)
-    ) {
+    if (!period || !hasRecap(period, user.registeredAt, now)) {
       throw new NotFoundException({
         code: 'RECAP_NOT_FOUND',
         message: 'Tenhle přehled neexistuje.',
       });
     }
+    // the plan only says whether the last card offers Plus; nothing here is locked by it
     const plan = await this.premium.planOf(userId, now);
-    if (period.kind === 'year' && plan !== 'plus') {
-      throw new HttpException(
-        {
-          code: 'PLUS_REQUIRED',
-          message: 'Rok v kostce je součást tarifu Plus.',
-        },
-        HttpStatus.PAYMENT_REQUIRED,
-      );
-    }
     return this.compose(userId, user, period, plan, now);
   }
 
@@ -180,6 +171,8 @@ export class RecapService {
         ...attended.map(({ activity }) => activity.id),
       ]),
     ];
+    const before = previousPeriod(period);
+    const hasPrevious = hasRecap(before, user.registeredAt, now);
     const crew = crewOf(attended);
     const crewIds = crew.map(({ person }) => person.id);
     const place = topLocality(attended);
@@ -188,7 +181,7 @@ export class RecapService {
       this.repository.findFriendIds(userId, crewIds),
       this.missed(userId, user, liked, period, now),
       this.next(userId, user, liked, place?.id, now),
-      plan === 'plus' ? this.previous(userId, user, period, now) : null,
+      hasPrevious ? this.previous(userId, before, now) : null,
     ]);
     const friends = crew
       .filter(({ person }) => friendIds.has(person.id))
@@ -207,7 +200,7 @@ export class RecapService {
         attended.length === 0 &&
         organized.length === 0,
       numbers: recapNumbers(attended),
-      topActivity: topActivity(attended),
+      activities: activityCounts(attended).slice(0, ACTIVITIES_SHOWN),
       firstTimes: firstTimeActivities(attended, known),
       crew: {
         friends: friends.map(({ person, together }) => ({
@@ -226,6 +219,8 @@ export class RecapService {
       })),
       organizing: organized.length > 0 ? organizing : null,
       previous,
+      hasPrevious,
+      days: period.kind === 'month' ? eventDays(attended) : null,
       byMonth: period.kind === 'year' ? eventsByMonth(attended) : null,
       plan,
     };
@@ -233,12 +228,9 @@ export class RecapService {
 
   private async previous(
     userId: string,
-    user: RecapUser,
-    period: RecapPeriod,
+    before: RecapPeriod,
     now: Date,
-  ): Promise<RecapNumbers | null> {
-    const before = previousPeriod(period);
-    if (!hasRecap(before, user.registeredAt, now)) return null;
+  ): Promise<RecapNumbers> {
     const events = await this.repository.findEvents(
       userId,
       attendedWhere(userId, before, now),
@@ -254,12 +246,14 @@ export class RecapService {
     period: RecapPeriod,
     now: Date,
   ): Promise<Recap['missed']> {
-    const { home } = user;
+    const { home, registeredAt } = user;
     if (!home) return { count: 0, events: [] };
+    // what took place before I signed up didn't slip by me
+    const from = registeredAt > period.from ? registeredAt : period.from;
     const events = (
       await this.repository.findLatestEvents(
         userId,
-        missedWhere(userId, liked, home, period, now),
+        missedWhere(userId, liked, home, { from, to: period.to }, now),
         MISSED_SCAN,
       )
     )

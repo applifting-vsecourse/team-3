@@ -15,7 +15,7 @@ import { RecapService } from './services/recap.service';
 @Module({
   // EventModule: the tips for next month are the ordinary public list
   // PersonModule: whose full name the viewer sees
-  // PremiumModule: the comparison and the year belong to Plus
+  // PremiumModule: the plan decides only whether the last card offers Plus
   imports: [
     PrismaModule,
     AuthModule,

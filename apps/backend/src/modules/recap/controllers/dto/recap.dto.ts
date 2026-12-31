@@ -23,7 +23,7 @@ export class RecapPeriodsResponseDto {
   @ApiProperty({
     type: [String],
     example: ['2026'],
-    description: 'Ended years (Plus); empty while the paid plan is off',
+    description: 'Ended years',
   })
   years!: string[];
 }
@@ -53,9 +53,9 @@ class RecapNumbersDto implements RecapNumbers {
   activities!: number;
 }
 
-class RecapTopActivityDto {
+class RecapActivityCountDto {
   @ApiProperty({ type: RecapActivityDto }) activity!: RecapActivityDto;
-  @ApiProperty() count!: number;
+  @ApiProperty({ example: 3 }) count!: number;
 }
 
 class RecapFriendDto {
@@ -122,9 +122,14 @@ class RecapNextEventDto extends RecapTipDto implements RecapNext {
 class RecapOrganizingDto implements RecapOrganizing {
   @ApiProperty() organized!: number;
   @ApiProperty({ description: 'Reached their minimum' }) held!: number;
-  @ApiProperty({ description: 'Came to those, off the app too' })
+  @ApiProperty({
+    description:
+      'Places taken at those, off the app too; whoever came twice counts twice',
+  })
   people!: number;
   @ApiProperty({ description: 'Did not reach it' }) unfilled!: number;
+  @ApiProperty({ description: 'Of the unfilled ones, the public ones' })
+  toppable!: number;
 }
 
 /** GET /api/recaps/:period: only the signed-in user's own. */
@@ -137,8 +142,11 @@ export class RecapResponseDto implements Recap {
   })
   isNewcomer!: boolean;
   @ApiProperty({ type: RecapNumbersDto }) numbers!: RecapNumbersDto;
-  @ApiProperty({ type: RecapTopActivityDto, nullable: true })
-  topActivity!: RecapTopActivityDto | null;
+  @ApiProperty({
+    type: [RecapActivityCountDto],
+    description: 'At most 4, the most frequent first',
+  })
+  activities!: RecapActivityCountDto[];
   @ApiProperty({
     type: [RecapActivityDto],
     description: 'Tried for the first time („Poprvé“)',
@@ -170,9 +178,20 @@ export class RecapResponseDto implements Recap {
   @ApiProperty({
     type: RecapNumbersDto,
     nullable: true,
-    description: 'Plus: the period before',
+    description: 'The period before; null when the account was not there yet',
   })
   previous!: RecapNumbersDto | null;
+  @ApiProperty({
+    description: 'Whether the period before exists for me, on Free too',
+  })
+  hasPrevious!: boolean;
+  @ApiProperty({
+    type: [Number],
+    nullable: true,
+    example: [3, 10, 21],
+    description: 'A month: the days I was somewhere, each once',
+  })
+  days!: number[] | null;
   @ApiProperty({
     type: [Number],
     nullable: true,
