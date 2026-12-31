@@ -47,9 +47,8 @@ export function TransferAdminDialog({
   return (
     <Dialog
       open={isOpen}
+      isSending={isPending}
       onOpenChange={(isNowOpen) => {
-        // closing while it's on its way would hide whether it went through (review #262)
-        if (!isNowOpen && isPending) return
         if (!isNowOpen) setPickedId(null)
         onOpenChange(isNowOpen)
       }}

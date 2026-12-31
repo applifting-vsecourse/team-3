@@ -55,8 +55,9 @@ export function InviteLinksDialog({
   return (
     <Dialog
       open={isOpen}
+      isSending={create.isPending}
       onOpenChange={(isNowOpen) => {
-        if (!isNowOpen && !create.isPending) close()
+        if (!isNowOpen) close()
       }}
     >
       <DialogContent shape="panel">

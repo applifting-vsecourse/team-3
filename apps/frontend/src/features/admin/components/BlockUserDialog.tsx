@@ -96,7 +96,7 @@ export function BlockUserDialog({
     <FormDialog
       isOpen={isOpen}
       hasUnsavedText={form.formState.isDirty}
-      isSending={block.isPending}
+      isSending={block.isPending || form.formState.isSubmitting}
       onOpenChange={(isNowOpen) => {
         setIsOpen(isNowOpen)
         if (!isNowOpen) form.reset()
@@ -124,6 +124,7 @@ export function BlockUserDialog({
               }
               await onBlocked()
               setIsOpen(false)
+              form.reset()
             })}
             className="flex flex-col gap-6"
           >

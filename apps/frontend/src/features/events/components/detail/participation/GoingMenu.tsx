@@ -71,6 +71,7 @@ export function GoingMenu({
       </DropdownMenu>
       <Dialog
         open={isConfirming}
+        isSending={isPending}
         onOpenChange={setIsConfirming}
       >
         <DialogContent>
@@ -80,7 +81,12 @@ export function GoingMenu({
           </DialogHeader>
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">Zpět</Button>
+              <Button
+                variant="outline"
+                disabled={isPending}
+              >
+                Zpět
+              </Button>
             </DialogClose>
             <Button
               disabled={isPending}

@@ -124,6 +124,8 @@ export function FilterPanel({
       <DialogTrigger asChild>{trigger}</DialogTrigger>
       <DialogContent
         shape="panel"
+        // the title, the way back and the buttons stay; only the choice between them scrolls
+        bodyClassName="flex flex-col overflow-hidden"
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
@@ -152,7 +154,9 @@ export function FilterPanel({
             {title}
           </DialogTitle>
         </div>
-        <div className="min-w-0">{children}</div>
+        <div className="-mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6">
+          {children}
+        </div>
         <DialogFooter>
           <Button
             variant="outline"

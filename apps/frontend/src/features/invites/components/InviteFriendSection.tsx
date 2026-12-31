@@ -152,8 +152,9 @@ function RegenerateDialog({
   return (
     <Dialog
       open={isOpen}
+      isSending={regenerate.isPending}
       onOpenChange={(isNowOpen) => {
-        if (!isNowOpen && !regenerate.isPending) {
+        if (!isNowOpen) {
           regenerate.reset()
           onClose()
         }

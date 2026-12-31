@@ -91,7 +91,7 @@ export function ReasonDialog({
     <FormDialog
       isOpen={isOpen}
       hasUnsavedText={form.formState.isDirty}
-      isSending={isPending}
+      isSending={isPending || form.formState.isSubmitting}
       onOpenChange={(isNowOpen) => {
         setIsOpen(isNowOpen)
         if (!isNowOpen) form.reset()
@@ -115,6 +115,8 @@ export function ReasonDialog({
               try {
                 await onSubmit(reason.trim())
                 setIsOpen(false)
+                // it stays on the page: the next opening starts empty
+                form.reset()
               } catch {
                 // the page says why; the reason stays in the field
               }

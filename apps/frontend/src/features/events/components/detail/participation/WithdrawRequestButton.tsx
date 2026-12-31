@@ -28,6 +28,7 @@ export function WithdrawRequestButton({ isPending, onWithdraw }: WithdrawRequest
   return (
     <Dialog
       open={isOpen}
+      isSending={isPending}
       onOpenChange={setIsOpen}
     >
       <DialogTrigger asChild>
@@ -47,7 +48,12 @@ export function WithdrawRequestButton({ isPending, onWithdraw }: WithdrawRequest
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">Zpět</Button>
+            <Button
+              variant="outline"
+              disabled={isPending}
+            >
+              Zpět
+            </Button>
           </DialogClose>
           <Button
             disabled={isPending}

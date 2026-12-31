@@ -42,6 +42,7 @@ export function DeactivateGroupButton({
   return (
     <Dialog
       open={isOpen}
+      isSending={deactivate.isPending}
       onOpenChange={setIsOpen}
     >
       <DialogTrigger asChild>
@@ -72,6 +73,7 @@ export function DeactivateGroupButton({
               variant="outline"
               size="lg"
               className="h-11"
+              disabled={deactivate.isPending}
             >
               Zpět
             </Button>

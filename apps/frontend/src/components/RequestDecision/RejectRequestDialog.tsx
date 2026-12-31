@@ -49,12 +49,8 @@ export function RejectRequestDialog({
   return (
     <Dialog
       open={isOpen}
-      onOpenChange={(isNowOpen) => {
-        // while the rejection is on its way, Esc, a click outside and the ✕ wait for
-        // the answer: closing would hide whether it went through (review #262)
-        if (!isNowOpen && isPending) return
-        onOpenChange(isNowOpen)
-      }}
+      isSending={isPending}
+      onOpenChange={onOpenChange}
     >
       <DialogContent
         onOpenAutoFocus={() => {

@@ -113,11 +113,8 @@ export function RequestList({
       {requests.length > 1 || isApproveAllOpen || isApprovingAll ? (
         <Dialog
           open={isApproveAllOpen}
-          onOpenChange={(isOpen) => {
-            // Esc, a click outside and the ✕ wait for the end: closing would hide how it went
-            if (!isOpen && isApprovingAll) return
-            setIsApproveAllOpen(isOpen)
-          }}
+          isSending={isApprovingAll}
+          onOpenChange={setIsApproveAllOpen}
         >
           <DialogTrigger asChild>
             <Button

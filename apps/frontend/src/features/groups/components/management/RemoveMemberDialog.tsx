@@ -52,11 +52,8 @@ export function RemoveMemberDialog({
   return (
     <Dialog
       open={removal !== null}
-      onOpenChange={(isOpen) => {
-        // closing while it's on its way would hide whether it went through (review #262)
-        if (!isOpen && isPending) return
-        onOpenChange(isOpen)
-      }}
+      isSending={isPending}
+      onOpenChange={onOpenChange}
     >
       <DialogContent
         onCloseAutoFocus={(event) => {

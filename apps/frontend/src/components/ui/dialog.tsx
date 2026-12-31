@@ -9,10 +9,20 @@ import { usePullDown } from "@/hooks/usePullDown"
 import { markWindowOpen } from "@/lib/openWindows"
 import { cn } from "@/lib/utils"
 
-function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
+function Dialog({
+  isSending = false,
+  onOpenChange,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Root> & {
+  /** What was confirmed is on its way: closing would hide whether it went through, so it waits. */
+  isSending?: boolean
+}) {
   return (
     <DialogPrimitive.Root
       data-slot="dialog"
+      onOpenChange={(isOpen) => {
+        if (isOpen || !isSending) onOpenChange?.(isOpen)
+      }}
       {...props}
     />
   )
@@ -53,7 +63,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none",
         className,
       )}
       {...props}
@@ -73,19 +83,23 @@ function DialogOverlay({
 type DialogShape = "panel" | "question" | "required" | "free"
 
 const FROM_BOTTOM =
-  "max-md:inset-x-0 max-md:scroll-pb-24 max-md:rounded-t-2xl max-md:border-x-0 max-md:border-b-0 max-md:pt-7 max-md:data-[state=closed]:slide-out-to-bottom-8 max-md:data-[state=open]:slide-in-from-bottom-8"
+  "max-md:inset-x-0 max-md:rounded-t-2xl max-md:border-x-0 max-md:border-b-0 max-md:data-[state=closed]:slide-out-to-bottom-8 max-md:data-[state=open]:slide-in-from-bottom-8"
 const IN_THE_MIDDLE =
   "md:top-[50%] md:left-[50%] md:max-h-[calc(100dvh-2rem)] md:max-w-lg md:translate-x-[-50%] md:translate-y-[-50%] md:rounded-2xl md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95"
 
 const SHAPE_CLASS: Record<DialogShape, string> = {
   panel: cn(
     FROM_BOTTOM,
-    "md:inset-y-0 md:right-0 md:max-w-[520px] md:content-start md:gap-6 md:border-y-0 md:border-r-0 md:p-10 md:data-[state=closed]:slide-out-to-right-16 md:data-[state=open]:slide-in-from-right-16",
+    "md:inset-y-0 md:right-0 md:max-w-[520px] md:border-y-0 md:border-r-0 md:data-[state=closed]:slide-out-to-right-16 md:data-[state=open]:slide-in-from-right-16",
   ),
   question: cn(FROM_BOTTOM, IN_THE_MIDDLE),
   required: cn(FROM_BOTTOM, IN_THE_MIDDLE),
-  free: "top-[50%] left-[50%] max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] rounded-2xl data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:max-w-lg",
+  free: "grid gap-4 overflow-y-auto overscroll-contain p-6 top-[50%] left-[50%] max-h-[calc(100dvh-2rem)] max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] rounded-2xl data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 sm:max-w-lg",
 }
+
+/** The part that scrolls; the handle and the cross stay in view over it. */
+const BODY_CLASS =
+  "grid min-h-0 flex-1 gap-4 overflow-y-auto overscroll-contain p-6 max-md:scroll-pb-24 group-data-[has-handle=true]/dialog:max-md:pt-1 md:group-data-[shape=panel]/dialog:content-start md:group-data-[shape=panel]/dialog:gap-6 md:group-data-[shape=panel]/dialog:p-10"
 
 /** In the page only while the window is open, unlike `DialogContent` itself. */
 function OpenWindowMark() {
@@ -104,6 +118,9 @@ function phoneClass(shape: DialogShape, isKeyboardOpen: boolean) {
     : "max-md:bottom-16 max-md:max-h-[calc(100dvh-8rem)]"
 }
 
+/** Over a window that covers the bottom navigation nothing has to stay above it. */
+const OVER_REQUIRED = "max-md:[body:has([data-shape=required])_&]:bottom-0"
+
 function DialogContent({
   className,
   children,
@@ -111,6 +128,7 @@ function DialogContent({
   // a short question has a button that means staying („Zpět“), so it needs no cross
   showCloseButton = shape === "panel" || shape === "free",
   overlayClassName,
+  bodyClassName,
   style,
   ref,
   ...props
@@ -118,6 +136,8 @@ function DialogContent({
   shape?: DialogShape
   showCloseButton?: boolean
   overlayClassName?: string
+  /** For a window whose own part scrolls, not the whole content (a filter). */
+  bodyClassName?: string
 }) {
   const content = React.useRef<HTMLDivElement>(null)
   const closer = React.useRef<HTMLButtonElement>(null)
@@ -138,7 +158,9 @@ function DialogContent({
 
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay className={cn(hasHandle && "max-md:bottom-16", overlayClassName)} />
+      <DialogOverlay
+        className={cn(hasHandle && ["max-md:bottom-16", OVER_REQUIRED], overlayClassName)}
+      />
       {/* never taller than the screen: on a small phone or turned sideways the title and the
           dialog's button scroll into view instead of being out of reach (QA-A457) */}
       <DialogPrimitive.Content
@@ -146,13 +168,14 @@ function DialogContent({
         data-slot="dialog-content"
         data-shape={shape}
         data-closable={showCloseButton}
+        data-has-handle={hasHandle}
         style={{ ...style, "--keyboard": `${keyboard}px` } as React.CSSProperties}
         className={cn(
-          "group/dialog fixed z-50 grid w-full gap-4 overflow-y-auto overscroll-contain border border-card-border bg-background p-6 shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+          "group/dialog fixed z-50 w-full border border-card-border bg-background shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none",
+          shape !== "free" && "flex flex-col overflow-hidden",
           SHAPE_CLASS[shape],
-          // the buttons' strip carries the bottom edge itself: a sticky one stops at the padding
-          "has-data-[slot=dialog-footer]:pb-0",
           phoneClass(shape, keyboard > 0),
+          hasHandle && keyboard === 0 && OVER_REQUIRED,
           className,
         )}
         {...props}
@@ -163,7 +186,7 @@ function DialogContent({
             <div
               aria-hidden
               data-slot="dialog-handle"
-              className="absolute inset-x-0 top-0 mx-auto flex h-7 w-32 touch-none justify-center pt-2.5 md:hidden"
+              className="mx-auto flex h-6 w-32 shrink-0 touch-none justify-center pt-2.5 md:hidden"
               {...pullDown}
             >
               <div className="h-1 w-10 rounded-full bg-control-border" />
@@ -174,11 +197,25 @@ function DialogContent({
             />
           </>
         )}
-        {children}
+        {shape === "free" ? (
+          children
+        ) : (
+          <div
+            data-slot="dialog-body"
+            className={cn(
+              BODY_CLASS,
+              // the buttons' strip carries the bottom edge itself: a sticky one stops at the padding
+              "has-data-[slot=dialog-footer]:pb-0 md:group-data-[shape=panel]/dialog:has-data-[slot=dialog-footer]:pb-0",
+              bodyClassName,
+            )}
+          >
+            {children}
+          </div>
+        )}
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity group-data-[shape=panel]/dialog:top-7 group-data-[shape=panel]/dialog:right-6 before:absolute before:-inset-3.5 before:content-[''] hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground md:group-data-[shape=panel]/dialog:top-11 md:group-data-[shape=panel]/dialog:right-10 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+            className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity group-data-[shape=panel]/dialog:top-5.5 group-data-[shape=panel]/dialog:right-4.5 group-data-[shape=panel]/dialog:rounded-full group-data-[shape=panel]/dialog:bg-background group-data-[shape=panel]/dialog:p-1.5 group-data-[shape=panel]/dialog:text-muted-foreground group-data-[shape=panel]/dialog:opacity-100 before:absolute before:-inset-3.5 before:content-[''] group-data-[shape=panel]/dialog:before:-inset-2 hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground md:group-data-[shape=panel]/dialog:top-9.5 md:group-data-[shape=panel]/dialog:right-8.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
           >
             <XIcon />
             <span className="sr-only">Zavřít</span>
@@ -210,6 +247,8 @@ function DialogFooter({
   return (
     <div
       data-slot="dialog-footer"
+      // a refusal's toast on a phone sits above the buttons, not over them
+      data-toast-clear
       className={cn(
         // the main button stays in view while longer content scrolls under it
         "sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 bg-background pt-2 pb-6 md:group-data-[shape=panel]/dialog:justify-start md:group-data-[shape=panel]/dialog:pb-10 max-md:[&>*]:min-h-11 max-md:[&>*]:flex-[1_1_calc(50%-0.25rem)]",

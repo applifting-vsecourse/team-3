@@ -5,10 +5,11 @@ import { Dialog, DialogContent, DialogTitle } from "./dialog"
 
 type Shape = React.ComponentProps<typeof DialogContent>["shape"]
 
-const renderDialog = (shape?: Shape, onOpenChange = vi.fn()) => {
+const renderDialog = (shape?: Shape, onOpenChange = vi.fn(), isSending = false) => {
   render(
     <Dialog
       open
+      isSending={isSending}
       onOpenChange={onOpenChange}
     >
       <DialogContent shape={shape}>
@@ -35,8 +36,27 @@ describe("DialogContent", () => {
     expect(screen.getByRole("dialog")).toHaveClass(
       "max-md:max-h-[calc(100dvh-8rem)]",
       "md:max-h-[calc(100dvh-2rem)]",
-      "overflow-y-auto",
     )
+    expect(document.querySelector("[data-slot=dialog-body]")).toHaveClass("overflow-y-auto")
+  })
+
+  it("keeps the handle and the cross out of what scrolls", () => {
+    renderDialog("panel")
+
+    const body = document.querySelector("[data-slot=dialog-body]")
+    expect(body).toContainElement(screen.getByRole("heading"))
+    expect(body).not.toContainElement(screen.getByRole("button", { name: "Zavřít" }))
+    expect(body?.querySelector("[data-slot=dialog-handle]")).toBeNull()
+  })
+
+  it("doesn't close while what was confirmed is on its way", () => {
+    const onOpenChange = renderDialog("panel", vi.fn(), true)
+
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" })
+    fireEvent.click(screen.getByRole("button", { name: "Zavřít" }))
+    pull(120)
+
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 
   it("stands above the bottom navigation on a phone, the darkening too", () => {

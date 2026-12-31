@@ -7,7 +7,13 @@ import { z } from "zod"
 import { FormDialog } from "@/components/FormDialog/FormDialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-import { DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog"
+import {
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   Form,
   FormControl,
@@ -58,7 +64,7 @@ export function EmailInviteDialog({
       hasUnsavedText={form.formState.isDirty}
       isSending={send.isPending}
       onOpenChange={(isNowOpen) => {
-        if (!isNowOpen && !send.isPending) close()
+        if (!isNowOpen) close()
       }}
     >
       <DialogContent shape="panel">
@@ -121,12 +127,14 @@ export function EmailInviteDialog({
           </form>
         </Form>
         <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={close}
-          >
-            Zavřít
-          </Button>
+          <DialogClose asChild>
+            <Button
+              variant="outline"
+              disabled={send.isPending}
+            >
+              Zavřít
+            </Button>
+          </DialogClose>
         </DialogFooter>
       </DialogContent>
     </FormDialog>

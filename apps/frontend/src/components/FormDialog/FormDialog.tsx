@@ -39,9 +39,9 @@ export function FormDialog({
     <>
       <Dialog
         open={isOpen}
+        isSending={isSending}
         onOpenChange={(isNowOpen) => {
           if (isNowOpen) return onOpenChange(true)
-          if (isSending) return
           if (isGuarded) return setIsClosing(true)
           onOpenChange(false)
         }}

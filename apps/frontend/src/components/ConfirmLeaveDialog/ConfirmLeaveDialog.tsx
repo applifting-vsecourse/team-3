@@ -21,7 +21,7 @@ type ConfirmLeaveDialogProps = {
 
 /**
  * The question of `useConfirmLeave` (#332). „Zůstat“ comes first and has the focus, so Enter or
- * a stray tap keeps the changes; Esc, the cross and the overlay stay too. „Odejít“ throws the
+ * a stray tap keeps the changes; Esc and a tap beside it stay too. „Odejít“ throws the
  * changes away, so it is the destructive button (DESIGN.md › Colour), as in „Zrušit akci?“.
  */
 export function ConfirmLeaveDialog({
