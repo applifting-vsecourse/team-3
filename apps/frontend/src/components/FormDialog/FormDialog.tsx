@@ -11,7 +11,7 @@ type FormDialogProps = {
   onOpenChange: (isOpen: boolean) => void
   /** Something is typed in (`form.formState.isDirty`): closing asks first. */
   hasUnsavedText: boolean
-  /** On its way to the server: closing would hide whether it went through (review #262). */
+  /** On its way to the server: closing would hide whether it went through. */
   isSending: boolean
   children: ReactNode
 }
