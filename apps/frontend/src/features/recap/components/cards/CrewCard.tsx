@@ -5,19 +5,18 @@ import { Button } from "@/components/ui/button"
 
 import type { Recap } from "@/features/recap/api/recapSchemas"
 import { RecapCard } from "@/features/recap/components/RecapCard"
-import { RecapCircles } from "@/features/recap/components/RecapCircles"
+import { RecapCluster } from "@/features/recap/components/RecapCluster"
 import { RecapFriend } from "@/features/recap/components/RecapFriend"
-import { RecapStat } from "@/features/recap/components/RecapStat"
 import { counted, PEOPLE, unitOf } from "@/features/recap/lib/recapCopy"
 
 /** The people I met: friends by name in the dots, everyone else only as a number in the ring. */
-export function CrewCard({ recap }: { recap: Recap }) {
+export function CrewCard({ recap, onNext }: { recap: Recap; onNext: () => void }) {
   const { friends, others, newPeople } = recap.crew
-  const nextEvent = recap.next[0]
+  const hasFriends = friends.length > 0
   return (
     <RecapCard
       visual={
-        <RecapCircles
+        <RecapCluster
           dots={friends.map(({ person, together }) => (
             <RecapFriend
               key={person.id}
@@ -27,47 +26,53 @@ export function CrewCard({ recap }: { recap: Recap }) {
           ))}
           ring={
             others > 0 ? (
-              <RecapStat
-                value={`+${others}`}
-                unit={unitOf(others, PEOPLE)}
-              />
+              <>
+                <span
+                  className={
+                    hasFriends
+                      ? "font-heading text-[clamp(2rem,6dvh,3rem)] leading-none font-extrabold"
+                      : "type-story-number"
+                  }
+                >
+                  {hasFriends ? `+${others}` : others}
+                </span>
+                <span className={hasFriends ? "font-semibold" : "mt-3 type-story-title"}>
+                  {unitOf(others, PEOPLE)}
+                </span>
+              </>
             ) : undefined
           }
+          ringClassName="border-8 border-hero bg-primary text-primary-foreground"
         />
       }
-      title="Tvoje parta"
+      title={hasFriends ? "Tvoje parta" : "Lidi, se kterými to žilo"}
       line={
         newPeople > 0
           ? `Poprvé s tebou: ${counted(newPeople, PEOPLE)}.`
           : "Samé známé tváře. Ty se počítají nejvíc."
       }
       actions={
-        <>
-          {friends.length > 0 && nextEvent ? (
-            <Button
-              asChild
-              size="lg"
-              className="h-11"
-            >
-              <Link
-                to={ROUTES.eventDetail}
-                params={{ eventId: nextEvent.id }}
-              >
-                Vzít partu na další akci
-              </Link>
-            </Button>
-          ) : null}
-          {others > 0 ? (
-            <Button
-              asChild
-              size="lg"
-              variant={friends.length > 0 && nextEvent ? "outline" : "default"}
-              className="h-11"
-            >
-              <Link to={ROUTES.partners}>Najdi parťáka</Link>
-            </Button>
-          ) : null}
-        </>
+        hasFriends && recap.next.length > 0 ? (
+          <Button
+            size="lg"
+            className="h-12 text-base"
+            onClick={onNext}
+          >
+            Vybrat, kam příště
+          </Button>
+        ) : (
+          <Button
+            asChild
+            size="lg"
+            className="h-12 text-base"
+          >
+            {hasFriends ? (
+              <Link to={ROUTES.newEvent}>Založit akci</Link>
+            ) : (
+              <Link to={ROUTES.partners}>Najít parťáka</Link>
+            )}
+          </Button>
+        )
       }
     />
   )

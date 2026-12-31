@@ -5,9 +5,10 @@ import {
   Handshake,
   Megaphone,
   Moon,
+  PartyPopper,
   Rocket,
+  Share2,
   Sunrise,
-  Swords,
   UsersRound,
   type LucideIcon,
 } from "lucide-react"
@@ -16,8 +17,15 @@ import { Button } from "@/components/ui/button"
 
 import type { Recap, RecapPersona } from "@/features/recap/api/recapSchemas"
 import { RecapCard } from "@/features/recap/components/RecapCard"
-import { RecapCircles } from "@/features/recap/components/RecapCircles"
-import { missedSentence, periodName, personaCopy } from "@/features/recap/lib/recapCopy"
+import { RecapCluster } from "@/features/recap/components/RecapCluster"
+import { RecapPhoto } from "@/features/recap/components/RecapPhoto"
+import {
+  inPeriod,
+  missedSentence,
+  personaCopy,
+  personaReason,
+} from "@/features/recap/lib/recapCopy"
+import { introActivity, otherActivities } from "@/features/recap/lib/recapScene"
 
 const ICONS: Record<RecapPersona, LucideIcon> = {
   organizer: Megaphone,
@@ -28,7 +36,7 @@ const ICONS: Record<RecapPersona, LucideIcon> = {
   team: UsersRound,
   early: Sunrise,
   night: Moon,
-  weekend: Swords,
+  weekend: PartyPopper,
   regular: CalendarHeart,
 }
 
@@ -37,28 +45,50 @@ export function PersonaCard({ recap, onShare }: { recap: Recap; onShare: () => v
   const { name, line } = personaCopy(recap)
   const Icon = ICONS[recap.persona]
   const isCouch = recap.persona === "couch"
+  const reason = personaReason(recap)
+  const activities = otherActivities(
+    recap.activities.map(({ activity }) => activity),
+    introActivity(recap),
+  )
   return (
     <RecapCard
       visual={
-        <RecapCircles
-          dots={[]}
+        <RecapCluster
+          dots={activities.map((activity) => (
+            <RecapPhoto
+              key={activity.id}
+              activity={activity}
+              sizes="(min-width: 48rem) 300px, 75vw"
+            />
+          ))}
           ring={
             <Icon
               aria-hidden
-              className="size-16"
+              className="size-1/2"
               strokeWidth={1.5}
             />
           }
+          ringClassName="bg-hero text-on-hero"
         />
       }
-      title={isCouch ? `${periodName(recap.period)}? Gauč vyhrál 1 : 0.` : name}
-      line={isCouch ? missedSentence(recap.missed.count) : line}
+      kicker={`Tvůj styl ${inPeriod(recap.period)}`}
+      title={isCouch ? "Gauč vyhrál 1 : 0" : name}
+      line={
+        isCouch ? (
+          missedSentence(recap.missed.count)
+        ) : (
+          <>
+            {line} {reason ? <strong className="font-semibold">{reason}</strong> : null}
+          </>
+        )
+      }
       actions={
         <Button
           size="lg"
-          className="h-11"
+          className="h-12 text-base"
           onClick={onShare}
         >
+          <Share2 aria-hidden />
           Sdílet
         </Button>
       }

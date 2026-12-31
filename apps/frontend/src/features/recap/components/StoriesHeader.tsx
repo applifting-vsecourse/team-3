@@ -25,10 +25,7 @@ export function StoriesHeader({ label, step, count, onBack, onNext }: StoriesHea
         {Array.from({ length: count }, (_, index) => (
           <span
             key={index}
-            className={cn(
-              "h-1 flex-1 rounded-full",
-              index <= step ? "bg-primary" : "bg-hero-pattern",
-            )}
+            className={cn("h-1 flex-1 rounded-full bg-current", index > step && "opacity-30")}
           />
         ))}
       </div>

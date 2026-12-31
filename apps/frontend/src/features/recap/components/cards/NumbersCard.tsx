@@ -4,47 +4,49 @@ import { ROUTES } from "@/app/routes"
 import { Button } from "@/components/ui/button"
 
 import type { Recap } from "@/features/recap/api/recapSchemas"
+import { RecapBigNumber } from "@/features/recap/components/RecapBigNumber"
+import { RecapCalendar } from "@/features/recap/components/RecapCalendar"
 import { RecapCard } from "@/features/recap/components/RecapCard"
-import { RecapCircles } from "@/features/recap/components/RecapCircles"
 import { RecapStat } from "@/features/recap/components/RecapStat"
 import { comparisonSentence, periodName } from "@/features/recap/lib/recapCopy"
 import { recapStats } from "@/features/recap/lib/recapImageText"
 
-/** The numbers in the logo's dots; the ring waits for the next event. With Plus, the comparison. */
+/** How many events, the month's calendar with them, then the rest and the comparison with the period before. */
 export function NumbersCard({ recap }: { recap: Recap }) {
+  const [events, ...others] = recapStats(recap)
   return (
     <RecapCard
       visual={
-        <RecapCircles
-          dots={recapStats(recap).map((stat) => (
-            <RecapStat
-              key={stat.unit}
-              {...stat}
+        <div className="flex w-full flex-1 flex-col justify-evenly gap-4">
+          {events ? <RecapBigNumber {...events} /> : null}
+          {recap.days ? (
+            <RecapCalendar
+              period={recap.period}
+              days={recap.days}
             />
-          ))}
-          ring={
-            <RecapStat
-              value="+1"
-              unit="příště?"
-            />
-          }
-        />
+          ) : null}
+        </div>
       }
       title={`${periodName(recap.period)} v číslech`}
-      line={
-        recap.previous
-          ? comparisonSentence(recap, recap.previous)
-          : "V kroužku je místo na další akci."
-      }
+      line={recap.previous ? comparisonSentence(recap, recap.previous) : null}
       actions={
         <Button
           asChild
           size="lg"
-          className="h-11"
+          className="h-12 text-base"
         >
           <Link to={ROUTES.events}>Najít další akce</Link>
         </Button>
       }
-    />
+    >
+      <div className="flex flex-wrap gap-x-6 gap-y-3">
+        {others.map((stat) => (
+          <RecapStat
+            key={stat.unit}
+            {...stat}
+          />
+        ))}
+      </div>
+    </RecapCard>
   )
 }

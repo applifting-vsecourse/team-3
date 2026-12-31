@@ -5,49 +5,38 @@ import { Button } from "@/components/ui/button"
 
 import type { Recap } from "@/features/recap/api/recapSchemas"
 import { RecapCard } from "@/features/recap/components/RecapCard"
-import { RecapCircles } from "@/features/recap/components/RecapCircles"
-import { RecapStat } from "@/features/recap/components/RecapStat"
-import { counted, EVENTS } from "@/features/recap/lib/recapCopy"
+import { RecapShareRing } from "@/features/recap/components/RecapShareRing"
 
 /** Where I went most: the municipality, never an address, and how far it all was. */
-export function PlaceCard({
-  place,
-  travelledKm,
-}: {
-  place: NonNullable<Recap["topPlace"]>
-  travelledKm: number | null
-}) {
-  const hasDistance = travelledKm !== null && travelledKm > 0
+export function PlaceCard({ recap }: { recap: Recap }) {
+  const { topPlace: place, travelledKm, numbers } = recap
+  if (!place) return null
   return (
     <RecapCard
       visual={
-        <RecapCircles
-          dots={[]}
-          ring={
-            hasDistance ? (
-              <RecapStat
-                value={travelledKm}
-                unit="km"
-              />
-            ) : undefined
-          }
+        <RecapShareRing
+          count={place.count}
+          total={numbers.events}
         />
       }
+      kicker="Tady to žilo"
       title={place.name}
-      line={`Tady to žilo: ${counted(place.count, EVENTS)}.${
-        hasDistance ? ` Za akcemi to dohromady bylo ${travelledKm} km vzdušnou čarou.` : ""
-      }`}
+      line={
+        travelledKm !== null && travelledKm > 0
+          ? `Za všemi akcemi to dohromady bylo ${travelledKm} km vzdušnou čarou.`
+          : null
+      }
       actions={
         <Button
           asChild
           size="lg"
-          className="h-11"
+          className="h-12 text-base"
         >
           <Link
             to={ROUTES.events}
             search={{ lokalita: place.slug, okoli: "10" }}
           >
-            Akce v okolí
+            Akce do 10 km
           </Link>
         </Button>
       }

@@ -1,9 +1,9 @@
-/** A big number with its word, inside a circle. */
-export function RecapStat({ value, unit }: { value: number | string; unit: string }) {
+/** A number with its word next to the big one: „9 hodin“. */
+export function RecapStat({ value, unit }: { value: number; unit: string }) {
   return (
-    <>
-      <span className="font-heading text-5xl leading-none font-extrabold">{value}</span>
-      <span className="text-sm font-semibold">{unit}</span>
-    </>
+    <p className="flex items-baseline gap-2">
+      <span className="font-heading text-4xl leading-none font-extrabold">{value}</span>
+      <span className="font-semibold">{unit}</span>
+    </p>
   )
 }

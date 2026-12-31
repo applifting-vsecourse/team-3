@@ -1,51 +1,51 @@
-import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
-import { activityPhoto } from "@/assets/activity-photos"
-import { ActivityTile } from "@/components/ActivityTile/ActivityTile"
 
 import type { RecapTip } from "@/features/recap/api/recapSchemas"
-import { tipLine } from "@/features/recap/lib/recapCopy"
+import { tipDay, tipLine } from "@/features/recap/lib/recapCopy"
 
-/** An event on a card: its photo, the title leading to the detail, when and how far. */
+import { RecapPhoto } from "./RecapPhoto"
+
+/** Another event under the main one: one row, one link to its detail. */
 export function RecapTipRow({
   tip,
   note,
-  action,
+  hasPhoto,
 }: {
   tip: RecapTip
-  /** „Petr jde“, „12 lidí“ */
   note?: string | null
-  action?: ReactNode
+  /** Off where the card shows this activity's photo already: the day stands there instead. */
+  hasPhoto: boolean
 }) {
-  const photo = activityPhoto(tip.activity.slug)
   return (
-    <li className="pointer-events-auto flex items-center gap-3 rounded-xl bg-hero-pattern p-3">
-      {photo ? (
-        <img
-          src={photo.src}
-          alt=""
-          className="size-14 shrink-0 rounded-lg object-cover contrast-110 saturate-86"
-        />
-      ) : (
-        <ActivityTile
-          activity={tip.activity}
-          className="size-14"
-        />
-      )}
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <Link
-          to={ROUTES.eventDetail}
-          params={{ eventId: tip.id }}
-          className="line-clamp-2 type-row-title underline-offset-4 hover:underline"
-        >
-          {tip.title}
-        </Link>
-        <p className="text-sm text-on-hero-muted">{tipLine(tip)}</p>
-        {note ? <p className="text-sm font-semibold">{note}</p> : null}
-      </div>
-      {action}
+    <li>
+      <Link
+        to={ROUTES.eventDetail}
+        params={{ eventId: tip.id }}
+        className="group flex items-center gap-3 rounded-xl bg-hero-pattern p-2 pr-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+      >
+        {hasPhoto ? (
+          <RecapPhoto
+            activity={tip.activity}
+            sizes="56px"
+            className="size-14 shrink-0 rounded-lg"
+          />
+        ) : (
+          <span
+            aria-hidden
+            className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-tile-on-hero type-row-title text-hero"
+          >
+            {tipDay(tip)}
+          </span>
+        )}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="line-clamp-1 type-row-title underline-offset-4 group-hover:underline">
+            {tip.title}
+          </span>
+          <span className="text-sm">{[tipLine(tip), note].filter(Boolean).join(" · ")}</span>
+        </span>
+      </Link>
     </li>
   )
 }
