@@ -4,9 +4,24 @@ import {
 } from '@/modules/premium/domain/placement';
 import { ApiProperty } from '@nestjs/swagger';
 
+class PlacementActivityDto {
+  @ApiProperty() slug!: string;
+}
+
 class PlacementEventDto {
   @ApiProperty() id!: string;
   @ApiProperty() title!: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The organizer’s own image at GET /api/images/:key; null: the activity’s photo',
+  })
+  imageKey!: string | null;
+
+  @ApiProperty({ type: PlacementActivityDto })
+  activity!: PlacementActivityDto;
 }
 
 class PlacementDto {
@@ -30,6 +45,34 @@ class PlacementDto {
   endsAt!: Date;
 
   @ApiProperty() isRunning!: boolean;
+
+  @ApiProperty({
+    description:
+      'The event was cancelled and the topping or promotion went back to the balance',
+  })
+  isRefunded!: boolean;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'People approved from its start to its end, without the organizer; null once the event was handed over (its state is its organizer’s to see, pendingCount and missingToMin are 0 then)',
+  })
+  newPeople!: number | null;
+
+  @ApiProperty({
+    description: 'Requests waiting on an event still ahead; 0 otherwise',
+  })
+  pendingCount!: number;
+
+  @ApiProperty({ description: 'People the event still needs to its minimum' })
+  missingToMin!: number;
+
+  @ApiProperty({
+    description:
+      'It is over, the event is ahead and short of people and nothing else runs on it: offer „Zviditelnit akci“',
+  })
+  canMakeVisible!: boolean;
 }
 
 /** GET /api/premium/me/placements */
@@ -40,6 +83,9 @@ export class PlacementsResponseDto {
   })
   hasOwnEvent!: boolean;
 
-  @ApiProperty({ type: [PlacementDto], description: 'The newest first' })
+  @ApiProperty({
+    type: [PlacementDto],
+    description: 'Those offering „Zviditelnit akci“ first, then the newest',
+  })
   placements!: PlacementDto[];
 }

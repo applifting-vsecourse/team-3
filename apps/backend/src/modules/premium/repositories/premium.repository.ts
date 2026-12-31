@@ -68,8 +68,26 @@ const placementSelect = {
   startsAt: true,
   endsAt: true,
   refundedAt: true,
-  event: { select: { id: true, title: true, status: true, startsAt: true } },
-} as const;
+  event: {
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      startsAt: true,
+      visibility: true,
+      organizerUserId: true,
+      minParticipants: true,
+      offAppCount: true,
+      imageKey: true,
+      activity: { select: { slug: true } },
+      // who joined meanwhile and who waits; the rejected and the gone don't count
+      participations: {
+        where: { status: { in: ['approved', 'pending'] } },
+        select: { userId: true, status: true, approvedAt: true },
+      },
+    },
+  },
+} satisfies Prisma.ToppingSelect;
 
 /** What confirming did: confirmed now, had been confirmed before (a retry), or no such payment. */
 export type ConfirmResult = 'confirmed' | 'already-confirmed' | 'not-found';
@@ -423,8 +441,8 @@ export class PremiumRepository {
   }
 
   /**
-   * The user's used toppings and promotions, the newest of each, and whether they organize any
-   * event. Without the events a superadmin deactivated: their detail is 404 for the organizer.
+   * The user's used toppings and promotions, the newest of each, with what the overview says of
+   * their event (its picture, who joined, who waits), and whether they organize any event. Without the events a superadmin deactivated: their detail is 404 for the organizer.
    */
   async findPlacements(userId: string): Promise<{
     hasOwnEvent: boolean;

@@ -580,6 +580,15 @@ describe('PremiumService.placements', () => {
       title: 'Deskovky',
       status: 'published',
       startsAt: inDays(5),
+      visibility: 'public',
+      organizerUserId: 'org',
+      minParticipants: 1,
+      offAppCount: 0,
+      imageKey: null,
+      activity: { slug: 'deskove-hry' },
+      participations: [
+        { userId: 'guest', status: 'approved', approvedAt: inDays(-7) },
+      ],
     };
     repository.findPlacements.mockResolvedValue({
       hasOwnEvent: true,
@@ -602,6 +611,18 @@ describe('PremiumService.placements', () => {
         },
       ],
     });
+    const shown = {
+      id: 'e1',
+      title: 'Deskovky',
+      imageKey: null,
+      activity: { slug: 'deskove-hry' },
+    };
+    const state = {
+      isRefunded: false,
+      pendingCount: 0,
+      missingToMin: 0,
+      canMakeVisible: false,
+    };
 
     await expect(service.placements('org', now)).resolves.toEqual({
       hasOwnEvent: true,
@@ -609,21 +630,60 @@ describe('PremiumService.placements', () => {
         {
           id: 'p1',
           kind: 'promotion',
-          event: { id: 'e1', title: 'Deskovky' },
+          event: shown,
           startsAt: inDays(-1),
           endsAt: inDays(2),
           isRunning: true,
+          newPeople: 0,
+          ...state,
         },
         {
           id: 't1',
           kind: 'topping',
-          event: { id: 'e1', title: 'Deskovky' },
+          event: shown,
           startsAt: inDays(-9),
           endsAt: inDays(-6),
           isRunning: false,
+          newPeople: 1,
+          ...state,
         },
       ],
     });
     expect(repository.findPlacements).toHaveBeenCalledWith('org');
+  });
+
+  it('the offer to make an event visible again is for its organizer only', async () => {
+    const { repository, service } = setup();
+    repository.findPlacements.mockResolvedValue({
+      hasOwnEvent: true,
+      toppings: [
+        {
+          id: 't1',
+          startsAt: inDays(-9),
+          endsAt: inDays(-6),
+          refundedAt: null,
+          event: {
+            id: 'e1',
+            title: 'Deskovky',
+            status: 'published',
+            startsAt: inDays(5),
+            visibility: 'public',
+            organizerUserId: 'org',
+            minParticipants: 3,
+            offAppCount: 0,
+            imageKey: null,
+            activity: { slug: 'deskove-hry' },
+            participations: [],
+          },
+        },
+      ],
+      promotions: [],
+    });
+
+    const mine = await service.placements('org', now);
+    const handedOver = await service.placements('payer', now);
+
+    expect(mine.placements[0]?.canMakeVisible).toBe(true);
+    expect(handedOver.placements[0]?.canMakeVisible).toBe(false);
   });
 });

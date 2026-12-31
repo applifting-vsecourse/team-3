@@ -58,7 +58,7 @@ export class PremiumController {
   @UseGuards(AuthenticatedUserGuard)
   @ApiOperation({
     summary:
-      'My topped and promoted events: which one, how, from when and until when, the newest first',
+      'My topped and promoted events: which one, how, from when and until when, how many people joined meanwhile',
   })
   @ApiResponse({ status: 200, type: PlacementsResponseDto })
   @ApiResponse({ status: 401, description: 'Not signed in' })

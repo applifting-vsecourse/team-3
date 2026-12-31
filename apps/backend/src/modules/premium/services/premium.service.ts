@@ -517,13 +517,16 @@ export class PremiumService {
     };
   }
 
-  /** Můj profil › O mně: my topped and promoted events, running and over, the newest first. */
+  /**
+   * The overview of my topped and promoted events: what is over on an event still short of
+   * people first, then the newest first.
+   */
   async placements(
     userId: string,
     now: Date = new Date(),
   ): Promise<{ hasOwnEvent: boolean; placements: Placement[] }> {
     const { hasOwnEvent, ...rows } =
       await this.repository.findPlacements(userId);
-    return { hasOwnEvent, placements: placementsOf(rows, now) };
+    return { hasOwnEvent, placements: placementsOf(rows, userId, now) };
   }
 }
