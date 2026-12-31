@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useId, useRef, useState } from "react"
 import { Globe, Lock } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -13,6 +13,8 @@ import { groupTypeHint } from "@/features/groups/lib/formatGroup"
  */
 export function GroupTypeIcon({ group, className }: { group: GroupDetail; className?: string }) {
   const [isOpen, setIsOpen] = useState(false)
+  const wasOpenOnPress = useRef<boolean | null>(null)
+  const descriptionId = useId()
   const membership = group.viewerMembership
   const { name, description } = groupTypeHint(
     group,
@@ -27,10 +29,17 @@ export function GroupTypeIcon({ group, className }: { group: GroupDetail; classN
       >
         <TooltipTrigger
           asChild
-          // Radix closes a tooltip on a press; a tap is a phone's only way to open it
+          // always there: a screen reader on a phone may not announce one that comes with the tap
+          aria-describedby={descriptionId}
+          // Radix closes a tooltip on a press, before the click; a tap is a phone's only way to
+          // open it, and the next one closes it
+          onPointerDownCapture={() => {
+            wasOpenOnPress.current = isOpen
+          }}
           onClick={(event) => {
             event.preventDefault()
-            setIsOpen(true)
+            setIsOpen(!(wasOpenOnPress.current ?? isOpen))
+            wasOpenOnPress.current = null
           }}
         >
           <Button
@@ -48,6 +57,12 @@ export function GroupTypeIcon({ group, className }: { group: GroupDetail; classN
           <p className="text-muted-foreground">{description}</p>
         </TooltipContent>
       </Tooltip>
+      <span
+        id={descriptionId}
+        hidden
+      >
+        {description}
+      </span>
     </TooltipProvider>
   )
 }

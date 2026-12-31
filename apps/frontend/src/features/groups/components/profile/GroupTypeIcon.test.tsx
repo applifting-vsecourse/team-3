@@ -23,10 +23,28 @@ describe("GroupTypeIcon (#98)", () => {
     await userEvent.hover(icon)
 
     expect(await screen.findByRole("tooltip")).toHaveTextContent(EXPLANATION)
-    // read out with the button, not only drawn
-    expect(icon).toHaveAccessibleDescription(
-      "Neveřejná skupina Správce schvaluje žádosti o členství.",
+  })
+
+  it("is described to a screen reader also while closed", () => {
+    render(<GroupTypeIcon group={group} />)
+
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Neveřejná skupina" })).toHaveAccessibleDescription(
+      "Správce schvaluje žádosti o členství.",
     )
+  })
+
+  it("the second tap closes it, the third opens it again", async () => {
+    render(<GroupTypeIcon group={group} />)
+    const icon = screen.getByRole("button", { name: "Neveřejná skupina" })
+    const tap = () => userEvent.pointer({ keys: "[TouchA]", target: icon })
+
+    await tap()
+    expect(screen.getByRole("tooltip")).toBeInTheDocument()
+    await tap()
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument()
+    await tap()
+    expect(screen.getByRole("tooltip")).toBeInTheDocument()
   })
 
   it("explains it on keyboard focus, Esc closes it", async () => {
