@@ -26,7 +26,7 @@ export function EmptyState({ title, children, action }: EmptyStateProps) {
       <LogoMark className="size-12" />
       <div className="flex max-w-90 flex-col gap-1.5">
         <p className="type-card-title text-balance">{title}</p>
-        <p className="text-[0.9375rem] text-pretty text-muted-foreground">{children}</p>
+        <p className="text-body text-pretty text-muted-foreground">{children}</p>
       </div>
       {action}
     </div>

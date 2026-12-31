@@ -46,7 +46,7 @@ function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="alert-title"
       // wraps: a long title (a refusal from the API) is read whole, also at 320 px (QA-A174)
-      className={cn("col-start-2 text-[0.9375rem] font-semibold", className)}
+      className={cn("col-start-2 text-body font-semibold", className)}
       {...props}
     />
   )

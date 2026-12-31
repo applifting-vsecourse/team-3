@@ -95,5 +95,6 @@ describe("RunningGroups – Moje › Skupiny › Spravuju (Figma C-05, #304)", (
     await renderRunning()
 
     expect(await screen.findByText("Zatím nespravuješ žádnou skupinu")).toBeInTheDocument()
+    expect(screen.getByText("Založ ji a parta se bude potkávat pravidelně.")).toBeInTheDocument()
   })
 })

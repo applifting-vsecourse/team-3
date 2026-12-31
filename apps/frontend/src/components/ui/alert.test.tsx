@@ -34,9 +34,12 @@ describe("Alert (QA-A174)", () => {
       </>,
     )
 
-    for (const alert of container.querySelectorAll('[data-slot="alert"]')) {
+    const [info, neutral] = container.querySelectorAll('[data-slot="alert"]')
+    for (const alert of [info, neutral]) {
       expect(alert).toHaveClass("bg-card", "border-card-border", "rounded-2xl")
     }
+    expect(info).toHaveClass("[&>svg]:bg-secondary")
+    expect(neutral).toHaveClass("[&>svg]:bg-muted")
   })
 
   it("a text on its own is the message, not a quiet second line", () => {

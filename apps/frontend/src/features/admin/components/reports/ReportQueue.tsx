@@ -4,6 +4,7 @@ import { useNavigate } from "@tanstack/react-router"
 import { History, RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 import { ChipTabs, ChipTabsItem } from "@/components/FilterChip/ChipTabs"
 import { chip, chipDefault, chipOn, FilterChip } from "@/components/FilterChip/FilterChip"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -187,11 +188,13 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
             <Skeleton className="h-14 w-full" />
           </div>
         ) : isPastEnd ? null : data.targets.length === 0 ? (
-          <p className="text-muted-foreground">
-            {isOpenStatus
-              ? "Nic nečeká. Co lidé nahlásí u akce, profilu, skupiny nebo hodnocení, objeví se tady."
-              : "Tady zatím nic není."}
-          </p>
+          isOpenStatus ? (
+            <EmptyState title="Nic nečeká">
+              Co lidé nahlásí u akce, profilu, skupiny nebo hodnocení, objeví se tady.
+            </EmptyState>
+          ) : (
+            <p className="text-muted-foreground">Tady zatím nic není.</p>
+          )
         ) : (
           <Rows
             // a new list: nothing selected from the last one

@@ -5,6 +5,7 @@ import { Download, Loader2, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 import { chip, chipDefault, chipOn, FilterChip } from "@/components/FilterChip/FilterChip"
 import { SearchField } from "@/components/SearchField/SearchField"
 import { StatusBadge } from "@/components/StatusBadge/StatusBadge"
@@ -163,11 +164,13 @@ export function ModerationHistory({ viewerId, search }: ModerationHistoryProps) 
             {exportButton}
           </div>
           {data.items.length === 0 ? (
-            <p className="text-muted-foreground">
-              {params.q || params.filter !== "all" || params.period !== "all"
-                ? "Nic takového v historii není."
-                : "Zatím žádný zásah. Každé rozhodnutí o nahlášení se objeví tady."}
-            </p>
+            params.q || params.filter !== "all" || params.period !== "all" ? (
+              <p className="text-muted-foreground">Nic takového v historii není.</p>
+            ) : (
+              <EmptyState title="Zatím žádný zásah">
+                Každé rozhodnutí o nahlášení se objeví tady.
+              </EmptyState>
+            )
           ) : (
             <div>
               <div

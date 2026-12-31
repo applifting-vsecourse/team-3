@@ -151,6 +151,7 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
     )
 
     expect(await screen.findByText("Zatím tu nikoho nemáš")).toBeInTheDocument()
+    expect(screen.getByText("Najdi parťáky z okolí, nebo pozvi kamaráda.")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Najdi parťáka" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Poslat pozvánku" })).toBeInTheDocument()
     expect(

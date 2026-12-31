@@ -194,6 +194,7 @@ describe("AttendingEvents", () => {
     await renderWithQuery(<AttendingEvents viewerId="u1" />)
 
     expect(await screen.findByText("Zatím nejdeš na žádnou akci")).toBeInTheDocument()
+    expect(screen.getByText("Mrkni, komu v okolí chybí lidé.")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Projít akce" })).toHaveAttribute(
       "href",
       "/akce?obsazenost=chybi",
