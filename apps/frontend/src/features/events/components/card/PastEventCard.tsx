@@ -64,8 +64,8 @@ type PastEventCardProps = {
 const NO_BREAK_SPACE = " "
 
 /**
- * A past event in Moje › Proběhlé (#367), on a public profile (#179) and under /akce › Proběhlé
- * (#61): the row card with the photo desaturated and the date tile neutral; instead of the bar,
+ * A past event in Moje › Proběhlé, on a public profile, on a group's page and under
+ * /akce › Proběhlé: the row card with the photo desaturated and the date tile neutral; instead of the bar,
  * how many came and the rating.
  */
 export function PastEventCard({
