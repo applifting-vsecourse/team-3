@@ -140,7 +140,7 @@ export function ShareCarousel({ images, current, onCurrentChange }: ShareCarouse
             >
               <span
                 aria-hidden
-                className="size-2 rounded-full border border-control-border bg-transparent group-data-[state=on]:border-foreground group-data-[state=on]:bg-foreground"
+                className="size-2 rounded-full border border-control-border bg-transparent group-data-[state=on]:border-hero group-data-[state=on]:bg-hero"
               />
             </ToggleGroupItem>
           ))}

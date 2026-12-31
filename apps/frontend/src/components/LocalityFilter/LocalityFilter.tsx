@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 import { Check, X } from "lucide-react"
 
-import { FilterChip } from "@/components/FilterChip/FilterChip"
+import { chip, chipDefault, chipOn, FilterChip } from "@/components/FilterChip/FilterChip"
 import { FilterPanel } from "@/components/FilterPanel/FilterPanel"
 import { Button } from "@/components/ui/button"
 import {
@@ -382,7 +382,7 @@ function RadiusPicker({
             value={option}
             variant="outline"
             // Figma: the chips of the filter bar, dark when picked
-            className="h-9 rounded-full px-4 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background"
+            className={cn(chip, chipDefault, chipOn)}
           >
             {option === JUST_THE_LOCALITY ? "Jen obec" : labelOf(option)}
           </ToggleGroupItem>

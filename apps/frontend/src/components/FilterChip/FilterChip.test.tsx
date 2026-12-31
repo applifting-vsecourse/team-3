@@ -23,7 +23,7 @@ describe("FilterToggleChip", () => {
     const toggle = screen.getByRole("button", { name: "Příštích 7 dní" })
 
     expect(toggle).toHaveAttribute("data-state", "on")
-    expect(selectedOnly).toContain("bg-foreground")
+    expect(selectedOnly).toContain("bg-hero")
     const expected = selectedOnly.map((c) => `data-[state=on]:${c}`)
     expect(classesOf(toggle)).toEqual(expect.arrayContaining(expected))
   })

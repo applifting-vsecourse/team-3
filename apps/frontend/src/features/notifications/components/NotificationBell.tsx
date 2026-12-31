@@ -35,7 +35,7 @@ export function NotificationBell({ viewerId }: { viewerId: string }) {
       {badge ? (
         <span
           aria-hidden
-          className="absolute -top-2 left-2.5 h-4.5 min-w-4.5 rounded-full bg-primary px-1 text-center text-[11px] leading-4.5 font-semibold text-primary-foreground ring-2 ring-hero"
+          className="absolute -top-2 left-2.5 h-4.5 min-w-4.5 rounded-full bg-on-hero px-1 text-center text-[11px] leading-4.5 font-semibold text-hero ring-2 ring-hero"
         >
           {badge}
         </span>

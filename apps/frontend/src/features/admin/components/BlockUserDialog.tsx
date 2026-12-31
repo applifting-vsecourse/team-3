@@ -5,7 +5,7 @@ import { Ban, Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
-import { chip, chipDefault } from "@/components/FilterChip/FilterChip"
+import { chip, chipDefault, chipOn } from "@/components/FilterChip/FilterChip"
 import { FormDialog } from "@/components/FormDialog/FormDialog"
 import { Button } from "@/components/ui/button"
 import {
@@ -162,11 +162,7 @@ export function BlockUserDialog({
                           key={kind.value}
                           value={kind.value}
                           variant="outline"
-                          className={cn(
-                            chip,
-                            chipDefault,
-                            "data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background",
-                          )}
+                          className={cn(chip, chipDefault, chipOn)}
                         >
                           {kind.label}
                         </ToggleGroupItem>

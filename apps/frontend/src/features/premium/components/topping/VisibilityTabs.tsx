@@ -67,7 +67,7 @@ export function VisibilityTabs({
           <TabsTrigger
             key={value}
             value={value}
-            className="h-10 rounded-full data-[state=active]:bg-foreground data-[state=active]:font-semibold data-[state=active]:text-background group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none"
+            className="h-10 rounded-full data-[state=active]:bg-hero data-[state=active]:font-semibold data-[state=active]:text-on-hero group-data-[variant=default]/tabs-list:data-[state=active]:shadow-none"
           >
             {label}
           </TabsTrigger>

@@ -218,7 +218,7 @@ describe("EventFilters", () => {
     renderFilters({ search: { lokalita: "praha-8", okoli: "25" } })
 
     expect(screen.getByRole("button", { name: "Lokalita: Praha 8 · +25 km" })).toHaveClass(
-      "bg-foreground",
+      "bg-hero",
     )
   })
 

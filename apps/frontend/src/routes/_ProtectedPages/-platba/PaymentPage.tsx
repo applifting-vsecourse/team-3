@@ -27,6 +27,7 @@ import {
   plusYearSavingLabel,
   PRODUCT_NAMES,
   promotionWhoSentence,
+  TEST_PAYMENT_DONE,
   toppingDaysLabel,
   toppingFirstSentence,
   type PlusProduct,
@@ -214,7 +215,9 @@ function Paid({ product, premium }: { product: Product; premium: PremiumStatus }
         Zaplaceno
       </h2>
       <p className="text-body">{paidSentence(product, premium)}</p>
-      <p className="text-sm text-muted-foreground">Potvrzení ti pošleme e-mailem.</p>
+      <p className="text-sm text-muted-foreground">
+        {TEST_PAYMENT_DONE} Potvrzení ti pošleme e-mailem.
+      </p>
       <Button
         asChild
         size="lg"

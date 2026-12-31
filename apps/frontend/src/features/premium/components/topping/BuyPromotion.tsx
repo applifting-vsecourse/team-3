@@ -5,7 +5,7 @@ import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/di
 
 import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
 import type { Product, PromotionState } from "@/features/premium/api/premiumSchemas"
-import { formatPrice, refillSentence } from "@/features/premium/lib/premiumCopy"
+import { formatPrice, refillSentence, TEST_PAYMENT } from "@/features/premium/lib/premiumCopy"
 
 /** None left: Plus with 1 a month, or one promotion, both paid for here (PO 7. 12.). */
 export function BuyPromotion({
@@ -49,6 +49,7 @@ export function BuyPromotion({
         >
           Koupit 1 promování{prices ? ` · ${formatPrice(prices.promotion)}` : ""}
         </Button>
+        <p className="text-sm text-muted-foreground">{TEST_PAYMENT}</p>
         <Button
           variant="link"
           className="h-10 self-start p-0 underline"

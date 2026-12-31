@@ -132,12 +132,14 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     const onPaid = vi.fn()
     await renderDialog({ onPaid })
     await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
+    expect(await screen.findByText(/Testovací platba, peníze se nestrhnou\./)).toBeInTheDocument()
     await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
 
     expect(await screen.findByRole("heading", { name: "Pořídit Plus" })).toHaveFocus()
     await payWithTestCard()
 
     expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toHaveFocus()
+    expect(screen.getByText(/Testovací platba, peníze se nestrhly\./)).toBeInTheDocument()
     // the dialog keeps its title, „Zaplaceno“ is under it (Figma T-04zd, review #727)
     expect(screen.getByRole("dialog", { name: "HobbyHub Plus" })).toBeInTheDocument()
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })

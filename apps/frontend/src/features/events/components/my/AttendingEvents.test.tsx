@@ -193,9 +193,8 @@ describe("AttendingEvents", () => {
 
     await renderWithQuery(<AttendingEvents viewerId="u1" />)
 
-    expect(
-      await screen.findByText("Zatím nejdeš na žádnou akci. Mrkni, komu v okolí chybí lidé."),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Zatím nejdeš na žádnou akci")).toBeInTheDocument()
+    expect(screen.getByText("Mrkni, komu v okolí chybí lidé.")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Projít akce" })).toHaveAttribute(
       "href",
       "/akce?obsazenost=chybi",
@@ -207,9 +206,7 @@ describe("AttendingEvents", () => {
 
     await renderWithQuery(<AttendingEvents viewerId="u1" />)
 
-    const empty = await screen.findByText(
-      "Zatím nejdeš na žádnou akci. Mrkni, komu v okolí chybí lidé.",
-    )
+    const empty = await screen.findByText("Zatím nejdeš na žádnou akci")
     expect(screen.getByRole("link", { name: "Projít akce" })).toHaveAttribute(
       "href",
       "/akce?obsazenost=chybi",
@@ -288,8 +285,6 @@ describe("AttendingEvents", () => {
 
     expect(await screen.findByText("Akce se nepodařilo načíst")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Zkusit znovu" }))
-    expect(
-      await screen.findByText("Zatím nejdeš na žádnou akci. Mrkni, komu v okolí chybí lidé."),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Zatím nejdeš na žádnou akci")).toBeInTheDocument()
   })
 })

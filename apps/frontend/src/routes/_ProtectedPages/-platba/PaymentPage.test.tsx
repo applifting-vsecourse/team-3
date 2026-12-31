@@ -197,7 +197,9 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     expect(
       await screen.findByText("Plus máš do 29. 11. 2027. Zbývají 3 topování. Zbývá 1 promování."),
     ).toBeVisible()
-    expect(screen.getByText(/Potvrzení ti pošleme e-mailem/)).toBeVisible()
+    expect(
+      screen.getByText("Testovací platba, peníze se nestrhly. Potvrzení ti pošleme e-mailem."),
+    ).toBeVisible()
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus_year" } })
   })
 

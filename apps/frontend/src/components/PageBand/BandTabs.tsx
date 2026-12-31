@@ -71,7 +71,7 @@ export function BandTabsItem({
         "before:pointer-events-none before:absolute before:-inset-x-1 before:inset-y-0 before:rounded-sm before:border-2 before:border-ring before:opacity-0 focus-visible:ring-0 focus-visible:outline-none focus-visible:before:opacity-100",
         isOnPage
           ? // like the band: inactive medium, the pill follows the state
-            "font-medium text-muted-foreground hover:text-foreground data-[state=active]:border-foreground data-[state=active]:font-semibold data-[state=active]:text-foreground"
+            "font-medium text-muted-foreground hover:text-foreground data-[state=active]:border-hero data-[state=active]:font-semibold data-[state=active]:text-foreground"
           : // the active one: cream with the lime underline. Inactive: muted and medium, so the
             // active one differs by weight and pill, not only by the underline (on-hero vs
             // on-hero-muted is 1.5:1); group/tab lets the count pill follow the state
@@ -89,7 +89,7 @@ export function BandTabsItem({
           className={cn(
             "rounded-full border px-1.5 py-px text-xs font-semibold",
             isOnPage
-              ? "border-control-border bg-muted text-muted-foreground group-data-[state=active]/tab:border-foreground group-data-[state=active]/tab:text-foreground"
+              ? "border-control-border bg-muted text-muted-foreground group-data-[state=active]/tab:border-hero group-data-[state=active]/tab:text-foreground"
               : "border-on-hero-muted bg-hero-pattern text-on-hero-muted group-data-[state=active]/tab:border-on-hero group-data-[state=active]/tab:text-on-hero",
           )}
         >

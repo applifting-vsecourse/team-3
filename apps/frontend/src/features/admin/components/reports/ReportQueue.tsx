@@ -4,8 +4,9 @@ import { useNavigate } from "@tanstack/react-router"
 import { History, RefreshCw } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 import { ChipTabs, ChipTabsItem } from "@/components/FilterChip/ChipTabs"
-import { chip, chipDefault, FilterChip } from "@/components/FilterChip/FilterChip"
+import { chip, chipDefault, chipOn, FilterChip } from "@/components/FilterChip/FilterChip"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -187,11 +188,13 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
             <Skeleton className="h-14 w-full" />
           </div>
         ) : isPastEnd ? null : data.targets.length === 0 ? (
-          <p className="text-muted-foreground">
-            {isOpenStatus
-              ? "Nic nečeká. Co lidé nahlásí u akce, profilu, skupiny nebo hodnocení, objeví se tady."
-              : "Tady zatím nic není."}
-          </p>
+          isOpenStatus ? (
+            <EmptyState title="Nic nečeká">
+              Co lidé nahlásí u akce, profilu, skupiny nebo hodnocení, objeví se tady.
+            </EmptyState>
+          ) : (
+            <p className="text-muted-foreground">Tady zatím nic není.</p>
+          )
         ) : (
           <Rows
             // a new list: nothing selected from the last one
@@ -232,11 +235,7 @@ function TypeChips({ value, onChange }: { value: string; onChange: (value: strin
           key={item.value}
           value={item.value}
           variant="outline"
-          className={cn(
-            chip,
-            chipDefault,
-            "data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background",
-          )}
+          className={cn(chip, chipDefault, chipOn)}
         >
           {item.label}
         </ToggleGroupItem>
