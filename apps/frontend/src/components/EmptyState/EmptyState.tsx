@@ -19,7 +19,10 @@ type EmptyStateProps = {
  */
 export function EmptyState({ title, children, action }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-4 px-4 py-6 text-center">
+    <div
+      data-slot="empty-state"
+      className="flex flex-col items-center gap-4 px-4 py-6 text-center"
+    >
       <LogoMark className="size-12" />
       <div className="flex max-w-90 flex-col gap-1.5">
         <p className="type-card-title text-balance">{title}</p>
