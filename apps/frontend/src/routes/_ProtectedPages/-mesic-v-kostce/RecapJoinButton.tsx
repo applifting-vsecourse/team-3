@@ -1,63 +1,77 @@
+import { useMutationState, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Check, Loader2 } from "lucide-react"
+import { Check, Clock, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
 import { Button } from "@/components/ui/button"
+import { apiErrorCode } from "@/lib/api-client"
 
+import { eventDetailQueryOptions, eventKeys } from "@/features/events/api/eventsQueryOptions"
 import { useJoinEvent } from "@/features/events/hooks/useParticipation"
 import type { RecapNext } from "@/features/recap/api/recapSchemas"
 
-type RecapJoinButtonProps = {
-  event: RecapNext
-  viewerId: string
-  /** Kept outside: the card goes away with every step and would offer „Jdu“ again. */
-  isJoined: boolean
-  onJoined: () => void
-}
-
 /**
- * „Jdu“ right on the card. An event with approval may ask for a message to the organizer, so it
- * leads to its detail instead.
+ * „Jdu“ right on the card. The card goes away with every step and with a visit to the event, so
+ * nothing about joining is kept in it: what I am in the event is the cached detail (joining and
+ * leaving write it, here or on its page), and a request on its way or refused is the mutation's
+ * own record. The recap itself is minutes old and knows neither.
  */
-export function RecapJoinButton({ event, viewerId, isJoined, onJoined }: RecapJoinButtonProps) {
+export function RecapJoinButton({ event, viewerId }: { event: RecapNext; viewerId: string }) {
+  const queryClient = useQueryClient()
+  // only read: the detail is there once I joined or opened it
+  const detail = useQuery({ ...eventDetailQueryOptions(event.id, viewerId), enabled: false }).data
+  const mutationKey = eventKeys.join(event.id, viewerId)
+  const last = useMutationState({
+    filters: { mutationKey, exact: true },
+    select: ({ state }) => ({ status: state.status, error: state.error }),
+  }).at(-1)
   const join = useJoinEvent(event.id, viewerId)
+  const isSending = last?.status === "pending"
+  const mine = detail?.myParticipation ?? null
+
   const send = () => {
-    if (join.isPending) return
+    // asked of the cache, not of this render: two quick taps come before the next one
+    if (queryClient.isMutating({ mutationKey, exact: true }) > 0) return
     // a promise, not `mutate`'s callbacks: those are dropped once one moves on to another card
-    void join.mutateAsync(null).then(onJoined, (error: Error) => toast.error(error.message))
+    join.mutateAsync(null).catch((error: Error) => toast.error(error.message))
   }
-  if (event.approvalMode === "approval") {
+
+  if (!isSending && (mine === "approved" || mine === "pending")) {
+    const Icon = mine === "approved" ? Check : Clock
+    return (
+      <p
+        role="status"
+        className="flex min-h-12 items-center gap-2 font-semibold"
+      >
+        <Icon
+          aria-hidden
+          className="size-5"
+        />
+        {mine === "approved" ? "Máš místo" : "Čeká na schválení"}
+      </p>
+    )
+  }
+  // the API said why not (full, cancelled, already decided): the same button would only say it again
+  const isRefused = last?.status === "error" && apiErrorCode(last.error) !== undefined
+  // with approval one may add a message to the organizer, which the detail asks for
+  const shouldSeeDetail =
+    (detail?.approvalMode ?? event.approvalMode) === "approval" || mine !== null || isRefused
+  if (!isSending && shouldSeeDetail) {
     return (
       <Button
         asChild
         size="lg"
-        variant="outline"
-        // the grey edge is only 2.4:1 on the row
-        className="border-on-hero"
+        className="h-12 text-base"
       >
         <Link
           to={ROUTES.eventDetail}
           params={{ eventId: event.id }}
           aria-label={`Podívat se na akci ${event.title}`}
         >
-          Detail
+          Podívat se na akci
         </Link>
       </Button>
-    )
-  }
-  if (isJoined) {
-    return (
-      <p
-        role="status"
-        className="flex items-center gap-1 text-sm font-semibold"
-      >
-        <Check
-          aria-hidden
-          className="size-4"
-        />
-        Máš místo
-      </p>
     )
   }
   return (
@@ -65,11 +79,11 @@ export function RecapJoinButton({ event, viewerId, isJoined, onJoined }: RecapJo
       size="lg"
       aria-label={`Jdu na akci ${event.title}`}
       // not `disabled`: a second tap would fall through it and turn the card
-      aria-disabled={join.isPending}
-      className="aria-disabled:opacity-50"
+      aria-disabled={isSending}
+      className="h-12 px-8 text-base aria-disabled:opacity-50"
       onClick={send}
     >
-      {join.isPending ? <Loader2 className="animate-spin" /> : null}
+      {isSending ? <Loader2 className="motion-safe:animate-spin" /> : null}
       Jdu
     </Button>
   )

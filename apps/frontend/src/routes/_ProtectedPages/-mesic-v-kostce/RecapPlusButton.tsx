@@ -3,32 +3,43 @@ import { useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 
 import { PlusDialog } from "@/features/premium/components/plus/PlusDialog"
-import type { PlusDialogContext } from "@/features/premium/lib/premiumCopy"
+import { formatPrice, type PlusDialogContext } from "@/features/premium/lib/premiumCopy"
 import { recapKeys } from "@/features/recap/api/recapQueryOptions"
 
-/** „Zjistit víc o Plus“: Plus in a dialog over the recap; once paid, the recap opens up. */
+/**
+ * „Pořídit Plus za …“ on the recap's last card: Plus in a dialog over the recap. The price is
+ * the plans' own; until they are read the button names none. Once paid the card is gone.
+ */
 export function RecapPlusButton({
   viewerId,
   context,
+  monthPrice,
 }: {
   viewerId: string
   context: PlusDialogContext
+  /** A month of Plus in crowns, from the plans. */
+  monthPrice: number | undefined
 }) {
   const queryClient = useQueryClient()
   return (
-    <PlusDialog
-      viewerId={viewerId}
-      context={context}
-      trigger={
-        <Button
-          size="lg"
-          className="h-11"
-        >
-          Zjistit víc o Plus
-        </Button>
-      }
-      onPaid={() => void queryClient.invalidateQueries({ queryKey: recapKeys.all() })}
-      continueLabel="Zpátky na přehled"
-    />
+    <div className="flex flex-col gap-3">
+      <PlusDialog
+        viewerId={viewerId}
+        context={context}
+        trigger={
+          <Button
+            size="lg"
+            className="h-12 text-base"
+          >
+            {monthPrice === undefined
+              ? "Pořídit Plus"
+              : `Pořídit Plus za ${formatPrice(monthPrice)}`}
+          </Button>
+        }
+        onPaid={() => void queryClient.invalidateQueries({ queryKey: recapKeys.all() })}
+        continueLabel="Zpátky na přehled"
+      />
+      <p className="text-sm">Cena za měsíc. Plus se samo neobnoví.</p>
+    </div>
   )
 }

@@ -12,16 +12,18 @@ export type RecapImage = { file: File; url: string }
 
 /**
  * The picture to share, drawn before any click: the phone's share sheet opens only right from
- * one. Undefined while drawing, null where the browser can't draw it.
+ * one; another `attempt` draws it again. Undefined while drawing, null where the browser can't draw it.
  */
-export function useRecapImage(recap: Recap): RecapImage | null | undefined {
+export function useRecapImage(recap: Recap, attempt: number): RecapImage | null | undefined {
   const [image, setImage] = useState<RecapImage | null>()
   useEffect(() => {
     let isCancelled = false
     let url: string | undefined
     const draw = async () => {
-      const slug = recap.topActivity?.activity.slug
-      const photo = await loadImage(slug ? activityPhoto(slug)?.src : undefined)
+      const slug = recap.activities[0]?.activity.slug
+      const found = slug ? activityPhoto(slug) : undefined
+      // the last of the set is the widest: the picture is 1080 px wide
+      const photo = await loadImage(found?.srcSet.split(", ").at(-1)?.split(" ")[0])
       const blob = await drawRecapStory(recapImageText(recap), photo)
       if (isCancelled) return
       if (!blob) return setImage(null)
@@ -36,6 +38,6 @@ export function useRecapImage(recap: Recap): RecapImage | null | undefined {
       isCancelled = true
       if (url) URL.revokeObjectURL(url)
     }
-  }, [recap])
+  }, [recap, attempt])
   return image
 }

@@ -55,10 +55,7 @@ export function RecapsPage({ viewerId, story }: { viewerId: string; story?: Reac
         ) : (
           <>
             {periods.data.years.length > 0 ? (
-              <RecapPeriodList
-                periods={periods.data.years}
-                note="V tarifu Plus"
-              />
+              <RecapPeriodList periods={periods.data.years} />
             ) : null}
             <RecapPeriodList periods={periods.data.months} />
           </>

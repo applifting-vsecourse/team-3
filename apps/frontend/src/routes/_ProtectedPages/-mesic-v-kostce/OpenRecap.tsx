@@ -1,9 +1,9 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { isPremiumEnabled } from "@/config/env"
 import { apiErrorCode } from "@/lib/api-client"
 
+import { plansQueryOptions } from "@/features/premium/api/premiumQueryOptions"
 import { recapQueryOptions } from "@/features/recap/api/recapQueryOptions"
 import { RecapStories } from "@/features/recap/components/RecapStories"
 import { RecapStory } from "@/features/recap/components/RecapStory"
@@ -27,7 +27,7 @@ type OpenRecapProps = {
 
 /**
  * One recap open as a story, with what it takes from the other features: joining an event, the
- * invite to share and Plus. A year without Plus shows what it would hold, with the way to it.
+ * invite to share and, on Free, Plus on the last card. Nothing of the recap is locked.
  */
 export function OpenRecap({
   viewerId,
@@ -37,8 +37,12 @@ export function OpenRecap({
   isPlusSold = isPremiumEnabled,
   onClose,
 }: OpenRecapProps) {
-  const [joinedIds, setJoinedIds] = useState<readonly string[]>([])
   const recap = useQuery(recapQueryOptions(viewerId, period))
+  // the offer's price and limit are the plans' own; asked for only where Plus is offered
+  const plans = useQuery({
+    ...plansQueryOptions(),
+    enabled: isPlusSold && recap.data?.plan === "free",
+  })
   if (recap.data) {
     return (
       <RecapStory
@@ -46,18 +50,26 @@ export function OpenRecap({
         startCard={startCard}
         onCardChange={onCardChange}
         isPlusSold={isPlusSold}
+        plusLimits={
+          plans.data
+            ? {
+                partnersPerDay: plans.data.friendRequestsPerDay,
+                toppingsPerMonth: plans.data.plusToppingsPerMonth,
+                promotionsPerMonth: plans.data.plusPromotionsPerMonth,
+              }
+            : undefined
+        }
         renderJoin={(event) => (
           <RecapJoinButton
             event={event}
             viewerId={viewerId}
-            isJoined={joinedIds.includes(event.id)}
-            onJoined={() => setJoinedIds((ids) => [...ids, event.id])}
           />
         )}
         renderPlus={({ context }) => (
           <RecapPlusButton
             viewerId={viewerId}
             context={context}
+            monthPrice={plans.data?.prices.plus}
           />
         )}
         shareCard={
@@ -78,9 +90,9 @@ export function OpenRecap({
       title={isKnown ? recapTitle(period) : "Měsíc v kostce"}
       label={isKnown ? periodLabel(period) : "Měsíc v kostce"}
       cards={["state"]}
+      sceneOf={() => ({ ground: "dark" })}
       renderCard={() => (
         <RecapState
-          viewerId={viewerId}
           isPending={recap.isPending}
           code={code}
           onRetry={() => void recap.refetch()}
