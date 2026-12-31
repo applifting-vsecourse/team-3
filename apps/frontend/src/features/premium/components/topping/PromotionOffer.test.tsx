@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -62,8 +62,18 @@ describe("PromotionOffer: what promoting costs me", () => {
     renderOffer(() => new Promise(() => undefined))
 
     await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
-    expect(screen.queryByText(/Promování/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Promování ji/)).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Promovat akci" })).toBeEnabled()
+  })
+
+  it("is a card on the paid surface, named by how many are missing", async () => {
+    renderOffer(() => Promise.resolve(statusWith(0)))
+
+    const offer = screen.getByRole("region", { name: "Chybí 2 lidi do minima" })
+    expect(offer).toHaveClass("on-plus")
+    expect(within(offer).getByText("Promování")).toBeInTheDocument()
+    expect(within(offer).getByRole("button", { name: "Promovat akci" })).toBeInTheDocument()
+    await screen.findByText(/^Promování za/)
   })
 
   it("none left: the price", async () => {

@@ -6,15 +6,16 @@ import { Button } from "@/components/ui/button"
 
 import { placementsQueryOptions } from "@/features/premium/api/premiumQueryOptions"
 
-import { PlacementGroup } from "./PlacementGroup"
-
-/** The latest two that are over; a year of topping would push the page away. */
-const ENDED_PREVIEW_COUNT = 2
+import { EndedPlacements } from "./EndedPlacements"
+import { PlacementRow } from "./PlacementRow"
 
 /**
- * „Topované a promované akce“ in Můj profil › O mně: what I pay for and until when, then what is
- * over, the newest first. Only for who organizes or paid for an event; nothing while it loads, as only the
- * answer says whether the section is there at all.
+ * „Topované a promované akce“, the organizer's own overview: first what is over on an event
+ * still short of people, with „Zviditelnit akci“, then what runs and until when with how many
+ * people joined meanwhile, then what is over, folded. It stands on its own — it asks for its
+ * data itself and needs only who looks — so the profile's tab places it as it is. Only for who
+ * organizes an event; nothing while it loads, as only the answer says whether the
+ * section is there at all.
  */
 export function PlacementsSection({
   viewerId,
@@ -27,19 +28,21 @@ export function PlacementsSection({
   const headingId = useId()
   const overview = useQuery(placementsQueryOptions(viewerId))
   const placements = overview.data?.placements ?? []
-  // what I paid for stays here also after I handed the group with the event over
-  const hasNothing = overview.data?.hasOwnEvent === false && placements.length === 0
-  if (overview.isPending || hasNothing) return null
+  // the overview is an organizer's: without an event of my own there is none, also when I once
+  // paid for one I handed over since
+  if (overview.isPending || overview.data?.hasOwnEvent === false) return null
+  const current = placements.filter(({ isRunning, canMakeVisible }) => isRunning || canMakeVisible)
+  const ended = placements.filter(({ isRunning, canMakeVisible }) => !isRunning && !canMakeVisible)
   return (
     <section
       aria-labelledby={headingId}
-      className="flex min-w-0 flex-col gap-3"
+      className="flex min-w-0 flex-col gap-4"
     >
       <h2
         id={headingId}
-        className="type-card-heading"
+        className="type-feature"
       >
-        Topované a promované akce
+        Topované a promované <span className="highlight-keyword">akce</span>
       </h2>
       {!overview.data ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -58,19 +61,29 @@ export function PlacementsSection({
           Zatím nic netopuješ ani nepromuješ. Zapneš to v detailu své akce.
         </p>
       ) : (
-        <>
-          <PlacementGroup
-            title="Právě běží"
-            placements={placements.filter(({ isRunning }) => isRunning)}
+        <div className="flex flex-col gap-3">
+          {current.length > 0 ? (
+            <ul
+              aria-labelledby={headingId}
+              className="flex flex-col gap-3"
+            >
+              {current.map((placement) => (
+                <PlacementRow
+                  key={placement.id}
+                  placement={placement}
+                  now={now}
+                />
+              ))}
+            </ul>
+          ) : null}
+          <p className="text-sm text-muted-foreground">
+            Noví lidé jsou ti, kdo se přihlásili od zapnutí.
+          </p>
+          <EndedPlacements
+            placements={ended}
             now={now}
           />
-          <PlacementGroup
-            title="Skončilo"
-            placements={placements.filter(({ isRunning }) => !isRunning)}
-            previewCount={ENDED_PREVIEW_COUNT}
-            now={now}
-          />
-        </>
+        </div>
       )}
     </section>
   )

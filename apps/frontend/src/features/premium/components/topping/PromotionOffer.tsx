@@ -1,8 +1,7 @@
-import type { ReactNode } from "react"
+import { useId, type ReactNode } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Sparkles } from "lucide-react"
 
-import { PlusOffer } from "@/components/PlusOffer/PlusOffer"
 import { peopleLabel } from "@/lib/occupancy"
 
 import {
@@ -20,9 +19,9 @@ type PromotionOfferProps = {
 }
 
 /**
- * The offer to promote an event short of people, on its detail: how many are missing, what
- * promoting does and what it costs, or how many promotions are left. „Promovat akci“ is there
- * whatever loads: the dialog asks for the state itself.
+ * The offer to promote an event short of people, on its detail, on the paid surface: how many
+ * are missing, what promoting does and what it costs, or how many promotions are left.
+ * „Promovat akci“ is there whatever loads: the dialog asks for the state itself.
  */
 export function PromotionOffer({
   viewerId,
@@ -30,24 +29,43 @@ export function PromotionOffer({
   activityName,
   action,
 }: PromotionOfferProps) {
+  const titleId = useId()
   const plans = useQuery(plansQueryOptions())
   const status = useQuery(premiumStatusQueryOptions(viewerId))
   // both first: a price must not turn into „Zbývá ti 1.“ under the reader's eyes
   const isReady = plans.data !== undefined && !status.isPending
   return (
-    <PlusOffer
-      icon={Sparkles}
-      title={`Chybí ${peopleLabel(missingToMin)} do minima`}
-      actions={action}
+    <section
+      aria-labelledby={titleId}
+      data-slot="promotion-offer"
+      className="flex flex-col gap-4 rounded-2xl border border-plus-line on-plus p-4"
     >
-      {isReady
-        ? promotionOfferSentence({
-            price: plans.data.prices.promotion,
-            radiusKm: plans.data.promotionRadiusKm,
-            activityName,
-            left: status.data?.promotions.total,
-          })
-        : null}
-    </PlusOffer>
+      <p className="flex items-center gap-2 text-caption font-semibold">
+        <Sparkles
+          aria-hidden
+          className="size-4.5 shrink-0"
+        />
+        Promování
+      </p>
+      <div className="flex flex-col gap-1.5">
+        <h2
+          id={titleId}
+          className="type-feature"
+        >
+          {`Chybí ${peopleLabel(missingToMin)} do minima`}
+        </h2>
+        <p className="text-sm text-on-hero-muted">
+          {isReady
+            ? promotionOfferSentence({
+                price: plans.data.prices.promotion,
+                radiusKm: plans.data.promotionRadiusKm,
+                activityName,
+                left: status.data?.promotions.total,
+              })
+            : null}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">{action}</div>
+    </section>
   )
 }

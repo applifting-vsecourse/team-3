@@ -46,8 +46,12 @@ describe("OrganizerAttention (PO-12, #536)", () => {
     )
 
     const block = screen.getByRole("region", { name: "Vyžaduje pozornost" })
-    const tip = screen.getByText("Tip: chybí ti na akci lidé?")
+    const tip = screen.getByText("Chybí ti na akci lidé?")
     expect(block.compareDocumentPosition(tip)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    // the dark strip of what is paid for, and nothing in it to click
+    const strip = tip.closest("[data-slot=promotion-tip]")
+    expect(strip).toHaveClass("on-plus")
+    expect(strip?.querySelector("a, button, [role=button], [tabindex]")).toBeNull()
     expect(
       screen.getByText(
         "Placené promování ji ukáže lidem v okolí, které její aktivita baví. Zapneš ho v detailu akce.",
@@ -65,7 +69,7 @@ describe("OrganizerAttention (PO-12, #536)", () => {
       />,
     )
 
-    expect(screen.getByText("Tip: chybí ti na akci lidé?")).toBeInTheDocument()
+    expect(screen.getByText("Chybí ti na akci lidé?")).toBeInTheDocument()
     expect(screen.queryByRole("region")).not.toBeInTheDocument()
   })
 
