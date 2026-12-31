@@ -19,8 +19,8 @@ export const recapPeriodsQueryOptions = (viewerId: string) =>
 
 /**
  * One recap. The month is over, only its tips change: kept for as long as the story is open, so
- * a tip just joined doesn't vanish from under the finger. A refusal (no such month, a year
- * without Plus) won't change by asking again.
+ * a tip just joined doesn't vanish from under the finger. A refusal (no such month) won't change
+ * by asking again.
  */
 export const recapQueryOptions = (viewerId: string, period: string) =>
   queryOptions({

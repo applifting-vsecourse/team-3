@@ -14,7 +14,7 @@ export const aRecap = (changes: Partial<Recap> = {}): Recap => ({
   persona: "team",
   isNewcomer: false,
   numbers: { events: 3, hours: 5, activities: 1 },
-  topActivity: { activity: florbal, count: 3 },
+  activities: [{ activity: florbal, count: 3 }],
   firstTimes: [],
   crew: {
     friends: [{ person: { id: "u2", nickname: "Petr", fullName: "Petr Novák" }, together: 2 }],
@@ -39,6 +39,8 @@ export const aRecap = (changes: Partial<Recap> = {}): Recap => ({
   ],
   organizing: null,
   previous: null,
+  hasPrevious: true,
+  days: [3, 10, 21],
   byMonth: null,
   plan: "free",
   ...changes,
@@ -49,7 +51,8 @@ export const aCouchRecap = (changes: Partial<Recap> = {}): Recap =>
   aRecap({
     persona: "couch",
     numbers: { events: 0, hours: null, activities: 0 },
-    topActivity: null,
+    activities: [],
+    days: [],
     crew: { friends: [], others: 0, newPeople: 0 },
     topPlace: null,
     travelledKm: null,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { aCouchRecap, aRecap } from "./aRecap"
-import { recapCards, recapPlusOffer } from "./recapCards"
+import { recapBuddy, recapCards, recapPlusOffer } from "./recapCards"
 
 describe("recapCards", () => {
   it("tells the whole month of whoever was somewhere", () => {
@@ -14,16 +14,19 @@ describe("recapCards", () => {
       "place",
       "next",
       "share",
+      "buddy",
       "plus",
     ])
   })
 
-  it("leaves out the numbers of a month at home and offers no Plus", () => {
+  it("leaves out the numbers of a month at home; who to go with and Plus still close it on Free", () => {
     expect(recapCards(aCouchRecap(), { isPlusSold: true })).toEqual([
       "intro",
       "persona",
       "next",
       "share",
+      "buddy",
+      "plus",
     ])
   })
 
@@ -37,23 +40,61 @@ describe("recapCards", () => {
     expect(recapCards(recap, { isPlusSold: true })).toContain("year")
   })
 
-  it("says nothing about Plus while it isn't sold", () => {
-    expect(recapCards(aRecap(), { isPlusSold: false })).not.toContain("plus")
+  it("says nothing about Plus while it isn't sold; „S kým příště“ is then the last card", () => {
+    expect(recapCards(aRecap(), { isPlusSold: false }).slice(-2)).toEqual(["share", "buddy"])
+  })
+
+  it("has exactly one card of Plus, the last one, and only on Free", () => {
+    const organizing = { organized: 3, held: 1, people: 6, unfilled: 2, toppable: 2 }
+    for (const recap of [
+      aRecap(),
+      aCouchRecap(),
+      aRecap({ organizing }),
+      aCouchRecap({ organizing }),
+    ]) {
+      const cards = recapCards(recap, { isPlusSold: true })
+      expect(cards.filter((card) => card === "plus")).toHaveLength(1)
+      expect(cards.at(-1)).toBe("plus")
+      expect(cards.at(-2)).toBe("buddy")
+      expect(recapCards({ ...recap, plan: "plus" }, { isPlusSold: true })).not.toContain("plus")
+    }
+  })
+
+  it("locks nothing by the plan: the year, the comparison and sharing are there on Free", () => {
+    const year = aRecap({ kind: "year", byMonth: Array<number>(12).fill(1) })
+    const free = recapCards(year, { isPlusSold: true })
+    const plus = recapCards({ ...year, plan: "plus" }, { isPlusSold: true })
+    expect(free).toEqual([...plus, "plus"])
+    expect(free).toEqual(expect.arrayContaining(["year", "numbers", "share"]))
+  })
+})
+
+describe("recapBuddy", () => {
+  const activity = (id: string) => ({ ...aRecap().activities[0]!.activity, id })
+
+  it("is about what I went to most, by my own count", () => {
+    expect(recapBuddy(aRecap())).toMatchObject({ count: 3 })
+    const two = aRecap({
+      activities: [
+        { activity: activity("a"), count: 2 },
+        { activity: activity("b"), count: 1 },
+      ],
+    })
+    expect(recapBuddy(two)).toMatchObject({ activity: { id: "a" }, count: 2 })
+  })
+
+  it("has no activity after a period at home", () => {
+    expect(recapBuddy(aCouchRecap())).toBeNull()
   })
 })
 
 describe("recapPlusOffer", () => {
-  const organizing = { organized: 3, held: 1, people: 6, unfilled: 2 }
+  const organizing = { organized: 3, held: 1, people: 6, unfilled: 2, toppable: 0 }
 
-  it("starts from the events that didn't fill", () => {
-    expect(recapPlusOffer(aRecap({ organizing }))).toMatchObject({
-      context: "topping",
-      title: "2 tvoje akce se nenaplnily.",
-    })
-  })
-
-  it("offers the comparison to whoever was somewhere", () => {
-    expect(recapPlusOffer(aRecap())).toMatchObject({ context: "recap" })
+  it("leads with topping for whoever organizes, with Najdi parťáka for everyone else", () => {
+    expect(recapPlusOffer(aRecap({ organizing }))).toEqual({ context: "topping" })
+    expect(recapPlusOffer(aRecap())).toEqual({ context: "partners" })
+    expect(recapPlusOffer(aCouchRecap())).toEqual({ context: "partners" })
   })
 
   it("offers nothing to whoever has Plus", () => {

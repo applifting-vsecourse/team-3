@@ -1,12 +1,20 @@
 import type { Recap } from "@/features/recap/api/recapSchemas"
 
-import { metCount } from "./recapCards"
-import { ACTIVITIES, EVENTS, HOURS, PEOPLE, periodLabel, personaCopy, unitOf } from "./recapCopy"
+import {
+  ACTIVITIES,
+  EVENTS,
+  HOURS,
+  metCount,
+  PEOPLE,
+  periodLabel,
+  personaCopy,
+  unitOf,
+} from "./recapCopy"
 
 export type RecapStat = { value: number; unit: string }
 
 /**
- * The three numbers in the logo's dots: events, hours and activities; without a known length of
+ * The three numbers of the period: events, hours and activities; without a known length of
  * the events, how many people one met instead. A zero says nothing, so it isn't there.
  */
 export function recapStats(recap: Pick<Recap, "numbers" | "crew">): RecapStat[] {

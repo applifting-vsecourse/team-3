@@ -44,6 +44,9 @@ export const eventKeys = {
   // signed-in users can get different answers for the same event.
   detail: (eventId: string, viewerId: string | null) =>
     [...eventKeys.details(), eventId, viewerId] as const,
+  // a mutation's key: a card that came back finds its „Jdu“ still on the way (Měsíc v kostce)
+  join: (eventId: string, viewerId: string) =>
+    [...eventKeys.all(), "join", eventId, viewerId] as const,
   // under detail(): joining, leaving and cancelling refresh them with the event (#176)
   messages: (eventId: string, viewerId: string | null) =>
     [...eventKeys.detail(eventId, viewerId), "messages"] as const,

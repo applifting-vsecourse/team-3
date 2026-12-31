@@ -1,6 +1,6 @@
-import type { Recap } from "@/features/recap/api/recapSchemas"
+import type { Recap, RecapActivity } from "@/features/recap/api/recapSchemas"
 
-import { unfilledSentence } from "./recapCopy"
+import { metCount } from "./recapCopy"
 
 export type RecapCardId =
   | "welcome"
@@ -15,37 +15,29 @@ export type RecapCardId =
   | "organizing"
   | "next"
   | "share"
+  | "buddy"
   | "plus"
 
-export type RecapPlusOffer = {
-  context: "topping" | "recap"
-  title: string
-  line: string
-}
+/** Which of Plus's sides the last card and its dialog lead with. */
+export type RecapPlusOffer = { context: "topping" | "partners" }
 
 /**
- * Plus is offered only from what this very recap showed: events that didn't fill, or a month
- * worth comparing. Whoever has Plus, or stayed at home, gets no offer.
+ * Plus is offered on the last card, on Free only, and locks nothing: the whole recap is free.
+ * An organizer hears about topping first, everyone else about Najdi parťáka.
  */
 export function recapPlusOffer(recap: Recap): RecapPlusOffer | null {
   if (recap.plan === "plus") return null
-  const unfilled = recap.organizing?.unfilled ?? 0
-  if (unfilled > 0) {
-    return {
-      context: "topping",
-      title: unfilledSentence(unfilled),
-      line: "S topováním bude tvoje další akce první, když někdo hledá v její lokalitě.",
-    }
-  }
-  if (recap.numbers.events === 0) return null
-  return {
-    context: "recap",
-    title: "Jak si stojíš proti minulému měsíci?",
-    line: "S Plus to uvidíš každý měsíc a na konci roku dostaneš Rok v kostce.",
-  }
+  return { context: recap.organizing !== null ? "topping" : "partners" }
 }
 
-export const metCount = ({ crew }: Pick<Recap, "crew">): number => crew.friends.length + crew.others
+/** The activity „S kým příště“ is about: what I went to most; none after a period at home. */
+export function recapBuddy(recap: Recap): {
+  activity: RecapActivity
+  count: number
+} | null {
+  const first = recap.activities[0]
+  return first ? { activity: first.activity, count: first.count } : null
+}
 
 /** Which cards this recap has, in order: a card with nothing to say isn't there. */
 export function recapCards(
@@ -59,13 +51,15 @@ export function recapCards(
     "persona",
     didGo && "numbers",
     didGo && recap.byMonth !== null && "year",
-    recap.topActivity !== null && "activity",
+    recap.activities.length > 0 && "activity",
     metCount(recap) > 0 && "crew",
     recap.topPlace !== null && "place",
     recap.missed.events.length > 0 && "missed",
     recap.organizing !== null && "organizing",
     "next",
     "share",
+    // after the story: who to go with next, for everyone; then, on Free, what Plus adds
+    "buddy",
     isPlusSold && recapPlusOffer(recap) !== null && "plus",
   ]
   return cards.filter((card): card is RecapCardId => card !== false)

@@ -48,14 +48,18 @@ const personas = [
 ] as const
 export type RecapPersona = (typeof personas)[number]
 
-/** GET /api/recaps/:period: my own ended month („2026-11“) or, with Plus, year („2026“). */
+const activityCountSchema = z.object({ activity: activitySchema, count: z.number() })
+export type RecapActivityCount = z.infer<typeof activityCountSchema>
+
+/** GET /api/recaps/:period: my own ended month („2026-11“) or year („2026“). */
 export const recapSchema = z.object({
   period: z.string(),
   kind: z.enum(["month", "year"]),
   persona: z.enum(personas),
   isNewcomer: z.boolean(),
   numbers: numbersSchema,
-  topActivity: z.object({ activity: activitySchema, count: z.number() }).nullable(),
+  /** At most 4, the first is the main one. */
+  activities: z.array(activityCountSchema),
   firstTimes: z.array(activitySchema),
   crew: z.object({
     friends: z.array(z.object({ person: personSchema, together: z.number() })),
@@ -77,15 +81,19 @@ export const recapSchema = z.object({
       held: z.number(),
       people: z.number(),
       unfilled: z.number(),
+      toppable: z.number(),
     })
     .nullable(),
   previous: numbersSchema.nullable(),
+  hasPrevious: z.boolean(),
+  /** A month: the days I was somewhere. */
+  days: z.array(z.number()).nullable(),
   byMonth: z.array(z.number()).nullable(),
   plan: z.enum(["free", "plus"]),
 })
 export type Recap = z.infer<typeof recapSchema>
 
-/** GET /api/recaps: what I can open, the latest first; the years only while Plus is sold. */
+/** GET /api/recaps: what I can open, the latest first. */
 export const recapPeriodsSchema = z.object({
   months: z.array(z.string()),
   years: z.array(z.string()),

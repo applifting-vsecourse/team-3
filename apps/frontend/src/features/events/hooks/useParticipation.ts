@@ -15,9 +15,11 @@ function useParticipationMutation<Variables = void>(
   eventId: string,
   viewerId: string,
   send: (variables: Variables) => Promise<unknown>,
+  mutationKey?: readonly unknown[],
 ) {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey,
     mutationFn: async (variables: Variables): Promise<EventDetail> =>
       eventDetailSchema.parse(await send(variables)),
     onSuccess: async (event) => {
@@ -46,12 +48,16 @@ function useParticipationMutation<Variables = void>(
  * the organizer (#175), joining at once sends none.
  */
 export const useJoinEvent = (eventId: string, viewerId: string) =>
-  useParticipationMutation(eventId, viewerId, (message?: string | null) =>
-    api
-      .post(`events/${encodeURIComponent(eventId)}/participation`, {
-        json: message ? { message } : {},
-      })
-      .json(),
+  useParticipationMutation(
+    eventId,
+    viewerId,
+    (message?: string | null) =>
+      api
+        .post(`events/${encodeURIComponent(eventId)}/participation`, {
+          json: message ? { message } : {},
+        })
+        .json(),
+    eventKeys.join(eventId, viewerId),
   )
 
 /** POST /api/events/:id/waitlist: wait for a place on a full event (PO-08, #547). */
