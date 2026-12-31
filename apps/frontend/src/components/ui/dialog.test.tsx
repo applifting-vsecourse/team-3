@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { Dialog, DialogContent, DialogTitle } from "./dialog"
+import { Dialog, DialogClose, DialogContent, DialogTitle } from "./dialog"
 
 type Shape = React.ComponentProps<typeof DialogContent>["shape"]
 
@@ -57,6 +57,25 @@ describe("DialogContent", () => {
     pull(120)
 
     expect(onOpenChange).not.toHaveBeenCalled()
+  })
+
+  it("its cross and „Zpět“ can't be pressed while sending, and look like it", () => {
+    render(
+      <Dialog
+        open
+        isSending
+      >
+        <DialogContent shape="panel">
+          <DialogTitle>Nahlásit akci</DialogTitle>
+          <DialogClose asChild>
+            <button type="button">Zpět</button>
+          </DialogClose>
+        </DialogContent>
+      </Dialog>,
+    )
+
+    expect(screen.getByRole("button", { name: "Zavřít" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Zpět" })).toBeDisabled()
   })
 
   it("stands above the bottom navigation on a phone, the darkening too", () => {

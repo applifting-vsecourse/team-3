@@ -161,7 +161,12 @@ function ReadyLink({
           {isCreating ? <Loader2 className="animate-spin" /> : null}
           Vytvořit další
         </Button>
-        <Button onClick={onDone}>Hotovo</Button>
+        <Button
+          disabled={isCreating}
+          onClick={onDone}
+        >
+          Hotovo
+        </Button>
       </DialogFooter>
     </>
   )

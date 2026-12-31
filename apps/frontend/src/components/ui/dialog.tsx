@@ -9,6 +9,9 @@ import { usePullDown } from "@/hooks/usePullDown"
 import { markWindowOpen } from "@/lib/openWindows"
 import { cn } from "@/lib/utils"
 
+/** For the window's own ways out: a button that can't close it now shouldn't look like it can. */
+const IsSendingContext = React.createContext(false)
+
 function Dialog({
   isSending = false,
   onOpenChange,
@@ -18,13 +21,15 @@ function Dialog({
   isSending?: boolean
 }) {
   return (
-    <DialogPrimitive.Root
-      data-slot="dialog"
-      onOpenChange={(isOpen) => {
-        if (isOpen || !isSending) onOpenChange?.(isOpen)
-      }}
-      {...props}
-    />
+    <IsSendingContext value={isSending}>
+      <DialogPrimitive.Root
+        data-slot="dialog"
+        onOpenChange={(isOpen) => {
+          if (isOpen || !isSending) onOpenChange?.(isOpen)
+        }}
+        {...props}
+      />
+    </IsSendingContext>
   )
 }
 
@@ -46,10 +51,12 @@ function DialogPortal({ ...props }: React.ComponentProps<typeof DialogPrimitive.
   )
 }
 
-function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.Close>) {
+function DialogClose({ disabled, ...props }: React.ComponentProps<typeof DialogPrimitive.Close>) {
+  const isSending = React.use(IsSendingContext)
   return (
     <DialogPrimitive.Close
       data-slot="dialog-close"
+      disabled={isSending || disabled}
       {...props}
     />
   )
@@ -99,7 +106,7 @@ const SHAPE_CLASS: Record<DialogShape, string> = {
 
 /** The part that scrolls; the handle and the cross stay in view over it. */
 const BODY_CLASS =
-  "grid min-h-0 flex-1 gap-4 overflow-y-auto overscroll-contain p-6 max-md:scroll-pb-24 group-data-[has-handle=true]/dialog:max-md:pt-1 md:group-data-[shape=panel]/dialog:content-start md:group-data-[shape=panel]/dialog:gap-6 md:group-data-[shape=panel]/dialog:p-10"
+  "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto wrap-break-word overscroll-contain p-6 max-md:scroll-pb-24 group-data-[has-handle=true]/dialog:max-md:pt-1 md:group-data-[shape=panel]/dialog:content-start md:group-data-[shape=panel]/dialog:gap-6 md:group-data-[shape=panel]/dialog:p-10"
 
 /** In the page only while the window is open, unlike `DialogContent` itself. */
 function OpenWindowMark() {
@@ -213,13 +220,10 @@ function DialogContent({
           </div>
         )}
         {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity group-data-[shape=panel]/dialog:top-5.5 group-data-[shape=panel]/dialog:right-4.5 group-data-[shape=panel]/dialog:rounded-full group-data-[shape=panel]/dialog:bg-background group-data-[shape=panel]/dialog:p-1.5 group-data-[shape=panel]/dialog:text-muted-foreground group-data-[shape=panel]/dialog:opacity-100 before:absolute before:-inset-3.5 before:content-[''] group-data-[shape=panel]/dialog:before:-inset-2 hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground md:group-data-[shape=panel]/dialog:top-9.5 md:group-data-[shape=panel]/dialog:right-8.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
-          >
+          <DialogClose className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity group-data-[shape=panel]/dialog:top-5.5 group-data-[shape=panel]/dialog:right-4.5 group-data-[shape=panel]/dialog:rounded-full group-data-[shape=panel]/dialog:bg-background group-data-[shape=panel]/dialog:p-1.5 group-data-[shape=panel]/dialog:text-muted-foreground group-data-[shape=panel]/dialog:opacity-100 before:absolute before:-inset-3.5 before:content-[''] group-data-[shape=panel]/dialog:before:-inset-2 hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none disabled:opacity-40 data-[state=open]:bg-accent data-[state=open]:text-muted-foreground md:group-data-[shape=panel]/dialog:top-9.5 md:group-data-[shape=panel]/dialog:right-8.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4">
             <XIcon />
             <span className="sr-only">Zavřít</span>
-          </DialogPrimitive.Close>
+          </DialogClose>
         )}
       </DialogPrimitive.Content>
     </DialogPortal>
@@ -258,9 +262,9 @@ function DialogFooter({
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close asChild>
+        <DialogClose asChild>
           <Button variant="outline">Zavřít</Button>
-        </DialogPrimitive.Close>
+        </DialogClose>
       )}
     </div>
   )

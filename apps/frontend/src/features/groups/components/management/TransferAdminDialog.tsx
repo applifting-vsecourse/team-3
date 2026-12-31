@@ -65,7 +65,6 @@ export function TransferAdminDialog({
             aria-label="Komu předat správcovství"
             value={pickedId ?? ""}
             onValueChange={setPickedId}
-            className="max-h-72 overflow-y-auto"
           >
             {candidates.map((candidate) => (
               <div

@@ -62,6 +62,17 @@ describe("FormDialog", () => {
     await waitFor(() => expect(field).toHaveFocus())
   })
 
+  it("„Zůstat“ puts the focus back into the field after the cross as well", async () => {
+    await renderForm({ hasUnsavedText: true })
+    const field = screen.getByLabelText("Předmět")
+    await userEvent.click(field)
+
+    await userEvent.click(screen.getByRole("button", { name: "Zavřít" }))
+    await userEvent.click(screen.getByRole("button", { name: "Zůstat" }))
+
+    await waitFor(() => expect(field).toHaveFocus())
+  })
+
   it("closes after „Odejít“", async () => {
     const { onOpenChange } = await renderForm({ hasUnsavedText: true })
 
