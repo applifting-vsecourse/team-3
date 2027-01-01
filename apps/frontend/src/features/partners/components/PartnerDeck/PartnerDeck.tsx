@@ -45,20 +45,8 @@ export function PartnerDeck(props: PartnerDeckProps) {
   const headingId = useId()
   const nameId = useId()
   const showMe = useShowMe(props.onVisibilityChanged)
-  const emptyHeadingRef = useRef<HTMLHeadingElement>(null)
-  const topRef = useRef<HTMLDivElement>(null)
-  const nextRef = useRef<HTMLDivElement>(null)
-  const stampsRef = useRef<Stamps>({ request: null, skip: null })
-  const skipButtonRef = useRef<HTMLButtonElement>(null)
-  const requestButtonRef = useRef<HTMLButtonElement>(null)
-  const deck = usePartnerDeck(props, {
-    emptyHeadingRef,
-    topRef,
-    nextRef,
-    stampsRef,
-    skipButtonRef,
-    requestButtonRef,
-  })
+  const refs = useDeckRefs()
+  const deck = usePartnerDeck(props, refs)
   const attachKeys = useDeckKeys(deck.onKeyDown)
   const { firstPage, current } = deck
   // the empty deck and the error are a sentence, not a card on its side
@@ -100,16 +88,16 @@ export function PartnerDeck(props: PartnerDeckProps) {
       <DeckBody
         status={deck.status}
         onRetry={() => void deck.query.refetch()}
-        emptyHeadingRef={emptyHeadingRef}
+        emptyHeadingRef={refs.emptyHeadingRef}
         radiusKm={props.radiusKm}
         onWiden={props.onWiden}
       >
         <DeckCards
           cards={deck.queue.slice(0, 2)}
           nameId={nameId}
-          topRef={topRef}
-          nextRef={nextRef}
-          stampsRef={stampsRef}
+          topRef={refs.topRef}
+          nextRef={refs.nextRef}
+          stampsRef={refs.stampsRef}
           drag={deck.drag}
           leaving={deck.leaving}
           onLeft={deck.clearLeaving}
@@ -127,8 +115,8 @@ export function PartnerDeck(props: PartnerDeckProps) {
           limit={firstPage?.limit}
           limitId={`${headingId}-limit`}
           plusUpsell={props.plusUpsell}
-          skipButtonRef={skipButtonRef}
-          requestButtonRef={requestButtonRef}
+          skipButtonRef={refs.skipButtonRef}
+          requestButtonRef={refs.requestButtonRef}
           onSkip={deck.sendSkip}
           onUndo={deck.undo}
           onRequest={deck.sendRequest}
@@ -144,4 +132,21 @@ export function PartnerDeck(props: PartnerDeckProps) {
       ) : null}
     </section>
   )
+}
+
+function useDeckRefs() {
+  const emptyHeadingRef = useRef<HTMLHeadingElement>(null)
+  const topRef = useRef<HTMLDivElement>(null)
+  const nextRef = useRef<HTMLDivElement>(null)
+  const stampsRef = useRef<Stamps>({ request: null, skip: null })
+  const skipButtonRef = useRef<HTMLButtonElement>(null)
+  const requestButtonRef = useRef<HTMLButtonElement>(null)
+  return {
+    emptyHeadingRef,
+    topRef,
+    nextRef,
+    stampsRef,
+    skipButtonRef,
+    requestButtonRef,
+  }
 }
