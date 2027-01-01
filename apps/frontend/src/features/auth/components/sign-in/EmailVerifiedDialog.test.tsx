@@ -107,6 +107,15 @@ describe("EmailVerifiedDialog", () => {
     expect(screen.getByRole("dialog", { name: "E-mail je ověřený" })).toBeInTheDocument()
   })
 
+  it("is a panel when it asks for an e-mail, otherwise a short question", async () => {
+    const { unmount } = await renderDialog({ result: { error: "TOKEN_EXPIRED" }, user: null })
+    expect(await screen.findByRole("dialog")).toHaveAttribute("data-shape", "panel")
+    unmount()
+
+    await renderDialog({ result: { error: "TOKEN_EXPIRED" } })
+    expect(await screen.findByRole("dialog")).toHaveAttribute("data-shape", "question")
+  })
+
   it("an expired email-change link on Nastavení points to the form under it (QA-A136)", async () => {
     await renderDialog({
       url: "/profil/nastaveni",

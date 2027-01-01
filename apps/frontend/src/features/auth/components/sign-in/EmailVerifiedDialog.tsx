@@ -94,7 +94,8 @@ export function EmailVerifiedDialog() {
       }}
     >
       <DialogContent
-        shape="question"
+        // a visitor whose link failed gets a field for a new one
+        shape={shownResult?.error && !user ? "panel" : "question"}
         showCloseButton
       >
         {shownResult ? (

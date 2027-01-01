@@ -143,7 +143,7 @@ function DialogContent({
   /** Always said, so a window with content never ends up as a small one without a cross. */
   shape: DialogShape
   showCloseButton?: boolean
-  /** On a phone: over a screen that covers the bottom navigation itself (the guide). */
+  /** On a phone: a question over a screen that covers the bottom navigation itself (the guide). */
   coversNavigation?: boolean
   /** For a window whose own part scrolls, not the whole content (a filter). */
   bodyClassName?: string
