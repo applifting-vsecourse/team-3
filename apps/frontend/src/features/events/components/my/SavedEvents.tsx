@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 import { Button } from "@/components/ui/button"
 
 import { CardSave } from "@/features/events/components/card/CardSave"
@@ -14,7 +15,6 @@ import {
   savedStatus,
 } from "@/features/events/lib/myEvents"
 
-import { MyEventsEmpty } from "./MyEventsEmpty"
 import { MyEventsError } from "./MyEventsError"
 import { MyEventsLoading } from "./MyEventsLoading"
 import { MyEventsSection } from "./MyEventsSection"
@@ -31,18 +31,21 @@ export function SavedEvents({ viewerId, now = new Date() }: { viewerId: string; 
   if (events.length === 0) {
     return (
       // Hlas aplikace: what would be here, and how it gets here
-      <MyEventsEmpty>
-        <p>
-          Zatím nemáš nic uloženého. Akci, o které přemýšlíš, si ulož ikonou záložky na kartě nebo
-          na detailu – místo tím nezabereš.
-        </p>
-        <Button
-          asChild
-          variant="outline"
-        >
-          <Link to={ROUTES.events}>Projít akce</Link>
-        </Button>
-      </MyEventsEmpty>
+      <EmptyState
+        title="Zatím nemáš nic uloženého"
+        action={
+          <Button
+            asChild
+            variant="outline"
+            className="min-h-11"
+          >
+            <Link to={ROUTES.events}>Projít akce</Link>
+          </Button>
+        }
+      >
+        Akci, o které přemýšlíš, si ulož ikonou záložky na kartě nebo na detailu. Místo tím
+        nezabereš.
+      </EmptyState>
     )
   }
   const { ahead, gone } = savedSections(events, now)

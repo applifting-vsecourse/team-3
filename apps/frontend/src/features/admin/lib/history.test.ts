@@ -45,7 +45,7 @@ describe("historyParams (#71)", () => {
 
 describe("a row (Figma S-01hd, S-01h)", () => {
   it("holds, or was reverted when", () => {
-    expect(historyStatus(item)).toEqual({ label: "Platí", tone: "outline" })
+    expect(historyStatus(item)).toEqual({ label: "Platí", tone: "light" })
     expect(historyStatus({ revertedAt: new Date("2026-11-20T17:06:00.000Z") })).toEqual({
       label: "Vráceno 20. 11. 18:06",
       tone: "quiet",

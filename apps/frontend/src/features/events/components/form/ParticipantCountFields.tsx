@@ -44,13 +44,13 @@ export function ParticipantCountFields({
     <div
       role="group"
       aria-labelledby={labelId}
-      className="order-8 flex flex-col gap-2 md:order-none"
+      className="order-8 flex flex-col gap-4 md:order-none"
     >
       <p
         id={labelId}
         className="text-sm leading-none font-medium"
       >
-        Počet účastníků *
+        Počet účastníků
       </p>
       <div className="grid grid-cols-2 items-start gap-3">
         <FormField
@@ -58,7 +58,7 @@ export function ParticipantCountFields({
           name="minParticipants"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Minimum</FormLabel>
+              <FormLabel>Minimum *</FormLabel>
               <FormControl>
                 <Input
                   {...COUNT_INPUT}

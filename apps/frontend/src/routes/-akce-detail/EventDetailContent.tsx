@@ -102,14 +102,7 @@ export function EventDetailContent(props: EventDetailContentProps) {
           />
         ) : null
       }
-      editAction={
-        event ? (
-          <EventEditButton
-            event={event}
-            isQuiet={visibility.hasPromotionOffer || management.step?.action === "requests"}
-          />
-        ) : null
-      }
+      editAction={event ? <EventEditButton event={event} /> : null}
       promotionOffer={visibility.promotionOffer}
       cancelSection={
         event ? (

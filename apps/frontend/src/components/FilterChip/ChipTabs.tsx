@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 // chipSelected behind data-[state=active], class for class (Tailwind generates only classes it
 // finds written out); ChipTabs.test.tsx checks the two match.
 const chipActive =
-  "data-[state=active]:border-foreground data-[state=active]:bg-foreground data-[state=active]:font-semibold data-[state=active]:text-background data-[state=active]:hover:bg-foreground/90 data-[state=active]:hover:text-background"
+  "data-[state=active]:border-hero data-[state=active]:bg-hero data-[state=active]:font-semibold data-[state=active]:text-on-hero data-[state=active]:hover:bg-hero-pattern data-[state=active]:hover:text-on-hero"
 
 /**
  * Tabs inside a tab, drawn as filter chips (Figma Moje C-01, C-04: „Přihlášen · 4“ /

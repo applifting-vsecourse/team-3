@@ -82,6 +82,11 @@ export const isPlusProduct = (product: Product): product is PlusProduct =>
 /** „měsíc“ or „rok“: what one payment of Plus adds. */
 const plusPeriodWord = (product: PlusProduct): string => (product === "plus_year" ? "rok" : "měsíc")
 
+/** Beside every button that leads to paying: nobody should fear for their money. */
+export const TEST_PAYMENT = "Testovací platba, peníze se nestrhnou."
+/** The same once it is paid. */
+export const TEST_PAYMENT_DONE = "Testovací platba, peníze se nestrhly."
+
 /**
  * What one more paid month (or year) of Plus does: from the payment, or — paid early — after the
  * running period ends, never from the payment (`plusValidUntilAfterPayment` on the server).

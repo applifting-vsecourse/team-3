@@ -2055,6 +2055,7 @@ describe('EventsService.getGroupEvents (B-055)', () => {
       { ...anEvent(when, 2), visibility: 'public' },
     ]);
     repository.findViewerParticipations.mockResolvedValue(new Map());
+    repository.eventRatings.mockResolvedValue(new Map());
     repository.groupExists.mockResolvedValue(true);
     return {
       repository,
@@ -2127,6 +2128,21 @@ describe('EventsService.getGroupEvents (B-055)', () => {
     );
     expect(result.upcoming[0]).toMatchObject({ viewerRole: null });
     expect(result.past[0]).toMatchObject({ viewerRole: 'approved' });
+  });
+
+  it('a past event carries its own rating with the count, an upcoming one none (#98)', async () => {
+    const { repository, service } = setup();
+    repository.eventRatings.mockResolvedValue(
+      new Map([['past', { average: 4.8, count: 4 }]]),
+    );
+
+    const result = await service.getGroupEvents('g1', null, now);
+
+    expect(repository.eventRatings).toHaveBeenCalledWith(['past']);
+    expect(result.past[0]).toMatchObject({
+      rating: { average: 4.8, count: 4 },
+    });
+    expect(result.upcoming[0]?.rating).toBeUndefined();
   });
 
   it('a user the group blocked gets none of its events (#63)', async () => {

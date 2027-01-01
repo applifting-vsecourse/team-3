@@ -18,6 +18,7 @@ vi.mock("sonner", () => ({ toast }))
 const partner = (id: string, name: string, changes: Partial<Partner> = {}): Partner => ({
   id,
   nickname: name,
+  photoKey: null,
   distanceBandKm: 5,
   sharedInterests: [{ id: "volejbal", name: "Volejbal", slug: "volejbal" }],
   otherInterests: [{ id: "beh", name: "Běh", slug: "beh" }],
@@ -288,6 +289,28 @@ describe("Najdi parťáka: the deck (#84)", () => {
         screen.getByRole("heading", { name: "V okolí 10 km teď nikdo další není." }),
       ).toHaveFocus(),
     )
+  })
+
+  it.each([
+    ["with the photo they show to everyone", "eva-photo", /\/images\/eva-photo\/small$/],
+    ["with their initials without one", null, undefined],
+  ])("the match: %s", async (_name, photoKey, src) => {
+    await show(
+      page({ items: [partner("eva", "Eva Horáková", { hasRequestedMe: true, photoKey })] }),
+    )
+    api.post.mockReturnValue(asJson({ state: "friends", limit: limit(20) }))
+
+    await userEvent.click(screen.getByRole("button", { name: "Přidat" }))
+
+    const dialog = await screen.findByRole("dialog", { name: "Je to shoda!" })
+    const picture = dialog.querySelector("img")
+    if (src) {
+      expect(picture?.getAttribute("src")).toMatch(src)
+      expect(within(dialog).queryByText("EH")).not.toBeInTheDocument()
+    } else {
+      expect(picture).toBeNull()
+      expect(within(dialog).getByText("EH")).toBeInTheDocument()
+    }
   })
 
   it("a failure brings the card back with the API's message", async () => {

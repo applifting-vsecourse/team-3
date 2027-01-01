@@ -199,7 +199,7 @@ export const eventStatus = (
   status: DirectoryEvent["status"],
 ): { label: string; tone: BadgeTone } =>
   status === "published"
-    ? { label: "Zveřejněná", tone: "outline" }
+    ? { label: "Zveřejněná", tone: "light" }
     : status === "hidden"
       ? { label: "Deaktivovaná", tone: "dark" }
       : { label: "Zrušená", tone: "dark" }
@@ -208,11 +208,11 @@ export const eventStatus = (
 export const userStatus = (user: Pick<DirectoryUser, "blocked">) =>
   user.blocked
     ? { label: "Zablokováno", tone: "dark" as const }
-    : { label: "Aktivní", tone: "outline" as const }
+    : { label: "Aktivní", tone: "light" as const }
 
 export const groupStatus = (status: DirectoryGroup["status"]) =>
   status === "active"
-    ? { label: "Aktivní", tone: "outline" as const }
+    ? { label: "Aktivní", tone: "light" as const }
     : status === "hidden"
       ? // deactivated by the superadmin (#71), as an event's „Deaktivovaná“
         { label: "Deaktivovaná", tone: "dark" as const }

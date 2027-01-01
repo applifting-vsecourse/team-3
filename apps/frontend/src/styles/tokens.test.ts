@@ -59,7 +59,7 @@ const TEXT_PAIRS: [string, string][] = [
   ["primary-foreground", "primary"], // „Chybí“ badge, primary buttons on the band
   ["button-primary-foreground", "button-primary"], // primary buttons on light surfaces (PO 26. 11.)
   ["secondary-foreground", "secondary"], // „Volná místa“, activity tile
-  ["background", "foreground"], // selected chip, pin label
+  ["background", "foreground"], // pin label, offline bar
   ["destructive", "card"], // error alert
   ["destructive", "background"],
   ["destructive-foreground", "destructive"], // destructive button
@@ -87,6 +87,7 @@ const EDGE_PAIRS: [string, string][] = [
   ["control-border", "background"],
   ["tile-border", "card"], // edge of every secondary surface
   ["tile-border", "background"],
+  ["tile-border", "muted"], // a badge in an open or hovered row of the admin directory
   ["primary-edge", "card"], // lime on a light surface
   ["primary-edge", "background"],
   ["button-primary-edge", "card"], // the dark green primary button on a light surface (PO 26. 11.)

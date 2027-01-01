@@ -213,6 +213,7 @@ export function EventManagement({
         isHeadingHiddenOnPhone={isHeadingHiddenOnPhone}
         isCancelled={isCancelled}
         keptIds={[event.organizer.id, viewerId]}
+        organizerId={event.organizer.id}
         isRemoving={remove.isPending}
         onRemove={
           event.status === "published" && event.startsAt > now

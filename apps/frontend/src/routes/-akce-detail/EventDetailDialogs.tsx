@@ -19,7 +19,16 @@ type EventDetailDialogsProps = {
 export function EventDetailDialogs({ event, viewerId, search }: EventDetailDialogsProps) {
   const navigate = useNavigate()
   const replaceSearch = (next: (prev: EventDetailSearch) => EventDetailSearch) =>
-    void navigate({ to: ".", search: next, replace: true })
+    // the page under the dialog stays where it was: the router would scroll it to the top
+    // And the anchor stays (it picks the management's tab on a phone), without jumping to it.
+    void navigate({
+      to: ".",
+      search: next,
+      hash: true,
+      replace: true,
+      resetScroll: false,
+      hashScrollIntoView: false,
+    })
 
   return (
     <PublishedDialog

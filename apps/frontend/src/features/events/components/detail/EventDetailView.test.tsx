@@ -815,11 +815,14 @@ describe("EventDetailView", () => {
       )
     })
 
-    it("desktop: at the bottom of the panel", async () => {
+    it("desktop: under the occupancy, before the facts and the repeat button", async () => {
       const offer = await renderOffer(true)
 
       const repeat = screen.getByRole("button", { name: "Zopakovat akci" })
-      expect(repeat.compareDocumentPosition(offer)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(offer.compareDocumentPosition(screen.getByText("Kdy"))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+      expect(offer.compareDocumentPosition(repeat)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     })
 
     it("defers to waiting requests even when the organizer attends", async () => {
@@ -893,6 +896,21 @@ describe("EventDetailView", () => {
       )
 
       expect(screen.getAllByRole("button", { name: "Sdílet odkaz" })).toHaveLength(1)
+    })
+
+    it("desktop: the bookmark sits beside the calendar then, not alone on a row", async () => {
+      stubDesktop(true)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail({ canManage: true, startsAt: new Date("2099-01-01T18:00:00Z") })}
+          management={management}
+          save={{ isSaved: false, isPending: false, onSavedChange: vi.fn() }}
+          isShareInAction
+        />,
+      )
+
+      const row = screen.getByRole("button", { name: "Uložit akci" }).parentElement!
+      expect(within(row).getByRole("button", { name: /Přidat do kalendáře/ })).toBeInTheDocument()
     })
 
     it("phone: nor „Sdílet“ in the bar at the top", async () => {

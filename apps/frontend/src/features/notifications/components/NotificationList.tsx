@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Bell } from "lucide-react"
 
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -107,16 +107,9 @@ export function NotificationList({
   const { items, waiting } = query.data
   if (items.length === 0 && waiting.length === 0) {
     return frame(
-      <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
-        <Bell
-          className="size-8 text-muted-foreground"
-          aria-hidden
-        />
-        <p className="text-lg font-semibold">Zatím tu nic není</p>
-        <p className="max-w-75 text-sm text-muted-foreground">
-          Až se u tvých akcí, skupin nebo přátel něco stane, dáme ti vědět.
-        </p>
-      </div>,
+      <EmptyState title="Zatím tu nic není">
+        Až se u tvých akcí, skupin nebo přátel něco stane, dáme ti vědět.
+      </EmptyState>,
     )
   }
 

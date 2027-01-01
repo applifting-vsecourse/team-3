@@ -1,8 +1,6 @@
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 
-import { PURCHASE_DIALOG_CLASS } from "@/features/premium/components/payment/purchaseDialogClass"
-
 import { PromotionOffer } from "./PromotionOffer"
 import { VisibilityTabs, type VisibilityTab } from "./VisibilityTabs"
 
@@ -113,7 +111,7 @@ export function TopEventDialog({
         </DialogTrigger>
       )}
       <DialogContent
-        className={PURCHASE_DIALOG_CLASS}
+        className="border-card-border"
         onCloseAutoFocus={(event) => {
           // A fast refresh replaces the entire dialog, including the kit's trigger ref.
           const trigger = document.getElementById(triggerId)

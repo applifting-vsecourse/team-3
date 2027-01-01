@@ -56,7 +56,6 @@ describe("EventActions", () => {
     await renderWithRouter(
       <EventEditButton
         event={anEventDetail({ canManage: true, canEdit: true })}
-        isQuiet
         now={now}
       />,
     )

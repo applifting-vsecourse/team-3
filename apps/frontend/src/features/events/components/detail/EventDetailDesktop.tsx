@@ -41,14 +41,17 @@ export function EventDetailDesktop({
           >
             {parts.hiddenNotice}
             {parts.capacity}
+            {parts.promotionOffer}
             {parts.facts}
             {parts.map}
             {parts.participation}
-            {parts.calendar}
-            {/* „Uložit akci“ beside „Sdílet odkaz“ (PO-07, #546); when the organizer's next step
-                already shares the link (#557), the bookmark stays on its own */}
+            {isShareInAction ? null : parts.calendar}
+            {/* the bookmark never takes a row of its own: it sits beside „Sdílet odkaz“, or beside
+                the calendar when the organizer's next step already shares the link */}
             <div className="flex gap-2 empty:hidden">
-              {isShareInAction ? null : (
+              {isShareInAction ? (
+                parts.calendar && <div className="min-w-0 flex-1">{parts.calendar}</div>
+              ) : (
                 <ShareEventButton
                   event={event}
                   label="Sdílet odkaz"
@@ -64,7 +67,6 @@ export function EventDetailDesktop({
               ) : null}
             </div>
             {parts.organizerActions}
-            {parts.promotionOffer}
           </section>
         </article>
       </div>

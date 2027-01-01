@@ -55,6 +55,9 @@ export function EventVisibility({
                 dialogSearchOnOpen(event.recommendedUntil ? 0 : event.missingToMin)
               : { topovat: undefined, propagovat: undefined },
           replace: true,
+          hash: true,
+          resetScroll: false,
+          hashScrollIntoView: false,
         })
       }
     />
