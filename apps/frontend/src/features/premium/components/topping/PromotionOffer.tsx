@@ -82,7 +82,7 @@ export function PromotionOffer({
                 price: plans.data.prices.promotion,
                 radiusKm: plans.data.promotionRadiusKm,
                 activityName,
-                left: status.data?.promotions.total,
+                left: status.isSuccess ? status.data.promotions.total : undefined,
               })
             : null}
         </p>

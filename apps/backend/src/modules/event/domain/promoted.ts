@@ -32,13 +32,20 @@ export const placementOf = (
     promotions: readonly { endsAt: Date }[];
   },
   now: Date,
-): EventPlacement => ({
-  promotedUntil: isPromotedAt(event, now) ? event.promotedUntil : null,
-  recommendedUntil:
-    event.status === 'published' && event.startsAt > now
-      ? (event.promotions[0]?.endsAt ?? null)
+): EventPlacement => {
+  // The organizer may have moved the start closer since paying.
+  const untilStart = (end: Date | null): Date | null =>
+    end && end > event.startsAt ? event.startsAt : end;
+  return {
+    promotedUntil: isPromotedAt(event, now)
+      ? untilStart(event.promotedUntil)
       : null,
-});
+    recommendedUntil:
+      event.status === 'published' && event.startsAt > now
+        ? untilStart(event.promotions[0]?.endsAt ?? null)
+        : null,
+  };
+};
 
 /**
  * Whether a list puts topped events first (#69): an upcoming list with a place — a locality, an

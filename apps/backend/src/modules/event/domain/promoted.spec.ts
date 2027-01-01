@@ -44,6 +44,22 @@ describe('placementOf', () => {
     });
   });
 
+  it('both stop at the new start when the event moves closer', () => {
+    const startsAt = new Date('2026-11-29T18:00:00.000Z');
+    expect(placementOf({ ...event, startsAt }, now)).toEqual({
+      promotedUntil: startsAt,
+      recommendedUntil: startsAt,
+    });
+  });
+
+  it('moving the event later does not extend either placement', () => {
+    const startsAt = new Date('2026-12-01T10:00:00.000Z');
+    expect(placementOf({ ...event, startsAt }, now)).toEqual({
+      promotedUntil: later,
+      recommendedUntil: later,
+    });
+  });
+
   it('what doesn’t run is null', () => {
     expect(
       placementOf({ ...event, promotedUntil: earlier, promotions: [] }, now),

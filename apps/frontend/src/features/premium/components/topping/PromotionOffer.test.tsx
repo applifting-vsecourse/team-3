@@ -3,6 +3,8 @@ import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
+import { premiumKeys } from "@/features/premium/api/premiumQueryOptions"
+
 import { PromotionOffer } from "./PromotionOffer"
 
 const { api } = vi.hoisted(() => ({ api: { get: vi.fn() } }))
@@ -24,15 +26,16 @@ const statusWith = (total: number) => {
 }
 
 /** The offer with GET premium/me answering `status`. */
-const renderOffer = (status: () => Promise<unknown>) => {
+const renderOffer = (
+  status: () => Promise<unknown>,
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) => {
   api.get.mockImplementation((path: string) => ({
     json: path === "plans" ? () => Promise.resolve(plans) : status,
   }))
   const onPromote = vi.fn()
   render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
+    <QueryClientProvider client={client}>
       <PromotionOffer
         viewerId="org"
         missingToMin={2}
@@ -56,6 +59,18 @@ describe("PromotionOffer: what promoting costs me", () => {
     expect(screen.queryByText(/Kč|zdarma|Zbýv/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Promovat akci" }))
     expect(onPromote).toHaveBeenCalledOnce()
+  })
+
+  it("a failed refresh hides the previous balance, even when it was positive", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const key = premiumKeys.status("org")
+    client.setQueryData(key, statusWith(1))
+    renderOffer(() => Promise.reject(new Error("Server neodpovídá.")), client)
+
+    await waitFor(() => expect(client.getQueryState(key)?.status).toBe("error"))
+    expect(await screen.findByText(who)).toBeInTheDocument()
+    expect(screen.queryByText(/Kč|zdarma|Zbýv/)).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Promovat akci" })).toBeEnabled()
   })
 
   it("still loading: the text waits, the button doesn't", async () => {
