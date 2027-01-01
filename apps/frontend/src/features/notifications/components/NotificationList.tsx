@@ -1,94 +1,51 @@
-import { useEffect, useId, useRef, type ReactNode } from "react"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useRef, useState } from "react"
 
 import { EmptyState } from "@/components/EmptyState/EmptyState"
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
-import { cn } from "@/lib/utils"
 
-import {
-  notificationKeys,
-  notificationListQueryOptions,
-} from "@/features/notifications/api/notificationsQueryOptions"
-import type {
-  AppNotification,
-  BellCounts,
-  WaitingNotification,
-} from "@/features/notifications/api/notificationsSchemas"
-import { NotificationRow } from "@/features/notifications/components/NotificationRow"
-import { WaitingActions } from "@/features/notifications/components/WaitingActions"
-import { useOpenNotification } from "@/features/notifications/hooks/useOpenNotification"
+import { NotificationSection } from "@/features/notifications/components/NotificationSection"
+import { NotificationsFailed } from "@/features/notifications/components/NotificationsFailed"
+import { OlderNotifications } from "@/features/notifications/components/OlderNotifications"
+import { useNotificationList } from "@/features/notifications/hooks/useNotificationList"
+import { groupByAge } from "@/features/notifications/lib/notifications"
 
 type NotificationListProps = {
   viewerId: string
-  /** After a click on one, before it leads on: the panel closes (C-07d). */
+  /** After a click on one, before it leads on: the panel closes. */
   onNavigate?: () => void
   /** The sections' headings: under the panel's h2 they are h3, under the page's h1 h2. */
   headingLevel?: 2 | 3
+  /** Only this many of the news, without the older ones: the bell's panel. */
+  newest?: number
 }
 
 /**
- * The upozornění (#86, Figma C-07, C-07d, Upozornění/Řádek): newest first, the unread with a
- * dot and bold text (colour alone is not enough). Each is a link to its detail and opening it
- * marks it read. What still waits for the user goes first under „Čeká na tebe (N)“, the rest
- * under „Ostatní“ (N13, #596); with nothing waiting, one list without headings. Loading, empty
- * and error, as every list (DESIGN.md).
+ * The upozornění (#86, Figma C-07, C-07d): what still waits for the user first under „Čeká na
+ * tebe (N)“, each on its own, then the rest by when it came (#794).
  */
 export function NotificationList({
   viewerId,
   onNavigate,
   headingLevel = 3,
+  newest,
 }: NotificationListProps) {
-  const query = useQuery(notificationListQueryOptions(viewerId))
-  const queryClient = useQueryClient()
-  const unreadCount = query.data?.unreadCount
-  const waitingUnreadCount = query.data?.waitingUnreadCount
-  // the bell asks once a minute; the list's own counts are fresher, so the two agree (review #398)
-  useEffect(() => {
-    if (unreadCount !== undefined && waitingUnreadCount !== undefined) {
-      queryClient.setQueryData<BellCounts>(notificationKeys.unreadCount(viewerId), {
-        waiting: waitingUnreadCount,
-        unread: unreadCount,
-      })
-    }
-  }, [queryClient, viewerId, unreadCount, waitingUnreadCount])
-  const { open, openAux } = useOpenNotification(onNavigate)
-  // the panel and the page can both be in the DOM: the headings' ids must differ
-  const headingId = useId()
-  // a decided row leaves with its buttons, the last one with its section: the focus goes to
-  // what stays, the whole list (review #318, #705)
+  const { query, waiting, items } = useNotificationList(viewerId)
   const listRef = useRef<HTMLDivElement>(null)
-  const now = new Date()
+  // „Ukázat starší“ moves down or leaves: the focus goes to the first row it brought
+  const [firstShownId, setFirstShownId] = useState<string>()
+  useEffect(() => {
+    if (!firstShownId) return
+    const rows = listRef.current?.querySelectorAll<HTMLElement>("[data-notification]") ?? []
+    const row = Array.from(rows).find(({ dataset }) => dataset.notification === firstShownId)
+    row?.querySelector<HTMLElement>(":scope > *")?.focus()
+  }, [firstShownId])
 
-  // named, so a screen reader says where the focus came back to after a decision
-  const frame = (content: ReactNode) => (
-    <div
-      ref={listRef}
-      tabIndex={-1}
-      role="region"
-      aria-label="Upozornění"
-      className="flex flex-col rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {content}
-    </div>
-  )
-
-  if (query.error) {
+  if (query.error && !query.data) {
     return (
-      <Alert variant="destructive">
-        <AlertTitle>Upozornění se nepodařilo načíst</AlertTitle>
-        <AlertDescription className="flex items-center justify-between gap-3">
-          Zkontroluj připojení a zkus to znovu.
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void query.refetch()}
-          >
-            Zkusit znovu
-          </Button>
-        </AlertDescription>
-      </Alert>
+      <NotificationsFailed
+        title="Upozornění se nepodařilo načíst"
+        onRetry={() => void query.refetch()}
+      />
     )
   }
   if (!query.data) {
@@ -104,63 +61,49 @@ export function NotificationList({
       </div>
     )
   }
-  const { items, waiting } = query.data
   if (items.length === 0 && waiting.length === 0) {
-    return frame(
+    return (
       <EmptyState title="Zatím tu nic není">
         Až se u tvých akcí, skupin nebo přátel něco stane, dáme ti vědět.
-      </EmptyState>,
+      </EmptyState>
     )
   }
 
-  const rows = (list: (AppNotification | WaitingNotification)[]) =>
-    list.map((item) => (
-      <NotificationRow
-        key={item.id}
-        item={item}
-        now={now}
-        onOpen={open}
-        onOpenAux={openAux}
-        actions={
-          "decision" in item && item.decision ? (
-            <WaitingActions
-              id={item.id}
-              decision={item.decision}
-              fallbackFocusRef={listRef}
-            />
-          ) : null
-        }
-      />
-    ))
-  if (waiting.length === 0) return frame(<ul aria-label="Upozornění">{rows(items)}</ul>)
-
-  const waitingIds = new Set(waiting.map((item) => item.id))
-  const others = items.filter((item) => !waitingIds.has(item.id))
-  const Heading = headingLevel === 2 ? "h2" : "h3"
-  // on the page as „Starší upozornění“ under them; in the panel quieter, under its own heading
-  const headingType = headingLevel === 2 ? "type-card-heading" : "text-sm font-semibold"
-  return frame(
-    <>
-      <section aria-labelledby={`${headingId}-waiting`}>
-        <Heading
-          id={`${headingId}-waiting`}
-          className={cn("pt-2 pb-1", headingType)}
-        >
-          Čeká na tebe ({waiting.length})
-        </Heading>
-        <ul aria-labelledby={`${headingId}-waiting`}>{rows(waiting)}</ul>
-      </section>
-      {others.length > 0 ? (
-        <section aria-labelledby={`${headingId}-others`}>
-          <Heading
-            id={`${headingId}-others`}
-            className={cn("pt-4 pb-1", headingType)}
-          >
-            Ostatní
-          </Heading>
-          <ul>{rows(others)}</ul>
-        </section>
+  const showOlder = async () => {
+    const { data, isError } = await query.fetchNextPage()
+    if (!isError) setFirstShownId(data?.pages.at(-1)?.items.at(0)?.id)
+  }
+  const now = new Date()
+  const common = { headingLevel, now, onNavigate }
+  const hasOlder = query.hasNextPage || query.data.pages.length > 1
+  return (
+    <div
+      ref={listRef}
+      className="flex flex-col"
+    >
+      {waiting.length > 0 ? (
+        <NotificationSection
+          {...common}
+          heading={`Čeká na tebe (${waiting.length})`}
+          items={waiting}
+          isWaiting
+        />
       ) : null}
-    </>,
+      {groupByAge(items.slice(0, newest), now).map((group) => (
+        <NotificationSection
+          key={group.heading}
+          {...common}
+          {...group}
+        />
+      ))}
+      {newest === undefined && hasOlder ? (
+        <OlderNotifications
+          hasMore={query.hasNextPage}
+          isLoading={query.isFetchingNextPage}
+          hasFailed={query.isFetchNextPageError}
+          onShow={() => void showOlder()}
+        />
+      ) : null}
+    </div>
   )
 }

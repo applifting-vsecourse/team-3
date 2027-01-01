@@ -14,6 +14,19 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 const asJson = (body: unknown) => ({
   json: () => Promise.resolve(JSON.parse(JSON.stringify(body))),
 })
+const cancelled = (id: string, title: string) => ({
+  id,
+  type: "event_cancelled",
+  parts: [
+    { text: "Akce ", isStrong: false },
+    { text: `„${title}“`, isStrong: true },
+    { text: " byla zrušena.", isStrong: false },
+  ],
+  person: null,
+  path: "/akce/e1",
+  createdAt: new Date(),
+  unreadIds: [id],
+})
 /** `count`: unread that wait (the bell's number); `unread`: all unread (#596). */
 const answer = (count: number, unread = count) =>
   api.get.mockImplementation((path: string) =>
@@ -21,16 +34,7 @@ const answer = (count: number, unread = count) =>
       path === "notifications/unread-count"
         ? { count, unread }
         : {
-            items: [
-              {
-                id: "n1",
-                type: "event_cancelled",
-                text: "Akce „Deskovky ve středu“ byla zrušena.",
-                path: "/akce/e1",
-                createdAt: new Date(),
-                readAt: null,
-              },
-            ],
+            items: [cancelled("n1", "Deskovky ve středu")],
             unreadCount: unread,
             waiting: [],
             waitingUnreadCount: count,
@@ -98,6 +102,27 @@ describe("NotificationBell (#86, Figma Zvonek)", () => {
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Upozornění" })).toBeNull())
   })
 
+  it("the panel has the ten newest, the page the rest (#794)", async () => {
+    api.get.mockImplementation((path: string) =>
+      asJson(
+        path === "notifications/unread-count"
+          ? { count: 0, unread: 0 }
+          : {
+              items: Array.from({ length: 12 }, (_, i) => cancelled(`n${i}`, `Akce ${i + 1}`)),
+              unreadCount: 0,
+              hasMore: true,
+            },
+      ),
+    )
+    await show()
+
+    await userEvent.click(await screen.findByRole("button", { name: "Upozornění" }))
+
+    expect(await screen.findByRole("link", { name: /„Akce 10“/ })).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: /„Akce 11“/ })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Ukázat starší" })).toBeNull()
+  })
+
   it("opening the panel brings the bell's number up to the list's (review #398)", async () => {
     api.get.mockImplementation((path: string) =>
       asJson(
@@ -132,6 +157,6 @@ describe("NotificationBell (#86, Figma Zvonek)", () => {
     await show()
 
     await screen.findByRole("link", { name: "Upozornění, 2 čekají na tebe" })
-    expect(api.get).not.toHaveBeenCalledWith("notifications")
+    expect(api.get).not.toHaveBeenCalledWith("notifications", undefined)
   })
 })
