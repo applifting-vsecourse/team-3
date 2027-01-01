@@ -4,9 +4,9 @@ import { Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
+import { FormDialog } from "@/components/FormDialog/FormDialog"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -88,8 +88,10 @@ export function ReasonDialog({
   })
 
   return (
-    <Dialog
-      open={isOpen}
+    <FormDialog
+      isOpen={isOpen}
+      hasUnsavedText={form.formState.isDirty}
+      isSending={isPending || form.formState.isSubmitting}
       onOpenChange={(isNowOpen) => {
         setIsOpen(isNowOpen)
         if (!isNowOpen) form.reset()
@@ -105,7 +107,7 @@ export function ReasonDialog({
           {trigger.label}
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent shape="panel">
         <Form {...form}>
           <form
             noValidate
@@ -113,6 +115,8 @@ export function ReasonDialog({
               try {
                 await onSubmit(reason.trim())
                 setIsOpen(false)
+                // it stays on the page: the next opening starts empty
+                form.reset()
               } catch {
                 // the page says why; the reason stays in the field
               }
@@ -162,6 +166,6 @@ export function ReasonDialog({
           </form>
         </Form>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   )
 }

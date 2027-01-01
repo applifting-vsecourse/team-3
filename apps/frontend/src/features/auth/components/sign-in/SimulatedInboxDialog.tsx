@@ -50,7 +50,7 @@ export function SimulatedInboxDialog({
           Otevřít e-mail (simulace)
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent shape="panel">
         <DialogHeader>
           <DialogTitle>Simulovaná schránka</DialogTitle>
           <DialogDescription>

@@ -55,11 +55,12 @@ export function InviteLinksDialog({
   return (
     <Dialog
       open={isOpen}
+      isSending={create.isPending}
       onOpenChange={(isNowOpen) => {
-        if (!isNowOpen && !create.isPending) close()
+        if (!isNowOpen) close()
       }}
     >
-      <DialogContent className="border-card-border">
+      <DialogContent shape="panel">
         {link ? (
           <ReadyLink
             link={link}
@@ -160,7 +161,12 @@ function ReadyLink({
           {isCreating ? <Loader2 className="animate-spin" /> : null}
           Vytvořit další
         </Button>
-        <Button onClick={onDone}>Hotovo</Button>
+        <Button
+          disabled={isCreating}
+          onClick={onDone}
+        >
+          Hotovo
+        </Button>
       </DialogFooter>
     </>
   )

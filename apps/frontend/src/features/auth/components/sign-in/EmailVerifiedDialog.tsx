@@ -1,4 +1,5 @@
 import { useState, type MouseEvent } from "react"
+import { useIsMutating } from "@tanstack/react-query"
 import {
   Link,
   useLocation,
@@ -20,6 +21,7 @@ import {
 } from "@/components/ui/dialog"
 
 import type { SessionUser } from "@/features/auth/api/authSessionQueryOptions"
+import { resendVerificationKey } from "@/features/auth/hooks/useResendVerificationEmail"
 import { useSession } from "@/features/auth/hooks/useSession"
 import { resendFrom } from "@/features/auth/lib/callback-url"
 import { redirectFrom } from "@/features/auth/lib/redirect"
@@ -59,6 +61,7 @@ export function EmailVerifiedDialog() {
   const navigate = useNavigate()
   const router = useRouter()
   const { user } = useSession()
+  const isSending = useIsMutating({ mutationKey: resendVerificationKey }) > 0
   const result = location.state.emailVerification
   // the content stays while the dialog fades out, after the result is gone
   const [shownResult, setShownResult] = useState(result)
@@ -89,11 +92,16 @@ export function EmailVerifiedDialog() {
   return (
     <Dialog
       open={Boolean(result)}
+      isSending={isSending}
       onOpenChange={(isOpen) => {
         if (!isOpen) close()
       }}
     >
-      <DialogContent>
+      <DialogContent
+        // a visitor whose link failed gets a field for a new one
+        shape={shownResult?.error && !user ? "panel" : "question"}
+        showCloseButton
+      >
         {shownResult ? (
           <VerificationOutcome
             result={shownResult}

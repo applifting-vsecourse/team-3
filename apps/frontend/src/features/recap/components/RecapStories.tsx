@@ -83,6 +83,7 @@ export function RecapStories<Id extends string>({
       onOpenChange={(isOpen) => (isOpen ? undefined : onClose())}
     >
       <DialogContent
+        shape="free"
         aria-describedby={undefined}
         showCloseButton={false}
         onKeyDown={onKeyDown}
