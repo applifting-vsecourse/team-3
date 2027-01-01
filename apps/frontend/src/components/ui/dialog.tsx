@@ -106,7 +106,7 @@ const SHAPE_CLASS: Record<DialogShape, string> = {
 
 /** The part that scrolls; the handle and the cross stay in view over it. */
 const BODY_CLASS =
-  "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto wrap-break-word overscroll-contain p-6 max-md:scroll-pb-24 group-data-[has-handle=true]/dialog:max-md:pt-1 md:group-data-[shape=panel]/dialog:content-start md:group-data-[shape=panel]/dialog:gap-6 md:group-data-[shape=panel]/dialog:p-10 md:group-data-[shape=panel]/dialog:[&>form]:gap-6"
+  "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto wrap-break-word overscroll-contain p-6 scroll-pb-24 group-data-[has-handle=true]/dialog:max-md:pt-1 md:group-data-[shape=panel]/dialog:content-start md:group-data-[shape=panel]/dialog:gap-6 md:group-data-[shape=panel]/dialog:p-10 md:group-data-[shape=panel]/dialog:[&>form]:gap-6"
 
 /** In the page only while the window is open, unlike `DialogContent` itself. */
 function OpenWindowMark({ openerRef }: { openerRef: React.RefObject<Element | null> }) {
