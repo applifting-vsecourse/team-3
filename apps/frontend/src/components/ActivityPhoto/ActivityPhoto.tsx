@@ -60,7 +60,10 @@ export function ActivityPhoto({ slug, photo: own, children, fullLabel }: Activit
               Celý obrázek
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-3xl">
+          <DialogContent
+            shape="free"
+            className="sm:max-w-3xl"
+          >
             <DialogTitle>{fullLabel}</DialogTitle>
             <img
               src={own.src}

@@ -7,10 +7,10 @@ import { toast } from "sonner"
 import { z } from "zod"
 
 import { ACTION_ROW_CLASS, ActionRowContent } from "@/components/ActionRow/ActionRow"
+import { FormDialog } from "@/components/FormDialog/FormDialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -110,8 +110,10 @@ export function SendAnnouncementButton({
   const [refusal, setRefusal] = useState<string | null>(null)
 
   return (
-    <Dialog
-      open={isOpen}
+    <FormDialog
+      isOpen={isOpen}
+      hasUnsavedText={form.formState.isDirty}
+      isSending={send.isPending}
       onOpenChange={(isNowOpen) => {
         setIsOpen(isNowOpen)
         if (!isNowOpen) {
@@ -138,7 +140,7 @@ export function SendAnnouncementButton({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent shape="panel">
         <Form {...form}>
           <form
             noValidate
@@ -164,7 +166,6 @@ export function SendAnnouncementButton({
             })}
             className="flex flex-col gap-4"
           >
-            {/* Figma D-08: on a phone too the title is left-aligned and the buttons sit side by side */}
             <DialogHeader>
               <DialogTitle>Napsat členům</DialogTitle>
               <DialogDescription>{announcementRecipientsLabel(memberCount)}</DialogDescription>
@@ -210,7 +211,7 @@ export function SendAnnouncementButton({
                 <AlertDescription>{refusal}</AlertDescription>
               </Alert>
             ) : null}
-            <DialogFooter className="flex-row justify-end">
+            <DialogFooter>
               <DialogClose asChild>
                 <Button
                   type="button"
@@ -234,6 +235,6 @@ export function SendAnnouncementButton({
           </form>
         </Form>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   )
 }

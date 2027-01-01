@@ -114,7 +114,7 @@ export function PlusDialog({
         </span>
       ) : null}
       <DialogContent
-        className="border-card-border"
+        shape="panel"
         onCloseAutoFocus={(event) => {
           // paid, the trigger is gone: the focus stays at its place, not on <body>
           if (!paidNote.current) return

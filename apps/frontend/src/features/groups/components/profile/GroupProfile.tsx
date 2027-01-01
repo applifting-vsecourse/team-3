@@ -4,7 +4,7 @@ import { ROUTES } from "@/app/routes"
 import { ActivityPhoto } from "@/components/ActivityPhoto/ActivityPhoto"
 import type { BackLinkProps } from "@/components/BackLink/BackLink"
 import { SubBar } from "@/components/PageBand/SubBar"
-import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
+import { useIsDesktopLayout } from "@/hooks/useIsDesktopLayout"
 import { photoOf } from "@/lib/image"
 import { PAGE } from "@/lib/pageLayout"
 
@@ -67,7 +67,7 @@ export function GroupProfile({
   announcements,
   report,
 }: GroupProfileProps) {
-  const isDesktop = useMediaQuery(DESKTOP_QUERY)
+  const isDesktop = useIsDesktopLayout()
   const state = useMembershipState(group, { isSignedIn, inviteCode })
   // blocked (#63): no events for them, and the page says why in their place
   const eventsOrNotice = state === "blocked" ? <BlockedGroupNotice /> : events

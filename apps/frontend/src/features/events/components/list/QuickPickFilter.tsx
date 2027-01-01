@@ -6,21 +6,12 @@ import {
   MapPin,
   ThumbsUp,
   UserPlus,
-  X,
   Zap,
   type LucideIcon,
 } from "lucide-react"
 
 import { FilterChip } from "@/components/FilterChip/FilterChip"
-import { Button } from "@/components/ui/button"
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@/components/ui/drawer"
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -151,39 +142,29 @@ export function QuickPickFilter({ options, value, onSelect }: QuickPickFilterPro
   }
 
   return (
-    <Drawer
+    <Dialog
       open={isOpen}
       onOpenChange={setIsOpen}
     >
-      <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-      <DrawerContent
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent
+        shape="panel"
         aria-describedby={undefined}
-        // vaul leaves the focus on the chip behind the panel: the title starts it, as in FilterPanel
+        // the title starts it, as in FilterPanel
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           titleRef.current?.focus({ preventScroll: true })
         }}
       >
-        <DrawerHeader className="flex-row items-center gap-2 px-4 py-2">
-          {/* focusable only from code, as the start of the panel; not a control, so no ring */}
-          <DrawerTitle
-            ref={titleRef}
-            tabIndex={-1}
-            className="flex-1 text-left text-lg tracking-tight outline-none"
-          >
-            Rychlé filtry
-          </DrawerTitle>
-          <DrawerClose asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Zavřít"
-            >
-              <X className="size-6" />
-            </Button>
-          </DrawerClose>
-        </DrawerHeader>
-        <ul className="flex min-h-0 flex-col gap-1 overflow-y-auto px-4 pb-6">
+        {/* focusable only from code, as the start of the panel; not a control, so no ring */}
+        <DialogTitle
+          ref={titleRef}
+          tabIndex={-1}
+          className="outline-none"
+        >
+          Rychlé filtry
+        </DialogTitle>
+        <ul className="-mx-2.5 flex flex-col gap-1">
           {options.map((option) => {
             const isActive = value !== null && option.pick === value
             const id = optionId(option)
@@ -210,8 +191,8 @@ export function QuickPickFilter({ options, value, onSelect }: QuickPickFilterPro
             )
           })}
         </ul>
-      </DrawerContent>
-    </Drawer>
+      </DialogContent>
+    </Dialog>
   )
 }
 

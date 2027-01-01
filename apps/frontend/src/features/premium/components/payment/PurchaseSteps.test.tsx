@@ -81,7 +81,7 @@ function Steps({
   const [step, setStep] = useState(first)
   return (
     <Dialog open>
-      <DialogContent>
+      <DialogContent shape="panel">
         <PurchaseSteps
           viewerId="u1"
           step={step}

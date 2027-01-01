@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { ArrowLeft } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
 
 import type { CheckoutOrigin } from "@/features/premium/api/checkoutSchemas"
@@ -66,7 +66,7 @@ export function PaymentStep({
 
   return (
     <>
-      <DialogHeader className="flex-row items-center gap-2">
+      <div className="flex items-center gap-2">
         <Button
           variant="ghost"
           size="icon-lg"
@@ -87,7 +87,7 @@ export function PaymentStep({
         <DialogDescription className="sr-only">
           {isAtStripe ? "Testovací platba přes Stripe, nic se neplatí." : TEST_PAYMENT}
         </DialogDescription>
-      </DialogHeader>
+      </div>
       {plans.isError ? (
         <PaymentLoadError
           message={plans.error.message}

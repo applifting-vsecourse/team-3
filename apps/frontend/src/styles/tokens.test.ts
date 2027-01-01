@@ -217,6 +217,16 @@ describe("light mode only", () => {
     },
   )
 
+  // DESIGN.md › Windows: what is behind a window is only dimmed, the same everywhere. Blur costs
+  // a weaker phone its frames and hides what the window is about.
+  it.each(sources.map((path) => [relative(src, path), path]))(
+    "%s blurs nothing behind a window",
+    (_, path) => {
+      const source = readFileSync(path, "utf8")
+      expect(source.match(/backdrop-(?:blur|filter)|backdropFilter/g) ?? []).toEqual([])
+    },
+  )
+
   // DESIGN.md › Colour: lime is a fill, never text — on a light surface it is about 1.1:1, so a
   // link that turns lime on hover all but vanishes. Only on the dark band it reads as text.
   const LIME_TEXT_ON_HERO = new Set([
