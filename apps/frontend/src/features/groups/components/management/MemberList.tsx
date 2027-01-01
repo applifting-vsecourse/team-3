@@ -53,7 +53,7 @@ export function MemberList({
       <div className="@container rounded-2xl border border-card-border bg-card px-4 py-2 text-card-foreground">
         <ul
           ref={listRef}
-          className="grid grid-cols-1 gap-x-9 @xl:grid-cols-2"
+          className="grid grid-cols-1 gap-x-8 @xl:grid-cols-2"
         >
           {members.map((member) => (
             <MemberRow
