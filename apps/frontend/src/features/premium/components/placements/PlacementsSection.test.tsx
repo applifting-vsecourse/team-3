@@ -113,6 +113,25 @@ describe("PlacementsSection: my topped and promoted events", () => {
     )
   })
 
+  it.each([1, 2, 3])(
+    "shows waiting requests on a finished offer even with the action present (%i)",
+    async (pendingCount) => {
+      answer({
+        hasOwnEvent: true,
+        placements: [anEnded("t0", "Běh", { canMakeVisible: true, missingToMin: 2, pendingCount })],
+      })
+      await renderSection()
+      const detail = await screen.findByRole("link", { name: /^Běh/ })
+      expect(detail).toHaveAttribute("href", "/akce/e-t0")
+      expect(detail).toHaveTextContent(
+        pendingCount === 1 ? "1 žádost čeká" : pendingCount + " žádosti čekají",
+      )
+      const action = screen.getByRole("link", { name: "Zviditelnit akci" })
+      expect(action).toHaveAttribute("href", "/akce/e-t0?propagovat=1")
+      expect(action).toHaveAttribute("data-variant", pendingCount >= 2 ? "outline" : "default")
+    },
+  )
+
   it("over on an event still short of people: first, with „Zviditelnit akci“ to its dialog", async () => {
     answer({
       hasOwnEvent: true,

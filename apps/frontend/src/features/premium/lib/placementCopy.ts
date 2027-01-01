@@ -15,7 +15,12 @@ const KINDS = {
  */
 export function placementStatus(placement: Placement, now: Date): string {
   const { done, name } = KINDS[placement.kind]
-  if (placement.canMakeVisible) return `${name} skončilo, chybí ${placement.missingToMin} do minima`
+  if (placement.canMakeVisible) {
+    const status = `${name} skončilo, chybí ${placement.missingToMin} do minima`
+    const { pendingCount } = placement
+    // The action takes the place of the usual count on these rows.
+    return pendingCount > 0 ? `${status} · ${pendingCount} ${waitingLabel(pendingCount)}` : status
+  }
   if (placement.isRefunded) return `Akce je zrušená, ${name.toLowerCase()} se ti vrátilo`
   if (placement.isRunning) return `${done} do ${placementEndWeekday(placement.endsAt)}`
   return `${done} ${placementRange(placement.startsAt, placement.endsAt, now)}`

@@ -75,6 +75,7 @@ export function PlacementRow({ placement, now }: { placement: Placement; now: Da
         <Button
           asChild
           size="lg"
+          variant={placement.pendingCount >= placement.missingToMin ? "outline" : "default"}
           className="h-11 w-full"
         >
           <Link
