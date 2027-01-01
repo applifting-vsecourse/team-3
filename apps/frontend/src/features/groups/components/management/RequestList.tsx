@@ -127,6 +127,7 @@ export function RequestList({
             </Button>
           </DialogTrigger>
           <DialogContent
+            shape="question"
             onCloseAutoFocus={(event) => {
               // all approved, the button gone with them: the list, not <body> (review #318)
               if (approveAllTrigger.current?.isConnected) return

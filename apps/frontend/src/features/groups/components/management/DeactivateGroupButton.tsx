@@ -54,7 +54,7 @@ export function DeactivateGroupButton({
           Deaktivovat skupinu
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent shape="question">
         <DialogHeader>
           <DialogTitle>Deaktivovat skupinu?</DialogTitle>
           <DialogDescription>

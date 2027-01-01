@@ -37,6 +37,7 @@ export function ConfirmLeaveDialog({
       }}
     >
       <DialogContent
+        shape="question"
         onCloseAutoFocus={(event) => {
           const field = returnFocusRef?.current
           if (!field?.isConnected) return

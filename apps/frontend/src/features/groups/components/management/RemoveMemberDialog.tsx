@@ -56,6 +56,7 @@ export function RemoveMemberDialog({
       onOpenChange={onOpenChange}
     >
       <DialogContent
+        shape="question"
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           returnFocus()

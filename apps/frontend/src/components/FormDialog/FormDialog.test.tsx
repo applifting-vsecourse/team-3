@@ -2,6 +2,7 @@ import { act, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
+import { BottomNav } from "@/components/BottomNav/BottomNav"
 import { DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
@@ -91,6 +92,39 @@ describe("FormDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Odejít" }))
 
     expect(onOpenChange).toHaveBeenCalledWith(false)
+    await waitFor(() => expect(router.state.location.pathname).toBe("/skupiny"))
+  })
+
+  it("the bottom navigation stays usable under the window, and leaving by it asks first", async () => {
+    const { router } = await renderWithRouter(
+      <>
+        <FormDialog
+          isOpen
+          onOpenChange={vi.fn()}
+          hasUnsavedText
+          isSending={false}
+        >
+          <DialogContent
+            shape="panel"
+            aria-describedby={undefined}
+          >
+            <DialogTitle>Napsat účastníkům</DialogTitle>
+          </DialogContent>
+        </FormDialog>
+        {/* the tests load no Tailwind, and an open window turns off taps on the whole body */}
+        <style>{".pointer-events-auto { pointer-events: auto }"}</style>
+        <BottomNav
+          isSignedIn
+          isSessionPending={false}
+        />
+      </>,
+    )
+
+    // the page under an open window is hidden from a screen reader, a tap still reaches it
+    await userEvent.click(screen.getByRole("link", { name: "Skupiny", hidden: true }))
+    expect(router.state.location.pathname).not.toBe("/skupiny")
+    await userEvent.click(await screen.findByRole("button", { name: "Odejít" }))
+
     await waitFor(() => expect(router.state.location.pathname).toBe("/skupiny"))
   })
 

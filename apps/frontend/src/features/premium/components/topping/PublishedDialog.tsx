@@ -52,6 +52,7 @@ export function PublishedDialog({
       }}
     >
       <DialogContent
+        shape="question"
         showCloseButton
         className="border-hero on-hero bg-hero text-on-hero md:max-w-md"
       >

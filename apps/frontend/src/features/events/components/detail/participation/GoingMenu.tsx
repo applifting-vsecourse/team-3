@@ -74,7 +74,7 @@ export function GoingMenu({
         isSending={isPending}
         onOpenChange={setIsConfirming}
       >
-        <DialogContent>
+        <DialogContent shape="question">
           <DialogHeader>
             <DialogTitle>Odhlásit se z akce?</DialogTitle>
             <DialogDescription>Místo se uvolní pro další zájemce.</DialogDescription>

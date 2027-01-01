@@ -41,7 +41,7 @@ export function WithdrawRequestButton({ isPending, onWithdraw }: WithdrawRequest
           Stáhnout žádost
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent shape="question">
         <DialogHeader>
           <DialogTitle>Stáhnout žádost o účast?</DialogTitle>
           <DialogDescription>Organizátor ji pak už nebude moct schválit.</DialogDescription>

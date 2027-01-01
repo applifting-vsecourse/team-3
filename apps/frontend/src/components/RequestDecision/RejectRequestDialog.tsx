@@ -53,6 +53,7 @@ export function RejectRequestDialog({
       onOpenChange={onOpenChange}
     >
       <DialogContent
+        shape="question"
         onOpenAutoFocus={() => {
           opener.current = document.activeElement
         }}

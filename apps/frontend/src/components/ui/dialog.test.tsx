@@ -5,7 +5,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "./dialog"
 
 type Shape = React.ComponentProps<typeof DialogContent>["shape"]
 
-const renderDialog = (shape?: Shape, onOpenChange = vi.fn(), isSending = false) => {
+const renderDialog = (shape: Shape = "question", onOpenChange = vi.fn(), isSending = false) => {
   render(
     <Dialog
       open
@@ -83,6 +83,12 @@ describe("DialogContent", () => {
 
     expect(screen.getByRole("dialog")).toHaveClass("max-md:bottom-16", "md:right-0")
     expect(document.querySelector("[data-slot=dialog-overlay]")).toHaveClass("max-md:bottom-16")
+  })
+
+  it("darkens the bottom navigation too while sending: leaving would hide that it failed", () => {
+    renderDialog("panel", vi.fn(), true)
+
+    expect(document.querySelector("[data-slot=dialog-overlay]")).not.toHaveClass("max-md:bottom-16")
   })
 
   it("covers the bottom navigation when it must be answered", () => {

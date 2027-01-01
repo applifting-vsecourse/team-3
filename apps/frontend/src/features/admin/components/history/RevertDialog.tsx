@@ -43,7 +43,7 @@ export function RevertDialog({ item }: { item: HistoryItem }) {
           Vrátit
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent shape="question">
         <DialogHeader>
           <DialogTitle>Vrátit zásah?</DialogTitle>
           <DialogDescription>{name}</DialogDescription>

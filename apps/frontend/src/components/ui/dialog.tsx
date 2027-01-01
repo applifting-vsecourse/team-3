@@ -70,7 +70,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none",
+        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none!",
         className,
       )}
       {...props}
@@ -131,7 +131,7 @@ const OVER_REQUIRED = "max-md:[body:has([data-shape=required])_&]:bottom-0"
 function DialogContent({
   className,
   children,
-  shape = "question",
+  shape,
   // a short question has a button that means staying („Zpět“), so it needs no cross
   showCloseButton = shape === "panel" || shape === "free",
   overlayClassName,
@@ -140,12 +140,14 @@ function DialogContent({
   ref,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
-  shape?: DialogShape
+  /** Always said, so a window with content never ends up as a small one without a cross. */
+  shape: DialogShape
   showCloseButton?: boolean
   overlayClassName?: string
   /** For a window whose own part scrolls, not the whole content (a filter). */
   bodyClassName?: string
 }) {
+  const isSending = React.use(IsSendingContext)
   const content = React.useRef<HTMLDivElement>(null)
   const closer = React.useRef<HTMLButtonElement>(null)
   const contentRef = useComposedRefs(ref, content)
@@ -166,7 +168,12 @@ function DialogContent({
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay
-        className={cn(hasHandle && ["max-md:bottom-16", OVER_REQUIRED], overlayClassName)}
+        className={cn(
+          // while sending it covers the bottom navigation: leaving would take the window with it,
+          // and nobody would learn that it failed
+          hasHandle && !isSending && ["max-md:bottom-16", OVER_REQUIRED],
+          overlayClassName,
+        )}
       />
       {/* never taller than the screen: on a small phone or turned sideways the title and the
           dialog's button scroll into view instead of being out of reach (QA-A457) */}
@@ -178,7 +185,7 @@ function DialogContent({
         data-has-handle={hasHandle}
         style={{ ...style, "--keyboard": `${keyboard}px` } as React.CSSProperties}
         className={cn(
-          "group/dialog fixed z-50 w-full border border-card-border bg-background shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none",
+          "group/dialog fixed z-50 w-full border border-card-border bg-background shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none!",
           shape !== "free" && "flex flex-col overflow-hidden",
           SHAPE_CLASS[shape],
           phoneClass(shape, keyboard > 0),

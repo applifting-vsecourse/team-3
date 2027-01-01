@@ -91,6 +91,7 @@ export function DeleteAccountDialog({ summary }: { summary: AccountSummary }) {
   return (
     <FormDialog
       isOpen={isOpen}
+      // a password is no text worth asking about
       hasUnsavedText={false}
       isSending={remove.isPending}
       onOpenChange={(isNowOpen) => {
