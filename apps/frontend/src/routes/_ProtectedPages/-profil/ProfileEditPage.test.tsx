@@ -206,7 +206,7 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
       )
     })
     afterEach(() => vi.unstubAllGlobals())
-    const pickAndLeave = async (nickname?: string) => {
+    const pickAndAsk = async (nickname?: string) => {
       const { router } = await open()
       if (nickname) {
         const field = await screen.findByLabelText("Přezdívka")
@@ -216,6 +216,10 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
       await userEvent.upload(await screen.findByLabelText("Soubor profilové fotky"), photo)
       await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
       const dialog = await screen.findByRole("dialog", { name: "Máš neuložené změny" })
+      return { router, dialog }
+    }
+    const pickAndLeave = async (nickname?: string) => {
+      const { router, dialog } = await pickAndAsk(nickname)
       await click(dialog, "Uložit a odejít")
       return router
     }
@@ -244,6 +248,36 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
       ])
       expect(JSON.parse(body.get("profile") as string)).toMatchObject({ nickname: saved })
     })
+
+    it.each(["on the form", "on leaving again"])(
+      "a photo refused behind the open dialog is seen before saving the nickname %s",
+      async (where) => {
+        api.patch.mockReturnValue(asJson({ ...profile, nickname: "Ja" }))
+        const { router, dialog } = await pickAndAsk("Ja")
+
+        // The failure arrives while the question covers the form, before the user answers.
+        act(() => finish(new File([], "portrait.png", { type: "image/png" })))
+        await screen.findByText("Soubor s fotkou je prázdný.")
+        await click(dialog, "Uložit a odejít")
+
+        await isClosed()
+        expect(api.patch).not.toHaveBeenCalled()
+        expect(router.state.location.pathname).toBe("/profil/upravit")
+        expect(screen.getByRole("alert")).toHaveTextContent("Soubor s fotkou je prázdný.")
+        expect(screen.getByLabelText("Přezdívka")).toHaveValue("Ja")
+
+        if (where === "on the form") {
+          await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+          expect(await screen.findByText("Profil je uložený.")).toBeInTheDocument()
+        } else {
+          await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
+          await click(await screen.findByRole("dialog"), "Uložit a odejít")
+          await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
+        }
+        expect(api.patch).toHaveBeenCalledTimes(1)
+        expect(api.patch.mock.calls[0]).toMatchObject(["me/profile", { json: { nickname: "Ja" } }])
+      },
+    )
 
     it("a photo refused in the end stays and says why", async () => {
       const router = await pickAndLeave()
