@@ -1,4 +1,4 @@
-import { useState, type Dispatch } from "react"
+import { useLayoutEffect, useRef, useState, type Dispatch } from "react"
 import { toast } from "sonner"
 
 import { apiErrorCode } from "@/lib/api-client"
@@ -37,6 +37,13 @@ export function useDeckRequest({ dispatch, say, firstPage, pageLeft, ...options 
   const [answered, setAnswered] = useState<{ left: number; after: unknown }>()
   const left = answered && answered.after === firstPage ? answered.left : pageLeft
 
+  // A refusal can arrive after a refetch has already renewed the daily allowance.
+  const { onRequestBlocked } = options
+  const latest = useRef({ firstPage, pageLeft, onRequestBlocked })
+  useLayoutEffect(() => {
+    latest.current = { firstPage, pageLeft, onRequestBlocked }
+  }, [firstPage, pageLeft, onRequestBlocked])
+
   const send = (partner: Partner, after: Partner | undefined) =>
     request.mutate(partner, {
       onSuccess: (result) => {
@@ -72,7 +79,10 @@ export function useDeckRequest({ dispatch, say, firstPage, pageLeft, ...options 
           const code = apiErrorCode(error)
           if (code === "FRIEND_REQUEST_DAILY_LIMIT" || code === undefined) {
             setAnswered({ left: 0, after: firstPage })
-            if (code === "FRIEND_REQUEST_DAILY_LIMIT" && options.onRequestBlocked()) return
+            const page = latest.current
+            const stillLimited = page.firstPage === firstPage || page.pageLeft === 0
+            if (code === "FRIEND_REQUEST_DAILY_LIMIT" && stillLimited && page.onRequestBlocked())
+              return
           }
         }
         toast.error(error.message || "Žádost se nepodařilo odeslat. Zkus to znovu.")
