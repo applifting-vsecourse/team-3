@@ -71,7 +71,11 @@ export function useDeckRequest({ dispatch, say, firstPage, pageLeft, ...options 
             setAnswered({ left: 0, after: firstPage })
             const page = latest.current
             const isStillLimited = page.firstPage === firstPage || page.pageLeft === 0
-            if (code === "FRIEND_REQUEST_DAILY_LIMIT" && isStillLimited && page.onRequestBlocked()) {
+            if (
+              code === "FRIEND_REQUEST_DAILY_LIMIT" &&
+              isStillLimited &&
+              page.onRequestBlocked()
+            ) {
               return
             }
           }
