@@ -62,7 +62,7 @@ export function PublishedDialog({
             className="mt-0.5 size-5 shrink-0"
           />
           <div className="flex flex-col gap-1">
-            <DialogTitle className="text-base font-semibold">Akce je venku</DialogTitle>
+            <DialogTitle>Akce je venku</DialogTitle>
             <DialogDescription className="text-sm text-on-hero-muted">
               {topping
                 ? `Pošli odkaz partě. Když se do 2 dnů nenaplní, můžeš ji topovat – ${toppingDaysLabel(topping.toppingDays)} první ve své lokalitě.`
