@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react"
+import type { ReactElement, ReactNode, Ref } from "react"
 import { useQuery } from "@tanstack/react-query"
 
 import { activityTreeQueryOptions, localitiesQueryOptions } from "@/lib/catalog/catalogQueryOptions"
@@ -37,8 +37,10 @@ export function ProfileForm({
   interestChoice,
   onDirtyChange,
   saveRef,
+  backToProfile,
 }: {
   profile: SelfProfile
+  backToProfile?: ReactElement
   onSaved?: () => Promise<void>
   /** Something not saved yet, for the page's useConfirmLeave (QA-A038). */
   onDirtyChange?: (isDirty: boolean) => void
@@ -71,6 +73,7 @@ export function ProfileForm({
       interestChoice={interestChoice}
       onDirtyChange={onDirtyChange}
       saveRef={saveRef}
+      backToProfile={backToProfile}
       hasColumns
       onSave={async (settings, photo) => {
         const next = await save.mutateAsync(photo ? { settings, photo } : settings)

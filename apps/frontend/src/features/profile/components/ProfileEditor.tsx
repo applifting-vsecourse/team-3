@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react"
+import type { ReactElement, ReactNode, Ref } from "react"
 
 import { Form } from "@/components/ui/form"
 import type { ActivityCategory, Locality } from "@/lib/catalog/catalogSchemas"
@@ -49,6 +49,7 @@ export type ProfileEditorProps = {
   onDirtyChange?: (isDirty: boolean) => void
   /** For „Uložit a odejít“ in the page's ConfirmLeaveDialog. */
   saveRef?: Ref<SaveProfile>
+  backToProfile?: ReactElement
   onboarding?: {
     minimumInterests: number
     onBack: (draft: ProfileDraft) => void
@@ -69,6 +70,7 @@ export function ProfileEditor({
   hasColumns = false,
   onDirtyChange,
   saveRef,
+  backToProfile,
   onboarding,
 }: ProfileEditorProps) {
   const { form, formRef, values, saving, isBusy, isDirty, ...photo } = useProfileEditor({
@@ -108,7 +110,10 @@ export function ProfileEditor({
               isDisabled={isBusy}
               error={saving.photoError}
               onChange={saving.changePhoto}
-              onPreparingChange={photo.setPreparingPhoto}
+              onPreparingChange={(isPreparing) => {
+                if (isPreparing) saving.clearSaved()
+                photo.setPreparingPhoto(isPreparing)
+              }}
               onProblemChange={photo.setPhotoProblem}
             />
             <ProfileIdentityFields
@@ -152,7 +157,8 @@ export function ProfileEditor({
         </fieldset>
         <ProfileEditorFooter
           errorMessage={saving.errorMessage}
-          isSaved={saving.isSaved && !form.formState.isDirty}
+          backToProfile={backToProfile}
+          isSaved={saving.isSaved && !isDirty}
           isBusy={isBusy}
           isDirty={isDirty}
           isPreparingPhoto={photo.isPreparingPhoto}
