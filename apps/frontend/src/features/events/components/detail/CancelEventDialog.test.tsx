@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from "vitest"
 
 import { CancelEventDialog } from "./CancelEventDialog"
 
+// leaving the page with unsaved text is FormDialog's own test; here there is no router
+vi.mock("@/hooks/useConfirmLeave", () => ({
+  useConfirmLeave: () => ({ isAsking: false, stay: vi.fn(), leave: vi.fn() }),
+}))
+
 const open = async () => {
   await userEvent.click(screen.getByRole("button", { name: "Zrušit akci" }))
   return screen.getByRole("dialog", { name: "Zrušit akci?" })

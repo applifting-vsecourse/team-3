@@ -13,6 +13,9 @@ type ResendInput = {
   from?: string
 }
 
+/** For the window around the form or the button, which mustn't close while it is being sent. */
+export const resendVerificationKey = ["auth", "resend-verification"] as const
+
 /**
  * Sends a new verification link (it works for 24 hours, B-011); BetterAuth
  * limits how often. If the e-mail was verified meanwhile, e.g. in another
@@ -22,6 +25,7 @@ type ResendInput = {
 export function useResendVerificationEmail() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: resendVerificationKey,
     mutationFn: async ({ email, from }: ResendInput): Promise<"sent" | "already-verified"> => {
       const { error } = await authClient.sendVerificationEmail({
         email,

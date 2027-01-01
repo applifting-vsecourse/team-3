@@ -297,6 +297,7 @@ function RemoveFriendDialog({
       onOpenChange={onOpenChange}
     >
       <DialogContent
+        shape="question"
         // the dialog opens from the menu, whose item is gone by then: back to the icon on
         // close, not to <body>, so a keyboard or screen reader user keeps their place (#429)
         onCloseAutoFocus={(event) => {

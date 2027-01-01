@@ -104,7 +104,7 @@ export function PlusDialog({
         </span>
       ) : null}
       <DialogContent
-        className="border-card-border"
+        shape="panel"
         onCloseAutoFocus={(event) => {
           // The opener can be the deck button. After a form unlocks the trigger is gone.
           const target = paidNote.current ?? returnFocusTo.current
