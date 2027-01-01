@@ -4,9 +4,9 @@ import { Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
+import { FormDialog } from "@/components/FormDialog/FormDialog"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -69,15 +69,17 @@ export function RequestDialog({
   })
 
   return (
-    <Dialog
-      open={isOpen}
+    <FormDialog
+      isOpen={isOpen}
+      hasUnsavedText={form.formState.isDirty}
+      isSending={isPending}
       onOpenChange={(isNowOpen) => {
         setIsOpen(isNowOpen)
         if (!isNowOpen) form.reset()
       }}
     >
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent>
+      <DialogContent shape="panel">
         <Form {...form}>
           <form
             noValidate
@@ -136,6 +138,6 @@ export function RequestDialog({
           </form>
         </Form>
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   )
 }

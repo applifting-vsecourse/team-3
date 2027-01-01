@@ -1,6 +1,7 @@
 import type { OnboardingWizardState } from "@/features/onboarding/hooks/useOnboardingWizard"
 
-import { OnboardingDecision, OnboardingExit } from "./OnboardingDecision"
+import { OnboardingDecision } from "./OnboardingDecision"
+import { OnboardingExit } from "./OnboardingExit"
 
 type OnboardingOverlayProps = {
   wizard: OnboardingWizardState

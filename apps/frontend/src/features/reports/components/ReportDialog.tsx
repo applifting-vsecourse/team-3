@@ -4,10 +4,10 @@ import { Flag, Loader2 } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { z } from "zod"
 
+import { FormDialog } from "@/components/FormDialog/FormDialog"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
-  Dialog,
   DialogClose,
   DialogContent,
   DialogDescription,
@@ -133,8 +133,10 @@ export function ReportDialog({
   })
 
   return (
-    <Dialog
-      open={isOpen}
+    <FormDialog
+      isOpen={isOpen}
+      hasUnsavedText={form.formState.isDirty && !sent}
+      isSending={report.isPending}
       onOpenChange={(isNowOpen) => {
         setIsOpen(isNowOpen)
         if (!isNowOpen) {
@@ -158,6 +160,7 @@ export function ReportDialog({
         </DialogTrigger>
       )}
       <DialogContent
+        shape="panel"
         onCloseAutoFocus={
           returnFocusTo
             ? (event) => {
@@ -306,6 +309,6 @@ export function ReportDialog({
           </Form>
         )}
       </DialogContent>
-    </Dialog>
+    </FormDialog>
   )
 }

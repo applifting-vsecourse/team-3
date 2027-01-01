@@ -113,11 +113,8 @@ export function RequestList({
       {requests.length > 1 || isApproveAllOpen || isApprovingAll ? (
         <Dialog
           open={isApproveAllOpen}
-          onOpenChange={(isOpen) => {
-            // Esc, a click outside and the ✕ wait for the end: closing would hide how it went
-            if (!isOpen && isApprovingAll) return
-            setIsApproveAllOpen(isOpen)
-          }}
+          isSending={isApprovingAll}
+          onOpenChange={setIsApproveAllOpen}
         >
           <DialogTrigger asChild>
             <Button
@@ -130,6 +127,7 @@ export function RequestList({
             </Button>
           </DialogTrigger>
           <DialogContent
+            shape="question"
             onCloseAutoFocus={(event) => {
               // all approved, the button gone with them: the list, not <body> (review #318)
               if (approveAllTrigger.current?.isConnected) return

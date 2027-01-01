@@ -1,16 +1,14 @@
 import { useRef, type ReactElement, type ReactNode, type RefObject } from "react"
-import { ArrowLeft, X } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@/components/ui/drawer"
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { DESKTOP_QUERY, FINE_POINTER_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 import { cn } from "@/lib/utils"
@@ -119,14 +117,16 @@ export function FilterPanel({
   }
 
   return (
-    <Drawer
+    <Dialog
       open={isOpen}
       onOpenChange={onOpenChange}
     >
-      <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-      <DrawerContent
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent
+        shape="panel"
+        // the title, the way back and the buttons stay; only the choice between them scrolls
+        bodyClassName="flex flex-col overflow-hidden"
         aria-describedby={undefined}
-        // vaul leaves the focus on the chip behind the panel
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           const field = hasFinePointer ? initialFocusRef?.current : undefined
@@ -134,7 +134,7 @@ export function FilterPanel({
           target?.focus({ preventScroll: true })
         }}
       >
-        <DrawerHeader className="flex-row items-center gap-2 px-4 py-2">
+        <div className="flex items-center gap-2">
           {onBack ? (
             <Button
               variant="ghost"
@@ -146,25 +146,18 @@ export function FilterPanel({
             </Button>
           ) : null}
           {/* focusable only from code, as the start of the panel; not a control, so no ring */}
-          <DrawerTitle
+          <DialogTitle
             ref={titleRef}
             tabIndex={-1}
-            className="flex-1 text-left text-lg tracking-tight outline-none"
+            className="flex-1 outline-none"
           >
             {title}
-          </DrawerTitle>
-          <DrawerClose asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Zavřít"
-            >
-              <X className="size-6" />
-            </Button>
-          </DrawerClose>
-        </DrawerHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4">{children}</div>
-        <DrawerFooter className="mt-0 flex-row gap-3 border-t border-border pt-3">
+          </DialogTitle>
+        </div>
+        <div className="-mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6">
+          {children}
+        </div>
+        <DialogFooter>
           <Button
             variant="outline"
             className="h-11"
@@ -174,13 +167,13 @@ export function FilterPanel({
             {resetLabel}
           </Button>
           <Button
-            className="h-11 flex-1 font-semibold"
+            className="h-11 font-semibold"
             onClick={onApply}
           >
             {applyLabel}
           </Button>
-        </DrawerFooter>
-      </DrawerContent>
-    </Drawer>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

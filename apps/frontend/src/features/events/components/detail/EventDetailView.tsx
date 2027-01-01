@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 
-import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
+import { useIsDesktopLayout } from "@/hooks/useIsDesktopLayout"
 
 import type { EventDetail } from "@/features/events/api/eventSchemas"
 import type { SaveEventToggleProps } from "@/features/events/components/card/SaveEventToggle"
@@ -91,7 +91,7 @@ export function EventDetailView({
   isShareInAction = false,
   ...slots
 }: EventDetailViewProps) {
-  const isDesktop = useMediaQuery(DESKTOP_QUERY)
+  const isDesktop = useIsDesktopLayout()
 
   if (isNotFound || error || isLoading || !event) {
     return (
