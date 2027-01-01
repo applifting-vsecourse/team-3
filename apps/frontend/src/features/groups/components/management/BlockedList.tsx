@@ -46,26 +46,25 @@ export function BlockedList({
   return (
     <section
       aria-labelledby="group-blocked"
-      className="flex flex-col pt-8"
+      className="flex flex-col gap-4"
     >
-      {/* a part of the members' section, under its „Členové“ */}
-      <h3
+      <h2
         id="group-blocked"
-        className="text-lg font-semibold tracking-tight"
+        className="type-card-title"
       >
         {title}
-      </h3>
+      </h2>
       <div
         ref={listRef}
         tabIndex={-1}
         role="region"
         aria-label="Zablokovaní uživatelé"
-        className="@container outline-none"
+        className="rounded-2xl border border-card-border bg-card px-4 py-2 text-card-foreground outline-none"
       >
         {blocked.length === 0 ? (
-          <p className="py-6 text-sm text-muted-foreground">Nikdo teď není zablokovaný.</p>
+          <p className="py-2 text-sm text-muted-foreground">Nikdo teď není zablokovaný.</p>
         ) : (
-          <ul className="grid gap-x-12 gap-y-4 pt-3 @2xl:grid-cols-2">
+          <ul className="flex flex-col">
             {blocked.map((entry) => (
               <li
                 key={entry.userId}
@@ -76,11 +75,12 @@ export function BlockedList({
                   fullName={entry.fullName}
                   userId={entry.userId}
                   description={`Blokace od ${formatBlockedSince(entry.since)}`}
+                  className="py-2"
                   endAction={
                     <Button
                       variant="outline"
                       size="lg"
-                      className="px-4"
+                      className="h-11 px-4"
                       disabled={unblocking.has(entry.userId)}
                       aria-label={`Odblokovat: ${personLabel(entry)}`}
                       onClick={() => handle(entry)}

@@ -11,11 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 
-/**
- * What the admin is about to do (#63): remove a member, block a member, or block someone whose
- * request waits.
- */
-export type RemovalKind = "remove" | "block-member" | "block-request"
+type RemovalKind = "remove" | "block"
 
 export type Removal = { userId: string; name: string; kind: RemovalKind }
 
@@ -27,8 +23,7 @@ type RemoveMemberDialogProps = {
   isPending: boolean
   onConfirm: () => void
   /**
-   * Puts the focus back on closing: the dialog opens from a menu whose item is gone by then
-   * (review #429), and after a removal the row is gone too.
+   * Puts the focus back on closing: the member's window it opens from is gone by then, and after a removal the row is gone too.
    */
   returnFocus: () => void
   /** The group recruits nobody now (#606): a removed member can't come back until it does. */
@@ -37,8 +32,7 @@ type RemoveMemberDialogProps = {
 
 /**
  * The confirmation before removing or blocking (#63): it says what follows for the person and
- * their events, so a stray tap doesn't push anyone out. The texts are the app's, not Figma's
- * yet (team decision 4. 12.: the design comes in the same PR).
+ * their events, so a stray tap doesn't push anyone out.
  */
 export function RemoveMemberDialog({
   removal,
@@ -118,19 +112,11 @@ const TEXTS: Record<
     ],
     confirm: "Odebrat",
   }),
-  "block-member": (name) => ({
+  block: (name) => ({
     title: "Zablokovat ve skupině?",
     paragraphs: [
       `${name} přestane být členem skupiny, přijde o místa na všech nadcházejících akcích skupiny a žádnou akci skupiny už neuvidí. Organizátoři akcí se to dozvědí.`,
       "Do skupiny se nemůže vrátit ani požádat o členství. Dostane upozornění a e-mail. Blokaci můžeš kdykoli zrušit v seznamu Zablokovaní.",
-    ],
-    confirm: "Zablokovat",
-  }),
-  "block-request": (name) => ({
-    title: "Zablokovat ve skupině?",
-    paragraphs: [
-      `Žádost o členství se zamítne a ${name} už nemůže požádat znovu. Žádnou akci skupiny neuvidí. Přihlášky na nadcházející akce skupiny se zruší.`,
-      "Dostane upozornění a e-mail. Blokaci můžeš kdykoli zrušit v seznamu Zablokovaní.",
     ],
     confirm: "Zablokovat",
   }),

@@ -100,7 +100,7 @@ export function PersonRow({
         ) : null}
         {actions ? <div className="flex flex-wrap gap-2 pt-1">{actions}</div> : null}
       </div>
-      {endAction ? <div className="shrink-0">{endAction}</div> : null}
+      {endAction ? <div className="flex shrink-0">{endAction}</div> : null}
     </div>
   )
 }

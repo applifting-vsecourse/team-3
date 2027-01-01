@@ -14,6 +14,7 @@ describe("EmailInviteDialog", () => {
         groupId="g1"
         isOpen
         onClose={onClose}
+        onCloseAutoFocus={vi.fn()}
       />,
     )
     await userEvent.type(screen.getByLabelText("E-mail"), "petr@")
