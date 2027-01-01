@@ -8,10 +8,14 @@ import { renderWithRouter } from "@/test/renderWithRouter"
 import { partnerPageSchema, type PartnerPage } from "@/features/partners/api/partnersSchemas"
 import { PartnerDeck } from "@/features/partners/components/PartnerDeck/PartnerDeck"
 
-const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn() } }))
+const { api, toast } = vi.hoisted(() => ({
+  api: { get: vi.fn(), post: vi.fn() },
+  toast: { error: vi.fn() },
+}))
+vi.mock("sonner", () => ({ toast }))
 vi.mock("@/lib/api-client", () => ({
   api,
-  apiErrorCode: (error: unknown) => (error as { code?: string }).code,
+  apiErrorCode: (error: unknown) => (error as { data: { code: string } }).data.code,
 }))
 vi.mock("@/config/env", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -59,6 +63,14 @@ const show = async (limit: Partial<PartnerPage["limit"]>, hasRequestedMe = false
   return onPlusOffer
 }
 
+const refuseRequest = (code: string) => {
+  const error = Object.assign(new Error("Žádost se nepodařilo odeslat."), {
+    response: { status: 429 },
+    data: { code },
+  })
+  api.post.mockReturnValueOnce({ json: () => Promise.reject(error) })
+}
+
 const swipe = (toX: number) => {
   const card = screen.getByRole("article").parentElement!
   fireEvent.pointerDown(card, { pointerId: 1, button: 0, clientX: 0, clientY: 0 })
@@ -82,6 +94,46 @@ describe("Najdi parťáka: Přidat over the free limit offers Plus (#354)", () =
     expect(onPlusOffer).toHaveBeenCalledTimes(1)
     expect(api.post).not.toHaveBeenCalled()
     expect(screen.getByRole("article")).toHaveTextContent("Tomáš Novák")
+  })
+
+  it("another tab used the last free addition: the first refusal opens Plus and returns the card", async () => {
+    const onPlusOffer = await show({ left: 1 })
+    refuseRequest("FRIEND_REQUEST_DAILY_LIMIT")
+    const add = screen.getByRole("button", { name: "Přidat" })
+
+    await userEvent.click(add)
+
+    await waitFor(() => expect(onPlusOffer).toHaveBeenCalledWith(add))
+    expect(onPlusOffer).toHaveBeenCalledTimes(1)
+    expect(api.post).toHaveBeenCalledTimes(1)
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(add).toHaveAttribute("aria-haspopup", "dialog")
+    expect(screen.getByRole("article")).toBeVisible()
+  })
+
+  it("a short write throttle is not a daily limit and leaves the next try available", async () => {
+    const onPlusOffer = await show({ left: 1 })
+    refuseRequest("RATE_LIMITED")
+    const add = screen.getByRole("button", { name: "Přidat" })
+
+    await userEvent.click(add)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect(onPlusOffer).not.toHaveBeenCalled()
+    expect(add).not.toHaveAttribute("aria-haspopup")
+    expect(screen.getByText("Dnes ještě 1 přidání.")).toBeVisible()
+  })
+
+  it("Plus reaching its daily limit on the server gets the refusal without another offer", async () => {
+    const onPlusOffer = await show({ left: 1, plan: "plus", perDay: 50 })
+    refuseRequest("FRIEND_REQUEST_DAILY_LIMIT")
+    const add = screen.getByRole("button", { name: "Přidat" })
+
+    await userEvent.click(add)
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect(onPlusOffer).not.toHaveBeenCalled()
+    expect(add).toHaveAttribute("aria-disabled", "true")
   })
 
   it("so do a swipe right and the → key, and the card stays", async () => {

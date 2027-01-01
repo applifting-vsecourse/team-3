@@ -20,7 +20,7 @@ type Options = {
   requestButtonRef: RefObject<HTMLButtonElement | null>
   onFriendsChanged?: () => Promise<unknown>
   onMatch?: (partner: Partner) => void
-  onRequestBlocked: () => void
+  onRequestBlocked: () => boolean
 }
 
 /**
@@ -37,6 +37,7 @@ export function useDeckActions({ state, dispatch, queue, firstPage, topRef, ...o
     say: setMessage,
     firstPage,
     pageLeft: firstPage?.limit.left ?? 0,
+    onRequestBlocked: options.onRequestBlocked,
     onFriendsChanged: options.onFriendsChanged,
     onMatch: options.onMatch,
   })
