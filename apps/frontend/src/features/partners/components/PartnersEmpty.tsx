@@ -132,9 +132,9 @@ export function PartnersHidden({
     <div className="flex w-full max-w-100 flex-col items-start gap-4 rounded-2xl border border-card-border bg-card p-6">
       <h2 className="type-card-heading">Teď tě v Najdi parťáka nikdo nevidí.</h2>
       <p className="text-sm text-muted-foreground">
-        Lidi z okolí se stejnými koníčky uvidíš, až se ukážeš i ty. Uvidí tvoje jméno, profilovou
-        fotku (pokud ji ukazuješ všem), zájmy, přibližnou vzdálenost a počet společných akcí, nic
-        víc. Vypnout to jde kdykoli v úpravě profilu.
+        Lidi z okolí, které baví to co tebe, uvidíš, až se ukážeš i ty. Uvidí tvoje jméno,
+        profilovou fotku (pokud ji ukazuješ všem), zájmy, přibližnou vzdálenost a počet společných
+        akcí, nic víc. Vypnout to jde kdykoli v úpravě profilu.
       </p>
       {error ? (
         <Alert variant="destructive">

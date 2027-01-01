@@ -297,4 +297,12 @@ describe("ReportQueue (#71, Figma S-01d)", () => {
 
     expect(await screen.findByText(/^Nic nečeká/)).toBeInTheDocument()
   })
+
+  it("a type with nothing in it doesn't say that nothing waits", async () => {
+    api.get.mockReturnValue({ json: () => Promise.resolve(queue([])) })
+    await show({ typ: "skupiny" })
+
+    expect(await screen.findByText("Nic takového tady není.")).toBeInTheDocument()
+    expect(screen.queryByText(/^Nic nečeká/)).toBeNull()
+  })
 })

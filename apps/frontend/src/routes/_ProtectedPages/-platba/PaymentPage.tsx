@@ -27,6 +27,7 @@ import {
   plusYearSavingLabel,
   PRODUCT_NAMES,
   promotionWhoSentence,
+  TEST_PAYMENT_DONE,
   toppingDaysLabel,
   toppingFirstSentence,
   type PlusProduct,
@@ -68,7 +69,6 @@ export function PaymentPage({ viewerId, product, onPaid, onPlusProductChange }: 
               ? "Koupit promování"
               : "Koupit topování"
         }
-        description="Simulovaná platba kartou, nic se neplatí."
         back={{ to: ROUTES.plans, fallbackLabel: "Tarify", label: "Tarify" }}
         isCompactOnMobile
       />
@@ -216,7 +216,7 @@ function Paid({ product, premium }: { product: Product; premium: PremiumStatus }
       </h2>
       <p className="text-body">{paidSentence(product, premium)}</p>
       <p className="text-sm text-muted-foreground">
-        Platba byla jen simulovaná, nic se nezaplatilo. Potvrzení ti pošleme e-mailem.
+        {TEST_PAYMENT_DONE} Potvrzení ti pošleme e-mailem.
       </p>
       <Button
         asChild

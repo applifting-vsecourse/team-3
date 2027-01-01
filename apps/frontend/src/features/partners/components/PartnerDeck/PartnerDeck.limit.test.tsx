@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { fireEvent, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -5,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
+import { partnersKeys } from "@/features/partners/api/partnersQueryOptions"
 import { partnerPageSchema, type PartnerPage } from "@/features/partners/api/partnersSchemas"
 import { PartnerDeck } from "@/features/partners/components/PartnerDeck/PartnerDeck"
 
@@ -22,7 +24,7 @@ vi.mock("@/config/env", async (importOriginal) => ({
   isPremiumEnabled: true,
 }))
 
-const show = async (limit: Partial<PartnerPage["limit"]>, hasRequestedMe = false) => {
+const mockPage = (limit: Partial<PartnerPage["limit"]>, hasRequestedMe = false) => {
   const page = partnerPageSchema.parse({
     items: [
       {
@@ -47,6 +49,11 @@ const show = async (limit: Partial<PartnerPage["limit"]>, hasRequestedMe = false
   api.post.mockReturnValue({
     json: () => Promise.resolve({ state: "friends", limit: page.limit }),
   })
+  return page
+}
+
+const show = async (limit: Partial<PartnerPage["limit"]>, hasRequestedMe = false) => {
+  mockPage(limit, hasRequestedMe)
   const onPlusOffer = vi.fn()
   await renderWithRouter(
     <QueryClientProvider client={new QueryClient()}>
@@ -94,6 +101,49 @@ describe("Najdi parťáka: Přidat over the free limit offers Plus (#354)", () =
     expect(onPlusOffer).toHaveBeenCalledTimes(1)
     expect(api.post).not.toHaveBeenCalled()
     expect(screen.getByRole("article")).toHaveTextContent("Tomáš Novák")
+  })
+
+  it("a refill closes the offer and the next limit waits for a new click", async () => {
+    const page = mockPage({})
+    const client = new QueryClient()
+    const refresh = (left: number) =>
+      client.setQueryData(partnersKeys.deck("jana", 10), {
+        pages: [{ ...page, limit: { ...page.limit, left } }],
+        pageParams: [undefined],
+      })
+    function Page() {
+      const [opener, setOpener] = useState<HTMLElement | null>(null)
+      return (
+        <PartnerDeck
+          viewerId="jana"
+          viewerName="Jana Nová"
+          radiusKm={10}
+          onWiden={vi.fn()}
+          onPlusOffer={setOpener}
+          plusUpsell={opener ? <p>Nabídka Plus</p> : null}
+        />
+      )
+    }
+    await renderWithRouter(
+      <QueryClientProvider client={client}>
+        <Page />
+      </QueryClientProvider>,
+    )
+    await screen.findByRole("article")
+    const add = screen.getByRole("button", { name: "Přidat" })
+    await userEvent.click(add)
+    expect(screen.getByText("Nabídka Plus")).toBeVisible()
+
+    refresh(3)
+    await waitFor(() => expect(add).not.toHaveAttribute("aria-haspopup"))
+    expect(screen.queryByText("Nabídka Plus")).not.toBeInTheDocument()
+
+    refresh(0)
+    await waitFor(() => expect(add).toHaveAttribute("aria-haspopup", "dialog"))
+    expect(screen.queryByText("Nabídka Plus")).not.toBeInTheDocument()
+    await userEvent.click(add)
+    expect(screen.getByText("Nabídka Plus")).toBeVisible()
+    expect(api.post).not.toHaveBeenCalled()
   })
 
   it("another tab used the last free addition: the first refusal opens Plus and returns the card", async () => {

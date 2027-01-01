@@ -9,7 +9,7 @@ export function requestCountLabel(count: number): string {
 export const waitVerb = (count: number): string => (count >= 2 && count <= 4 ? "čekají" : "čeká")
 
 /**
- * „2 žádosti čekají“, „1 žádost čeká“, „5 žádostí čeká“ — on the cards and strips of Moje,
+ * „2 žádosti čekají“, „1 žádost čeká“, „5 žádostí čeká“ — on the cards of Moje and in „Vyžaduje pozornost“,
  * for an event's requests and a group's alike (#304).
  */
 export const requestsWaitingLabel = (count: number): string =>

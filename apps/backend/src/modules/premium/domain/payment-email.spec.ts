@@ -18,7 +18,9 @@ describe('composePaymentEmail (#354)', () => {
     expect(email.paragraphs[0]).toBe(
       'Díky, máme zaplaceno: Tarif Plus na rok za 990 Kč. Plus máš do 6. 12. 2027.',
     );
-    expect(email.paragraphs.join(' ')).toContain('jen simulovaná');
+    expect(email.paragraphs.join(' ')).toContain(
+      'Testovací platba, peníze se nestrhly.',
+    );
     expect(email.details).toEqual([
       { label: 'Co', value: 'Tarif Plus na rok' },
       { label: 'Částka', value: '990 Kč' },

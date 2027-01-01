@@ -14,9 +14,9 @@ import {
 } from "@/components/ui/dialog"
 
 /**
- * „Odejít“ beside the member's status (#469): a quiet button, confirmed first, as withdrawing a
+ * „Odejít“ beside the member's status: a quiet button, confirmed first, as withdrawing a
  * request is. The dialog says what leaving takes with it, the places on the group's members-only
- * events (#266) — the sentence the bar used to carry under the button.
+ * events — the sentence the bar used to carry under the button.
  */
 export function LeaveGroupButton({
   isPending,
@@ -24,7 +24,7 @@ export function LeaveGroupButton({
   onConfirm,
 }: {
   isPending: boolean
-  /** Paused (#606): whoever leaves can't come back until it recruits again (QA-A099). */
+  /** Paused: whoever leaves can't come back until it recruits again (QA-A099). */
   isRecruitingPaused: boolean
   onConfirm: () => void
 }) {
@@ -38,7 +38,8 @@ export function LeaveGroupButton({
         <Button
           variant="ghost"
           // DESIGN › Accessibility: a 40 px target on a phone
-          className="h-11 px-3 max-[409px]:w-11 md:order-last md:self-center"
+          // desktop: alone in the right column, its icon in line with the text above it
+          className="h-11 px-3 text-destructive hover:text-destructive max-[409px]:w-11 md:-ml-3 md:self-start"
           aria-label="Odejít ze skupiny"
           disabled={isPending}
         >

@@ -88,7 +88,7 @@ function OnboardingPage() {
     if (isGroupInvite || (next !== "partners" && isWaitingTarget(target))) {
       await navigate({ href: target, replace: true })
     } else if (hasSubmittedPreferences && next === "partners") {
-      // „Nebo se podívej, kdo z okolí má stejné koníčky“ (#84)
+      // „Nebo se podívej, kdo z okolí má stejné zájmy“ (#84)
       await navigate({ to: ROUTES.partners, replace: true })
     } else if (hasSubmittedPreferences && localitySlug && hasInterests) {
       await navigate({

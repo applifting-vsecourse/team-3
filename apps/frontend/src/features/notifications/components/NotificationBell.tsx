@@ -14,7 +14,7 @@ import { NotificationList } from "@/features/notifications/components/Notificati
 import { bellLabel, unreadBadge } from "@/features/notifications/lib/notifications"
 
 /**
- * The bell in the header (#86, Figma Zvonek, C-07b, C-07d): in the lime badge the number of
+ * The bell in the header (#86, Figma Zvonek, C-07b, C-07d): in the cream badge the number of
  * unread upozornění that wait for the user (#596: a request, a freed place — not news), „9+“
  * over 9. On a phone it leads to /upozorneni (C-07); on desktop it opens the panel under it, whose
  * „Všechna upozornění“ leads there too: the page has the older ones (#596), the panel only the newest.
@@ -35,7 +35,7 @@ export function NotificationBell({ viewerId }: { viewerId: string }) {
       {badge ? (
         <span
           aria-hidden
-          className="absolute -top-2 left-2.5 h-4.5 min-w-4.5 rounded-full bg-primary px-1 text-center text-[11px] leading-4.5 font-semibold text-primary-foreground ring-2 ring-hero"
+          className="absolute -top-2 left-2.5 h-4.5 min-w-4.5 rounded-full bg-on-hero px-1 text-center text-[11px] leading-4.5 font-semibold text-hero ring-2 ring-hero"
         >
           {badge}
         </span>

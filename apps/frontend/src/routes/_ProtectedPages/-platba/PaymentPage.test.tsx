@@ -112,9 +112,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
   it("says clearly that nothing is paid, with the test cards; the card fields keep no autocomplete", async () => {
     await renderPage()
 
-    expect(
-      await screen.findByText("Toto je simulovaná platba, nic se neplatí."),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Testovací platba, peníze se nestrhnou.")).toBeInTheDocument()
     expect(screen.getByText(/Karta 4000 0000 0000 0002 ukáže zamítnutou platbu/)).toBeVisible()
     for (const label of ["Číslo karty *", "Platnost *", "CVC *"]) {
       expect(screen.getByLabelText(label)).toHaveAttribute("autocomplete", "off")
@@ -197,7 +195,9 @@ describe("PaymentPage: the simulated payment (#354)", () => {
     expect(
       await screen.findByText("Plus máš do 29. 11. 2027. Zbývají 3 topování. Zbývá 1 promování."),
     ).toBeVisible()
-    expect(screen.getByText(/Potvrzení ti pošleme e-mailem/)).toBeVisible()
+    expect(
+      screen.getByText("Testovací platba, peníze se nestrhly. Potvrzení ti pošleme e-mailem."),
+    ).toBeVisible()
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus_year" } })
   })
 
@@ -323,10 +323,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
 
   it("a real card number: the API's word at the field", async () => {
     confirm = () =>
-      refusal(
-        "TEST_CARD_ONLY",
-        "Platba je jen simulovaná: projde testovací karta 4242 4242 4242 4242.",
-      )
+      refusal("TEST_CARD_ONLY", "Testovací platba: projde jen karta 4242 4242 4242 4242.")
     await renderPage()
     await fillCard("5555555555554444")
     await userEvent.click(screen.getByRole("button", { name: /^Zaplatit/ }))
@@ -335,7 +332,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
       expect(screen.getByLabelText("Číslo karty *")).toHaveAttribute("aria-invalid", "true"),
     )
     expect(
-      screen.getByText("Platba je jen simulovaná: projde testovací karta 4242 4242 4242 4242."),
+      screen.getByText("Testovací platba: projde jen karta 4242 4242 4242 4242."),
     ).toBeVisible()
   })
 

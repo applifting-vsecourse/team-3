@@ -1,4 +1,4 @@
-import { useEffect, useReducer, type RefObject } from "react"
+import { useEffect, useReducer, useRef, type RefObject } from "react"
 
 import { isPremiumEnabled } from "@/config/env"
 
@@ -26,7 +26,7 @@ type Options = {
   onFriendsChanged?: () => Promise<unknown>
   onMatch?: (partner: Partner) => void
   /** „Přidat“ — the button, the key or the swipe — with the day's limit used up on Free. */
-  onPlusOffer?: (opener: HTMLElement) => void
+  onPlusOffer?: (opener: HTMLElement | null) => void
 }
 
 /** Everything the deck decides: the people left, the actions on them and the swipe. */
@@ -38,6 +38,7 @@ export function usePartnerDeck(
   const { query, firstPage, queue, current } = usePartnerDeckQueue(viewerId, radiusKm, state)
   const canOfferPlus =
     Boolean(onPlusOffer) && isPlusOffered(firstPage?.limit.plan ?? "free", isPremiumEnabled)
+  const openedOffer = useRef(false)
   const actions = useDeckActions({
     state,
     dispatch,
@@ -52,12 +53,25 @@ export function usePartnerDeck(
       // „Přidat“ also after a swipe or the key: the focus comes back to the button for it
       const opener = requestButtonRef.current
       if (!canOfferPlus || !opener) return false
+      openedOffer.current = true
       onPlusOffer?.(opener)
       return true
     },
   })
   const { isLockedRef, canRequest, commit, hasActedRef } = actions
   const drag = useDeckDrag({ topRef, nextRef, stampsRef, isLockedRef, canRequest, commit })
+
+  // A refresh (e.g. at midnight) can remove the offer without a dialog close event.
+  // Forget its opener so reaching the limit again never opens it by itself.
+  const isOfferAvailable = canOfferPlus && Boolean(current) && !canRequest
+  useEffect(() => {
+    if (!isOfferAvailable) return
+    return () => {
+      if (!openedOffer.current) return
+      openedOffer.current = false
+      onPlusOffer?.(null)
+    }
+  }, [isOfferAvailable, onPlusOffer])
 
   // the deck ran out under the user's hands: focus goes to what the page says now
   const isOut = query.isSuccess && !current && !query.hasNextPage
