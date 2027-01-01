@@ -1,9 +1,10 @@
+import { EmptyState } from "@/components/EmptyState/EmptyState"
+
 import type { FriendLists } from "@/features/friends/api/friendsSchemas"
 import { FriendRequestRow } from "@/features/friends/components/FriendRows"
 import { pendingRequestCount } from "@/features/friends/lib/friends"
 
 import { FriendRequestSection } from "./FriendRequestSection"
-import { FriendsEmpty } from "./FriendsEmpty"
 
 export function FriendRequests({
   lists,
@@ -13,7 +14,11 @@ export function FriendRequests({
   onDecided?: () => Promise<unknown>
 }) {
   if (pendingRequestCount(lists) === 0) {
-    return <FriendsEmpty>Žádné žádosti o přátelství.</FriendsEmpty>
+    return (
+      <EmptyState title="Žádné žádosti o přátelství">
+        Až tě někdo požádá o přátelství, uvidíš to tady.
+      </EmptyState>
+    )
   }
   return (
     <div className="flex flex-col gap-6">

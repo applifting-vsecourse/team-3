@@ -66,3 +66,17 @@ describe("PersonRow full name (#346)", () => {
     expect(screen.queryByText("Petra Nováková")).not.toBeInTheDocument()
   })
 })
+
+describe("PersonRow endAction", () => {
+  it("stands beside the person's text, not under the name", async () => {
+    await renderWithRouter(
+      <PersonRow
+        name="Petra N."
+        userId="user-1"
+        endAction={<button type="button">Odebrat</button>}
+      />,
+    )
+    const text = screen.getByRole("link", { name: "Petra N." }).parentElement
+    expect(text).not.toContainElement(screen.getByRole("button", { name: "Odebrat" }))
+  })
+})

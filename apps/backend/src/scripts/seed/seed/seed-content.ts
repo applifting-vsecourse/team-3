@@ -14,6 +14,7 @@ import {
   replaceSeedPassword,
   restoreSeedPassword,
 } from './ensure-user';
+import { seedPhotos, type SeedPhotoAccount } from './seed-photos';
 
 /**
  * Verze testovacích dat (#181). PR, který změní data v `data/`, číslo zvedne a staging
@@ -80,6 +81,7 @@ export async function seedContent(
       where: { key: REPO_PASSWORD_REPLACED_KEY },
     }));
   const userIds = new Map<string, string>();
+  const photoAccounts: SeedPhotoAccount[] = [];
   let createdUsers = 0;
   let rotatedPasswords = 0;
   for (const account of seedAccounts) {
@@ -94,6 +96,11 @@ export async function seedContent(
       interestActivityIds: account.interestSlugs.map(activityId),
     });
     userIds.set(account.key, user.id);
+    photoAccounts.push({
+      userId: user.id,
+      username: account.username,
+      created,
+    });
     if (created) createdUsers++;
     else if (
       replacePassword &&
@@ -123,6 +130,12 @@ export async function seedContent(
     console.log(
       `Seed accounts: ${rotatedPasswords} moved off the password from the repo (N-3), their sessions ended`,
     );
+  }
+  try {
+    await seedPhotos(prisma, photoAccounts);
+  } catch (error) {
+    // only decoration: the demo data must not wait for it
+    console.error('Seed profile photos could not be added.', error);
   }
   const userId = lookup(
     [...userIds].map(([key, id]) => ({ key, id })),

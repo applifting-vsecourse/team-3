@@ -188,10 +188,7 @@ export function EventList({
                 <div
                   onMouseEnter={() => onHighlight?.(event.id)}
                   onMouseLeave={() => onHighlight?.(undefined)}
-                  className={cn(
-                    "rounded-2xl",
-                    event.id === highlightedId && "ring-2 ring-foreground",
-                  )}
+                  className={cn("rounded-2xl", event.id === highlightedId && "ring-2 ring-hero")}
                 >
                   <CardSave event={event}>
                     {(save) => (

@@ -197,7 +197,7 @@ export class PublicEventResponseDto {
     type: EventRatingDto,
     nullable: true,
     description:
-      'With past=true (Proběhlé, #61): the average rating of the event, null average without ratings; otherwise null',
+      'Past events only – GET /events?past=true (Proběhlé, #61) and the past section of GET /groups/{groupId}/events (#98): the average rating of the event, null average without ratings; otherwise null',
   })
   rating!: EventRatingDto | null;
 

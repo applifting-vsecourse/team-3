@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest"
 import {
   announcementRecipientsLabel,
   formatAnnouncementTime,
-  groupBandLine,
   groupCountLabel,
   groupFacts,
+  groupTypeHint,
   memberCountLabel,
   myGroupTypeLabel,
   remainingAnnouncementsLabel,
@@ -101,13 +101,18 @@ describe("announcements (#194)", () => {
   })
 })
 
-describe("groupBandLine (Figma A-08d)", () => {
-  it("type, locality and members", () => {
-    expect(groupBandLine({ type: "closed", locality: { name: "Praha 2" }, memberCount: 5 })).toBe(
-      "Neveřejná skupina · Praha 2 · 5 členů",
-    )
-    expect(groupBandLine({ type: "public", locality: { name: "Brno" }, memberCount: 1 })).toBe(
-      "Veřejná skupina · Brno · 1 člen",
-    )
+describe("groupTypeHint", () => {
+  it.each([
+    [{ type: "public" }, false, "Veřejná skupina", "Kdokoli se přidá jedním klepnutím."],
+    [{ type: "closed" }, false, "Neveřejná skupina", "Správce schvaluje žádosti o členství."],
+    [{ type: "closed" }, true, "Neveřejná skupina", "Žádosti schvaluješ ty."],
+    [
+      { type: "public", recruitingPaused: true },
+      false,
+      "Veřejná skupina",
+      "Teď nenabírá nové členy.",
+    ],
+  ] as const)("%o, admin %s: %s – %s", (group, isAdmin, name, description) => {
+    expect(groupTypeHint(group, isAdmin)).toEqual({ name, description })
   })
 })

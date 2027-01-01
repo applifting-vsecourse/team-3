@@ -24,13 +24,13 @@ export type ParticipationBadge = { kind: "going"; missing?: number } | { kind: "
 export type WaitlistBadge = { kind: "waitlisted" }
 
 /**
- * A state in Správa HobbyHubu (#353, Figma Badge/Stav › Obrys, Tmavý, Tichý): „Zveřejněná“,
+ * A state in Správa HobbyHubu (#353, Figma Badge/Stav): „Zveřejněná“,
  * „Deaktivovaná“, „Zablokováno“, „Správce HobbyHubu“ — the same pill, its words from the caller.
  */
 export type ModerationBadge = {
   kind: "moderation"
   label: string
-  tone: "outline" | "dark" | "quiet"
+  tone: "light" | "dark" | "quiet"
 }
 
 export type BadgeStatus = CapacityStatus | ParticipationBadge | WaitlistBadge | ModerationBadge
@@ -42,10 +42,10 @@ const STYLES: Record<Exclude<BadgeStatus["kind"], "moderation">, string> = {
   missing: "border-primary-edge bg-primary text-primary-foreground",
   free: "border-tile-border bg-secondary text-secondary-foreground",
   full: "border-control-border bg-badge-neutral text-badge-neutral-foreground",
-  cancelled: "border-control-border bg-foreground text-background",
-  past: "border-control-border text-muted-foreground",
-  "not-held": "border-control-border text-muted-foreground",
-  "in-progress": "border-control-border text-foreground",
+  cancelled: "border-hero bg-hero text-on-hero",
+  past: "border-control-border bg-badge-neutral text-badge-neutral-foreground",
+  "not-held": "border-control-border bg-badge-neutral text-badge-neutral-foreground",
+  "in-progress": "border-tile-border bg-secondary text-secondary-foreground",
   // Figma draws these as the Volná and Plno variants with their own label
   going: "border-tile-border bg-secondary text-secondary-foreground",
   pending: "border-control-border bg-badge-neutral text-badge-neutral-foreground",
@@ -54,8 +54,8 @@ const STYLES: Record<Exclude<BadgeStatus["kind"], "moderation">, string> = {
 }
 
 const MODERATION_TONES: Record<ModerationBadge["tone"], string> = {
-  outline: "border-control-border text-foreground",
-  dark: "border-control-border bg-foreground text-background",
+  light: "border-tile-border bg-secondary text-secondary-foreground",
+  dark: "border-hero bg-hero text-on-hero",
   quiet: "border-control-border bg-badge-neutral text-badge-neutral-foreground",
 }
 

@@ -225,7 +225,7 @@ export function FriendshipAction({
       variant={isLime ? "default" : "outline"}
       aria-label={only ? only.label : triggerName}
       title={only ? only.label : (title ?? undefined)}
-      // the band's primary is lime (`on-hero`), as „Upravit profil“
+      // the band's primary is lime (`on-hero`)
       className={cn(ICON_CLASS, !isLime && OUTLINE_ON_BAND)}
       disabled={isPending}
       onClick={only ? only.onSelect : undefined}

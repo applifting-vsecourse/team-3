@@ -132,12 +132,14 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     const onPaid = vi.fn()
     await renderDialog({ onPaid })
     await userEvent.click(screen.getByRole("button", { name: "Zobrazit tarify" }))
+    expect(await screen.findByText(/Testovací platba, peníze se nestrhnou\./)).toBeInTheDocument()
     await userEvent.click(await screen.findByRole("button", { name: "Pořídit Plus" }))
 
     expect(await screen.findByRole("heading", { name: "Pořídit Plus" })).toHaveFocus()
     await payWithTestCard()
 
     expect(await screen.findByRole("heading", { name: "Zaplaceno" })).toHaveFocus()
+    expect(screen.getByText(/Testovací platba, peníze se nestrhly\./)).toBeInTheDocument()
     // the dialog keeps its title, „Zaplaceno“ is under it (Figma T-04zd, review #727)
     expect(screen.getByRole("dialog", { name: "HobbyHub Plus" })).toBeInTheDocument()
     expect(api.post).toHaveBeenCalledWith("payments", { json: { product: "plus" } })
@@ -196,6 +198,7 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
         <PlusDialog
           viewerId="u1"
           context="membersOnly"
+          isOverForm
           isTriggerHidden={plan === "plus"}
           trigger={<Button type="button">Co obsahuje Plus</Button>}
           continueLabel="Zpět k akci"
@@ -232,6 +235,8 @@ describe("PlusDialog: HobbyHub Plus where a paid feature is reached (Figma T-04,
     await userEvent.click(screen.getByRole("button", { name: "Zpět k akci" }))
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
     expect(screen.queryByRole("button", { name: "Co obsahuje Plus" })).not.toBeInTheDocument()
+    // the trigger is gone: the focus stays where it was, not at the top of the page
+    expect(screen.getByText("Máš Plus")).toHaveFocus()
   })
 
   it("closed while the payment runs: the page refreshes once it is paid, the next opening is the offer", async () => {

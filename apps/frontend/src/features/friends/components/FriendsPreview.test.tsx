@@ -47,12 +47,11 @@ const friendLinks = () =>
 describe("„Lidé, které znám“, Můj profil › Přátelé (N46, Figma B-05, #307)", () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it("nobody yet: one sentence, no links", async () => {
+  it("nobody yet: the empty state, no links", async () => {
     await show(lists())
 
-    expect(
-      await screen.findByText("Zatím tu nikoho nemáš. Přátele si přidáš na jejich profilu."),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Zatím tu nikoho nemáš")).toBeInTheDocument()
+    expect(screen.getByText("Přátele si přidáš na jejich profilu.")).toBeInTheDocument()
     expect(screen.queryByRole("link", { name: /žádost/ })).not.toBeInTheDocument()
     expect(
       screen
@@ -85,9 +84,7 @@ describe("„Lidé, které znám“, Můj profil › Přátelé (N46, Figma B-05
       "/profil/pratele?tab=zadosti",
     )
     expect(screen.queryByRole("button", { name: /^Zrušit žádost/ })).not.toBeInTheDocument()
-    expect(
-      screen.getByText("Zatím tu nikoho nemáš. Přátele si přidáš na jejich profilu."),
-    ).toBeInTheDocument()
+    expect(screen.getByText("Zatím tu nikoho nemáš")).toBeInTheDocument()
   })
 
   it("six friends, the rest on „Všichni přátelé“, a toggle", async () => {

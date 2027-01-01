@@ -12,6 +12,8 @@ export const partnerSchema = z.object({
   id: z.string(),
   // #346: the nickname, never the full name (people one doesn't know yet)
   nickname: z.string(),
+  /** Their profile photo; null when there is none or they don't show it to everyone. */
+  photoKey: z.string().nullable(),
   /** Rounded up to the band: do 2 km, asi 5 / 10 / 25 km, do 50 km. Never the locality. */
   distanceBandKm: z.number().int().positive(),
   /** „Oba vás baví“, in Czech order. */

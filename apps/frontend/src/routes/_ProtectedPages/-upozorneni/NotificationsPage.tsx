@@ -47,8 +47,9 @@ export function NotificationsPage({ viewerId }: { viewerId: string }) {
         />
       </div>
       <div className={PAGE_WITH_NAV}>
-        {/* a line of text reads in a column, aligned with the band's title */}
-        <div className="flex w-full max-w-180 flex-col">
+        {/* a line of text reads in a column, aligned with the band's title; with nothing to read the
+            empty state stands in the middle of the page, as elsewhere */}
+        <div className="flex w-full max-w-180 flex-col has-data-[slot=empty-state]:max-w-none">
           <NotificationList
             viewerId={viewerId}
             headingLevel={2}
