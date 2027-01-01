@@ -52,11 +52,15 @@ const mockPage = (limit: Partial<PartnerPage["limit"]>, hasRequestedMe = false) 
   return page
 }
 
-const show = async (limit: Partial<PartnerPage["limit"]>, hasRequestedMe = false) => {
+const show = async (
+  limit: Partial<PartnerPage["limit"]>,
+  hasRequestedMe = false,
+  client = new QueryClient(),
+) => {
   mockPage(limit, hasRequestedMe)
   const onPlusOffer = vi.fn()
   await renderWithRouter(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <PartnerDeck
         viewerId="jana"
         viewerName="Jana Nová"
@@ -70,12 +74,14 @@ const show = async (limit: Partial<PartnerPage["limit"]>, hasRequestedMe = false
   return onPlusOffer
 }
 
-const refuseRequest = (code: string) => {
-  const error = Object.assign(new Error("Žádost se nepodařilo odeslat."), {
+const refusal = (code: string) =>
+  Object.assign(new Error("Žádost se nepodařilo odeslat."), {
     response: { status: 429 },
     data: { code },
   })
-  api.post.mockReturnValueOnce({ json: () => Promise.reject(error) })
+
+const refuseRequest = (code: string) => {
+  api.post.mockReturnValueOnce({ json: () => Promise.reject(refusal(code)) })
 }
 
 const swipe = (toX: number) => {
@@ -159,6 +165,26 @@ describe("Najdi parťáka: Přidat over the free limit offers Plus (#354)", () =
     expect(toast.error).not.toHaveBeenCalled()
     expect(add).toHaveAttribute("aria-haspopup", "dialog")
     expect(screen.getByRole("article")).toBeVisible()
+  })
+
+  it("a late refusal after a refill leaves the new quota and no pending Plus offer", async () => {
+    const client = new QueryClient()
+    const onPlusOffer = await show({ left: 1 }, false, client)
+    const pending = Promise.withResolvers<never>()
+    api.post.mockReturnValueOnce({ json: () => pending.promise })
+
+    await userEvent.click(screen.getByRole("button", { name: "Přidat" }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1))
+    mockPage({ left: 3 })
+    await client.refetchQueries({ queryKey: partnersKeys.deck("jana", 10) })
+    await screen.findByText("Dnes ještě 3 přidání.")
+
+    pending.reject(refusal("FRIEND_REQUEST_DAILY_LIMIT"))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+    expect(screen.getByText("Dnes ještě 3 přidání.")).toBeVisible()
+    expect(screen.getByRole("article")).toBeVisible()
+    expect(onPlusOffer).not.toHaveBeenCalled()
   })
 
   it("a short write throttle is not a daily limit and leaves the next try available", async () => {
