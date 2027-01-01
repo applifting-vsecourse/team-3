@@ -54,7 +54,7 @@ export function PublishedDialog({
       <DialogContent
         shape="question"
         showCloseButton
-        className="border-hero on-hero bg-hero text-on-hero md:max-w-md"
+        className="border-hero on-hero bg-hero text-on-hero"
       >
         <DialogHeader className="flex-row items-start gap-3">
           <Send
