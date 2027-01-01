@@ -95,7 +95,7 @@ Use the scale only: `1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 16, 24` (Tailwind units —
 - **Borders are hairlines**: one `border`, never two adjacent ones. Cards and panels `border-card-border`, inputs and chips `border-input` (the kit alias of `input-border`), outline buttons and neutral badges `border-control-border`, green surfaces `border-tile-border`.
 - **Radius:** buttons and inputs `rounded-lg` (8); tiles and photos inside cards `rounded-xl` (12); cards, panels, windows (a panel from the bottom only its top corners, one from the right none), the map and the „Nic pro tebe?“ call-out `rounded-2xl` (16). Pills (`rounded-full`) are for chips, badges, tags, quick-pick counts and avatars, never for a button. One radius per level: a nested element gets the smaller step (the event card is `rounded-2xl`, its photo and date tile `rounded-xl`), but elements on the same level never mix radii.
 - **Padding inside a card goes by its kind**, the same on a phone and on desktop: a row card with a photo `p-3` (12); a card with text and a notice `p-4` (16); the text under a full-width photo `p-5` (20); a panel, a window and a plan card `p-6` (24), only a window's panel from the right has `p-10` (40). The landing page's bands have their own.
-- **Shadows are rare.** Only for things that genuinely float — dropdowns and menus, windows, toasts, the selected map pin (Figma effect „Elevation/Float“). Cards and inputs do not get shadows. Floating things still need their edge: windows carry `card-border`.
+- **Shadows are rare.** Only for things that genuinely float — dropdowns and menus, windows, toasts, the selected map pin (Figma effect „Elevation/Float“). Cards and inputs do not get shadows. Floating things still need their edge: windows carry `card-border` (the dark „Akce je venku“ its own `hero`).
 
 ## Forms
 
@@ -140,36 +140,38 @@ Ask in this order, the first yes decides:
 | What the window holds                                                                                                                                                                                                                  | `shape`    | On a phone                                        | On desktop                                                |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------- | --------------------------------------------------------- |
 | Something one must answer before going on („Potvrď svůj věk“)                                                                                                                                                                          | `required` | From the bottom, over the bottom navigation       | In the middle, 440 px                                     |
+| A screen of its own, with its own look or steps, that could be a page: the first-sign-in guide with „Máš vybráno!“ and „{jméno} tě sem zve“, „Je to shoda!“, Měsíc v kostce (with PR #805), a photo opened full size. Only these       | `free`     | Sets its own size                                 | Sets its own size, in the middle                          |
 | A field, a choice, a list or anything to read through (Zviditelnit akci, HobbyHub Plus and its payment, Sdílet akci, Napsat účastníkům, Nahlásit, a reason for cancelling, a member's actions, picking interests, a filter on a phone) | `panel`    | From the bottom, ends above the bottom navigation | From the right, 520 px wide and as tall as the screen     |
 | One short question with two buttons („Odhlásit se z akce?“, „Odejít bez uložení?“) or a result in a few lines („E-mail je ověřený“, „Akce je venku“)                                                                                   | `question` | The same as a panel, its two buttons equally wide | In the middle, 440 px: a tall panel would be nearly empty |
-| Not a step in the page but a screen of its own: the first-sign-in guide with „Máš vybráno!“, „Je to shoda!“, a photo opened full size                                                                                                  | `free`     | Sets its own size                                 | Sets its own size, in the middle                          |
 
 - A window that changes keeps the shape of its fullest step: „Odkaz bez schvalování“ and „Předat správcovství“ are always panels.
 - One checkbox that belongs to the answer („Zablokovat“ in „Zamítnout žádost?“) keeps it a question; a field to type in makes it a panel.
-- `free` is not a way out of the other three. A new one is added to the table first.
+- `free` is not a way out of the other three: a new one is added to the table first. It says itself how it closes, always has a button for it or the cross, and Esc never loses what was picked.
+- A question has at most two buttons. Where there are three ways out, staying is the cross: „Máš neuložené změny“ (with PR #785) has „Uložit a odejít“ (primary), „Odejít bez uložení“ (`outline`) and the cross; its longer labels stand under each other on a phone, saving on top. The focus goes to the button that loses nothing.
 - **Not windows:** menus, popovers, selects, tooltips and the filters on desktop. They are small, belong to what opened them and never dim the page.
 
 ### What is behind it
 
 - The page is **dimmed, never blurred**: `bg-black/50`, the same behind every shape, at every width and in the guide too. One still sees what the window is about, the window's edge keeps 3:1, and blur is slow on weaker phones. `DialogContent` draws it and has no way to change its colour; `tokens.test.ts` fails on any `backdrop-blur`.
-- On a phone it ends above the bottom navigation, as the panel does, so the navigation looks as it works: a tap closes the window and goes there. It covers the navigation too when the window must be answered, while something is being sent, and over the guide, which covers it itself (`coversNavigation`).
+- On a phone it ends above the bottom navigation, as the panel does, so the navigation looks as it works: a tap closes the window and goes there. It covers the navigation too when the window must be answered, behind a `free` one, while something is being sent, and under a question over the guide (`coversNavigation`).
 - A question over a window (leaving a form with something typed in) dims that window once more, by the same 50 %.
 
 ### How it behaves
 
-|                                          | `panel`                          | `question`                                                                                                                                          | `required`    |
-| ---------------------------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| Cross, at least 44 × 44 px               | always                           | only when no button means staying („E-mail je ověřený“, „Akce je venku“, with PR #785 „Máš neuložené změny“); with „Zpět“ or „Zůstat“ there is none | no            |
-| Esc, a tap beside it                     | close it                         | close it, the same as staying                                                                                                                       | nothing       |
-| Handle and pulling down, on a phone only | yes                              | yes                                                                                                                                                 | no            |
-| Buttons                                  | follow the content from the left | at the right, on a phone equally wide                                                                                                               | as a question |
+|                                          | `panel`                                                   | `question`                                                                                                                                          | `required`    |
+| ---------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Cross, at least 44 × 44 px               | always                                                    | only when no button means staying („E-mail je ověřený“, „Akce je venku“, with PR #785 „Máš neuložené změny“); with „Zpět“ or „Zůstat“ there is none | no            |
+| Esc, a tap beside it                     | close it                                                  | close it, the same as staying                                                                                                                       | nothing       |
+| Handle and pulling down, on a phone only | yes                                                       | yes                                                                                                                                                 | no            |
+| Buttons                                  | follow the content from the left, on a phone equally wide | at the right, on a phone equally wide                                                                                                               | as a question |
 
-- On closing, the focus returns to what opened the window. While a window is open, the page behind it neither scrolls nor takes the focus.
-- **Something typed in:** a window with a form is a `FormDialog`: every way of closing asks first (`ConfirmLeaveDialog`).
-- **While it is being sent** nothing closes it. `FormDialog` does it by itself; a question that waits for the server passes `isSending` to its `Dialog`, and so does the simulated payment. A question may also close at once and leave the progress to the button on the page („Odejít ze skupiny“).
-- A panel is as tall as its content and on a phone leaves at least 64 px of the page above it (16 px with the keyboard open). Longer content scrolls inside and the main button stays in view.
+- On closing, the focus returns to what opened the window. While a window is open, the page behind it doesn't scroll under a finger or the wheel and doesn't take the focus.
+- **Something typed in:** a window with a form is a `FormDialog`: every way of closing asks first (`ConfirmLeaveDialog`). Two hold nothing worth asking about: the e-mail field of „E-mail se nepodařilo ověřit“ and the simulated payment.
+- **While it is being sent** nothing closes it. `FormDialog` does it by itself; a question that waits for the server passes `isSending` to its `Dialog`. Topping, promoting and paying can still be closed halfway, until #791. A question may also close at once and leave the progress to the button on the page („Odejít ze skupiny“).
+- On a phone a window is as tall as its content and leaves at least 64 px of the page above it (16 px with the keyboard open); on desktop a panel is as tall as the screen. Longer content scrolls inside and the buttons stay in view, when they are in a `DialogFooter`.
 - With the keyboard open on a phone the panel sits on it, the bottom navigation hides and the field being typed in stays visible.
-- „Odejít z průvodce?“ is a question with one difference: a tap beside it does nothing, so a stray one never loses the picks.
+- „Odejít z průvodce?“ is a question over the guide: it covers the navigation as the guide does, a tap beside it does nothing and its primary button is the one that stays.
+- „Akce je venku“ is the one dark window (`hero` with a `hero` edge), its buttons stand under the text.
 
 ## Every list has three states
 
