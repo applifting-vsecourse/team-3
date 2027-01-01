@@ -38,9 +38,9 @@ describe("OrganizerAttention (PO-12, #536)", () => {
     const block = screen.getByRole("region", { name: "Vyžaduje pozornost" })
     const links = within(block).getAllByRole("link")
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
-      ["Deskovky – 2 žádosti čekají", "/akce/e1#zadosti"],
-      ["Běh – zítra v 18:00, do minima chybí 2", "/akce/e2#sprava"],
-      ["Volejbal – 1 žádost o členství čeká", "/skupiny/g1/sprava"],
+      ["Deskovky, 2 žádosti čekají", "/akce/e1#zadosti"],
+      ["Běh, zítra v 18:00, do minima chybí 2", "/akce/e2#sprava"],
+      ["Volejbal, 1 žádost o členství čeká", "/skupiny/g1/sprava"],
     ])
   })
 

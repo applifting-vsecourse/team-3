@@ -15,9 +15,9 @@ import {
   organizerRatingSummary,
   RatingSummary,
 } from '@/modules/rating/domain/rating-summary';
+import { buildOrganizerRatingsWhere } from '@/modules/rating/repositories/organizer-ratings-where';
 import { LatLng } from '@/shared/geo/distance';
 import { Injectable } from '@nestjs/common';
-import { buildOrganizerRatingsWhere } from './organizer-ratings-where';
 
 export type HomeLocality = {
   id: string;

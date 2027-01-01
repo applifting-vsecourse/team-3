@@ -86,6 +86,7 @@ describe("PlansPage (#354)", () => {
       "href",
       "/platba?produkt=plus",
     )
+    expect(screen.getByText(/Testovací platba, peníze se nestrhnou\./)).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Koupit 1 topování za 49\u00a0Kč" })).toHaveAttribute(
       "href",
       "/platba?produkt=topovani",

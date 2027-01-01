@@ -51,7 +51,7 @@ export function OnboardingInviteStep({
         onPointerDownOutside={(event) => event.preventDefault()}
         className="max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] max-w-xl gap-0 overflow-y-auto rounded-2xl border-card-border p-0 motion-reduce:animate-none"
       >
-        <div className="space-y-4 bg-hero p-5 text-on-hero sm:p-6">
+        <div className="space-y-4 bg-hero p-6 text-on-hero">
           <PersonAvatar
             name={inviter.nickname}
             className="size-12"
@@ -71,7 +71,7 @@ export function OnboardingInviteStep({
             Pošli žádost o přátelství. Až ji přijme, uvidíte navzájem, kam chodíte.
           </DialogDescription>
         </div>
-        <div className="space-y-4 bg-card p-5 sm:p-6">
+        <div className="space-y-4 bg-card p-6">
           {error ? (
             <Alert variant="destructive">
               <AlertDescription>{error}</AlertDescription>

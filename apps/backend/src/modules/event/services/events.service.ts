@@ -331,7 +331,13 @@ export class EventsService {
     filters: PublicEventFilters,
     events: PublicEvent[],
   ): Promise<PublicEvent[]> {
-    if (!filters.past) return events;
+    return filters.past ? this.withEventRatings(events) : events;
+  }
+
+  /** Each past event with its average rating; without ratings the count is 0. */
+  private async withEventRatings<T extends PublicEvent>(
+    events: T[],
+  ): Promise<T[]> {
     const ratings = await this.eventRepository.eventRatings(
       events.map((event) => event.id),
     );
@@ -586,9 +592,9 @@ export class EventsService {
         ? Promise.resolve(0)
         : this.eventRepository.countMembersOnlyUpcoming(groupId, now),
     ]);
-    // one query for both sections
+    // one query for both sections; `past` holds only what the viewer may see, so do its ratings
     const withRoles = await this.withViewerRoles(
-      [...upcoming, ...past],
+      [...upcoming, ...(await this.withEventRatings(past))],
       viewerId,
     );
     return {

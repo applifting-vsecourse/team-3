@@ -44,6 +44,8 @@ type PurchaseStepsProps = {
   /** The way on after paying (PaidStep). */
   continueLabel?: string
   onContinue?: () => void
+  /** „Všechny tarify“ in a new tab: a form under the dialog would be lost. */
+  isPlansInNewTab?: boolean
 }
 
 /**
@@ -60,6 +62,7 @@ export function PurchaseSteps({
   onPaid,
   continueLabel,
   onContinue,
+  isPlansInNewTab = false,
 }: PurchaseStepsProps) {
   const plans = useQuery(plansQueryOptions())
   const status = useQuery(premiumStatusQueryOptions(viewerId))
@@ -150,8 +153,7 @@ export function PurchaseSteps({
       onProductChange={(product) => onStepChange({ kind: "offer", product })}
       plusValidUntil={status.data?.plan === "plus" ? status.data.plusValidUntil : null}
       onBuy={() => onStepChange({ kind: "pay", product: step.product, back: step })}
-      // the event's form under the dialog has no „leave?“ guard: /tarify opens beside it (review #727)
-      isPlansInNewTab={context === "membersOnly"}
+      isPlansInNewTab={isPlansInNewTab}
     />
   )
 }

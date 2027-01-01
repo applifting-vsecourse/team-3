@@ -38,7 +38,10 @@ const open = async (summary: AccountSummary) => {
       <DeleteAccountDialog summary={summary} />
     </QueryClientProvider>,
   )
-  await userEvent.click(screen.getByRole("button", { name: "Smazat účet" }))
+  const trigger = screen.getByRole("button", { name: "Smazat účet" })
+  // quiet on the page, the filled red only confirms (DESIGN.md › Buttons)
+  expect(trigger).toHaveAttribute("data-variant", "ghost")
+  await userEvent.click(trigger)
   return screen.getByRole("dialog", { name: "Smazat účet?" })
 }
 

@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router"
 import { ArrowRight, ChevronDown, ChevronUp } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 import { PersonAvatar } from "@/components/PersonAvatar/PersonAvatar"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -13,8 +14,6 @@ import type { FriendLists } from "@/features/friends/api/friendsSchemas"
 import { FriendRow } from "@/features/friends/components/FriendRows"
 import { FriendsError } from "@/features/friends/components/FriendsError"
 import { requestNames, requestsLabel } from "@/features/friends/lib/friends"
-
-const NO_ONE_YET = "Zatím tu nikoho nemáš. Přátele si přidáš na jejich profilu."
 
 /** Friends before „Všichni přátelé“: three rows of two on a phone, two of three on desktop. */
 const FRIENDS_SHOWN = 6
@@ -72,7 +71,10 @@ export function FriendsPreview({
         <>
           <Requests lists={lists} />
           {lists.friends.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{NO_ONE_YET}</p>
+            // no button: the ways to new friends are right above
+            <EmptyState title="Zatím tu nikoho nemáš">
+              Přátele si přidáš na jejich profilu.
+            </EmptyState>
           ) : (
             <Friends friends={lists.friends} />
           )}

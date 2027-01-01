@@ -102,10 +102,7 @@ export function ManagedRequests({
           isHeadingHiddenOnPhone && "max-md:sr-only",
         )}
       >
-        Žádosti{" "}
-        {requests ? (
-          <span className="font-normal text-muted-foreground">{requests.length}</span>
-        ) : null}
+        {requests ? `Žádosti (${requests.length})` : "Žádosti"}
       </h2>
       {error ? (
         <Alert variant="destructive">

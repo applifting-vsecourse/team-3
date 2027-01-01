@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { Info } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -76,7 +77,8 @@ function EditEventPage() {
       <div className={cn(PAGE, "gap-4")}>
         <div className={FORM}>
           {isNotFound ? (
-            <Alert>
+            <Alert variant="neutral">
+              <Info aria-hidden />
               <AlertTitle>Akce není dostupná</AlertTitle>
               {/* every dead end with a next step (DESIGN.md › Copy, QA-A044) */}
               <AlertDescription>
@@ -96,7 +98,8 @@ function EditEventPage() {
             />
           ) : membersOnlyGroupId ? (
             // a members-only event of a group the user isn't in
-            <Alert>
+            <Alert variant="neutral">
+              <Info aria-hidden />
               <AlertTitle>Upravit akci může jen její organizátor nebo správce skupiny.</AlertTitle>
               <AlertDescription>
                 <BackToDetail eventId={eventId} />
@@ -105,7 +108,8 @@ function EditEventPage() {
           ) : isPending || !event ? (
             <Skeleton className="h-96 w-full" />
           ) : refusal ? (
-            <Alert>
+            <Alert variant="neutral">
+              <Info aria-hidden />
               <AlertTitle>{refusal}</AlertTitle>
               <AlertDescription>
                 <BackToDetail eventId={eventId} />
