@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import type { MapPinData } from "./MapView"
+import type { MapPinData } from "./mapGeometry"
 import { PinClusters, spreadSamePlace } from "./pinClusters"
 
 const pin = (id: string, lat: number, lng: number, variant: MapPinData["variant"] = "default") => ({

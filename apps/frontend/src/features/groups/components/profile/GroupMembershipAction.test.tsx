@@ -1,14 +1,17 @@
 import type { ReactElement } from "react"
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { toast } from "sonner"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { HTTPError } from "@/lib/api-client"
 import type * as ApiClient from "@/lib/api-client"
+import { NOTIFICATIONS_ROOT } from "@/lib/query-roots"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
 import type { GroupDetail, Membership } from "@/features/groups/api/groupSchemas"
+import { groupKeys } from "@/features/groups/api/groupsQueryOptions"
 
 import { GroupMembershipAction } from "./GroupMembershipAction"
 
@@ -331,5 +334,107 @@ describe("GroupMembershipAction", () => {
       })
       expect(container).toBeEmptyDOMElement()
     })
+  })
+})
+
+describe("GroupMembershipAction: the message outlives the button it came from", () => {
+  /**
+   * The page as it is: the change refetches the group, whose new state replaces the buttons, while
+   * a slower query (the header's bell) still holds the mutation back.
+   */
+  function Page({ load, loadBell }: { load: () => GroupDetail; loadBell: () => Promise<null> }) {
+    const { data } = useQuery({
+      queryKey: groupKeys.detail(group.id),
+      queryFn: () => Promise.resolve(load()),
+    })
+    const bell = useQuery({ queryKey: NOTIFICATIONS_ROOT, queryFn: loadBell })
+    return data && bell.isSuccess ? (
+      <GroupMembershipAction
+        group={data}
+        isSignedIn
+        signInFrom="/skupiny/g-florbal"
+      />
+    ) : null
+  }
+
+  /** `finishBell` lets the slow refetch end; until then the mutation waits. */
+  const setup = async (
+    before: Partial<GroupDetail>,
+    after: Partial<GroupDetail>,
+    { error }: { error?: Error } = {},
+  ) => {
+    let current = { ...group, ...before }
+    let finishBell!: () => void
+    const slowBell = new Promise<null>((resolve) => {
+      finishBell = () => resolve(null)
+    })
+    let isChanged = false
+    api.post.mockImplementationOnce(() => {
+      current = { ...group, ...after }
+      isChanged = true
+      const answer = error ? Promise.reject(error) : Promise.resolve()
+      // as ky's: awaited as it is, or for its body
+      return Object.assign(answer, { json: () => answer })
+    })
+    await renderWithRouter(
+      withQueryClient(
+        <Page
+          load={() => current}
+          loadBell={() => (isChanged ? slowBell : Promise.resolve(null))}
+        />,
+      ),
+    )
+    return { finishBell: () => finishBell() }
+  }
+
+  const confirm = async (name: string) => {
+    await userEvent.click(await screen.findByRole("button", { name }))
+    const dialog = await screen.findByRole("dialog")
+    await userEvent.click(within(dialog).getByRole("button", { name }))
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it("a withdrawn request is confirmed", async () => {
+    const success = vi.spyOn(toast, "success")
+    const { finishBell } = await setup(as({ role: "member", status: "pending" }), {})
+
+    await confirm("Stáhnout žádost")
+    await screen.findByRole("button", { name: "Požádat o členství" })
+    finishBell()
+
+    await waitFor(() => expect(success).toHaveBeenCalledWith("Žádost je stažená"))
+  })
+
+  it("joining a group that stopped recruiting meanwhile says why", async () => {
+    const failure = vi.spyOn(toast, "error")
+    const { finishBell } = await setup(
+      { type: "public" },
+      { type: "public", recruitingPaused: true },
+      { error: new Error("Skupina teď nové členy nenabírá.") },
+    )
+
+    await userEvent.click(await screen.findByRole("button", { name: "Přidat se" }))
+    await screen.findByText("Skupina teď nenabírá nové členy")
+    finishBell()
+
+    await waitFor(() => expect(failure).toHaveBeenCalledWith("Skupina teď nové členy nenabírá."))
+  })
+
+  it("leaving a group the admin removed them from meanwhile says why", async () => {
+    const failure = vi.spyOn(toast, "error")
+    const { finishBell } = await setup(
+      as({ role: "member", status: "active" }),
+      {},
+      { error: new Error("Už nejsi člen.") },
+    )
+
+    await confirm("Odejít ze skupiny")
+    await screen.findByRole("button", { name: "Požádat o členství" })
+    finishBell()
+
+    await waitFor(() => expect(failure).toHaveBeenCalledWith("Už nejsi člen."))
   })
 })

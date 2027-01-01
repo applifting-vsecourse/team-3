@@ -46,4 +46,14 @@ describe("GroupOrganizer (A-05g)", () => {
     )
     expect(screen.getAllByText("Správce skupiny")).toHaveLength(2)
   })
+
+  it("says how the group is rated, with the count (#98)", async () => {
+    const { rerender } = await renderWithRouter(
+      <GroupOrganizer group={{ ...group, rating: { average: 4.6, count: 11 } }} />,
+    )
+    expect(screen.getByText("Skupina · ★ 4,6 (11 hodnocení)")).toBeInTheDocument()
+
+    rerender(<GroupOrganizer group={{ ...group, rating: { average: null, count: 0 } }} />)
+    expect(screen.getByText("Skupina · zatím bez hodnocení")).toBeInTheDocument()
+  })
 })

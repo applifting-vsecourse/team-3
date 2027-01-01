@@ -75,6 +75,9 @@ jobs:
       - name: Format check
         run: pnpm format:check
 
+      - name: No new issue numbers in comments
+        run: pnpm comments:check
+
       - name: Lint backend
         run: pnpm backend lint:check
 
@@ -96,6 +99,8 @@ jobs:
       - name: Test main flow through the API on a real database (#467)
         env:
           DATABASE_URL: postgresql://hobbyhub:hobbyhub@localhost:5432/hobbyhub_ci
+          # the topping race needs the paid features on
+          PREMIUM_ENABLED: 'true'
         run: |
           pnpm backend migrate
           pnpm backend check:main-flow
@@ -108,3 +113,21 @@ jobs:
 
       - name: Build frontend
         run: pnpm frontend build
+
+      # last: it builds both apps for its own ports
+      - name: Install the browser for the end-to-end test
+        run: pnpm frontend exec playwright install --with-deps chromium-headless-shell
+
+      - name: Test main flow in a browser, desktop and phone
+        env:
+          E2E_DATABASE_URL: postgresql://hobbyhub:hobbyhub@localhost:5432/hobbyhub_e2e
+        run: pnpm frontend test:e2e
+
+      - name: Keep the trace of a failed browser test
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-trace
+          path: apps/frontend/test-results
+          if-no-files-found: ignore
+          retention-days: 7

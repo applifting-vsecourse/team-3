@@ -18,7 +18,7 @@ import { eventTimes } from "@/features/events/lib/pragueTime"
 /** How far ahead an event may start, as the API (`MAX_START_AHEAD_DAYS`). */
 const MAX_START_AHEAD_MS = 730 * DAY_MS
 
-export const MEMBERS_ONLY_LOCKED = "Akce jen pro členy jde založit s tarifem Plus."
+export const MEMBERS_ONLY_LOCKED = "Akce jen pro členy jde založit s tarifem Plus"
 
 /** What the organizer can do when the people in don't fit a lower maximum, as the API says it. */
 const MAX_FLOOR_NEXT_STEP = "Když se všichni nevejdou, napiš jim nebo někoho odeber ve správě akce."

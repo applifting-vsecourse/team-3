@@ -53,10 +53,6 @@ import {
   waitlistToldBefore,
 } from '@/modules/event/domain/waitlist';
 import {
-  refundEventPromotions,
-  refundEventToppings,
-} from '@/modules/premium/repositories/topping-refund';
-import {
   RatingSummary,
   summarizeTotals,
 } from '@/modules/rating/domain/rating-summary';
@@ -70,6 +66,7 @@ import { NewImage } from '@/shared/image/uploaded-image';
 import { requestMessageFor } from '@/shared/request-message/request-message';
 import { Injectable } from '@nestjs/common';
 import { notBlockedInGroupWhere } from './blocked-group-where';
+import { cancelHiddenEvents, cancelPublishedEvents } from './cancel-events';
 import { buildGroupEventsWhere } from './group-events-where';
 import { buildMyEventsWhere } from './my-events-where';
 import { buildNextEventsWhere } from './next-events-where';
@@ -674,11 +671,8 @@ export class EventRepository {
     reason: string,
     now: Date,
   ): Promise<boolean> {
-    const { count } = await this.prisma.event.updateMany({
-      where: { id, status: 'hidden', startsAt: { gt: now } },
-      data: { status: 'cancelled', cancelReason: reason, cancelledAt: now },
-    });
-    return count === 1;
+    const ids = await cancelHiddenEvents(this.prisma, { id }, reason, now);
+    return ids.length === 1;
   }
 
   /**
@@ -690,19 +684,8 @@ export class EventRepository {
    */
   async cancelEvent(id: string, reason: string, now: Date): Promise<boolean> {
     return this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.event.updateMany({
-        where: { id, status: 'published', startsAt: { gt: now } },
-        data: {
-          status: 'cancelled',
-          cancelReason: reason,
-          cancelledAt: now,
-          promotedUntil: null,
-        },
-      });
-      if (count !== 1) return false;
-      await refundEventToppings(tx, id, now);
-      await refundEventPromotions(tx, id, now);
-      return true;
+      const ids = await cancelPublishedEvents(tx, { id }, reason, now);
+      return ids.length === 1;
     });
   }
 

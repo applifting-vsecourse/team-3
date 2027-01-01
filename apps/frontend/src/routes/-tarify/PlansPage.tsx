@@ -17,13 +17,14 @@ import {
   premiumStatusQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
 import type { Plans } from "@/features/premium/api/premiumSchemas"
-import { PlusPeriodToggle } from "@/features/premium/components/PlusPeriodToggle"
+import { PlusPeriodToggle } from "@/features/premium/components/plus/PlusPeriodToggle"
 import {
   formatPlanDay,
   formatPrice,
   plusPriceLabel,
   plusYearSavingLabel,
   PRODUCT_SEARCH,
+  TEST_PAYMENT,
   toppingDaysLabel,
   toppingFirstSentence,
   type PlusProduct,
@@ -239,8 +240,7 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
                   </Button>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Platba je jen simulovaná, nic se neplatí. Topování i promování použiješ v detailu
-                  své akce.
+                  {TEST_PAYMENT} Topování i promování použiješ v detailu své akce.
                 </p>
               </div>
             </div>

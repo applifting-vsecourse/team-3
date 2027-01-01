@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react"
+import { fireEvent, screen, within } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
@@ -9,6 +9,7 @@ import { PartnerCard } from "@/features/partners/components/PartnerCard"
 const partner = (changes: Partial<Partner> = {}): Partner => ({
   id: "tomas",
   nickname: "Tomáš Novák",
+  photoKey: null,
   distanceBandKm: 5,
   sharedInterests: [{ id: "volejbal", name: "Volejbal", slug: "volejbal" }],
   otherInterests: [],
@@ -86,5 +87,33 @@ describe("PartnerCard: společné akce (PO 29. 11.)", () => {
     const article = await card({ sharedEventsCount: 2 })
 
     expect(within(article).queryAllByRole("link")).toHaveLength(1) // the name only
+  })
+})
+
+describe("PartnerCard: profile photo", () => {
+  const picture = (article: HTMLElement) => article.querySelector("img")
+
+  it("shows the person's own photo and no initials over it", async () => {
+    const article = await card({ photoKey: "tomas-photo" })
+
+    expect(picture(article)?.getAttribute("src")).toMatch(/\/images\/tomas-photo$/)
+    expect(picture(article)?.getAttribute("srcset")).toMatch(/\/tomas-photo\/small 480w, /)
+    expect(picture(article)).toHaveAttribute("sizes")
+    expect(within(article).queryByText("TN")).not.toBeInTheDocument()
+  })
+
+  it("without a photo: the activity in common and the initials", async () => {
+    const article = await card({ photoKey: null })
+
+    expect(picture(article)?.getAttribute("src")).toMatch(/volejbal/)
+    expect(within(article).getByText("TN")).toBeInTheDocument()
+  })
+
+  it("a photo that fails to load falls back the same way", async () => {
+    const article = await card({ photoKey: "gone" })
+    fireEvent.error(picture(article)!)
+
+    expect(picture(article)?.getAttribute("src")).toMatch(/volejbal/)
+    expect(within(article).getByText("TN")).toBeInTheDocument()
   })
 })

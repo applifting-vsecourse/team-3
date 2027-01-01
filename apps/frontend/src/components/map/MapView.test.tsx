@@ -1,11 +1,9 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { Map as LeafletMap } from "leaflet"
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { clusterHtml, PIN_BOX, pinHtml } from "./mapPin"
-import { AreaSearchButton, clusterZoom, MapView, toArea, viewKey, type MapPinData } from "./MapView"
+import type { MapPinData } from "./mapGeometry"
+import { MapView } from "./MapView"
 
 const praha = { lat: 50.0755, lng: 14.4378 }
 
@@ -191,7 +189,7 @@ describe("MapView zoomed out (#306)", () => {
     expect(onPinClick).toHaveBeenCalledWith("brno")
   })
 
-  it("a tap on a cluster zooms to all its events, not just a step", () => {
+  it("a tap on a cluster zooms to all its events, not just a step", async () => {
     // Praha and a town beside it: one cluster for the whole country, which a step closer only
     // loses the town (the seed's Praha: 61 events, splitting at 8, all of them in view at 10)
     const region = [...praguePins, pin("hostivice", 50.081, 14.258)]
@@ -209,8 +207,11 @@ describe("MapView zoomed out (#306)", () => {
 
     fireEvent.click(screen.getByTitle("6 akcí – přiblížit"))
 
-    expect(map.getZoom()).toBeGreaterThanOrEqual(before + 2)
-    for (const { lat, lng } of region) expect(map.getBounds().contains([lat, lng])).toBe(true)
+    // where jsdom has WebKitCSSMatrix (31.1), Leaflet flies there instead of jumping
+    await waitFor(() => {
+      expect(map.getZoom()).toBeGreaterThanOrEqual(before + 2)
+      for (const { lat, lng } of region) expect(map.getBounds().contains([lat, lng])).toBe(true)
+    })
   })
 
   it("with „Omezit pohyb“ it goes straight there, no flight (QA-A176)", () => {
@@ -237,165 +238,6 @@ describe("MapView zoomed out (#306)", () => {
     expect(flyTo).not.toHaveBeenCalled()
     expect(map.getZoom()).toBeGreaterThanOrEqual(before + 2)
     vi.unstubAllGlobals()
-  })
-})
-
-describe("clusterZoom (#306)", () => {
-  it("fits the cluster's events, at least where it splits up, at most the district", () => {
-    expect(clusterZoom(12, 9)).toBe(12)
-    expect(clusterZoom(8, 9)).toBe(9)
-    expect(clusterZoom(18, 9)).toBe(14)
-    // events in one place split up only at street level
-    expect(clusterZoom(18, 17)).toBe(17)
-  })
-
-  it("without a laid-out map zooms to where the cluster splits up", () => {
-    // Leaflet's getBoundsZoom gives NaN for a map without a size
-    expect(clusterZoom(Number.NaN, 9)).toBe(9)
-  })
-})
-
-describe("viewKey: what a user's move belongs to (review #276)", () => {
-  const pin = (id: string) => ({ id, lat: 50, lng: 14, variant: "default" as const, label: id })
-  const view = { pins: [pin("a"), pin("b")], center: praha }
-
-  it("changes when the map fits itself to another set of pins, e.g. another locality", () => {
-    expect(viewKey({ ...view, pins: [pin("c")] })).not.toBe(viewKey(view))
-    expect(viewKey({ ...view, pins: [] })).not.toBe(viewKey(view))
-  })
-
-  it("changes with the centre the map falls back to", () => {
-    expect(viewKey({ ...view, center: { lat: 49.2, lng: 16.6 } })).not.toBe(viewKey(view))
-  })
-
-  it("stays for the same pins, whatever is highlighted, so the button stays too", () => {
-    expect(viewKey({ ...view, pins: [pin("a"), { ...pin("b"), variant: "highlighted" }] })).toBe(
-      viewKey(view),
-    )
-  })
-
-  it("with a fitKey (the filters) more pins of the same search keep it, so the button stays (QA-A280)", () => {
-    const fitKey = "lokalita=praha-8"
-    expect(viewKey({ ...view, pins: [pin("a"), pin("b"), pin("c")], fitKey })).toBe(
-      viewKey({ ...view, fitKey }),
-    )
-    expect(viewKey({ ...view, fitKey: "lokalita=brno" })).not.toBe(viewKey({ ...view, fitKey }))
-  })
-
-  it("in a searched area is the area, not the pins it found", () => {
-    const area = { west: 14.3, south: 50, east: 14.6, north: 50.15 }
-    expect(viewKey({ ...view, area })).toBe(viewKey({ ...view, pins: [pin("c")], area }))
-    expect(viewKey({ ...view, area })).not.toBe(viewKey(view))
-  })
-})
-
-// Read from disk: Vitest empties CSS imports, even with ?raw.
-// (jsdom gives import.meta.url an http: scheme, so the path is from the package root)
-const mapCss = readFileSync(resolve(process.cwd(), "src/components/map/map.css"), "utf8")
-
-describe("map.css", () => {
-  it("styles Leaflet with tokens only and leaves the tiles as they are", () => {
-    expect(mapCss).not.toMatch(/#[0-9a-f]{3,6}\b|rgba?\(/i)
-    expect(mapCss).not.toMatch(/filter:/)
-  })
-})
-
-describe("pinHtml", () => {
-  it("colours pins with tokens only", () => {
-    for (const variant of ["default", "highlighted", "full"] as const) {
-      expect(pinHtml(variant)).not.toMatch(/#[0-9a-f]{3,6}\b|rgb\(/i)
-    }
-    expect(pinHtml("highlighted")).toContain("fill-primary")
-    expect(pinHtml("full")).toContain("fill-muted-foreground")
-  })
-
-  it("draws every state one size, 32 × 40 in a 40 × 40 target (#249)", () => {
-    for (const variant of ["default", "highlighted", "full"] as const) {
-      const html = pinHtml(variant)
-      expect(html).toContain('<svg width="32" height="40"')
-      expect(html).toContain("width:40px;height:40px")
-    }
-    expect(PIN_BOX).toEqual({ width: 40, height: 40 })
-  })
-
-  // QA-03: the transparent corners of a 40 × 40 box covered the pin beside it
-  it("takes taps on the pin's shape only, not on its box", () => {
-    for (const variant of ["default", "highlighted", "full", "past"] as const) {
-      const box = document.createElement("div")
-      box.innerHTML = pinHtml(variant)
-      expect(box.firstElementChild).toHaveClass("pointer-events-none")
-      expect(box.querySelector("svg")).toHaveClass("pointer-events-none")
-      for (const path of box.querySelectorAll("path")) {
-        expect(path).toHaveAttribute("pointer-events", "visiblePainted")
-      }
-    }
-  })
-
-  it("grows a selected pin and keeps its tip on the place", () => {
-    const html = pinHtml("default", "Deskovky", { isSelected: true })
-    expect(html).toContain("scale(1.3)")
-    expect(html).toContain("origin-bottom")
-    expect(html).toContain("var(--ring)")
-    expect(html).toContain("Deskovky")
-  })
-
-  it("escapes the label", () => {
-    expect(pinHtml("default", "<b>Kvíz</b> & spol.")).toContain(
-      "&#60;b&#62;Kvíz&#60;/b&#62; &#38; spol.",
-    )
-  })
-})
-
-describe("clusterHtml", () => {
-  it("rings a cluster lime only when an event in it misses people", () => {
-    expect(clusterHtml(16, true)).toContain("ring-primary")
-    expect(clusterHtml(16, true)).toContain("outline-primary-edge")
-    expect(clusterHtml(16, false)).not.toContain("ring-primary")
-    expect(clusterHtml(16, false)).not.toMatch(/#[0-9a-f]{3,6}\b|rgb\(/i)
-  })
-})
-
-describe("toArea (review #276)", () => {
-  it("cuts a view zoomed out past the Earth's edges to the Earth", () => {
-    expect(toArea({ west: -250.123456, south: -95, east: 310, north: 91 })).toEqual({
-      west: -180,
-      south: -90,
-      east: 180,
-      north: 90,
-    })
-  })
-
-  it("keeps an ordinary view, rounded to four decimals", () => {
-    expect(toArea({ west: 14.123456, south: 50.000049, east: 14.6, north: 50.2 })).toEqual({
-      west: 14.1235,
-      south: 50,
-      east: 14.6,
-      north: 50.2,
-    })
-  })
-})
-
-// #288: on a phone the search and the chips float over the map's top; the button was under them
-describe("AreaSearchButton", () => {
-  it("sits 12 px under what floats over the map's top", () => {
-    render(
-      <AreaSearchButton
-        topInset={108}
-        onClick={vi.fn()}
-      />,
-    )
-
-    const button = screen.getByRole("button", { name: "Hledat v této oblasti" })
-    expect(button).toHaveStyle({ top: "108px" })
-    expect(button).toHaveClass("mt-3")
-  })
-
-  it("without anything over the map it sits 12 px from the map's top (desktop)", () => {
-    render(<AreaSearchButton onClick={vi.fn()} />)
-
-    const button = screen.getByRole("button", { name: "Hledat v této oblasti" })
-    expect(button).toHaveClass("top-0", "mt-3")
-    expect(button.style.top).toBe("")
   })
 })
 

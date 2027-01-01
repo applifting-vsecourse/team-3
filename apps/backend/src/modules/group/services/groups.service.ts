@@ -32,6 +32,7 @@ import {
 } from '@/modules/group/domain/membership';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { NewImage, prepareImage } from '@/shared/image/uploaded-image';
 import {
   BadRequestException,
@@ -167,7 +168,11 @@ export class GroupsService {
     viewerId: string | null = null,
   ): Promise<GroupSummary[]> {
     const groups = await this.groupRepository.findSimilarGroups(groupId);
-    if (!groups) throw new NotFoundException('Skupina neexistuje');
+    if (!groups)
+      throw new NotFoundException({
+        code: 'GROUP_NOT_FOUND',
+        message: 'Skupina neexistuje',
+      });
     if (!viewerId || groups.length === 0) return groups;
     const memberships = await this.groupRepository.findViewerMemberships(
       groups.map((group) => group.id),
@@ -190,15 +195,27 @@ export class GroupsService {
     viewerId: string | null = null,
   ): Promise<GroupDetail> {
     const group = await this.groupRepository.findGroupById(id, viewerId);
-    if (!group) throw new NotFoundException('Skupina neexistuje');
+    if (!group)
+      throw new NotFoundException({
+        code: 'GROUP_NOT_FOUND',
+        message: 'Skupina neexistuje',
+      });
     // deactivated by the superadmin (#71): the same 404 as an unknown group, but for them
     if (
       group.status === 'hidden' &&
       !(viewerId && (await this.groupRepository.isSuperadmin(viewerId)))
     ) {
-      throw new NotFoundException('Skupina neexistuje');
+      throw new NotFoundException({
+        code: 'GROUP_NOT_FOUND',
+        message: 'Skupina neexistuje',
+      });
     }
     return group;
+  }
+
+  /** What participants think of the group as an organizer; anyone sees it, as the page. */
+  getRating(groupId: string): Promise<RatingSummary> {
+    return this.groupRepository.findRating(groupId);
   }
 
   /** Any signed-in user founds a group and becomes its admin (US-16). */
@@ -261,11 +278,19 @@ export class GroupsService {
     let image: NewImage | null = null;
     if (file) {
       const check = await prepareImage(file);
-      if (!check.ok) throw new BadRequestException([check.message]);
+      if (!check.ok)
+        throw new BadRequestException({
+          code: 'INVALID_IMAGE',
+          message: check.message,
+        });
       image = check.image;
     }
     const result = await this.groupRepository.replaceImage(id, image);
-    if (!result) throw new NotFoundException('Skupina neexistuje');
+    if (!result)
+      throw new NotFoundException({
+        code: 'GROUP_NOT_FOUND',
+        message: 'Skupina neexistuje',
+      });
     if (result === 'inactive') throw MEMBERSHIP_ERRORS.GROUP_INACTIVE();
     return this.getGroup(id, userId);
   }
@@ -739,7 +764,7 @@ export class GroupsService {
     message: string,
   ): Promise<void> {
     if (!(await this.groupRepository.isActiveAdmin(groupId, userId))) {
-      throw new ForbiddenException(message);
+      throw new ForbiddenException({ code: 'NOT_GROUP_ADMIN', message });
     }
   }
 
@@ -748,7 +773,15 @@ export class GroupsService {
     localityId?: string;
   }): Promise<void> {
     const found = await this.groupRepository.catalogHas(ids);
-    if (!found.activity) throw new BadRequestException('Neznámá aktivita');
-    if (!found.locality) throw new BadRequestException('Neznámá lokalita');
+    if (!found.activity)
+      throw new BadRequestException({
+        code: 'UNKNOWN_ACTIVITY',
+        message: 'Neznámá aktivita',
+      });
+    if (!found.locality)
+      throw new BadRequestException({
+        code: 'UNKNOWN_LOCALITY',
+        message: 'Neznámá lokalita',
+      });
   }
 }

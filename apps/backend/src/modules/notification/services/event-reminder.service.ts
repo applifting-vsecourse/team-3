@@ -1,6 +1,7 @@
 import { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import { emailSettingsUrl } from '@/modules/notification/domain/email-preferences';
 import {
   composeOrganizerOverview,
@@ -42,6 +43,7 @@ export class EventReminderService implements OnApplicationBootstrap {
     private readonly repository: EventReminderRepository,
     @Inject('EmailService') private readonly email: EmailService,
     private readonly config: Config,
+    private readonly background: BackgroundWork,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -77,7 +79,11 @@ export class EventReminderService implements OnApplicationBootstrap {
             const reminders = eventReminders(event, now, unavailable);
             for (const reminder of reminders) {
               if (!unavailable.has(eventReminderKey(event, reminder))) {
-                await this.deliver(event, reminder);
+                const outcome = await this.background.step(() =>
+                  this.deliver(event, reminder),
+                );
+                // the server is stopping: the rest goes after the next start
+                if (outcome === null) return;
               }
             }
           } catch {

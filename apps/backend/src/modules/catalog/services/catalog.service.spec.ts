@@ -1,9 +1,8 @@
-import { Prisma } from '@/generated/prisma/client';
 import { ActivityCategory } from '@/modules/catalog/domain/activity';
 import { Locality } from '@/modules/catalog/domain/locality';
 import { CatalogRepository } from '@/modules/catalog/repositories/catalog.repository';
 import { mock, MockProxy } from 'jest-mock-extended';
-import { CatalogService, toSlug } from './catalog.service';
+import { CatalogService, PLACE_CONFLICT, toSlug } from './catalog.service';
 
 const aLocality = (overrides: Partial<Locality> = {}): Locality => ({
   id: 'l-praha',
@@ -194,12 +193,6 @@ describe('toSlug', () => {
       });
     });
 
-    const slugTaken = (): Prisma.PrismaClientKnownRequestError =>
-      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-        code: 'P2002',
-        clientVersion: 'test',
-      });
-
     it('a race for the same new place: the second request takes the first one’s locality', async () => {
       const { service, repository } = setup([]);
       const winner = aLocality({
@@ -209,7 +202,7 @@ describe('toSlug', () => {
         lat: 49.925,
         lng: 16.398,
       });
-      repository.createLocality.mockRejectedValueOnce(slugTaken());
+      repository.createLocality.mockResolvedValueOnce(null);
       repository.findLocalitiesNamed
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([winner]);
@@ -220,11 +213,11 @@ describe('toSlug', () => {
 
     it('gives up after a few lost races instead of looping', async () => {
       const { service, repository } = setup([]);
-      repository.createLocality.mockRejectedValue(slugTaken());
+      repository.createLocality.mockResolvedValue(null);
 
-      await expect(service.addPlace(privrat)).rejects.toBeInstanceOf(
-        Prisma.PrismaClientKnownRequestError,
-      );
+      await expect(service.addPlace(privrat)).rejects.toMatchObject({
+        response: { code: PLACE_CONFLICT },
+      });
       expect(repository.createLocality).toHaveBeenCalledTimes(3);
     });
 

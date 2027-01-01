@@ -58,7 +58,7 @@ describe("ManagedRequests (#53)", () => {
   it("lists the waiting requests, oldest first, with when they were sent", async () => {
     await renderRequests()
 
-    expect(screen.getByRole("heading", { name: "Žádosti 2" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Žádosti (2)" })).toBeInTheDocument()
     const [first, second] = screen.getAllByRole("listitem")
     expect(within(first!).getByText("Jakub Král")).toBeInTheDocument()
     expect(within(first!).getByText("Žádost z 23. 10. v 17:30")).toBeInTheDocument()
@@ -249,7 +249,7 @@ describe("ManagedRequests (#53)", () => {
   it("says in one sentence that nothing is waiting", async () => {
     await renderRequests({ requests: [] })
 
-    expect(screen.getByRole("heading", { name: "Žádosti 0" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Žádosti (0)" })).toBeInTheDocument()
     expect(screen.getByText("Žádné žádosti o účast teď nečekají.")).toBeInTheDocument()
   })
 

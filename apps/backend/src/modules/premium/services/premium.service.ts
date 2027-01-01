@@ -1,6 +1,7 @@
 import type { EmailService } from '@/core/email/interfaces/email-service.interface';
 import { renderEmail } from '@/core/email/render';
 import { EventNotificationEmail } from '@/core/email/templates/event-notification';
+import { BackgroundWork } from '@/core/shutdown/background-work';
 import {
   dailyRequestLimit,
   deckRequestQuota,
@@ -211,8 +212,7 @@ const CARD_MESSAGES: Record<CardRefusal, string> = {
   INVALID_EXPIRY: 'Platnost zadej jako MM/RR.',
   CARD_EXPIRED: 'Karta už neplatí.',
   INVALID_CVC: 'CVC má 3 nebo 4 číslice.',
-  TEST_CARD_ONLY:
-    'Platba je jen simulovaná: projde testovací karta 4242 4242 4242 4242.',
+  TEST_CARD_ONLY: 'Testovací platba: projde jen karta 4242 4242 4242 4242.',
   CARD_DECLINED: 'Banka platbu zamítla. Zkus jinou kartu.',
 };
 
@@ -250,6 +250,7 @@ export class PremiumService {
     private readonly config: Config,
     private readonly promotionNotifications: PromotionNotificationService,
     @Inject('EmailService') private readonly email: EmailService,
+    private readonly background: BackgroundWork,
   ) {}
 
   get isEnabled(): boolean {
@@ -373,7 +374,9 @@ export class PremiumService {
       this.status(payer.id, now),
     ]);
     // after the transaction committed; the payment stands whatever the e-mail does
-    if (isConfirmedNow) await this.sendPaymentEmail(payer, payment, premium);
+    if (isConfirmedNow) {
+      this.background.run(() => this.sendPaymentEmail(payer, payment, premium));
+    }
     return { payment, premium };
   }
 

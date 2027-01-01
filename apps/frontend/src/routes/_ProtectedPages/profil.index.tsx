@@ -10,7 +10,7 @@ import { FriendsPreview } from "@/features/friends/components/FriendsPreview"
 import { InviteFriendButton } from "@/features/invites/components/InviteFriendButton"
 import { InviteFriendSection } from "@/features/invites/components/InviteFriendSection"
 import { PartnerFindButton } from "@/features/partners/components/PartnerFindButton"
-import { PlanSection } from "@/features/premium/components/PlanSection"
+import { PlanSection } from "@/features/premium/components/plus/PlanSection"
 import { profileQueryOptions } from "@/features/profile/api/profileQueryOptions"
 import { ProfileLoading } from "@/features/profile/components/ProfileState"
 import { profileSearchSchema } from "@/features/profile/lib/profileTabs"
@@ -92,10 +92,7 @@ function People({ viewerId }: { viewerId: string }) {
               interests={interests}
               isOnPage
             />
-            <PartnerFindButton
-              viewerId={viewerId}
-              variant="outline"
-            />
+            <PartnerFindButton viewerId={viewerId} />
           </>
         }
       />

@@ -11,7 +11,8 @@ import { renderWithRouter } from "@/test/renderWithRouter"
 
 import { aMyEvent } from "@/features/events/test/anEvent"
 
-import { PastEvents, SavedEvents } from "./MyEvents"
+import { PastEvents } from "./PastEvents"
+import { SavedEvents } from "./SavedEvents"
 
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),
@@ -70,7 +71,7 @@ describe("SavedEvents (Moje › Akce › Uložené, PO-07, #546)", () => {
 
     expect(
       await screen.findByText(
-        "Zatím nemáš nic uloženého. Akci, o které přemýšlíš, si ulož ikonou záložky na kartě nebo na detailu – místo tím nezabereš.",
+        "Akci, o které přemýšlíš, si ulož ikonou záložky na kartě nebo na detailu. Místo tím nezabereš.",
       ),
     ).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Projít akce" })).toHaveAttribute("href", "/akce")

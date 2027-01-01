@@ -10,12 +10,12 @@ export const chip =
   "h-9 shrink-0 rounded-full border px-4 text-sm whitespace-nowrap hover:text-foreground"
 export const chipDefault = "border-border bg-background font-medium text-foreground hover:bg-accent"
 export const chipSelected =
-  "border-foreground bg-foreground font-semibold text-background hover:bg-foreground/90 hover:text-background"
+  "border-hero bg-hero font-semibold text-on-hero hover:bg-hero-pattern hover:text-on-hero"
 // chipSelected behind data-[state=on], class for class. Tailwind only generates classes it finds
 // written out, so this can't be built from chipSelected at runtime; FilterChip.test.tsx checks
 // the two match.
-const chipOn =
-  "data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background data-[state=on]:hover:bg-foreground/90 data-[state=on]:hover:text-background"
+export const chipOn =
+  "data-[state=on]:border-hero data-[state=on]:bg-hero data-[state=on]:font-semibold data-[state=on]:text-on-hero data-[state=on]:hover:bg-hero-pattern data-[state=on]:hover:text-on-hero"
 
 type FilterChipProps = ComponentProps<typeof Button> & {
   /** The filter has a value; the chip then shows it on a dark fill. */

@@ -4,6 +4,12 @@ import { BackLink, type BackLinkProps } from "@/components/BackLink/BackLink"
 import { Breadcrumbs, type Crumb } from "@/components/Breadcrumbs/Breadcrumbs"
 import { cn } from "@/lib/utils"
 
+import { CornerMotif } from "./CornerMotif"
+import { HeroMotif } from "./HeroMotif"
+import { LogoMotif } from "./LogoMotif"
+import { SectionCornerMotif } from "./SectionCornerMotif"
+import { SectionMotif } from "./SectionMotif"
+
 type PageBandProps = {
   title: ReactNode
   /** One supporting line (Figma Body/Intro). */
@@ -44,10 +50,11 @@ type PageBandProps = {
   eyebrow?: ReactNode
   /** Before the title, e.g. the avatar on /profil (#178). */
   leading?: ReactNode
+  /** Right after the title, outside the H1: a small control about it (a group's type). */
+  titleAside?: ReactNode
   /**
-   * The page's one main action, beside the title on desktop (Založit akci, Založit skupinu); a
-   * page whose phone layout has no room for a floating button keeps it in the band there too
-   * (/akce, #420).
+   * The page's one main action, beside the title on desktop (Založit akci, Založit skupinu). On
+   * a phone it floats over the page instead, rendered outside the band (`CreateButton`).
    */
   action?: ReactNode
   /** Tabs on the band's bottom edge (BandTabs), or what follows the title (the „Koná se“ stamp). */
@@ -81,6 +88,7 @@ export function PageBand({
   isPlainOnMobile = false,
   eyebrow,
   leading,
+  titleAside,
   action,
   children,
   tabs,
@@ -94,6 +102,26 @@ export function PageBand({
   // the section motif stands left of the action, however wide it is (N41)
   const actionRef = useRef<HTMLDivElement>(null)
   const actionWidth = useWidth(actionRef, isSection && action != null)
+
+  const heading = (
+    <h1
+      className={cn(
+        "min-w-0 text-balance text-on-hero",
+        isHero
+          ? // stays left of the motif's ring (xl)
+            "max-w-3xl type-hero"
+          : isCompactOnMobile
+            ? // the phone's bar title is Figma Header/Sub's Label/Strong
+              "truncate text-sm font-semibold md:overflow-visible md:type-title md:whitespace-normal"
+            : // the detail's title stays left of the motif's ring (xl)
+              cn("type-title", isDetail && "xl:max-w-3xl"),
+        isPlainOnMobile && "max-md:text-foreground",
+        titleAside != null && "inline",
+      )}
+    >
+      {title}
+    </h1>
+  )
 
   const content = (
     <>
@@ -125,26 +153,19 @@ export function PageBand({
       >
         <div className="flex min-w-0 items-center gap-3">
           {leading}
-          <h1
-            className={cn(
-              "min-w-0 text-balance text-on-hero",
-              isHero
-                ? // stays left of the motif's ring (xl)
-                  "max-w-3xl type-hero"
-                : isCompactOnMobile
-                  ? // the phone's bar title is Figma Header/Sub's Label/Strong
-                    "truncate text-sm font-semibold md:overflow-visible md:type-title md:whitespace-normal"
-                  : // the detail's title stays left of the motif's ring (xl)
-                    cn("type-title", isDetail && "xl:max-w-3xl"),
-              isPlainOnMobile && "max-md:text-foreground",
-            )}
-          >
-            {title}
-          </h1>
+          {titleAside ? (
+            // one line of text, so a wrapped title keeps the control right after its last word;
+            // the no-break space keeps it from standing on a line alone
+            <div className={cn("min-w-0 type-title text-balance", isDetail && "xl:max-w-3xl")}>
+              {heading}
+              {"\u00a0"}
+              <span className="inline-flex align-middle">{titleAside}</span>
+            </div>
+          ) : (
+            heading
+          )}
         </div>
-        {/* beside the title; on a phone most pages float their button above the bottom
-              navigation instead and pass none here, /akce keeps it in the band (DESIGN.md ›
-              Založit akci) */}
+        {/* beside the title; a button that floats on a phone hides itself here (`CreateButton`) */}
         {action ? (
           <div
             ref={actionRef}
@@ -192,9 +213,7 @@ export function PageBand({
         // a plain band on a phone is the page itself: its back link and focus ring are the
         // page's, not the band's cream on cream (#370)
         isPlainOnMobile ? "md:on-hero" : "on-hero",
-        // isolate: the landing page's motif sits behind the content (-z-10), not behind the band.
-        // Only there: an isolated band would shut in the action that floats on a phone (Moje,
-        // Skupiny), and the cards scrolling past would cover it (review #368)
+        // the landing page's motif sits behind the content (-z-10), not behind the band
         isHero && "isolate",
         isPlainOnMobile && "max-md:border-b-0",
       )}
@@ -205,8 +224,8 @@ export function PageBand({
       {/* the landing page keeps it until its big motif shows (lg), the detail until md (review #263) */}
       {isDetail || isHero ? <CornerMotif isUntilLg={isHero} /> : null}
       {/* a section's band on a phone too (#298), above its tabs: the mark and the title are short */}
-      {/* every section's action floats on a phone or stays on desktop (N19: /akce's too), so
-          the corner's lime ring never sits behind a lime button (review #421) */}
+      {/* no action in a section's band on a phone, so the corner's lime ring never sits behind a
+          lime button */}
       {(isSection && hasCornerMotif) || hasSubTabs ? <SectionCornerMotif /> : null}
       <div
         className={cn(
@@ -237,257 +256,6 @@ export function PageBand({
           content
         )}
       </div>
-    </div>
-  )
-}
-
-/**
- * The landing page's logo rising from the band's bottom edge on the left (Figma A-01d, A-01pd ›
- * Motiv loga (vychází zespodu)): the faint dots behind the title, the lime ring's arc under the
- * buttons — the panel takes the right side. Decoration — hidden from assistive tech.
- *
- * Smaller between lg and xl: the drawing reaches 580 px right of where the content starts (700 px
- * wide, 120 px of it left of the content), and the column beside the panel is the band's width
- * less the paddings (80), the panel (480) and the gap (64) — 656 px from xl, but only 400 px at
- * lg. At full size the ring and the right dot ran under the panel there, cut off by it. Scaled to
- * 0.68 around the point where the content starts at the buttons' bottom, the drawing reaches
- * 394 px and stays hung from the buttons the same way.
- *
- * Anchored to the buttons, not to the band's bottom: the panel beside them sets the band's
- * height, so a ring hung from the bottom ran through „Zaregistrovat se“ at some widths, and one
- * at the screen's left edge through „Prohlédnout akce“ once the content moved right (#324).
- * As in Figma A-01d: the ring's top 5 px under the buttons (its outer edge is at y 510 of the
- * drawing), its left 160 px right of where the content starts (x 280 of the drawing). The
- * drawing goes on to the ring's bottom and past its left edge; the band cuts it wherever it ends.
- */
-function HeroMotif() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 700 930"
-      width={700}
-      height={930}
-      // overflow-visible: the circles go on past the drawing's left edge, the band cuts them at
-      // the screen's edge — never a straight cut in the middle of a wide screen
-      className="pointer-events-none absolute top-[calc(100%-505px)] -left-30 -z-10 hidden origin-[120px_505px] scale-[0.68] overflow-visible lg:block xl:scale-100"
-    >
-      <circle
-        cx="30"
-        cy="260"
-        r="210"
-        className="fill-hero-pattern"
-      />
-      <circle
-        cx="490"
-        cy="260"
-        r="210"
-        className="fill-hero-pattern"
-      />
-      <circle
-        cx="30"
-        cy="720"
-        r="210"
-        className="fill-hero-pattern"
-      />
-      <circle
-        cx="490"
-        cy="720"
-        r="206"
-        strokeWidth="8"
-        className="fill-none stroke-primary"
-      />
-    </svg>
-  )
-}
-
-/**
- * On a phone the detail's band has the logo's faint dots in its top-right corner, the ring
- * past the edge (Figma A-05 › Motiv loga (návrh 16)); from `md` the big motif takes over (xl).
- * Decoration — hidden from assistive tech.
- */
-function CornerMotif({ isUntilLg = false }: { isUntilLg?: boolean }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={cn(
-        "pointer-events-none absolute inset-0 overflow-hidden",
-        isUntilLg ? "lg:hidden" : "md:hidden",
-      )}
-    >
-      <svg
-        viewBox="0 0 194 194"
-        width={194}
-        height={194}
-        className="absolute -top-4 -right-22"
-      >
-        <circle
-          cx="45"
-          cy="45"
-          r="45"
-          className="fill-on-hero opacity-12"
-        />
-        <circle
-          cx="149"
-          cy="45"
-          r="45"
-          className="fill-on-hero opacity-12"
-        />
-        <circle
-          cx="45"
-          cy="149"
-          r="45"
-          className="fill-on-hero opacity-12"
-        />
-        <circle
-          cx="149"
-          cy="149"
-          r="43.5"
-          strokeWidth="3"
-          className="fill-none stroke-primary"
-        />
-      </svg>
-    </div>
-  )
-}
-
-/**
- * The detail's big logo rising from the band's bottom edge (Figma „Motiv loga (vychází
- * zespodu)“): three faint dots and the lime ring, the missing one. Only from xl, where it stays
- * right of the title and the line as in Figma — narrower, the ring would run under the text.
- * Decoration — hidden from assistive tech.
- */
-function LogoMotif() {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 mx-auto hidden max-w-7xl overflow-hidden xl:block"
-    >
-      <svg
-        viewBox="0 -298 744 484"
-        width={744}
-        height={484}
-        className="absolute right-4 bottom-0"
-      >
-        <circle
-          cx="180"
-          cy="-118"
-          r="180"
-          className="fill-hero-pattern"
-        />
-        <circle
-          cx="564"
-          cy="-118"
-          r="180"
-          className="fill-hero-pattern"
-        />
-        <circle
-          cx="180"
-          cy="266"
-          r="180"
-          className="fill-hero-pattern"
-        />
-        <circle
-          cx="564"
-          cy="266"
-          r="176.5"
-          strokeWidth="7"
-          className="fill-none stroke-primary"
-        />
-      </svg>
-    </div>
-  )
-}
-
-/** The four circles of the logo in a box of `size`: three faint dots and the lime ring. */
-function MotifCircles({ size, gap, stroke }: { size: number; gap: number; stroke: number }) {
-  const r = size / 2
-  const far = size + gap + r
-  return (
-    <>
-      <circle
-        cx={r}
-        cy={r}
-        r={r}
-        className="fill-hero-pattern"
-      />
-      <circle
-        cx={far}
-        cy={r}
-        r={r}
-        className="fill-hero-pattern"
-      />
-      <circle
-        cx={r}
-        cy={far}
-        r={r}
-        className="fill-hero-pattern"
-      />
-      <circle
-        cx={far}
-        cy={far}
-        r={r - stroke / 2}
-        strokeWidth={stroke}
-        className="fill-none stroke-primary"
-      />
-    </>
-  )
-}
-
-/**
- * A section band's logo motif on desktop (N41, Figma C-01d › Motiv loga (vychází zespodu)):
- * 235 px circles rising from the band's bottom edge, 67 px of the lower row showing, the ring
- * 20 px left of the band's action — wherever its width puts it — or at the content's right edge.
- * The faint dots may lie behind the line, the lime ring never under text. Only from xl, where
- * the title and its line stay clear of the ring. Decoration — hidden from assistive tech.
- */
-function SectionMotif({ actionWidth }: { actionWidth: number }) {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 hidden overflow-hidden xl:block"
-    >
-      <div className="relative mx-auto h-full max-w-7xl px-10">
-        <svg
-          viewBox="0 0 484 484"
-          width={484}
-          height={484}
-          className="absolute -bottom-42"
-          style={{ right: 40 + (actionWidth > 0 ? actionWidth + 20 : 0) }}
-        >
-          <MotifCircles
-            size={235}
-            gap={14}
-            stroke={5}
-          />
-        </svg>
-      </div>
-    </div>
-  )
-}
-
-/**
- * A section band's motif on a phone (N41, Figma C-01 › Motiv loga (nad záložkami)): the whole
- * logo, small, in the bottom right corner — 34 px dots, the ring 60 % above the band's edge, so
- * the cut reads as meant. Under 360 px it would reach a long title, so it hides.
- */
-function SectionCornerMotif() {
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden max-xs:hidden md:hidden"
-    >
-      <svg
-        viewBox="0 0 71 71"
-        width={71}
-        height={71}
-        className="absolute right-4 -bottom-3.5"
-      >
-        <MotifCircles
-          size={34}
-          gap={3}
-          stroke={2}
-        />
-      </svg>
     </div>
   )
 }

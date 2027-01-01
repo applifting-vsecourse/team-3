@@ -57,7 +57,7 @@ export function ProfilePhotoField({
   return (
     <fieldset
       disabled={isDisabled}
-      className="min-w-0 rounded-2xl border border-card-border bg-card px-4 py-3"
+      className="min-w-0 rounded-2xl border border-card-border bg-card p-4"
     >
       <legend className="px-1 text-sm font-semibold">Profilová fotka</legend>
       <div className="flex flex-wrap items-center gap-4">

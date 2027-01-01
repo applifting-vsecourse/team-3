@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react"
 import { ROUTES } from "@/app/routes"
 import { BandButton } from "@/components/PageBand/BandButton"
 import { PageBand } from "@/components/PageBand/PageBand"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { apiErrorCode } from "@/lib/api-client"
 
 import { EMAIL_GROUP_LABELS } from "@/features/notifications/components/EmailPreferences"
@@ -89,12 +90,12 @@ export function EmailUnsubscribe({ token }: { token: string }) {
           {settings}
         </div>
         {change.isError ? (
-          <p
-            role="alert"
-            className="pt-3 text-sm text-destructive"
+          <Alert
+            variant="destructive"
+            className="mt-3"
           >
-            Změnu se nepodařilo uložit. Zkus to znovu.
-          </p>
+            <AlertDescription>Změnu se nepodařilo uložit. Zkus to znovu.</AlertDescription>
+          </Alert>
         ) : null}
       </PageBand>
     </main>

@@ -1,7 +1,9 @@
 import type { Ref } from "react"
 import { Link } from "@tanstack/react-router"
+import { Loader2 } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
 import type { PartnerPage, PartnerRadius } from "@/features/partners/api/partnersSchemas"
@@ -130,17 +132,14 @@ export function PartnersHidden({
     <div className="flex w-full max-w-100 flex-col items-start gap-4 rounded-2xl border border-card-border bg-card p-6">
       <h2 className="type-card-heading">Teď tě v Najdi parťáka nikdo nevidí.</h2>
       <p className="text-sm text-muted-foreground">
-        Lidi z okolí se stejnými koníčky uvidíš, až se ukážeš i ty. Uvidí tvoje jméno, zájmy,
-        přibližnou vzdálenost a počet společných akcí, nic víc. Vypnout to jde kdykoli v úpravě
-        profilu.
+        Lidi z okolí, které baví to co tebe, uvidíš, až se ukážeš i ty. Uvidí tvoje jméno,
+        profilovou fotku (pokud ji ukazuješ všem), zájmy, přibližnou vzdálenost a počet společných
+        akcí, nic víc. Vypnout to jde kdykoli v úpravě profilu.
       </p>
       {error ? (
-        <p
-          role="alert"
-          className="text-sm text-destructive"
-        >
-          {error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       ) : null}
       <Button
         type="button"
@@ -148,7 +147,8 @@ export function PartnersHidden({
         disabled={isPending}
         onClick={onShow}
       >
-        {isPending ? "Ukládám…" : "Ukázat mě"}
+        {isPending ? <Loader2 className="animate-spin" /> : null}
+        Ukázat mě
       </Button>
     </div>
   )

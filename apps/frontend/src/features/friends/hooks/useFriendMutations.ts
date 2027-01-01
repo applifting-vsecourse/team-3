@@ -41,7 +41,7 @@ export function useFriendshipChange(change: Change, onSettled?: () => Promise<un
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: friendsKeys.all() }),
-        // an accepted or refused request no longer waits on the bell (#596)
+        // an accepted or refused request no longer waits on the bell
         queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_ROOT }),
         onSettled?.(),
       ]),

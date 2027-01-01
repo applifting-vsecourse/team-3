@@ -11,3 +11,6 @@ globalThis.ResizeObserver ??= class {
 Object.defineProperty(Element.prototype, "scrollIntoView", { value: vi.fn(), configurable: true })
 // The router restores scroll on navigation (renderWithRouter).
 Object.defineProperty(window, "scrollTo", { value: vi.fn(), configurable: true })
+// jsdom answers media queries as a 1024 px wide window since 31.1. The tests start without
+// matchMedia, which the app takes as a phone; one about the desktop stubs it (stubResizableWindow).
+Reflect.deleteProperty(window, "matchMedia")

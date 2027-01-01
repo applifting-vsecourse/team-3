@@ -91,7 +91,7 @@ beforeEach(stubMatchMedia)
 afterEach(() => vi.unstubAllGlobals())
 
 describe("Moje › Akce: the chip it opens on (#188, #304)", () => {
-  it("Pořádám with the requests' strip when requests wait — and no Přihlášen before it", async () => {
+  it("Pořádám with „Vyžaduje pozornost“ when requests wait — and no Přihlášen before it", async () => {
     let answerOrganizing!: (events: unknown[]) => void
     await renderMy("/moje/akce", {
       attending: [going],
@@ -107,7 +107,7 @@ describe("Moje › Akce: the chip it opens on (#188, #304)", () => {
 
     expect(await tab(/Pořádám · 2/)).toHaveAttribute("aria-selected", "true")
     expect(await screen.findByRole("region", { name: "Vyžaduje pozornost" })).toHaveTextContent(
-      "Deskovky – 2 žádosti čekají",
+      "Deskovky, 2 žádosti čekají",
     )
     expect(screen.queryByText("Florbal")).not.toBeInTheDocument()
   })
@@ -228,7 +228,7 @@ describe("Moje › Akce › Pořádám: „Vyžaduje pozornost“ (PO-12, #536)"
     )
     expect(
       within(block).getByRole("link", {
-        name: "Volejbal Praha 7 – po práci – 1 žádost o členství čeká",
+        name: "Volejbal Praha 7 – po práci, 1 žádost o členství čeká",
       }),
     ).toHaveAttribute("href", "/skupiny/g-volejbal/sprava")
   })
@@ -295,7 +295,14 @@ describe("Moje: Akce and Skupiny (#304)", () => {
     expect(await tab(/^Akce$/)).toHaveAttribute("aria-selected", "true")
     expect(await tab(/^Skupiny$/)).toHaveAttribute("aria-selected", "false")
     expect(await tab(/^Přihlášen · 2$/)).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Založit akci" })).toHaveAttribute("href", "/akce/nova")
+    // beside the title and, for a phone, floating outside the band, whose tokens would make it lime
+    const create = screen.getAllByRole("link", { name: "Založit akci" })
+    expect(
+      create.map((link) => [link.getAttribute("href"), link.closest("[data-page-band]") !== null]),
+    ).toEqual([
+      ["/akce/nova", true],
+      ["/akce/nova", false],
+    ])
   })
 
   it("the heading names the section: Moje akce, Moje skupiny (#596)", async () => {
@@ -312,16 +319,14 @@ describe("Moje: Akce and Skupiny (#304)", () => {
 
     expect(app.state.location.pathname).toBe("/moje/skupiny")
     expect(await tab(/Spravuju · 1/)).toHaveAttribute("aria-selected", "true")
-    // the route announcer is a status region too (QA-A171)
     expect(
-      screen
-        .getAllByRole("status")
-        .some((region) => region.textContent?.includes("1 žádost o členství čeká na schválení")),
-    ).toBe(true)
-    expect(screen.getByRole("link", { name: "Založit skupinu" })).toHaveAttribute(
-      "href",
-      "/skupiny/nova",
-    )
+      within(screen.getByRole("region", { name: "Vyžaduje pozornost" })).getByRole("link", {
+        name: /1 žádost o členství čeká/,
+      }),
+    ).toBeInTheDocument()
+    for (const link of screen.getAllByRole("link", { name: "Založit skupinu" })) {
+      expect(link).toHaveAttribute("href", "/skupiny/nova")
+    }
   })
 
   it("Jsem členem shows my request with the badge of an event's request", async () => {

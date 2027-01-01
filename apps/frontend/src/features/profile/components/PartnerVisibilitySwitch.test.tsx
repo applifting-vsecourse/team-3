@@ -70,7 +70,7 @@ describe("PartnerVisibilitySwitch (PO 29. 11.)", () => {
     const control = theSwitch()
     expect(control).toBeChecked()
     expect(control).toHaveAccessibleDescription(
-      /jméno, zájmy, přibližnou vzdálenost a počet společných akcí, nikdy přesné místo\. Když to vypneš, neuvidíš tam nikoho ani ty\./,
+      /jméno, profilovou fotku \(pokud ji ukazuješ všem\), zájmy, přibližnou vzdálenost a počet společných akcí, nikdy přesné místo\. Když to vypneš, neuvidíš tam nikoho ani ty\./,
     )
   })
 

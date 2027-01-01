@@ -14,9 +14,10 @@ import {
   FormMessage,
 } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
+import { emailField } from "@/lib/validation/emailField"
 
 const schema = z.object({
-  email: z.string().trim().min(1, "Vyplň e-mail").email("Tohle není platný e-mail"),
+  email: emailField,
 })
 
 type FormValues = z.infer<typeof schema>

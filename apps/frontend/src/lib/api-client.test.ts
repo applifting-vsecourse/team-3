@@ -24,9 +24,9 @@ describe("api client errors", () => {
   })
 
   it("a rate limit (429) shows the API's Czech message", async () => {
-    // the body of @nestjs/throttler's ThrottlerException with our message (#230)
+    // what the backend's rate-limit guards answer
     respond(429, {
-      statusCode: 429,
+      code: "RATE_LIMITED",
       message: "Nových akcí a skupin je teď moc. Zkus to znovu později.",
     })
 

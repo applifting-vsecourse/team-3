@@ -1,13 +1,7 @@
 import type { CapacityStatus } from "@/components/StatusBadge/StatusBadge"
-import { inSentence } from "@/lib/inSentence"
-import { missedMinimumLabel, takenCount, wasHeld } from "@/lib/occupancy"
-import { DAY_MS, PRAGUE_TZ } from "@/lib/time"
+import { DAY_MS, MINUTE_MS, PRAGUE_TZ } from "@/lib/time"
 
-import {
-  PUBLIC_EVENTS_LIMIT,
-  type GroupEvent,
-  type PublicEvent,
-} from "@/features/events/api/eventSchemas"
+import { PUBLIC_EVENTS_LIMIT, type PublicEvent } from "@/features/events/api/eventSchemas"
 
 const startFormat = new Intl.DateTimeFormat("cs-CZ", {
   timeZone: PRAGUE_TZ,
@@ -150,7 +144,7 @@ function pragueOffsetMinutes(date: Date): number {
 /** Midnight at the end of the Prague day the moment falls on. */
 export function endOfPragueDay(date: Date): Date {
   const nextDayUtc = pragueDay(date) + DAY_MS
-  return new Date(nextDayUtc - pragueOffsetMinutes(new Date(nextDayUtc)) * 60 * 1000)
+  return new Date(nextDayUtc - pragueOffsetMinutes(new Date(nextDayUtc)) * MINUTE_MS)
 }
 
 /**
@@ -231,22 +225,6 @@ export function capacityStatus(event: PublicEvent): CapacityStatus {
   if (event.isFull) return { kind: "full" }
   if (event.missingToMin > 0) return { kind: "missing", missing: event.missingToMin }
   return { kind: "free", freeSpots: event.freeSpots }
-}
-
-/**
- * A past event on the group's page (A-08e), who came: „sešlo se 6“,
- * „sešli se 3“, „sešel se 1“; below its minimum why it didn't take place
- * (#61): „do minima chyběli 2 lidé“. That it was members-only is the card's tag (QA-13).
- */
-export function pastEventFacts(event: GroupEvent): string {
-  // the people off the app came too (#556); members-only is the card's tag (QA-13)
-  const count = takenCount(event)
-  if (!wasHeld(event)) return inSentence(missedMinimumLabel(event))
-  return count === 1
-    ? "sešel se 1"
-    : count >= 2 && count <= 4
-      ? `sešli se ${count}`
-      : `sešlo se ${count}`
 }
 
 /**

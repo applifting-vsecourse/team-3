@@ -71,6 +71,10 @@ export class CatalogController {
     description: 'EMAIL_NOT_VERIFIED, or USER_BLOCKED',
   })
   @ApiResponse({
+    status: 409,
+    description: 'PLACE_CONFLICT: added by someone else just now, try again',
+  })
+  @ApiResponse({
     status: 429,
     description: 'Over the hourly limit of the user',
   })

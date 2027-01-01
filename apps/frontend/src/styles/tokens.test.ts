@@ -59,7 +59,7 @@ const TEXT_PAIRS: [string, string][] = [
   ["primary-foreground", "primary"], // „Chybí“ badge, primary buttons on the band
   ["button-primary-foreground", "button-primary"], // primary buttons on light surfaces (PO 26. 11.)
   ["secondary-foreground", "secondary"], // „Volná místa“, activity tile
-  ["background", "foreground"], // selected chip, pin label
+  ["background", "foreground"], // pin label, offline bar
   ["destructive", "card"], // error alert
   ["destructive", "background"],
   ["destructive-foreground", "destructive"], // destructive button
@@ -84,6 +84,7 @@ const EDGE_PAIRS: [string, string][] = [
   ["control-border", "background"],
   ["tile-border", "card"], // edge of every secondary surface
   ["tile-border", "background"],
+  ["tile-border", "muted"], // a badge in an open or hovered row of the admin directory
   ["primary-edge", "card"], // lime on a light surface
   ["primary-edge", "background"],
   ["button-primary-edge", "card"], // the dark green primary button on a light surface (PO 26. 11.)
@@ -210,6 +211,23 @@ describe("light mode only", () => {
     },
   )
 
+  // DESIGN.md › Colour: lime is a fill, never text — on a light surface it is about 1.1:1, so a
+  // link that turns lime on hover all but vanishes. Only on the dark band it reads as text.
+  const LIME_TEXT_ON_HERO = new Set([
+    "features/events/components/home/HowItWorks.tsx",
+    "features/events/components/home/LandingView.tsx",
+    "features/onboarding/components/OnboardingArtwork.tsx",
+  ])
+
+  it.each(
+    sources
+      .map((path): [string, string] => [relative(src, path).replaceAll("\\", "/"), path])
+      .filter(([name]) => !name.includes(".test.") && !LIME_TEXT_ON_HERO.has(name)),
+  )("%s colours no text lime", (_, path) => {
+    const source = readFileSync(path, "utf8")
+    expect(source.match(/(?<![\w-])text-primary(?![\w-])/g) ?? []).toEqual([])
+  })
+
   // A scale that is only a sentence in DESIGN.md drifts: the code had used 7, 9, 10, 11, 14
   // and 24 where the sentence listed none of them. So padding, margin and gap are checked
   // the way the colours are. Half steps (1.5, 2.5) are for the small brand components and
@@ -218,8 +236,8 @@ describe("light mode only", () => {
   // a step outside the scale where Figma sets it inside one component
   const COMPONENT_STEPS: Record<string, number[]> = {
     "components/SearchField/SearchField.tsx": [9], // the field's icon inset
-    "components/ActivityFilter/ActivityFilter.tsx": [9],
-    "routes/_ProtectedPages/-profil/FriendsPage.tsx": [9],
+    "components/ActivityFilter/ActivitySearchField.tsx": [9],
+    "routes/_ProtectedPages/-profil/FriendsList.tsx": [9],
     "components/PageBand/PageBand.tsx": [9], // the band's bottom padding
     "features/events/components/home/HowItWorks.tsx": [11, 14], // the panel on the band
     "features/events/components/home/LandingView.tsx": [18], // the landing band's vertical padding

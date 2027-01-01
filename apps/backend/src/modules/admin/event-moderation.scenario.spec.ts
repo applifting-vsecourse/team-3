@@ -55,13 +55,18 @@ const inMemory = (
     where: { groupId?: string; status?: StatusWhere; startsAt?: { gt: Date } };
     data: Partial<EventRow>;
   };
-  const writeMany = ({ where, data }: ManyArgs): EventRow[] => {
-    const hit = events.filter(
+  const matching = ({ where }: Pick<ManyArgs, 'where'>): EventRow[] =>
+    events.filter(
       (event) =>
         (where.groupId === undefined || event.groupId === where.groupId) &&
         matchesStatus(event.status, where.status) &&
         (where.startsAt === undefined || event.startsAt > where.startsAt.gt),
     );
+  // which events to lock before the bulk update (ADR 0001)
+  prisma.event.findMany.mockImplementation(((args: ManyArgs) =>
+    Promise.resolve(matching(args).map(({ id }) => ({ id })))) as never);
+  const writeMany = ({ where, data }: ManyArgs): EventRow[] => {
+    const hit = matching({ where });
     hit.forEach((event) => Object.assign(event, data));
     return hit;
   };

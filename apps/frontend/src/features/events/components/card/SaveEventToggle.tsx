@@ -17,7 +17,7 @@ export type SaveEventToggleProps = {
  * occupancy changes. The kit's toggle, so its state is `aria-pressed`; the name stays „Uložit
  * akci“ in both states (DESIGN.md: a toggle keeps its name, review #331) and the filled icon
  * and the tooltip say „Uloženo“. 40 × 40 px. `placement`: a ghost in the phone's top bar, an
- * outline beside „Sdílet odkaz“ in the desktop panel, a quiet ghost at the top right of a card
+ * outline beside „Sdílet odkaz“ or the calendar in the desktop panel, a quiet ghost at the top right of a card
  * (#80, Figma Karta akce/Záložka), where `label` names the event – a list has many of them.
  */
 export function SaveEventToggle({

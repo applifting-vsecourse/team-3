@@ -123,13 +123,56 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     expect(bar()).toBeNull()
   })
 
+  it("leaving while „Uložit změny“ is still saving asks nothing and saves only once", async () => {
+    let finish!: (value: SelfProfile) => void
+    const response = new Promise<SelfProfile>((resolve) => (finish = resolve))
+    api.patch.mockReturnValue({ json: () => response })
+    const { router } = await open()
+    await userEvent.type(await screen.findByLabelText("Přezdívka"), "X")
+    await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+
+    await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
+    await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
+    expect(screen.queryByRole("dialog")).toBeNull()
+
+    await act(async () => {
+      finish({ ...profile, nickname: profile.nickname + "X" })
+      await response
+    })
+    expect(api.patch).toHaveBeenCalledTimes(1)
+    expect(router.state.location.pathname).toBe("/profil")
+  })
+
+  it("a failed „Uložit změny“ guards the unsaved changes again", async () => {
+    api.patch.mockReturnValue({ json: () => Promise.reject(new Error("Server neodpovídá.")) })
+    const { router } = await open()
+    await userEvent.type(await screen.findByLabelText("Přezdívka"), "X")
+    await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+    expect(await screen.findByRole("alert")).toHaveTextContent("Server neodpovídá.")
+
+    await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
+    expect(await screen.findByRole("dialog", { name: "Máš neuložené změny" })).toBeVisible()
+    expect(router.state.location.pathname).toBe("/profil/upravit")
+    expect(api.patch).toHaveBeenCalledTimes(1)
+  })
+
   it("„Uložit a odejít“ has the focus, saves and goes on", async () => {
-    api.patch.mockReturnValue(asJson({ ...profile, nickname: "Ja" }))
+    let finish!: (value: SelfProfile) => void
+    const response = new Promise<SelfProfile>((resolve) => (finish = resolve))
+    api.patch.mockReturnValue({ json: () => response })
     const { router, dialog } = await editAndLeave()
     expect(within(dialog).getByRole("button", { name: "Uložit a odejít" })).toHaveFocus()
     expect(api.patch).not.toHaveBeenCalled()
 
     await click(dialog, "Uložit a odejít")
+    await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
+    expect(within(dialog).getByRole("button", { name: "Ukládám…" })).toBeDisabled()
+    expect(router.state.location.pathname).toBe("/profil/upravit")
+    await act(async () => {
+      finish({ ...profile, nickname: "Ja" })
+      await response
+    })
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
     expect(api.patch).toHaveBeenCalledTimes(1)

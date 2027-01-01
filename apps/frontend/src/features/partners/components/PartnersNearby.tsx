@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { ROUTES } from "@/app/routes"
@@ -55,6 +56,7 @@ export function PartnersNearby({ viewerId }: { viewerId: string }) {
             })
           }
         >
+          {hide.isPending ? <Loader2 className="animate-spin" /> : null}
           Skrýt parťáky
         </Button>
       }
@@ -62,12 +64,13 @@ export function PartnersNearby({ viewerId }: { viewerId: string }) {
       <ul
         aria-label="Parťáci v okolí"
         // N8: from md three side by side — the same rows, no empty right half on desktop
-        className="grid gap-4 md:grid-cols-3 md:gap-6"
+        className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-6"
       >
         {query.data.items.map((partner) => (
           <li key={partner.id}>
             <PersonRow
               name={partner.nickname}
+              photoKey={partner.photoKey}
               userId={partner.id}
               description={partnerRowLine(partner)}
             />

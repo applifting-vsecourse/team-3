@@ -38,11 +38,21 @@ describe('GroupDetailResponseDto.fromDetail', () => {
       GroupDetailResponseDto.fromDetail(
         { ...group, admins: [...group.admins, withMore] },
         new Set(['u2']),
+        { average: null, count: 0 },
       ).admins,
     ).toEqual([
       { id: 'u1', nickname: 'Petra N.', fullName: null },
       { id: 'u2', nickname: 'Kuba', fullName: 'Jakub Král' },
     ]);
+  });
+
+  it("carries the group's rating with its count (#98)", () => {
+    expect(
+      GroupDetailResponseDto.fromDetail(group, new Set(), {
+        average: 4.6,
+        count: 11,
+      }).rating,
+    ).toEqual({ average: 4.6, count: 11 });
   });
 });
 
