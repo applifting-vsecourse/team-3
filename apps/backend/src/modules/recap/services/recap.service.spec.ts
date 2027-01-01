@@ -1,4 +1,5 @@
 import type { PublicEvent } from '@/modules/event/domain/event';
+import type { ParticipationStatus } from '@/modules/event/domain/participation';
 import type { EventsService } from '@/modules/event/services/events.service';
 import type { PersonNameService } from '@/modules/person/services/person-name.service';
 import type { PremiumService } from '@/modules/premium/services/premium.service';
@@ -40,6 +41,7 @@ const upcoming = (id: string, given: Partial<PublicEvent> = {}) =>
     locality: { id: 'praha', slug: 'praha', name: 'Praha' },
     ...home,
     approvalMode: 'open',
+    organizer: person('organizer'),
     capacity: { missingToMin: 1 },
     ...given,
   }) as PublicEvent;
@@ -60,10 +62,10 @@ const setup = ({
   repository.findActivityIds.mockResolvedValue(new Set());
   repository.findAlreadyMet.mockResolvedValue(new Set());
   repository.findFriendIds.mockResolvedValue(new Set());
+  repository.findParticipationStatuses.mockResolvedValue(new Map());
   repository.findFriendsGoing.mockResolvedValue(new Map());
   const events = mock<EventsService>();
   events.getPublicEvents.mockResolvedValue([]);
-  events.withViewerRoles.mockImplementation((list) => Promise.resolve(list));
   const names = mock<PersonNameService>();
   names.closeTo.mockImplementation((_viewer, ids) =>
     Promise.resolve(new Set(ids)),
@@ -180,10 +182,14 @@ describe('RecapService', () => {
   it('tips skip what I already go to and start where a friend goes', async () => {
     const { repository, events, service } = setup();
     events.getPublicEvents.mockResolvedValue([
-      upcoming('mine', { viewerRole: 'approved' }),
+      upcoming('mine', { organizer: person('me') }),
+      upcoming('joined'),
       upcoming('soon'),
       upcoming('with-petr'),
     ]);
+    repository.findParticipationStatuses.mockResolvedValue(
+      new Map<string, ParticipationStatus>([['joined', 'approved']]),
+    );
     repository.findFriendsGoing.mockResolvedValue(
       new Map([['with-petr', [person('petr')]]]),
     );
@@ -193,6 +199,35 @@ describe('RecapService', () => {
     expect(next.map(({ id }) => id)).toEqual(['with-petr', 'soon']);
     expect(next[0].friends[0].nickname).toBe('petr');
     expect(JSON.stringify(next)).not.toContain('hokejka');
+  });
+
+  it('offers a withdrawn place again, never a pending, rejected or removed one', async () => {
+    const { repository, events, service } = setup();
+    events.getPublicEvents.mockResolvedValue([
+      upcoming('denied', { approvalMode: 'approval' }),
+      upcoming('lost'),
+      upcoming('waiting', { approvalMode: 'approval' }),
+      upcoming('left'),
+    ]);
+    repository.findParticipationStatuses.mockResolvedValue(
+      new Map<string, ParticipationStatus>([
+        ['denied', 'rejected'],
+        ['lost', 'removed'],
+        ['waiting', 'pending'],
+        ['left', 'withdrawn'],
+      ]),
+    );
+
+    const { next } = await service.recap('me', '2026-11', now);
+
+    expect(repository.findParticipationStatuses).toHaveBeenCalledWith('me', [
+      'denied',
+      'lost',
+      'waiting',
+      'left',
+    ]);
+    expect(repository.findFriendsGoing).toHaveBeenCalledWith('me', ['left']);
+    expect(next.map(({ id }) => id)).toEqual(['left']);
   });
 
   it('compares with the month before on Free and with Plus, only when I was here', async () => {

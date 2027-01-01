@@ -1,5 +1,6 @@
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
+import type { ParticipationStatus } from '@/modules/event/domain/participation';
 import { sharedEventsWhere } from '@/modules/partner/domain/partner-suggestions';
 import { friendsAmongWhere } from '@/modules/person/domain/close-people-where';
 import {
@@ -174,6 +175,19 @@ export class RecapRepository {
         requesterId === viewerId ? addresseeId : requesterId,
       ),
     );
+  }
+
+  /** A card's viewer role hides refusals, but those rule out another sign-up too. */
+  async findParticipationStatuses(
+    userId: string,
+    eventIds: string[],
+  ): Promise<Map<string, ParticipationStatus>> {
+    if (eventIds.length === 0) return new Map();
+    const rows = await this.prisma.participation.findMany({
+      where: { userId, eventId: { in: eventIds } },
+      select: { eventId: true, status: true },
+    });
+    return new Map(rows.map(({ eventId, status }) => [eventId, status]));
   }
 
   /**

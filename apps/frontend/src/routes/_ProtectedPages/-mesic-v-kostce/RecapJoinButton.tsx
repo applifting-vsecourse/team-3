@@ -29,6 +29,9 @@ export function RecapJoinButton({ event, viewerId }: { event: RecapNext; viewerI
   const join = useJoinEvent(event.id, viewerId)
   const isSending = last?.status === "pending"
   const mine = detail?.myParticipation ?? null
+  // Cancellation can leave the place on record. A full event, on the other hand, still has mine.
+  const startsAt = detail?.startsAt ?? event.startsAt
+  const isUpcoming = (detail?.status ?? "published") === "published" && startsAt > new Date()
 
   const send = () => {
     // asked of the cache, not of this render: two quick taps come before the next one
@@ -37,7 +40,7 @@ export function RecapJoinButton({ event, viewerId }: { event: RecapNext; viewerI
     join.mutateAsync(null).catch((error: Error) => toast.error(error.message))
   }
 
-  if (!isSending && (mine === "approved" || mine === "pending")) {
+  if (!isSending && isUpcoming && (mine === "approved" || mine === "pending")) {
     const Icon = mine === "approved" ? Check : Clock
     return (
       <p
@@ -56,7 +59,11 @@ export function RecapJoinButton({ event, viewerId }: { event: RecapNext; viewerI
   const isRefused = last?.status === "error" && apiErrorCode(last.error) !== undefined
   // with approval one may add a message to the organizer, which the detail asks for
   const shouldSeeDetail =
-    (detail?.approvalMode ?? event.approvalMode) === "approval" || mine !== null || isRefused
+    !isUpcoming ||
+    detail?.isFull === true ||
+    (detail?.approvalMode ?? event.approvalMode) === "approval" ||
+    mine !== null ||
+    isRefused
   if (!isSending && shouldSeeDetail) {
     return (
       <Button

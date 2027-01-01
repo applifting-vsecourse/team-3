@@ -1,4 +1,5 @@
 import type { PublicEvent } from '@/modules/event/domain/event';
+import { NO_NEW_REQUEST_STATUSES } from '@/modules/event/domain/participation';
 import { EventsService } from '@/modules/event/services/events.service';
 import {
   toPerson,
@@ -280,25 +281,28 @@ export class RecapService {
     placeId: string | undefined,
     now: Date,
   ): Promise<UnnamedNext[]> {
-    const upcoming = await this.events.withViewerRoles(
-      await this.events.getPublicEvents(
-        {
-          activityIds: liked.length > 0 ? liked : undefined,
-          capacity: 'free',
-          viewerId: userId,
-          // without a home the place I went to most
-          ...(user.home
-            ? { point: user.home, radiusKm: RECAP_RADIUS_KM }
-            : { localityId: placeId }),
-        },
-        { limit: NEXT_SCAN },
-        now,
-      ),
+    const upcoming = await this.events.getPublicEvents(
+      {
+        activityIds: liked.length > 0 ? liked : undefined,
+        capacity: 'free',
+        viewerId: userId,
+        // without a home the place I went to most
+        ...(user.home
+          ? { point: user.home, radiusKm: RECAP_RADIUS_KM }
+          : { localityId: placeId }),
+      },
+      { limit: NEXT_SCAN },
+      now,
+    );
+    const statuses = await this.repository.findParticipationStatuses(
       userId,
+      upcoming.map(({ id }) => id),
     );
-    const open = upcoming.filter(
-      (event) => !event.viewerRole && event.startsAt > now,
-    );
+    const open = upcoming.filter(({ id, organizer, startsAt }) => {
+      if (organizer.id === userId || startsAt <= now) return false;
+      const status = statuses.get(id);
+      return !status || !NO_NEW_REQUEST_STATUSES.includes(status);
+    });
     const going = await this.repository.findFriendsGoing(
       userId,
       open.map(({ id }) => id),

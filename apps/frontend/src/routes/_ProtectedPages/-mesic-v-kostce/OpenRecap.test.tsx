@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, fireEvent, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { renderWithRouter } from "@/test/renderWithRouter"
 
@@ -65,6 +65,10 @@ const BUDDY = /^S kým\spříště\?$/
 const intro = () => screen.findByRole("button", { name: "Začít" })
 const card = (name: string | RegExp) => screen.findByRole("heading", { level: 2, name })
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 beforeEach(() => {
   api.get.mockReset()
   api.post.mockReset()
@@ -107,6 +111,8 @@ describe("OpenRecap", () => {
   })
 
   it("jokes about a month at home and shows where to go", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-12-01T10:00:00Z"))
     answerWith(aCouchRecap())
     const { user } = await open()
 
