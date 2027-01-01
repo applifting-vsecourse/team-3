@@ -33,6 +33,35 @@ describe("NotificationPicture", () => {
     expect(container.querySelector(".text-destructive") !== null).toBe(isEnd)
   })
 
+  it.each([
+    "request_approved",
+    "request_rejected",
+    "request_expired",
+    "participant_removed",
+    "event_changed",
+    "event_cancelled",
+    "event_hidden",
+    "event_hidden_organizer",
+    "event_message",
+    "event_rated",
+    "event_promoted",
+    "participant_rated",
+    "participant_reminder",
+    "organizer_reminder",
+    "place_freed",
+    "group_announcement",
+    "group_request_approved",
+    "group_request_rejected",
+    "group_admin_granted",
+    "group_deactivated",
+    "group_member_removed",
+    "group_member_blocked",
+  ])("%s, a kind without a person, isn't left with the general bell", (type) => {
+    const icon = show(type).querySelector("svg")
+    expect(icon).toBeInTheDocument()
+    expect(icon).not.toHaveClass("lucide-bell")
+  })
+
   it("a kind this build doesn't know and a sentence without names get the bell", () => {
     expect(show("something_new").querySelector("svg")).toHaveClass("lucide-bell")
     expect(

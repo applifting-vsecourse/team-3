@@ -166,6 +166,14 @@ const SENTENCES: [string, InAppMessage, string[]][] = [
     ['Florbal v Karlíně'],
   ],
   [
+    'the participant’s reminder of a title with a dot in it',
+    composeParticipantReminderInApp(
+      { ...(reminded as object), title: 'Jóga · začátečníci' } as never,
+      now,
+    ),
+    ['Jóga · začátečníci'],
+  ],
+  [
     'the organizer’s reminder',
     composeOrganizerReminderInApp(reminded, now),
     ['Florbal v Karlíně'],

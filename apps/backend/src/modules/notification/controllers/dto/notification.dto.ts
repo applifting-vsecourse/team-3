@@ -46,6 +46,7 @@ export const IN_APP_TYPES: InAppType[] = [
   'friend_invite_joined_request',
   'place_freed',
   'event_repeated',
+  'event_promoted',
 ];
 
 class TextPartDto implements TextPart {

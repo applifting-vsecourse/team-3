@@ -167,6 +167,8 @@ describe('composeEventInApp', () => {
       type: 'event_repeated',
       targetType: 'event',
       targetId: 'e1',
+      // the picture, and deleting their account deletes the name with it
+      actorId: event.organizerId,
     });
     expect(message.text).toMatch(
       /^Jana .* pořádá další termín akce „Deskovky ve středu“, .+\. Minule to bylo i s tebou\.$/,

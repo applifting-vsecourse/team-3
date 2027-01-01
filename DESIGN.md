@@ -123,7 +123,7 @@ Colour tells the user what to do, so it works only while it is rare (PO 30. 12. 
 The code and some older paragraphs below don't follow this everywhere yet; where they differ, this section wins. Known places:
 
 - the event card above „Vyžaduje pozornost“, and „Sdílet odkaz“ beside the promotion card on the detail (#771)
-- the buttons under an upozornění (#794) and a friendship request on someone's profile (#796)
+- a friendship request on someone's profile (#796)
 - „Zamítnout“ with an outline (#793), „Odmítnout“ in the friends' requests too
 
 The rest is being collected in #792.

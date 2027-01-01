@@ -160,6 +160,7 @@ export const composeEventInApp = (
       return about(
         'event_repeated',
         `${name} pořádá další termín akce ${title}, ${formatShortWhen(event.startsAt)}. Minule to bylo i s tebou.`,
+        event.organizerId,
       );
   }
 };

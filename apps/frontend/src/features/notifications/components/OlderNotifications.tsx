@@ -1,8 +1,7 @@
 import { Loader2 } from "lucide-react"
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
-
-import { NotificationsFailed } from "./NotificationsFailed"
 
 type OlderNotificationsProps = {
   hasMore: boolean
@@ -21,16 +20,16 @@ export function OlderNotifications({
   return (
     <div className="mt-4 flex flex-col items-start gap-2">
       {hasFailed && !isLoading ? (
-        <NotificationsFailed
-          title="Starší upozornění se nepodařilo načíst"
-          onRetry={onShow}
-          className="w-full"
-        />
-      ) : hasMore ? (
+        <Alert variant="destructive">
+          <AlertTitle>Starší upozornění se nepodařilo načíst</AlertTitle>
+          <AlertDescription>Zkontroluj připojení a zkus to znovu.</AlertDescription>
+        </Alert>
+      ) : null}
+      {hasMore ? (
         <Button
           variant="outline"
-          className="h-11"
-          // not `disabled`: that would take the focus from it
+          className="h-11 aria-disabled:opacity-50"
+          // not `disabled`, and it stays under the error: the focus would be lost with it
           aria-disabled={isLoading}
           onClick={isLoading ? undefined : onShow}
         >

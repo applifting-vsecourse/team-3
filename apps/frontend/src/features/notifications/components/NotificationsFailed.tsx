@@ -1,21 +1,10 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 
-export function NotificationsFailed({
-  title,
-  onRetry,
-  className,
-}: {
-  title: string
-  onRetry: () => void
-  className?: string
-}) {
+export function NotificationsFailed({ onRetry }: { onRetry: () => void }) {
   return (
-    <Alert
-      variant="destructive"
-      className={className}
-    >
-      <AlertTitle>{title}</AlertTitle>
+    <Alert variant="destructive">
+      <AlertTitle>Upozornění se nepodařilo načíst</AlertTitle>
       <AlertDescription className="flex items-center justify-between gap-3">
         Zkontroluj připojení a zkus to znovu.
         <Button

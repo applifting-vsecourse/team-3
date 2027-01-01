@@ -41,12 +41,7 @@ export function NotificationList({
   }, [firstShownId])
 
   if (query.error && !query.data) {
-    return (
-      <NotificationsFailed
-        title="Upozornění se nepodařilo načíst"
-        onRetry={() => void query.refetch()}
-      />
-    )
+    return <NotificationsFailed onRetry={() => void query.refetch()} />
   }
   if (!query.data) {
     return (
@@ -71,7 +66,13 @@ export function NotificationList({
 
   const showOlder = async () => {
     const { data, isError } = await query.fetchNextPage()
-    if (!isError) setFirstShownId(data?.pages.at(-1)?.items.at(0)?.id)
+    if (isError || !data) return
+    const added = data.pages.at(-1)
+    const firstAdded = added?.items.at(0)
+    if (firstAdded) setFirstShownId(firstAdded.id)
+    else listRef.current?.focus()
+    // something came meanwhile: a row it joined has moved up, out of the page just loaded
+    if (added?.unreadCount !== data.pages[0]?.unreadCount) void query.refetch()
   }
   const now = new Date()
   const common = { headingLevel, now, onNavigate }
@@ -79,7 +80,8 @@ export function NotificationList({
   return (
     <div
       ref={listRef}
-      className="flex flex-col"
+      tabIndex={-1}
+      className="flex flex-col outline-none"
     >
       {waiting.length > 0 ? (
         <NotificationSection
