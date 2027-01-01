@@ -1,4 +1,4 @@
-import { useRef, useState } from "react"
+import { useRef, useState, type RefObject } from "react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -20,6 +20,7 @@ type ConfirmLeaveDialogProps = {
    * Offers „Uložit a odejít“ too. Resolves to whether it saved: when not, the user stays with the
    * form, which says why.
    */
+  returnFocusRef?: RefObject<HTMLElement | null>
   onSave?: () => Promise<boolean>
 }
 
@@ -30,7 +31,12 @@ type ConfirmLeaveDialogProps = {
  * buttons in three colours were too much. Without saving, leaving is the destructive button
  * (DESIGN.md › Colour), as in „Zrušit akci?“.
  */
-export function ConfirmLeaveDialog({ guard, description, onSave }: ConfirmLeaveDialogProps) {
+export function ConfirmLeaveDialog({
+  guard,
+  description,
+  onSave,
+  returnFocusRef,
+}: ConfirmLeaveDialogProps) {
   const [isSaving, setIsSaving] = useState(false)
   const didRefuse = useRef(false)
   const saveAndLeave = async (save: () => Promise<boolean>) => {
@@ -53,13 +59,21 @@ export function ConfirmLeaveDialog({ guard, description, onSave }: ConfirmLeaveD
         if (!isOpen && !isSaving) guard.stay()
       }}
     >
-      {/* the cross stands in for „Zůstat“: 44 px to tap around its unmoved 16 px icon */}
       <DialogContent
-        className="[&_[data-slot=dialog-close]]:after:absolute [&_[data-slot=dialog-close]]:after:-inset-3.5"
+        shape="question"
+        showCloseButton={Boolean(onSave)}
         onCloseAutoFocus={(event) => {
           // after a refused save on the field to correct; otherwise the focus would be nowhere
-          if (didRefuse.current && focusInvalidField()) event.preventDefault()
+          const wasRefused = didRefuse.current
           didRefuse.current = false
+          if (wasRefused && focusInvalidField()) {
+            event.preventDefault()
+            return
+          }
+          const field = returnFocusRef?.current
+          if (!field?.isConnected) return
+          event.preventDefault()
+          field.focus()
         }}
       >
         <DialogHeader>

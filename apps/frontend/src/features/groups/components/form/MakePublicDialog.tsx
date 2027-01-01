@@ -40,7 +40,7 @@ export function MakePublicDialog({
         if (!isNowOpen) onCancel()
       }}
     >
-      <DialogContent>
+      <DialogContent shape="question">
         <DialogHeader>
           <DialogTitle>Schválit čekající žádosti?</DialogTitle>
           <DialogDescription>

@@ -94,7 +94,7 @@ async function choosePick(name: RegExp) {
 
 beforeEach(() => {
   stubMatchMedia(false)
-  // the phone's „Rychlé filtry“ is vaul's bottom panel, which captures the pointer; jsdom can't
+  // a phone window's handle captures the pointer; jsdom can't
   Object.defineProperty(Element.prototype, "setPointerCapture", {
     value: () => undefined,
     configurable: true,
@@ -276,9 +276,8 @@ describe("/akce: old ?obsazenost= links", () => {
 // A quick pick lights up its chip („Chybí lidé“): without a filter of one's own there was no way
 // out but „Všechny akce“. „Zrušit rychlý výběr“ goes there, the locality stays — and nothing the
 // pick turned on by itself does: the pick adds okolí +10 km (review #326, #328).
-// The pick is chosen in the desktop menu: in jsdom vaul keeps the phone's closed bottom panel
-// mounted (its close animation never ends), which hides the page behind it. A phone starts from
-// the URL the pick writes; the panel itself is QuickPickFilter.test's.
+// The pick is chosen in the desktop menu, a phone starts from the URL the pick writes; the phone's
+// panel itself is QuickPickFilter.test's.
 describe("/akce: „Zrušit rychlý výběr“", () => {
   it("a pick writes ?vyber= and its filters, its okolí stays out (#328)", async () => {
     stubMatchMedia(true)
