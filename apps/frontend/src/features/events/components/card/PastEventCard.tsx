@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
+import { Lock } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { ActivityLine } from "@/components/ActivityLine/ActivityLine"
@@ -11,6 +12,7 @@ import type { NextEvent, PublicEvent } from "@/features/events/api/eventSchemas"
 import { formatEventDay, isEventOver, placeName } from "@/features/events/lib/formatEvent"
 
 import { EventPhoto } from "./EventPhoto"
+import { EventProperties } from "./EventProperties"
 import { NextEventLine } from "./NextEventLine"
 import { SaveEventToggle, type SaveEventToggleProps } from "./SaveEventToggle"
 
@@ -52,6 +54,8 @@ type PastEventCardProps = {
   isLinked?: boolean
   /** „Příště“ (#548): the next date after an event the user went to (Moje › Proběhlé). */
   nextEvent?: NextEvent | null
+  /** „Jen pro členy“ under the day (QA-13), on the group's page. */
+  isMembersOnly?: boolean
   /** The bookmark, from `CardSave` (#80): a saved one can be taken back, nothing else saved. */
   save?: SaveEventToggleProps | null
   now?: Date
@@ -60,8 +64,8 @@ type PastEventCardProps = {
 const NO_BREAK_SPACE = " "
 
 /**
- * A past event in Moje › Proběhlé (#367), on a public profile (#179) and under /akce › Proběhlé
- * (#61): the row card with the photo desaturated and the date tile neutral; instead of the bar,
+ * A past event in Moje › Proběhlé, on a public profile, on a group's page and under
+ * /akce › Proběhlé: the row card with the photo desaturated and the date tile neutral; instead of the bar,
  * how many came and the rating.
  */
 export function PastEventCard({
@@ -72,6 +76,7 @@ export function PastEventCard({
   titleAs: Title = "h3",
   isLinked = true,
   nextEvent,
+  isMembersOnly = false,
   save,
   now = new Date(),
 }: PastEventCardProps) {
@@ -141,6 +146,9 @@ export function PastEventCard({
           <time dateTime={event.startsAt.toISOString()}>{formatEventDay(event.startsAt)}</time>
           {` · ${where}`}
         </p>
+        {isMembersOnly ? (
+          <EventProperties properties={[{ label: "Jen pro členy", icon: Lock }]} />
+        ) : null}
         {/* wraps as whole parts: „Ohodnotit“ beside „Sešli se 4 lidé“ on a phone moves to the
             next line instead of breaking the count in two or cutting it off (#370) */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">

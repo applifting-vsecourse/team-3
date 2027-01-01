@@ -22,7 +22,7 @@ export function WithdrawRequestButton({
   isPending,
   onConfirm,
 }: {
-  /** Paused (#606): a withdrawn request can't be sent again for now. */
+  /** Paused: a withdrawn request can't be sent again for now. */
   isRecruitingPaused: boolean
   isPending: boolean
   onConfirm: () => void
