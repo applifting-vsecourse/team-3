@@ -1,8 +1,9 @@
 import { type ReactNode } from "react"
 
+import { EmptyState } from "@/components/EmptyState/EmptyState"
+
 import { useOrganizingEvents } from "@/features/events/hooks/useMyEvents"
 
-import { MyEventsEmpty } from "./MyEventsEmpty"
 import { MyEventsError } from "./MyEventsError"
 import { MyEventsLoading } from "./MyEventsLoading"
 import { OrganizingSection } from "./OrganizingSection"
@@ -32,9 +33,9 @@ export function OrganizingEvents({
         <MyEventsLoading />
       ) : events.length === 0 ? (
         // Hlas aplikace; „Založit akci“ is right there, in the band or floating
-        <MyEventsEmpty>
-          <p>Zatím nepořádáš žádnou akci. Stačí název, místo a čas – parta se sejde.</p>
-        </MyEventsEmpty>
+        <EmptyState title="Zatím nepořádáš žádnou akci">
+          Stačí název, místo a čas – parta se sejde.
+        </EmptyState>
       ) : (
         <>
           <OrganizingSection

@@ -71,7 +71,7 @@ describe("ChipTabs (#304)", () => {
     renderChips()
     const active = screen.getByRole("tab", { name: "Přihlášen · 4" })
 
-    expect(selectedOnly).toContain("bg-foreground")
+    expect(selectedOnly).toContain("bg-hero")
     expect(classesOf(active)).toEqual(
       expect.arrayContaining(selectedOnly.map((c) => `data-[state=active]:${c}`)),
     )

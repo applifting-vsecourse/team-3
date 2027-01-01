@@ -119,7 +119,7 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
     const onTabChange = vi.fn()
     await show(lists(), "zadosti", onTabChange)
 
-    expect(await screen.findByText("Žádné žádosti o přátelství.")).toBeInTheDocument()
+    expect(await screen.findByText("Žádné žádosti o přátelství")).toBeInTheDocument()
     await userEvent.click(screen.getByRole("tab", { name: "Přátelé · 2" }))
     expect(onTabChange).toHaveBeenCalledWith("pratele")
   })
@@ -150,9 +150,8 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
       </>,
     )
 
-    expect(
-      await screen.findByText("Zatím tu nikoho nemáš. Najdi parťáky z okolí, nebo pozvi kamaráda."),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Zatím tu nikoho nemáš")).toBeInTheDocument()
+    expect(screen.getByText("Najdi parťáky z okolí, nebo pozvi kamaráda.")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Najdi parťáka" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Poslat pozvánku" })).toBeInTheDocument()
     expect(
@@ -233,7 +232,7 @@ describe("/profil/pratele (Figma B-09, #307)", () => {
     api.get.mockReturnValue(asJson(lists()))
     await userEvent.click(within(incoming).getByRole("button", { name: /^Přijmout/ }))
 
-    expect(await screen.findByText("Žádné žádosti o přátelství.")).toBeInTheDocument()
+    expect(await screen.findByText("Žádné žádosti o přátelství")).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole("tabpanel")).toHaveFocus())
   })
 

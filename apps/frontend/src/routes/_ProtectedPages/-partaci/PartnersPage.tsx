@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
+import { chip, chipDefault, chipOn } from "@/components/FilterChip/FilterChip"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { Seo } from "@/components/Seo"
@@ -43,7 +44,7 @@ export function PartnersPage({
   /** At today's limit on Free: the HobbyHub Plus dialog's trigger, from the route (PO 7. 12.). */
   plusUpsell?: ReactNode
   /** „Přidat“ over that limit opens the same dialog. */
-  onPlusOffer?: (opener: HTMLElement) => void
+  onPlusOffer?: (opener: HTMLElement | null) => void
 }) {
   const [matches, setMatches] = useState<Partner[]>([])
   const radiusLabelId = useId()
@@ -83,7 +84,7 @@ export function PartnersPage({
                 value={String(option)}
                 variant="outline"
                 // the okolí chips of /akce, dark when picked
-                className="h-9 rounded-full px-4 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background"
+                className={cn(chip, chipDefault, chipOn)}
               >
                 +{option} km
               </ToggleGroupItem>

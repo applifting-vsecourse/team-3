@@ -74,6 +74,13 @@ class PartnerSuggestionDto implements PartnerSuggestion {
   })
   nickname!: string;
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The profile photo at GET /api/images/{photoKey}, as on the public profile; null when there is none or it is not shown to everyone (photoVisibility)',
+  })
+  photoKey!: string | null;
+  @ApiProperty({
     enum: PARTNER_DISTANCE_BANDS_KM,
     description:
       'The band the distance between the two home localities (their centres) falls in, rounded up: do 2 km, asi 5 / 10 / 25 km, do 50 km. Never coordinates or the locality itself.',

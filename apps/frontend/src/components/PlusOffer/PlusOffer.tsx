@@ -27,7 +27,7 @@ export function PlusOffer({
     <section
       aria-labelledby={titleId}
       data-slot="plus-offer"
-      className={cn("flex gap-3 rounded-2xl on-hero bg-hero p-4 text-on-hero md:p-5", className)}
+      className={cn("flex gap-3 rounded-2xl on-hero bg-hero p-4 text-on-hero", className)}
     >
       <Icon
         aria-hidden
@@ -41,7 +41,13 @@ export function PlusOffer({
           {title}
         </h2>
         <p className="text-sm text-on-hero-muted">{children}</p>
-        {actions ? <div className="flex flex-wrap items-center gap-2 pt-3">{actions}</div> : null}
+        {actions ? (
+          // Plus just bought leaves only a hidden note that holds the focus: out of the flow the
+          // row takes no room, while `hidden` would drop the focus
+          <div className="flex flex-wrap items-center gap-2 pt-3 empty:hidden has-[>.sr-only:only-child]:absolute">
+            {actions}
+          </div>
+        ) : null}
       </div>
     </section>
   )
