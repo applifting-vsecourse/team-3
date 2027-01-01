@@ -14,6 +14,7 @@ import {
   presentationReports,
   presentationSavedEvents,
   presentationWaitlist,
+  PROMOTED_EVENT,
   type SeedReport,
 } from './presentation-data';
 import {
@@ -81,6 +82,16 @@ describe('data for the final presentation', () => {
         now.getTime() + 24 * HOUR_MS,
       );
     }
+  });
+
+  it('promotes an event Jakub sees at home: of his interests, with a place, and he is not going', () => {
+    const event = demoEvents.find((e) => e.key === PROMOTED_EVENT)!;
+    const jakub = demoUsers.find((u) => u.key === 'uzivatel')!;
+
+    expect(event.organizerKey).toBe(PLUS_ACCOUNT);
+    expect(jakub.interestSlugs).toContain(event.activitySlug);
+    expect(event.participations.map((p) => p.userKey)).not.toContain(jakub.key);
+    expect(event.participations.length).toBeLessThan(event.maxParticipants);
   });
 
   it('has an event of the account on Free that misses people a few days before it starts', () => {

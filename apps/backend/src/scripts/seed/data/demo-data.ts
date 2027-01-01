@@ -2443,7 +2443,7 @@ export const demoEvents: DemoEvent[] = [
   {
     key: 'e29',
     scenario: 'volno',
-    title: 'Nedělní deskovky v Holešovicích',
+    title: 'Pohodové deskovky v Holešovicích',
     description:
       'Lehčí a středně těžké hry, přijď klidně bez zkušeností. Hry máme.',
     activitySlug: 'deskove-hry',

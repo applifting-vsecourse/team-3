@@ -184,7 +184,7 @@ export function buildContentRows(refs: ContentRefs): ContentRows {
       status: event.status,
       cancelReason: event.cancelReason,
       cancelledAt: event.cancelledAt,
-      createdAt: hoursBefore(now, (1 + (stableHash(event.key) % 10)) * 24),
+      createdAt: hoursBefore(now, (1 + (stableHash(event.key) % 42)) * 24),
     });
     rows.participations.push(
       ...event.participations.map((participation) => ({

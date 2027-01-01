@@ -335,6 +335,9 @@ export type SeedBoost = {
   from: 'seed' | 'start';
 };
 
+/** Petřina promovaná akce: Jakub ji má v zájmech a nejde na ni, takže ji vidí doma. */
+export const PROMOTED_EVENT = 'e29';
+
 /** Všechno patří Petře. Promování z Plus jí zůstává, jde použít v ukázce. */
 export const presentationBoosts: SeedBoost[] = [
   {
@@ -346,7 +349,7 @@ export const presentationBoosts: SeedBoost[] = [
   },
   {
     kind: 'promotion',
-    eventKey: PETRA_MISSING_EVENT,
+    eventKey: PROMOTED_EVENT,
     source: 'purchased',
     hoursBefore: 2,
     from: 'seed',
