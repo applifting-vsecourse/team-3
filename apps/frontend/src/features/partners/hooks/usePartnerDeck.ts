@@ -63,15 +63,15 @@ export function usePartnerDeck(
 
   // A refresh (e.g. at midnight) can remove the offer without a dialog close event.
   // Forget its opener so reaching the limit again never opens it by itself.
-  const offersPlus = canOfferPlus && Boolean(current) && !canRequest
+  const isOfferAvailable = canOfferPlus && Boolean(current) && !canRequest
   useEffect(() => {
-    if (!offersPlus) return
+    if (!isOfferAvailable) return
     return () => {
       if (!openedOffer.current) return
       openedOffer.current = false
       onPlusOffer?.(null)
     }
-  }, [offersPlus, onPlusOffer])
+  }, [isOfferAvailable, onPlusOffer])
 
   // the deck ran out under the user's hands: focus goes to what the page says now
   const isOut = query.isSuccess && !current && !query.hasNextPage
