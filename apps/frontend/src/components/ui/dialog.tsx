@@ -92,7 +92,7 @@ type DialogShape = "panel" | "question" | "required" | "free"
 const FROM_BOTTOM =
   "max-md:inset-x-0 max-md:rounded-t-2xl max-md:border-x-0 max-md:border-b-0 max-md:data-[state=closed]:slide-out-to-bottom-8 max-md:data-[state=open]:slide-in-from-bottom-8"
 const IN_THE_MIDDLE =
-  "md:top-[50%] md:left-[50%] md:max-h-[calc(100dvh-2rem)] md:max-w-lg md:translate-x-[-50%] md:translate-y-[-50%] md:rounded-2xl md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95"
+  "md:top-[50%] md:left-[50%] md:max-h-[calc(100dvh-2rem)] md:max-w-[440px] md:translate-x-[-50%] md:translate-y-[-50%] md:rounded-2xl md:data-[state=closed]:zoom-out-95 md:data-[state=open]:zoom-in-95"
 
 const SHAPE_CLASS: Record<DialogShape, string> = {
   panel: cn(
@@ -262,7 +262,7 @@ function DialogFooter({
       data-toast-clear
       className={cn(
         // the main button stays in view while longer content scrolls under it
-        "sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 bg-background pt-2 pb-6 md:group-data-[shape=panel]/dialog:justify-start md:group-data-[shape=panel]/dialog:pb-10 max-md:[&>*]:min-h-11 max-md:[&>*]:flex-[1_1_calc(50%-0.25rem)]",
+        "sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 bg-background pt-2 pb-6 md:group-data-[shape=panel]/dialog:justify-start md:group-data-[shape=panel]/dialog:pb-10 [&>*]:min-h-11 max-md:[&>*]:flex-[1_1_calc(50%-0.25rem)]",
         className,
       )}
       {...props}
