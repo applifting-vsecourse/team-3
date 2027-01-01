@@ -53,7 +53,6 @@ export function OnboardingWizard({
           shape="free"
           ref={dialogContent}
           showCloseButton={false}
-          overlayClassName="hh-wizard-overlay"
           onOpenAutoFocus={(event) => {
             event.preventDefault()
             heading.current?.focus({ preventScroll: true })

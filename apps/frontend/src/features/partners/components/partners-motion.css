@@ -9,12 +9,6 @@
   transform-origin: 50% 110%;
 }
 
-/* behind the match dialog, as the onboarding's raised overlay */
-.hh-deck-overlay {
-  background: color-mix(in srgb, var(--foreground) 81%, transparent);
-  backdrop-filter: blur(5px);
-}
-
 .hh-deck-next {
   transform: translateY(12px) scale(0.95);
 }
