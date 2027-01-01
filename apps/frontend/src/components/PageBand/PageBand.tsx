@@ -53,9 +53,8 @@ type PageBandProps = {
   /** Right after the title, outside the H1: a small control about it (a group's type). */
   titleAside?: ReactNode
   /**
-   * The page's one main action, beside the title on desktop (Založit akci, Založit skupinu); a
-   * page whose phone layout has no room for a floating button keeps it in the band there too
-   * (/akce, #420).
+   * The page's one main action, beside the title on desktop (Založit akci, Založit skupinu). On
+   * a phone it floats over the page instead, rendered outside the band (`CreateButton`).
    */
   action?: ReactNode
   /** Tabs on the band's bottom edge (BandTabs), or what follows the title (the „Koná se“ stamp). */
@@ -166,9 +165,7 @@ export function PageBand({
             heading
           )}
         </div>
-        {/* beside the title; on a phone most pages float their button above the bottom
-              navigation instead and pass none here, /akce keeps it in the band (DESIGN.md ›
-              Založit akci) */}
+        {/* beside the title; a button that floats on a phone hides itself here (`CreateButton`) */}
         {action ? (
           <div
             ref={actionRef}
@@ -216,9 +213,7 @@ export function PageBand({
         // a plain band on a phone is the page itself: its back link and focus ring are the
         // page's, not the band's cream on cream (#370)
         isPlainOnMobile ? "md:on-hero" : "on-hero",
-        // isolate: the landing page's motif sits behind the content (-z-10), not behind the band.
-        // Only there: an isolated band would shut in the action that floats on a phone (Moje,
-        // Skupiny), and the cards scrolling past would cover it (review #368)
+        // the landing page's motif sits behind the content (-z-10), not behind the band
         isHero && "isolate",
         isPlainOnMobile && "max-md:border-b-0",
       )}
@@ -229,8 +224,8 @@ export function PageBand({
       {/* the landing page keeps it until its big motif shows (lg), the detail until md (review #263) */}
       {isDetail || isHero ? <CornerMotif isUntilLg={isHero} /> : null}
       {/* a section's band on a phone too (#298), above its tabs: the mark and the title are short */}
-      {/* every section's action floats on a phone or stays on desktop (N19: /akce's too), so
-          the corner's lime ring never sits behind a lime button (review #421) */}
+      {/* no action in a section's band on a phone, so the corner's lime ring never sits behind a
+          lime button */}
       {(isSection && hasCornerMotif) || hasSubTabs ? <SectionCornerMotif /> : null}
       <div
         className={cn(

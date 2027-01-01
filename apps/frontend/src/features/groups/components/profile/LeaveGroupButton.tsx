@@ -39,7 +39,7 @@ export function LeaveGroupButton({
           variant="ghost"
           // DESIGN › Accessibility: a 40 px target on a phone
           // desktop: alone in the right column, its icon in line with the text above it
-          className="h-11 px-3 max-[409px]:w-11 md:-ml-3 md:self-start"
+          className="h-11 px-3 text-destructive hover:text-destructive max-[409px]:w-11 md:-ml-3 md:self-start"
           aria-label="Odejít ze skupiny"
           disabled={isPending}
         >

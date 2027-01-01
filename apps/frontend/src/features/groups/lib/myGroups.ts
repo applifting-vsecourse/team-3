@@ -72,21 +72,11 @@ export function runningFacts(group: MyGroup): string | undefined {
 const membershipRequestsWaiting = (count: number): string =>
   `${requestCountLabel(count)} o členství ${waitVerb(count)}`
 
-/**
- * The strip above Spravuju (Figma C-05), as above Pořádám: „1 žádost o členství čeká na
- * schválení“ and the groups they wait in, „Volejbal Praha 7 – po práci (1)“. Null with none.
- */
-export function membershipRequestsSummary(
-  groups: MyGroup[],
-): { title: string; groups: string } | null {
-  const waiting = groups.filter((group) => waitingRequests(group) > 0)
-  const total = waiting.reduce((sum, group) => sum + waitingRequests(group), 0)
-  if (total === 0) return null
-  return {
-    title: `${membershipRequestsWaiting(total)} na schválení`,
-    groups: waiting.map((group) => `${group.name} (${waitingRequests(group)})`).join(", "),
-  }
-}
+/** The groups of mine with requests to decide, for „Vyžaduje pozornost“ in both parts of Moje. */
+export const groupsWithRequests = (groups: MyGroup[]): { group: MyGroup; reason: string }[] =>
+  groups
+    .filter((group) => waitingRequests(group) > 0)
+    .map((group) => ({ group, reason: membershipRequestsWaiting(waitingRequests(group)) }))
 
 /** „1 tvoje žádost“, „2 tvoje žádosti“, „5 tvých žádostí“ */
 const ownRequestsLabel = (count: number): string => {

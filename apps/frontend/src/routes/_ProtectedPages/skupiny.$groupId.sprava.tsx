@@ -82,11 +82,13 @@ function ManageGroupPage() {
     params: { groupId },
     fallbackLabel: "Stránka skupiny",
   } as const
-  // the band's one action (N39): a lime button on desktop, its pencil alone on a phone
+  // the band's one action (N39): an outline button on desktop, its pencil alone on a phone
   const edit = (
     <BandButton
       asChild
-      className="max-md:size-11 max-md:px-0"
+      variant="outline"
+      // a fill, so the motif's lime ring doesn't run through the label
+      className="bg-hero max-md:size-11 max-md:px-0"
     >
       <Link
         to="/skupiny/$groupId/upravit"

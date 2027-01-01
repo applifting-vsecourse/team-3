@@ -12,7 +12,9 @@ const buttonVariants = cva(
         // dark green on light surfaces, lime on the dark band (the on-hero utility switches the
         // tokens; PO 26. 11.: no bright lime buttons on white, DESIGN.md › Colour)
         default:
-          "border border-button-primary-edge bg-button-primary text-button-primary-foreground hover:bg-button-primary-hover",
+          // the focus ring stands 2 px off the fill: right on it, the band's cream ring runs into
+          // the lime (1.1:1) and the page's green one into the dark green
+          "border border-button-primary-edge bg-button-primary text-button-primary-foreground hover:bg-button-primary-hover focus-visible:border-button-primary-edge focus-visible:ring-0 focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid",
         // Text on the fill is its -foreground token; /90 hover would drop
         // white text to 4.28:1, so hover mixes in foreground instead (global.css).
         destructive:

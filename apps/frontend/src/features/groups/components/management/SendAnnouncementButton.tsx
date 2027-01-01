@@ -165,7 +165,7 @@ export function SendAnnouncementButton({
             className="flex flex-col gap-4"
           >
             {/* Figma D-08: on a phone too the title is left-aligned and the buttons sit side by side */}
-            <DialogHeader className="text-left">
+            <DialogHeader>
               <DialogTitle>Napsat členům</DialogTitle>
               <DialogDescription>{announcementRecipientsLabel(memberCount)}</DialogDescription>
             </DialogHeader>

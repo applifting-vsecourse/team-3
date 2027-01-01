@@ -652,7 +652,7 @@ describe("LandingView", () => {
 
       // a light chip: the default the API fell back to, not a pick
       const chip = await screen.findByRole("button", { name: "Lokalita: Praha 3" })
-      expect(chip).not.toHaveClass("bg-foreground")
+      expect(chip).not.toHaveClass("bg-hero")
       expect(screen.queryByRole("button", { name: /neznama/i })).toBeNull()
     })
 

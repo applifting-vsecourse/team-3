@@ -26,6 +26,8 @@ type PersonRowProps = {
   quote?: string | null
   /** Buttons under the text, e.g. Zamítnout / Schválit (Figma: Person row, Request). */
   actions?: ReactNode
+  /** One small control at the row's right edge (Odebrat, „⋯“), level with the person. */
+  endAction?: ReactNode
   className?: string
 }
 
@@ -41,6 +43,7 @@ export function PersonRow({
   description,
   quote,
   actions,
+  endAction,
   className,
 }: PersonRowProps) {
   const hasMore = Boolean(actions) || Boolean(quote)
@@ -58,7 +61,7 @@ export function PersonRow({
         name={name}
         photoKey={photoKey}
       />
-      <div className={cn("flex min-w-0 flex-col", hasMore && "gap-1")}>
+      <div className={cn("flex min-w-0 flex-col", hasMore && "gap-1", endAction && "flex-1")}>
         {userId ? (
           // one link per person (QA-08): the avatar leads to the profile too (#289), for a
           // mouse or a finger, through the name link's ::before laid over it — no second,
@@ -81,7 +84,15 @@ export function PersonRow({
           <span className="truncate text-sm text-muted-foreground">{fullName}</span>
         ) : null}
         {description ? (
-          <span className="truncate text-sm text-muted-foreground">{description}</span>
+          <span
+            className={cn(
+              "text-sm text-muted-foreground",
+              // the control takes part of the width: the line wraps rather than loses its end
+              endAction ? "break-words" : "truncate",
+            )}
+          >
+            {description}
+          </span>
         ) : null}
         {quote ? (
           // their own words: kept as written, line breaks too, and never cut off
@@ -89,6 +100,7 @@ export function PersonRow({
         ) : null}
         {actions ? <div className="flex flex-wrap gap-2 pt-1">{actions}</div> : null}
       </div>
+      {endAction ? <div className="shrink-0">{endAction}</div> : null}
     </div>
   )
 }

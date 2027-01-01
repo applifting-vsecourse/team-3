@@ -1,10 +1,9 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router"
-import { Plus } from "lucide-react"
+import { createFileRoute, redirect } from "@tanstack/react-router"
 
 import { AppHeader } from "@/app/AppHeader"
+import { CreateButton } from "@/components/CreateButton/CreateButton"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { Seo } from "@/components/Seo"
-import { Button } from "@/components/ui/button"
 import { localityDefault, useLocality } from "@/hooks/useLocality"
 import { ALL_LOCALITIES_SLUG } from "@/lib/catalog/localityOptions"
 import { PAGE } from "@/lib/pageLayout"
@@ -21,6 +20,8 @@ import {
   type GroupsSearch,
 } from "@/features/groups/lib/groupsSearch"
 import { nearestGroups } from "@/features/groups/lib/nearestGroups"
+
+const CREATE_GROUP = { label: "Založit skupinu", to: "/skupiny/nova" } as const
 
 export const Route = createFileRoute("/skupiny/")({
   component: GroupsPage,
@@ -116,29 +117,20 @@ function GroupsPage() {
     </>
   )
 
-  // Any signed-in user founds a group; visitors don't get the button (A-07).
-  const createGroup = user ? (
-    <Button
-      asChild
-      // the page's primary, beside the title like „Založit akci“ in Moje (A-07d)
-      size="lg"
-      // mobile: floats above the bottom navigation (Figma A-07)
-      data-toast-clear
-      className="fixed right-4 bottom-20 z-30 h-11 shadow-md md:static md:shadow-none"
-    >
-      <Link to="/skupiny/nova">
-        <Plus />
-        Založit skupinu
-      </Link>
-    </Button>
-  ) : null
-
   const band = (
     <PageBand
       variant="section"
       title="Skupiny"
       description="Party, které se scházejí pravidelně. Přidej se, nebo založ vlastní."
-      action={createGroup}
+      // any signed-in user founds a group; visitors don't get the button (A-07)
+      action={
+        user ? (
+          <CreateButton
+            {...CREATE_GROUP}
+            placement="band"
+          />
+        ) : undefined
+      }
     />
   )
 
@@ -153,6 +145,12 @@ function GroupsPage() {
       <main className="flex flex-1 flex-col">
         {band}
         <div className={content}>{allGroups}</div>
+        {user ? (
+          <CreateButton
+            {...CREATE_GROUP}
+            placement="floating"
+          />
+        ) : null}
       </main>
     </>
   )

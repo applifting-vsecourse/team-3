@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 import { Button } from "@/components/ui/button"
 
 import { EventCard } from "@/features/events/components/card/EventCard"
@@ -8,7 +9,6 @@ import { useAttendingEvents, useGroupsEvents } from "@/features/events/hooks/use
 import { waitlistNote } from "@/features/events/lib/myEvents"
 
 import { AttendingSection } from "./AttendingSection"
-import { MyEventsEmpty } from "./MyEventsEmpty"
 import { MyEventsError } from "./MyEventsError"
 import { MyEventsLoading } from "./MyEventsLoading"
 import { MyEventsSection } from "./MyEventsSection"
@@ -36,23 +36,28 @@ export function AttendingEvents({ viewerId }: { viewerId: string }) {
       {/* nothing to go to, even when cancelled events are left below (#183) */}
       {pending.length + approved.length + waitlisted.length === 0 ? (
         // Hlas aplikace: where people are missing is where to go next
-        <MyEventsEmpty>
-          <p>Zatím nejdeš na žádnou akci. Mrkni, komu v okolí chybí lidé.</p>
-          <Button
-            asChild
-            variant="outline"
-          >
-            <Link
-              to={ROUTES.events}
-              // where people are missing, in one's locality; the chip names it „Chybí lidé“ though
-              // the filter no longer offers it (#305). One goes nowhere yet, so no pick is needed
-              // to leave out one's events (QA-03)
-              search={{ obsazenost: "chybi" }}
+        <EmptyState
+          title="Zatím nejdeš na žádnou akci"
+          action={
+            <Button
+              asChild
+              variant="outline"
+              className="min-h-11"
             >
-              Projít akce
-            </Link>
-          </Button>
-        </MyEventsEmpty>
+              <Link
+                to={ROUTES.events}
+                // where people are missing, in one's locality; the chip names it „Chybí lidé“ though
+                // the filter no longer offers it. One goes nowhere yet, so no pick is needed to
+                // leave out one's events
+                search={{ obsazenost: "chybi" }}
+              >
+                Projít akce
+              </Link>
+            </Button>
+          }
+        >
+          Mrkni, komu v okolí chybí lidé.
+        </EmptyState>
       ) : null}
       {pending.length > 0 ? (
         <AttendingSection

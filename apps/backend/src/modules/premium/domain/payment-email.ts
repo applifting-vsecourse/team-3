@@ -60,7 +60,7 @@ export function composePaymentEmail(input: PaymentEmailInput): {
       paragraphs: [
         `Díky, máme zaplaceno: ${name} za ${price}.${plusUntil ? ` Plus máš do ${plusUntil}.` : ''}`,
         nextStepOf(input.product),
-        'Platba byla jen simulovaná, nic se nezaplatilo. Údaje z karty neukládáme.',
+        'Testovací platba, peníze se nestrhly. Údaje z karty neukládáme.',
       ],
       details: [
         { label: 'Co', value: name },

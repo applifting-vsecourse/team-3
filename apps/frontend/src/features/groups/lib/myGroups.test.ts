@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest"
 
 import type { MyGroup } from "@/features/groups/api/groupSchemas"
 import {
+  groupsWithRequests,
   initialMyGroupsTab,
   memberLine,
-  membershipRequestsSummary,
   myGroupsSearchSchema,
   myGroupsSections,
   runningFacts,
@@ -80,20 +80,22 @@ describe("runningFacts", () => {
   })
 })
 
-describe("membershipRequestsSummary", () => {
-  it("sums the requests and names the groups they wait in (Figma C-05)", () => {
+describe("groupsWithRequests", () => {
+  it("each group with requests to decide and how many wait there", () => {
     const other = aGroup("Florbal", { role: "admin", status: "active" }, 2)
-    expect(membershipRequestsSummary([running(1), other, member])).toEqual({
-      title: "3 žádosti o členství čekají na schválení",
-      groups: "Volejbal Praha 7 – po práci (1), Florbal (2)",
-    })
-    expect(membershipRequestsSummary([running(1)])?.title).toBe(
-      "1 žádost o členství čeká na schválení",
-    )
+    expect(
+      groupsWithRequests([running(1), other, member]).map(({ group, reason }) => [
+        group.name,
+        reason,
+      ]),
+    ).toEqual([
+      ["Volejbal Praha 7 – po práci", "1 žádost o členství čeká"],
+      ["Florbal", "2 žádosti o členství čekají"],
+    ])
   })
 
-  it("is null with nothing to decide", () => {
-    expect(membershipRequestsSummary([running(0), member])).toBeNull()
+  it("is empty with nothing to decide", () => {
+    expect(groupsWithRequests([running(0), member])).toEqual([])
   })
 })
 

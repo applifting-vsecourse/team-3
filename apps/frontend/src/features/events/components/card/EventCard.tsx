@@ -149,7 +149,7 @@ export function EventCard({
         // link, never over a sticky bar of the page (review #730: GroupProfile's „Přidat se“)
         "relative isolate rounded-2xl border border-card-border bg-card text-card-foreground transition-colors hover:border-foreground",
         "has-[a:focus-visible]:ring-[3px] has-[a:focus-visible]:ring-ring",
-        isHighlighted && "ring-2 ring-foreground",
+        isHighlighted && "ring-2 ring-hero",
         {
           row: "flex items-center gap-3 p-3",
           grid: "flex h-full flex-col overflow-hidden",
