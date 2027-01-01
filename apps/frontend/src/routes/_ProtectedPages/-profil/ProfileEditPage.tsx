@@ -75,6 +75,7 @@ export function ProfileEditPage({ viewerId, interestChoice, onSaved }: ProfileEd
               profile={query.data}
               onDirtyChange={setIsDirty}
               saveRef={saveRef}
+              backToProfile={<Link to={ROUTES.profile}>Zpět na profil</Link>}
               onSaved={onSaved}
               interestChoice={interestChoice}
             />

@@ -107,20 +107,46 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
     userEvent.click(within(dialog).getByRole("button", { name }))
   const isClosed = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
 
-  it("„Uložit změny“ stays in view once there is something to save, and rests again after", async () => {
+  it("keeps the saved confirmation and profile link until the next edit", async () => {
     await open()
-    const bar = () => screen.getByRole("button", { name: "Uložit změny" }).closest(".sticky")
+    const back = () => screen.getByRole("link", { name: "Zpět na profil" })
+    const save = () => screen.getByRole("button", { name: "Uložit změny" })
     const field = await screen.findByLabelText("Přezdívka")
-    expect(bar()).toBeNull()
+    expect(save().closest(".sticky")).toBeNull()
+    expect(screen.queryByRole("link", { name: "Zpět na profil" })).toBeNull()
 
     await userEvent.type(field, "X")
-    // a toast goes above it, never over the button
-    expect(bar()).toHaveAttribute("data-toast-clear")
+    const bar = save().closest(".sticky")
+    expect(bar).toHaveAttribute("data-toast-clear")
+    expect(bar).toContainElement(back())
+    expect(back()).toHaveAttribute("href", "/profil")
 
     api.patch.mockReturnValue(asJson({ ...profile, nickname: "Jana N.X" }))
+    await userEvent.click(save())
+    const confirmation = await screen.findByText("Změny jsou uložené")
+    expect(confirmation).toHaveAttribute("role", "status")
+    expect(bar).toContainElement(confirmation)
+    expect(bar).toContainElement(back())
+    expect(screen.queryByRole("button", { name: "Uložit změny" })).toBeNull()
+
+    await userEvent.type(field, "Y")
+    expect(screen.queryByText("Změny jsou uložené")).toBeNull()
+    expect(bar).toContainElement(save())
+    await userEvent.click(back())
+    expect(await screen.findByRole("dialog", { name: "Máš neuložené změny" })).toBeVisible()
+    expect(api.patch).toHaveBeenCalledTimes(1)
+  })
+
+  it("goes straight back to the profile from the saved bar without another save", async () => {
+    const { router } = await open()
+    await userEvent.type(await screen.findByLabelText("Přezdívka"), "X")
+    api.patch.mockReturnValue(asJson({ ...profile, nickname: "Jana N.X" }))
     await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
-    expect(await screen.findByText("Profil je uložený.")).toBeInTheDocument()
-    expect(bar()).toBeNull()
+    await screen.findByText("Změny jsou uložené")
+    await userEvent.click(screen.getByRole("link", { name: "Zpět na profil" }))
+    await waitFor(() => expect(router.state.location.pathname).toBe("/profil"))
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(api.patch).toHaveBeenCalledTimes(1)
   })
 
   it("leaving while „Uložit změny“ is still saving asks nothing and saves only once", async () => {
@@ -311,7 +337,7 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
 
         if (where === "on the form") {
           await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
-          expect(await screen.findByText("Profil je uložený.")).toBeInTheDocument()
+          expect(await screen.findByText("Změny jsou uložené")).toBeInTheDocument()
         } else {
           await userEvent.click(screen.getByRole("link", { name: "Můj profil" }))
           await click(await screen.findByRole("dialog"), "Uložit a odejít")
@@ -321,6 +347,21 @@ describe("/profil/upravit: unsaved changes (#761)", () => {
         expect(api.patch.mock.calls[0]).toMatchObject(["me/profile", { json: { nickname: "Ja" } }])
       },
     )
+
+    it("does not bring the saved confirmation back beside a newly rejected photo", async () => {
+      await open()
+      await userEvent.type(await screen.findByLabelText("Přezdívka"), "X")
+      api.patch.mockReturnValue(asJson({ ...profile, nickname: "Jana N.X" }))
+      await userEvent.click(screen.getByRole("button", { name: "Uložit změny" }))
+      await screen.findByText("Změny jsou uložené")
+
+      await userEvent.upload(screen.getByLabelText("Soubor profilové fotky"), photo)
+      act(() => finish(new File([], "portrait.png", { type: "image/png" })))
+
+      await screen.findByText("Soubor s fotkou je prázdný.")
+      expect(screen.queryByText("Změny jsou uložené")).toBeNull()
+      expect(api.patch).toHaveBeenCalledTimes(1)
+    })
 
     it("a photo refused in the end stays and says why", async () => {
       const router = await pickAndLeave()

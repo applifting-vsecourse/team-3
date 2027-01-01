@@ -93,6 +93,7 @@ export function useProfileSave({ form, onSave, onboarding, initialPhoto, photoKe
     errorMessage,
     photoError,
     isSaved,
+    clearSaved: () => setSaved(false),
     isSaving,
     save,
     skip,
