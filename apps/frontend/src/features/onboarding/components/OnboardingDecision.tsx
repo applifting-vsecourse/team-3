@@ -1,5 +1,5 @@
 import { useId, useRef, type CSSProperties } from "react"
-import { ArrowRight, Check, Heart, Loader2, Pencil } from "lucide-react"
+import { ArrowRight, Check, Loader2, Pencil } from "lucide-react"
 
 import { activityPhoto } from "@/assets/activity-photos"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -50,8 +50,8 @@ export function OnboardingDecision({
       }}
     >
       <DialogContent
+        shape="free"
         showCloseButton={false}
-        overlayClassName="hh-wizard-overlay hh-wizard-overlay-raised"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           title.current?.focus({ preventScroll: true })
@@ -204,80 +204,6 @@ export function OnboardingDecision({
               Nebo se podívej, kdo z okolí má stejné zájmy
             </Button>
           ) : null}
-        </div>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-export function OnboardingExit({
-  isSaving,
-  error,
-  onStay,
-  onLeave,
-  onRestoreFocus,
-}: {
-  isSaving: boolean
-  error?: string
-  onStay: () => void
-  onLeave: () => void
-  onRestoreFocus: () => void
-}) {
-  return (
-    <Dialog
-      open
-      onOpenChange={(isOpen) => {
-        if (!isOpen && !isSaving) onStay()
-      }}
-    >
-      <DialogContent
-        showCloseButton={false}
-        overlayClassName="hh-wizard-overlay hh-wizard-overlay-raised"
-        onEscapeKeyDown={(event) => {
-          if (isSaving) event.preventDefault()
-        }}
-        onPointerDownOutside={(event) => event.preventDefault()}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault()
-          onRestoreFocus()
-        }}
-        className="rounded-2xl border-card-border motion-reduce:animate-none"
-      >
-        <DialogTitle className="flex items-center gap-2">
-          <Heart
-            aria-hidden
-            className="size-5 text-secondary-foreground"
-          />
-          Odejít z průvodce?
-        </DialogTitle>
-        <DialogDescription>
-          Rozdělaný výběr se neuloží a průvodce se příště sám neotevře. Domovské místo i zájmy si
-          můžeš později nastavit v profilu.
-        </DialogDescription>
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Button
-            type="button"
-            className="min-h-11"
-            disabled={isSaving}
-            onClick={onStay}
-          >
-            Zůstat v průvodci
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            disabled={isSaving}
-            onClick={onLeave}
-          >
-            {isSaving ? <Loader2 className="animate-spin" /> : null}
-            Odejít bez uložení
-          </Button>
         </div>
       </DialogContent>
     </Dialog>

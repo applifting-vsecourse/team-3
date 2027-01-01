@@ -285,6 +285,15 @@
   }
 }
 
+/* a panel's title on desktop; any other window has type-card-heading */
+@utility type-window-title {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1.1;
+  letter-spacing: normal;
+}
+
 /* event card title: grid card (max 2 lines – line-clamp stays in the card) */
 @utility type-card-title {
   font-family: var(--font-heading);

@@ -111,7 +111,7 @@ export function TopEventDialog({
         </DialogTrigger>
       )}
       <DialogContent
-        className="border-card-border"
+        shape="panel"
         onCloseAutoFocus={(event) => {
           // A fast refresh replaces the entire dialog, including the kit's trigger ref.
           const trigger = document.getElementById(triggerId)
