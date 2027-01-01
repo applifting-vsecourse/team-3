@@ -54,6 +54,8 @@ export class PartnerRepository {
       select: {
         id: true,
         nickname: true,
+        photoImageKey: true,
+        photoVisibility: true,
         homeLocality: { select: { lat: true, lng: true } },
         interests: {
           select: {
