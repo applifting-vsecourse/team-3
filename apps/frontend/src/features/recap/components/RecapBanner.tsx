@@ -18,6 +18,8 @@ export function RecapBanner({ viewerId }: { viewerId: string }) {
   const periods = useQuery(recapPeriodsQueryOptions(viewerId))
   const latest = periods.data?.months[0]
   if (!latest) return null
+  const year = latest.slice(0, 4)
+  const showYear = latest.endsWith("-12") && periods.data?.years.includes(year)
   return (
     <section
       aria-labelledby={titleId}
@@ -46,9 +48,24 @@ export function RecapBanner({ viewerId }: { viewerId: string }) {
             to={ROUTES.recap}
             params={{ period: latest }}
           >
-            Otevřít
+            {showYear ? "Otevřít prosinec" : "Otevřít"}
           </Link>
         </Button>
+        {showYear && (
+          <Button
+            asChild
+            size="lg"
+            variant="outline"
+            className="h-11"
+          >
+            <Link
+              to={ROUTES.recap}
+              params={{ period: year }}
+            >
+              Rok {year} v kostce
+            </Link>
+          </Button>
+        )}
         <Button
           asChild
           size="lg"

@@ -98,10 +98,7 @@ function People({ viewerId }: { viewerId: string }) {
               interests={interests}
               isOnPage
             />
-            <PartnerFindButton
-              viewerId={viewerId}
-              variant="outline"
-            />
+            <PartnerFindButton viewerId={viewerId} />
           </>
         }
       />

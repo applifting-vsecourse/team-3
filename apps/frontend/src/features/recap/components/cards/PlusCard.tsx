@@ -13,7 +13,7 @@ import { peopleMetLine, plusCardLine, type RecapPlusLimits } from "@/features/re
 // on short screens the ring is too small for three lines: only the number is drawn there, the
 // words stay for a screen reader (and in the sentence under the title)
 const PLUS_RING_LABEL =
-  "text-[length:max(0.625rem,12cqmin)] leading-tight font-semibold [@container_(max-width:5rem)]:sr-only [@media(orientation:portrait)_and_(max-height:42rem)]:sr-only"
+  "text-[length:max(0.625rem,12cqmin)] leading-tight font-semibold [@container_(max-width:4rem)]:sr-only [@media(orientation:portrait)_and_(max-height:42rem)]:sr-only"
 
 /**
  * The offer before sharing, on Free only: what Plus adds. The circles hold the photos of what I did
@@ -72,20 +72,20 @@ export function PlusCard({
               />
             )
           }
-          ringClassName="border-8 border-hero bg-primary text-primary-foreground"
+          ringClassName="border-8 border-hero bg-primary text-primary-foreground md:border-4"
           // this card has the most under the picture: on a low phone the button, the price and
           // its note stay in sight
-          className="max-w-[clamp(7rem,calc(100dvh-30.5rem),22rem)] md:max-w-[clamp(7rem,calc(100dvh-36rem),14rem)] [@media(orientation:portrait)_and_(max-height:42rem)]:max-w-[20dvh]"
+          className="max-w-[clamp(7rem,calc(100dvh-30.5rem),22rem)] md:max-w-[clamp(8rem,calc(100dvh-33rem),15rem)] [@media(orientation:portrait)_and_(max-height:42rem)]:max-w-[20dvh]"
         />
       }
       kicker="Co navíc s Plus · 4 ze 4"
       title="Koho oslovíš příště?"
       line={[peopleMetLine(recap), plusCardLine(limits)].filter(Boolean).join(" ")}
       actions={
-        <div className="flex flex-col items-start gap-1">
+        <div className="flex flex-col items-start gap-2">
           {action}
           <Button
-            variant="ghost"
+            variant="outline"
             size="lg"
             className="min-h-11"
             onClick={onNext}

@@ -150,6 +150,23 @@ describe('personaOf', () => {
     expect(personaOf([together, together], none)).toBe('regular');
   });
 
+  it('hosting twice a year only stands out relative to attendance', () => {
+    const host = organizingOf([event(), event()]);
+    const visits = Array.from({ length: 30 }, () => event());
+    expect(personaOf(visits, host, 'year')).toBe('regular');
+    expect(personaOf(visits.slice(0, 4), host, 'year')).toBe('organizer');
+    expect(personaOf(visits.slice(0, 5), host, 'year')).toBe('regular');
+    expect(personaOf([], host, 'year')).toBe('organizer');
+  });
+
+  it('exploring a year takes six different activities', () => {
+    const visits = Array.from({ length: 6 }, (_, id) =>
+      event({ activity: activity(String(id)) }),
+    );
+    expect(personaOf(visits.slice(0, 5), none, 'year')).toBe('regular');
+    expect(personaOf(visits, none, 'year')).toBe('explorer');
+  });
+
   it('three different activities', () => {
     expect(
       personaOf(

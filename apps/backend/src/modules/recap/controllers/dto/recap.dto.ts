@@ -182,10 +182,6 @@ export class RecapResponseDto implements Recap {
   })
   previous!: RecapNumbersDto | null;
   @ApiProperty({
-    description: 'Whether the period before exists for me, on Free too',
-  })
-  hasPrevious!: boolean;
-  @ApiProperty({
     type: [Number],
     nullable: true,
     example: [3, 10, 21],

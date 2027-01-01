@@ -27,6 +27,7 @@ export function NumbersCard({ recap }: { recap: Recap }) {
           ) : null}
         </div>
       }
+      kicker="Akce s tvojí potvrzenou účastí"
       title={`${periodName(recap.period)} v číslech`}
       line={recap.previous ? comparisonSentence(recap, recap.previous) : null}
       actions={

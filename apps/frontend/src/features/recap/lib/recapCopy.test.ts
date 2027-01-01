@@ -41,9 +41,9 @@ describe("recap copy", () => {
   })
 
   it.each([
-    [1, "Přitom se v okolí konala 1 akce podle tvého gusta."],
-    [3, "Přitom se v okolí konaly 3 akce podle tvého gusta."],
-    [12, "Přitom se v okolí konalo 12 akcí podle tvého gusta."],
+    [1, "Přitom se v okolí konala 1 akce."],
+    [3, "Přitom se v okolí konaly 3 akce."],
+    [12, "Přitom se v okolí konalo 12 akcí."],
   ])("counts %i missed events in Czech", (count, sentence) => {
     expect(missedSentence(count)).toBe(sentence)
   })

@@ -29,7 +29,7 @@ export function RecapTopListing({ recap }: { recap: Recap }) {
         )}
         <div className="flex items-center justify-between gap-2 p-4 [@media(orientation:portrait)_and_(max-height:42rem)]:py-2">
           <span className="truncate type-card-heading">{activity?.name ?? "Tvoje akce"}</span>
-          <span className="flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">
+          <span className="flex shrink-0 items-center gap-1 rounded-full border border-primary-edge bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">
             <ArrowUp className="size-4" />
             Top
           </span>

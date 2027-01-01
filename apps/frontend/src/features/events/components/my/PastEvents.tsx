@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
+import { EmptyState } from "@/components/EmptyState/EmptyState"
 
 import { PastEventCard } from "@/features/events/components/card/PastEventCard"
 import { usePastEvents } from "@/features/events/hooks/useMyEvents"
 import { canRateEvent, canRateParticipants } from "@/features/events/lib/rating"
 
-import { MyEventsEmpty } from "./MyEventsEmpty"
 import { MyEventsError } from "./MyEventsError"
 import { MyEventsLoading } from "./MyEventsLoading"
 import { MyEventsSection } from "./MyEventsSection"
@@ -25,9 +25,9 @@ export function PastEvents({ viewerId, now = new Date() }: { viewerId: string; n
   if (isPending || !events) return <MyEventsLoading />
   if (events.length === 0) {
     return (
-      <MyEventsEmpty>
-        <p>Tady uvidíš proběhlé akce, na kterých máš místo nebo které pořádáš.</p>
-      </MyEventsEmpty>
+      <EmptyState title="Zatím tu nic není">
+        Tady uvidíš proběhlé akce, na kterých máš místo nebo které pořádáš.
+      </EmptyState>
     )
   }
   return (

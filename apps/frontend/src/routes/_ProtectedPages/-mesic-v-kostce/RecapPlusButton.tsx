@@ -39,7 +39,7 @@ export function RecapPlusButton({
         onPaid={() => void queryClient.invalidateQueries({ queryKey: recapKeys.all() })}
         continueLabel="Zpátky na přehled"
       />
-      <p className="text-sm">Cena za měsíc. Plus se samo neobnoví.</p>
+      <p className="text-sm">Cena za měsíc. Tarif Plus se sám neobnoví.</p>
     </div>
   )
 }

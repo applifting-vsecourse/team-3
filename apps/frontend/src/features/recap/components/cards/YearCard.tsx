@@ -15,6 +15,7 @@ export function YearCard({ recap: { period, byMonth } }: { recap: Recap }) {
   return (
     <RecapCard
       visual={<RecapYearChart byMonth={byMonth} />}
+      kicker="Akce s tvojí potvrzenou účastí"
       title="Měsíc po měsíci"
       line={busiestMonths(byMonth)}
       actions={

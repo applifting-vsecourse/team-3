@@ -54,7 +54,7 @@ export function lastRecapMonth(now: Date): string {
   return monthKey(year, month - 1);
 }
 
-/** The same kind of period just before: what Plus compares with. */
+/** The same kind of period just before: what the comparison uses. */
 export function previousPeriod(period: RecapPeriod): RecapPeriod {
   const [year, month] = period.key.split('-').map(Number);
   const key =

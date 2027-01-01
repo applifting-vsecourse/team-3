@@ -39,7 +39,6 @@ export const aRecap = (changes: Partial<Recap> = {}): Recap => ({
   ],
   organizing: null,
   previous: null,
-  hasPrevious: true,
   days: [3, 10, 21],
   byMonth: null,
   plan: "free",

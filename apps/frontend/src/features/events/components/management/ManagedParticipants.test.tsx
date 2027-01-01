@@ -19,11 +19,29 @@ describe("ManagedParticipants", () => {
       />,
     )
 
-    expect(screen.getByRole("heading", { name: "Účastníci 2" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Účastníci (2)" })).toBeInTheDocument()
     // in the order they got their place, as the API sends them
     const [first, second] = screen.getAllByRole("listitem")
     expect(within(first!).getByText("Jana Malá")).toBeInTheDocument()
     expect(within(second!).getByText("Tomáš Novák")).toBeInTheDocument()
+  })
+
+  it("says who of them organizes the event", async () => {
+    await renderWithRouter(
+      <ManagedParticipants
+        participants={[
+          { id: "u2", nickname: "Jana Malá", fullName: null },
+          { id: "u3", nickname: "Tomáš Novák", fullName: null },
+        ]}
+        error={undefined}
+        onRetry={vi.fn()}
+        organizerId="u2"
+      />,
+    )
+
+    const [organizer, other] = screen.getAllByRole("listitem")
+    expect(organizer).toHaveTextContent("Pořádá akci")
+    expect(other).not.toHaveTextContent("Pořádá akci")
   })
 
   it("says in one sentence that nobody is in yet", async () => {
@@ -35,7 +53,7 @@ describe("ManagedParticipants", () => {
       />,
     )
 
-    expect(screen.getByRole("heading", { name: "Účastníci 0" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Účastníci (0)" })).toBeInTheDocument()
     expect(screen.getByText("Až se někdo přihlásí, uvidíš ho tady.")).toBeInTheDocument()
   })
 

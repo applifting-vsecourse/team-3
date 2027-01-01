@@ -207,10 +207,10 @@ export function daysSentence(period: string, days: readonly number[]): string {
   return `Dny s akcí: ${list} ${MONTHS_OF[Number(period.slice(5)) - 1]}`
 }
 
-/** What a month without an event says instead: „Přitom se v okolí konalo 12 akcí podle tvého gusta.“ */
+/** What a month without an event says instead: „Přitom se v okolí konalo 12 akcí.“ */
 export const missedSentence = (count: number): string => {
   if (count === 0) return "Nevadí, stačí jedna akce a příště vyhraješ ty."
-  return `Přitom se v okolí ${formOf(count, ["konala", "konaly", "konalo"])} ${counted(count, EVENTS)} podle tvého gusta.`
+  return `Přitom se v okolí ${formOf(count, ["konala", "konaly", "konalo"])} ${counted(count, EVENTS)}.`
 }
 
 /** How many names one sentence holds. */
@@ -352,5 +352,5 @@ export function toppingLine(recap: Recap, limits?: RecapPlusLimits): string {
 export function promotionLine(limits?: RecapPlusLimits): string {
   const where = limits?.promotionRadiusKm ? `do ${limits.promotionRadiusKm} km` : "v okolí"
   const times = limits ? ` ${limits.promotionsPerMonth}×` : ""
-  return `S Plus můžeš${times} měsíčně upozornit na svou veřejnou akci lidi ${where}, kteří mají tuhle aktivitu v zájmech.`
+  return `S Plus můžeš${times} měsíčně upozornit na svou veřejnou akci lidi ${where}, kteří mají její aktivitu v zájmech.`
 }

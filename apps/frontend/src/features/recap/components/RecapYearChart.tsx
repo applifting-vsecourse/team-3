@@ -8,7 +8,10 @@ const INITIALS = ["L", "Ú", "B", "D", "K", "Č", "Č", "S", "Z", "Ř", "L", "P"
 export function RecapYearChart({ byMonth }: { byMonth: readonly number[] }) {
   const most = Math.max(1, ...byMonth)
   return (
-    <ol className="flex h-[clamp(11rem,48dvh,26rem)] w-full items-end gap-1.5 low-wide:h-[60dvh]">
+    <ol
+      aria-label="Počet proběhlých akcí s tvojí potvrzenou účastí za měsíc"
+      className="flex h-[clamp(11rem,48dvh,26rem)] w-full items-end gap-1.5 low-wide:h-[60dvh]"
+    >
       {byMonth.map((count, month) => (
         <li
           key={MONTH_NAMES[month]}

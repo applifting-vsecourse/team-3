@@ -2,7 +2,6 @@ import { useRef, useState, type ReactNode } from "react"
 
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog"
 
-import { PURCHASE_DIALOG_CLASS } from "@/features/premium/components/payment/purchaseDialogClass"
 import {
   PurchaseSteps,
   type PurchaseStep,
@@ -30,6 +29,8 @@ type PlusDialogProps = {
   onPaid?: () => void
   /** After paying, the way back to what was being done („Hledat dál“); it closes the dialog. */
   continueLabel?: string
+  /** Opened over a form: „Všechny tarify“ then opens beside it, so what is typed stays. */
+  isOverForm?: boolean
 }
 
 /**
@@ -46,11 +47,14 @@ export function PlusDialog({
   isTriggerHidden = false,
   onPaid,
   continueLabel,
+  isOverForm = false,
 }: PlusDialogProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [step, setStep] = useState<PurchaseStep>(FIRST_STEP)
   // read by a payment finishing later, whose callback holds the render it started in
   const isOpenNow = useRef(false)
+  const [hasPaid, setHasPaid] = useState(false)
+  const paidNote = useRef<HTMLSpanElement>(null)
   const open = () => {
     isOpenNow.current = true
     setIsOpen(true)
@@ -66,6 +70,7 @@ export function PlusDialog({
     if (!next) return close()
     // paid after the dialog was closed: the page refreshes now, the next opening is the offer
     if (next.kind === "paid" && !isOpenNow.current) return onPaid?.()
+    if (next.kind === "paid") setHasPaid(true)
     setStep(next)
   }
   return (
@@ -74,7 +79,24 @@ export function PlusDialog({
       onOpenChange={(isNowOpen) => (isNowOpen ? open() : close())}
     >
       {isTriggerHidden ? null : <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className={PURCHASE_DIALOG_CLASS}>
+      {isTriggerHidden && hasPaid ? (
+        <span
+          ref={paidNote}
+          tabIndex={-1}
+          className="sr-only"
+        >
+          Máš Plus
+        </span>
+      ) : null}
+      <DialogContent
+        className="border-card-border"
+        onCloseAutoFocus={(event) => {
+          // paid, the trigger is gone: the focus stays at its place, not on <body>
+          if (!paidNote.current) return
+          event.preventDefault()
+          paidNote.current.focus()
+        }}
+      >
         <PurchaseSteps
           viewerId={viewerId}
           step={step}
@@ -82,6 +104,7 @@ export function PlusDialog({
           context={context}
           continueLabel={continueLabel}
           onContinue={close}
+          isPlansInNewTab={isOverForm}
         />
       </DialogContent>
     </Dialog>

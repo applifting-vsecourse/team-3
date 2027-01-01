@@ -16,7 +16,9 @@ export const composeRecapInApp = (period: string): InAppMessage => ({
   type: 'month_recap',
   targetType: 'user',
   targetId: period,
-  text: `Tvůj ${recapMonthName(period)} v kostce je tady.`,
+  text: period.endsWith('-12')
+    ? `Tvůj prosinec v kostce je tady. Projdi si i rok ${period.slice(0, 4)}.`
+    : `Tvůj ${recapMonthName(period)} v kostce je tady.`,
 });
 
 const plural = (count: number, forms: [string, string, string]): string =>
@@ -49,7 +51,7 @@ function paragraphOf(recap: EmailRecap): string | null {
   if (missed.count === 0) return null;
   const happened =
     missed.count === 1 ? 'konala' : missed.count <= 4 ? 'konaly' : 'konalo';
-  return `Gauč tentokrát vyhrál. V okolí se přitom ${happened} ${plural(missed.count, ['akce', 'akce', 'akcí'])} podle tvého gusta.${tips}`;
+  return `Gauč tentokrát vyhrál. V okolí se přitom ${happened} ${plural(missed.count, ['akce', 'akce', 'akcí'])}.${tips}`;
 }
 
 /**
@@ -97,7 +99,12 @@ export function composeRecapEmail(
     email: {
       preview: paragraph,
       heading: `Tvůj ${month} v kostce`,
-      paragraphs: [paragraph],
+      paragraphs: recap.period.endsWith('-12')
+        ? [
+            paragraph,
+            `V přehledu „Měsíce a roky“ najdeš i rok ${recap.period.slice(0, 4)} v kostce.`,
+          ]
+        : [paragraph],
       details,
       quote: null,
       action: {

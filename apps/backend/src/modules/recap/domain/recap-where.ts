@@ -1,5 +1,6 @@
 import type { Prisma } from '@/generated/prisma/client';
 import { eventOverWhere } from '@/modules/event/domain/event-over';
+import { NO_NEW_REQUEST_STATUSES } from '@/modules/event/domain/participation';
 import { notBlockedInGroupWhere } from '@/modules/event/repositories/blocked-group-where';
 import { boxAround, type LatLng } from '@/shared/geo/distance';
 import type { RecapPeriod } from './recap-period';
@@ -55,7 +56,10 @@ export const missedWhere = (
     // nothing liked yet: anything near is a tip
     ...(activityIds.length > 0 && { activityId: { in: activityIds } }),
     organizerUserId: { not: userId },
-    participations: { none: { userId, status: 'approved' } },
+    // Never call a rejected request or removal a missed opportunity.
+    participations: {
+      none: { userId, status: { in: NO_NEW_REQUEST_STATUSES } },
+    },
     lat: { gte: box.south, lte: box.north },
     lng: { gte: box.west, lte: box.east },
     AND: [notBlockedInGroupWhere(userId)],

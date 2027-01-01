@@ -57,7 +57,7 @@ export function PlusBenefitCard({ benefit, recap, limits, onNext, onSkip }: Prop
           </Button>
           <Button
             size="lg"
-            variant="ghost"
+            variant="outline"
             className="min-h-11"
             onClick={onSkip}
           >

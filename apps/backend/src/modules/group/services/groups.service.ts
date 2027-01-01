@@ -32,6 +32,7 @@ import {
 } from '@/modules/group/domain/membership';
 import { GroupRepository } from '@/modules/group/repositories/group.repository';
 import { NotificationService } from '@/modules/notification/services/notification.service';
+import type { RatingSummary } from '@/modules/rating/domain/rating-summary';
 import { NewImage, prepareImage } from '@/shared/image/uploaded-image';
 import {
   BadRequestException,
@@ -210,6 +211,11 @@ export class GroupsService {
       });
     }
     return group;
+  }
+
+  /** What participants think of the group as an organizer; anyone sees it, as the page. */
+  getRating(groupId: string): Promise<RatingSummary> {
+    return this.groupRepository.findRating(groupId);
   }
 
   /** Any signed-in user founds a group and becomes its admin (US-16). */

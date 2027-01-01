@@ -28,6 +28,8 @@ jest.mock('./ensure-user', () => ({
   restoreSeedPassword: jest.fn(),
 }));
 
+jest.mock('./seed-photos', () => ({ seedPhotos: jest.fn() }));
+
 const accountIds = seedAccounts.map((a) => `u-${a.email}`);
 
 const petra = 'u-petra.novakova@example.com';

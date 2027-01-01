@@ -238,14 +238,13 @@ describe('RecapService', () => {
       '2026-11',
       now,
     );
-    expect(free.hasPrevious).toBe(true);
+    expect(free).not.toHaveProperty('hasPrevious');
     expect(plus.previous).toEqual({ events: 0, hours: null, activities: 0 });
     const fresh = await setup({
       plan: 'plus',
       registeredAt: new Date('2026-11-05T10:00:00Z'),
     }).service.recap('me', '2026-11', now);
     expect(fresh.previous).toBeNull();
-    expect(fresh.hasPrevious).toBe(false);
     expect(fresh.isNewcomer).toBe(true);
   });
 });

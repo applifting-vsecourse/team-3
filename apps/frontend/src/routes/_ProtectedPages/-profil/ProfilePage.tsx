@@ -166,7 +166,7 @@ function About({ profile }: { profile: SelfProfile }) {
           id="profile-interests"
           className="text-sm font-semibold"
         >
-          Koníčky
+          Zájmy
         </h3>
         {profile.interests.length ? (
           <ul
@@ -192,7 +192,7 @@ function About({ profile }: { profile: SelfProfile }) {
 
 /**
  * The page band (DESIGN.md › Layout, N46): avatar, name as the H1, the full name and home
- * locality under it, „Upravit profil“ as the page's main action and the tabs on its edge. The
+ * locality under it, „Upravit profil“ and the tabs on its edge. The
  * interests are in O mně, the ratings in Hodnocení.
  */
 function ProfileBand({ profile, friendsCount }: { profile: SelfProfile; friendsCount?: number }) {
@@ -253,8 +253,9 @@ function ProfileActions() {
       <Button
         asChild
         size="lg"
+        variant="outline"
         // a phone has only the pencil beside the name; the label stays the link's name
-        className="size-11 px-0 md:w-auto md:px-4"
+        className="size-11 border-on-hero px-0 md:w-auto md:px-4"
       >
         <Link to={ROUTES.editProfile}>
           <Pencil />

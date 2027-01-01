@@ -24,6 +24,7 @@ import {
   plusPriceLabel,
   plusYearSavingLabel,
   PRODUCT_SEARCH,
+  TEST_PAYMENT,
   toppingDaysLabel,
   toppingFirstSentence,
   type PlusProduct,
@@ -240,8 +241,7 @@ export function PlansPage({ viewerId }: { viewerId: string | null }) {
                   </Button>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Platba je jen simulovaná, nic se neplatí. Topování i promování použiješ v detailu
-                  své akce.
+                  {TEST_PAYMENT} Topování i promování použiješ v detailu své akce.
                 </p>
               </div>
             </div>

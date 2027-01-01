@@ -85,7 +85,6 @@ export const recapSchema = z.object({
     })
     .nullable(),
   previous: numbersSchema.nullable(),
-  hasPrevious: z.boolean(),
   /** A month: the days I was somewhere. */
   days: z.array(z.number()).nullable(),
   byMonth: z.array(z.number()).nullable(),

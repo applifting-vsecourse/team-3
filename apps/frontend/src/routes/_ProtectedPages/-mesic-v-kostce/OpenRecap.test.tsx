@@ -44,13 +44,18 @@ const answerWithPlans = (recap: Recap) =>
       Promise.resolve(url.startsWith("recaps/") ? recap : url === "plans" ? plans : invite),
   }))
 
-const open = async (onClose = vi.fn(), startCard?: string, isPlusSold = false) => {
+const open = async (
+  onClose = vi.fn(),
+  startCard?: string,
+  isPlusSold = false,
+  period = "2026-11",
+) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await renderWithRouter(
     <QueryClientProvider client={client}>
       <OpenRecap
         viewerId="u1"
-        period="2026-11"
+        period={period}
         startCard={startCard}
         isPlusSold={isPlusSold}
         onClose={onClose}
@@ -155,10 +160,31 @@ describe("OpenRecap", () => {
     await open(vi.fn(), "numbers")
 
     await card("Listopad v číslech")
+    expect(screen.getByText("Akce s tvojí potvrzenou účastí")).toBeVisible()
     const story = screen.getByRole("dialog")
     expect(story).toHaveClass("bg-background", "text-foreground")
     // it would turn the button lime on cream
     expect(story).not.toHaveClass("on-hero")
+  })
+
+  it("labels the annual chart as confirmed attendance and links to the busiest month", async () => {
+    answerWith(
+      aRecap({
+        kind: "year",
+        period: "2026",
+        days: null,
+        byMonth: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0],
+      }),
+    )
+    await open(vi.fn(), "year", false, "2026")
+
+    await card("Měsíc po měsíci")
+    expect(screen.getByText("Akce s tvojí potvrzenou účastí")).toBeVisible()
+    expect(screen.getByRole("list", { name: /potvrzenou účastí/ }).children).toHaveLength(12)
+    expect(screen.getByRole("link", { name: "Otevřít listopad" })).toHaveAttribute(
+      "href",
+      "/mesic-v-kostce/2026-11",
+    )
   })
 
   it("turns the card by a swipe, not by scrolling", async () => {
@@ -208,7 +234,11 @@ describe("OpenRecap", () => {
     expect(await card("Koho oslovíš příště?")).toBeVisible()
     expect(screen.queryByText(/1\s?240/)).toBeNull()
     expect(screen.queryByText(/měsíc zdarma|vyzkoušet/i)).toBeNull()
-    expect(screen.getByText("Cena za měsíc. Plus se samo neobnoví.")).toBeVisible()
+    expect(screen.getByText("Cena za měsíc. Tarif Plus se sám neobnoví.")).toBeVisible()
+    expect(screen.getByRole("button", { name: "Pokračovat ke sdílení" })).toHaveAttribute(
+      "data-variant",
+      "outline",
+    )
     // every number is the API's: another price or limit there shows here
     expect(await screen.findByRole("button", { name: /^Pořídit Plus za 149\sKč$/ })).toBeVisible()
     // the ring holds Plus's daily limit, not a count of people; a low phone draws only the
@@ -254,9 +284,17 @@ describe("OpenRecap", () => {
     expect(screen.getByText(/^Florbal · 3×\sza\slistopad$/)).toBeVisible()
     await user.keyboard("{ArrowRight}")
     expect(await screen.findByText(/^2 tvoje akce se nenaplnily.*3× měsíčně/)).toBeVisible()
+    expect(screen.getByText("Top")).toHaveClass("border", "border-primary-edge")
+    expect(screen.getByRole("button", { name: "Přeskočit" })).toHaveAttribute(
+      "data-variant",
+      "outline",
+    )
     expect(screen.queryByRole("button", { name: /Pořídit/ })).toBeNull()
     await user.click(screen.getByRole("button", { name: "Další výhoda" }))
-    expect(await screen.findByText(/1× měsíčně.*25 km/)).toBeVisible()
+    expect(await screen.findByText(/1× měsíčně.*25 km.*její aktivitu v zájmech/)).toBeVisible()
+    expect(
+      screen.getByRole("dialog").querySelectorAll(".border-primary-edge.bg-primary"),
+    ).toHaveLength(3)
     expect(screen.queryByRole("button", { name: /Pořídit/ })).toBeNull()
     await user.click(screen.getByRole("button", { name: "Další výhoda" }))
     expect(await card("Příště jen s vaší partou?")).toBeVisible()

@@ -198,8 +198,11 @@ function startOf({ startsAt }: RecapEventRecord): {
 export function personaOf(
   events: readonly RecapEventRecord[],
   organizing: RecapOrganizing,
+  kind: 'month' | 'year' = 'month',
 ): RecapPersona {
-  if (organizing.held >= 2) return 'organizer';
+  const yearly = kind === 'year';
+  if (organizing.held >= 2 && (!yearly || organizing.held >= events.length / 2))
+    return 'organizer';
   if (events.length === 0 && organizing.organized === 0) return 'couch';
   if (events.length <= 1) return 'starter';
   const isMost = (fits: (event: RecapEventRecord) => boolean): boolean =>
@@ -208,8 +211,8 @@ export function personaOf(
   // two events together are a coincidence as much as a habit, three are not
   if (closest && closest.together >= 3 && closest.together >= events.length / 2)
     return 'partner';
-  if (new Set(events.map(({ activity }) => activity.id)).size >= 3)
-    return 'explorer';
+  const different = new Set(events.map(({ activity }) => activity.id)).size;
+  if (different >= (yearly ? 6 : 3)) return 'explorer';
   if (isMost(({ activity }) => activity.category.slug === TEAM_SPORTS))
     return 'team';
   if (isMost((event) => startOf(event).hour < 9)) return 'early';

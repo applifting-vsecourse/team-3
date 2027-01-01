@@ -78,16 +78,16 @@ export class GroupsController {
     private readonly personNames: PersonNameService,
   ) {}
 
-  /** #346: the group page with its admins named as the viewer may see them. */
+  /** The group page with its admins named as the viewer may see them, and its rating. */
   private async detailResponse(
     group: GroupDetail,
     viewerId: string | null,
   ): Promise<GroupDetailResponseDto> {
-    const close = await this.personNames.closeTo(
-      viewerId,
-      peopleIds(group.admins),
-    );
-    return GroupDetailResponseDto.fromDetail(group, close);
+    const [close, rating] = await Promise.all([
+      this.personNames.closeTo(viewerId, peopleIds(group.admins)),
+      this.groupsService.getRating(group.id),
+    ]);
+    return GroupDetailResponseDto.fromDetail(group, close, rating);
   }
 
   /** #346: an admin sees the full names of the members and applicants. */

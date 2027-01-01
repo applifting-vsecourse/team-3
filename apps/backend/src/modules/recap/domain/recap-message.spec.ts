@@ -32,6 +32,20 @@ describe('recap messages', () => {
     });
   });
 
+  it('in January invites to the year without changing the December link', () => {
+    const period = '2026-12';
+    expect(composeRecapInApp(period)).toMatchObject({
+      targetId: period,
+      text: 'Tvůj prosinec v kostce je tady. Projdi si i rok 2026.',
+    });
+    const message = composeRecapEmail(
+      { ...recap, period },
+      'https://hobbyhub.test',
+    );
+    expect(message?.email.paragraphs[1]).toContain('rok 2026 v kostce');
+    expect(message?.email.action.url).toContain('/mesic-v-kostce/2026-12');
+  });
+
   it('the e-mail says how much and leads to the recap', () => {
     const message = composeRecapEmail(recap, 'https://hobbyhub.test');
     expect(message?.subject).toBe('Tvůj listopad v kostce');
@@ -50,7 +64,7 @@ describe('recap messages', () => {
       'https://hobbyhub.test',
     );
     expect(message?.email.paragraphs[0]).toBe(
-      'Gauč tentokrát vyhrál. V okolí se přitom konalo 12 akcí podle tvého gusta.',
+      'Gauč tentokrát vyhrál. V okolí se přitom konalo 12 akcí.',
     );
     expect(message?.email.details).toEqual([]);
     expect(composeRecapEmail(nowhere, 'https://hobbyhub.test')).toBeNull();
@@ -62,7 +76,7 @@ describe('recap messages', () => {
       'https://hobbyhub.test',
     );
     expect(message?.email.paragraphs[0]).toBe(
-      'Gauč tentokrát vyhrál. V okolí se přitom konala 1 akce podle tvého gusta. Vybrali jsme ti, kam vyrazit teď.',
+      'Gauč tentokrát vyhrál. V okolí se přitom konala 1 akce. Vybrali jsme ti, kam vyrazit teď.',
     );
   });
 

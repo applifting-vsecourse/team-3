@@ -26,7 +26,7 @@ export function RecapNearby({ recap }: { recap: Recap }) {
         <div
           key={position.left ?? position.right}
           style={{ ...position, animationDelay: `${index * 110}ms` }}
-          className="absolute grid aspect-square w-1/5 place-items-center rounded-full border-4 border-background bg-primary text-primary-foreground motion-safe:duration-500 motion-safe:animate-in motion-safe:fill-mode-both motion-safe:zoom-in-50"
+          className="absolute grid aspect-square w-1/5 place-items-center rounded-full border-2 border-primary-edge bg-primary text-primary-foreground motion-safe:duration-500 motion-safe:animate-in motion-safe:fill-mode-both motion-safe:zoom-in-50"
         >
           <UserRound className="size-1/2" />
         </div>

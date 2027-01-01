@@ -104,8 +104,6 @@ export type Recap = {
   organizing: RecapOrganizing | null;
   /** The period before; null when the account wasn't there yet. */
   previous: RecapNumbers | null;
-  /** Whether there is a period before to compare with. */
-  hasPrevious: boolean;
   /** A month: the days I was somewhere. */
   days: number[] | null;
   /** Rok v kostce: events of each month, January first. */
@@ -195,7 +193,7 @@ export class RecapService {
     return {
       period: period.key,
       kind: period.kind,
-      persona: personaOf(attended, organizing),
+      persona: personaOf(attended, organizing, period.kind),
       isNewcomer:
         user.registeredAt >= period.from &&
         attended.length === 0 &&
@@ -220,7 +218,6 @@ export class RecapService {
       })),
       organizing: organized.length > 0 ? organizing : null,
       previous,
-      hasPrevious,
       days: period.kind === 'month' ? eventDays(attended) : null,
       byMonth: period.kind === 'year' ? eventsByMonth(attended) : null,
       plan,

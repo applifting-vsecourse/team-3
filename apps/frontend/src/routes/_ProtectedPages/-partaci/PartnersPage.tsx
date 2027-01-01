@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react"
 import { Link } from "@tanstack/react-router"
 
 import { ROUTES } from "@/app/routes"
+import { chip, chipDefault, chipOn } from "@/components/FilterChip/FilterChip"
 import { PageBand } from "@/components/PageBand/PageBand"
 import { PersonRow } from "@/components/PersonRow/PersonRow"
 import { Seo } from "@/components/Seo"
@@ -80,7 +81,7 @@ export function PartnersPage({
                 value={String(option)}
                 variant="outline"
                 // the okolí chips of /akce, dark when picked
-                className="h-9 rounded-full px-4 data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:font-semibold data-[state=on]:text-background"
+                className={cn(chip, chipDefault, chipOn)}
               >
                 +{option} km
               </ToggleGroupItem>

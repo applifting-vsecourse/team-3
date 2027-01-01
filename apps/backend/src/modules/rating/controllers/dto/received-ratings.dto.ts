@@ -6,7 +6,7 @@ import {
 } from '@/modules/rating/domain/received-ratings';
 import { ApiProperty } from '@nestjs/swagger';
 
-class RatingSummaryDto {
+export class RatingSummaryDto {
   @ApiProperty({
     type: Number,
     nullable: true,

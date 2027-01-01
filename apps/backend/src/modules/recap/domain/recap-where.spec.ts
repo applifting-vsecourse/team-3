@@ -35,7 +35,12 @@ describe('what a recap counts', () => {
       visibility: 'public',
       activityId: { in: ['a1'] },
       organizerUserId: { not: 'me' },
-      participations: { none: { userId: 'me', status: 'approved' } },
+      participations: {
+        none: {
+          userId: 'me',
+          status: { in: ['approved', 'pending', 'rejected', 'removed'] },
+        },
+      },
     });
     expect(JSON.stringify(where.AND)).toContain('"blocked"');
     expect(where.lat).toEqual({

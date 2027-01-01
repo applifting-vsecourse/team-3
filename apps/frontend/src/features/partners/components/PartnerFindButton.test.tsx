@@ -38,10 +38,10 @@ describe("PartnerFindButton under the empty friends (#474)", () => {
     api.get.mockReturnValue(deck([]))
     await show()
 
-    expect(await screen.findByRole("link", { name: "Najdi parťáka" })).toHaveAttribute(
-      "href",
-      "/partaci",
-    )
+    const link = await screen.findByRole("link", { name: "Najdi parťáka" })
+    expect(link).toHaveAttribute("href", "/partaci")
+    // an empty state's way on is never the page's main button
+    expect(link).toHaveAttribute("data-variant", "outline")
     expect(api.get).toHaveBeenCalledWith("partners/suggestions", {
       searchParams: { radiusKm: 10 },
     })
