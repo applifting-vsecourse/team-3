@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react"
+import { useState, type RefObject } from "react"
 import { toast } from "sonner"
 
 import { personLabel } from "@/lib/person"
@@ -6,6 +6,7 @@ import { personLabel } from "@/lib/person"
 import type { GroupMemberEntry } from "@/features/groups/api/groupSchemas"
 
 import { useDecideRequest, useRemoveMember } from "./useGroupMutations"
+import { useNextRequestFocus } from "./useNextRequestFocus"
 
 export type RequestDecision = "approve" | "reject" | "block"
 
@@ -38,29 +39,7 @@ export function useRequestQueue(
   const current = requests.find((request) => request.userId === pickedId) ?? requests.at(0)
   const currentId = current?.userId
 
-  const currentHeadingRef = useRef<HTMLHeadingElement>(null)
-  const focusNext = useCallback(() => {
-    ;(currentHeadingRef.current ?? afterLastRef.current)?.focus()
-  }, [afterLastRef])
-  /** For a window whose button left with the request: read when it closes. */
-  const nextFocusRef = useMemo(
-    () => ({
-      get current() {
-        return currentHeadingRef.current ?? afterLastRef.current
-      },
-    }),
-    [afterLastRef],
-  )
-  const shouldFocusNext = useRef(false)
-  const isFocusInside = useRef(false)
-  useEffect(() => {
-    // another admin decided the request on top: its card left with the focus
-    const isFocusLost = isFocusInside.current && document.activeElement === document.body
-    if (!shouldFocusNext.current && !isFocusLost) return
-    shouldFocusNext.current = false
-    isFocusInside.current = false
-    focusNext()
-  }, [currentId, focusNext])
+  const focus = useNextRequestFocus(currentId, afterLastRef)
 
   const send = (request: GroupMemberEntry, decision: RequestDecision) =>
     decision === "block"
@@ -95,34 +74,25 @@ export function useRequestQueue(
     others: requests.filter((request) => request !== current),
     // while the request is still on top, nothing has happened to it yet
     lastResult: lastResult && lastResult.userId !== currentId ? lastResult.text : null,
-    /** For what holds the requests, to notice the focus leaving the page with one of them. */
-    focusWatch: {
-      onFocus: () => {
-        isFocusInside.current = true
-      },
-      onBlur: () => {
-        isFocusInside.current = false
-      },
-    },
-    currentHeadingRef,
-    nextFocusRef,
+    focusWatch: focus.focusWatch,
+    currentHeadingRef: focus.currentHeadingRef,
+    nextFocusRef: focus.nextFocusRef,
     isApprovingAll,
     isAnyDeciding: isApprovingAll || deciding.size > 0,
     isDeciding: (request: GroupMemberEntry) => isApprovingAll || deciding.has(request.userId),
     pick: (request: GroupMemberEntry) => {
-      shouldFocusNext.current = true
+      focus.focusOnChange()
       setLastResult(null)
       setPickedId(request.userId)
     },
     decide,
     approve: async (request: GroupMemberEntry) => {
-      shouldFocusNext.current = true
+      focus.focusOnChange()
       try {
         await decide(request, "approve")
       } catch {
         // the request stays and so does its card; the pressed button lost the focus meanwhile
-        shouldFocusNext.current = false
-        focusNext()
+        focus.focusNow()
       }
     },
     approveAll: async () => {
