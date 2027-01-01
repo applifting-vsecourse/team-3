@@ -323,10 +323,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
 
   it("a real card number: the API's word at the field", async () => {
     confirm = () =>
-      refusal(
-        "TEST_CARD_ONLY",
-        "Platba je jen simulovaná: projde testovací karta 4242 4242 4242 4242.",
-      )
+      refusal("TEST_CARD_ONLY", "Testovací platba: projde jen karta 4242 4242 4242 4242.")
     await renderPage()
     await fillCard("5555555555554444")
     await userEvent.click(screen.getByRole("button", { name: /^Zaplatit/ }))
@@ -335,7 +332,7 @@ describe("PaymentPage: the simulated payment (#354)", () => {
       expect(screen.getByLabelText("Číslo karty *")).toHaveAttribute("aria-invalid", "true"),
     )
     expect(
-      screen.getByText("Platba je jen simulovaná: projde testovací karta 4242 4242 4242 4242."),
+      screen.getByText("Testovací platba: projde jen karta 4242 4242 4242 4242."),
     ).toBeVisible()
   })
 

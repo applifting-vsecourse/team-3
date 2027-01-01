@@ -113,7 +113,7 @@ describe("OnboardingDecision", () => {
     const control = screen.getByRole("switch", { name: "Ukazovat mě v Najdi parťáka" })
     expect(control).toBeChecked()
     expect(control).toHaveAccessibleDescription(
-      "Lidé z okolí, které baví to co tebe, uvidí tvoje jméno, zájmy, přibližnou vzdálenost a počet společných akcí, nikdy přesné místo.",
+      "Lidé z okolí, které baví to co tebe, uvidí tvoje jméno, profilovou fotku (pokud ji ukazuješ všem), zájmy, přibližnou vzdálenost a počet společných akcí, nikdy přesné místo.",
     )
     expect(screen.getByText(/i tohle můžeš kdykoli změnit v Můj profil/)).toBeInTheDocument()
 

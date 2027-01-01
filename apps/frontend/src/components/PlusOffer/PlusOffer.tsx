@@ -42,7 +42,11 @@ export function PlusOffer({
         </h2>
         <p className="text-sm text-on-hero-muted">{children}</p>
         {actions ? (
-          <div className="flex flex-wrap items-center gap-2 pt-3 empty:hidden">{actions}</div>
+          // Plus just bought leaves only a hidden note that holds the focus: out of the flow the
+          // row takes no room, while `hidden` would drop the focus
+          <div className="flex flex-wrap items-center gap-2 pt-3 empty:hidden has-[>.sr-only:only-child]:absolute">
+            {actions}
+          </div>
         ) : null}
       </div>
     </section>

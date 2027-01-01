@@ -64,6 +64,7 @@ export function PartnerMatch({
             />
             <PersonAvatar
               name={partner.nickname}
+              photoKey={partner.photoKey}
               className="hh-deck-meet-right -ml-4 border-2 border-hero data-[size=lg]:size-16"
             />
           </div>

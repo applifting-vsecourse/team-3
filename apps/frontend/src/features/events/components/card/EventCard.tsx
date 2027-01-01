@@ -1,6 +1,6 @@
 import { Fragment } from "react"
 import { Link } from "@tanstack/react-router"
-import { Lock, Sparkles, TrendingUp, Users, type LucideIcon } from "lucide-react"
+import { Lock, Sparkles, TrendingUp, Users } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { ActivityLine } from "@/components/ActivityLine/ActivityLine"
@@ -21,6 +21,7 @@ import {
 } from "@/features/events/lib/formatEvent"
 
 import { EventPhoto } from "./EventPhoto"
+import { EventProperties, type EventProperty } from "./EventProperties"
 import { SaveEventToggle, type SaveEventToggleProps } from "./SaveEventToggle"
 
 /**
@@ -368,8 +369,6 @@ function viewerRoleShown(event: CardEvent, status?: BadgeStatus): PublicEvent["v
   return isShown ? event.viewerRole : undefined
 }
 
-type EventProperty = { label: string; icon: LucideIcon }
-
 /**
  * What the event is like, one quiet line under where and when (N43, DESIGN.md › Card tags):
  * paid placement — „Promováno“ to the viewer (#104), else „Topováno“ (#69), one is enough, and
@@ -385,30 +384,6 @@ function eventProperties(event: CardEvent): EventProperty[] {
     properties.push({ label: "Jen pro členy", icon: Lock })
   }
   return properties
-}
-
-function EventProperties({ properties }: { properties: EventProperty[] }) {
-  // not a list: it would add items to the list of cards around it
-  return (
-    <p
-      data-slot="event-properties"
-      className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted-foreground"
-    >
-      {properties.map(({ label, icon: Icon }, index) => (
-        <span
-          key={label}
-          className="flex items-center gap-1"
-        >
-          <Icon
-            aria-hidden
-            className="size-3.5 shrink-0"
-          />
-          {index > 0 ? <span className="sr-only">, </span> : null}
-          {label}
-        </span>
-      ))}
-    </p>
-  )
 }
 
 /**
