@@ -109,8 +109,13 @@ const BODY_CLASS =
   "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto wrap-break-word overscroll-contain p-6 max-md:scroll-pb-24 group-data-[has-handle=true]/dialog:max-md:pt-1 md:group-data-[shape=panel]/dialog:content-start md:group-data-[shape=panel]/dialog:gap-6 md:group-data-[shape=panel]/dialog:p-10"
 
 /** In the page only while the window is open, unlike `DialogContent` itself. */
-function OpenWindowMark() {
-  React.useEffect(() => markWindowOpen(), [])
+function OpenWindowMark({ openerRef }: { openerRef: React.RefObject<Element | null> }) {
+  // read while it is first drawn: a field with autoFocus has the focus before any effect runs
+  const [opener] = React.useState(() => document.activeElement)
+  React.useEffect(() => {
+    openerRef.current = opener
+    return markWindowOpen()
+  }, [opener, openerRef])
   return null
 }
 
@@ -126,7 +131,7 @@ function phoneClass(shape: DialogShape, isKeyboardOpen: boolean, coversNavigatio
 }
 
 /** Over a window that covers the bottom navigation nothing has to stay above it. */
-const OVER_REQUIRED = "max-md:[body:has([data-shape=required])_&]:bottom-0"
+const OVER_COVERING = "max-md:[body:has([data-covers-navigation=true])_&]:bottom-0"
 
 function DialogContent({
   className,
@@ -134,10 +139,11 @@ function DialogContent({
   shape,
   // a short question has a button that means staying („Zpět“), so it needs no cross
   showCloseButton = shape === "panel" || shape === "free",
-  coversNavigation = shape === "required",
+  coversNavigation = shape === "required" || shape === "free",
   bodyClassName,
   style,
   ref,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   /** Always said, so a window with content never ends up as a small one without a cross. */
@@ -151,6 +157,7 @@ function DialogContent({
   const isSending = React.use(IsSendingContext)
   const content = React.useRef<HTMLDivElement>(null)
   const closer = React.useRef<HTMLButtonElement>(null)
+  const opener = React.useRef<Element>(null)
   const contentRef = useComposedRefs(ref, content)
   const pullDown = usePullDown(
     (distance) => {
@@ -172,7 +179,7 @@ function DialogContent({
         className={cn(
           // while sending it covers the bottom navigation: leaving would take the window with it,
           // and nobody would learn that it failed
-          hasHandle && !isSending && !coversNavigation && ["max-md:bottom-16", OVER_REQUIRED],
+          hasHandle && !isSending && !coversNavigation && ["max-md:bottom-16", OVER_COVERING],
         )}
       />
       {/* never taller than the screen: on a small phone or turned sideways the title and the
@@ -183,18 +190,29 @@ function DialogContent({
         data-shape={shape}
         data-closable={showCloseButton}
         data-has-handle={hasHandle}
+        data-covers-navigation={coversNavigation}
         style={{ ...style, "--keyboard": `${keyboard}px` } as React.CSSProperties}
         className={cn(
           "group/dialog fixed z-50 w-full border border-card-border bg-background shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none!",
           shape !== "free" && "flex flex-col overflow-hidden",
           SHAPE_CLASS[shape],
           phoneClass(shape, keyboard > 0, coversNavigation),
-          hasHandle && keyboard === 0 && OVER_REQUIRED,
+          hasHandle && keyboard === 0 && OVER_COVERING,
           className,
         )}
+        // Radix gives the focus back only to a `DialogTrigger`, and most windows are opened by a
+        // state; a window whose opener may be gone by then says itself where the focus goes
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event)
+          const from = opener.current
+          if (event.defaultPrevented || !(from instanceof HTMLElement)) return
+          if (!from.isConnected || from === document.body) return
+          event.preventDefault()
+          from.focus()
+        }}
         {...props}
       >
-        <OpenWindowMark />
+        <OpenWindowMark openerRef={opener} />
         {hasHandle && (
           <>
             <div
@@ -282,7 +300,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
     <DialogPrimitive.Title
       data-slot="dialog-title"
       className={cn(
-        "text-lg leading-tight font-semibold group-data-[closable=true]/dialog:pr-8 md:group-data-[shape=panel]/dialog:type-card-title",
+        "type-card-heading group-data-[closable=true]/dialog:pr-8 md:group-data-[shape=panel]/dialog:type-window-title",
         className,
       )}
       {...props}

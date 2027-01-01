@@ -254,6 +254,14 @@
 }
 
 /* event card title: grid card (max 2 lines – line-clamp stays in the card) */
+@utility type-window-title {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1.1;
+  letter-spacing: normal;
+}
+
 @utility type-card-title {
   font-family: var(--font-heading);
   font-weight: 700;
