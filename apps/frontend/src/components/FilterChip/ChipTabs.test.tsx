@@ -136,7 +136,22 @@ describe("ChipTabs (#304)", () => {
       )
       resized = () => undefined
       vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(STRIP)
-      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(4 * WIDTH)
+      vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(
+        () => 4 * WIDTH + chipsBefore,
+      )
+      // jsdom allows scrolling beyond the last chip, where a browser stops and the fade ends.
+      const offsets = new WeakMap<HTMLElement, number>()
+      vi.spyOn(HTMLElement.prototype, "scrollLeft", "get").mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        return offsets.get(this) ?? 0
+      })
+      vi.spyOn(HTMLElement.prototype, "scrollLeft", "set").mockImplementation(function (
+        this: HTMLElement,
+        value: number,
+      ) {
+        offsets.set(this, Math.max(0, Math.min(value, this.scrollWidth - this.clientWidth)))
+      })
       vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
         this: HTMLElement,
       ) {
@@ -175,9 +190,12 @@ describe("ChipTabs (#304)", () => {
       const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView")
       render(strip("ulozene"))
 
-      expect(edges("ulozene")).toEqual([STRIP - 32 - WIDTH, STRIP - 32])
+      expect(edges("ulozene")).toEqual([STRIP - WIDTH, STRIP])
+      const list = screen.getByRole("tablist")
+      fireEvent.scroll(list)
+      expect(list).toHaveAttribute("data-fade", "start")
       // sideways only, and the focus stays where it was
-      expect(screen.getByRole("tablist").scrollTop).toBe(0)
+      expect(list.scrollTop).toBe(0)
       expect(scrollIntoView).not.toHaveBeenCalled()
       expect(document.body).toHaveFocus()
     })
@@ -187,7 +205,7 @@ describe("ChipTabs (#304)", () => {
       chipsBefore = 40
       resized()
 
-      expect(edges("ulozene")).toEqual([STRIP - 32 - WIDTH, STRIP - 32])
+      expect(edges("ulozene")).toEqual([STRIP - WIDTH, STRIP])
     })
 
     it("comes into view when the page picks another one", async () => {
@@ -218,11 +236,11 @@ describe("ChipTabs (#304)", () => {
       it("a turned phone shows the active chip again, and it follows the counts again", () => {
         scrolledAway()
         resized("strip")
-        expect(edges("ulozene")).toEqual([STRIP - 32 - WIDTH, STRIP - 32])
+        expect(edges("ulozene")).toEqual([STRIP - WIDTH, STRIP])
 
         chipsBefore = 40
         resized()
-        expect(edges("ulozene")).toEqual([STRIP - 32 - WIDTH, STRIP - 32])
+        expect(edges("ulozene")).toEqual([STRIP - WIDTH, STRIP])
       })
 
       it("another picked chip comes into view", async () => {
@@ -236,7 +254,7 @@ describe("ChipTabs (#304)", () => {
         scrolledAway()
         act(() => screen.getByRole("tab", { name: "ulozene" }).focus({ preventScroll: true }))
 
-        expect(edges("ulozene")).toEqual([STRIP - 32 - WIDTH, STRIP - 32])
+        expect(edges("ulozene")).toEqual([STRIP - WIDTH, STRIP])
       })
     })
 
@@ -246,7 +264,7 @@ describe("ChipTabs (#304)", () => {
       fireEvent.scroll(screen.getByRole("tablist"))
       resized()
 
-      expect(edges("ulozene")).toEqual([STRIP - 32 - WIDTH, STRIP - 32])
+      expect(edges("ulozene")).toEqual([STRIP - WIDTH, STRIP])
     })
 
     it("leaves no observer or listener behind", () => {

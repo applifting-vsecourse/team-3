@@ -15,7 +15,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
@@ -39,24 +38,10 @@ import {
   type ReportQueueSearch,
 } from "@/features/admin/lib/reportQueue"
 
+import { ReportQueueSkeleton } from "./ReportQueueSkeleton"
 import { QUEUE_GRID, ReportTargetRow } from "./ReportTargetRow"
 
-type ReportQueueProps = {
-  viewerId: string
-  search: ReportQueueSearch
-  /** The decisions of an open target's expanded row: the interventions come from the route. */
-  decisions: (target: QueueTarget) => ReactNode
-  /** „Zamítnout vybrané“ of the picked rows, with its dialog; `onDone` clears the pick. */
-  dismissSelected: (picked: QueueTarget[], onDone: () => void) => ReactNode
-}
-
-/**
- * Nahlášení in Správa HobbyHubu (#71, Figma S-01d, S-01): the reported targets, one row each
- * with all its reports, filtered by status and type and ordered; a row expands to what people
- * wrote, the context and the decision, which answers all its reports. On desktop open targets
- * can be dismissed in bulk. Everything but the selection is in the URL.
- */
-export function ReportQueue({ viewerId, search, decisions, dismissSelected }: ReportQueueProps) {
+function useReportQueue(viewerId: string, search: ReportQueueSearch) {
   const navigate = useNavigate()
   const params = queueParams(search)
   const query = useQuery(reportQueueQueryOptions(viewerId, params))
@@ -74,11 +59,17 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
     (strana) => go({ strana }),
   )
 
-  return (
-    <Tabs
-      value={tab}
+  return {
+    query,
+    params,
+    isOpenStatus,
+    isHistory,
+    isPastEnd,
+    status: statusChip.value,
+    tabs: {
+      value: tab,
       // another status: its own rows, from the first page, none expanded, no history filters
-      onValueChange={(stav) =>
+      onValueChange: (stav: string) =>
         go({
           stav: stav === "otevrena" ? undefined : (stav as ReportQueueSearch["stav"]),
           strana: undefined,
@@ -86,8 +77,52 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
           filtr: undefined,
           obdobi: undefined,
           q: undefined,
-        })
-      }
+        }),
+    },
+    typeChips: {
+      value: TYPE_CHIPS.find((item) => item.type === params.type)!.value,
+      onChange: (typ: string) =>
+        go({
+          typ: typ === "vse" ? undefined : (typ as ReportQueueSearch["typ"]),
+          strana: undefined,
+          otevreny: undefined,
+        }),
+    },
+    sortChip: {
+      value: SORTS.find((item) => item.sort === params.sort)!.value,
+      onChange: (razeni: string) =>
+        go({
+          razeni: razeni === "nejstarsi" ? undefined : (razeni as ReportQueueSearch["razeni"]),
+          strana: undefined,
+        }),
+    },
+    onToggle: (key: string) => go({ otevreny: search.otevreny === key ? undefined : key }),
+  }
+}
+
+type ReportQueueProps = {
+  viewerId: string
+  search: ReportQueueSearch
+  /** The decisions of an open target's expanded row: the interventions come from the route. */
+  decisions: (target: QueueTarget) => ReactNode
+  /** „Zamítnout vybrané“ of the picked rows, with its dialog; `onDone` clears the pick. */
+  dismissSelected: (picked: QueueTarget[], onDone: () => void) => ReactNode
+}
+
+/**
+ * Nahlášení in Správa HobbyHubu (#71, Figma S-01d, S-01): the reported targets, one row each
+ * with all its reports, filtered by status and type and ordered; a row expands to what people
+ * wrote, the context and the decision, which answers all its reports. On desktop open targets
+ * can be dismissed in bulk. Everything but the selection is in the URL.
+ */
+export function ReportQueue({ viewerId, search, decisions, dismissSelected }: ReportQueueProps) {
+  const queue = useReportQueue(viewerId, search)
+  const { query, params, isOpenStatus, isHistory, isPastEnd } = queue
+  const data = query.data
+
+  return (
+    <Tabs
+      {...queue.tabs}
       className="gap-4"
     >
       <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-6">
@@ -111,26 +146,8 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
         </ChipTabs>
         {isHistory ? null : (
           <>
-            <TypeChips
-              value={TYPE_CHIPS.find((item) => item.type === params.type)!.value}
-              onChange={(typ) =>
-                go({
-                  typ: typ === "vse" ? undefined : (typ as ReportQueueSearch["typ"]),
-                  strana: undefined,
-                  otevreny: undefined,
-                })
-              }
-            />
-            <SortChip
-              value={SORTS.find((item) => item.sort === params.sort)!.value}
-              onChange={(razeni) =>
-                go({
-                  razeni:
-                    razeni === "nejstarsi" ? undefined : (razeni as ReportQueueSearch["razeni"]),
-                  strana: undefined,
-                })
-              }
-            />
+            <TypeChips {...queue.typeChips} />
+            <SortChip {...queue.sortChip} />
           </>
         )}
       </div>
@@ -143,7 +160,7 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
         ) : null}
       </TabsContent>
       <TabsContent
-        value={statusChip.value}
+        value={queue.status}
         className="flex flex-col gap-4"
       >
         {query.error ? (
@@ -167,15 +184,7 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
             )}
           </Alert>
         ) : !data ? (
-          <div
-            className="flex flex-col gap-3"
-            aria-busy
-            aria-label="Načítám nahlášení"
-          >
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
-            <Skeleton className="h-14 w-full" />
-          </div>
+          <ReportQueueSkeleton />
         ) : isPastEnd ? null : data.targets.length === 0 ? (
           <p className="text-muted-foreground">
             {isOpenStatus
@@ -192,7 +201,7 @@ export function ReportQueue({ viewerId, search, decisions, dismissSelected }: Re
             isSelectable={isOpenStatus}
             decisions={decisions}
             dismissSelected={dismissSelected}
-            onToggle={(key) => go({ otevreny: search.otevreny === key ? undefined : key })}
+            onToggle={queue.onToggle}
           />
         )}
         <p className="text-sm text-muted-foreground">
