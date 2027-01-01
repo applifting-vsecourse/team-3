@@ -670,7 +670,7 @@ model Group {
   type             GroupType
   status           GroupStatus    @default(active)
   deactivatedAt    DateTime?
-  /// „Nabíráme nové členy“ is off (#606): mimo katalog a doporučení, nikdo nový se nepřidá
+  /// vypnuté „Nabíráme nové členy“ (#606): mimo katalog a doporučení, nikdo nový se nepřidá
   recruitingPaused Boolean        @default(false)
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @default(now()) @updatedAt
