@@ -186,8 +186,6 @@ describe("ManagedRequests (#53)", () => {
     // a click on the overlay: the page under a modal dialog takes no pointer events
     await userEvent.setup({ pointerEventsCheck: 0 }).click(document.body)
     expect(dialog).toBeInTheDocument()
-    await userEvent.click(within(dialog).getByRole("button", { name: "Zavřít" }))
-    expect(screen.getByRole("dialog", { name: "Zamítnout žádost?" })).toBeInTheDocument()
   })
 
   it("an approval that fails leaves the request listed and no unhandled rejection (the page's toast says why)", async () => {

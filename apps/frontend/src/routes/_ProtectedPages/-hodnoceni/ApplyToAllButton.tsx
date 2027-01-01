@@ -34,7 +34,7 @@ export function ApplyToAllButton({ ownCount, onApply }: { ownCount: number; onAp
         open={isOpen}
         onOpenChange={setIsOpen}
       >
-        <DialogContent>
+        <DialogContent shape="question">
           <DialogHeader>
             <DialogTitle>Přepsat vlastní hodnocení u {people(ownCount)}?</DialogTitle>
             <DialogDescription>

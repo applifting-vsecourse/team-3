@@ -88,7 +88,7 @@ describe("ShareEventButton on a phone", () => {
 
   beforeEach(() => {
     hookImages = images
-    // vaul's sheet reads matchMedia and captures the pointer, which jsdom lacks
+    // the window's handle captures the pointer, which jsdom lacks
     stubResizableWindow(false)
     Object.defineProperty(Element.prototype, "setPointerCapture", {
       value: () => undefined,

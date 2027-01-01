@@ -93,7 +93,7 @@ export function TopEventDialog({
       ) : (
         trigger
       )}
-      <DialogContent className="border-card-border">
+      <DialogContent shape="panel">
         {isOpen ? (
           <VisibilityTabs
             eventId={eventId}

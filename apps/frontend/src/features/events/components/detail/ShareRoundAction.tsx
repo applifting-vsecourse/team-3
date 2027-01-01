@@ -24,7 +24,7 @@ export function ShareRoundAction({ icon: Icon, label, onClick, href }: ShareTarg
     </>
   )
   const className =
-    "h-auto w-full max-w-20 flex-col gap-2 px-0 py-2 text-center text-xs leading-tight font-medium whitespace-normal"
+    "h-auto w-full max-w-20 flex-col justify-start gap-2 px-0 py-2 text-center text-xs leading-tight font-medium whitespace-normal"
   if (href) {
     const isWeb = href.startsWith("https:")
     return (
