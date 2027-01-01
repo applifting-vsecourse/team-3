@@ -110,28 +110,10 @@ describe("FriendshipAction: an icon beside the name (N46, #596 › Přátelé, F
     expect(screen.queryByRole("menu")).not.toBeInTheDocument()
   })
 
-  it("their request waits: accept or quietly reject in the menu, no „Přidat do přátel“", async () => {
-    api.post.mockReturnValue(answer("friends"))
-    api.patch.mockReturnValue(answer("none"))
-    await show("incoming")
+  it("their request waits: nothing in the band, the card under it has the decision", async () => {
+    const { container } = await show("incoming")
 
-    const icon = screen.getByRole("button", { name: "Žádost o přátelství – možnosti" })
-    await userEvent.click(icon)
-    expect(screen.getByText("Posílá ti žádost o přátelství")).toBeInTheDocument()
-    expect(screen.queryByRole("menuitem", { name: "Přidat do přátel" })).not.toBeInTheDocument()
-    await userEvent.click(screen.getByRole("menuitem", { name: "Odmítnout" }))
-    await waitFor(() =>
-      expect(api.patch).toHaveBeenCalledWith("friends/petra", { json: { status: "rejected" } }),
-    )
-    expect(toast.success).toHaveBeenCalledWith("Žádost odmítnuta.")
-
-    await userEvent.click(icon)
-    await userEvent.click(screen.getByRole("menuitem", { name: "Přijmout žádost" }))
-    await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("friends/petra", {
-        searchParams: { intent: "accept" },
-      }),
-    )
+    expect(container).toBeEmptyDOMElement()
   })
 
   it("friends: „Jste přátelé“ over the menu, removing asks first (B-07h), „Zpět“ keeps the friend", async () => {

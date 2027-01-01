@@ -636,7 +636,7 @@ describe('composeMessage', () => {
 describe('composeFriendMessage (#307, #86)', () => {
   const petr = { id: 'u7', name: 'Petr Malý' };
 
-  it('a request leads to the requests waiting for the user', () => {
+  it('a request leads to the profile of who sent it, where it is decided', () => {
     const message = composeFriendMessage(
       { type: 'friend-request', fromId: 'u7', toId: 'u1' },
       petr,
@@ -645,7 +645,7 @@ describe('composeFriendMessage (#307, #86)', () => {
     expect(message.subject).toBe('Žádost o přátelství: Petr Malý');
     expect(message.email.action).toEqual({
       label: 'Zobrazit žádost',
-      url: 'https://hobbyhub.example/profil/pratele?tab=zadosti',
+      url: 'https://hobbyhub.example/uzivatele/u7',
     });
   });
 

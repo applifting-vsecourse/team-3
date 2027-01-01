@@ -437,9 +437,9 @@ export const composeEventMessage = (
 });
 
 /**
- * Friends (#307, #86): a request leads to the requests waiting for the
- * user, an acceptance to the new friend's profile. The first line is the
- * upozornění in the centre, word for word.
+ * Friends (#307, #86): both lead to the person's profile, where a waiting
+ * request has its card with the decision. The first line is the upozornění in
+ * the centre, word for word.
  */
 export const composeFriendMessage = (
   notification: FriendNotification,
@@ -463,7 +463,7 @@ export const composeFriendMessage = (
             action: {
               label: 'Zobrazit žádost',
               url: new URL(
-                '/profil/pratele?tab=zadosti',
+                `/uzivatele/${encodeURIComponent(person.id)}`,
                 frontendUrl,
               ).toString(),
             },
@@ -506,7 +506,7 @@ export const inviteJoinedText = (
 
 /**
  * Somebody signed up through the inviter's link (#406): it leads to their profile, where a
- * waiting request has „Přijmout žádost“ and „Odmítnout“ (#554) — the inviter sees who it is
+ * waiting request has „Přijmout“ and „Odmítnout“ (#554) — the inviter sees who it is
  * before deciding. Without a request it offers no „add“: they decided (brief §4).
  */
 const composeInviteJoinedMessage = (
