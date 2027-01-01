@@ -46,12 +46,12 @@ const rowsOf = (plans: Plans): Row[] => [
   { label: "Hledat akce a skupiny, chodit na ně", free: yes, plus: yes },
   { label: "Pořádat akce a zakládat skupiny", free: yes, plus: yes },
   {
-    label: `Topování akce (až ${toppingDaysLabel(plans.toppingDays)} mezi prvními ve své lokalitě)`,
+    label: `Topování akce (mezi prvními ve své lokalitě až ${toppingDaysLabel(plans.toppingDays)}, nejdéle do začátku akce)`,
     free: `Na začátek ${plans.starterToppings} zdarma, další za ${formatPrice(plans.prices.topping)}`,
     plus: `${plans.plusToppingsPerMonth} každý měsíc v ceně, další za ${formatPrice(plans.prices.topping)}`,
   },
   {
-    label: `Promování akce (${toppingDaysLabel(plans.promotionDays)} ukázaná lidem se stejným zájmem v okolí se štítkem „Promováno“)`,
+    label: `Promování akce (lidem se stejným zájmem v okolí ji ukážeme se štítkem „Promováno“ až ${toppingDaysLabel(plans.promotionDays)}, nejdéle do začátku akce)`,
     free: `Na začátek ${plans.starterPromotions} zdarma, další za ${formatPrice(plans.prices.promotion)}`,
     plus: `${plans.plusPromotionsPerMonth} každý měsíc v ceně, další za ${formatPrice(plans.prices.promotion)}`,
   },

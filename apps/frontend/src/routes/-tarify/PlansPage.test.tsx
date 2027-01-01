@@ -62,10 +62,15 @@ describe("PlansPage (#354)", () => {
 
     const table = await screen.findByRole("table", { name: "Co obsahují tarify Free a Plus" })
     const topping = within(table).getByRole("row", {
-      name: /Topování akce \(až 3 dny mezi prvními ve své lokalitě\)/,
+      name: /Topování akce \(mezi prvními ve své lokalitě až 3 dny, nejdéle do začátku akce\)/,
     })
     expect(within(topping).getByText("Na začátek 3 zdarma, další za 49 Kč")).toBeVisible()
     expect(within(topping).getByText("3 každý měsíc v ceně, další za 49 Kč")).toBeVisible()
+    expect(
+      within(table).getByRole("row", {
+        name: /Promování akce .*až 3 dny, nejdéle do začátku akce/,
+      }),
+    ).toBeVisible()
     const membersOnly = within(table).getByRole("row", { name: /Akce skupiny jen pro členy/ })
     expect(within(membersOnly).getByText("Na začátek 3 zdarma, další s Plus")).toBeVisible()
     expect(within(membersOnly).getByText("Bez omezení")).toBeVisible()
