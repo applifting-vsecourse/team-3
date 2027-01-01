@@ -76,12 +76,21 @@ Seznam i počet nepřečtených vynechají upozornění o někom, koho superadmi
 
 API (jen přihlášený, vždy jen vlastní upozornění: dotazy jsou omezené na uživatele ze session, cizí id vrátí 404 `NOTIFICATION_NOT_FOUND`, stejně jako neexistující):
 
-| Endpoint                              | Co vrátí                                                                                                 |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `GET /api/notifications`              | 50 nejnovějších (`id`, `type`, `text`, `path`, `createdAt`, `readAt`) a `unreadCount` všech nepřečtených |
-| `GET /api/notifications/unread-count` | `{ count }` pro číslo u zvonku                                                                           |
-| `POST /api/notifications/:id/read`    | 204; přečtené už jednou zůstane se svým časem                                                            |
-| `POST /api/notifications/read-all`    | `{ marked }`, kolik jich bylo nepřečtených                                                               |
+| Endpoint                              | Co vrátí                                                                                          |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `GET /api/notifications`              | 20 nejnovějších řádků v `items`, `hasMore`, počty nepřečtených a na první stránce i `waiting`     |
+| `GET /api/notifications?before=<id>`  | dalších 20 za řádkem s tímto `id`                                                                 |
+| `GET /api/notifications/unread-count` | `{ count, unread }`: nepřečtená, která čekají na uživatele (číslo u zvonku), a všechna nepřečtená |
+| `POST /api/notifications/read`        | `{ ids }` → 204; přečtené už jednou zůstane se svým časem                                         |
+| `POST /api/notifications/read-all`    | `{ marked }`, kolik jich bylo nepřečtených                                                        |
+
+Řádek je `{ id, type, parts, person, path, createdAt, unreadIds }` (#794):
+
+- `parts` je uložená věta rozdělená na kousky, jména lidí, akcí a skupin mají `isStrong`. Dělí ji `readSentence` v `domain/sentence.ts` podle druhu. Věta, kterou nepozná (starší znění), zůstane v jednom kusu a nic v ní není zvýrazněné; slova se nikdy nemění. Kdo mění text v `domain/in-app.ts`, zkontroluje i tohle dělení, hlídají to testy.
+- `person` je člověk, kterého se upozornění týká, s `photoKey` jen tehdy, když fotku tomuto uživateli ukazuje (`PersonPhotoService`). U věcí je `null`.
+- `path` je `null`, když proklik nikam nevede (akce skrytá superadminem).
+- Stejná upozornění (druh, cíl, pražský den a věta až na jméno) slučuje `mergeSimilar` v `domain/merge.ts` do jednoho řádku: „Martin a další 2 jdou na akci…“. `unreadIds` nese všechna nepřečtená v něm, klient je označí najednou. Sloučený řádek se do dvaceti počítá jednou.
+- `waiting` („Čeká na tebe“) v `items` není a neslučuje se, každá žádost se vyřizuje zvlášť.
 
 Upozornění starší než 90 dní maže `NotificationCleanupService` jednou denně ve 3:30 (#399), i nepřečtená; upozornění o žádostech (o účast, o vstup do skupiny, o přátelství) a o uvolněném místě zůstávají, aby nezmizela nevyřízená žádost.
 

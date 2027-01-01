@@ -43,13 +43,13 @@ describe('NotificationsController (#86)', () => {
       unread: 5,
     });
     await expect(controller.markAllRead(jana)).resolves.toEqual({ marked: 2 });
-    await controller.markRead(jana, 'n1');
+    await controller.markRead(jana, { ids: ['n1', 'n2'] });
 
     expect(centre.list).toHaveBeenCalledWith('u2', undefined);
     expect(centre.list).toHaveBeenCalledWith('u2', 'n9');
     expect(centre.bellCounts).toHaveBeenCalledWith('u2');
     expect(centre.markAllRead).toHaveBeenCalledWith('u2');
-    expect(centre.markRead).toHaveBeenCalledWith('u2', 'n1');
+    expect(centre.markRead).toHaveBeenCalledWith('u2', ['n1', 'n2']);
   });
 
   it('reads and changes the session user’s own e-mail settings (PO-13)', async () => {

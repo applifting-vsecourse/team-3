@@ -33,26 +33,25 @@ describe('NotificationCenterRepository (#86)', () => {
   });
 
   describe('the history (#596)', () => {
-    it('pages after a cursor of the user’s own: older, or the same moment and a smaller id', async () => {
+    const at = new Date('2026-11-20T10:00:00.000Z');
+
+    it('goes on after a position: older, or the same moment and a smaller id', async () => {
       const { prisma, repository } = setup();
-      const at = new Date('2026-11-20T10:00:00.000Z');
-      prisma.notification.findFirst.mockResolvedValue({
-        createdAt: at,
-      } as never);
       prisma.notification.findMany.mockResolvedValue([]);
+      const until = new Date('2026-11-21T11:00:00.000Z');
 
-      await repository.list('u1', 51, 'n7');
-
-      expect(prisma.notification.findFirst).toHaveBeenCalledWith({
-        where: { id: 'n7', userId: 'u1' },
-        select: { createdAt: true },
+      await repository.list('u1', 51, {
+        after: { id: 'n7', createdAt: at },
+        until,
       });
+
       expect(prisma.notification.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           // AND, not a spread: the visible rows' own OR (hidden events) must stay
           where: {
             AND: [
               { userId: 'u1' },
+              { createdAt: { lte: until } },
               {
                 OR: [
                   { createdAt: { lt: at } },
@@ -66,12 +65,15 @@ describe('NotificationCenterRepository (#86)', () => {
       );
     });
 
-    it('a cursor that is gone or somebody else’s has no page after it', async () => {
+    it('finds a position only among the user’s own', async () => {
       const { prisma, repository } = setup();
       prisma.notification.findFirst.mockResolvedValue(null);
 
-      await expect(repository.list('u1', 51, 'other')).resolves.toEqual([]);
-      expect(prisma.notification.findMany).not.toHaveBeenCalled();
+      await expect(repository.findPosition('u1', 'other')).resolves.toBeNull();
+      expect(prisma.notification.findFirst).toHaveBeenCalledWith({
+        where: { id: 'other', userId: 'u1' },
+        select: { id: true, createdAt: true },
+      });
     });
   });
 
@@ -143,13 +145,15 @@ describe('NotificationCenterRepository (#86)', () => {
     });
   });
 
-  it('marks one of the user’s own as read', async () => {
+  it('marks the user’s own as read, all of one row', async () => {
     const { prisma, repository } = setup();
     prisma.notification.updateMany.mockResolvedValue({ count: 1 });
 
-    await expect(repository.markRead('u1', 'n1', now)).resolves.toBe(true);
+    await expect(repository.markRead('u1', ['n1', 'n2'], now)).resolves.toBe(
+      true,
+    );
     expect(prisma.notification.updateMany).toHaveBeenCalledWith({
-      where: { id: 'n1', userId: 'u1', readAt: null },
+      where: { id: { in: ['n1', 'n2'] }, userId: 'u1', readAt: null },
       data: { readAt: now },
     });
   });
@@ -159,9 +163,11 @@ describe('NotificationCenterRepository (#86)', () => {
     prisma.notification.updateMany.mockResolvedValue({ count: 0 });
     prisma.notification.count.mockResolvedValue(1);
 
-    await expect(repository.markRead('u1', 'n1', now)).resolves.toBe(true);
+    await expect(repository.markRead('u1', ['n1', 'n2'], now)).resolves.toBe(
+      true,
+    );
     expect(prisma.notification.count).toHaveBeenCalledWith({
-      where: { id: 'n1', userId: 'u1' },
+      where: { id: { in: ['n1', 'n2'] }, userId: 'u1' },
     });
   });
 
@@ -170,7 +176,7 @@ describe('NotificationCenterRepository (#86)', () => {
     prisma.notification.updateMany.mockResolvedValue({ count: 0 });
     prisma.notification.count.mockResolvedValue(0);
 
-    await expect(repository.markRead('u2', 'n1', now)).resolves.toBe(false);
+    await expect(repository.markRead('u2', ['n1'], now)).resolves.toBe(false);
   });
 
   it('marks all of the user’s unread ones and says how many', async () => {
