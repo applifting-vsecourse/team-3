@@ -123,9 +123,9 @@ Colour tells the user what to do, so it works only while it is rare (PO 30. 12. 
 The code and some older paragraphs below don't follow this everywhere yet; where they differ, this section wins. Known places:
 
 - the event card above „Vyžaduje pozornost“, and „Sdílet odkaz“ beside the promotion card on the detail (#771)
-- the buttons under an upozornění: none, every row that leads somewhere is one link with a chevron, a request as well as news; the heading „Čeká na tebe“ says what waits, and the decision is made in the event's detail, in the group's management or on the profile (#794)
-- a friendship request on someone's profile: a white card under the band with „Přijmout“ as the primary and „Odmítnout“ `outline`, how many friends, events and interests we share in big numbers and a sentence from O mně; both avatars on desktop only, on a phone the avatar is right above it in the band. While the request waits, the band has neither „Co vás spojuje“ nor the friendship icon: the card says both (#796)
-- „Odmítnout“ with an outline in the friends' requests
+- an upozornění has buttons under it for now; it should have none (the code is in PR #823): every row that leads somewhere is one link with a chevron, a request as well as news; the heading „Čeká na tebe“ says what waits, and the decision is made in the event's detail, in the group's management or on the profile (#794)
+- a friendship request on someone's profile is only a lime icon with a menu in the band for now; it should be a white card under the band with „Přijmout“ as the primary and „Odmítnout“ `outline`, how many friends, events and interests we share in big numbers and a sentence from O mně; both avatars on desktop only, on a phone the avatar is right above it in the band. While the request waits, the band has neither „Co vás spojuje“ nor the friendship icon: the card says both (#796)
+- „Odmítnout“ in the friends' requests has an outline for now; it should be `ghost`
 
 The rest is being collected in #792.
 
@@ -169,7 +169,8 @@ Ask in this order, the first yes decides:
 - **Something typed in:** a window with a form is a `FormDialog`: every way of closing asks first (`ConfirmLeaveDialog`). Three hold nothing worth asking about: the e-mail field of „E-mail se nepodařilo ověřit“, the password in „Smazat účet“ and the simulated payment.
 - **While it is being sent** nothing closes it. `FormDialog` does it by itself; a question that waits for the server passes `isSending` to its `Dialog`. Topping, promoting and paying can still be closed halfway, until #791. A question may also close at once and leave the progress to the button on the page („Odejít ze skupiny“).
 - On a phone a window is as tall as its content and leaves at least 64 px of the page above it (16 px with the keyboard open); on desktop a panel is as tall as the screen. Longer content scrolls inside and the buttons stay in view, when they are in a `DialogFooter`.
-- With the keyboard open on a phone the panel sits on it, the bottom navigation hides and the field being typed in stays visible.
+- With the keyboard open, on a phone or a tablet, the window sits on it, the bottom navigation hides and the field being typed in stays visible.
+- Between the title, the text, the fields and the buttons there are 24 px in a panel on desktop and 16 px in any other window; `DialogHeader`, `DialogFooter` and the form right inside `DialogContent` bring it, so no gaps of its own.
 - „Odejít z průvodce?“ is a question over the guide: it covers the navigation as the guide does, a tap beside it does nothing and its primary button is the one that stays.
 - „Akce je venku“ is the one dark window (`hero` with a `hero` edge), its buttons stand under the text.
 
