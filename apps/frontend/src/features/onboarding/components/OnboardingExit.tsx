@@ -37,9 +37,7 @@ export function OnboardingExit({
     >
       <DialogContent
         shape="question"
-        // the wizard covers the bottom navigation, so there is nothing to end above
-        className="max-md:bottom-0"
-        overlayClassName="hh-wizard-overlay hh-wizard-overlay-raised max-md:bottom-0"
+        coversNavigation
         // „Odejít bez uložení“ comes first and would get the focus: a stray Enter would drop the picks
         onOpenAutoFocus={(event) => {
           event.preventDefault()

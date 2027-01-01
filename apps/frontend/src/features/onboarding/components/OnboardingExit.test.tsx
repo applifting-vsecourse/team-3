@@ -28,6 +28,13 @@ describe("OnboardingExit", () => {
     expect(screen.queryByRole("button", { name: "Zavřít" })).not.toBeInTheDocument()
   })
 
+  it("covers the bottom navigation as the guide under it does", () => {
+    renderExit()
+
+    expect(screen.getByRole("dialog")).toHaveClass("max-md:bottom-0")
+    expect(document.querySelector("[data-slot=dialog-overlay]")).not.toHaveClass("max-md:bottom-16")
+  })
+
   it("stays or leaves by the two buttons", async () => {
     const { onStay, onLeave } = renderExit()
 

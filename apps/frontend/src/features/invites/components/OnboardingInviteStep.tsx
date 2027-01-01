@@ -40,8 +40,6 @@ export function OnboardingInviteStep({
       <DialogContent
         shape="free"
         showCloseButton={false}
-        // over „Máš vybráno!“ (raised already): a second raised overlay would turn the page black
-        overlayClassName="hh-wizard-overlay"
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           title.current?.focus({ preventScroll: true })

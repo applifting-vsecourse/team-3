@@ -99,6 +99,15 @@ describe("DialogContent", () => {
     expect(document.querySelector("[data-slot=dialog-handle]")).toBeNull()
   })
 
+  it.each(["panel", "question", "required", "free"] as const)(
+    "dims the page the same behind every shape (%s)",
+    (shape) => {
+      renderDialog(shape)
+
+      expect(document.querySelector("[data-slot=dialog-overlay]")).toHaveClass("bg-black/50")
+    },
+  )
+
   it("has a cross with content, a short question has its „Zpět“", () => {
     renderDialog("panel")
     expect(screen.getByRole("button", { name: "Zavřít" })).toBeInTheDocument()

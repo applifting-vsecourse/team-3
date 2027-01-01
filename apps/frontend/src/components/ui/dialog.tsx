@@ -115,12 +115,12 @@ function OpenWindowMark() {
 }
 
 /** On a phone a window ends above the bottom navigation, or above the keyboard while typing. */
-function phoneClass(shape: DialogShape, isKeyboardOpen: boolean) {
+function phoneClass(shape: DialogShape, isKeyboardOpen: boolean, coversNavigation: boolean) {
   if (shape === "free") return undefined
   if (isKeyboardOpen) {
     return "max-md:bottom-(--keyboard) max-md:max-h-[calc(100dvh-var(--keyboard)-1rem)]"
   }
-  return shape === "required"
+  return coversNavigation
     ? "max-md:bottom-0 max-md:max-h-[calc(100dvh-4rem)]"
     : "max-md:bottom-16 max-md:max-h-[calc(100dvh-8rem)]"
 }
@@ -134,7 +134,7 @@ function DialogContent({
   shape,
   // a short question has a button that means staying („Zpět“), so it needs no cross
   showCloseButton = shape === "panel" || shape === "free",
-  overlayClassName,
+  coversNavigation = shape === "required",
   bodyClassName,
   style,
   ref,
@@ -143,7 +143,8 @@ function DialogContent({
   /** Always said, so a window with content never ends up as a small one without a cross. */
   shape: DialogShape
   showCloseButton?: boolean
-  overlayClassName?: string
+  /** On a phone: over a screen that covers the bottom navigation itself (the guide). */
+  coversNavigation?: boolean
   /** For a window whose own part scrolls, not the whole content (a filter). */
   bodyClassName?: string
 }) {
@@ -171,8 +172,7 @@ function DialogContent({
         className={cn(
           // while sending it covers the bottom navigation: leaving would take the window with it,
           // and nobody would learn that it failed
-          hasHandle && !isSending && ["max-md:bottom-16", OVER_REQUIRED],
-          overlayClassName,
+          hasHandle && !isSending && !coversNavigation && ["max-md:bottom-16", OVER_REQUIRED],
         )}
       />
       {/* never taller than the screen: on a small phone or turned sideways the title and the
@@ -188,7 +188,7 @@ function DialogContent({
           "group/dialog fixed z-50 w-full border border-card-border bg-background shadow-lg duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none!",
           shape !== "free" && "flex flex-col overflow-hidden",
           SHAPE_CLASS[shape],
-          phoneClass(shape, keyboard > 0),
+          phoneClass(shape, keyboard > 0, coversNavigation),
           hasHandle && keyboard === 0 && OVER_REQUIRED,
           className,
         )}
