@@ -19,7 +19,7 @@ export function RecapBanner({ viewerId }: { viewerId: string }) {
   const latest = periods.data?.months[0]
   if (!latest) return null
   const year = latest.slice(0, 4)
-  const showYear = latest.endsWith("-12") && periods.data?.years.includes(year)
+  const shouldShowYear = latest.endsWith("-12") && periods.data?.years.includes(year)
   return (
     <section
       aria-labelledby={titleId}
@@ -48,10 +48,10 @@ export function RecapBanner({ viewerId }: { viewerId: string }) {
             to={ROUTES.recap}
             params={{ period: latest }}
           >
-            {showYear ? "Otevřít prosinec" : "Otevřít"}
+            {shouldShowYear ? "Otevřít prosinec" : "Otevřít"}
           </Link>
         </Button>
-        {showYear && (
+        {shouldShowYear && (
           <Button
             asChild
             size="lg"

@@ -10,7 +10,7 @@ const { api } = vi.hoisted(() => ({ api: { get: vi.fn() } }))
 vi.mock("@/lib/api-client", () => ({ api }))
 
 const show = async (latest: string, years: string[]) => {
-  api.get.mockReturnValue({ json: async () => ({ months: [latest], years }) })
+  api.get.mockReturnValue({ json: () => Promise.resolve({ months: [latest], years }) })
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   await renderWithRouter(
     <QueryClientProvider client={client}>
