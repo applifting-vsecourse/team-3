@@ -1,6 +1,8 @@
 import { useState, type Dispatch } from "react"
 import { toast } from "sonner"
 
+import { apiErrorCode } from "@/lib/api-client"
+
 import type { Partner } from "@/features/partners/api/partnersSchemas"
 import { usePartnerRequest } from "@/features/partners/hooks/usePartnerActions"
 import { buzz } from "@/features/partners/lib/deckMotion"
@@ -14,6 +16,8 @@ type Options = {
   firstPage: unknown
   /** The count the first page brought. */
   pageLeft: number
+  /** True when the dialog already explains why the request was refused. */
+  onRequestBlocked: () => boolean
   onFriendsChanged?: () => Promise<unknown>
   onMatch?: (partner: Partner) => void
 }
@@ -53,7 +57,14 @@ export function useDeckRequest({ dispatch, say, firstPage, pageLeft, ...options 
           return
         }
         dispatch({ type: "failed", partner })
-        if (refusal === "limit") setAnswered({ left: 0, after: firstPage })
+        if (refusal === "limit") {
+          // A second tab can use the last request. The write throttle also answers 429.
+          const code = apiErrorCode(error)
+          if (code === "FRIEND_REQUEST_DAILY_LIMIT" || code === undefined) {
+            setAnswered({ left: 0, after: firstPage })
+            if (code === "FRIEND_REQUEST_DAILY_LIMIT" && options.onRequestBlocked()) return
+          }
+        }
         toast.error(error.message || "Žádost se nepodařilo odeslat. Zkus to znovu.")
       },
     })

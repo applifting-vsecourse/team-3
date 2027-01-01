@@ -50,7 +50,10 @@ export function usePartnerDeck(
     onMatch,
     onRequestBlocked: () => {
       // „Přidat“ also after a swipe or the key: the focus comes back to the button for it
-      if (canOfferPlus && requestButtonRef.current) onPlusOffer?.(requestButtonRef.current)
+      const opener = requestButtonRef.current
+      if (!canOfferPlus || !opener) return false
+      onPlusOffer?.(opener)
+      return true
     },
   })
   const { isLockedRef, canRequest, commit, hasActedRef } = actions
