@@ -73,6 +73,7 @@ export function BlockedList({
                 <PersonRow
                   name={entry.nickname}
                   fullName={entry.fullName}
+                  photoKey={entry.photoKey}
                   userId={entry.userId}
                   description={`Blokace od ${formatBlockedSince(entry.since)}`}
                   className="py-2"

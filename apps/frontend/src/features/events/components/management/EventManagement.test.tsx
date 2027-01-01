@@ -267,6 +267,31 @@ describe("the organizer's part of the detail (#557)", () => {
     expect(result.current.isFirst).toBe(true)
   })
 
+  it.each([
+    ["cancelled", { status: "cancelled" as const }],
+    ["started", { startsAt: new Date("2026-10-19T08:00:00.000Z") }],
+  ])(
+    "a request left at a %s event can't be decided, so the part doesn't come first",
+    async (_, patch) => {
+      answer({
+        participants: [],
+        requests: [
+          { id: "u7", nickname: "Karel Novák", fullName: null, requestedAt: now, message: null },
+        ],
+      })
+      const client = new QueryClient()
+      const event = anEventDetail({ canManage: true, approvalMode: "approval", ...patch })
+      const { result } = renderHook(() => useEventManagement(event.id, event, organizer, now), {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      })
+
+      await waitFor(() => expect(result.current.participants.requests).toHaveLength(1))
+      expect(result.current.isFirst).toBe(false)
+    },
+  )
+
   it("nothing waiting but people coming: the participants open first, not an empty tab (QA-A287)", async () => {
     answer({
       participants: [{ id: "u2", nickname: "Jana Svobodová", fullName: null }],

@@ -22,12 +22,17 @@ export function MemberRow({
         <PersonRow
           name={member.nickname}
           fullName={member.fullName}
+          photoKey={member.photoKey}
           description={`${memberDescription(member)} (ty)`}
           className="py-2"
         />
       ) : (
         <PersonRowButton
-          person={{ name: member.nickname, fullName: member.fullName }}
+          person={{
+            name: member.nickname,
+            fullName: member.fullName,
+            photoKey: member.photoKey,
+          }}
           description={memberDescription(member)}
           label={`Možnosti: ${personLabel(member)}`}
           onSelect={onSelect}

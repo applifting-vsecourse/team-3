@@ -41,7 +41,7 @@ export type EventManagementState = {
   canWrite: boolean
   /** The one primary action of the organizer's detail, by the event's state (#371, #557). */
   step: OrganizerStep | null
-  /** Requests waited when the page opened: on a phone they come right under the capacity. */
+  /** Requests that can still be decided waited when the page opened: on a phone they come right under the capacity. */
   isFirst: boolean
 }
 
@@ -82,8 +82,8 @@ export function useEventManagement(
   // decided once, when the lists arrive: the section doesn't jump under the finger when the last
   // request is decided, nor under the eyes when a new one comes
   const [opened, setOpened] = useState<{ eventId: string; isFirst: boolean }>()
-  if (participants.requests && opened?.eventId !== eventId) {
-    setOpened({ eventId, isFirst: participants.requests.length > 0 })
+  if (event && participants.requests && opened?.eventId !== eventId) {
+    setOpened({ eventId, isFirst: step?.action === "requests" })
   }
   const isFirst = opened?.eventId === eventId && opened.isFirst
   return { isManaging, participants, recipientCount, canWrite, step, isFirst }

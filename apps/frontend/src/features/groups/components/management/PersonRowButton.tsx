@@ -15,7 +15,7 @@ export function PersonRowButton({
   onSelect,
   ...props
 }: {
-  person: Pick<ComponentProps<typeof PersonRow>, "name" | "fullName">
+  person: Pick<ComponentProps<typeof PersonRow>, "name" | "fullName" | "photoKey">
   description: string
   label: string
   onSelect: () => void

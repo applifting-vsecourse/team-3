@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject } from "react"
+import { useRef, type ReactNode, type RefObject } from "react"
 import { Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -53,6 +53,7 @@ export function RejectRequestDialog({
   fallbackFocusRef,
 }: RejectRequestDialogProps) {
   const openerFocus = useOpenerFocus(fallbackFocusRef)
+  const backRef = useRef<HTMLButtonElement>(null)
   return (
     <Dialog
       open={isOpen}
@@ -62,6 +63,12 @@ export function RejectRequestDialog({
       <DialogContent
         shape="question"
         {...openerFocus}
+        // not on what stands first in `children`: a stray space would tick it
+        onOpenAutoFocus={(event) => {
+          openerFocus.onOpenAutoFocus()
+          event.preventDefault()
+          backRef.current?.focus()
+        }}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
@@ -71,6 +78,7 @@ export function RejectRequestDialog({
         <DialogFooter>
           <DialogClose asChild>
             <Button
+              ref={backRef}
               variant="outline"
               disabled={isPending}
             >

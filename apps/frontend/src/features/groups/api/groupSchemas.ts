@@ -61,6 +61,8 @@ const memberEntrySchema = z.object({
   // #346: an admin gets the full name of every member and applicant
   nickname: z.string(),
   fullName: z.string().nullable(),
+  /** The profile photo, null when they don't show it to the viewer. */
+  photoKey: z.string().nullish(),
   role: z.enum(["admin", "member"]),
   since: z.coerce.date(),
   /** The applicant's message to the admins (#175); null for a member. */

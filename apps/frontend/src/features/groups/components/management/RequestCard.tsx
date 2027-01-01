@@ -40,6 +40,7 @@ export function RequestCard({
       ) : null}
       <PersonAvatar
         name={request.nickname}
+        photoKey={request.photoKey}
         size="xl"
       />
       <div className="flex max-w-full flex-col gap-1">

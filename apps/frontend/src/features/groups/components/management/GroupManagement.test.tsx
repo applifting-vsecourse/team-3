@@ -1,9 +1,10 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { screen, waitFor, within } from "@testing-library/react"
+import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query"
+import { act, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type * as ApiClient from "@/lib/api-client"
+import { NOTIFICATIONS_ROOT } from "@/lib/query-roots"
 import { renderWithRouter } from "@/test/renderWithRouter"
 import { stubResizableWindow } from "@/test/stubResizableWindow"
 
@@ -79,9 +80,12 @@ const group: GroupDetail = {
   viewerMembership: { role: "admin", status: "active" },
 }
 
-const renderManagement = (patch: Partial<GroupDetail> = {}) =>
+const renderManagement = (
+  patch: Partial<GroupDetail> = {},
+  queryClient: QueryClient = new QueryClient(),
+) =>
   renderWithRouter(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <GroupManagement
         group={{ ...group, ...patch }}
         viewerId="u-tomas"
@@ -406,6 +410,49 @@ describe("GroupManagement", () => {
       expect(screen.queryByRole("button", { name: "Schválit všechny" })).not.toBeInTheDocument()
     })
 
+    it("each approval is announced as its own, also when the rest of the page loads slower", async () => {
+      const third = { ...members.requests[1]!, userId: "u-cyril", nickname: "Cyril Novák" }
+      const [jakub, petr] = members.requests
+      answerLists(
+        { ...members, requests: [jakub, petr, third] },
+        { ...members, requests: [petr, third] },
+        { ...members, requests: [third] },
+      )
+      const queryClient = new QueryClient()
+      await renderManagement({}, queryClient)
+      await screen.findByRole("heading", { name: "Žádosti (3)" })
+      // the bell, refetched with every decision, answers later than the members
+      const bell = new QueryObserver(queryClient, {
+        queryKey: [...NOTIFICATIONS_ROOT, "unread", "u-tomas"],
+        queryFn: () => new Promise((resolve) => setTimeout(() => resolve(0), 100)),
+      })
+      const leaveBell = bell.subscribe(vi.fn())
+
+      await userEvent.click(screen.getByRole("button", { name: "Schválit žádost: Jakub Král" }))
+      await waitFor(() => expect(card()).toHaveTextContent("Petr Holub"))
+      expect(card()).toHaveFocus()
+      expect(card()).toHaveAccessibleDescription("Schváleno: Jakub Král")
+
+      await userEvent.click(screen.getByRole("button", { name: "Schválit žádost: Petr Holub" }))
+      await waitFor(() => expect(card()).toHaveTextContent("Cyril Novák"))
+      expect(card()).toHaveAccessibleDescription("Schváleno: Petr Holub")
+      leaveBell()
+    })
+
+    it("a request another admin decided meanwhile doesn't take the focus with it", async () => {
+      answerLists(members, onlyPetr)
+      const queryClient = new QueryClient()
+      await renderManagement({}, queryClient)
+      const approve = await screen.findByRole("button", { name: "Schválit žádost: Jakub Král" })
+      act(() => approve.focus())
+
+      await act(() => queryClient.invalidateQueries())
+
+      await waitFor(() => expect(card()).toHaveTextContent("Petr Holub"))
+      expect(card()).toHaveFocus()
+      expect(card()).not.toHaveAccessibleDescription()
+    })
+
     it("after the last one the section is gone and the focus goes to the members", async () => {
       answerLists(onlyPetr, nobodyAsks)
       await renderManagement()
@@ -529,6 +576,8 @@ describe("GroupManagement", () => {
         userEvent.click(await screen.findByRole("button", { name: "Zamítnout žádost: Jakub Král" }))
 
       await open()
+      // not on the checkbox: a stray space would block
+      expect(screen.getByRole("button", { name: "Zpět" })).toHaveFocus()
       await userEvent.click(
         screen.getByRole("checkbox", { name: "Zablokovat, ať už žádost poslat nemůže" }),
       )

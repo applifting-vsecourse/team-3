@@ -31,7 +31,7 @@ export function useRequestQueue(
   const removeMember = useRemoveMember(groupId)
   const [pickedId, setPickedId] = useState<string | null>(null)
   // what a screen reader hears with the next name: the focus moving there cuts the toast off
-  const [lastResult, setLastResult] = useState<string | null>(null)
+  const [lastResult, setLastResult] = useState<{ userId: string; text: string } | null>(null)
   // one mutation keeps only its last call's variables, so each request keeps its own (review #318)
   const [deciding, setDeciding] = useState<ReadonlySet<string>>(new Set())
   const [isApprovingAll, setIsApprovingAll] = useState(false)
@@ -52,9 +52,13 @@ export function useRequestQueue(
     [afterLastRef],
   )
   const shouldFocusNext = useRef(false)
+  const isFocusInside = useRef(false)
   useEffect(() => {
-    if (!shouldFocusNext.current) return
+    // another admin decided the request on top: its card left with the focus
+    const isFocusLost = isFocusInside.current && document.activeElement === document.body
+    if (!shouldFocusNext.current && !isFocusLost) return
     shouldFocusNext.current = false
+    isFocusInside.current = false
     focusNext()
   }, [currentId, focusNext])
 
@@ -66,12 +70,14 @@ export function useRequestQueue(
   /** Rejects when it didn't go through; the toast has said why. */
   const decide = async (request: GroupMemberEntry, decision: RequestDecision) => {
     setDeciding((ids) => new Set(ids).add(request.userId))
+    const text = `${RESULT[decision]}: ${personLabel(request)}`
+    // known before the list reloads and the focus moves: the answer waits for more than the list
+    setLastResult({ userId: request.userId, text })
     try {
       await send(request, decision)
-      const result = `${RESULT[decision]}: ${personLabel(request)}`
-      setLastResult(result)
-      toast.success(result)
+      toast.success(text)
     } catch (error) {
+      setLastResult((last) => (last?.userId === request.userId ? null : last))
       toast.error((error as Error).message)
       throw error
     } finally {
@@ -87,7 +93,17 @@ export function useRequestQueue(
     requests,
     current,
     others: requests.filter((request) => request !== current),
-    lastResult,
+    // while the request is still on top, nothing has happened to it yet
+    lastResult: lastResult && lastResult.userId !== currentId ? lastResult.text : null,
+    /** For what holds the requests, to notice the focus leaving the page with one of them. */
+    focusWatch: {
+      onFocus: () => {
+        isFocusInside.current = true
+      },
+      onBlur: () => {
+        isFocusInside.current = false
+      },
+    },
     currentHeadingRef,
     nextFocusRef,
     isApprovingAll,

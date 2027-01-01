@@ -24,6 +24,7 @@ export function RequestSection({
     <section
       aria-labelledby="group-requests"
       className="flex flex-col gap-4"
+      {...queue.focusWatch}
     >
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
         <h2
@@ -60,7 +61,11 @@ export function RequestSection({
           {others.map((request, index) => (
             <li key={request.userId}>
               <PersonRowButton
-                person={{ name: request.nickname, fullName: request.fullName }}
+                person={{
+                  name: request.nickname,
+                  fullName: request.fullName,
+                  photoKey: request.photoKey,
+                }}
                 description={
                   index === 0
                     ? `Další na řadě · žádost z ${formatRequestDay(request.since)}`
