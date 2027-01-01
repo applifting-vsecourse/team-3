@@ -9,19 +9,13 @@ import { partnerDeckQueryOptions } from "@/features/partners/api/partnersQueryOp
 import { DEFAULT_PARTNER_RADIUS } from "@/features/partners/lib/partnersSearch"
 
 /**
- * The way to Najdi parťáka under the empty friends (#474). While the deck reports `missing`
- * (no locality, interests or onboarding) it leads to the profile instead: Najdi parťáka would
- * only end on its own empty state, a dead end (EDPB 03/2022). It reads the deck /partaci opens
- * with, so the visit there starts from the cache.
+ * The way to Najdi parťáka beside the invite, on Můj profil and under the empty friends. While
+ * the deck reports `missing` (no locality, interests or onboarding) it leads to the profile
+ * instead: Najdi parťáka would only end on its own empty state, a dead end (EDPB 03/2022). It
+ * reads the deck /partaci opens with, so the visit there starts from the cache. Always
+ * `outline`: on neither page is it the main button.
  */
-export function PartnerFindButton({
-  viewerId,
-  variant,
-}: {
-  viewerId: string
-  /** `outline` beside „Pozvi kamaráda“ on Můj profil (N46); the main one under empty friends. */
-  variant?: "outline"
-}) {
+export function PartnerFindButton({ viewerId }: { viewerId: string }) {
   const deck = useInfiniteQuery(partnerDeckQueryOptions(viewerId, DEFAULT_PARTNER_RADIUS))
   const missing = deck.data?.pages[0]?.missing ?? []
   const isProfileMissing = missing.length > 0
@@ -31,7 +25,7 @@ export function PartnerFindButton({
     <Button
       asChild
       size="lg"
-      variant={variant}
+      variant="outline"
     >
       {isProfileMissing ? (
         <Link to={fillIn}>

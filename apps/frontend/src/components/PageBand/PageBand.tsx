@@ -147,9 +147,7 @@ export function PageBand({
             {title}
           </h1>
         </div>
-        {/* beside the title; on a phone most pages float their button above the bottom
-              navigation instead and pass none here, /akce keeps it in the band (DESIGN.md ›
-              Založit akci) */}
+        {/* beside the title; a button that floats on a phone hides itself here (`CreateButton`) */}
         {action ? (
           <div
             ref={actionRef}

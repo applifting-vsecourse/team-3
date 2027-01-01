@@ -212,8 +212,7 @@ const CARD_MESSAGES: Record<CardRefusal, string> = {
   INVALID_EXPIRY: 'Platnost zadej jako MM/RR.',
   CARD_EXPIRED: 'Karta už neplatí.',
   INVALID_CVC: 'CVC má 3 nebo 4 číslice.',
-  TEST_CARD_ONLY:
-    'Platba je jen simulovaná: projde testovací karta 4242 4242 4242 4242.',
+  TEST_CARD_ONLY: 'Testovací platba: projde jen karta 4242 4242 4242 4242.',
   CARD_DECLINED: 'Banka platbu zamítla. Zkus jinou kartu.',
 };
 
