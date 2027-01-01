@@ -45,7 +45,7 @@ export function WithdrawRequestButton({
           Stáhnout žádost
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent shape="question">
         <DialogHeader>
           <DialogTitle>Stáhnout žádost o členství?</DialogTitle>
           <DialogDescription>

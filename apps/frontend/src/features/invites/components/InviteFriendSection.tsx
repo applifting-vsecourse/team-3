@@ -152,14 +152,15 @@ function RegenerateDialog({
   return (
     <Dialog
       open={isOpen}
+      isSending={regenerate.isPending}
       onOpenChange={(isNowOpen) => {
-        if (!isNowOpen && !regenerate.isPending) {
+        if (!isNowOpen) {
           regenerate.reset()
           onClose()
         }
       }}
     >
-      <DialogContent className="border-card-border">
+      <DialogContent shape="question">
         <DialogTitle>Vytvořit nový odkaz?</DialogTitle>
         <DialogDescription>
           Starý odkaz hned přestane platit. Kdo ho ještě nepoužil, potřebuje od tebe ten nový.

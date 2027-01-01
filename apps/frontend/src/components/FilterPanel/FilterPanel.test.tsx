@@ -72,12 +72,15 @@ describe("FilterPanel", () => {
     expectButtonsUnderScrollingContent(panel)
   })
 
-  it("mobile: the bottom panel keeps its buttons under the scrolling content too", async () => {
+  it("mobile: the title and the buttons stay, only the content between them scrolls", async () => {
     showAs(false)
     const panel = await open()
 
-    expect(panel).toHaveClass("flex", "flex-col")
     expectButtonsUnderScrollingContent(panel)
+    const list = within(panel).getByRole("list", { name: "Aktivity" })
+    expect(list.closest(".overflow-y-auto")).not.toContainElement(
+      within(panel).getByRole("heading", { name: "Typ aktivity" }),
+    )
   })
 })
 

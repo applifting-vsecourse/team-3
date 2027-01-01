@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react"
-import { Share, X } from "lucide-react"
+import { Share } from "lucide-react"
 
 import { ROUTES } from "@/app/routes"
 import { absoluteLink } from "@/components/ShareLinkButton/ShareLinkButton"
@@ -12,14 +12,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@/components/ui/drawer"
 import { DESKTOP_QUERY, useMediaQuery } from "@/hooks/useMediaQuery"
 
 import { useShareImages } from "@/features/events/hooks/useShareImages"
@@ -44,11 +36,9 @@ export function eventDetailPath(eventId: string): string {
   return ROUTES.eventDetail.replace("$eventId", encodeURIComponent(eventId))
 }
 
-const SHEET_TITLE = "Sdílet akci"
-
 /**
  * Shares the event's detail (Figma A-05, A-05d, D-03; DESIGN.md › Share sheet), as Strava shares
- * an activity: a bottom sheet on a phone, a dialog on desktop, with the event's images to post
+ * an activity: a panel from the bottom on a phone, from the right on desktop, with the event's images to post
  * (a transparent sticker, a 9:16 story, a card) and the link to send.
  * A shared link opens straight on the detail, even without an account (US-03). Built from the
  * event, not the page's URL — on the management that would send a page only the organizer can use.
@@ -85,70 +75,40 @@ export function ShareEventButton({
       {label}
     </Button>
   )
-  const content = { title: event.title, message, url, images }
-
-  if (isDesktop) {
-    return (
-      <Dialog
-        open={isOpen}
-        onOpenChange={onOpenChange}
-      >
-        <DialogTrigger asChild>{trigger}</DialogTrigger>
-        <DialogContent className="border-card-border sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle className="type-card-heading">{SHEET_TITLE}</DialogTitle>
-            <DialogDescription>Pošli partě odkaz, nebo si stáhni obrázek akce.</DialogDescription>
-          </DialogHeader>
-          <ShareEventSheet
-            platform="desktop"
-            {...content}
-          />
-        </DialogContent>
-      </Dialog>
-    )
-  }
 
   return (
-    <Drawer
+    <Dialog
       open={isOpen}
       onOpenChange={onOpenChange}
     >
-      <DrawerTrigger asChild>{trigger}</DrawerTrigger>
-      <DrawerContent
-        aria-describedby={undefined}
-        className="border-card-border"
-        // vaul leaves the focus on the button behind the sheet
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent
+        shape="panel"
+        // the title, not the first picture's button, so the window starts at its beginning
         onOpenAutoFocus={(focusEvent) => {
           focusEvent.preventDefault()
           titleRef.current?.focus({ preventScroll: true })
         }}
       >
-        <DrawerHeader className="flex-row items-center gap-2 px-4 py-2">
-          {/* focusable only from code, as the start of the sheet; not a control, so no ring */}
-          <DrawerTitle
+        <DialogHeader>
+          {/* focusable only from code, as the start of the window; not a control, so no ring */}
+          <DialogTitle
             ref={titleRef}
             tabIndex={-1}
-            className="flex-1 text-left type-card-heading outline-none"
+            className="outline-none"
           >
-            {SHEET_TITLE}
-          </DrawerTitle>
-          <DrawerClose asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Zavřít"
-            >
-              <X className="size-6" />
-            </Button>
-          </DrawerClose>
-        </DrawerHeader>
-        <div className="min-h-0 overflow-y-auto px-4 pb-6">
-          <ShareEventSheet
-            platform="mobile"
-            {...content}
-          />
-        </div>
-      </DrawerContent>
-    </Drawer>
+            Sdílet akci
+          </DialogTitle>
+          <DialogDescription>Pošli partě odkaz, nebo si stáhni obrázek akce.</DialogDescription>
+        </DialogHeader>
+        <ShareEventSheet
+          platform={isDesktop ? "desktop" : "mobile"}
+          title={event.title}
+          message={message}
+          url={url}
+          images={images}
+        />
+      </DialogContent>
+    </Dialog>
   )
 }

@@ -53,7 +53,7 @@ describe("PaymentStep: the payment inside the dialog (Figma T-04p)", () => {
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
         <Dialog open>
-          <DialogContent>
+          <DialogContent shape="panel">
             <PaymentStep
               viewerId="u1"
               product="plus"

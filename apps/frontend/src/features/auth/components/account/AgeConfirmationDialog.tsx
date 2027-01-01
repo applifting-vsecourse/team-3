@@ -47,7 +47,7 @@ export function AgeConfirmationDialog() {
   return (
     <Dialog open={isAsking}>
       <DialogContent
-        showCloseButton={false}
+        shape="required"
         onEscapeKeyDown={(event) => event.preventDefault()}
         onPointerDownOutside={(event) => event.preventDefault()}
       >
@@ -85,7 +85,7 @@ export function AgeConfirmationDialog() {
           </Button>
         </DialogFooter>
         {summary.data ? (
-          <div className="flex flex-col gap-2 border-t pt-4">
+          <div className="flex flex-col gap-2 border-t pt-4 pb-6">
             <p className="text-sm text-muted-foreground">
               Není ti 18? Účet i s tvými údaji můžeš smazat. Data si předtím můžeš stáhnout.
             </p>

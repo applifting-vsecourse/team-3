@@ -6,7 +6,7 @@ import { extendTailwindMerge } from "tailwind-merge"
 // `text-lg leading-none font-semibold` on DialogTitle no longer outranks type-title in the CSS
 // (review #384). Each group lists only what its styles set: type-lead keeps a font-semibold.
 const typeStyles = {
-  "type-display-tracked": ["hero", "title", "wordmark"],
+  "type-display-tracked": ["hero", "title", "wordmark", "window-title"],
   "type-display": ["feature", "card-title", "row-title", "date-l", "date-m", "date-s", "stamp"],
   "type-tracked": ["card-heading", "step"],
   "type-text": ["lead", "intro"],

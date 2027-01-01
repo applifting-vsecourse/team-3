@@ -60,14 +60,18 @@ export function PublishedDialog({
         if (!isNowOpen) onClose()
       }}
     >
-      <DialogContent className="border-hero on-hero bg-hero text-on-hero sm:max-w-md">
+      <DialogContent
+        shape="question"
+        showCloseButton
+        className="border-hero on-hero bg-hero text-on-hero"
+      >
         <DialogHeader className="flex-row items-start gap-3">
           <Send
             aria-hidden
             className="mt-0.5 size-5 shrink-0"
           />
           <div className="flex flex-col gap-1">
-            <DialogTitle className="text-base font-semibold">Akce je venku</DialogTitle>
+            <DialogTitle>Akce je venku</DialogTitle>
             <DialogDescription className="text-sm text-on-hero-muted">
               {topping
                 ? `Pošli odkaz partě. Chceš víc lidí z okolí? Topovaná bude až ${toppingDaysLabel(topping.days)} mezi prvními ve své lokalitě.${available}`

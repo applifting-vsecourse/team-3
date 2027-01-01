@@ -29,6 +29,7 @@ export function RevertDialog({ item }: { item: HistoryItem }) {
   return (
     <Dialog
       open={isOpen}
+      isSending={revert.isPending}
       onOpenChange={setIsOpen}
     >
       <DialogTrigger asChild>
@@ -42,7 +43,7 @@ export function RevertDialog({ item }: { item: HistoryItem }) {
           Vrátit
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent shape="question">
         <DialogHeader>
           <DialogTitle>Vrátit zásah?</DialogTitle>
           <DialogDescription>{name}</DialogDescription>
@@ -50,7 +51,12 @@ export function RevertDialog({ item }: { item: HistoryItem }) {
         <p className="text-sm">{revertConsequence(item)}</p>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">Zpět</Button>
+            <Button
+              variant="outline"
+              disabled={revert.isPending}
+            >
+              Zpět
+            </Button>
           </DialogClose>
           <Button
             disabled={revert.isPending}
