@@ -1,4 +1,8 @@
-import { canMakeVisible, type PlaceableEvent } from "@/features/premium/lib/promotionOffer"
+import {
+  canMakeVisible,
+  isPromotionOffered,
+  type PlaceableEvent,
+} from "@/features/premium/lib/promotionOffer"
 
 import { TopEventDialog } from "./TopEventDialog"
 import { type VisibilityTab } from "./VisibilityTabs"
@@ -7,6 +11,7 @@ type EventToppingProps = {
   /** The detail's event (features/events `EventDetail`), as much of it as the rules need. */
   event: PlaceableEvent & { id: string; activity: { name: string } }
   viewerId: string | null | undefined
+  hasPromotionOffer?: boolean
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
   /** After a topping or a promotion: the page refreshes the event and the lists (features/events). */
@@ -26,6 +31,7 @@ type EventToppingProps = {
 export function EventTopping({
   event,
   viewerId,
+  hasPromotionOffer,
   isOpen,
   onOpenChange,
   onTopped,
@@ -39,7 +45,9 @@ export function EventTopping({
       eventId={event.id}
       viewerId={viewerId}
       activityName={event.activity.name}
-      isRecommended={Boolean(event.recommendedUntil)}
+      hasPromotionOffer={
+        hasPromotionOffer ?? isPromotionOffered(event, viewerId, { now, isEnabled })
+      }
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       onTopped={onTopped}

@@ -167,6 +167,15 @@ describe("canUsePromotionTip", () => {
     expect(hasTip(overrides)).toBe(false)
   })
 
+  it("only events still short after approvals justify the tip", () => {
+    expect(hasTip({ pendingRequests: 1 })).toBe(true)
+    expect(hasTip({ pendingRequests: 2 })).toBe(false)
+    expect(hasTip({ pendingRequests: 3 })).toBe(false)
+    const covered = organized({ ...short, pendingRequests: 3 })
+    const other = organized({ ...short, id: "another" })
+    expect(canUsePromotionTip([covered, other], "u1", { now, isEnabled: true })).toBe(true)
+  })
+
   it("not for a group's other admin, nor with the paid plan off", () => {
     expect(hasTip({}, "another-admin")).toBe(false)
     expect(canUsePromotionTip([organized(short)], "u1", { now, isEnabled: false })).toBe(false)

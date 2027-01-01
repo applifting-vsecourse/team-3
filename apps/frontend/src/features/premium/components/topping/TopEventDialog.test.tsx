@@ -354,10 +354,11 @@ describe("TopEventDialog: the offer for an event missing people", () => {
     const offer = screen.getByRole("region", { name: "Chybí ti 1 člověk do minima" })
     expect(
       await within(offer).findByText(
-        "Promování za 99 Kč ji ukáže lidem do 25 km, které baví běh. Sdílet odkaz je zdarma.",
+        "Promování ji ukáže lidem do 25 km, které baví běh. Sdílet odkaz je zdarma.",
       ),
     ).toBeInTheDocument()
     const button = within(offer).getByRole("button", { name: "Promovat akci" })
+    expect(within(offer).getByText("99 Kč")).toBeInTheDocument()
     expect(button).toHaveAttribute("data-variant", "default")
     expect(screen.queryByRole("button", { name: "Zviditelnit akci" })).not.toBeInTheDocument()
 
@@ -370,9 +371,7 @@ describe("TopEventDialog: the offer for an event missing people", () => {
     statusAnswer = () => answer({ ...freeStatus, promotions: balance(0, 1) })
     await renderDialog({ missingToMin: 2 })
 
-    expect(
-      await screen.findByText("Promování ji ukáže lidem do 25 km, které baví běh. Zbývá ti 1."),
-    ).toBeInTheDocument()
+    expect(await screen.findByText("Zbývá ti 1")).toBeInTheDocument()
   })
 
   it("the balance can't be read: what promoting does, neither a price nor a balance, and the way in", async () => {
@@ -380,7 +379,9 @@ describe("TopEventDialog: the offer for an event missing people", () => {
     await renderDialog({ missingToMin: 2 })
 
     expect(
-      await screen.findByText("Promování ji ukáže lidem do 25 km, které baví běh."),
+      await screen.findByText(
+        "Promování ji ukáže lidem do 25 km, které baví běh. Sdílet odkaz je zdarma.",
+      ),
     ).toBeInTheDocument()
     expect(screen.queryByText(/Kč|Zbýv/)).not.toBeInTheDocument()
     // the dialog asks for its own state, so it says what the card couldn't

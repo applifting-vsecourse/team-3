@@ -40,6 +40,24 @@ describe("usePromotionPlace", () => {
     expect(result.current).toBe(false)
   })
 
+  it("waits for approvals to load and keeps the open dialog in place as requests arrive", () => {
+    const event = { ...eventMissing(2), approvalMode: "approval" as const }
+    type RequestState = { count?: number; isOpen: boolean }
+    const initialProps: RequestState = { isOpen: false }
+    const { result, rerender } = renderHook(
+      ({ count, isOpen }: RequestState) =>
+        usePromotionPlace(event, "me", { propagovat: isOpen ? 1 : undefined }, count),
+      { initialProps },
+    )
+    expect(result.current).toBe(false)
+    rerender({ count: 1, isOpen: false })
+    expect(result.current).toBe(true)
+    rerender({ count: 2, isOpen: true })
+    expect(result.current).toBe(true)
+    rerender({ count: 2, isOpen: false })
+    expect(result.current).toBe(false)
+  })
+
   it("opened by a link: takes the event's answer once it loads", () => {
     const { result, rerender } = render({ event: undefined, isOpen: true })
     expect(result.current).toBe(false)

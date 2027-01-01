@@ -7,6 +7,7 @@ import {
   plusPriceLabel,
   plusYearSavingLabel,
   productFromSearch,
+  promotionOfferLabel,
   promotionOfferSentence,
   promotionsLeftLabel,
   toppingDaysLabel,
@@ -134,25 +135,27 @@ describe("promotion copy (#104)", () => {
   })
 })
 
-describe("promotionOfferSentence", () => {
-  const offer = { price: 99, radiusKm: 25, activityName: "Běh", left: 0 }
-
-  it("the price, who sees it, and that sharing is free", () => {
-    expect(promotionOfferSentence(offer)).toBe(
-      "Promování za 99\u00a0Kč ji ukáže lidem do 25 km, které baví běh. Sdílet odkaz je zdarma.",
+describe("promotion offer", () => {
+  it("uses the radius and activity, and always explains the free alternative", () => {
+    expect(promotionOfferSentence(16, "Běh")).toBe(
+      "Promování ji ukáže lidem do 16 km, které baví běh. Sdílet odkaz je zdarma.",
     )
   })
 
-  it("with promotions left how many instead of the price", () => {
-    const who = "Promování ji ukáže lidem do 25 km, které baví běh."
-    expect(promotionOfferSentence({ ...offer, left: 1 })).toBe(`${who} Zbývá ti 1.`)
-    expect(promotionOfferSentence({ ...offer, left: 2 })).toBe(`${who} Zbývají ti 2.`)
-    expect(promotionOfferSentence({ ...offer, left: 5 })).toBe(`${who} Zbývá ti 5.`)
+  it("shows a price only for a known, empty balance", () => {
+    expect(promotionOfferLabel(79, undefined)).toBeNull()
+    expect(promotionOfferLabel(79, { fromPlan: 0, total: 0 })).toBe("79\u00a0Kč")
   })
 
-  it("not knowing how many are left, neither the price nor the balance", () => {
-    expect(promotionOfferSentence({ ...offer, left: undefined })).toBe(
-      "Promování ji ukáže lidem do 25 km, které baví běh.",
-    )
+  it.each([
+    [{ fromPlan: 1, total: 1 }, "Zbývá ti 1"],
+    [{ fromPlan: 0, total: 1 }, "Zbývá ti 1"],
+    [{ fromPlan: 0, total: 2 }, "Zbývají ti 2"],
+    [{ fromPlan: 0, total: 5 }, "Zbývá ti 5"],
+    [{ fromPlan: 0, total: 1, starter: 1 }, "Zbývá ti 1 zdarma"],
+    [{ fromPlan: 0, total: 3, starter: 1 }, "Zbývá ti 1 zdarma"],
+    [{ fromPlan: 1, total: 2, starter: 1 }, "Zbývají ti 2"],
+  ])("labels only the starter promotions as free when next: %j", (balance, label) => {
+    expect(promotionOfferLabel(99, balance)).toBe(label)
   })
 })

@@ -68,6 +68,7 @@ type EventDetailViewProps = {
   similar?: ReactNode
   /** The action already shares the link (the organizer's next step, #557): no second „Sdílet“. */
   isShareInAction?: boolean
+  hasRequestsToDecide?: boolean
 }
 
 /**
@@ -94,6 +95,7 @@ export function EventDetailView({
   save,
   management,
   isShareInAction = false,
+  hasRequestsToDecide = false,
   ...slots
 }: EventDetailViewProps) {
   const isDesktop = useMediaQuery(DESKTOP_QUERY)
@@ -125,7 +127,9 @@ export function EventDetailView({
     !isCancelled && !isHidden && event.startsAt > now ? (
       <AddToCalendar
         event={event}
-        isProminent={event.myParticipation === "approved" && !slots.promotionOffer}
+        isProminent={
+          event.myParticipation === "approved" && !slots.promotionOffer && !hasRequestsToDecide
+        }
       />
     ) : null
   // the organizer's own lists stand in for it (#557)

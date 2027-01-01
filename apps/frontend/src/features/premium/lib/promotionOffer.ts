@@ -8,6 +8,8 @@ export type PlaceableEvent = {
   startsAt: Date
   /** People missing to the minimum. */
   missingToMin?: number
+  /** Requests the organizer can approve before paying to reach more people. */
+  pendingRequests?: number | null
   /** Until when it is promoted; the API sends it only to its organizer. */
   recommendedUntil?: Date | null
 }
@@ -37,8 +39,8 @@ export const canMakeVisible = (
   event.startsAt > now
 
 /**
- * Whether the detail offers „Promovat akci“ as its one prominent button: people are missing and
- * no promotion runs. A topping doesn't stand in the way, it brings nobody the event fits.
+ * Whether the detail offers „Promovat akci“ as its one prominent button: even approving all the
+ * requests would leave people missing, and no promotion runs. A topping doesn't stand in the way, it brings nobody the event fits.
  */
 export const isPromotionOffered = (
   event: PlaceableEvent,
@@ -46,5 +48,5 @@ export const isPromotionOffered = (
   options?: Options,
 ): boolean =>
   canMakeVisible(event, viewerId, options) &&
-  (event.missingToMin ?? 0) > 0 &&
+  (event.missingToMin ?? 0) > (event.pendingRequests ?? 0) &&
   !event.recommendedUntil

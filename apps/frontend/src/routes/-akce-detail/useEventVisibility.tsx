@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 
-import type { EventDetail } from "@/features/events/api/eventSchemas"
+import type { EventDetail, EventRequest } from "@/features/events/api/eventSchemas"
 import type { EventDetailSearch } from "@/features/premium/lib/premiumSearch"
 
 import { EventVisibility } from "./EventVisibility"
@@ -19,13 +19,15 @@ export function useEventVisibility(
   event: EventDetail | undefined,
   viewerId: string | null | undefined,
   search: EventDetailSearch,
+  requests: EventRequest[] | undefined,
 ): EventVisibilitySlots {
-  const hasPromotionOffer = usePromotionPlace(event, viewerId, search)
+  const hasPromotionOffer = usePromotionPlace(event, viewerId, search, requests?.length)
   const visibility = event ? (
     <EventVisibility
       event={event}
       viewerId={viewerId}
       search={search}
+      hasPromotionOffer={hasPromotionOffer}
     />
   ) : null
   return {

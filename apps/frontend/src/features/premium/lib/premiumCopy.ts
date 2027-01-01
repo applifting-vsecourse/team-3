@@ -238,29 +238,20 @@ export const plusDialogPoints = (plans: Plans): PlusPoint[] => [
 export const missingSentence = (missing: number): string =>
   `Akci chybí ${missing} ${missing === 1 ? "člověk" : missing <= 4 ? "lidé" : "lidí"}.`
 
-/** „Zbývá ti 1.“, „Zbývají ti 2.“, „Zbývá ti 5.“ */
-const leftForYou = (total: number): string =>
-  `${total >= 2 && total <= 4 ? "Zbývají" : "Zbývá"} ti ${total}.`
+export const promotionOfferSentence = (radiusKm: number, activityName: string): string =>
+  `Promování ji ukáže lidem do ${radiusKm} km, které baví ${inSentence(activityName)}. Sdílet odkaz je zdarma.`
 
-/**
- * What „Promovat akci“ on the detail does and costs: „Promování za 99 Kč ji ukáže lidem do 25 km,
- * které baví běh. Sdílet odkaz je zdarma.“ With a promotion left its count stands for the price; when
- * it isn't known (its load failed) neither is said, since the price may not be what they'd pay.
- */
-export const promotionOfferSentence = ({
-  price,
-  radiusKm,
-  activityName,
-  left,
-}: {
-  price: number
-  radiusKm: number
-  activityName: string
-  left: number | undefined
-}): string => {
-  const who = `ji ukáže lidem do ${radiusKm} km, které baví ${inSentence(activityName)}.`
-  if (left === undefined) return `Promování ${who}`
-  return left > 0
-    ? `Promování ${who} ${leftForYou(left)}`
-    : `Promování za ${formatPrice(price)} ${who} Sdílet odkaz je zdarma.`
+/** A price would be misleading if the balance could not be loaded. */
+export function promotionOfferLabel(
+  price: number,
+  balance: (Pick<ToppingBalance, "total" | "fromPlan"> & { starter?: number }) | undefined,
+): string | null {
+  if (!balance) return null
+  if (balance.total === 0) return formatPrice(price)
+  // The plan is spent first, then free promotions. Bought ones are never labelled free.
+  const starter = balance.starter ?? 0
+  const isFree = balance.fromPlan === 0 && starter > 0
+  const count = isFree ? starter : balance.total
+  const verb = count >= 2 && count <= 4 ? "Zbývají" : "Zbývá"
+  return `${verb} ti ${count}${isFree ? " zdarma" : ""}`
 }

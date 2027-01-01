@@ -6,13 +6,27 @@ import { PURCHASE_DIALOG_CLASS } from "@/features/premium/components/payment/pur
 import { PromotionOffer } from "./PromotionOffer"
 import { VisibilityTabs, type VisibilityTab } from "./VisibilityTabs"
 
+// A slower refresh replaces a button the dialog has already focused. Wait for its
+// replacement to mount, leaving anyone who has moved on alone.
+function followFocusedTrigger(button: HTMLButtonElement | null) {
+  if (!button) return
+  return () => {
+    if (document.activeElement !== button) return
+    queueMicrotask(() => {
+      if (!button.isConnected && document.activeElement === document.body) {
+        document.getElementById(button.id)?.focus()
+      }
+    })
+  }
+}
+
 type TopEventDialogProps = {
   eventId: string
   viewerId: string
   /** The offer says whom promoting reaches: „lidem …, které baví běh“. */
   activityName: string
-  /** A promotion runs: the detail's row says until when, only the quiet button is left. */
-  isRecommended?: boolean
+  /** The page keeps the offer in place until the dialog closes. */
+  hasPromotionOffer?: boolean
   /** Open: by the button, or by the link `?topovat=1` (the organizer's e-mail, #405). */
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
@@ -30,7 +44,8 @@ type TopEventDialogProps = {
 /**
  * Topping and promoting (#69, #104, PO 29. 11.): only on the event's detail, only for its
  * organizer (the page decides). One button: „Promovat akci“ in an offer card while people are
- * missing and none runs, else the quiet „Zviditelnit akci“. One dialog with two tabs: „Promovat“ (shown to the
+ * missing even after waiting requests and none runs, else the quiet „Zviditelnit akci“.
+ * One dialog with two tabs: „Promovat“ (shown to the
  * people with the same interest near) and „Topovat“ (on top of the list). An event missing people
  * opens on „Promovat“. Topping: with a topping left „Použít 1 ze 3 topování? Akce bude nahoře do
  * …“ and Potvrdit / Zrušit; without one the way to Plus or to one topping, paid
@@ -42,15 +57,15 @@ export function TopEventDialog({
   eventId,
   viewerId,
   activityName,
-  isRecommended = false,
   isOpen,
   onOpenChange,
   onTopped,
   missingToMin = 0,
+  hasPromotionOffer = missingToMin > 0,
   initialTab,
 }: TopEventDialogProps) {
   const defaultTab: VisibilityTab = initialTab ?? (missingToMin > 0 ? "promotion" : "topping")
-  const isMissingPeople = missingToMin > 0
+  const triggerId = `event-visibility-${eventId}`
   const tabs: { value: VisibilityTab; label: string }[] =
     defaultTab === "promotion"
       ? [
@@ -66,7 +81,7 @@ export function TopEventDialog({
       open={isOpen}
       onOpenChange={onOpenChange}
     >
-      {isMissingPeople && !isRecommended ? (
+      {hasPromotionOffer ? (
         <PromotionOffer
           viewerId={viewerId}
           missingToMin={missingToMin}
@@ -74,6 +89,8 @@ export function TopEventDialog({
           action={
             <DialogTrigger asChild>
               <Button
+                id={triggerId}
+                ref={followFocusedTrigger}
                 size="lg"
                 className="h-11"
               >
@@ -85,6 +102,8 @@ export function TopEventDialog({
       ) : (
         <DialogTrigger asChild>
           <Button
+            id={triggerId}
+            ref={followFocusedTrigger}
             variant="outline"
             size="lg"
             className="h-11 self-start"
@@ -93,7 +112,17 @@ export function TopEventDialog({
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent className={PURCHASE_DIALOG_CLASS}>
+      <DialogContent
+        className={PURCHASE_DIALOG_CLASS}
+        onCloseAutoFocus={(event) => {
+          // A fast refresh replaces the entire dialog, including the kit's trigger ref.
+          const trigger = document.getElementById(triggerId)
+          if (trigger) {
+            event.preventDefault()
+            trigger.focus()
+          }
+        }}
+      >
         {isOpen ? (
           <VisibilityTabs
             eventId={eventId}

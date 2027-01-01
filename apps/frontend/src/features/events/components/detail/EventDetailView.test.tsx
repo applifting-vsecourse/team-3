@@ -822,6 +822,24 @@ describe("EventDetailView", () => {
       expect(repeat.compareDocumentPosition(offer)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     })
 
+    it("defers to waiting requests even when the organizer attends", async () => {
+      stubDesktop(true)
+      await renderWithRouter(
+        <EventDetailView
+          event={anEventDetail({
+            canManage: true,
+            myParticipation: "approved",
+            startsAt: new Date(Date.now() + 86_400_000),
+          })}
+          hasRequestsToDecide
+        />,
+      )
+      expect(screen.getByRole("button", { name: "Přidat do kalendáře" })).toHaveAttribute(
+        "data-variant",
+        "outline",
+      )
+    })
+
     it("the calendar isn't a second prominent button", async () => {
       await renderOffer(true)
 

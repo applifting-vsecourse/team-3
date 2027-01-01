@@ -8,7 +8,7 @@ import {
   plansQueryOptions,
   premiumStatusQueryOptions,
 } from "@/features/premium/api/premiumQueryOptions"
-import { promotionOfferSentence } from "@/features/premium/lib/premiumCopy"
+import { promotionOfferLabel, promotionOfferSentence } from "@/features/premium/lib/premiumCopy"
 
 type PromotionOfferProps = {
   viewerId: string
@@ -32,8 +32,13 @@ export function PromotionOffer({
   const titleId = useId()
   const plans = useQuery(plansQueryOptions())
   const status = useQuery(premiumStatusQueryOptions(viewerId))
-  // both first: a price must not turn into „Zbývá ti 1.“ under the reader's eyes
   const isReady = plans.data !== undefined && !status.isPending
+  const label = isReady
+    ? promotionOfferLabel(
+        plans.data.prices.promotion,
+        status.isSuccess ? status.data.promotions : undefined,
+      )
+    : null
   return (
     <section
       aria-labelledby={titleId}
@@ -77,17 +82,13 @@ export function PromotionOffer({
           {`Chybí ti ${peopleLabel(missingToMin)} do minima`}
         </h2>
         <p className="text-sm text-on-hero-muted">
-          {isReady
-            ? promotionOfferSentence({
-                price: plans.data.prices.promotion,
-                radiusKm: plans.data.promotionRadiusKm,
-                activityName,
-                left: status.isSuccess ? status.data.promotions.total : undefined,
-              })
-            : null}
+          {isReady ? promotionOfferSentence(plans.data.promotionRadiusKm, activityName) : null}
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-3">{action}</div>
+      <div className="flex flex-wrap items-center gap-3">
+        {action}
+        {label ? <span className="text-sm text-on-hero-muted">{label}</span> : null}
+      </div>
     </section>
   )
 }

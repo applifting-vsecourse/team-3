@@ -15,6 +15,7 @@ type EventVisibilityProps = {
   event: EventDetail
   viewerId: string | null | undefined
   search: EventDetailSearch
+  hasPromotionOffer?: boolean
 }
 
 /**
@@ -22,7 +23,12 @@ type EventVisibilityProps = {
  * from the e-mail, the payment or the button. Its state lives in the URL, so closing it rewrites
  * it.
  */
-export function EventVisibility({ event, viewerId, search }: EventVisibilityProps) {
+export function EventVisibility({
+  event,
+  viewerId,
+  search,
+  hasPromotionOffer,
+}: EventVisibilityProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { topovat, propagovat } = search
@@ -30,6 +36,7 @@ export function EventVisibility({ event, viewerId, search }: EventVisibilityProp
     <EventTopping
       event={event}
       viewerId={viewerId}
+      hasPromotionOffer={hasPromotionOffer}
       isOpen={topovat === 1 || propagovat === 1}
       initialTab={dialogTabOf({ topovat, propagovat })}
       // on top of the lists and the landing page now, and the detail's own flag

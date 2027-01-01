@@ -47,7 +47,7 @@ const renderOffer = (
   return onPromote
 }
 
-const who = "Promování ji ukáže lidem do 25 km, které baví běh."
+const who = "Promování ji ukáže lidem do 25 km, které baví běh. Sdílet odkaz je zdarma."
 
 describe("PromotionOffer: what promoting costs me", () => {
   beforeEach(() => api.get.mockReset())
@@ -56,7 +56,7 @@ describe("PromotionOffer: what promoting costs me", () => {
     const onPromote = renderOffer(() => Promise.reject(new Error("Server neodpovídá.")))
 
     expect(await screen.findByText(who)).toBeInTheDocument()
-    expect(screen.queryByText(/Kč|zdarma|Zbýv/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Kč|Zbýv/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole("button", { name: "Promovat akci" }))
     expect(onPromote).toHaveBeenCalledOnce()
   })
@@ -69,7 +69,7 @@ describe("PromotionOffer: what promoting costs me", () => {
 
     await waitFor(() => expect(client.getQueryState(key)?.status).toBe("error"))
     expect(await screen.findByText(who)).toBeInTheDocument()
-    expect(screen.queryByText(/Kč|zdarma|Zbýv/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Kč|Zbýv/)).not.toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Promovat akci" })).toBeEnabled()
   })
 
@@ -88,19 +88,23 @@ describe("PromotionOffer: what promoting costs me", () => {
     expect(offer).toHaveClass("on-plus")
     expect(within(offer).getByText("Promování")).toBeInTheDocument()
     expect(within(offer).getByRole("button", { name: "Promovat akci" })).toBeInTheDocument()
-    await screen.findByText(/^Promování za/)
+    await screen.findByText(who)
   })
 
   it("none left: the price", async () => {
     renderOffer(() => Promise.resolve(statusWith(0)))
 
-    expect(await screen.findByText(/^Promování za 99\sKč ji ukáže/)).toBeInTheDocument()
+    expect(await screen.findByText(who)).toBeInTheDocument()
+    const button = screen.getByRole("button", { name: "Promovat akci" })
+    expect(button.nextElementSibling).toBe(screen.getByText("99 Kč"))
   })
 
   it("some left: how many, not the price", async () => {
     renderOffer(() => Promise.resolve(statusWith(2)))
 
-    expect(await screen.findByText(`${who} Zbývají ti 2.`)).toBeInTheDocument()
+    expect(await screen.findByText(who)).toBeInTheDocument()
+    const button = screen.getByRole("button", { name: "Promovat akci" })
+    expect(button.nextElementSibling).toBe(screen.getByText("Zbývají ti 2"))
     expect(screen.queryByText(/Kč/)).not.toBeInTheDocument()
   })
 })

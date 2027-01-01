@@ -13,9 +13,15 @@ export function usePromotionPlace(
   event: EventDetail | undefined,
   viewerId: string | null | undefined,
   { topovat, propagovat }: EventDetailSearch,
+  pendingRequests?: number,
 ): boolean {
   const isDialogOpen = topovat === 1 || propagovat === 1
-  const isOffered = event && viewerId ? isPromotionOffered(event, viewerId) : undefined
+  // An approval event loads requests separately. Until we know, keep the paid option quiet.
+  const isOffered =
+    event && viewerId
+      ? (event.approvalMode !== "approval" || pendingRequests !== undefined) &&
+        isPromotionOffered({ ...event, pendingRequests }, viewerId)
+      : undefined
   const [didOffer, setDidOffer] = useState(isOffered)
   const isHeld = isDialogOpen && didOffer !== undefined
   if (!isHeld && didOffer !== isOffered) setDidOffer(isOffered)

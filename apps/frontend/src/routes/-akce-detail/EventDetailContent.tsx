@@ -32,7 +32,7 @@ export function EventDetailContent(props: EventDetailContentProps) {
   const { detail, management, organizerGroup, isOutsideGroup, myEventStars } = data
   const { event, isPending, isNotFound, error, retry } = detail
   const save = useSaveToggle(eventId, event, { viewerId: user?.id ?? null, isOutsideGroup })
-  const { hasPromotionOffer, ...visibility } = useEventVisibility(event, viewerId, search)
+  const visibility = useEventVisibility(event, viewerId, search, management.participants.requests)
   return (
     <EventDetailView
       event={event}
@@ -77,10 +77,11 @@ export function EventDetailContent(props: EventDetailContentProps) {
             viewerId={viewerId}
             user={user}
             state={management}
-            hasPromotionOffer={hasPromotionOffer}
+            hasPromotionOffer={visibility.hasPromotionOffer}
           />
         ) : undefined
       }
+      hasRequestsToDecide={management.step?.action === "requests"}
       isShareInAction={management.step?.action === "share"}
       isLoading={isPending}
       isNotFound={isNotFound}
@@ -96,7 +97,7 @@ export function EventDetailContent(props: EventDetailContentProps) {
             management={management}
             myEventStars={myEventStars}
             isOutsideGroup={isOutsideGroup}
-            hasPromotionOffer={hasPromotionOffer}
+            hasPromotionOffer={visibility.hasPromotionOffer}
             group={organizerGroup}
           />
         ) : null
@@ -105,7 +106,7 @@ export function EventDetailContent(props: EventDetailContentProps) {
         event ? (
           <EventEditButton
             event={event}
-            isQuiet={hasPromotionOffer}
+            isQuiet={visibility.hasPromotionOffer || management.step?.action === "requests"}
           />
         ) : null
       }

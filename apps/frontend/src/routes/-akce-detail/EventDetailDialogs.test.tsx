@@ -7,20 +7,25 @@ import type * as Env from "@/config/env"
 import type * as ApiClient from "@/lib/api-client"
 import { renderWithRouter } from "@/test/renderWithRouter"
 
+import {
+  OrganizerAction,
+  useEventManagement,
+} from "@/features/events/components/management/EventManagement"
 import { anEventDetail } from "@/features/events/test/anEvent"
 import type { EventDetailSearch } from "@/features/premium/lib/premiumSearch"
 
 import { EventDetailDialogs } from "./EventDetailDialogs"
 import { EventVisibility } from "./EventVisibility"
+import { useEventVisibility } from "./useEventVisibility"
 
-const { get } = vi.hoisted(() => ({ get: vi.fn() }))
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock("@/config/env", async (importOriginal) => ({
   ...(await importOriginal<typeof Env>()),
   isPremiumEnabled: true,
 }))
 vi.mock("@/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClient>()),
-  api: { get },
+  api: { get, post },
 }))
 
 const balance = { fromPlan: 0, purchased: 0, total: 0, refillsAt: null }
@@ -117,4 +122,107 @@ describe("EventDetailDialogs and EventVisibility", () => {
       expect(screen.queryByRole("dialog")).toBeNull()
     },
   )
+})
+
+/** The two places in the detail are different subtrees. A refresh can replace the whole dialog. */
+function Organizer({ isPromoted = false }: { isPromoted?: boolean }) {
+  const search: EventDetailSearch = useSearch({ strict: false })
+  const viewerId = event.organizer.id
+  const detail = anEventDetail({
+    ...event,
+    approvalMode: "approval",
+    canManage: true,
+    approvedCount: 2,
+    missingToMin: 2,
+    recommendedUntil: isPromoted ? event.startsAt : null,
+  })
+  const state = useEventManagement(detail.id, detail, viewerId)
+  const visibility = useEventVisibility(detail, viewerId, search, state.participants.requests)
+  return (
+    <>
+      <div>{visibility.promotionOffer}</div>
+      <OrganizerAction
+        event={detail}
+        viewerId={viewerId}
+        state={state}
+        isQuiet={visibility.hasPromotionOffer}
+      />
+      <div>{visibility.quietVisibility}</div>
+    </>
+  )
+}
+
+describe("the organizer's promotion and requests", () => {
+  const showOrganizer = (count: number) => {
+    const requests = Array.from({ length: count }, (_, i) => ({
+      id: String(i),
+      nickname: "Hráč " + i,
+      fullName: null,
+      requestedAt: new Date(),
+      message: null,
+    }))
+    const responses: Record<string, unknown> = {
+      plans,
+      "premium/me": status,
+      "events/e1/participants": { participants: [], requests },
+      "events/e1/messages": { messages: [], total: 0, remainingToday: 1 },
+      "events/e1/promotion": {
+        refusal: null,
+        recommendedUntil: null,
+        endsAtIfPromotedNow: event.startsAt,
+        promotions: { ...balance, fromPlan: 1, total: 1 },
+        plan: "plus",
+      },
+    }
+    get.mockImplementation((path: string) => ({ json: () => Promise.resolve(responses[path]) }))
+    post.mockReset().mockReturnValue({
+      json: () =>
+        Promise.resolve({ recommendedUntil: event.startsAt, source: "plan", promotions: balance }),
+    })
+    return renderWithRouter(<Organizer />)
+  }
+
+  it.each([2, 3])("with %i requests for two missing people, deciding is primary", async (count) => {
+    await showOrganizer(count)
+    const requests = await screen.findByRole("button", { name: "Vyřídit žádosti (" + count + ")" })
+    expect(requests).toHaveAttribute("data-variant", "default")
+    expect(screen.queryByRole("button", { name: "Promovat akci" })).toBeNull()
+    const quiet = screen.getByRole("button", { name: "Zviditelnit akci" })
+    expect(quiet).toHaveAttribute("data-variant", "outline")
+    await userEvent.click(quiet)
+    expect(await screen.findByRole("tab", { name: "Promovat", selected: true })).toBeInTheDocument()
+  })
+
+  it.each(["before closing", "after closing"])(
+    "after confirmation focus follows the button when the detail refreshes %s",
+    async (timing) => {
+      const { rerender } = await showOrganizer(1)
+      const offer = await screen.findByRole("button", { name: "Promovat akci" })
+      expect(screen.getByRole("button", { name: "Vyřídit žádosti (1)" })).toHaveAttribute(
+        "data-variant",
+        "outline",
+      )
+      await userEvent.click(offer)
+      const confirm = await screen.findByRole("button", { name: "Promovat" })
+      if (timing === "before closing") rerender(<Organizer isPromoted />)
+      await userEvent.click(confirm)
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+      expect(post).toHaveBeenCalledWith("events/e1/promotion")
+      if (timing === "after closing") {
+        await waitFor(() => expect(offer).toHaveFocus())
+        rerender(<Organizer isPromoted />)
+      }
+      const quiet = await screen.findByRole("button", { name: "Zviditelnit akci" })
+      await waitFor(() => expect(quiet).toHaveFocus())
+    },
+  )
+
+  it("a background refresh does not take focus from the requests", async () => {
+    const { rerender } = await showOrganizer(1)
+    const requests = await screen.findByRole("button", { name: "Vyřídit žádosti (1)" })
+    requests.focus()
+    rerender(<Organizer isPromoted />)
+    await screen.findByRole("button", { name: "Zviditelnit akci" })
+    expect(requests).toHaveFocus()
+  })
 })
