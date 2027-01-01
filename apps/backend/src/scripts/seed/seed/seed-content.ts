@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { PrismaService } from '@/core/prisma/prisma.service';
 import { Prisma } from '@/generated/prisma/client';
 import { DEMO_PASSWORD } from '@/scripts/seed/data/demo-data';
+import {
+  FREE_ACCOUNT,
+  PLUS_ACCOUNT,
+} from '@/scripts/seed/data/presentation-data';
 import { signUpNames } from '@/shared/auth/domain/name-policy';
 import { BetterAuth } from '@/shared/auth/providers/better-auth.provider';
 import {
@@ -14,6 +18,10 @@ import {
   replaceSeedPassword,
   restoreSeedPassword,
 } from './ensure-user';
+import {
+  deletePresentationRows,
+  insertPresentationRows,
+} from './presentation-rows';
 import { seedPhotos, type SeedPhotoAccount } from './seed-photos';
 
 /**
@@ -24,8 +32,9 @@ import { seedPhotos, type SeedPhotoAccount } from './seed-photos';
  * 6 = lidé a akce mimo Prahu, přátelé a upozornění demo účtů (#460).
  * 7 = skutečná místa akcí podle OSM (#489, #385, #572).
  * 8 = žádosti v upozorněních demo účtů s žadatelem, ať jsou v „Čeká na tebe“ (#596).
+ * 9 = data pro závěrečnou prezentaci (presentation-data.ts), přezdívky v upozorněních.
  */
-export const SEED_DATA_VERSION = 8;
+export const SEED_DATA_VERSION = 9;
 
 /** Řádek `SeedState` s verzí testovacích dat. */
 export const SEED_STATE_KEY = 'demo';
@@ -180,6 +189,10 @@ export async function seedContent(
             legacySeedContentWhere({ userId, localityId }, accountIds),
           );
       await deleteSeedContent(tx, previous, accountIds);
+      await deletePresentationRows(
+        tx,
+        [PLUS_ACCOUNT, FREE_ACCOUNT].map(userId),
+      );
       for (const account of seedAccounts) {
         await tx.user.update({
           where: { id: userId(account.key) },
@@ -227,6 +240,7 @@ export async function seedContent(
       const friendships = await newFriendships(tx, rows.friendships);
       await tx.friendship.createMany({ data: friendships });
       await tx.notification.createMany({ data: rows.notifications });
+      await insertPresentationRows(tx, rows.presentation);
 
       const inserted = {
         version: SEED_DATA_VERSION,

@@ -11,6 +11,11 @@ import {
 } from '@/scripts/seed/data/demo-data';
 import { groupEvents } from '@/scripts/seed/data/group-events-data';
 import { generatedPastEvents } from '@/scripts/seed/data/past-data';
+import {
+  presentationEvents,
+  presentationNotifications,
+  presentationPastEvents,
+} from '@/scripts/seed/data/presentation-data';
 import { pastEvents } from '@/scripts/seed/data/rating-data';
 import {
   showcaseEvents,
@@ -70,10 +75,14 @@ describe('buildContentRows', () => {
         pastEvents.length +
         generatedPastEvents.length +
         showcaseEvents.length +
-        showcasePastEvents.length,
+        showcasePastEvents.length +
+        presentationEvents.length +
+        presentationPastEvents.length,
     );
     expect(rows.friendships).toHaveLength(showcaseFriendships.length);
-    expect(rows.notifications).toHaveLength(showcaseNotifications.length);
+    expect(rows.notifications).toHaveLength(
+      showcaseNotifications.length + presentationNotifications.length,
+    );
     const ids = [
       ...rows.groups,
       ...rows.events,
@@ -105,6 +114,8 @@ describe('buildContentRows', () => {
     expect(texts).toContain(
       'Nové oznámení ve skupině „Florbal Podvinný mlýn“: Změna šatny',
     );
+    // Jakub doesn't know David's full name yet: no friend, no application
+    expect(texts).toContain('David P. ti posílá žádost o přátelství.');
     expect(rows.notifications.some((n) => n.readAt)).toBe(true);
     expect(rows.notifications.some((n) => !n.readAt)).toBe(true);
   });
@@ -127,6 +138,20 @@ describe('buildContentRows', () => {
       expect(groupIds.has(announcement.groupId)).toBe(true);
       expect(new Date(announcement.createdAt!).getTime()).toBeLessThan(
         now.getTime(),
+      );
+    }
+  });
+
+  it('creates each event before its participants were approved', () => {
+    const rows = build();
+    const createdAt = new Map(
+      rows.events.map((e) => [e.id, new Date(e.createdAt!).getTime()]),
+    );
+
+    for (const { eventId, approvedAt } of rows.participations) {
+      if (!approvedAt) continue;
+      expect(createdAt.get(eventId)).toBeLessThan(
+        new Date(approvedAt).getTime(),
       );
     }
   });
