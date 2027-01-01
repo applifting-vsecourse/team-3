@@ -166,7 +166,7 @@ Ask in this order, the first yes decides:
 | Buttons                                  | follow the content from the left, on a phone equally wide | at the right, on a phone equally wide                                                                                                               | as a question |
 
 - On closing, the focus returns to what opened the window. While a window is open, the page behind it doesn't scroll under a finger or the wheel and doesn't take the focus.
-- **Something typed in:** a window with a form is a `FormDialog`: every way of closing asks first (`ConfirmLeaveDialog`). Two hold nothing worth asking about: the e-mail field of „E-mail se nepodařilo ověřit“ and the simulated payment.
+- **Something typed in:** a window with a form is a `FormDialog`: every way of closing asks first (`ConfirmLeaveDialog`). Three hold nothing worth asking about: the e-mail field of „E-mail se nepodařilo ověřit“, the password in „Smazat účet“ and the simulated payment.
 - **While it is being sent** nothing closes it. `FormDialog` does it by itself; a question that waits for the server passes `isSending` to its `Dialog`. Topping, promoting and paying can still be closed halfway, until #791. A question may also close at once and leave the progress to the button on the page („Odejít ze skupiny“).
 - On a phone a window is as tall as its content and leaves at least 64 px of the page above it (16 px with the keyboard open); on desktop a panel is as tall as the screen. Longer content scrolls inside and the buttons stay in view, when they are in a `DialogFooter`.
 - With the keyboard open on a phone the panel sits on it, the bottom navigation hides and the field being typed in stays visible.
