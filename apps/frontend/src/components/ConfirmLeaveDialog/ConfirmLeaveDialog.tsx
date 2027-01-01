@@ -64,9 +64,9 @@ export function ConfirmLeaveDialog({
         showCloseButton={Boolean(onSave)}
         onCloseAutoFocus={(event) => {
           // after a refused save on the field to correct; otherwise the focus would be nowhere
-          const wasRefused = didRefuse.current
+          const didSaveFail = didRefuse.current
           didRefuse.current = false
-          if (wasRefused && focusInvalidField()) {
+          if (didSaveFail && focusInvalidField()) {
             event.preventDefault()
             return
           }
