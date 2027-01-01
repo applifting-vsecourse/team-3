@@ -12,7 +12,10 @@ export function useOpenerFocus(fallbackRef?: RefObject<HTMLElement | null>) {
     },
     onCloseAutoFocus: (event: Event) => {
       event.preventDefault()
-      ;(opener.current?.isConnected ? opener.current : fallbackRef?.current)?.focus()
+      const from = opener.current
+      // Safari doesn't focus a clicked button: <body> was active then, and it never leaves the page
+      const isBackPossible = from?.isConnected && from !== document.body
+      ;(isBackPossible ? from : fallbackRef?.current)?.focus()
     },
   }
 }
