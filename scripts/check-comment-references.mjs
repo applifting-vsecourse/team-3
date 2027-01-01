@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 /** Lower a number to what the check prints after removing some; never raise it. */
-const LIMITS = { 'apps/backend': 1742, 'apps/frontend': 1770 };
+const LIMITS = { 'apps/backend': 1741, 'apps/frontend': 1722 };
 const SKIPPED = new Set([
   'node_modules',
   'dist',

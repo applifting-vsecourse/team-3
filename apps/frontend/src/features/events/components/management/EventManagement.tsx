@@ -41,6 +41,8 @@ export type EventManagementState = {
   canWrite: boolean
   /** The one primary action of the organizer's detail, by the event's state (#371, #557). */
   step: OrganizerStep | null
+  /** Requests waited when the page opened: on a phone they come right under the capacity. */
+  isFirst: boolean
 }
 
 /**
@@ -77,7 +79,14 @@ export function useEventManagement(
     event && isManaging
       ? organizerStep(event, participants.requests?.length, recipientCount, canWriteToday, now)
       : null
-  return { isManaging, participants, recipientCount, canWrite, step }
+  // decided once, when the lists arrive: the section doesn't jump under the finger when the last
+  // request is decided, nor under the eyes when a new one comes
+  const [opened, setOpened] = useState<{ eventId: string; isFirst: boolean }>()
+  if (participants.requests && opened?.eventId !== eventId) {
+    setOpened({ eventId, isFirst: participants.requests.length > 0 })
+  }
+  const isFirst = opened?.eventId === eventId && opened.isFirst
+  return { isManaging, participants, recipientCount, canWrite, step, isFirst }
 }
 
 /**
@@ -146,9 +155,8 @@ type EventManagementProps = {
  * click less). It takes the place of „Kdo jde“ and holds what the management page had (Figma
  * D-03, #371): the next step in a sentence, the requests and the participants — tabs on a
  * phone, one under the other on desktop — „Jak to půjde dál“ while nobody is in, and the
- * ratings after the event. A section of the page with a hairline above it, never a card in a
- * card (DESIGN.md › Layout). Old links land here by their anchor: `#sprava`, `#zadosti`,
- * `#ucastnici`, `#hodnoceni`.
+ * ratings after the event. A section of the page, never a card in a card (DESIGN.md › Layout).
+ * Old links land here by their anchor: `#sprava`, `#zadosti`, `#ucastnici`, `#hodnoceni`.
  */
 export function EventManagement({
   event,
@@ -226,7 +234,7 @@ export function EventManagement({
     <section
       id={MANAGEMENT_ANCHORS.section}
       aria-labelledby={headingId}
-      className="flex scroll-mt-16 flex-col gap-6 border-t border-border pt-6"
+      className="flex scroll-mt-16 flex-col gap-6 pt-4"
     >
       <div className="flex flex-col gap-1">
         <h2

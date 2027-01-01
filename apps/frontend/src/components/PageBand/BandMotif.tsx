@@ -1,13 +1,12 @@
 import { MotifCircles } from "./MotifCircles"
 
 /**
- * A section band's logo motif on desktop (N41, Figma C-01d › Motiv loga (vychází zespodu)):
- * 235 px circles rising from the band's bottom edge, 67 px of the lower row showing, the ring
- * 20 px left of the band's action — wherever its width puts it — or at the content's right edge.
- * The faint dots may lie behind the line, the lime ring never under text. Only from xl, where
- * the title and its line stay clear of the ring. Decoration — hidden from assistive tech.
+ * The logo rising from the band's bottom edge on desktop, the same on every page (Figma: Motiv
+ * loga / Stránka): the ring ends 20 px left of the band's action, wherever its width puts it, or
+ * at the content's right edge. The faint dots may lie behind the text, the lime ring never does:
+ * only from xl, where the title and its line stay clear of it. Decoration.
  */
-export function SectionMotif({ actionWidth }: { actionWidth: number }) {
+export function BandMotif({ actionWidth }: { actionWidth: number }) {
   return (
     <div
       aria-hidden="true"

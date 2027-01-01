@@ -90,7 +90,7 @@ export function useUpdateGroup(id: string) {
 }
 
 /**
- * „Nenabíráme nové členy“ (#606): PATCH of that one field, saved at once. The
+ * „Nabíráme nové členy“ on or off: PATCH of that one field, saved at once. The
  * answer goes straight into the cached group, so the new event's form opened
  * next already starts from it; the catalog and the landing page refetch.
  */

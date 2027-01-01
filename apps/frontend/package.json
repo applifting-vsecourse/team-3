@@ -13,7 +13,7 @@
     "test:e2e": "playwright test",
     "format:check": "prettier --check \"./src/**/*.{ts,tsx,css,js,cjs,mjs,json}\" \"./e2e/**/*.ts\" playwright.config.ts",
     "format:write": "prettier --write \"./src/**/*.{ts,tsx,css,js,cjs,mjs,json}\" \"./e2e/**/*.ts\" playwright.config.ts",
-    "lint:check": "eslint --max-warnings 157 \"./src/**/*.{ts,tsx,js,cjs,mjs}\" \"./e2e/**/*.ts\"",
+    "lint:check": "eslint --max-warnings 155 \"./src/**/*.{ts,tsx,js,cjs,mjs}\" \"./e2e/**/*.ts\"",
     "lint:fix": "eslint --fix \"./src/**/*.{ts,tsx,js,cjs,mjs}\" \"./e2e/**/*.ts\""
   },
   "dependencies": {

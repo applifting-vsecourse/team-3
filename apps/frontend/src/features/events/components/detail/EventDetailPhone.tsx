@@ -14,6 +14,7 @@ export function EventDetailPhone({
   save,
   isShareInAction,
   isShareNudged,
+  isManagementFirst,
 }: EventDetailLayoutProps) {
   return (
     <>
@@ -48,6 +49,7 @@ export function EventDetailPhone({
         >
           {parts.hiddenNotice}
           {parts.capacity}
+          {isManagementFirst ? parts.participants : null}
           {parts.facts}
           {parts.map}
           {parts.calendar}
@@ -55,7 +57,7 @@ export function EventDetailPhone({
         </section>
         {parts.about}
         {parts.messages}
-        {parts.participants}
+        {isManagementFirst ? null : parts.participants}
         {parts.organizer}
         {parts.cancelSection}
         {parts.similar}
