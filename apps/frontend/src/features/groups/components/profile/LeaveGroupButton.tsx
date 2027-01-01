@@ -49,7 +49,7 @@ export function LeaveGroupButton({
           </span>
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent shape="question">
         <DialogHeader>
           <DialogTitle>Odejít ze skupiny?</DialogTitle>
           <DialogDescription>

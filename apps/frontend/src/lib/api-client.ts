@@ -45,8 +45,11 @@ export const api = ky.create({
   },
 })
 
+export const NO_CONNECTION =
+  "Nepodařilo se spojit se serverem. Zkontroluj připojení a zkus to znovu."
+
 const FALLBACK = {
-  network: "Nepodařilo se spojit se serverem. Zkontroluj připojení a zkus to znovu.",
+  network: NO_CONNECTION,
   timeout: "Server neodpověděl včas. Zkus to znovu.",
   server: "Něco se pokazilo na naší straně. Zkus to znovu.",
   signedOut: "Přihlášení vypršelo. Přihlas se znovu.",

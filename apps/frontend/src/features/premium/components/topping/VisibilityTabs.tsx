@@ -59,9 +59,8 @@ export function VisibilityTabs({
       onValueChange={(value) => setTab(value as VisibilityTab)}
       className="gap-4"
     >
-      {/* the dialog's „×“ sits at the end of this row, not over the tabs; it is 10 px higher than
-          the dialog's padding, so the row moves up to its line */}
-      <p className="-mt-2.5 pr-8 text-sm text-muted-foreground">Zviditelnit akci</p>
+      {/* the dialog's „×“ sits at the end of this row, not over the tabs */}
+      <p className="pr-8 text-sm text-muted-foreground">Zviditelnit akci</p>
       {/* the picked one dark, as „Měsíčně / Ročně“: the kit's grey on grey is 1.1:1 */}
       <TabsList className="w-full rounded-full border border-control-border bg-card p-1 group-data-[orientation=horizontal]/tabs:h-auto">
         {tabs.map(({ value, label }) => (
