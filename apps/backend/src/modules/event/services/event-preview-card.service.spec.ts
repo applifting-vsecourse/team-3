@@ -223,11 +223,19 @@ describe('the picture of a link preview, kept on the server', () => {
   });
 
   it.each<[string, () => Promise<Response>]>([
-    ['is down', () => Promise.reject(new Error('timeout'))],
-    ['answers 502', () => Promise.resolve(answer('', 'text/html', 502))],
+    ['is down', (): Promise<Response> => Promise.reject(new Error('timeout'))],
+    [
+      'answers 502',
+      (): Promise<Response> => Promise.resolve(answer('', 'text/html', 502)),
+    ],
+    [
+      'sends an empty photo',
+      (): Promise<Response> => Promise.resolve(answer('', 'image/webp')),
+    ],
     [
       'answers with the app’s page',
-      () => Promise.resolve(answer('<!doctype html>', 'text/html')),
+      (): Promise<Response> =>
+        Promise.resolve(answer('<!doctype html>', 'text/html')),
     ],
   ])(
     'the frontend %s: the plain band for now, the photo on the next request',
@@ -246,6 +254,24 @@ describe('the picture of a link preview, kept on the server', () => {
       expect(fetched).toHaveBeenCalledTimes(2);
     },
   );
+
+  it('reads an empty activity file again on the next request', async () => {
+    const { get } = setup();
+    const read = jest.mocked(readFile).mockClear();
+    read
+      .mockResolvedValueOnce(Buffer.alloc(0))
+      .mockResolvedValueOnce(Buffer.from(photo));
+
+    const makeshift = await get();
+    expect(makeshift.keep).toBe(false);
+
+    const proper = await get();
+    expect(proper.keep).toBe(true);
+    expect(proper.bytes.equals(makeshift.bytes)).toBe(false);
+    expect((await get()).bytes).toBe(proper.bytes);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(fetched).not.toHaveBeenCalled();
+  });
 
   it('a damaged photo fails one request and is fetched again on the next', async () => {
     const { get } = setup();

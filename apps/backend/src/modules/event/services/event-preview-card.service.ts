@@ -138,13 +138,15 @@ export class EventPreviewCardService {
     try {
       const { bytes } = await this.activityPhotos.getOrMake(
         activitySlug,
-        async () => ({
-          bytes: await this.loadActivityPhoto(
+        async () => {
+          const data = await this.loadActivityPhoto(
             activitySlug,
             new URL(publicPath, frontendUrl),
-          ),
-          keep: true,
-        }),
+          );
+          // sharp rejects an empty buffer before the drawing can evict it.
+          if (data.length === 0) throw new Error('Empty activity photo');
+          return { bytes: data, keep: true };
+        },
       );
       return { source: bytes, keep, shared: true };
     } catch (error) {
