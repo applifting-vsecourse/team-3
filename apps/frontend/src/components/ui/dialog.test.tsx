@@ -103,6 +103,11 @@ describe("DialogContent", () => {
     expect(screen.queryByRole("button", { name: "Zavřít" })).toBeNull()
   })
 
+  it("a short question is narrower than a panel on desktop", () => {
+    renderDialog("question")
+    expect(screen.getByRole("dialog")).toHaveClass("md:max-w-[440px]")
+  })
+
   it("closes when pulled down far enough, a small move puts it back", () => {
     const onOpenChange = renderDialog("panel")
 
