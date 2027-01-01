@@ -10,6 +10,7 @@ type CreditNoteProps = {
   kind: CreditKind
   balance: ToppingBalance
   plan: Plan
+  hasSourceChanged: boolean
   onShowPlus: () => void
 }
 
@@ -17,9 +18,9 @@ type CreditNoteProps = {
  * Under the confirmation's sentence: that it is free and how many are left, or which one goes
  * when there are more kinds. Who has no Plus can look at what it holds, here in the dialog.
  */
-export function CreditNote({ kind, balance, plan, onShowPlus }: CreditNoteProps) {
+export function CreditNote({ kind, balance, plan, hasSourceChanged, onShowPlus }: CreditNoteProps) {
   const plans = useQuery(plansQueryOptions())
-  const note = creditNote(kind, balance, plan, plans.data)
+  const note = creditNote(kind, balance, plan, plans.data, hasSourceChanged)
   if (!note) return null
   return (
     <div className="flex flex-col items-start gap-2">

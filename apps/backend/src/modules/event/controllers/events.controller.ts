@@ -203,7 +203,8 @@ export class EventsController {
   })
   @ApiResponse({
     status: 409,
-    description: 'GROUP_INACTIVE: the group is deactivated',
+    description:
+      'GROUP_INACTIVE: the group is deactivated. CREDIT_SOURCE_CHANGED: Plus expired before publication. No free event was spent.',
   })
   async create(
     @Body() body: CreateEventDto,
@@ -235,6 +236,7 @@ export class EventsController {
       user.id,
       new Date(),
       body.notifyPastOf,
+      body.requirePlusForMembersOnly,
     );
     // the founder is the viewer: their own full name, nobody else's is in it yet
     return CreatedEventResponseDto.fromCreated(

@@ -123,6 +123,35 @@ describe('PremiumRepository.topEvent (#69)', () => {
     });
   });
 
+  it('another tab used the last free topping: never take a bought one without confirmation', async () => {
+    const { prisma, repository } = setup();
+    withEvent(prisma, anEvent);
+    prisma.payment.count.mockResolvedValue(1);
+    prisma.topping.count.mockImplementation(usedBySource(STARTER_SPENT));
+
+    await expect(
+      repository.topEvent('e1', 'org', now, true, 'starter'),
+    ).resolves.toEqual({ ok: false, refusal: 'CREDIT_SOURCE_CHANGED' });
+    expect(prisma.topping.create).not.toHaveBeenCalled();
+    expect(prisma.event.update).not.toHaveBeenCalled();
+
+    await expect(
+      repository.topEvent('e1', 'org', now, true, 'purchased'),
+    ).resolves.toMatchObject({ ok: true, source: 'purchased' });
+    expect(prisma.topping.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('the client cannot choose a bought topping ahead of a free one', async () => {
+    const { prisma, repository } = setup();
+    withEvent(prisma, anEvent);
+    prisma.payment.count.mockResolvedValue(1);
+
+    await expect(
+      repository.topEvent('e1', 'org', now, true, 'purchased'),
+    ).resolves.toEqual({ ok: false, refusal: 'CREDIT_SOURCE_CHANGED' });
+    expect(prisma.topping.create).not.toHaveBeenCalled();
+  });
+
   it('no topping left: nothing written (no double spend)', async () => {
     const { prisma, repository } = setup();
     withEvent(prisma, anEvent);
@@ -448,6 +477,22 @@ describe('PremiumRepository.promoteEvent (#104)', () => {
         data: expect.objectContaining({ source: 'starter', period: null }),
       }),
     );
+  });
+
+  it('another tab used the free promotion: first ask again, then take the bought one', async () => {
+    const { prisma, repository } = promoting();
+    withEvent(prisma, anEvent);
+    prisma.payment.count.mockResolvedValue(1);
+
+    await expect(
+      repository.promoteEvent('e1', 'org', now, true, 'starter'),
+    ).resolves.toEqual({ ok: false, refusal: 'CREDIT_SOURCE_CHANGED' });
+    expect(prisma.eventPromotion.create).not.toHaveBeenCalled();
+
+    await expect(
+      repository.promoteEvent('e1', 'org', now, true, 'purchased'),
+    ).resolves.toMatchObject({ ok: true, source: 'purchased' });
+    expect(prisma.eventPromotion.create).toHaveBeenCalledTimes(1);
   });
 
   it('none left: NO_PROMOTIONS, nothing written', async () => {

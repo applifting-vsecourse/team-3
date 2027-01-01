@@ -28,10 +28,12 @@ const balance = (fromPlan: number, starter: number, purchased: number) => ({
 
 describe("premium copy (#354, #69)", () => {
   it("the dialog's question as the PO wrote it: „Použít 1 ze 3 topování?“", () => {
-    expect(toppingQuestion(3)).toBe("Použít 1 ze 3 topování?")
-    expect(toppingQuestion(2)).toBe("Použít 1 ze 2 topování?")
-    expect(toppingQuestion(5)).toBe("Použít 1 z 5 topování?")
-    expect(toppingQuestion(1)).toBe("Použít tvoje poslední topování?")
+    expect(toppingQuestion(balance(3, 0, 0))).toBe("Použít 1 ze 3 topování?")
+    expect(toppingQuestion(balance(0, 1, 1))).toBe("Použít 1 ze 2 topování?")
+    expect(toppingQuestion(balance(3, 2, 0))).toBe("Použít 1 z 5 topování?")
+    expect(toppingQuestion(balance(1, 0, 0))).toBe("Použít tvoje poslední topování?")
+    expect(toppingQuestion(balance(0, 0, 1))).toBe("Použít tvoje poslední topování?")
+    expect(toppingQuestion(balance(0, 1, 0))).toBe("Použít topování zdarma?")
   })
 
   it("„z“ or „ze“ by how the number is read", () => {
@@ -109,14 +111,14 @@ describe("premium copy (#354, #69)", () => {
     expect(toppingDaysLabel(5)).toBe("5 dní")
   })
 
-  it("where a topped event is first: only in its locality, days from the plans (review #567)", () => {
+  it("where topped events appear first: only in their locality, days from the plans (review #567)", () => {
     expect(toppingFirstSentence(3)).toBe(
-      "Akce bude 3 dny první v seznamu akcí ve své lokalitě a na úvodní stránce",
+      "Akce bude 3 dny mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce",
     )
     expect(toppingFirstSentence(1)).toBe(
-      "Akce bude 1 den první v seznamu akcí ve své lokalitě a na úvodní stránce",
+      "Akce bude 1 den mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce",
     )
-    expect(toppingFirstSentence(7)).toMatch(/^Akce bude 7 dní první/)
+    expect(toppingFirstSentence(7)).toMatch(/^Akce bude 7 dní mezi prvními/)
   })
 
   it("a month of Plus paid early is added after the running one (review #567)", () => {

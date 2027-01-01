@@ -56,7 +56,7 @@ describe("FormToppingOffer (N15b)", () => {
 
     const offer = await screen.findByRole("region", { name: "Chceš, aby ji vidělo víc lidí?" })
     expect(offer).toHaveTextContent(
-      "Po zveřejnění ji můžeš topovat: 3 dny bude první v seznamu akcí ve své lokalitě a na úvodní stránce.",
+      "Po zveřejnění ji můžeš topovat: 3 dny bude mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce.",
     )
     expect(offer).toHaveTextContent(/Jedno topování 49\sKč, s Plus máš 3 každý měsíc\./)
     expect(screen.getByRole("link", { name: "Co umí Plus" })).toHaveAttribute("href", "/tarify")
@@ -75,7 +75,7 @@ describe("FormToppingOffer (N15b)", () => {
 
     const offer = await screen.findByRole("region", { name: "Chceš, aby ji vidělo víc lidí?" })
     expect(offer).toHaveTextContent(
-      "Po zveřejnění ji můžeš topovat: 3 dny bude první v seznamu akcí ve své lokalitě a na úvodní stránce. Zbývají 2 topování.",
+      "Po zveřejnění ji můžeš topovat: 3 dny bude mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce. Zbývají 2 topování.",
     )
     expect(offer).not.toHaveTextContent(/Kč/)
     expect(screen.queryByRole("link", { name: "Co umí Plus" })).not.toBeInTheDocument()

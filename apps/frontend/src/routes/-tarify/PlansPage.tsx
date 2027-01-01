@@ -46,7 +46,7 @@ const rowsOf = (plans: Plans): Row[] => [
   { label: "Hledat akce a skupiny, chodit na ně", free: yes, plus: yes },
   { label: "Pořádat akce a zakládat skupiny", free: yes, plus: yes },
   {
-    label: `Topování akce (${toppingDaysLabel(plans.toppingDays)} první ve své lokalitě)`,
+    label: `Topování akce (${toppingDaysLabel(plans.toppingDays)} mezi prvními ve své lokalitě)`,
     free: `Na začátek ${plans.starterToppings} zdarma, další za ${formatPrice(plans.prices.topping)}`,
     plus: `${plans.plusToppingsPerMonth} každý měsíc v ceně, další za ${formatPrice(plans.prices.topping)}`,
   },
@@ -85,7 +85,7 @@ const questionsOf = (plans: Plans): { question: string; answer: string }[] => [
   },
   {
     question: "Co dostanu zdarma na začátek?",
-    answer: `Každý účet jednou: ${plans.starterToppings} topování, ${plans.starterPromotions} promování a ${membersOnlyEventsCount(plans.starterMembersOnlyEvents)}. Nepropadají a nedoplňují se. Když zrušíš akci, topování nebo promování, které ještě běží, se ti vrátí. Založená akce jen pro členy se počítá, i když ji zrušíš.`,
+    answer: `Každý účet jednou: ${plans.starterToppings} topování, ${plans.starterPromotions} promování a ${membersOnlyEventsCount(plans.starterMembersOnlyEvents)}. Nepropadají a nedoplňují se. Když zrušíš akci, běžící topování se ti vrátí. Promování se ti vrátí, pokud o něm ještě nikdo nedostal upozornění. Založená akce jen pro členy se počítá, i když ji zrušíš.`,
   },
   {
     question: "Kdy se topování a promování z Plus doplní?",
@@ -93,7 +93,7 @@ const questionsOf = (plans: Plans): { question: string; answer: string }[] => [
   },
   {
     question: "Co když topovanou akci zruším?",
-    answer: "Topování i promování, která ještě běží, se ti vrátí.",
+    answer: "Pokud topování ještě běží, vrátí se ti.",
   },
   {
     question: "Co když nemám Plus a skupina už akce jen pro členy má?",

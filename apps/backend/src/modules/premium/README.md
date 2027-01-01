@@ -16,12 +16,14 @@ Zůstatek se nepočítá do sloupce, ale z řádků: z tarifu `3 − použitá t
 
 Topování z tarifu vrácené až v dalším měsíci (topováno 30. 11., akce zrušená 1. 12.) se připíše k měsíci, kdy se vrátilo: listopad už skončil, takže v prosinci je k dispozici o jedno víc (4). Počítá se to z řádků: topování z tarifu s jiným `period`, než je tento měsíc, a s `refundedAt` v tomto měsíci (`creditedFromPlanThisMonth`).
 
-## Zdarma na začátek (#797, návrh pro PO)
+## Zdarma na začátek (#797, potvrzeno 31. 12. 2026)
 
 Každý účet, i dřív založený, má jednou 3 topování, 1 promování a 3 akce skupiny jen pro členy. Počty jsou konstanty na jednom místě, [`domain/starter.ts`](domain/starter.ts), a frontend je bere z API. Nepropadají a nedoplňují se.
 
-- **Topování a promování**: zdroj `starter`. Bere se po měsíčních z Plus (ty propadají) a před dokoupenými (ty stály peníze), `pickToppingSource`. Nic se účtu nepřipisuje, zůstatek je `počet − použitá zdarma`, takže ho mají i starší účty bez migrace dat. Zrušení akce vrátí běžící jako u ostatních zdrojů.
+- **Topování a promování**: zdroj `starter`. Bere se po měsíčních z Plus (ty propadají) a před dokoupenými (ty stály peníze), `pickToppingSource`. Nic se účtu nepřipisuje, zůstatek je `počet − použitá zdarma`, takže ho mají i starší účty bez migrace dat. Zrušení akce vrátí běžící topování. Pravidlo pro vrácení promování jen do prvního upozornění řeší #791.
 - **Akce jen pro členy**: `claimMembersOnlyEvent` ([`repositories/members-only-claim.ts`](repositories/members-only-claim.ts)) v transakci, která akci zakládá. S platným Plus projde a nic nepočítá, jinak zvýší `User.starterMembersOnlyUsed` podmíněným `UPDATE` (jen pod limitem); bez volné je `402 PLUS_REQUIRED` a akce se nezaloží. Dvě záložky tak limit nepřekročí.
+- Při kontrole limitu se před skupinou zamkne zakladatel (`FOR NO KEY UPDATE`), stejně jako při mazání účtu ([ADR 0002](../../../../../docs/adr/0002-zamek-skupiny.md)). Opačné pořadí při moderaci se týká obnovení skryté skupiny a odblokování uživatele. Akci může založit jen přihlášený správce v aktivní skupině. Zůstatek se sníží až po kontrole skupiny.
+- Pokud se od otevření okna změnil zdroj topování nebo promování (`expectedSource`) nebo vypršelo Plus u předvybraného „Jen pro členy“ (`requirePlusForMembersOnly`), API vrátí `409 CREDIT_SOURCE_CHANGED`. Nic se neodečte. Formulář obnoví stav a počká na nové potvrzení.
 - Počet je na účtu, ne na akci: předání skupiny přepisuje organizátora akcí a zrušená akce se nevrací. Kopie akce je nová akce. Akce založené před zavedením a s Plus se nepočítají, po skončení Plus zbývá stejný počet jako před ním. S vypnutým `PREMIUM_ENABLED` limit není a nic se nepočítá.
 - Nový účet po smazání starého začíná znovu od plného počtu: smazaný účet se anonymizuje a nejde poznat, že jde o téhož člověka.
 

@@ -964,7 +964,12 @@ describe('EventsService.createEvent', () => {
 
     const result = await service.createEvent(event, 'u1', now);
 
-    expect(repository.createEvent).toHaveBeenCalledWith(event, 'u1', now);
+    expect(repository.createEvent).toHaveBeenCalledWith(
+      event,
+      'u1',
+      now,
+      false,
+    );
     expect(result).toMatchObject({
       priceCzk: 0,
       level: 'beginner',
@@ -1108,7 +1113,12 @@ describe('EventsService.createEvent', () => {
 
     const result = await service.createEvent(event, 'u1', now);
 
-    expect(repository.createEvent).toHaveBeenCalledWith(event, 'u1', now);
+    expect(repository.createEvent).toHaveBeenCalledWith(
+      event,
+      'u1',
+      now,
+      false,
+    );
     expect(result).toMatchObject({ id: 'e-new', organizer: { id: 'u1' } });
     // the organizer sees the new event as a signed-in user: names, not just a count
     expect(result.participants).toEqual([]);
@@ -1185,7 +1195,38 @@ describe('EventsService.createEvent', () => {
       await service.createEvent(event, 'u1', now);
 
       expect(repository.findGroupForEvent).toHaveBeenCalledWith('g1', 'u1');
-      expect(repository.createEvent).toHaveBeenCalledWith(event, 'u1', now);
+      expect(repository.createEvent).toHaveBeenCalledWith(
+        event,
+        'u1',
+        now,
+        false,
+      );
+    });
+
+    it('a change from Plus to a free event needs a new confirmation', async () => {
+      const { repository, service } = setup();
+      repository.findGroupForEvent.mockResolvedValue(group);
+      repository.createEvent.mockResolvedValue({
+        ok: false,
+        refusal: 'CREDIT_SOURCE_CHANGED',
+      });
+      const event = groupEvent();
+
+      const error = (await service
+        .createEvent(event, 'u1', now, undefined, true)
+        .catch((e: unknown) => e)) as HttpException;
+
+      expect(repository.createEvent).toHaveBeenCalledWith(
+        event,
+        'u1',
+        now,
+        true,
+      );
+      expect(error.getStatus()).toBe(409);
+      expect(error.getResponse()).toMatchObject({
+        code: 'CREDIT_SOURCE_CHANGED',
+      });
+      expect(repository.findEventDetail).not.toHaveBeenCalled();
     });
 
     it('members-only with the free ones used up and no Plus is 402 PLUS_REQUIRED', async () => {

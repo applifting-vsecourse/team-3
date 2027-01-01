@@ -51,26 +51,28 @@ export const zOrZe = (count: number): string => {
 }
 
 /**
- * The dialog's question (PO 29. 11.): „Použít 1 ze 3 topování?“; the last one by its name.
+ * The dialog's question (PO 29. 11.): „Použít 1 ze 3 topování?“; the last one by its name or as free.
  * „Topování“ is the same word in every number.
  */
-export const toppingQuestion = (total: number): string =>
-  total === 1 ? "Použít tvoje poslední topování?" : `Použít 1 ${zOrZe(total)} ${total} topování?`
+export const toppingQuestion = ({ total, starter }: ToppingBalance): string => {
+  if (total > 1) return `Použít 1 ${zOrZe(total)} ${total} topování?`
+  return starter === 1 ? "Použít topování zdarma?" : "Použít tvoje poslední topování?"
+}
 
-/** How long a topping lasts, after „Akce bude … první“: „1 den“, „3 dny“, „5 dní“. */
+/** How long a topping lasts, after „Akce bude … mezi prvními“: „1 den“, „3 dny“, „5 dní“. */
 export const toppingDaysLabel = (days: number): string =>
   `${days} ${days === 1 ? "den" : days >= 2 && days <= 4 ? "dny" : "dní"}`
 
 /**
- * Where a topped event goes first (since 9f9d6c97): only a list narrowed to a place — the
+ * Where topped events appear first (since 9f9d6c97): only a list narrowed to a place — the
  * locality, its surroundings or a map area — and the home page with a locality. The same words
  * on /tarify, /platba and in the dialog.
  */
-export const TOPPING_WHERE = "v seznamu akcí ve své lokalitě a na úvodní stránce"
+export const TOPPING_WHERE = "mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce"
 
-/** „Akce bude 3 dny první v seznamu akcí ve své lokalitě a na úvodní stránce“ */
+/** „Akce bude 3 dny mezi prvními v seznamu akcí ve své lokalitě a na úvodní stránce“ */
 export const toppingFirstSentence = (days: number): string =>
-  `Akce bude ${toppingDaysLabel(days)} první ${TOPPING_WHERE}`
+  `Akce bude ${toppingDaysLabel(days)} ${TOPPING_WHERE}`
 
 /** Plus bought for a month or for a year (#354). */
 export type PlusProduct = Extract<Product, "plus" | "plus_year">

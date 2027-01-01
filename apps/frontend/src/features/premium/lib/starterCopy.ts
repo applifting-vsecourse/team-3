@@ -1,4 +1,9 @@
-import type { Plan, Plans, ToppingBalance } from "@/features/premium/api/premiumSchemas"
+import type {
+  CreditSource,
+  Plan,
+  Plans,
+  ToppingBalance,
+} from "@/features/premium/api/premiumSchemas"
 
 import { formatPrice, toppingsDetail, toppingsLeftLabel } from "./premiumCopy"
 
@@ -6,14 +11,17 @@ import { formatPrice, toppingsDetail, toppingsLeftLabel } from "./premiumCopy"
 export type CreditKind = "topping" | "promotion"
 const CREDIT_WORDS: Record<CreditKind, string> = { topping: "topování", promotion: "promování" }
 
-/** Which one goes next, in the server's order (`pickToppingSource`), named for „Použije se …“. */
-const nextSourceLabel = (balance: ToppingBalance, word: string): string => {
-  if (balance.fromPlan > 0) return `${word} z tarifu Plus`
-  return balance.starter > 0 ? `${word} zdarma` : `dokoupené ${word}`
+/** Only with a credit left: confirm the same source the dialog names, in the server's order. */
+export const nextCreditSource = (balance: ToppingBalance): CreditSource => {
+  if (balance.fromPlan > 0) return "plan"
+  return balance.starter > 0 ? "starter" : "purchased"
 }
 
-const isStarterNext = (balance: ToppingBalance): boolean =>
-  balance.fromPlan === 0 && balance.starter > 0
+const nextSourceLabel = (balance: ToppingBalance, word: string): string => {
+  const source = nextCreditSource(balance)
+  if (source === "plan") return `${word} z tarifu Plus`
+  return source === "starter" ? `${word} zdarma` : `dokoupené ${word}`
+}
 
 /** „Zbývá ti 1“, „Zbývají ti 3“, „Zbývá ti 5“ */
 const leftOf = (count: number): string =>
@@ -29,10 +37,12 @@ export const creditNote = (
   balance: ToppingBalance,
   plan: Plan,
   plans: Plans | undefined,
+  hasSourceChanged = false,
 ): string | null => {
   const word = CREDIT_WORDS[kind]
   const { fromPlan, starter, purchased } = balance
-  if ([fromPlan, starter, purchased].filter((count) => count > 0).length > 1) {
+  // Even a single bought credit needs naming when the previous confirmation said „zdarma“.
+  if (hasSourceChanged || [fromPlan, starter, purchased].filter((count) => count > 0).length > 1) {
     return `Použije se ${nextSourceLabel(balance, word)}. Máš ${toppingsDetail(balance)}.`
   }
   if (starter === 0) return null
@@ -48,14 +58,14 @@ export const creditNote = (
 
 /** In an offer of topping, in place of the price: „Máš 3 topování zdarma.“, „Zbývají 2 topování.“ */
 export const toppingsAvailableSentence = (balance: ToppingBalance): string =>
-  isStarterNext(balance)
+  nextCreditSource(balance) === "starter"
     ? `Máš ${balance.starter} topování zdarma.`
     : `${toppingsLeftLabel(balance.total)}.`
 
 /** The button after publishing: a price only for who has no topping. */
 export const topButtonLabel = (balance: ToppingBalance, price: number): string => {
   if (balance.total === 0) return `Topovat za ${formatPrice(price)}`
-  return isStarterNext(balance) ? "Topovat zdarma" : "Topovat akci"
+  return nextCreditSource(balance) === "starter" ? "Topovat zdarma" : "Topovat akci"
 }
 
 /** „1 akce skupiny jen pro členy“, „3 akce…“, „5 akcí…“: what an account gets at the start. */

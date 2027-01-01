@@ -20,6 +20,7 @@ import {
   toppingQuestion,
   toppingUntilSentence,
 } from "@/features/premium/lib/premiumCopy"
+import { nextCreditSource } from "@/features/premium/lib/starterCopy"
 
 import { CreditNote } from "./CreditNote"
 
@@ -48,16 +49,16 @@ export function TopEventConfirm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{toppingQuestion(balance.total)}</DialogTitle>
+        <DialogTitle>{toppingQuestion(balance)}</DialogTitle>
         <DialogDescription>
-          {toppingUntilSentence(endsAt)} Do té doby bude první {TOPPING_WHERE}, se štítkem
-          „Topováno“.
+          {toppingUntilSentence(endsAt)} Do té doby bude {TOPPING_WHERE}, se štítkem „Topováno“.
         </DialogDescription>
       </DialogHeader>
       <CreditNote
         kind="topping"
         balance={balance}
         plan={plan}
+        hasSourceChanged={Boolean(error && apiErrorCode(error) === "CREDIT_SOURCE_CHANGED")}
         onShowPlus={onShowPlus}
       />
       {error ? (
@@ -82,7 +83,7 @@ export function TopEventConfirm({
           size="lg"
           disabled={top.isPending}
           onClick={() =>
-            top.mutate(undefined, {
+            top.mutate(nextCreditSource(balance), {
               onSuccess: (topped) => {
                 toast.success(`Akce je topovaná do ${formatToppingEnd(topped.promotedUntil)}.`)
                 onDone()

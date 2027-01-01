@@ -9,6 +9,7 @@ import { AuthenticatedUserGuard } from '@/shared/auth/guards/authenticated-user.
 import { VerifiedUserGuard } from '@/shared/auth/guards/verified-user.guard';
 import { WriteThrottlerGuard } from '@/shared/rate-limit/rate-limit.guards';
 import {
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -17,6 +18,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiBody,
   ApiCookieAuth,
   ApiOperation,
   ApiResponse,
@@ -25,6 +27,7 @@ import {
 import {
   PromotedResponseDto,
   PromotionStateResponseDto,
+  SpendCreditDto,
 } from './dto/premium.dto';
 import { PremiumEnabledGuard } from './premium-enabled.guard';
 
@@ -54,6 +57,8 @@ export class PromotionsController {
   }
 
   @Post()
+  @ApiBody({ type: SpendCreditDto, required: false })
+  @ApiResponse({ status: 400, description: 'Invalid credit source' })
   @HttpCode(200)
   @UseGuards(VerifiedUserGuard, WriteThrottlerGuard)
   @ApiOperation({
@@ -67,12 +72,13 @@ export class PromotionsController {
   @ApiResponse({
     status: 409,
     description:
-      'EVENT_NOT_PUBLISHED, EVENT_STARTED, EVENT_NOT_PUBLIC, ALREADY_RECOMMENDED or EVENT_FULL',
+      'EVENT_NOT_PUBLISHED, EVENT_STARTED, EVENT_NOT_PUBLIC, ALREADY_RECOMMENDED, EVENT_FULL or CREDIT_SOURCE_CHANGED',
   })
   promote(
     @Param('eventId') eventId: string,
     @User() user: Identity,
+    @Body() body: SpendCreditDto = {},
   ): Promise<PromotedResponseDto> {
-    return this.premium.promoteEvent(user.id, eventId);
+    return this.premium.promoteEvent(user.id, eventId, body.expectedSource);
   }
 }

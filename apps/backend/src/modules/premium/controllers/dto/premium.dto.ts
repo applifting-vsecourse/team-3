@@ -31,6 +31,7 @@ import {
   IsString,
   Matches,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
 
 class PricesDto {
@@ -161,6 +162,18 @@ export class PremiumStatusResponseDto {
       'Members-only events left to found without Plus; unchanged while Plus runs',
   })
   starterMembersOnlyLeft!: number;
+}
+
+/** The dialog confirms a source, never a choice of which one to spend. */
+export class SpendCreditDto {
+  @ApiPropertyOptional({
+    enum: TOPPING_SOURCES,
+    description:
+      'If the next credit is now from a different source, spend nothing and return 409.',
+  })
+  @ValidateIf((_body, value: unknown) => value !== undefined)
+  @IsIn(TOPPING_SOURCES, { message: 'Neplatný zdroj topování nebo promování.' })
+  expectedSource?: ToppingSource;
 }
 
 /** POST /api/payments */

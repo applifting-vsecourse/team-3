@@ -76,7 +76,10 @@ import { buildPublicEventsWhere } from './public-events-where';
 /** The new event's id, or why nothing was written. */
 export type CreateEventResult =
   | { ok: true; id: string }
-  | { ok: false; refusal: 'GROUP_INACTIVE' | 'PLUS_REQUIRED' };
+  | {
+      ok: false;
+      refusal: 'GROUP_INACTIVE' | 'PLUS_REQUIRED' | 'CREDIT_SOURCE_CHANGED';
+    };
 
 /**
  * Clears the waitlist's `notifiedAt` once the event is full again (PO-08,
@@ -631,8 +634,15 @@ export class EventRepository {
     event: NewEvent,
     organizerUserId: string,
     now: Date,
+    requirePlusForMembersOnly = false,
   ): Promise<CreateEventResult> {
     return this.prisma.$transaction(async (tx) => {
+      const checkCredit =
+        event.visibility === 'members' && this.config.premiumEnabled;
+      if (checkCredit) {
+        // Follow account deletion (ADR 0002). NO KEY UPDATE keeps foreign-key checks free.
+        await tx.$executeRaw`SELECT 1 FROM "user" WHERE "id" = ${organizerUserId} FOR NO KEY UPDATE`;
+      }
       if (event.groupId) {
         await tx.$executeRaw`SELECT 1 FROM "group" WHERE "id" = ${event.groupId} FOR UPDATE`;
         const group = await tx.group.findUnique({
@@ -644,11 +654,20 @@ export class EventRepository {
         }
       }
       if (
-        event.visibility === 'members' &&
-        this.config.premiumEnabled &&
-        !(await claimMembersOnlyEvent(tx, organizerUserId, now))
+        checkCredit &&
+        !(await claimMembersOnlyEvent(
+          tx,
+          organizerUserId,
+          now,
+          requirePlusForMembersOnly,
+        ))
       ) {
-        return { ok: false, refusal: 'PLUS_REQUIRED' };
+        return {
+          ok: false,
+          refusal: requirePlusForMembersOnly
+            ? 'CREDIT_SOURCE_CHANGED'
+            : 'PLUS_REQUIRED',
+        };
       }
       const created = await tx.event.create({
         data: { ...event, organizerUserId },

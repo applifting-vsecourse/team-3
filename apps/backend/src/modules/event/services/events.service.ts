@@ -813,6 +813,7 @@ export class EventsService {
     organizerId: string,
     now: Date = new Date(),
     notifyPastOf?: string,
+    requirePlusForMembersOnly = false,
   ): Promise<EventDetailView> {
     // a date in the past can't be saved (the DTO can't know „now“ in tests)
     if (event.startsAt <= now) {
@@ -854,8 +855,16 @@ export class EventsService {
       event,
       organizerId,
       now,
+      requirePlusForMembersOnly,
     );
     if (!created.ok) {
+      if (created.refusal === 'CREDIT_SOURCE_CHANGED') {
+        throw new ConflictException({
+          code: created.refusal,
+          message:
+            'Tarif Plus už není aktivní. Akce se nezveřejnila. Zkontroluj, kdo ji uvidí, a zkus to znovu.',
+        });
+      }
       // GROUP_INACTIVE: deactivated between the check and the write (e.g. in another tab)
       throw created.refusal === 'PLUS_REQUIRED'
         ? plusRequired()

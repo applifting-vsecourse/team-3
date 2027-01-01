@@ -37,6 +37,7 @@ export type Plans = z.infer<typeof plansSchema>
 
 /** Where a used topping or promotion came from, in the order they go. */
 const creditSourceSchema = z.enum(["plan", "starter", "purchased"])
+export type CreditSource = z.infer<typeof creditSourceSchema>
 
 const toppingBalanceSchema = z.object({
   /** Left of this month's toppings in Plus. */

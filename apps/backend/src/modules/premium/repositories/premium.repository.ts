@@ -66,7 +66,14 @@ export type ConfirmResult = 'confirmed' | 'already-confirmed' | 'not-found';
 
 export type PromoteResult =
   | { ok: true; id: string; source: ToppingSource; endsAt: Date }
-  | { ok: false; refusal: PromotionRefusal | 'NO_PROMOTIONS' | 'NOT_FOUND' };
+  | {
+      ok: false;
+      refusal:
+        | PromotionRefusal
+        | 'NO_PROMOTIONS'
+        | 'NOT_FOUND'
+        | 'CREDIT_SOURCE_CHANGED';
+    };
 
 /** The event as the promotion's rules need it (#104), with its running promotion's end. */
 export type PromotionEvent = PromotableEvent & {
@@ -76,7 +83,11 @@ export type PromotionEvent = PromotableEvent & {
 
 export type TopResult =
   | { ok: true; source: ToppingSource; endsAt: Date }
-  | { ok: false; refusal: ToppingRefusal | 'NO_TOPPINGS' | 'NOT_FOUND' };
+  | {
+      ok: false;
+      refusal:
+        ToppingRefusal | 'NO_TOPPINGS' | 'NOT_FOUND' | 'CREDIT_SOURCE_CHANGED';
+    };
 
 /**
  * Plans, simulated payments and toppings (#354, #69). Every change of a user's balance runs in
@@ -323,6 +334,7 @@ export class PremiumRepository {
     userId: string,
     now: Date,
     isPremiumEnabled: boolean,
+    expectedSource?: ToppingSource,
   ): Promise<TopResult> {
     return this.prisma.$transaction(async (db) => {
       await this.lockUser(db, userId);
@@ -345,6 +357,9 @@ export class PremiumRepository {
         }),
       );
       if (!source) return { ok: false, refusal: 'NO_TOPPINGS' };
+      if (expectedSource !== undefined && expectedSource !== source) {
+        return { ok: false, refusal: 'CREDIT_SOURCE_CHANGED' };
+      }
       const endsAt = toppingEndsAt(now, event.startsAt);
       await db.topping.create({
         data: {
@@ -375,6 +390,7 @@ export class PremiumRepository {
     userId: string,
     now: Date,
     isPremiumEnabled: boolean,
+    expectedSource?: ToppingSource,
   ): Promise<PromoteResult> {
     return this.prisma.$transaction(async (db) => {
       await this.lockUser(db, userId);
@@ -410,6 +426,9 @@ export class PremiumRepository {
         }),
       );
       if (!source) return { ok: false, refusal: 'NO_PROMOTIONS' };
+      if (expectedSource !== undefined && expectedSource !== source) {
+        return { ok: false, refusal: 'CREDIT_SOURCE_CHANGED' };
+      }
       const endsAt = promotionEndsAt(now, event.startsAt);
       const { id } = await db.eventPromotion.create({
         data: {

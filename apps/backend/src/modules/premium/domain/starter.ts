@@ -1,7 +1,7 @@
 /**
  * What every account gets once, without paying: enough to find out whether the paid features
- * help before buying them. Nothing here expires or refills. The numbers wait for the PO, so they
- * are only here: the API sends them and the texts take them from it.
+ * help before buying them. Nothing here expires or refills. The API sends these counts to the
+ * frontend so the offer and the enforced limits stay in sync.
  */
 export const STARTER_TOPPINGS = 3;
 export const STARTER_PROMOTIONS = 1;

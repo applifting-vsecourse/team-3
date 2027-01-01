@@ -305,6 +305,47 @@ describe("/akce/nova?z= (Zopakovat akci)", () => {
     expect(screen.queryByText(/Kopie bude veřejná/)).not.toBeInTheDocument()
   })
 
+  it("an expired Plus default requires confirmation and leaves the private draft intact", async () => {
+    premium.isEnabled = true
+    const requests: Record<string, unknown>[] = []
+    const plus = { ...planOf("plus", 3), plusValidUntil: "2099-01-01T00:00:00.000Z" }
+    await renderNewEvent(undefined, {
+      url: "/skupiny/g1/akce/nova?z=e1",
+      api: {
+        "/events/e1": { ...groupEvent, visibility: "public" },
+        "/groups/g1": groupOf({ recruitingPaused: true }),
+        "/premium/me": () => json(requests.length ? planOf("free", 3) : plus),
+        "/events": async (request: Request) => {
+          if (request.method !== "POST") return json([])
+          requests.push((await request.json()) as Record<string, unknown>)
+          if (requests.length === 1) {
+            return new Response(
+              JSON.stringify({
+                code: "CREDIT_SOURCE_CHANGED",
+                message: "Tarif Plus už není aktivní.",
+              }),
+              { status: 409, headers: { "content-type": "application/json" } },
+            )
+          }
+          return json({ ...groupEvent, id: "e2", shareUrl: "/akce/e2" })
+        },
+      },
+    })
+    expect(await screen.findByRole("radio", { name: /Jen pro členy skupiny/ })).toBeChecked()
+    const ui = await pickTerm()
+    const publish = () => screen.getByRole("button", { name: "Zveřejnit akci" })
+    await ui.click(publish())
+    expect(await screen.findByText(/využiješ 1 akci zdarma/)).toBeInTheDocument()
+    expect(requests).toHaveLength(1)
+    expect(requests[0]).toMatchObject({ visibility: "members", requirePlusForMembersOnly: true })
+    expect(screen.getByRole("radio", { name: /Jen pro členy skupiny/ })).toBeChecked()
+    expect(screen.getByLabelText("Začátek *")).toHaveValue("18:00")
+    await ui.click(publish())
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(requests[1]).toMatchObject({ visibility: "members", startsAt: requests[0]!.startsAt })
+    expect(requests[1]).not.toHaveProperty("requirePlusForMembersOnly")
+  })
+
   it("an event the API refuses (404) is a refusal, not a failure", async () => {
     await renderNewEvent(undefined, {
       url: "/akce/nova?z=e1",
@@ -520,6 +561,19 @@ describe("members-only without Plus", () => {
 
     expect(await screen.findByRole("radio", { name: /Veřejná/ })).toBeChecked()
     expect(screen.getByRole("radio", { name: /Jen pro členy skupiny · Plus/ })).not.toBeChecked()
+  })
+
+  it("a past Plus expiry cannot make the default cost a free event", async () => {
+    await renderNewEvent(undefined, {
+      url: "/skupiny/g1/akce/nova",
+      api: {
+        "/groups/g1": { ...adminGroup("g1", "Florbal Letná"), recruitingPaused: true },
+        "/premium/me": { ...planOf("plus", 3), plusValidUntil: "2020-01-01T00:00:00.000Z" },
+      },
+    })
+
+    expect(await screen.findByRole("radio", { name: /Veřejná/ })).toBeChecked()
+    expect(screen.getByRole("radio", { name: /Jen pro členy skupiny/ })).not.toBeChecked()
   })
 
   it("free ones left: a paused group's event still starts public, and says how many", async () => {

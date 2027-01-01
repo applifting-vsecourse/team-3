@@ -461,15 +461,24 @@ describe('PremiumService topping (#69)', () => {
       endsAt: inDays(3),
     });
 
-    await expect(service.topEvent('org', 'e1', now)).resolves.toMatchObject({
+    await expect(
+      service.topEvent('org', 'e1', 'purchased', now),
+    ).resolves.toMatchObject({
       promotedUntil: inDays(3),
       source: 'purchased',
     });
-    expect(repository.topEvent).toHaveBeenCalledWith('e1', 'org', now, true);
+    expect(repository.topEvent).toHaveBeenCalledWith(
+      'e1',
+      'org',
+      now,
+      true,
+      'purchased',
+    );
   });
 
   it.each([
     ['NO_TOPPINGS', 402],
+    ['CREDIT_SOURCE_CHANGED', 409],
     ['NOT_ORGANIZER', 403],
     ['EVENT_STARTED', 409],
     ['EVENT_NOT_PUBLISHED', 409],
@@ -479,7 +488,9 @@ describe('PremiumService topping (#69)', () => {
     const { repository, service } = setup();
     repository.topEvent.mockResolvedValue({ ok: false, refusal });
 
-    await expect(failure(service.topEvent('org', 'e1', now))).resolves.toEqual({
+    await expect(
+      failure(service.topEvent('org', 'e1', 'purchased', now)),
+    ).resolves.toEqual({
       status,
       code: refusal,
     });
@@ -557,19 +568,40 @@ describe('PremiumService promotion (#104)', () => {
       endsAt: inDays(3),
     });
 
-    await expect(service.promoteEvent('org', 'e1', now)).resolves.toMatchObject(
-      {
-        recommendedUntil: inDays(3),
-        source: 'purchased',
-      },
-    );
+    await expect(
+      service.promoteEvent('org', 'e1', undefined, now),
+    ).resolves.toMatchObject({
+      recommendedUntil: inDays(3),
+      source: 'purchased',
+    });
     expect(repository.promoteEvent).toHaveBeenCalledWith(
       'e1',
       'org',
       now,
       true,
+      undefined,
     );
     expect(notifier.schedule).toHaveBeenCalledTimes(1);
+  });
+
+  it('a change of promotion source returns 409 and schedules nothing', async () => {
+    const { repository, service, notifier } = setup();
+    repository.promoteEvent.mockResolvedValue({
+      ok: false,
+      refusal: 'CREDIT_SOURCE_CHANGED',
+    });
+
+    await expect(
+      failure(service.promoteEvent('org', 'e1', 'starter', now)),
+    ).resolves.toEqual({ status: 409, code: 'CREDIT_SOURCE_CHANGED' });
+    expect(repository.promoteEvent).toHaveBeenCalledWith(
+      'e1',
+      'org',
+      now,
+      true,
+      'starter',
+    );
+    expect(notifier.schedule).not.toHaveBeenCalled();
   });
 
   it('none left: 402 NO_PROMOTIONS, nothing scheduled', async () => {
@@ -580,7 +612,7 @@ describe('PremiumService promotion (#104)', () => {
     });
 
     await expect(
-      failure(service.promoteEvent('org', 'e1', now)),
+      failure(service.promoteEvent('org', 'e1', undefined, now)),
     ).resolves.toEqual({
       status: 402,
       code: 'NO_PROMOTIONS',

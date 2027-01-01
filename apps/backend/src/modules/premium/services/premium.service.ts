@@ -127,6 +127,13 @@ const paymentNotFound = (): HttpException =>
     message: 'Platba neexistuje.',
   });
 
+const creditSourceChanged = (): ConflictException =>
+  new ConflictException({
+    code: 'CREDIT_SOURCE_CHANGED',
+    message:
+      'Zůstatek se změnil. Nic se neodečetlo. Zkontroluj, co se použije, a potvrď znovu.',
+  });
+
 /** Refusals of the topping, in Czech for the dialog (DESIGN.md › Copy: tykání). */
 export const toppingRefused = (
   refusal: ToppingRefusal | 'NO_TOPPINGS',
@@ -454,6 +461,7 @@ export class PremiumService {
   async topEvent(
     userId: string,
     eventId: string,
+    expectedSource?: ToppingSource,
     now: Date = new Date(),
   ): Promise<Topped> {
     const result = await this.repository.topEvent(
@@ -461,9 +469,12 @@ export class PremiumService {
       userId,
       now,
       this.isEnabled,
+      expectedSource,
     );
     if (!result.ok) {
       if (result.refusal === 'NOT_FOUND') throw eventNotFound();
+      if (result.refusal === 'CREDIT_SOURCE_CHANGED')
+        throw creditSourceChanged();
       throw toppingRefused(result.refusal);
     }
     const status = await this.status(userId, now);
@@ -509,6 +520,7 @@ export class PremiumService {
   async promoteEvent(
     userId: string,
     eventId: string,
+    expectedSource?: ToppingSource,
     now: Date = new Date(),
   ): Promise<Promoted> {
     const result = await this.repository.promoteEvent(
@@ -516,9 +528,12 @@ export class PremiumService {
       userId,
       now,
       this.isEnabled,
+      expectedSource,
     );
     if (!result.ok) {
       if (result.refusal === 'NOT_FOUND') throw eventNotFound();
+      if (result.refusal === 'CREDIT_SOURCE_CHANGED')
+        throw creditSourceChanged();
       throw promotionRefused(result.refusal);
     }
     this.promotionNotifications.schedule();

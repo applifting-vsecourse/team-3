@@ -70,7 +70,7 @@ export function PublishedDialog({
             <DialogTitle className="text-base font-semibold">Akce je venku</DialogTitle>
             <DialogDescription className="text-sm text-on-hero-muted">
               {topping
-                ? `Pošli odkaz partě. Chceš víc lidí z okolí? Topovaná bude ${toppingDaysLabel(topping.days)} první ve své lokalitě.${available}`
+                ? `Pošli odkaz partě. Chceš víc lidí z okolí? Topovaná bude ${toppingDaysLabel(topping.days)} mezi prvními ve své lokalitě.${available}`
                 : "Pošli odkaz partě. Akci najdeš v Moje akce › Pořádám."}
             </DialogDescription>
           </div>

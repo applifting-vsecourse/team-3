@@ -19,6 +19,7 @@ import {
   promotionQuestion,
   promotionUntilSentence,
 } from "@/features/premium/lib/premiumCopy"
+import { nextCreditSource } from "@/features/premium/lib/starterCopy"
 
 import { CreditNote } from "./CreditNote"
 
@@ -58,6 +59,7 @@ export function PromoteEventConfirm({
         kind="promotion"
         balance={balance}
         plan={plan}
+        hasSourceChanged={Boolean(error && apiErrorCode(error) === "CREDIT_SOURCE_CHANGED")}
         onShowPlus={onShowPlus}
       />
       {error ? (
@@ -82,7 +84,7 @@ export function PromoteEventConfirm({
           size="lg"
           disabled={promote.isPending}
           onClick={() =>
-            promote.mutate(undefined, {
+            promote.mutate(nextCreditSource(balance), {
               onSuccess: (promoted) => {
                 toast.success(
                   `Akce je promovaná do ${formatToppingEnd(promoted.recommendedUntil)}.`,

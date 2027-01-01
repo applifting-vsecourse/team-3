@@ -4,7 +4,7 @@ import { STARTER_MEMBERS_ONLY_EVENTS } from '@/modules/premium/domain/starter';
 
 /**
  * Whether the user may found one more members-only event, and if it is one of the starter ones,
- * counts it: false when they are used up and Plus doesn't run. With Plus nothing is counted, so
+ * counts it: false when they are used up or requirePlus forbids using one. With Plus nothing is counted, so
  * after it ends as many are left as before.
  *
  * Runs on the transaction that writes the event, so it is a function, not a provider. The check
@@ -16,6 +16,7 @@ export const claimMembersOnlyEvent = async (
   tx: Prisma.TransactionClient,
   userId: string,
   now: Date,
+  requirePlus = false,
 ): Promise<boolean> => {
   const subscription = await tx.subscription.findUnique({
     where: { userId },
@@ -24,6 +25,8 @@ export const claimMembersOnlyEvent = async (
   if (planOf(subscription?.validUntil ?? null, now, true) === 'plus') {
     return true;
   }
+  // A paused group can start on members-only under Plus. Its free events never refill.
+  if (requirePlus) return false;
   const { count } = await tx.user.updateMany({
     where: {
       id: userId,

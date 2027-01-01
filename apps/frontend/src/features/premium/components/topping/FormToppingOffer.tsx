@@ -34,7 +34,7 @@ export function FormToppingOffer({
   if (!isEnabled || !plans.data || !status.data) return null
   const { prices, toppingDays, plusToppingsPerMonth } = plans.data
   const { plan, toppings } = status.data
-  const what = `Po zveřejnění ji můžeš topovat: ${toppingDaysLabel(toppingDays)} bude první ${TOPPING_WHERE}.`
+  const what = `Po zveřejnění ji můžeš topovat: ${toppingDaysLabel(toppingDays)} bude ${TOPPING_WHERE}.`
   const how =
     plan === "plus" || toppings.total > 0
       ? toppingsAvailableSentence(toppings)
