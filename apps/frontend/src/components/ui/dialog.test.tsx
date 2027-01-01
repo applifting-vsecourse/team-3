@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from "@testing-library/react"
+import { useState } from "react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "./dialog"
@@ -29,13 +31,53 @@ const pull = (distance: number) => {
 
 afterEach(() => vi.unstubAllGlobals())
 
+/** As most windows of the app: opened by a state, without a `DialogTrigger`. */
+function OpenedByState({ hasField = false }: { hasField?: boolean }) {
+  const [isOpen, setIsOpen] = useState(false)
+  return (
+    <>
+      <button onClick={() => setIsOpen(true)}>Otevřít</button>
+      <Dialog
+        open={isOpen}
+        onOpenChange={setIsOpen}
+      >
+        <DialogContent shape="panel">
+          <DialogTitle>Pozvánka</DialogTitle>
+          {hasField ? <input autoFocus /> : null}
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
 describe("DialogContent", () => {
+  it.each([false, true])(
+    "gives the focus back to what opened it, without a trigger too (autoFocus inside: %s)",
+    async (hasField) => {
+      render(<OpenedByState hasField={hasField} />)
+      const opener = screen.getByRole("button", { name: "Otevřít" })
+      await userEvent.click(opener)
+      expect(await screen.findByRole("dialog")).toContainElement(
+        document.activeElement as HTMLElement,
+      )
+
+      await userEvent.keyboard("{Escape}")
+
+      await waitFor(() => expect(opener).toHaveFocus())
+    },
+  )
+
+  it("says that it covers the bottom navigation, so a question over it reaches the edge too", () => {
+    renderDialog("free")
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-covers-navigation", "true")
+  })
+
   it("is never taller than the screen and scrolls inside (QA-A457)", () => {
     renderDialog()
 
     expect(screen.getByRole("dialog")).toHaveClass(
       "max-md:max-h-[calc(100dvh-8rem)]",
-      "md:max-h-[calc(100dvh-2rem)]",
+      "md:max-h-[calc(100dvh-var(--keyboard)-2rem)]",
     )
     expect(document.querySelector("[data-slot=dialog-body]")).toHaveClass("overflow-y-auto")
   })
@@ -134,7 +176,7 @@ describe("DialogContent", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it("sits on the keyboard while typing on a phone", () => {
+  it("sits on the keyboard while typing, on a phone and on a tablet", () => {
     vi.stubGlobal("visualViewport", {
       height: window.innerHeight - 300,
       offsetTop: 0,
@@ -145,7 +187,7 @@ describe("DialogContent", () => {
     renderDialog("panel")
 
     const dialog = screen.getByRole("dialog")
-    expect(dialog).toHaveClass("max-md:bottom-(--keyboard)")
+    expect(dialog).toHaveClass("max-md:bottom-(--keyboard)", "md:bottom-(--keyboard)")
     expect(dialog.style.getPropertyValue("--keyboard")).toBe("300px")
   })
 })

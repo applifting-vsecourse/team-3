@@ -235,6 +235,26 @@ describe("EmailVerifiedDialog", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Pokud e-mail čeká na ověření")
   })
 
+  it("stays open while the new link is being sent: its failure shows only there", async () => {
+    let fail: (error: Error) => void = vi.fn()
+    vi.mocked(authClient.sendVerificationEmail).mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject
+      }),
+    )
+    await renderDialog({ result: { error: "TOKEN_EXPIRED" }, user: null })
+    await userEvent.type(screen.getByLabelText("E-mail k ověření"), "jana@example.com")
+    await userEvent.click(screen.getByRole("button", { name: "Poslat odkaz znovu" }))
+
+    await waitFor(() => expect(screen.getByRole("button", { name: "Zavřít" })).toBeDisabled())
+    await userEvent.keyboard("{Escape}")
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
+
+    fail(new Error("Zkontroluj připojení a zkus to znovu."))
+    expect(await screen.findByRole("alert")).toHaveTextContent("Zkontroluj připojení")
+    expect(screen.getByRole("button", { name: "Zavřít" })).toBeEnabled()
+  })
+
   it("shows resend failure and allows another attempt", async () => {
     vi.mocked(authClient.sendVerificationEmail).mockRejectedValueOnce(
       new Error("Zkontroluj připojení a zkus to znovu."),
