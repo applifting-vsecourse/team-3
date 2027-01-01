@@ -107,6 +107,8 @@ export function useDeckDrag({
       return
     }
     springBack({ top: element, next: nextRef.current, stamps: stampsRef.current })
+    // past the limit the card stays; the commit says so instead of a silent return
+    if (direction === "request") commit(direction, { dx: 0, dy: 0, vx: 0 })
   }
 
   // a drag that ended on the name doesn't open the profile
