@@ -77,7 +77,7 @@ describe("DialogContent", () => {
 
     expect(screen.getByRole("dialog")).toHaveClass(
       "max-md:max-h-[calc(100dvh-8rem)]",
-      "md:max-h-[calc(100dvh-2rem)]",
+      "md:max-h-[calc(100dvh-var(--keyboard)-2rem)]",
     )
     expect(document.querySelector("[data-slot=dialog-body]")).toHaveClass("overflow-y-auto")
   })
@@ -176,7 +176,7 @@ describe("DialogContent", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it("sits on the keyboard while typing on a phone", () => {
+  it("sits on the keyboard while typing, on a phone and on a tablet", () => {
     vi.stubGlobal("visualViewport", {
       height: window.innerHeight - 300,
       offsetTop: 0,
@@ -187,7 +187,7 @@ describe("DialogContent", () => {
     renderDialog("panel")
 
     const dialog = screen.getByRole("dialog")
-    expect(dialog).toHaveClass("max-md:bottom-(--keyboard)")
+    expect(dialog).toHaveClass("max-md:bottom-(--keyboard)", "md:bottom-(--keyboard)")
     expect(dialog.style.getPropertyValue("--keyboard")).toBe("300px")
   })
 })

@@ -126,7 +126,7 @@ export function BlockUserDialog({
               setIsOpen(false)
               form.reset()
             })}
-            className="flex flex-col gap-6"
+            className="flex flex-col gap-4"
           >
             <DialogHeader>
               <DialogTitle>Zablokovat uživatele?</DialogTitle>
