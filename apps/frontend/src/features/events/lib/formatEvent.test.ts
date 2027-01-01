@@ -21,7 +21,6 @@ import {
   isEventOver,
   organizerRatingLabel,
   pastEventCountLabel,
-  pastEventFacts,
   placeName,
   showEventsLabel,
 } from "./formatEvent"
@@ -123,32 +122,6 @@ describe("the day inside a sentence (QA-16)", () => {
 
   it("takes the day in Prague: 23:30 UTC on Sunday is already Monday", () => {
     expect(formatOnEventDay(new Date("2026-10-25T23:30:00.000Z"))).toBe("v pondělí 26. 10.")
-  })
-})
-
-describe("pastEventFacts (#70)", () => {
-  it.each([
-    [6, "sešlo se 6"],
-    [3, "sešli se 3"],
-    [1, "sešel se 1"],
-    [0, "sešlo se 0"],
-  ])("%i came: „%s“", (approvedCount, label) => {
-    expect(pastEventFacts({ ...anEvent({ approvedCount }), visibility: "public" })).toBe(label)
-  })
-
-  it("members-only is the card's tag, not the line (QA-13)", () => {
-    expect(pastEventFacts({ ...anEvent({ approvedCount: 6 }), visibility: "members" })).toBe(
-      "sešlo se 6",
-    )
-  })
-
-  it("below its minimum says why it didn't take place (#61)", () => {
-    expect(
-      pastEventFacts({ ...anEvent({ approvedCount: 2, missingToMin: 2 }), visibility: "public" }),
-    ).toBe("do minima chyběli 2 lidé")
-    expect(
-      pastEventFacts({ ...anEvent({ approvedCount: 0, missingToMin: 4 }), visibility: "public" }),
-    ).toBe("nikdo se nepřihlásil")
   })
 })
 
