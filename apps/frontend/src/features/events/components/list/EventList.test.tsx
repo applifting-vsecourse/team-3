@@ -189,6 +189,31 @@ describe("EventList", () => {
     expect(onRetry).toHaveBeenCalledOnce()
   })
 
+  it("the error under a floating button keeps room below itself, and only there", () => {
+    const { rerender } = render(
+      <EventList
+        events={[]}
+        error={new Error("x")}
+        onRetry={vi.fn()}
+        isUnderFloatingAction
+      />,
+    )
+    // the sheet peeks to the wrapper's end, not the alert's: the alert ends above the button
+    const end = document.querySelector("[data-peek-end]")
+    expect(end).toHaveClass("pb-16")
+    expect(end).toContainElement(screen.getByRole("alert"))
+    expect(screen.getByRole("alert")).not.toHaveAttribute("data-peek-end")
+
+    rerender(
+      <EventList
+        events={[]}
+        error={new Error("x")}
+        onRetry={vi.fn()}
+      />,
+    )
+    expect(document.querySelector("[data-peek-end]")).not.toHaveClass("pb-16")
+  })
+
   it("Proběhlé: past cards with how each ended and its rating (#61, Figma A-02h)", async () => {
     const { container } = await renderWithRouter(
       <EventList
