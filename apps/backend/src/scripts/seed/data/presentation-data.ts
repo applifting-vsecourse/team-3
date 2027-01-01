@@ -192,7 +192,7 @@ const pastPlans: PastPlan[] = [
   },
   {
     key: 'fin-p-petra-zrusena-lide',
-    title: 'Páteční deskovky ve Vnitroblocku',
+    title: 'Deskovky ve Vnitroblocku',
     activitySlug: 'deskove-hry',
     daysAgo: 25,
     time: '18:00',
